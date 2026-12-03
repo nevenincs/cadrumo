@@ -169,11 +169,66 @@ def test_an_undeclared_enumeration_defaults_to_needing_copy() -> None:
 
 
 def test_a_worded_choice_reads_as_language_and_a_coded_choice_as_its_code() -> None:
-    """The IVA regime reads as words in each language; a socio clave stays the AEAT code."""
+    """The IVA regime reads as words in each language; the 184 subclave stays its code."""
     with override_settings(cadrumo_output_language="en"):
         english = profile_choice_label("iva", "regime", "RECARGO_EQUIVALENCIA")
     with override_settings(cadrumo_output_language="es"):
         spanish = profile_choice_label("iva", "regime", "RECARGO_EQUIVALENCIA")
     assert english != spanish
     assert "RECARGO_EQUIVALENCIA" not in (english, spanish)
-    assert profile_choice_label("attribution_entity_socios", "clave", "A") == "A"
+    assert profile_choice_label("attribution_entity_socios", "subclave", "01") == "01"
+
+
+@pytest.mark.parametrize("locale", ["es", "en", "ca", "hu"])
+def test_every_coded_profile_choice_reads_as_words_in_every_locale(schema, locale: str) -> None:
+    """No enumeration offers a bare token, except the one whose words depend on a sibling field."""
+    bare: list[str] = []
+    for section in schema.sections:
+        for field in section.fields:
+            if not field.enum_values:
+                continue
+            if not profile_choice_is_worded(section.key, field.key):
+                assert (
+                    f"{section.key}.{field.key}" in PROFILE_CODED_CHOICE_PATHS | PROFILE_ELSEWHERE_LABELLED_CHOICE_PATHS
+                )
+                continue
+            for token in field.enum_values:
+                label = profile_choice_label(section.key, field.key, token, locale=locale)
+                if (
+                    label == token
+                    or label == profile_choice_label_key(section.key, field.key, token)
+                    or not label.strip()
+                ):
+                    bare.append(f"{section.key}.{field.key}={token}")
+    assert not bare, f"choices without a {locale} label: {bare}"
+    assert {"attribution_entity_socios.subclave"} == PROFILE_CODED_CHOICE_PATHS
+
+
+@pytest.mark.parametrize("locale", ["es", "en", "ca", "hu"])
+def test_estado_civil_follows_the_official_code_order_in_words(locale: str) -> None:
+    """Codes 1-4 are the Modelo 100 design's tipo_EstadoCivil order; 5 is the registered partnership."""
+    labels = [profile_choice_label("renta_taxpayer", "marital_status", token, locale=locale) for token in "12345"]
+    assert len(set(labels)) == 5
+    assert not any(any(character.isdigit() for character in label) for label in labels)
+    if locale == "es":
+        assert labels[:4] == ["Soltero/a", "Casado/a", "Viudo/a", "Separado/a o divorciado/a"]
+
+
+@pytest.mark.parametrize("locale", ["es", "en", "ca", "hu"])
+def test_wizard_coded_choices_carry_words_without_their_code(locale: str) -> None:
+    """The declaration type, sex and marital status the setup flow serves are words only."""
+    keys = [
+        "wizard.setup.profile.taxation-type.choices.individual.label",
+        "wizard.setup.profile.taxation-type.choices.joint.label",
+        "wizard.setup.codes.sex.choices.h.label",
+        "wizard.setup.codes.sex.choices.m.label",
+        *(
+            f"wizard.setup.taxpayer.taxpayer-marital-status.choices.{token}.label"
+            for token in ("soltero", "casado", "viudo", "separado-divorciado", "pareja-hecho")
+        ),
+    ]
+    for key in keys:
+        label = tr(key, locale=locale)
+        assert label != key
+        assert " - " not in label, f"{key} still prefixes its code: {label!r}"
+        assert not label[:1].isdigit()

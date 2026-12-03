@@ -670,7 +670,9 @@ _INVOICE_ROW_SENTENCES: Final = frozenset(
 """The note sentences whose one row is an invoice of the counterparty the note is about."""
 
 
-_PROFILE_FACT_SENTENCES: Final = frozenset({CalculationNoteSentence.PROFILE_FACT_UNRECORDED})
+_PROFILE_FACT_SENTENCES: Final = frozenset(
+    {CalculationNoteSentence.PROFILE_FACT_UNRECORDED, CalculationNoteSentence.PROFILE_FACT_UNRECORDED_FOR_EJERCICIO}
+)
 """The note sentences that name a profile fact the box waits on, so the line leads to the profile."""
 
 

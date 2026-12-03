@@ -4,14 +4,16 @@
 // does not know is shown as itself, never guessed at.
 
 import type {
+  CatalogueInvoiceSnapshot,
   InvoiceKind,
   InvoiceFiguresPreviewRateSlot,
 } from "../../../shell/ledgerInvoiceContract";
+import { facts } from "../../../shell/compose";
 import type { Translate } from "../../../shell/strings";
 import { formatDay } from "../../../shared/dateFormats";
-import { formatDecimal } from "../../../shared/numbers";
+import { formatAmount, formatDecimal } from "../../../shared/numbers";
 import { isPaymentStatus } from "../../../shell/ledgerContract";
-import type { PreviewFinding, Problem } from "./invoiceModel";
+import type { CorrectionDraft, PreviewFinding, Problem } from "./invoiceModel";
 
 const lower = (token: string) => token.toLowerCase();
 
@@ -77,4 +79,30 @@ export function problemText(t: Translate, problem: Problem): string {
   return suggestion === undefined
     ? said
     : `${said} ${t("desktop.ledger.invoices.refusal.meant", { suggestion })}`;
+}
+
+/** The movement chosen as an invoice's payment, in words: its day, concept
+ * and amount, or that the one stored is no longer in the ledger. Empty when
+ * none is chosen. The movement's id is never shown. */
+export function paymentMovementWords(
+  t: Translate,
+  locale: string,
+  invoice: CatalogueInvoiceSnapshot,
+  chosen: Pick<CorrectionDraft, "paymentId" | "paymentMovement">,
+): string {
+  if (chosen.paymentId === "") return "";
+  const movement = chosen.paymentMovement;
+  if (movement)
+    return facts(t, [
+      formatDay(locale, movement.date),
+      movement.description,
+      formatAmount(locale, movement.amount.decimal, {
+        currency: movement.currency,
+      }),
+    ]);
+  const stored = invoice.payment_reference;
+  return stored?.transaction_id === chosen.paymentId &&
+    stored.state === "missing"
+    ? t("desktop.ledger.invoices.payment_reference.missing")
+    : t("desktop.ledger.invoices.payment_reference.unread");
 }

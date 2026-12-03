@@ -8,18 +8,11 @@
 # restates it.
 
 # CREATED FOR THIS EJERCICIO by Orden HFP/528/2023: positions 190-270, the PEPP
-# (producto paneuropeo de pensiones individuales) block. Absent from the
-# ejercicio-2022 record, which ends at 189.
-[[revisions."2023".casillas]]
-id = "datos-adicionales-clave-m"
-continuidad_id = "m345-datos-adicionales-clave-m"
-continuidad_origin = "new_on_form"
-continuidad_evidence = "The 2023 record design prints «DATOS ADICIONALES PARA LA CLAVE M» at registro de tipo 2 positions 190-270 (line 1082 of corpus/aeat_official/disenos_registro/modelo_345/files/02-345-ejercicio-2023-y-siguientes.pdf.extracted.md (sha256 45c8a42a945d)). Predecessor edition 2022 is governed by the ANEXO of Orden HFP/823/2022, whose registro de tipo 2 closes «190‑500 – BLANCOS.» at line 457 of corpus/normatives/html/orden-hfp-823-2022.html.extracted.md (sha256 4e7cc97b7170); that anexo prints no «PEPP», no «60.000», no «EMPLEADOR» and no «DEVOLUCIONES O REINTEGROS» at any position. The campo was CREATED by Orden HFP/528/2023, applicable first to ejercicio 2023, so the box is new on this edition's official form."
-number = "tipo2.190-270"
-section = ["registro_declarado", "datos_adicionales"]
-data_type = "text"
-legal_refs = ["orden-hfp-528-2023:art-unico"]
-
+# (producto paneuropeo de pensiones individuales) block, absent from the ejercicio-2022
+# record, which ends at 189. «190-270 DATOS ADICIONALES PARA LA CLAVE M» is no box of its
+# own: the design says «Este campo se subdivide en tres:» and gives positions only to
+# 190-229, 230-269 and 270 (02-345-ejercicio-2023-y-siguientes.pdf.extracted.md lines
+# 1082-1112), the three casillas below.
 [[revisions."2023".casillas]]
 id = "pepp-denominacion"
 continuidad_id = "m345-pepp-denominacion"
@@ -110,26 +103,10 @@ section = ["registro_declarado", "aportaciones"]
 data_type = "text"
 semantic_role = "m345_devoluciones_excesos"
 legal_refs = ["orden-hfp-528-2023:art-unico"]
-# Modelo 345, ejercicio 2023 -- the official record-design positions that carry
-# no calculation. Transcribed from the bundled Diseño de Registro (source
-# aeat-dr-345-2023, corpus/aeat_official/disenos_registro/modelo_345/files/
-# 02-345-ejercicio-2023-y-siguientes.pdf, sha256
-# 94800d433248ad6bd9baf1213fe2ae512732d21520b923cc0ce2c044edd247de).
 
-# Registro de tipo 2, campo 19. Positions 272-320, «DATOS IDENTIFICATIVOS DEL
-# EMPLEADOR QUE SEA PROMOTOR O TOMADOR DEL SISTEMA DE PREVISIÓN SOCIAL». The
-# design subdivides the slot (272-280 N.I.F., 281-320 APELLIDOS Y NOMBRE O RAZÓN
-# SOCIAL) and declares ONE top-level campo of 49 bytes; this revision carries the
-# two subdivisions separately as `empleador-nif` and `empleador-nombre`, and this
-# casilla is the design's own parent span. Created for this ejercicio by Orden
-# HFP/528/2023; absent from the ejercicio-2022 record.
-[[revisions."2023".casillas]]
-id = "datos-identificativos-empleador"
-continuidad_id = "m345-datos-identificativos-empleador"
-continuidad_origin = "new_on_form"
-continuidad_evidence = "The 2023 record design prints «DATOS IDENTIFICATIVOS DEL EMPLEADOR QUE SEA PROMOTOR O TOMADOR DEL SISTEMA DE PREVISIÓN SOCIAL» at registro de tipo 2 positions 272-320 (line 1152 of corpus/aeat_official/disenos_registro/modelo_345/files/02-345-ejercicio-2023-y-siguientes.pdf.extracted.md (sha256 45c8a42a945d)). Predecessor edition 2022 is governed by the ANEXO of Orden HFP/823/2022, whose registro de tipo 2 closes «190‑500 – BLANCOS.» at line 457 of corpus/normatives/html/orden-hfp-823-2022.html.extracted.md (sha256 4e7cc97b7170); that anexo prints no «PEPP», no «60.000», no «EMPLEADOR» and no «DEVOLUCIONES O REINTEGROS» at any position. The campo was CREATED by Orden HFP/528/2023, applicable first to ejercicio 2023, so the box is new on this edition's official form."
-number = "tipo2.272-320"
-section = ["registro_declarado", "empleador"]
-data_type = "text"
-semantic_role = "m345_datos_identificativos_empleador"
-legal_refs = ["orden-hfp-528-2023:art-unico"]
+# Registro de tipo 2, campo 19, positions 272-320, «DATOS IDENTIFICATIVOS DEL EMPLEADOR
+# QUE SEA PROMOTOR O TOMADOR DEL SISTEMA DE PREVISIÓN SOCIAL», created by Orden
+# HFP/528/2023, is no box of its own: the design says «Este campo se subdivide en dos:»
+# and gives positions only to 272-280 N.I.F. and 281-320 APELLIDOS Y NOMBRE O RAZÓN
+# SOCIAL (02-345-ejercicio-2023-y-siguientes.pdf.extracted.md lines 1152-1188), the
+# casillas `empleador-nif` and `empleador-nombre`.

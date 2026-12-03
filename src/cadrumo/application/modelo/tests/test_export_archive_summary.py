@@ -23,7 +23,10 @@ from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.bindings import CasillaObservation
 from ....domain.calculations.registry.governed_fact_scope import validating_governed_facts
 from ....domain.calculations.registry.schema_references import RegistrySnapshotRef
-from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
+from ....domain.calculations.registry.tests.authored_editions import (
+    filing_year_envelope,
+    supported_authored_exercises,
+)
 from ....domain.calculations.registry.tests.published_authority import published_snapshot
 from ....domain.invoices.enums import PaymentStatus
 from ....domain.invoices.models import Invoice
@@ -369,3 +372,146 @@ def test_a_figure_the_calculation_was_fed_is_not_listed_as_entered_by_hand(
 
     assert "Datos introducidos a mano" not in lines
     assert any(line.startswith("Casilla 28 · ") for line in lines)
+
+
+#: The 390's result box and a box its form prints before it, by the registry's casilla ids.
+_M390_RESULT = validated_casilla_id("iva.anual.resultado-liquidacion", surface="test_export_archive_summary")
+_M390_TOTAL_BASES = validated_casilla_id("iva.anual.total-bases-iva", surface="test_export_archive_summary")
+_M303_RESULT = validated_casilla_id("71", surface="test_export_archive_summary")
+
+
+def _archive_lines(
+    tmp_path: Path,
+    operation: PinnedAuthorityOperation,
+    *,
+    modelo: str,
+    year: int,
+    period_code: str,
+    values: dict[str, Decimal],
+) -> list[str]:
+    """Build an archive of ``modelo`` for one period holding ``values`` and read its summary's lines."""
+    period = Period.from_year_and_code(year, period_code)
+    revision_id = published_snapshot(modelo, filing_year=year, period=period.registry_token).revision.id
+    work_unit = WorkUnit(
+        work_unit_id=derive_work_unit_id(
+            bucket_id=_BUCKET, modelo=modelo, filing_year=year, period=period, revision_id=revision_id
+        ),
+        bucket_id=_BUCKET,
+        modelo=ModeloCode(modelo),
+        filing_year=year,
+        period=period,
+        revision_id=revision_id,
+        name=f"{modelo}-{year}-{period_code}",
+        created_at=_NOW,
+        updated_at=_NOW,
+        state=WorkUnitState.BORRADOR,
+    )
+    casilla_values = {validated_casilla_id(key, surface="test_export_archive_summary"): v for key, v in values.items()}
+    revision = CalculationRevision(
+        calculation_revision_id=derive_calculation_revision_id(
+            work_unit_id=work_unit.work_unit_id,
+            input_values_by_casilla_id={},
+            binding_overrides={},
+            casilla_values=casilla_values,
+            source_transaction_ids=(),
+            filing_instance_evidence=None,
+            source_provenance=(),
+            operator_layer=None,
+        ),
+        work_unit_id=work_unit.work_unit_id,
+        registry_snapshot_ref=RegistrySnapshotRef(
+            modelo=work_unit.modelo, revision_id=revision_id, modelo_year=year, period=period.registry_token
+        ),
+        state=CalculationRevisionState.VERIFICADO_COMPLETO,
+        casilla_values=casilla_values,
+        observations=tuple(
+            CasillaObservation(
+                casilla_id=casilla_id,
+                value=value,
+                legal_refs=("ley-37-1992:art-99",),
+                source_refs=("test-export-archive-summary",),
+            )
+            for casilla_id, value in casilla_values.items()
+        ),
+        ledger_filing_evidence=None,
+        invoice_fingerprint=None,
+        operator_layer=None,
+        created_at=_NOW,
+        updated_at=_NOW,
+        verified_at=_NOW,
+        verified_by="operator",
+        filing_instance_evidence=None,
+        source_provenance=(),
+    )
+    output = tmp_path / f"archive-{modelo}-{year}-{period_code}.zip"
+    build_export_archive(
+        revision=revision,
+        work_unit=work_unit,
+        filing_bytes=_FILING_BYTES,
+        output_path=output,
+        built_by="operator",
+        operation=operation,
+        invoices={},
+        taxpayer=_TAXPAYER,
+        language=OutputLanguage.ES,
+        generated_at=_NOW,
+    )
+    with zipfile.ZipFile(output) as archive:
+        return archive.read(_file_members(archive)[0]).decode("utf-8").splitlines()
+
+
+@pytest.mark.parametrize("year", supported_authored_exercises("390"))
+def test_a_390_states_its_result_when_it_is_zero(
+    tmp_path: Path, authority_operation: PinnedAuthorityOperation, year: int
+) -> None:
+    """A zero result is the outcome the filer reads first, so it stays while the other zeros go."""
+    lines = _archive_lines(
+        tmp_path,
+        authority_operation,
+        modelo="390",
+        year=year,
+        period_code="0A",
+        values={_M390_TOTAL_BASES: Decimal("0.00"), _M390_RESULT: Decimal("0.00")},
+    )
+
+    result = [line for line in lines if line.startswith("Casilla 86 · ")]
+    assert len(result) == 1
+    assert re.search(r": 0,00\s?€$", result[0]) is not None
+    assert not any(line.startswith("Casilla 33 · ") for line in lines)
+    assert "Las demás casillas de la declaración valen cero." in lines
+
+
+@pytest.mark.parametrize("year", supported_authored_exercises("390"))
+def test_a_390_states_a_non_zero_result_once(
+    tmp_path: Path, authority_operation: PinnedAuthorityOperation, year: int
+) -> None:
+    """The hand-checked year's figures: total bases 1.400,00 and a result of 197,50 both read as computed."""
+    lines = _archive_lines(
+        tmp_path,
+        authority_operation,
+        modelo="390",
+        year=year,
+        period_code="0A",
+        values={_M390_TOTAL_BASES: Decimal("1400.00"), _M390_RESULT: Decimal("197.50")},
+    )
+
+    result = [line for line in lines if line.startswith("Casilla 86 · ")]
+    assert len(result) == 1
+    assert re.search(r": 197,50\s?€$", result[0]) is not None
+    assert any(re.search(r"^Casilla 33 · .*: 1\.400,00\s?€$", line) for line in lines)
+    assert "Las demás casillas de la declaración valen cero." not in lines
+
+
+def test_a_303_states_its_zero_result_box(tmp_path: Path, authority_operation: PinnedAuthorityOperation) -> None:
+    """The 303's result is box 71 by its declared "tipo de declaración" rule; a zero there is stated too."""
+    lines = _archive_lines(
+        tmp_path,
+        authority_operation,
+        modelo="303",
+        year=_YEAR,
+        period_code="1T",
+        values={_BASE_CASILLA: Decimal("0.00"), _M303_RESULT: Decimal("0.00")},
+    )
+
+    assert sum(1 for line in lines if line.startswith("Casilla 71 · ")) == 1
+    assert not any(line.startswith("Casilla 28 · ") for line in lines)

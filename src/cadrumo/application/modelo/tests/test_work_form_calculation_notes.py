@@ -511,8 +511,12 @@ def test_a_note_no_area_owns_stays_with_the_declaration(operation: PinnedAuthori
     assert line.where == tr("workspace.modelo.issues.where.declaration", locale=OutputLanguage.EN.value)
 
 
+@pytest.mark.parametrize(
+    "sentence",
+    [CalculationNoteSentence.PROFILE_FACT_UNRECORDED, CalculationNoteSentence.PROFILE_FACT_UNRECORDED_FOR_EJERCICIO],
+)
 def test_a_box_waiting_on_a_profile_detail_opens_the_profile_at_that_detail(
-    operation: PinnedAuthorityOperation,
+    operation: PinnedAuthorityOperation, sentence: CalculationNoteSentence
 ) -> None:
     """A box that waits on the imputation criterion leads to that profile field, not to the box's own source.
 
@@ -521,11 +525,7 @@ def test_a_box_waiting_on_a_profile_detail_opens_the_profile_at_that_detail(
     """
     criterion = "irpf.activity_income_imputation_criterion"
     waiting = _unresolved(_PRINTED).model_copy(
-        update={
-            "fact": CalculationNoteFact.of(
-                CalculationNoteSentence.PROFILE_FACT_UNRECORDED, field=criterion, box=_PRINTED
-            )
-        }
+        update={"fact": CalculationNoteFact.of(sentence, field=criterion, box=_PRINTED, ejercicio=_YEAR)}
     )
     (line,) = form_issue_lines(_form(operation, diagnostics=(waiting,)), OutputLanguage.ES)
 

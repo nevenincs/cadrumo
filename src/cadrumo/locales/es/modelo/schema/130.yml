@@ -107,11 +107,11 @@ modelo:
             '13':
               help: Minoración aplicable cuando los rendimientos netos se sitúan dentro
                 del umbral regulador del modelo 130.
-              label: Minoracion por rendimientos netos
+              label: Minoración por rendimientos netos
             '14':
               help: Importe restante después de aplicar la reducción por rendimientos
                 netos.
-              label: Neto tras minoracion
+              label: Neto tras minoración
             '15':
               help: Deducción por resultados negativos de trimestres anteriores del
                 mismo ejercicio.
@@ -146,7 +146,7 @@ modelo:
               label: Provisiones deducibles y gastos de difícil justificación
             rendimiento-neto-reducible-art-32-1:
               help: Parte del rendimiento neto acumulado generada en más de dos años
-                o notoriamente irregular, imputada en un único periodo. No la indiques
+                o notoriamente irregular, imputada en un único período. No la indiques
                 si tu actividad obtiene este tipo de rendimientos de forma habitual.
                 La casilla 03 se calcula tras reducirla un 30 %, sobre un máximo de
                 300.000 euros al año.
@@ -155,6 +155,6 @@ modelo:
               help: Resultados negativos de esta autoliquidación y de las anteriores
                 del ejercicio que quedan por deducir en la casilla 15 de un trimestre
                 posterior.
-              label: Saldo negativo trasladable a periodos posteriores
+              label: Saldo negativo trasladable a períodos posteriores
           field:
             label: Orden HAP/258/2015, ejercicios 2019 y siguientes

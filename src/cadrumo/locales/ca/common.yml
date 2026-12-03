@@ -3982,6 +3982,7 @@ desktop:
       action:
         add: Afegeix una factura
       add: Afegeix la factura
+      add_anyway: Afegeix igualment
       added: Factura {number} afegida
       added_no_rate: Factura {number} afegida · encara sense tipus de canvi a EUR
       any_class: Qualsevol classe
@@ -4060,7 +4061,7 @@ desktop:
         notes: Notes
         operation_date: Data d'operació
         operation_type: Clau del model 349
-        payment_id: Referència del pagament
+        payment_id: Moviment del pagament
         payment_status: Pagament
         printed_total: Total imprès
         recargo: Recàrrec d'equivalència
@@ -4086,8 +4087,9 @@ desktop:
       grid: Factures
       hint:
         operation_date: Si és diferent de la d'emissió
-        payment_id: Identificador del moviment que va pagar la factura. El desat no
-          es mostra aquí; si n'escrius un, substitueix el desat quan desis els canvis.
+        payment_id: El moviment amb què es va pagar o cobrar la factura. Tria'l entre
+          els vinculats o cerca'l entre els moviments de l'any de la factura i del
+          següent.
         printed_total: Opcional. Comprova que les línies quadren.
         tax_id_optional: Opcional en una simplificada emesa
       identity_fixed: El tipus, el número, la data d'emissió, el NIF, la moneda, els
@@ -4163,7 +4165,18 @@ desktop:
       not_saved: No s'ha desat. Els teus canvis es conserven.
       not_stated: Sense indicar
       open_duplicate: Obre-la
-      operation_key: Clau {key}
+      operation_word:
+        A: Adquisicions intracomunitàries subjectes
+        C: Substitucions del destinatari en vendes en consigna
+        D: Devolucions de béns en vendes en consigna
+        E: Lliuraments intracomunitaris exempts
+        H: Lliuraments intracomunitaris posteriors a una importació exempta, pel representant
+          fiscal
+        I: Adquisicions intracomunitàries de serveis
+        M: Lliuraments intracomunitaris posteriors a una importació exempta
+        R: Transferències de béns en vendes en consigna
+        S: Prestacions intracomunitàries de serveis realitzades
+        T: Lliuraments subsegüents en operacions triangulars
       outside_period: La factura {number} és de {period}, que no és el període que
         veus.
       outside_period_go: Ves a {period}
@@ -4175,7 +4188,24 @@ desktop:
         partially_paid: Pagada en part
         pending: Pendent
       payment_filter: Pagament
+      payment_reference:
+        clear: Treu el moviment
+        cut: Només es mostren els {count} més recents de cada any; escriu per cercar-hi.
+        linked: Vinculats a aquesta factura
+        missing: Un moviment que ja no és al llibre
+        missing_note: El moviment desat com a pagament ja no és al llibre. Tria'n
+          un altre o treu-lo.
+        none: Cap
+        other: Altres moviments
+        unread: Un moviment desat que encara no s'ha llegit
       payment_section: Pagament
+      presented:
+        checking: Comprovant si la data cau en una declaració presentada…
+        item: 'La data cau en el {period} del model {modelo}, registrada com a presentada:
+          aquesta declaració necessitarà una correcció.'
+        retry: Torna a comprovar
+        title: La data cau en una declaració presentada
+        unchecked: No s'ha pogut comprovar si la data cau en una declaració presentada.
       problem:
         choose_kind: Indica si l'has emesa o rebuda.
         choose_rate: Tria un tipus.
@@ -4228,7 +4258,12 @@ desktop:
       retention_implied: El tipus dona {amount}.
       review: Revisa
       review_changes: Revisa els canvis ({count})
+      review_held:
+        marked: Per revisar-la, corregeix els camps marcats.
+        missing: 'Per revisar-la falta: {missing}.'
+        unanswered: 'Per revisar-la, el llibre ha de respondre: torna-ho a provar.'
       save: Desa
+      save_anyway: Desa igualment
       saved: Factura {number} desada
       search: Cerca factures
       search_placeholder: Cerca
@@ -7804,6 +7839,10 @@ operation:
         match:
           description: Suggereix quines factures corresponen a quins moviments.
           name: Suggerir vincles de factures
+        presented-declarations:
+          description: Indica les declaracions ja presentades el període de les quals
+            inclou les dates d'una factura.
+          name: Cercar declaracions presentades d'una factura
         preview:
           description: Mostra les xifres d'una factura en esborrany abans de desar-la.
           name: Previsualitzar una factura
@@ -13248,6 +13287,13 @@ workspace:
         your_entries: Teu, substitueix el que vas escriure
       this_declaration: D'aquesta declaració
     outcome:
+      choice_not_made: 'No s''ha fet res: has tancat el diàleg sense triar cap fitxer.'
+      choice_overtaken: 'No s''ha fet res: la declaració ha canviat mentre triaves
+        el fitxer. Torna-ho a provar.'
+      choice_refused: 'No s''ha fet res: no s''ha pogut fer servir el fitxer triat.
+        Tria un altre lloc o nom i torna-ho a provar.'
+      choice_wrong_kind: 'No s''ha fet res: el fitxer triat no és del tipus que demana
+        aquest pas. Tria''n un del tipus que mostra el diàleg.'
       failed: No s'ha pogut fer. Torna-ho a provar.
       not_done: No s'ha fet; no ha canviat res.
       refused: No s'ha fet. No ha canviat res.

@@ -81,7 +81,7 @@ from .m349_ledger_guard import (
 )
 from .operator_override_advisory import collect_operator_override_divergence_diagnostics
 from .preconditions import build_modelo_calculate_refusal_failure
-from .printed_boxes import snapshot_printed_boxes
+from .printed_boxes import PrintedBoxes, snapshot_printed_boxes
 from .profile_export_binding import profile_text_casilla_gap_diagnostics, profile_text_fact_index
 from .projection_unresolved import (
     ModeloProjectionUnresolvedBinding,
@@ -110,6 +110,7 @@ if TYPE_CHECKING:
 from ...core.time.clock import now
 from .bucket_unrouted_source_issues import unrouted_source_issues
 from .calculation_actions import (
+    TrustedMeshCalculation,
     TrustedMeshEvaluation,
     calculate_modelo_revision_with_trusted_mesh_sources,
     evaluate_modelo_revision_with_trusted_mesh_sources,
@@ -123,6 +124,7 @@ from .calculation_source_guards import (
     assert_no_novel_source_kinds,
     m210_gross_source_mode,
     reject_caller_overrides_of_source_bindings,
+    stated_records_none_binding_ids,
 )
 from .calculation_source_mesh_actions import resolve_bucket_source_mesh
 
@@ -169,6 +171,9 @@ class BucketAggregationPreparation:
     source_binding_values: Mapping[BindingId, Decimal] | None
     relation_values: Mapping[RelationId, Decimal]
     source_relation_values: Mapping[RelationId, Decimal] | None
+    #: The bindings the filer stated their records hold nothing for, admitted over a records source
+    #: only while that source supplies no figure (see :func:`stated_records_none_binding_ids`).
+    stated_records_none: frozenset[BindingId] = frozenset()
 
 
 @dataclass(frozen=True, slots=True)
@@ -473,6 +478,7 @@ def _prepare_bucket_aggregation_calculation(
     text_casilla_inputs: Mapping[CasillaId, str] | None,
     detail_rows: tuple[ModeloDetailRow, ...],
     profile: ModeloWorkProfile | None,
+    attested_binding_ids: tuple[BindingId, ...] = (),
 ) -> BucketAggregationPreparation:
     """Load, validate, and protect caller channels before source resolution."""
     work_unit, snapshot, checked_profile = load_bucket_aggregation_context(
@@ -492,10 +498,13 @@ def _prepare_bucket_aggregation_calculation(
         detail_rows=detail_rows,
     )
     caller_binding_values = binding_values or {}
+    stated_records_none = stated_records_none_binding_ids(
+        snapshot.revision, attested_binding_ids=attested_binding_ids, binding_values=caller_binding_values
+    )
     reject_caller_overrides_of_source_bindings(
         revision=snapshot.revision,
         owned_sources=BUCKET_AGGREGATION_LOCK_SOURCES,
-        caller_binding_values=caller_binding_values,
+        caller_binding_values=_without_bindings(caller_binding_values, stated_records_none),
         caller_casilla_inputs=validated_casilla_inputs,
         subject_leaf_key="modelo.work.calculate",
     )
@@ -510,7 +519,13 @@ def _prepare_bucket_aggregation_calculation(
         source_binding_values=binding_values,
         relation_values=relation_values or {},
         source_relation_values=relation_values,
+        stated_records_none=stated_records_none,
     )
+
+
+def _without_bindings(values: Mapping[BindingId, Decimal], excluded: frozenset[BindingId]) -> dict[BindingId, Decimal]:
+    """The caller's binding values less ``excluded``, the statements the source-ownership guard admits."""
+    return {binding_id: value for binding_id, value in values.items() if binding_id not in excluded}
 
 
 def _validated_bucket_casilla_inputs(
@@ -567,10 +582,15 @@ def resolve_bucket_aggregation_source_resolution(
         income_family_entry_digests=income_family_entry_digests,
         row_attestations=row_attestations,
     )
+    # A statement that the records hold nothing stands only while the records supply no figure;
+    # once they do, it collides with them like any other value over a source, and is refused.
     reject_caller_overrides_of_source_bindings(
         revision=preparation.snapshot.revision,
         owned_sources=frozenset(source_resolution.owned_sources) - CALLER_OVERRIDABLE_CARRY_SOURCES,
-        caller_binding_values=preparation.binding_values,
+        caller_binding_values=_without_bindings(
+            preparation.binding_values,
+            preparation.stated_records_none - frozenset(source_resolution.binding_values),
+        ),
         caller_casilla_inputs=preparation.casilla_inputs,
         caller_enum_binding_values=enum_binding_values,
         closed_record_row_sets=source_resolution.closed_record_row_sets,
@@ -817,11 +837,15 @@ def calculate_modelo_revision_from_bucket_aggregation_with_diagnostics(
         Callable[[str, str | None], tuple[SecureObjectWrite, ...]] | None
     ) = None,
     profile: ModeloWorkProfile | None = None,
+    before_commit: Callable[[BucketAggregationCalculationResult], None] | None = None,
 ) -> BucketAggregationCalculationResult:
     """Calculate from bucket sources and return the revision with diagnostics.
 
     Every profile fact the run reads, from the source mesh through the engine,
-    is recorded and kept on the revision, so a later edit to one is seen.
+    is recorded and kept on the revision, so a later edit to one is seen. The
+    result is built before the revision is written and ``before_commit``
+    receives it there, so a result that cannot be built, or that the caller
+    refuses, leaves the revision unwritten.
     """
     ports.relation_override_migration.migrate(ports.calculation_repository, operation=ports.operation)
     with recording_profile_reads():
@@ -852,6 +876,7 @@ def calculate_modelo_revision_from_bucket_aggregation_with_diagnostics(
             clock=clock,
             additional_secure_object_writes_for_revision=additional_secure_object_writes_for_revision,
             profile=profile,
+            before_commit=before_commit,
         )
 
 
@@ -918,6 +943,7 @@ def _calculate_recorded_bucket_aggregation(
     clock: datetime | None,
     additional_secure_object_writes_for_revision: Callable[[str, str | None], tuple[SecureObjectWrite, ...]] | None,
     profile: ModeloWorkProfile | None,
+    before_commit: Callable[[BucketAggregationCalculationResult], None] | None,
 ) -> BucketAggregationCalculationResult:
     run = _resolve_bucket_aggregation_run(
         work_unit_id,
@@ -936,6 +962,7 @@ def _calculate_recorded_bucket_aggregation(
         profile=profile,
         income_family_entry_digests=income_family_entry_digests or {},
         row_attestations=row_attestations,
+        attested_binding_ids=attested_binding_ids,
     )
     preparation = run.preparation
     if iva_compensation_decision is None:
@@ -945,7 +972,23 @@ def _calculate_recorded_bucket_aggregation(
     printed = snapshot_printed_boxes(ports.operation, preparation.snapshot)
     memoized_transaction_repository = run.transaction_repository
     channels = run.channels
-    calculation = calculate_modelo_revision_with_trusted_mesh_sources(
+    built: list[BucketAggregationCalculationResult] = []
+
+    def check_before_commit(calculation: TrustedMeshCalculation) -> None:
+        # Built here, while nothing of the revision is written, and returned once it is.
+        result = _bucket_aggregation_result(
+            calculation,
+            preparation=preparation,
+            channels=channels,
+            printed=printed,
+            ports=ports,
+            transaction_repository=memoized_transaction_repository,
+        )
+        if before_commit is not None:
+            before_commit(result)
+        built.append(result)
+
+    calculate_modelo_revision_with_trusted_mesh_sources(
         work_unit_id,
         ports=ports,
         actor=actor,
@@ -1000,7 +1043,27 @@ def _calculate_recorded_bucket_aggregation(
         additional_secure_object_writes_for_revision=additional_secure_object_writes_for_revision,
         profile=preparation.profile,
         transaction_repository=memoized_transaction_repository,
+        before_commit=check_before_commit,
     )
+    # Persistence shows every path's publication to its check exactly once, the one it returns.
+    (result,) = built
+    revision = result.revision
+    # Held for the editor form until the next calculation of this declaration; those that withhold filing and
+    # the activity-asset notes also persist on the revision, so a reopened declaration still shows them.
+    CALCULATION_NOTES.record(revision.work_unit_id, revision.calculation_revision_id, result.source_diagnostics)
+    return result
+
+
+def _bucket_aggregation_result(
+    calculation: TrustedMeshCalculation,
+    *,
+    preparation: BucketAggregationPreparation,
+    channels: _BucketAggregationChannels,
+    printed: PrintedBoxes,
+    ports: CalculationActionPorts,
+    transaction_repository: TransactionCatalogueRepositoryProtocol,
+) -> BucketAggregationCalculationResult:
+    """Build what a calculation returns from the publication it is about to commit."""
     publication = calculation.publication
     revision = publication.revision
     source_diagnostics = _bucket_aggregation_source_diagnostics(
@@ -1010,11 +1073,8 @@ def _calculate_recorded_bucket_aggregation(
         profile_diagnostics=calculation.profile_diagnostics,
         revision=revision,
         ports=ports,
-        transaction_repository=memoized_transaction_repository,
+        transaction_repository=transaction_repository,
     )
-    # Held for the editor form until the next calculation of this declaration; those that withhold filing and
-    # the activity-asset notes also persist on the revision, so a reopened declaration still shows them.
-    CALCULATION_NOTES.record(revision.work_unit_id, revision.calculation_revision_id, source_diagnostics)
     return BucketAggregationCalculationResult(
         revision=revision,
         profile=preparation.profile,
@@ -1055,6 +1115,7 @@ def evaluate_modelo_revision_from_bucket_aggregation(
     filing_instance_evidence: FilingInstanceEvidence | None = None,
     clock: datetime | None = None,
     profile: ModeloWorkProfile | None = None,
+    attested_binding_ids: tuple[BindingId, ...] = (),
 ) -> TrustedMeshEvaluation:
     """Evaluate a declaration from its bucket sources exactly as a calculation would, publishing nothing.
 
@@ -1080,6 +1141,7 @@ def evaluate_modelo_revision_from_bucket_aggregation(
         foreign_asset_row_observations=(),
         detail_rows=detail_rows,
         profile=profile,
+        attested_binding_ids=attested_binding_ids,
     )
     channels = run.channels
     return evaluate_modelo_revision_with_trusted_mesh_sources(
@@ -1146,6 +1208,7 @@ def _resolve_bucket_aggregation_run(
     profile: ModeloWorkProfile | None,
     income_family_entry_digests: Mapping[str, str] | None = None,
     row_attestations: tuple[RowCarryAttestation, ...] = (),
+    attested_binding_ids: tuple[BindingId, ...] = (),
 ) -> _BucketAggregationRun:
     """Validate the caller channels, resolve the source mesh and reconcile the two."""
     preparation = _prepare_bucket_aggregation_calculation(
@@ -1160,6 +1223,7 @@ def _resolve_bucket_aggregation_run(
         text_casilla_inputs=text_casilla_inputs,
         detail_rows=detail_rows,
         profile=profile,
+        attested_binding_ids=attested_binding_ids,
     )
     # Share contributor reads between the source mesh and the ledger snapshot anchor.
     memoized_transaction_repository = MemoizedTransactionCatalogueRepository(ports.transaction_repository)

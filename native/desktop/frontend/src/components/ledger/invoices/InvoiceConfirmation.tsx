@@ -15,7 +15,12 @@ import {
   retentionRate,
   type CorrectionDraft,
 } from "./invoiceModel";
-import { classLabel, kindLabel, paymentLabel } from "./invoiceWords";
+import {
+  classLabel,
+  kindLabel,
+  paymentLabel,
+  paymentMovementWords,
+} from "./invoiceWords";
 
 // ---- Confirmations ----------------------------------------------------------------
 
@@ -122,7 +127,7 @@ export function Confirmation({
           ? draft.rectifies
           : "";
       case "payment_id":
-        return draft.paymentId;
+        return paymentMovementWords(t, locale, stored, draft);
       case "declared_fx_rate":
       case "rectification_method":
       case "rectification_cause":
@@ -154,14 +159,10 @@ export function Confirmation({
               {t(`desktop.ledger.invoices.field.${FIELD_LABELS[field]}`)}
             </span>
             {labelGap(t)}
-            {field === "payment_id" ? null : (
-              <>
-                <span className="text-muted-foreground">
-                  {value(before, field) || blank}
-                </span>
-                {" → "}
-              </>
-            )}
+            <span className="text-muted-foreground">
+              {value(before, field) || blank}
+            </span>
+            {" → "}
             <span>{value(correction, field) || blank}</span>
           </li>
         ))}

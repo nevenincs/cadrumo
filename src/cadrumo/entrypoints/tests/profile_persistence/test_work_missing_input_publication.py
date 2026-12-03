@@ -159,7 +159,7 @@ def test_real_missing_required_binding_stops_before_revision_publication(
         assert stored_unit.current_calculation_revision_id is None
 
 
-def test_same_tag_after_publication_remains_generic_and_published(
+def test_a_same_tag_failure_building_the_result_remains_generic_and_writes_no_revision(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, operation: PinnedAuthorityOperation
 ) -> None:
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=PROFILE_ID):
@@ -180,7 +180,7 @@ def test_same_tag_after_publication_remains_generic_and_published(
 
         def fail_modality(*_args: object, **_kwargs: object) -> None:
             raise RegistryValidationError(
-                "injected post-publication diagnostic failure",
+                "injected result-building diagnostic failure",
                 translated_message="errors.calc.binding_value_missing",
                 context={"binding_id": REQUIRED_BINDING},
             )
@@ -203,9 +203,8 @@ def test_same_tag_after_publication_remains_generic_and_published(
             )
         assert type(refused.value) is RegistryValidationError
         assert refused.value.translated_message == "errors.calc.binding_value_missing"
-        revisions = revision_repo.load().revisions
-        assert len(revisions) == 1
-        published = next(iter(revisions.values()))
+        # The result is built before the revision is written, so its failure leaves none.
+        assert revision_repo.load().revisions == {}
         stored_unit = work_repo.load().get(unit.work_unit_id)
         assert stored_unit is not None
-        assert stored_unit.current_calculation_revision_id == published.calculation_revision_id
+        assert stored_unit.current_calculation_revision_id is None

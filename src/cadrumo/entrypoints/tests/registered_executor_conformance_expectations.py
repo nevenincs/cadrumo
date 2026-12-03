@@ -821,6 +821,12 @@ EXPECTATIONS: Mapping[str, RegisteredExecutorConformanceCase] = expectations_own
             ("ledger.invoice.preview",),
         ),
         RegisteredExecutorConformanceCase(
+            "ledger.invoice.presented-declarations",
+            OperationTerminalCondition.SUCCEEDED,
+            OperationEffect.NONE,
+            ("ledger.invoice.presented-declarations",),
+        ),
+        RegisteredExecutorConformanceCase(
             MODELO_INVOICE_WITHHOLDING_CAPTURE_OPERATION_DEFINITION_ID,
             OperationTerminalCondition.SUCCEEDED,
             OperationEffect.UPDATED,

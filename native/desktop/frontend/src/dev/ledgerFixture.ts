@@ -97,7 +97,7 @@ import { entryOperations } from "./ledgerEntryFixture";
 import { batchOperations } from "./ledgerBatchFixture";
 import { importOperations } from "./ledgerImportFixture";
 import { fixtureInstant } from "@/dev/fixtureDates";
-import { linkedPaymentOf } from "./ledgerLinkedPayment";
+import { linkedPaymentOf, paymentReferenceOf } from "./ledgerLinkedPayment";
 
 /** The longest reply, in bytes of compact JSON, the host takes from the
  * relay; one longer is lost. */
@@ -211,6 +211,9 @@ declare global {
       /** Seals a stored movement, as a declaration filed from another
        * window that cites it would. */
       sealElsewhere(id: string): void;
+      /** Registers a quarter's declaration as presented, as one filed from
+       * another window would. */
+      fileElsewhere(modelo: string, year: number, period: string): void;
       /** Holds every batch edit preview until released, so another window
        * can change the ledger while the page waits for its answer. */
       holdPreviews(): void;
@@ -426,6 +429,8 @@ export function ledgerFixture(options: Options): LedgerPort {
       const movement = transactionOf(id);
       if (movement) movement.sealed = true;
     },
+    fileElsewhere: (modelo, year, period) =>
+      invoiceWork.fileElsewhere(modelo, year, period),
     holdPreviews() {
       previewsHeld ??= new Promise<void>((resolve) => {
         releasePreviews = () => {
@@ -475,6 +480,8 @@ export function ledgerFixture(options: Options): LedgerPort {
     editElsewhere: (id, field, value) =>
       ledgers.forEach((made) => made.editElsewhere(id, field, value)),
     sealElsewhere: (id) => ledgers.forEach((made) => made.sealElsewhere(id)),
+    fileElsewhere: (modelo, year, period) =>
+      ledgers.forEach((made) => made.fileElsewhere(modelo, year, period)),
     holdPreviews: () => ledgers.forEach((made) => made.holdPreviews()),
     releasePreviews: () => ledgers.forEach((made) => made.releasePreviews()),
     waitingReviews: () => [...ledgers].flatMap((made) => made.waitingReviews()),
@@ -770,6 +777,10 @@ export function ledgerFixture(options: Options): LedgerPort {
           ...invoice,
           linked_payment: linkedPaymentOf(
             invoice,
+            ledger.movements.map((movement) => movement.transaction),
+          ),
+          payment_reference: paymentReferenceOf(
+            invoice.payment_reference?.transaction_id ?? null,
             ledger.movements.map((movement) => movement.transaction),
           ),
         })) as unknown as JsonValue,

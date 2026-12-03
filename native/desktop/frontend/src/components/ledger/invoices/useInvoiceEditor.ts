@@ -1,5 +1,8 @@
-import { useMemo, useState } from "react";
-import type { CatalogueInvoiceSnapshot } from "../../../shell/ledgerInvoiceContract";
+import { useEffect, useMemo, useState } from "react";
+import type {
+  CatalogueInvoiceSnapshot,
+  OutputLanguage,
+} from "../../../shell/ledgerInvoiceContract";
 import { useNavigationGuard } from "../../../shell/navigation/hooks";
 import { useStrings } from "../../../shell/strings";
 import { useVocabulary } from "../suggestions/SuggestionsProvider";
@@ -18,10 +21,16 @@ import {
 import { useInvoicePreview } from "./invoicePreview";
 import { problemText } from "./invoiceWords";
 import { useInvoiceEditorWrites } from "./useInvoiceEditorWrites";
+import {
+  addedDates,
+  correctedDates,
+  usePresentedDeclarations,
+} from "./usePresentedDeclarations";
 
 /** Draft validation, preview correlation and review-stage state for the invoice sheet. */
 export function useInvoiceEditor({
   port,
+  locale,
   invoices,
   target,
   onClose,
@@ -29,7 +38,7 @@ export function useInvoiceEditor({
   say,
 }: Pick<
   InvoiceEditorProps,
-  "port" | "invoices" | "target" | "onClose" | "onWritten" | "say"
+  "port" | "locale" | "invoices" | "target" | "onClose" | "onWritten" | "say"
 >) {
   const t = useStrings();
   const vocabulary = useVocabulary();
@@ -52,9 +61,13 @@ export function useInvoiceEditor({
   // Review waits for the ledger's answer to the draft as it stands: asked
   // for here, it opens once that answer would accept.
   const [wantsReview, setWantsReview] = useState(false);
+  // A review the ledger's answer did not let open: counted, so each refusal
+  // is said and focused again, until the person changes the draft.
+  const [held, setHeld] = useState(0);
   const backToEdit = () => {
     setStage("edit");
     setWantsReview(false);
+    setHeld(0);
   };
   const [asking, setAsking] = useState(false);
   const [tried, setTried] = useState(false);
@@ -107,6 +120,31 @@ export function useInvoiceEditor({
     chosen === "edit" && wantsReview && ready && duplicate === null
       ? "confirm"
       : chosen;
+  // Up for review, the write is weighed against the declarations registered
+  // as presented: the ledger names any whose period its dates fall in.
+  const presented = usePresentedDeclarations(
+    port,
+    locale as OutputLanguage,
+    stage !== "confirm"
+      ? null
+      : isNew
+        ? check.request
+          ? addedDates(check.request)
+          : null
+        : stored && corrected?.request
+          ? correctedDates(stored, corrected.request)
+          : null,
+  );
+  // Once the answer to the draft as it stands is in, or its read failed, a
+  // review it does not let open is held, never left silent.
+  const settled =
+    !preview.updating && (preview.current !== null || preview.failed);
+  useEffect(() => {
+    if (!wantsReview || chosen !== "edit" || !settled) return;
+    if (ready && duplicate === null) return;
+    setWantsReview(false);
+    setHeld((count) => count + 1);
+  }, [wantsReview, chosen, settled, ready, duplicate]);
   const problems: Record<string, Problem> = isNew
     ? check.problems
     : (corrected?.problems ?? {});
@@ -187,6 +225,8 @@ export function useInvoiceEditor({
     dirty,
     setTried,
     setWantsReview,
+    held,
+    presented,
   };
 }
 

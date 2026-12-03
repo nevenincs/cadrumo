@@ -138,8 +138,81 @@ def evaluate_with_context(expression: FormulaExpression, ctx: EvalContext) -> De
     evaluator = SPECIALIZED_EXPRESSION_EVALUATORS.get(op)
     if evaluator is not None:
         return evaluator(expression, ctx)
+    if op in _EXTREME_OPS:
+        return _evaluate_extreme(op, expression.args, ctx)
     args = [evaluate_with_context(arg, ctx) for arg in expression.args]
     return evaluate_args_op(op, args)
+
+
+_EXTREME_OPS: frozenset[str] = frozenset({"min", "max"})
+
+
+def _evaluate_extreme(op: str, args: tuple[FormulaExpression, ...], ctx: EvalContext) -> Decimal:
+    """Evaluate ``min`` or ``max``, settling it when its unresolved operands cannot change the result.
+
+    Every operand is read in order, as the generic fold reads them. An operand
+    left unresolved by a source gap leaves the result unresolved, unless the
+    expression bounds that operand on the side that cannot win: a ``min`` whose
+    resolved operands are at most an unresolved operand's least possible value
+    is that minimum whatever the operand holds, and likewise a ``max`` above an
+    unresolved operand's greatest possible value. The result is then proven, never
+    a missing figure read as zero.
+    """
+    resolved: list[Decimal] = []
+    unresolved: list[tuple[FormulaExpression, UnresolvedFormulaDependencyError]] = []
+    for arg in args:
+        try:
+            resolved.append(evaluate_with_context(arg, ctx))
+        except UnresolvedFormulaDependencyError as exc:
+            unresolved.append((arg, exc))
+    if not unresolved:
+        return evaluate_args_op(op, resolved)
+    if resolved:
+        settled = evaluate_args_op(op, resolved)
+        if all(_cannot_win(op, arg, settled) for arg, _ in unresolved):
+            return settled
+    raise UnresolvedFormulaDependencyError(
+        tuple(dependency for _, exc in unresolved for dependency in exc.dependency_ids)
+    )
+
+
+def _cannot_win(op: str, expression: FormulaExpression, settled: Decimal) -> bool:
+    """Whether ``expression`` is provably no better than ``settled`` for ``op``, whatever its unresolved leaves hold."""
+    if op == "min":
+        floor = _least_possible(expression)
+        return floor is not None and floor >= settled
+    ceiling = _greatest_possible(expression)
+    return ceiling is not None and ceiling <= settled
+
+
+def _least_possible(expression: FormulaExpression) -> Decimal | None:
+    """The least value ``expression`` can take from its literals alone, or ``None`` when it is not bounded below."""
+    if expression.op is None:
+        return expression.literal
+    if expression.op == "max":
+        floors = [floor for arg in expression.args if (floor := _least_possible(arg)) is not None]
+        return max(floors) if floors else None
+    if expression.op == "min":
+        floors = [_least_possible(arg) for arg in expression.args]
+        return None if any(floor is None for floor in floors) else min(floor for floor in floors if floor is not None)
+    return None
+
+
+def _greatest_possible(expression: FormulaExpression) -> Decimal | None:
+    """The greatest value ``expression`` can take from its literals alone, or ``None`` when it is not bounded above."""
+    if expression.op is None:
+        return expression.literal
+    if expression.op == "min":
+        ceilings = [ceiling for arg in expression.args if (ceiling := _greatest_possible(arg)) is not None]
+        return min(ceilings) if ceilings else None
+    if expression.op == "max":
+        ceilings = [_greatest_possible(arg) for arg in expression.args]
+        return (
+            None
+            if any(ceiling is None for ceiling in ceilings)
+            else max(ceiling for ceiling in ceilings if ceiling is not None)
+        )
+    return None
 
 
 def _evaluate_lookup_bracket(expression: FormulaExpression, ctx: EvalContext) -> Decimal:

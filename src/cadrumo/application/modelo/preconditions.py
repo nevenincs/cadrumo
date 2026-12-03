@@ -133,6 +133,9 @@ def _cross_period_door_profiles(subject_leaf_key: str) -> tuple[ManifestActionPr
             for scenario, action_id in (
                 *_SOURCE_STANDING_DOORS,
                 ("filed_evidence_missing", "operator.live.filed.pull"),
+                # A figure taken from another declaration of the ejercicio that it now states
+                # differently: calculating this declaration again takes the current figure.
+                ("stated_figure_stale", "operator.modelo.work.calculate"),
             )
         ),
         *(

@@ -3989,6 +3989,7 @@ desktop:
       action:
         add: Añadir factura
       add: Añadir factura
+      add_anyway: Añadir igualmente
       added: Factura {number} añadida
       added_no_rate: Factura {number} añadida · aún sin tipo de cambio a EUR
       any_class: Cualquier clase
@@ -4067,7 +4068,7 @@ desktop:
         notes: Notas
         operation_date: Fecha de operación
         operation_type: Clave del modelo 349
-        payment_id: Referencia del pago
+        payment_id: Movimiento del pago
         payment_status: Pago
         printed_total: Total impreso
         recargo: Recargo de equivalencia
@@ -4093,9 +4094,9 @@ desktop:
       grid: Facturas
       hint:
         operation_date: Si es distinta de la de emisión
-        payment_id: Identificador del movimiento que pagó la factura. El guardado
-          no se muestra aquí; si escribes uno, sustituye al guardado cuando guardes
-          los cambios.
+        payment_id: El movimiento con el que se pagó o cobró la factura. Elígelo entre
+          los vinculados o búscalo entre los movimientos del año de la factura y del
+          siguiente.
         printed_total: Opcional. Comprueba que las líneas cuadran.
         tax_id_optional: Opcional en una simplificada emitida
       identity_fixed: El tipo, el número, la fecha de emisión, el NIF, la moneda,
@@ -4170,7 +4171,18 @@ desktop:
       not_saved: No se ha guardado. Tus cambios se conservan.
       not_stated: Sin indicar
       open_duplicate: Abrirla
-      operation_key: Clave {key}
+      operation_word:
+        A: Adquisiciones intracomunitarias sujetas
+        C: Sustituciones del destinatario en ventas en consigna
+        D: Devoluciones de bienes en ventas en consigna
+        E: Entregas intracomunitarias exentas
+        H: Entregas intracomunitarias posteriores a una importación exenta, por representante
+          fiscal
+        I: Adquisiciones intracomunitarias de servicios
+        M: Entregas intracomunitarias posteriores a una importación exenta
+        R: Transferencias de bienes en ventas en consigna
+        S: Prestaciones intracomunitarias de servicios realizadas
+        T: Entregas subsiguientes en operaciones triangulares
       outside_period: La factura {number} es de {period}, que no es el periodo que
         ves.
       outside_period_go: Ir a {period}
@@ -4182,7 +4194,25 @@ desktop:
         partially_paid: Pagada en parte
         pending: Pendiente
       payment_filter: Pago
+      payment_reference:
+        clear: Quitar el movimiento
+        cut: Solo se muestran los {count} más recientes de cada año; escribe para
+          buscar entre ellos.
+        linked: Vinculados a esta factura
+        missing: Un movimiento que ya no está en el libro
+        missing_note: El movimiento guardado como pago ya no está en el libro. Elige
+          otro o quítalo.
+        none: Ninguno
+        other: Otros movimientos
+        unread: Un movimiento guardado que aún no se ha leído
       payment_section: Pago
+      presented:
+        checking: Comprobando si la fecha cae en una declaración presentada…
+        item: 'La fecha cae en el {period} del modelo {modelo}, registrada como presentada:
+          esa declaración necesitará una corrección.'
+        retry: Volver a comprobar
+        title: La fecha cae en una declaración presentada
+        unchecked: No se ha podido comprobar si la fecha cae en una declaración presentada.
       problem:
         choose_kind: Indica si la has emitido o recibido.
         choose_rate: Elige un tipo.
@@ -4235,7 +4265,12 @@ desktop:
       retention_implied: El tipo da {amount}.
       review: Revisar
       review_changes: Revisar cambios ({count})
+      review_held:
+        marked: Para revisarla, corrige los campos marcados.
+        missing: 'Para revisarla falta: {missing}.'
+        unanswered: 'Para revisarla, el libro tiene que responder: vuelve a intentarlo.'
       save: Guardar
+      save_anyway: Guardar igualmente
       saved: Factura {number} guardada
       search: Buscar facturas
       search_placeholder: Buscar
@@ -7821,6 +7856,10 @@ operation:
         match:
           description: Sugiere qué facturas corresponden a qué movimientos.
           name: Sugerir vínculos de facturas
+        presented-declarations:
+          description: Nombra las declaraciones ya presentadas cuyo periodo incluye
+            las fechas de una factura.
+          name: Buscar declaraciones presentadas de una factura
         preview:
           description: Muestra las cifras de una factura en borrador antes de guardarla.
           name: Vista previa de una factura
@@ -13273,6 +13312,14 @@ workspace:
         your_entries: Tuyo, sustituye a lo que escribiste
       this_declaration: De esta declaración
     outcome:
+      choice_not_made: 'No se ha hecho nada: has cerrado el diálogo sin elegir un
+        fichero.'
+      choice_overtaken: 'No se ha hecho nada: la declaración ha cambiado mientras
+        elegías el fichero. Inténtalo de nuevo.'
+      choice_refused: 'No se ha hecho nada: no se ha podido usar el fichero elegido.
+        Elige otro sitio o nombre e inténtalo de nuevo.'
+      choice_wrong_kind: 'No se ha hecho nada: el fichero elegido no es del tipo que
+        pide este paso. Elige uno del tipo que muestra el diálogo.'
       failed: No se ha podido hacer. Inténtalo de nuevo.
       not_done: No se ha hecho; no ha cambiado nada.
       refused: No se ha hecho. No ha cambiado nada.

@@ -24,6 +24,7 @@ from ...core.period import Period, PeriodKind
 from ..operator_actions.invariant_verdicts import internal_invariant_verdict
 from .edit_models import ModeloEditNonWritableReason
 from .edit_value_grammar import ModeloEditRatioUnit, ratio_unit
+from .period_wording import filing_period_words
 from .source_policy import SourceFamily
 from .value_presentation import absent_value_text, format_casilla_value
 from .work_form_declaration_facts import ModeloFormEditClosure
@@ -62,17 +63,7 @@ def _locale(language: OutputLanguage | None) -> str:
 
 def period_words(period: Period, language: OutputLanguage | None = None) -> str:
     """Name a filing period in the filer's language."""
-    code = str(period.code)
-    year = period.filing_year
-    if period.kind is PeriodKind.QUARTERLY and code[:1].isdigit():
-        name = f"quarter_{code[0]}"
-    elif period.kind is PeriodKind.MONTHLY and code.isdigit():
-        name = f"month_{int(code):02d}"
-    elif period.kind is PeriodKind.ANNUAL:
-        name = "annual"
-    else:
-        return f"{code} {year}"
-    return tr(f"workspace.modelo.period.{name}", year=year, locale=_locale(language))
+    return filing_period_words(period, locale=_locale(language))
 
 
 def modelo_number(modelo: str, language: OutputLanguage | None = None) -> str:
@@ -270,6 +261,9 @@ STATED_ABSENT_LOCALE_KEYS: Final[Mapping[AbsenceAttestationFamily, str]] = Mappi
         ),
         AbsenceAttestationFamily.RENTA_TRABAJO_INCOME_NOT_STATED: (
             "application.modelo.work_form.carry_attestation.renta_trabajo_income_not_stated.origin"
+        ),
+        AbsenceAttestationFamily.RENTA_ACTIVITY_EXPENSES_NONE: (
+            "application.modelo.work_form.carry_attestation.renta_activity_expenses_none.origin"
         ),
     }
 )

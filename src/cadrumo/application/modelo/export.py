@@ -40,7 +40,7 @@ See Also:
 from __future__ import annotations
 
 import functools
-from collections.abc import Callable, Iterable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from datetime import date, datetime
 from pathlib import Path
 
@@ -60,7 +60,7 @@ from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.export_semantics import ExportDraftAttribute
 from ...domain.calculations.registry.payment_instalment_split import first_instalment_share
 from ...domain.calculations.registry.schema_base import CasillaDataType
-from ...domain.calculations.registry.schema_exports import ExportFieldDefinition, ExportLayoutDefinition
+from ...domain.calculations.registry.schema_exports import ExportLayoutDefinition
 from ...domain.deadlines.models import ChargeAccount, RefundAccount, TaxpayerProfile
 from ...domain.filing.errors import (
     FilingExportDeclaredPartyNameError,
@@ -76,6 +76,7 @@ from ...domain.iva_compensation.reconciliation import IvaCompensationReconciliat
 from ...domain.modelos.calculation_revision import (
     FILED_REVISION_STATES,
     CalculationRevision,
+    derive_export_input_digest_from_revision,
 )
 from ...domain.modelos.errors import (
     ModeloError,
@@ -146,6 +147,7 @@ from .export_contracts import (
     PreparedModeloExport,
 )
 from .export_field_refusal import export_field_level_refusal
+from .export_input_scope import cited_producer_keys, export_layout_fields
 from .export_ports import ModeloExportPorts
 from .export_preparation import (
     approve_export_draft,
@@ -194,11 +196,6 @@ from .result_disposition_resolution import resolve_modelo_result_disposition
 from .selectors import require_work_unit_holds_a_calculation
 from .trabajo_income_findings import trabajo_recorded
 from .verification_cross_period import cross_period_expected_member_sets_from_profile, require_cross_period_clean_state
-
-
-def _layout_fields(subview: RegistryModeloSubview) -> Iterator[ExportFieldDefinition]:
-    """Every field of every export layout the selected edition declares."""
-    return (field for layout in subview.export_layouts for record in layout.records for field in record.fields)
 
 
 def _persist_exported_draft(
@@ -274,11 +271,10 @@ def _persist_exported_draft(
         export_ports=export_ports,
         operation=operation,
         export_layout=export_layout,
-        cited_producer_keys=frozenset(
-            field.producer_key for field in _layout_fields(export_subview) if field.producer_key is not None
-        ),
+        cited_producer_keys=cited_producer_keys(export_subview),
         cites_period_start=any(
-            field.draft_attribute is ExportDraftAttribute.PERIOD_START_DATE for field in _layout_fields(export_subview)
+            field.draft_attribute is ExportDraftAttribute.PERIOD_START_DATE
+            for field in export_layout_fields(export_subview)
         ),
     )
     selected_account = selected_account_reference(producer_snapshot, accounts=accounts)
@@ -303,6 +299,7 @@ def _persist_exported_draft(
         _emit_export_event,
         command=command,
         work_unit=work_unit,
+        export_input_digest=derive_export_input_digest_from_revision(revision),
         iva_wallet_provenance=iva_wallet_provenance,
         resolved_result_disposition=resolved_result_disposition,
         prior_domiciliation_election=prior_domiciliation_election,
@@ -753,6 +750,7 @@ def _emit_export_event(
     *,
     command: ModeloExportCommand,
     work_unit: WorkUnit,
+    export_input_digest: str,
     receipt: DeclaracionExportResult | FilingExportConsumedResult,
     iva_wallet_provenance: ModeloIvaWalletDecisionProvenance | None,
     resolved_result_disposition: ResultDisposition | None,
@@ -777,6 +775,7 @@ def _emit_export_event(
         "output_path": str(command.output_path),
         "byte_size": str(receipt.byte_size),
         "file_sha256": receipt.file_sha256,
+        "export_input_digest": export_input_digest,
         "format": receipt.format.value,
         "modelo": work_unit.modelo,
         "filing_year": str(work_unit.filing_year),

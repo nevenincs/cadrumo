@@ -3903,6 +3903,7 @@ desktop:
       action:
         add: Add invoice
       add: Add invoice
+      add_anyway: Add anyway
       added: Invoice {number} added
       added_no_rate: Invoice {number} added · no EUR rate yet
       any_class: Any class
@@ -3981,7 +3982,7 @@ desktop:
         notes: Notes
         operation_date: Operation date
         operation_type: Modelo 349 key
-        payment_id: Payment reference
+        payment_id: Payment movement
         payment_status: Payment
         printed_total: Printed total
         recargo: Equivalence surcharge
@@ -4007,9 +4008,9 @@ desktop:
       grid: Invoices
       hint:
         operation_date: If it differs from the issue date
-        payment_id: The identifier of the movement that paid the invoice. The stored
-          one is not shown here; if you type one, it replaces the stored one when
-          you save the changes.
+        payment_id: The movement that paid or collected the invoice. Choose it among
+          the linked ones or search for it among the movements of the invoice's year
+          and the next.
         printed_total: Optional. Checks that the lines add up.
         tax_id_optional: Optional on an issued simplified invoice
       identity_fixed: Kind, number, issue date, tax ID, currency, totals and lines
@@ -4084,7 +4085,17 @@ desktop:
       not_saved: It wasn't saved. Your edits are kept.
       not_stated: Not stated
       open_duplicate: Open it
-      operation_key: Key {key}
+      operation_word:
+        A: Taxable intra-Community acquisitions
+        C: Replacement of the recipient under call-off stock arrangements
+        D: Returns of goods under call-off stock arrangements
+        E: Exempt intra-Community supplies
+        H: Intra-Community supplies following an exempt import, by the tax representative
+        I: Intra-Community acquisitions of services
+        M: Intra-Community supplies following an exempt import
+        R: Transfers of goods under call-off stock arrangements
+        S: Intra-Community services supplied
+        T: Subsequent supplies in triangular transactions
       outside_period: Invoice {number} is dated in {period}, which is not the period
         shown.
       outside_period_go: Go to {period}
@@ -4096,7 +4107,25 @@ desktop:
         partially_paid: Partly paid
         pending: Pending
       payment_filter: Payment
+      payment_reference:
+        clear: Clear payment movement
+        cut: Only the {count} most recent of each year are shown; type to search among
+          them.
+        linked: Linked to this invoice
+        missing: A movement no longer in the ledger
+        missing_note: The movement stored as the payment is no longer in the ledger.
+          Choose another or remove it.
+        none: None
+        other: Other movements
+        unread: A stored movement not read yet
       payment_section: Payment
+      presented:
+        checking: Checking whether the date falls in a presented declaration…
+        item: 'The date falls in {period} of modelo {modelo}, registered as presented:
+          that declaration will need a correction.'
+        retry: Check again
+        title: The date falls in a presented declaration
+        unchecked: Could not check whether the date falls in a presented declaration.
       problem:
         choose_kind: Say whether you issued or received it.
         choose_rate: Choose a rate.
@@ -4148,7 +4177,12 @@ desktop:
       retention_implied: The rate gives {amount}.
       review: Review
       review_changes: Review changes ({count})
+      review_held:
+        marked: To review it, correct the marked fields.
+        missing: 'To review it, it still needs: {missing}.'
+        unanswered: 'To review it, the ledger has to answer: try again.'
       save: Save
+      save_anyway: Save anyway
       saved: Invoice {number} saved
       search: Search invoices
       search_placeholder: Search
@@ -7640,6 +7674,10 @@ operation:
         match:
           description: Suggest which invoices belong to which movements.
           name: Suggest invoice links
+        presented-declarations:
+          description: Name the declarations already presented whose period holds
+            an invoice's dates.
+          name: Find presented declarations for an invoice
         preview:
           description: Show the figures of a draft invoice before saving it.
           name: Preview an invoice
@@ -12989,6 +13027,14 @@ workspace:
         your_entries: Yours, replaces your entry
       this_declaration: From this declaration
     outcome:
+      choice_not_made: 'Nothing was done: you closed the dialog without choosing a
+        file.'
+      choice_overtaken: 'Nothing was done: the declaration changed while you were
+        choosing the file. Try again.'
+      choice_refused: 'Nothing was done: the file you chose could not be used. Choose
+        another place or name and try again.'
+      choice_wrong_kind: 'Nothing was done: the file you chose is not the kind this
+        step needs. Choose one of the kind the dialog shows.'
       failed: It could not be done. Try again.
       not_done: It was not done; nothing changed.
       refused: Not done. Nothing changed.

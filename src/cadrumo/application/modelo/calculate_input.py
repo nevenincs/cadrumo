@@ -133,8 +133,11 @@ from .work_selection import (
 )
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from ...domain.calculations.registry.authority import PinnedAuthorityOperation
     from ...domain.user_profile.values import UserProfileRecord
+    from .calculation_bucket_actions import BucketAggregationCalculationResult
     from .projection_unresolved import (
         ModeloProjectionUnresolvedBinding,
         ModeloProjectionUnresolvedCasilla,
@@ -361,7 +364,9 @@ def _with_ejercicio_statements(
 
     Only a run that records the operator layer takes them, so they persist as
     this declaration's statements; a carry the declaration states itself keeps
-    its own figure. See :mod:`.ejercicio_stated_carries`.
+    its own figure. A figure it took from another declaration on an earlier
+    calculation is taken again, so it follows that declaration. See
+    :mod:`.ejercicio_stated_carries`.
     """
     binding_values = dict(inputs.binding_values)
     value_attestations = dict(inputs.value_attestations)
@@ -370,8 +375,14 @@ def _with_ejercicio_statements(
     work_unit = ports.work_unit_repository.load().work_units.get(work_unit_id)
     if work_unit is None:
         return binding_values, value_attestations
-    stated = frozenset(
-        (*binding_values, *inputs.enum_binding_values, *value_attestations, *inputs.attested_binding_ids)
+    taken_before = frozenset(
+        binding_id
+        for binding_id, attestation in value_attestations.items()
+        if attestation.taken_from_work_unit_id is not None
+    )
+    stated = (
+        frozenset((*binding_values, *inputs.enum_binding_values, *value_attestations, *inputs.attested_binding_ids))
+        - taken_before
     )
     for binding_id, carry in ejercicio_stated_carries(work_unit, ports=ports, stated_binding_ids=stated).items():
         binding_values[binding_id] = carry.value
@@ -386,6 +397,7 @@ def calculate_modelo_work_revision(
     inputs: WorkCalculateInputBundle,
     ports: CalculationActionPorts,
     profile: ModeloWorkProfile | None = None,
+    before_commit: Callable[[ModeloWorkCalculationServiceResult], None] | None = None,
 ) -> ModeloWorkCalculationServiceResult:
     """Persist a draft calculation revision as a :class:`ModeloWorkCalculationServiceResult`.
 
@@ -395,7 +407,10 @@ def calculate_modelo_work_revision(
     modality, authorization, or non-blocking source diagnostics needed by the
     CLI payload. ``profile`` is the work profile the command already loaded;
     when omitted, the calculation loads it once. Every profile read below
-    uses the profile the calculation checked.
+    uses the profile the calculation checked. The result is built before the
+    revision is written and ``before_commit`` receives it there, so a result
+    that cannot be built, or that the caller refuses, leaves the revision
+    unwritten.
 
     See Also:
         :func:`cadrumo.application.modelo.calculation_bucket_actions.calculate_modelo_revision_from_bucket_aggregation_with_diagnostics`:
@@ -406,7 +421,15 @@ def calculate_modelo_work_revision(
     from .calculation_bucket_actions import calculate_modelo_revision_from_bucket_aggregation_with_diagnostics
 
     binding_values, value_attestations = _with_ejercicio_statements(work_unit_id, inputs=inputs, ports=ports)
-    calculation = calculate_modelo_revision_from_bucket_aggregation_with_diagnostics(
+    built: list[ModeloWorkCalculationServiceResult] = []
+
+    def check_before_commit(calculation: BucketAggregationCalculationResult) -> None:
+        result = _work_calculation_result(calculation, inputs=inputs, ports=ports)
+        if before_commit is not None:
+            before_commit(result)
+        built.append(result)
+
+    calculate_modelo_revision_from_bucket_aggregation_with_diagnostics(
         work_unit_id,
         ports=ports,
         actor=actor,
@@ -427,7 +450,19 @@ def calculate_modelo_work_revision(
         detail_rows=inputs.detail_rows,
         filing_instance_evidence=inputs.filing_instance_evidence,
         profile=profile,
+        before_commit=check_before_commit,
     )
+    (result,) = built
+    return result
+
+
+def _work_calculation_result(
+    calculation: BucketAggregationCalculationResult,
+    *,
+    inputs: WorkCalculateInputBundle,
+    ports: CalculationActionPorts,
+) -> ModeloWorkCalculationServiceResult:
+    """Build the service result from the publication the calculation is about to commit."""
     revision = calculation.revision
     work_unit = calculation.publication.work_unit
     plazo_resolutions: tuple[M210PlazoResolution, ...] = ()

@@ -113,6 +113,7 @@ function invoice(
     settlement_amount: { decimal: "1210.00" },
     documents: [],
     linked_payment: null,
+    payment_reference: null,
     ...facts,
   };
 }
@@ -1114,6 +1115,47 @@ test("the invoices a period alone hides are counted by what the other clauses ke
   } finally {
     holdLedgerPeriods(null, null);
   }
+});
+
+test("a stored payment movement is held unchanged, cleared as null, and replaced by another chosen", () => {
+  const id = "ab".repeat(32);
+  const stored = invoice({
+    payment_reference: { transaction_id: id, state: "missing", movement: null },
+  });
+  const draft = correctionOf(stored);
+  expect(draft.paymentId).toBe(id);
+  expect(checkCorrection(stored, draft, null, CORRECTIVE).changed).toEqual([]);
+  const cleared = checkCorrection(
+    stored,
+    { ...draft, paymentId: "", paymentMovement: null },
+    null,
+    CORRECTIVE,
+  ).request?.patch;
+  expect(cleared).toEqual({
+    values: { payment_id: null },
+    fields: ["payment_id"],
+  });
+  const other = "cd".repeat(32);
+  const replaced = checkCorrection(
+    stored,
+    { ...draft, paymentId: other },
+    null,
+    CORRECTIVE,
+  ).request!;
+  expect(replaced.patch.values.payment_id).toBe(other);
+  expect(holdsCorrection(stored, replaced)).toBe(false);
+  expect(
+    holdsCorrection(
+      invoice({
+        payment_reference: {
+          transaction_id: other,
+          state: "unread",
+          movement: null,
+        },
+      }),
+      replaced,
+    ),
+  ).toBe(true);
 });
 
 test("a payment id is read against the shape the ledger serves, and not at all while it serves none", () => {

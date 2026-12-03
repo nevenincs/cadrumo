@@ -68,6 +68,10 @@ flows:
       write_failed: A mezőt nem sikerült menteni. Próbáld újra.
       write_in_flight: Az előző mező mentése folyamatban. Várd meg, amíg befejeződik,
         majd próbáld újra.
+    ejercicio_value:
+      others_unstated: '{stated}; a többi adóévre nincs megadva'
+      stated: '{value} ({ejercicios})'
+      undated: '{value} (adóév nélkül, így egyikre sem érvényes)'
     field_unavailable: Nem elérhető profilmező
     help:
       about: 'Erről a beállításról:'

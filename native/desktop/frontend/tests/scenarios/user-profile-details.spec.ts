@@ -231,6 +231,25 @@ test("a detail stated per ejercicio asks the year and keeps the other years' ans
   await expect(dialog).toContainText(new RegExp(`${accrual}: `));
 });
 
+test("a detail stated per ejercicio reads with the years its answer covers, as the host words it", async ({
+  page,
+}) => {
+  const profile = await open(page);
+  const path = "irpf.activity_income_imputation_criterion";
+  const year = String(fixtureYear - 1);
+  // What the profile overview serves for one answer stated for one year.
+  const words = `Accrual (${year}); no other tax year stated`;
+  await page.evaluate(
+    ([at, served]) =>
+      window.__scenarioProfile!.servedValueWords(at!, served!, "devengo"),
+    [path, words],
+  );
+  await row(profile, path).scrollIntoViewIfNeeded();
+  // The row reads the served words, never the bare stored token.
+  await expect(row(profile, path)).toContainText(words);
+  await expect(row(profile, path)).not.toContainText("devengo");
+});
+
 test("a detail with choices is chosen by the keyboard, and Escape leaves it unsaved", async ({
   page,
 }) => {

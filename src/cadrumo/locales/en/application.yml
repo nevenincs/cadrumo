@@ -2306,10 +2306,24 @@ application:
         so enter its figures again.
       instalment_free_gap: '{element}: no depreciation charge is recorded from {start}
         to {end}. Its method leaves the amount to you, so it adds nothing to box {box}.'
+      inventory_book_missing: Your activity in direct assessment has no {year} stock
+        book, so its stock is unknown. In Ledger › Assets › Stock, add the {year}
+        stock book and set its closing value; if you held no stock, add it with no
+        stock and set the closing value to zero.
+      inventory_books_do_not_match_activities: 'Stock books for {year}: {count}. There
+        is not one for each activity in direct assessment in your profile. Check your
+        activities in the profile and the books in Ledger › Assets › Stock.'
+      inventory_closing_unrecorded: A {year} stock book has no closing value set.
+        In Ledger › Assets › Stock, set each book's {year} closing value.
+      inventory_estimation_regime_unstated: 'Stock books for {year}: {count}. Your
+        profile does not state the IRPF estimation regime of your activities for the
+        whole year. State it in your profile.'
       inventory_purchase_claim_refused: '{count} purchases of the {year} inventory
         name a ledger entry that does not match them.'
       inventory_purchase_ledger_row_unstated: '{count} purchases of the {year} inventory
         do not say which ledger entry books them.'
+      inventory_retired_book_holds_stock: A retired {year} stock book still holds
+        stock. In Ledger › Assets › Stock, restore it or correct its stock.
       ledger_rows_outside_period: 'Movements dated outside this period: {count}, from
         {start} to {end}. They do not count in this declaration.'
       m347_provincia_unrecorded: 'Declared parties without a province code: {parties}.'
@@ -2334,6 +2348,8 @@ application:
         --ledger-payment-withholding`, or change the movement's IRPF category if it
         paid no prize.
       profile_fact_unrecorded: 'To calculate box {box}, record in your profile: {field}.'
+      profile_fact_unrecorded_for_ejercicio: 'To calculate box {box}, record in your
+        profile: {field}, for tax year {ejercicio}.'
       register_cost_exceeds_paid: '{elements}: these assets state a cost of {cost},
         and the ledger entries they name paid {paid}.'
       register_owned_acquisition: '{element}: the ledger entry of {row_date} for {row_amount}
@@ -3072,15 +3088,15 @@ application:
       filed_observation_split_storage_context: The IVA compensation history store
         is a different database than the calculation observation store
       filing_record_not_found: No filing record found with id=%{filing_record_id}.
-      input_required: 'Modelo %{modelo} %{period} %{filing_year} cannot be calculated
-        yet: the input %{binding} (box %{boxes}) has no value. Supply it, then calculate
+      input_required: 'Modelo %{modelo} · %{period_words} cannot be calculated yet:
+        the input %{binding} (box %{boxes}) has no value. Supply it, then calculate
         again. Nothing was saved.'
-      input_required_profile_fact: 'Modelo %{modelo} %{period} %{filing_year} cannot
-        be calculated yet because your profile does not state this input: %{binding_label}.
-        State it in your profile, then calculate again. Nothing was saved.'
-      input_required_unprinted: 'Modelo %{modelo} %{period} %{filing_year} cannot
-        be calculated yet: the input %{binding} has no value. Supply it, then calculate
-        again. Nothing was saved.'
+      input_required_profile_fact: 'Modelo %{modelo} · %{period_words} cannot be calculated
+        yet because your profile does not state this input: %{profile_facts}. State
+        it in your profile, then calculate again. Nothing was saved.'
+      input_required_unprinted: 'Modelo %{modelo} · %{period_words} cannot be calculated
+        yet: the input %{binding} has no value. Supply it, then calculate again. Nothing
+        was saved.'
       iva_wallet_amount_mismatch: 'IVA wallet reconciliation is blocked for Modelo
         303: the supplied prior-compensation amount disagrees with the amount the
         wallet authority holds. Re-run the wallet reconciliation, or correct the supplied
@@ -3357,18 +3373,18 @@ application:
         %{revision_id}: %{novel_source_kinds}. The modelo definitions declare a value
         source that no calculation resolver handles. Add a resolver or mark it as
         deferred before calculating.'
-      previous_filing_unobserved: 'Modelo %{modelo} %{period} %{filing_year} cannot
-        be calculated yet: your stored Modelo %{source_modelo} for %{source_filing_year}
-        (%{source_period}) does not show boxes %{source_boxes}, which box %{boxes}
-        carries from it as the input %{binding}. A box it does not show is unknown,
-        not zero: record that return with those boxes, or state the amount of the
-        input %{binding} yourself, then calculate again. Nothing was saved.'
-      previous_filing_unobserved_unprinted: 'Modelo %{modelo} %{period} %{filing_year}
-        cannot be calculated yet: your stored Modelo %{source_modelo} for %{source_filing_year}
-        (%{source_period}) does not show boxes %{source_boxes}, which the input %{binding}
-        carries from it. A box it does not show is unknown, not zero: record that
-        return with those boxes, or state the amount of the input %{binding} yourself,
-        then calculate again. Nothing was saved.'
+      previous_filing_unobserved: 'Modelo %{modelo} · %{period_words} cannot be calculated
+        yet: your stored Modelo %{source_modelo} · %{source_period_words} does not
+        show boxes %{source_boxes}, which box %{boxes} carries from it as the input
+        %{binding}. A box it does not show is unknown, not zero: record that return
+        with those boxes, or state the amount of the input %{binding} yourself, then
+        calculate again. Nothing was saved.'
+      previous_filing_unobserved_unprinted: 'Modelo %{modelo} · %{period_words} cannot
+        be calculated yet: your stored Modelo %{source_modelo} · %{source_period_words}
+        does not show boxes %{source_boxes}, which the input %{binding} carries from
+        it. A box it does not show is unknown, not zero: record that return with those
+        boxes, or state the amount of the input %{binding} yourself, then calculate
+        again. Nothing was saved.'
       prior_carries_amount_duplicate: In Modelo %{modelo} for %{filing_year}, the
         carry that box %{box} feeds already has an amount in this statement. Give
         each carry one amount. Nothing was changed.
@@ -3411,10 +3427,10 @@ application:
           gains and losses of the savings base from earlier years are still pending
           offset (boxes %{boxes}). Store the previous year''s return, or state in
           the declaration that none is pending. Nothing was saved.'
-      prior_period_unfiled: 'Modelo %{modelo} %{period} %{filing_year} cannot be calculated
-        yet: it carries figures from the return for %{unfiled_period}, which has not
-        been filed. File %{unfiled_period} first, then calculate again. Nothing was
-        saved.'
+      prior_period_unfiled: 'Modelo %{modelo} · %{period_words} cannot be calculated
+        yet: it carries figures from the return for %{unfiled_period_words}, which
+        has not been filed. File that return first, then calculate again. Nothing
+        was saved.'
       profile_activity_tipo_not_censal: The activity type %{tipo} in your profile
         is not a census activity type. Correct the activity type of the activity in
         your profile and calculate again.
@@ -3427,13 +3443,13 @@ application:
       profile_jurisdiction_scope_unsupported: The tax territory %{scope} in your profile
         is not one for which the share of the result going to the State can be worked
         out. Correct the tax territory in your profile and calculate again.
-      profile_readiness_missing: 'Profile is incomplete for Modelo %{modelo} %{period}
-        %{filing_year}; complete these profile facts first: %{profile_requirements}.'
+      profile_readiness_missing: 'Profile is incomplete for Modelo %{modelo} · %{period_words};
+        complete these profile facts first: %{profile_requirements}.'
       profile_readiness_not_applicable: 'Modelo %{modelo} is not applicable to the
         active profile (%{applicability_verdict}); legal references: %{legal_refs}.'
-      profile_readiness_pre_activity: Modelo %{modelo} %{period} %{filing_year} is
-        before the profile activity-start date %{activity_start_date}; the filing
-        period ends on %{period_end_date}, so no Modelo %{modelo} work unit, calculation,
+      profile_readiness_pre_activity: Modelo %{modelo} · %{period_words} is before
+        the profile activity-start date %{activity_start_date}; the filing period
+        ends on %{period_end_date}, so no Modelo %{modelo} work unit, calculation,
         or verification may proceed for this pre-activity period.
       profile_readiness_profile_missing: No persisted active profile exists for this
         modelo work target; create or repair the profile before continuing.
@@ -3467,6 +3483,9 @@ application:
       reconcile_observation_registry_not_current: The captured declaration was read
         under registry coordinates that are no longer current, so it cannot be reconciled.
         Choose other evidence.
+      records_none_nothing_open: 'Modelo %{modelo} for %{filing_year} has no figure
+        from your records left to state as none: each one already holds a value from
+        your records or your statement. Nothing was changed.'
       refund_election_not_eligible: Refund was elected for Modelo %{modelo} %{period}
         %{filing_year}, but a refund is only available in the year's last filing period.
         Carry the credit forward, or make the election in the last period.
@@ -3682,6 +3701,12 @@ application:
         %{source_filing_year}, period %{source_period}, so the figure %{value} it
         takes for %{stated_binding} is the one you stated. Keep the evidence for that
         figure.
+      cross_period_dependency_statement_drift: This declaration (modelo %{target_modelo}
+        for %{target_filing_year}, period %{target_period}) carries %{value} for %{stated_binding}
+        from modelo %{source_modelo} of %{source_filing_year}, period %{source_period},
+        the figure stated on period %{stated_on_period} when this declaration was
+        calculated. Period %{stated_on_period} now states %{current_value}. Calculate
+        this declaration again to take the current figure.
       cross_period_dependency_unclean: This declaration uses figures from modelo %{source_modelo}
         for %{source_filing_year}, period %{source_period}, and that declaration still
         has open issues. Resolve them there first.
@@ -4321,6 +4346,15 @@ application:
         onwards: Box {box} of Modelo {modelo}, tax years {years} onwards.
         year_span: Box {box} of Modelo {modelo}, tax years {years}.
       carry_attestation:
+        renta_activity_expenses_none:
+          action: I had no expenses in this period
+          effect: 'Recorded as a 0 you stated: no expenses in the period. You can
+            withdraw it at any time.'
+          origin: You stated you had no expenses
+          statement: 'States that your activity had no deductible expenses from 1
+            January to the end of this period. Your records do not give that figure,
+            and missing records never count as zero: only you can state there were
+            none.'
         renta_capital_inmobiliario_gastos_pendientes:
           action: This property has no interest or repair costs pending from earlier
             years

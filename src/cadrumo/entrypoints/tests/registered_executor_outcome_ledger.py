@@ -42,6 +42,10 @@ from ...application.invoices.duplicate_check_operation import (
 )
 from ...application.invoices.figures_preview_contracts import InvoiceFiguresPreviewRequest, InvoiceFiguresPreviewResult
 from ...application.invoices.payment_match_operation import LedgerInvoiceMatchRequest, LedgerInvoiceMatchResult
+from ...application.invoices.presented_declarations_contracts import (
+    InvoicePresentedDeclarationsRequest,
+    InvoicePresentedDeclarationsResult,
+)
 from ...application.ledger.allocate_operation import LedgerAllocateOperationResult, LedgerAllocateRequest
 from ...application.ledger.batch_update_contracts import (
     LEDGER_BATCH_UPDATE_OPERATION_DEFINITION_ID,
@@ -505,6 +509,17 @@ def assert_ledger_invoice_preview_outcome(ctx: ExecutorOutcome) -> None:
     assert ctx.definition.capabilities.permitted_effects == frozenset({OperationEffect.NONE, OperationEffect.UNKNOWN})
 
 
+def assert_ledger_invoice_presented_declarations_outcome(ctx: ExecutorOutcome) -> None:
+    """Check the ledger.invoice.presented-declarations answer: a profile with no filing names none, and nothing is stored."""
+    assert isinstance(ctx.payload, InvoicePresentedDeclarationsRequest)
+    answer = ctx.resolve(InvoicePresentedDeclarationsResult)
+    assert isinstance(answer, InvoicePresentedDeclarationsResult)
+    assert answer.profile_id == ctx.profile_id
+    assert answer.declarations == ()
+    assert not InvoiceCatalogueRepository(bucket_id=str(ctx.profile_id)).load().invoices
+    assert ctx.definition.capabilities.permitted_effects == frozenset({OperationEffect.NONE, OperationEffect.UNKNOWN})
+
+
 def assert_invoice_list_outcome(ctx: ExecutorOutcome) -> None:
     """Check the INVOICE_LIST_OPERATION_DEFINITION_ID public result and effects."""
     assert isinstance(ctx.payload, InvoiceListRequest)
@@ -921,6 +936,7 @@ LEDGER_OUTCOME_ASSERTIONS: dict[str, Callable[[ExecutorOutcome], None]] = {
     "ledger.check": assert_ledger_check_outcome,
     "ledger.invoice.add": assert_ledger_invoice_add_outcome,
     "ledger.invoice.preview": assert_ledger_invoice_preview_outcome,
+    "ledger.invoice.presented-declarations": assert_ledger_invoice_presented_declarations_outcome,
     INVOICE_LIST_OPERATION_DEFINITION_ID: assert_invoice_list_outcome,
     INVOICE_VIEW_OPERATION_DEFINITION_ID: assert_invoice_view_outcome,
     INVOICE_REMOVE_OPERATION_DEFINITION_ID: assert_invoice_remove_outcome,

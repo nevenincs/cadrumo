@@ -55,6 +55,7 @@ review_status = "agent_reviewed"
 reviewed_by = "agent-prepared-pending-operator"
 reviewed_at = 2026-09-12
 family_storage_baseline = "2024"
+scoped_families = ["workbook_parity_refs"]
 
 [revisions."2025".family_dispositions.formulas]
 reason = "This is an informational declaration reporting third-party data to AEAT; it computes no taxpayer liability of its own, so the formula family is inapplicable by this modelo's nature rather than merely absent."
@@ -155,12 +156,6 @@ removed_fields = []
 restate_provenance = true
 
 [[revisions."2025".casilla_overrides]]
-selector = { revision = "2024", id = "datos-adicionales-claves-abc" }
-fields = { additional_source_refs = ["boe-modelo-345-base-order", "boe-modelo-345-2023-amendment-hfp-528"], continuidad_evidence = "Parent span row of the registro de tipo 2; position unchanged. aeat-dr-345-2024 declares '107-160 Alfanumerico DATOS ADICIONALES PARA LAS CLAVES A, B y C' for ejercicio 2024, and aeat-dr-345-2025 declares the identical '107-160 Alfanumerico DATOS ADICIONALES PARA LAS CLAVES A, B y C' for ejercicio 2025. Same positional span, same data type and same printed label in both record designs. The span is a structural container: its children carry the semantic roles and the span itself carries none in either edition, so continuity is established on the official record geometry rather than on role.", continuidad_origin = "grounded" }
-removed_fields = []
-restate_provenance = true
-
-[[revisions."2025".casilla_overrides]]
 selector = { revision = "2024", id = "plan-pensiones-denominacion" }
 fields = { additional_source_refs = ["boe-modelo-345-base-order"], constraints = { additional_source_refs = ["boe-modelo-345-base-order"] }, continuidad_origin = "seeded" }
 removed_fields = []
@@ -185,12 +180,6 @@ removed_fields = []
 restate_provenance = true
 
 [[revisions."2025".casilla_overrides]]
-selector = { revision = "2024", id = "datos-adicionales-clave-i" }
-fields = { additional_source_refs = ["boe-modelo-345-base-order"], continuidad_evidence = "Parent span row of the registro de tipo 2; position unchanged. aeat-dr-345-2024 declares '170-189 Numerico DATOS ADICIONALES PARA LA CLAVE I' for ejercicio 2024, and aeat-dr-345-2025 declares the identical '170-189 Numerico DATOS ADICIONALES PARA LA CLAVE I' for ejercicio 2025. Same positional span, same data type and same printed label in both record designs. The span is a structural container: its children carry the semantic roles and the span itself carries none in either edition, so continuity is established on the official record geometry rather than on role.", continuidad_origin = "grounded" }
-removed_fields = []
-restate_provenance = true
-
-[[revisions."2025".casilla_overrides]]
 selector = { revision = "2024", id = "pias-fecha-primera-prima" }
 fields = { additional_source_refs = ["boe-modelo-345-base-order"], continuidad_origin = "seeded" }
 removed_fields = []
@@ -199,12 +188,6 @@ restate_provenance = true
 [[revisions."2025".casilla_overrides]]
 selector = { revision = "2024", id = "pias-importe-acumulado" }
 fields = { additional_source_refs = ["boe-modelo-345-base-order"], constraints = { additional_source_refs = ["boe-modelo-345-base-order"] }, continuidad_origin = "seeded" }
-removed_fields = []
-restate_provenance = true
-
-[[revisions."2025".casilla_overrides]]
-selector = { revision = "2024", id = "datos-adicionales-clave-m" }
-fields = { additional_source_refs = ["boe-modelo-345-2023-amendment-hfp-528"], continuidad_evidence = "Parent span row of the registro de tipo 2; position unchanged. aeat-dr-345-2024 declares '190-270 Alfanumerico DATOS ADICIONALES PARA LA CLAVE M' for ejercicio 2024, and aeat-dr-345-2025 declares the identical '190-270 Alfanumerico DATOS ADICIONALES PARA LA CLAVE M' for ejercicio 2025. Same positional span, same data type and same printed label in both record designs. The span is a structural container: its children carry the semantic roles and the span itself carries none in either edition, so continuity is established on the official record geometry rather than on role.", continuidad_origin = "grounded" }
 removed_fields = []
 restate_provenance = true
 
@@ -274,18 +257,12 @@ fields = { additional_source_refs = ["boe-modelo-345-base-order"], continuidad_o
 removed_fields = []
 restate_provenance = true
 
-[[revisions."2025".casilla_overrides]]
-selector = { revision = "2024", id = "datos-identificativos-empleador" }
-fields = { additional_source_refs = ["boe-modelo-345-2023-amendment-hfp-528"], continuidad_origin = "seeded" }
-removed_fields = []
-restate_provenance = true
-
 [[revisions."2025".casilla_removals]]
 selector = { revision = "2024", id = "rendimientos-trabajo-no-superiores-60000" }
 
 [[revisions."2025".casilla_positions]]
 id = "rendimientos-trabajo-superiores-60000"
-position = 25
+position = 22
 
 [[revisions."2025".family_overrides]]
 family = "filing_schedules"
@@ -305,6 +282,20 @@ selector = {revision = "2024", id = "modelo-345-filing"}
 sequence_additions = {source_refs = ["aeat-dr-345-2025"]}
 sequence_removals = {source_refs = [1]}
 sequence_order = {source_refs = [0, 2, 1]}
+
+[[revisions."2025".family_overrides]]
+family = "application_links"
+selector = {revision = "2024", id = "modelo-345-export"}
+sequence_additions = {source_refs = ["aeat-dr-345-2025"]}
+sequence_removals = {source_refs = [0]}
+
+[[revisions."2025".family_overrides]]
+family = "workbook_parity_refs"
+selector = {revision = "2024", id = "modelo-345-static-layout"}
+fields = {fixture_id = "modelo-345-2025-record-design-layout", workbook_source = "aeat-dr-345-2025"}
+sequence_additions = {legal_refs = ["orden-hac-1430-2025:art-septimo"], source_refs = ["aeat-dr-345-2025", "boe-modelo-345-2025-amendment-hac-1430"]}
+sequence_removals = {source_refs = [0]}
+sequence_order = {source_refs = [4, 0, 1, 2, 3, 5]}
 
 [[revisions."2025".family_removals]]
 family = "deadline_windows"

@@ -1,0 +1,127 @@
+"""A first-quarter Modelo 130 whose expenses cannot be read from the records, over real encrypted storage.
+
+The filer keeps a sale of base 2.000,00 + 21 % IVA, invoiced and collected in
+February, and declares the accrual criterion (RIRPF art. 7) for the year. A
+50,00 payment in February is classified as a business expense but carries no
+document stating when it accrued, so the expenses before the simplified
+provision cannot be placed in the quarter: box 02 is left without a figure
+rather than read as zero, and every box worked out from it with it. Box 01 is
+the sale's base, 2.000,00. Last year's net activity income is stated as
+13.000,00, above the 12.000 euro limit of RIRPF art. 110.3.c, so box 13 is 0,00.
+All identifiers and amounts are synthetic.
+"""
+
+from __future__ import annotations
+
+from datetime import UTC, date, datetime
+from decimal import Decimal
+from pathlib import Path
+
+from ....adapters.persistence.profile.catalogue_creation import build_catalogue_creation_ports
+from ....application.invoices.catalogue_creation import build_catalogue_invoice
+from ....application.invoices.transaction_linking import link_invoice_transaction_catalogues
+from ....application.modelo.edit_models import (
+    ModeloBindingEditIntentV1,
+    ModeloEditBindingAddressV1,
+    ModeloEditBindingIntentKind,
+)
+from ....domain.categories.spending_category import SpendingCategory
+from ....domain.invoices.catalogue import InvoiceCatalogue
+from ....domain.iva.schema import InvoiceKind
+from ....domain.transactions.enums import BusinessClassification, TransactionDirection
+from ....domain.transactions.models import Transaction, TransactionCatalogue
+from ....domain.transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
+from ....domain.user_profile.values import UserProfileFact
+from ..modelo_operator_work_storage import SeededOperatorWork
+
+SALE_BASE = Decimal("2000.00")
+PRIOR_NET_INCOME = Decimal("13000")
+PRIOR_NET_INCOME_BINDING = "irpf.previous_year_economic_activity_net_income"
+EXPENSES_BINDING = "modelo-130-actividad-economica-gastos-cumulative"
+
+
+def accrual_criterion(year: int) -> UserProfileFact:
+    """The filer's declared accrual criterion for the year."""
+    return UserProfileFact.model_validate(
+        {
+            "path": "irpf.activity_income_imputation_criterion",
+            "value": "devengo",
+            "valid_from": date(year, 1, 1),
+            "valid_to": date(year, 12, 31),
+        }
+    )
+
+
+def _movement(name: str, on: date, amount: Decimal, *, incoming: bool) -> Transaction:
+    kept = datetime(on.year, on.month, on.day, 9, tzinfo=UTC)
+    return Transaction.model_validate(
+        {
+            "raw": RawTransaction(
+                provider_transaction_id=name,
+                booked_date=on,
+                value_date=on,
+                amount=amount,
+                currency="EUR",
+                counterparty="Contraparte",
+                description=name,
+                provenance=RawProvenance(
+                    source_path=Path(__file__),
+                    source_sha256="e" * 64,
+                    source_row_index=1,
+                    source_format=SourceFormat.MANUAL,
+                    ingested_at=kept,
+                    provider_name="manual",
+                ),
+                raw_fields={"source_kind": "ledger_transaction"},
+            ),
+            "direction": TransactionDirection.INCOMING if incoming else TransactionDirection.OUTGOING,
+            "group_label": None,
+            "source_jurisdiction": "ES",
+            "business_classification": BusinessClassification.BUSINESS,
+            "category_id": None if incoming else SpendingCategory.from_registry("software_suscripcion"),
+            "classified_at": kept,
+            "classified_by": "manual",
+        }
+    )
+
+
+def keep_unplaced_expense_quarter(work: SeededOperatorWork) -> None:
+    """Store the quarter's records and state last year's net income through the production edit executor."""
+    year = work.work_unit.filing_year
+    bucket_id = work.work_unit.bucket_id
+    sale = build_catalogue_invoice(
+        bucket_id=bucket_id,
+        kind=InvoiceKind.ISSUED,
+        counterparty_name="Alfa SL",
+        counterparty_tax_id="B00010009",
+        counterparty_country="ES",
+        invoice_number="V-0210",
+        issued_at=date(year, 2, 10),
+        taxable_base=SALE_BASE,
+        iva_rate=Decimal("21"),
+        currency="EUR",
+        retention_amount=None,
+        iva_category=None,
+        rate_provider=build_catalogue_creation_ports(bucket_id=bucket_id).rate_provider,
+    )
+    income = _movement("cobro-v-0210", date(year, 2, 10), Decimal("2420.00"), incoming=True)
+    expense = _movement("pago-sin-documento", date(year, 2, 12), Decimal("50.00"), incoming=False)
+    linked = link_invoice_transaction_catalogues(
+        InvoiceCatalogue.model_validate({"invoices": {sale.invoice_id: sale}}),
+        TransactionCatalogue.from_transactions((income, expense)),
+        invoice_id=sale.invoice_id,
+        transaction_id=income.transaction_id,
+    )
+    work.ports.invoice_repository.save(linked.invoices)
+    work.ports.transaction_repository.save(linked.transactions)
+    stated = work.apply(
+        binding=(
+            ModeloBindingEditIntentV1(
+                address=ModeloEditBindingAddressV1(binding_id=PRIOR_NET_INCOME_BINDING),
+                kind=ModeloEditBindingIntentKind.ATTEST_PRIOR_VALUE,
+                value=PRIOR_NET_INCOME,
+            ),
+        )
+    )
+    if stated.refusal is not None:
+        raise AssertionError(f"last year's net income was refused: {stated.refusal!r}")

@@ -28,6 +28,7 @@ from ...domain.calculations.registry.m200_page_002_rules import (
 )
 from ...domain.calculations.registry.schema_exports import ExportLayoutDefinition
 from ...domain.modelos.work_unit import WorkUnit
+from ...domain.user_profile.field_path_labels import profile_field_path_label
 from ...domain.user_profile.schema import ProfileFieldType, ProfileSchemaDefinition, ProfileSectionDefinition
 from ...domain.user_profile.values import UserProfileRecord
 from ..filing.m200_projection import (
@@ -36,10 +37,12 @@ from ..filing.m200_projection import (
     m200_projection_slot_limits,
 )
 from ..filing.producer_snapshot_m200 import Modelo200ProfileFacts, Modelo200ProjectionRows
+from ..operations.error_detail import served_words_language
 from ..user_profile.completeness import profile_section_rows
 from ..user_profile.projections import record_to_path_values
 from .action_errors import ModeloProfileReadinessError
 from .lifecycle_view_refusal_doors import profile_facts_verdict
+from .period_wording import period_coordinate_words
 from .profile_readiness_gate import open_profile_path_step
 
 _STATED_YES = "true"
@@ -375,17 +378,19 @@ def _refusal(
     section: str,
     **facts: str | int,
 ) -> ModeloProfileReadinessError:
+    language = served_words_language()
     return ModeloProfileReadinessError(
         translated_message=_REFUSAL_LOCALE_KEYS[reason],
         context={
             "modelo": at.modelo,
             "filing_year": at.filing_year,
             "period": at.period,
+            "period_words": period_coordinate_words(at.period, at.filing_year, language),
             "as_of": at.as_of.isoformat(),
             "reason": reason.value,
             "profile_section": section,
             "profile_path": profile_path,
-            "profile_requirements": profile_path,
+            "profile_requirements": profile_field_path_label(profile_path, locale=language.value),
             **facts,
         },
         profile_precondition_verdict=profile_facts_verdict((profile_path,), modelo=at.modelo),

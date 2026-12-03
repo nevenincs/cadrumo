@@ -6,6 +6,7 @@ import {
   useState,
 } from "react";
 import { ledgerFailure, type LedgerFailureCode } from "../../../shell/ledger";
+import type { OperationNextStepV1 } from "../../../shell/ledgerDocumentContract";
 import { modeloEditBody, type ModeloPort } from "../../../shell/modelo";
 import type { OutputLanguage } from "../../../shell/modeloContract/modelo";
 import type {
@@ -70,12 +71,15 @@ export type ReviewPhase =
    * changed and the edits are still staged. `words` is why, as the
    * application served it; null when it served none. `refusal` is the
    * served refusal with its stored verdict, for the window's one refusal
-   * notice; null when the apply never reached the runtime. */
+   * notice; null when the apply never reached the runtime. `step` is the
+   * step the refusal served, such as opening the profile detail it names;
+   * null when it served none. */
   | {
       kind: "not_applied";
       code: LedgerFailureCode | "refused";
       words: string | null;
       refusal: ServedRefusal | null;
+      step: OperationNextStepV1 | null;
     }
   /** The apply was sent and its settlement was not seen. */
   | { kind: "unknown"; operationId: string | null };
@@ -433,6 +437,10 @@ export function useEditReview({
                     answered?.kind === "refused"
                       ? servedRefusal(answered.words, answered.detail)
                       : null,
+                  step:
+                    answered?.kind === "refused"
+                      ? (answered.detail?.next_step ?? null)
+                      : null,
                 },
           );
           return;
@@ -486,6 +494,7 @@ export function useEditReview({
             code: "refused",
             words: run.words,
             refusal: servedRefusal(run.words, run.detail),
+            step: run.detail?.next_step ?? null,
           });
         await readPrerequisite(on, run.operationId);
       } else if (run.kind === "not_sent") {
@@ -495,6 +504,7 @@ export function useEditReview({
             code: run.code,
             words: null,
             refusal: null,
+            step: null,
           });
       } else {
         if (alive.current)

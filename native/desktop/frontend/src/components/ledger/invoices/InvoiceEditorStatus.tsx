@@ -1,9 +1,17 @@
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
+import type { Ref } from "react";
+import { listOf } from "../../../shared/lists";
 import type { InvoiceFiguresPreviewRateSlot } from "../../../shell/ledgerInvoiceContract";
+import type { PresentedCheck } from "./usePresentedDeclarations";
 import { useStrings } from "../../../shell/strings";
-import type { PlacedFindings, PreviewFinding } from "./invoiceModel";
+import { wordOrToken } from "../../../shell/tokenWords";
+import type {
+  PlacedFindings,
+  PreviewFinding,
+  Requirement,
+} from "./invoiceModel";
 import { findingText } from "./invoiceWords";
 import type { Outcome } from "./useInvoiceEditorWrites";
 
@@ -135,6 +143,108 @@ export function OutcomeAlert({
       {outcome.kind === "refused"
         ? outcome.text
         : t("desktop.ledger.invoices.failed")}
+    </Alert>
+  );
+}
+
+/** Why a review that was asked for did not open: the requirements still
+ * unmet, by the checklist's own words, or else that the ledger did not
+ * answer, or that a marked field holds it back. Focused when it is all the
+ * editor can point at. */
+export function ReviewHeld({
+  requirements,
+  unanswered,
+  ref,
+}: {
+  requirements: readonly Requirement[];
+  unanswered: boolean;
+  ref?: Ref<HTMLParagraphElement>;
+}) {
+  const t = useStrings();
+  const unmet = requirements
+    .filter(({ met }) => !met)
+    .map(({ name }) =>
+      wordOrToken(t, "desktop.ledger.invoices.requirement.", name),
+    );
+  const words = unanswered
+    ? t("desktop.ledger.invoices.review_held.unanswered")
+    : unmet.length > 0
+      ? t("desktop.ledger.invoices.review_held.missing", {
+          missing: listOf(t.locale, unmet),
+        })
+      : t("desktop.ledger.invoices.review_held.marked");
+  return (
+    <p
+      ref={ref}
+      role="alert"
+      tabIndex={-1}
+      className="ledger-invoice-review-held flex items-start gap-1.5 text-sm text-destructive outline-none"
+    >
+      <Icon name="alert" size="xs" className="mt-0.5 shrink-0" />
+      {words}
+    </p>
+  );
+}
+
+/** Before a write lands, each declaration registered as presented that its
+ * dates fall in, by the ledger's answer: the write is allowed, and that
+ * declaration will need a correction. A check that failed says so. */
+export function PresentedWarning({
+  check,
+  onRetry,
+}: {
+  check: PresentedCheck;
+  onRetry(): void;
+}) {
+  const t = useStrings();
+  if (check.phase === "idle") return null;
+  if (check.phase === "checking")
+    return (
+      <p className="ledger-invoice-presented-checking text-sm text-muted-foreground">
+        {t("desktop.ledger.invoices.presented.checking")}
+      </p>
+    );
+  if (check.phase === "failed")
+    return (
+      <Alert
+        tone="warning"
+        role="alert"
+        icon={<Icon name="alert" />}
+        className="ledger-invoice-presented-unchecked"
+      >
+        <AlertDescription className="flex flex-wrap items-center gap-2">
+          {t("desktop.ledger.invoices.presented.unchecked")}
+          <Button variant="link" size="xs" onClick={onRetry}>
+            {t("desktop.ledger.invoices.presented.retry")}
+          </Button>
+        </AlertDescription>
+      </Alert>
+    );
+  if (check.declarations.length === 0) return null;
+  return (
+    <Alert
+      tone="warning"
+      role="alert"
+      icon={<Icon name="alert" />}
+      className="ledger-invoice-presented"
+    >
+      <AlertTitle>{t("desktop.ledger.invoices.presented.title")}</AlertTitle>
+      <AlertDescription>
+        <ul className="flex flex-col gap-1">
+          {check.declarations.map((declaration) => (
+            <li
+              key={declaration.calculation_revision_id}
+              data-modelo={declaration.modelo}
+              data-period={declaration.period}
+            >
+              {t("desktop.ledger.invoices.presented.item", {
+                period: declaration.period_words,
+                modelo: declaration.modelo,
+              })}
+            </li>
+          ))}
+        </ul>
+      </AlertDescription>
     </Alert>
   );
 }

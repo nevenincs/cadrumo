@@ -71,7 +71,12 @@ from .ids import (
     SourceRefId,
 )
 from .relations import relation_prefill_bindings_for_period
-from .runtime_graph import expression_binding_refs, expression_casilla_refs, formula_evaluation_order
+from .runtime_graph import (
+    expression_binding_refs,
+    expression_casilla_refs,
+    expression_date_binding_refs,
+    formula_evaluation_order,
+)
 from .schema import FormulaDefinition, ModeloRevision, RegistrySnapshot
 from .schema_formula import FormulaExpression, ParameterDefinition
 from .schema_surfaces import CasillaDefinition
@@ -334,6 +339,7 @@ class _CalculationState:
     computed_provenance: dict[CasillaId, CasillaObservation]
     unresolved_outcomes: list[RegistryCalculationUnresolvedOutcome]
     unresolved_casilla_ids: set[CasillaId]
+    deferred_binding_ids: frozenset[BindingId] = frozenset()
 
 
 def _reject_boolean_channel_conflicts(
@@ -528,6 +534,7 @@ def _prepare_calculation_state(
     *,
     unresolved_observation_backed_casilla_ids: frozenset[CasillaId] = frozenset(),
     redirected_binding_casillas: Mapping[BindingId, tuple[CasillaId, ...]] | None = None,
+    deferred_binding_ids: frozenset[BindingId] = frozenset(),
 ) -> _CalculationState:
     """Build registry maps and mutable accumulators after channel validation."""
     _validate_external_value_ids(
@@ -569,6 +576,7 @@ def _prepare_calculation_state(
         computed_provenance={},
         unresolved_outcomes=[],
         unresolved_casilla_ids=set(seeded.unresolved_casilla_ids),
+        deferred_binding_ids=deferred_binding_ids,
     )
 
 
@@ -593,6 +601,7 @@ def calculate_registry_snapshot[InputKey, InputValue, TextInputKey, TextInputVal
     recalculate_from_binding_ids: frozenset[BindingId] = frozenset(),
     unresolved_observation_backed_casilla_ids: frozenset[CasillaId] = frozenset(),
     redirected_binding_casillas: Mapping[BindingId, tuple[CasillaId, ...]] | None = None,
+    deferred_binding_ids: frozenset[BindingId] = frozenset(),
 ) -> RegistryCalculationResult:
     """Evaluate all computed formulas for a registry snapshot.
 
@@ -693,6 +702,11 @@ def calculate_registry_snapshot[InputKey, InputValue, TextInputKey, TextInputVal
             input whose binding is listed in ``unresolved_binding_ids`` (and
             not settled) is omitted like an unresolved bound casilla, so every
             formula reading it is omitted too, never fed a zero.
+        deferred_binding_ids: Bindings whose missing value the caller already
+            knows and is looking past to find what else is missing: every
+            formula that names one, in any branch, is left unresolved without
+            evaluating it, so evaluation goes on to the next input it lacks.
+            Ordinary calculation callers leave this empty.
     """
     resolved = _resolve_calculation_inputs(
         snapshot,
@@ -714,6 +728,7 @@ def calculate_registry_snapshot[InputKey, InputValue, TextInputKey, TextInputVal
         resolved,
         unresolved_observation_backed_casilla_ids=unresolved_observation_backed_casilla_ids,
         redirected_binding_casillas=redirected_binding_casillas,
+        deferred_binding_ids=deferred_binding_ids,
     )
     retained, overrides = retained_formula_observations or {}, formula_overrides or {}
     _install_saved_formula_observations(resolved.revision, state, retained=retained, overrides=overrides)
@@ -960,6 +975,11 @@ def _evaluate_formula_target(
 ) -> None:
     """Evaluate and record one formula target, including deferred outcomes."""
     formula = state.formulas[target]
+    if state.deferred_binding_ids and state.deferred_binding_ids.intersection(
+        (*expression_binding_refs(formula.expression), *expression_date_binding_refs(formula.expression))
+    ):
+        state.unresolved_casilla_ids.add(target)
+        return
     operand_refs: list[str] = []
     operand_casilla_refs: list[CasillaId] = []
     operand_values: list[Decimal] = []

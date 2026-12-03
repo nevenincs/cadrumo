@@ -72,6 +72,7 @@ from ...domain.iva.refund_eligibility import (
 from ...domain.modelos.calculation_revision import CalculationRevision
 from ...domain.modelos.errors import ModeloValidatedRecord, ModeloValidationError
 from ...domain.modelos.work_unit import WorkUnit
+from ..operations.error_detail import served_words_language
 from .action_errors import (
     CalculationRegistryUnavailableError,
     ModeloPaymentElectionCapabilityRefusedError,
@@ -82,6 +83,7 @@ from .action_errors import (
 )
 from .calculation_helpers import assert_snapshot_matches_work_unit_revision
 from .lifecycle_view_refusal_doors import profile_facts_verdict
+from .period_wording import filing_period_words
 from .refusal_door_verdicts import operator_choice_verdict, registry_defect_verdict
 from .registry_input_refusals import RegistryInputCondition, registry_input_verdict
 
@@ -516,7 +518,9 @@ def _apply_modelo_303_refund_election(
             translated_message="application.modelo.errors.profile_readiness_missing",
             context={
                 "modelo": Modelo("303").value,
+                "filing_year": period.filing_year,
                 "period": period.registry_token,
+                "period_words": filing_period_words(period, locale=served_words_language().value),
                 "iva_profile_present": False,
             },
             profile_precondition_verdict=profile_facts_verdict(("iva.redeme_enrolled",), modelo="303"),

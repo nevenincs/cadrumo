@@ -68,6 +68,10 @@ flows:
       write_failed: No s'ha pogut desar el camp. Torna-ho a provar.
       write_in_flight: S'està desant el camp anterior. Espera que acabi i torna-ho
         a provar.
+    ejercicio_value:
+      others_unstated: '{stated}; la resta d''exercicis, sense indicar'
+      stated: '{value} ({ejercicios})'
+      undated: '{value} (sense exercici, així que no serveix per a cap)'
     field_unavailable: Camp de perfil no disponible
     help:
       about: 'Sobre aquest ajust:'

@@ -26,7 +26,7 @@ from ...domain.calculations.row_source_identity import RowSourceIdentity
 from ...domain.contribuyente.inventory.closing_foundations import InventoryLedgerError
 from ...domain.contribuyente.inventory.records import InventoryLedger, InventoryLedgerDocument
 from ...domain.contribuyente.inventory.valuation import compute_inventory_anexo_d_projection
-from ...domain.modelos.calculation_revision_sources import CalculationNoteFact
+from ...domain.modelos.calculation_revision_sources import CalculationNoteFact, CalculationNoteSentence
 from ...domain.user_profile.values import UserProfileRecord
 from ..inventory.movement_claim_checks import InventoryClaimLedgerReads
 from .activity_applicability import profile_declares_no_activity_income
@@ -206,6 +206,9 @@ def _activity_books_refusal(
                 "Declare in the profile the IRPF estimation regime of the activities for every day of the "
                 "ejercicio they are in force, so the Anexo D rows hold only activities in estimacion directa."
             ),
+            fact=CalculationNoteFact.of(
+                CalculationNoteSentence.INVENTORY_ESTIMATION_REGIME_UNSTATED, year=filing_year, count=books
+            ),
         )
     else:
         declared = (
@@ -222,6 +225,11 @@ def _activity_books_refusal(
                 "with no existencias included, and none for an activity in estimacion objetiva. Declare in "
                 "the profile the estimation regime and each such activity, with the dates an activity's "
                 "description or epigraph changed, so each Anexo D row is one activity's."
+            ),
+            fact=CalculationNoteFact.of(
+                CalculationNoteSentence.INVENTORY_BOOKS_DO_NOT_MATCH_ACTIVITIES,
+                year=filing_year,
+                count=books,
             ),
         )
     return CalculationSourceResolution(
@@ -413,6 +421,7 @@ def _ledgers_or_not_ready(
             owned_sources,
             state="retired_ledger_holds_stock_facts",
             message=f"a retired {filing_year} inventory activity ledger still holds stock facts",
+            fact=CalculationNoteFact.of(CalculationNoteSentence.INVENTORY_RETIRED_BOOK_HOLDS_STOCK, year=filing_year),
         )
     ledgers = tuple(sorted((item for item in selected if not item.is_retired), key=lambda item: item.actividad_id))
     # The closing value is the operator's decision for the year, so a book that
@@ -430,6 +439,7 @@ def _ledgers_or_not_ready(
                 "Record the year's closing value of each activity's inventory, the existencias finales "
                 "valued at acquisition price, so the stock variation can be derived."
             ),
+            fact=CalculationNoteFact.of(CalculationNoteSentence.INVENTORY_CLOSING_UNRECORDED, year=filing_year),
         )
     return ledgers
 
@@ -458,6 +468,7 @@ def _missing_books_refusal(
             "held no existencias, open the book with no stock and record its closing at zero, so the rows "
             "read zero on that statement."
         ),
+        fact=CalculationNoteFact.of(CalculationNoteSentence.INVENTORY_BOOK_MISSING, year=filing_year),
     )
 
 
@@ -468,14 +479,17 @@ def _ledger_not_ready(
     *,
     state: str,
     message: str,
+    fact: CalculationNoteFact,
     remedy: str | None = None,
 ) -> CalculationSourceResolution:
-    """Return the not-ready resolution that leaves every binding unresolved."""
+    """Return the not-ready resolution that leaves every binding unresolved; ``fact`` names the book and year."""
     return CalculationSourceResolution(
         resolver_id=resolver_id,
         owned_sources=owned_sources,
         unresolved_binding_ids=binding_ids,
-        diagnostics=(_diagnostic(reason="source_domain_not_ready", state=state, message=message, remedy=remedy),),
+        diagnostics=(
+            _diagnostic(reason="source_domain_not_ready", state=state, message=message, remedy=remedy, fact=fact),
+        ),
     )
 
 

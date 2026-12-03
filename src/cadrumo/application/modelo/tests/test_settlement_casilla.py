@@ -8,7 +8,11 @@ from decimal import Decimal
 import pytest
 
 from ....core.casilla_id import CasillaId
-from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope, newest_authored_edition
+from ....domain.calculations.registry.tests.authored_editions import (
+    filing_year_envelope,
+    newest_authored_edition,
+    supported_authored_exercises,
+)
 from ....domain.calculations.registry.tests.published_authority import published_snapshot
 from ....domain.modelos.codes import ModeloCode
 from ..settlement_casilla import (
@@ -53,6 +57,21 @@ def test_modelo_100_resolves_to_its_declared_result_casilla() -> None:
     """
     revision = _revision("100", _M100_YEAR, "0A")
     assert declaration_result_casilla_id(revision) == "0670"
+
+
+@pytest.mark.parametrize("year", supported_authored_exercises("390"))
+def test_modelo_390_names_box_86_its_result_by_its_declared_role(year: int) -> None:
+    """The 390 record design prints "Resultado de la liquidación [86]" and states no "tipo de declaración".
+
+    So the registry's final-result role names the box, and no sign rule gives it a direction.
+    """
+    revision = _revision("390", year, "0A")
+    result = next(casilla for casilla in revision.casillas if casilla.id == declaration_result_casilla_id(revision))
+
+    assert result.number == "86"
+    assert declaration_result_casillas("390", revision) == DeclarationResultCasillas(
+        casilla_ids=(result.id,), by_declared_type=False
+    )
 
 
 @pytest.mark.parametrize(("modelo", "period"), [("303", "3T"), ("130", "3T")])

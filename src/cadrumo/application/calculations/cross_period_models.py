@@ -14,7 +14,7 @@ from ...core.casilla_id import CasillaId
 from ...core.errors.hierarchy import InternalInvariantError, pydantic_validation_boundary
 from ...core.filing_year import FilingYear
 from ...core.identity.bucket import BucketId
-from ...core.identity.hex_ids import CalculationRevisionId, FilingRecordId
+from ...core.identity.hex_ids import CalculationRevisionId, FilingRecordId, WorkUnitId
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.operator_action_enums import OperatorActionAxis
 from ...core.period import Period
@@ -423,6 +423,8 @@ class OperatorAttestedValue(BaseModel):
     value: str = Field(min_length=1)
     sources: tuple[AttestedSource, ...] = Field(min_length=1)
     """Every earlier filing the statement covers: one for a previous-filing carry, each period of a relation."""
+    taken_from_work_unit_id: WorkUnitId | None = None
+    """The declaration of the ejercicio this figure was taken from when calculated; ``None`` when stated here."""
 
     def covers(self, *, source_modelo: str, filing_year: int, period_token: str) -> bool:
         """Report whether this statement names the given earlier filing."""
@@ -453,9 +455,27 @@ def operator_value_attestations(target: CalculationRevision | None) -> dict[str,
             binding_id=binding_id,
             value=layer.binding_overrides[binding_id],
             sources=attestation.sources,
+            taken_from_work_unit_id=attestation.taken_from_work_unit_id,
         )
         for binding_id, attestation in layer.value_attestations.items()
     }
+
+
+class OperatorStatementDrift(BaseModel):
+    """A figure taken from another declaration of the ejercicio that this declaration now states differently.
+
+    The target carries ``stated`` as it was when the target was calculated; the
+    declaration it was taken from now states ``current_value`` for the same
+    earlier filings. Calculating the target again takes the current figure.
+    """
+
+    model_config = STRICT_FROZEN_CONFIG
+
+    stated: OperatorAttestedValue
+    stated_on_period: str = Field(min_length=1)
+    """The registry period token of the declaration the figure was taken from."""
+    current_value: str = Field(min_length=1)
+    """The figure that declaration states now."""
 
 
 class StatedFigureGround(StrEnum):
@@ -543,6 +563,12 @@ class CrossPeriodDependencyEvidence(BaseModel):
 
     The dependency follows the source; the attestation is never preferred to it.
     """
+    operator_statement_drift: tuple[OperatorStatementDrift, ...] = ()
+    """Blocking evidence: a figure taken from another declaration of the ejercicio that it now states differently.
+
+    The statement is about one earlier return, so the declaration carries a
+    figure the filer has since corrected; calculating it again takes the current one.
+    """
     attestation_admitted: bool = Field(default=False, exclude=True)
     """Whether the operator may state the figure of this unclean dependency's source.
 
@@ -607,8 +633,8 @@ class CrossPeriodDependencyEvidence(BaseModel):
 
     @property
     def clean(self) -> bool:
-        """Report whether this dependency carries no blockers and no conflicting attestation."""
-        return not self.blockers and not self.operator_attestation_conflict
+        """Report whether this dependency carries no blockers, no conflicting attestation and no stale statement."""
+        return not self.blockers and not self.operator_attestation_conflict and not self.operator_statement_drift
 
     @property
     def suppressed_pre_activity(self) -> bool:

@@ -205,10 +205,27 @@ profile:
         base_imponible_assigned:
           label: Assigned taxable base
         clave:
+          choices:
+            A: Movable capital income
+            C: Real estate capital income
+            D: Economic activities
+            E: Income from collective investment institutions
+            F: Capital gains and losses not arising from a transfer
+            G: Capital gains and losses arising from a transfer
+            I: Deductions under the personal income tax law
+            J: Deductions under the corporate income tax law
+            K: Withholdings and payments on account
           label: Income line code (Modelo 184)
         clave_declarado:
+          choices:
+            N: Bare owner
+            O: Other right in rem
+            T: Owner
+            U: Usufructuary
           label: Property ownership key
         codigo_provincia:
+          choices:
+            '99': Non-resident without a permanent establishment
           label: Province code
         country_of_residence:
           label: Country of residence (non-resident without permanent establishment
@@ -224,10 +241,17 @@ profile:
         name:
           label: Member name
         naturaleza_inmueble:
+          choices:
+            '1': Urban property
+            '2': Rural property
           label: Property nature
         nif:
           label: Member NIF
         participe_clave:
+          choices:
+            '1': Resident
+            '2': Non-resident without a permanent establishment
+            '3': Non-resident with a permanent establishment
           label: Type of member (Modelo 184 code)
         porcentaje_titularidad_inmueble:
           label: Property ownership percentage
@@ -242,6 +266,12 @@ profile:
         share_pct:
           label: Participation percentage
         situacion_inmueble:
+          choices:
+            '1': With a cadastral reference, in common-regime territory
+            '2': With a cadastral reference, in the Basque Country
+            '3': With a cadastral reference, in Navarre
+            '4': In Spain, without a cadastral reference
+            '5': Abroad
           label: Property location status
         subclave:
           label: Subcode of the income line (Modelo 184)
@@ -369,6 +399,18 @@ profile:
           label: Street type
       iae_local_superficie:
         clase:
+          choices:
+            '0_1': No reduction
+            '0_2': Lodging
+            '1_1': Uncovered
+            '1_2': Uncovered sports facility
+            '1_3': Uncovered stands
+            '2_0': Seasonal stall
+            '3_1': Covered sports and entertainment facility
+            '3_2': Covered stands
+            '4_0': Education
+            '5_0': Warehouse
+            '6_0': Covered parking
           label: Surface class (Regla 14)
         computable:
           label: Computable (m²)
@@ -501,6 +543,9 @@ profile:
         domicilio_fiscal:
           label: Tax address of the representative in Spain
         forma_juridica:
+          choices:
+            F: Natural person
+            J: Legal entity
           label: F/J (individual or legal entity)
         nif:
           label: NIF
@@ -567,6 +612,10 @@ profile:
         codigo_provincia_pais:
           label: Province/country code
         forma_juridica:
+          choices:
+            F: Natural person
+            J: Legal entity
+            O: Other
           label: F/J/Other (legal form)
         nif:
           label: NIF
@@ -856,6 +905,12 @@ profile:
         disability_grade:
           label: Disability grade
         marital_status:
+          choices:
+            '1': Single
+            '2': Married
+            '3': Widowed
+            '4': Separated or divorced
+            '5': Registered domestic partnership
           label: Marital status
         marriage_date:
           label: Marriage start date

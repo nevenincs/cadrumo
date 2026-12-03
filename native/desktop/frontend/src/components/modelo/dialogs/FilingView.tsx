@@ -115,10 +115,21 @@ type Notice =
     }
   /** `malformed` is true where the runtime refused what the window sent as
    * a request its contract does not accept: the window's fault, not the
-   * filer's data. */
-  | { kind: "not_sent"; write: Write; malformed?: boolean }
+   * filer's data. `choice` is why a file dialog led to nothing being sent. */
+  | { kind: "not_sent"; write: Write; malformed?: boolean; choice?: Choice }
   /** The saved file could not be shown in its folder; `code` is why. */
   | { kind: "reveal_failed"; code: string };
+
+/** Why a file dialog's answer led to nothing being sent: it was closed
+ * without a file, its file was not of a kind the step takes, the host could
+ * not use the file it answered, or the declaration changed while it was open. */
+type Choice = "not_made" | "wrong_kind" | "refused" | "overtaken";
+const CHOICE_WORDS = {
+  not_made: "workspace.modelo.outcome.choice_not_made",
+  wrong_kind: "workspace.modelo.outcome.choice_wrong_kind",
+  refused: "workspace.modelo.outcome.choice_refused",
+  overtaken: "workspace.modelo.outcome.choice_overtaken",
+} as const satisfies Record<Choice, string>;
 
 /** The runtime's code for a request its registered contract does not accept. */
 const REQUEST_NOT_ACCEPTED = "invalid";
@@ -295,8 +306,9 @@ export function FilingView({
   const reading = useModeloReading(holds, target);
   const quiet = working !== null || writeHold !== undefined || pending;
   // A write that is not made and has nothing of its own to say is still said.
-  const notDone = (write: Write) => {
-    if (alive.current) setNotice({ kind: "not_sent", write });
+  const notDone = (write: Write, choice?: Choice) => {
+    if (alive.current)
+      setNotice({ kind: "not_sent", write, ...(choice ? { choice } : {}) });
   };
 
   const run = useCallback(
@@ -371,17 +383,21 @@ export function FilingView({
         holds.admissionVersion(target) !== version
       ) {
         void port.forgetFiles(picks.files.map((file) => file.token));
-        if (mine === generation.current) notDone(write);
+        if (mine === generation.current) notDone(write, "overtaken");
         return null;
       }
       void port.forgetFiles(picks.files.slice(1).map((file) => file.token));
       const chosen = picks.files[0] ?? null;
-      // A dialog closed without a choice writes nothing, and says so.
-      if (!chosen) notDone(write);
+      // A dialog that answered no file writes nothing, and says why: it was
+      // closed without one, or its file was not of a kind the step takes.
+      if (!chosen)
+        notDone(write, picks.refused > 0 ? "wrong_kind" : "not_made");
       return chosen;
     } catch {
+      // The host could not use what the dialog answered, such as a place
+      // it may not write to.
       if (alive.current && mine === generation.current)
-        setNotice({ kind: "not_sent", write });
+        setNotice({ kind: "not_sent", write, choice: "refused" });
       return null;
     } finally {
       picking.current = false;
@@ -420,6 +436,8 @@ export function FilingView({
           port.submit("export.calculation-review-xlsx", {
             calculation_revision_id: calculation,
             output_path: picked.token,
+            // The save dialog asked before replacing a file it named.
+            replace_existing: true,
             report_language: language,
           }),
         () => ({
@@ -441,6 +459,9 @@ export function FilingView({
           {
             calculation_revision_id: calculation,
             output_path: picked.token,
+            // The save dialog asked before replacing a file it named, so a
+            // file exported again may be written over the earlier one.
+            replace_existing: true,
             artefact,
             report_language: language,
             ...(write === "export" ? answered : {}),
@@ -1015,6 +1036,7 @@ export function FilingView({
           <Button
             variant="outline"
             disabled={!calculation || quiet}
+            aria-busy={working === "google"}
             onClick={() => {
               void publishToGoogle();
             }}
@@ -1026,6 +1048,16 @@ export function FilingView({
             )}
             {t("google_review.publish")}
           </Button>
+          {working === "google" && (
+            <span
+              role="status"
+              className="flex items-center gap-2 text-sm text-muted-foreground"
+              data-google-review="running"
+            >
+              <Spinner />
+              {t("desktop.navigation.busy")}
+            </span>
+          )}
           {!calculation && (
             <span className="text-sm text-muted-foreground">
               {t("google_review.notice.calculation_required")}
@@ -1146,7 +1178,9 @@ function FilingNotice({
           {t(
             notice.malformed
               ? "workspace.modelo.outcome.request_not_accepted"
-              : "workspace.modelo.outcome.not_done",
+              : notice.choice
+                ? CHOICE_WORDS[notice.choice]
+                : "workspace.modelo.outcome.not_done",
           )}
         </Alert>
       );

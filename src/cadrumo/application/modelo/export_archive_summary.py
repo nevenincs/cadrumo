@@ -42,6 +42,7 @@ from .calculation_report import (
 from .calculation_report_form import report_form_reading
 from .calculation_report_sources import calculation_report_sources
 from .calculation_summary_presentation import REVISION_STATE_LOCALE_KEYS
+from .settlement_casilla import declaration_result_casillas
 from .value_presentation import date_words
 from .work_form_scalar_values import holds_zero
 from .work_form_wording import modelo_title, period_words
@@ -160,7 +161,9 @@ def export_archive_summary(
     )
     rows = calculation_report_rows(casillas, form=form, language=language)
     entered = frozenset(entered_casilla_ids(revision, rows))
-    lines.extend(_casilla_lines(rows, entered=entered, language=language))
+    result = declaration_result_casillas(modelo, snapshot.revision)
+    stated = entered if result is None else entered | frozenset(result.casilla_ids)
+    lines.extend(_casilla_lines(rows, stated=stated, language=language))
     lines.append("")
     sources = calculation_report_sources(revision, invoices=invoices, language=language)
     lines.extend(
@@ -181,13 +184,15 @@ def export_archive_summary(
 
 
 def _casilla_lines(
-    rows: tuple[ModeloCalculationReportRow, ...], *, entered: frozenset[str], language: OutputLanguage
+    rows: tuple[ModeloCalculationReportRow, ...], *, stated: frozenset[str], language: OutputLanguage
 ) -> list[str]:
     """The printed boxes that state something, in the form's order, named and worded as the report does.
 
     AEAT's record design fills every numeric box it leaves empty with zeros, so
-    a zero nobody typed says nothing the filing file does not; a zero the filer
-    typed is their statement and stays. The summary then says the rest are zero.
+    a zero nobody typed says nothing the filing file does not. ``stated`` holds
+    the boxes whose zero still says something: one the filer typed, and the
+    declaration's result, which a filer reads first whatever it is. The summary
+    then says the rest are zero.
     """
     locale = language.value
     lines = [tr("application.modelo.export_archive_summary.casillas_heading", locale=locale)]
@@ -195,7 +200,7 @@ def _casilla_lines(
     for row in rows:
         if row.printed_number is None or row.value_state is not CalculationReportValueState.VALUE:
             continue
-        if holds_zero(row.value) and row.casilla_id not in entered:
+        if holds_zero(row.value) and row.casilla_id not in stated:
             unstated = True
             continue
         lines.append(

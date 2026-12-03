@@ -164,9 +164,15 @@ def _returned_dict_keys(module: ast.Module, name: str) -> set[str]:
 
 
 def _builder_keys(module: ast.Module, name: str) -> set[str]:
-    """The keys of the dict a module function of that name builds in one local and returns."""
+    """The keys of the dict a module function of that name returns: one dict literal, or one local it builds."""
     for node in ast.walk(module):
         if isinstance(node, ast.FunctionDef) and node.name == name:
+            returns = [inner.value for inner in ast.walk(node) if isinstance(inner, ast.Return)]
+            if len(returns) == 1 and isinstance(returns[0], ast.Dict):
+                keys, splats = _dict_keys(returns[0])
+                if splats:
+                    raise _UnreadableFactsError(f"{name} returns a splatted dict")
+                return keys
             returned = [
                 inner.value.id
                 for inner in ast.walk(node)

@@ -1234,6 +1234,9 @@ export function modeloFixture(options: Options): ModeloPort {
               ? written(`disagreements-${laterState()}-${language}`)
               : unserved();
           case "modelo.work.metadata":
+            // A declaration recorded as filed is read with its filing record,
+            // which the history's correction is read from.
+            if (shape === "filed") return written("metadata-130-filed");
             return receiptShape
               ? written(
                   corrected

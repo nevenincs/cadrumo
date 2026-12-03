@@ -11,7 +11,7 @@ import { formatAmount, formatPercent } from "../../../shared/numbers";
 import { seriesAndNumber } from "../invoices/invoiceModel";
 import { settlesText } from "../matching/matchingWords";
 import { classLabel, kindLabel, paymentLabel } from "../invoices/invoiceWords";
-import { ivaCategoryLabel } from "../movements/movementWords";
+import { ivaCategoryLabel, operationKeyLabel } from "../movements/movementWords";
 import {
   absent,
   stored,
@@ -161,9 +161,7 @@ export function invoiceOverview(
       id: "operation_type",
       label: t("desktop.ledger.invoices.field.operation_type"),
       value: stored(
-        t("desktop.ledger.invoices.operation_key", {
-          key: invoice.operation_type,
-        }),
+        operationKeyLabel(t, invoice.operation_type),
       ),
     });
   if (invoice.rectifies_invoice_number)

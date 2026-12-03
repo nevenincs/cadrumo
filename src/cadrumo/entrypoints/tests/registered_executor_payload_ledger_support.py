@@ -25,6 +25,7 @@ from ...application.invoices.catalogue_update_operation import (
     InvoiceUpdatePatch,
 )
 from ...application.invoices.figures_preview_contracts import InvoiceFiguresPreviewLine
+from ...application.invoices.presented_declarations_contracts import InvoiceDates
 from ...application.ledger.action_ports import LedgerActionPorts
 from ...application.ledger.actions_import import LedgerProviderID
 from ...application.ledger.actions_split_merge import split_transaction
@@ -821,6 +822,17 @@ def _ledger_invoice_preview(ctx: PayloadContext) -> PayloadResult:
     )
 
 
+def _ledger_invoice_presented_declarations(ctx: PayloadContext) -> PayloadResult:
+    return ctx.request(
+        ctx.profile_subject,
+        {
+            "profile_id": ctx.profile_id,
+            "output_language": OutputLanguage.ES,
+            "dates": (InvoiceDates(issued_at=date.today()),),
+        },
+    )
+
+
 def _ledger_invoice_stored(ctx: PayloadContext) -> PayloadResult:
     invoice = seed_conformance_invoice(ctx.profile_id)
     values: dict[str, object] = {"profile_id": ctx.profile_id}
@@ -929,6 +941,7 @@ LEDGER_BUILDERS: dict[str, PayloadBuilder] = {
     "ledger.actividad-asset.acquisition-candidates": _ledger_actividad_asset,
     "ledger.invoice.add": _ledger_invoice_add,
     "ledger.invoice.preview": _ledger_invoice_preview,
+    "ledger.invoice.presented-declarations": _ledger_invoice_presented_declarations,
     "ledger.invoice.list": _ledger_invoice_stored,
     "ledger.invoice.view": _ledger_invoice_stored,
     "ledger.invoice.remove": _ledger_invoice_stored,

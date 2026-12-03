@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { label } from "../support/strings";
 import { fixtureYear } from "../../src/dev/fixtureDates";
+import { servedPeriodName } from "../support/servedPeriods";
 
 /** The year of the scenario ledger's date, whose periods the scenarios open. */
 const scenarioYear = fixtureYear;
@@ -75,7 +76,10 @@ async function openFourthQuarter(target: Page) {
     .getByRole("group", {
       name: label("desktop.ledger.period.of_year", { year: scenarioYear }),
     })
-    .getByRole("button", { name: "4T", exact: true });
+    .getByRole("button", {
+      name: servedPeriodName(scenarioYear, "4T"),
+      exact: true,
+    });
   // The page is read from the choice to the first drawn row.
   const started = Date.now();
   await choice.click();

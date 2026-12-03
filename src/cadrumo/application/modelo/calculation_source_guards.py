@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from decimal import Decimal
 from typing import TYPE_CHECKING, Literal
 
@@ -175,6 +175,31 @@ def _bound_casilla_ids_for_bindings(
         casilla.id
         for casilla in revision.casillas
         if casilla.input_kind == InputKind.BOUND and binding_ids.intersection(bound_casilla_binding_ids(casilla))
+    )
+
+
+def stated_records_none_binding_ids(
+    revision: ModeloRevision,
+    *,
+    attested_binding_ids: Iterable[BindingId],
+    binding_values: Mapping[BindingId, Decimal],
+) -> frozenset[BindingId]:
+    """The bindings the filer stated their records hold nothing for, in this run's caller values.
+
+    ``revision`` is the :class:`ModeloRevision` that declares the records statements.
+
+    Each is a binding the registry declares a records statement for, marked attested by the
+    operator layer, with the zero that statement records. A value typed over a records source is
+    none of these, so the source-ownership guard keeps refusing it.
+    """
+    attested = frozenset(attested_binding_ids)
+    return frozenset(
+        binding.id
+        for binding in revision.bindings
+        if binding.absence_attestation is not None
+        and binding.absence_attestation.records_none
+        and binding.id in attested
+        and binding_values.get(binding.id) == 0
     )
 
 

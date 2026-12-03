@@ -44,6 +44,9 @@ export const categoryOption = (t: Translate, family: string, id: string) => ({
 });
 export const ivaCategoryLabel = (t: Translate, id: string) =>
   wordOrToken(t, "desktop.ledger.iva_category.", id);
+/** A Modelo 349 operation key by the words the design's own key list gives it. */
+export const operationKeyLabel = (t: Translate, key: string) =>
+  wordOrToken(t, "desktop.ledger.invoices.operation_word.", key);
 export const irpfCategoryLabel = (t: Translate, id: string) =>
   wordOrToken(t, "desktop.ledger.irpf_category.", id);
 /** An IVA deduction kind by the word the backend serves for it, under the

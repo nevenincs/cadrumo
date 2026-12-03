@@ -11,15 +11,6 @@ modelo:
             label: Clau
           m345-codigo-provincia:
             label: Codi de província
-          m345-datos-adicionales-clave-i:
-            label: Dades addicionals per a la clau I
-          m345-datos-adicionales-clave-m:
-            label: Dades addicionals per a la clau M
-          m345-datos-adicionales-claves-abc:
-            label: Dades addicionals per a les claus A, B i C
-          m345-datos-identificativos-empleador:
-            label: Dades identificatives de l'ocupador promotor o prenedor del sistema
-              de previsió social
           m345-declaracion-complementaria-sustitutiva:
             label: Declaració complementària o substitutiva
           m345-declarado-nif:

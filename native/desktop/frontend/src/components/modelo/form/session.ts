@@ -31,6 +31,7 @@ import type {
   ModeloFormPriorValueWithdrawal,
 } from "../../../shell/modeloContract/modeloWorkForm";
 
+import type { ProfileStepDoor } from "../../../shell/profileStepDoor";
 import { takesEntry } from "./entryField";
 import {
   chosenRowStatements,
@@ -846,6 +847,9 @@ export type FormSession = {
   rowStatements: ReadonlyMap<string, RowStatementEdit>;
   /** Every edit staged, the row statements' included. */
   stagedCount: number;
+  /** What the session keeps of its edits across a profile step; null where
+   * nothing keeps them. */
+  keeping: EditKeeping | null;
   /** Stages one edit on its box; an edit staged over one box of a statement
    * or withdrawal takes the rest of it back, so none is left in part. */
   stage(field: PublicModeloFormField, intent: StagedIntent): void;
@@ -940,26 +944,54 @@ export type FormSession = {
   placed: readonly PlacedField[];
 };
 
+/** The edits a session was holding, to stage again on the same declaration. */
+export type KeptStagedEdits = {
+  edits: ReadonlyMap<string, StagedEdit>;
+  rowStatements: ReadonlyMap<string, RowStatementEdit>;
+};
+
+/** What a session keeps of its staged edits when a profile step a refusal
+ * served puts the declaration away, to stage them again on coming back. */
+export type EditKeeping = {
+  /** The edits kept for this declaration, read once as it opens; null when
+   * none were. */
+  kept: KeptStagedEdits | null;
+  /** The profile door for the refusals of the edits' review, keeping the
+   * edits on the way out; null where the window offers no profile door. */
+  door: ProfileStepDoor | null;
+  /** Whether the way out being taken is that door, so leaving asks nothing. */
+  leaving(): boolean;
+  /** Holds the edits as the session is put away, if that door was taken. */
+  put(edits: KeptStagedEdits): void;
+};
+
 export function useFormSession({
   envelope,
   port,
   language,
   locked = false,
+  keeping = null,
 }: {
   envelope: ModeloWorkbenchFormProjectionV1;
   port: ModeloPort;
   language: OutputLanguage;
   locked?: boolean;
+  keeping?: EditKeeping | null;
 }): FormSession {
   const form = envelope.form.form;
   const placed = useMemo(() => placedFields(form), [form]);
   const byKey = useMemo(() => new Map(placed.map((p) => [p.key, p])), [placed]);
   const [staged, setStaged] = useState<ReadonlyMap<string, StagedEdit>>(
-    () => new Map(),
+    () => new Map(keeping?.kept?.edits ?? []),
   );
   const [rowStatements, setRowStatements] = useState<
     ReadonlyMap<string, RowStatementEdit>
-  >(() => new Map());
+  >(() => new Map(keeping?.kept?.rowStatements ?? []));
+  const held = useRef<KeptStagedEdits>({ edits: staged, rowStatements });
+  held.current = { edits: staged, rowStatements };
+  const keep = useRef(keeping);
+  keep.current = keeping;
+  useEffect(() => () => keep.current?.put(held.current), []);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [pageId, setPageId] = useState<string | null>(
     form.pages[0]?.id ?? null,
@@ -1427,6 +1459,7 @@ export function useFormSession({
     staged,
     rowStatements,
     stagedCount: staged.size + rowStatements.size,
+    keeping,
     stage,
     unstage,
     statements,

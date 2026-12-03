@@ -2423,10 +2423,27 @@ application:
       instalment_free_gap: '{element}: no hay dotación registrada de {start} a {end}.
         Su método deja el importe a tu elección, así que no suma nada a la casilla
         {box}.'
+      inventory_book_missing: Falta el libro de existencias de {year} de tu actividad
+        en estimación directa, así que no se conocen sus existencias. En Libro › Activos
+        › Existencias, añade el libro de existencias de {year} y fija su valor de
+        cierre; si no tuviste existencias, añádelo sin existencias y fija el cierre
+        a cero.
+      inventory_books_do_not_match_activities: 'Libros de existencias de {year}: {count}.
+        No hay uno por cada actividad en estimación directa de tu perfil. Revisa tus
+        actividades en el perfil y los libros en Libro › Activos › Existencias.'
+      inventory_closing_unrecorded: Un libro de existencias de {year} no tiene fijado
+        su valor de cierre. En Libro › Activos › Existencias, fija el valor de cierre
+        de {year} de cada libro.
+      inventory_estimation_regime_unstated: 'Libros de existencias de {year}: {count}.
+        Tu perfil no indica el régimen de estimación del IRPF de tus actividades para
+        todo el año. Indícalo en tu perfil.'
       inventory_purchase_claim_refused: '{count} compras del inventario de {year}
         indican un movimiento que no coincide con ellas.'
       inventory_purchase_ledger_row_unstated: '{count} compras del inventario de {year}
         no indican qué movimiento las registra.'
+      inventory_retired_book_holds_stock: Un libro de existencias de {year} dado de
+        baja todavía tiene existencias. En Libro › Activos › Existencias, restáuralo
+        o corrige sus existencias.
       ledger_rows_outside_period: 'Movimientos con fecha fuera de este periodo: {count},
         del {start} al {end}. No cuentan en esta declaración.'
       m347_provincia_unrecorded: 'Declarados sin código de provincia: {parties}.'
@@ -2454,6 +2471,8 @@ application:
         si no pagó ningún premio.
       profile_fact_unrecorded: 'Para calcular la casilla {box}, registra en tu perfil:
         {field}.'
+      profile_fact_unrecorded_for_ejercicio: 'Para calcular la casilla {box}, registra
+        en tu perfil: {field}, para el ejercicio {ejercicio}.'
       register_cost_exceeds_paid: '{elements}: estos elementos indican un coste de
         {cost}, y los movimientos que nombran pagaron {paid}.'
       register_owned_acquisition: '{element}: el movimiento del {row_date} por {row_amount}
@@ -3218,14 +3237,14 @@ application:
       filed_observation_split_storage_context: El almacén del historial de compensación
         de IVA es una base de datos distinta de la de observaciones de cálculo
       filing_record_not_found: No existe ninguna declaración registrada con id=%{filing_record_id}.
-      input_required: 'Todavía no se puede calcular el Modelo %{modelo} %{period}
-        %{filing_year}: falta el dato %{binding} (casilla %{boxes}). Indícalo y vuelve
-        a calcular. No se ha guardado nada.'
+      input_required: 'Todavía no se puede calcular el Modelo %{modelo} · %{period_words}:
+        falta el dato %{binding} (casilla %{boxes}). Indícalo y vuelve a calcular.
+        No se ha guardado nada.'
       input_required_profile_fact: 'Todavía no se puede calcular el Modelo %{modelo}
-        %{period} %{filing_year} porque tu perfil no indica este dato: %{binding_label}.
+        · %{period_words} porque tu perfil no indica este dato: %{profile_facts}.
         Indícalo en tu perfil y vuelve a calcular. No se ha guardado nada.'
       input_required_unprinted: 'Todavía no se puede calcular el Modelo %{modelo}
-        %{period} %{filing_year}: falta el dato %{binding}. Indícalo y vuelve a calcular.
+        · %{period_words}: falta el dato %{binding}. Indícalo y vuelve a calcular.
         No se ha guardado nada.'
       iva_wallet_amount_mismatch: 'La conciliación del saldo IVA está bloqueada para
         el Modelo 303: el importe de compensación anterior aportado no coincide con
@@ -3516,19 +3535,18 @@ application:
         un origen de valor que ningún resolutor de cálculo gestiona. Añade un resolutor
         o márcalo como diferido antes de calcular.'
       previous_filing_unobserved: 'Todavía no se puede calcular el Modelo %{modelo}
-        %{period} %{filing_year}: la declaración del Modelo %{source_modelo} de %{source_filing_year}
-        (%{source_period}) que tienes guardada no muestra las casillas %{source_boxes},
-        que la casilla %{boxes} arrastra de ella como el dato %{binding}. Una casilla
-        que no muestra es desconocida, no cero: registra esa declaración con esas
-        casillas o indica tú el importe del dato %{binding}, y vuelve a calcular.
-        No se ha guardado nada.'
+        · %{period_words}: la declaración del Modelo %{source_modelo} · %{source_period_words}
+        que tienes guardada no muestra las casillas %{source_boxes}, que la casilla
+        %{boxes} arrastra de ella como el dato %{binding}. Una casilla que no muestra
+        es desconocida, no cero: registra esa declaración con esas casillas o indica
+        tú el importe del dato %{binding}, y vuelve a calcular. No se ha guardado
+        nada.'
       previous_filing_unobserved_unprinted: 'Todavía no se puede calcular el Modelo
-        %{modelo} %{period} %{filing_year}: la declaración del Modelo %{source_modelo}
-        de %{source_filing_year} (%{source_period}) que tienes guardada no muestra
-        las casillas %{source_boxes}, que el dato %{binding} arrastra de ella. Una
-        casilla que no muestra es desconocida, no cero: registra esa declaración con
-        esas casillas o indica tú el importe del dato %{binding}, y vuelve a calcular.
-        No se ha guardado nada.'
+        %{modelo} · %{period_words}: la declaración del Modelo %{source_modelo} ·
+        %{source_period_words} que tienes guardada no muestra las casillas %{source_boxes},
+        que el dato %{binding} arrastra de ella. Una casilla que no muestra es desconocida,
+        no cero: registra esa declaración con esas casillas o indica tú el importe
+        del dato %{binding}, y vuelve a calcular. No se ha guardado nada.'
       prior_carries_amount_duplicate: En el Modelo %{modelo} de %{filing_year}, el
         importe que alimenta la casilla %{box} ya tiene un importe en esta declaración.
         Da un solo importe a cada uno. No se ha cambiado nada.
@@ -3578,10 +3596,10 @@ application:
           pendientes de compensar (casillas %{boxes}). Guarda la declaración del año
           anterior o indica en la declaración que no queda ninguno pendiente. No se
           ha guardado nada.'
-      prior_period_unfiled: 'Todavía no se puede calcular el Modelo %{modelo} %{period}
-        %{filing_year}: arrastra importes de la declaración de %{unfiled_period},
-        que no está presentada. Presenta primero %{unfiled_period} y vuelve a calcular.
-        No se ha guardado nada.'
+      prior_period_unfiled: 'Todavía no se puede calcular el Modelo %{modelo} · %{period_words}:
+        arrastra importes de la declaración de %{unfiled_period_words}, que no está
+        presentada. Presenta primero esa declaración y vuelve a calcular. No se ha
+        guardado nada.'
       profile_activity_tipo_not_censal: El tipo de actividad %{tipo} de tu perfil
         no es un tipo de actividad censal. Corrige el tipo de la actividad en tu perfil
         y calcula de nuevo.
@@ -3596,14 +3614,14 @@ application:
         corresponde al Estado. Corrige el territorio tributario en tu perfil y calcula
         de nuevo.
       profile_readiness_missing: 'El perfil está incompleto para el Modelo %{modelo}
-        %{period} %{filing_year}; completa antes estos datos de perfil: %{profile_requirements}.'
+        · %{period_words}; completa antes estos datos de perfil: %{profile_requirements}.'
       profile_readiness_not_applicable: 'El Modelo %{modelo} no es aplicable al perfil
         activo (%{applicability_verdict}); referencias legales: %{legal_refs}.'
-      profile_readiness_pre_activity: El Modelo %{modelo} %{period} %{filing_year}
-        es anterior a la fecha de inicio de actividad del perfil, %{activity_start_date};
-        el periodo de declaración termina el %{period_end_date}, así que ninguna unidad
-        de trabajo, cálculo ni verificación del Modelo %{modelo} puede avanzar en
-        este periodo anterior a la actividad.
+      profile_readiness_pre_activity: El Modelo %{modelo} · %{period_words} es anterior
+        a la fecha de inicio de actividad del perfil, %{activity_start_date}; el periodo
+        de declaración termina el %{period_end_date}, así que ninguna unidad de trabajo,
+        cálculo ni verificación del Modelo %{modelo} puede avanzar en este periodo
+        anterior a la actividad.
       profile_readiness_profile_missing: No existe un perfil activo persistido para
         este trabajo de modelo; crea o repara el perfil antes de continuar.
       profile_readiness_setup_incomplete: La configuración del perfil aún no se ha
@@ -3642,6 +3660,9 @@ application:
       reconcile_observation_registry_not_current: La declaración capturada se leyó
         con unas coordenadas del registro que ya no están vigentes, así que no puede
         conciliarse. Elige otra prueba.
+      records_none_nothing_open: 'El Modelo %{modelo} de %{filing_year} no tiene ninguna
+        cifra de tus registros que puedas declarar como inexistente: cada una ya tiene
+        un valor de tus registros o tu declaración. No se ha cambiado nada.'
       refund_election_not_eligible: Se eligió devolver para el Modelo %{modelo} %{period}
         %{filing_year}, pero la devolución solo está disponible en el último periodo
         de declaración del año. Arrastra el crédito (compensar) o elige la devolución
@@ -3868,6 +3889,12 @@ application:
         de %{source_filing_year}, periodo %{source_period}, así que la cifra %{value}
         que toma para %{stated_binding} es la que indicaste tú. Conserva el justificante
         de esa cifra.
+      cross_period_dependency_statement_drift: Esta declaración (modelo %{target_modelo}
+        de %{target_filing_year}, periodo %{target_period}) lleva %{value} para %{stated_binding}
+        a partir del modelo %{source_modelo} de %{source_filing_year}, periodo %{source_period},
+        la cifra indicada en el periodo %{stated_on_period} cuando se calculó esta
+        declaración. El periodo %{stated_on_period} indica ahora %{current_value}.
+        Calcula de nuevo esta declaración para tomar la cifra actual.
       cross_period_dependency_unclean: Esta declaración usa datos del modelo %{source_modelo}
         de %{source_filing_year}, periodo %{source_period}, y esa declaración aún
         tiene incidencias pendientes. Resuélvelas allí primero.
@@ -4546,6 +4573,15 @@ application:
         onwards: Casilla {box} del modelo {modelo}, ejercicio {years} y siguientes.
         year_span: Casilla {box} del modelo {modelo}, ejercicio {years}.
       carry_attestation:
+        renta_activity_expenses_none:
+          action: No tuve gastos en este periodo
+          effect: 'Registrado como un 0 que declaraste: ningún gasto en el periodo.
+            Puedes retirarlo cuando quieras.'
+          origin: Declaraste que no tuviste gastos
+          statement: 'Declara que tu actividad no tuvo gastos deducibles desde el
+            1 de enero hasta el final de este periodo. Tus registros no permiten sacar
+            esa cifra, y su falta nunca se cuenta como cero: solo tú puedes declarar
+            que no hubo ninguno.'
         renta_capital_inmobiliario_gastos_pendientes:
           action: Este inmueble no tiene intereses ni gastos de reparación pendientes
             de ejercicios anteriores

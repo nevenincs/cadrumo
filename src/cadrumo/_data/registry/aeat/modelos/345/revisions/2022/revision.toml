@@ -50,7 +50,8 @@ casilla_source_refs = ["boe-modelo-345-base-order"]
 # covers this ejercicio. Rather than cite a source outside its own window or mint
 # an id for evidence the corpus does not hold, this revision declares no
 # bindings, no formulas, no export layout, no application links and no
-# completeness manifest, every casilla is input_kind = "manual", and the resumen
+# completeness manifest, every casilla except the declarante identity (NIF,
+# ejercicio, persona con quien relacionarse: input_kind = "informational") is manual, and the resumen
 # totales at tipo1.136-144 and tipo1.145-159 are operator-supplied rather than
 # derived.
 #

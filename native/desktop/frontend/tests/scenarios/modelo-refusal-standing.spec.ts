@@ -69,7 +69,7 @@ const refusedCalculation = {
       action_words_language: "en",
       alternative_actions: [
         {
-          action_id: "fixture.work.attest_prior_value",
+          action: { action_id: "fixture.work.attest_prior_value" },
           argument_bindings: [
             {
               argument_name: "binding_id",
@@ -210,8 +210,9 @@ async function servedForm(
   }, patch);
 }
 
+// The workspace says what the last operation came to politely, as a status.
 const banner = (target: Page) =>
-  target.getByRole("alert").filter({ hasText: REFUSED_WORDS });
+  target.getByRole("status").filter({ hasText: REFUSED_WORDS });
 
 test("a calculation refusal offers stating the earlier figure on the form, as served", async ({
   page: target,
@@ -343,5 +344,7 @@ test("the summary counts what needs the filer and what could not be calculated a
       .getByText(label(key), { exact: true })
       .locator("xpath=following-sibling::dd[1]");
   await expect(count("workspace.modelo.summary.needs_you")).toHaveText("7");
-  await expect(count("workspace.modelo.summary.blocked")).toHaveText("3");
+  await expect(count("workspace.modelo.summary.of_which_failed")).toHaveText(
+    "3",
+  );
 });

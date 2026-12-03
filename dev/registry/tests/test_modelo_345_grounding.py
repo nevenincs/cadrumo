@@ -84,7 +84,14 @@ def test_modelo_345_current_registry_uses_current_edition_sources_without_fake_c
     assert set(revision.legal_refs) == _M345_LEGAL_REFS
     assert set(revision.source_refs) == _M345_SOURCE_REFS
     assert revision.casillas
-    assert {casilla.input_kind for casilla in revision.casillas} == {"manual"}
+    # The declarante identity (ejercicio, NIF, persona con quien relacionarse) is informational,
+    # like every modelo's filing-year box; every other casilla is entered by hand.
+    assert {str(casilla.id) for casilla in revision.casillas if casilla.input_kind == "informational"} == {
+        "ejercicio-declaracion",
+        "declarante-nif",
+        "persona-relacion",
+    }
+    assert {casilla.input_kind for casilla in revision.casillas} == {"manual", "informational"}
     assert not revision.formulas
     assert revision.completeness_manifest is None
     assert_deadline_window_for_filing_year(revision, _CURRENT_EDITION, f"modelo-345-{_CURRENT_EDITION}-0a")
@@ -145,7 +152,6 @@ def test_modelo_345_additional_data_subfields_follow_official_record_design() ->
     casillas = {str(casilla.id): casilla for casilla in revision.casillas}
 
     expected = (
-        ("datos-adicionales-claves-abc", "tipo2.107-160", "text", None),
         ("plan-pensiones-denominacion", "tipo2.107-146", "text", "m345_plan_pensiones_denominacion"),
         (
             "fondo-pensiones-numero-registro",
@@ -155,13 +161,23 @@ def test_modelo_345_additional_data_subfields_follow_official_record_design() ->
         ),
         ("fondo-pensiones-nif", "tipo2.152-160", "nif", "m345_fondo_pensiones_nif"),
         ("entidad-aseguradora-nif", "tipo2.161-169", "nif", "m345_entidad_aseguradora_nif"),
-        ("datos-adicionales-clave-i", "tipo2.170-189", "integer", None),
         ("pias-fecha-primera-prima", "tipo2.170-177", "date", "m345_pias_fecha_primera_prima"),
         ("pias-importe-acumulado", "tipo2.178-189", "money", "m345_pias_importe_acumulado"),
-        ("datos-adicionales-clave-m", "tipo2.190-270", "text", None),
         ("pepp-denominacion", "tipo2.190-229", "text", "m345_pepp_denominacion"),
         ("pepp-numero-inscripcion", "tipo2.230-269", "text", "m345_pepp_numero_inscripcion"),
         ("pepp-cuenta-subcuenta", "tipo2.270", "text", "m345_pepp_cuenta_subcuenta"),
+    )
+
+    # The design subdivides 107-160, 170-189, 190-270 and 272-320 and gives positions only to
+    # their sub-fields, so a parent span is no casilla.
+    assert (
+        not {
+            "datos-adicionales-claves-abc",
+            "datos-adicionales-clave-i",
+            "datos-adicionales-clave-m",
+            "datos-identificativos-empleador",
+        }
+        & casillas.keys()
     )
 
     for casilla_id, number, data_type, semantic_role in expected:

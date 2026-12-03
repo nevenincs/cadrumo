@@ -24,6 +24,11 @@ const WIDTHS = [
 /** Whole pixels; sub-pixel rounding differs between two draws. */
 const SLACK = 1;
 
+/** The step's own button, not the doors to calculate or check again that
+ * sit beside it. */
+const STEP_BUTTON =
+  "button:not([data-header-recalculate]):not([data-header-reverify])";
+
 const header = (target: Page) =>
   target.locator(".declarations-workspace").locator("header").first();
 
@@ -84,7 +89,7 @@ for (const { name, width } of WIDTHS) {
     expect(initial.amount).not.toBeNull();
     const step = await header(target)
       .locator("[data-header-step]")
-      .getByRole("button")
+      .locator(STEP_BUTTON)
       .boundingBox();
     // The figure and the step share one line: their middles agree.
     expect
@@ -127,7 +132,7 @@ for (const { name, width } of WIDTHS) {
       });
     const settledStep = await header(target)
       .locator("[data-header-step]")
-      .getByRole("button")
+      .locator(STEP_BUTTON)
       .boundingBox();
     expect
       .soft(Math.abs(sentence - middle(settledStep!)), "sentence and step")

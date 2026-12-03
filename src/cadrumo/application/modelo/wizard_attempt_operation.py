@@ -40,7 +40,6 @@ from .calculation_action_ports import CalculationActionPortsFactory
 from .calculation_bucket_actions import refuse_blocked_ledger_preflight
 from .calculation_operation import (
     calculate_prepared_modelo_work,
-    calculation_public_result_replacing,
     prepare_modelo_work_calculation,
 )
 from .metadata_projection import ModeloWorkMetadataSnapshot
@@ -180,9 +179,11 @@ class ModeloWorkWizardAttemptExecutor:
                 # IVA decisions before its engine refuses a missing binding.
                 await context.events.effect(OperationEffect.UNKNOWN)
                 try:
-                    result = await asyncio.to_thread(
+                    calculated = await asyncio.to_thread(
                         calculate_prepared_modelo_work,
                         prepared,
+                        payload=payload.calculation,
+                        operation=context.authority_operation,
                         actor=actor,
                         profile=profile,
                     )
@@ -218,19 +219,12 @@ class ModeloWorkWizardAttemptExecutor:
                         outcome=ModeloWorkWizardAttemptNeedsInput(unit=unit, step=step),
                     )
                 else:
-                    if result.revision_published:
+                    if calculated.result.revision_published:
                         await context.events.effect(OperationEffect.UPDATED)
-                    public_result = await asyncio.to_thread(
-                        calculation_public_result_replacing,
-                        result,
-                        prepared=prepared,
-                        payload=payload.calculation,
-                        operation=context.authority_operation,
-                    )
                     projection = ModeloWorkWizardAttemptProjection(
                         profile_id=payload.profile_id,
                         output_language=payload.output_language,
-                        outcome=ModeloWorkWizardAttemptCalculated(result=public_result),
+                        outcome=ModeloWorkWizardAttemptCalculated(result=calculated.public_result),
                     )
                 return await context.operands.put(projection, written_at=now())
 

@@ -11,15 +11,6 @@ modelo:
             label: Clave
           m345-codigo-provincia:
             label: Código provincia
-          m345-datos-adicionales-clave-i:
-            label: Datos adicionales para la clave I
-          m345-datos-adicionales-clave-m:
-            label: Datos adicionales para la clave M
-          m345-datos-adicionales-claves-abc:
-            label: Datos adicionales para las claves A, B y C
-          m345-datos-identificativos-empleador:
-            label: Datos identificativos del empleador promotor o tomador del sistema
-              de previsión social
           m345-declaracion-complementaria-sustitutiva:
             label: Declaración complementaria o sustitutiva
           m345-declarado-nif:

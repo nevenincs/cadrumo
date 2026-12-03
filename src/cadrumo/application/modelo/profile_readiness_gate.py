@@ -50,6 +50,7 @@ from ...domain.user_profile.errors import ProfileNotFoundError
 from ...domain.user_profile.labels import profile_field_label_key
 from ...domain.user_profile.schema import ProfileSchemaDefinition
 from ...domain.user_profile.values import ProfileSetupState, UserProfileRecord, section_field_key
+from ..operations.error_detail import served_words_language
 from ..operations.next_step import (
     OperationCompleteProfileSetupStepV1,
     OperationNextStepWording,
@@ -81,6 +82,7 @@ from ..user_profile.validation import (
 from .action_errors import ModeloProfileReadinessError
 from .casilla_help import legal_ref_id_citation
 from .lifecycle_view_refusal_doors import no_active_profile_verdict
+from .period_wording import filing_period_words
 from .profile_export_binding import export_identity_missing_paths
 from .refusal_door_verdicts import operator_choice_verdict
 from .work_profile import ModeloWorkProfile
@@ -624,6 +626,7 @@ def profile_paths_missing_refusal(
             "modelo": modelo,
             "filing_year": filing_year,
             "period": period.registry_token,
+            "period_words": filing_period_words(period, locale=served_words_language().value),
             "profile_requirements": ", ".join(
                 format_profile_preflight_requirement(requirement) for requirement in requirements
             ),
@@ -748,6 +751,7 @@ def pre_activity_period_refusal(
             "modelo": modelo_code,
             "filing_year": filing_year,
             "period": period.registry_token,
+            "period_words": filing_period_words(period, locale=served_words_language().value),
             "activity_start_date": activity_start_date.isoformat(),
             "period_end_date": period_end_date.isoformat(),
         },
@@ -801,6 +805,7 @@ def _require_profile_filing_ready(
             "modelo": modelo,
             "filing_year": filing_year,
             "period": period.registry_token,
+            "period_words": filing_period_words(period, locale=served_words_language().value),
             **_requirements_context(missing),
         },
         profile_precondition_verdict=_missing_facts_verdict(modelo, missing),
@@ -902,6 +907,7 @@ def _raise_if_profile_preflight_missing(
             "modelo": modelo,
             "filing_year": filing_year,
             "period": period.registry_token,
+            "period_words": filing_period_words(period, locale=served_words_language().value),
             **_requirements_context(report.missing),
         },
         profile_precondition_verdict=_missing_facts_verdict(modelo, report.missing),

@@ -41,6 +41,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from ...core.i18n.render import tr
+from ...core.spanish_postcode import SPANISH_PROVINCE_CODES
 
 if TYPE_CHECKING:
     from .schema import ProfileFieldDefinition, ProfileSchemaDefinition, ProfileSectionDefinition
@@ -58,31 +59,23 @@ _SECTION_INFIX = "section"
 _FIELD_INFIX = "field"
 _CHOICES_INFIX = "choices"
 
-PROFILE_CODED_CHOICE_PATHS: frozenset[str] = frozenset(
-    {
-        "attribution_entity_socios.participe_clave",
-        "attribution_entity_socios.clave",
-        "attribution_entity_socios.subclave",
-        "attribution_entity_socios.codigo_provincia",
-        "attribution_entity_socios.naturaleza_inmueble",
-        "attribution_entity_socios.situacion_inmueble",
-        "attribution_entity_socios.clave_declarado",
-        "iae_local_superficie.clase",
-        "m200_administrador.forma_juridica",
-        "m200_participacion_socio.forma_juridica",
-        "renta_taxpayer.marital_status",
-    }
-)
-"""Enumerations whose stored tokens are the official AEAT codes themselves.
+PROFILE_CODED_CHOICE_PATHS: frozenset[str] = frozenset({"attribution_entity_socios.subclave"})
+"""Enumerations whose stored tokens are shown as the official code itself.
 
-The operator reads these codes on the AEAT form and its instructions, so the
-code is the label; a catalogue gloss would be a second, ungrounded claim about
-what each code means."""
+The only one left is the Modelo 184 partner subclave: its meaning depends on the
+clave declared in the same record, so no single wording per token is grounded."""
 
 PROFILE_ELSEWHERE_LABELLED_CHOICE_PATHS: frozenset[str] = frozenset(
     {"preferences.output_language", "auth.provider", "auth.clave_movil_route"}
 )
 """Enumerations whose choices already carry canonical copy under another key family."""
+
+_PROVINCE_CHOICE_PATH = "attribution_entity_socios.codigo_provincia"
+_PROVINCE_CHOICE_KEY_PREFIX = "application.modelo.edit_choice.province_code."
+"""The province vocabulary the Modelo edit dialogs already serve names the
+provinces of :data:`~cadrumo.core.spanish_postcode.SPANISH_PROVINCE_CODES`; any
+other token of this field (the partner record's non-resident code) is worded
+under the profile's own key family."""
 
 
 def profile_section_title_key(section_key: str) -> str:
@@ -124,7 +117,11 @@ def profile_choice_label_key(section_key: str, field_key: str, token: str) -> st
     Returns:
         The dotted locale key, e.g. ``profile.schema.field.iva.regime.choices.GENERAL``.
     """
-    return f"{_KEY_ROOT}.{_FIELD_INFIX}.{section_key}.{field_key}.{_CHOICES_INFIX}.{token}"
+    if f"{section_key}.{field_key}" == _PROVINCE_CHOICE_PATH and token in SPANISH_PROVINCE_CODES:
+        return f"{_PROVINCE_CHOICE_KEY_PREFIX}{token}"
+    # A dot in a stored token (IAE class ``0.1``) would split the catalogue path.
+    safe_token = token.replace(".", "_")
+    return f"{_KEY_ROOT}.{_FIELD_INFIX}.{section_key}.{field_key}.{_CHOICES_INFIX}.{safe_token}"
 
 
 def profile_choice_is_worded(section_key: str, field_key: str) -> bool:

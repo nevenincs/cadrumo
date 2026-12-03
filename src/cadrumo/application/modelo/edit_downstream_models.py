@@ -28,6 +28,7 @@ _MODELO_VALUE: Final[str] = r"^[0-9]{3}$"
 _PERIOD_VALUE: Final[str] = r"^(?:0[1-9]|1[0-2]|0A|[1-4][TP]|EXT-[1-4]T|EVENT-[0-9]{1,3})$"
 _CASILLA_GRAMMAR: Final[str] = r"[A-Za-z0-9][A-Za-z0-9._:-]{0,63}"
 _REGISTRY_ID_GRAMMAR: Final[str] = r"[a-z0-9][a-z0-9_.-]{0,127}"
+_PROFILE_FIELD_GRAMMAR: Final[str] = r"[a-z][a-z0-9_]{0,63}(?:\.[a-z0-9_]{1,63}){1,3}"
 _MAX_LISTED_IDENTIFIERS = 32
 _MAX_ARGUMENT_NAMES = 64
 _MAX_DOWNSTREAM_CONTEXT_ENTRIES = 16
@@ -55,6 +56,7 @@ MODELO_EDIT_DOWNSTREAM_PUBLIC_CONTEXT: Final[Mapping[str, str]] = MappingProxyTy
         "modelo": _MODELO_VALUE,
         "parameter_id": _one(_REGISTRY_ID_GRAMMAR),
         "period": _PERIOD_VALUE,
+        "profile_fields": _listed(_PROFILE_FIELD_GRAMMAR),
         "source_casilla_ids": _listed(_CASILLA_GRAMMAR),
         "source_filing_year": _YEAR_VALUE,
         "source_modelo": _MODELO_VALUE,
@@ -68,10 +70,10 @@ MODELO_EDIT_DOWNSTREAM_PUBLIC_CONTEXT: Final[Mapping[str, str]] = MappingProxyTy
 """The context a downstream refusal may carry: each key, and the grammar its value must match.
 
 Every key names a public registry coordinate -- a modelo, an ejercicio, a
-period code, a casilla, a binding, a parameter or an export layout -- never a
-filer's value. The grammar is what keeps it so: a key whose producer put an
-amount, a name, a tax ID, a path or a sentence under it fails its grammar and
-is dropped, never carried.
+period code, a casilla, a binding, a parameter, an export layout or the
+profile schema's address of a fact -- never a filer's value. The grammar is
+what keeps it so: a key whose producer put an amount, a name, a tax ID, a
+path or a sentence under it fails its grammar and is dropped, never carried.
 """
 
 

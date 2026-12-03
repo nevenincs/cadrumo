@@ -453,20 +453,16 @@ modelo:
               7,5% - Cuota
           iva-anual-autorepercutido-interior-deducible-base:
             label: IVA deducible por inversión del sujeto pasivo en operaciones interiores
-              corrientes - Base imponible (LIVA art. 84.Uno.2; parte de la casilla
-              oficial 48)
+              corrientes - Base imponible (parte de la casilla 48)
           iva-anual-autorepercutido-interior-deducible-cuota:
             label: IVA deducible por inversión del sujeto pasivo en operaciones interiores
-              corrientes - Cuota deducible (LIVA art. 84.Uno.2; parte de la casilla
-              oficial 49)
+              corrientes - Cuota deducible (parte de la casilla 49)
           iva-anual-autorepercutido-interior-deducible-inversion-base:
             label: IVA deducible por inversión del sujeto pasivo en bienes de inversión
-              interiores - Base imponible (LIVA art. 84.Uno.2; parte de la casilla
-              oficial 50)
+              interiores - Base imponible (parte de la casilla 50)
           iva-anual-autorepercutido-interior-deducible-inversion-cuota:
             label: IVA deducible por inversión del sujeto pasivo en bienes de inversión
-              interiores - Cuota deducible (LIVA art. 84.Uno.2; parte de la casilla
-              oficial 51)
+              interiores - Cuota deducible (parte de la casilla 51)
           iva-anual-compensacion-generada-ejercicio:
             label: Saldo a compensar generado en el ejercicio
           iva-anual-compensacion-ultimo-periodo:
@@ -477,54 +473,54 @@ modelo:
             label: Total cuota IVA devengada del ejercicio
           iva-anual-deducible-aic-corrientes-todos-tipos-base:
             label: IVA soportado deducible en adquisiciones intracomunitarias de bienes
-              corrientes, todos los tipos - Base imponible (casilla oficial 56)
+              corrientes, todos los tipos - Base imponible (casilla 56)
           iva-anual-deducible-aic-corrientes-todos-tipos-cuota:
             label: IVA soportado deducible en adquisiciones intracomunitarias de bienes
-              corrientes, todos los tipos - Cuota deducible (casilla oficial 57)
+              corrientes, todos los tipos - Cuota deducible (casilla 57)
           iva-anual-deducible-aic-inversion-todos-tipos-base:
             label: IVA soportado deducible en adquisiciones intracomunitarias de bienes
-              de inversión, todos los tipos - Base imponible (casilla oficial 58)
+              de inversión, todos los tipos - Base imponible (casilla 58)
           iva-anual-deducible-aic-inversion-todos-tipos-cuota:
             label: IVA soportado deducible en adquisiciones intracomunitarias de bienes
-              de inversión, todos los tipos - Cuota deducible (casilla oficial 59)
+              de inversión, todos los tipos - Cuota deducible (casilla 59)
           iva-anual-deducible-aic-servicios-todos-tipos-base:
             label: IVA soportado deducible en adquisiciones intracomunitarias de servicios,
-              todos los tipos - Base imponible (casilla oficial 597)
+              todos los tipos - Base imponible (casilla 597)
           iva-anual-deducible-aic-servicios-todos-tipos-cuota:
             label: IVA soportado deducible en adquisiciones intracomunitarias de servicios,
-              todos los tipos - Cuota deducible (casilla oficial 598)
+              todos los tipos - Cuota deducible (casilla 598)
           iva-anual-deducible-interiores-corrientes-soportado-base:
             label: IVA soportado deducible en operaciones interiores corrientes -
-              Base imponible (parte de la casilla oficial 48)
+              Base imponible (parte de la casilla 48)
           iva-anual-deducible-interiores-corrientes-soportado-cuota:
             label: IVA soportado deducible en operaciones interiores corrientes -
-              Cuota deducible (parte de la casilla oficial 49)
+              Cuota deducible (parte de la casilla 49)
           iva-anual-deducible-interiores-inversion-soportado-base:
             label: IVA soportado deducible en operaciones interiores con bienes de
-              inversión - Base imponible (parte de la casilla oficial 50)
+              inversión - Base imponible (parte de la casilla 50)
           iva-anual-deducible-interiores-inversion-soportado-cuota:
             label: IVA soportado deducible en operaciones interiores con bienes de
-              inversión - Cuota deducible (parte de la casilla oficial 51)
+              inversión - Cuota deducible (parte de la casilla 51)
           iva-anual-deducible-rectificacion-importaciones-base:
             label: Rectificación de deducciones en importaciones - Base imponible
-              (parte de la casilla oficial 639)
+              (parte de la casilla 639)
           iva-anual-deducible-rectificacion-importaciones-cuota:
             label: Rectificación de deducciones en importaciones - Cuota deducible
-              (parte de la casilla oficial 62)
+              (parte de la casilla 62)
           iva-anual-deducible-rectificacion-interiores-base:
             label: Rectificación de deducciones en operaciones interiores - Base imponible
-              (parte de la casilla oficial 639)
+              (parte de la casilla 639)
           iva-anual-deducible-rectificacion-interiores-cuota:
             label: Rectificación de deducciones en operaciones interiores - Cuota
-              deducible (parte de la casilla oficial 62)
+              deducible (parte de la casilla 62)
           iva-anual-deducible-rectificacion-inversion-sujeto-pasivo-base:
             label: Rectificación de deducciones en operaciones con inversión del sujeto
               pasivo, interiores e intracomunitarias - Base imponible (parte de la
-              casilla oficial 639)
+              casilla 639)
           iva-anual-deducible-rectificacion-inversion-sujeto-pasivo-cuota:
             label: Rectificación de deducciones en operaciones con inversión del sujeto
               pasivo, interiores e intracomunitarias - Cuota deducible (parte de la
-              casilla oficial 62)
+              casilla 62)
           iva-anual-prorrata-actividad-1-codigo-cnae:
             label: 'Prorrata 1: código CNAE'
           iva-anual-prorrata-actividad-1-importe-con-derecho:
@@ -588,7 +584,6 @@ modelo:
             label: Reconciliación anual - resultado declarado en los modelos 303
           iva-anual-reconciliacion-resultados-liquidaciones:
             label: Reconciliación anual - resultados de las liquidaciones del ejercicio
-              ([95] - [97] - [98] - [662])
           iva-anual-regimen-simplificado-aic-bienes-cuota-devengada:
             label: IVA devengado en adquisiciones intracomunitarias
           iva-anual-regimen-simplificado-cuota-resultante-agricola:
@@ -608,7 +603,7 @@ modelo:
           iva-anual-regimen-simplificado-suma-deducciones:
             label: Deducciones - Suma de deducciones
           iva-anual-regularizacion-bienes-inversion:
-            label: Regularización por bienes de inversión (LIVA arts. 107-110)
+            label: Regularización por bienes de inversión
           iva-anual-regularizacion-prorrata-definitiva:
             label: Regularización prorrata por porcentaje definitivo - Cuota
           iva-anual-repercutido-recargo-tipo-0-26-base:
@@ -691,8 +686,7 @@ modelo:
           iva-compensacion-cuotas-ejercicio-anterior:
             label: Compensación de cuotas del ejercicio anterior
           iva-cuota-autorepercutida-intracomunitaria:
-            label: Cuota IVA autorepercutida en adquisiciones intracomunitarias (LIVA
-              art 84.Uno.2)
+            label: Cuota IVA autorepercutida en adquisiciones intracomunitarias
           iva-cuota-recargo-equivalencia-general:
             label: Recargo de equivalencia al tipo general (5,2%) - Cuota
           iva-cuota-recargo-equivalencia-reducido:
@@ -733,7 +727,7 @@ modelo:
             label: Cuota IVA repercutido al tipo 7,5%
           iva-cuota-soportada-importaciones:
             label: Cuota IVA soportado deducible en importaciones de bienes corrientes
-              (LIVA art 17 + art 92; oficial casilla 33)
+              (casilla 33)
           iva-cuota-soportada-interiores:
             label: Cuota IVA soportado en operaciones interiores corrientes
           iva-deducible-aic-corrientes-tipo-10-base:
@@ -786,10 +780,10 @@ modelo:
               de inversión al tipo 10% - Cuota deducible
           iva-deducible-aic-inversion-tipo-2-base:
             label: IVA deducible en adquisiciones intracomunitarias de bienes de inversión
-              - Tipo 2% - Base imponible [769]
+              - Tipo 2% - Base imponible
           iva-deducible-aic-inversion-tipo-2-cuota:
             label: IVA deducible en adquisiciones intracomunitarias de bienes de inversión
-              - Tipo 2% - Cuota deducible [770]
+              - Tipo 2% - Cuota deducible
           iva-deducible-aic-inversion-tipo-21-base:
             label: IVA soportado deducible en adquisiciones intracomunitarias de bienes
               de inversión al tipo 21% - Base imponible
@@ -810,10 +804,10 @@ modelo:
               de inversión al tipo 5% - Cuota deducible
           iva-deducible-aic-inversion-tipo-7-5-base:
             label: IVA deducible en adquisiciones intracomunitarias de bienes de inversión
-              - Tipo 7,5% - Base imponible [771]
+              - Tipo 7,5% - Base imponible
           iva-deducible-aic-inversion-tipo-7-5-cuota:
             label: IVA deducible en adquisiciones intracomunitarias de bienes de inversión
-              - Tipo 7,5% - Cuota deducible [772]
+              - Tipo 7,5% - Cuota deducible
           iva-deducible-aic-inversion-total-base:
             label: 'Total: IVA soportado deducible en adquisiciones intracomunitarias
               de bienes de inversión - Base imponible'
@@ -828,10 +822,10 @@ modelo:
               al tipo 10% - Cuota deducible
           iva-deducible-aic-servicios-tipo-2-base:
             label: IVA deducible en adquisiciones intracomunitarias de servicios -
-              Tipo 2% - Base imponible [773]
+              Tipo 2% - Base imponible
           iva-deducible-aic-servicios-tipo-2-cuota:
             label: IVA deducible en adquisiciones intracomunitarias de servicios -
-              Tipo 2% - Cuota deducible [774]
+              Tipo 2% - Cuota deducible
           iva-deducible-aic-servicios-tipo-21-base:
             label: IVA soportado deducible en adquisiciones intracomunitarias de servicios
               al tipo 21% - Base imponible
@@ -852,10 +846,10 @@ modelo:
               al tipo 5% - Cuota deducible
           iva-deducible-aic-servicios-tipo-7-5-base:
             label: IVA deducible en adquisiciones intracomunitarias de servicios -
-              Tipo 7,5% - Base imponible [775]
+              Tipo 7,5% - Base imponible
           iva-deducible-aic-servicios-tipo-7-5-cuota:
             label: IVA deducible en adquisiciones intracomunitarias de servicios -
-              Tipo 7,5% - Cuota deducible [776]
+              Tipo 7,5% - Cuota deducible
           iva-deducible-aic-servicios-total-base:
             label: 'Total: IVA soportado deducible en adquisiciones intracomunitarias
               de servicios - Base imponible'
@@ -1128,13 +1122,13 @@ modelo:
               firmes con tipos no vigentes - Cuota deducible
           iva-importacion-diferimiento:
             label: Resultado liquidación anual - IVA a la importación liquidado por
-              la Aduana (sólo sujetos pasivos con opción de diferimiento) [659]
+              la Aduana (sólo sujetos pasivos con opción de diferimiento)
           iva-isp-interior-base:
             label: Base imponible IVA autorepercutido en operaciones interiores con
               inversión del sujeto pasivo
           iva-isp-interior-cuota:
             label: Cuota IVA autorepercutida en operaciones interiores con inversión
-              del sujeto pasivo (LIVA art 84.Uno.2; oficial casilla 13)
+              del sujeto pasivo (casilla 13)
           iva-liquidaciones-total-a-ingresar:
             label: Total resultados a ingresar de las autoliquidaciones de IVA del
               ejercicio
@@ -1180,36 +1174,35 @@ modelo:
             label: Modificación de bases imponibles y cuotas del recargo de equivalencia
               - Cuota
           iva-operaciones-especificas-adquisiciones-interiores-exentas:
-            label: Operaciones específicas - Adquisiciones interiores exentas [230]
+            label: Operaciones específicas - Adquisiciones interiores exentas
           iva-operaciones-especificas-adquisiciones-intracomunitarias-exentas:
             label: Operaciones específicas - Adquisiciones intracomunitarias exentas
-              [109]
           iva-operaciones-especificas-base-iva-soportado-no-deducible:
             label: Operaciones específicas - Bases imponibles del IVA soportado no
-              deducible [232]
+              deducible
           iva-operaciones-especificas-criterio-caja-adquisiciones-base:
             label: Operaciones específicas - Adquisiciones de bienes en régimen especial
-              del criterio de caja - Base imponible [656]
+              del criterio de caja - Base imponible
           iva-operaciones-especificas-criterio-caja-adquisiciones-cuota:
             label: Operaciones específicas - Adquisiciones de bienes en régimen especial
-              del criterio de caja - Cuota [657]
+              del criterio de caja - Cuota
           iva-operaciones-especificas-criterio-caja-entregas-base:
             label: Operaciones específicas - Entregas de bienes en régimen especial
-              del criterio de caja - Base imponible [654]
+              del criterio de caja - Base imponible
           iva-operaciones-especificas-criterio-caja-entregas-cuota:
             label: Operaciones específicas - Entregas de bienes en régimen especial
-              del criterio de caja - Cuota [655]
+              del criterio de caja - Cuota
           iva-operaciones-especificas-entrega-interior-inversion-triangular:
             label: Operaciones específicas - Entregas interiores de bienes devengadas
-              por inversión del sujeto pasivo en operaciones triangulares [113]
+              por inversión del sujeto pasivo en operaciones triangulares
           iva-operaciones-especificas-importaciones-exentas:
-            label: Operaciones específicas - Importaciones exentas [231]
+            label: Operaciones específicas - Importaciones exentas
           iva-operaciones-especificas-operaciones-derecho-devolucion-mensual:
             label: Operaciones específicas - Operaciones sujetas que originan el derecho
-              a la devolución mensual [111]
+              a la devolución mensual
           iva-operaciones-especificas-servicios-tai-inversion-sujeto-pasivo:
             label: Operaciones específicas - Servicios localizados en el territorio
-              de aplicación del impuesto por inversión del sujeto pasivo [523]
+              de aplicación del impuesto por inversión del sujeto pasivo
           iva-pago-cuenta-carburantes-deposito-fiscal:
             label: Pago a cuenta atribuible a la Administración del Estado deducido
               en el ejercicio por entregas de gasolinas, gasóleos y biocarburantes
@@ -1347,182 +1340,175 @@ modelo:
             label: Resultado de la liquidación
           iva-sector-diferenciado-1-aic-corrientes-base:
             label: Sector diferenciado 1 - IVA deducible en adquisiciones intracomunitarias
-              de bienes corrientes - Base imponible [147]
+              de bienes corrientes - Base imponible
           iva-sector-diferenciado-1-aic-corrientes-cuota:
             label: Sector diferenciado 1 - IVA deducible en adquisiciones intracomunitarias
-              de bienes corrientes - Cuota deducible [148]
+              de bienes corrientes - Cuota deducible
           iva-sector-diferenciado-1-aic-inversion-base:
             label: Sector diferenciado 1 - IVA deducible en adquisiciones intracomunitarias
-              de bienes de inversión - Base imponible [149]
+              de bienes de inversión - Base imponible
           iva-sector-diferenciado-1-aic-inversion-cuota:
             label: Sector diferenciado 1 - IVA deducible en adquisiciones intracomunitarias
-              de bienes de inversión - Cuota deducible [150]
+              de bienes de inversión - Cuota deducible
           iva-sector-diferenciado-1-compensaciones-reagp-base:
             label: Sector diferenciado 1 - Compensaciones del régimen especial de
-              la agricultura, ganadería y pesca - Base imponible [151]
+              la agricultura, ganadería y pesca - Base imponible
           iva-sector-diferenciado-1-compensaciones-reagp-cuota:
             label: Sector diferenciado 1 - Compensaciones del régimen especial de
-              la agricultura, ganadería y pesca - Cuota deducible [152]
+              la agricultura, ganadería y pesca - Cuota deducible
           iva-sector-diferenciado-1-importaciones-corrientes-base:
             label: Sector diferenciado 1 - IVA deducible en importaciones de bienes
-              corrientes - Base imponible [143]
+              corrientes - Base imponible
           iva-sector-diferenciado-1-importaciones-corrientes-cuota:
             label: Sector diferenciado 1 - IVA deducible en importaciones de bienes
-              corrientes - Cuota deducible [144]
+              corrientes - Cuota deducible
           iva-sector-diferenciado-1-importaciones-inversion-base:
             label: Sector diferenciado 1 - IVA deducible en importaciones de bienes
-              de inversión - Base imponible [145]
+              de inversión - Base imponible
           iva-sector-diferenciado-1-importaciones-inversion-cuota:
             label: Sector diferenciado 1 - IVA deducible en importaciones de bienes
-              de inversión - Cuota deducible [146]
+              de inversión - Cuota deducible
           iva-sector-diferenciado-1-interiores-corrientes-base:
             label: Sector diferenciado 1 - IVA deducible en operaciones interiores
-              de bienes y servicios corrientes - Base imponible [139]
+              de bienes y servicios corrientes - Base imponible
           iva-sector-diferenciado-1-interiores-corrientes-cuota:
             label: Sector diferenciado 1 - IVA deducible en operaciones interiores
-              de bienes y servicios corrientes - Cuota deducible [140]
+              de bienes y servicios corrientes - Cuota deducible
           iva-sector-diferenciado-1-interiores-inversion-base:
             label: Sector diferenciado 1 - IVA deducible en operaciones interiores
-              de bienes de inversión - Base imponible [141]
+              de bienes de inversión - Base imponible
           iva-sector-diferenciado-1-interiores-inversion-cuota:
             label: Sector diferenciado 1 - IVA deducible en operaciones interiores
-              de bienes de inversión - Cuota deducible [142]
+              de bienes de inversión - Cuota deducible
           iva-sector-diferenciado-1-rectificacion-base:
             label: Sector diferenciado 1 - Rectificación de deducciones - Base imponible
-              [640]
           iva-sector-diferenciado-1-rectificacion-cuota:
             label: Sector diferenciado 1 - Rectificación de deducciones - Cuota deducible
-              [153]
           iva-sector-diferenciado-1-regularizacion-inversiones:
-            label: Sector diferenciado 1 - Regularización de inversiones [154]
+            label: Sector diferenciado 1 - Regularización de inversiones
           iva-sector-diferenciado-1-suma-deducciones:
-            label: Sector diferenciado 1 - Suma de deducciones [155]
+            label: Sector diferenciado 1 - Suma de deducciones
           iva-sector-diferenciado-2-aic-corrientes-base:
             label: Sector diferenciado 2 - IVA deducible en adquisiciones intracomunitarias
-              de bienes corrientes - Base imponible [164]
+              de bienes corrientes - Base imponible
           iva-sector-diferenciado-2-aic-corrientes-cuota:
             label: Sector diferenciado 2 - IVA deducible en adquisiciones intracomunitarias
-              de bienes corrientes - Cuota deducible [165]
+              de bienes corrientes - Cuota deducible
           iva-sector-diferenciado-2-aic-inversion-base:
             label: Sector diferenciado 2 - IVA deducible en adquisiciones intracomunitarias
-              de bienes de inversión - Base imponible [166]
+              de bienes de inversión - Base imponible
           iva-sector-diferenciado-2-aic-inversion-cuota:
             label: Sector diferenciado 2 - IVA deducible en adquisiciones intracomunitarias
-              de bienes de inversión - Cuota deducible [167]
+              de bienes de inversión - Cuota deducible
           iva-sector-diferenciado-2-compensaciones-reagp-base:
             label: Sector diferenciado 2 - Compensaciones del régimen especial de
-              la agricultura, ganadería y pesca - Base imponible [168]
+              la agricultura, ganadería y pesca - Base imponible
           iva-sector-diferenciado-2-compensaciones-reagp-cuota:
             label: Sector diferenciado 2 - Compensaciones del régimen especial de
-              la agricultura, ganadería y pesca - Cuota deducible [169]
+              la agricultura, ganadería y pesca - Cuota deducible
           iva-sector-diferenciado-2-importaciones-corrientes-base:
             label: Sector diferenciado 2 - IVA deducible en importaciones de bienes
-              corrientes - Base imponible [160]
+              corrientes - Base imponible
           iva-sector-diferenciado-2-importaciones-corrientes-cuota:
             label: Sector diferenciado 2 - IVA deducible en importaciones de bienes
-              corrientes - Cuota deducible [161]
+              corrientes - Cuota deducible
           iva-sector-diferenciado-2-importaciones-inversion-base:
             label: Sector diferenciado 2 - IVA deducible en importaciones de bienes
-              de inversión - Base imponible [162]
+              de inversión - Base imponible
           iva-sector-diferenciado-2-importaciones-inversion-cuota:
             label: Sector diferenciado 2 - IVA deducible en importaciones de bienes
-              de inversión - Cuota deducible [163]
+              de inversión - Cuota deducible
           iva-sector-diferenciado-2-interiores-corrientes-base:
             label: Sector diferenciado 2 - IVA deducible en operaciones interiores
-              de bienes y servicios corrientes - Base imponible [156]
+              de bienes y servicios corrientes - Base imponible
           iva-sector-diferenciado-2-interiores-corrientes-cuota:
             label: Sector diferenciado 2 - IVA deducible en operaciones interiores
-              de bienes y servicios corrientes - Cuota deducible [157]
+              de bienes y servicios corrientes - Cuota deducible
           iva-sector-diferenciado-2-interiores-inversion-base:
             label: Sector diferenciado 2 - IVA deducible en operaciones interiores
-              de bienes de inversión - Base imponible [158]
+              de bienes de inversión - Base imponible
           iva-sector-diferenciado-2-interiores-inversion-cuota:
             label: Sector diferenciado 2 - IVA deducible en operaciones interiores
-              de bienes de inversión - Cuota deducible [159]
+              de bienes de inversión - Cuota deducible
           iva-sector-diferenciado-2-rectificacion-base:
             label: Sector diferenciado 2 - Rectificación de deducciones - Base imponible
-              [641]
           iva-sector-diferenciado-2-rectificacion-cuota:
             label: Sector diferenciado 2 - Rectificación de deducciones - Cuota deducible
-              [170]
           iva-sector-diferenciado-2-regularizacion-inversiones:
-            label: Sector diferenciado 2 - Regularización de inversiones [171]
+            label: Sector diferenciado 2 - Regularización de inversiones
           iva-sector-diferenciado-2-suma-deducciones:
-            label: Sector diferenciado 2 - Suma de deducciones [172]
+            label: Sector diferenciado 2 - Suma de deducciones
           iva-sector-diferenciado-3-aic-corrientes-base:
             label: Sector diferenciado 3 - IVA deducible en adquisiciones intracomunitarias
-              de bienes corrientes - Base imponible [181]
+              de bienes corrientes - Base imponible
           iva-sector-diferenciado-3-aic-corrientes-cuota:
             label: Sector diferenciado 3 - IVA deducible en adquisiciones intracomunitarias
-              de bienes corrientes - Cuota deducible [182]
+              de bienes corrientes - Cuota deducible
           iva-sector-diferenciado-3-aic-inversion-base:
             label: Sector diferenciado 3 - IVA deducible en adquisiciones intracomunitarias
-              de bienes de inversión - Base imponible [183]
+              de bienes de inversión - Base imponible
           iva-sector-diferenciado-3-aic-inversion-cuota:
             label: Sector diferenciado 3 - IVA deducible en adquisiciones intracomunitarias
-              de bienes de inversión - Cuota deducible [184]
+              de bienes de inversión - Cuota deducible
           iva-sector-diferenciado-3-compensaciones-reagp-base:
             label: Sector diferenciado 3 - Compensaciones del régimen especial de
-              la agricultura, ganadería y pesca - Base imponible [185]
+              la agricultura, ganadería y pesca - Base imponible
           iva-sector-diferenciado-3-compensaciones-reagp-cuota:
             label: Sector diferenciado 3 - Compensaciones del régimen especial de
-              la agricultura, ganadería y pesca - Cuota deducible [186]
+              la agricultura, ganadería y pesca - Cuota deducible
           iva-sector-diferenciado-3-importaciones-corrientes-base:
             label: Sector diferenciado 3 - IVA deducible en importaciones de bienes
-              corrientes - Base imponible [177]
+              corrientes - Base imponible
           iva-sector-diferenciado-3-importaciones-corrientes-cuota:
             label: Sector diferenciado 3 - IVA deducible en importaciones de bienes
-              corrientes - Cuota deducible [178]
+              corrientes - Cuota deducible
           iva-sector-diferenciado-3-importaciones-inversion-base:
             label: Sector diferenciado 3 - IVA deducible en importaciones de bienes
-              de inversión - Base imponible [179]
+              de inversión - Base imponible
           iva-sector-diferenciado-3-importaciones-inversion-cuota:
             label: Sector diferenciado 3 - IVA deducible en importaciones de bienes
-              de inversión - Cuota deducible [180]
+              de inversión - Cuota deducible
           iva-sector-diferenciado-3-interiores-corrientes-base:
             label: Sector diferenciado 3 - IVA deducible en operaciones interiores
-              de bienes y servicios corrientes - Base imponible [173]
+              de bienes y servicios corrientes - Base imponible
           iva-sector-diferenciado-3-interiores-corrientes-cuota:
             label: Sector diferenciado 3 - IVA deducible en operaciones interiores
-              de bienes y servicios corrientes - Cuota deducible [174]
+              de bienes y servicios corrientes - Cuota deducible
           iva-sector-diferenciado-3-interiores-inversion-base:
             label: Sector diferenciado 3 - IVA deducible en operaciones interiores
-              de bienes de inversión - Base imponible [175]
+              de bienes de inversión - Base imponible
           iva-sector-diferenciado-3-interiores-inversion-cuota:
             label: Sector diferenciado 3 - IVA deducible en operaciones interiores
-              de bienes de inversión - Cuota deducible [176]
+              de bienes de inversión - Cuota deducible
           iva-sector-diferenciado-3-rectificacion-base:
             label: Sector diferenciado 3 - Rectificación de deducciones - Base imponible
-              [642]
           iva-sector-diferenciado-3-rectificacion-cuota:
             label: Sector diferenciado 3 - Rectificación de deducciones - Cuota deducible
-              [187]
           iva-sector-diferenciado-3-regularizacion-inversiones:
-            label: Sector diferenciado 3 - Regularización de inversiones [188]
+            label: Sector diferenciado 3 - Regularización de inversiones
           iva-sector-diferenciado-3-suma-deducciones:
-            label: Sector diferenciado 3 - Suma de deducciones [189]
+            label: Sector diferenciado 3 - Suma de deducciones
           iva-suma-resultados:
             label: Suma de resultados
           iva-territorio-alava-porcentaje:
-            label: Tributación por razón de territorio - Álava - Porcentaje [88]
+            label: Tributación por razón de territorio - Álava - Porcentaje
           iva-territorio-compensacion-atribuible-comun:
             label: Tributación por razón de territorio - Compensación de cuotas del
-              ejercicio anterior atribuible a territorio común [93]
+              ejercicio anterior atribuible a territorio común
           iva-territorio-comun-porcentaje:
             label: Tributación por razón de territorio - Territorio común - Porcentaje
-              [87]
           iva-territorio-guipuzcoa-porcentaje:
-            label: Tributación por razón de territorio - Guipúzcoa - Porcentaje [89]
+            label: Tributación por razón de territorio - Guipúzcoa - Porcentaje
           iva-territorio-navarra-porcentaje:
-            label: Tributación por razón de territorio - Navarra - Porcentaje [91]
+            label: Tributación por razón de territorio - Navarra - Porcentaje
           iva-territorio-resultado-anual-atribuible-comun:
             label: Tributación por razón de territorio - Resultado de la liquidación
-              anual atribuible a territorio común [94]
+              anual atribuible a territorio común
           iva-territorio-resultado-atribuible-comun:
             label: Tributación por razón de territorio - Resultado atribuible a territorio
-              común [92]
+              común
           iva-territorio-vizcaya-porcentaje:
-            label: Tributación por razón de territorio - Vizcaya - Porcentaje [90]
+            label: Tributación por razón de territorio - Vizcaya - Porcentaje
           iva-total-bases-iva-base:
             label: Total bases imponibles del IVA devengado
           iva-volumen-agencias-viajes:
@@ -2014,10 +2000,9 @@ modelo:
                 inversión del sujeto pasivo
             x-d5r62bj1dpqm2r1ec5qn8rriclo6asj3elq6ip3f5pkmst35e9kmushecdqmut31:
               help: Cuota IVA autorepercutida en operaciones interiores con inversión
-                del sujeto pasivo (LIVA art 84.Uno.2; oficial casilla 13)
+                del sujeto pasivo (casilla 13)
             x-d5r62bj1dpqm2r1ec5qn8rriclo6asj3elq6ip3f5pkmst3ic5hmurbldpkn8obid5gg:
-              help: Cuota IVA autorepercutida en adquisiciones intracomunitarias (LIVA
-                art 84.Uno.2)
+              help: Cuota IVA autorepercutida en adquisiciones intracomunitarias
             x-d5r62bj1dpqm2r1ecdnmqs35dppm2or9dtn2qorldtq62spdcll6asj3d5hmirpdc5n78pbid5nn4:
               help: Compensación de cuotas del ejercicio anterior
             x-d5r62bj1dpqm2r1ecdnmqs35dppm2or9dtn2qpr5dpin4ob4c4mmaqj5e9hmior9dsmmsrpd74rg:
@@ -2312,39 +2297,38 @@ modelo:
               help: Cuotas deducibles en virtud de resolución administrativa o sentencia
                 firmes con tipos no vigentes - Cuota deducible
             x-d5r62bj1dpqm2r1eclpn0pb3d5j6ior1ecn62p3helkn6qb3d5nmspbj5lkmst35e9kmusj5ecmmau35dpq62so:
-              help: Operaciones específicas - Adquisiciones interiores exentas [230]
+              help: Operaciones específicas - Adquisiciones interiores exentas
             x-d5r62bj1dpqm2r1eclpn0pb3d5j6ior1ecn62p3helkn6qb3d5nmspbj5lkmst3ic5hmurbldpkn8obid5gn6bb5f1imst31ec:
               help: Operaciones específicas - Adquisiciones intracomunitarias exentas
-                [109]
             x-d5r62bj1dpqm2r1eclpn0pb3d5j6ior1ecn64objckmmitj15lpmus3fe9q62p3f5ln6ubb4cli7aor9c9m6a:
               help: Operaciones específicas - Bases imponibles del IVA soportado no
-                deducible [232]
+                deducible
             x-d5r62bj1dpqm2r1eclpn0pb3d5j6ior1ecn66sj9ehin4qbf5lhm2qj15lgm8sbld5pmior9dtn6aspec9gn6p8:
               help: Operaciones específicas - Adquisiciones de bienes en régimen especial
-                del criterio de caja - Base imponible [656]
+                del criterio de caja - Base imponible
             x-d5r62bj1dpqm2r1eclpn0pb3d5j6ior1ecn66sj9ehin4qbf5lhm2qj15lgm8sbld5pmior9dtn6aspecdqmut31:
               help: Operaciones específicas - Adquisiciones de bienes en régimen especial
-                del criterio de caja - Cuota [657]
+                del criterio de caja - Cuota
             x-d5r62bj1dpqm2r1eclpn0pb3d5j6ior1ecn66sj9ehin4qbf5lhm2qj15limst3icljm2spec9gn6p8:
               help: Operaciones específicas - Entregas de bienes en régimen especial
-                del criterio de caja - Base imponible [654]
+                del criterio de caja - Base imponible
             x-d5r62bj1dpqm2r1eclpn0pb3d5j6ior1ecn66sj9ehin4qbf5lhm2qj15limst3icljm2specdqmut31:
               help: Operaciones específicas - Entregas de bienes en régimen especial
-                del criterio de caja - Cuota [655]
+                del criterio de caja - Cuota
             x-d5r62bj1dpqm2r1eclpn0pb3d5j6ior1ecn6arjke9imeo9dd5n78pbid5nn4bb9dpr6asjjd5nmsbbke9km2rj7elm62sg:
               help: Operaciones específicas - Entregas interiores de bienes devengadas
-                por inversión del sujeto pasivo en operaciones triangulares [113]
+                por inversión del sujeto pasivo en operaciones triangulares
             x-d5r62bj1dpqm2r1eclpn0pb3d5j6ior1ecn6irbgdtp78ob3d5nmspbj5lingpbeehgn6:
-              help: Operaciones específicas - Importaciones exentas [231]
+              help: Operaciones específicas - Importaciones exentas
             x-d5r62bj1dpqm2r1eclpn0pb3d5j6ior1ecn6us35e9gm6qbfdpin6bb4clp6aor8dsmm8pbmdtm7aor9dtn2qrb5dppnaobc:
               help: Operaciones específicas - Operaciones sujetas que originan el
-                derecho a la devolución mensual [111]
+                derecho a la devolución mensual
             x-d5r62bj1dpqm2r1eclpn0pb3d5j6ior1ecn76pbiepkm6qbfecmn8ob95lkmstj5e9pmirre5lpnaqj5ehniqs31edkncro:
               help: Operaciones específicas - Servicios localizados en el territorio
-                de aplicación del impuesto por inversión del sujeto pasivo [523]
+                de aplicación del impuesto por inversión del sujeto pasivo
             x-d5r62bj1dpqm2r1ed5r62bb9dlo6usjkc5hmirre5li6ipj5e9kmqqb5dpq6u:
               help: Resultado liquidación anual - IVA a la importación liquidado por
-                la Aduana (sólo sujetos pasivos con opción de diferimiento) [659]
+                la Aduana (sólo sujetos pasivos con opción de diferimiento)
             x-d5r62bj1dpqm2r1edhkn2tb9chgm6qbfdpin6bjkdtq62r1dc4mmirj7e9in6obi:
               help: Total resultados a ingresar de las autoliquidaciones de IVA del
                 ejercicio
@@ -2419,7 +2403,7 @@ modelo:
             x-d5r62bj1dpqm2r1ee9imeqbdcln2qsr9dlo6oqb6d5hm2p3f5ppnarb15li6ap3lcdhmirreclpg:
               help: Deducciones - Suma de deducciones
             x-d5r62bj1dpqm2r1ee9imetbcc5p6iuj1cdkmurhdc9kmarj5ecmmirjmclp76qbfdo:
-              help: Regularización por bienes de inversión (LIVA arts. 107-110)
+              help: Regularización por bienes de inversión
             x-d5r62bj1dpqm2r1ee9imetbcc5p6iuj1cdkmurhdcdqmut31ecmm2sjk5ks30bb3d5n66rpd6k:
               help: Regularización de cuotas del art. 80.Cinco.5ª LIVA
             x-d5r62bj1dpqm2r1ee9imetbcc5p6iuj1cdkmurhde1p6usjic5q62bb4clj6irj9ehknco8:
@@ -2572,163 +2556,157 @@ modelo:
               help: Resultado del régimen general (cuota devengada - cuota deducible)
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n62qb35lhmusjid5imst35ecn64objck:
               help: Sector diferenciado 1 - IVA deducible en adquisiciones intracomunitarias
-                de bienes corrientes - Base imponible [147]
+                de bienes corrientes - Base imponible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n62qb35lhmusjid5imst35ecn66tbfehgg:
               help: Sector diferenciado 1 - IVA deducible en adquisiciones intracomunitarias
-                de bienes corrientes - Cuota deducible [148]
+                de bienes corrientes - Cuota deducible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n62qb35lkmstj5e9pmirre5ph62sr5:
               help: Sector diferenciado 1 - IVA deducible en adquisiciones intracomunitarias
-                de bienes de inversión - Base imponible [149]
+                de bienes de inversión - Base imponible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n62qb35lkmstj5e9pmirre5phnarrkc4:
               help: Sector diferenciado 1 - IVA deducible en adquisiciones intracomunitarias
-                de bienes de inversión - Cuota deducible [150]
+                de bienes de inversión - Cuota deducible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n66rrde1imssr1cdkmurj5ecmn4pb1cto2soj1edig:
               help: Sector diferenciado 1 - Compensaciones del régimen especial de
-                la agricultura, ganadería y pesca - Base imponible [151]
+                la agricultura, ganadería y pesca - Base imponible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n66rrde1imssr1cdkmurj5ecmn4pb1cto2sorldtq62:
               help: Sector diferenciado 1 - Compensaciones del régimen especial de
-                la agricultura, ganadería y pesca - Cuota deducible [152]
+                la agricultura, ganadería y pesca - Cuota deducible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n6irbgdtp78ob3d5nmspbj5lhmusjid5imst35ecn64objck:
               help: Sector diferenciado 1 - IVA deducible en importaciones de bienes
-                corrientes - Base imponible [143]
+                corrientes - Base imponible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n6irbgdtp78ob3d5nmspbj5lhmusjid5imst35ecn66tbfehgg:
               help: Sector diferenciado 1 - IVA deducible en importaciones de bienes
-                corrientes - Cuota deducible [144]
+                corrientes - Cuota deducible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n6irbgdtp78ob3d5nmspbj5lkmstj5e9pmirre5ph62sr5:
               help: Sector diferenciado 1 - IVA deducible en importaciones de bienes
-                de inversión - Base imponible [145]
+                de inversión - Base imponible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n6irbgdtp78ob3d5nmspbj5lkmstj5e9pmirre5phnarrkc4:
               help: Sector diferenciado 1 - IVA deducible en importaciones de bienes
-                de inversión - Cuota deducible [146]
+                de inversión - Cuota deducible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n6irjkclp6irriclpiqorfe9p6ipbeehin6bj2c5pma:
               help: Sector diferenciado 1 - IVA deducible en operaciones interiores
-                de bienes y servicios corrientes - Base imponible [139]
+                de bienes y servicios corrientes - Base imponible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n6irjkclp6irriclpiqorfe9p6ipbeehin6bj3elnn8o8:
               help: Sector diferenciado 1 - IVA deducible en operaciones interiores
-                de bienes y servicios corrientes - Cuota deducible [140]
+                de bienes y servicios corrientes - Cuota deducible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n6irjkclp6irriclpiqqbeepin4sr9dtn2soj1edig:
               help: Sector diferenciado 1 - IVA deducible en operaciones interiores
-                de bienes de inversión - Base imponible [141]
+                de bienes de inversión - Base imponible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n6irjkclp6irriclpiqqbeepin4sr9dtn2sorldtq62:
               help: Sector diferenciado 1 - IVA deducible en operaciones interiores
-                de bienes de inversión - Cuota deducible [142]
+                de bienes de inversión - Cuota deducible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n74pb3ehkmcqb3c5hmirre5ph62sr5:
               help: Sector diferenciado 1 - Rectificación de deducciones - Base imponible
-                [640]
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n74pb3ehkmcqb3c5hmirre5phnarrkc4:
               help: Sector diferenciado 1 - Rectificación de deducciones - Cuota deducible
-                [153]
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n74pb7elm62sj9f9gm6qbfdommirjmclp76qbfdpin6:
-              help: Sector diferenciado 1 - Regularización de inversiones [154]
+              help: Sector diferenciado 1 - Regularización de inversiones
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n76tbdc4mm8pb4elhm6qbfdpin6:
-              help: Sector diferenciado 1 - Suma de deducciones [155]
+              help: Sector diferenciado 1 - Suma de deducciones
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n62qb35lhmusjid5imst35ecn64objck:
               help: Sector diferenciado 2 - IVA deducible en adquisiciones intracomunitarias
-                de bienes corrientes - Base imponible [164]
+                de bienes corrientes - Base imponible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n62qb35lhmusjid5imst35ecn66tbfehgg:
               help: Sector diferenciado 2 - IVA deducible en adquisiciones intracomunitarias
-                de bienes corrientes - Cuota deducible [165]
+                de bienes corrientes - Cuota deducible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n62qb35lkmstj5e9pmirre5ph62sr5:
               help: Sector diferenciado 2 - IVA deducible en adquisiciones intracomunitarias
-                de bienes de inversión - Base imponible [166]
+                de bienes de inversión - Base imponible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n62qb35lkmstj5e9pmirre5phnarrkc4:
               help: Sector diferenciado 2 - IVA deducible en adquisiciones intracomunitarias
-                de bienes de inversión - Cuota deducible [167]
+                de bienes de inversión - Cuota deducible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n66rrde1imssr1cdkmurj5ecmn4pb1cto2soj1edig:
               help: Sector diferenciado 2 - Compensaciones del régimen especial de
-                la agricultura, ganadería y pesca - Base imponible [168]
+                la agricultura, ganadería y pesca - Base imponible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n66rrde1imssr1cdkmurj5ecmn4pb1cto2sorldtq62:
               help: Sector diferenciado 2 - Compensaciones del régimen especial de
-                la agricultura, ganadería y pesca - Cuota deducible [169]
+                la agricultura, ganadería y pesca - Cuota deducible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n6irbgdtp78ob3d5nmspbj5lhmusjid5imst35ecn64objck:
               help: Sector diferenciado 2 - IVA deducible en importaciones de bienes
-                corrientes - Base imponible [160]
+                corrientes - Base imponible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n6irbgdtp78ob3d5nmspbj5lhmusjid5imst35ecn66tbfehgg:
               help: Sector diferenciado 2 - IVA deducible en importaciones de bienes
-                corrientes - Cuota deducible [161]
+                corrientes - Cuota deducible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n6irbgdtp78ob3d5nmspbj5lkmstj5e9pmirre5ph62sr5:
               help: Sector diferenciado 2 - IVA deducible en importaciones de bienes
-                de inversión - Base imponible [162]
+                de inversión - Base imponible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n6irbgdtp78ob3d5nmspbj5lkmstj5e9pmirre5phnarrkc4:
               help: Sector diferenciado 2 - IVA deducible en importaciones de bienes
-                de inversión - Cuota deducible [163]
+                de inversión - Cuota deducible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n6irjkclp6irriclpiqorfe9p6ipbeehin6bj2c5pma:
               help: Sector diferenciado 2 - IVA deducible en operaciones interiores
-                de bienes y servicios corrientes - Base imponible [156]
+                de bienes y servicios corrientes - Base imponible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n6irjkclp6irriclpiqorfe9p6ipbeehin6bj3elnn8o8:
               help: Sector diferenciado 2 - IVA deducible en operaciones interiores
-                de bienes y servicios corrientes - Cuota deducible [157]
+                de bienes y servicios corrientes - Cuota deducible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n6irjkclp6irriclpiqqbeepin4sr9dtn2soj1edig:
               help: Sector diferenciado 2 - IVA deducible en operaciones interiores
-                de bienes de inversión - Base imponible [158]
+                de bienes de inversión - Base imponible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n6irjkclp6irriclpiqqbeepin4sr9dtn2sorldtq62:
               help: Sector diferenciado 2 - IVA deducible en operaciones interiores
-                de bienes de inversión - Cuota deducible [159]
+                de bienes de inversión - Cuota deducible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n74pb3ehkmcqb3c5hmirre5ph62sr5:
               help: Sector diferenciado 2 - Rectificación de deducciones - Base imponible
-                [641]
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n74pb3ehkmcqb3c5hmirre5phnarrkc4:
               help: Sector diferenciado 2 - Rectificación de deducciones - Cuota deducible
-                [170]
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n74pb7elm62sj9f9gm6qbfdommirjmclp76qbfdpin6:
-              help: Sector diferenciado 2 - Regularización de inversiones [171]
+              help: Sector diferenciado 2 - Regularización de inversiones
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n76tbdc4mm8pb4elhm6qbfdpin6:
-              help: Sector diferenciado 2 - Suma de deducciones [172]
+              help: Sector diferenciado 2 - Suma de deducciones
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn62qb35lhmusjid5imst35ecn64objck:
               help: Sector diferenciado 3 - IVA deducible en adquisiciones intracomunitarias
-                de bienes corrientes - Base imponible [181]
+                de bienes corrientes - Base imponible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn62qb35lhmusjid5imst35ecn66tbfehgg:
               help: Sector diferenciado 3 - IVA deducible en adquisiciones intracomunitarias
-                de bienes corrientes - Cuota deducible [182]
+                de bienes corrientes - Cuota deducible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn62qb35lkmstj5e9pmirre5ph62sr5:
               help: Sector diferenciado 3 - IVA deducible en adquisiciones intracomunitarias
-                de bienes de inversión - Base imponible [183]
+                de bienes de inversión - Base imponible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn62qb35lkmstj5e9pmirre5phnarrkc4:
               help: Sector diferenciado 3 - IVA deducible en adquisiciones intracomunitarias
-                de bienes de inversión - Cuota deducible [184]
+                de bienes de inversión - Cuota deducible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn66rrde1imssr1cdkmurj5ecmn4pb1cto2soj1edig:
               help: Sector diferenciado 3 - Compensaciones del régimen especial de
-                la agricultura, ganadería y pesca - Base imponible [185]
+                la agricultura, ganadería y pesca - Base imponible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn66rrde1imssr1cdkmurj5ecmn4pb1cto2sorldtq62:
               help: Sector diferenciado 3 - Compensaciones del régimen especial de
-                la agricultura, ganadería y pesca - Cuota deducible [186]
+                la agricultura, ganadería y pesca - Cuota deducible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn6irbgdtp78ob3d5nmspbj5lhmusjid5imst35ecn64objck:
               help: Sector diferenciado 3 - IVA deducible en importaciones de bienes
-                corrientes - Base imponible [177]
+                corrientes - Base imponible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn6irbgdtp78ob3d5nmspbj5lhmusjid5imst35ecn66tbfehgg:
               help: Sector diferenciado 3 - IVA deducible en importaciones de bienes
-                corrientes - Cuota deducible [178]
+                corrientes - Cuota deducible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn6irbgdtp78ob3d5nmspbj5lkmstj5e9pmirre5ph62sr5:
               help: Sector diferenciado 3 - IVA deducible en importaciones de bienes
-                de inversión - Base imponible [179]
+                de inversión - Base imponible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn6irbgdtp78ob3d5nmspbj5lkmstj5e9pmirre5phnarrkc4:
               help: Sector diferenciado 3 - IVA deducible en importaciones de bienes
-                de inversión - Cuota deducible [180]
+                de inversión - Cuota deducible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn6irjkclp6irriclpiqorfe9p6ipbeehin6bj2c5pma:
               help: Sector diferenciado 3 - IVA deducible en operaciones interiores
-                de bienes y servicios corrientes - Base imponible [173]
+                de bienes y servicios corrientes - Base imponible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn6irjkclp6irriclpiqorfe9p6ipbeehin6bj3elnn8o8:
               help: Sector diferenciado 3 - IVA deducible en operaciones interiores
-                de bienes y servicios corrientes - Cuota deducible [174]
+                de bienes y servicios corrientes - Cuota deducible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn6irjkclp6irriclpiqqbeepin4sr9dtn2soj1edig:
               help: Sector diferenciado 3 - IVA deducible en operaciones interiores
-                de bienes de inversión - Base imponible [175]
+                de bienes de inversión - Base imponible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn6irjkclp6irriclpiqqbeepin4sr9dtn2sorldtq62:
               help: Sector diferenciado 3 - IVA deducible en operaciones interiores
-                de bienes de inversión - Cuota deducible [176]
+                de bienes de inversión - Cuota deducible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn74pb3ehkmcqb3c5hmirre5ph62sr5:
               help: Sector diferenciado 3 - Rectificación de deducciones - Base imponible
-                [642]
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn74pb3ehkmcqb3c5hmirre5phnarrkc4:
               help: Sector diferenciado 3 - Rectificación de deducciones - Cuota deducible
-                [187]
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn74pb7elm62sj9f9gm6qbfdommirjmclp76qbfdpin6:
-              help: Sector diferenciado 3 - Regularización de inversiones [188]
+              help: Sector diferenciado 3 - Regularización de inversiones
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn76tbdc4mm8pb4elhm6qbfdpin6:
-              help: Sector diferenciado 3 - Suma de deducciones [189]
+              help: Sector diferenciado 3 - Suma de deducciones
             x-d5r62bj1dpqm2r1eednn0rriehgm8rped5mn0rriehgm6qbfdpin6:
               help: Cuota IVA soportado deducible en importaciones de bienes corrientes
-                (LIVA art 17 + art 92; oficial casilla 33)
+                (casilla 33)
             x-d5r62bj1dpqm2r1eednn0rriehgm8rped5n78pbid5nn4pbj:
               help: Cuota IVA soportado en operaciones interiores corrientes
             x-d5r62bj1dpqm2r1eednn0rriehgm8rped5n78pbid5nn4pbj5ph62sr5:
@@ -2736,25 +2714,24 @@ modelo:
             x-d5r62bj1dpqm2r1eedqmqo9de9in6tbcehgm8rrj:
               help: Suma de resultados
             x-d5r62bj1dpqm2r1eehin4sj9ehnn4qbf5pgmoobmc4n70rricdimst31d9ig:
-              help: Tributación por razón de territorio - Álava - Porcentaje [88]
+              help: Tributación por razón de territorio - Álava - Porcentaje
             x-d5r62bj1dpqm2r1eehin4sj9ehnn4qbf5phmurbgcln76ob3d5nmsbb1ehp6iojld5h6op9dcdnmqtbe:
               help: Tributación por razón de territorio - Compensación de cuotas del
-                ejercicio anterior atribuible a territorio común [93]
+                ejercicio anterior atribuible a territorio común
             x-d5r62bj1dpqm2r1eehin4sj9ehnn4qbf5phmurbldon70rricdimst31d9ig:
               help: Tributación por razón de territorio - Territorio común - Porcentaje
-                [87]
             x-d5r62bj1dpqm2r1eehin4sj9ehnn4qbf5pjnaqbgelt66rr15po6usj3cln78oback:
-              help: Tributación por razón de territorio - Guipúzcoa - Porcentaje [89]
+              help: Tributación por razón de territorio - Guipúzcoa - Porcentaje
             x-d5r62bj1dpqm2r1eehin4sj9ehnn4qbf5pn62tj1e9p62bjgdtp66pbeehgmkp8:
-              help: Tributación por razón de territorio - Navarra - Porcentaje [91]
+              help: Tributación por razón de territorio - Navarra - Porcentaje
             x-d5r62bj1dpqm2r1eehin4sj9ehnn4qbf5pp6asrldhq62p3f5lgmstb1dgmm2t3id5h7aqb2dhiiqorfdlqms:
               help: Tributación por razón de territorio - Resultado de la liquidación
-                anual atribuible a territorio común [94]
+                anual atribuible a territorio común
             x-d5r62bj1dpqm2r1eehin4sj9ehnn4qbf5pp6asrldhq62p3f5lgn8sj9c9qmiojcckmm6rrdeln0:
               help: Tributación por razón de territorio - Resultado atribuible a territorio
-                común [92]
+                común
             x-d5r62bj1dpqm2r1eehin4sj9ehnn4qbf5pr6iuj3c5sm2bjgdtp66pbeehgmkp8:
-              help: Tributación por razón de territorio - Vizcaya - Porcentaje [90]
+              help: Tributación por razón de territorio - Vizcaya - Porcentaje
             x-d5r62bj1dpqm2r1eehnn8obc5lh62sr5ecmm6tbfehgn6bb9epgg:
               help: Total bases y cuotas de IVA del ejercicio
             x-d5r62bj1dpqm2r1eehnn8obc5lh62sr5ecmmitj1:
@@ -2899,10 +2876,9 @@ modelo:
                 inversión del sujeto pasivo
             x-d5r62bj1dpqm2r1ec5qn8rriclo6asj3elq6ip3f5pkmst35e9kmushecdqmut31:
               help: Cuota IVA autorepercutida en operaciones interiores con inversión
-                del sujeto pasivo (LIVA art 84.Uno.2; oficial casilla 13)
+                del sujeto pasivo (casilla 13)
             x-d5r62bj1dpqm2r1ec5qn8rriclo6asj3elq6ip3f5pkmst3ic5hmurbldpkn8obid5gg:
-              help: Cuota IVA autorepercutida en adquisiciones intracomunitarias (LIVA
-                art 84.Uno.2)
+              help: Cuota IVA autorepercutida en adquisiciones intracomunitarias
             x-d5r62bj1dpqm2r1ecdnmqs35dppm2or9dtn2qorldtq62spdcll6asj3d5hmirpdc5n78pbid5nn4:
               help: Compensación de cuotas del ejercicio anterior
             x-d5r62bj1dpqm2r1ecdnmqs35dppm2or9dtn2qpr5dpin4ob4c4mmaqj5e9hmior9dsmmsrpd74rg:
@@ -3197,39 +3173,38 @@ modelo:
               help: Cuotas deducibles en virtud de resolución administrativa o sentencia
                 firmes con tipos no vigentes - Cuota deducible
             x-d5r62bj1dpqm2r1eclpn0pb3d5j6ior1ecn62p3helkn6qb3d5nmspbj5lkmst35e9kmusj5ecmmau35dpq62so:
-              help: Operaciones específicas - Adquisiciones interiores exentas [230]
+              help: Operaciones específicas - Adquisiciones interiores exentas
             x-d5r62bj1dpqm2r1eclpn0pb3d5j6ior1ecn62p3helkn6qb3d5nmspbj5lkmst3ic5hmurbldpkn8obid5gn6bb5f1imst31ec:
               help: Operaciones específicas - Adquisiciones intracomunitarias exentas
-                [109]
             x-d5r62bj1dpqm2r1eclpn0pb3d5j6ior1ecn64objckmmitj15lpmus3fe9q62p3f5ln6ubb4cli7aor9c9m6a:
               help: Operaciones específicas - Bases imponibles del IVA soportado no
-                deducible [232]
+                deducible
             x-d5r62bj1dpqm2r1eclpn0pb3d5j6ior1ecn66sj9ehin4qbf5lhm2qj15lgm8sbld5pmior9dtn6aspec9gn6p8:
               help: Operaciones específicas - Adquisiciones de bienes en régimen especial
-                del criterio de caja - Base imponible [656]
+                del criterio de caja - Base imponible
             x-d5r62bj1dpqm2r1eclpn0pb3d5j6ior1ecn66sj9ehin4qbf5lhm2qj15lgm8sbld5pmior9dtn6aspecdqmut31:
               help: Operaciones específicas - Adquisiciones de bienes en régimen especial
-                del criterio de caja - Cuota [657]
+                del criterio de caja - Cuota
             x-d5r62bj1dpqm2r1eclpn0pb3d5j6ior1ecn66sj9ehin4qbf5lhm2qj15limst3icljm2spec9gn6p8:
               help: Operaciones específicas - Entregas de bienes en régimen especial
-                del criterio de caja - Base imponible [654]
+                del criterio de caja - Base imponible
             x-d5r62bj1dpqm2r1eclpn0pb3d5j6ior1ecn66sj9ehin4qbf5lhm2qj15limst3icljm2specdqmut31:
               help: Operaciones específicas - Entregas de bienes en régimen especial
-                del criterio de caja - Cuota [655]
+                del criterio de caja - Cuota
             x-d5r62bj1dpqm2r1eclpn0pb3d5j6ior1ecn6arjke9imeo9dd5n78pbid5nn4bb9dpr6asjjd5nmsbbke9km2rj7elm62sg:
               help: Operaciones específicas - Entregas interiores de bienes devengadas
-                por inversión del sujeto pasivo en operaciones triangulares [113]
+                por inversión del sujeto pasivo en operaciones triangulares
             x-d5r62bj1dpqm2r1eclpn0pb3d5j6ior1ecn6irbgdtp78ob3d5nmspbj5lingpbeehgn6:
-              help: Operaciones específicas - Importaciones exentas [231]
+              help: Operaciones específicas - Importaciones exentas
             x-d5r62bj1dpqm2r1eclpn0pb3d5j6ior1ecn6us35e9gm6qbfdpin6bb4clp6aor8dsmm8pbmdtm7aor9dtn2qrb5dppnaobc:
               help: Operaciones específicas - Operaciones sujetas que originan el
-                derecho a la devolución mensual [111]
+                derecho a la devolución mensual
             x-d5r62bj1dpqm2r1eclpn0pb3d5j6ior1ecn76pbiepkm6qbfecmn8ob95lkmstj5e9pmirre5lpnaqj5ehniqs31edkncro:
               help: Operaciones específicas - Servicios localizados en el territorio
-                de aplicación del impuesto por inversión del sujeto pasivo [523]
+                de aplicación del impuesto por inversión del sujeto pasivo
             x-d5r62bj1dpqm2r1ed5r62bb9dlo6usjkc5hmirre5li6ipj5e9kmqqb5dpq6u:
               help: Resultado liquidación anual - IVA a la importación liquidado por
-                la Aduana (sólo sujetos pasivos con opción de diferimiento) [659]
+                la Aduana (sólo sujetos pasivos con opción de diferimiento)
             x-d5r62bj1dpqm2r1edhkn2tb9chgm6qbfdpin6bjkdtq62r1dc4mmirj7e9in6obi:
               help: Total resultados a ingresar de las autoliquidaciones de IVA del
                 ejercicio
@@ -3304,7 +3279,7 @@ modelo:
             x-d5r62bj1dpqm2r1ee9imeqbdcln2qsr9dlo6oqb6d5hm2p3f5ppnarb15li6ap3lcdhmirreclpg:
               help: Deducciones - Suma de deducciones
             x-d5r62bj1dpqm2r1ee9imetbcc5p6iuj1cdkmurhdc9kmarj5ecmmirjmclp76qbfdo:
-              help: Regularización por bienes de inversión (LIVA arts. 107-110)
+              help: Regularización por bienes de inversión
             x-d5r62bj1dpqm2r1ee9imetbcc5p6iuj1cdkmurhdcdqmut31ecmm2sjk5ks30bb3d5n66rpd6k:
               help: Regularización de cuotas del art. 80.Cinco.5ª LIVA
             x-d5r62bj1dpqm2r1ee9imetbcc5p6iuj1cdkmurhde1p6usjic5q62bb4clj6irj9ehknco8:
@@ -3453,163 +3428,157 @@ modelo:
               help: Resultado del régimen general (cuota devengada - cuota deducible)
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n62qb35lhmusjid5imst35ecn64objck:
               help: Sector diferenciado 1 - IVA deducible en adquisiciones intracomunitarias
-                de bienes corrientes - Base imponible [147]
+                de bienes corrientes - Base imponible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n62qb35lhmusjid5imst35ecn66tbfehgg:
               help: Sector diferenciado 1 - IVA deducible en adquisiciones intracomunitarias
-                de bienes corrientes - Cuota deducible [148]
+                de bienes corrientes - Cuota deducible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n62qb35lkmstj5e9pmirre5ph62sr5:
               help: Sector diferenciado 1 - IVA deducible en adquisiciones intracomunitarias
-                de bienes de inversión - Base imponible [149]
+                de bienes de inversión - Base imponible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n62qb35lkmstj5e9pmirre5phnarrkc4:
               help: Sector diferenciado 1 - IVA deducible en adquisiciones intracomunitarias
-                de bienes de inversión - Cuota deducible [150]
+                de bienes de inversión - Cuota deducible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n66rrde1imssr1cdkmurj5ecmn4pb1cto2soj1edig:
               help: Sector diferenciado 1 - Compensaciones del régimen especial de
-                la agricultura, ganadería y pesca - Base imponible [151]
+                la agricultura, ganadería y pesca - Base imponible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n66rrde1imssr1cdkmurj5ecmn4pb1cto2sorldtq62:
               help: Sector diferenciado 1 - Compensaciones del régimen especial de
-                la agricultura, ganadería y pesca - Cuota deducible [152]
+                la agricultura, ganadería y pesca - Cuota deducible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n6irbgdtp78ob3d5nmspbj5lhmusjid5imst35ecn64objck:
               help: Sector diferenciado 1 - IVA deducible en importaciones de bienes
-                corrientes - Base imponible [143]
+                corrientes - Base imponible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n6irbgdtp78ob3d5nmspbj5lhmusjid5imst35ecn66tbfehgg:
               help: Sector diferenciado 1 - IVA deducible en importaciones de bienes
-                corrientes - Cuota deducible [144]
+                corrientes - Cuota deducible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n6irbgdtp78ob3d5nmspbj5lkmstj5e9pmirre5ph62sr5:
               help: Sector diferenciado 1 - IVA deducible en importaciones de bienes
-                de inversión - Base imponible [145]
+                de inversión - Base imponible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n6irbgdtp78ob3d5nmspbj5lkmstj5e9pmirre5phnarrkc4:
               help: Sector diferenciado 1 - IVA deducible en importaciones de bienes
-                de inversión - Cuota deducible [146]
+                de inversión - Cuota deducible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n6irjkclp6irriclpiqorfe9p6ipbeehin6bj2c5pma:
               help: Sector diferenciado 1 - IVA deducible en operaciones interiores
-                de bienes y servicios corrientes - Base imponible [139]
+                de bienes y servicios corrientes - Base imponible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n6irjkclp6irriclpiqorfe9p6ipbeehin6bj3elnn8o8:
               help: Sector diferenciado 1 - IVA deducible en operaciones interiores
-                de bienes y servicios corrientes - Cuota deducible [140]
+                de bienes y servicios corrientes - Cuota deducible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n6irjkclp6irriclpiqqbeepin4sr9dtn2soj1edig:
               help: Sector diferenciado 1 - IVA deducible en operaciones interiores
-                de bienes de inversión - Base imponible [141]
+                de bienes de inversión - Base imponible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n6irjkclp6irriclpiqqbeepin4sr9dtn2sorldtq62:
               help: Sector diferenciado 1 - IVA deducible en operaciones interiores
-                de bienes de inversión - Cuota deducible [142]
+                de bienes de inversión - Cuota deducible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n74pb3ehkmcqb3c5hmirre5ph62sr5:
               help: Sector diferenciado 1 - Rectificación de deducciones - Base imponible
-                [640]
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n74pb3ehkmcqb3c5hmirre5phnarrkc4:
               help: Sector diferenciado 1 - Rectificación de deducciones - Cuota deducible
-                [153]
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n74pb7elm62sj9f9gm6qbfdommirjmclp76qbfdpin6:
-              help: Sector diferenciado 1 - Regularización de inversiones [154]
+              help: Sector diferenciado 1 - Regularización de inversiones
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n76tbdc4mm8pb4elhm6qbfdpin6:
-              help: Sector diferenciado 1 - Suma de deducciones [155]
+              help: Sector diferenciado 1 - Suma de deducciones
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n62qb35lhmusjid5imst35ecn64objck:
               help: Sector diferenciado 2 - IVA deducible en adquisiciones intracomunitarias
-                de bienes corrientes - Base imponible [164]
+                de bienes corrientes - Base imponible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n62qb35lhmusjid5imst35ecn66tbfehgg:
               help: Sector diferenciado 2 - IVA deducible en adquisiciones intracomunitarias
-                de bienes corrientes - Cuota deducible [165]
+                de bienes corrientes - Cuota deducible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n62qb35lkmstj5e9pmirre5ph62sr5:
               help: Sector diferenciado 2 - IVA deducible en adquisiciones intracomunitarias
-                de bienes de inversión - Base imponible [166]
+                de bienes de inversión - Base imponible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n62qb35lkmstj5e9pmirre5phnarrkc4:
               help: Sector diferenciado 2 - IVA deducible en adquisiciones intracomunitarias
-                de bienes de inversión - Cuota deducible [167]
+                de bienes de inversión - Cuota deducible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n66rrde1imssr1cdkmurj5ecmn4pb1cto2soj1edig:
               help: Sector diferenciado 2 - Compensaciones del régimen especial de
-                la agricultura, ganadería y pesca - Base imponible [168]
+                la agricultura, ganadería y pesca - Base imponible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n66rrde1imssr1cdkmurj5ecmn4pb1cto2sorldtq62:
               help: Sector diferenciado 2 - Compensaciones del régimen especial de
-                la agricultura, ganadería y pesca - Cuota deducible [169]
+                la agricultura, ganadería y pesca - Cuota deducible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n6irbgdtp78ob3d5nmspbj5lhmusjid5imst35ecn64objck:
               help: Sector diferenciado 2 - IVA deducible en importaciones de bienes
-                corrientes - Base imponible [160]
+                corrientes - Base imponible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n6irbgdtp78ob3d5nmspbj5lhmusjid5imst35ecn66tbfehgg:
               help: Sector diferenciado 2 - IVA deducible en importaciones de bienes
-                corrientes - Cuota deducible [161]
+                corrientes - Cuota deducible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n6irbgdtp78ob3d5nmspbj5lkmstj5e9pmirre5ph62sr5:
               help: Sector diferenciado 2 - IVA deducible en importaciones de bienes
-                de inversión - Base imponible [162]
+                de inversión - Base imponible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n6irbgdtp78ob3d5nmspbj5lkmstj5e9pmirre5phnarrkc4:
               help: Sector diferenciado 2 - IVA deducible en importaciones de bienes
-                de inversión - Cuota deducible [163]
+                de inversión - Cuota deducible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n6irjkclp6irriclpiqorfe9p6ipbeehin6bj2c5pma:
               help: Sector diferenciado 2 - IVA deducible en operaciones interiores
-                de bienes y servicios corrientes - Base imponible [156]
+                de bienes y servicios corrientes - Base imponible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n6irjkclp6irriclpiqorfe9p6ipbeehin6bj3elnn8o8:
               help: Sector diferenciado 2 - IVA deducible en operaciones interiores
-                de bienes y servicios corrientes - Cuota deducible [157]
+                de bienes y servicios corrientes - Cuota deducible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n6irjkclp6irriclpiqqbeepin4sr9dtn2soj1edig:
               help: Sector diferenciado 2 - IVA deducible en operaciones interiores
-                de bienes de inversión - Base imponible [158]
+                de bienes de inversión - Base imponible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n6irjkclp6irriclpiqqbeepin4sr9dtn2sorldtq62:
               help: Sector diferenciado 2 - IVA deducible en operaciones interiores
-                de bienes de inversión - Cuota deducible [159]
+                de bienes de inversión - Cuota deducible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n74pb3ehkmcqb3c5hmirre5ph62sr5:
               help: Sector diferenciado 2 - Rectificación de deducciones - Base imponible
-                [641]
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n74pb3ehkmcqb3c5hmirre5phnarrkc4:
               help: Sector diferenciado 2 - Rectificación de deducciones - Cuota deducible
-                [170]
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n74pb7elm62sj9f9gm6qbfdommirjmclp76qbfdpin6:
-              help: Sector diferenciado 2 - Regularización de inversiones [171]
+              help: Sector diferenciado 2 - Regularización de inversiones
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n76tbdc4mm8pb4elhm6qbfdpin6:
-              help: Sector diferenciado 2 - Suma de deducciones [172]
+              help: Sector diferenciado 2 - Suma de deducciones
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn62qb35lhmusjid5imst35ecn64objck:
               help: Sector diferenciado 3 - IVA deducible en adquisiciones intracomunitarias
-                de bienes corrientes - Base imponible [181]
+                de bienes corrientes - Base imponible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn62qb35lhmusjid5imst35ecn66tbfehgg:
               help: Sector diferenciado 3 - IVA deducible en adquisiciones intracomunitarias
-                de bienes corrientes - Cuota deducible [182]
+                de bienes corrientes - Cuota deducible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn62qb35lkmstj5e9pmirre5ph62sr5:
               help: Sector diferenciado 3 - IVA deducible en adquisiciones intracomunitarias
-                de bienes de inversión - Base imponible [183]
+                de bienes de inversión - Base imponible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn62qb35lkmstj5e9pmirre5phnarrkc4:
               help: Sector diferenciado 3 - IVA deducible en adquisiciones intracomunitarias
-                de bienes de inversión - Cuota deducible [184]
+                de bienes de inversión - Cuota deducible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn66rrde1imssr1cdkmurj5ecmn4pb1cto2soj1edig:
               help: Sector diferenciado 3 - Compensaciones del régimen especial de
-                la agricultura, ganadería y pesca - Base imponible [185]
+                la agricultura, ganadería y pesca - Base imponible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn66rrde1imssr1cdkmurj5ecmn4pb1cto2sorldtq62:
               help: Sector diferenciado 3 - Compensaciones del régimen especial de
-                la agricultura, ganadería y pesca - Cuota deducible [186]
+                la agricultura, ganadería y pesca - Cuota deducible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn6irbgdtp78ob3d5nmspbj5lhmusjid5imst35ecn64objck:
               help: Sector diferenciado 3 - IVA deducible en importaciones de bienes
-                corrientes - Base imponible [177]
+                corrientes - Base imponible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn6irbgdtp78ob3d5nmspbj5lhmusjid5imst35ecn66tbfehgg:
               help: Sector diferenciado 3 - IVA deducible en importaciones de bienes
-                corrientes - Cuota deducible [178]
+                corrientes - Cuota deducible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn6irbgdtp78ob3d5nmspbj5lkmstj5e9pmirre5ph62sr5:
               help: Sector diferenciado 3 - IVA deducible en importaciones de bienes
-                de inversión - Base imponible [179]
+                de inversión - Base imponible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn6irbgdtp78ob3d5nmspbj5lkmstj5e9pmirre5phnarrkc4:
               help: Sector diferenciado 3 - IVA deducible en importaciones de bienes
-                de inversión - Cuota deducible [180]
+                de inversión - Cuota deducible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn6irjkclp6irriclpiqorfe9p6ipbeehin6bj2c5pma:
               help: Sector diferenciado 3 - IVA deducible en operaciones interiores
-                de bienes y servicios corrientes - Base imponible [173]
+                de bienes y servicios corrientes - Base imponible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn6irjkclp6irriclpiqorfe9p6ipbeehin6bj3elnn8o8:
               help: Sector diferenciado 3 - IVA deducible en operaciones interiores
-                de bienes y servicios corrientes - Cuota deducible [174]
+                de bienes y servicios corrientes - Cuota deducible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn6irjkclp6irriclpiqqbeepin4sr9dtn2soj1edig:
               help: Sector diferenciado 3 - IVA deducible en operaciones interiores
-                de bienes de inversión - Base imponible [175]
+                de bienes de inversión - Base imponible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn6irjkclp6irriclpiqqbeepin4sr9dtn2sorldtq62:
               help: Sector diferenciado 3 - IVA deducible en operaciones interiores
-                de bienes de inversión - Cuota deducible [176]
+                de bienes de inversión - Cuota deducible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn74pb3ehkmcqb3c5hmirre5ph62sr5:
               help: Sector diferenciado 3 - Rectificación de deducciones - Base imponible
-                [642]
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn74pb3ehkmcqb3c5hmirre5phnarrkc4:
               help: Sector diferenciado 3 - Rectificación de deducciones - Cuota deducible
-                [187]
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn74pb7elm62sj9f9gm6qbfdommirjmclp76qbfdpin6:
-              help: Sector diferenciado 3 - Regularización de inversiones [188]
+              help: Sector diferenciado 3 - Regularización de inversiones
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn76tbdc4mm8pb4elhm6qbfdpin6:
-              help: Sector diferenciado 3 - Suma de deducciones [189]
+              help: Sector diferenciado 3 - Suma de deducciones
             x-d5r62bj1dpqm2r1eednn0rriehgm8rped5mn0rriehgm6qbfdpin6:
               help: Cuota IVA soportado deducible en importaciones de bienes corrientes
-                (LIVA art 17 + art 92; oficial casilla 33)
+                (casilla 33)
             x-d5r62bj1dpqm2r1eednn0rriehgm8rped5n78pbid5nn4pbj:
               help: Cuota IVA soportado en operaciones interiores corrientes
             x-d5r62bj1dpqm2r1eednn0rriehgm8rped5n78pbid5nn4pbj5ph62sr5:
@@ -3617,25 +3586,24 @@ modelo:
             x-d5r62bj1dpqm2r1eedqmqo9de9in6tbcehgm8rrj:
               help: Suma de resultados
             x-d5r62bj1dpqm2r1eehin4sj9ehnn4qbf5pgmoobmc4n70rricdimst31d9ig:
-              help: Tributación por razón de territorio - Álava - Porcentaje [88]
+              help: Tributación por razón de territorio - Álava - Porcentaje
             x-d5r62bj1dpqm2r1eehin4sj9ehnn4qbf5phmurbgcln76ob3d5nmsbb1ehp6iojld5h6op9dcdnmqtbe:
               help: Tributación por razón de territorio - Compensación de cuotas del
-                ejercicio anterior atribuible a territorio común [93]
+                ejercicio anterior atribuible a territorio común
             x-d5r62bj1dpqm2r1eehin4sj9ehnn4qbf5phmurbldon70rricdimst31d9ig:
               help: Tributación por razón de territorio - Territorio común - Porcentaje
-                [87]
             x-d5r62bj1dpqm2r1eehin4sj9ehnn4qbf5pjnaqbgelt66rr15po6usj3cln78oback:
-              help: Tributación por razón de territorio - Guipúzcoa - Porcentaje [89]
+              help: Tributación por razón de territorio - Guipúzcoa - Porcentaje
             x-d5r62bj1dpqm2r1eehin4sj9ehnn4qbf5pn62tj1e9p62bjgdtp66pbeehgmkp8:
-              help: Tributación por razón de territorio - Navarra - Porcentaje [91]
+              help: Tributación por razón de territorio - Navarra - Porcentaje
             x-d5r62bj1dpqm2r1eehin4sj9ehnn4qbf5pp6asrldhq62p3f5lgmstb1dgmm2t3id5h7aqb2dhiiqorfdlqms:
               help: Tributación por razón de territorio - Resultado de la liquidación
-                anual atribuible a territorio común [94]
+                anual atribuible a territorio común
             x-d5r62bj1dpqm2r1eehin4sj9ehnn4qbf5pp6asrldhq62p3f5lgn8sj9c9qmiojcckmm6rrdeln0:
               help: Tributación por razón de territorio - Resultado atribuible a territorio
-                común [92]
+                común
             x-d5r62bj1dpqm2r1eehin4sj9ehnn4qbf5pr6iuj3c5sm2bjgdtp66pbeehgmkp8:
-              help: Tributación por razón de territorio - Vizcaya - Porcentaje [90]
+              help: Tributación por razón de territorio - Vizcaya - Porcentaje
             x-d5r62bj1dpqm2r1eehnn8obc5lh62sr5ecmm6tbfehgn6bb9epgg:
               help: Total bases y cuotas de IVA del ejercicio
             x-d5r62bj1dpqm2r1eehnn8obc5lh62sr5ecmmitj1:
@@ -3804,10 +3772,9 @@ modelo:
                 inversión del sujeto pasivo
             x-d5r62bj1dpqm2r1ec5qn8rriclo6asj3elq6ip3f5pkmst35e9kmushecdqmut31:
               help: Cuota IVA autorepercutida en operaciones interiores con inversión
-                del sujeto pasivo (LIVA art 84.Uno.2; oficial casilla 13)
+                del sujeto pasivo (casilla 13)
             x-d5r62bj1dpqm2r1ec5qn8rriclo6asj3elq6ip3f5pkmst3ic5hmurbldpkn8obid5gg:
-              help: Cuota IVA autorepercutida en adquisiciones intracomunitarias (LIVA
-                art 84.Uno.2)
+              help: Cuota IVA autorepercutida en adquisiciones intracomunitarias
             x-d5r62bj1dpqm2r1ecdnmqs35dppm2or9dtn2qorldtq62spdcll6asj3d5hmirpdc5n78pbid5nn4:
               help: Compensación de cuotas del ejercicio anterior
             x-d5r62bj1dpqm2r1ecdnmqs35dppm2or9dtn2qpr5dpin4ob4c4mmaqj5e9hmior9dsmmsrpd74rg:
@@ -4102,39 +4069,38 @@ modelo:
               help: Cuotas deducibles en virtud de resolución administrativa o sentencia
                 firmes con tipos no vigentes - Cuota deducible
             x-d5r62bj1dpqm2r1eclpn0pb3d5j6ior1ecn62p3helkn6qb3d5nmspbj5lkmst35e9kmusj5ecmmau35dpq62so:
-              help: Operaciones específicas - Adquisiciones interiores exentas [230]
+              help: Operaciones específicas - Adquisiciones interiores exentas
             x-d5r62bj1dpqm2r1eclpn0pb3d5j6ior1ecn62p3helkn6qb3d5nmspbj5lkmst3ic5hmurbldpkn8obid5gn6bb5f1imst31ec:
               help: Operaciones específicas - Adquisiciones intracomunitarias exentas
-                [109]
             x-d5r62bj1dpqm2r1eclpn0pb3d5j6ior1ecn64objckmmitj15lpmus3fe9q62p3f5ln6ubb4cli7aor9c9m6a:
               help: Operaciones específicas - Bases imponibles del IVA soportado no
-                deducible [232]
+                deducible
             x-d5r62bj1dpqm2r1eclpn0pb3d5j6ior1ecn66sj9ehin4qbf5lhm2qj15lgm8sbld5pmior9dtn6aspec9gn6p8:
               help: Operaciones específicas - Adquisiciones de bienes en régimen especial
-                del criterio de caja - Base imponible [656]
+                del criterio de caja - Base imponible
             x-d5r62bj1dpqm2r1eclpn0pb3d5j6ior1ecn66sj9ehin4qbf5lhm2qj15lgm8sbld5pmior9dtn6aspecdqmut31:
               help: Operaciones específicas - Adquisiciones de bienes en régimen especial
-                del criterio de caja - Cuota [657]
+                del criterio de caja - Cuota
             x-d5r62bj1dpqm2r1eclpn0pb3d5j6ior1ecn66sj9ehin4qbf5lhm2qj15limst3icljm2spec9gn6p8:
               help: Operaciones específicas - Entregas de bienes en régimen especial
-                del criterio de caja - Base imponible [654]
+                del criterio de caja - Base imponible
             x-d5r62bj1dpqm2r1eclpn0pb3d5j6ior1ecn66sj9ehin4qbf5lhm2qj15limst3icljm2specdqmut31:
               help: Operaciones específicas - Entregas de bienes en régimen especial
-                del criterio de caja - Cuota [655]
+                del criterio de caja - Cuota
             x-d5r62bj1dpqm2r1eclpn0pb3d5j6ior1ecn6arjke9imeo9dd5n78pbid5nn4bb9dpr6asjjd5nmsbbke9km2rj7elm62sg:
               help: Operaciones específicas - Entregas interiores de bienes devengadas
-                por inversión del sujeto pasivo en operaciones triangulares [113]
+                por inversión del sujeto pasivo en operaciones triangulares
             x-d5r62bj1dpqm2r1eclpn0pb3d5j6ior1ecn6irbgdtp78ob3d5nmspbj5lingpbeehgn6:
-              help: Operaciones específicas - Importaciones exentas [231]
+              help: Operaciones específicas - Importaciones exentas
             x-d5r62bj1dpqm2r1eclpn0pb3d5j6ior1ecn6us35e9gm6qbfdpin6bb4clp6aor8dsmm8pbmdtm7aor9dtn2qrb5dppnaobc:
               help: Operaciones específicas - Operaciones sujetas que originan el
-                derecho a la devolución mensual [111]
+                derecho a la devolución mensual
             x-d5r62bj1dpqm2r1eclpn0pb3d5j6ior1ecn76pbiepkm6qbfecmn8ob95lkmstj5e9pmirre5lpnaqj5ehniqs31edkncro:
               help: Operaciones específicas - Servicios localizados en el territorio
-                de aplicación del impuesto por inversión del sujeto pasivo [523]
+                de aplicación del impuesto por inversión del sujeto pasivo
             x-d5r62bj1dpqm2r1ed5r62bb9dlo6usjkc5hmirre5li6ipj5e9kmqqb5dpq6u:
               help: Resultado liquidación anual - IVA a la importación liquidado por
-                la Aduana (sólo sujetos pasivos con opción de diferimiento) [659]
+                la Aduana (sólo sujetos pasivos con opción de diferimiento)
             x-d5r62bj1dpqm2r1edhkn2tb9chgm6qbfdpin6bjkdtq62r1dc4mmirj7e9in6obi:
               help: Total resultados a ingresar de las autoliquidaciones de IVA del
                 ejercicio
@@ -4209,7 +4175,7 @@ modelo:
             x-d5r62bj1dpqm2r1ee9imeqbdcln2qsr9dlo6oqb6d5hm2p3f5ppnarb15li6ap3lcdhmirreclpg:
               help: Deducciones - Suma de deducciones
             x-d5r62bj1dpqm2r1ee9imetbcc5p6iuj1cdkmurhdc9kmarj5ecmmirjmclp76qbfdo:
-              help: Regularización por bienes de inversión (LIVA arts. 107-110)
+              help: Regularización por bienes de inversión
             x-d5r62bj1dpqm2r1ee9imetbcc5p6iuj1cdkmurhdcdqmut31ecmm2sjk5ks30bb3d5n66rpd6k:
               help: Regularización de cuotas del art. 80.Cinco.5ª LIVA
             x-d5r62bj1dpqm2r1ee9imetbcc5p6iuj1cdkmurhde1p6usjic5q62bb4clj6irj9ehknco8:
@@ -4358,163 +4324,157 @@ modelo:
               help: Resultado del régimen general (cuota devengada - cuota deducible)
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n62qb35lhmusjid5imst35ecn64objck:
               help: Sector diferenciado 1 - IVA deducible en adquisiciones intracomunitarias
-                de bienes corrientes - Base imponible [147]
+                de bienes corrientes - Base imponible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n62qb35lhmusjid5imst35ecn66tbfehgg:
               help: Sector diferenciado 1 - IVA deducible en adquisiciones intracomunitarias
-                de bienes corrientes - Cuota deducible [148]
+                de bienes corrientes - Cuota deducible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n62qb35lkmstj5e9pmirre5ph62sr5:
               help: Sector diferenciado 1 - IVA deducible en adquisiciones intracomunitarias
-                de bienes de inversión - Base imponible [149]
+                de bienes de inversión - Base imponible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n62qb35lkmstj5e9pmirre5phnarrkc4:
               help: Sector diferenciado 1 - IVA deducible en adquisiciones intracomunitarias
-                de bienes de inversión - Cuota deducible [150]
+                de bienes de inversión - Cuota deducible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n66rrde1imssr1cdkmurj5ecmn4pb1cto2soj1edig:
               help: Sector diferenciado 1 - Compensaciones del régimen especial de
-                la agricultura, ganadería y pesca - Base imponible [151]
+                la agricultura, ganadería y pesca - Base imponible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n66rrde1imssr1cdkmurj5ecmn4pb1cto2sorldtq62:
               help: Sector diferenciado 1 - Compensaciones del régimen especial de
-                la agricultura, ganadería y pesca - Cuota deducible [152]
+                la agricultura, ganadería y pesca - Cuota deducible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n6irbgdtp78ob3d5nmspbj5lhmusjid5imst35ecn64objck:
               help: Sector diferenciado 1 - IVA deducible en importaciones de bienes
-                corrientes - Base imponible [143]
+                corrientes - Base imponible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n6irbgdtp78ob3d5nmspbj5lhmusjid5imst35ecn66tbfehgg:
               help: Sector diferenciado 1 - IVA deducible en importaciones de bienes
-                corrientes - Cuota deducible [144]
+                corrientes - Cuota deducible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n6irbgdtp78ob3d5nmspbj5lkmstj5e9pmirre5ph62sr5:
               help: Sector diferenciado 1 - IVA deducible en importaciones de bienes
-                de inversión - Base imponible [145]
+                de inversión - Base imponible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n6irbgdtp78ob3d5nmspbj5lkmstj5e9pmirre5phnarrkc4:
               help: Sector diferenciado 1 - IVA deducible en importaciones de bienes
-                de inversión - Cuota deducible [146]
+                de inversión - Cuota deducible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n6irjkclp6irriclpiqorfe9p6ipbeehin6bj2c5pma:
               help: Sector diferenciado 1 - IVA deducible en operaciones interiores
-                de bienes y servicios corrientes - Base imponible [139]
+                de bienes y servicios corrientes - Base imponible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n6irjkclp6irriclpiqorfe9p6ipbeehin6bj3elnn8o8:
               help: Sector diferenciado 1 - IVA deducible en operaciones interiores
-                de bienes y servicios corrientes - Cuota deducible [140]
+                de bienes y servicios corrientes - Cuota deducible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n6irjkclp6irriclpiqqbeepin4sr9dtn2soj1edig:
               help: Sector diferenciado 1 - IVA deducible en operaciones interiores
-                de bienes de inversión - Base imponible [141]
+                de bienes de inversión - Base imponible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n6irjkclp6irriclpiqqbeepin4sr9dtn2sorldtq62:
               help: Sector diferenciado 1 - IVA deducible en operaciones interiores
-                de bienes de inversión - Cuota deducible [142]
+                de bienes de inversión - Cuota deducible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n74pb3ehkmcqb3c5hmirre5ph62sr5:
               help: Sector diferenciado 1 - Rectificación de deducciones - Base imponible
-                [640]
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n74pb3ehkmcqb3c5hmirre5phnarrkc4:
               help: Sector diferenciado 1 - Rectificación de deducciones - Cuota deducible
-                [153]
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n74pb7elm62sj9f9gm6qbfdommirjmclp76qbfdpin6:
-              help: Sector diferenciado 1 - Regularización de inversiones [154]
+              help: Sector diferenciado 1 - Regularización de inversiones
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd64n76tbdc4mm8pb4elhm6qbfdpin6:
-              help: Sector diferenciado 1 - Suma de deducciones [155]
+              help: Sector diferenciado 1 - Suma de deducciones
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n62qb35lhmusjid5imst35ecn64objck:
               help: Sector diferenciado 2 - IVA deducible en adquisiciones intracomunitarias
-                de bienes corrientes - Base imponible [164]
+                de bienes corrientes - Base imponible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n62qb35lhmusjid5imst35ecn66tbfehgg:
               help: Sector diferenciado 2 - IVA deducible en adquisiciones intracomunitarias
-                de bienes corrientes - Cuota deducible [165]
+                de bienes corrientes - Cuota deducible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n62qb35lkmstj5e9pmirre5ph62sr5:
               help: Sector diferenciado 2 - IVA deducible en adquisiciones intracomunitarias
-                de bienes de inversión - Base imponible [166]
+                de bienes de inversión - Base imponible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n62qb35lkmstj5e9pmirre5phnarrkc4:
               help: Sector diferenciado 2 - IVA deducible en adquisiciones intracomunitarias
-                de bienes de inversión - Cuota deducible [167]
+                de bienes de inversión - Cuota deducible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n66rrde1imssr1cdkmurj5ecmn4pb1cto2soj1edig:
               help: Sector diferenciado 2 - Compensaciones del régimen especial de
-                la agricultura, ganadería y pesca - Base imponible [168]
+                la agricultura, ganadería y pesca - Base imponible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n66rrde1imssr1cdkmurj5ecmn4pb1cto2sorldtq62:
               help: Sector diferenciado 2 - Compensaciones del régimen especial de
-                la agricultura, ganadería y pesca - Cuota deducible [169]
+                la agricultura, ganadería y pesca - Cuota deducible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n6irbgdtp78ob3d5nmspbj5lhmusjid5imst35ecn64objck:
               help: Sector diferenciado 2 - IVA deducible en importaciones de bienes
-                corrientes - Base imponible [160]
+                corrientes - Base imponible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n6irbgdtp78ob3d5nmspbj5lhmusjid5imst35ecn66tbfehgg:
               help: Sector diferenciado 2 - IVA deducible en importaciones de bienes
-                corrientes - Cuota deducible [161]
+                corrientes - Cuota deducible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n6irbgdtp78ob3d5nmspbj5lkmstj5e9pmirre5ph62sr5:
               help: Sector diferenciado 2 - IVA deducible en importaciones de bienes
-                de inversión - Base imponible [162]
+                de inversión - Base imponible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n6irbgdtp78ob3d5nmspbj5lkmstj5e9pmirre5phnarrkc4:
               help: Sector diferenciado 2 - IVA deducible en importaciones de bienes
-                de inversión - Cuota deducible [163]
+                de inversión - Cuota deducible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n6irjkclp6irriclpiqorfe9p6ipbeehin6bj2c5pma:
               help: Sector diferenciado 2 - IVA deducible en operaciones interiores
-                de bienes y servicios corrientes - Base imponible [156]
+                de bienes y servicios corrientes - Base imponible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n6irjkclp6irriclpiqorfe9p6ipbeehin6bj3elnn8o8:
               help: Sector diferenciado 2 - IVA deducible en operaciones interiores
-                de bienes y servicios corrientes - Cuota deducible [157]
+                de bienes y servicios corrientes - Cuota deducible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n6irjkclp6irriclpiqqbeepin4sr9dtn2soj1edig:
               help: Sector diferenciado 2 - IVA deducible en operaciones interiores
-                de bienes de inversión - Base imponible [158]
+                de bienes de inversión - Base imponible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n6irjkclp6irriclpiqqbeepin4sr9dtn2sorldtq62:
               help: Sector diferenciado 2 - IVA deducible en operaciones interiores
-                de bienes de inversión - Cuota deducible [159]
+                de bienes de inversión - Cuota deducible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n74pb3ehkmcqb3c5hmirre5ph62sr5:
               help: Sector diferenciado 2 - Rectificación de deducciones - Base imponible
-                [641]
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n74pb3ehkmcqb3c5hmirre5phnarrkc4:
               help: Sector diferenciado 2 - Rectificación de deducciones - Cuota deducible
-                [170]
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n74pb7elm62sj9f9gm6qbfdommirjmclp76qbfdpin6:
-              help: Sector diferenciado 2 - Regularización de inversiones [171]
+              help: Sector diferenciado 2 - Regularización de inversiones
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd68n76tbdc4mm8pb4elhm6qbfdpin6:
-              help: Sector diferenciado 2 - Suma de deducciones [172]
+              help: Sector diferenciado 2 - Suma de deducciones
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn62qb35lhmusjid5imst35ecn64objck:
               help: Sector diferenciado 3 - IVA deducible en adquisiciones intracomunitarias
-                de bienes corrientes - Base imponible [181]
+                de bienes corrientes - Base imponible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn62qb35lhmusjid5imst35ecn66tbfehgg:
               help: Sector diferenciado 3 - IVA deducible en adquisiciones intracomunitarias
-                de bienes corrientes - Cuota deducible [182]
+                de bienes corrientes - Cuota deducible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn62qb35lkmstj5e9pmirre5ph62sr5:
               help: Sector diferenciado 3 - IVA deducible en adquisiciones intracomunitarias
-                de bienes de inversión - Base imponible [183]
+                de bienes de inversión - Base imponible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn62qb35lkmstj5e9pmirre5phnarrkc4:
               help: Sector diferenciado 3 - IVA deducible en adquisiciones intracomunitarias
-                de bienes de inversión - Cuota deducible [184]
+                de bienes de inversión - Cuota deducible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn66rrde1imssr1cdkmurj5ecmn4pb1cto2soj1edig:
               help: Sector diferenciado 3 - Compensaciones del régimen especial de
-                la agricultura, ganadería y pesca - Base imponible [185]
+                la agricultura, ganadería y pesca - Base imponible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn66rrde1imssr1cdkmurj5ecmn4pb1cto2sorldtq62:
               help: Sector diferenciado 3 - Compensaciones del régimen especial de
-                la agricultura, ganadería y pesca - Cuota deducible [186]
+                la agricultura, ganadería y pesca - Cuota deducible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn6irbgdtp78ob3d5nmspbj5lhmusjid5imst35ecn64objck:
               help: Sector diferenciado 3 - IVA deducible en importaciones de bienes
-                corrientes - Base imponible [177]
+                corrientes - Base imponible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn6irbgdtp78ob3d5nmspbj5lhmusjid5imst35ecn66tbfehgg:
               help: Sector diferenciado 3 - IVA deducible en importaciones de bienes
-                corrientes - Cuota deducible [178]
+                corrientes - Cuota deducible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn6irbgdtp78ob3d5nmspbj5lkmstj5e9pmirre5ph62sr5:
               help: Sector diferenciado 3 - IVA deducible en importaciones de bienes
-                de inversión - Base imponible [179]
+                de inversión - Base imponible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn6irbgdtp78ob3d5nmspbj5lkmstj5e9pmirre5phnarrkc4:
               help: Sector diferenciado 3 - IVA deducible en importaciones de bienes
-                de inversión - Cuota deducible [180]
+                de inversión - Cuota deducible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn6irjkclp6irriclpiqorfe9p6ipbeehin6bj2c5pma:
               help: Sector diferenciado 3 - IVA deducible en operaciones interiores
-                de bienes y servicios corrientes - Base imponible [173]
+                de bienes y servicios corrientes - Base imponible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn6irjkclp6irriclpiqorfe9p6ipbeehin6bj3elnn8o8:
               help: Sector diferenciado 3 - IVA deducible en operaciones interiores
-                de bienes y servicios corrientes - Cuota deducible [174]
+                de bienes y servicios corrientes - Cuota deducible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn6irjkclp6irriclpiqqbeepin4sr9dtn2soj1edig:
               help: Sector diferenciado 3 - IVA deducible en operaciones interiores
-                de bienes de inversión - Base imponible [175]
+                de bienes de inversión - Base imponible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn6irjkclp6irriclpiqqbeepin4sr9dtn2sorldtq62:
               help: Sector diferenciado 3 - IVA deducible en operaciones interiores
-                de bienes de inversión - Cuota deducible [176]
+                de bienes de inversión - Cuota deducible
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn74pb3ehkmcqb3c5hmirre5ph62sr5:
               help: Sector diferenciado 3 - Rectificación de deducciones - Base imponible
-                [642]
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn74pb3ehkmcqb3c5hmirre5phnarrkc4:
               help: Sector diferenciado 3 - Rectificación de deducciones - Cuota deducible
-                [187]
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn74pb7elm62sj9f9gm6qbfdommirjmclp76qbfdpin6:
-              help: Sector diferenciado 3 - Regularización de inversiones [188]
+              help: Sector diferenciado 3 - Regularización de inversiones
             x-d5r62bj1dpqm2r1eedim6t3fe8mm8qb6clp6arj3d5gm8rpd6cn76tbdc4mm8pb4elhm6qbfdpin6:
-              help: Sector diferenciado 3 - Suma de deducciones [189]
+              help: Sector diferenciado 3 - Suma de deducciones
             x-d5r62bj1dpqm2r1eednn0rriehgm8rped5mn0rriehgm6qbfdpin6:
               help: Cuota IVA soportado deducible en importaciones de bienes corrientes
-                (LIVA art 17 + art 92; oficial casilla 33)
+                (casilla 33)
             x-d5r62bj1dpqm2r1eednn0rriehgm8rped5n78pbid5nn4pbj:
               help: Cuota IVA soportado en operaciones interiores corrientes
             x-d5r62bj1dpqm2r1eednn0rriehgm8rped5n78pbid5nn4pbj5ph62sr5:
@@ -4522,25 +4482,24 @@ modelo:
             x-d5r62bj1dpqm2r1eedqmqo9de9in6tbcehgm8rrj:
               help: Suma de resultados
             x-d5r62bj1dpqm2r1eehin4sj9ehnn4qbf5pgmoobmc4n70rricdimst31d9ig:
-              help: Tributación por razón de territorio - Álava - Porcentaje [88]
+              help: Tributación por razón de territorio - Álava - Porcentaje
             x-d5r62bj1dpqm2r1eehin4sj9ehnn4qbf5phmurbgcln76ob3d5nmsbb1ehp6iojld5h6op9dcdnmqtbe:
               help: Tributación por razón de territorio - Compensación de cuotas del
-                ejercicio anterior atribuible a territorio común [93]
+                ejercicio anterior atribuible a territorio común
             x-d5r62bj1dpqm2r1eehin4sj9ehnn4qbf5phmurbldon70rricdimst31d9ig:
               help: Tributación por razón de territorio - Territorio común - Porcentaje
-                [87]
             x-d5r62bj1dpqm2r1eehin4sj9ehnn4qbf5pjnaqbgelt66rr15po6usj3cln78oback:
-              help: Tributación por razón de territorio - Guipúzcoa - Porcentaje [89]
+              help: Tributación por razón de territorio - Guipúzcoa - Porcentaje
             x-d5r62bj1dpqm2r1eehin4sj9ehnn4qbf5pn62tj1e9p62bjgdtp66pbeehgmkp8:
-              help: Tributación por razón de territorio - Navarra - Porcentaje [91]
+              help: Tributación por razón de territorio - Navarra - Porcentaje
             x-d5r62bj1dpqm2r1eehin4sj9ehnn4qbf5pp6asrldhq62p3f5lgmstb1dgmm2t3id5h7aqb2dhiiqorfdlqms:
               help: Tributación por razón de territorio - Resultado de la liquidación
-                anual atribuible a territorio común [94]
+                anual atribuible a territorio común
             x-d5r62bj1dpqm2r1eehin4sj9ehnn4qbf5pp6asrldhq62p3f5lgn8sj9c9qmiojcckmm6rrdeln0:
               help: Tributación por razón de territorio - Resultado atribuible a territorio
-                común [92]
+                común
             x-d5r62bj1dpqm2r1eehin4sj9ehnn4qbf5pr6iuj3c5sm2bjgdtp66pbeehgmkp8:
-              help: Tributación por razón de territorio - Vizcaya - Porcentaje [90]
+              help: Tributación por razón de territorio - Vizcaya - Porcentaje
             x-d5r62bj1dpqm2r1eehnn8obc5lh62sr5ecmm6tbfehgn6bb9epgg:
               help: Total bases y cuotas de IVA del ejercicio
             x-d5r62bj1dpqm2r1eehnn8obc5lh62sr5ecmmitj1:

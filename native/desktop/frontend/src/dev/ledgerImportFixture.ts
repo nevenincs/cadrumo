@@ -150,6 +150,9 @@ export function importOperations(
     const duplicates: JsonObject[] = [];
     const diagnostics: JsonObject[] = [];
     const validations: JsonObject[] = [];
+    // A dry run's parsed rows per file, in source order, each with what the
+    // import does with it; an import that writes serves none.
+    const previews: JsonObject[] = [];
     const batches: string[] = [];
     let rows = 0;
     chosen.forEach((file, index) => {
@@ -260,11 +263,27 @@ export function importOperations(
       rows += read.length;
       const days = new Set<string>();
       const fresh: string[] = [];
+      const previewRows: JsonObject[] = [];
+      const preview = (
+        row: (typeof read)[number],
+        outcome: "new" | "already_in_ledger" | "likely_duplicate",
+      ) =>
+        previewRows.push({
+          booked_date: row.date,
+          value_date: row.date,
+          amount: row.amount,
+          currency: "EUR",
+          direction: row.direction,
+          description: row.description,
+          counterparty: null,
+          outcome,
+        });
       let stored = 0;
       for (const row of read) {
         const day = `${row.date}:${row.amount}`;
         if (transactionOf(row.id)) {
           skipped.push(ref(row.id));
+          preview(row, "already_in_ledger");
           stored += 1;
           continue;
         }
@@ -279,6 +298,7 @@ export function importOperations(
         imported.push(ref(row.id));
         fresh.push(row.id);
         if (likely) duplicates.push(ref(row.id));
+        preview(row, likely ? "likely_duplicate" : "new");
         if (dryRun) continue;
         const created = now();
         ledger.movements.push({
@@ -304,6 +324,8 @@ export function importOperations(
           withholding: [],
         });
       }
+      if (dryRun && previewRows.length > 0)
+        previews.push({ file_index: index, rows: previewRows });
       // The rows already stored are named once, as the application does.
       if (verify && stored > 0)
         diagnostics.push({
@@ -351,6 +373,7 @@ export function importOperations(
       source_digests: digests,
       statement_accounts: statements,
       registered_own_account_id: registered,
+      preview_files: previews,
     };
   }
 

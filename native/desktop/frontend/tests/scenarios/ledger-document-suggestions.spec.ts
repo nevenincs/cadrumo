@@ -195,7 +195,7 @@ test("an evidence record offers the catalogue's suppliers and this supplier's nu
   await expect(options(target).first()).toContainText("GT-2026-0917");
 });
 
-test("a stored invoice's pick fills nothing else, and its payment id offers its linked movements", async ({
+test("a stored invoice's pick fills nothing else, and no movement id is shown", async ({
   page: target,
 }) => {
   await openDocuments(target);
@@ -230,12 +230,8 @@ test("a stored invoice's pick fills nothing else, and its payment id offers its 
   );
   await expect(field("counterparty_country")).toHaveValue(country);
 
-  await field("payment_id").focus();
-  await target.keyboard.press("ArrowDown");
-  await expect(options(target)).toHaveCount(1);
-  await expect(options(target).first()).toHaveText(/^[0-9a-f]{64}$/);
-  await target.keyboard.press("Enter");
-  await expect(field("payment_id")).toHaveValue(/^[0-9a-f]{64}$/);
+  // The payment is chosen as a movement in words; no id is offered or shown.
+  await expect(editor).not.toContainText(/[0-9a-f]{64}/);
 
   await field("series").focus();
   await expect(field("series")).toHaveAttribute("role", "combobox");

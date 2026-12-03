@@ -90,6 +90,8 @@ FINDING_FACT_KINDS: Final[Mapping[str, FindingFactKind]] = MappingProxyType(
         "period_code": FindingFactKind.PERIOD,
         "source_period": FindingFactKind.PERIOD,
         "target_period": FindingFactKind.PERIOD,
+        # The period whose return now states another figure than the one a carry was taken at.
+        "stated_on_period": FindingFactKind.PERIOD,
         "checked_periods": FindingFactKind.PERIODS,
         "unchecked_periods": FindingFactKind.PERIODS,
         # Dates.
@@ -166,6 +168,8 @@ FINDING_FACT_KINDS: Final[Mapping[str, FindingFactKind]] = MappingProxyType(
         "percentage": FindingFactKind.NUMBER,
         # A prior-period amount the filer stated; every carry a filer can state is money.
         "value": FindingFactKind.EUROS,
+        # The figure that period states now for the same carry, written as the stated one is.
+        "current_value": FindingFactKind.EUROS,
         # Counts.
         "own_missing_count": FindingFactKind.COUNT,
         "sibling_missing_count": FindingFactKind.COUNT,

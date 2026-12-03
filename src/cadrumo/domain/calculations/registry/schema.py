@@ -310,11 +310,12 @@ class BindingDefinition(RegistryModel):
     @model_validator(mode="after")
     @pydantic_validation_boundary
     def _validate_absence_attestation_reads_an_earlier_decimal(self) -> BindingDefinition:
-        """Refuse a statement of absence on a binding that is neither an earlier-filing carry nor the filer's own entry.
+        """Refuse a statement of absence on a binding its family cannot speak of.
 
         Only an earlier-filing carry, or a figure the filer types, is unknown rather than zero while
         nothing supplies it; on any other binding the statement would assert a figure. Both read a decimal.
-        A row family's carry is a money column of a repeating group instead, stated row by row.
+        A row family's carry is a money column of a repeating group instead, stated row by row. A records
+        family speaks of a decimal figure the filer's records add up, never a carry, an entry or a profile fact.
         """
         family = self.absence_attestation
         if family is None:
@@ -322,6 +323,13 @@ class BindingDefinition(RegistryModel):
         if family.row_grain:
             fits = self.value.channel is BindingValueChannel.ROW_SET and self.value.data_type is BindingDataType.MONEY
             shape = "a money column of a repeating group"
+        elif family.records_none:
+            fits = (
+                self.source not in _ABSENCE_ATTESTATION_SOURCES
+                and self.source is not BindingSourceKind.PROFILE
+                and self.value.channel is BindingValueChannel.DECIMAL
+            )
+            shape = "a decimal binding the filer's records add up"
         else:
             fits = self.source in _ABSENCE_ATTESTATION_SOURCES and self.value.channel is BindingValueChannel.DECIMAL
             shape = "a decimal binding read from an earlier filing or typed by the filer"

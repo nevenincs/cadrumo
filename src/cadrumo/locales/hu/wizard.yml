@@ -111,9 +111,9 @@ wizard:
       sex:
         choices:
           h:
-            label: H - férfi
+            label: Férfi
           m:
-            label: M - nő
+            label: Nő
     cotejo:
       adopt:
         label: A tanúsítvány értékének átvétele
@@ -748,10 +748,10 @@ wizard:
           individual:
             description: Akkor használd, ha kizárólag a saját egyéni bevallásodat
               nyújtod be
-            label: 1 - egyéni
+            label: Egyéni adózás
           joint:
             description: Csak a családi egység közös adózásához használd
-            label: 2 - közös
+            label: Közös adózás
         prompt: Adózási típus kódja
       title: Profil azonosítása
     residence:
@@ -877,15 +877,15 @@ wizard:
       taxpayer-marital-status:
         choices:
           casado:
-            label: 2 - házas
+            label: Házas
           pareja-hecho:
-            label: 5 - bejegyzett élettársi kapcsolat
+            label: Bejegyzett élettársi kapcsolat
           separado-divorciado:
-            label: 4 - különváltan élő vagy elvált
+            label: Különváltan élő vagy elvált
           soltero:
-            label: 1 - egyedülálló
+            label: Egyedülálló
           viudo:
-            label: 3 - özvegy
+            label: Özvegy
         prompt: Az első adózó családi állapota
       taxpayer-marriage-date:
         prompt: Házasságkötés dátuma (ÉÉÉÉ-HH-NN)

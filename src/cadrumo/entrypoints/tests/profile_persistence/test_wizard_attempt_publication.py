@@ -207,7 +207,7 @@ def test_real_calculated_attempt_keeps_ordinary_public_result_and_updated_effect
         assert result.outcome.result.calculation_revision_id in revisions
 
 
-def test_postpublication_same_tag_does_not_persist_needs_input(
+def test_a_same_tag_failure_building_the_result_is_no_needs_input_and_writes_no_revision(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, operation: PinnedAuthorityOperation
 ) -> None:
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=PROFILE_ID) as profile:
@@ -218,14 +218,14 @@ def test_postpublication_same_tag_does_not_persist_needs_input(
             operation, modelo="123", period=period, revision_id=snapshot.revision.id
         )
 
-        def fail_after_publication(*_args: object, **_kwargs: object) -> None:
+        def fail_building_the_result(*_args: object, **_kwargs: object) -> None:
             raise RegistryValidationError(
-                "injected post-publication diagnostic failure",
+                "injected result-building diagnostic failure",
                 translated_message="errors.calc.binding_value_missing",
                 context={"binding_id": REQUIRED_BINDING},
             )
 
-        monkeypatch.setattr(calculate_input, "modelo_202_modality_for_record", fail_after_publication)
+        monkeypatch.setattr(calculate_input, "modelo_202_modality_for_record", fail_building_the_result)
         request = _real_request(unit.work_unit_id, binding_values={})
         operands = operation_secure_reference_repository(objects=profile.repository)
         events = _Events()
@@ -241,7 +241,7 @@ def test_postpublication_same_tag_does_not_persist_needs_input(
             )
         assert type(refused.value) is RegistryValidationError
         assert events.effects == [OperationEffect.UNKNOWN]
-        revisions = revision_repo.load().revisions
-        assert len(revisions) == 1
+        # The result is built before the revision is written, so its failure leaves none.
+        assert revision_repo.load().revisions == {}
         stored = work_repo.load().get(unit.work_unit_id)
-        assert stored is not None and stored.current_calculation_revision_id in revisions
+        assert stored is not None and stored.current_calculation_revision_id is None

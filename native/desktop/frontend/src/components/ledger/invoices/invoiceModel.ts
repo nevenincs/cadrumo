@@ -12,6 +12,7 @@ import type {
 } from "../../../shell/ledgerInvoiceContract";
 import type {
   CatalogueInvoiceSnapshot,
+  InvoiceReferencedMovementSnapshot,
   InvoiceAddLine,
   InvoiceKind,
   InvoiceFiguresPreviewFinding,
@@ -670,7 +671,12 @@ export type CorrectionDraft = {
   series: string;
   invoiceClass: string;
   rectifies: string;
+  /** The movement chosen as the payment, by its id, which is never shown;
+   * empty when none is. */
   paymentId: string;
+  /** That movement as the person saw it when choosing it, to word the
+   * choice; null when none is chosen or the ledger could not name it. */
+  paymentMovement: InvoiceReferencedMovementSnapshot | null;
 };
 
 export function correctionOf(
@@ -692,7 +698,8 @@ export function correctionOf(
     series: invoice.series ?? "",
     invoiceClass: invoice.invoice_class,
     rectifies: invoice.rectifies_invoice_number ?? "",
-    paymentId: "",
+    paymentId: storedPaymentId(invoice),
+    paymentMovement: invoice.payment_reference?.movement ?? null,
   };
 }
 /** A correction's retención. A stored rate finer than a person types is seeded
@@ -763,6 +770,11 @@ export type CorrectionCheck = {
   awaitingAnswer: boolean;
   request: InvoiceUpdateWindowRequest | null;
 };
+
+/** The movement the invoice names as its payment, as the hidden value a
+ * choice is compared with; empty when it names none. */
+export const storedPaymentId = (invoice: CatalogueInvoiceSnapshot): string =>
+  invoice.payment_reference?.transaction_id ?? "";
 
 /** Whether `text` has the shape of a payment id, as the ledger serves it; null
  * where it serves none. */
@@ -861,8 +873,8 @@ export function checkCorrection(
       ? placeFindings(current, problems)
       : { warnings: {}, general: [] };
   const paymentId = draft.paymentId.trim().toLowerCase();
-  if (paymentId !== "") {
-    const shaped = isPaymentId(paymentId);
+  if (paymentId !== storedPaymentId(invoice)) {
+    const shaped = paymentId === "" ? true : isPaymentId(paymentId);
     if (shaped === null)
       problems.payment_id = grammar({
         key: "limits_unavailable",
@@ -870,7 +882,7 @@ export function checkCorrection(
       });
     else if (!shaped)
       problems.payment_id = { kind: "rule", rule: "payment_id_shape" };
-    else set("payment_id", paymentId);
+    else set("payment_id", paymentId === "" ? null : paymentId);
   }
   const ordered = INVOICE_UPDATE_FIELDS.filter((field) =>
     changed.includes(field),
@@ -905,7 +917,8 @@ export function holdsCorrection(
   const named: Readonly<Record<string, unknown>> = values;
   return fields.every((field) => {
     const wanted = named[field] ?? null;
-    if (field === "payment_id") return true;
+    if (field === "payment_id")
+      return storedPaymentId(invoice) === (wanted ?? "");
     const stored =
       (invoice as unknown as Record<string, unknown>)[field] ?? null;
     if (wanted !== null && typeof wanted === "object")

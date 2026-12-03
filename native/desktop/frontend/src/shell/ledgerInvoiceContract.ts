@@ -58,6 +58,7 @@ export type CatalogueInvoiceSnapshot = {
   settlement_amount: PublicDecimal;
   documents: InvoiceDocumentSnapshot[];
   linked_payment: InvoiceLinkedPaymentSnapshot | null;
+  payment_reference: InvoicePaymentReferenceSnapshot | null;
 };
 
 export type ContentDigest = string;
@@ -207,6 +208,14 @@ export type InvoiceAddResult = {
   validation_code: "invalid_invoice" | "duplicate_invoice" | null;
   refusal_words: string | null;
   refusal_words_language: OutputLanguage | null;
+};
+
+/**
+ * The dates one invoice would be saved with.
+ */
+export type InvoiceDates = {
+  issued_at: string;
+  operation_date?: string | null;
 };
 
 /**
@@ -510,6 +519,65 @@ export type InvoiceListRequest = {
  * Finite reasons why an invoice selector cannot identify one record.
  */
 export type InvoiceLookupRefusalReason = "required" | "not_found" | "ambiguous";
+
+/**
+ * The movement the person named as the one that paid the invoice.
+ *
+ * `transaction_id` is the stored reference, served so a surface can send it
+ * back unchanged or compare a choice with it; a surface shows the movement in
+ * words, never the id. `movement` is set exactly when `state` is `found`.
+ */
+export type InvoicePaymentReferenceSnapshot = {
+  transaction_id: TransactionId;
+  state: PaymentReferenceState;
+  movement: InvoiceReferencedMovementSnapshot | null;
+};
+
+/**
+ * One declaration registered as presented whose period holds one of the dates.
+ */
+export type InvoicePresentedDeclaration = {
+  modelo: string;
+  filing_year: number;
+  period: string;
+  period_words: string;
+  calculation_revision_id: string;
+};
+
+/**
+ * The exact profile, the language its periods are named in, and the invoice's
+ * dates.
+ *
+ * A correction asks with the dates as stored and as corrected: a move out of a
+ * presented period changes that declaration as much as a move into one.
+ */
+export type InvoicePresentedDeclarationsRequest = {
+  profile_id: string;
+  output_language: OutputLanguage;
+  dates: InvoiceDates[];
+};
+
+/**
+ * Every presented declaration the dates fall in, in modelo, year and period
+ * order; empty when none.
+ */
+export type InvoicePresentedDeclarationsResult = {
+  profile_id: string;
+  output_language: OutputLanguage;
+  declarations: InvoicePresentedDeclaration[];
+};
+
+/**
+ * The movement an invoice's payment reference names: its day, concept and
+ * amount.
+ */
+export type InvoiceReferencedMovementSnapshot = {
+  date: string;
+  description: string;
+  amount: PublicDecimal;
+  currency: string;
+  direction: TransactionDirection;
+};
 
 /**
  * Exact profile and selected record or unambiguous prefix.
@@ -1164,6 +1232,8 @@ export type OutputLanguage = "es" | "en" | "ca" | "hu";
 
 export type PaymentCoverage = "none" | "partial" | "whole" | "exceeds";
 
+export type PaymentReferenceState = "found" | "missing" | "unread";
+
 /**
  * Lifecycle states for an invoice payment.
  *
@@ -1281,6 +1351,10 @@ export type LedgerInvoiceContracts = {
     request: LedgerInvoiceMatchRequest;
     result: LedgerInvoiceMatchResult;
   };
+  "ledger.invoice.presented-declarations": {
+    request: InvoicePresentedDeclarationsRequest;
+    result: InvoicePresentedDeclarationsResult;
+  };
   "ledger.invoice.preview": {
     request: InvoiceFiguresPreviewRequest;
     result: InvoiceFiguresPreviewResult;
@@ -1320,6 +1394,11 @@ export type InvoiceFiguresPreviewWindowRequest = Omit<
 >;
 
 export type InvoiceListWindowRequest = Omit<InvoiceListRequest, "profile_id">;
+
+export type InvoicePresentedDeclarationsWindowRequest = Omit<
+  InvoicePresentedDeclarationsRequest,
+  "profile_id"
+>;
 
 export type InvoiceRemoveWindowRequest = Omit<
   InvoiceRemoveRequest,

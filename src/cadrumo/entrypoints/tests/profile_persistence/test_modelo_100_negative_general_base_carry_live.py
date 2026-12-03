@@ -333,7 +333,7 @@ def test_m100_prior_return_without_the_older_remainders_refuses_naming_them(
         _PERIOD,
     )
     words = resolve_error_message(refused.value, locale="es")
-    assert f"la declaración del Modelo 100 de {_NEWEST_EDITION - 1} (0A) que tienes guardada" in words
+    assert f"la declaración del Modelo 100 · Anual {_NEWEST_EDITION - 1} que tienes guardada" in words
     assert "no muestra las casillas 1384, 1387, 1390" in words
 
 

@@ -3962,6 +3962,7 @@ desktop:
       action:
         add: Számla hozzáadása
       add: Számla hozzáadása
+      add_anyway: Hozzáadás mégis
       added: '{number} számla hozzáadva'
       added_no_rate: '{number} számla hozzáadva · még nincs EUR-árfolyam'
       any_class: Bármely típus
@@ -4040,7 +4041,7 @@ desktop:
         notes: Megjegyzés
         operation_date: Teljesítés dátuma
         operation_type: Modelo 349 kulcs
-        payment_id: Fizetési hivatkozás
+        payment_id: Fizetési tétel
         payment_status: Fizetés
         printed_total: Nyomtatott végösszeg
         recargo: Egyenértékűségi pótdíj
@@ -4065,8 +4066,9 @@ desktop:
       grid: Számlák
       hint:
         operation_date: Ha eltér a kiállítás dátumától
-        payment_id: A számlát kifizető tétel azonosítója. A mentett érték itt nem
-          látszik; ha beírsz egyet, a módosítások mentésekor felváltja a mentettet.
+        payment_id: A tétel, amellyel a számlát kifizették vagy beszedték. Válaszd
+          ki a kapcsolt tételek közül, vagy keresd meg a számla évének és a következő
+          évnek a tételei között.
         printed_total: Nem kötelező. Ellenőrzi, hogy a tételsorok kiadják.
         tax_id_optional: Kiállított egyszerűsített számla esetén nem kötelező
       identity_fixed: A fajta, a szám, a kiállítás dátuma, az adószám, a pénznem,
@@ -4142,7 +4144,17 @@ desktop:
       not_saved: Nem lett mentve. A módosításaid megmaradtak.
       not_stated: Nincs megadva
       open_duplicate: Megnyitás
-      operation_key: '{key} kulcs'
+      operation_word:
+        A: Adóköteles közösségen belüli beszerzések
+        C: A címzett cseréje készletre történő értékesítési megállapodás keretében
+        D: Áruvisszaküldések készletre történő értékesítési megállapodás keretében
+        E: Mentes közösségen belüli értékesítések
+        H: Mentes import utáni közösségen belüli értékesítések, adóképviselő által
+        I: Közösségen belüli szolgáltatás-igénybevételek
+        M: Mentes import utáni közösségen belüli értékesítések
+        R: Áruátadások készletre történő értékesítési megállapodás keretében
+        S: Nyújtott közösségen belüli szolgáltatások
+        T: Háromoldalú ügyletek követő értékesítései
       outside_period: A(z) {number} számla a(z) {period} időszakhoz tartozik, nem
         a megjelenítetthez.
       outside_period_go: 'Ugrás ide: {period}'
@@ -4154,7 +4166,25 @@ desktop:
         partially_paid: Részben kifizetve
         pending: Függőben
       payment_filter: Fizetés
+      payment_reference:
+        clear: Fizetési tétel törlése
+        cut: Évente csak a {count} legutóbbi látszik; írj be valamit, hogy keress
+          köztük.
+        linked: Ehhez a számlához kapcsolt
+        missing: Egy tétel, amely már nincs a könyvben
+        missing_note: A fizetésként mentett tétel már nincs a könyvben. Válassz másikat,
+          vagy távolítsd el.
+        none: Nincs
+        other: Egyéb tételek
+        unread: Egy mentett tétel, amelyet még nem olvastunk be
       payment_section: Fizetés
+      presented:
+        checking: Ellenőrzöm, hogy a dátum benyújtott bevallásra esik-e…
+        item: 'A dátum a(z) {modelo} modell {period} időszakára esik, amely benyújtottként
+          van nyilvántartva: ezt a bevallást helyesbíteni kell.'
+        retry: Ellenőrzés újra
+        title: A dátum egy benyújtott bevallásra esik
+        unchecked: Nem sikerült ellenőrizni, hogy a dátum benyújtott bevallásra esik-e.
       problem:
         choose_kind: Add meg, hogy kiállítottad vagy befogadtad.
         choose_rate: Válassz kulcsot.
@@ -4206,7 +4236,12 @@ desktop:
       retention_implied: A kulcs szerint {amount}.
       review: Áttekintés
       review_changes: Módosítások áttekintése ({count})
+      review_held:
+        marked: Az áttekintéshez javítsd a megjelölt mezőket.
+        missing: 'Az áttekintéshez még hiányzik: {missing}.'
+        unanswered: 'Az áttekintéshez a főkönyvnek válaszolnia kell: próbáld újra.'
       save: Mentés
+      save_anyway: Mentés mégis
       saved: '{number} számla mentve'
       search: Számlák keresése
       search_placeholder: Keresés
@@ -7782,6 +7817,10 @@ operation:
         match:
           description: Javasolja, melyik számla melyik tételhez tartozik.
           name: Számlakapcsolások javaslata
+        presented-declarations:
+          description: Megnevezi azokat a már benyújtott bevallásokat, amelyek időszakába
+            a számla dátumai esnek.
+          name: Benyújtott bevallások keresése egy számlához
         preview:
           description: Megmutatja egy számlatervezet összegeit mentés előtt.
           name: Számla előnézete
@@ -13193,6 +13232,13 @@ workspace:
         your_entries: A tiéd, felülírja a bejegyzésedet
       this_declaration: Ebből a bevallásból
     outcome:
+      choice_not_made: 'Nem történt semmi: fájl választása nélkül zártad be a párbeszédablakot.'
+      choice_overtaken: 'Nem történt semmi: a bevallás megváltozott, amíg a fájlt
+        választottad. Próbáld újra.'
+      choice_refused: 'Nem történt semmi: a választott fájlt nem lehetett használni.
+        Válassz másik helyet vagy nevet, és próbáld újra.'
+      choice_wrong_kind: 'Nem történt semmi: a választott fájl nem olyan típusú, amilyet
+        ez a lépés kér. Válassz a párbeszédablakban látható típusból.'
       failed: Nem sikerült. Próbáld újra.
       not_done: Nem történt meg; semmi sem változott.
       refused: Nem történt meg. Semmi sem változott.

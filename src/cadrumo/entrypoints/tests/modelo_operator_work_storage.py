@@ -405,6 +405,7 @@ def seeded_operator_work(
     filing_year: int = 2026,
     period_code: str = "1T",
     extra_facts: tuple[UserProfileFact, ...] = (),
+    without_facts: tuple[str, ...] = (),
     estimation_regime: str | None = "directa_normal",
     seed_iva_opening_balance: bool = True,
 ) -> Generator[SeededOperatorWork]:
@@ -412,6 +413,8 @@ def seeded_operator_work(
 
     ``extra_facts`` are profile facts the declaration needs beyond the
     modelo-ready baseline, such as an attestation the check reads.
+    ``without_facts`` are the baseline's profile paths left unstated, as a
+    profile that never answered them.
     ``estimation_regime`` is the activity's IRPF estimation regime; ``None``
     leaves it unrecorded, as a profile that never answered it. A Modelo 303
     unit has the preceding quarter's nil opening balance declared unless
@@ -438,6 +441,7 @@ def seeded_operator_work(
                         ),
                         *extra_facts,
                     ),
+                    without=without_facts,
                 ),
                 created_at=SEEDED_AT,
                 updated_at=SEEDED_AT,

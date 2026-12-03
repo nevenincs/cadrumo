@@ -101,9 +101,9 @@ wizard:
       sex:
         choices:
           h:
-            label: H - hombre
+            label: Hombre
           m:
-            label: M - mujer
+            label: Mujer
     cotejo:
       adopt:
         label: Adoptar el valor del certificado
@@ -735,10 +735,10 @@ wizard:
         choices:
           individual:
             description: Usa este valor cuando presentes solo tu declaración individual
-            label: 1 - individual
+            label: Tributación individual
           joint:
             description: Usa este valor solo para tributación conjunta de unidad familiar
-            label: 2 - conjunta
+            label: Tributación conjunta
         prompt: Código del tipo de tributación
       title: Identidad del perfil
     residence:
@@ -864,15 +864,15 @@ wizard:
       taxpayer-marital-status:
         choices:
           casado:
-            label: 2 - casado
+            label: Casado/a
           pareja-hecho:
-            label: 5 - pareja de hecho registrada
+            label: Pareja de hecho registrada
           separado-divorciado:
-            label: 4 - separado o divorciado
+            label: Separado/a o divorciado/a
           soltero:
-            label: 1 - soltero
+            label: Soltero/a
           viudo:
-            label: 3 - viudo
+            label: Viudo/a
         prompt: Estado civil del primer declarante
       taxpayer-marriage-date:
         prompt: Fecha de inicio del matrimonio (AAAA-MM-DD)

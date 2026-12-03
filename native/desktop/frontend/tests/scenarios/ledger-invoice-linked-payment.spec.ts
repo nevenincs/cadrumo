@@ -337,3 +337,112 @@ test("a stored invoice opens on Enter without waiting on a ledger read", async (
   await target.keyboard.press("Enter");
   await expect(editor(target)).toBeVisible({ timeout: 1_000 });
 });
+
+const paymentChoice = (target: Page) =>
+  editor(target).locator(".ledger-invoice-payment-choice");
+const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const NO_ID = /[0-9a-f]{64}/;
+/** The control that clears the payment movement, within its own field. */
+const clearPayment = (target: Page) =>
+  editor(target)
+    .locator(".ledger-invoice-payment-reference")
+    .getByRole("button", {
+      name: label("desktop.ledger.invoices.payment_reference.clear"),
+      exact: true,
+    });
+
+async function review(target: Page) {
+  await button(target, "desktop.ledger.invoices.review_changes", {
+    count: 1,
+  }).click();
+  return editor(target).locator(
+    ".ledger-invoice-confirm [data-field=payment_id]",
+  );
+}
+
+test("the payment movement is chosen among the linked movements by its words, saved, shown so, and cleared", async ({
+  page: target,
+}) => {
+  const transfer = issuedAndItsTransfer();
+  await openInvoices(target);
+  await openStored(target, transfer.number);
+
+  await expect(paymentChoice(target)).toHaveAttribute(
+    "data-state-reference",
+    "none",
+  );
+  await expect(paymentChoice(target)).toHaveText(
+    label("desktop.ledger.invoices.payment_reference.none"),
+  );
+  await paymentChoice(target).click();
+  const list = target.getByRole("listbox");
+  await expect(list).toContainText(
+    label("desktop.ledger.invoices.payment_reference.linked"),
+  );
+  // The linked movement comes first, by its day, concept and amount.
+  const first = list.getByRole("option").first();
+  await expect(first).toContainText(transfer.description);
+  await expect(list).not.toContainText(NO_ID);
+  await first.click();
+  await expect(paymentChoice(target)).toContainText(transfer.description);
+
+  const confirmed = await review(target);
+  await expect(confirmed).toContainText(label("desktop.ledger.invoices.none"));
+  await expect(confirmed).toContainText(transfer.description);
+  await expect(confirmed).not.toContainText(NO_ID);
+  await button(target, "desktop.ledger.invoices.save").click();
+  await expect(editor(target)).toBeHidden();
+
+  await openStored(target, transfer.number);
+  await expect(paymentChoice(target)).toHaveAttribute(
+    "data-state-reference",
+    "chosen",
+  );
+  await expect(paymentChoice(target)).toContainText(
+    new RegExp(escaped(transfer.description)),
+  );
+  await expect(editor(target)).not.toContainText(NO_ID);
+
+  await clearPayment(target).click();
+  await expect(paymentChoice(target)).toHaveText(
+    label("desktop.ledger.invoices.payment_reference.none"),
+  );
+  const cleared = await review(target);
+  await expect(cleared).toContainText(transfer.description);
+  await button(target, "desktop.ledger.invoices.save").click();
+  await expect(editor(target)).toBeHidden();
+  await openStored(target, transfer.number);
+  await expect(paymentChoice(target)).toHaveAttribute(
+    "data-state-reference",
+    "none",
+  );
+});
+
+test("a stored payment movement no longer in the ledger is said to be gone, and can be cleared", async ({
+  page: target,
+}) => {
+  await openInvoices(target);
+  await openStored(target, `CR-${fixtureYear}-0003`);
+
+  await expect(
+    editor(target).locator(".ledger-invoice-payment-gone"),
+  ).toHaveText(label("desktop.ledger.invoices.payment_reference.missing_note"));
+  await expect(paymentChoice(target)).toHaveAttribute(
+    "data-state-reference",
+    "missing",
+  );
+  await expect(paymentChoice(target)).toHaveText(
+    label("desktop.ledger.invoices.payment_reference.missing"),
+  );
+  await expect(editor(target)).not.toContainText(NO_ID);
+
+  await clearPayment(target).click();
+  await expect(
+    editor(target).locator(".ledger-invoice-payment-gone"),
+  ).toHaveCount(0);
+  const cleared = await review(target);
+  await expect(cleared).toContainText(
+    label("desktop.ledger.invoices.payment_reference.missing"),
+  );
+  await expect(cleared).toContainText(label("desktop.ledger.invoices.none"));
+});

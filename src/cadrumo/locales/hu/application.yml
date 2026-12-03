@@ -2383,10 +2383,28 @@ application:
         ezért add meg újra az összegeit.
       instalment_free_gap: '{element}: {start} és {end} között nincs rögzített értékcsökkenési
         leírás. A módszere rád bízza az összeget, ezért semmit sem ad a(z) {box} mezőhöz.'
+      inventory_book_missing: A közvetlen becsléses tevékenységednek nincs {year}.
+        évi készletnyilvántartása, így a készlete nem ismert. A Napló › Eszközök ›
+        Készlet részen vedd fel a {year}. évi készletnyilvántartást, és rögzítsd a
+        záróértékét; ha nem volt készleted, vedd fel készlet nélkül, és rögzíts nulla
+        záróértéket.
+      inventory_books_do_not_match_activities: 'Készletnyilvántartások ({year}): {count}.
+        Nem jut egy-egy minden közvetlen becsléses tevékenységre a profilodban. Nézd
+        át a tevékenységeidet a profilban és a nyilvántartásokat a Napló › Eszközök
+        › Készlet részen.'
+      inventory_closing_unrecorded: Egy {year}. évi készletnyilvántartásnak nincs
+        rögzített záróértéke. A Napló › Eszközök › Készlet részen rögzítsd minden
+        nyilvántartás {year}. évi záróértékét.
+      inventory_estimation_regime_unstated: 'Készletnyilvántartások ({year}): {count}.
+        A profilod nem adja meg a tevékenységeid IRPF-becslési módját az egész évre.
+        Add meg a profilodban.'
       inventory_purchase_claim_refused: A(z) {year}. évi készlet {count} vásárlása
         olyan tételt jelöl meg, amely nem egyezik velük.
       inventory_purchase_ledger_row_unstated: A(z) {year}. évi készlet {count} vásárlása
         nem mondja meg, melyik tétel rögzíti őket.
+      inventory_retired_book_holds_stock: Egy megszüntetett {year}. évi készletnyilvántartásban
+        még van készlet. A Napló › Eszközök › Készlet részen állítsd vissza, vagy
+        javítsd a készletét.
       ledger_rows_outside_period: 'Az időszakon kívüli dátumú tételek: {count}, {start}
         és {end} között. Nem számítanak bele ebbe a bevallásba.'
       m347_provincia_unrecorded: 'Tartománykód nélküli partnerek: {parties}.'
@@ -2411,6 +2429,8 @@ application:
         vagy módosítsd a mozgás IRPF-kategóriáját, ha nem nyereményt fizetett ki.
       profile_fact_unrecorded: 'A(z) {box} mező kiszámításához rögzítsd a profilodban:
         {field}.'
+      profile_fact_unrecorded_for_ejercicio: 'A(z) {box} mező kiszámításához rögzítsd
+        a profilodban: {field}, a(z) {ejercicio} adóévre.'
       register_cost_exceeds_paid: '{elements}: ezek az eszközök {cost} költséget adnak
         meg, a megnevezett tételek pedig {paid} összeget fizettek.'
       register_owned_acquisition: '{element}: a(z) {row_date} napi, {row_amount} összegű
@@ -3174,15 +3194,15 @@ application:
         más adatbázis, mint a számítási megfigyeléseké
       filing_record_not_found: Nem található benyújtási rekord id=%{filing_record_id}
         azonosítóval.
-      input_required: 'A(z) %{modelo} %{period} %{filing_year} nyomtatvány még nem
-        számolható ki: hiányzik a(z) %{binding} adat (%{boxes}. mező). Add meg, majd
-        számolj újra. Semmi nem lett mentve.'
-      input_required_profile_fact: 'A(z) %{modelo} %{period} %{filing_year} nyomtatvány
-        még nem számolható ki, mert a profilod nem tartalmazza ezt az adatot: %{binding_label}.
-        Add meg a profilodban, majd számolj újra. Semmi nem lett mentve.'
-      input_required_unprinted: 'A(z) %{modelo} %{period} %{filing_year} nyomtatvány
-        még nem számolható ki: hiányzik a(z) %{binding} adat. Add meg, majd számolj
+      input_required: 'A(z) %{modelo} · %{period_words} nyomtatvány még nem számolható
+        ki: hiányzik a(z) %{binding} adat (%{boxes}. mező). Add meg, majd számolj
         újra. Semmi nem lett mentve.'
+      input_required_profile_fact: 'A(z) %{modelo} · %{period_words} nyomtatvány még
+        nem számolható ki, mert a profilod nem tartalmazza ezt az adatot: %{profile_facts}.
+        Add meg a profilodban, majd számolj újra. Semmi nem lett mentve.'
+      input_required_unprinted: 'A(z) %{modelo} · %{period_words} nyomtatvány még
+        nem számolható ki: hiányzik a(z) %{binding} adat. Add meg, majd számolj újra.
+        Semmi nem lett mentve.'
       iva_wallet_amount_mismatch: 'Az IVA-tárca egyeztetése blokkolva van a Modelo
         303 esetén: a megadott korábbi kompenzációs összeg eltér a tárca hiteles összegétől.
         Futtasd újra az egyeztetést, vagy javítsd a megadott összeget az egyezésig.'
@@ -3468,20 +3488,18 @@ application:
         változatban: %{novel_source_kinds}. A nyomtatványdefiníciók olyan értékforrást
         deklarálnak, amelyet egyetlen számítási feloldó sem kezel. Adj hozzá egy feloldót,
         vagy jelöld halasztottként a számítás előtt.'
-      previous_filing_unobserved: 'A(z) %{modelo} %{period} %{filing_year} nyomtatvány
-        még nem számolható ki: a tárolt Modelo %{source_modelo} bevallásodban (%{source_filing_year},
-        %{source_period}) nem szerepelnek a(z) %{source_boxes} mezők, amelyeket a(z)
-        %{boxes}. mező a(z) %{binding} adatként visz tovább belőle. Egy mező, amely
-        nem szerepel, ismeretlen, nem nulla: rögzítsd azt a bevallást ezekkel a mezőkkel,
-        vagy add meg te a(z) %{binding} adat összegét, majd számolj újra. Semmi nem
-        lett mentve.'
-      previous_filing_unobserved_unprinted: 'A(z) %{modelo} %{period} %{filing_year}
-        nyomtatvány még nem számolható ki: a tárolt Modelo %{source_modelo} bevallásodban
-        (%{source_filing_year}, %{source_period}) nem szerepelnek a(z) %{source_boxes}
-        mezők, amelyeket a(z) %{binding} adat visz tovább belőle. Egy mező, amely
-        nem szerepel, ismeretlen, nem nulla: rögzítsd azt a bevallást ezekkel a mezőkkel,
-        vagy add meg te a(z) %{binding} adat összegét, majd számolj újra. Semmi nem
-        lett mentve.'
+      previous_filing_unobserved: 'A(z) %{modelo} · %{period_words} nyomtatvány még
+        nem számolható ki: a tárolt Modelo %{source_modelo} · %{source_period_words}
+        bevallásodban nem szerepelnek a(z) %{source_boxes} mezők, amelyeket a(z) %{boxes}.
+        mező a(z) %{binding} adatként visz tovább belőle. Egy mező, amely nem szerepel,
+        ismeretlen, nem nulla: rögzítsd azt a bevallást ezekkel a mezőkkel, vagy add
+        meg te a(z) %{binding} adat összegét, majd számolj újra. Semmi nem lett mentve.'
+      previous_filing_unobserved_unprinted: 'A(z) %{modelo} · %{period_words} nyomtatvány
+        még nem számolható ki: a tárolt Modelo %{source_modelo} · %{source_period_words}
+        bevallásodban nem szerepelnek a(z) %{source_boxes} mezők, amelyeket a(z) %{binding}
+        adat visz tovább belőle. Egy mező, amely nem szerepel, ismeretlen, nem nulla:
+        rögzítsd azt a bevallást ezekkel a mezőkkel, vagy add meg te a(z) %{binding}
+        adat összegét, majd számolj újra. Semmi nem lett mentve.'
       prior_carries_amount_duplicate: A(z) %{filing_year}. évi %{modelo} modellben
         a(z) %{box} rovatot tápláló tételnek már van összege ebben a kijelentésben.
         Minden tételnek egyetlen összeget adj. Semmi sem változott.
@@ -3529,10 +3547,10 @@ application:
           megtakarítási adóalapban (%{boxes}. mező). Mentsd el az előző évi bevallást,
           vagy jelezd a bevallásban, hogy nincs függőben lévő összeg. Semmi sem lett
           mentve.'
-      prior_period_unfiled: 'A(z) %{modelo} %{period} %{filing_year} nyomtatvány még
-        nem számolható ki: összegeket visz át a(z) %{unfiled_period} bevallásából,
-        amely még nincs benyújtva. Előbb nyújtsd be a(z) %{unfiled_period} bevallást,
-        majd számolj újra. Semmi nem lett mentve.'
+      prior_period_unfiled: 'A(z) %{modelo} · %{period_words} nyomtatvány még nem
+        számolható ki: összegeket visz át a(z) %{unfiled_period_words} bevallásából,
+        amely még nincs benyújtva. Előbb nyújtsd be azt a bevallást, majd számolj
+        újra. Semmi nem lett mentve.'
       profile_activity_tipo_not_censal: A profilodban szereplő %{tipo} tevékenységtípus
         nem érvényes nyilvántartási (censo) tevékenységtípus. Javítsd a tevékenység
         típusát a profilodban, és számolj újra.
@@ -3545,14 +3563,14 @@ application:
       profile_jurisdiction_scope_unsupported: A profilodban szereplő %{scope} adózási
         területhez nem lehet kiszámítani az eredménynek az államra eső részét. Javítsd
         az adózási területet a profilodban, és számolj újra.
-      profile_readiness_missing: 'A profil hiányos a Modelo %{modelo} (%{period} %{filing_year})
+      profile_readiness_missing: 'A profil hiányos a Modelo %{modelo} · %{period_words}
         bevalláshoz; előbb töltsd ki ezeket a profiladatokat: %{profile_requirements}.'
       profile_readiness_not_applicable: 'A Modelo %{modelo} nem alkalmazható az aktív
         profilra (%{applicability_verdict}); jogszabályi hivatkozások: %{legal_refs}.'
-      profile_readiness_pre_activity: A Modelo %{modelo} (%{period} %{filing_year})
-        a profil tevékenységkezdési dátuma (%{activity_start_date}) előtti; a bevallási
-        időszak vége %{period_end_date}, ezért ebben a tevékenység előtti időszakban
-        egyetlen Modelo %{modelo} munkaegység, számítás vagy ellenőrzés sem folytatódhat.
+      profile_readiness_pre_activity: A Modelo %{modelo} · %{period_words} a profil
+        tevékenységkezdési dátuma (%{activity_start_date}) előtti; a bevallási időszak
+        vége %{period_end_date}, ezért ebben a tevékenység előtti időszakban egyetlen
+        Modelo %{modelo} munkaegység, számítás vagy ellenőrzés sem folytatódhat.
       profile_readiness_profile_missing: Nincs mentett aktív profil ehhez a bevalláshoz;
         folytatás előtt hozd létre vagy javítsd a profilt.
       profile_readiness_setup_incomplete: A profil beállítását még nem nyilvánították
@@ -3591,6 +3609,10 @@ application:
       reconcile_observation_registry_not_current: A rögzített bevallást olyan nyilvántartási
         koordinátákkal olvasták be, amelyek már nem hatályosak, ezért nem egyeztethető.
         Válassz másik bizonyítékot.
+      records_none_nothing_open: 'A %{filing_year}. évi Modelo %{modelo} bevallásban
+        nincs olyan, a nyilvántartásaidból származó összeg, amelyről kijelenthetnéd,
+        hogy nincs: mindegyiknek van már értéke a nyilvántartásaidból vagy kijelentésed.
+        Semmi sem változott.'
       refund_election_not_eligible: A Modelo %{modelo} (%{period} %{filing_year})
         bevallásnál visszatérítés (devolver) lett kiválasztva, de visszatérítés csak
         az év utolsó bevallási időszakában kérhető. Vidd át a jóváírást (compensar),
@@ -3815,6 +3837,13 @@ application:
         %{source_period} időszak) bevallását, ezért ez a bevallás ehhez az általad
         megadott %{value} összeget veszi át: %{stated_binding}. Őrizd meg az összeg
         bizonyítékát.'
+      cross_period_dependency_statement_drift: 'Ez a bevallás (Modelo %{target_modelo},
+        %{target_filing_year}, %{target_period} időszak) %{value} összeget visz ehhez:
+        %{stated_binding}, a Modelo %{source_modelo} (%{source_filing_year}, %{source_period}
+        időszak) alapján; ezt az összeget a %{stated_on_period} időszaknál adtad meg,
+        amikor ez a bevallás kiszámításra került. A %{stated_on_period} időszaknál
+        most %{current_value} szerepel. Számítsd ki újra ezt a bevallást, hogy a jelenlegi
+        összeget vegye át.'
       cross_period_dependency_unclean: Ez a bevallás a Modelo %{source_modelo} (%{source_filing_year},
         %{source_period} időszak) adatait használja, és abban még megoldatlan problémák
         vannak. Előbb ott oldd meg őket.
@@ -4485,6 +4514,15 @@ application:
           adóévek.
         year_span: A Modelo {modelo} nyomtatvány {box}. mezője, {years}. adóév.
       carry_attestation:
+        renta_activity_expenses_none:
+          action: Ebben az időszakban nem volt költségem
+          effect: 'Általad megadott 0-ként rögzítve: az időszakban nem volt költség.
+            Bármikor visszavonhatod.'
+          origin: Megadtad, hogy nem volt költséged
+          statement: 'Kijelented, hogy a tevékenységednek január 1-jétől az időszak
+            végéig nem volt levonható költsége. A nyilvántartásaidból ez az összeg
+            nem állapítható meg, és a hiányuk soha nem számít nullának: csak te jelentheted
+            ki, hogy nem volt ilyen.'
         renta_capital_inmobiliario_gastos_pendientes:
           action: Ennél az ingatlannál nincs korábbi évekből fennmaradó kamat- vagy
             javítási költség

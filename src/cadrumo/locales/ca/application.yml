@@ -2418,10 +2418,28 @@ application:
       instalment_free_gap: '{element}: no hi ha dotació registrada de {start} a {end}.
         El seu mètode deixa l''import a la teva elecció, de manera que no suma res
         a la casella {box}.'
+      inventory_book_missing: Falta el llibre d'existències de {year} de la teva activitat
+        en estimació directa, així que no se'n coneixen les existències. A Llibre
+        › Actius › Existències, afegeix el llibre d'existències de {year} i fixa'n
+        el valor de tancament; si no vas tenir existències, afegeix-lo sense existències
+        i fixa el tancament a zero.
+      inventory_books_do_not_match_activities: 'Llibres d''existències de {year}:
+        {count}. No n''hi ha un per a cada activitat en estimació directa del teu
+        perfil. Revisa les activitats al perfil i els llibres a Llibre › Actius ›
+        Existències.'
+      inventory_closing_unrecorded: Un llibre d'existències de {year} no té fixat
+        el valor de tancament. A Llibre › Actius › Existències, fixa el valor de tancament
+        de {year} de cada llibre.
+      inventory_estimation_regime_unstated: 'Llibres d''existències de {year}: {count}.
+        El teu perfil no indica el règim d''estimació de l''IRPF de les teves activitats
+        per a tot l''any. Indica''l al perfil.'
       inventory_purchase_claim_refused: '{count} compres de l''inventari de {year}
         indiquen un moviment que no hi coincideix.'
       inventory_purchase_ledger_row_unstated: '{count} compres de l''inventari de
         {year} no indiquen quin moviment les registra.'
+      inventory_retired_book_holds_stock: Un llibre d'existències de {year} donat
+        de baixa encara té existències. A Llibre › Actius › Existències, restaura'l
+        o corregeix-ne les existències.
       ledger_rows_outside_period: 'Moviments amb data fora d''aquest període: {count},
         del {start} al {end}. No compten en aquesta declaració.'
       m347_provincia_unrecorded: 'Declarats sense codi de província: {parties}.'
@@ -2449,6 +2467,8 @@ application:
         si no va pagar cap premi.
       profile_fact_unrecorded: 'Per calcular la casella {box}, registra al teu perfil:
         {field}.'
+      profile_fact_unrecorded_for_ejercicio: 'Per calcular la casella {box}, registra
+        al teu perfil: {field}, per a l''exercici {ejercicio}.'
       register_cost_exceeds_paid: '{elements}: aquests elements indiquen un cost de
         {cost}, i els moviments que anomenen van pagar {paid}.'
       register_owned_acquisition: '{element}: el moviment del {row_date} per {row_amount}
@@ -3216,15 +3236,14 @@ application:
       filed_observation_split_storage_context: El magatzem de l'historial de compensació
         d'IVA és una base de dades diferent de la d'observacions de càlcul
       filing_record_not_found: No s'ha trobat cap declaració registrada amb id=%{filing_record_id}.
-      input_required: 'Encara no es pot calcular el Model %{modelo} %{period} %{filing_year}:
+      input_required: 'Encara no es pot calcular el Model %{modelo} · %{period_words}:
         falta la dada %{binding} (casella %{boxes}). Indica-la i torna a calcular.
         No s''ha desat res.'
-      input_required_profile_fact: 'Encara no es pot calcular el Model %{modelo} %{period}
-        %{filing_year} perquè el teu perfil no indica aquesta dada: %{binding_label}.
+      input_required_profile_fact: 'Encara no es pot calcular el Model %{modelo} ·
+        %{period_words} perquè el teu perfil no indica aquesta dada: %{profile_facts}.
         Indica-la al teu perfil i torna a calcular. No s''ha desat res.'
-      input_required_unprinted: 'Encara no es pot calcular el Model %{modelo} %{period}
-        %{filing_year}: falta la dada %{binding}. Indica-la i torna a calcular. No
-        s''ha desat res.'
+      input_required_unprinted: 'Encara no es pot calcular el Model %{modelo} · %{period_words}:
+        falta la dada %{binding}. Indica-la i torna a calcular. No s''ha desat res.'
       iva_wallet_amount_mismatch: 'La conciliació de la cartera de compensació d''IVA
         està bloquejada per al Model 303: l''import de compensació anterior aportat
         no coincideix amb el que manté l''autoritat de la cartera. Torna a executar
@@ -3513,19 +3532,18 @@ application:
         %{novel_source_kinds}. Les definicions del model declaren un origen de valor
         que cap resolutor de càlcul gestiona. Afegeix un resolutor o marca''l com
         a ajornat abans de calcular.'
-      previous_filing_unobserved: 'Encara no es pot calcular el Model %{modelo} %{period}
-        %{filing_year}: la declaració del Model %{source_modelo} de %{source_filing_year}
-        (%{source_period}) que tens desada no mostra les caselles %{source_boxes},
-        que la casella %{boxes} arrossega d''ella com la dada %{binding}. Una casella
-        que no mostra és desconeguda, no zero: registra aquesta declaració amb aquestes
-        caselles o indica tu l''import de la dada %{binding}, i torna a calcular.
-        No s''ha desat res.'
-      previous_filing_unobserved_unprinted: 'Encara no es pot calcular el Model %{modelo}
-        %{period} %{filing_year}: la declaració del Model %{source_modelo} de %{source_filing_year}
-        (%{source_period}) que tens desada no mostra les caselles %{source_boxes},
-        que la dada %{binding} arrossega d''ella. Una casella que no mostra és desconeguda,
+      previous_filing_unobserved: 'Encara no es pot calcular el Model %{modelo} ·
+        %{period_words}: la declaració del Model %{source_modelo} · %{source_period_words}
+        que tens desada no mostra les caselles %{source_boxes}, que la casella %{boxes}
+        arrossega d''ella com la dada %{binding}. Una casella que no mostra és desconeguda,
         no zero: registra aquesta declaració amb aquestes caselles o indica tu l''import
         de la dada %{binding}, i torna a calcular. No s''ha desat res.'
+      previous_filing_unobserved_unprinted: 'Encara no es pot calcular el Model %{modelo}
+        · %{period_words}: la declaració del Model %{source_modelo} · %{source_period_words}
+        que tens desada no mostra les caselles %{source_boxes}, que la dada %{binding}
+        arrossega d''ella. Una casella que no mostra és desconeguda, no zero: registra
+        aquesta declaració amb aquestes caselles o indica tu l''import de la dada
+        %{binding}, i torna a calcular. No s''ha desat res.'
       prior_carries_amount_duplicate: Al Modelo %{modelo} de %{filing_year}, l'import
         que alimenta la casella %{box} ja té un import en aquesta declaració. Dona
         un sol import a cadascun. No s'ha canviat res.
@@ -3574,10 +3592,10 @@ application:
           de compensar (caselles %{boxes}). Desa la declaració de l''any anterior
           o indica a la declaració que no en queda cap de pendent. No s''ha desat
           res.'
-      prior_period_unfiled: 'Encara no es pot calcular el Model %{modelo} %{period}
-        %{filing_year}: arrossega imports de la declaració de %{unfiled_period}, que
-        no està presentada. Presenta primer %{unfiled_period} i torna a calcular.
-        No s''ha desat res.'
+      prior_period_unfiled: 'Encara no es pot calcular el Model %{modelo} · %{period_words}:
+        arrossega imports de la declaració de %{unfiled_period_words}, que no està
+        presentada. Presenta primer aquesta declaració i torna a calcular. No s''ha
+        desat res.'
       profile_activity_tipo_not_censal: El tipus d'activitat %{tipo} del teu perfil
         no és un tipus d'activitat censal. Corregeix el tipus de l'activitat al teu
         perfil i calcula de nou.
@@ -3591,15 +3609,15 @@ application:
         teu perfil no és un per al qual es pugui calcular la part del resultat que
         correspon a l'Estat. Corregeix el territori tributari al teu perfil i calcula
         de nou.
-      profile_readiness_missing: 'El perfil és incomplet per al model %{modelo} %{period}
-        %{filing_year}; completa abans aquestes dades de perfil: %{profile_requirements}.'
+      profile_readiness_missing: 'El perfil és incomplet per al model %{modelo} ·
+        %{period_words}; completa abans aquestes dades de perfil: %{profile_requirements}.'
       profile_readiness_not_applicable: 'El model %{modelo} no és aplicable al perfil
         actiu (%{applicability_verdict}); referències legals: %{legal_refs}.'
-      profile_readiness_pre_activity: El model %{modelo} %{period} %{filing_year}
-        és anterior a la data d'inici d'activitat del perfil, %{activity_start_date};
-        el període de declaració acaba el %{period_end_date}, de manera que cap unitat
-        de treball, càlcul ni verificació del model %{modelo} no pot avançar en aquest
-        període anterior a l'activitat.
+      profile_readiness_pre_activity: El model %{modelo} · %{period_words} és anterior
+        a la data d'inici d'activitat del perfil, %{activity_start_date}; el període
+        de declaració acaba el %{period_end_date}, de manera que cap unitat de treball,
+        càlcul ni verificació del model %{modelo} no pot avançar en aquest període
+        anterior a l'activitat.
       profile_readiness_profile_missing: No existeix cap perfil actiu persistit per
         a aquest treball de model; crea o repara el perfil abans de continuar.
       profile_readiness_setup_incomplete: La configuració del perfil encara no s'ha
@@ -3639,6 +3657,10 @@ application:
       reconcile_observation_registry_not_current: La declaració capturada es va llegir
         amb unes coordenades del registre que ja no són vigents, així que no es pot
         conciliar. Tria una altra prova.
+      records_none_nothing_open: 'El Modelo %{modelo} de %{filing_year} no té cap
+        xifra dels teus registres que puguis declarar com a inexistent: cadascuna
+        ja té un valor dels teus registres o la teva declaració. No s''ha canviat
+        res.'
       refund_election_not_eligible: S'ha triat tornar per al Model %{modelo} %{period}
         %{filing_year}, però la devolució només està disponible en l'últim període
         de declaració de l'any. Arrossega el crèdit (compensar) o tria la devolució
@@ -3863,6 +3885,12 @@ application:
         de %{source_filing_year}, període %{source_period}, així que la xifra %{value}
         que pren per a %{stated_binding} és la que vas indicar tu. Conserva el justificant
         d'aquesta xifra.
+      cross_period_dependency_statement_drift: Aquesta declaració (model %{target_modelo}
+        de %{target_filing_year}, període %{target_period}) porta %{value} per a %{stated_binding}
+        a partir del model %{source_modelo} de %{source_filing_year}, període %{source_period},
+        la xifra indicada al període %{stated_on_period} quan es va calcular aquesta
+        declaració. El període %{stated_on_period} indica ara %{current_value}. Calcula
+        de nou aquesta declaració per prendre la xifra actual.
       cross_period_dependency_unclean: Aquesta declaració fa servir dades del model
         %{source_modelo} de %{source_filing_year}, període %{source_period}, i aquella
         declaració encara té incidències pendents. Resol-les allà primer.
@@ -4539,6 +4567,15 @@ application:
         onwards: Casella {box} del model {modelo}, exercicis {years} i posteriors.
         year_span: Casella {box} del model {modelo}, exercicis {years}.
       carry_attestation:
+        renta_activity_expenses_none:
+          action: No vaig tenir despeses en aquest període
+          effect: 'Registrat com un 0 que has declarat: cap despesa en el període.
+            Pots retirar-ho quan vulguis.'
+          origin: Has declarat que no vas tenir despeses
+          statement: 'Declara que la teva activitat no va tenir despeses deduïbles
+            des de l''1 de gener fins al final d''aquest període. Els teus registres
+            no permeten treure aquesta xifra, i que faltin mai no es compta com a
+            zero: només tu pots declarar que no n''hi va haver cap.'
         renta_capital_inmobiliario_gastos_pendientes:
           action: Aquest immoble no té interessos ni despeses de reparació pendents
             d'exercicis anteriors

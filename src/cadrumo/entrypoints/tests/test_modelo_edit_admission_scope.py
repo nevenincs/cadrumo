@@ -29,6 +29,7 @@ from ...application.modelo.calculation_source_policy import (
 from ...application.modelo.edit_admission import ModeloEditRenewedV1
 from ...application.modelo.edit_models import (
     ModeloEditAdmittedV1,
+    ModeloEditBindingIntentKind,
     ModeloEditNonWritableBindingOverrideSurfaceEntryV1,
     ModeloEditNonWritableReason,
     ModeloEditNonWritableScalarSurfaceEntryV1,
@@ -112,6 +113,11 @@ def test_a_change_to_the_edited_declaration_stales_the_baseline_and_is_not_renew
     assert isinstance(applied.refusal, ModeloEditBaselineStaleError)
 
 
+_RECORDS_NONE_STATEMENT_INTENTS = frozenset(
+    {ModeloEditBindingIntentKind.ATTEST_NO_AMOUNT, ModeloEditBindingIntentKind.REMOVE_OVERRIDE}
+)
+
+
 @pytest.mark.parametrize(("modelo", "year", "period"), [("130", 2026, "1T"), ("303", 2026, "1T")])
 def test_the_surface_classifies_every_address_by_what_can_reach_the_engine(
     tmp_path: Path, modelo: str, year: int, period: str
@@ -149,8 +155,16 @@ def test_the_surface_classifies_every_address_by_what_can_reach_the_engine(
                     ModeloEditNonWritableReason.VALUE_CHANNEL_UNAVAILABLE,
                 }
         elif isinstance(entry, ModeloEditWritableBindingOverrideSurfaceEntryV1):
-            source = bindings[entry.binding_id].source
-            assert source is BindingSourceKind.MANUAL_INPUT or source in CALLER_OVERRIDABLE_CARRY_SOURCES
+            binding = bindings[entry.binding_id]
+            source = binding.source
+            if source in BUCKET_AGGREGATION_LOCK_SOURCES:
+                # A figure the filer's records add up takes no typed value: only the statement that the
+                # records held none for the period, and its withdrawal.
+                family = binding.absence_attestation
+                assert family is not None and family.records_none
+                assert set(entry.allowed_intents) == _RECORDS_NONE_STATEMENT_INTENTS
+            else:
+                assert source is BindingSourceKind.MANUAL_INPUT or source in CALLER_OVERRIDABLE_CARRY_SOURCES
         elif isinstance(entry, ModeloEditNonWritableBindingOverrideSurfaceEntryV1):
             source = bindings[entry.binding_id].source
             if source in BUCKET_AGGREGATION_LOCK_SOURCES:
@@ -170,7 +184,6 @@ def test_a_carry_binding_override_is_admitted_set_and_removed(tmp_path: Path) ->
     from ...application.modelo.edit_models import (
         ModeloBindingEditIntentV1,
         ModeloEditBindingAddressV1,
-        ModeloEditBindingIntentKind,
     )
     from ...domain.modelos.calculation_revision_operator_layer import CalculationOperatorLayer
 

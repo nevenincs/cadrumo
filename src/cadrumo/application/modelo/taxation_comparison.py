@@ -547,6 +547,7 @@ def _evaluate_mode(
             borrador_snapshot_id=replay.borrador_snapshot_id,
             detail_rows=replay.detail_rows,
             filing_instance_evidence=replay.filing_instance_evidence,
+            attested_binding_ids=replay.attested_binding_ids,
             profile=_with_declaration_type(
                 profile, profile_key=basis.declaration_profile_key, declaration_type=declaration_type
             ),

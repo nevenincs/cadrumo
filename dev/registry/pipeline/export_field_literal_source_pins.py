@@ -27,6 +27,13 @@ _M190_TRANSPORT_PINS: Final[dict[str, tuple[str, int]]] = {
     "aeat-dr-190-2025": ("a7d1092f78620431812354e560a5146a3ae244e0aed69d9d58c353370ba0134d", 102),
 }
 
+#: The three reviewed M345 designs: source_ref -> (design SHA-256, transport row).
+_M345_TRANSPORT_PINS: Final[dict[str, tuple[str, int]]] = {
+    "aeat-dr-345-2023": ("94800d433248ad6bd9baf1213fe2ae512732d21520b923cc0ce2c044edd247de", 55),
+    "aeat-dr-345-2024": ("90b12b42a644c55793a93831cc279bc6cdaad832802d3e7b1f309a0743a46c1f", 58),
+    "aeat-dr-345-2025": ("fb0faaf68f8b0de29316bdc65eaeb3ba0dcb8a441eea4d5415d0cb4517c287fd", 55),
+}
+
 
 def source_pinned_194_transport_constant(
     joined_field: JoinedRecordDesignField, render_profile: RenderProfile, official_content: str
@@ -199,32 +206,30 @@ def source_pinned_345_transport_constant(
         return None
     field = joined_field.parser_field
     identity = render_profile.design_identity
-    if not _m345_source_identity_matches(identity) or not _m345_transport_field_matches(
-        field,
-        entry.literal,
-        official_content,
+    pin = _M345_TRANSPORT_PINS.get(str(identity.source_ref))
+    if (
+        pin is None
+        or not _m345_source_identity_matches(identity, pin)
+        or not _m345_transport_field_matches(field, entry.literal, official_content, pin)
     ):
         raise RegistryValidationError("modelo 345 telematic constant differs from its sole source-listed code")
     return "T"
 
 
-def _m345_source_identity_matches(identity: RenderProfileDesignIdentity) -> bool:
-    return (
-        str(identity.modelo) == "345"
-        and str(identity.source_ref) == "aeat-dr-345-2025"
-        and identity.source_sha256 == "fb0faaf68f8b0de29316bdc65eaeb3ba0dcb8a441eea4d5415d0cb4517c287fd"
-    )
+def _m345_source_identity_matches(identity: RenderProfileDesignIdentity, pin: tuple[str, int]) -> bool:
+    return str(identity.modelo) == "345" and identity.source_sha256 == pin[0]
 
 
 def _m345_transport_field_matches(
     field: RecordDesignIntermediateField,
     literal: str | None,
     official_content: str,
+    pin: tuple[str, int],
 ) -> bool:
     return (
         field.sheet == "PDF record design"
         and field.record_identity == "PDF record design"
-        and field.source_row == 55
+        and field.source_row == pin[1]
         and field.ordinal == "6"
         and (field.offset, field.length) == (58, 1)
         and field.aeat_type == "Alfabético"

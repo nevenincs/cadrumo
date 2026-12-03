@@ -138,14 +138,26 @@ class OperationsCatalogueScreen(AccountChromeScreen):
         listed = self.query_one("#operations-list", OptionList)
         selected = None if listed.highlighted is None else listed.get_option_at_index(listed.highlighted).id
         self._catalogue = await asyncio.to_thread(self._source.load)
-        self._show(self.query_one("#operations-search", Input).value)
+        search = self.query_one("#operations-search", Input)
+        self._show(search.value)
         if selected is not None:
-            index = next(
-                (index for index in range(listed.option_count) if listed.get_option_at_index(index).id == selected),
-                None,
-            )
+            index = self._option_index(listed, selected)
+            if index is None and search.value and self._catalogue.entry(selected) is not None:
+                # Search matches the words of the current language, so a query that
+                # matched the chosen operation only in the old words would hide it.
+                with search.prevent(Input.Changed):
+                    search.value = ""
+                self._show("")
+                index = self._option_index(listed, selected)
             if index is not None:
                 listed.highlighted = index
+
+    @staticmethod
+    def _option_index(listed: OptionList, option_id: str) -> int | None:
+        return next(
+            (index for index in range(listed.option_count) if listed.get_option_at_index(index).id == option_id),
+            None,
+        )
 
     def action_back(self) -> None:
         """Leave the destination."""

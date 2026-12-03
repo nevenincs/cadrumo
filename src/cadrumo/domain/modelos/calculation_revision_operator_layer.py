@@ -56,6 +56,7 @@ from ...core.casilla_id import CasillaId
 from ...core.decimal.grammar import try_parse_canonical_decimal
 from ...core.errors.hierarchy import pydantic_validation_boundary
 from ...core.filing_year import FilingYear
+from ...core.identity.hex_ids import WorkUnitId
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.operator_action_enums import NoRecoveryOutcome
 from ...core.period import RegistrySelectorPeriodCode
@@ -102,6 +103,12 @@ class ValueAttestation(BaseModel):
         source_filing_year: The filing year of that earlier filing.
         source_period: The registry period token of that earlier filing.
         further_sources: Any other earlier filings the same statement covers.
+        taken_from_work_unit_id: The declaration of the same modelo and ejercicio
+            whose statement for the same earlier filings this carry took when it was
+            calculated; ``None`` for a figure stated on this declaration itself.
+            The figure stays this declaration's until it is calculated again or
+            stated anew, so verification can tell when the declaration it came
+            from now states another.
     """
 
     model_config = STRICT_FROZEN_CONFIG
@@ -110,6 +117,7 @@ class ValueAttestation(BaseModel):
     source_filing_year: FilingYear
     source_period: RegistrySelectorPeriodCode
     further_sources: tuple[AttestedSource, ...] = ()
+    taken_from_work_unit_id: WorkUnitId | None = None
 
     @property
     def sources(self) -> tuple[AttestedSource, ...]:
@@ -126,8 +134,9 @@ class ValueAttestation(BaseModel):
     def identity_payload(self) -> dict[str, object]:
         """Return the projection the revision identity hashes.
 
-        ``further_sources`` is named only when present, so a single-source
-        statement keeps the identity it had before relation statements existed.
+        ``further_sources`` and ``taken_from_work_unit_id`` are named only when
+        present, so a statement made on the declaration itself keeps the
+        identity it had before either existed.
         """
         payload: dict[str, object] = {
             "source_modelo": self.source_modelo,
@@ -136,6 +145,8 @@ class ValueAttestation(BaseModel):
         }
         if self.further_sources:
             payload["further_sources"] = [source.identity_payload() for source in self.further_sources]
+        if self.taken_from_work_unit_id is not None:
+            payload["taken_from_work_unit_id"] = self.taken_from_work_unit_id
         return payload
 
 

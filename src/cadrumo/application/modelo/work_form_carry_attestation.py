@@ -8,6 +8,11 @@ pending says so here. Only a carry whose binding the registry declares a
 statement of absence for takes one; each declared family is one action that
 states it for every carry of the family still open, and the edit records each
 as a zero the filer stated, apart from a zero typed.
+
+A figure the filer's records add up, such as a quarter's deductible expenses,
+takes the same kind of statement when its family declares one: while the records
+leave it without a figure, the filer who kept none of those records in the
+period says so, and the figure becomes the zero they stated.
 """
 
 from __future__ import annotations
@@ -48,6 +53,9 @@ _ACTION_LOCALE_KEYS: Final[Mapping[AbsenceAttestationFamily, str]] = MappingProx
         AbsenceAttestationFamily.RENTA_CAPITAL_INMOBILIARIO_GASTOS_PENDIENTES: (
             "application.modelo.work_form.carry_attestation.renta_capital_inmobiliario_gastos_pendientes.action"
         ),
+        AbsenceAttestationFamily.RENTA_ACTIVITY_EXPENSES_NONE: (
+            "application.modelo.work_form.carry_attestation.renta_activity_expenses_none.action"
+        ),
     }
 )
 _STATEMENT_LOCALE_KEYS: Final[Mapping[AbsenceAttestationFamily, str]] = MappingProxyType(
@@ -67,6 +75,9 @@ _STATEMENT_LOCALE_KEYS: Final[Mapping[AbsenceAttestationFamily, str]] = MappingP
         AbsenceAttestationFamily.RENTA_CAPITAL_INMOBILIARIO_GASTOS_PENDIENTES: (
             "application.modelo.work_form.carry_attestation.renta_capital_inmobiliario_gastos_pendientes.statement"
         ),
+        AbsenceAttestationFamily.RENTA_ACTIVITY_EXPENSES_NONE: (
+            "application.modelo.work_form.carry_attestation.renta_activity_expenses_none.statement"
+        ),
     }
 )
 _EFFECT_LOCALE_KEYS: Final[Mapping[AbsenceAttestationFamily, str]] = MappingProxyType(
@@ -85,6 +96,9 @@ _EFFECT_LOCALE_KEYS: Final[Mapping[AbsenceAttestationFamily, str]] = MappingProx
         ),
         AbsenceAttestationFamily.RENTA_CAPITAL_INMOBILIARIO_GASTOS_PENDIENTES: (
             "application.modelo.work_form.carry_attestation.renta_capital_inmobiliario_gastos_pendientes.effect"
+        ),
+        AbsenceAttestationFamily.RENTA_ACTIVITY_EXPENSES_NONE: (
+            "application.modelo.work_form.carry_attestation.renta_activity_expenses_none.effect"
         ),
     }
 )
@@ -138,12 +152,26 @@ def _open_carries_by_family(
             continue
         binding = context.bindings.get(entry.binding_id)
         family = None if binding is None else binding.absence_attestation
-        if family is not None and family in _FORM_FAMILIES:
-            open_by_family.setdefault(family, []).append(entry.binding_id)
+        if family is None or family not in _FORM_FAMILIES:
+            continue
+        if family.records_none and not _records_left_without_figure(entry.binding_id, context):
+            continue
+        open_by_family.setdefault(family, []).append(entry.binding_id)
     if revision is None or not trabajo_recorded(revision):
         # No payer record of work income, so the employer's contributions are not in question.
         open_by_family.pop(AbsenceAttestationFamily.RENTA_TRABAJO_INCOME_NOT_STATED, None)
     return open_by_family
+
+
+def _records_left_without_figure(binding_id: BindingId, context: WorkFormContext) -> bool:
+    """Whether the current calculation left the figure the records add up without a value.
+
+    Only then may the filer state the records hold nothing: a figure the records supply,
+    zero included, is theirs, and a declaration not yet calculated has not asked them.
+    """
+    revision = context.revision
+    casilla_id = context.casilla_by_binding.get(binding_id)
+    return revision is not None and casilla_id is not None and casilla_id not in revision.casilla_values
 
 
 def form_carry_attestations(context: WorkFormContext) -> tuple[ModeloFormCarryAttestation, ...]:

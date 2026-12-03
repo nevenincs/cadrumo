@@ -67,6 +67,10 @@ flows:
       write_failed: No se ha podido guardar el campo. Vuelve a intentarlo.
       write_in_flight: Se está guardando el campo anterior. Espera a que termine y
         vuelve a intentarlo.
+    ejercicio_value:
+      others_unstated: '{stated}; los demás ejercicios, sin indicar'
+      stated: '{value} ({ejercicios})'
+      undated: '{value} (sin ejercicio, así que no sirve para ninguno)'
     field_unavailable: Campo de perfil no disponible
     help:
       about: 'Sobre este ajuste:'

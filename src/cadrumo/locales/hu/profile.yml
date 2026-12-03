@@ -202,10 +202,27 @@ profile:
         base_imponible_assigned:
           label: Tagra jutó adóalap
         clave:
+          choices:
+            A: Ingó tőkejövedelem
+            C: Ingatlan tőkejövedelem
+            D: Gazdasági tevékenységek
+            E: Kollektív befektetési társaságok jövedelme
+            F: Nem átruházásból származó vagyoni nyereségek és veszteségek
+            G: Átruházásból származó vagyoni nyereségek és veszteségek
+            I: A személyi jövedelemadó-törvény szerinti levonások
+            J: A társasági adó törvény szerinti levonások
+            K: Adólevonások és előlegfizetések
           label: A jövedelemtétel kódja (Modelo 184)
         clave_declarado:
+          choices:
+            N: Csupasz tulajdonos
+            O: Egyéb dologi jog
+            T: Tulajdonos
+            U: Haszonélvező
           label: Az ingatlan tulajdonjogi kódja
         codigo_provincia:
+          choices:
+            '99': Nem rezidens, állandó telephely nélkül
           label: Tartomány kódja
         country_of_residence:
           label: Illetőség szerinti ország (csak állandó telephely nélküli külföldi
@@ -221,10 +238,17 @@ profile:
         name:
           label: Tag neve
         naturaleza_inmueble:
+          choices:
+            '1': Városi ingatlan
+            '2': Vidéki ingatlan
           label: Az ingatlan jellege
         nif:
           label: Tag NIF-je
         participe_clave:
+          choices:
+            '1': Rezidens
+            '2': Nem rezidens, állandó telephely nélkül
+            '3': Nem rezidens, állandó telephellyel
           label: Tagsági típus kódja
         porcentaje_titularidad_inmueble:
           label: Ingatlantulajdoni hányad százaléka
@@ -239,6 +263,12 @@ profile:
         share_pct:
           label: Részesedés aránya
         situacion_inmueble:
+          choices:
+            '1': Kataszteri hivatkozással, közös szabályozású területen
+            '2': Kataszteri hivatkozással, a Baszkföldön
+            '3': Kataszteri hivatkozással, Navarrában
+            '4': Spanyolországban, kataszteri hivatkozás nélkül
+            '5': Külföldön
           label: Az ingatlan elhelyezkedési státusza
         subclave:
           label: A jövedelemtétel részkódja (Modelo 184)
@@ -366,6 +396,18 @@ profile:
           label: Közterület jellege
       iae_local_superficie:
         clase:
+          choices:
+            '0_1': Csökkentés nélkül
+            '0_2': Szálláshely
+            '1_1': Fedetlen
+            '1_2': Fedetlen sportlétesítmény
+            '1_3': Fedetlen lelátók
+            '2_0': Szezonális árusítóhely
+            '3_1': Fedett sport- és szórakoztató létesítmény
+            '3_2': Fedett lelátók
+            '4_0': Oktatás
+            '5_0': Raktár
+            '6_0': Fedett parkoló
           label: Területosztály (Regla 14)
         computable:
           label: Beszámítható (m²)
@@ -499,6 +541,9 @@ profile:
         domicilio_fiscal:
           label: A képviselő spanyolországi adóügyi lakcíme
         forma_juridica:
+          choices:
+            F: Természetes személy
+            J: Jogi személy
           label: F/J (természetes vagy jogi személy)
         nif:
           label: NIF
@@ -566,6 +611,10 @@ profile:
         codigo_provincia_pais:
           label: Tartomány-/országkód
         forma_juridica:
+          choices:
+            F: Természetes személy
+            J: Jogi személy
+            O: Egyéb
           label: F/J/Egyéb (jogi forma)
         nif:
           label: NIF
@@ -857,6 +906,12 @@ profile:
         disability_grade:
           label: Fogyatékosság mértéke
         marital_status:
+          choices:
+            '1': Egyedülálló
+            '2': Házas
+            '3': Özvegy
+            '4': Különváltan élő vagy elvált
+            '5': Bejegyzett élettársi kapcsolat
           label: Családi állapot
         marriage_date:
           label: Házasságkötés dátuma

@@ -305,8 +305,12 @@ def _persist_duplicate_calculation_revision(
     now: datetime,
     work_unit_repository: WorkUnitCatalogueRepositoryProtocol,
     additional_secure_object_writes_for_revision: (Callable[[str, str | None], tuple[SecureObjectWrite, ...]] | None),
+    before_commit: Callable[[CalculationRevisionPublication], None] | None,
 ) -> CalculationRevisionPublication:
-    """Guard and co-commit duplicate-result pointer and side-effect writes."""
+    """Guard and co-commit duplicate-result pointer and side-effect writes.
+
+    ``before_commit`` sees the publication before anything it records is written.
+    """
     duplicate_work_units = _duplicate_calculation_work_units(
         existing=existing,
         revision_id=revision_id,
@@ -322,6 +326,12 @@ def _persist_duplicate_calculation_revision(
         existing, invoice_fingerprint, ledger_filing_snapshot, profile_read_fingerprint, now=now
     )
     if refreshed is not None:
+        publication = CalculationRevisionPublication(
+            revision=refreshed,
+            work_unit=duplicate_work_units.work_units[work_unit.work_unit_id],
+            published=True,
+        )
+        _check_before_commit(before_commit, publication)
         calculation_repository.save_with_secure_object_writes(
             upsert_calculation_revision(revisions, refreshed),
             (
@@ -333,13 +343,17 @@ def _persist_duplicate_calculation_revision(
             ),
             expected_revision_id=revisions_revision_id,
         )
-        return CalculationRevisionPublication(
-            revision=refreshed,
-            work_unit=duplicate_work_units.work_units[work_unit.work_unit_id],
-            published=True,
-        )
+        return publication
     if duplicate_work_units is work_units and not duplicate_writes:
-        return CalculationRevisionPublication(revision=existing, work_unit=work_unit, published=False)
+        publication = CalculationRevisionPublication(revision=existing, work_unit=work_unit, published=False)
+        _check_before_commit(before_commit, publication)
+        return publication
+    publication = CalculationRevisionPublication(
+        revision=existing,
+        work_unit=duplicate_work_units.work_units[work_unit.work_unit_id],
+        published=True,
+    )
+    _check_before_commit(before_commit, publication)
     # Guarded, never a bare `.save`: an unguarded write here would silently
     # discard a concurrent catalogue change this branch never observed, and it
     # is the one place a co-committed receipt write could otherwise be dropped.
@@ -348,11 +362,16 @@ def _persist_duplicate_calculation_revision(
         duplicate_writes,
         expected_revision_id=work_units_revision_id,
     )
-    return CalculationRevisionPublication(
-        revision=existing,
-        work_unit=duplicate_work_units.work_units[work_unit.work_unit_id],
-        published=True,
-    )
+    return publication
+
+
+def _check_before_commit(
+    before_commit: Callable[[CalculationRevisionPublication], None] | None,
+    publication: CalculationRevisionPublication,
+) -> None:
+    """Let the caller refuse a publication while nothing it records has been written."""
+    if before_commit is not None:
+        before_commit(publication)
 
 
 def _advance_calculation_work_unit(
@@ -533,8 +552,9 @@ def _publish_new_calculation_revision(
     bucket_event_repository: BucketEventHistoryRepositoryProtocol,
     calculation_repository: CalculationRevisionCatalogueRepositoryProtocol,
     additional_secure_object_writes_for_revision: Callable[[str, str | None], tuple[SecureObjectWrite, ...]] | None,
+    before_commit: Callable[[CalculationRevisionPublication], None] | None,
 ) -> CalculationRevisionPublication:
-    """Co-commit a new draft, its work-unit pointer and the audit event."""
+    """Co-commit a new draft, its work-unit pointer and the audit event once ``before_commit`` admits it."""
     advanced_work_units = _advance_calculation_work_unit(
         work_units=work_units,
         work_unit=work_unit,
@@ -558,6 +578,12 @@ def _publish_new_calculation_revision(
         actor=actor,
         now=now,
     )
+    publication = CalculationRevisionPublication(
+        revision=revision,
+        work_unit=advanced_work_units.work_units[work_unit.work_unit_id],
+        published=True,
+    )
+    _check_before_commit(before_commit, publication)
     # Commit the draft, pointer and history event together.
     _persist_new_calculation_revision(
         revision=revision,
@@ -571,11 +597,7 @@ def _publish_new_calculation_revision(
         calculation_repository=calculation_repository,
         additional_secure_object_writes_for_revision=additional_secure_object_writes_for_revision,
     )
-    return CalculationRevisionPublication(
-        revision=revision,
-        work_unit=advanced_work_units.work_units[work_unit.work_unit_id],
-        published=True,
-    )
+    return publication
 
 
 def _validate_scope_and_derive_revision_identity(
@@ -666,6 +688,7 @@ def _load_calculation_publication_target(
     now: datetime,
     work_unit_repository: WorkUnitCatalogueRepositoryProtocol,
     additional_secure_object_writes_for_revision: Callable[[str, str | None], tuple[SecureObjectWrite, ...]] | None,
+    before_commit: Callable[[CalculationRevisionPublication], None] | None,
 ) -> tuple[CalculationRevisionCatalogue, str, CalculationRevisionPublication | None]:
     """Load the guarded catalogue and publish a duplicate when the identity already exists."""
     revisions, revisions_revision_id = calculation_repository.load_revisioned(operation=operation)
@@ -687,6 +710,7 @@ def _load_calculation_publication_target(
         now=now,
         work_unit_repository=work_unit_repository,
         additional_secure_object_writes_for_revision=additional_secure_object_writes_for_revision,
+        before_commit=before_commit,
     )
     return revisions, revisions_revision_id, publication
 
@@ -736,6 +760,7 @@ def _build_and_publish_calculation_revision(
     bucket_event_repository: BucketEventHistoryRepositoryProtocol,
     calculation_repository: CalculationRevisionCatalogueRepositoryProtocol,
     additional_secure_object_writes_for_revision: Callable[[str, str | None], tuple[SecureObjectWrite, ...]] | None,
+    before_commit: Callable[[CalculationRevisionPublication], None] | None,
 ) -> CalculationRevisionPublication:
     """Build the draft revision from its derived inputs and publish it beside its parents."""
     revision = _build_calculation_revision(
@@ -795,6 +820,7 @@ def _build_and_publish_calculation_revision(
         bucket_event_repository=bucket_event_repository,
         calculation_repository=calculation_repository,
         additional_secure_object_writes_for_revision=additional_secure_object_writes_for_revision,
+        before_commit=before_commit,
     )
 
 
@@ -843,10 +869,15 @@ def persist_calculation_revision(
     additional_secure_object_writes_for_revision: (
         Callable[[str, str | None], tuple[SecureObjectWrite, ...]] | None
     ) = None,
+    before_commit: Callable[[CalculationRevisionPublication], None] | None = None,
 ) -> CalculationRevisionPublication:
     """Persist a draft revision and return its publication and parent receipt.
 
     Takes ``observations`` as :class:`CasillaObservation` records.
+    ``before_commit`` receives the publication this call will return before
+    anything it records is written, on every path including a duplicate that
+    writes nothing; whatever it raises leaves the revision, its parent pointer
+    and its event unwritten.
     """
     revision_id, stamped_annual_summary_handoff = _validate_scope_and_derive_revision_identity(
         operation=operation,
@@ -890,6 +921,7 @@ def persist_calculation_revision(
         now=now,
         work_unit_repository=work_unit_repository,
         additional_secure_object_writes_for_revision=additional_secure_object_writes_for_revision,
+        before_commit=before_commit,
     )
     if duplicate is not None:
         return duplicate
@@ -937,4 +969,5 @@ def persist_calculation_revision(
         bucket_event_repository=bucket_event_repository,
         calculation_repository=calculation_repository,
         additional_secure_object_writes_for_revision=additional_secure_object_writes_for_revision,
+        before_commit=before_commit,
     )

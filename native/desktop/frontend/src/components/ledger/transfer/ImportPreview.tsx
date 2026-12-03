@@ -158,7 +158,12 @@ function PreviewRows({
     },
   ];
   return (
-    <div className="ledger-import-rows max-h-64 overflow-auto rounded-md border border-border">
+    <div
+      className="ledger-import-rows max-h-64 overflow-auto rounded-md border border-border"
+      role="group"
+      tabIndex={0}
+      aria-label={t("desktop.ledger.import.preview_rows")}
+    >
       <DataTable
         label={t("desktop.ledger.import.preview_rows")}
         columns={columns}

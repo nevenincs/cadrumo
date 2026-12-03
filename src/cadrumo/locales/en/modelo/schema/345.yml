@@ -11,15 +11,6 @@ modelo:
             label: Key
           m345-codigo-provincia:
             label: Province code
-          m345-datos-adicionales-clave-i:
-            label: Additional data for key I
-          m345-datos-adicionales-clave-m:
-            label: Additional data for key M
-          m345-datos-adicionales-claves-abc:
-            label: Additional data for keys A, B and C
-          m345-datos-identificativos-empleador:
-            label: Identifying details of the employer promoting or holding the social
-              welfare scheme
           m345-declaracion-complementaria-sustitutiva:
             label: Supplementary or replacement return
           m345-declarado-nif:

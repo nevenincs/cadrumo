@@ -31,19 +31,25 @@ from cadrumo.adapters.persistence.profile.tests.modelo_export_support import (
     seed_profile,
     seed_revision,
 )
+from cadrumo.application.filing.runtime import build_runtime_schema_provider
 from cadrumo.application.modelo.export import export_modelo_revision
 from cadrumo.application.modelo.export_contracts import ModeloExportCommand
+from cadrumo.application.modelo.export_input_scope import export_file_depends_on_revision_alone
 from cadrumo.application.modelo.export_ports import ModeloExportPorts
 from cadrumo.application.modelo.export_sink import ModeloExportOutputPathError
+from cadrumo.application.modelo.modelo_bucket_events import emit_modelo_bucket_event
 from cadrumo.application.modelo.work_form_models import ModeloWorkForm
 from cadrumo.application.modelo.work_form_service import load_modelo_work_form
 from cadrumo.core.casilla_id import CasillaId, validated_casilla_id
 from cadrumo.core.external_constants import OutputLanguage
 from cadrumo.core.period import Period
-from cadrumo.domain.buckets.event import BucketEventType
+from cadrumo.domain.buckets.event import BucketEventObjectType, BucketEventType
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from cadrumo.domain.calculations.registry.ids import BindingId
-from cadrumo.domain.modelos.calculation_revision import CalculationRevisionState
+from cadrumo.domain.modelos.calculation_revision import (
+    CalculationRevisionState,
+    derive_export_input_digest_from_revision,
+)
 from cadrumo.domain.modelos.codes import ModeloCode
 from cadrumo.domain.modelos.repository import upsert_work_unit
 from cadrumo.domain.modelos.work_unit import WorkUnitCatalogue
@@ -71,11 +77,28 @@ _ZERO_PRIOR_BINDINGS: dict[BindingId, str] = {
     "irpf.previous_year_economic_activity_net_income": "0",
 }
 _RESULT = Decimal("-50.00")
+_M720_INPUT_CASILLA = validated_casilla_id("decl.ejercicio", surface="work form last export test")
+_M720_VALUATION_CASILLA = validated_casilla_id("cuentas.valoracion", surface="work form last export test")
+# Edition layouts of the filing year: what each cites decides whether a recalculation can show the file unchanged.
+_SCOPE_EXPECTED = {
+    ("130", "4T"): False,
+    ("303", "4T"): False,
+    ("111", "4T"): False,
+    ("349", "4T"): False,
+    ("720", "0A"): True,
+    ("190", "0A"): True,
+    ("193", "0A"): True,
+    ("308", "4T"): True,
+    ("309", "4T"): True,
+    ("369", "4T"): True,
+}
+_SCOPE_SAMPLE = tuple(_SCOPE_EXPECTED)
+_LATER_RESULT = Decimal("125.50")
 _EXPORTED_AT = datetime(_FILING_YEAR + 1, 1, 20, 12, 0, tzinfo=UTC)
 _REFERENCE_DAY = date(_FILING_YEAR + 1, 1, 20)
 
 
-def _seed(bucket_id: str, inputs: dict[CasillaId, str]) -> tuple[str, str]:
+def _seed(bucket_id: str, inputs: dict[CasillaId, str], result: Decimal = _RESULT) -> tuple[str, str]:
     return seed_revision(
         bucket_id=bucket_id,
         state=CalculationRevisionState.VERIFICADO_COMPLETO,
@@ -84,7 +107,7 @@ def _seed(bucket_id: str, inputs: dict[CasillaId, str]) -> tuple[str, str]:
         period=_PERIOD_CODE,
         input_values_by_casilla_id=dict(inputs),
         binding_overrides=dict(_ZERO_PRIOR_BINDINGS),
-        casilla_values={_M130_RESULT_CASILLA: _RESULT},
+        casilla_values={_M130_RESULT_CASILLA: result},
     )
 
 
@@ -183,7 +206,7 @@ def test_an_export_of_an_earlier_calculation_reads_back_as_no_longer_current(
         work_unit_id, exported_revision_id = _seed(bucket_id, _FIRST_INPUTS)
         _make_current(ports, work_unit_id, exported_revision_id)
         _export(tmp_path, ports, exported_revision_id, operation)
-        later_work_unit_id, later_revision_id = _seed(bucket_id, _LATER_INPUTS)
+        later_work_unit_id, later_revision_id = _seed(bucket_id, _LATER_INPUTS, _LATER_RESULT)
         assert later_work_unit_id == work_unit_id
         assert later_revision_id != exported_revision_id
         _make_current(ports, work_unit_id, later_revision_id)
@@ -194,6 +217,141 @@ def test_an_export_of_an_earlier_calculation_reads_back_as_no_longer_current(
     assert form.last_export.calculation_revision_id == exported_revision_id
     assert form.last_export.current is False
     assert form.last_export.exported_at == _EXPORTED_AT
+
+
+def test_a_store_reading_modelo_stays_stale_after_a_recalculation_to_the_same_figures(
+    isolated_backend: None, tmp_path: Path
+) -> None:
+    # Modelo 130 writes the selected account, which the revision does not pin, so only its own revision is current.
+    with bundled_indexed_authority().operation() as operation:
+        bucket_id = seed_profile()
+        ports = modelo_export_ports_for_test(bucket_id=bucket_id)
+        work_unit_id, exported_revision_id = _seed(bucket_id, _FIRST_INPUTS)
+        _make_current(ports, work_unit_id, exported_revision_id)
+        _export(tmp_path, ports, exported_revision_id, operation)
+        _, later_revision_id = _seed(bucket_id, _LATER_INPUTS)
+        assert later_revision_id != exported_revision_id
+        _make_current(ports, work_unit_id, later_revision_id)
+        form = _form(bucket_id, ports, operation)
+
+    assert form.last_export is not None
+    assert form.last_export.calculation_revision_id == exported_revision_id
+    assert form.last_export.current is False
+
+
+def test_the_export_scope_splits_the_registry_by_what_each_layout_cites(isolated_backend: None) -> None:
+    with bundled_indexed_authority().operation() as operation:
+        scope = {
+            (modelo, period): export_file_depends_on_revision_alone(
+                build_runtime_schema_provider(
+                    filing_year=_FILING_YEAR,
+                    period=Period.from_year_and_code(_FILING_YEAR, period),
+                    modelos=(modelo,),
+                    operation=operation,
+                ).get_subview(modelo)
+            )
+            for modelo, period in _SCOPE_SAMPLE
+        }
+
+    assert scope == _SCOPE_EXPECTED
+
+
+def _seed_720(bucket_id: str, inputs: dict[CasillaId, str], valuation: Decimal) -> tuple[str, str]:
+    return seed_revision(
+        bucket_id=bucket_id,
+        state=CalculationRevisionState.VERIFICADO_COMPLETO,
+        modelo="720",
+        filing_year=_FILING_YEAR,
+        period="0A",
+        input_values_by_casilla_id=dict(inputs),
+        binding_overrides={},
+        casilla_values={_M720_VALUATION_CASILLA: valuation},
+    )
+
+
+def _form_720(bucket_id: str, ports: ModeloExportPorts, operation: PinnedAuthorityOperation) -> ModeloWorkForm:
+    return load_modelo_work_form(
+        bucket_id,
+        ModeloCode("720"),
+        _FILING_YEAR,
+        Period.from_year_and_code(_FILING_YEAR, "0A"),
+        operation=operation,
+        work_unit_repository=ports.work_unit,
+        calculation_repository=ports.calculation,
+        verification_repository=VerificationReportCatalogueRepository(bucket_id=bucket_id),
+        admission=None,
+        language=OutputLanguage.ES,
+        reference_on=_REFERENCE_DAY,
+        bucket_events=ports.bucket_event,
+    ).form
+
+
+def test_a_revision_only_modelo_stays_current_for_the_same_figures_and_stale_for_a_changed_one(
+    isolated_backend: None,
+) -> None:
+    # Modelo 720 cites the taxpayer's identity only. The export event is written as the export writes it, with the
+    # digest of the revision it rendered; the export of a modelo 720 itself needs a full informative return.
+    with bundled_indexed_authority().operation() as operation:
+        bucket_id = seed_profile()
+        ports = modelo_export_ports_for_test(bucket_id=bucket_id)
+        work_unit_id, exported_revision_id = _seed_720(bucket_id, {_M720_INPUT_CASILLA: "1"}, Decimal("1000.00"))
+        _make_current(ports, work_unit_id, exported_revision_id)
+        exported = ports.calculation.load(operation=operation).get(exported_revision_id)
+        assert exported is not None
+        _record_export_event(
+            ports,
+            bucket_id,
+            work_unit_id,
+            exported_revision_id,
+            {"export_input_digest": derive_export_input_digest_from_revision(exported)},
+        )
+        _, same_figures_id = _seed_720(bucket_id, {_M720_INPUT_CASILLA: "2"}, Decimal("1000.00"))
+        assert same_figures_id != exported_revision_id
+        _make_current(ports, work_unit_id, same_figures_id)
+        same = _form_720(bucket_id, ports, operation)
+        _, changed_id = _seed_720(bucket_id, {_M720_INPUT_CASILLA: "2"}, Decimal("1000.01"))
+        _make_current(ports, work_unit_id, changed_id)
+        changed = _form_720(bucket_id, ports, operation)
+
+    assert same.last_export is not None
+    assert same.last_export.current is True
+    assert changed.last_export is not None
+    assert changed.last_export.current is False
+
+
+def _record_export_event(
+    ports: ModeloExportPorts, bucket_id: str, work_unit_id: str, revision_id: str, extra: dict[str, str]
+) -> None:
+    """Append an export event of the shape the export writes, with the given further facts."""
+    emit_modelo_bucket_event(
+        repository=ports.bucket_event,
+        bucket_id=bucket_id,
+        event_type=BucketEventType.MODELO_EXPORTED,
+        occurred_at=_EXPORTED_AT,
+        actor="operator",
+        object_type=BucketEventObjectType.CALCULATION_REVISION,
+        object_id=revision_id,
+        payload={"calculation_revision_id": revision_id, "work_unit_id": work_unit_id, **extra},
+    )
+
+
+def test_an_export_event_without_a_digest_is_judged_by_its_revision_alone(isolated_backend: None) -> None:
+    with bundled_indexed_authority().operation() as operation:
+        bucket_id = seed_profile()
+        ports = modelo_export_ports_for_test(bucket_id=bucket_id)
+        work_unit_id, exported_revision_id = _seed(bucket_id, _FIRST_INPUTS)
+        _make_current(ports, work_unit_id, exported_revision_id)
+        _record_export_event(ports, bucket_id, work_unit_id, exported_revision_id, {})
+        same_revision = _form(bucket_id, ports, operation)
+        # The same figures under another revision identity: with no digest recorded, nothing says the file still matches.
+        _, later_revision_id = _seed(bucket_id, _LATER_INPUTS)
+        _make_current(ports, work_unit_id, later_revision_id)
+        other_revision = _form(bucket_id, ports, operation)
+
+    assert same_revision.last_export is not None
+    assert same_revision.last_export.current is True
+    assert other_revision.last_export is not None
+    assert other_revision.last_export.current is False
 
 
 def _export_to(
