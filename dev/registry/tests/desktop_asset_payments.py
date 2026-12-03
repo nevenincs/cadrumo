@@ -43,6 +43,7 @@ def candidate(
         "non_deductible_iva": {"decimal": "0.00"},
         "invoice_evidence_id": invoice_evidence_id,
         "evidence_fingerprint": evidence_fingerprint,
+        "split_from_transaction_id": None,
     }
 
 

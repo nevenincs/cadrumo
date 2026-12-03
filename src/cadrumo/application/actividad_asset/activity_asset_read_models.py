@@ -723,6 +723,10 @@ class ActivityAssetAcquisitionCandidate(_ReadModel):
     non_deductible_iva: PublicDecimal | None = None
     invoice_evidence_id: str | None = None
     evidence_fingerprint: Hex64Str | None = None
+    split_from_transaction_id: TransactionId | None = None
+    """The purchase this payment is a part of, when the ledger split one into parts.
+
+    An element still naming that purchase takes one of its parts by a correction."""
 
 
 class ActivityAssetM130Contribution(_ReadModel):

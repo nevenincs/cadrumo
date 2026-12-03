@@ -40,6 +40,7 @@ export type ActivityAssetAcquisitionCandidate = {
   non_deductible_iva: PublicDecimal | null;
   invoice_evidence_id: string | null;
   evidence_fingerprint: string | null;
+  split_from_transaction_id: TransactionId | null;
 };
 
 /**
