@@ -41,6 +41,7 @@ from ..operations.subject_reference import OperationSubjectReferenceV1
 from ..user_profile.access_errors import ProfileAccessRefusedError
 from .actions_common import display_decimal
 from .evidence import (
+    EVIDENCE_NEGATIVE_AMOUNT_REMEDY,
     LEDGER_EVIDENCE_LABEL_MAX,
     LEDGER_EVIDENCE_TEXT_MAX,
     MediaKind,
@@ -115,8 +116,13 @@ class LedgerEvidenceAddRequest(BaseModel):
         if value is None:
             return None
         parsed = try_parse_canonical_decimal(value, signed=False, max_fraction_digits=2)
+        field_name = getattr(info, "field_name", "amount")
+        if parsed is None and field_name != "iva_rate":
+            signed = try_parse_canonical_decimal(value, signed=True, max_fraction_digits=2)
+            if signed is not None and signed < 0:
+                raise ValueError(f"{field_name} is negative: {EVIDENCE_NEGATIVE_AMOUNT_REMEDY}")
         if parsed is None or display_decimal(parsed) != value:
-            raise ValueError(f"{getattr(info, 'field_name', 'amount')} must use canonical non-negative decimal text")
+            raise ValueError(f"{field_name} must use canonical non-negative decimal text")
         if getattr(info, "field_name", None) == "iva_rate" and parsed > Decimal("100"):
             raise ValueError("iva_rate must not exceed 100")
         return value

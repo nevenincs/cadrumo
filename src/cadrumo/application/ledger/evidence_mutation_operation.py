@@ -40,6 +40,7 @@ from ..operations.subject_reference import OperationSubjectReferenceV1
 from ..user_profile.access_errors import ProfileAccessRefusedError
 from .actions_common import display_decimal
 from .evidence import (
+    EVIDENCE_NEGATIVE_AMOUNT_REMEDY,
     LEDGER_EVIDENCE_LABEL_MAX,
     LEDGER_EVIDENCE_TEXT_MAX,
     PurchaseInvoiceEvidence,
@@ -105,6 +106,10 @@ class LedgerEvidenceUpdatePatch(BaseModel):
         if value is None:
             return None
         parsed = try_parse_canonical_decimal(value, signed=False)
+        if parsed is None and info.field_name != "iva_rate":
+            signed = try_parse_canonical_decimal(value, signed=True)
+            if signed is not None and signed < 0:
+                raise ValueError(f"{info.field_name} is negative: {EVIDENCE_NEGATIVE_AMOUNT_REMEDY}")
         if parsed is None or display_decimal(parsed) != value:
             raise ValueError(f"{info.field_name} must use canonical non-negative decimal text")
         if info.field_name == "iva_rate" and parsed > PERCENTAGE_MAX:

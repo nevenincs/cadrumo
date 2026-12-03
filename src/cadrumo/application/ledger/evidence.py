@@ -83,6 +83,15 @@ from .preconditions import LedgerPreconditionCondition, ledger_no_recovery_verdi
 LEDGER_EVIDENCE_LABEL_MAX = 1_024
 """The longest supplier or invoice number an evidence record takes."""
 LEDGER_EVIDENCE_TEXT_MAX = 16_384
+#: A purchase document whose figures are negative corrects an earlier invoice: under RD 1619/2012
+#: art. 15 it is a factura rectificativa, which the invoice catalogue records with its rectification
+#: method and direction and the invoice it rectifies. Evidence keeps non-negative figures, because
+#: its renta deduction reads them, so a negative amount is sent there.
+EVIDENCE_NEGATIVE_AMOUNT_REMEDY = (
+    "a purchase document with a negative amount is a factura rectificativa; record it as a received "
+    "catalogue invoice of class RECTIFICATIVA that names the invoice it rectifies, with its amounts "
+    "without a sign and the reduction stated as its rectification direction"
+)
 """The longest note an evidence record takes."""
 
 _PDF_EXTENSIONS = frozenset({PDF_EXTENSION})
@@ -1341,6 +1350,7 @@ class PurchaseInvoiceEvidenceService:
 emit_evidence_event = _emit_evidence_event
 
 __all__ = [
+    "EVIDENCE_NEGATIVE_AMOUNT_REMEDY",
     "LEDGER_EVIDENCE_LABEL_MAX",
     "LEDGER_EVIDENCE_TEXT_MAX",
     "PurchaseInvoiceEvidence",

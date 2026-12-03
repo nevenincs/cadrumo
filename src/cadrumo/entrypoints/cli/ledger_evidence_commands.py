@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable, Iterable
+from decimal import Decimal
 from pathlib import Path
 from typing import cast, get_args
 from uuid import UUID
@@ -179,6 +180,20 @@ def evidence_page(
     )
 
 
+def _evidence_amount(raw: str | None, *, label: str) -> Decimal | None:
+    """Parse an evidence amount, sending a negative one to the rectifying-invoice record.
+
+    Evidence figures are magnitudes. A purchase document with a negative figure
+    is a factura rectificativa (RD 1619/2012 art. 15), which the invoice
+    catalogue records with its rectification direction and the invoice it
+    rectifies, so the refusal names that record rather than only the sign.
+    """
+    parsed = parse_optional_decimal_amount(raw, label=label)
+    if parsed is not None and parsed < 0:
+        raise bad(tr("cli.ledger.errors.evidence_negative_amount_is_rectificativa", label=label, raw=raw))
+    return parsed
+
+
 def evidence_add(
     ctx: typer.Context,
     source_path: str,
@@ -208,9 +223,9 @@ def evidence_add(
         supplier=supplier,
         invoice_number=invoice_number,
         invoice_date=parse_optional_iso_date_str(invoice_date, label="invoice-date"),
-        taxable_base=parse_optional_decimal_amount(taxable_base, label="taxable-base", signed=False),
+        taxable_base=_evidence_amount(taxable_base, label="taxable-base"),
         iva_rate=parse_optional_decimal_amount(iva_rate, label="iva-rate", signed=False),
-        iva_amount=parse_optional_decimal_amount(iva_amount, label="iva-amount", signed=False),
+        iva_amount=_evidence_amount(iva_amount, label="iva-amount"),
         notes=notes,
         idempotency_key=idempotency_key,
     )
@@ -280,9 +295,9 @@ def evidence_update(
         supplier=supplier,
         invoice_number=invoice_number,
         invoice_date=parse_optional_iso_date_str(invoice_date, label="invoice-date"),
-        taxable_base=parse_optional_decimal_amount(taxable_base, label="taxable-base"),
+        taxable_base=_evidence_amount(taxable_base, label="taxable-base"),
         iva_rate=parse_optional_decimal_amount(iva_rate, label="iva-rate"),
-        iva_amount=parse_optional_decimal_amount(iva_amount, label="iva-amount"),
+        iva_amount=_evidence_amount(iva_amount, label="iva-amount"),
         notes=notes,
     )
     result = run_ledger_evidence_update(ctx, evidence_id=evidence_id, patch=patch)
