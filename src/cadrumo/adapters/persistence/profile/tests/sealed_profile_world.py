@@ -46,6 +46,7 @@ from tempfile import TemporaryDirectory
 from typing import TYPE_CHECKING, cast
 from uuid import UUID
 
+from .....application.user_profile.completeness import pinned_registry_scope
 from .....application.user_profile.login_session import publish_created_profile_session
 from .....core.config import load_settings
 from .....core.errors.hierarchy import CadrumoError
@@ -154,7 +155,8 @@ def sealed_tree[Built](
 def _register_world(tree: Path, register: Callable[[], str]) -> tuple[str, bytes]:
     """Register one profile into the empty ``tree`` and leave its bytes at rest."""
     try:
-        with isolated_profile_storage_root(tmp_path=tree), portable_password_custody():
+        # Registration judges the tax ID in a pinned generation, as the registration doors do.
+        with isolated_profile_storage_root(tmp_path=tree), portable_password_custody(), pinned_registry_scope():
             profile_id = register()
             session = current_active_bucket_session()
             if session is None or session.bucket_id != profile_id:
