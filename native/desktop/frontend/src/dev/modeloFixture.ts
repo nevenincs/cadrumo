@@ -915,7 +915,7 @@ export function modeloFixture(options: Options): ModeloPort {
               ? "-wallet"
               : shape === "incomplete"
                 ? "-incomplete"
-                : shape.startsWith("renta")
+                : shape.startsWith("renta") || shape in PRIOR_SCENARIOS
                   ? "-renta"
                   : ""
         }-${language}`,
