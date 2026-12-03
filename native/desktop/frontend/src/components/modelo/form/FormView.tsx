@@ -8,6 +8,7 @@ import {
   type KeyboardEvent,
 } from "react";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/components/ui/cn";
 import {
   exactly,
   isPrintable,
@@ -33,7 +34,8 @@ import type {
 
 import type { RefusalIntent, WindowPlace } from "../../../shell/refusal";
 import { useStrings, type Translate } from "../../../shell/strings";
-import { FormBand } from "./FormBand";
+import { FormNotes } from "./FormNotes";
+import { FormStatus } from "./FormStatus";
 import { boxNotes } from "./boxNotes";
 import {
   FormContext,
@@ -218,6 +220,9 @@ export function FormView({
   // The page tabs control the one scroller the chosen page is drawn in.
   const panel = useId();
   const admitted = editsAdmitted(envelope);
+  const withheld = form.withheld_statements ?? [];
+  const notesCount =
+    session.statements.length + session.priorValues.length + withheld.length;
 
   const onPage = useMemo(
     () => session.placed.filter((placed) => placed.pageId === page?.id),
@@ -407,8 +412,10 @@ export function FormView({
   return (
     <FormContext.Provider value={context}>
       <div className="flex min-h-0 flex-1 flex-col">
-        <div className="flex flex-none flex-wrap items-center gap-2 border-b border-border px-6 py-2">
-          <div className="relative w-64 max-w-full min-w-0">
+        {/* One line of fixed height at any width, so nothing said in it
+            moves the pages under it. */}
+        <div className="@container/toolbar flex flex-none items-center gap-2 border-b border-border px-6 py-2">
+          <div className="relative w-64 min-w-24 shrink">
             <Icon
               name="search"
               size="xs"
@@ -428,38 +435,36 @@ export function FormView({
             size="sm"
             variant="ghost"
             aria-pressed={mine}
+            className="shrink-0"
             onClick={() => setMine(!mine)}
           >
             {t("workspace.modelo.filter.only_mine")}
           </Button>
-          <span className="ml-auto" />
+          <FormStatus />
+          {/* What is said about the whole form opens over the pages on
+              demand, so the boxes keep the view's whole height. */}
+          {notesCount > 0 && (
+            <FormNotes count={notesCount}>
+              <StatementsOffer
+                key={`${envelope.work_unit_id}:${session.statements
+                  .map(
+                    (statement) =>
+                      `${statement.family}:${statement.row_identity ?? ""}`,
+                  )
+                  .join()}`}
+                session={session}
+                withheld={withheld}
+              />
+              <PriorValuesOffer
+                key={`${envelope.work_unit_id}:prior`}
+                session={session}
+                onRefusalAction={onRefusalAction}
+                opensRefusalPlace={opensRefusalPlace}
+              />
+            </FormNotes>
+          )}
           {admitted && <Keys />}
         </div>
-        {/* What is said about the whole form can run longer than the
-            window; the person sizes it with its line, it scrolls on its own
-            and gives way first, so the boxes keep their room. */}
-        {(session.statements.length > 0 ||
-          session.priorValues.length > 0 ||
-          (form.withheld_statements ?? []).length > 0) && (
-          <FormBand>
-            <StatementsOffer
-              key={`${envelope.work_unit_id}:${session.statements
-                .map(
-                  (statement) =>
-                    `${statement.family}:${statement.row_identity ?? ""}`,
-                )
-                .join()}`}
-              session={session}
-              withheld={form.withheld_statements ?? []}
-            />
-            <PriorValuesOffer
-              key={`${envelope.work_unit_id}:prior`}
-              session={session}
-              onRefusalAction={onRefusalAction}
-              opensRefusalPlace={opensRefusalPlace}
-            />
-          </FormBand>
-        )}
         {pages.length > 1 && page && (
           <Tabs
             value={page.id}
@@ -477,10 +482,10 @@ export function FormView({
             </TabsList>
           </Tabs>
         )}
-        {/* The form's least height, which the area counts and the band and
-            details give way to: 10rem on a 600px window, growing to 11rem
-            from 700px, so a taller window gives the form a viewport to read
-            in and a short one still leaves the band and details their lines. */}
+        {/* The form's least height, which the area counts and the details
+            give way to: 10rem on a 600px window, growing to 11rem from
+            700px, so a taller window gives the form a viewport to read in and
+            a short one still leaves the details their lines. */}
         <div
           ref={scroller}
           id={panel}
@@ -489,7 +494,12 @@ export function FormView({
           aria-label={page?.heading.text ?? t("desktop.modelo.view.form")}
           tabIndex={session.selectedKey ? -1 : 0}
           onKeyDown={onKeyDown}
-          className="@container form-least-height flex-1 overflow-y-auto px-6 py-5 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+          className={cn(
+            "@container form-least-height flex-1 overflow-y-auto px-6 py-5 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+            // The staged-edit bar is drawn over the pages' foot: the pages
+            // scroll clear of it rather than giving it their height.
+            session.stagedCount > 0 && "scroll-pb-24 pb-24",
+          )}
         >
           {page && (
             <div

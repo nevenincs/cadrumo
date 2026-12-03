@@ -5215,10 +5215,9 @@ desktop:
     unread: '{count} unread'
   modelo:
     band:
-      label: Notes above the form
+      label: Notes on the form
       lead: 'What you state for the whole declaration, outside its boxes: that nothing
         is pending, and amounts from earlier returns not held here.'
-      resize: Resize the notes above the form
     box_notes:
       label: What the calculation noted about this box
     compare:
@@ -5358,6 +5357,9 @@ desktop:
       withdraw_kept: Box {box} of this statement cannot be taken out here, so nothing
         was withdrawn.
       withdrawn: Statement withdrawn
+    status:
+      less: Fold the message
+      more: Show the whole message
     view:
       compare: Compare
       credits: Withholdings

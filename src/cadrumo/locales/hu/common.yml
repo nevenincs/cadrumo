@@ -5290,10 +5290,9 @@ desktop:
     unread: '{count} olvasatlan'
   modelo:
     band:
-      label: Megjegyzések a nyomtatvány felett
+      label: Megjegyzések a nyomtatványhoz
       lead: 'Amit a teljes bevallásra, a mezőin kívül adsz meg: hogy nincs függő összeg,
         és a korábbi bevallások itt nem szereplő összegei.'
-      resize: A nyomtatvány feletti megjegyzések átméretezése
     box_notes:
       label: Amit a számítás erről a rovatról feljegyzett
     compare:
@@ -5438,6 +5437,9 @@ desktop:
       withdraw_kept: A nyilatkozat {box} mezője itt nem üríthető, ezért semmit sem
         vontál vissza.
       withdrawn: Nyilatkozat visszavonva
+    status:
+      less: Az üzenet összecsukása
+      more: A teljes üzenet megjelenítése
     view:
       compare: Összevetés
       credits: Levonások

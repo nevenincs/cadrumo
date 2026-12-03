@@ -5325,7 +5325,6 @@ desktop:
       lead: 'Lo que indicas para la declaración entera, fuera de sus casillas: que
         no hay importes pendientes y los importes de declaraciones anteriores que
         aquí no constan.'
-      resize: Cambiar el tamaño de las notas sobre el formulario
     box_notes:
       label: Lo que el cálculo ha anotado sobre esta casilla
     compare:
@@ -5472,6 +5471,9 @@ desktop:
       withdraw_kept: La casilla {box} de esta manifestación no se puede vaciar aquí,
         así que no se ha retirado nada.
       withdrawn: Manifestación retirada
+    status:
+      less: Plegar el mensaje
+      more: Ver el mensaje entero
     view:
       compare: Comparar
       credits: Retenciones

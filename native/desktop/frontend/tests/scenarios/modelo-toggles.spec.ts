@@ -7,8 +7,7 @@ import { label } from "../support/strings";
 // after any sequence of presses, with the declaration opened again between
 // them, all three are drawn inside the window and unclipped, each says
 // whether it is pressed as the panes are drawn, each has its own icon, and
-// every line between the panes, the notes above the form's line among them,
-// moves. Where the window is too short to stack the details under the form,
+// every line between the panes moves. Where the window is too short to stack the details under the form,
 // the arrangement control is held pressed (aria-disabled), the details stay
 // beside, and pressing it changes nothing until the window has the room.
 
@@ -46,10 +45,6 @@ const rail = (target: Page) =>
 const details = (target: Page) =>
   workspace(target).getByRole("complementary", {
     name: label("desktop.modelo.details.label"),
-  });
-const bandLine = (target: Page) =>
-  workspace(target).getByRole("separator", {
-    name: label("desktop.modelo.band.resize"),
   });
 
 async function openDeclaration(target: Page) {
@@ -234,62 +229,6 @@ for (const size of SIZES) {
       await openDeclaration(target);
       await expectDrawnAs(target, shown);
     }
-  });
-
-  test(`UX-19 at ${size.width} by ${size.height} the notes above the form are sized by their line and keep their height`, async ({
-    page: target,
-  }) => {
-    await target.setViewportSize(size);
-    await openDeclaration(target);
-    const band = workspace(target).locator("aside[data-form-gives-way]");
-    // This declaration can have no offer. Give the band a test-only tall
-    // offer so this test exercises a real range of resize travel.
-    const addOffer = () =>
-      band.locator(":scope > div").evaluate((element) => {
-        const offer = document.createElement("span");
-        offer.style.display = "block";
-        offer.style.height = "2122px";
-        element.append(offer);
-      });
-    await addOffer();
-    const height = () =>
-      band.evaluate((element) => element.getBoundingClientRect().height);
-    const line = bandLine(target);
-    await expect(line).toBeVisible();
-    await expect(line).toHaveAttribute("aria-orientation", "horizontal");
-    await line.focus();
-    await target.keyboard.press("Home");
-    const least = await height();
-    await target.keyboard.press("ArrowDown");
-    await expect.poll(height).toBeGreaterThan(least);
-    await target.keyboard.press("Home");
-    const box = await line.boundingBox();
-    if (!box) throw new Error("the line is not drawn");
-    const x = box.x + box.width / 2;
-    const y = box.y + box.height / 2;
-    await target.mouse.move(x, y);
-    await target.mouse.down();
-    await target.mouse.move(x, y + 30, { steps: 4 });
-    await target.mouse.up();
-    await expect.poll(height).toBeGreaterThan(least + 20);
-    const drawn = await height();
-    // The form keeps its least room under the notes at their most.
-    await line.focus();
-    await target.keyboard.press("End");
-    const form = workspace(target).locator("[data-modelo-form]");
-    const formLeast = await form.evaluate(
-      (element) => parseFloat(getComputedStyle(element).minHeight) || 0,
-    );
-    expect(
-      await form.evaluate((element) => element.getBoundingClientRect().height),
-    ).toBeGreaterThanOrEqual(formLeast - 1);
-    await target.keyboard.press("Home");
-    await target.keyboard.press("ArrowDown");
-    const chosen = await height();
-    expect(chosen).not.toBeCloseTo(drawn, 0);
-    await openDeclaration(target);
-    await addOffer();
-    await expect.poll(height).toBeCloseTo(chosen, 0);
   });
 }
 

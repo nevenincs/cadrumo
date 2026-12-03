@@ -782,22 +782,28 @@ export function FilingView({
         ))}
       </ol>
 
-      {(working !== null || reading) && (
-        <Alert tone="neutral" icon={<Spinner />}>
-          {t("desktop.navigation.in_progress")}
-        </Alert>
-      )}
-      {notice && notice.kind !== "busy" && (
-        <FilingNotice
-          notice={notice}
-          openLink={openLink}
-          onRecalculate={
-            form.edit_closure === null && writeHold === undefined
-              ? () => onTakeAction("recalculate")
-              : null
-          }
-        />
-      )}
+      {/* What the last export, record or publication answered, and the
+          work in progress, take turns in one place that keeps a line's
+          height while empty, so their coming and going does not move the
+          view. */}
+      <div data-filing-status="" className="flex min-h-10 flex-col gap-3">
+        {(working !== null || reading) && (
+          <Alert tone="neutral" icon={<Spinner />}>
+            {t("desktop.navigation.in_progress")}
+          </Alert>
+        )}
+        {notice && notice.kind !== "busy" && (
+          <FilingNotice
+            notice={notice}
+            openLink={openLink}
+            onRecalculate={
+              form.edit_closure === null && writeHold === undefined
+                ? () => onTakeAction("recalculate")
+                : null
+            }
+          />
+        )}
+      </div>
       {pending && (
         <Alert tone="warning" icon={<Icon name="edit" />}>
           {t("workspace.modelo.next.apply", { count: session.stagedCount })}

@@ -1,6 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { PRIOR_WORDS } from "../../src/dev/modeloPriorValuesFixture";
-import { openFromDialog } from "../support/scenarioModelo";
+import { openFormNotes, openFromDialog } from "../support/scenarioModelo";
 
 // A figure stated for an earlier return says, in the words the form serves
 // beside it, whether it decides the carry: it applies while the earlier
@@ -14,6 +14,7 @@ test("a stated figure says it applies while its earlier return is not presented,
   page: target,
 }) => {
   await openFromDialog(target, "100", "en", "prior-standing");
+  await openFormNotes(target);
   await expect(entries(target)).toHaveCount(2);
   const applies = entries(target).nth(0);
   const superseded = entries(target).nth(1);
@@ -38,6 +39,7 @@ test("a held return with nothing stated over it is a note, not an alert", async 
   page: target,
 }) => {
   await openFromDialog(target, "100", "en", "prior-held");
+  await openFormNotes(target);
   const held = entries(target).nth(1);
   await expect(held).toHaveAttribute("data-admitted", "false");
   await expect(held.locator("[data-prior-held]")).toHaveText(
@@ -50,5 +52,6 @@ test("a stated figure the held return supersedes stays an alert", async ({
   page: target,
 }) => {
   await openFromDialog(target, "100", "en", "prior-standing");
+  await openFormNotes(target);
   await expect(entries(target).nth(1).getByRole("alert")).toHaveCount(1);
 });

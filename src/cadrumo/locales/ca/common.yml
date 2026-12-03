@@ -5317,7 +5317,6 @@ desktop:
       lead: 'El que indiques per a la declaració sencera, fora de les caselles: que
         no hi ha imports pendents i els imports de declaracions anteriors que aquí
         no consten.'
-      resize: Canvia la mida de les notes sobre el formulari
     box_notes:
       label: El que el càlcul ha anotat sobre aquesta casella
     compare:
@@ -5463,6 +5462,9 @@ desktop:
       withdraw_kept: La casella {box} d'aquesta manifestació no es pot buidar aquí,
         així que no s'ha retirat res.
       withdrawn: Manifestació retirada
+    status:
+      less: Plega el missatge
+      more: Mostra el missatge sencer
     view:
       compare: Compara
       credits: Retencions

@@ -1,14 +1,15 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { RENTAL_ROWS } from "../../src/dev/modeloRentalCarryFixture";
 import { label } from "../support/strings";
-import { openFromDialog } from "../support/scenarioModelo";
+import { openFormNotes, openFromDialog } from "../support/scenarioModelo";
 import { applyButton, calls, review } from "../support/scenarioModeloWrites";
 
 // The statement of a family stated row by row, one per let property: the
 // window draws what the form serves, one row for each entry, named in the
 // entry's own row words, and stages one statement for each binding the
 // entry names at the address of that binding and that row. The entries and
-// their words are the scenario host's made reads; the window adds none.
+// their words are the scenario host's made reads; the window adds none. The
+// statements are among the form's notes, opened from the form's toolbar.
 
 const offer = (target: Page) => target.locator("section[data-statements]");
 const rowOf = (target: Page, identity: string) =>
@@ -41,6 +42,7 @@ test("a form serving one statement per property draws one row for each, in the w
   page: target,
 }) => {
   await openFromDialog(target, "100", "en", "rental-carry");
+  await openFormNotes(target);
   await expect(rowOf(target, FIRST.identity)).toContainText(FIRST.words);
   await expect(rowOf(target, SECOND.identity)).toContainText(SECOND.words);
   // The entries of one family are two rows, never one.
@@ -59,6 +61,7 @@ test("ticking one property stages one statement for each binding it names, at th
   page: target,
 }) => {
   await openFromDialog(target, "100", "en", "rental-carry");
+  await openFormNotes(target);
   await rowOf(target, FIRST.identity).getByRole("checkbox").check();
   await stageButton(offer(target)).click();
   const dialog = await review(target, FIRST.bindings.length);
@@ -87,6 +90,7 @@ test("both properties ticked stage each binding once per row, and an unticked on
   page: target,
 }) => {
   await openFromDialog(target, "100", "en", "rental-carry");
+  await openFormNotes(target);
   await rowOf(target, FIRST.identity).getByRole("checkbox").check();
   await rowOf(target, SECOND.identity).getByRole("checkbox").check();
   await stageButton(offer(target)).click();
@@ -104,6 +108,7 @@ test("both properties ticked stage each binding once per row, and an unticked on
   await dialog
     .getByRole("button", { name: label("workspace.modelo.review.back") })
     .click();
+  await openFormNotes(target);
   await rowOf(target, FIRST.identity).getByRole("checkbox").uncheck();
   await stageButton(offer(target)).click();
   await review(target, SECOND.bindings.length);
@@ -118,6 +123,7 @@ test("a form serving no row entry draws its statements as before", async ({
   page: target,
 }) => {
   await openFromDialog(target, "100", "en", "renta-pay");
+  await openFormNotes(target);
   await expect(
     offer(target).locator("li[data-statement]").first(),
   ).toBeVisible();

@@ -318,14 +318,9 @@ for (const size of SIZES) {
       const drawn = await measure(target);
 
       // One separator for each pane that is drawn, and none for a hidden
-      // one. The notes above the form have theirs where the window leaves
-      // them room to move (modelo-toggles.spec.ts holds it at these sizes).
-      const band = label("desktop.modelo.band.resize");
+      // one; nothing above the form has a line of its own.
       expect(
-        drawn
-          .map((line) => line.name)
-          .filter((name) => name !== band)
-          .sort(),
+        drawn.map((line) => line.name).sort(),
         "the separators drawn",
       ).toEqual(
         [

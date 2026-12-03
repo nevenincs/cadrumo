@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { openFormNotes } from "../support/scenarioModelo";
 import { label } from "../support/strings";
 
 // The panes around a declaration's form: the To do and Outline rail at its
@@ -6,7 +7,7 @@ import { label } from "../support/strings";
 // hidden from the form's toolbar and resized by its separator, with a pointer
 // or the keyboard; the arrangement is the viewer's, kept in the window's own
 // storage, and an unreadable store opens the panes at their defaults. The
-// offers above the form stay as the viewer left them. At every window size
+// offers among the form's notes stay as the viewer left them. At every window size
 // the header's next action, the pane controls and the form stay on screen
 // and the form keeps room to work.
 
@@ -67,22 +68,26 @@ test("UX-03 the hidden prior-values offer stays hidden after a view change and o
   page: target,
 }) => {
   await openDeclaration(target);
-  const offer = workspace(target).locator("section[data-prior-values]");
+  const offer = target.locator("section[data-prior-values]");
   const entries = offer.locator("li");
+  await openFormNotes(target);
   await expect(entries.first()).toBeVisible();
   await offer
     .getByRole("button", { name: label("desktop.modelo.statements.hide") })
     .click();
   await expect(entries).toHaveCount(0);
+  await target.keyboard.press("Escape");
   await views(target)
     .getByRole("tab", { name: label("workspace.modelo.step.review") })
     .click();
   await views(target)
     .getByRole("tab", { name: label("desktop.modelo.view.form") })
     .click();
+  await openFormNotes(target);
   await expect(offer).toBeVisible();
   await expect(entries).toHaveCount(0);
   await openDeclaration(target);
+  await openFormNotes(target);
   await expect(offer).toBeVisible();
   await expect(entries).toHaveCount(0);
   await offer
@@ -102,13 +107,11 @@ for (const size of [
     await target.setViewportSize(size);
     await openDeclaration(target);
     // The details start shown only where the form keeps its room beside
-    // them; the offer above the form scrolls on its own to its control.
+    // them; the notes' control stays in the form's toolbar.
     expect(await formRoom(target)).toBeGreaterThanOrEqual(FORM_ROOM);
-    const hide = workspace(target)
-      .locator("section[data-prior-values]")
-      .getByRole("button", { name: label("desktop.modelo.statements.hide") });
-    await hide.focus();
-    await expect(hide).toBeInViewport();
+    await expect(
+      workspace(target).locator("[data-form-notes-door]"),
+    ).toBeInViewport();
     await expect(workspace(target).locator("header").first()).toBeInViewport();
     await expect(toggle(target, "details")).toBeInViewport();
     if ((await details(target).count()) === 0)

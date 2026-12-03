@@ -759,7 +759,7 @@ function Ready({
   const notified = (notice || left) && (
     <>
       {notice && (
-        <div className="px-6 pt-3">
+        <div>
           <Alert
             tone={notice.tone}
             icon={<Icon name={notice.tone === "success" ? "check" : "alert"} />}
@@ -805,10 +805,7 @@ function Ready({
         </div>
       )}
       {left && (
-        <div
-          data-calculation-unresolved=""
-          className="flex flex-col gap-3 px-6 pt-3"
-        >
+        <div data-calculation-unresolved="" className="flex flex-col gap-3">
           <UnresolvedFindings
             bindings={left.bindings}
             casillas={left.casillas}
@@ -860,7 +857,7 @@ function Ready({
             operation.hold.key !== operation.target)) ||
         operation.reviewedFailure ? (
           <>
-            <div className="px-6 pt-3">
+            <div>
               <ScopedWriteHoldNotice />
             </div>
             {view === "history" ? null : notified}
