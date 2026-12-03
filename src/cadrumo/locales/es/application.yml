@@ -3264,9 +3264,17 @@ application:
         de cálculo %{calculation_revision_id}.
       export_draft_write_failed: No se pudo escribir el fichero de exportación para
         la revisión de cálculo %{calculation_revision_id}.
-      export_ledger_evidence_missing: El cálculo guardado %{calculation_revision_id}
-        construido a partir de tus registros no incluye sus justificantes ni una referencia
-        resoluble a ellos; vuelve a comprobar el cálculo antes de exportar.
+      export_iva_annual_source_evidence_missing: 'No se ha creado nada: al cálculo
+        le faltan datos de las declaraciones del modelo 303 del año que resume (%{source_issue_count}).
+        Calcula y comprueba esas declaraciones del 303, vuelve a calcular esta y compruébala
+        antes de exportarla.'
+      export_iva_selected_scope_evidence_missing: 'No se ha creado nada: hay movimientos
+        con IVA en tus registros sin la factura o el justificante que pide el cálculo
+        (%{source_issue_count}). Vincula su factura en tus registros, vuelve a calcular
+        la declaración y compruébala antes de exportarla.'
+      export_ledger_evidence_missing: 'No se ha creado nada: el cálculo guardado no
+        conserva los justificantes de los movimientos de tus registros que usó. Vuelve
+        a calcular la declaración y compruébala antes de exportarla.'
       export_m210_tipo_renta_code_missing: 'No se ha escrito nada: el cálculo %{calculation_revision_id}
         no guarda el código oficial de tipo de renta que pide el Modelo 210, y varios
         códigos comparten el mismo concepto. Vuelve a calcular indicando el código

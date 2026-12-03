@@ -3121,9 +3121,17 @@ application:
         %{calculation_revision_id}.
       export_draft_write_failed: Could not write the export file for calculation revision
         %{calculation_revision_id}.
-      export_ledger_evidence_missing: The saved calculation %{calculation_revision_id}
-        built from your records lacks its supporting records or a resolvable reference
-        to them; check the calculation again before exporting.
+      export_iva_annual_source_evidence_missing: 'Nothing was created: the calculation
+        lacks figures from the Modelo 303 returns of the year it summarises (%{source_issue_count}).
+        Calculate and check those 303 returns, then calculate this one again and check
+        it before exporting it.'
+      export_iva_selected_scope_evidence_missing: 'Nothing was created: movements
+        with IVA in your records lack the invoice or supporting document the calculation
+        asks for (%{source_issue_count}). Link their invoice in your records, calculate
+        the declaration again and check it before exporting it.'
+      export_ledger_evidence_missing: 'Nothing was created: the saved calculation
+        does not keep the supporting records of the movements from your records it
+        used. Calculate the declaration again and check it before exporting it.'
       export_m210_tipo_renta_code_missing: 'Nothing was written: calculation %{calculation_revision_id}
         does not keep the official tipo de renta code that Modelo 210 asks for, and
         several codes share the same concept. Calculate again stating the code with

@@ -9,12 +9,14 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 from decimal import Decimal
+from typing import Literal
 
 import pytest
 
 from cadrumo.application.calculations.tests.filing_evidence import general_m303_filing_evidence
 from cadrumo.core.aggregation import BindingSourceKind
 from cadrumo.core.casilla_id import CasillaId, validated_casilla_id
+from cadrumo.core.i18n.render import tr
 from cadrumo.core.period import Period
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.domain.calculations.registry.bindings import CasillaObservation
@@ -29,6 +31,7 @@ from cadrumo.domain.modelos.calculation_revision_sources import CalculationSourc
 from cadrumo.domain.modelos.ledger_filing_snapshot import LedgerFilingSnapshot
 from cadrumo.domain.modelos.work_unit import derive_work_unit_id
 
+from ...operations.error_detail import build_operation_error_detail
 from ..export_contracts import ModeloExportEvidenceMissingError
 from ..export_preparation import raise_if_ledger_export_evidence_missing
 from ..verification_iva_evidence import (
@@ -205,3 +208,75 @@ def test_export_refuses_m390_when_required_annual_partition_evidence_is_unresolv
     assert finding.severity.value == "blocking"
     assert finding.message_locale_key == "application.modelo.findings.iva_compensation_annual_source_evidence_failure"
     assert finding.message_facts == {"source_issue_count": 1}
+
+
+@pytest.mark.parametrize(
+    ("reason", "binding_source", "words_key"),
+    [
+        (
+            "iva_selected_scope_evidence_failure",
+            BindingSourceKind.LEDGER_IVA_AGGREGATION,
+            "application.modelo.errors.export_iva_selected_scope_evidence_missing",
+        ),
+        (
+            "iva_compensation_annual_source_evidence_failure",
+            BindingSourceKind.IVA_COMPENSATION_ANNUAL_PARTITION,
+            "application.modelo.errors.export_iva_annual_source_evidence_missing",
+        ),
+    ],
+)
+def test_an_evidence_refusal_serves_words_naming_the_missing_evidence(
+    reason: Literal["iva_selected_scope_evidence_failure", "iva_compensation_annual_source_evidence_failure"],
+    binding_source: BindingSourceKind,
+    words_key: str,
+    *,
+    operation: PinnedAuthorityOperation,
+) -> None:
+    revision = _revision(
+        source_transaction_ids=(),
+        modelo="390",
+        period="0A",
+        source_issues=tuple(
+            CalculationSourceIssue(
+                reason=reason,
+                binding_source=binding_source,
+                message="evidence failure",
+                resolver_id="evidence-gate-test",
+                source_ref=f"transaction:{transaction_id}",
+            )
+            for transaction_id in (_TX_ID, "b" * 64)
+        ),
+        operation=operation,
+    )
+
+    with pytest.raises(ModeloExportEvidenceMissingError) as raised:
+        raise_if_ledger_export_evidence_missing(revision)
+
+    detail = build_operation_error_detail(raised.value)
+    assert detail is not None
+    assert detail.error_code == "REFUSED_MODELO_EXPORT_EVIDENCE_MISSING"
+    assert detail.message_key == words_key
+    language = detail.refusal_words_language
+    assert language is not None
+    expected = tr(words_key, locale=language.value, source_issue_count=2).strip()
+    assert detail.refusal_words == expected
+    assert "(2)" in expected
+    assert revision.calculation_revision_id not in expected
+
+
+def test_a_missing_evidence_bundle_serves_words_without_the_calculation_id(
+    *, operation: PinnedAuthorityOperation
+) -> None:
+    revision = _revision(source_transaction_ids=(_TX_ID,), operation=operation)
+
+    with pytest.raises(ModeloExportEvidenceMissingError) as raised:
+        raise_if_ledger_export_evidence_missing(revision)
+
+    detail = build_operation_error_detail(raised.value)
+    assert detail is not None
+    assert detail.message_key == "application.modelo.errors.export_ledger_evidence_missing"
+    language = detail.refusal_words_language
+    assert language is not None
+    expected = tr("application.modelo.errors.export_ledger_evidence_missing", locale=language.value).strip()
+    assert detail.refusal_words == expected
+    assert revision.calculation_revision_id not in expected

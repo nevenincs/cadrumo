@@ -3267,9 +3267,17 @@ application:
         de càlcul %{calculation_revision_id}.
       export_draft_write_failed: No s'ha pogut escriure el fitxer d'exportació per
         a la revisió de càlcul %{calculation_revision_id}.
-      export_ledger_evidence_missing: El càlcul desat %{calculation_revision_id} construït
-        a partir dels teus registres no inclou els seus justificants ni una referència
-        resoluble a ells; torna a comprovar el càlcul abans d'exportar.
+      export_iva_annual_source_evidence_missing: 'No s''ha creat res: al càlcul li
+        falten dades de les declaracions del model 303 de l''any que resumeix (%{source_issue_count}).
+        Calcula i comprova aquestes declaracions del 303, torna a calcular aquesta
+        i comprova-la abans d''exportar-la.'
+      export_iva_selected_scope_evidence_missing: 'No s''ha creat res: hi ha moviments
+        amb IVA als teus registres sense la factura o el justificant que demana el
+        càlcul (%{source_issue_count}). Vincula''n la factura als teus registres,
+        torna a calcular la declaració i comprova-la abans d''exportar-la.'
+      export_ledger_evidence_missing: 'No s''ha creat res: el càlcul desat no conserva
+        els justificants dels moviments dels teus registres que va fer servir. Torna
+        a calcular la declaració i comprova-la abans d''exportar-la.'
       export_m210_tipo_renta_code_missing: 'No s''ha escrit res: el càlcul %{calculation_revision_id}
         no desa el codi oficial de tipus de renda que demana el Model 210, i diversos
         codis comparteixen el mateix concepte. Torna a calcular indicant el codi amb

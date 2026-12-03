@@ -3222,9 +3222,17 @@ application:
         számítási revízió tervezetét.
       export_draft_write_failed: Nem sikerült kiírni a(z) %{calculation_revision_id}
         számítási revízió exportfájlját.
-      export_ledger_evidence_missing: A nyilvántartásaidból készült %{calculation_revision_id}
-        mentett számítás nem tartalmazza a hozzá tartozó bizonylatokat vagy azok feloldható
-        hivatkozását; exportálás előtt ellenőrizd újra a számítást.
+      export_iva_annual_source_evidence_missing: 'Semmi sem jött létre: a számításból
+        hiányoznak az általa összegzett év Modelo 303 bevallásainak adatai (%{source_issue_count}).
+        Számold ki és ellenőrizd azokat a 303-as bevallásokat, majd számold újra ezt,
+        és ellenőrizd, mielőtt exportálod.'
+      export_iva_selected_scope_evidence_missing: 'Semmi sem jött létre: a nyilvántartásaidban
+        vannak olyan IVA-t tartalmazó tételek, amelyekhez hiányzik a számítás által
+        kért számla vagy bizonylat (%{source_issue_count}). Kapcsold hozzájuk a számlát
+        a nyilvántartásaidban, számold újra a bevallást, és ellenőrizd, mielőtt exportálod.'
+      export_ledger_evidence_missing: 'Semmi sem jött létre: a mentett számítás nem
+        őrzi meg a nyilvántartásaid általa használt tételeinek bizonylatait. Számold
+        újra a bevallást, és ellenőrizd, mielőtt exportálod.'
       export_m210_tipo_renta_code_missing: 'Semmi sem íródott ki: a(z) %{calculation_revision_id}
         számítás nem őrzi meg a Modelo 210 által kért hivatalos jövedelemtípus-kódot,
         és több kód ugyanarra a fogalomra vonatkozik. Számolj újra, és add meg a kódot

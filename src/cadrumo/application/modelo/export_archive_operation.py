@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import asyncio
 from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
@@ -13,7 +12,6 @@ from pydantic import BaseModel, Field, model_validator
 
 from cadrumo_client.contracts.access_refusals import AccessDenialCode
 
-from ...core.async_cleanup import await_cancellation_complete
 from ...core.bucket_pointer import require_active_bucket_id
 from ...core.filing_year import FilingYear
 from ...core.hashing import sha256_hex
@@ -37,6 +35,7 @@ from ...domain.deadlines.models import TaxpayerProfile
 from ...domain.modelos.filing_text import ModeloActorLabel
 from ...domain.transactions.own_accounts import OwnAccountId
 from ..filing.export_verification import FilingExportValidatedPayload
+from ..ledger.commit_fence import LedgerCommitAttemptTracker, run_with_ledger_commit_fence
 from ..operations.access_port import OperationAccessResolver
 from ..operations.capabilities import (
     OperationBaselinePolicy,
@@ -229,6 +228,11 @@ class ModeloExportArchiveBuildExecutor:
             raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_DENIED)
         await context.events.phase("modelo.export_archive.build.preconditions")
         actor = execution_actor_label(self._execution_caller_reader, context, supplied=payload.actor)
+        # Every write the build can make -- the export event and the archive
+        # file -- passes this tracker, which journals a possible effect only
+        # when one actually begins. A refusal of the export's preconditions
+        # therefore settles refused with no effect, not as an unknown failure.
+        writes = LedgerCommitAttemptTracker()
 
         def publish() -> ModeloExportArchiveBuildPublicResultV1:
             profile_id = str(payload.profile_id)
@@ -248,7 +252,6 @@ class ModeloExportArchiveBuildExecutor:
             output = Path(payload.output_path)
             with validating_governed_facts(context.authority_operation):
                 workflow_profile = self._profile_resolver(context.authority_operation)
-                output.parent.mkdir(parents=True, exist_ok=True)
                 # The filing file bytes stay in memory until they are archived:
                 # the archive at ``output`` is the only artefact that carries them.
                 draft = _DraftPayloadCollector()
@@ -256,6 +259,7 @@ class ModeloExportArchiveBuildExecutor:
                     bucket_id=profile_id,
                     m303_rectificativa_taxpayer_tax_id=workflow_profile.tax_id,
                     operation=context.authority_operation,
+                    mutation_writer=writes.call_writer,
                 )
                 exported = export_modelo_revision(
                     ModeloExportCommand(
@@ -271,6 +275,7 @@ class ModeloExportArchiveBuildExecutor:
                     workflow_profile=workflow_profile,
                     operation=context.authority_operation,
                     export_ports=export_ports,
+                    mutation_writer=writes.call_writer,
                     payload_consumer=draft,
                 )
                 _require_export_archive_export_identity(
@@ -292,30 +297,45 @@ class ModeloExportArchiveBuildExecutor:
                         },
                         precondition_verdict=unit_status_verdict("export_archive_export_view", unit.work_unit_id),
                     )
-                built = build_export_archive(
-                    revision=revision,
-                    work_unit=unit,
-                    filing_bytes=draft.collected(exported),
-                    output_path=output,
-                    built_by=actor,
-                    operation=context.authority_operation,
-                    invoices=export_ports.invoices.load().invoices,
-                    taxpayer=_archive_taxpayer(profile_id, operation=context.authority_operation),
-                    language=served_words_language(),
-                    notes=payload.notes,
-                )
+                filing_bytes = draft.collected(exported)
+                invoices = export_ports.invoices.load().invoices
+                taxpayer = _archive_taxpayer(profile_id, operation=context.authority_operation)
+                language = served_words_language()
+                built: list[ExportArchiveBuildResult] = []
+
+                def write_archive() -> None:
+                    output.parent.mkdir(parents=True, exist_ok=True)
+                    built.append(
+                        build_export_archive(
+                            revision=revision,
+                            work_unit=unit,
+                            filing_bytes=filing_bytes,
+                            output_path=output,
+                            built_by=actor,
+                            operation=context.authority_operation,
+                            invoices=invoices,
+                            taxpayer=taxpayer,
+                            language=language,
+                            notes=payload.notes,
+                        )
+                    )
+
+                writes.call_writer(write_archive)
             return ModeloExportArchiveBuildPublicResultV1.from_results(
-                built, export_bucket_event_id=exported.bucket_event_id
+                built[0], export_bucket_event_id=exported.bucket_event_id
             )
 
-        async def commit() -> str:
-            async with context.cancellation.irreversible_section():
+        try:
+            result = await run_with_ledger_commit_fence(
+                publish, tracker=writes, context=context, task_name="modelo-export-archive-build"
+            )
+        except BaseException:
+            # A failure after a write began cannot prove what the earlier
+            # writes left behind, whatever each of them reported.
+            if writes.attempt_count:
                 await context.events.effect(OperationEffect.UNKNOWN)
-                result = await asyncio.to_thread(publish)
-                await context.events.effect(OperationEffect.UPDATED)
-                return await context.operands.put(result, written_at=now())
-
-        return await await_cancellation_complete(commit(), task_name="modelo-export-archive-build")
+            raise
+        return await context.operands.put(result, written_at=now())
 
 
 def build_modelo_export_archive_build_definition(
@@ -364,6 +384,7 @@ def build_modelo_export_archive_build_definition(
             close_policy=OperationClosePolicy.DETACH_ALLOWED,
         ),
         reconciliation_policy=OperationReconciliationPolicy.INTERRUPT,
+        public_error_detail=True,
     )
 
 

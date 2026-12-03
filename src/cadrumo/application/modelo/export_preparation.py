@@ -202,19 +202,26 @@ def raise_if_ledger_export_evidence_missing(revision: CalculationRevision) -> No
 
     Takes ``revision`` as a :class:`CalculationRevision`.
     """
-    if any(
-        issue.reason
-        in {
-            "iva_selected_scope_evidence_failure",
+    # Each kind of missing evidence is named with its own words, so the filer
+    # reads which evidence the calculation lacks and where it is supplied.
+    for reason, words in (
+        ("iva_selected_scope_evidence_failure", "application.modelo.errors.export_iva_selected_scope_evidence_missing"),
+        (
             "iva_compensation_annual_source_evidence_failure",
-        }
-        for issue in revision.source_issues
+            "application.modelo.errors.export_iva_annual_source_evidence_missing",
+        ),
     ):
-        raise ModeloExportEvidenceMissingError(
-            translated_message="application.modelo.errors.export_ledger_evidence_missing",
-            context={"calculation_revision_id": revision.calculation_revision_id},
-            precondition_verdict=unit_calculate_verdict("export_ledger_evidence", revision.work_unit_id),
-        )
+        source_issue_count = sum(1 for issue in revision.source_issues if issue.reason == reason)
+        if source_issue_count:
+            raise ModeloExportEvidenceMissingError(
+                translated_message=words,
+                context={
+                    "calculation_revision_id": revision.calculation_revision_id,
+                    "reason": reason,
+                    "source_issue_count": source_issue_count,
+                },
+                precondition_verdict=unit_calculate_verdict("export_ledger_evidence", revision.work_unit_id),
+            )
     if not revision.source_transaction_ids:
         return
     if revision.ledger_filing_evidence is not None:
@@ -223,7 +230,7 @@ def raise_if_ledger_export_evidence_missing(revision: CalculationRevision) -> No
         return
     raise ModeloExportEvidenceMissingError(
         translated_message="application.modelo.errors.export_ledger_evidence_missing",
-        context={"calculation_revision_id": revision.calculation_revision_id},
+        context={"calculation_revision_id": revision.calculation_revision_id, "reason": "ledger_evidence_absent"},
         precondition_verdict=unit_calculate_verdict("export_ledger_evidence", revision.work_unit_id),
     )
 
