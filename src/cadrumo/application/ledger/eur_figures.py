@@ -17,6 +17,7 @@ from typing import TYPE_CHECKING
 
 from ...core.errors.hierarchy import InternalInvariantError
 from ...core.external_constants import DEFAULT_CURRENCY
+from ...core.parsing.codes import IsoCurrencyCode
 from ...domain.iva.recargo_equivalencia import recargo_rate_record_for_applied_rate
 from ...domain.transactions.dates import transaction_operation_date
 from ...domain.transactions.errors import TransactionValidationError
@@ -50,7 +51,7 @@ class EurFiguresRequest:
 class EurFiguresWrite:
     """The row's euro figures after the write, as the facts it is written with."""
 
-    currency: str
+    currency: IsoCurrencyCode
     taxable_base: Decimal | None
     iva_rate: Decimal | None
     iva_amount: Decimal | None
