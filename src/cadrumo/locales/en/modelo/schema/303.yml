@@ -173,7 +173,8 @@ modelo:
             label: 'Simplified scheme - Q4: total payments on account made during
               the tax year'
           dr303-50:
-            label: 'Simplified scheme - Q4: result ([48]-[49])'
+            label: 'Simplified scheme - Q4: result (amounts due for all activities
+              less the payments on account made in the year)'
           dr303-51:
             label: Simplified scheme - VAT accrued on intra-Community acquisitions
               of goods
@@ -190,9 +191,10 @@ modelo:
             label: Simplified scheme - Deductible VAT from the capital goods adjustment
           dr303-57:
             label: Simplified scheme - Total deductible VAT under the simplified scheme
-              ([55]+[56])
+              (on fixed assets and from the adjustment of capital goods)
           dr303-58:
-            label: Simplified scheme - Result under the simplified scheme ([54]-[57])
+            label: Simplified scheme - Result under the simplified scheme (resulting
+              amount due less deductible VAT)
           dr303-59:
             label: Additional information - Intra-Community supplies of goods and
               services
@@ -1022,53 +1024,73 @@ modelo:
         '2023':
           casilla:
             '64':
-              label: Result - Sum of results ([46]+[58]+[76])
+              label: Result - Sum of results (general scheme, simplified scheme and
+                the adjustment of amounts under art. 80.cinco.5.ª LIVA)
             '66':
               label: Result - Amount attributable to the State Tax Administration
-                ([64]×[65]/100)
+                (sum of results times the attributable percentage)
             '71':
-              label: Result final ([69]-[70]+[109])
+              label: Final result (result of the self-assessment less what earlier
+                self-assessments for the year and period paid, plus refunds agreed
+                by the AEAT)
             x-d5r62bjiclpnar3kc5i6u:
-              label: Result of the self-assessment ([66]+[77]+[68]-[78])
+              label: Result of the self-assessment (amount attributable to the State,
+                plus import VAT pending payment and the result of the annual adjustment,
+                less amounts to offset from earlier periods applied)
           field:
             label: Modelo 303, tax year 2023
         2024-desde-09-y-3t:
           casilla:
             '64':
-              label: Result - Sum of results ([46]+[58]+[76])
+              label: Result - Sum of results (general scheme, simplified scheme and
+                the adjustment of amounts under art. 80.cinco.5.ª LIVA)
             '66':
               label: Result - Amount attributable to the State Tax Administration
-                ([64]×[65]/100)
+                (sum of results times the attributable percentage)
             '71':
-              label: Result final ([69]-[70]+[109])
+              label: Final result (result of the self-assessment less what earlier
+                self-assessments for the year and period paid, plus refunds agreed
+                by the AEAT)
             x-d5r62bjiclpnar3kc5i6u:
-              label: Result of the self-assessment ([66]+[77]+[68]-[78])
+              label: Result of the self-assessment (amount attributable to the State,
+                plus import VAT pending payment and the result of the annual adjustment,
+                less amounts to offset from earlier periods applied)
           field:
             label: Modelo 303, tax year 2024, from periods 09 and Q3 onwards
         2024-hasta-08-y-2t:
           casilla:
             '64':
-              label: Result - Sum of results ([46]+[58]+[76])
+              label: Result - Sum of results (general scheme, simplified scheme and
+                the adjustment of amounts under art. 80.cinco.5.ª LIVA)
             '66':
               label: Result - Amount attributable to the State Tax Administration
-                ([64]×[65]/100)
+                (sum of results times the attributable percentage)
             '71':
-              label: Result final ([69]-[70]+[109])
+              label: Final result (result of the self-assessment less what earlier
+                self-assessments for the year and period paid, plus refunds agreed
+                by the AEAT)
             x-d5r62bjiclpnar3kc5i6u:
-              label: Result of the self-assessment ([66]+[77]+[68]-[78])
+              label: Result of the self-assessment (amount attributable to the State,
+                plus import VAT pending payment and the result of the annual adjustment,
+                less amounts to offset from earlier periods applied)
           field:
             label: Modelo 303, tax year 2024, up to periods 08 and Q2
         '2025':
           casilla:
             '64':
-              label: Result - Sum of results ([46]+[58]+[76])
+              label: Result - Sum of results (general scheme, simplified scheme and
+                the adjustment of amounts under art. 80.cinco.5.ª LIVA)
             '66':
               label: Result - Amount attributable to the State Tax Administration
-                ([64]×[65]/100)
+                (sum of results times the attributable percentage)
             '71':
-              label: Result final ([69]-[70]+[109])
+              label: Final result (result of the self-assessment less what earlier
+                self-assessments for the year and period paid, plus refunds agreed
+                by the AEAT)
             x-d5r62bjiclpnar3kc5i6u:
-              label: Result of the self-assessment ([66]+[77]+[68]-[78])
+              label: Result of the self-assessment (amount attributable to the State,
+                plus import VAT pending payment and the result of the annual adjustment,
+                less amounts to offset from earlier periods applied)
           field:
             label: Modelo 303, tax year 2025
         2026-hasta-01-y-1t:
@@ -1260,7 +1282,7 @@ modelo:
                 the simplified regime in the 4th quarter.'
             '50':
               help: 'Box 50: result of the simplified regime in the 4th quarter, calculated
-                as box 48 minus box 49 ([48]-[49]).'
+                as box 48 minus box 49.'
             '51':
               help: 'Box 51: VAT amounts accrued on intra-Community acquisitions of
                 goods under the simplified regime.'
@@ -1280,10 +1302,10 @@ modelo:
                 the simplified regime.'
             '57':
               help: 'Box 57: total deductible VAT under the simplified regime, calculated
-                as box 55 plus box 56 ([55]+[56]).'
+                as box 55 plus box 56.'
             '58':
               help: 'Box 58: result of the simplified regime, calculated as box 54
-                minus box 57 ([54]-[57]).'
+                minus box 57.'
             '59':
               help: 'Box 59: additional information on intra-Community supplies of
                 goods and services.'
@@ -1296,19 +1318,22 @@ modelo:
               help: 'Box 63: amount of supplies accrued under the cash accounting
                 scheme pursuant to article 75 LIVA.'
             '64':
-              label: Result - Sum of results ([46]+[58]+[76])
+              label: Result - Sum of results (general scheme, simplified scheme and
+                the adjustment of amounts under art. 80.cinco.5.ª LIVA)
             '65':
               help: 'Box 65: percentage of the result attributable to the State Administration.'
             '66':
               label: Result - Amount attributable to the State Tax Administration
-                ([64]×[65]/100)
+                (sum of results times the attributable percentage)
             '68':
               help: 'Box 68: result of the annual adjustment for joint taxation.'
             '70':
               help: 'Box 70: amounts payable arising from previous self-assessments
                 for the same year and period.'
             '71':
-              label: Result final ([69]-[70]+[109])
+              label: Final result (result of the self-assessment less what earlier
+                self-assessments for the year and period paid, plus refunds agreed
+                by the AEAT)
             '74':
               help: 'Box 74: taxable base of acquisitions under the cash accounting
                 scheme.'
@@ -1371,7 +1396,9 @@ modelo:
             x-d5r62bjiclo6asj3elq6ip3f5ppnas35e8mn4pb4elhmip3f:
               help: Total output VAT calculated at the super-reduced 4% rate.
             x-d5r62bjiclpnar3kc5i6u:
-              label: Result of the self-assessment ([66]+[77]+[68]-[78])
+              label: Result of the self-assessment (amount attributable to the State,
+                plus import VAT pending payment and the result of the annual adjustment,
+                less amounts to offset from earlier periods applied)
             x-d5r62bjiclpnar3kc5i6ubbicljmirb5dommepbeclp62r0:
               help: General regime result calculated as accrued VAT minus deductible
                 VAT.

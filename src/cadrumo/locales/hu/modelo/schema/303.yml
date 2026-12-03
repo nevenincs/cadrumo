@@ -179,7 +179,8 @@ modelo:
             label: Egyszerűsített rendszerben az év során teljesített előlegfizetések
               összege a 4T időszakban
           dr303-50:
-            label: Egyszerűsített rendszer 4T-eredménye ([48]-[49])
+            label: Egyszerűsített rendszer 4T-eredménye (a tevékenységek összes adója
+              mínusz az év során teljesített előlegek)
           dr303-51:
             label: Egyszerűsített rendszerben Közösségen belüli termékbeszerzések
               után keletkezett ÁFA
@@ -198,9 +199,11 @@ modelo:
             label: Egyszerűsített rendszerben beruházási javak korrekciójából levonható
               ÁFA
           dr303-57:
-            label: Egyszerűsített rendszerben az összes levonható ÁFA ([55]+[56])
+            label: Egyszerűsített rendszerben az összes levonható ÁFA (tárgyi eszközök
+              után és a beruházási javak korrekciójából)
           dr303-58:
-            label: Egyszerűsített rendszer eredménye ([54]-[57])
+            label: Egyszerűsített rendszer eredménye (a fizetendő adó mínusz a levonható
+              ÁFA)
           dr303-59:
             label: Kiegészítő információ - Közösségen belüli termék- és szolgáltatásértékesítések
           dr303-60:
@@ -1034,49 +1037,69 @@ modelo:
         '2023':
           casilla:
             '64':
-              label: Eredmény - az eredmények összege ([46]+[58]+[76])
+              label: Eredmény - az eredmények összege (általános rendszer, egyszerűsített
+                rendszer és a LIVA 80.cinco.5.ª cikke szerinti korrekció)
             '66':
-              label: Eredmény - az Állami Adóigazgatásnak tulajdonítható összeg ([64]×[65]/100)
+              label: Eredmény - az Állami Adóigazgatásnak tulajdonítható összeg (az
+                eredmények összege szorozva a tulajdonítható százalékkal)
             '71':
-              label: Végeredmény ([69]-[70]+[109])
+              label: Végeredmény (az önadózás eredménye mínusz az év és időszak korábbi
+                bevallásaiban befizetett összeg, plusz az AEAT által jóváhagyott visszatérítések)
             x-d5r62bjiclpnar3kc5i6u:
-              label: Eredmény - önadózási bevallás ([66]+[77]+[68]-[78])
+              label: Eredmény - önadózási bevallás (az államnak tulajdonítható összeg,
+                plusz a befizetésre váró importÁFA és az éves korrekció eredménye,
+                mínusz a korábbi időszakokból beszámított összegek)
           field:
             label: Modelo 303, adóév 2023
         2024-desde-09-y-3t:
           casilla:
             '64':
-              label: Eredmény - az eredmények összege ([46]+[58]+[76])
+              label: Eredmény - az eredmények összege (általános rendszer, egyszerűsített
+                rendszer és a LIVA 80.cinco.5.ª cikke szerinti korrekció)
             '66':
-              label: Eredmény - az Állami Adóigazgatásnak tulajdonítható összeg ([64]×[65]/100)
+              label: Eredmény - az Állami Adóigazgatásnak tulajdonítható összeg (az
+                eredmények összege szorozva a tulajdonítható százalékkal)
             '71':
-              label: Végeredmény ([69]-[70]+[109])
+              label: Végeredmény (az önadózás eredménye mínusz az év és időszak korábbi
+                bevallásaiban befizetett összeg, plusz az AEAT által jóváhagyott visszatérítések)
             x-d5r62bjiclpnar3kc5i6u:
-              label: Eredmény - önadózási bevallás ([66]+[77]+[68]-[78])
+              label: Eredmény - önadózási bevallás (az államnak tulajdonítható összeg,
+                plusz a befizetésre váró importÁFA és az éves korrekció eredménye,
+                mínusz a korábbi időszakokból beszámított összegek)
           field:
             label: 303-as modelo, 2024. adóév, a 09-es időszaktól és a 3. negyedévtől
         2024-hasta-08-y-2t:
           casilla:
             '64':
-              label: Eredmény - az eredmények összege ([46]+[58]+[76])
+              label: Eredmény - az eredmények összege (általános rendszer, egyszerűsített
+                rendszer és a LIVA 80.cinco.5.ª cikke szerinti korrekció)
             '66':
-              label: Eredmény - az Állami Adóigazgatásnak tulajdonítható összeg ([64]×[65]/100)
+              label: Eredmény - az Állami Adóigazgatásnak tulajdonítható összeg (az
+                eredmények összege szorozva a tulajdonítható százalékkal)
             '71':
-              label: Végeredmény ([69]-[70]+[109])
+              label: Végeredmény (az önadózás eredménye mínusz az év és időszak korábbi
+                bevallásaiban befizetett összeg, plusz az AEAT által jóváhagyott visszatérítések)
             x-d5r62bjiclpnar3kc5i6u:
-              label: Eredmény - önadózási bevallás ([66]+[77]+[68]-[78])
+              label: Eredmény - önadózási bevallás (az államnak tulajdonítható összeg,
+                plusz a befizetésre váró importÁFA és az éves korrekció eredménye,
+                mínusz a korábbi időszakokból beszámított összegek)
           field:
             label: 303-as modelo, 2024. adóév, a 08-as időszakig és a 2. negyedévig
         '2025':
           casilla:
             '64':
-              label: Eredmény - az eredmények összege ([46]+[58]+[76])
+              label: Eredmény - az eredmények összege (általános rendszer, egyszerűsített
+                rendszer és a LIVA 80.cinco.5.ª cikke szerinti korrekció)
             '66':
-              label: Eredmény - az Állami Adóigazgatásnak tulajdonítható összeg ([64]×[65]/100)
+              label: Eredmény - az Állami Adóigazgatásnak tulajdonítható összeg (az
+                eredmények összege szorozva a tulajdonítható százalékkal)
             '71':
-              label: Végeredmény ([69]-[70]+[109])
+              label: Végeredmény (az önadózás eredménye mínusz az év és időszak korábbi
+                bevallásaiban befizetett összeg, plusz az AEAT által jóváhagyott visszatérítések)
             x-d5r62bjiclpnar3kc5i6u:
-              label: Eredmény - önadózási bevallás ([66]+[77]+[68]-[78])
+              label: Eredmény - önadózási bevallás (az államnak tulajdonítható összeg,
+                plusz a befizetésre váró importÁFA és az éves korrekció eredménye,
+                mínusz a korábbi időszakokból beszámított összegek)
           field:
             label: Modelo 303, adóév 2025
         2026-hasta-01-y-1t:
@@ -1269,7 +1292,7 @@ modelo:
                 előlegfizetések összege a 4T időszakban.'
             '50':
               help: '50. mező: egyszerűsített rendszer 4T-eredménye, a 48. mező mínusz
-                a 49. mező ([48]-[49]).'
+                a 49. mező.'
             '51':
               help: '51. mező: egyszerűsített rendszerben Közösségen belüli termékbeszerzések
                 után keletkezett ÁFA.'
@@ -1289,10 +1312,10 @@ modelo:
                 levonható ÁFA.'
             '57':
               help: '57. mező: egyszerűsített rendszerben az összes levonható ÁFA,
-                az 55. mező és az 56. mező összegeként számítva ([55]+[56]).'
+                az 55. mező és az 56. mező összegeként számítva.'
             '58':
               help: '58. mező: egyszerűsített rendszer eredménye, az 54. mező mínusz
-                az 57. mező ([54]-[57]).'
+                az 57. mező.'
             '59':
               help: '59. mező: kiegészítő információ Közösségen belüli termék- és
                 szolgáltatásértékesítésekről.'
@@ -1306,18 +1329,21 @@ modelo:
               help: '63. mező: LIVA 75. cikk szerint keletkezett pénzforgalmi szemléletű
                 teljesítések ÁFA összege.'
             '64':
-              label: Eredmény - az eredmények összege ([46]+[58]+[76])
+              label: Eredmény - az eredmények összege (általános rendszer, egyszerűsített
+                rendszer és a LIVA 80.cinco.5.ª cikke szerinti korrekció)
             '65':
               help: '65. mező: az eredmény Állami Adóigazgatásnak tulajdonítható százaléka.'
             '66':
-              label: Eredmény - az Állami Adóigazgatásnak tulajdonítható összeg ([64]×[65]/100)
+              label: Eredmény - az Állami Adóigazgatásnak tulajdonítható összeg (az
+                eredmények összege szorozva a tulajdonítható százalékkal)
             '68':
               help: '68. mező: közös adózás éves korrekciós eredménye.'
             '70':
               help: '70. mező: ugyanazon év és időszak korábbi önbevallásaiból fizetendő
                 összegek.'
             '71':
-              label: Végeredmény ([69]-[70]+[109])
+              label: Végeredmény (az önadózás eredménye mínusz az év és időszak korábbi
+                bevallásaiban befizetett összeg, plusz az AEAT által jóváhagyott visszatérítések)
             '74':
               help: '74. mező: pénzforgalmi szemléletű beszerzések adóalapja.'
             '75':
@@ -1384,7 +1410,9 @@ modelo:
               help: A 4%-os szupercsökkentett kulccsal kiszámított teljes felszámított
                 ÁFA.
             x-d5r62bjiclpnar3kc5i6u:
-              label: Eredmény - önadózási bevallás ([66]+[77]+[68]-[78])
+              label: Eredmény - önadózási bevallás (az államnak tulajdonítható összeg,
+                plusz a befizetésre váró importÁFA és az éves korrekció eredménye,
+                mínusz a korábbi időszakokból beszámított összegek)
             x-d5r62bjiclpnar3kc5i6ubbicljmirb5dommepbeclp62r0:
               help: Az általános rendszer eredménye, a keletkezett ÁFA és a levonható
                 ÁFA különbségeként számítva.
