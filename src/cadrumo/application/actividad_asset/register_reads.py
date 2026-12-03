@@ -93,6 +93,8 @@ class RegisterReadContext:
     today: date
     minimum_bounds: DisposalBoundsReader
     class_labels: Callable[[DirectEstimationRegime, int], Mapping[str, str]]
+    split_acquisitions: frozenset[str] = frozenset()
+    """The ledger payments some element names as its acquisition that are now split parents."""
 
 
 def _walk_to_settlement(revision: ActivityAssetRevision, context: RegisterReadContext) -> tuple[WalkedYear, ...]:
@@ -523,6 +525,9 @@ def _finding_counts(
         unsupported=sum(row.absence is PlanFigureAbsence.UNSUPPORTED for row in plan),
         without_tables=sum(row.absence is PlanFigureAbsence.EDITION_UNAVAILABLE for row in plan),
         stale=sum(matches_current_schedule(claim, revision, context) is not None for claim in claims),
+        stale_acquisition=sum(
+            transaction_id in context.split_acquisitions for transaction_id in revision.acquisition_transaction_ids
+        ),
     )
 
 

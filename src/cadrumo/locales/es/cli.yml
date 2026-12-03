@@ -4274,8 +4274,9 @@ cli:
       child_amount_help: Importe de una transacción hija como magnitud no negativa;
         se puede repetir
       child_description_help: Descripción de una transacción hija; se puede repetir
-      classification_dropped: La clasificación %{classification} del movimiento padre
-        no se heredó en los hijos de la división; cada hijo permanece como NOT_YET_PROCESSED.
+      classification_dropped: 'El movimiento dividido estaba clasificado como «{classification}»
+        y sus partes no heredan esa clasificación: cada parte queda «{state}» hasta
+        que la clasifiques.'
       errors:
         child_args_mismatch: Cada importe hijo debe tener una descripción hija correspondiente
         min_two_children: Debes indicar al menos dos movimientos hijos

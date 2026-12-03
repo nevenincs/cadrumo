@@ -57,6 +57,7 @@ const COUNT_LEVEL: Record<
   unsupported: "check",
   without_tables: "info",
   stale: "check",
+  stale_acquisition: "check",
 };
 
 /** A small mark that says one thing: its words are the accessible name and the

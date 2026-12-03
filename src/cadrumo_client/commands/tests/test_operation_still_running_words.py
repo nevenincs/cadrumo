@@ -9,6 +9,7 @@ import pytest
 from cadrumo.application.operations.definition_wording import operation_name
 from cadrumo.core.errors.error_codes import resolve_error_message
 from cadrumo.core.operations import OperationEffect
+from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from cadrumo_client.commands.errors import started_words
 from cadrumo_client.commands.registered_operation_contracts import RegisteredOperationProgress
 from cadrumo_client.commands.registered_operation_errors import registered_operation_still_running
@@ -16,7 +17,7 @@ from cadrumo_client.commands.registered_operation_errors import registered_opera
 pytestmark = [pytest.mark.unit, pytest.mark.hex_entrypoint]
 
 _OPERATION_ID = "da097a87" + "0" * 56
-_STARTED = datetime(2026, 12, 2, 17, 5, tzinfo=UTC)
+_STARTED = datetime(filing_year_envelope().horizon, 12, 2, 17, 5, tzinfo=UTC)
 
 
 def test_the_still_running_message_names_the_operation_and_when_it_started_without_its_id() -> None:

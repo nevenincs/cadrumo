@@ -272,6 +272,7 @@ export type ActivityAssetFindingCounts = {
   unsupported: number;
   without_tables: number;
   stale: number;
+  stale_acquisition: number;
 };
 
 /**

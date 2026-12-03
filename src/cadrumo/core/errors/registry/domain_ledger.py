@@ -298,6 +298,16 @@ DECLARED_ERROR_CODES: tuple[tuple[str, ErrorCode], ...] = (
         ),
     ),
     (
+        "cadrumo.domain.transactions.errors.TransactionSplitOwnedByAssetError",
+        ErrorCode(
+            code="REFUSED_TRANSACTION_SPLIT_OWNED_BY_ASSET",
+            category=ErrorCategory.REFUSED,
+            message_key="errors.refused.transaction_split_owned_by_asset",
+            retryable=False,
+            runbook_id=None,
+        ),
+    ),
+    (
         "cadrumo.domain.transactions.errors.TransactionIvaRateNotFractionError",
         ErrorCode(
             code="REFUSED_TRANSACTION_IVA_RATE_NOT_FRACTION",

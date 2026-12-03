@@ -318,6 +318,7 @@ const COUNT = {
   unsupported: "desktop.ledger.assets.count.unsupported",
   without_tables: "desktop.ledger.assets.count.without_tables",
   stale: "desktop.ledger.assets.count.stale",
+  stale_acquisition: "desktop.ledger.assets.count.stale_acquisition",
 } as const satisfies Record<keyof ActivityAssetFindingCounts, string>;
 
 /** The glyph each kind of count is drawn with; no two share one. */
@@ -328,6 +329,7 @@ export const COUNT_ICON: Record<keyof ActivityAssetFindingCounts, IconName> = {
   unsupported: "unplug",
   without_tables: "book",
   stale: "reset",
+  stale_acquisition: "split",
 };
 
 /** The kinds of count a list row can carry, in the order they are shown. */

@@ -397,6 +397,10 @@ def _split_child_id_rows(child_transaction_ids: tuple[str, ...]) -> list[LedgerS
     ]
 
 
+_CLASSIFICATION_WORDS_KEY = "application.ledger.add.choice.business_classification.{token}"
+"""The words a person reads for one classification token, the same the ledger's add form offers."""
+
+
 def _split_classification_dropped_notices(
     parent_classification: BusinessClassification,
 ) -> list[Notice]:
@@ -417,7 +421,10 @@ def _split_classification_dropped_notices(
             code="ledger.split.classification_dropped",
             message=tr(
                 "cli.ledger.split.classification_dropped",
-                classification=parent_classification.value,
+                classification=tr(_CLASSIFICATION_WORDS_KEY.format(token=parent_classification.value.lower())),
+                state=tr(
+                    _CLASSIFICATION_WORDS_KEY.format(token=BusinessClassification.NOT_YET_PROCESSED.value.lower())
+                ),
             ),
             context={
                 "parent_classification": parent_classification.value,

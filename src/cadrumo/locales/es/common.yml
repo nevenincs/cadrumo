@@ -2215,6 +2215,8 @@ desktop:
         incomplete: 'Años que no se pueden calcular, todos los años: {count}'
         missing: 'Años con algo pendiente de registrar, todos los años: {count}'
         stale: 'Dotaciones que ya no coinciden con el cuadro, todos los años: {count}'
+        stale_acquisition: 'Compras divididas en el libro después de registrar el
+          elemento: {count}'
         unsupported: 'Años que no se pueden calcular aquí, todos los años: {count}'
         without_tables: 'Años sin tablas oficiales, todos los años: {count}'
       detail:

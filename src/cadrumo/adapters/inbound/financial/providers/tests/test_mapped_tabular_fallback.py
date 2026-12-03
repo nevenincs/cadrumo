@@ -275,3 +275,22 @@ def test_one_unparseable_row_does_not_refuse_the_whole_file(tmp_path: Path) -> N
     assert any("line 3 cannot be imported" in warning for warning in validation.warnings)
     rows = list(lane.ingest(path))
     assert [row.raw.amount for row in rows] == [Decimal("10.00"), Decimal("30.00")]
+
+
+def test_mapped_row_with_a_blank_memo_is_described_by_its_partner_and_says_so(tmp_path: Path) -> None:
+    """The mapping lane shares the CSV reader's rule: a blank description takes the counterparty."""
+    source = tmp_path / "blank-memo-export.csv"
+    source.write_text(
+        "posted,settled,partner_name,memo,type,sum_eur,currency,exchange_rate\n"
+        "2026-01-08,2026-01-08,Corner Grocery,,Outgoing Transfer,-12.30,EUR,1.0\n"
+        "2026-01-09,2026-01-09,Client SL,Invoice 1,Incoming Transfer,121.00,EUR,1.0\n",
+        encoding="utf-8",
+    )
+    lane = MappedTabularProvider(mapping_resolver=_resolver(_NEOBANK_ROLES))
+
+    unreferenced, referenced = list(lane.ingest(source))
+
+    assert unreferenced.raw.description == "Corner Grocery"
+    assert unreferenced.raw.provenance.description_from_counterparty is True
+    assert referenced.raw.description == "Invoice 1"
+    assert referenced.raw.provenance.description_from_counterparty is False

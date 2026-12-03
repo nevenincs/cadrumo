@@ -33,6 +33,7 @@ import pytest
 
 from cadrumo.adapters.outbound.llm.tests.model_run_support import ON_HOST_LANE, RecordingModelRuns
 from cadrumo.core.i18n.render import tr
+from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from cadrumo.tests.pdf_fixtures import multi_page_text_pdf_bytes
 from cadrumo_client.contracts.model_runs import ModelRunRefusalCode
 
@@ -53,7 +54,8 @@ _GOOD_ROWS = (
 # File rows 5, 6 and 7 (the header is row 1).
 _INVALID_ROWS = (
     ";11/04/2026;Sin fecha de operacion;Proveedor SL;-10,00;3485,75;EUR\n"
-    "12/04/2026;12/04/2026;;Proveedor SL;-10,00;3475,75;EUR\n"
+    # Neither a concepto nor a beneficiario describes this movement.
+    "12/04/2026;12/04/2026;;;-10,00;3475,75;EUR\n"
     "13/04/2026;13/04/2026;Importe ilegible;Proveedor SL;diez;3465,75;EUR\n"
 )
 
@@ -216,6 +218,10 @@ def test_a_folder_of_pdf_statements_reaches_the_reader_like_one_statement(tmp_pa
     )
 
 
+_YEAR = filing_year_envelope().horizon
+"""A supported year for the refused statement's movements, read from the registry envelope."""
+
+
 def _statement_reply(*, fee_amount: str | None) -> str:
     """The reader's reply for the refused statement: every movement, the bank fee with ``fee_amount``."""
 
@@ -233,9 +239,9 @@ def _statement_reply(*, fee_amount: str | None) -> str:
     return json.dumps(
         {
             "movements": [
-                movement("05/03/2026", "-40,00", "Factura proveedor", "out"),
-                movement("06/03/2026", "15,00", "Cobro cliente", "in"),
-                movement("07/03/2026", fee_amount, "Comision", "out"),
+                movement(f"05/03/{_YEAR}", "-40,00", "Factura proveedor", "out"),
+                movement(f"06/03/{_YEAR}", "15,00", "Cobro cliente", "in"),
+                movement(f"07/03/{_YEAR}", fee_amount, "Comision", "out"),
             ],
             "opening_balance": "100,00",
             "closing_balance": "72,50",
@@ -249,9 +255,9 @@ def _refused_pdf(path: Path) -> Path:
         multi_page_text_pdf_bytes(
             (
                 "Saldo anterior 100,00 EUR",
-                "05/03/2026 Factura proveedor -40,00",
-                "06/03/2026 Cobro cliente 15,00",
-                "07/03/2026 Comision -2,50",
+                f"05/03/{_YEAR} Factura proveedor -40,00",
+                f"06/03/{_YEAR} Cobro cliente 15,00",
+                f"07/03/{_YEAR} Comision -2,50",
                 "Saldo final 72,50 EUR",
             ),
         )

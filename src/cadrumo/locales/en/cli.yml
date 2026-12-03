@@ -4000,8 +4000,9 @@ cli:
         currency. Repeat once per child; the count must match --child-description.
       child_description_help: One child narrative. Repeat once per child; the count
         must match --child-amount.
-      classification_dropped: The parent %{classification} classification was not
-        inherited by the split children; each child remains NOT_YET_PROCESSED.
+      classification_dropped: 'The split movement was classified as “{classification}”
+        and its parts do not inherit that classification: each part stays “{state}”
+        until you classify it.'
       errors:
         child_args_mismatch: ledger split requires the same number of --child-amount
           and --child-description arguments

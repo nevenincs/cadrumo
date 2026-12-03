@@ -245,6 +245,12 @@ class ActivityAssetFindingCounts(_ReadModel):
     """Years no Modelo 100 edition covers, which have no table to charge under."""
     stale: int = Field(ge=0)
     """Claims in effect that no longer match the current schedule; a claim, not a year."""
+    stale_acquisition: int = Field(default=0, ge=0)
+    """Ledger payments the element names as its acquisition that have since been split into parts.
+
+    The element still names the whole payment, which the ledger no longer holds as one
+    movement; its acquisition is corrected to name its own part.
+    """
 
 
 class ActivityAssetListDisposal(_ReadModel):

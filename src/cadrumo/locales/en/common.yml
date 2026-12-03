@@ -2139,6 +2139,8 @@ desktop:
         missing: 'Years with something left to record, all years: {count}'
         stale: 'Depreciation charges that no longer match the schedule, all years:
           {count}'
+        stale_acquisition: 'Purchases split in the ledger after the element was recorded:
+          {count}'
         unsupported: 'Years that can''t be worked out here, all years: {count}'
         without_tables: 'Years with no official tables, all years: {count}'
       detail:

@@ -55,6 +55,7 @@ from .base import (
     default_currency,
     parse_amount_value,
     parse_date_value,
+    row_description,
     synthesize_transaction_id,
 )
 from .tabular_projection import ColumnRoleMapping, ProjectedRow, ProjectedTable, project_table
@@ -98,6 +99,7 @@ class _MappedRowFields:
     description: str
     counterparty: str | None
     external_id: str | None
+    description_from_counterparty: bool
 
 
 def _resolve_roles_semantically(table: NormalizedTable) -> ColumnRoleMapping | ColumnRoleReaderUnavailable | None:
@@ -315,6 +317,7 @@ class MappedTabularProvider(FinancialProvider):
                 description=fields.description,
                 raw_fields={cell.header: cell.value for cell in row.cells},
                 statement_reference=fields.external_id or None,
+                description_from_counterparty=fields.description_from_counterparty,
             )
 
     def _row_fields(self, row: ProjectedRow, table: NormalizedTable) -> _MappedRowFields:
@@ -330,8 +333,9 @@ class MappedTabularProvider(FinancialProvider):
             raise InvalidFinancialSourceError(
                 f"row at line {row.source_line_number} is missing a date or an amount",
             )
-        description = row.value_for(FieldRole.NOTES) or row.value_for(FieldRole.COUNTERPARTY_NAME) or ""
-        if not description.strip():
+        counterparty = row.value_for(FieldRole.COUNTERPARTY_NAME)
+        description = row_description(row.value_for(FieldRole.NOTES), counterparty)
+        if description is None:
             raise InvalidFinancialSourceError(
                 f"row at line {row.source_line_number} carries no description",
             )
@@ -339,9 +343,10 @@ class MappedTabularProvider(FinancialProvider):
             booked_date=parse_date_value(raw_date, day_first=True, label="date"),
             amount=parse_amount_value(raw_amount, decimal_separator=table.dialect.decimal_separator),
             currency=self._row_currency(row),
-            description=description,
-            counterparty=row.value_for(FieldRole.COUNTERPARTY_NAME),
+            description=description.text,
+            counterparty=counterparty,
             external_id=row.value_for(FieldRole.TRANSACTION_ID),
+            description_from_counterparty=description.from_counterparty,
         )
 
     @staticmethod

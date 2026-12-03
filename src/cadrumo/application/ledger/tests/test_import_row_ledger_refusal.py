@@ -16,6 +16,7 @@ from typing import override
 
 import pytest
 
+from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.currency.models import CurrencyNormalizationStatus, MonetaryAmount, NormalizedAmount
 from ....domain.currency.service import CurrencyNormalizationService
 from ....domain.transactions.enums import TransactionDirection
@@ -49,11 +50,14 @@ class _RateDisagreeingWithItsEuros(CurrencyNormalizationService):
         )
 
 
+_YEAR = filing_year_envelope().horizon
+
+
 def _row(row: int, currency: str) -> ParsedLedgerRowFake:
     raw = RawTransaction(
         provider_transaction_id=f"row-{row}",
-        booked_date=date(2025, 4, 5),
-        value_date=date(2025, 4, 5),
+        booked_date=date(_YEAR, 4, 5),
+        value_date=date(_YEAR, 4, 5),
         amount=Decimal("10.00"),
         currency=currency,
         counterparty="Proveedor SL",
@@ -63,7 +67,7 @@ def _row(row: int, currency: str) -> ParsedLedgerRowFake:
             source_sha256="a" * 64,
             source_row_index=row,
             source_format=SourceFormat.CSV,
-            ingested_at=datetime(2025, 4, 6, 12, 0, tzinfo=UTC),
+            ingested_at=datetime(_YEAR, 4, 6, 12, 0, tzinfo=UTC),
             provider_name="CSV provider",
         ),
         raw_fields={},

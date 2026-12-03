@@ -4228,8 +4228,9 @@ cli:
         értékekkel.
       child_description_help: Egy gyermek narratívája. Ismételd meg minden gyermek
         esetén; a darabszámnak egyeznie kell a --child-amount értékekkel.
-      classification_dropped: A szülő %{classification} besorolását a felosztás gyermekei
-        nem örökölték; minden gyermek NOT_YET_PROCESSED állapotban marad.
+      classification_dropped: 'A megbontott tétel „{classification}” besorolású volt,
+        a részei ezt a besorolást nem öröklik: minden rész „{state}” marad, amíg be
+        nem sorolod.'
       errors:
         child_args_mismatch: A `ledger split` parancshoz ugyanannyi --child-amount
           és --child-description argumentum szükséges.
