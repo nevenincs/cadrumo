@@ -24,7 +24,7 @@ import pytest
 from ....adapters.persistence.storage.tests.profile_capsule_runtime import upsert_test_profile_facts
 from ....application.cli_exception_preconditions import nested_terminal_precondition_verdict
 from ....application.modelo.action_errors import ModeloEditRefusedError
-from ....application.modelo.edit_downstream_refusal import downstream_refusal
+from ....application.modelo.edit_downstream_refusal import downstream_refusal, downstream_refusal_error
 from ....application.modelo.edit_models import (
     ModeloEditDomainRefusalV1,
     ModeloEditRefusalCode,
@@ -33,9 +33,11 @@ from ....application.modelo.edit_models import (
     ModeloScalarEditIntentV1,
 )
 from ....application.modelo.edit_review_wording import edit_refusal_door
-from ....application.operations.error_detail import UNWORDED_REGISTERED_ERROR_LOCALE_KEY
+from ....application.modelo.period_wording import period_coordinate_words
+from ....application.operations.error_detail import UNWORDED_REGISTERED_ERROR_LOCALE_KEY, served_words_language
 from ....application.operator_actions.projection import PreconditionVerdictSnapshot
 from ....core.casilla_id import validated_casilla_id
+from ....core.config import override_settings
 from ....core.errors.error_codes import get_registered_error_code, resolve_error_message
 from ....core.errors.hierarchy import CadrumoError, RecordedRegisteredError
 from ....core.external_constants import OutputLanguage
@@ -170,6 +172,18 @@ def prior_unfiled(tmp_path_factory: pytest.TempPathFactory) -> tuple[_Refused, i
         return _Refused(applied=applied, head_after=work.head()), work.work_unit.filing_year
 
 
+#: The public coordinates the earlier-period refusal names, without the filing year the fixture's work unit holds.
+_PRIOR_PERIOD_COORDINATES = {"modelo": "130", "period": "3T", "unfiled_period": "1T"}
+
+
+def _prior_period_words(filing_year: int, language: OutputLanguage) -> dict[str, str]:
+    """The words the refusal derives from its period coordinates, as the producer words them in ``language``."""
+    return {
+        "period_words": period_coordinate_words("3T", filing_year, language),
+        "unfiled_period_words": period_coordinate_words("1T", filing_year, language),
+    }
+
+
 @pytest.mark.parametrize("language", list(OutputLanguage))
 def test_a_refusal_naming_only_public_coordinates_is_served_in_its_own_words(
     prior_unfiled: tuple[_Refused, int], language: OutputLanguage
@@ -179,14 +193,14 @@ def test_a_refusal_naming_only_public_coordinates_is_served_in_its_own_words(
 
     assert get_registered_error_code(error).code == _PRIOR_PERIOD_CODE
     assert refused.head_after is None
-    words = resolve_error_message(error, locale=language.value)
+    with override_settings(cadrumo_output_language=language.value):
+        settled = downstream_refusal_error(downstream_refusal(error))
+        words = resolve_error_message(settled, locale=language.value)
     assert words == tr(
         _PRIOR_PERIOD_KEY,
         locale=language.value,
         modelo="130",
-        period="3T",
-        filing_year=str(filing_year),
-        unfiled_period="1T",
+        **_prior_period_words(filing_year, language),
     )
     assert not extract_placeholders(words)
     assert _TYPED not in words
@@ -195,13 +209,12 @@ def test_a_refusal_naming_only_public_coordinates_is_served_in_its_own_words(
 def test_only_the_coordinates_the_sentence_names_reach_the_settled_refusal(
     prior_unfiled: tuple[_Refused, int],
 ) -> None:
+    """The kept refusal holds the public coordinates alone; the settled one adds only the words worded from them."""
     refused, filing_year = prior_unfiled
     error = _error(refused)
+    coordinates = {**_PRIOR_PERIOD_COORDINATES, "filing_year": str(filing_year)}
 
-    assert error.context == {
-        "filing_year": str(filing_year),
-        "modelo": "130",
-        "period": "3T",
-        "unfiled_period": "1T",
-    }
+    kept = downstream_refusal(error)
+    assert {entry.key: entry.value for entry in kept.context} == coordinates
+    assert error.context == {**coordinates, **_prior_period_words(filing_year, served_words_language())}
     assert _TYPED not in repr(error.args)
