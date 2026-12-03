@@ -3247,6 +3247,13 @@ application:
         one casilla value; the supplied mapping is empty.
       external_import_duplicate_revision: Calculation revision %{calculation_revision_id}
         already exists in the catalogue; an identical import was already recorded.
+      external_import_fichero_other_declaration: This file belongs to another declaration
+        (Modelo {modelo}, {period} {filing_year}), so nothing was recorded. Import
+        the file of the declaration you selected.
+      external_import_filed_header_requires_fichero: A filed Modelo {modelo} ({period})
+        is recorded from the file presented to the AEAT, because only that file states
+        the declaration type; a box spreadsheet does not. Import the filed file, or
+        state the filed figures one by one with --set.
       external_import_justificante_mismatch: External-filing import evidence %{evidence_reference_id}
         does not match modelo %{modelo}, filing year %{filing_year}, period %{period}.
       external_import_justificante_missing: External-filing import evidence %{evidence_reference_id}
@@ -4964,6 +4971,8 @@ application:
     advisory_count: Advisories
     advisory_extraction_profile_provisional: 'The document''s layout is not yet confirmed
       against a real AEAT document: check the read values against the printed document.'
+    advisory_filed_figures_not_in_force: The figures were compared, but not recorded
+      as the filed return; import the filed file for later declarations to use it.
     advisory_identity_anchor_unverified: A detail identifying the return could not
       be compared, because the document or your profile does not state it.
     advisory_other: Part of this comparison could not be checked.

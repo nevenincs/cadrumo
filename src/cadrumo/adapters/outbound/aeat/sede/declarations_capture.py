@@ -26,6 +26,9 @@ from .....domain.modelos.filing_kind_evidence import (
     SubmittedFileFilingKindMarker,
     complementaria_only_source_outcome,
 )
+from ....inbound.declaracion.filed_fichero import (
+    observed_header_facts_from_submitted_file,
+)
 from ..playwright import BrowserContext, Locator, Page, Playwright
 from .declarations_fetch import (
     capture_row_pdf_artefact,
@@ -39,7 +42,6 @@ from .declarations_observations import (
     observed_casillas_from_declaration_pdf,
     observed_casillas_from_submitted_file,
     observed_filing_kind_marker_from_submitted_file,
-    observed_header_facts_from_submitted_file,
     read_guard_policy_from_snapshot,
     register_row_artefact,
     registry_snapshot_for_declaration,

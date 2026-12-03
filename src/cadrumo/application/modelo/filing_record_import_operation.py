@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from dataclasses import dataclass
 from decimal import Decimal
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -47,11 +48,10 @@ from ..operations.subject_reference import OperationSubjectReferenceV1
 from ..user_profile.access_errors import ProfileAccessRefusedError
 from .calculation_action_ports import CalculationActionPorts, CalculationActionPortsFactory
 from .external_import_actions import (
-    ExternalFilingBaselineSource,
     ExternalFilingImportResult,
-    external_filing_source_casillas,
     import_external_filing_evidence,
 )
+from .filed_record_source import FiledRecordSource, read_filed_record_source, replayed_filing_instance_evidence
 from .filing_chain_reconciliation import (
     FilingReconciliationOutcome,
 )
@@ -63,13 +63,13 @@ from .filing_record_import_contracts import (
     ModeloFilingRecordImportRequest,
 )
 from .filing_record_list_contracts import ModeloFilingRecordListEntryProjection
-from .local_observation_spreadsheet import parse_casilla_lexical_spreadsheet
 from .work_address_errors import ModeloWorkRegistryYearMismatchError
 from .work_addressing import law_selected_revision_for_work_target
 from .work_lifecycle import ActiveWorkUnitUse, require_active_work_unit
 
 if TYPE_CHECKING:
     from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+    from ...domain.modelos.calculation_revision_m303_handoff import FilingInstanceEvidence
 
 
 # Leave envelope and operation metadata headroom inside the local runtime frame.
@@ -177,6 +177,16 @@ def _record_projection(
     )
 
 
+@dataclass(frozen=True, slots=True)
+class _PreparedFilingImport:
+    """What an import read before it writes: the profile's ports, the filed figures and the filing facts."""
+
+    ports: CalculationActionPorts
+    expected_tax_id: str
+    source: FiledRecordSource
+    filing_instance_evidence: FilingInstanceEvidence | None
+
+
 class ModeloFilingRecordImportExecutor:
     """Run the existing external-import writer inside exact-profile custody."""
 
@@ -205,14 +215,10 @@ class ModeloFilingRecordImportExecutor:
         await context.events.phase(_PHASES[0])
         actor = execution_actor_label(self._execution_caller_reader, context, supplied=payload.actor)
 
-        source_file_lexicals = None
-        if payload.source_path is not None:
-            source_file_lexicals = await await_cancellation_complete(
-                asyncio.to_thread(parse_casilla_lexical_spreadsheet, Path(payload.source_path)),
-                task_name="modelo-filing-record-import-source-parse",
-            )
-
-        def import_record() -> tuple[ModeloFilingRecordImportProjection, bool]:
+        def prepare_import() -> _PreparedFilingImport:
+            # The brought file is read and every refusal it can raise is raised
+            # here, before the irreversible section: a file that cannot be read
+            # leaves nothing to settle.
             if require_active_bucket_id() != profile_id:
                 raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
             ports = self._ports_factory(bucket_id=profile_id, operation=context.authority_operation)
@@ -224,35 +230,54 @@ class ModeloFilingRecordImportExecutor:
                 raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
             work_unit = selected_work_unit(ports, payload)
             expected_tax_id = _declared_tax_id(ports, profile_id=profile_id)
-
             if payload.source_path is not None:
-                if source_file_lexicals is None:
-                    raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_DENIED)
-                source = ExternalFilingBaselineSource(
-                    modelo=str(work_unit.modelo),
-                    filing_year=work_unit.filing_year,
-                    period=work_unit.period,
+                require_law_current_source_work_unit(work_unit, operation=context.authority_operation)
+                source = read_filed_record_source(
+                    Path(payload.source_path),
+                    work_unit=work_unit,
                     evidence_kind=payload.evidence_kind,
                     evidence_reference_id=payload.evidence_reference_id,
                     tax_id=expected_tax_id,
-                    casilla_lexicals=source_file_lexicals,
-                    registry_revision_id=work_unit.revision_id,
+                    operation=context.authority_operation,
                 )
-                require_law_current_source_work_unit(work_unit, operation=context.authority_operation)
-                source_lexicals, casilla_values = external_filing_source_casillas(source)
             else:
-                source_lexicals = None
-                casilla_values = {key: Decimal(lexical) for key, lexical in payload.casilla_values}
+                source = FiledRecordSource(
+                    casilla_values={key: Decimal(lexical) for key, lexical in payload.casilla_values},
+                    source_lexicals=None,
+                    headers=(),
+                )
+            return _PreparedFilingImport(
+                ports=ports,
+                expected_tax_id=expected_tax_id,
+                source=source,
+                filing_instance_evidence=replayed_filing_instance_evidence(
+                    work_unit,
+                    calculation_repository=ports.calculation_repository,
+                    operation=context.authority_operation,
+                ),
+            )
 
+        prepared = await await_cancellation_complete(
+            asyncio.to_thread(prepare_import),
+            task_name="modelo-filing-record-import-source-read",
+        )
+
+        def import_record() -> tuple[ModeloFilingRecordImportProjection, bool]:
+            if require_active_bucket_id() != profile_id:
+                raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
+            ports = prepared.ports
+            source = prepared.source
             imported = import_external_filing_evidence(
                 work_unit_id=payload.work_unit_id,
-                casilla_values=casilla_values,
-                source_lexical_values_by_casilla_id=source_lexicals,
+                casilla_values=source.casilla_values,
+                source_lexical_values_by_casilla_id=source.source_lexicals,
+                source_headers=source.headers,
+                filing_instance_evidence=prepared.filing_instance_evidence,
                 evidence_kind=payload.evidence_kind,
                 evidence_reference_id=payload.evidence_reference_id,
                 declared_kind=payload.declared_kind,
                 actor=actor,
-                expected_tax_id=expected_tax_id,
+                expected_tax_id=prepared.expected_tax_id,
                 work_unit_repository=ports.work_unit_repository,
                 calculation_repository=ports.calculation_repository,
                 filing_repository=ports.filing_repository,

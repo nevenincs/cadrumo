@@ -6,7 +6,7 @@ own PDF extraction and bind one parser implementation at the executable host.
 
 from __future__ import annotations
 
-from collections.abc import Generator, Sequence
+from collections.abc import Generator, Mapping, Sequence
 from contextlib import contextmanager
 from contextvars import ContextVar
 from pathlib import Path
@@ -16,7 +16,10 @@ from ...core.errors.hierarchy import InternalInvariantError
 from ..operator_actions.invariant_verdicts import internal_invariant_verdict
 
 if TYPE_CHECKING:
+    from ...core.casilla_value_kind import CasillaValueKind
+    from ...core.observed_header_fact import ObservedHeaderFact
     from ...core.period import Period
+    from ...domain.calculations.registry.authority import PinnedAuthorityOperation
     from ...domain.calculations.registry.schema import RegistrySnapshot
     from ...domain.justificante.schema import Justificante
 
@@ -89,6 +92,44 @@ class ReconciliationDeclaracionObservation(Protocol):
         ...
 
 
+class FiledFicheroCasillaObservation(Protocol):
+    """One casilla a filed fichero states, as the record design reads it."""
+
+    @property
+    def casilla_id(self) -> str:
+        """Return the canonical casilla identifier."""
+        ...
+
+    @property
+    def value(self) -> object:
+        """Return the value the layout parsed."""
+        ...
+
+    @property
+    def value_kind(self) -> CasillaValueKind:
+        """Return whether the value is an amount, a yes/no or text."""
+        ...
+
+
+class FiledFicheroObservation(Protocol):
+    """Every casilla, header fact and draft coordinate one filed fichero states."""
+
+    @property
+    def casillas(self) -> Sequence[FiledFicheroCasillaObservation]:
+        """Return the casillas the fichero carries."""
+        ...
+
+    @property
+    def headers(self) -> Sequence[ObservedHeaderFact]:
+        """Return the header facts the fichero states, such as the tipo de declaración."""
+        ...
+
+    @property
+    def draft_values(self) -> Mapping[str, str]:
+        """Return the modelo, filing year and period code the fichero prints."""
+        ...
+
+
 class ReconciliationEvidenceParserPort(Protocol):
     """Inbound parsing capabilities required by reconciliation."""
 
@@ -130,6 +171,20 @@ class ReconciliationEvidenceParserPort(Protocol):
         """
         ...
 
+    def read_filed_fichero_bytes(
+        self,
+        source: bytes,
+        *,
+        registry_snapshot: RegistrySnapshot,
+        operation: PinnedAuthorityOperation,
+    ) -> FiledFicheroObservation:
+        """Read a filed fichero through the snapshot's export layout.
+
+        Raises :class:`~cadrumo.domain.calculations.registry.errors.RegistryValidationError`
+        when the layout cannot read the bytes.
+        """
+        ...
+
 
 _BOUND_RECONCILIATION_EVIDENCE_PARSER: ContextVar[ReconciliationEvidenceParserPort] = ContextVar(
     "cadrumo_reconciliation_evidence_parser"
@@ -160,6 +215,8 @@ def reconciliation_evidence_parser() -> ReconciliationEvidenceParserPort:
 
 
 __all__ = [
+    "FiledFicheroCasillaObservation",
+    "FiledFicheroObservation",
     "ReconciliationCasillaObservation",
     "ReconciliationDeclaracionObservation",
     "ReconciliationEvidenceParserPort",

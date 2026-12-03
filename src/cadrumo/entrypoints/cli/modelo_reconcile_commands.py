@@ -252,6 +252,16 @@ _ADVISORY_LOCALE_KEYS: Mapping[str, str] = {
     "extraction_profile_provisional": "cli.app.modelo.reconcile.advisory.extraction_profile_provisional",
 }
 
+# An advisory whose words depend on the reason it carries, keyed by code and reason.
+_ADVISORY_REASON_LOCALE_KEYS: Mapping[tuple[str, str], str] = {
+    ("filed_figures_not_in_force", "extraction_incomplete"): (
+        "cli.app.modelo.reconcile.advisory.filed_figures_not_in_force_extraction_incomplete"
+    ),
+    ("filed_figures_not_in_force", "extraction_provisional"): (
+        "cli.app.modelo.reconcile.advisory.filed_figures_not_in_force_extraction_provisional"
+    ),
+}
+
 
 class _StoredAdvisory(Protocol):
     """The fields of a reconciliation advisory, as the report and the history both carry them."""
@@ -271,7 +281,10 @@ def _advisory_message(advisory: _StoredAdvisory) -> str:
     operator reads the catalogue text for the advisory's code. A code the
     catalogue does not know keeps its stored diagnostic rather than vanishing.
     """
-    key = _ADVISORY_LOCALE_KEYS.get(advisory.code)
+    context = dict(advisory.context)
+    key = _ADVISORY_REASON_LOCALE_KEYS.get((advisory.code, context.get("reason", ""))) or _ADVISORY_LOCALE_KEYS.get(
+        advisory.code
+    )
     if key is None:
         return advisory.message
-    return tr(key, modelo=dict(advisory.context).get("modelo", ""))
+    return tr(key, modelo=context.get("modelo", ""))

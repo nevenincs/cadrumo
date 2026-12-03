@@ -52,6 +52,7 @@ _LABELS = {
     "advisory_extraction_profile_provisional": tr(
         "application.reconciliation_export.advisory_extraction_profile_provisional"
     ),
+    "advisory_filed_figures_not_in_force": tr("application.reconciliation_export.advisory_filed_figures_not_in_force"),
     "advisory_identity_anchor_unverified": tr("application.reconciliation_export.advisory_identity_anchor_unverified"),
     "advisory_totals_not_reconciled": tr("application.reconciliation_export.advisory_totals_not_reconciled"),
 }

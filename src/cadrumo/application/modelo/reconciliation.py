@@ -556,6 +556,7 @@ def prepare_parsed_justificante(
     )
     diffs.extend(total_diffs)
     advisories.extend(total_advisories)
+    advisories.append(_filed_figures_not_in_force_advisory(modelo=str(work_unit.modelo), provisional=False))
 
     return _prepare_reconciliation(
         work_unit=work_unit,
@@ -625,6 +626,11 @@ def prepare_parsed_declaracion(
     )
     diffs.extend(casilla_diffs)
     advisories.extend(casilla_advisories)
+    advisories.append(
+        _filed_figures_not_in_force_advisory(
+            modelo=str(work_unit.modelo), provisional=declaracion.extraction_profile_provisional
+        )
+    )
 
     return _prepare_reconciliation(
         work_unit=work_unit,
@@ -930,6 +936,31 @@ def _extraction_profile_provisional_advisory(
             "casilla values against the printed PDF before relying on them"
         ),
         context={"modelo": modelo, "extraction_profile_id": extraction_profile_id},
+    )
+
+
+FILED_FIGURES_NOT_IN_FORCE_ADVISORY = "filed_figures_not_in_force"
+"""A compared PDF reading never stands as the filed return; the filed-record import does."""
+
+
+def _filed_figures_not_in_force_advisory(*, modelo: str, provisional: bool) -> ModeloReconciliationAdvisory:
+    """Advisory: the compared figures were not put in force as the filed return.
+
+    A receipt or a printed declaration read from a PDF is compared with the
+    saved calculation and nothing more. It does not carry the whole filed
+    record, nor the declaration type of the filed file, and a provisional
+    extraction profile reads an unconfirmed layout; so later declarations keep
+    reading the filed return only once its file is brought in through the
+    filed-record import. The reason names which of the two applies.
+    """
+    reason = "extraction_provisional" if provisional else "extraction_incomplete"
+    return ModeloReconciliationAdvisory(
+        code=FILED_FIGURES_NOT_IN_FORCE_ADVISORY,
+        message=(
+            f"modelo {modelo}: the compared figures were not recorded as the filed return ({reason}); "
+            "import the filed file with the filing-record import so later declarations use it"
+        ),
+        context={"modelo": modelo, "reason": reason},
     )
 
 

@@ -1663,6 +1663,16 @@ cli:
           extraction_profile_provisional: A(z) {modelo} modell bevallását egy valódi
             AEAT-dokumentummal még meg nem erősített oldalelrendezéssel olvastuk be;
             vesd össze a beolvasott értékeket a PDF-fel.
+          filed_figures_not_in_force_extraction_incomplete: 'A {modelo}-es nyomtatvány
+            PDF-jének összegeit összevetettük, de nem rögzítettük benyújtott bevallásként:
+            egy PDF nem tartalmazza az összes mezőt és a benyújtott fájl bevallástípusát.
+            Ahhoz, hogy a későbbi bevallások a benyújtottat használják, importáld
+            a fájlt az aeat app modelo filing-record import paranccsal.'
+          filed_figures_not_in_force_extraction_provisional: 'A {modelo}-es nyomtatvány
+            PDF-jének összegeit összevetettük, de nem rögzítettük benyújtott bevallásként:
+            valódi AEAT-dokumentummal még nem igazolt elrendezéssel olvastuk be őket.
+            Ahhoz, hogy a későbbi bevallások a benyújtottat használják, importáld
+            a fájlt az aeat app modelo filing-record import paranccsal.'
           identity_anchor_unverified: A(z) {modelo} modell egyik azonosító adata nem
             ellenőrizhető, mert az igazolás vagy a profilod nem tartalmazza.
           totals_not_reconciled: A(z) {modelo} modell benyújtott végösszegei nem lettek

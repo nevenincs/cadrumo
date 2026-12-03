@@ -1685,6 +1685,17 @@ cli:
           extraction_profile_provisional: La declaració del model {modelo} s'ha llegit
             amb un disseny de pàgina encara no confirmat amb un document real de l'AEAT;
             comprova els valors llegits amb el PDF.
+          filed_figures_not_in_force_extraction_incomplete: 'S''han comparat les xifres
+            del PDF del Model {modelo}, però no s''han registrat com la declaració
+            presentada: un PDF no porta totes les caselles ni el tipus de declaració
+            del fitxer presentat. Perquè les declaracions posteriors facin servir
+            el que es va presentar, importa el fitxer amb aeat app modelo filing-record
+            import.'
+          filed_figures_not_in_force_extraction_provisional: 'S''han comparat les
+            xifres del PDF del Model {modelo}, però no s''han registrat com la declaració
+            presentada: es van llegir amb un disseny encara no confirmat amb un document
+            real de l''AEAT. Perquè les declaracions posteriors facin servir el que
+            es va presentar, importa el fitxer amb aeat app modelo filing-record import.'
           identity_anchor_unverified: No s'ha pogut comprovar una dada identificativa
             del model {modelo}, perquè el justificant o el teu perfil no la indica.
           totals_not_reconciled: Els totals presentats del model {modelo} no s'han

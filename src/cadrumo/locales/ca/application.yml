@@ -3395,6 +3395,14 @@ application:
         com a mínim un valor de casella; el mapatge aportat és buit.
       external_import_duplicate_revision: La revisió de càlcul %{calculation_revision_id}
         ja existeix al catàleg; ja s'havia registrat una importació idèntica.
+      external_import_fichero_other_declaration: Aquest fitxer és d'una altra declaració
+        (Model {modelo}, {period} de {filing_year}), així que no s'ha registrat res.
+        Importa el fitxer de la declaració que has triat.
+      external_import_filed_header_requires_fichero: Una declaració presentada del
+        Model {modelo} ({period}) es registra des del fitxer que es va presentar a
+        l'AEAT, perquè només el fitxer indica el tipus de declaració; un full de caselles
+        no ho indica. Importa el fitxer presentat o indica les xifres presentades
+        una a una amb --set.
       external_import_justificante_mismatch: L'evidència d'importació externa %{evidence_reference_id}
         no coincideix amb el model %{modelo}, exercici %{filing_year}, període %{period}.
       external_import_justificante_missing: L'evidència d'importació externa %{evidence_reference_id}
@@ -5204,6 +5212,9 @@ application:
     advisory_extraction_profile_provisional: 'El disseny d''aquest document encara
       no està confirmat amb un document real de l''AEAT: comprova els valors llegits
       amb el document imprès.'
+    advisory_filed_figures_not_in_force: Les xifres es van comparar, però no es van
+      registrar com la declaració presentada; importa el fitxer presentat perquè les
+      declaracions posteriors el facin servir.
     advisory_identity_anchor_unverified: No s'ha pogut comparar una dada que identifica
       la declaració, perquè el document o el teu perfil no la indica.
     advisory_other: Part d'aquesta comparació no s'ha pogut comprovar.

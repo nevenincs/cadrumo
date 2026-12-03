@@ -25,13 +25,15 @@ from ......domain.calculations.registry.formula_runtime import calculate_registr
 from ......domain.calculations.registry.schema import RegistrySnapshot
 from ......domain.calculations.registry.schema_input_kind import InputKind
 from ......domain.calculations.registry.tests.authored_editions import filing_year_envelope, newest_authored_edition
+from .....inbound.declaracion.filed_fichero import (
+    observed_header_facts_from_submitted_file,
+)
 from .....persistence.tests.runtime_profile_fixture import bucket_scoped_runtime_profile_fixture
 from ..declarations_fetch import assert_declarations_read_browser_action, assert_declarations_read_http
 from ..declarations_observations import (
     non_numeric_observed_casillas,
     observed_casillas_from_declaration_pdf,
     observed_casillas_from_submitted_file,
-    observed_header_facts_from_submitted_file,
     read_guard_policy_from_snapshot,
     registry_observation_from_filed_declaration,
     submitted_file_coverage_for_casillas,

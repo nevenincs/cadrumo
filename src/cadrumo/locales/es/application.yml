@@ -3394,6 +3394,14 @@ application:
         al menos un valor de casilla; el mapeo aportado está vacío.
       external_import_duplicate_revision: La revisión de cálculo %{calculation_revision_id}
         ya existe en el catálogo; ya se había registrado una importación idéntica.
+      external_import_fichero_other_declaration: Este fichero es de otra declaración
+        (Modelo {modelo}, {period} de {filing_year}), así que no se ha registrado
+        nada. Importa el fichero de la declaración que has elegido.
+      external_import_filed_header_requires_fichero: Una declaración presentada del
+        Modelo {modelo} ({period}) se registra desde el fichero que se presentó a
+        la AEAT, porque solo el fichero indica el tipo de declaración; una hoja de
+        casillas no lo indica. Importa el fichero presentado o indica las cifras presentadas
+        una a una con --set.
       external_import_justificante_mismatch: La evidencia de importación externa %{evidence_reference_id}
         no coincide con el modelo %{modelo}, ejercicio %{filing_year}, periodo %{period}.
       external_import_justificante_missing: La evidencia de importación externa %{evidence_reference_id}
@@ -5209,6 +5217,9 @@ application:
     advisory_extraction_profile_provisional: 'El diseño de este documento aún no está
       confirmado con un documento real de la AEAT: comprueba los valores leídos con
       el documento impreso.'
+    advisory_filed_figures_not_in_force: Las cifras se compararon, pero no se registraron
+      como la declaración presentada; importa el fichero presentado para que las declaraciones
+      posteriores lo usen.
     advisory_identity_anchor_unverified: No se pudo comparar un dato que identifica
       la declaración, porque el documento o tu perfil no lo indica.
     advisory_other: Parte de esta comparación no se pudo comprobar.
