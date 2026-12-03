@@ -1,6 +1,7 @@
 import * as React from "react";
 import { Tooltip as TooltipPrimitive } from "radix-ui";
 import { cn } from "@/components/ui/cn";
+import { useLayerContainer } from "@/components/ui/task-window";
 
 const TooltipContainerContext = React.createContext<{
   container: HTMLElement | undefined;
@@ -72,8 +73,9 @@ function TooltipContent({
   ...props
 }: React.ComponentProps<typeof TooltipPrimitive.Content>) {
   const { container } = React.useContext(TooltipContainerContext);
+  const layer = useLayerContainer();
   return (
-    <TooltipPrimitive.Portal container={container}>
+    <TooltipPrimitive.Portal container={container ?? layer}>
       <TooltipPrimitive.Content
         data-slot="tooltip-content"
         sideOffset={sideOffset}

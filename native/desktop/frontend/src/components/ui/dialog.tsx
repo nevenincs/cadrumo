@@ -5,6 +5,14 @@ import { useEscapeLayer } from "@/components/ui/escapeLayers";
 import { revealFocused } from "@/components/ui/reveal";
 import { Icon } from "@/components/ui/icon";
 import { IconButton } from "@/components/ui/icon-button";
+import {
+  focusOnOpen,
+  TaskWindow,
+  taskWindowDocuments,
+  taskWindowsOffered,
+  useLayerContainer,
+  widthToken,
+} from "@/components/ui/task-window";
 
 function Dialog(props: React.ComponentProps<typeof DialogPrimitive.Root>) {
   return <DialogPrimitive.Root data-slot="dialog" {...props} />;
@@ -40,11 +48,19 @@ function DialogOverlay({
 }
 
 /** Whether a dialog or sheet that holds the window is open in `root`: one
- * marked `data-modal-layer`, as each is unless it opts out. One that is
- * closing no longer holds it. */
-function modalLayerOpen(root: ParentNode = document): boolean {
-  return root.querySelector('[data-modal-layer][data-state="open"]') !== null;
+ * marked `data-modal-layer`, as each is unless it opts out, here or in a
+ * task window this document renders. One that is closing no longer holds it. */
+function modalLayerOpen(root?: ParentNode): boolean {
+  const held = '[data-modal-layer][data-state="open"]';
+  if (root) return root.querySelector(held) !== null;
+  return [document, ...taskWindowDocuments()].some(
+    (open) => open.querySelector(held) !== null,
+  );
 }
+
+/** Classes that make a surface fill the task window it opened as. */
+const WINDOW_FILL =
+  "static h-full w-full max-w-none sm:max-w-none max-h-none translate-x-0 translate-y-0 rounded-none shadow-none";
 
 /**
  * The dialog surface, portalled to the document body over a scrim. Focus is
@@ -60,6 +76,11 @@ function modalLayerOpen(root: ParentNode = document): boolean {
  * Escape closes it while it is the topmost layer still open (see
  * `useEscapeLayer`), by way of `onOpenChange`: a dialog that may not close yet
  * says so there.
+ *
+ * Where the host offers it (see `task-window`), the dialog opens as a native
+ * window owned by this one, named `windowName` (the host remembers where each
+ * name was placed) and as wide as its width class. `presentation="layer"` keeps a
+ * transient surface, a confirmation or a palette, inside the window.
  */
 function DialogContent({
   className,
@@ -67,6 +88,8 @@ function DialogContent({
   closeLabel,
   placement = "center",
   modalLayer = true,
+  presentation = "window",
+  windowName,
   onFocusCapture,
   ref,
   ...props
@@ -76,8 +99,13 @@ function DialogContent({
   placement?: "center" | "top";
   /** False for a surface that does not hold the window while open. */
   modalLayer?: boolean;
+  /** `layer` keeps a transient surface inside the window it opened in. */
+  presentation?: "window" | "layer";
+  /** The task window's name, lowercase words joined by hyphens. */
+  windowName?: string;
 }) {
   const { ref: layer } = useEscapeLayer();
+  const closer = React.useRef<HTMLButtonElement | null>(null);
   const [surface, setSurface] = React.useState<HTMLDivElement | null>(null);
   const holdSurface = React.useCallback(
     (node: HTMLDivElement | null) => {
@@ -125,45 +153,78 @@ function DialogContent({
     });
     return () => watch.disconnect();
   }, [surface, closeLabel]);
+  const container = useLayerContainer();
+  const content = (windowed: boolean) => (
+    <DialogPrimitive.Content
+      ref={holdSurface}
+      data-slot="dialog-content"
+      data-modal-layer={modalLayer ? "" : undefined}
+      // Tall content scrolls inside: what takes focus is brought into view.
+      onFocusCapture={(event) => {
+        onFocusCapture?.(event);
+        revealFocused(event);
+      }}
+      data-task-window={windowed ? "" : undefined}
+      className={cn(
+        "fixed left-1/2 z-(--layer-modal) grid w-dialog max-w-[calc(100%-var(--overlay-gutter))] grid-cols-1 -translate-x-1/2 gap-4 rounded-xl bg-card p-5 text-card-foreground shadow-overlay outline-none",
+        // Where colours are forced the shadow is dropped: an edge stands in.
+        "forced-colors:border forced-colors:border-[CanvasText]",
+        placement === "center"
+          ? "top-1/2 max-h-[calc(100%-var(--overlay-gutter))] -translate-y-1/2 overflow-y-auto"
+          : "top-(--overlay-top) max-h-[calc(100dvh-2*var(--overlay-top))] overflow-y-auto",
+        !windowed &&
+          "data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95",
+        className,
+        windowed && WINDOW_FILL,
+        windowed && "overflow-y-auto",
+      )}
+      {...props}
+      {...(windowed && {
+        onOpenAutoFocus: focusOnOpen(props.onOpenAutoFocus),
+      })}
+    >
+      {children}
+      <DialogPrimitive.Close ref={layer} hidden tabIndex={-1} />
+      {closeLabel && (
+        <DialogPrimitive.Close asChild>
+          <IconButton
+            label={closeLabel}
+            size="sm"
+            data-slot="dialog-corner-close"
+            className="absolute top-3 right-3"
+          >
+            <Icon name="close" />
+          </IconButton>
+        </DialogPrimitive.Close>
+      )}
+    </DialogPrimitive.Content>
+  );
+  const inline = (
+    <>
+      <DialogOverlay />
+      {content(false)}
+    </>
+  );
+  if (presentation === "layer" || !taskWindowsOffered())
+    return (
+      <DialogPrimitive.Portal container={container}>
+        {inline}
+      </DialogPrimitive.Portal>
+    );
+  const width = widthToken(className, "dialog");
   return (
     <DialogPrimitive.Portal>
-      <DialogOverlay />
-      <DialogPrimitive.Content
-        ref={holdSurface}
-        data-slot="dialog-content"
-        data-modal-layer={modalLayer ? "" : undefined}
-        // Tall content scrolls inside: what takes focus is brought into view.
-        onFocusCapture={(event) => {
-          onFocusCapture?.(event);
-          revealFocused(event);
-        }}
-        className={cn(
-          "fixed left-1/2 z-(--layer-modal) grid w-dialog max-w-[calc(100%-var(--overlay-gutter))] grid-cols-1 -translate-x-1/2 gap-4 rounded-xl bg-card p-5 text-card-foreground shadow-overlay outline-none",
-          // Where colours are forced the shadow is dropped: an edge stands in.
-          "forced-colors:border forced-colors:border-[CanvasText]",
-          placement === "center"
-            ? "top-1/2 max-h-[calc(100%-var(--overlay-gutter))] -translate-y-1/2 overflow-y-auto"
-            : "top-(--overlay-top) max-h-[calc(100dvh-2*var(--overlay-top))] overflow-y-auto",
-          "data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95",
-          className,
-        )}
-        {...props}
+      <TaskWindow
+        name={windowName ?? width}
+        width={width}
+        onClose={() => closer.current?.click()}
+        inline={inline}
       >
-        {children}
-        <DialogPrimitive.Close ref={layer} hidden tabIndex={-1} />
-        {closeLabel && (
-          <DialogPrimitive.Close asChild>
-            <IconButton
-              label={closeLabel}
-              size="sm"
-              data-slot="dialog-corner-close"
-              className="absolute top-3 right-3"
-            >
-              <Icon name="close" />
-            </IconButton>
-          </DialogPrimitive.Close>
-        )}
-      </DialogPrimitive.Content>
+        {content(true)}
+      </TaskWindow>
+      {/* The window's own close goes through the surface's close, from
+          this document: the window's may already be gone. */}
+      <DialogPrimitive.Close ref={closer} hidden tabIndex={-1} />
     </DialogPrimitive.Portal>
   );
 }

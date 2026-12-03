@@ -37,6 +37,13 @@ function enrol(layer: Layer) {
   };
 }
 
+/** Routes Escape pressed in another window, a task window this document
+ * renders into, through the same layers. Returns the undo. */
+function escapeWithin(view: Window): () => void {
+  view.addEventListener("keydown", pressed, true);
+  return () => view.removeEventListener("keydown", pressed, true);
+}
+
 /**
  * Makes a surface a layer that Escape closes when it is the topmost one still
  * open. Put the ref on the hidden close button directly inside the surface,
@@ -78,4 +85,4 @@ function useEscapeLayer(onEscape?: (event: KeyboardEvent) => void) {
 const ownEscapeLayer = (mark: HTMLElement) =>
   enrol({ mark, escape: () => false });
 
-export { ownEscapeLayer, useEscapeLayer };
+export { escapeWithin, ownEscapeLayer, useEscapeLayer };

@@ -6,6 +6,12 @@ import { useEscapeLayer } from "@/components/ui/escapeLayers";
 import { Icon } from "@/components/ui/icon";
 import { IconButton } from "@/components/ui/icon-button";
 import { revealFocused } from "@/components/ui/reveal";
+import {
+  focusOnOpen,
+  TaskWindow,
+  taskWindowsOffered,
+  useLayerContainer,
+} from "@/components/ui/task-window";
 
 function Sheet(props: React.ComponentProps<typeof DialogPrimitive.Root>) {
   return <DialogPrimitive.Root data-slot="sheet" {...props} />;
@@ -28,6 +34,9 @@ function SheetClose(props: React.ComponentProps<typeof DialogPrimitive.Close>) {
  * it while it is the topmost layer still open, and focus returns to the opener. `closeLabel` names
  * its corner close button. While open it holds the window, unless
  * `modalLayer={false}`, as for a dialog.
+ *
+ * Where the host offers it, it opens as a native window named `windowName`,
+ * as wide as a sheet, owned by this window, like a dialog does.
  */
 function SheetContent({
   className,
@@ -35,6 +44,7 @@ function SheetContent({
   side = "right",
   closeLabel,
   modalLayer = true,
+  windowName = "sheet",
   onFocusCapture,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
@@ -42,45 +52,81 @@ function SheetContent({
   closeLabel: string;
   /** False for a surface that does not hold the window while open. */
   modalLayer?: boolean;
+  /** The task window's name, lowercase words joined by hyphens. */
+  windowName?: string;
 }) {
   const { ref: layer } = useEscapeLayer();
+  const closer = React.useRef<HTMLButtonElement | null>(null);
+  const container = useLayerContainer();
+  const content = (windowed: boolean) => (
+    <DialogPrimitive.Content
+      data-slot="sheet-content"
+      data-side={side}
+      data-task-window={windowed ? "" : undefined}
+      data-modal-layer={modalLayer ? "" : undefined}
+      onFocusCapture={(event) => {
+        onFocusCapture?.(event);
+        revealFocused(event);
+      }}
+      className={cn(
+        "fixed z-(--layer-modal) flex flex-col gap-4 bg-card p-5 text-card-foreground shadow-overlay outline-none",
+        "forced-colors:border-[CanvasText]",
+        side === "right"
+          ? "inset-y-0 right-0 w-sheet max-w-[calc(100%-var(--overlay-gutter))] overflow-y-auto forced-colors:border-l"
+          : "inset-x-0 bottom-0 max-h-[calc(100dvh-var(--overlay-top))] overflow-y-auto rounded-t-xl forced-colors:border-t",
+        !windowed &&
+          "data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0",
+        !windowed &&
+          (side === "right"
+            ? "data-[state=closed]:slide-out-to-right data-[state=open]:slide-in-from-right"
+            : "data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom"),
+        className,
+        windowed &&
+          "static inset-auto h-full w-full max-w-none max-h-none rounded-none shadow-none",
+      )}
+      {...props}
+      {...(windowed && {
+        onOpenAutoFocus: focusOnOpen(props.onOpenAutoFocus),
+      })}
+    >
+      {children}
+      <DialogPrimitive.Close ref={layer} hidden tabIndex={-1} />
+      <DialogPrimitive.Close asChild>
+        <IconButton
+          label={closeLabel}
+          size="sm"
+          className="absolute top-3 right-3"
+        >
+          <Icon name="close" />
+        </IconButton>
+      </DialogPrimitive.Close>
+    </DialogPrimitive.Content>
+  );
+  const inline = (
+    <>
+      <DialogOverlay />
+      {content(false)}
+    </>
+  );
+  if (!taskWindowsOffered())
+    return (
+      <DialogPrimitive.Portal container={container}>
+        {inline}
+      </DialogPrimitive.Portal>
+    );
   return (
     <DialogPrimitive.Portal>
-      <DialogOverlay />
-      <DialogPrimitive.Content
-        data-slot="sheet-content"
-        data-side={side}
-        data-modal-layer={modalLayer ? "" : undefined}
-        onFocusCapture={(event) => {
-          onFocusCapture?.(event);
-          revealFocused(event);
-        }}
-        className={cn(
-          "fixed z-(--layer-modal) flex flex-col gap-4 bg-card p-5 text-card-foreground shadow-overlay outline-none",
-          "forced-colors:border-[CanvasText]",
-          side === "right"
-            ? "inset-y-0 right-0 w-sheet max-w-[calc(100%-var(--overlay-gutter))] overflow-y-auto forced-colors:border-l"
-            : "inset-x-0 bottom-0 max-h-[calc(100dvh-var(--overlay-top))] overflow-y-auto rounded-t-xl forced-colors:border-t",
-          "data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0",
-          side === "right"
-            ? "data-[state=closed]:slide-out-to-right data-[state=open]:slide-in-from-right"
-            : "data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom",
-          className,
-        )}
-        {...props}
+      <TaskWindow
+        name={windowName}
+        width="sheet"
+        onClose={() => closer.current?.click()}
+        inline={inline}
       >
-        {children}
-        <DialogPrimitive.Close ref={layer} hidden tabIndex={-1} />
-        <DialogPrimitive.Close asChild>
-          <IconButton
-            label={closeLabel}
-            size="sm"
-            className="absolute top-3 right-3"
-          >
-            <Icon name="close" />
-          </IconButton>
-        </DialogPrimitive.Close>
-      </DialogPrimitive.Content>
+        {content(true)}
+      </TaskWindow>
+      {/* The window's own close goes through the surface's close, from
+          this document: the window's may already be gone. */}
+      <DialogPrimitive.Close ref={closer} hidden tabIndex={-1} />
     </DialogPrimitive.Portal>
   );
 }
