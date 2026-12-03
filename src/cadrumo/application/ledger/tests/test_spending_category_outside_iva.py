@@ -1,6 +1,6 @@
 """A payment whose spending category is outside IVA by nature needs no IVA figures and reaches no 303 box.
 
-A synthetic autónomo pays 294.00 EUR of RETA cuota to the Tesorería General de
+A synthetic autónomo pays 250.00 EUR of RETA cuota to the Tesorería General de
 la Seguridad Social and classifies it under ``cuotas_autonomos_ss`` without an
 IVA category. LIVA art. 4.Uno subjects only "las entregas de bienes y
 prestaciones de servicios realizadas [...] por empresarios o profesionales a
@@ -56,7 +56,7 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 _YEARS = tuple(filing_year_envelope().years)
 _RETA = "cuotas_autonomos_ss"
 _OUTSIDE_BY_NATURE = (_RETA, "ibi_local_afecto", "ibi_vivienda_afecto", "tributos_fiscalmente_deducibles")
-_CUOTA = Decimal("294.00")
+_CUOTA = Decimal("250.00")
 _MISSING_FIGURES = {
     LedgerPreflightIssueReason.MISSING_TAXABLE_BASE,
     LedgerPreflightIssueReason.MISSING_IVA_RATE,
@@ -166,7 +166,7 @@ def test_a_stated_iva_category_prevails_over_the_spending_category(
 
 @pytest.mark.parametrize("year", _YEARS)
 def test_a_stated_cuota_is_read_by_what_it_states(year: int, operation: PinnedAuthorityOperation) -> None:
-    payment = _payment(year, _RETA, iva_amount=Decimal("61.74"))
+    payment = _payment(year, _RETA, iva_amount=Decimal("52.50"))
 
     issues = _issues(payment, operation, year)
     assert {LedgerPreflightIssueReason.MISSING_TAXABLE_BASE, LedgerPreflightIssueReason.MISSING_IVA_RATE} <= issues

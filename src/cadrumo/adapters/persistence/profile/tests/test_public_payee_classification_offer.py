@@ -1,6 +1,6 @@
 """An imported Social Security debit is offered its classification, and accepting it reaches the 130 and the 100.
 
-A synthetic N26 statement carries one debit of 294.00 EUR to the "Tesorería
+A synthetic N26 statement carries one debit of 250.00 EUR to the "Tesorería
 General de la Seguridad Social", the autónomo's monthly RETA cuota, and one
 debit to a shop. The registry names the Tesorería as a public payee whose
 payment is offered ``cuotas_autonomos_ss`` / BUSINESS. After the real import the
@@ -10,7 +10,7 @@ carries the offer; the shop's row carries none.
 Accepting the offer runs the registered classify command with that
 classification and category. The cuota then needs no IVA figure (a Seguridad
 Social cuota is not the consideration for a supply, LIVA art. 4.Uno) and is a
-gasto of the activity (LIRPF art. 28.1): 294.00 reaches the Modelo 130 expenses
+gasto of the activity (LIRPF art. 28.1): 250.00 reaches the Modelo 130 expenses
 of its quarter and Modelo 100 box 0186. A row the person already gave a category
 is offered nothing.
 
@@ -75,7 +75,7 @@ from ..transactions import TransactionCatalogueRepository
 pytestmark = [pytest.mark.integration, pytest.mark.hex_application]
 
 _YEARS = tuple(filing_year_envelope().years)
-_CUOTA = Decimal("294.00")
+_CUOTA = Decimal("250.00")
 _RETA = "cuotas_autonomos_ss"
 _TGSS = "Tesorería General de la Seguridad Social"
 
@@ -107,7 +107,7 @@ def _statement(path: Path, year: int) -> Path:
     """A synthetic N26 export: the RETA cuota debited by the TGSS, and a shop purchase."""
     path.write_text(
         "Date,Payee,Payment reference,Amount (EUR),Transaction ID\n"
-        f"{year}-02-28,{_TGSS},REGIMEN ESPECIAL TRABAJADORES AUTONOMOS,-294.00,n26-reta-{year}\n"
+        f"{year}-02-28,{_TGSS},REGIMEN ESPECIAL TRABAJADORES AUTONOMOS,-250.00,n26-reta-{year}\n"
         f"{year}-02-27,Papeleria Ejemplo SL,Material,-12.10,n26-shop-{year}\n",
         encoding="utf-8",
     )
