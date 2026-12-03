@@ -44,9 +44,10 @@ def _add_args(
     nif: str,
     number: str,
     base: str,
-    iva_rate: str | None = None,
+    iva_rate: str = "21.00",
     name: str = "Contraparte S.L.",
 ) -> list[str]:
+    """A domestic invoice at its stated rate: every invoice states its IVA category and, as a base, its rate."""
     args = [
         "add",
         "--kind",
@@ -63,9 +64,11 @@ def _add_args(
         base,
         "--country-code",
         "ES",
+        "--iva-rate",
+        iva_rate,
+        "--iva-category",
+        "domestic_general",
     ]
-    if iva_rate is not None:
-        args += ["--iva-rate", iva_rate]
     return args
 
 
@@ -212,6 +215,8 @@ def test_invoice_add_accepts_ordered_json_lines_and_reads_back_canonical_documen
             first_line,
             "--line",
             second_line,
+            "--iva-category",
+            "domestic_general",
         ],
     )
     assert added.exit_code == 0, added.output
