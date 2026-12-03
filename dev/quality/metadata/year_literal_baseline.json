@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "count": 11717,
+  "count": 11713,
   "occurrences": [
     "native/desktop/frontend/src/components/ledger/setup/CounterpartyFilingName.stories.tsx: date text: \"2026-11-10T09:30:00Z\"",
     "native/desktop/frontend/src/dev/fixtures/documentPage.ts: date text: \"2026-10-15\"",
@@ -2071,10 +2071,6 @@
     "src/cadrumo/adapters/persistence/profile/tests/test_quantity_screen_enrolment.py: year date: datetime(2026, 2, 10, 12, 0, tzinfo=UTC)",
     "src/cadrumo/adapters/persistence/profile/tests/test_reconcile.py: year argument: Period.from_year_and_code(2026, '1T')",
     "src/cadrumo/adapters/persistence/profile/tests/test_reconcile.py: year bound: filing_year=2025",
-    "src/cadrumo/adapters/persistence/profile/tests/test_reconcile.py: year bound: filing_year=2026",
-    "src/cadrumo/adapters/persistence/profile/tests/test_reconcile.py: year bound: filing_year=2026",
-    "src/cadrumo/adapters/persistence/profile/tests/test_reconcile.py: year bound: filing_year=2026",
-    "src/cadrumo/adapters/persistence/profile/tests/test_reconcile.py: year bound: filing_year=2026",
     "src/cadrumo/adapters/persistence/profile/tests/test_reconcile.py: year bound: filing_year=2026",
     "src/cadrumo/adapters/persistence/profile/tests/test_reconcile.py: year bound: filing_year=2026",
     "src/cadrumo/adapters/persistence/profile/tests/test_reconcile.py: year bound: filing_year=2026",
