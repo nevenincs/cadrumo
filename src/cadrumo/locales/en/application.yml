@@ -3592,6 +3592,9 @@ application:
         out. Correct the tax territory in your profile and calculate again.
       profile_readiness_missing: 'Profile is incomplete for Modelo %{modelo} · %{period_words};
         complete these profile facts first: %{profile_requirements}.'
+      profile_readiness_missing_followups: 'Profile is incomplete for Modelo %{modelo}
+        · %{period_words}; complete these profile facts first: %{profile_requirements}.
+        Depending on your answers, these may also be needed later: %{profile_followups}.'
       profile_readiness_not_applicable: 'Modelo %{modelo} is not applicable to the
         active profile (%{applicability_verdict}); legal references: %{legal_refs}.'
       profile_readiness_pre_activity: Modelo %{modelo} · %{period_words} is before
@@ -3604,6 +3607,9 @@ application:
         complete; declare the profile setup complete before working on modelos.
       profile_readiness_setup_incomplete_missing: 'Profile setup is incomplete; finish
         the setup flow before working on modelos. Outstanding fields: %{profile_requirements}.'
+      profile_readiness_setup_incomplete_missing_followups: 'Profile setup is incomplete;
+        finish the setup flow before working on modelos. Outstanding fields: %{profile_requirements}.
+        Depending on your answers, these may also be needed later: %{profile_followups}.'
       profile_signing_key_generic: An error occurred with your profile's signing key.
       readiness_registry_revision_mismatch: The modelo definitions for modelo %{modelo},
         filing year %{filing_year}, period %{period} apply revision %{resolved_revision},

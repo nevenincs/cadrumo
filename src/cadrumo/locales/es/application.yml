@@ -3762,6 +3762,9 @@ application:
         de nuevo.
       profile_readiness_missing: 'El perfil está incompleto para el Modelo %{modelo}
         · %{period_words}; completa antes estos datos de perfil: %{profile_requirements}.'
+      profile_readiness_missing_followups: 'El perfil está incompleto para el Modelo
+        %{modelo} · %{period_words}; completa antes estos datos de perfil: %{profile_requirements}.
+        Más adelante, según lo que respondas, también pueden hacer falta: %{profile_followups}.'
       profile_readiness_not_applicable: 'El Modelo %{modelo} no es aplicable al perfil
         activo (%{applicability_verdict}); referencias legales: %{legal_refs}.'
       profile_readiness_pre_activity: El Modelo %{modelo} · %{period_words} es anterior
@@ -3777,6 +3780,10 @@ application:
       profile_readiness_setup_incomplete_missing: 'La configuración del perfil está
         incompleta; termina el asistente de configuración antes de trabajar con modelos.
         Campos pendientes: %{profile_requirements}.'
+      profile_readiness_setup_incomplete_missing_followups: 'La configuración del
+        perfil está incompleta; termina el asistente de configuración antes de trabajar
+        con modelos. Campos pendientes: %{profile_requirements}. Más adelante, según
+        lo que respondas, también pueden hacer falta: %{profile_followups}.'
       profile_signing_key_generic: Se produjo un error con la clave de firma de tu
         perfil.
       readiness_registry_revision_mismatch: Las definiciones del modelo %{modelo},

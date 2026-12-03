@@ -3760,6 +3760,9 @@ application:
         de nou.
       profile_readiness_missing: 'El perfil és incomplet per al model %{modelo} ·
         %{period_words}; completa abans aquestes dades de perfil: %{profile_requirements}.'
+      profile_readiness_missing_followups: 'El perfil és incomplet per al model %{modelo}
+        · %{period_words}; completa abans aquestes dades de perfil: %{profile_requirements}.
+        Més endavant, segons el que responguis, també poden caldre: %{profile_followups}.'
       profile_readiness_not_applicable: 'El model %{modelo} no és aplicable al perfil
         actiu (%{applicability_verdict}); referències legals: %{legal_refs}.'
       profile_readiness_pre_activity: El model %{modelo} · %{period_words} és anterior
@@ -3775,6 +3778,10 @@ application:
       profile_readiness_setup_incomplete_missing: 'La configuració del perfil està
         incompleta; acaba l''assistent de configuració abans de treballar amb models.
         Camps pendents: %{profile_requirements}.'
+      profile_readiness_setup_incomplete_missing_followups: 'La configuració del perfil
+        està incompleta; acaba l''assistent de configuració abans de treballar amb
+        models. Camps pendents: %{profile_requirements}. Més endavant, segons el que
+        responguis, també poden caldre: %{profile_followups}.'
       profile_signing_key_generic: S'ha produït un error amb la clau de signatura
         del teu perfil.
       readiness_registry_revision_mismatch: Les definicions del model %{modelo}, exercici

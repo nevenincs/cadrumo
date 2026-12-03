@@ -51,6 +51,7 @@ from .action_errors import WorkUnitMutationRefusedError
 from .metadata_projection import ModeloWorkMetadataSnapshot
 from .profile_readiness_gate import (
     load_modelo_work_profile,
+    require_every_profile_fact_stated,
     require_existing_profile_baseline_ready_for_modelo_work,
     require_profile_ready_for_modelo_work,
     require_taxpayer_projection_facts_declared,
@@ -294,6 +295,25 @@ class ModeloWorkCreateExecutor:
             if profile is None or profile.record.profile_id != profile_id:
                 raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
             guard_active_profile_foral_ccaa(profile.record)
+            revision = law_selected_revision_for_work_target(
+                modelo=payload.modelo,
+                filing_year=period.filing_year,
+                period=period,
+                requested_revision_id=payload.revision_id,
+                operation=operation,
+            )
+            # Every fact the gates below would ask one layer at a time, in one refusal.
+            require_every_profile_fact_stated(
+                record=profile.record,
+                bucket_id=profile_id,
+                modelo=payload.modelo,
+                filing_year=period.filing_year,
+                period=period,
+                revision_id=revision,
+                enforce_applicability=not payload.allow_not_applicable,
+                operation=operation,
+                profile_decode_context=profile.profile_decode_context,
+            )
             require_taxpayer_projection_facts_declared(
                 record=profile.record,
                 modelo=payload.modelo,
@@ -325,13 +345,6 @@ class ModeloWorkCreateExecutor:
                 profile_decode_context=operation.profile_decode_context(),
                 operation=operation,
                 profile=profile,
-            )
-            revision = law_selected_revision_for_work_target(
-                modelo=payload.modelo,
-                filing_year=period.filing_year,
-                period=period,
-                requested_revision_id=payload.revision_id,
-                operation=operation,
             )
             require_profile_ready_for_modelo_work(
                 bucket_id=profile_id,

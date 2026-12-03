@@ -1085,9 +1085,11 @@ def test_calculate_service_names_missing_fields_for_a_setup_incomplete_profile(t
                 clock=_NOW,
             )
 
-        assert (
-            excinfo.value.translated_message == "application.modelo.errors.profile_readiness_setup_incomplete_missing"
-        )
+        # The facts the asked ones may still bring are named in a sentence of their own.
+        assert excinfo.value.translated_message in {
+            "application.modelo.errors.profile_readiness_setup_incomplete_missing",
+            "application.modelo.errors.profile_readiness_setup_incomplete_missing_followups",
+        }
         verdict = excinfo.value.terminal_precondition_verdict
         assert verdict is not None
         assert verdict.action is not None
