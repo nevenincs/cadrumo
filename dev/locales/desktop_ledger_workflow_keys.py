@@ -565,6 +565,7 @@ DESKTOP_LEDGER_WORKFLOW_KEYS: Final[frozenset[str]] = frozenset(
         "desktop.ledger.assets.count.incomplete",
         "desktop.ledger.assets.count.missing",
         "desktop.ledger.assets.count.stale",
+        "desktop.ledger.assets.count.stale_acquisition",
         "desktop.ledger.assets.count.unsupported",
         "desktop.ledger.assets.count.without_tables",
         "desktop.ledger.assets.detail.baja_reason",
