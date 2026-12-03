@@ -13,6 +13,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import threading
 from pathlib import Path
 from typing import cast
 
@@ -33,6 +34,10 @@ from ..operation_host import ProfileWorkerOperationHost
 from ..worker_request_activity import worker_request_served
 
 pytestmark = [pytest.mark.integration, pytest.mark.hex_entrypoint]
+
+
+_HOLDS_OBSERVED = 3
+"""Times the walk is told to wait before it counts as held: it asked again and was held again."""
 
 
 @pytest.fixture(autouse=True)
@@ -148,13 +153,29 @@ async def test_the_warm_up_defers_to_a_served_request_and_completes_once_request
 
     # Observed, not replaced: every decode still runs the real component read.
     monkeypatch.setattr(PinnedAuthorityOperation, "revision", counted)
+    # The walk asks whether to hold at each revision boundary; it has been held
+    # once it was told to wait, and asked again, several times over.
+    holds: list[bool] = []
+    held = threading.Event()
+    answer = worker_request_activity.grounding_deferred
+
+    def observed_deferral() -> bool:
+        deferred = answer()
+        if deferred:
+            holds.append(deferred)
+            if len(holds) >= _HOLDS_OBSERVED:
+                held.set()
+        return deferred
+
+    monkeypatch.setattr(operation_host, "grounding_deferred", observed_deferral)
     with isolated_shared_authority(tmp_path) as database:
         host = _host()
         with worker_request_served():
             host.start_profile_grounding_warmup()
             warmup = host._grounding_warmup
             assert warmup is not None
-            await asyncio.sleep(0.5)
+            # However slowly a loaded host starts the walk, it is observed holding, not after a guessed delay.
+            assert await asyncio.to_thread(held.wait, 120)
             # Held before its first revision while the request is served: under way, nothing decoded or cached.
             assert not warmup.done()
             assert decodes == []
