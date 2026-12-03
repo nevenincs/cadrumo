@@ -16,11 +16,12 @@ from textual.pilot import Pilot
 from textual.widgets import Button, Checkbox, DataTable, Input, Select, Static
 
 from cadrumo.adapters.persistence.storage.tests.secure_sql import isolated_profile_storage_root
-from cadrumo.application.storage_management.errors import StorageReclaimUnconfirmedError
-from cadrumo.core.errors.error_codes import get_registered_error_code
-from cadrumo.core.i18n.render import tr
+from cadrumo.application.modelo.value_presentation import format_casilla_value
+from cadrumo.core.external_constants import OutputLanguage
+from cadrumo.core.i18n.render import output_language, tr
 from cadrumo.core.storage_taxonomy import StorageArea
 from cadrumo.entrypoints.installation.door import InstallationClientOpener
+from cadrumo.entrypoints.installation.result_document import area_label, count_text, size_text
 from cadrumo.entrypoints.installation.texts import act_label
 from cadrumo.entrypoints.tui.components.dialogs import ConfirmScreen
 from cadrumo.entrypoints.tui.components.host import ScreenHostApp
@@ -119,13 +120,13 @@ def _result(screen: InstallationActScreen) -> str:
     return str(screen.query_one("#installation-act-result", Static).content)
 
 
-def _fact(lines: str, name: str) -> str:
-    """The value printed beside one member's name."""
+def _row(lines: str, label: str) -> str:
+    """The value a worded row shows beside its label."""
     for line in lines.splitlines():
-        label, _, value = line.strip().partition("  ")
-        if label == name:
+        shown, _, value = line.strip().partition(": ")
+        if shown == label:
             return value.strip()
-    raise AssertionError(f"{name} is not among the printed members")
+    raise AssertionError(f"{label} is not among the shown rows")
 
 
 async def _run(pilot: Pilot[None], screen: InstallationActScreen) -> None:
@@ -195,11 +196,11 @@ async def test_a_read_act_runs_at_once_and_shows_its_typed_reply(tmp_path: Path)
             check = await _open(pilot, area, InstallationAct.STORAGE_CHECK)
             await act_settled(pilot, check)
 
+            # A healthy check is told as its one verdict; its paths and members are never shown.
             assert _status(check).tone == "success"
-            assert _status(check).message == tr("tui.installation.status.completed")
+            assert _status(check).message == tr("tui.installation.result.storage_check.healthy")
             result = _result(check)
-            assert _fact(result, "healthy") == tr("flows.confirm.yes")
-            assert _fact(result, "storage_root") == str(served.root) and _fact(result, "checked_areas") == "4"
+            assert str(served.root) not in _shown(app)
             # The reply's correlation coordinates say nothing about the act.
             assert "request_id" not in result and "connection_id" not in result
 
@@ -212,14 +213,15 @@ async def test_a_read_act_runs_at_once_and_shows_its_typed_reply(tmp_path: Path)
             table = inventory.query_one("#installation-act-table", DataTable)
             assert table.display and table.row_count == 1
             assert [str(cell) for cell in table.get_row_at(0)] == [
-                "cache",
-                "reclaimable",
-                "populated",
-                str(RECLAIMABLE_ENTRIES),
-                "4096 B",
-                tr("flows.confirm.yes"),
+                area_label(StorageArea.CACHE),
+                tr("tui.installation.result.occupancy.populated"),
+                count_text(RECLAIMABLE_ENTRIES),
+                size_text(4096),
+                format_casilla_value(True, data_type="boolean", language=OutputLanguage(output_language())),
             ]
-            assert "footprint_bytes" in _result(inventory)
+            assert _result(inventory) == tr(
+                "tui.installation.result.inventory.total", entries=count_text(RECLAIMABLE_ENTRIES), size=size_text(4096)
+            )
 
             inventory.query_one("#installation-field-area", Select).value = "cache"
             await _run(pilot, inventory)
@@ -231,7 +233,6 @@ async def test_a_read_act_runs_at_once_and_shows_its_typed_reply(tmp_path: Path)
 @pytest.mark.asyncio
 async def test_a_changing_act_is_previewed_unconfirmed_then_asked_once_then_run_confirmed(tmp_path: Path) -> None:
     changed: list[bool] = []
-    refusal = get_registered_error_code(StorageReclaimUnconfirmedError).code
     with serving_test_acts(tmp_path) as served:
         area = InstallationScreen(open_client=served.open_client, on_records_changed=lambda: changed.append(True))
         app = ScreenHostApp(area)
@@ -244,9 +245,18 @@ async def test_a_changing_act_is_previewed_unconfirmed_then_asked_once_then_run_
             dialog = await _asked(pilot)
             assert served.acts.reclaims == [(StorageArea.CACHE, False)]
             assert changed == []
-            assert _status(reclaim).tone == "warning" and refusal in _status(reclaim).message
+            # The unconfirmed act's refusal is the preview: what a confirmed one would remove.
+            assert _status(reclaim).tone == "warning"
+            assert _status(reclaim).message == tr("tui.installation.status.refused")
             asked = str(dialog.query_one("#confirm-message", Static).content)
-            assert _fact(asked, "entry_count") == str(RECLAIMABLE_ENTRIES)
+            assert (
+                tr(
+                    "tui.installation.result.storage_reclaim.would_remove",
+                    area=area_label(StorageArea.CACHE),
+                    entries=count_text(RECLAIMABLE_ENTRIES),
+                )
+                in asked
+            )
             assert tr("tui.installation.confirm.question") in asked
 
             dialog.query_one("#btn-confirm-cancel", Button).press()
@@ -265,7 +275,9 @@ async def test_a_changing_act_is_previewed_unconfirmed_then_asked_once_then_run_
                 (StorageArea.CACHE, True),
             ]
             assert _status(reclaim).tone == "success"
-            assert _fact(_result(reclaim), "removed_entries") == str(RECLAIMABLE_ENTRIES)
+            assert _row(_result(reclaim), tr("tui.installation.result.storage_reclaim.removed")) == count_text(
+                RECLAIMABLE_ENTRIES
+            )
     assert changed == [True]
 
 
@@ -289,12 +301,12 @@ async def test_confirmation_is_asked_only_when_the_confirmed_act_would_change_re
             assert served.acts.repairs[-1] == (None, True, False)
             assert _status(repair).message == tr("tui.installation.status.preview")
             asked = str(dialog.query_one("#confirm-message", Static).content)
-            assert _fact(asked, "dry_run") == tr("flows.confirm.yes")
+            assert "dry_run" not in asked and tr("tui.installation.confirm.question") in asked
             dialog.query_one("#btn-confirm-accept", Button).press()
             await act_settled(pilot, repair)
 
             assert served.acts.repairs == [(None, False, False), (None, True, False), (None, True, True)]
-            assert _fact(_result(repair), "cleared_pointer") == tr("flows.confirm.yes")
+            assert tr("tui.installation.result.repair_profile.cleared") in _result(repair)
 
 
 @pytest.mark.asyncio
@@ -339,8 +351,9 @@ async def test_archive_import_reads_the_source_first_and_its_passphrase_travels_
             assert served.acts.imported == [("Restored profile", source, source_digest_of(source))]
             assert served.acts.passphrases == [_TYPED]
             assert importing._pending_passphrase is None and not any(held)
-            assert _fact(_result(importing), "label") == "Restored profile"
-            assert _fact(_result(importing), "recovery_enrolled") == tr("flows.confirm.no")
+            restored = _result(importing)
+            assert tr("tui.installation.result.archive_import.restored", label="Restored profile") in restored
+            assert tr("tui.installation.result.archive_import.no_recovery") in restored
             assert _TYPED not in _shown(app)
     assert changed == [True]
     assert _TYPED not in _logged(caplog)
@@ -368,7 +381,7 @@ async def test_a_passphrase_is_wiped_when_the_runtime_cannot_be_reached_and_the_
         await act_settled(pilot, enrolling)
 
         assert _status(enrolling).tone == "error"
-        assert RefusalCode.UNAVAILABLE.value in _status(enrolling).message
+        assert _status(enrolling).message == tr("tui.installation.status.unreachable")
         assert _result(enrolling) == tr("common.runtime.manager_unavailable_remedy", product="Cadrumo")
         assert not any(held) and enrolling._pending_passphrase is None
         assert _TYPED not in _shown(app)
@@ -406,7 +419,7 @@ async def test_an_incomplete_form_names_its_fields_and_sends_nothing(tmp_path: P
 
 
 @pytest.mark.asyncio
-async def test_a_fault_and_an_unserved_act_are_shown_with_the_runtime_code_and_never_the_fault(
+async def test_a_fault_and_an_unserved_act_are_shown_in_words_and_never_the_fault(
     tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
     caplog.set_level(logging.DEBUG)
@@ -423,7 +436,9 @@ async def test_a_fault_and_an_unserved_act_are_shown_with_the_runtime_code_and_n
 
             # An act that changes records may have changed some before it stopped.
             assert _status(creating).tone == "error"
-            assert _status(creating).message == tr("tui.installation.status.failed_unknown", act="storage_init")
+            assert _status(creating).message == tr(
+                "tui.installation.status.failed_unknown", act=act_label(InstallationAct.STORAGE_INIT)
+            )
             assert FAULT_TEXT not in _shown(app)
             assert changed == [True]
 
@@ -432,7 +447,7 @@ async def test_a_fault_and_an_unserved_act_are_shown_with_the_runtime_code_and_n
             report = await _open(pilot, area, InstallationAct.REPAIR_REPORT)
             await act_settled(pilot, report)
             assert _status(report).tone == "error"
-            assert _status(report).message == tr("tui.installation.status.unreachable", code="operation_unavailable")
+            assert _status(report).message == tr("tui.installation.status.unreachable")
     assert changed == [True]
     logged = _logged(caplog)
     assert "installation act failed" in logged
@@ -541,7 +556,8 @@ async def test_the_installed_opener_reaches_the_running_runtime_with_no_profile_
                     check = await _open(pilot, area, InstallationAct.STORAGE_CHECK)
                     await act_settled(pilot, check)
                     assert _status(check).tone == "success"
-                    assert _fact(_result(check), "storage_root") == str(root)
+                    assert _status(check).message == tr("tui.installation.result.storage_check.healthy")
+                    assert str(root) not in _shown(app)
 
                     check.action_close()
                     await settle_until(pilot, lambda: app.screen is area, "app.screen is area", workers=False)
@@ -551,9 +567,9 @@ async def test_the_installed_opener_reaches_the_running_runtime_with_no_profile_
                     dialog = await _asked(pilot)
                     dialog.query_one("#btn-confirm-accept", Button).press()
                     await act_settled(pilot, reclaim)
-                    # This runtime's handler refuses the confirmed act too: a refusal, with its code.
+                    # This runtime's handler refuses the confirmed act too: a refusal, told in words.
                     assert _status(reclaim).tone == "error"
-                    assert get_registered_error_code(StorageReclaimUnconfirmedError).code in _status(reclaim).message
+                    assert _status(reclaim).message == tr("tui.installation.status.refused")
         finally:
             endpoint.close()
 
@@ -564,4 +580,4 @@ async def test_the_installed_opener_reaches_the_running_runtime_with_no_profile_
             await settle_until(
                 pilot, lambda: _status(check).tone == "error", "_status(check).tone == 'error'", workers=False
             )
-            assert any(code.value in _status(check).message for code in (RefusalCode.UNAVAILABLE, RefusalCode.TIMEOUT))
+            assert _status(check).message == tr("tui.installation.status.unreachable")
