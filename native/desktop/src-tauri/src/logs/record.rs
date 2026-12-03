@@ -183,6 +183,8 @@ struct Stored {
 
 struct Subscriber {
     id: u64,
+    /// The label of the webview whose document subscribed.
+    owner: String,
     sink: Sink,
     /// The next record to send. It is set at the first delivery, so a
     /// subscription that starts before the first poll begins with the backlog.
@@ -275,8 +277,9 @@ impl Aggregate {
     }
 
     /// Starts a subscription whose first batches carry the last [`BACKLOG`]
-    /// records present at its first delivery.
-    pub fn subscribe(&mut self, sink: Sink) -> u64 {
+    /// records present at its first delivery. `owner` is the label of the
+    /// webview whose document subscribed.
+    pub fn subscribe(&mut self, owner: &str, sink: Sink) -> u64 {
         if self.subscribers.len() == SUBSCRIBERS {
             self.subscribers.remove(0);
         }
@@ -284,6 +287,7 @@ impl Aggregate {
         self.next_subscription += 1;
         self.subscribers.push(Subscriber {
             id,
+            owner: owner.to_owned(),
             sink,
             next: None,
             last_sent: None,
@@ -305,8 +309,11 @@ impl Aggregate {
             .retain(|subscriber| !refused.contains(&subscriber.id));
     }
 
-    pub fn clear_subscriptions(&mut self) {
-        self.subscribers.clear();
+    /// Ends the subscriptions of the webview labelled `owner`; every other
+    /// webview's stay.
+    pub fn clear_subscriptions(&mut self, owner: &str) {
+        self.subscribers
+            .retain(|subscriber| subscriber.owner != owner);
     }
 
     /// Picks one batch for each due subscription from what it has not seen,
@@ -469,7 +476,7 @@ mod tests {
         assert_eq!(aggregate.ring.len(), RING);
         assert_eq!(aggregate.oldest(), 2_501);
         let (sink, received) = collector();
-        aggregate.subscribe(sink);
+        aggregate.subscribe("main", sink);
         deliver(&mut aggregate, Instant::now());
         let batches = received.lock().unwrap();
         assert_eq!(batches.len(), 1);
@@ -489,7 +496,7 @@ mod tests {
     fn a_subscription_before_any_record_takes_the_backlog_at_its_first_delivery() {
         let mut aggregate = Aggregate::new(available());
         let (sink, received) = collector();
-        aggregate.subscribe(sink);
+        aggregate.subscribe("main", sink);
         for index in 0..BACKLOG + 7 {
             aggregate.push(entry(&index.to_string()));
         }
@@ -519,7 +526,7 @@ mod tests {
     fn overflow_between_batches_is_counted_as_dropped() {
         let mut aggregate = Aggregate::new(available());
         let (sink, received) = collector();
-        aggregate.subscribe(sink);
+        aggregate.subscribe("main", sink);
         let start = Instant::now();
         deliver(&mut aggregate, start);
         for index in 0..RING + 1_234 {
@@ -540,7 +547,7 @@ mod tests {
     fn batches_are_paced_and_only_sent_on_change() {
         let mut aggregate = Aggregate::new(available());
         let (sink, received) = collector();
-        let id = aggregate.subscribe(sink);
+        let id = aggregate.subscribe("main", sink);
         let start = Instant::now();
         deliver(&mut aggregate, start);
         aggregate.push(entry("a"));
@@ -568,7 +575,7 @@ mod tests {
     fn the_interval_counts_from_the_end_of_a_slow_delivery() {
         let mut aggregate = Aggregate::new(available());
         let (sink, received) = collector();
-        aggregate.subscribe(sink);
+        aggregate.subscribe("main", sink);
         let start = Instant::now();
         let picked = aggregate.deliver(start);
         let recipients = recipients(&picked);
@@ -592,14 +599,32 @@ mod tests {
     #[test]
     fn refusing_sinks_end_and_excess_subscriptions_evict_the_oldest() {
         let mut aggregate = Aggregate::new(available());
-        aggregate.subscribe(Arc::new(|_| false));
+        aggregate.subscribe("main", Arc::new(|_| false));
         deliver(&mut aggregate, Instant::now());
         assert!(aggregate.subscribers.is_empty());
         let ids: Vec<u64> = (0..SUBSCRIBERS + 1)
-            .map(|_| aggregate.subscribe(Arc::new(|_| true)))
+            .map(|_| aggregate.subscribe("main", Arc::new(|_| true)))
             .collect();
         assert_eq!(aggregate.subscribers.len(), SUBSCRIBERS);
         assert!(!aggregate.unsubscribe(ids[0]));
         assert!(aggregate.unsubscribe(ids[SUBSCRIBERS]));
+    }
+
+    #[test]
+    fn clearing_a_webviews_subscriptions_leaves_every_other_webviews() {
+        let mut aggregate = Aggregate::new(available());
+        let (main_sink, main_received) = collector();
+        let (task_sink, task_received) = collector();
+        let main = aggregate.subscribe("main", main_sink);
+        aggregate.subscribe("task-modelo-file-confirm", task_sink);
+        aggregate.clear_subscriptions("task-modelo-file-confirm");
+        aggregate.push(entry("after the task window loaded"));
+        deliver(&mut aggregate, Instant::now());
+        assert_eq!(main_received.lock().unwrap().len(), 1);
+        assert!(task_received.lock().unwrap().is_empty());
+        assert_eq!(aggregate.subscribers.len(), 1);
+        assert_eq!(aggregate.subscribers[0].id, main);
+        aggregate.clear_subscriptions("main");
+        assert!(aggregate.idle());
     }
 }

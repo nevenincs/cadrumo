@@ -62,6 +62,7 @@ from .iva_ledger import (
     aggregate_iva_ledger_observations_from_repositories,
 )
 from .iva_ledger_apportionment import resolve_iva_ledger_binding_values
+from .iva_one_stop_shop_gate import one_stop_shop_unregistered_on
 from .modelo_bindings import aggregation_period_for_modelo
 from .modelo_bindings_invoice_iva import (
     ScreenedInvoiceIva,
@@ -444,6 +445,9 @@ class LedgerIvaAggregationSourceResolver:
                     prorrata_register_repository=self._prorrata_register_repository,
                     investment_asset_register=self._investment_asset_register,
                     investment_asset_profile_id=self._investment_asset_profile_id,
+                    one_stop_shop_unregistered_on=one_stop_shop_unregistered_on(
+                        context.profile.record if context.profile is not None else None
+                    ),
                     operation=operation,
                 )
             except (InvoiceCatalogueReadPersistenceError, *STORAGE_DEGRADATION_ERRORS) as exc:
@@ -566,6 +570,7 @@ class LedgerIvaAggregationSourceResolver:
                     {
                         IvaLedgerAggregationIssueReason.INVALID_PRORRATA_REFERENCE,
                         IvaLedgerAggregationIssueReason.IVA_RATE_DATE_OUTSIDE_TABLE_COVERAGE,
+                        IvaLedgerAggregationIssueReason.ONE_STOP_SHOP_REGISTRATION_UNSTATED,
                     }
                 ),
                 source_ref=lambda issue: f"transaction:{issue.transaction_id}",

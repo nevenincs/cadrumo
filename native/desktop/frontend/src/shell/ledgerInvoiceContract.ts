@@ -1048,6 +1048,7 @@ export type LedgerPreflightIssueReason =
   | "domestic_identification_on_intra_community_transaction"
   | "eu_member_state_on_export_transaction"
   | "missing_counterparty_establishment_on_export"
+  | "one_stop_shop_registration_unstated"
   | "inadmissible_deduction_classification"
   | "missing_deduction_invoice"
   | "missing_deduction_import_document"

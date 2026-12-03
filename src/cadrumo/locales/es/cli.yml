@@ -1701,12 +1701,13 @@ cli:
             Modelo {modelo} se han comparado, pero no se han registrado como la declaración
             presentada: un PDF no lleva todas las casillas ni el tipo de declaración
             del fichero presentado. Para que las declaraciones posteriores usen lo
-            presentado, importa el fichero con aeat app modelo filing-record import.'
+            presentado, importa el fichero de la declaración presentada como su registro
+            de presentación.'
           filed_figures_not_in_force_extraction_provisional: 'Las cifras del PDF del
             Modelo {modelo} se han comparado, pero no se han registrado como la declaración
             presentada: se leyeron con un diseño aún no confirmado con un documento
             real de la AEAT. Para que las declaraciones posteriores usen lo presentado,
-            importa el fichero con aeat app modelo filing-record import.'
+            importa el fichero de la declaración presentada como su registro de presentación.'
           identity_anchor_unverified: No se ha podido comprobar un dato identificativo
             del modelo {modelo}, porque el justificante o tu perfil no lo indica.
           totals_not_reconciled: Los totales presentados del modelo {modelo} no se

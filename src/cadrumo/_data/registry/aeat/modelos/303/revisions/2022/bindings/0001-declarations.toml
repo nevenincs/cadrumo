@@ -210,6 +210,31 @@ required_text = [
 [revisions.2022.bindings.aggregation]
 op = "sum"
 
+# Casilla 123, "Operaciones no sujetas por reglas de localizacion acogidas a los
+# regimenes especiales de ventanilla unica". The instructions put there the
+# supplies box 120 leaves out because they are declared through the external,
+# Union or import scheme. The selector reads the taxpayer's own
+# operacion_no_sujeta supplies whose record names one of those schemes. Being
+# registered in the scheme is what places a supply here (LIVA arts. 163
+# noniesdecies, 163 duovicies and 163 septvicies). The line may carry the
+# destination's rate, so every rate kind is read: the box declares the base.
+[[revisions.2022.bindings]]
+id = "modelo-303-casilla-123-no-sujetas-ventanilla-unica-base"
+provider = { kind = "ledger_iva_aggregation", categories = ["operacion_no_sujeta"], rate_kinds = ["general", "reduced", "super_reduced", "zero", "exempt"], flow_direction = "repercutido", fact = "base_amount_sum", observation_roles = ["settlement"], cash_accounting_treatments = ["none", "taxpayer_regime", "supplier_regime"], one_stop_shop_regimes = ["external_scheme", "union_scheme", "import_scheme"] }
+value = { data_type = "money", channel = "decimal" }
+source_refs = ["aeat-dr-303-2022", "aeat-modelo-303-instructions-20261106", "boe-modelo-303-2008-form"]
+legal_refs = ["ley-37-1992:art-68", "ley-37-1992:art-70", "ley-37-1992:art-163-noniesdecies", "ley-37-1992:art-163-duovicies", "ley-37-1992:art-163-septvicies", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+
+[[revisions.2022.bindings.source_citations]]
+source_ref = "aeat-modelo-303-instructions-20261106"
+required_text = [
+    "Operaciones no sujetas por reglas de localización acogidas a los regímenes especiales de ventanilla única",
+    "en cuyo caso se declararán en la casilla 123",
+]
+
+[revisions.2022.bindings.aggregation]
+op = "sum"
+
 [[revisions.2022.bindings]]
 id = "modelo-303-casilla-60-exportaciones-base"
 provider = { kind = "ledger_iva_aggregation", categories = ["export_third_country_zero_rated", "export_assimilated_zero_rated"], rate_kinds = ["zero", "exempt"], flow_direction = "repercutido", fact = "base_amount_sum", observation_roles = ["settlement"], cash_accounting_treatments = ["none", "taxpayer_regime", "supplier_regime"] }

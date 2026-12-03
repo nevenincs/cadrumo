@@ -1586,13 +1586,13 @@ cli:
           filed_figures_not_in_force_extraction_incomplete: 'The figures of the Modelo
             {modelo} PDF were compared, but not recorded as the filed return: a PDF
             does not carry every box or the declaration type of the filed file. For
-            later declarations to use what was filed, import the file with aeat app
-            modelo filing-record import.'
+            later declarations to use what was filed, import the filed return''s file
+            as its filing record.'
           filed_figures_not_in_force_extraction_provisional: 'The figures of the Modelo
             {modelo} PDF were compared, but not recorded as the filed return: they
             were read with a layout not yet confirmed against a real AEAT document.
-            For later declarations to use what was filed, import the file with aeat
-            app modelo filing-record import.'
+            For later declarations to use what was filed, import the filed return''s
+            file as its filing record.'
           identity_anchor_unverified: One identifying detail of modelo {modelo} could
             not be checked, because the receipt or your profile does not state it.
           totals_not_reconciled: The filed totals of modelo {modelo} were not compared

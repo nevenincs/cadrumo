@@ -147,11 +147,12 @@ impl LogHub {
 
     /// Starts a subscription and wakes the poller. The returned state is the
     /// last poll's, or before any poll a probe of the files; the first batch
-    /// always carries the polled state.
-    fn subscribe(&self, sink: Sink) -> Subscribed {
+    /// always carries the polled state. `owner` is the label of the webview
+    /// whose document subscribes.
+    fn subscribe(&self, owner: &str, sink: Sink) -> Subscribed {
         let (subscription, polled) = {
             let mut inner = self.shared.lock();
-            let subscription = inner.aggregate.subscribe(sink);
+            let subscription = inner.aggregate.subscribe(owner, sink);
             self.shared.wake.notify_all();
             self.waker.wake();
             (
@@ -191,8 +192,10 @@ impl LogHub {
         }
     }
 
-    fn clear_subscriptions(&self) {
-        self.shared.lock().aggregate.clear_subscriptions();
+    /// Ends the subscriptions of the webview labelled `owner`, whose document
+    /// was replaced; another webview's subscriptions stay.
+    fn clear_subscriptions(&self, owner: &str) {
+        self.shared.lock().aggregate.clear_subscriptions(owner);
         self.waker.wake();
     }
 }
@@ -367,8 +370,9 @@ async fn logs_subscribe<R: Runtime>(
     records: Channel<LogBatch>,
 ) -> Result<Subscribed> {
     let hub = hub.inner().clone();
+    let owner = webview.label().to_owned();
     let sink = channel_sink(webview, records);
-    tauri::async_runtime::spawn_blocking(move || hub.subscribe(sink))
+    tauri::async_runtime::spawn_blocking(move || hub.subscribe(&owner, sink))
         .await
         .map_err(|e| ApplicationError::new(ErrorCode::Panic, Operation::Logging).caused_by(e))
 }
@@ -482,12 +486,14 @@ pub fn plugin<R: Runtime>(launch: &Launch) -> TauriPlugin<R> {
             Ok(())
         })
         // A shell document that loads again starts its own subscriptions;
-        // the previous document's channels have no receiver.
+        // the previous document's channels have no receiver. Only that
+        // webview's channels: a task window's blank document starting leaves
+        // the main window's log feed running.
         .on_page_load(|webview, payload| {
             if payload.event() == PageLoadEvent::Started
                 && let Some(hub) = webview.try_state::<Arc<LogHub>>()
             {
-                hub.clear_subscriptions();
+                hub.clear_subscriptions(webview.label());
             }
         })
         .build()

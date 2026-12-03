@@ -1,4 +1,5 @@
 import { buildPath } from "../scripts/build-paths.mjs";
+import { registerGeneratedInputs } from "./dev/generated-inputs.ts";
 import { writeAliasProject } from "./scripts/fixture-alias.mjs";
 import {
   testRunDirectory,
@@ -22,6 +23,10 @@ const run = process.env.CADRUMO_DESKTOP_TEST_RUN!;
 const tsconfig = writeAliasProject(
   resolve(buildPath("desktop_testing"), "playwright-tsconfig.json"),
 );
+// A spec that imports a product module loads it in the runner itself, which
+// knows nothing of the build's virtual modules; this resolves them in every
+// process that loads this file, as the production build does.
+registerGeneratedInputs(buildPath("desktop_frontend_generated"));
 // The record `--last-failed` reads sits beside the runs, not in one of them.
 process.env.PLAYWRIGHT_LAST_RUN_OUTPUT_FILE = resolve(
   buildPath("desktop_results"),

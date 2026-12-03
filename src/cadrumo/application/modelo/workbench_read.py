@@ -58,6 +58,7 @@ from ..user_profile.projections import record_to_path_values
 from .calculation_preparation import ledger_hold_period, ledger_hold_words, ledger_preflight_hold
 from .calculation_profile_facts import resolved_binding_ids, unstated_profile_fact_paths
 from .casilla_help import ModeloCasillaHelpCardV1, build_casilla_help_card
+from .casilla_help_source_work import with_source_declarations
 from .credit_resolution_repository import CreditResolutionReader
 from .edit_admission import admit_modelo_edit_baseline, modelo_edit_ground
 from .edit_models import ModeloEditAdmissionResultV1, ModeloEditRefusedV1
@@ -927,7 +928,7 @@ def read_modelo_casilla_help(
     observation = (
         None if head is None else next((item for item in head.observations if item.casilla_id == casilla_id), None)
     )
-    return build_casilla_help_card(
+    card = build_casilla_help_card(
         casilla_id,
         snapshot=snapshot,
         operation=operation,
@@ -935,6 +936,7 @@ def read_modelo_casilla_help(
         on=calculation_filing_date(unit.period, authority=operation),
         observation=observation,
     )
+    return with_source_declarations(card, snapshot=snapshot, catalogue=ports.work_units.load(), bucket_id=bucket_id)
 
 
 def modelo_edit_prerequisite_source_boxes(

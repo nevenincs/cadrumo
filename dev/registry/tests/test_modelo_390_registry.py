@@ -462,6 +462,7 @@ def test_modelo_390_declares_iva_aggregation_bindings_for_annual_resumen(revisio
         "modelo-390-volumen-entregas-intracomunitarias-base",
         "modelo-390-volumen-exportaciones-exentas-base",
         "modelo-390-volumen-no-sujetas-reglas-localizacion-base",
+        "modelo-390-volumen-oss-no-sujetas-localizacion-base",
         "modelo-390-volumen-exentas-sin-derecho-deduccion-base",
         "modelo-390-volumen-regimen-general-base",
         # AIC (adquisiciones intracomunitarias) rate-specific box layer -- see
