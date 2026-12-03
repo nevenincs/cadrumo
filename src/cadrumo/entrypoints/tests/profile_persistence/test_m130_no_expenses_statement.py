@@ -1,55 +1,55 @@
-"""A filer whose records leave a quarter's expenses without a figure can state there were none, and take it back.
+"""A quarter whose records contradict "no expenses" neither offers nor takes that statement, and names them.
 
 The quarter is the one :mod:`.m130_unplaced_expense_support` keeps: box 01 is the
 sale's base, 2.000,00, and the expenses before the simplified provision cannot be
-placed, so box 02 and every box worked out from it hold no figure. Absent records
-never become a zero on their own. The quarter's records hold an outgoing payment
-(and, in the second scenario, received invoices no movement names), so the form
-does not offer the statement that the period had no expenses: those records
-contradict it, and the form says so, naming each received invoice by its number
-and counting the movements. A statement already made (staged before the records
-arrived) still stands for those expenses as a zero the filer stated and is shown
-as such, and the boxes follow by hand:
-
-* box 02 is the art. 30.2.ª provision alone, the published rate of the
-  1.er trimestre's year on 2.000,00 (under the 2.000 euro cap);
-* box 03 is 2.000,00 less box 02, with nothing to reduce under art. 32.1;
-* box 04 is the art. 110.1.a rate of box 03; nothing was paid before (05) and
-  nothing withheld (06), so box 07, 12, 14, 17 and 19 equal box 04, box 13 being
-  0,00 for a prior net income of 13.000,00 and box 15 0,00 in a first quarter.
-
-Withdrawing the statement leaves box 02 without a figure again. A figure typed over
-the expenses is refused: they stay the records' own. Driven through the
-production edit and calculation executors and the form loading service over real
-encrypted storage, for every supported filing year of the registry envelope.
+placed, because the quarter holds an outgoing payment the expenses source cannot
+place; in the second scenario it also holds received invoices no movement names.
+So box 02 and every box worked out from it hold no figure: absent records never
+become a zero on their own, and records that exist are not answered by saying
+there were none. One rule, kept by the edit: the statement that the period had
+no expenses is refused while such records exist, its check names each received
+invoice by its number and counts the other records, and the form, mirroring it,
+does not offer the statement and serves the same reason. A figure typed over the
+expenses is refused too: they stay the records' own. Driven through the
+production edit, check and calculation executors and the form loading service
+over real encrypted storage, for every supported filing year of the registry
+envelope.
 """
 
 from __future__ import annotations
 
 from datetime import date
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import Decimal
 from pathlib import Path
 
 import pytest
 
 from ....adapters.persistence.profile.catalogue_creation import build_catalogue_creation_ports
 from ....application.invoices.catalogue_creation import build_catalogue_invoice
+from ....application.modelo.edit_contract import ModeloEditMutationFamily
 from ....application.modelo.edit_models import (
     ModeloBindingEditIntentV1,
     ModeloEditAdmittedV1,
     ModeloEditBindingAddressV1,
     ModeloEditBindingIntentKind,
+    ModeloEditPreflightEvaluatedV1,
+    ModeloEditSubmissionV1,
+)
+from ....application.modelo.edit_preflight import preflight_modelo_edit
+from ....application.modelo.edit_review_wording import review_findings
+from ....application.modelo.records_none_contradiction import (
+    RECORDS_CONTRADICT_ABSENCE,
+    records_none_binding_sources,
 )
 from ....application.modelo.work_form_field_vocabulary import (
     ModeloFormBindingAddressV1,
     ModeloFormCasillaAddressV1,
-    ModeloFormOrigin,
 )
 from ....application.modelo.work_form_models import ModeloFormField, ModeloWorkForm
 from ....application.modelo.work_form_service import load_modelo_work_form
 from ....core.absence_attestation_family import AbsenceAttestationFamily
 from ....core.external_constants import OutputLanguage
-from ....domain.calculations.registry.formula_runtime_ops import resolve_parameter
+from ....domain.calculations.registry.tax_id_format import runtime_tax_id_format
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.iva.schema import InvoiceKind
 from ...adapter_composition import profile_adapter_composition
@@ -65,7 +65,6 @@ pytestmark = [pytest.mark.integration, pytest.mark.hex_entrypoint]
 
 _FAMILY = AbsenceAttestationFamily.RENTA_ACTIVITY_EXPENSES_NONE
 _EXPENSES_BOX = "gastos-deducibles-previos"
-_CENT = Decimal("0.01")
 
 
 def _envelope_years() -> tuple[int, ...]:
@@ -97,13 +96,6 @@ def _expenses_field(form: ModeloWorkForm) -> ModeloFormField:
     )
 
 
-def _rate(work: SeededOperatorWork, parameter_id: str) -> Decimal:
-    year = work.work_unit.filing_year
-    snapshot = work.operation.snapshot("130", filing_year=year, period="1T")
-    parameter = next(item for item in snapshot.revision.parameters if item.id == parameter_id)
-    return resolve_parameter(parameter, {"filing_period": date(year, 3, 31)})
-
-
 def _intent(kind: ModeloEditBindingIntentKind, value: Decimal | None = None) -> ModeloBindingEditIntentV1:
     return ModeloBindingEditIntentV1(
         address=ModeloEditBindingAddressV1(binding_id=EXPENSES_BINDING), kind=kind, value=value
@@ -118,6 +110,28 @@ def _withheld_reason(form: ModeloWorkForm) -> str:
     reasons = [item.reason_words for item in form.withheld_statements if item.family is _FAMILY]
     assert len(reasons) == 1
     return reasons[0]
+
+
+def _check_words(work: SeededOperatorWork) -> str:
+    """The blocking words the edit's check serves for the statement that the quarter had no expenses."""
+    submission = ModeloEditSubmissionV1(
+        baseline=work.baseline(),
+        mutation_family=ModeloEditMutationFamily.CALCULATE,
+        binding_intents=(_intent(ModeloEditBindingIntentKind.ATTEST_NO_AMOUNT),),
+    )
+    snapshot = work.operation.snapshot("130", filing_year=work.work_unit.filing_year, period="1T")
+    review = preflight_modelo_edit(
+        submission,
+        work_catalogue=work.ports.work_unit_repository.load(),
+        calculation_catalogue=work.ports.calculation_repository.load(),
+        tax_id_format=runtime_tax_id_format(authority=work.operation),
+        prior_carry_bindings=frozenset(),
+        records_none_sources=records_none_binding_sources(snapshot.revision.bindings),
+    )
+    assert isinstance(review, ModeloEditPreflightEvaluatedV1), review
+    (blocking,) = [item for item in review_findings(review.findings, OutputLanguage.ES) if item.blocking]
+    assert blocking.code == RECORDS_CONTRADICT_ABSENCE
+    return blocking.words
 
 
 def _keep_received_invoices(work: SeededOperatorWork, *numbers: str) -> None:
@@ -147,7 +161,7 @@ def _keep_received_invoices(work: SeededOperatorWork, *numbers: str) -> None:
 
 
 @pytest.mark.parametrize("year", _envelope_years())
-def test_a_stated_zero_resolves_the_expenses_while_the_records_withhold_the_offer_and_say_why(
+def test_the_statement_the_records_contradict_is_refused_by_the_edit_and_withheld_by_the_form(
     tmp_path: Path, year: int
 ) -> None:
     with (
@@ -164,19 +178,11 @@ def test_a_stated_zero_resolves_the_expenses_while_the_records_withhold_the_offe
         keep_unplaced_expense_quarter(quarter)
         unknown = quarter.recalculate()
         unknown_form = _form(quarter)
+        checked = _check_words(quarter)
 
         typed = quarter.apply(binding=(_intent(ModeloEditBindingIntentKind.SET_OVERRIDE_VALUE, Decimal("0")),))
-
         stated = quarter.apply(binding=(_intent(ModeloEditBindingIntentKind.ATTEST_NO_AMOUNT),))
-        resolved = quarter.require_head()
-        stated_form = _form(quarter)
-
-        withdrawn = quarter.apply(binding=(_intent(ModeloEditBindingIntentKind.REMOVE_OVERRIDE),))
-        unknown_again = quarter.require_head()
-        withdrawn_form = _form(quarter)
-
-        provision_rate = _rate(quarter, "irpf.art-30-2-provision-rate")
-        payment_rate = _rate(quarter, "irpf.direct_estimation_fractional_payment_rate")
+        after = quarter.require_head()
 
     assert unknown.casilla_values["01"] == SALE_BASE
     assert _EXPENSES_BOX not in unknown.casilla_values
@@ -184,43 +190,17 @@ def test_a_stated_zero_resolves_the_expenses_while_the_records_withhold_the_offe
     # The quarter's own payment contradicts a statement that there were no expenses: not offered, and why.
     assert not _offered(unknown_form)
     assert "1 movimiento" in _withheld_reason(unknown_form)
-    # The box the statement stands on is served at the binding the statement is submitted to, so a
-    # frontend stages the served statement on the box the form draws.
     unknown_expenses = _expenses_field(unknown_form)
     assert unknown_expenses.edit_address == ModeloFormBindingAddressV1(binding_id=EXPENSES_BINDING)
     assert not unknown_expenses.takes_typed_value
+    assert not unknown_expenses.statements
 
+    # The check blocks the statement, naming the record; the edit refuses it and records nothing.
+    assert "1 movimiento" in checked
     assert typed.refusal is not None
-
-    assert stated.refusal is None
-    provision = (SALE_BASE * provision_rate / 100).quantize(_CENT, ROUND_HALF_UP)
-    net = SALE_BASE - provision
-    payment = (net * payment_rate / 100).quantize(_CENT, ROUND_HALF_UP)
-    values = resolved.casilla_values
-    assert values[_EXPENSES_BOX] == Decimal("0")
-    assert values["01"] == SALE_BASE
-    assert values["02"] == provision
-    assert values["03"] == net
-    assert values["04"] == payment
-    assert values["05"] == Decimal("0")
-    assert values["13"] == Decimal("0")
-    assert values["15"] == Decimal("0")
-    for result_box in ("07", "12", "14", "17", "19"):
-        assert values[result_box] == payment
-    assert not _offered(stated_form)
-    expenses = _expenses_field(stated_form)
-    assert expenses.stated_absent is _FAMILY
-    assert expenses.origin is ModeloFormOrigin.OVERRIDES_SOURCE
-    # The stated zero is given back to the records at the same binding: the form offers it as a restore.
-    assert expenses.restorable
-    assert expenses.edit_address == ModeloFormBindingAddressV1(binding_id=EXPENSES_BINDING)
-
-    assert withdrawn.refusal is None
-    assert _EXPENSES_BOX not in unknown_again.casilla_values
-    assert "02" not in unknown_again.casilla_values
-    assert unknown_again.casilla_values["01"] == SALE_BASE
-    assert not _offered(withdrawn_form)
-    assert "1 movimiento" in _withheld_reason(withdrawn_form)
+    assert stated.refusal is not None
+    assert after.calculation_revision_id == unknown.calculation_revision_id
+    assert _EXPENSES_BOX not in after.casilla_values
 
 
 def test_received_invoices_no_movement_names_withhold_the_statement_and_are_named(tmp_path: Path) -> None:
@@ -240,7 +220,12 @@ def test_received_invoices_no_movement_names_withhold_the_statement_and_are_name
         _keep_received_invoices(quarter, "R-0007", "R-0008", "R-0009")
         head = quarter.recalculate()
         form = _form(quarter)
+        checked = _check_words(quarter)
+        stated = quarter.apply(binding=(_intent(ModeloEditBindingIntentKind.ATTEST_NO_AMOUNT),))
 
+    assert stated.refusal is not None
+    for number in ("R-0007", "R-0008", "R-0009"):
+        assert f"la factura recibida {number}" in checked
     assert _EXPENSES_BOX not in head.casilla_values
     assert not _offered(form)
     reason = _withheld_reason(form)

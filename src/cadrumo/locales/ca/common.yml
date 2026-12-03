@@ -13522,6 +13522,9 @@ workspace:
           es pot buidar. Torna-la al seu origen en lloc d'això.
         intent_not_admitted: Aquesta casella no es pot canviar d'aquesta manera.
         nothing_to_restore: Aquesta casella ja mostra el valor del seu origen.
+        records_contradict_absence: 'Els teus registres d''aquest període contradiuen
+          aquesta declaració: contenen {records}, que la declaració encara no pot
+          situar. Situa''ls al Llibre i la xifra en sortirà.'
         required_empty: La declaració necessita aquesta casella i quedarà buida.
       findings_heading: 'El que ha trobat la comprovació:'
       none: No hi ha canvis per aplicar.

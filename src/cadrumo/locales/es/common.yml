@@ -13545,6 +13545,9 @@ workspace:
           puede vaciar. Devuélvela a su origen en su lugar.
         intent_not_admitted: Esta casilla no se puede cambiar de esa forma.
         nothing_to_restore: Esta casilla ya muestra el valor de su origen.
+        records_contradict_absence: 'Tus registros de este periodo contradicen esta
+          declaración: guardan {records}, que la declaración aún no puede situar.
+          Sitúalos en el Libro y la cifra saldrá de ellos.'
         required_empty: La declaración necesita esta casilla y quedará vacía.
       findings_heading: 'Lo que encontró la comprobación:'
       none: No hay cambios por aplicar.

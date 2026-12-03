@@ -13257,6 +13257,9 @@ workspace:
           Give it back to its source instead.
         intent_not_admitted: This box cannot be changed that way.
         nothing_to_restore: This box already shows its source's value.
+        records_contradict_absence: 'Your records for this period contradict this
+          statement: they hold {records}, which the declaration cannot place yet.
+          Place them in the Ledger and the figure comes from them.'
         required_empty: The declaration needs this box, and it will be empty.
       findings_heading: 'What the check found:'
       none: There are no changes to apply.

@@ -13471,6 +13471,9 @@ workspace:
           üríthető ki. Állítsd inkább vissza a forrására.
         intent_not_admitted: Ez a rovat így nem módosítható.
         nothing_to_restore: Ez a rovat már a forrása értékét mutatja.
+        records_contradict_absence: 'Az időszak nyilvántartásai ellentmondanak ennek
+          a nyilatkozatnak: {records} szerepel bennük, amelyet a bevallás még nem
+          tud elhelyezni. Helyezd el őket a Naplóban, és az összeg belőlük adódik.'
         required_empty: A bevallásnak szüksége van erre a rovatra, és üres marad.
       findings_heading: 'Amit az ellenőrzés talált:'
       none: Nincs alkalmazandó módosítás.
