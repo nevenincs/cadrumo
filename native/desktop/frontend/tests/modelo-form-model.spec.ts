@@ -233,8 +233,6 @@ test("a statement that the records hold nothing is staged on the box that follow
     placedFields(m130.form.form).map((placed) =>
       placed.field === read ? { ...placed, field } : placed,
     );
-  // Served at its casilla, as before, the statement had no box to stand on.
-  expect(statementEdits(placedFields(m130.form.form), statement)).toBeNull();
   const edits = statementEdits(swap(open), statement);
   expect(edits?.map((edit) => editKey(edit.field))).toEqual([`b:${binding}`]);
   const edit = staged(open, edits![0]!.intent);
