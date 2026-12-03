@@ -1498,6 +1498,11 @@ application:
           xml_cii: CII e-invoice
           xml_facturae: Facturae e-invoice
           xml_ubl: UBL e-invoice
+    iva_scope:
+      outside_by_spending_category: 'Outside IVA because of its category: %{category}.
+        A Social Security contribution or a tax is not the consideration for any supply
+        of goods or services (LIVA art. 4.Uno), so it carries no IVA and reaches no
+        Modelo 303 box. If you state an IVA category, yours counts.'
     preflight_detail:
       anomaly_non_declarable_iva_category_erroneous_invoice: Its IVA category marks
         it as a wrong or cancelled invoice, so it is not declared.

@@ -362,6 +362,8 @@ export type LedgerTransactionReviewProjection = {
   withholding: LedgerMovementWithholdingProjection[];
   gasto_capital_inmobiliario_words: string | null;
   gasto_capital_inmobiliario_words_language: OutputLanguage | null;
+  iva_scope_words: string | null;
+  iva_scope_words_language: OutputLanguage | null;
   linked_invoice_classification: LedgerLinkedInvoiceClassificationProjection | null;
 };
 

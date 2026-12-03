@@ -1577,6 +1577,11 @@ application:
           xml_cii: Factura electrónica CII
           xml_facturae: Factura electrónica Facturae
           xml_ubl: Factura electrónica UBL
+    iva_scope:
+      outside_by_spending_category: 'Fuera del IVA por su categoría: %{category}.
+        Una cuota a la Seguridad Social o un tributo no es la contraprestación de
+        ninguna entrega ni servicio (LIVA art. 4.Uno), así que no lleva IVA ni llega
+        al modelo 303. Si indicas una categoría de IVA, cuenta la tuya.'
     preflight_detail:
       anomaly_non_declarable_iva_category_erroneous_invoice: Su categoría de IVA lo
         marca como una factura errónea o anulada, así que no se declara.

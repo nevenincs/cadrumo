@@ -267,6 +267,10 @@ class LedgerTransactionReviewProjection(BaseModel):
     withholding: tuple[LedgerMovementWithholdingProjection, ...] = ()
     gasto_capital_inmobiliario_words: str | None = None
     gasto_capital_inmobiliario_words_language: OutputLanguage | None = None
+    #: Why a row that states no IVA category is outside IVA by its spending
+    #: category, in ``iva_scope_words_language``; ``None`` for every other row.
+    iva_scope_words: str | None = None
+    iva_scope_words_language: OutputLanguage | None = None
     #: What the linked invoice says about classifying a movement still waiting
     #: for its classification; ``None`` for a classified or unlinked movement.
     linked_invoice_classification: LedgerLinkedInvoiceClassificationProjection | None = None

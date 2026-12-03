@@ -1569,6 +1569,11 @@ application:
           xml_cii: Factura electrònica CII
           xml_facturae: Factura electrònica Facturae
           xml_ubl: Factura electrònica UBL
+    iva_scope:
+      outside_by_spending_category: 'Fora de l''IVA per la seva categoria: %{category}.
+        Una quota a la Seguretat Social o un tribut no és la contraprestació de cap
+        lliurament ni servei (LIVA art. 4.Un), així que no porta IVA ni arriba al
+        model 303. Si indiques una categoria d''IVA, compta la teva.'
     preflight_detail:
       anomaly_non_declarable_iva_category_erroneous_invoice: La seva categoria d'IVA
         el marca com una factura errònia o anul·lada, així que no es declara.

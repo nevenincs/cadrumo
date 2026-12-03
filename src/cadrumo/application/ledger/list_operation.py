@@ -18,6 +18,7 @@ from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 from ...domain.invoices.catalogue import InvoiceCatalogue
 from ...domain.invoices.models import Invoice
 from ...domain.transactions.models import Transaction
+from ..aggregation.iva_ledger_classification import is_received_outside_iva_scope, iva_category_by_spending_category
 from ..aggregation.received_invoice_withholding import (
     MovementWithholding,
     received_invoice_movement_withholding,
@@ -62,6 +63,17 @@ def rental_expense_concept_words(concept: GastoCapitalInmobiliario | None, langu
     return None if concept is None else tr(f"{_CONCEPT_WORDS_PREFIX}{concept}", locale=language.value)
 
 
+def iva_scope_words(transaction: Transaction, language: OutputLanguage) -> str | None:
+    """Why a row stating no IVA category is outside IVA by its spending category, in ``language``; else ``None``."""
+    if iva_category_by_spending_category(transaction) is None or not is_received_outside_iva_scope(transaction):
+        return None
+    return tr(
+        "application.ledger.iva_scope.outside_by_spending_category",
+        locale=language.value,
+        category=tr(f"desktop.ledger.category.{transaction.category_id}", locale=language.value),
+    )
+
+
 def _withholding_projection(withholding: MovementWithholding) -> LedgerMovementWithholdingProjection:
     return LedgerMovementWithholdingProjection(
         invoice_id=withholding.invoice_id,
@@ -92,6 +104,7 @@ def ledger_list_row(
     source = classification_reason_source(transaction.classification_reason)
     words = classification_reason_words(source, language)
     concept_words = rental_expense_concept_words(transaction.gasto_capital_inmobiliario, language)
+    scope_words = iva_scope_words(transaction, language)
     lookup: InvoiceLookup = invoices if invoices is not None else dict[str, Invoice]()
     classification = linked_invoice_classification(transaction, lookup)
     return LedgerTransactionReviewProjection(
@@ -108,6 +121,8 @@ def ledger_list_row(
         withholding=tuple(_withholding_projection(item) for item in withholding),
         gasto_capital_inmobiliario_words=concept_words,
         gasto_capital_inmobiliario_words_language=None if concept_words is None else language,
+        iva_scope_words=scope_words,
+        iva_scope_words_language=None if scope_words is None else language,
         linked_invoice_classification=(
             None if classification is None else LedgerLinkedInvoiceClassificationProjection.from_reading(classification)
         ),

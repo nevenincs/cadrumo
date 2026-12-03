@@ -533,6 +533,16 @@ export function ClassifySection({
         </dd>
       </dl>
 
+      {row.iva_scope_words &&
+        ivaCategory === null &&
+        effective.category_id === row.transaction.category_id && (
+          // Served by the backend: the category places the payment outside
+          // IVA until the person states an IVA category of their own.
+          <p className="text-sm text-muted-foreground" data-field="iva-scope">
+            {row.iva_scope_words}
+          </p>
+        )}
+
       <MovementJobProposal row={row} locked={lock} locale={locale} say={say} />
 
       <ModelSuggestion

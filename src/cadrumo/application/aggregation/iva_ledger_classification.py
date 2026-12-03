@@ -20,7 +20,11 @@ from ...domain.calculations.registry.facts.resolution import (
     ResolvedScalarFact,
     ScalarFactQuery,
 )
-from ...domain.calculations.registry.iva_category_catalogue import registry_category_projection, require_iva_category
+from ...domain.calculations.registry.iva_category_catalogue import (
+    registry_category_projection,
+    require_iva_category,
+    resolve_iva_category_catalogue,
+)
 from ...domain.calculations.registry.ledger_iva_bindings import (
     IvaLedgerObservation,
 )
@@ -659,22 +663,49 @@ IVA_LEDGER_DEDUCTION_GATE_REASONS: Final[frozenset[IvaLedgerAggregationIssueReas
 )
 
 
+def iva_category_by_spending_category(transaction: Transaction) -> IvaCategory | None:
+    """The IVA category a received row takes from its spending category, when it states none of its own.
+
+    The registry relates some spending categories to the IVA category their
+    payments fall in by nature: a RETA cuota or a tax is a compulsory levy and
+    not the consideration for a supply (LIVA art. 4.Uno), so it is not subject.
+    The relationship is read on the row's own date and never stored. A stated
+    IVA category always prevails, and a row stating a non-zero cuota or recargo
+    is read by what it states, so it is asked for its IVA category instead.
+    """
+    if (
+        transaction.direction is not TransactionDirection.OUTGOING
+        or transaction.iva_category is not None
+        or transaction.category_id is None
+    ):
+        return None
+    if any(figure is not None and figure != 0 for figure in (transaction.iva_amount, transaction.recargo_amount)):
+        return None
+    catalogue = resolve_iva_category_catalogue(effective_date=transaction_operation_date(transaction))
+    return catalogue.category_for_spending_category(transaction.category_id)
+
+
 def is_received_outside_iva_scope(transaction: Transaction) -> bool:
     """Whether the row pays for an operation its IVA category places outside the IVA taxable event.
 
-    Read against the registry's ``received_outside_iva_scope`` projection on the
-    row's own date, whatever figures the row states. Such a received base reaches
-    no box of Modelo 303 or 390: the returns' non-subject boxes declare only the
+    The category is the row's own or, when it states none, the one its spending
+    category takes (:func:`iva_category_by_spending_category`). Read against
+    the registry's ``received_outside_iva_scope`` projection on the row's own
+    date, whatever figures the row states. Such a received base reaches no box
+    of Modelo 303 or 390: the returns' non-subject boxes declare only the
     operations the taxpayer performs, and no IVA soportado arises to deduct
     (:func:`~cadrumo.domain.calculations.registry.ledger_iva_bindings.declarable_ledger_iva_observations`
     drops it), so the row owes the return no euro base or cuota.
     """
-    if transaction.direction is not TransactionDirection.OUTGOING or transaction.iva_category is None:
+    if transaction.direction is not TransactionDirection.OUTGOING:
+        return False
+    category = transaction.iva_category or iva_category_by_spending_category(transaction)
+    if category is None:
         return False
     outside = registry_category_projection(
         "received_outside_iva_scope", effective_date=transaction_operation_date(transaction)
     )
-    return transaction.iva_category in outside
+    return category in outside
 
 
 def is_payment_outside_iva_scope(transaction: Transaction) -> bool:
@@ -723,6 +754,9 @@ def received_outside_iva_scope_without_declarable_figures(transaction: Transacti
     """
     if not is_received_outside_iva_scope(transaction):
         return False
+    if transaction.iva_category is None:
+        # Outside by its spending category: it states no category an observation could carry.
+        return True
     return bool(_absent_tax_fact_reasons(transaction)) or lacks_eur_tax_substrate(transaction)
 
 

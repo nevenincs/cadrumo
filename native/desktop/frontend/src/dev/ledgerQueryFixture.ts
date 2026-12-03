@@ -117,6 +117,8 @@ export const row = (
   withholding: movement.withholding.map((entry) => ({ ...entry })),
   gasto_capital_inmobiliario_words: null,
   gasto_capital_inmobiliario_words_language: null,
+  iva_scope_words: null,
+  iva_scope_words_language: null,
   takes_expense_category: takesExpenseCategory(movement.transaction),
   linked_invoice_classification: null,
 });

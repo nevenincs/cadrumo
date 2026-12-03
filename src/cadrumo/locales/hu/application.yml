@@ -1559,6 +1559,12 @@ application:
           xml_cii: CII e-számla
           xml_facturae: Facturae e-számla
           xml_ubl: UBL e-számla
+    iva_scope:
+      outside_by_spending_category: 'A kategóriája miatt kívül esik az IVA-n: %{category}.
+        A társadalombiztosítási járulék vagy egy adó nem ellenértéke semmilyen termékértékesítésnek
+        vagy szolgáltatásnak (LIVA 4.Uno cikk), ezért nem terheli IVA, és nem kerül
+        a 303-as modell egyik mezőjébe sem. Ha megadsz egy IVA-kategóriát, a tiéd
+        számít.'
     preflight_detail:
       anomaly_non_declarable_iva_category_erroneous_invoice: Az IVA-kategóriája hibás
         vagy érvénytelenített számlaként jelöli, így nem kerül bevallásra.
