@@ -1,14 +1,19 @@
-"""Which worker requests this process is serving, so background warm-up work defers to them.
+"""Which worker requests and operations this process is serving, so background warm-up work defers to them.
 
-The profile grounding warm-up and every worker request share one interpreter.
-A request in flight, or one that ended moments ago, holds the warm-up back.
+The profile grounding warm-up, every worker request and every running
+operation share one interpreter. A request in flight, one that ended moments
+ago, or an operation still running after its submission was answered holds
+the warm-up back.
 """
 
 from __future__ import annotations
 
 from collections.abc import Generator
 from contextlib import contextmanager
+from threading import Lock
 from time import monotonic
+
+from cadrumo.application.operations.models import OperationId
 
 # How long worker requests must stay quiet before the grounding warm-up
 # decodes its next revision. A frontend's burst of requests after sign-in has
@@ -27,6 +32,9 @@ class _WorkerRequestActivity:
     def __init__(self) -> None:
         self.serving = 0
         self.quiet_since = monotonic()
+        # Operations whose execution runs on after the request that submitted them was answered.
+        self.running: set[OperationId] = set()
+        self.running_guard = Lock()
 
 
 _REQUEST_ACTIVITY = _WorkerRequestActivity()
@@ -48,10 +56,30 @@ def worker_request_served() -> Generator[None]:
         _REQUEST_ACTIVITY.quiet_since = monotonic()
 
 
+def operation_running(operation_id: OperationId, *, running: bool) -> None:
+    """Record whether a committed operation still runs, so the warm-up defers to it until it settles or waits.
+
+    An operation executes on after its submission is answered, so no served
+    request covers it; a warm-up beside it slowed a one-second read to many.
+    An operation waiting for a person's answer runs nothing and is not held.
+    """
+    with _REQUEST_ACTIVITY.running_guard:
+        if running:
+            _REQUEST_ACTIVITY.running.add(operation_id)
+        else:
+            _REQUEST_ACTIVITY.running.discard(operation_id)
+        if not _REQUEST_ACTIVITY.running:
+            _REQUEST_ACTIVITY.quiet_since = monotonic()
+
+
 def grounding_deferred() -> bool:
-    """Answer whether a request is being served or requests have not yet been quiet long enough."""
+    """Answer whether a request or an operation is being served, or they have not yet been quiet long enough."""
+    with _REQUEST_ACTIVITY.running_guard:
+        operating = bool(_REQUEST_ACTIVITY.running)
     return (
-        _REQUEST_ACTIVITY.serving > 0 or monotonic() - _REQUEST_ACTIVITY.quiet_since < _GROUNDING_WARMUP_QUIET_SECONDS
+        _REQUEST_ACTIVITY.serving > 0
+        or operating
+        or monotonic() - _REQUEST_ACTIVITY.quiet_since < _GROUNDING_WARMUP_QUIET_SECONDS
     )
 
 

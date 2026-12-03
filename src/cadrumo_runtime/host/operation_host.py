@@ -71,7 +71,7 @@ from .operation_progress_reporter import OperationProgressReporter
 from .operation_projection_documents import PagedDelivery, projection_document, projection_target
 from .operation_review_management import manage_operation
 from .operation_settlement import settle_lapsed_operations, settlement, verify_inventory
-from .worker_request_activity import grounding_deferred, restart_quiet_window
+from .worker_request_activity import grounding_deferred, operation_running, restart_quiet_window
 
 if TYPE_CHECKING:
     from cadrumo.adapters.persistence.storage.master_key.profile_worker_custody import ProfileWorkerCustody
@@ -183,6 +183,10 @@ class ProfileWorkerOperationHost:
 
     def _journal_committed(self, snapshot: OperationPersistedSnapshot) -> None:
         """Queue progress and a value-free invalidation after a settled record effect."""
+        operation_running(
+            snapshot.operation_id,
+            running=snapshot.lifecycle not in {OperationLifecycle.TERMINAL, OperationLifecycle.WAITING_FOR_INTERACTION},
+        )
         if snapshot.lifecycle is OperationLifecycle.TERMINAL and snapshot.effect is not OperationEffect.NONE:
             with self._record_effects_guard:
                 self._record_effects.add(snapshot.operation_id)

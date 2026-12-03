@@ -1115,9 +1115,9 @@ application:
           caràcters.
         line_oss_rate_kind_refused: Aquest tipus d'OSS no està disponible per a aquesta
           línia.
-        m349_clave_category_mismatch: La clau d'operació del Model 349 contradiu la
-          categoria d'IVA indicada; una mateixa operació no es pot declarar alhora
-          com a interior i intracomunitària.
+        m349_clave_category_mismatch: La clau d'operació {clave} del Model 349 declara
+          una operació intracomunitària d'una altra categoria d'IVA que la indicada.
+          Indica la categoria que correspon a la clau o corregeix la clau.
         m349_clave_without_another_member_state: La clau d'operació del Model 349
           declara una operació intracomunitària amb un operador d'un altre estat membre,
           però la contrapart no està establerta ni identificada a efectes de l'IVA

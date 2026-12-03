@@ -1057,9 +1057,9 @@ application:
         line_description_blank: A line's description cannot be blank.
         line_description_too_long: A line's description holds up to {limit} characters.
         line_oss_rate_kind_refused: This OSS rate kind is not available for this line.
-        m349_clave_category_mismatch: The Modelo 349 clave de operación contradicts
-          the stated IVA category; one operation cannot be declared domestically and
-          intra-community at once.
+        m349_clave_category_mismatch: Modelo 349 clave de operación {clave} declares
+          an intra-community operation of another IVA category than the one stated.
+          State the category the clave declares or correct the clave.
         m349_clave_without_another_member_state: The Modelo 349 clave de operación
           declares an intra-community operation with an operator of another member
           state, but the counterparty is neither established nor identified for IVA
