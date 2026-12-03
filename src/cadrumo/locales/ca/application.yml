@@ -4147,6 +4147,10 @@ application:
         %{current_value_eur} EUR. L''augment de %{delta_value_eur} EUR supera els
         %{redeclaration_increase_threshold_eur} EUR a partir dels quals l''has de
         tornar a declarar.'
+      household_unstated: El teu perfil no registra els teus descendents ni indica
+        que no en tens cap, així que el mínim per descendents i totes les caselles
+        que se'n calculen queden sense calcular, i la declaració no té resultat. L'exportació
+        la rebutjaria fins que ho indiquis.
       inventory_register_drift: L'inventari d'aquest càlcul del model %{modelo} ha
         canviat des que es va calcular (%{rows_recorded} files registrades, %{rows_current}
         ara, %{rows_changed} canviades). Torna a calcular abans de fer-lo servir.
@@ -4919,6 +4923,8 @@ application:
         shared_box_awaits_review: 'Cadrumo encara no pot exportar aquesta casella.
           No la buidis per continuar: presenta aquesta declaració amb una altra eina
           o espera que se''n revisin les cel·les.'
+        state_household_in_profile: Registra els teus descendents al teu perfil, o
+          indica que no en tens cap, i torna a calcular.
       inspection_heading: Totes les caselles, per número de casella
       prior_value_attestation:
         refusal:

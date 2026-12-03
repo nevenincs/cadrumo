@@ -69,7 +69,7 @@ from .calculation_notes import (
 )
 from .calculation_preparation import open_movement_step
 from .disagreement_words import credit_resolution_lead_words
-from .export_content_findings import EXPORT_IDENTITY_MISSING_KEY
+from .export_content_findings import EXPORT_IDENTITY_MISSING_KEY, HOUSEHOLD_UNSTATED_KEY
 from .finding_message_text import PROFILE_FIELD_SEPARATOR, finding_message_text
 from .profile_readiness_gate import open_profile_path_step
 from .projection_next_steps import open_work_unit_step
@@ -391,10 +391,10 @@ The first is where the records behind the form's own figure are kept, the second
 where the declarations it was compared with are: the filer corrects whichever is
 wrong, so the line offers both.
 """
-_PROFILE_FINDINGS: Final[frozenset[str]] = frozenset({EXPORT_IDENTITY_MISSING_KEY})
+_PROFILE_FINDINGS: Final[frozenset[str]] = frozenset({EXPORT_IDENTITY_MISSING_KEY, HOUSEHOLD_UNSTATED_KEY})
 """Findings about a fact the profile states rather than a box, so the line leads to the profile."""
 _PROFILE_FIELD_FINDINGS: Final[frozenset[str]] = frozenset(
-    {"application.modelo.findings.cross_period_dependency_source_applicability_undecided"}
+    {"application.modelo.findings.cross_period_dependency_source_applicability_undecided", HOUSEHOLD_UNSTATED_KEY}
 )
 """Findings that name, in their ``profile_fields`` fact, the profile detail that settles them, so the line opens it."""
 

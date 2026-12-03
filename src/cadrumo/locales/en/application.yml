@@ -3959,6 +3959,10 @@ application:
         of one of your foreign assets rose from %{prior_value_eur} EUR to %{current_value_eur}
         EUR. The increase of %{delta_value_eur} EUR is over the %{redeclaration_increase_threshold_eur}
         EUR above which you must declare it again.'
+      household_unstated: Your profile neither records your descendants nor states
+        that you have none, so the minimum for descendants and every box worked out
+        from it stay uncalculated, and the return has no result. The export would
+        refuse it until you state them.
       inventory_register_drift: The inventory behind this %{modelo} calculation changed
         since it was calculated (%{rows_recorded} rows recorded, %{rows_current} now,
         %{rows_changed} changed). Recalculate before relying on it.
@@ -4688,6 +4692,8 @@ application:
         shared_box_awaits_review: 'Cadrumo can''t export this box yet. Don''t empty
           it to get past this: file this declaration with another tool, or wait until
           its cells have been reviewed.'
+        state_household_in_profile: Record your descendants in your profile, or state
+          that you have none, then calculate again.
       inspection_heading: All boxes, in box-number order
       prior_value_attestation:
         refusal:

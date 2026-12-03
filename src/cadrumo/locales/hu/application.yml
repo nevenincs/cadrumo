@@ -4106,6 +4106,10 @@ application:
         EUR összegre nőtt. A(z) %{delta_value_eur} EUR növekedés meghaladja azt a(z)
         %{redeclaration_increase_threshold_eur} EUR küszöböt, amely felett újra be
         kell vallani.'
+      household_unstated: A profilod nem rögzíti a leszármazottaidat, és azt sem jelzi,
+        hogy nincs leszármazottad, ezért a leszármazottak utáni minimum és minden
+        belőle számított mező kiszámítatlan marad, így a bevallásnak nincs eredménye.
+        Az exportálás elutasítaná, amíg ezt meg nem adod.
       inventory_register_drift: A(z) %{modelo} számítás alapjául szolgáló készlet
         a számítás óta megváltozott (%{rows_recorded} rögzített sor, most %{rows_current},
         %{rows_changed} módosult). Használat előtt számold újra.
@@ -4869,6 +4873,8 @@ application:
         shared_box_awaits_review: 'A Cadrumo ezt a mezőt még nem tudja exportálni.
           Ne ürítsd ki a továbblépéshez: ezt a bevallást más eszközzel add be, vagy
           várd meg, amíg a cellákat felülvizsgálják.'
+        state_household_in_profile: Rögzítsd a leszármazottaidat a profilodban, vagy
+          jelezd, hogy nincs leszármazottad, majd számolj újra.
       inspection_heading: Minden rovat, rovatszám szerint
       prior_value_attestation:
         refusal:
