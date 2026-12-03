@@ -27,6 +27,7 @@ from cadrumo.application.modelo.calculation_request_fields import (
     ModeloCalculationInputFieldsV1,
     ModeloCalculationOverride,
 )
+from cadrumo.application.modelo.iva_wallet_refusal import ModeloIvaWalletReconciliationBlockedError
 from cadrumo.application.modelo.m303_exonerado_390_applicability_attestation import (
     M303Exonerado390ApplicabilityAttestationRequest,
     prepare_m303_exonerado_390_applicability_attestation,
@@ -42,9 +43,11 @@ from cadrumo.application.modelo.work_calculation_contracts import (
 from cadrumo.application.modelo.work_lifecycle import create_work_unit
 from cadrumo.application.modelo.workbench_projection import project_modelo_workbench_form
 from cadrumo.application.modelo.workbench_read import read_modelo_workbench_form
+from cadrumo.application.operations.error_detail import build_operation_error_detail
 from cadrumo.application.operations.models import OperationRequest
 from cadrumo.application.operations.next_step import (
     OperationCreateWorkStepV1,
+    OperationOpenIvaWalletOpeningBalanceStepV1,
     OperationOpenWorkStepV1,
 )
 from cadrumo.application.operations.owner import OperationExecutorContext
@@ -424,3 +427,46 @@ def test_a_refused_annual_summary_names_where_each_quarter_stands_and_offers_the
     step = refused.value.operation_next_step(OutputLanguage.ES)
     assert isinstance(step, OperationOpenWorkStepV1)
     assert step.work_unit_id == first.work_unit_id
+
+
+def test_a_first_quarter_with_no_carry_authority_is_refused_with_its_words_and_no_effect(
+    tmp_path: Path,
+    operation: PinnedAuthorityOperation,
+) -> None:
+    """A 303 whose earlier period has no wallet read, no return and no opening balance is refused at the action.
+
+    Nothing the calculation keeps was written, so it settles as a refusal with
+    no effect, served in words with the opening-balance door, rather than as a
+    write whose effect is unknown.
+    """
+    period = Period.from_year_and_code(_year(operation), "1T")
+    with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_PROFILE_ID):
+        seed_modelo_ready_profile(bucket_id=_PROFILE_ID, at=_CLOCK)
+        upsert_test_profile_facts(
+            _PROFILE_ID, (UserProfileFact(path="censo.activity_start_date", value=f"{_year(operation) - 1}-01-01"),)
+        )
+        with bound_test_profile_record(_PROFILE_ID):
+            work_unit = _work_unit(operation, modelo="303", period=period)
+            context = _Context(operation)
+            with pytest.raises(ModeloIvaWalletReconciliationBlockedError) as refused:
+                _execute(
+                    work_unit=work_unit,
+                    evidence=ModeloWorkCalculateOrdinaryM303EvidenceRequestV2(joint_return_elected=True),
+                    operation=operation,
+                    store=AttachmentStore(),
+                    context=context,
+                )
+            revisions = (
+                CalculationRevisionCatalogueRepository(bucket_id=_PROFILE_ID).load(operation=operation).revisions
+            )
+
+    assert get_registered_error_code(refused.value).category is ErrorCategory.REFUSED
+    assert refused.value.translated_message == "application.iva_wallet.decision_reason.no_usable_authority"
+    assert not revisions
+    assert context.events.effects == []
+    detail = build_operation_error_detail(refused.value)
+    assert detail is not None
+    assert detail.refusal_words is not None
+    assert detail.refusal_words.strip() != ""
+    step = refused.value.operation_next_step(OutputLanguage.ES)
+    assert isinstance(step, OperationOpenIvaWalletOpeningBalanceStepV1)
