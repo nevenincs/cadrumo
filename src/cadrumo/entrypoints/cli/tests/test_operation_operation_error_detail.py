@@ -11,6 +11,7 @@ as a refusal of work that may yet commit.
 from __future__ import annotations
 
 import json
+import time
 from collections.abc import Callable, Mapping
 from datetime import UTC, datetime
 from typing import Any, cast, override
@@ -384,6 +385,50 @@ def test_an_operation_still_running_when_the_wait_ends_is_reported_unsettled_not
     assert context is not None
     assert context["check_command"] == f"aeat app modelo work revisions {_WORK_UNIT}"
     assert get_registered_error_code(raised.value).code == "LOCKED_CLI_OPERATION_STILL_RUNNING"
+
+
+class _SettlesUncuedWire(_SettlingWire):
+    """An operation that settles at a chosen observation and never cues the wait."""
+
+    def __init__(self, outcome: str, *, settles_at_observation: int) -> None:
+        super().__init__("running")
+        self.settled_outcome = outcome
+        self.settles_at_observation = settles_at_observation
+        self.observations = 0
+
+    @override
+    def subscribe_operation_changes(self, receive: Callable[[], None]) -> Callable[[], None]:
+        return lambda: None
+
+    @override
+    def _observation(self, *, after_cursor: int = 0) -> OperationObservationSuccessV1:
+        self.observations += 1
+        if self.observations >= self.settles_at_observation:
+            self.outcome = self.settled_outcome
+        return super()._observation(after_cursor=after_cursor)
+
+
+def test_an_operation_that_settled_while_the_wait_slept_is_reported_settled_not_still_running() -> None:
+    """The wait's end is not the outcome: one more read finds the settlement the runtime never cued."""
+    # Running when first read, running once subscribed; the read after the wait ends finds it settled.
+    wire = _SettlesUncuedWire("failed", settles_at_observation=3)
+    with pytest.raises(CliRecordedOperationError) as raised:
+        _calculate(wire, settlement_timeout=1.0)
+
+    assert wire.observations == 3
+    assert raised.value.context is not None
+    assert raised.value.context["terminal_condition"] == OperationTerminalCondition.FAILED.value
+
+
+def test_a_missed_cue_costs_one_reread_interval_not_the_whole_settlement_wait() -> None:
+    """A settled operation is found by a re-read long before a generous settlement wait ends."""
+    wire = _SettlesUncuedWire("failed", settles_at_observation=3)
+    started = time.monotonic()
+    with pytest.raises(CliRecordedOperationError):
+        _calculate(wire, settlement_timeout=60.0)
+
+    assert wire.observations == 3
+    assert time.monotonic() - started < 5.0
 
 
 def test_a_settlement_wait_shorter_than_one_exchange_is_refused_as_a_programming_error() -> None:

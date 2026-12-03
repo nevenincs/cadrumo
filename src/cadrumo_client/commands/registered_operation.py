@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import replace
 from typing import overload
 
 from pydantic import BaseModel
@@ -183,6 +184,7 @@ def run_registered_operation[ResultT: BaseModel, ReviewT: BaseModel](
                 review,
                 exchange,
                 on_events,
+                last_read=lambda: _last_read(exchange, settled_read_deadline()),
             )
             if detached_review is not None:
                 return detached_review
@@ -211,3 +213,10 @@ def run_registered_operation[ResultT: BaseModel, ReviewT: BaseModel](
     finally:
         if secret is not None:
             secret[:] = bytes(len(secret))
+
+
+def _last_read(
+    exchange: RegisteredOperationExchange, read_deadline: float
+) -> tuple[RegisteredOperationExchange, float]:
+    """Bound the read after the settlement wait by its own deadline, as a settled-result read is."""
+    return replace(exchange, deadline=read_deadline, call_deadline=lambda: read_deadline), read_deadline

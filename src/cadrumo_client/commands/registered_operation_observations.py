@@ -45,6 +45,16 @@ from cadrumo_client.transport.operation_changes import OperationChanges
 
 _OBSERVATION_EVENT_PAGE_LIMIT = 100
 
+#: First and longest time a settlement wait trusts the runtime's cue alone before reading the operation again.
+#: The interval doubles from the first to the longest, so a fast write is read settled within a fraction of a
+#: second even when its cue never arrives, and a long run costs one read every few seconds.
+_FIRST_CUE_REREAD_SECONDS = 0.25
+_LONGEST_CUE_REREAD_SECONDS = 5.0
+
+type RegisteredExchange = Callable[[OperationRequest], OperationReply]
+type RegisteredLastRead = Callable[[], tuple[RegisteredExchange, float]]
+"""Give an exchange and its own deadline for the one read made after the settlement wait ends."""
+
 
 def observe_registered_operation(
     client: FrontendClient,
@@ -128,8 +138,16 @@ def wait_registered_settlement[ReviewT: BaseModel](
     review: RegisteredOperationReviewHandler[ReviewT] | None,
     exchange: Callable[[OperationRequest], OperationReply],
     on_events: Callable[[OperationPublicEventPageV1], None] | None = None,
+    *,
+    last_read: RegisteredLastRead | None = None,
 ) -> tuple[OperationPublicProjectionV1, RegisteredOperationReviewCompletion[ReviewT] | None]:
-    """Observe settlement on each runtime cue, with sticky uncertainty after response submission."""
+    """Observe settlement on each runtime cue, with sticky uncertainty after response submission.
+
+    With ``last_read``, the wait's end is not taken as the outcome: the
+    operation is read once more under that read's own deadline, so a write
+    that settled while the wait slept is reported settled. Only an operation
+    still unsettled at that read is reported as still running.
+    """
     responded_interactions: set[tuple[str, int]] = set()
     event_cursor: OperationEventCursor = 0
     with OperationChanges(client) as changes:
@@ -150,15 +168,16 @@ def wait_registered_settlement[ReviewT: BaseModel](
             responded_interactions,
             event_cursor,
             on_events,
+            last_read,
         )
 
 
-def _wait_for_operation_change(changes: OperationChanges, deadline: float) -> None:
+def _wait_for_operation_change(changes: OperationChanges, deadline: float, reread: float) -> None:
     """Wait only within the remaining settlement bound, leaving deadline refusal to the next read."""
     remaining = deadline - time.monotonic()
     if remaining > 0:
-        # Callers wake at their settlement deadline, which the next read refuses.
-        changes.wait(remaining)
+        # A cue the wait missed costs one re-read interval, never the rest of the settlement wait.
+        changes.wait(min(remaining, reread))
 
 
 def _observe_until_settled[ReviewT: BaseModel](
@@ -178,10 +197,17 @@ def _observe_until_settled[ReviewT: BaseModel](
     responded_interactions: set[tuple[str, int]],
     event_cursor: OperationEventCursor,
     on_events: Callable[[OperationPublicEventPageV1], None] | None,
+    last_read: RegisteredLastRead | None,
 ) -> tuple[OperationPublicProjectionV1, RegisteredOperationReviewCompletion[ReviewT] | None]:
+    final = False
+    reread = _FIRST_CUE_REREAD_SECONDS
     while True:
         if changes.armed:
             changes.arm()
+        read_exchange, read_deadline = exchange, deadline
+        if time.monotonic() >= deadline and last_read is not None:
+            final = True
+            read_exchange, read_deadline = last_read()
         observation = observe_registered_operation(
             client,
             operation_id,
@@ -190,10 +216,10 @@ def _observe_until_settled[ReviewT: BaseModel](
             definition_id,
             subject_ref,
             contract,
-            deadline,
+            read_deadline,
             pending_check_command,
             progress,
-            exchange,
+            read_exchange,
             event_cursor,
         )
         event_cursor = render_registered_operation_notices(observation.event_page)
@@ -206,6 +232,8 @@ def _observe_until_settled[ReviewT: BaseModel](
             progress.condition, progress.effect = state.terminal_condition, state.effect
             progress.refusal_code = state.refusal_ref
             break
+        if final:
+            raise registered_operation_still_running(operation_id, definition_id, progress, pending_check_command)
         if progress.effect is not OperationEffect.UNKNOWN:
             progress.effect = state.effect
         if state.lifecycle is OperationLifecycle.WAITING_FOR_INTERACTION:
@@ -218,5 +246,6 @@ def _observe_until_settled[ReviewT: BaseModel](
             # Subscribed only now; observe once more so nothing between the two reads is missed.
             changes.arm()
             continue
-        _wait_for_operation_change(changes, deadline)
+        _wait_for_operation_change(changes, deadline, reread)
+        reread = min(reread * 2, _LONGEST_CUE_REREAD_SECONDS)
     return state, None
