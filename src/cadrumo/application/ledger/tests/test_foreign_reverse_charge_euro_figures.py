@@ -81,6 +81,7 @@ from ...modelo.action_errors import ModeloLedgerPreflightBlockedError
 from ...modelo.calculation_preparation import raise_if_ledger_preflight_blocks_calculation
 from ...operations.models import OperationRequest
 from ...operations.owner import OperationExecutorContext
+from ...user_profile.tests.persona_profile_facts import persona_fact_strings
 from .. import update_contracts as contracts
 from .. import update_operation
 from ..action_ports import LedgerActionPorts, LedgerActionPortsFactory
@@ -305,7 +306,7 @@ def _preflight(scenario: ClassificationScenario, operation: PinnedAuthorityOpera
         invoice_reader=empty_invoice_repository(),
         usage_ratio_profile_loader=empty_usage_ratio_profile,
         operation=operation,
-        profile_values={"iva.regime": "GENERAL"},
+        profile_values=persona_fact_strings(),
     )
 
 
