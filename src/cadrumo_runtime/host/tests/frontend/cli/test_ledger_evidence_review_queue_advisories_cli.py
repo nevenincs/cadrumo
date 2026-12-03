@@ -288,8 +288,9 @@ def test_the_text_queue_carries_the_same_counts_as_the_json_one() -> None:
 
     assert result.exit_code == 0, result.output
     lines = {line.split("\t")[0]: line for line in result.output.splitlines()}
-    assert lines[_ATTRIBUTION_REFERENCE].endswith(f"\t1\t{ReviewAdvisoryKind.PARTY_ATTRIBUTION.value}")
-    assert lines[_CLEAN_REFERENCE].endswith("\t0\t-")
+    # The advisory count and kinds sit before the row's unread confirm fields.
+    assert lines[_ATTRIBUTION_REFERENCE].split("\t")[4:6] == ["1", ReviewAdvisoryKind.PARTY_ATTRIBUTION.value]
+    assert lines[_CLEAN_REFERENCE].split("\t")[4:6] == ["0", "-"]
 
 
 @pytest.mark.usefixtures("seeded_queue")
