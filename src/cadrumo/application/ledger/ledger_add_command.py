@@ -40,6 +40,7 @@ from ..user_profile.access_errors import ProfileAccessRefusedError
 from .ledger_add_contracts import LedgerAddRequest, LedgerAddSourceJurisdictionCode
 from .models import ManualLedgerTransactionCommand
 from .recargo_regime import require_recargo_regime_for_purchase
+from .regularization import regularized_year_value
 from .source_jurisdiction import SourceJurisdictionOutcome, resolve_source_jurisdiction
 
 
@@ -118,6 +119,11 @@ def prepare_ledger_add_command(
         investment_asset_id=payload.investment_asset_id,
         iva_vehicle_use=(
             require_iva_vehicle_use(payload.iva_vehicle_use) if payload.iva_vehicle_use is not None else None
+        ),
+        regularized_year=(
+            regularized_year_value(payload.regularized_year, movement_year=booked_date.year)
+            if payload.regularized_year is not None
+            else None
         ),
         counterparty_country=payload.counterparty_country,
         counterparty_identification_state=registry_facts.identification_state,

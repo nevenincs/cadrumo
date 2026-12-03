@@ -102,6 +102,9 @@ def classification_result_from_action(
         ),
         investment_asset_id=result.transaction.investment_asset_id,
         iva_vehicle_use=_member_value(result.transaction.iva_vehicle_use),
+        regularized_year=(
+            str(result.transaction.regularized_year) if result.transaction.regularized_year is not None else None
+        ),
         exemption_article=_member_value(result.transaction.exemption_article),
         arrendamiento_ref=result.transaction.arrendamiento_ref,
         inmueble_ref=result.transaction.inmueble_ref,

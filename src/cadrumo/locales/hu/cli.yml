@@ -3910,6 +3910,9 @@ cli:
         (LIVA 161. cikk). Vásárlásnál csak akkor fogadható el, ha a profil IVA-rendszere
         a recargo de equivalencia; az alappal és az IVA-összeggel együtt ki kell adnia
         a mozgás összegét
+      regularized_year_help: 'A tétel által rendezett korábbi adóév négy számjeggyel:
+        a RETA-járulékok utólagos rendezése, amelyet a TGSS később beszed vagy visszatérít
+        (LGSS 308. cikk). A terhelés befizetés, a jóváírás visszatérítés. Üresen törli.'
       reject_apply_exclusive: 'A --reject nem kombinálható a --apply kapcsolóval:
         a `reject` elutasított javaslatot, az `apply` elfogadottat rögzít.'
       reject_help: A modell javaslatának kifejezett elutasítását naplóeseményként

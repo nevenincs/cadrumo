@@ -2075,6 +2075,9 @@ errors:
       EU state-aid clearance has not been granted as of 2024/2025. AEAT confirms non-applicability
       in official 2024 guidance. Activate only after EU clearance is granted (Ley
       35/2006 DA 41 BOE-A-2006-20764, added by Ley 26/2014 BOE-A-2014-12327).'
+    refused_renta_regularization_unrouted: This tax year's edition of the return has
+      no box for regularising an earlier year, so the movement enters no box. Check
+      the year it regularises, or remove the regularisation if it is an ordinary contribution.
     refused_retention_floor: 'Erase refused: filed tax records are still within the
       legal retention period (Ley 58/2003, LGT art. 66 and 70): %{retained_record_count}.
       The earliest safe erase date is %{earliest_safe_erase_date}. Wait until then,
@@ -2174,6 +2177,10 @@ errors:
       or IVA. Classify it as Business or Mixed to record them.
     transaction_iva_rate_not_fraction: 'An IVA rate is written as a decimal fraction,
       not as a percentage: you entered {value}. Write 21% IVA as 0.21.'
+    transaction_regularized_year: 'The year a movement regularises is written with
+      four digits and comes before the movement''s own year: you entered {value} on
+      a movement from {movement_year}. Write the tax year whose contribution is regularised,
+      or leave it blank if the movement regularises none.'
     transaction_split_owned_by_asset: 'This payment is the purchase of {asset} in
       Fixed assets, so it is not split here: split the purchase from the element,
       in Fixed assets, and each part keeps its own element.'

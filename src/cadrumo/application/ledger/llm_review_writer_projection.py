@@ -127,6 +127,9 @@ def project_ledger_llm_writer_result(
             iva_vehicle_use=(
                 result.transaction.iva_vehicle_use.value if result.transaction.iva_vehicle_use is not None else None
             ),
+            regularized_year=(
+                str(result.transaction.regularized_year) if result.transaction.regularized_year is not None else None
+            ),
             exemption_article=(
                 result.transaction.exemption_article.value if result.transaction.exemption_article is not None else None
             ),

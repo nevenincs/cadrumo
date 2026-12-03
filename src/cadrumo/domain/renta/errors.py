@@ -21,8 +21,17 @@ class RentaDateRequiredError(RentaValidationError):
     """
 
 
+class RentaRegularizationUnroutedError(RentaValidationError):
+    """Raised when the selected edition gives no box to a regularisation of an earlier year's charge.
+
+    The movement is not placed as an ordinary charge instead: the edition that
+    would receive it has no text placing it, so it stays refused with its cause.
+    """
+
+
 __all__ = [
     "RentaDateRequiredError",
     "RentaError",
+    "RentaRegularizationUnroutedError",
     "RentaValidationError",
 ]

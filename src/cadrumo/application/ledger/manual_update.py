@@ -821,6 +821,11 @@ def command_from_patch(
         optional_patched(patch, patch_fields, "iva_vehicle_use", current.iva_vehicle_use),
         cleared,
     )
+    regularized_year = _unless_cleared(
+        "regularized_year",
+        optional_patched(patch, patch_fields, "regularized_year", current.regularized_year),
+        cleared,
+    )
     arrendamiento_ref = optional_patched(patch, patch_fields, "arrendamiento_ref", current.arrendamiento_ref)
     inmueble_ref = optional_patched(patch, patch_fields, "inmueble_ref", current.inmueble_ref)
     gasto_capital_inmobiliario = optional_patched(
@@ -896,6 +901,7 @@ def command_from_patch(
         deduction_fact_kind=deduction_fact_kind,
         investment_asset_id=investment_asset_id,
         iva_vehicle_use=iva_vehicle_use,
+        regularized_year=regularized_year,
         arrendamiento_ref=arrendamiento_ref,
         inmueble_ref=inmueble_ref,
         gasto_capital_inmobiliario=gasto_capital_inmobiliario,

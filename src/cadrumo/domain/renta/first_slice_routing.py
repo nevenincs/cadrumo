@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Collection, Mapping
 from datetime import date
-from enum import Enum
+from enum import Enum, StrEnum
 from typing import Protocol, cast
 
 from ...core.casilla_id import CasillaId
@@ -18,6 +18,20 @@ from ..calculations.registry.errors import RegistryValidationError
 from ..calculations.registry.facts.resolution import MappingFactQuery, ResolvedMappingFact
 from ..calculations.registry.governed_fact_scope import GovernedFactSource, require_governed_fact_authority
 from ..calculations.registry.schema_base import DateAxis
+
+_REGULARIZATION_PREFIX = "regularization"
+
+
+class RegularizationFlow(StrEnum):
+    """Which way a later-year regularisation of a category's charge moves money.
+
+    Attributes:
+        PAYMENT: The taxpayer pays the additional amount the regularisation states.
+        REFUND: The taxpayer is refunded the excess the regularisation states.
+    """
+
+    PAYMENT = "payment"
+    REFUND = "refund"
 
 
 def _category_name(member: object) -> str:
@@ -169,6 +183,9 @@ def _record_routing_metadata(key: str, value: str, metadata: dict[str, str]) -> 
     prefix, separator, _ = key.partition(".")
     if separator == "." and prefix == "selector":
         return False
+    if separator == "." and prefix == _REGULARIZATION_PREFIX:
+        # Read by resolve_first_slice_regularization_routing; the category route ignores it.
+        return True
     if key not in {"modelo", "revision", "applicability.source", "source_kind"}:
         raise RegistryValidationError(f"first-slice routing contains unknown declaration key {key!r}")
     if key in metadata:
@@ -231,4 +248,58 @@ def _validate_routing_coverage[CategoryT](expected: set[CategoryT], routing: Map
     raise RegistryValidationError(f"registry routing coverage mismatch; missing={missing!r}, extra={extra!r}")
 
 
-__all__ = ["resolve_first_slice_expense_routing"]
+def resolve_first_slice_regularization_routing[CategoryT](
+    *,
+    category_type: type[CategoryT],
+    casilla_factory: Callable[[object], CasillaId],
+    model_code: str,
+    fact_id: str,
+    effective_date: date,
+    authority: GovernedFactSource | None = None,
+    category_tokens: Callable[[GovernedFactSource, date], Collection[CategoryT]] | None = None,
+) -> dict[tuple[CategoryT, RegularizationFlow], CasillaId]:
+    """Resolve where a later-year regularisation of a category's charge lands in the selected edition.
+
+    The same dated routing declaration that places a category's ordinary charge
+    declares, as ``regularization.<CATEGORY>.<flow>``, the box the edition gives
+    a regularisation paid or refunded in the year. A category with no such
+    entry has no regularisation route in that edition, so the caller refuses
+    the movement rather than placing it as an ordinary charge.
+    """
+    normalized_model_code = _validate_routing_request(model_code, effective_date, category_type)
+    selected_authority = require_governed_fact_authority(authority, subject="first-slice routing")
+    members_by_name = _routing_members_by_name(category_type, selected_authority, effective_date, category_tokens)
+    selected_revision = _selected_model_revision(selected_authority, normalized_model_code, effective_date)
+    resolved = _resolve_routing_fact(selected_authority, fact_id, effective_date)
+    metadata, _ = _materialize_routing_entries(resolved, members_by_name, casilla_factory)
+    _validate_routing_metadata(metadata, normalized_model_code, selected_revision)
+    routes: dict[tuple[CategoryT, RegularizationFlow], CasillaId] = {}
+    for entry in resolved.payload.entries:
+        prefix, _, remainder = str(entry.key).partition(".")
+        if prefix != _REGULARIZATION_PREFIX:
+            continue
+        member_name, _, flow_name = remainder.rpartition(".")
+        try:
+            category = members_by_name[member_name]
+            flow = RegularizationFlow(flow_name)
+        except (KeyError, ValueError) as exc:
+            raise RegistryValidationError(f"registry routing names an unknown regularisation {entry.key!r}") from exc
+        if (category, flow) in routes:
+            raise RegistryValidationError(f"registry routing repeats regularisation {entry.key!r}")
+        try:
+            routes[(category, flow)] = casilla_factory(entry.value)
+        except (TypeError, ValueError) as exc:
+            raise RegistryValidationError(f"registry routing target for {entry.key!r} is invalid") from exc
+    for category, _flow in tuple(routes):
+        if not all((category, flow) in routes for flow in RegularizationFlow):
+            raise RegistryValidationError(
+                f"registry routing declares only part of the regularisation of {_category_name(category)!r}",
+            )
+    return routes
+
+
+__all__ = [
+    "RegularizationFlow",
+    "resolve_first_slice_expense_routing",
+    "resolve_first_slice_regularization_routing",
+]

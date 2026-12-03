@@ -45,6 +45,7 @@ CLASSIFICATION_DECISION_FIELDS: Final[frozenset[str]] = _MOVEMENT_FIELDS | {
     "deduction_fact_kind",
     "investment_asset_id",
     "iva_vehicle_use",
+    "regularized_year",
     "counterparty_country",
     "counterparty_identification_state",
     "arrendamiento_ref",

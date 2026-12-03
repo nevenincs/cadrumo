@@ -45,8 +45,12 @@ from ..categories.proportionality import (
 from ..categories.spending_category import SpendingCategory, SpendingCategoryFamily, family_for
 from ..categories.spending_category_catalogue import require_spending_category, resolve_spending_category_catalogue
 from ..contribuyente.ccaa import CCAA
-from .errors import RentaValidationError
-from .first_slice_routing import resolve_first_slice_expense_routing
+from .errors import RentaRegularizationUnroutedError, RentaValidationError
+from .first_slice_routing import (
+    RegularizationFlow,
+    resolve_first_slice_expense_routing,
+    resolve_first_slice_regularization_routing,
+)
 
 EUR_CURRENCY: Literal["EUR"] = "EUR"
 
@@ -57,6 +61,12 @@ class RentaExpenseDirection(StrEnum):
     OUTGOING_EXPENSE = "outgoing_expense"
     REFUND = "refund"
     REVERSAL = "reversal"
+    REGULARIZATION_REFUND = "regularization_refund"
+    """A refund of an earlier year's charge that a later regularisation found excessive.
+
+    It carries no invoice: the regularising body's resolution states it, and it
+    lowers the expense of the year it is refunded in.
+    """
 
 
 class RentaDeductibilityStatus(StrEnum):
@@ -211,6 +221,12 @@ class RentaDeductibleExpenseFact(_RentaStrictFrozenModel):
     exclusive use, a MIXED row states shared use. A category whose rule
     requires exclusive use deducts nothing for shared use.
     """
+    regularized_year: FilingYear | None = None
+    """The earlier ejercicio whose charge this payment or refund regularises, or ``None`` for an ordinary charge.
+
+    It is provenance: the regularisation is an expense of the year it is paid or
+    refunded in, so it never moves the fact to the ejercicio it names.
+    """
 
     @field_validator("gross_amount", "taxable_base", "iva_amount", "recargo_amount")
     @classmethod
@@ -229,7 +245,18 @@ class RentaDeductibleExpenseFact(_RentaStrictFrozenModel):
             raise RentaValidationError("linked invoice facts require invoice_issue_date")
         if self.direction in {RentaExpenseDirection.REFUND, RentaExpenseDirection.REVERSAL} and self.invoice_id is None:
             raise RentaValidationError("refund and reversal facts must be linked to an invoice")
+        if self.direction is RentaExpenseDirection.REGULARIZATION_REFUND and self.regularized_year is None:
+            raise RentaValidationError("a regularisation refund must name the ejercicio it regularises")
         return self
+
+    @property
+    def regularization_flow(self) -> RegularizationFlow | None:
+        """Return whether this fact pays or refunds a regularisation, or ``None`` for an ordinary charge."""
+        if self.regularized_year is None:
+            return None
+        if self.direction is RentaExpenseDirection.OUTGOING_EXPENSE:
+            return RegularizationFlow.PAYMENT
+        return RegularizationFlow.REFUND
 
     @property
     def filing_date(self) -> date:
@@ -349,6 +376,31 @@ def renta_first_slice_expense_routing(
     return routing
 
 
+def renta_first_slice_regularization_routing(
+    *,
+    effective_date: date,
+) -> Mapping[tuple[SpendingCategory, RegularizationFlow], CasillaId]:
+    """Resolve where the edition selected at ``effective_date`` places a regularisation paid or refunded.
+
+    Returns:
+        The governed mapping from (category, flow) to the Modelo 100 box; empty
+        when the edition declares no regularisation route.
+    """
+    try:
+        return resolve_first_slice_regularization_routing(
+            category_type=SpendingCategory,
+            category_tokens=_routable_category_tokens,
+            casilla_factory=_validated_first_slice_casilla,
+            model_code=Modelo("100").value,
+            fact_id="modelo-100-first-slice-expense-routing-mapping",
+            effective_date=effective_date,
+        )
+    except (AuthorityComponentCodecError, TypeError, ValueError) as exc:
+        raise RentaValidationError(
+            "first-slice expense routing declaration is absent or malformed",
+        ) from exc
+
+
 class RentaDeductibleExpenseObservation(_RentaStrictFrozenModel):
     """Binding-ready Renta expense observation for the first Modelo 100 slice."""
 
@@ -387,6 +439,8 @@ class RentaDeductibleExpenseObservation(_RentaStrictFrozenModel):
     invoice_evidence_status: RentaInvoiceEvidenceStatus
     reconciliation_status: RentaReconciliationStatus
     legal_references: tuple[CategoryCitation, ...] = Field(min_length=1)
+    regularized_year: FilingYear | None = None
+    """The earlier ejercicio a regularisation payment or refund settles, carried as provenance."""
 
     @field_validator("gross_amount", "taxable_base", "iva_amount", "deductible_amount", "non_deductible_amount")
     @classmethod
@@ -409,9 +463,19 @@ def _validate_expense_period_and_category(observation: RentaDeductibleExpenseObs
         raise RentaValidationError("category_family must match category")
     if not Period.from_year_and_code(observation.tax_year, "0A").contains(observation.filing_date):
         raise RentaValidationError("filing_date must fall inside the observation tax year")
-    target_casilla_id = renta_first_slice_expense_routing(effective_date=observation.filing_date).get(
-        observation.category,
-    )
+    if observation.regularized_year is None:
+        target_casilla_id = renta_first_slice_expense_routing(effective_date=observation.filing_date).get(
+            observation.category,
+        )
+    else:
+        flow = (
+            RegularizationFlow.PAYMENT
+            if observation.direction is RentaExpenseDirection.OUTGOING_EXPENSE
+            else RegularizationFlow.REFUND
+        )
+        target_casilla_id = renta_first_slice_regularization_routing(effective_date=observation.filing_date).get(
+            (observation.category, flow),
+        )
     if target_casilla_id is None or observation.target_casilla_id != target_casilla_id:
         raise RentaValidationError("target_casilla_id must match the first-slice category mapping")
 
@@ -733,7 +797,22 @@ def build_renta_deductible_expense_observation(
     filing_date = fact.filing_date if imputed_on is None else imputed_on
     if not Period.from_year_and_code(tax_year, "0A").contains(filing_date):
         raise RentaValidationError("fact filing date falls outside the requested tax year")
-    target_casilla_id = renta_first_slice_expense_routing(effective_date=filing_date).get(fact.category)
+    flow = fact.regularization_flow
+    if flow is None:
+        target_casilla_id = renta_first_slice_expense_routing(effective_date=filing_date).get(fact.category)
+    else:
+        if fact.regularized_year is not None and fact.regularized_year >= tax_year:
+            raise RentaValidationError(
+                f"a regularisation paid or refunded in {tax_year} must settle an earlier ejercicio, "
+                f"not {fact.regularized_year}"
+            )
+        target_casilla_id = renta_first_slice_regularization_routing(effective_date=filing_date).get(
+            (fact.category, flow)
+        )
+        if target_casilla_id is None:
+            raise RentaRegularizationUnroutedError(
+                f"the {tax_year} edition gives no box to a regularisation of category {fact.category.value!r}"
+            )
     if target_casilla_id is None:
         raise RentaValidationError(f"category {fact.category.value!r} is outside the first Renta expense slice")
     invoice_status = (
@@ -772,6 +851,7 @@ def build_renta_deductible_expense_observation(
         invoice_evidence_status=invoice_status,
         reconciliation_status=reconciliation_status,
         legal_references=result.legal_references,
+        regularized_year=fact.regularized_year,
     )
 
 

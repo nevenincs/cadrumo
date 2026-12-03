@@ -91,6 +91,16 @@ def is_supplier_refund(transaction: Transaction, invoices: InvoiceLookup) -> boo
     )
 
 
+def is_regularization_refund(transaction: Transaction) -> bool:
+    """Return whether the row is the refund of an earlier year's charge its body regularised.
+
+    A RETA regularisation refund (TRLGSS art. 308) lowers the expense of the year it
+    is refunded in (Manual Renta 2023-2025, ch. 7, "regularización de las cuotas del
+    RETA"), so the expense pipelines own it and it is never activity income.
+    """
+    return transaction.direction is TransactionDirection.INCOMING and transaction.regularized_year is not None
+
+
 def relies_on_activity_marker(transaction: Transaction) -> bool:
     """Return whether eligibility rests only on the explicit actividad marker.
 

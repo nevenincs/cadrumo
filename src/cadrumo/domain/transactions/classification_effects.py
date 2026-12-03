@@ -39,6 +39,7 @@ BUSINESS_DEPENDENT_FIELDS: Final[frozenset[str]] = frozenset(
         "m210_income_classification",
         "prorrata_reference",
         "iva_vehicle_use",
+        "regularized_year",
     }
 )
 """What only a business-bearing classification keeps."""

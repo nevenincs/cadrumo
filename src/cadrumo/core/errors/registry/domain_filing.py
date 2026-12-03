@@ -328,6 +328,16 @@ DECLARED_ERROR_CODES: tuple[tuple[str, ErrorCode], ...] = (
         ),
     ),
     (
+        "cadrumo.domain.renta.errors.RentaRegularizationUnroutedError",
+        ErrorCode(
+            code="REFUSED_RENTA_REGULARIZATION_UNROUTED",
+            category=ErrorCategory.REFUSED,
+            message_key="errors.refused.refused_renta_regularization_unrouted",
+            retryable=False,
+            runbook_id=None,
+        ),
+    ),
+    (
         "cadrumo.domain.renta.maritime_exemption.MaritimeExemptionInactiveError",
         ErrorCode(
             code="REFUSED_RENTA_MARITIME_EXEMPTION_INACTIVE",

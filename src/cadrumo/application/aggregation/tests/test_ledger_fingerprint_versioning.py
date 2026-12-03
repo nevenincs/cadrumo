@@ -52,6 +52,7 @@ from ..ledger_filing_snapshot import (
     FINGERPRINT_FIELDS_V9,
     FINGERPRINT_FIELDS_V10,
     FINGERPRINT_FIELDS_V11,
+    FINGERPRINT_FIELDS_V12,
     compute_ledger_filing_evidence,
     compute_ledger_filing_snapshot,
     evaluate_ledger_filing_staleness,
@@ -205,12 +206,17 @@ def test_v10_appends_exactly_the_declared_euro_figures_to_v9() -> None:
     )
 
 
-def test_v11_appends_exactly_the_declared_euro_recargo_to_v10_and_is_current() -> None:
+def test_v11_appends_exactly_the_declared_euro_recargo_to_v10() -> None:
     assert FINGERPRINT_FIELDS_V11[: len(FINGERPRINT_FIELDS_V10)] == FINGERPRINT_FIELDS_V10
     assert FINGERPRINT_FIELDS_V11[len(FINGERPRINT_FIELDS_V10) :] == (
         ("recargo_amount_eur", "eur_tax_substrate.recargo_amount_eur"),
     )
-    assert CURRENT_FINGERPRINT_FIELD_SET_VERSION == 11
+
+
+def test_v12_appends_exactly_the_regularised_year_to_v11_and_is_current() -> None:
+    assert FINGERPRINT_FIELDS_V12[: len(FINGERPRINT_FIELDS_V11)] == FINGERPRINT_FIELDS_V11
+    assert FINGERPRINT_FIELDS_V12[len(FINGERPRINT_FIELDS_V11) :] == (("regularized_year", "regularized_year"),)
+    assert CURRENT_FINGERPRINT_FIELD_SET_VERSION == 12
 
 
 @pytest.mark.parametrize("version", [1, 2, 3, 5, 6, 7, 8])
@@ -461,13 +467,13 @@ def test_a_version_this_build_does_not_know_is_refused_not_approximated() -> Non
     with pytest.raises(ModeloValidationError, match="unknown to this build"):
         row_fingerprint(_purchase(), field_set_version=99)
     with pytest.raises(ModeloValidationError, match="unknown to this build"):
-        row_fingerprint(_purchase(), field_set_version=12)
+        row_fingerprint(_purchase(), field_set_version=13)
 
 
 def test_a_stored_snapshot_stamped_with_an_unknown_version_is_refused_at_comparison() -> None:
     purchase = _purchase()
-    unknown = _snapshot_of(purchase).model_copy(update={"fingerprint_field_set_version": 12})
-    with pytest.raises(ModeloValidationError, match=r"known versions are \[1, 2, 3, 5, 6, 7, 8, 9, 10, 11\]"):
+    unknown = _snapshot_of(purchase).model_copy(update={"fingerprint_field_set_version": 13})
+    with pytest.raises(ModeloValidationError, match=r"known versions are \[1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12\]"):
         evaluate_ledger_filing_staleness(unknown, _catalogue(purchase))
 
 

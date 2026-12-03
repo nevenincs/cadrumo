@@ -2244,6 +2244,10 @@ errors:
       UE para 2024/2025. La AEAT confirma su no aplicabilidad. Activa esta exención
       solo tras la concesión de la autorización europea (Ley 35/2006 DA 41 BOE-A-2006-20764,
       añadida por Ley 26/2014 BOE-A-2014-12327).'
+    refused_renta_regularization_unrouted: La edición de la declaración de este ejercicio
+      no tiene casilla para la regularización de un ejercicio anterior, así que el
+      movimiento no entra en ninguna casilla. Revisa el año que regulariza o quita
+      la regularización si se trata de una cuota ordinaria.
     refused_retention_floor: 'Borrado rechazado: hay registros tributarios presentados
       que siguen dentro del plazo legal de conservación (Ley 58/2003, LGT art. 66
       y 70): %{retained_record_count}. La fecha más temprana de borrado seguro es
@@ -2345,6 +2349,10 @@ errors:
       base imponible o el IVA. Clasifícalo como Profesional o Mixto para registrarlos.
     transaction_iva_rate_not_fraction: 'El tipo de IVA se escribe como fracción decimal,
       no como porcentaje: has introducido {value}. Escribe el 21 % de IVA como 0.21.'
+    transaction_regularized_year: 'El año que regulariza el movimiento se escribe
+      con cuatro cifras y debe ser anterior al del movimiento: has indicado {value}
+      en un movimiento de {movement_year}. Escribe el ejercicio cuya cuota se regulariza,
+      o déjalo en blanco si el movimiento no regulariza ninguno.'
     transaction_split_owned_by_asset: 'Este pago es la compra de {asset} en Inmovilizado,
       así que no se divide aquí: divide la compra desde el elemento, en Inmovilizado,
       y cada parte quedará con su propio elemento.'

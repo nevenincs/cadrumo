@@ -3947,6 +3947,10 @@ cli:
         161 LIVA). En una compra només s'admet si el règim d'IVA del perfil és el
         recàrrec d'equivalència; amb la base i la quota d'IVA ha de sumar l'import
         del moviment
+      regularized_year_help: 'Exercici anterior que regularitza el moviment, amb quatre
+        xifres: la regularització de les quotes del RETA que la TGSS cobra o retorna
+        després (art. 308 LGSS). Un càrrec és un pagament; un abonament, una devolució.
+        En blanc la treu.'
       reject_apply_exclusive: '--reject no es pot combinar amb --apply: `reject` registra
         un suggeriment rebutjat, `apply` un d''acceptat.'
       reject_help: Registra un rebuig explícit del suggeriment del model com a esdeveniment

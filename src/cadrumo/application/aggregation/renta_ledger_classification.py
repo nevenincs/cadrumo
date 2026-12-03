@@ -19,6 +19,7 @@ from ...domain.categories.spending_category import SpendingCategory
 from ...domain.contribuyente.ccaa import CCAA
 from ...domain.invoices.catalogue import InvoiceCatalogue
 from ...domain.iva.schema import InvoiceKind
+from ...domain.renta.errors import RentaRegularizationUnroutedError
 from ...domain.renta.ledger_expenses import (
     RentaDeductibilityContext,
     RentaDeductibilityResult,
@@ -154,7 +155,9 @@ def classify_renta_transaction(
     ``invoices`` is the :class:`InvoiceCatalogue`, the profile's invoice catalogue.
     """
     direction = renta_direction_for(
-        transaction.direction, holds_purchase_evidence=movement_holds_purchase_evidence(transaction, invoices)
+        transaction.direction,
+        holds_purchase_evidence=movement_holds_purchase_evidence(transaction, invoices),
+        regularizes=transaction.regularized_year is not None,
     )
     if direction is None:
         return _renta_transaction_issue(
@@ -300,6 +303,7 @@ def _renta_expense_fact_or_issue(
             category=category,
             activity_key=activity_key,
             exclusive_business_use=exclusive_business_use(transaction),
+            regularized_year=transaction.regularized_year,
         )
     except ValueError as exc:
         return _renta_transaction_issue(
@@ -363,6 +367,12 @@ def _renta_observation_or_issue(
         )
     try:
         return build_renta_deductible_expense_observation(fact, result, tax_year=period.filing_year, imputed_on=imputed)
+    except RentaRegularizationUnroutedError as exc:
+        return _renta_transaction_issue(
+            transaction,
+            RentaLedgerAggregationIssueReason.REGULARIZATION_UNROUTED,
+            str(exc),
+        )
     except ValueError as exc:
         return _renta_transaction_issue(
             transaction,
@@ -403,10 +413,17 @@ def renta_direction_for(
     direction: TransactionDirection,
     *,
     holds_purchase_evidence: bool,
+    regularizes: bool = False,
 ) -> RentaExpenseDirection | None:
-    """Map a ledger direction, with whether it holds purchase invoice evidence, to the Renta expense direction."""
+    """Map a ledger direction, with whether it holds purchase invoice evidence, to the Renta expense direction.
+
+    Money in that a regularisation of an earlier year's charge refunds lowers the
+    expense with no invoice behind it.
+    """
     if direction is TransactionDirection.OUTGOING:
         return RentaExpenseDirection.OUTGOING_EXPENSE
+    if direction is TransactionDirection.INCOMING and regularizes:
+        return RentaExpenseDirection.REGULARIZATION_REFUND
     if direction is TransactionDirection.INCOMING and holds_purchase_evidence:
         return RentaExpenseDirection.REFUND
     return None

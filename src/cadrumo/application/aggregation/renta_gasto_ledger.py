@@ -108,6 +108,7 @@ from .models import CasillaAggregation, LedgerAggregationResultBase
 from .renta_business_eligibility import (
     RentaExpenseAdvisory,
     exclusive_business_use,
+    is_regularization_refund,
     is_supplier_refund,
     renta_expense_business_proportion,
     row_scaling_proportion,
@@ -595,7 +596,10 @@ def classify_gasto_transaction(
     """
     transaction_id = transaction.transaction_id
     refunded = is_supplier_refund(transaction, invoices if invoices is not None else dict[str, Invoice]())
-    proportion = _owned_gasto_proportion(transaction, refunded=refunded, accept_activity_marker=accept_activity_marker)
+    regularization_refund = is_regularization_refund(transaction)
+    proportion = _owned_gasto_proportion(
+        transaction, refunded=refunded or regularization_refund, accept_activity_marker=accept_activity_marker
+    )
     if proportion is None:
         return None
 
@@ -624,7 +628,10 @@ def classify_gasto_transaction(
     # activity (LIRPF art. 28.1; Manual práctico Renta, "Gastos del titular de
     # la actividad": "Las cotizaciones del titular de la actividad al Régimen
     # Especial de Trabajadores Autónomos (RETA)"), with no base imponible.
-    outside_iva = refund is None and linked_base is None and is_payment_outside_iva_scope(transaction)
+    # A regularisation refund returns part of a contribution that bore no IVA either.
+    outside_iva = (
+        refund is None and linked_base is None and (regularization_refund or is_payment_outside_iva_scope(transaction))
+    )
     gate_issue = _gasto_gate_issue(
         transaction,
         transaction_id=transaction_id,
@@ -934,10 +941,20 @@ def _deductible_expense_fact(
         taxable_base=None if eur_base is None else eur_base * scaling,
         iva_amount=eur_iva_amount * scaling if eur_iva_amount is not None else None,
         recargo_amount=(None if eur_recargo is None else eur_recargo * scaling),
-        direction=RentaExpenseDirection.OUTGOING_EXPENSE if refund is None else RentaExpenseDirection.REFUND,
+        direction=_gasto_direction(transaction, refund=refund),
         category=category,
         exclusive_business_use=exclusive_business_use(transaction),
+        regularized_year=transaction.regularized_year,
     )
+
+
+def _gasto_direction(transaction: Transaction, *, refund: _RefundFigures | None) -> RentaExpenseDirection:
+    """Return how one row moves the expense: a payment, a supplier's refund, or a regularisation refund."""
+    if refund is not None:
+        return RentaExpenseDirection.REFUND
+    if is_regularization_refund(transaction):
+        return RentaExpenseDirection.REGULARIZATION_REFUND
+    return RentaExpenseDirection.OUTGOING_EXPENSE
 
 
 def _apply_statutory_cap_trims(

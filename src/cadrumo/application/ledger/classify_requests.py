@@ -39,6 +39,7 @@ LedgerClassifyPatchField = Literal[
     "deduction_fact_kind",
     "investment_asset_id",
     "iva_vehicle_use",
+    "regularized_year",
     "counterparty_country",
     "counterparty_identification_state",
     "arrendamiento_ref",
@@ -68,6 +69,7 @@ CLASSIFY_FIELD_NAMES = frozenset(
         "deduction_fact_kind",
         "investment_asset_id",
         "iva_vehicle_use",
+        "regularized_year",
         "counterparty_country",
         "counterparty_identification_state",
         "arrendamiento_ref",
@@ -124,6 +126,8 @@ class LedgerClassifyPatch(BaseModel):
     deduction_fact_kind: LedgerClassifyShortText | None = None
     investment_asset_id: LedgerClassifyShortText | None = None
     iva_vehicle_use: LedgerClassifyShortText | None = None
+    regularized_year: LedgerClassifyShortText | None = None
+    """The earlier ejercicio the movement regularises, written with four digits; blank clears it."""
     counterparty_country: CountryCodeAlpha2 | None = None
     counterparty_identification_state: CountryCodeAlpha2 | None = None
     arrendamiento_ref: LedgerClassifyShortText | None = None

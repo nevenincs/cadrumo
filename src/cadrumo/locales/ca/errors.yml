@@ -2262,6 +2262,10 @@ errors:
       per al 2024/2025. L''AEAT confirma la seva no aplicabilitat en la guia oficial
       de 2024. Activa-la només després que es concedeixi l''autorització europea (Ley
       35/2006 DA 41 BOE-A-2006-20764, afegida per la Ley 26/2014 BOE-A-2014-12327).'
+    refused_renta_regularization_unrouted: L'edició de la declaració d'aquest exercici
+      no té casella per a la regularització d'un exercici anterior, així que el moviment
+      no entra en cap casella. Revisa l'any que regularitza o treu la regularització
+      si es tracta d'una quota ordinària.
     refused_retention_floor: 'Esborrament rebutjat: hi ha registres tributaris presentats
       que encara són dins del termini legal de conservació (Llei 58/2003, LGT art.
       66 i 70): %{retained_record_count}. La data més primerenca d''esborrament segur
@@ -2364,6 +2368,10 @@ errors:
       base imposable o l'IVA. Classifica'l com a Professional o Mixt per registrar-les.
     transaction_iva_rate_not_fraction: 'El tipus d''IVA s''escriu com a fracció decimal,
       no com a percentatge: has introduït {value}. Escriu el 21 % d''IVA com a 0.21.'
+    transaction_regularized_year: 'L''any que regularitza el moviment s''escriu amb
+      quatre xifres i ha de ser anterior al del moviment: has indicat {value} en un
+      moviment de {movement_year}. Escriu l''exercici la quota del qual es regularitza,
+      o deixa-ho en blanc si el moviment no en regularitza cap.'
     transaction_split_owned_by_asset: 'Aquest pagament és la compra de {asset} a Immobilitzat,
       així que no es divideix aquí: divideix la compra des de l''element, a Immobilitzat,
       i cada part quedarà amb el seu propi element.'

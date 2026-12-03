@@ -74,7 +74,7 @@ variant_id = "modelo-100-first-slice-expense-routing-mapping:2023"
 date_axis = "filing_period"
 valid_from = 2023-01-01
 valid_to = 2023-12-31
-source_refs = ["aeat-modelo-100-procedure", "aeat-dr-100-2023-dictionary", "boe-lirpf-statutory-facts"]
+source_refs = ["aeat-modelo-100-procedure", "aeat-dr-100-2023-dictionary", "boe-lirpf-statutory-facts", "aeat-renta-2023-manual-parte1"]
 review_status = "agent_reviewed"
 ownership = "authored"
 
@@ -88,6 +88,11 @@ required_text = ["[0183][Otros consumos de explotaci", "[0217][Otros conceptos f
 [[fact.variants.source_citations]]
 source_ref = "boe-lirpf-statutory-facts"
 required_text = ["reducción"]
+# The manual places a later-year regularisation of RETA cuotas (TRLGSS art. 308) as a
+# deductible expense of the year it is paid or refunded, not of the year it regularises.
+[[fact.variants.source_citations]]
+source_ref = "aeat-renta-2023-manual-parte1"
+required_text = ["regularizacion de las cuotas del reta", "mayor gasto deducible por cotizaciones a la seguridad social en ese ejercicio siguiente"]
 
 [fact.variants.payload]
 kind = "mapping"
@@ -133,6 +138,8 @@ entries = [
   { key = "selector.TRIBUTOS_FISCALMENTE_DEDUCIBLES", value = "0206" },
   { key = "selector.CUOTAS_COLEGIALES", value = "0217" },
   { key = "selector.COMUNIDAD_VIVIENDA_AFECTO", value = "0217" },
+  { key = "regularization.CUOTAS_AUTONOMOS_SS.payment", value = "0186" },
+  { key = "regularization.CUOTAS_AUTONOMOS_SS.refund", value = "0186" },
   { key = "applicability.source", value = "selected_modelo_100_revision" },
   { key = "source_kind", value = "first_slice_expense_routing" },
 ]
@@ -142,7 +149,7 @@ variant_id = "modelo-100-first-slice-expense-routing-mapping:2024"
 date_axis = "filing_period"
 valid_from = 2024-01-01
 valid_to = 2024-12-31
-source_refs = ["aeat-modelo-100-procedure", "aeat-dr-100-2024-dictionary", "boe-lirpf-statutory-facts"]
+source_refs = ["aeat-modelo-100-procedure", "aeat-dr-100-2024-dictionary", "boe-lirpf-statutory-facts", "aeat-renta-2024-manual-parte1"]
 review_status = "agent_reviewed"
 ownership = "authored"
 
@@ -156,6 +163,11 @@ required_text = ["[0183][Otros consumos de explotaci", "[0217][Otros conceptos f
 [[fact.variants.source_citations]]
 source_ref = "boe-lirpf-statutory-facts"
 required_text = ["reducción"]
+# The manual places a later-year regularisation of RETA cuotas (TRLGSS art. 308) as a
+# deductible expense of the year it is paid or refunded, not of the year it regularises.
+[[fact.variants.source_citations]]
+source_ref = "aeat-renta-2024-manual-parte1"
+required_text = ["regularizacion de las cuotas del reta", "mayor gasto deducible por cotizaciones a la seguridad social en ese ejercicio siguiente"]
 
 [fact.variants.payload]
 kind = "mapping"
@@ -201,6 +213,8 @@ entries = [
   { key = "selector.TRIBUTOS_FISCALMENTE_DEDUCIBLES", value = "0206" },
   { key = "selector.CUOTAS_COLEGIALES", value = "0217" },
   { key = "selector.COMUNIDAD_VIVIENDA_AFECTO", value = "0217" },
+  { key = "regularization.CUOTAS_AUTONOMOS_SS.payment", value = "0186" },
+  { key = "regularization.CUOTAS_AUTONOMOS_SS.refund", value = "0186" },
   { key = "applicability.source", value = "selected_modelo_100_revision" },
   { key = "source_kind", value = "first_slice_expense_routing" },
 ]
@@ -209,7 +223,7 @@ entries = [
 variant_id = "modelo-100-first-slice-expense-routing-mapping:2025"
 date_axis = "filing_period"
 valid_from = 2025-01-01
-source_refs = ["aeat-modelo-100-procedure", "boe-lirpf-statutory-facts"]
+source_refs = ["aeat-modelo-100-procedure", "boe-lirpf-statutory-facts", "aeat-renta-2025-manual-parte1"]
 review_status = "agent_reviewed"
 ownership = "authored"
 
@@ -219,6 +233,11 @@ required_text = ["Modelo 100"]
 [[fact.variants.source_citations]]
 source_ref = "boe-lirpf-statutory-facts"
 required_text = ["reducción"]
+# The manual places a later-year regularisation of RETA cuotas (TRLGSS art. 308) as a
+# deductible expense of the year it is paid or refunded, not of the year it regularises.
+[[fact.variants.source_citations]]
+source_ref = "aeat-renta-2025-manual-parte1"
+required_text = ["regularizacion de las cuotas del reta", "se consignara en la casilla [0196]"]
 
 [fact.variants.payload]
 kind = "mapping"
@@ -264,6 +283,8 @@ entries = [
   { key = "selector.TRIBUTOS_FISCALMENTE_DEDUCIBLES", value = "0206" },
   { key = "selector.CUOTAS_COLEGIALES", value = "0217" },
   { key = "selector.COMUNIDAD_VIVIENDA_AFECTO", value = "0217" },
+  { key = "regularization.CUOTAS_AUTONOMOS_SS.payment", value = "0196" },
+  { key = "regularization.CUOTAS_AUTONOMOS_SS.refund", value = "0197" },
   { key = "applicability.source", value = "selected_modelo_100_revision" },
   { key = "source_kind", value = "first_slice_expense_routing" },
 ]

@@ -150,6 +150,24 @@ class TransactionIvaRateNotFractionError(TransactionValidationError):
         )
 
 
+class TransactionRegularizedYearError(TransactionValidationError):
+    """Raised when a movement names, as the ejercicio it regularises, no year before its own.
+
+    A regularisation settles an earlier ejercicio's charge in a later year, so
+    the year is written with four digits and precedes the movement's year.
+    ``context["value"]`` and ``context["movement_year"]`` name both for the
+    served sentence; the untranslated message stays for logs.
+    """
+
+    def __init__(self, message: str, *, context: Mapping[str, object]) -> None:
+        """Keep the untranslated detail for logs while a person reads the registered sentence."""
+        super().__init__(
+            message,
+            context=context,
+            translated_message=get_registered_error_code(type(self)).message_key,
+        )
+
+
 class LedgerLinkError(TransactionError):
     """Raised when linking a ledger transaction to a modelo binding fails."""
 

@@ -222,6 +222,15 @@ FINGERPRINT_FIELDS_V11: tuple[tuple[str, str], ...] = (
     ("recargo_amount_eur", "eur_tax_substrate.recargo_amount_eur"),
 )
 
+# V12 adds ``regularized_year``: stating that a RETA payment or refund regularises an
+# earlier ejercicio moves it from the ordinary cuota box to the edition's
+# regularisation box (Modelo 100 2025 boxes 0196/0197) without moving any amount V11
+# watches.
+FINGERPRINT_FIELDS_V12: tuple[tuple[str, str], ...] = (
+    *FINGERPRINT_FIELDS_V11,
+    ("regularized_year", "regularized_year"),
+)
+
 _FINGERPRINT_FIELD_SETS: Final[Mapping[int, tuple[tuple[str, str], ...]]] = {
     1: FINGERPRINT_FIELDS_V1,
     2: FINGERPRINT_FIELDS_V2,
@@ -233,10 +242,11 @@ _FINGERPRINT_FIELD_SETS: Final[Mapping[int, tuple[tuple[str, str], ...]]] = {
     9: FINGERPRINT_FIELDS_V9,
     10: FINGERPRINT_FIELDS_V10,
     11: FINGERPRINT_FIELDS_V11,
+    12: FINGERPRINT_FIELDS_V12,
 }
 
 #: The version every NEW snapshot is sealed under.
-CURRENT_FINGERPRINT_FIELD_SET_VERSION: Final = 11
+CURRENT_FINGERPRINT_FIELD_SET_VERSION: Final = 12
 
 #: The first version whose hash sees a row's operation date.
 OPERATION_DATE_FIELD_SET_VERSION: Final = 5
@@ -434,6 +444,7 @@ def _evidence_row(
         counterparty_country=transaction.counterparty_country,
         investment_asset_id=transaction.investment_asset_id,
         iva_vehicle_use=_enum_value(transaction.iva_vehicle_use),
+        regularized_year=transaction.regularized_year,
         exemption_article=_enum_value(transaction.exemption_article),
         counterparty_identification_state=_enum_value(transaction.counterparty_identification_state),
         fx_rate=transaction.fx_rate,

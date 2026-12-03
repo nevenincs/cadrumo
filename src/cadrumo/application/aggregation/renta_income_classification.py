@@ -22,7 +22,7 @@ from ..invoices.source_observations import is_rectificativa
 from . import renta_income_evidence, shared_issue_reasons
 from .business_proportion import business_proportion
 from .currency_predicates import effective_eur_amount, effective_eur_taxable_base, is_non_eur_without_conversion
-from .renta_business_eligibility import is_supplier_refund
+from .renta_business_eligibility import is_regularization_refund, is_supplier_refund
 from .renta_imputation import (
     ActivityImputationCriterion,
     ImputationCriteria,
@@ -132,6 +132,7 @@ def _income_transaction_is_out_of_scope(transaction: Transaction, invoices: Invo
         or has_rental_link(arrendamiento_ref=transaction.arrendamiento_ref, inmueble_ref=transaction.inmueble_ref)
         or transaction.direction is not TransactionDirection.INCOMING
         or is_supplier_refund(transaction, invoices)
+        or is_regularization_refund(transaction)
     )
 
 

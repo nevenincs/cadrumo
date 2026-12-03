@@ -2121,6 +2121,9 @@ errors:
       függ, ezért a számítás nem a mai dátumot használja. Add meg az adóévet.
     refused_renta_maritime_exemption_inactive: A tengeri munkából származó jövedelem
       adómentessége nem aktív.
+    refused_renta_regularization_unrouted: A bevallás ezen adóévi kiadásában nincs
+      mező egy korábbi év rendezésére, ezért a tétel egyik mezőbe sem kerül. Ellenőrizd
+      a rendezett évet, vagy töröld a rendezést, ha szokásos járulékról van szó.
     refused_retention_floor: 'Törlés elutasítva: %{retained_record_count} benyújtott
       adónyilvántartás még a törvényes megőrzési időn belül van (Ley 58/2003, LGT
       66. és 70. cikk). A legkorábbi biztonságos törlési dátum: %{earliest_safe_erase_date}.
@@ -2221,6 +2224,10 @@ errors:
       Sorold a tételt Üzletinek vagy Vegyesnek, ha rögzíteni szeretnéd őket.
     transaction_iva_rate_not_fraction: 'Az ÁFA-kulcsot tizedes törtként kell megadni,
       nem százalékként: ezt írtad be: {value}. A 21%-os áfakulcsot így írd be: 0.21.'
+    transaction_regularized_year: 'A tétel által rendezett évet négy számjeggyel kell
+      írni, és a tétel saját éve előtti évnek kell lennie: {value} évet adtál meg
+      egy {movement_year}. évi tételnél. Írd be azt az adóévet, amelynek a járulékát
+      rendezi, vagy hagyd üresen, ha a tétel egyiket sem rendezi.'
     transaction_split_owned_by_asset: 'Ez a kifizetés a(z) {asset} beszerzése a Befektetett
       eszközök között, ezért itt nem bontható meg: a beszerzést az elemnél, a Befektetett
       eszközök között bontsd meg, és minden rész a saját elemét kapja.'

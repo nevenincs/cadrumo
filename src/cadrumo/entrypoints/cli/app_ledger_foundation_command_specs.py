@@ -151,6 +151,11 @@ LEDGER_FOUNDATION_COMMAND_SPECS: tuple[CommandSpec, ...] = (
                 "cli.ledger.classify.iva_vehicle_use_help",
             ),
             optional_text_option(
+                "regularized_year",
+                ("--regularized-year",),
+                "cli.ledger.classify.regularized_year_help",
+            ),
+            optional_text_option(
                 "counterparty_country", ("--counterparty-country",), "cli.ledger.classify.counterparty_country_help"
             ),
             option_from_application_contract(

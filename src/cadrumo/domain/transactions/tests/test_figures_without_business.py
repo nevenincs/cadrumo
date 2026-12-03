@@ -18,6 +18,7 @@ from pydantic import ValidationError
 
 from ....core.errors.error_codes import get_registered_error_code, resolve_error_message
 from ....core.external_constants import OutputLanguage
+from ....core.filing_year import FOUR_DIGIT_YEAR_FIRST
 from ...calculations.registry.authority import PinnedAuthorityOperation
 from ...calculations.registry.governed_fact_scope import validating_governed_facts
 from ...calculations.registry.tests.authored_editions import filing_year_envelope
@@ -58,6 +59,7 @@ _PERSONAL_REFUSES = frozenset(
         "m210_income_classification",
         "prorrata_reference",
         "iva_vehicle_use",
+        "regularized_year",
         "usage_ratio_id",
     }
 )
@@ -111,6 +113,7 @@ def _figure(name: str, operation: PinnedAuthorityOperation) -> object:
         "irpf_category": "actividad_economica",
         "prorrata_reference": "synthetic-prorrata",
         "iva_vehicle_use": IvaVehicleUse.SURVEILLANCE,
+        "regularized_year": FOUR_DIGIT_YEAR_FIRST,
         "usage_ratio_id": "synthetic-ratio",
     }[name]
 

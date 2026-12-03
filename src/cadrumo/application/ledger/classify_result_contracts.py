@@ -49,6 +49,7 @@ def _carries_ledger_link(result: LedgerClassifyOperationResult) -> bool:
         or result.gasto_capital_inmobiliario is not None
         or result.posicion_ref is not None
         or result.concepto_capital_mobiliario is not None
+        or result.regularized_year is not None
     )
 
 
@@ -85,6 +86,7 @@ class LedgerClassifyOperationResult(BaseModel):
     deduction_fact_kind: Annotated[str, Field(min_length=1, max_length=64)] | None = None
     investment_asset_id: LedgerClassifyShortText | None = None
     iva_vehicle_use: LedgerClassifyShortText | None = None
+    regularized_year: LedgerClassifyShortText | None = None
     exemption_article: LedgerClassifyShortText | None = None
     arrendamiento_ref: LedgerClassifyShortText | None = None
     inmueble_ref: LedgerClassifyShortText | None = None

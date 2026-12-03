@@ -25,7 +25,7 @@ from ...core.external_constants import (
     DEFAULT_OUTPUT_LANGUAGE,
     OutputLanguage,
 )
-from ...core.filing_year import FilingYear
+from ...core.filing_year import FilingYear, FourDigitYear
 from ...core.gasto_capital_inmobiliario import GastoCapitalInmobiliario
 from ...core.hex import Hex64Str
 from ...core.identity.bucket import BucketId
@@ -261,6 +261,8 @@ class ManualLedgerTransactionCommand(ManualLedgerTransactionInput):
     #: What the row's vehicle is, where LIVA art. 95.Tres.2.ª treats it apart from the
     #: general presumption. Read only for a category under that presumption.
     iva_vehicle_use: IvaVehicleUse | None = None
+    #: The earlier ejercicio whose charge the row regularises (a RETA cuota, TRLGSS art. 308).
+    regularized_year: FourDigitYear | None = None
     counterparty_country: str | None = None
     counterparty_identification_state: EUMemberState | None = None
     #: The stored lease an income row of a let property belongs to, by row key.
@@ -373,6 +375,7 @@ class ManualLedgerTransactionCommand(ManualLedgerTransactionInput):
             "deduction_fact_kind": self.deduction_fact_kind,
             "investment_asset_id": self.investment_asset_id,
             "iva_vehicle_use": self.iva_vehicle_use,
+            "regularized_year": self.regularized_year,
             "arrendamiento_ref": self.arrendamiento_ref,
             "inmueble_ref": self.inmueble_ref,
             "gasto_capital_inmobiliario": self.gasto_capital_inmobiliario,
@@ -444,6 +447,8 @@ class ManualLedgerTransactionPatch(ManualLedgerTransactionInput):
     #: What the row's vehicle is, where LIVA art. 95.Tres.2.ª treats it apart from the
     #: general presumption. Read only for a category under that presumption.
     iva_vehicle_use: IvaVehicleUse | None = None
+    #: The earlier ejercicio whose charge the row regularises (a RETA cuota, TRLGSS art. 308).
+    regularized_year: FourDigitYear | None = None
     counterparty_country: str | None = None
     counterparty_identification_state: EUMemberState | None = None
     arrendamiento_ref: _LedgerOptionalText = None

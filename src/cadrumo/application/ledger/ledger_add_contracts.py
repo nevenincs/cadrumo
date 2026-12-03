@@ -180,6 +180,8 @@ class LedgerAddRequest(BaseModel):
         Field(json_schema_extra=form_field_schema(label_key="application.ledger.add.field.investment_asset_id")),
     ] = None
     iva_vehicle_use: Annotated[str, Field(max_length=128)] | None = None
+    regularized_year: Annotated[str, Field(max_length=16)] | None = None
+    """The earlier ejercicio the movement regularises, written with four digits."""
     counterparty_country: Annotated[
         CountryCodeAlpha2 | None,
         Field(json_schema_extra=form_field_schema(label_key="application.ledger.add.field.counterparty_country")),

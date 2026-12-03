@@ -308,6 +308,16 @@ DECLARED_ERROR_CODES: tuple[tuple[str, ErrorCode], ...] = (
         ),
     ),
     (
+        "cadrumo.domain.transactions.errors.TransactionRegularizedYearError",
+        ErrorCode(
+            code="REFUSED_TRANSACTION_REGULARIZED_YEAR",
+            category=ErrorCategory.REFUSED,
+            message_key="errors.refused.transaction_regularized_year",
+            retryable=False,
+            runbook_id=None,
+        ),
+    ),
+    (
         "cadrumo.domain.transactions.errors.TransactionIvaRateNotFractionError",
         ErrorCode(
             code="REFUSED_TRANSACTION_IVA_RATE_NOT_FRACTION",

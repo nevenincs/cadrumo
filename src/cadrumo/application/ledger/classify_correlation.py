@@ -24,10 +24,18 @@ _RESULT_ONLY_FIELDS = frozenset(
         "investment_asset_id",
         "iva_vehicle_use",
         "posicion_ref",
+        "regularized_year",
     }
 )
 _BLANK_CLEARS_FIELDS = frozenset(
-    {"arrendamiento_ref", "inmueble_ref", "gasto_capital_inmobiliario", "posicion_ref", "concepto_capital_mobiliario"}
+    {
+        "arrendamiento_ref",
+        "inmueble_ref",
+        "gasto_capital_inmobiliario",
+        "posicion_ref",
+        "concepto_capital_mobiliario",
+        "regularized_year",
+    }
 )
 
 

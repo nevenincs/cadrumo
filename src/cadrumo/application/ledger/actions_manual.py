@@ -109,6 +109,7 @@ SOURCE_HASH_FIELDS_OMITTED_WHEN_ABSENT = frozenset(
         "investment_asset_id",
         "iva_vehicle_use",
         "operation_date",
+        "regularized_year",
         "own_account_id",
         "posicion_ref",
     }
@@ -572,6 +573,7 @@ def transaction_from_command(
         "deduction_provenance": _invoice_evidence_provenance(command, evidence_records=evidence_records),
         "investment_asset_id": command.investment_asset_id,
         "iva_vehicle_use": command.iva_vehicle_use,
+        "regularized_year": command.regularized_year,
         "arrendamiento_ref": command.arrendamiento_ref,
         "inmueble_ref": command.inmueble_ref,
         "gasto_capital_inmobiliario": command.gasto_capital_inmobiliario,

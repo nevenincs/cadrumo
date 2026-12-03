@@ -35,6 +35,7 @@ from ...categories.spending_category_catalogue import (
 from ..actividad_asset.lifecycle import AssetKind
 from ..first_slice_routing import (
     resolve_first_slice_expense_routing,
+    resolve_first_slice_regularization_routing,
 )
 
 pytestmark = [pytest.mark.usefixtures("authority_operation"), pytest.mark.unit, pytest.mark.hex_domain]
@@ -212,7 +213,18 @@ def test_renta_first_slice_binding_target_casillas_is_revision_scoped(
         declared = frozenset(casilla.id for casilla in revision.casillas)
         boxes = activity_asset_amortization_casillas(revision)
         assert boxes == {AssetKind.MATERIAL: "0208", AssetKind.INTANGIBLE: "0227"}, revision.id
-        assert targets == (routing | frozenset(boxes.values())) & declared, revision.id
+        regularization = frozenset(
+            resolve_first_slice_regularization_routing(
+                category_type=SpendingCategory,
+                category_tokens=_routable_categories,
+                casilla_factory=validated_casilla_id,
+                model_code="100",
+                fact_id="modelo-100-first-slice-expense-routing-mapping",
+                effective_date=date(revision.valid_from.year, 12, 31),
+                authority=operation,
+            ).values()
+        )
+        assert targets == (routing | regularization | frozenset(boxes.values())) & declared, revision.id
 
     assert in_envelope, "no Modelo 100 edition lies inside the support envelope"
 

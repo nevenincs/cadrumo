@@ -40,6 +40,7 @@ from .models import (
     ManualLedgerTransactionPatch,
 )
 from .recargo_regime import require_recargo_regime_for_purchase
+from .regularization import regularized_year_value
 
 # The CSV columns that carry a value single classification also takes; the rest of the
 # columns are the row's identity, its classification and the usage ratio.
@@ -121,6 +122,8 @@ def _resolve_manual_authority_value(
         return _manual_spending_category(value, operation)
     if field_name == "irpf_category":
         return require_ledger_irpf_category(value, authority=operation) if value.strip() else None
+    if field_name == "regularized_year":
+        return regularized_year_value(value, movement_year=current.raw.booked_date.year)
     if field_name in _MANUAL_IVA_FIELDS:
         return _resolve_manual_iva_value(field_name, value, current=current, operation=operation)
     if field_name == "concepto_capital_mobiliario":

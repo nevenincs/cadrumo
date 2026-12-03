@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from decimal import Decimal
 from typing import TYPE_CHECKING, Annotated, Literal, Protocol
 
@@ -35,7 +35,7 @@ from .schema_base import coerce_enum_member
 if TYPE_CHECKING:
     from .schema import BindingDefinition, ModeloRevision
 
-_DEDUCTIBLE_AMOUNT_FACTS: frozenset[str] = frozenset({"deductible_amount_sum"})
+_DEDUCTIBLE_AMOUNT_FACTS: frozenset[str] = frozenset({"deductible_amount_sum", "reduction_amount_sum"})
 
 
 class RentaGastosEstimacionDirectaObservationProtocol(Protocol):
@@ -85,7 +85,14 @@ class LedgerRentaGastosEstimacionDirectaProvider(BaseModel):
     target_casilla_id: CasillaId
     activity_asset_kind: Annotated[AssetKind, BeforeValidator(coerce_enum_member(AssetKind))] | None = None
     """The asset kind whose register amortization this box receives; ``None`` for a box of ledger categories."""
-    fact: Literal["deductible_amount_sum"] = "deductible_amount_sum"
+    fact: Literal["deductible_amount_sum", "reduction_amount_sum"] = "deductible_amount_sum"
+    """``deductible_amount_sum`` adds the signed amounts; ``reduction_amount_sum`` states their reduction.
+
+    A box the form enters as a positive amount and subtracts in its own formula
+    (a refunded regularisation, Modelo 100 2025 box 0197) receives the negated
+    sum of the refund observations routed to it, so the observation keeps its
+    lowering sign and the box keeps its printed one.
+    """
 
     @field_validator("modelo")
     @classmethod
@@ -161,8 +168,17 @@ def resolve_ledger_renta_gastos_estimacion_directa_aggregation_binding_values(
         source_kind=BindingSourceKind.LEDGER_RENTA_GASTOS_ESTIMACION_DIRECTA_AGGREGATION,
         provider_model=LedgerRentaGastosEstimacionDirectaProvider,
         build_matcher=_renta_gastos_estimacion_directa_build_matcher,
-        aggregate=deductible_amount_aggregate,
+        aggregate=_renta_gastos_aggregate,
     )
+
+
+def _renta_gastos_aggregate(
+    matched: Sequence[RentaGastosEstimacionDirectaObservationProtocol], selector: object
+) -> Decimal:
+    total = deductible_amount_aggregate(matched, selector)
+    if isinstance(selector, LedgerRentaGastosEstimacionDirectaProvider) and selector.fact == "reduction_amount_sum":
+        return -total
+    return total
 
 
 def unsupported_ledger_renta_gastos_estimacion_directa_observations(

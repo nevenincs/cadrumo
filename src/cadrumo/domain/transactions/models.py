@@ -23,6 +23,7 @@ from ...core.concepto_capital_mobiliario import ConceptoCapitalMobiliario
 from ...core.concepto_ingreso import ConceptoIngreso
 from ...core.errors.hierarchy import CoreValidationError, pydantic_validation_boundary
 from ...core.external_constants import CLASSIFIED_BY_AUTO, DEFAULT_CURRENCY
+from ...core.filing_year import FourDigitYear
 from ...core.gasto_capital_inmobiliario import GastoCapitalInmobiliario
 from ...core.hashing import content_hash_hex
 from ...core.identity.bucket import BucketId
@@ -657,6 +658,14 @@ class Transaction(BaseModel):
     deduction_provenance: IvaDeductionClassificationProvenance | None = None
     investment_asset_id: str | None = None
     iva_vehicle_use: IvaVehicleUse | None = None
+    regularized_year: FourDigitYear | None = None
+    """The earlier ejercicio whose charge this movement regularises, as its category's body settled it.
+
+    A RETA cuota regularised after the year ends (TRLGSS art. 308) is paid, or
+    refunded, in a later year and is an expense of that later year; the year
+    named here is its provenance and never moves the movement to it. ``None``
+    is an ordinary charge.
+    """
     rectifies_ledger_id: str | None = None
     exemption_article: IvaExemptionArticle | None = None
     counterparty_country: str | None = None
