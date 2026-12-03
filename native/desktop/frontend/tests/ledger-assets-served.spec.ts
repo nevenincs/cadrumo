@@ -532,13 +532,23 @@ test("the facts of a basis stage and of an opening status are the ones the optio
   const everyOpeningFact = new Set(
     options.opening_statuses.flatMap((s) => s.facts),
   );
+  // A fact the options say only a non-zero amount states is drawn once an
+  // amount is typed, and not before.
   for (const status of options.opening_statuses) {
-    const keys = drawn({ opening_status: status.status });
-    for (const name of everyOpeningFact)
-      expect(
-        keys.includes(formKeyOf(`opening_history.${name}`)),
-        `${status.status} ${name}`,
-      ).toBe(status.facts.includes(name));
+    const bare = drawn({ opening_status: status.status });
+    const stated = drawn({
+      opening_status: status.status,
+      opening_amount: "1",
+    });
+    for (const name of everyOpeningFact) {
+      const key = formKeyOf(`opening_history.${name}`);
+      expect(stated.includes(key), `${status.status} ${name}`).toBe(
+        status.facts.includes(name),
+      );
+      expect(bare.includes(key), `${status.status} ${name} unstated`).toBe(
+        status.facts.includes(name) && !status.amount_facts.includes(name),
+      );
+    }
   }
   // The date a building was built is a fact of an element bought used, in
   // whatever stage its basis is.
