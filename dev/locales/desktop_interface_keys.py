@@ -1138,6 +1138,7 @@ DESKTOP_INTERFACE_KEYS: Final[frozenset[str]] = _PROFILE_AND_ENGINE_KEYS | froze
         "desktop.palette.type_to_search",
         "desktop.palette.unavailable",
         "desktop.navigation.busy",
+        "desktop.navigation.in_progress",
         "desktop.navigation.close_busy.close",
         "desktop.navigation.close_busy.description",
         "desktop.navigation.close_busy.stay",

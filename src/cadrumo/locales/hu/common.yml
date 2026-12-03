@@ -5453,6 +5453,7 @@ desktop:
         ért véget.
       stay: Nyitva hagyom
       title: Bezárod, miközben még fut valami?
+    in_progress: Folyamatban. Az eredményt itt látod, amint befejeződik.
     leave:
       description: Ha továbblépsz, elvész, amit itt nem mentettél.
       discard: Elvetés és továbblépés

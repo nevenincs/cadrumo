@@ -5373,6 +5373,7 @@ desktop:
         it ended.
       stay: Keep open
       title: Close while work is running?
+    in_progress: In progress. You will see the result here as soon as it finishes.
     leave:
       description: What you haven't saved here is lost if you leave.
       discard: Discard and leave

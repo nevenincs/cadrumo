@@ -5478,6 +5478,7 @@ desktop:
         com ha acabat.
       stay: Mantén-la oberta
       title: Vols tancar amb feina en curs?
+    in_progress: En curs. Aquí veuràs el resultat tan bon punt acabi.
     leave:
       description: Si te'n vas, es perd el que no hagis desat aquí.
       discard: Descarta i surt

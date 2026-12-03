@@ -5487,6 +5487,7 @@ desktop:
         cómo terminó.
       stay: Mantener abierta
       title: ¿Cerrar con trabajo en curso?
+    in_progress: En curso. Aquí verás el resultado en cuanto termine.
     leave:
       description: Si te vas, se pierde lo que no hayas guardado aquí.
       discard: Descartar y salir

@@ -104,7 +104,7 @@ test("while the window reads its own settled write the header offers no stale ne
   // The window is reading: no step is offered, the header says it works.
   await expect(offered(target)).toHaveCount(0);
   await expect(
-    header(target).getByText(label("desktop.navigation.busy")),
+    header(target).getByText(label("desktop.navigation.in_progress")),
   ).toBeVisible();
   await target.evaluate(() =>
     (window as unknown as { __releaseRead: () => void }).__releaseRead(),
@@ -115,7 +115,7 @@ test("while the window reads its own settled write the header offers no stale ne
     }),
   ).toBeVisible();
   await expect(
-    header(target).getByText(label("desktop.navigation.busy")),
+    header(target).getByText(label("desktop.navigation.in_progress")),
   ).toHaveCount(0);
 });
 
@@ -128,7 +128,7 @@ test("a failed read of the window's own write restores the manual control", asyn
     (window as unknown as { __releaseRead: () => void }).__releaseRead(),
   );
   await expect(
-    header(target).getByText(label("desktop.navigation.busy")),
+    header(target).getByText(label("desktop.navigation.in_progress")),
   ).toHaveCount(0);
   await expect(target.locator(".modelo-write-hold").first()).toBeVisible();
 });
