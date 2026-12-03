@@ -3665,6 +3665,10 @@ def _refusals() -> tuple[tuple[str, BaseException], ...]:
                 ),
             ),
         ),
+        # A fresh profile that states nothing: one refusal names every fact
+        # the creation is owed, a door to each, the setup declaration last,
+        # and apart from them the facts their answers may still bring.
+        ("profile-fresh", _fresh_profile_creation_refusal(year)),
         # A read of a profile that holds a NIF whose check letter is wrong:
         # the refusal names the field and its door opens that field.
         (
@@ -3681,6 +3685,43 @@ def _refusals() -> tuple[tuple[str, BaseException], ...]:
             ),
         ),
     )
+
+
+def _fresh_profile_creation_refusal(year: int) -> BaseException:
+    """The refusal the creation gate raises for a profile that has just been created, as the gate raises it."""
+    from cadrumo.application.modelo.action_errors import ModeloProfileReadinessError
+    from cadrumo.application.modelo.profile_readiness_gate import require_every_profile_fact_stated
+    from cadrumo.application.modelo.work_addressing import law_selected_revision_for_work_target
+    from cadrumo.core.period import Period
+    from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+    from cadrumo.domain.user_profile.values import ProfileSetupState, create_user_profile_record
+
+    period = Period.from_year_and_code(year, "1T")
+    with bundled_indexed_authority().operation() as operation:
+        record = create_user_profile_record(
+            setup_state=ProfileSetupState.INCOMPLETE,
+            profile_id="b" * 8 + "-bbbb-4bbb-8bbb-" + "b" * 12,
+            facts=(),
+            context=operation.profile_create_context(),
+        )
+        revision = law_selected_revision_for_work_target(
+            modelo="303", filing_year=year, period=period, requested_revision_id=None, operation=operation
+        )
+        try:
+            require_every_profile_fact_stated(
+                record=record,
+                bucket_id=record.profile_id,
+                modelo="303",
+                filing_year=year,
+                period=period,
+                revision_id=revision,
+                enforce_applicability=True,
+                operation=operation,
+                profile_decode_context=operation.profile_decode_context(),
+            )
+        except ModeloProfileReadinessError as refused:
+            return refused
+    raise SystemExit("a fresh profile is owed no profile fact")
 
 
 def write_refusals(directory: Path) -> None:

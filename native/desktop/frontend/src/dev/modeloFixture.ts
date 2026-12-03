@@ -233,6 +233,10 @@ export const MODELO_SHAPES = [
   /** The same refusal, which the host reports by rejecting the submission
    * with the settled operation's identity rather than settling it. */
   "profile-setup-rejected",
+  /** A creation refused for a profile that states nothing, which names every
+   * fact owed with a door to each, the setup declaration last, and the facts
+   * their answers may still bring. */
+  "profile-fresh",
   /** The declarations read refused for a stored profile value the
    * application cannot read, which names that field as the way on. */
   "profile-unreadable",
@@ -1067,7 +1071,9 @@ export function modeloFixture(options: Options): ModeloPort {
       // refusal is worded in the one the window last read in.
       if (
         definition === "modelo.work.create" &&
-        (shape === "profile-field" || shape === "profile-setup")
+        (shape === "profile-field" ||
+          shape === "profile-setup" ||
+          shape === "profile-fresh")
       )
         return (await refusedWith(shape, spoken)) as LedgerOutcome<
           ModeloResult<typeof definition>
