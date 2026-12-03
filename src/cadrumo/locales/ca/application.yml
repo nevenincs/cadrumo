@@ -2596,6 +2596,14 @@ application:
         {field}.'
       profile_fact_unrecorded_for_ejercicio: 'Per calcular la casella {box}, registra
         al teu perfil: {field}, per a l''exercici {ejercicio}.'
+      received_invoice_no_movement: La factura rebuda {invoice} es merita en aquest
+        període i cap moviment no la nomena, així que no se'n sap la categoria ni
+        quina part és de la teva activitat (art. 7 RIRPF). Vincula el moviment que
+        la va pagar o, si no està pagada, afegeix-hi un moviment.
+      received_invoice_part_covered: La factura rebuda {invoice} es merita en aquest
+        període i els moviments vinculats no cobreixen tota la seva base, o no tenen
+        un valor en euros que la compari. Vincula o afegeix un moviment per a la resta,
+        o indica'n els imports en euros.
       received_invoices_unclassified: 'Factures rebudes que es meriten en aquest període
         sense un moviment que les classifiqui: {count}. Aquesta xifra queda sense
         resoldre en lloc de comptar com a zero. Obre cada factura des de la seva nota,
@@ -4801,6 +4809,15 @@ application:
             Cada casella queda registrada com un 0 que has declarat, diferent d''una
             xifra que has escrit. Cap certificat del pagador indica aquests imports,
             així que només tu els pots declarar.'
+        withheld:
+          invoice: la factura rebuda %{number}
+          movements:
+            one: '%{count} moviment'
+            other: '%{count} moviments'
+          records_hold_entries: 'No s''ofereix «%{action}»: els teus registres d''aquest
+            període contradiuen aquesta declaració, perquè contenen %{records} que
+            la declaració encara no pot situar. Situa''ls al Llibre i la xifra en
+            sortirà.'
       credits_heading:
         mixed: Retencions
         practised: Retencions que has practicat
@@ -4872,6 +4889,14 @@ application:
           source_held: La declaració anterior està desada aquí, de manera que aquest
             concepte en pren l'import i no en pots indicar un altre en el seu lloc.
             Obre-la entre les teves declaracions.
+        standing:
+          applies: 'S''usa la xifra que vas indicar: %{source} no està registrada
+            aquí com a presentada ni rebuda de l''AEAT. Si només l''has calculada,
+            encara no compta; quan la registris com a presentada, aquest concepte
+            en prendrà l''import.'
+          superseded: 'La xifra que vas indicar ja no s''usa: %{source} està registrada
+            aquí com a presentada o rebuda de l''AEAT, i aquest concepte en pren l''import.
+            Pots retirar la teva xifra.'
         withdrawal:
           action: Retira els imports que vas indicar per a aquestes declaracions anteriors
           effect: Es retira l'import que vas indicar; el concepte queda sense valor

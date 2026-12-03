@@ -18,13 +18,13 @@ from ....domain.calculations.registry.authority import bundled_indexed_authority
 from ....domain.calculations.registry.binding_value_contract import BindingValueChannel
 from ....domain.calculations.registry.schema import RegistrySnapshot
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
-from ....domain.modelos.filing_record import ModeloRecordCatalogue
-from ....domain.modelos.work_unit import WorkUnit, WorkUnitCatalogue, derive_work_unit_id
+from ....domain.modelos.work_unit import WorkUnit, derive_work_unit_id
 from ...modelo.edit_admission import permitted_binding_entry
 from ...modelo.edit_models import ModeloEditNonWritableBindingOverrideSurfaceEntryV1, ModeloEditNonWritableReason
 from ...modelo.tests.advisory_diagnostic_repositories import EmptyObservationRepository
 from ..cross_period_clean_state import attestable_carry_binding_ids, attestable_carry_sources
 from ..cross_period_models import CrossPeriodDependencyOrigin
+from .local_filing_records import presented_locally
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
@@ -56,8 +56,7 @@ def _sources(snapshot: RegistrySnapshot, operation, *units: WorkUnit):
         snapshot,
         operation=operation,
         observation_repository=EmptyObservationRepository(),
-        filing_catalogue=ModeloRecordCatalogue(),
-        work_catalogue=WorkUnitCatalogue(work_units={unit.work_unit_id: unit for unit in units}),
+        filing_catalogue=presented_locally(*units),
     )
 
 
@@ -83,10 +82,7 @@ def test_a_relation_with_any_one_source_held_is_not_attestable(held: str) -> Non
             snapshot,
             operation=operation,
             observation_repository=EmptyObservationRepository(),
-            filing_catalogue=ModeloRecordCatalogue(),
-            work_catalogue=WorkUnitCatalogue(
-                work_units={unit.work_unit_id: unit for unit in (_held_quarter(year, held),)}
-            ),
+            filing_catalogue=presented_locally(_held_quarter(year, held)),
         )
 
     assert _BINDING not in sources

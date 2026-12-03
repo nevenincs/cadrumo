@@ -37,7 +37,6 @@ from ...domain.modelos.work_unit import WorkUnit, WorkUnitState
 from ..calculations.cross_period_clean_state import (
     attestable_carry_sources,
     declared_attestable_carry_requirements,
-    upstream_return_held,
 )
 from ..calculations.cross_period_models import CrossPeriodDependencyRequirement
 from .calculation_action_ports import CalculationActionPorts
@@ -117,7 +116,6 @@ def ejercicio_stated_carries(
             operation=operation,
             observation_repository=ports.observation_repository,
             filing_catalogue=ports.filing_repository.load(),
-            work_catalogue=work_catalogue,
         ).items()
         if binding_id not in stated_binding_ids and requirements
     }
@@ -181,29 +179,19 @@ def statements_over_held_returns(
         period=work_unit.period.registry_token,
         grade=RegistryAuthorityGrade.CALCULATION,
     )
-    declared = {
-        binding_id: requirements
-        for binding_id, requirements in declared_attestable_carry_requirements(
-            snapshot, support=operation.supported_filing_years()
-        ).items()
-        if binding_id in stated_binding_ids
-    }
+    declared = frozenset(
+        declared_attestable_carry_requirements(snapshot, support=operation.supported_filing_years())
+    ).intersection(stated_binding_ids)
     if not declared:
         return frozenset[BindingId]()
-    set_aside = set_aside_binding_ids(snapshot.revision, casilla_inputs)
-    filing_catalogue = ports.filing_repository.load()
-    return frozenset(
-        binding_id
-        for binding_id, requirements in declared.items()
-        if binding_id not in set_aside
-        and requirements
-        and all(
-            upstream_return_held(
-                requirement, observation_repository=ports.observation_repository, filing_catalogue=filing_catalogue
-            )
-            for requirement in requirements
-        )
+    open_carries = attestable_carry_sources(
+        snapshot,
+        operation=operation,
+        observation_repository=ports.observation_repository,
+        filing_catalogue=ports.filing_repository.load(),
+        set_aside_binding_ids=set_aside_binding_ids(snapshot.revision, casilla_inputs),
     )
+    return frozenset(binding_id for binding_id in declared if binding_id not in open_carries)
 
 
 __all__ = ["EjercicioStatedCarry", "ejercicio_stated_carries", "statements_over_held_returns"]

@@ -2558,6 +2558,14 @@ application:
         {field}.'
       profile_fact_unrecorded_for_ejercicio: 'A(z) {box} mező kiszámításához rögzítsd
         a profilodban: {field}, a(z) {ejercicio} adóévre.'
+      received_invoice_no_movement: A(z) {invoice} kapott számla ebben az időszakban
+        merül fel, és egyetlen tétel sem hivatkozik rá, így nem tudható a kategóriája,
+        sem az, hogy mekkora része tartozik a tevékenységedhez (RIRPF 7. cikk). Kapcsold
+        hozzá a kifizető tételt, vagy ha még nincs kifizetve, adj hozzá egy tételt.
+      received_invoice_part_covered: A(z) {invoice} kapott számla ebben az időszakban
+        merül fel, és a hozzá kapcsolt tételek nem fedik le a teljes adóalapját, vagy
+        nincs olyan euróértékük, amellyel összevethetők. Kapcsolj vagy adj hozzá tételt
+        a maradékhoz, vagy add meg az euróösszegeiket.
       received_invoices_unclassified: 'Ebben az időszakban felmerülő kapott számlák,
         amelyeket egyetlen tétel sem sorol be: {count}. Ez az összeg nyitva marad,
         nem számít nullának. Nyisd meg az egyes számlákat a megjegyzésükből, kapcsold
@@ -4746,6 +4754,15 @@ application:
             munkáltatói befizetések (0024). Minden rovat általad megadott 0-ként kerül
             rögzítésre, a beírt számtól elkülönítve. Ezeket az összegeket egyetlen
             kifizetői igazolás sem tartalmazza, ezért csak te adhatod meg őket.'
+        withheld:
+          invoice: a(z) %{number} kapott számla
+          movements:
+            one: '%{count} tétel'
+            other: '%{count} tétel'
+          records_hold_entries: 'A(z) „%{action}” nyilatkozat nem érhető el: az időszak
+            nyilvántartásai ellentmondanak neki, mert %{records} szerepel bennük,
+            amelyet a bevallás még nem tud elhelyezni. Helyezd el őket a Naplóban,
+            és az összeg belőlük adódik.'
       credits_heading:
         mixed: Levonások
         practised: Az általad levont összegek
@@ -4820,6 +4837,14 @@ application:
           source_held: A korábbi bevallás itt van tárolva, ezért ez a tétel abból
             veszi az összegét, és nem adhatsz meg helyette másikat. Nyisd meg a bevallásaid
             között.
+        standing:
+          applies: 'Az általad megadott összeg érvényes: %{source} itt nincs benyújtottként
+            rögzítve, és az AEAT-tól sem érkezett meg. A csak kiszámított bevallás
+            még nem számít; ha benyújtottként rögzíted, ez a tétel abból veszi az
+            összegét.'
+          superseded: 'Az általad megadott összeg már nem érvényes: %{source} itt
+            benyújtottként vagy az AEAT-tól érkezettként van rögzítve, és ez a tétel
+            abból veszi az összegét. Visszavonhatod az összegedet.'
         withdrawal:
           action: Vond vissza az ezekre a korábbi bevallásokra megadott összegeidet
           effect: A megadott összeged visszavonásra kerül; a tétel értéke üres marad,

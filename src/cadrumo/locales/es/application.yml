@@ -2598,6 +2598,14 @@ application:
         {field}.'
       profile_fact_unrecorded_for_ejercicio: 'Para calcular la casilla {box}, registra
         en tu perfil: {field}, para el ejercicio {ejercicio}.'
+      received_invoice_no_movement: La factura recibida {invoice} se devenga en este
+        periodo y ningún movimiento la nombra, así que no se sabe su categoría ni
+        qué parte es de tu actividad (art. 7 RIRPF). Vincula el movimiento que la
+        pagó o, si no está pagada, añade un movimiento para ella.
+      received_invoice_part_covered: La factura recibida {invoice} se devenga en este
+        periodo y los movimientos vinculados a ella no cubren toda su base, o no tienen
+        un valor en euros que la compare. Vincula o añade un movimiento para el resto,
+        o indica sus importes en euros.
       received_invoices_unclassified: 'Facturas recibidas que se devengan en este
         periodo sin un movimiento que las clasifique: {count}. Esta cifra queda sin
         resolver en lugar de contar como cero. Abre cada factura desde su nota, vincula
@@ -4806,6 +4814,14 @@ application:
             (0024). Cada casilla queda registrada como un 0 que declaraste, distinto
             de una cifra que escribiste. Ningún certificado del pagador indica estos
             importes, así que solo tú puedes declararlos.'
+        withheld:
+          invoice: la factura recibida %{number}
+          movements:
+            one: '%{count} movimiento'
+            other: '%{count} movimientos'
+          records_hold_entries: 'No se ofrece «%{action}»: tus registros de este periodo
+            contradicen esa declaración, porque guardan %{records} que la declaración
+            aún no puede situar. Sitúalos en el Libro y la cifra saldrá de ellos.'
       credits_heading:
         mixed: Retenciones
         practised: Retenciones que has practicado
@@ -4875,6 +4891,14 @@ application:
           source_held: La declaración anterior está guardada aquí, así que este concepto
             toma su importe de ella y no puedes indicar otro en su lugar. Ábrela entre
             tus declaraciones.
+        standing:
+          applies: 'Se usa la cifra que indicaste: %{source} no está registrada aquí
+            como presentada ni recibida de la AEAT. Si solo la has calculado, aún
+            no cuenta; cuando la registres como presentada, este concepto tomará su
+            importe de ella.'
+          superseded: 'La cifra que indicaste ya no se usa: %{source} está registrada
+            aquí como presentada o recibida de la AEAT, y este concepto toma su importe
+            de ella. Puedes retirar tu cifra.'
         withdrawal:
           action: Retira los importes que indicaste para estas declaraciones anteriores
           effect: Se retira el importe que indicaste; el concepto queda sin valor

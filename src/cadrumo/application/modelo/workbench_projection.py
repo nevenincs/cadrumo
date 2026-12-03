@@ -116,6 +116,7 @@ from .work_form_models import (
     ModeloFormRecordAttention,
     ModeloFormSourceGroup,
     ModeloFormStatedPriorValue,
+    ModeloFormWithheldStatement,
 )
 from .work_form_next_step import ModeloFormNextStep
 from .work_form_prior_value_models import ModeloFormPriorValueRefusal, ModeloFormPriorValueWithdrawal
@@ -170,6 +171,7 @@ class PublicModeloFormPriorValueAttestation(BaseModel):
     refusal_words: str | None = None
     refusal: PreconditionVerdictSnapshot | None = None
     withdrawal: ModeloFormPriorValueWithdrawal | None = None
+    standing_words: str | None = None
 
 
 class PublicModeloFormValueSource(BaseModel):
@@ -474,6 +476,7 @@ class PublicModeloWorkForm(BaseModel):
     last_export: ModeloFormExport | None
     edit_closure: ModeloFormEditClosure | None
     carry_attestations: tuple[ModeloFormCarryAttestation, ...] = ()
+    withheld_statements: tuple[ModeloFormWithheldStatement, ...] = Field(default=(), exclude_if=lambda value: not value)
     prior_value_attestations: tuple[PublicModeloFormPriorValueAttestation, ...] = Field(
         default=(), exclude_if=lambda value: not value
     )

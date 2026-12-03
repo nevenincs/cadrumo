@@ -158,7 +158,6 @@ def _statements(work: SeededOperatorWork, *, turnover: Decimal | None) -> tuple[
         operation=work.operation,
         observation_repository=work.ports.observation_repository,
         filing_catalogue=work.ports.filing_repository.load(),
-        work_catalogue=work.ports.work_unit_repository.load(),
     )
     others = tuple(
         ModeloBindingEditIntentV1(

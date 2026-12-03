@@ -447,7 +447,6 @@ def _offered_attestable_binding_ids(
     operation: PinnedAuthorityOperation,
     observation_repository: CalculationObservationRepositoryProtocol | None,
     filing_catalogue: ModeloRecordCatalogue | None,
-    work_catalogue: WorkUnitCatalogue,
 ) -> frozenset[BindingId]:
     """The carry bindings a stated figure may be offered for; none without the sources that show the gap.
 
@@ -462,7 +461,6 @@ def _offered_attestable_binding_ids(
         operation=operation,
         observation_repository=observation_repository,
         filing_catalogue=filing_catalogue,
-        work_catalogue=work_catalogue,
     ) | set_aside_declaring_binding_ids(snapshot.revision)
 
 
@@ -556,7 +554,6 @@ def admit_modelo_edit_baseline(
             operation=operation,
             observation_repository=observation_repository,
             filing_catalogue=filing_catalogue,
-            work_catalogue=work_catalogue,
         ),
     )
     if len(surface) > MAX_MODELO_EDIT_SURFACE_ENTRIES:

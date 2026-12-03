@@ -100,6 +100,11 @@ class ModeloFormPriorValueAttestation(ModeloFormBase):
     #: Withdraws every stated figure of :attr:`family_id`; ``None`` when none of the family is stated or
     #: a withdrawal is not admitted.
     withdrawal: ModeloFormPriorValueWithdrawal | None = None
+    #: Whether a stated figure decides the carry, in the form's language: that it applies because the
+    #: application holds no earlier return registered as presented or received from the AEAT, or that
+    #: it no longer applies because such a return now decides; ``None`` when the carry holds no figure
+    #: the filer stated.
+    standing_words: str | None = Field(default=None, min_length=1)
 
     @model_validator(mode="after")
     @pydantic_validation_boundary
@@ -112,6 +117,8 @@ class ModeloFormPriorValueAttestation(ModeloFormBase):
             raise ValueError("a refused statement, and only one, carries its reason, words and way out")
         if not _withdrawal_matches_family(self):
             raise ValueError("a withdrawal withdraws the entry's own family, the entry included when stated")
+        if (self.standing_words is not None) != self.stated:
+            raise ValueError("a stated figure, and only one, says whether it decides the carry")
         return self
 
 

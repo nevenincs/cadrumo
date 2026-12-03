@@ -405,6 +405,7 @@ const priorServed = (
           effect_words: PRIOR.effect,
         }
       : null,
+    standing_words: stated ? "served standing" : null,
   }));
 const statedPrior = (field: PublicModeloFormField): PublicModeloFormField =>
   carries.some((placed) => placed.field === field)

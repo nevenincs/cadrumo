@@ -277,6 +277,15 @@ function PriorEntry({
           )
         )}
       </div>
+      {entry.standing_words && (
+        <p
+          data-prior-standing=""
+          className="flex items-start gap-1 text-sm text-muted-foreground"
+        >
+          <Icon name="info" size="xs" className="mt-0.5 shrink-0" />
+          {entry.standing_words}
+        </p>
+      )}
       {!entry.admitted ? (
         <RefusalNotice
           refusal={{
