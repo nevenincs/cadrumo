@@ -11,6 +11,8 @@ from __future__ import annotations
 from collections.abc import Iterable, Iterator, Mapping
 from typing import TYPE_CHECKING, overload, override
 
+from pydantic import ValidationError
+
 from ...core.period import Period
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.ids import RevisionId
@@ -556,11 +558,12 @@ class ProfilePreflightService:
         empresa or a REDEME enrolee, quarterly otherwise). Until the deciding fact is
         answered no schedule is selected, and the fact is required for this filing. A
         profile the taxpayer projection still refuses is left to the requirements that
-        name what it lacks.
+        name what it lacks, such as a non-resident's fiscal representative the
+        taxpayer model refuses to build without.
         """
         try:
             taxpayer = projection_for_taxpayer(record, schema=self._schema)
-        except ProfileError:
+        except (ProfileError, ValidationError):
             return []
         already_missing = {(item.section_key, item.field_key) for item in existing}
         missing: list[ProfilePreflightRequirement] = []

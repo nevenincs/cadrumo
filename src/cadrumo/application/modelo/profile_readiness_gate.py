@@ -68,6 +68,7 @@ from ..user_profile.completeness import (
     conditional_profile_followup_paths,
     modelo_iva_block_missing_paths,
     profile_completeness_gaps,
+    representante_fiscal_missing_paths,
 )
 from ..user_profile.preflight import (
     ProfilePreflightService,
@@ -570,7 +571,7 @@ def taxpayer_projection_missing_paths(
     """
     values = record_to_path_values(record)
     with _governed_facts_scope(operation):
-        return modelo_iva_block_missing_paths(values)
+        return (*modelo_iva_block_missing_paths(values), *representante_fiscal_missing_paths(values))
 
 
 def require_taxpayer_projection_facts_declared(
@@ -850,6 +851,7 @@ def outstanding_profile_requirements(
                 else ()
             ),
             *modelo_iva_block_missing_paths(values),
+            *representante_fiscal_missing_paths(values),
         )
         requirements = (
             *(

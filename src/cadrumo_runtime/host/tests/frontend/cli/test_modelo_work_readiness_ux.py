@@ -385,12 +385,18 @@ def test_m210_work_create_refuses_legacy_non_eea_irnr_missing_representante() ->
     payload = json.loads(result.output)
     assert payload["status"] == "error"
     assert payload["error"]["code"] == "REFUSED_MODELO_PROFILE_READINESS"
-    message = payload["error"]["message"]
+    error = payload["error"]
+    message = error["message"]
     assert "Fiscal representative NIF" in message
     assert "Fiscal representative name" in message
-    # The provision is cited in readable words, never as the registry's legal-reference token.
-    assert legal_ref_id_citation("trlirnr-rdleg-5-2004:art-10") in message
-    assert "trlirnr-rdleg-5-2004:art-10" not in message
+    # The provision is cited in readable words on a detail line of its own, never as the registry's token.
+    assert legal_ref_id_citation("trlirnr-rdleg-5-2004:art-10") in error["context"]["legal_refs"]
+    assert "trlirnr-rdleg-5-2004:art-10" not in result.output
+    # The door opens the profile, naming both facts it owes.
+    assert error["action"]["action"]["action_id"] == "operator.profile.edit"
+    assert error["action"]["evidence"][0]["values"]["missing_fields"] == (
+        "taxpayer_type.representante_fiscal_nif, taxpayer_type.representante_fiscal_nombre"
+    )
     assert "REFUSED_CLI_VALIDATION_BOUNDARY" not in result.output
     assert "Traceback" not in result.output
 
