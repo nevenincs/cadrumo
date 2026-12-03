@@ -3,15 +3,8 @@ import { createRequire } from "node:module";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildPath } from "../../../scripts/build-paths.mjs";
+import { GENERATED_INPUTS } from "../../dev/generated-inputs.ts";
 import { catalogue } from "./strings";
-
-/** The shell's generated inputs a component may import, by the names it
- * imports them under, as vite.config.ts serves them from this build. */
-const GENERATED: Record<string, string> = {
-  "virtual:operational-settings": "operational-settings.ts",
-  "virtual:desktop-provider-icons": "provider-icons.json",
-  "virtual:desktop-navigation": "navigation.json",
-};
 
 /** A component drawn to markup with the props it is given. */
 export type Draw<Props> = (props: Props) => string;
@@ -58,7 +51,7 @@ export async function markupOf<Props>(
             namespace: "stub",
           }));
           plugin.onResolve({ filter: /^virtual:/ }, ({ path }) => {
-            const name = GENERATED[path];
+            const name = GENERATED_INPUTS[path];
             return name === undefined
               ? undefined
               : {

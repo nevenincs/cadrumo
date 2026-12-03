@@ -1,14 +1,17 @@
 import { buildPath, requireBuildOutput } from "../scripts/build-paths.mjs";
 import { identity as readIdentity, server } from "../scripts/configuration.mjs";
 import { docsFixture } from "./dev/docs-fixture/plugin.ts";
-import { chromeCatalogueModule } from "./dev/chrome-catalogue.ts";
+import {
+  CHROME_FILE,
+  chromeStringsModule,
+  generatedInputFile,
+} from "./dev/generated-inputs.ts";
 import { productBoundary } from "./dev/product-boundary.ts";
 import {
   testRunProductBuild,
   testRunPorts,
   testRunScenariosBuild,
 } from "./scripts/test-run-directory.mjs";
-import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig, loadEnv } from "vite";
@@ -24,18 +27,6 @@ const docsStatic = fileURLToPath(
 // seeds into this build's tree and which scripts/typecheck.mjs binds to the
 // same alias. A missing directory is reported by the file that imports from it.
 const fixtures = buildPath("window_fixtures");
-
-// The shell's generated inputs, by the names the shell imports them
-// under. They are outputs of the build directory in use, so one build's are
-// never another's and nothing generated is written into the source tree.
-const CHROME_FILE = "chrome-strings.json";
-const GENERATED_INPUTS: Record<string, string> = {
-  "virtual:operational-settings": "operational-settings.ts",
-  "virtual:desktop-strings": CHROME_FILE,
-  "virtual:desktop-palette.css": "palette.css",
-  "virtual:desktop-provider-icons": "provider-icons.json",
-  "virtual:desktop-navigation": "navigation.json",
-};
 
 export default defineConfig(({ command, mode }) => {
   const identity = readIdentity();
@@ -166,13 +157,13 @@ export default defineConfig(({ command, mode }) => {
         name: "desktop-generated-inputs",
         enforce: "pre",
         resolveId(id) {
-          const name = GENERATED_INPUTS[id];
-          if (!name) return;
-          const file = resolve(generated, name);
-          if (!existsSync(file))
-            this.error(
-              `${name} has not been generated in ${generated}. Build the desktop-frontend-generated target, or run just dev.`,
-            );
+          let file: string | undefined;
+          try {
+            file = generatedInputFile(id, generated);
+          } catch (missing) {
+            this.error((missing as Error).message);
+          }
+          if (!file) return;
           if (id === "virtual:desktop-strings" && command === "build")
             return "\0desktop-strings";
           // Development keeps the file's normal transformation and HMR.
@@ -184,7 +175,7 @@ export default defineConfig(({ command, mode }) => {
           if (id !== "\0desktop-strings") return;
           const file = resolve(generated, CHROME_FILE);
           this.addWatchFile(file);
-          return chromeCatalogueModule(JSON.parse(readFileSync(file, "utf8")));
+          return chromeStringsModule(file);
         },
       },
       {
