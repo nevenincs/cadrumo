@@ -5892,6 +5892,7 @@ desktop:
       reading: A családod beolvasása…
       remove_help: Eltávolítod ezt a személyt a családodból? A létszám vele együtt
         frissül.
+      required_missing: 'A mentéshez töltsd ki: {fields}.'
       retry: Próbáld újra
       saved: A család mentve.
       state:

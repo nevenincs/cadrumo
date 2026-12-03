@@ -5919,6 +5919,7 @@ desktop:
       reading: Leyendo tu familia…
       remove_help: ¿Quitar a esta persona de tu familia? El recuento se actualiza
         con ella.
+      required_missing: 'Para guardar, rellena: {fields}.'
       retry: Reintentar
       saved: Familia guardada.
       state:

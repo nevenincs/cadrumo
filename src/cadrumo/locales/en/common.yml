@@ -5800,6 +5800,7 @@ desktop:
       reading: Reading your household…
       remove_help: Remove this person from your household? The count is updated with
         it.
+      required_missing: 'To save, fill in: {fields}.'
       retry: Try again
       saved: Household saved.
       state:

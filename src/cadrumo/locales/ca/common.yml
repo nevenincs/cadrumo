@@ -5910,6 +5910,7 @@ desktop:
       reading: Llegint la teva família…
       remove_help: Vols treure aquesta persona de la teva família? El recompte s'actualitza
         amb ella.
+      required_missing: 'Per desar, omple: {fields}.'
       retry: Torna-ho a provar
       saved: Família desada.
       state:
