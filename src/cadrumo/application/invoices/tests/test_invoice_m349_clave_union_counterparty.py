@@ -1,8 +1,8 @@
-"""A Modelo 349 clave de operación needs a counterparty the record places in the Union.
+"""A Modelo 349 clave de operación needs a counterparty the record places in another Member State.
 
 Every clave is a letter of the declaración recapitulativa, which RIVA art. 79
-confines to intra-community operations, and each operator row carries the "NIF
-OPERADOR COMUNITARIO". LIVA art. 25 exempts an entrega intracomunitaria on the
+confines to intra-community operations with operators of another Member State,
+and each operator row carries the "NIF OPERADOR COMUNITARIO". LIVA art. 25 exempts an entrega intracomunitaria on the
 acquirer's identification in another Member State, and art. 69 brings a service
 to the 349 through a business recipient established in the Union. So a clave on
 an invoice whose counterparty is neither identified by nor established in a
@@ -10,8 +10,9 @@ Member State reports to VIES an operation no Member State can match.
 
 The two typed facts are the identification the printed IVA number states and
 the country of establishment, both read against fact 0131. An identification in
-another Member State answers on its own; an address in the Union answers when
-no identification says otherwise. Neither is ever guessed from the other.
+another Member State answers on its own, and a Spanish one never does; an
+address in another Member State answers when no identification is stated. Spain
+is never another Member State. Neither fact is guessed from the other.
 """
 
 from __future__ import annotations
@@ -108,7 +109,7 @@ def test_every_clave_is_refused_for_a_third_country_counterparty(clave: Intracom
 
     context = _finding(refusal.value).context
     assert context is not None
-    assert context["rule_finding_code"] == InvoiceRuleFindingCode.M349_CLAVE_OUTSIDE_THE_UNION.value
+    assert context["rule_finding_code"] == InvoiceRuleFindingCode.M349_CLAVE_WITHOUT_ANOTHER_MEMBER_STATE.value
     assert context["fields"] == ("operation_type", "counterparty_tax_id", "counterparty_country")
 
 
@@ -159,3 +160,35 @@ def test_a_stored_third_country_record_with_a_clave_still_hydrates() -> None:
     invoice = Invoice.model_validate(_payload(country="GB", tax_id="GB123456789", clave=IntracomOperationType.S))
 
     assert invoice.operation_type is IntracomOperationType.S
+
+
+@pytest.mark.parametrize("clave", (IntracomOperationType.E, IntracomOperationType.S, IntracomOperationType.A))
+def test_a_spanish_counterparty_is_refused_because_the_349_lists_operators_of_another_member_state(
+    clave: IntracomOperationType,
+) -> None:
+    """RIVA art. 79: a Spanish-established party with a Spanish NIF is a domestic operator."""
+    with pytest.raises(ValidationError) as refusal:
+        _written(country="ES", tax_id="B00010157", clave=clave)
+
+    context = _finding(refusal.value).context
+    assert context is not None
+    assert context["rule_finding_code"] == InvoiceRuleFindingCode.M349_CLAVE_WITHOUT_ANOTHER_MEMBER_STATE.value
+
+
+def test_a_spanish_identification_is_refused_even_at_an_address_in_another_member_state() -> None:
+    """A party purchasing under a Spanish IVA number is not the other-Member-State operator the row names."""
+    payload = _payload(country="FR", tax_id="FR40303265045", clave=IntracomOperationType.E)
+    payload["counterparty_identification_state"] = "es"
+
+    with pytest.raises(ValidationError, match="clave"):
+        Invoice.model_validate(payload, context=INVOICE_WRITE_ADMISSION)
+
+
+def test_another_member_states_identification_admits_a_spanish_established_party() -> None:
+    """LIVA art. 25 keys on identification: a Spanish address with a French number is an intra-community acquirer."""
+    payload = _payload(country="ES", tax_id="B00010157", clave=IntracomOperationType.E)
+    payload["counterparty_identification_state"] = "fr"
+
+    invoice = Invoice.model_validate(payload, context=INVOICE_WRITE_ADMISSION)
+
+    assert invoice.operation_type is IntracomOperationType.E

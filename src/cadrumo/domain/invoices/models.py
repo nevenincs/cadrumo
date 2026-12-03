@@ -1372,30 +1372,33 @@ class Invoice(BaseModel):
 
     @model_validator(mode="after")
     @pydantic_validation_boundary
-    def _validate_m349_clave_names_a_union_counterparty(self, info: ValidationInfo) -> Self:
-        """Refuse a Modelo 349 clave de operación for a counterparty the record places outside the Union.
+    def _validate_m349_clave_names_another_member_state(self, info: ValidationInfo) -> Self:
+        """Refuse a Modelo 349 clave de operación unless the counterparty belongs to another Member State.
 
         Every clave this record carries is a letter of the declaración
         recapitulativa, which RIVA art. 79 confines to intra-community
-        operations, and every operator row it produces carries the "NIF
-        OPERADOR COMUNITARIO" -- the IVA number another Member State attributed
-        to the counterparty. The exemptions and place-of-supply rules those
-        letters report key on the same fact: an entrega intracomunitaria is
-        exempt when the acquirer is identified in another Member State (LIVA
-        art. 25), and a service reaches the 349 because art. 69 locates it where
-        a business recipient established in the Union is, against the art. 72
-        reading for a supply made inside Spain.
+        operations with operators of another Member State, and every operator
+        row it produces carries the "NIF OPERADOR COMUNITARIO" -- the IVA
+        number another Member State attributed to the counterparty. The
+        exemptions and place-of-supply rules those letters report key on the
+        same fact: an entrega intracomunitaria is exempt when the acquirer is
+        identified in another Member State (LIVA art. 25), and a service reaches
+        the 349 because art. 69 locates it where a business recipient
+        established in another Member State is, against the art. 72 reading for
+        a supply made inside Spain.
 
-        Two typed facts can place the counterparty in the Union: the Member
-        State its printed IVA number identifies it in, and the country it is
-        established in, both read against fact 0131 on the supply's date. An
-        identification in another Member State answers the question whatever
-        the address says -- a British-addressed acquirer holding an ``XI`` or a
-        French number is still the acquirer the 349 reports. When neither fact
-        places the party in the Union, the clave is refused rather than the
-        missing identification being assumed: a clave cannot make a third-country
-        party intra-community, and the record would report to VIES an operation
-        no Member State can match.
+        Two typed facts can place the counterparty in another Member State: the
+        Member State its printed IVA number identifies it in, and the country it
+        is established in, both read against fact 0131 on the supply's date. An
+        identification in another Member State answers the question whatever the
+        address says -- a British-addressed acquirer holding a French number is
+        still the acquirer the 349 reports. A Spanish identification never does,
+        whatever the address: it names a domestic operator. With no
+        identification, the establishment answers, and Spain is not another
+        Member State. When neither fact places the party in another Member State
+        the clave is refused rather than the missing identification being
+        assumed, because the record would report to VIES an operation no other
+        Member State can match.
 
         Scoped to write admission for the reason
         :meth:`_validate_m349_clave_agrees_with_the_iva_category` gives: a
@@ -1405,18 +1408,20 @@ class Invoice(BaseModel):
         operation_type = self.operation_type
         if operation_type is None or not _admits_written_record(info):
             return self
+        spain = answer_once(spanish_eu_member_state)
         identification = self.counterparty_identification_state
-        if identification is not None and identification != answer_once(spanish_eu_member_state):
-            return self
-        if self.counterparty_eu_member_state is not None:
+        if identification is not None:
+            if identification != spain:
+                return self
+        elif (established := self.counterparty_eu_member_state) is not None and established != spain:
             return self
         raise invoice_rule_refusal(
             InvoiceRuleFinding(
-                InvoiceRuleFindingCode.M349_CLAVE_OUTSIDE_THE_UNION,
+                InvoiceRuleFindingCode.M349_CLAVE_WITHOUT_ANOTHER_MEMBER_STATE,
                 f"modelo 349 clave de operación {operation_type.value!r} reports an intra-community "
-                f"operation, but the counterparty is neither established in nor identified for IVA by a "
-                f"Member State (country {self.counterparty_country!r}); RIVA art. 79 admits only "
-                f"intra-community operations, LIVA arts. 25 and 69 key them on that identification",
+                f"operation, but the counterparty is neither established in nor identified for IVA by "
+                f"another Member State (country {self.counterparty_country!r}); RIVA art. 79 lists only "
+                f"operators of another Member State, LIVA arts. 25 and 69 key the operations on that",
                 ("operation_type", "counterparty_tax_id", "counterparty_country"),
                 {"operation_type": operation_type.value, "counterparty_country": self.counterparty_country},
             )

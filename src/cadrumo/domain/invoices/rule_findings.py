@@ -52,7 +52,7 @@ class InvoiceRuleFindingCode(StrEnum):
     INTRA_COMMUNITY_SPANISH_IDENTIFICATION = "intra_community_spanish_identification"
     OPERATION_TYPE_REQUIRED = "operation_type_required"
     M349_CLAVE_CATEGORY_MISMATCH = "m349_clave_category_mismatch"
-    M349_CLAVE_OUTSIDE_THE_UNION = "m349_clave_outside_the_union"
+    M349_CLAVE_WITHOUT_ANOTHER_MEMBER_STATE = "m349_clave_without_another_member_state"
     OPERATION_DATE_ROLE_MISMATCH = "operation_date_role_mismatch"
     ADVANCE_PAYMENT_NOT_FULLY_COLLECTED = "advance_payment_not_fully_collected"
     LEASE_ONLY_ON_ISSUED = "lease_only_on_issued"

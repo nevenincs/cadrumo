@@ -57,7 +57,7 @@ _SERVICES_TO_GB = (
     "--country-code", "GB",
     "--currency", "EUR",
 )  # fmt: skip
-_RULE_WORDS_KEY = rule_finding_words_key(InvoiceRuleFindingCode.M349_CLAVE_OUTSIDE_THE_UNION)
+_RULE_WORDS_KEY = rule_finding_words_key(InvoiceRuleFindingCode.M349_CLAVE_WITHOUT_ANOTHER_MEMBER_STATE)
 
 
 def test_an_add_stating_clave_s_for_a_british_customer_is_refused_naming_why_and_the_options(
@@ -105,7 +105,7 @@ def test_an_update_adding_a_clave_to_a_british_customers_invoice_is_refused(tmp_
     assert refused.exit_code != 0, refused.output
     error = require_error_document(refused.output)["error"]
     context = cast(dict[str, object], error["context"])
-    assert context["rule_finding_code"] == InvoiceRuleFindingCode.M349_CLAVE_OUTSIDE_THE_UNION.value
+    assert context["rule_finding_code"] == InvoiceRuleFindingCode.M349_CLAVE_WITHOUT_ANOTHER_MEMBER_STATE.value
     assert context["fields"] == "operation_type, counterparty_tax_id, counterparty_country"
     assert error["message"] == tr(_RULE_WORDS_KEY, locale="es")
     rows = cast(list[dict[str, object]], unwrap_cli_result(shown)["rows"])

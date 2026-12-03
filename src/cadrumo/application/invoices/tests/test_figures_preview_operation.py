@@ -481,7 +481,7 @@ _RULE_TABLE = (
         {**_ISSUED_BRITISH, "iva_category": "intra_community_supply", "operation_type": IntracomOperationType("E")},
         "would_refuse",
         "invalid_invoice",
-        rule=InvoiceRuleFindingCode.M349_CLAVE_OUTSIDE_THE_UNION,
+        rule=InvoiceRuleFindingCode.M349_CLAVE_WITHOUT_ANOTHER_MEMBER_STATE,
     ),
     _Case(
         "class-undeclared",
