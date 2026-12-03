@@ -786,7 +786,7 @@ def test_a_carry_the_application_holds_no_source_for_takes_a_stated_figure_insid
 
 
 @pytest.mark.parametrize("offset", [0, 1], ids=["floor", "floor-plus-one"])
-def test_a_carry_whose_source_the_application_holds_is_refused_a_stated_figure(
+def test_a_carry_whose_source_the_application_holds_leaves_a_stated_figure_to_the_executor(
     authority_operation: PinnedAuthorityOperation, offset: int
 ) -> None:
     year = filing_year_envelope().floor + offset
@@ -803,10 +803,11 @@ def test_a_carry_whose_source_the_application_holds_is_refused_a_stated_figure(
         ModeloEditBindingAddressV1(binding_id=_FIRST_QUARTER_ANSWER),
         ModeloEditBindingIntentKind.ATTEST_PRIOR_VALUE,
     )
-    assert isinstance(refusal, ModeloEditDomainRefusalV1)
-    assert refusal.code is ModeloEditRefusalCode.DISALLOWED_INTENT
-    findings = _preflight(baseline, catalogue, _statement(_FIRST_QUARTER_ANSWER)).findings
-    assert [finding.code for finding in findings] == [INTENT_NOT_ADMITTED]
+    # The surface does not offer the statement, but leaves a requested one to the executor: only it
+    # knows which earlier return is held, and its refusal names that return and the door to record
+    # the figures filed for it (test_m130_outside_envelope_carry_attestation).
+    assert refusal is None
+    assert _preflight(baseline, catalogue, _statement(_FIRST_QUARTER_ANSWER)).findings == ()
 
 
 def test_a_stated_figure_must_carry_a_value() -> None:
