@@ -81,7 +81,6 @@ from .calculation_revision_identity import (
     canonical_row_casilla_values,
     canonical_row_source_identities,
     derive_calculation_revision_id_from_identity_inputs,
-    derive_export_input_digest,
 )
 from .calculation_revision_invariants import (
     validate_amendment_metadata,
@@ -1014,19 +1013,6 @@ def derive_calculation_revision_id_from_revision(revision: CalculationRevision) 
     )
 
 
-def derive_export_input_digest_from_revision(revision: CalculationRevision) -> str:
-    """Digest the figures and rows an export of the :class:`CalculationRevision` would render."""
-    return derive_export_input_digest(
-        work_unit_id=revision.work_unit_id,
-        casilla_values=revision.casilla_values,
-        row_casilla_values=revision.row_casilla_values,
-        detail_rows=revision.detail_rows,
-        closed_record_row_sets=revision.closed_record_row_sets,
-        cleared_casilla_ids=revision.cleared_casilla_ids,
-        amendment_identity=revision.amendment_identity,
-    )
-
-
 class CalculationRevisionCatalogue(BaseModel):
     """Immutable catalogue of every calculation revision in storage."""
 
@@ -1136,5 +1122,4 @@ __all__ = [
     "calculation_revision_identity_inputs_from_revision",
     "derive_calculation_revision_id",
     "derive_calculation_revision_id_from_revision",
-    "derive_export_input_digest_from_revision",
 ]

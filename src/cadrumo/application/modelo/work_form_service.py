@@ -64,7 +64,6 @@ from ...domain.modelos.calculation_revision import (
     CalculationRevision,
     CalculationRevisionCatalogue,
     CalculationRevisionState,
-    derive_export_input_digest_from_revision,
 )
 from ...domain.modelos.calculation_revision_operator_layer import CalculationOperatorLayer
 from ...domain.modelos.codes import ModeloCode
@@ -87,7 +86,6 @@ from ..filing.export_producer_m303 import (
     m303_evidence_lexicals,
     m303_filing_lexicals,
 )
-from ..filing.runtime import build_runtime_schema_provider
 from ..live.borrador_100_import import borrador_pdf_extraction_profile
 from ..user_profile.profile_read_ports import ProfileReadPorts
 from ..user_profile.projections import declared_redeme_enrolment, profile_path_values_for_bucket
@@ -103,7 +101,7 @@ from .credit_resolution import load_credit_resolutions
 from .credit_resolution_repository import CreditResolutionReader
 from .edit_models import ModeloEditAdmissionResultV1, ModeloEditAdmittedV1
 from .export_accounts import resolve_m303_filing_facts_from_arrivals
-from .export_input_scope import export_file_depends_on_revision_alone
+from .export_cited_values import EXPORT_CITED_VALUES_DIGEST_KEY, ExportCitedValuesReader
 from .export_ports import M303ArrivalPorts
 from .profile_binding import resolve_profile_sourced_bindings
 from .profile_drift_gate import filed_profile_superseded_findings
@@ -557,6 +555,7 @@ def _read_form(
     calculation_catalogue: CalculationRevisionCatalogue | None,
     reference_on: date | None,
     bucket_events: BucketEventHistoryRepositoryProtocol | None,
+    export_cited_values: ExportCitedValuesReader | None,
     activity_assets: ActivityAssetHistoryRepository | None,
     credit_resolutions: CreditResolutionReader | None,
     transactions: TransactionCatalogueRepositoryProtocol | None,
@@ -618,17 +617,7 @@ def _read_form(
             head, modelo=str(modelo), filing_year=filing_year, period=period, operation=operation
         ),
         filed_findings=_filed_findings(head, review.work_unit_id, work_unit_repository, operation=operation),
-        last_export=_last_export(
-            bucket_events,
-            bucket_id,
-            review.work_unit_id,
-            review.calculation_revision_id,
-            head,
-            modelo=modelo,
-            filing_year=filing_year,
-            period=period,
-            operation=operation,
-        ),
+        last_export=_last_export(bucket_events, bucket_id, review.work_unit_id, head, export_cited_values),
         verification_out_of_date=_verification_out_of_date(review, head, transactions),
         sources_arrived=_calculation_sources_arrived(
             head, snapshot, review, bucket_id=bucket_id, observations=observations, operation=operation
@@ -652,6 +641,7 @@ def load_modelo_work_form(
     borrador_snapshots: Borrador100SnapshotRepository | None = None,
     reference_on: date | None = None,
     bucket_events: BucketEventHistoryRepositoryProtocol | None = None,
+    export_cited_values: ExportCitedValuesReader | None = None,
     activity_assets: ActivityAssetHistoryRepository | None = None,
     credit_resolutions: CreditResolutionReader | None = None,
     transactions: TransactionCatalogueRepositoryProtocol | None = None,
@@ -674,6 +664,8 @@ def load_modelo_work_form(
     day the days left are counted from, today in Madrid by default.
     ``bucket_events`` is the profile's event history, read only for the latest
     file exported for this declaration; without it the form states no export.
+    ``export_cited_values`` resolves the values that file would cite now; without
+    it nothing says the file still matches, so it is stated as not current.
     ``credit_resolutions`` is the profile's store of accepted source
     disagreements; without it none is honoured, so every disagreement holds
     filing, and one that cannot be read is held the same way.
@@ -697,6 +689,7 @@ def load_modelo_work_form(
         calculation_catalogue=calculation_catalogue,
         reference_on=reference_on,
         bucket_events=bucket_events,
+        export_cited_values=export_cited_values,
         activity_assets=activity_assets,
         credit_resolutions=credit_resolutions,
         transactions=transactions,
@@ -776,6 +769,7 @@ def load_modelo_work_form_summary(
     language: OutputLanguage,
     reference_on: date | None = None,
     bucket_events: BucketEventHistoryRepositoryProtocol | None = None,
+    export_cited_values: ExportCitedValuesReader | None = None,
     activity_assets: ActivityAssetHistoryRepository | None = None,
     credit_resolutions: CreditResolutionReader | None = None,
     transactions: TransactionCatalogueRepositoryProtocol | None = None,
@@ -798,6 +792,7 @@ def load_modelo_work_form_summary(
         calculation_catalogue=calculation_catalogue,
         reference_on=reference_on,
         bucket_events=bucket_events,
+        export_cited_values=export_cited_values,
         activity_assets=activity_assets,
         credit_resolutions=credit_resolutions,
         transactions=transactions,
@@ -919,47 +914,22 @@ def _calculation_sources_arrived(
     return not lacked.isdisjoint(resolution.relation_values)
 
 
-def _same_file_from_another_revision(
-    recorded_digest: str | None,
-    head: CalculationRevision | None,
-    *,
-    modelo: ModeloCode,
-    filing_year: int,
-    period: Period,
-    operation: PinnedAuthorityOperation,
-) -> bool:
-    """Whether the current calculation would render the file an export of another one made.
-
-    Only a file rendered from the revision alone can say so: one that also reads
-    a register, the wallet decision or an amendment's record keeps the revision
-    identity rule, since those reads are not part of what the digest covers.
-    """
-    if recorded_digest is None or head is None or recorded_digest != derive_export_input_digest_from_revision(head):
-        return False
-    provider = build_runtime_schema_provider(
-        filing_year=filing_year, period=period, modelos=(str(modelo),), operation=operation
-    )
-    return export_file_depends_on_revision_alone(provider.get_subview(str(modelo)))
-
-
 def _last_export(
     bucket_events: BucketEventHistoryRepositoryProtocol | None,
     bucket_id: BucketId,
     work_unit_id: str,
-    current_revision_id: str | None,
     head: CalculationRevision | None,
-    *,
-    modelo: ModeloCode,
-    filing_year: int,
-    period: Period,
-    operation: PinnedAuthorityOperation,
+    export_cited_values: ExportCitedValuesReader | None,
 ) -> ModeloFormExport | None:
     """The latest export of this declaration, from its durable event, whatever calculation it was made from.
 
-    A file is current when the calculation it was made from is still the
-    declaration's, or when its recorded export input digest equals the current
-    calculation's: a recalculation that reaches the same figures leaves the file
-    as it was. An event without a digest is judged by revision identity alone.
+    A file is current exactly when every value it cites, the taxpayer's identity
+    included, is what the declaration's current calculation and profile would
+    cite now: the digest the export recorded equals the one resolved now. Which
+    calculation the file was made from does not decide it, so a recalculation
+    that states every cited value again leaves the file current and an identity
+    edit makes it stale. An event without a digest, or values that cannot be
+    resolved now, leave nothing saying the file matches, so it is not current.
     """
     if bucket_events is None:
         return None
@@ -971,16 +941,18 @@ def _last_export(
     if not exported:
         return None
     latest = exported[-1]
-    revision_id = latest.payload["calculation_revision_id"]
-    current = revision_id == current_revision_id or _same_file_from_another_revision(
-        latest.payload.get("export_input_digest"),
-        head,
-        modelo=modelo,
-        filing_year=filing_year,
-        period=period,
-        operation=operation,
+    recorded = latest.payload.get(EXPORT_CITED_VALUES_DIGEST_KEY)
+    current = (
+        recorded is not None
+        and head is not None
+        and export_cited_values is not None
+        and export_cited_values(head, latest.payload, latest.occurred_at, latest.actor) == recorded
     )
-    return ModeloFormExport(exported_at=latest.occurred_at, calculation_revision_id=revision_id, current=current)
+    return ModeloFormExport(
+        exported_at=latest.occurred_at,
+        calculation_revision_id=latest.payload["calculation_revision_id"],
+        current=current,
+    )
 
 
 def modelo_work_form_changes(before: ModeloWorkForm, after: ModeloWorkForm) -> tuple[ModeloFormValueChangeV1, ...]:

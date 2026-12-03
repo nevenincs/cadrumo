@@ -606,37 +606,6 @@ def derive_calculation_revision_id_from_identity_inputs(
     return content_hash_hex(payload)
 
 
-def derive_export_input_digest(
-    *,
-    work_unit_id: str,
-    casilla_values: Mapping[CasillaId, Decimal],
-    row_casilla_values: Mapping[RowCasillaKey, Decimal],
-    detail_rows: Sequence[ModeloDetailRow],
-    closed_record_row_sets: Sequence[ClosedRecordRowSet],
-    cleared_casilla_ids: Sequence[CasillaId],
-    amendment_identity: CalculationRevisionAmendmentIdentity | None,
-) -> str:
-    """Digest what an export file is built from, and nothing a recalculation merely restamps.
-
-    A revision id also covers provenance, source issues and timestamps' inputs,
-    so a recalculation that reaches the same figures still gets a new id. This
-    digest covers only the figures, rows and amendment context a file renders,
-    so two revisions with the same digest would export the same content.
-    """
-    payload: dict[str, object] = {
-        "work_unit_id": work_unit_id.strip(),
-        "outputs": outputs_for_hash_from_mapping(casilla_values),
-        "row_casilla_values": canonical_row_casilla_values(row_casilla_values),
-        "detail_rows": _canonical_detail_rows(tuple(detail_rows)),
-        "closed_record_row_sets": canonical_closed_record_row_sets(closed_record_row_sets),
-        "cleared_casilla_ids": sorted(
-            _validated_casilla_id(item, surface="cleared_casilla_ids") for item in cleared_casilla_ids
-        ),
-        "amendment_identity": None if amendment_identity is None else amendment_identity.model_dump(mode="json"),
-    }
-    return content_hash_hex(payload)
-
-
 def outputs_for_hash_from_mapping(casilla_values: Mapping[CasillaId, Decimal]) -> dict[CasillaId, str]:
     """Canonical ``{casilla_id: canonical_decimal_str}`` projection from the flat mapping.
 

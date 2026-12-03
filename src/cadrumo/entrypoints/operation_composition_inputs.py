@@ -26,7 +26,11 @@ from ..core.config import Settings, load_settings
 from ..core.errors.hierarchy import InternalInvariantError
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping
+    from datetime import datetime
+
     from ..adapters.persistence.profile.verify_observations import VerifyObservationRepository
+    from ..adapters.persistence.storage.sql.secure_objects import SecureObjectRepository
     from ..application.auth.operation_definitions import AuthOperationPorts, ProfileRotationFinalizer
     from ..application.auth.operator_scope_ports import OperatorScopePorts
     from ..application.connectivity_probe import ConnectivityProbePort
@@ -51,6 +55,7 @@ if TYPE_CHECKING:
     from ..application.modelo.dependency_read_ports import DependencyReadPortsFactory
     from ..application.modelo.edit_receipt_ports import ModeloEditReceiptRepositoryFactory
     from ..application.modelo.edit_refusal_projection import ModeloEditRefusalProjectionStore
+    from ..application.modelo.export_cited_values import ExportCitedValuesReader
     from ..application.modelo.export_ports import ModeloExportPortsFactory
     from ..application.modelo.filing_action_ports import FilingActionPortsFactory
     from ..application.modelo.history_ports import ModeloHistoryPortsFactory
@@ -80,6 +85,7 @@ if TYPE_CHECKING:
     from ..core.identity_check_verdict import IdentityCheckVerdictValue
     from ..domain.attachments.protocols import AttachmentStoreProtocol
     from ..domain.calculations.registry.authority import PinnedAuthorityOperation
+    from ..domain.modelos.calculation_revision import CalculationRevision
     from .live_state_composition import FiledRegisterSource
 
 
@@ -171,7 +177,44 @@ def build_modelo_workbench_read_ports(bucket_id: str, operation: PinnedAuthority
             unit, profile=profile, ports=ports, evaluated_at=now()
         ),
         store_epoch=partial(objects.content_epoch, excluding=unread),
+        export_cited_values=_export_cited_values_reader(bucket_id, operation, objects),
     )
+
+
+def _export_cited_values_reader(
+    bucket_id: str, operation: PinnedAuthorityOperation, objects: SecureObjectRepository
+) -> ExportCitedValuesReader:
+    """Resolve what the latest exported file would cite now, through the export's own ports and the active profile."""
+    from ..application.modelo.export_cited_values import current_export_cited_values_digest
+    from ..application.modelo.operation_shared import resolve_active_workflow_profile
+    from ..core.errors.hierarchy import CadrumoError
+    from ..domain.calculations.registry.governed_fact_scope import validating_governed_facts
+    from .adapter_composition_ports import build_modelo_export_ports
+
+    def read(
+        revision: CalculationRevision, exported: Mapping[str, str], exported_at: datetime, actor: str
+    ) -> str | None:
+        with validating_governed_facts(operation):
+            try:
+                profile = resolve_active_workflow_profile(operation)
+            except CadrumoError:
+                return None
+            return current_export_cited_values_digest(
+                revision,
+                exported,
+                exported_at,
+                actor,
+                workflow_profile=profile,
+                export_ports=build_modelo_export_ports(
+                    bucket_id=bucket_id,
+                    m303_rectificativa_taxpayer_tax_id=profile.tax_id,
+                    operation=operation,
+                    objects=objects,
+                ),
+                operation=operation,
+            )
+
+    return read
 
 
 def build_modelo_aggregate_operation_ports(*, profile_id: str) -> ModeloAggregateOperationPorts:

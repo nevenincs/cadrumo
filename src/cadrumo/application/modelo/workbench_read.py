@@ -63,6 +63,7 @@ from .edit_admission import admit_modelo_edit_baseline, modelo_edit_ground
 from .edit_models import ModeloEditAdmissionResultV1, ModeloEditRefusedV1
 from .edit_refusal_projection import ModeloEditCalculationPrerequisiteV1
 from .edit_review_wording import edit_refusal_words
+from .export_cited_values import ExportCitedValuesReader
 from .export_ports import M303ArrivalPorts
 from .m303_exonerado_390_applicability_attestation import (
     modelo_390_attestation_first_day,
@@ -241,6 +242,8 @@ class ModeloWorkbenchReadPorts:
     ) = None
     store_epoch: Callable[[], str] | None = None
     """A digest of every row of the profile store all the ports above read, changing on any write to it."""
+    export_cited_values: ExportCitedValuesReader | None = None
+    """Resolves what the latest exported file would cite now, to say whether it still matches."""
 
 
 type ModeloWorkbenchReadPortsFactory = Callable[[str, PinnedAuthorityOperation], ModeloWorkbenchReadPorts]
@@ -465,6 +468,7 @@ def _load_form(
         language=language,
         borrador_snapshots=ports.borrador_snapshots,
         bucket_events=ports.bucket_events,
+        export_cited_values=ports.export_cited_values,
         activity_assets=ports.activity_assets,
         credit_resolutions=ports.credit_resolutions,
         transactions=_ledger_transactions(ports),
@@ -676,6 +680,7 @@ def read_modelo_workbench_filing_state(
         calculation_catalogue=calculation_catalogue,
         language=language,
         bucket_events=ports.bucket_events,
+        export_cited_values=ports.export_cited_values,
         activity_assets=ports.activity_assets,
         credit_resolutions=ports.credit_resolutions,
         transactions=_ledger_transactions(ports),
