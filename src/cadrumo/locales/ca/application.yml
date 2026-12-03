@@ -5035,8 +5035,8 @@ application:
         modelo_verification_report_list: Revisa els informes de verificació
         modelo_work_amend: Corregeix la declaració presentada
         modelo_work_amend_wizard: Corregeix pas a pas la declaració presentada
-        modelo_work_attest_m303_exonerado_390: Confirma que estàs exonerat del model
-          390
+        modelo_work_attest_m303_exonerado_390: Confirma que no estàs exonerat del
+          model 390
         modelo_work_attest_prior_carries: Indica els imports pendents d'exercicis
           anteriors
         modelo_work_attest_prior_value: Indica l'import de la declaració anterior

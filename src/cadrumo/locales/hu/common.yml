@@ -12678,8 +12678,9 @@ workspace:
         cancel: Mégse
         description: A bevallás kiszámítása előtt válaszolj ezekre a kérdésekre.
         joint_return: Közös önbevallás (autoliquidación conjunta)?
-        modelo_390_confirm: Megerősítem, hogy a 390-es bevallás alóli mentességre
-          vonatkozó rész erre a bevallásra nem alkalmazható.
+        modelo_390_confirm: Megerősítem, hogy erre az évre nem vagyok mentes a 390-es
+          bevallás (éves ÁFA-összesítő) benyújtása alól; ez a bevallás a mentességre
+          „Nem” választ ad.
         modelo_390_hint: Az utolsó időszakban meg kell erősítened a 390-es bevallás
           alóli mentesség alkalmazhatóságát. Ha nem tudod megerősíteni az állítást,
           szakítsd meg a műveletet, és ellenőrizd az adózási helyzetedet.

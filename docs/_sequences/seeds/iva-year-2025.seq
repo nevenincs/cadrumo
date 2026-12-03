@@ -367,10 +367,8 @@
 @step Open, calculate, verify and record as filed the 2025 4T Modelo 303.
 @setup aeat --format json app modelo work create --modelo 303 --year 2025 --period 4T
 @capture m303_4t_work_unit_id result.work_unit_id
-@setup aeat --format json app modelo work attest-m303-exonerado-390 --year 2025 --period 4T --observed-at 2025-12-31T12:00:00+00:00
-@capture m303_4t_attestation result.attachment_id
-@capture m303_4t_attestation_sha256 result.sha256
-@setup aeat --format json app modelo work calculate {m303_4t_work_unit_id} --no-joint-return-elected --m303-exonerado-390-attachment-id {m303_4t_attestation} --m303-exonerado-390-sha256 {m303_4t_attestation_sha256}
+@setup aeat --format json app modelo work attest-m303-exonerado-390 --year 2025 --period 4T --observed-at 2026-01-01T12:00:00+00:00
+@setup aeat --format json app modelo work calculate {m303_4t_work_unit_id} --no-joint-return-elected
 @capture m303_4t_calculation_revision_id result.calculation_revision_id
 @setup aeat --format json app modelo work verify {m303_4t_calculation_revision_id}
 @setup aeat --format json app modelo work file {m303_4t_calculation_revision_id}

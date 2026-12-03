@@ -12477,8 +12477,9 @@ workspace:
         cancel: Cancel
         description: Answer these questions before calculating this declaration.
         joint_return: Joint self-assessment (autoliquidación conjunta)?
-        modelo_390_confirm: I confirm that the Modelo 390 exemption section does not
-          apply to this declaration.
+        modelo_390_confirm: I confirm that I am not exempt from filing Modelo 390
+          (the annual VAT summary) for this year; this declaration answers "No" to
+          the exemption.
         modelo_390_hint: This last period needs your confirmation about the Modelo
           390 exemption. If you cannot confirm the statement, cancel and review your
           tax situation.

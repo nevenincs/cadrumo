@@ -4802,7 +4802,7 @@ application:
         modelo_verification_report_list: Review the verification reports
         modelo_work_amend: Amend the filed declaration
         modelo_work_amend_wizard: Correct the filed declaration step by step
-        modelo_work_attest_m303_exonerado_390: Confirm you are exempt from Modelo
+        modelo_work_attest_m303_exonerado_390: Confirm you are not exempt from Modelo
           390
         modelo_work_attest_prior_carries: State the amounts carried from earlier years
         modelo_work_attest_prior_value: State the earlier return's figure

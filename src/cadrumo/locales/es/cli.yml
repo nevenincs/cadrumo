@@ -1882,11 +1882,16 @@ cli:
         amendment_reason_help: Motivo libre de la corrección (se conserva en el registro
           de auditoría)
         app_help: Gestionar el ciclo de vida de las declaraciones de un modelo
-        attest_m303_exonerado_390_help: Registra en custodia cifrada tu confirmación
-          de que la sección de exoneración del Modelo 390 no se aplica a esta autoliquidación
-          del Modelo 303 del último periodo del año (código de periodo 12 o 4T), e
-          imprime su identificador y SHA-256 para `work calculate`. Los demás periodos
-          no lo preguntan.
+        attest_m303_exonerado_390_help: Registra en custodia cifrada tu declaración
+          de que no estás exonerado de presentar la declaración-resumen anual del
+          IVA (modelo 390) de ese ejercicio, de modo que el modelo 303 del último
+          periodo del año (código de periodo 12 o 4T) responde «No» a la casilla de
+          exoneración. `work calculate` la lee de tu perfil para ese ejercicio y periodo.
+          Los demás periodos no lo preguntan.
+        attest_m303_exonerado_390_recorded: 'Registrado: no estás exonerado de presentar
+          el modelo 390 de %{filing_year}; el modelo 303 del periodo %{period} responde
+          «No» a la exoneración. Ya puedes calcular: el cálculo lee esta declaración
+          de tu perfil.'
         attest_no_amount_help: Indica que un importe que se arrastra de una declaración
           anterior es nulo. Muestra la comprobación del cambio; con --yes lo registra
           como un 0 que has declarado, distinto de una cifra escrita.
@@ -2140,12 +2145,14 @@ cli:
           tus registros.'
         m210_plazo_resolved: 'Se resolvió el plazo de presentación del Modelo 210:
           la presentación voluntaria finaliza el %{closes_on}.'
-        m303_exonerado_390_attachment_id_help: 'Modelo 303, solo en el último período
-          del año (12 o 4T): identificador de la atestación segura de no aplicación
-          del modelo 390 que devuelve `app modelo work attest-m303-exonerado-390`.
-          Se rechaza en cualquier otro período.'
-        m303_exonerado_390_sha256_help: 'Modelo 303, solo en el último período del
-          año (12 o 4T): SHA-256 de esa atestación, tal como lo devolvió `attest-m303-exonerado-390`.'
+        m303_exonerado_390_attachment_id_help: 'Modelo 303, solo en el último periodo
+          del año (12 o 4T): identificador de una declaración concreta de no exoneración
+          del modelo 390, tal como lo imprime `app modelo work attest-m303-exonerado-390`.
+          Sin él, el cálculo usa la que registraste para ese ejercicio y periodo.
+          Se rechaza en cualquier otro periodo.'
+        m303_exonerado_390_sha256_help: 'Modelo 303, solo en el último periodo del
+          año (12 o 4T): SHA-256 de esa declaración, que es el mismo valor que su
+          identificador. Se indica junto con --m303-exonerado-390-attachment-id.'
         m303_filing_evidence_help: Ruta al documento JSON completo de evidencias de
           presentación del modelo 303.
         m303_rectificativa_motive_help: 'Obligatorio para una rectificativa aplicable

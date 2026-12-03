@@ -1850,10 +1850,15 @@ cli:
           ellenőrzési naplóban).
         app_help: Nyomtatványbevallások életciklusának kezelése.
         attest_m303_exonerado_390_help: Titkosított őrzésben rögzíti a nyilatkozatodat
-          arról, hogy a Modelo 390 nyomtatvány alóli mentesség szakasza nem alkalmazandó
-          az év utolsó időszakára (12 vagy 4T időszakkód) szóló 303-as bevallásra,
-          és kiírja az azonosítóját és SHA-256 értékét a `work calculate` számára.
-          A többi időszak ezt nem kérdezi.
+          arról, hogy abban az évben nem vagy mentes az éves ÁFA-összesítő (Modelo
+          390) benyújtása alól, így az év utolsó időszakára (12 vagy 4T időszakkód)
+          szóló 303-as bevallás a mentességi mezőre „Nem” választ ad. A `work calculate`
+          ezt a profilodból olvassa be az adott évre és időszakra. A többi időszak
+          ezt nem kérdezi.
+        attest_m303_exonerado_390_recorded: 'Rögzítve: %{filing_year} évre nem vagy
+          mentes a Modelo 390 benyújtása alól; a(z) %{period} időszak 303-as bevallása
+          a mentességre „Nem” választ ad. Most már számolhatsz: a számítás a profilodból
+          olvassa be ezt a nyilatkozatot.'
         attest_no_amount_help: Kijelented, hogy egy korábbi bevallásból áthozott tételnek
           nincs összege. Megmutatja a módosítás ellenőrzését; a --yes kapcsolóval
           általad kijelentett 0-ként rögzíti, a beírt számtól külön.
@@ -2109,12 +2114,13 @@ cli:
         m210_plazo_resolved: 'A Modelo 210 benyújtási időszaka meghatározva: az önkéntes
           benyújtás határideje %{closes_on}.'
         m303_exonerado_390_attachment_id_help: 'Modelo 303, csak az év utolsó időszakában
-          (12 vagy 4T): a Modelo 390 alkalmazhatatlanságáról szóló biztonságos nyilatkozat
-          azonosítója, amelyet az `app modelo work attest-m303-exonerado-390` ad vissza.
-          Bármely más időszakban elutasításra kerül.'
+          (12 vagy 4T): egy konkrét nyilatkozat azonosítója arról, hogy nem vagy mentes
+          a Modelo 390 alól, ahogy az `app modelo work attest-m303-exonerado-390`
+          kiírja. Enélkül a számítás az adott évre és időszakra rögzített nyilatkozatot
+          használja. Bármely más időszakban elutasításra kerül.'
         m303_exonerado_390_sha256_help: 'Modelo 303, csak az év utolsó időszakában
-          (12 vagy 4T): a nyilatkozat SHA-256 értéke, pontosan úgy, ahogy az `attest-m303-exonerado-390`
-          visszaadta.'
+          (12 vagy 4T): a nyilatkozat SHA-256 értéke, amely megegyezik az azonosítójával.
+          A --m303-exonerado-390-attachment-id kapcsolóval együtt add meg.'
         m303_filing_evidence_help: A teljes, típusos Modelo 303 bevallási bizonyíték
           JSON-dokumentumának elérési útja.
         m303_rectificativa_motive_help: 'Alkalmazható 303-as rectificativa esetén

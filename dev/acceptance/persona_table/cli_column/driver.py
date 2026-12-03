@@ -200,8 +200,8 @@ def _printed(outcome: Outcome, name: str) -> str | None:
 def _evidence_args(case: Case, plan: RowPlan) -> list[str] | StageResult:
     """The Modelo 303 evidence arguments, or the calculate stage when the annual attestation was refused.
 
-    No joint return is elected; in the year's last owed period the attestation the world records is made first and
-    its printed attachment goes on the calculation.
+    No joint return is elected; in the year's last owed period the attestation the world records is made first, and
+    the calculation reads it from the profile's custody.
     """
     if plan.modelo != _M303:
         return []
@@ -212,11 +212,9 @@ def _evidence_args(case: Case, plan: RowPlan) -> list[str] | StageResult:
     attested = _step(case, "attest-m303-exonerado-390", [*attestation, *observed])
     if attested.kind is not Kind.OK:
         return failed(attested, "attest-m303-exonerado-390")
-    attachment, digest = _printed(attested, "attachment_id"), _printed(attested, "sha256")
-    if attachment is None or digest is None:
-        return StageResult("error", reason="attest-m303-exonerado-390 printed no attachment_id and sha256")
-    evidence = ["--m303-exonerado-390-attachment-id", attachment, "--m303-exonerado-390-sha256", digest]
-    return ["--no-joint-return-elected", *evidence]
+    if _printed(attested, "attachment_id") is None:
+        return StageResult("error", reason="attest-m303-exonerado-390 printed no attachment_id")
+    return ["--no-joint-return-elected"]
 
 
 def _created(case: Case, plan: RowPlan) -> str | StageResult:

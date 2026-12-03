@@ -111,7 +111,7 @@ class _Scripted:
                 work_unit_id=f"wu-{command[command.index('--modelo') + 1]}-{command[command.index('--period') + 1]}"
             )
         if key == "attest-m303-exonerado-390":
-            return _ok(attachment_id="att-1", sha256="ab" * 32)
+            return _ok(attachment_id="ab" * 32)
         if key == "calculate":
             return _ok(calculation_revision_id=f"rev-{command[4]}", casilla_values={"01": "10.50", "02": "0"})
         if key == "revision":
@@ -323,10 +323,6 @@ def test_a_modelo_303_elects_no_joint_return_and_attests_the_annual_summary_only
     )
     assert calculations[1][5:] == (
         "--no-joint-return-elected",
-        "--m303-exonerado-390-attachment-id",
-        "att-1",
-        "--m303-exonerado-390-sha256",
-        "ab" * 32,
         "--by",
         _ACTOR,
     )
@@ -786,7 +782,8 @@ def test_as_run_calculates_a_modelo_303_that_holds_statements_with_its_evidence(
     run_case(_case(tmp_path, report, runner, calculate=CalculateMode.AS_RUN), select_rows(report))
 
     calculate = next(command for command in runner.sent if command[3] == "calculate")
-    assert "--m303-exonerado-390-attachment-id" in calculate
+    assert "--no-joint-return-elected" in calculate
+    assert any(command[3] == "attest-m303-exonerado-390" for command in runner.sent)
     (line,) = _lines(tmp_path)
     assert line["calculate"] == "pass"
     assert "workaround" not in line

@@ -473,11 +473,10 @@ def _calculate_negative_quarter(
                 "--observed-at",
                 journey_year.noon_utc(12, 31),
             ),
-            result_keys=("attachment_id", "sha256"),
+            result_keys=("attachment_id",),
         )
     )
-    attachment_id = required_id(attestation, "attachment_id")
-    attachment_sha256 = required_id(attestation, "sha256")
+    required_id(attestation, "attachment_id")
     created = result(
         run(
             work_cli,
@@ -500,10 +499,6 @@ def _calculate_negative_quarter(
                 "calculate",
                 work_unit_id,
                 "--no-joint-return-elected",
-                "--m303-exonerado-390-attachment-id",
-                attachment_id,
-                "--m303-exonerado-390-sha256",
-                attachment_sha256,
             ),
             result_keys=("calculation_revision_id",),
         )

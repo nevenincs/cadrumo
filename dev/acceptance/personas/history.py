@@ -113,16 +113,11 @@ def seed_history(journey: Journey) -> None:
         journey.run(step, commands.local_observation_arguments(observation, journey.envelope, ACTOR))
 
 
-def _attestation(
-    journey: Journey, step: str, *, modelo: str, year: int, period: str, last: str
-) -> tuple[str, str] | None:
-    """The Modelo 390 attestation a year's closing Modelo 303 period calculates with; ``None`` for any other."""
+def _attest(journey: Journey, step: str, *, modelo: str, year: int, period: str, last: str) -> None:
+    """Record the Modelo 390 attestation a year's closing Modelo 303 period calculates with; nothing for any other."""
     if modelo != "303" or period != "4T" or period != last:
-        return None
-    attested = journey.run(f"{step}.attest_390", commands.attestation_arguments(year, period, ACTOR))
-    attachment_id = found_text(attested.result, "attachment_id")
-    sha256 = found_text(attested.result, "sha256")
-    return None if attachment_id is None or sha256 is None else (attachment_id, sha256)
+        return
+    journey.run(f"{step}.attest_390", commands.attestation_arguments(year, period, ACTOR))
 
 
 def _rows(result: Mapping[str, Any], key: str) -> list[object]:
@@ -144,8 +139,8 @@ def calculate_return(
     work_unit_id = found_text(created.result, "work_unit_id")
     if work_unit_id is None:
         return created, None
-    attestation = _attestation(journey, step, modelo=modelo, year=year, period=period, last=last)
-    args = commands.calculate_arguments(work_unit_id, modelo=modelo, attestation=attestation, actor=ACTOR)
+    _attest(journey, step, modelo=modelo, year=year, period=period, last=last)
+    args = commands.calculate_arguments(work_unit_id, modelo=modelo, actor=ACTOR)
     calculated = journey.run(f"{step}.calculate", args)
     unresolved = _unresolved(calculated.result)
     if unresolved:

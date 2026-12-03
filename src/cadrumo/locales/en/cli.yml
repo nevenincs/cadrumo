@@ -1758,11 +1758,16 @@ cli:
         amendment_reason_help: Free-text reason for the correction (kept in the audit
           trail)
         app_help: Manage the lifecycle of modelo declarations
-        attest_m303_exonerado_390_help: Record in encrypted custody your confirmation
-          that the Modelo 390 exemption section does not apply to this Modelo 303
-          declaration for the last period of the year (period code 12 or 4T), and
-          print its identifier and SHA-256 for `work calculate`. Other periods do
-          not ask it.
+        attest_m303_exonerado_390_help: Record in encrypted custody your statement
+          that you are not exempt from filing the annual VAT summary (Modelo 390)
+          for that year, so the Modelo 303 for the last period of the year (period
+          code 12 or 4T) answers "No" to the exemption box. `work calculate` reads
+          it from your profile for that year and period. Other periods do not ask
+          it.
+        attest_m303_exonerado_390_recorded: 'Recorded: you are not exempt from filing
+          Modelo 390 for %{filing_year}; the Modelo 303 for period %{period} answers
+          "No" to the exemption. You can calculate now: the calculation reads this
+          statement from your profile.'
         attest_no_amount_help: State that one carry from an earlier filing holds no
           amount. Shows the check of the change; with --yes it records the carry as
           a 0 you stated, apart from a figure you typed.
@@ -2003,12 +2008,13 @@ cli:
         m210_plazo_resolved: 'Modelo 210 filing window resolved: voluntary filing
           closes on %{closes_on}.'
         m303_exonerado_390_attachment_id_help: 'Modelo 303, last period of the year
-          (12 or 4T) only: identifier of the secure Modelo 390 non-applicability attestation
-          returned by `app modelo work attest-m303-exonerado-390`. Refused in any
-          other period.'
+          (12 or 4T) only: identifier of one specific statement that you are not exempt
+          from Modelo 390, as `app modelo work attest-m303-exonerado-390` prints it.
+          Without it, the calculation uses the one you recorded for that year and
+          period. Refused in any other period.'
         m303_exonerado_390_sha256_help: 'Modelo 303, last period of the year (12 or
-          4T) only: SHA-256 of that attestation, exactly as `attest-m303-exonerado-390`
-          returned it.'
+          4T) only: SHA-256 of that statement, which is the same value as its identifier.
+          Give it together with --m303-exonerado-390-attachment-id.'
         m303_filing_evidence_help: Path to the complete typed Modelo 303 filing-evidence
           JSON document.
         m303_rectificativa_motive_help: 'Required for an applicable Modelo 303 rectificativa:

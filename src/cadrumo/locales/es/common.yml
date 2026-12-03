@@ -12759,8 +12759,9 @@ workspace:
         cancel: Cancelar
         description: Responde a estas preguntas antes de calcular esta declaración.
         joint_return: ¿Autoliquidación conjunta?
-        modelo_390_confirm: Confirmo que el apartado de exoneración del modelo 390
-          no se aplica a esta declaración.
+        modelo_390_confirm: Confirmo que no estoy exonerado de presentar el modelo
+          390 (resumen anual del IVA) de este ejercicio; esta declaración responde
+          «No» a la exoneración.
         modelo_390_hint: Este último periodo necesita tu confirmación sobre la exoneración
           del modelo 390. Si no puedes confirmar la afirmación, cancela y revisa tu
           situación fiscal.

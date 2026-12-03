@@ -38,6 +38,7 @@ from .m303_exonerado_390_applicability_attestation import (
     modelo_390_question_asked,
     require_modelo_390_question_in_period,
     resolve_m303_exonerado_390_not_applicable_attestation,
+    stored_m303_exonerado_390_not_applicable_reference,
 )
 from .m303_exonerado_390_attestation_refusal import (
     PeriodAttestationRefusal,
@@ -198,9 +199,12 @@ def author_ordinary_m303_evidence_for_work(
 ) -> FilingInstanceEvidence:
     """Author ordinary evidence from the operator's answers exactly as every entrypoint receives them.
 
-    The attestation arrives as two public identifiers that must be supplied
-    together; the work unit supplies the year, period and revision. Custody is
-    opened only once the identifiers are well formed.
+    An attestation named by its two public identifiers, which must be supplied
+    together, binds that exact attestation. Named by neither, the last period
+    of the year reads the attestation the profile recorded for that year and
+    period from its own custody, so attesting and then calculating needs no
+    identifier copied between them. The work unit supplies the year, period
+    and revision. Custody is opened only once the identifiers are well formed.
     """
     if (exonerado_390_attachment_id is None) != (exonerado_390_sha256 is None):
         raise request_attestation_unadmissible(RequestAttestationRefusal.INCOMPLETE_IDENTITY)
@@ -211,6 +215,14 @@ def author_ordinary_m303_evidence_for_work(
             attachment_id=exonerado_390_attachment_id, sha256=exonerado_390_sha256
         )
     )
+    attachment_store = open_attachment_store()
+    if reference is None and modelo_390_question_asked(work_unit.period, operation=operation):
+        reference = stored_m303_exonerado_390_not_applicable_reference(
+            bucket_id=work_unit.bucket_id,
+            filing_year=work_unit.filing_year,
+            period=work_unit.period,
+            store=attachment_store,
+        )
     return author_ordinary_m303_filing_instance_evidence(
         work_unit=work_unit,
         request=OrdinaryM303FilingEvidenceRequest(
@@ -220,7 +232,7 @@ def author_ordinary_m303_evidence_for_work(
             exonerado_390_applicability_reference=reference,
         ),
         operation=operation,
-        attachment_store=open_attachment_store(),
+        attachment_store=attachment_store,
         profile=profile,
     )
 
