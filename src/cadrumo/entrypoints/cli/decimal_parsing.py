@@ -75,6 +75,9 @@ def parse_decimal_amount(raw: str, *, label: str, signed: bool = True) -> Decima
     """
     parsed = try_parse_canonical_decimal(raw, signed=signed, max_fraction_digits=2)
     if parsed is None:
+        if not signed and try_parse_canonical_decimal(raw, signed=True, max_fraction_digits=2) is not None:
+            # The figure is well formed; its minus sign is what this field refuses, and it says so.
+            raise bad(tr("cli.ledger.errors.negative_not_accepted", label=label, raw=raw))
         raise bad(tr("cli.ledger.errors.invalid_decimal", label=label, raw=raw))
     return parsed
 

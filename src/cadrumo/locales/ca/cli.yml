@@ -4028,6 +4028,8 @@ cli:
       negative_amount: L'--amount %{raw} ha de ser una magnitud no negativa. Indica
         l'import sense signe i defineix el flux amb --direction (OUTGOING per a sortides,
         INCOMING per a entrades, INTERNAL_TRANSFER entre els teus propis comptes).
+      negative_not_accepted: 'El valor de %{label} (%{raw}) no pot ser negatiu aquí:
+        aquest camp admet un import sense signe menys.'
       rental_concept_unknown: '--gasto-inmobiliario {value!r} no reconegut. Classes
         admeses: {accepted}.'
       unknown_category: --category-id {category!r} no reconegut. Indica un identificador

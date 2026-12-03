@@ -68,6 +68,16 @@ def test_parse_decimal_amount_nonnegative_refuses_negative() -> None:
         parse_decimal_amount("-50.00", label="amount", signed=False)
 
 
+def test_a_negative_amount_where_none_is_accepted_is_refused_for_its_sign_not_its_format() -> None:
+    with pytest.raises(typer.BadParameter) as excinfo:
+        parse_decimal_amount("-32.76", label="taxable-base", signed=False)
+    message = excinfo.value.message
+    assert "taxable-base" in message
+    assert "-32.76" in message
+    # A well formed figure is not told to use the decimal format it already uses.
+    assert "1234.56" not in message
+
+
 def test_parse_decimal_amount_refuses_three_digit_fraction_thousands_shape() -> None:
     # The whole point of F1: ``1.000`` must not silently survive as ``1.0``.
     with pytest.raises(typer.BadParameter):

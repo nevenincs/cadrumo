@@ -3774,6 +3774,8 @@ cli:
       negative_amount: The --amount %{raw} must be a non-negative magnitude. Pass
         the amount without a sign and set the flow with --direction (OUTGOING for
         money out, INCOMING for money in, INTERNAL_TRANSFER between your own accounts).
+      negative_not_accepted: 'The value for %{label} (%{raw}) cannot be negative here:
+        this field takes an amount without a minus sign.'
       rental_concept_unknown: 'Unrecognised --gasto-inmobiliario {value!r}. Accepted
         kinds: {accepted}.'
       unknown_category: Unrecognised --category-id {category!r}. Supply a bare category

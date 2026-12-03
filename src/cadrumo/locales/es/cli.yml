@@ -4042,6 +4042,8 @@ cli:
       negative_amount: El --amount %{raw} debe ser una magnitud no negativa. Indica
         el importe sin signo y define el flujo con --direction (OUTGOING para salidas,
         INCOMING para entradas, INTERNAL_TRANSFER entre tus propias cuentas).
+      negative_not_accepted: 'El valor de %{label} (%{raw}) no puede ser negativo
+        aquí: este campo admite un importe sin signo menos.'
       rental_concept_unknown: '--gasto-inmobiliario {value!r} no reconocido. Clases
         admitidas: {accepted}.'
       unknown_category: --category-id {category!r} no reconocido. Indica un identificador
