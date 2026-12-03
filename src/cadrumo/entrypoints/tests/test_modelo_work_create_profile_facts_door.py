@@ -2,9 +2,8 @@
 
 The refusal settles REFUSED with no effect. Its recorded error detail carries the
 facts as the schema's own labels with their legal citations in readable form,
-never a digest-stamped identifier, and the catalogue action that opens the
-profile questions. That the action resolves to the live command leaf is the
-command line's own assertion, held in its recorded action target tests.
+never a digest-stamped identifier, and a door to each missing profile question,
+with the setup's own door last while the setup is unfinished.
 """
 
 from __future__ import annotations
@@ -23,10 +22,10 @@ from ...application.operations.frontend_requests import (
     OperationResultProjectionRequestV1,
     OperationResultProjectionSuccessV1,
 )
+from ...application.operations.next_step import OperationCompleteProfileSetupStepV1, OperationOpenProfileFieldStepV1
 from ...application.operations.public_period import PublicPeriod
-from ...application.operator_surface.action_targets import resolve_recorded_precondition_action
+from ...application.operator_actions.preconditions import PROFILE_SETUP_DECLARED_COMPLETE_CONDITION
 from ...core.operations import OperationEffect, OperationTerminalCondition, profile_operation_subject
-from ...core.operator_action_enums import ActionConditionality
 from ...core.period import Period
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.user_profile.values import ProfileSetupState, UserProfileFact, create_user_profile_record
@@ -105,11 +104,16 @@ def test_a_missing_profile_facts_refusal_speaks_in_words_and_names_the_profile_q
     assert "Ley 37/1992, art.\u00a0122" not in words, words
     assert "Ley 37/1992, art.\u00a0122" in detail.context_mapping().get("legal_refs", ""), detail.context
 
+    # The setup is still incomplete, so the one refusal opens each missing profile
+    # question and ends with the setup's own door: declaring it complete refuses
+    # while a fact is blank, so the questions come first.
     verdict = detail.precondition_verdict()
     assert verdict is not None
-    served = resolve_recorded_precondition_action(verdict)
-    assert served.action is not None, "the refusal names no action"
-    assert served.action.action_id == "operator.profile.edit"
-    assert served.conditionality is ActionConditionality.REQUIRES_ARGUMENTS
-    missing = str(verdict.evidence[0].values["missing_fields"]).split(", ")
-    assert "activities.description" in missing
+    assert verdict.failed_condition_id == PROFILE_SETUP_DECLARED_COMPLETE_CONDITION
+    *fields, last = (detail.next_step, *detail.further_steps)
+    assert fields
+    assert all(isinstance(door, OperationOpenProfileFieldStepV1) for door in fields), fields
+    assert "activities.description" in {
+        door.path for door in fields if isinstance(door, OperationOpenProfileFieldStepV1)
+    }
+    assert isinstance(last, OperationCompleteProfileSetupStepV1)
