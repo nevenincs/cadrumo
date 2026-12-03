@@ -26,11 +26,13 @@ per test, the real Typer app, and the JSON envelope surfaced by
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable, Sequence
 
 import pytest
 from click.testing import Result
 
+from ....application.ledger.preflight import LedgerPreflightIssueReason
 from ....tests.cli_envelope import unwrap_schema_envelope
 from ....tests.inventory import FIXTURES_DIR
 from .cli_fixture_worlds import invoke_joined_cli as invoke_cached_cli
@@ -46,6 +48,9 @@ _FILES = (
     "revolut-multi.csv",
     "n26-savings.csv",
 )
+
+#: A field name, a flag or a CLI verb: none of them belongs in the words a person reads.
+_DEVELOPER_TEXT = re.compile(r"[a-z]+_[a-z_]+|--[a-z]|\baeat (?:app|config)\b")
 
 _RECARGO_DESC = "Compra genero con recargo equivalencia"
 _PERSONAL_DESC = "Suscripcion Netflix"
@@ -170,21 +175,25 @@ def test_preflight_period_scopes_the_readiness_gaps() -> None:
 
 
 def test_preflight_issue_detail_is_actionable_text() -> None:
-    """Each preflight issue must name the missing fact in plain language."""
+    """Each preflight issue names what is missing in a sentence a person reads.
+
+    The reason stays the stable token a surface keys on, so an unclassified movement
+    is found by it; the detail is the catalogue sentence, with no field name or flag.
+    """
     pre = _invoke(
         ["--format", "json", "app", "ledger", "preflight", "--period", "1T", "--year", "2025"],
     )
     assert pre.exit_code == 0, pre.output
     json_result = unwrap_schema_envelope(pre.output)
     issues_val = json_result.get("issues")
-    detail_parts: list[str] = []
-    if isinstance(issues_val, list):
-        for issue in issues_val:
-            if isinstance(issue, dict):
-                typed_issue: dict[str, object] = {str(key): value for key, value in issue.items()}
-                detail_parts.append(str(typed_issue.get("detail", "")))
-    details = " ".join(detail_parts)
-    assert "classification" in details.lower(), details[:200]
+    assert isinstance(issues_val, list), json_result
+    issues = [{str(key): value for key, value in issue.items()} for issue in issues_val if isinstance(issue, dict)]
+    reasons = {issue.get("reason") for issue in issues}
+    assert LedgerPreflightIssueReason.MISSING_BUSINESS_CLASSIFICATION.value in reasons, reasons
+    for issue in issues:
+        detail = str(issue.get("detail", ""))
+        assert detail.strip(), issue
+        assert _DEVELOPER_TEXT.search(detail) is None, detail
 
 
 # --- Lineage / audit legibility on a single transaction ---------------------
