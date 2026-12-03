@@ -1745,6 +1745,13 @@ cli:
         unbucketed_binding_source: Alguns orígens de caselles declarats no pertanyen
           a cap categoria de l'inventari de dades de modelo.requires. Es mostren sense
           suggerir cap reparació perquè cal revisar d'on surt el seu valor.
+      source_advisory:
+        row_amount: '%{amount}'
+        row_dated: '%{date} per %{amount}'
+        row_numbered: núm. %{number}
+        row_on: '%{date}'
+        rows: '%{what} Afecta %{count} registres: %{rows}.'
+        unnamed_rows: '%{count} sense data, import ni número'
       spreadsheet:
         app_help: Exporta fulls de càlcul. Les còpies de Google són documents de revisió
           de sortida; no pots importar canvis, calcular ni verificar des de Google.

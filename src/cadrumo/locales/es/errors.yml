@@ -2246,13 +2246,13 @@ errors:
       NIF a tu perfil y vuelve a revisar.
     refused_review_filter_parse: No se pudo interpretar `--filter CLAVE=VALOR`. Comprueba
       la sintaxis del filtro indicado.
-    refused_runtime_custody_recovering: Se está restableciendo el acceso a este perfil.
-      Repite la solicitud en un momento; si se rechaza de nuevo, vuelve a iniciar
-      sesión.
-    refused_runtime_custody_recovering_effect_unknown: 'Se está restableciendo el
-      acceso a este perfil y el cambio que estaba en curso puede haberse aplicado
-      ya. No lo repitas todavía: cuando vuelva el acceso, comprueba primero la operación
-      o lo que cambia.'
+    refused_runtime_custody_recovering: El proceso que atiende este perfil se detuvo
+      mientras atendía la solicitud, así que se está restableciendo el acceso. Repite
+      la solicitud en un momento; si se rechaza de nuevo, vuelve a iniciar sesión.
+    refused_runtime_custody_recovering_effect_unknown: 'El proceso que atiende este
+      perfil se detuvo durante un cambio, así que se está restableciendo el acceso
+      y el cambio puede haberse aplicado ya. No lo repitas todavía: cuando vuelva
+      el acceso, comprueba primero la operación o lo que cambia.'
     refused_runtime_frontend: El entorno de ejecución del perfil rechazó esta solicitud.
     refused_source_mesh_invariant: Invariante de la malla de fuentes incumplida.
     refused_storage_bucket_already_present: Ya existe un bucket con ese identificador.

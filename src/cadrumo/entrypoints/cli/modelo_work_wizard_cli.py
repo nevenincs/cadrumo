@@ -32,12 +32,11 @@ from ...application.modelo.work_wizard import (
 from ...core.external_constants import OutputLanguage
 from ...core.flows import FlowMode
 from ...core.i18n.render import output_language, tr
-from ...core.json_contract import Notice
 from ...core.operations import OperationTerminalCondition
 from .common import attach_cli_policy_verdict, emit_envelope
 from .modelo_cli_support import resolve_actor_option
 from .modelo_query_results import unresolved_findings_payload
-from .modelo_rendering import source_diagnostic_notice, source_diagnostic_notice_text
+from .modelo_rendering import source_diagnostic_notices
 from .modelo_replaced_head_rendering import replaced_head_statement_output
 from .modelo_work_wizard_payloads import WizardPromptedCasillaPayload, WorkWizardResult
 from .operation_modelo_calculation import calculation_snapshot_lines, calculation_snapshot_payload
@@ -194,13 +193,10 @@ def emit_wizard_result(
         saved_confirmation,
     ]
     advisories = calculation_result.advisories
-    notices: list[Notice] = [
-        source_diagnostic_notice(
-            diagnostic, code="modelo.work.wizard.source_advisory", boxes=advisories.to_printed_boxes()
-        )
-        for diagnostic in advisories.to_diagnostics()
-    ]
-    lines.extend(source_diagnostic_notice_text(notice) for notice in notices)
+    notices, advisory_lines = source_diagnostic_notices(
+        advisories.to_diagnostics(), code="modelo.work.wizard.source_advisory", boxes=advisories.to_printed_boxes()
+    )
+    lines.extend(advisory_lines)
     statement_notices, statement_lines = replaced_head_statement_output(
         calculation_result.replaced_head, command="modelo.work.wizard"
     )

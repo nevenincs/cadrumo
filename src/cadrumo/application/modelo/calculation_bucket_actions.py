@@ -75,6 +75,7 @@ from .calculation_publication import CalculationRevisionPublication
 from .calculation_resolution import calculation_source_provenance_refs
 from .calculation_source_policy import BUCKET_AGGREGATION_LOCK_SOURCES, CALLER_OVERRIDABLE_CARRY_SOURCES
 from .calculation_source_staging import settled_binding_ids
+from .diagnostic_row_subjects import with_row_subjects
 from .ejercicio_stated_carries import statements_over_held_returns
 from .iva_wallet_gate import record_stated_prior_compensation
 from .m349_ledger_guard import (
@@ -809,7 +810,11 @@ def _bucket_aggregation_source_diagnostics(
         + profile_text_diagnostics
         + credit_reconciliation_diagnostics(revision.source_issues)
     )
-    return with_element_names(source_diagnostics, ports.activity_asset_history_repository)
+    return with_row_subjects(
+        with_element_names(source_diagnostics, ports.activity_asset_history_repository),
+        transactions=transaction_repository,
+        invoices=ports.invoice_catalogue_read_ports.invoice_reader,
+    )
 
 
 def calculate_modelo_revision_from_bucket_aggregation_with_diagnostics(

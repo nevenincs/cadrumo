@@ -1722,6 +1722,13 @@ cli:
         unbucketed_binding_source: Néhány deklarált rovatforrás nem tartozik a modelo.requires
           adatleltár egyik kategóriájába sem. Javítási javaslat nélkül jelennek meg,
           mert felül kell vizsgálni, honnan származik az értékük.
+      source_advisory:
+        row_amount: '%{amount}'
+        row_dated: '%{date}, %{amount}'
+        row_numbered: '%{number} számú'
+        row_on: '%{date}'
+        rows: '%{what} %{count} tételt érint: %{rows}.'
+        unnamed_rows: '%{count} dátum, összeg és szám nélkül'
       spreadsheet:
         app_help: Táblázatok exportálása. A Google-másolatok kizárólag felülvizsgálatra
           szolgálnak; a távoli módosítások beolvasása, számítás és ellenőrzés nem

@@ -1757,6 +1757,13 @@ cli:
         unbucketed_binding_source: Algunos orígenes de casillas declarados no pertenecen
           a ninguna categoría del inventario de datos de modelo.requires. Se muestran
           sin sugerir una reparación porque hay que revisar de dónde sale su valor.
+      source_advisory:
+        row_amount: '%{amount}'
+        row_dated: '%{date} por %{amount}'
+        row_numbered: n.º %{number}
+        row_on: '%{date}'
+        rows: '%{what} Afecta a %{count} registros: %{rows}.'
+        unnamed_rows: '%{count} sin fecha, importe ni número'
       spreadsheet:
         app_help: Exporta hojas de cálculo. Las copias de Google son documentos de
           revisión de salida; no puedes importar cambios, calcular ni verificar desde

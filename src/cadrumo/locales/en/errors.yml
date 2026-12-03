@@ -2077,12 +2077,13 @@ errors:
       profile and review again.
     refused_review_filter_parse: '`--filter KEY=VALUE` could not be parsed. Check
       the syntax of the filter provided.'
-    refused_runtime_custody_recovering: Access to this profile is being restored.
-      Repeat the request in a moment; if it is refused again, sign in again.
-    refused_runtime_custody_recovering_effect_unknown: 'Access to this profile is
-      being restored, and the change in progress when it was lost may already have
-      been made. Do not repeat it yet: once access returns, check the operation, or
-      what it changes, first.'
+    refused_runtime_custody_recovering: The process serving this profile stopped while
+      handling the request, so access is being restored. Repeat the request in a moment;
+      if it is refused again, sign in again.
+    refused_runtime_custody_recovering_effect_unknown: 'The process serving this profile
+      stopped during a change, so access is being restored and the change may already
+      have been made. Do not repeat it yet: once access returns, check the operation,
+      or what it changes, first.'
     refused_runtime_frontend: The profile runtime refused this request.
     refused_source_mesh_invariant: Source mesh invariant violation.
     refused_storage_bucket_already_present: A bucket with that identifier already

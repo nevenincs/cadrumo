@@ -84,3 +84,26 @@ def test_a_restated_note_says_its_level_its_facts_and_what_to_do() -> None:
     assert notice.context["level"] == "check"
     assert notice.message in line
     assert tr(what_to_do_locale_key("activity_asset_disposal_finding")) in line
+
+
+def test_notes_that_say_the_same_about_other_rows_are_restated_once_with_their_count() -> None:
+    def undated(row: str) -> RecordedCalculationNote:
+        return RecordedCalculationNote(
+            reason="ledger_amortization_row_unregistered",
+            fact=CalculationNoteFact.of(CalculationNoteSentence.ROW_UNREGISTERED_UNDATED, rows=(row,)),
+        )
+
+    notices, lines = recorded_note_notices((undated("a"), undated("b"), undated("c")), code="modelo.calculation_note")
+
+    (notice,) = notices
+    (line,) = lines
+    single = recorded_note_notices((undated("a"),), code="modelo.calculation_note")[0][0]
+    assert notice.message == tr(
+        "cli.app.modelo.source_advisory.rows",
+        what=single.message,
+        count=3,
+        rows=tr("cli.app.modelo.source_advisory.unnamed_rows", count=3),
+    )
+    assert notice.context is not None
+    assert notice.context["row_count"] == "3"
+    assert notice.message in line

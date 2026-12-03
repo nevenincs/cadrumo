@@ -43,8 +43,7 @@ from .modelo_cli_support import (
 from .modelo_query_results import unresolved_findings_lines, unresolved_findings_payload
 from .modelo_rendering import (
     m210_plazo_notice,
-    source_diagnostic_notice,
-    source_diagnostic_notice_text,
+    source_diagnostic_notices,
     work_deadline_output_from_posture,
     work_plazo_lines_from_posture,
 )
@@ -348,25 +347,7 @@ def work_calculate_source_advisory_output(
     The text lines are rebuilt from the notices, so their rendered diagnostic
     content and the JSON envelope cannot drift.
     """
-    if not diagnostics:
-        return ([], [])
-    notices: list[Notice] = []
-    seen_notices: set[str] = set()
-    for diagnostic in diagnostics:
-        notice = source_diagnostic_notice(diagnostic, code="modelo.work.calculate.source_advisory", boxes=boxes)
-        notice_identity = notice.model_dump_json()
-        if notice_identity in seen_notices:
-            continue
-        seen_notices.add(notice_identity)
-        notices.append(notice)
-    lines: list[str] = []
-    seen_lines: set[str] = set()
-    for notice in notices:
-        line = source_diagnostic_notice_text(notice)
-        if line not in seen_lines:
-            lines.append(line)
-            seen_lines.add(line)
-    return (notices, lines)
+    return source_diagnostic_notices(diagnostics, code="modelo.work.calculate.source_advisory", boxes=boxes)
 
 
 __all__ = ["work_calculate"]

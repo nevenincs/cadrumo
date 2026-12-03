@@ -1638,6 +1638,13 @@ cli:
         unbucketed_binding_source: Some declared box sources do not belong to a modelo.requires
           data-inventory bucket. They are reported without a suggested repair because
           where their values come from needs review.
+      source_advisory:
+        row_amount: '%{amount}'
+        row_dated: '%{date} for %{amount}'
+        row_numbered: no. %{number}
+        row_on: '%{date}'
+        rows: '%{what} It concerns %{count} records: %{rows}.'
+        unnamed_rows: '%{count} with no date, amount or number'
       spreadsheet:
         app_help: Export spreadsheets. Google copies are outbound review documents;
           remote pull, calculate and verify are unavailable. Local XLSX export remains
