@@ -433,7 +433,9 @@ def extract_csv(text: str, normalised: str, source_label: object) -> str:
     """Locate the Código Seguro de Verificación across the five regex tiers."""
     csv_match = _find_csv_match(text, normalised)
     if csv_match is None:
-        raise JustificanteCsvNotFoundError(f"no Código Seguro de Verificación found in {source_label}")
+        raise JustificanteCsvNotFoundError(
+            f"no Código Seguro de Verificación found in {source_label}", missing=("csv",)
+        )
     return _validate_csv_match(csv_match, source_label)
 
 
@@ -472,6 +474,7 @@ def _validate_csv_match(match: re.Match[str], source_label: object) -> str:
     if not is_aeat_csv(csv):
         raise JustificanteCsvNotFoundError(
             f"Código Seguro de Verificación {csv!r} in {source_label} does not match the AEAT shape",
+            malformed=("csv",),
         )
     return csv
 

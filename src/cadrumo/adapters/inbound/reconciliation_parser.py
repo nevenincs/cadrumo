@@ -9,6 +9,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, override
 
 from ...application.modelo.reconciliation_parsing import (
+    FiledFicheroObservation,
     ReconciliationDeclaracionObservation,
     ReconciliationEvidenceParserPort,
 )
@@ -18,6 +19,7 @@ from .declaracion.errors import DeclaracionParseError
 if TYPE_CHECKING:
     from pathlib import Path
 
+    from ...domain.calculations.registry.authority import PinnedAuthorityOperation
     from ...domain.calculations.registry.schema import RegistrySnapshot
     from ...domain.justificante.schema import Justificante
 
@@ -61,6 +63,7 @@ class InboundReconciliationEvidenceParser(ReconciliationEvidenceParserPort):
         except DeclaracionParseError as error:
             raise ReconciliationDeclaracionParseError(
                 "filed declaración evidence could not be parsed",
+                context={"unreadable_fields": ",".join((*error.missing, *error.malformed, *error.ambiguous))},
             ) from error
 
     @override
@@ -87,7 +90,20 @@ class InboundReconciliationEvidenceParser(ReconciliationEvidenceParserPort):
         except DeclaracionParseError as error:
             raise ReconciliationDeclaracionParseError(
                 "filed declaración evidence could not be parsed",
+                context={"unreadable_fields": ",".join((*error.missing, *error.malformed, *error.ambiguous))},
             ) from error
+
+    @override
+    def read_filed_fichero_bytes(
+        self,
+        source: bytes,
+        *,
+        registry_snapshot: RegistrySnapshot,
+        operation: PinnedAuthorityOperation,
+    ) -> FiledFicheroObservation:
+        from .declaracion.filed_fichero import read_filed_fichero
+
+        return read_filed_fichero(snapshot=registry_snapshot, body=source, operation=operation)
 
 
 __all__ = ["InboundReconciliationEvidenceParser"]

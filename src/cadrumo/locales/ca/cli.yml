@@ -1681,6 +1681,15 @@ cli:
       readiness_help: Informa de si el perfil actiu està a punt per presentar un model
         / exercici / període.
       reconcile:
+        advisory:
+          extraction_profile_provisional: La declaració del model {modelo} s'ha llegit
+            amb un disseny de pàgina encara no confirmat amb un document real de l'AEAT;
+            comprova els valors llegits amb el PDF.
+          identity_anchor_unverified: No s'ha pogut comprovar una dada identificativa
+            del model {modelo}, perquè el justificant o el teu perfil no la indica.
+          totals_not_reconciled: Els totals presentats del model {modelo} no s'han
+            comparat amb el càlcul; aquest resultat només cobreix la identitat del
+            justificant.
         app_help: 'Compara un càlcul local desat amb evidència de l''AEAT: aeat app
           modelo reconcile pull descarrega un justificant o una declaració presentada;
           aeat app modelo reconcile import compara un PDF local; aeat app modelo reconcile

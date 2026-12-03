@@ -15,7 +15,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from pathlib import Path
+from typing import Protocol
 
 import typer
 
@@ -71,7 +73,7 @@ def render_reconciliation_report(ctx: typer.Context, report: ModeloReconciliatio
         Notice(
             severity=NoticeSeverity.WARNING,
             code=advisory.code,
-            message=advisory.message,
+            message=_advisory_message(advisory),
             context=dict(advisory.context) or None,
         )
         for advisory in report.advisories
@@ -88,7 +90,7 @@ def render_reconciliation_report(ctx: typer.Context, report: ModeloReconciliatio
     for diff in report.diffs:
         lines.append(f"diff\t{diff.field_name}\twork_unit={diff.work_unit_value}\tevidence={diff.evidence_value}")
     for advisory in report.advisories:
-        lines.append(f"advisory\t{advisory.code}\t{advisory.message}")
+        lines.append(f"advisory\t{advisory.code}\t{_advisory_message(advisory)}")
     emit_envelope(ctx, command=command, result=result, lines=lines, notices=notices)
 
 
@@ -238,6 +240,38 @@ def reconcile_list_verb(ctx: typer.Context, work_unit_id: str | None = None) -> 
             for diff in entry.diffs
         )
         lines.extend(
-            f"advisory\t{entry.event_id}\t{advisory.code}\t{advisory.message}" for advisory in entry.advisories
+            f"advisory\t{entry.event_id}\t{advisory.code}\t{_advisory_message(advisory)}"
+            for advisory in entry.advisories
         )
     emit_envelope(ctx, command="modelo.reconcile.list", result=result, lines=lines)
+
+
+_ADVISORY_LOCALE_KEYS: Mapping[str, str] = {
+    "totals_not_reconciled": "cli.app.modelo.reconcile.advisory.totals_not_reconciled",
+    "identity_anchor_unverified": "cli.app.modelo.reconcile.advisory.identity_anchor_unverified",
+    "extraction_profile_provisional": "cli.app.modelo.reconcile.advisory.extraction_profile_provisional",
+}
+
+
+class _StoredAdvisory(Protocol):
+    """The fields of a reconciliation advisory, as the report and the history both carry them."""
+
+    @property
+    def code(self) -> str: ...
+    @property
+    def message(self) -> str: ...
+    @property
+    def context(self) -> Mapping[str, str] | tuple[tuple[str, str], ...]: ...
+
+
+def _advisory_message(advisory: _StoredAdvisory) -> str:
+    """Render a reconciliation advisory in the operator's language from its code.
+
+    The stored ``message`` is the internal diagnostic kept with the record; the
+    operator reads the catalogue text for the advisory's code. A code the
+    catalogue does not know keeps its stored diagnostic rather than vanishing.
+    """
+    key = _ADVISORY_LOCALE_KEYS.get(advisory.code)
+    if key is None:
+        return advisory.message
+    return tr(key, modelo=dict(advisory.context).get("modelo", ""))

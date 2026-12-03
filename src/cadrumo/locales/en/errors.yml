@@ -1599,10 +1599,12 @@ errors:
       is not available yet.
     reconciliation_drift: Reconciliation detected arithmetic or identity drift across
       declarations. Review the amounts before continuing.
-    reconciliation_evidence_invalid: The PDF could not be read. Check that the file
-      is the AEAT justificante and not a different document, and that it is not corrupt.
-      Re-run `aeat app modelo reconcile import WORK_UNIT_ID --file PATH` with the
-      correct file.
+    reconciliation_evidence_invalid: 'The PDF could not be read as the evidence kind
+      given. `--kind` accepts `justificante` (the AEAT filing receipt, the default)
+      or `declaration` (the filed declaration itself): if the file is the declaration,
+      re-run `aeat app modelo reconcile import WORK_UNIT_ID --file PATH --kind declaration`,
+      and if it is the receipt, re-run it with `--kind justificante`. Otherwise check
+      that the document is the one the AEAT issued and that it is not damaged.'
     refused_access_gate_live_read_not_enabled: Live-read access to the AEAT is disabled.
       This operation cannot contact the AEAT under the current configuration.
     refused_active_profile_pointer_manual_recovery: The active-profile pointer {path}

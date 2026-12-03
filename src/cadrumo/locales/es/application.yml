@@ -3865,6 +3865,10 @@ application:
         de la revisión o del programa: nada de lo que hagas lo repara.'
       reconcile_no_active_bucket: No hay un perfil activo; ejecuta `aeat config profile
         create NAME` antes de reconciliar una declaración.
+      reconcile_no_saved_calculation: 'No se ha comparado nada: esta declaración no
+        tiene ningún cálculo guardado, así que los valores presentados no tienen con
+        qué contrastarse. Calcúlala primero con `aeat app modelo work calculate` y
+        vuelve a importar el justificante.'
       reconcile_observation_no_numeric_fields: La declaración capturada no contiene
         ninguna casilla numérica que comparar, así que no puede conciliarse. Elige
         otra prueba.

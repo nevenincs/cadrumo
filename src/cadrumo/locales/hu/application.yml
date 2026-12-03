@@ -3819,6 +3819,10 @@ application:
         semmi, amit te megváltoztatsz, nem javítja ki.
       reconcile_no_active_bucket: Nincs aktív profilmappa; futtasd a(z) `aeat config
         profile create NÉV` parancsot a bevallás egyeztetése előtt.
+      reconcile_no_saved_calculation: 'Semmi sem lett összevetve: ennek a bevallásnak
+        nincs mentett számítása, így a benyújtott értékeket nincs mihez hasonlítani.
+        Előbb számítsd ki: `aeat app modelo work calculate`, majd importáld újra az
+        igazolást.'
       reconcile_observation_no_numeric_fields: A rögzített bevallás nem tartalmaz
         összehasonlítható numerikus rovatot, ezért nem egyeztethető. Válassz másik
         bizonyítékot.

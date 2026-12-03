@@ -3864,6 +3864,10 @@ application:
         o del programa: res del que facis no el repara.'
       reconcile_no_active_bucket: No hi ha cap perfil actiu; executa `aeat config
         profile create NAME` abans de reconciliar una declaració.
+      reconcile_no_saved_calculation: 'No s''ha comparat res: aquesta declaració no
+        té cap càlcul desat, així que els valors presentats no tenen amb què contrastar-se.
+        Calcula-la primer amb `aeat app modelo work calculate` i torna a importar
+        el justificant.'
       reconcile_observation_no_numeric_fields: La declaració capturada no conté cap
         casella numèrica per comparar, així que no es pot conciliar. Tria una altra
         prova.

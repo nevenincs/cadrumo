@@ -16,6 +16,7 @@ from cadrumo.adapters.persistence.storage.tests.active_profile_isolated_backend_
 from cadrumo.application.modelo.action_errors import WorkUnitNotFoundError
 from cadrumo.application.modelo.reconciliation import (
     ModeloReconciliationCommand,
+    ReconciliationCalculationMissingError,
     ReconciliationEvidenceInvalidError,
     prepare_modelo_reconcile,
 )
@@ -23,15 +24,21 @@ from cadrumo.application.modelo.reconciliation_comparison import ReconciliationD
 from cadrumo.application.workflow.persistence import workflow_state_repository
 from cadrumo.core.period import Period
 from cadrumo.domain.buckets.event import BucketEventType
-from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from cadrumo.domain.modelos.codes import ModeloCode
 from cadrumo.domain.modelos.repository import upsert_work_unit
 from cadrumo.domain.modelos.work_unit import WorkUnit, derive_work_unit_id
 from cadrumo.tests.inventory import FIXTURES_DIR
+from cadrumo.tests.pdf_fixtures import text_pdf_bytes
 
 from .....application.modelo.reconciliation_evidence_kind import ModeloReconciliationEvidenceKind
 from .....application.modelo.reconciliation_records import ModeloReconciliationVerdict
-from .reconciliation_persist_support import modelo_reconcile, persist_work_unit, reconcile_parsed_justificante
+from .reconciliation_persist_support import (
+    modelo_reconcile,
+    persist_filed_revision,
+    persist_work_unit,
+    reconcile_parsed_justificante,
+)
 
 isolated_backend = active_profile_isolated_backend_fixture(profile_overrides={"identity.tax_id": "00000000T"})
 
@@ -43,11 +50,15 @@ MODELO_202_DECLARACION_FIXTURE = FIXTURES_DIR / "justificantes" / "202" / "2025-
 _WORK_UNIT_TIMESTAMP = datetime(2026, 5, 28, 13, 25, 0, tzinfo=UTC)
 
 
-def _seed_work_unit(*, modelo: str, filing_year: int, period: str) -> str:
+def _receipt_year() -> int:
+    """The filing year printed on the 130 receipt fixture, read rather than restated."""
+    return int(parse_justificante(MODELO_130_FIXTURE).period.filing_year)
+
+
+def _seed_work_unit(*, modelo: str, filing_year: int, period: str, revision_id: str = "r" + "0" * 63) -> str:
     state = workflow_state_repository().load()
     bucket_id = state.active_profile_bucket_id()
     assert bucket_id is not None
-    revision_id = "r" + "0" * 63
     return persist_work_unit(
         bucket_id=bucket_id,
         modelo=modelo,
@@ -56,6 +67,16 @@ def _seed_work_unit(*, modelo: str, filing_year: int, period: str) -> str:
         revision_id=revision_id,
         timestamp=_WORK_UNIT_TIMESTAMP,
     )
+
+
+def _seed_calculated_work_unit(*, modelo: str, filing_year: int, period: str) -> str:
+    """Seed a work unit that carries a saved calculation, so a reconcile has a side to compare."""
+    # A saved calculation must sit on the law-selected revision, or reading it back is refused as diverged.
+    with bundled_indexed_authority().operation() as operation:
+        revision_id = str(operation.revision_for_context(modelo, filing_year=filing_year, period=period).id)
+    work_unit_id = _seed_work_unit(modelo=modelo, filing_year=filing_year, period=period, revision_id=revision_id)
+    persist_filed_revision(_stored_work_unit(work_unit_id), casilla_values={}, clock=_WORK_UNIT_TIMESTAMP)
+    return work_unit_id
 
 
 def _stored_work_unit(work_unit_id: str) -> WorkUnit:
@@ -68,7 +89,7 @@ def test_modelo_reconcile_matches_when_modelo_and_year_align(operation: PinnedAu
     """The modelo_130 fixture is modelo=130, ejercicio=2026, period=1T.
     A work unit with matching modelo+filing_year yields MATCHES."""
 
-    work_unit_id = _seed_work_unit(modelo="130", filing_year=2026, period="1T")
+    work_unit_id = _seed_calculated_work_unit(modelo="130", filing_year=_receipt_year(), period="1T")
 
     report = modelo_reconcile(
         ModeloReconciliationCommand(
@@ -82,6 +103,37 @@ def test_modelo_reconcile_matches_when_modelo_and_year_align(operation: PinnedAu
     assert report.verdict is ModeloReconciliationVerdict.MATCHES
     assert report.diffs == ()
     assert report.work_unit_id == work_unit_id
+
+
+def test_a_matching_receipt_without_a_saved_calculation_is_refused_with_the_calculate_door(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    """With nothing calculated, a reconcile would only confirm the receipt names this unit.
+
+    The closed verdict set has no identity-only member, so ``matches`` would be a false
+    reassurance: the reconcile is refused, names the missing calculation and opens the
+    calculation of that work unit. Nothing is recorded.
+    """
+    work_unit_id = _seed_work_unit(modelo="130", filing_year=_receipt_year(), period="1T")
+    events_before = set(BucketEventHistoryRepository().load().events)
+
+    with pytest.raises(ReconciliationCalculationMissingError) as refusal:
+        modelo_reconcile(
+            ModeloReconciliationCommand(
+                work_unit_id=work_unit_id,
+                source_kind=ModeloReconciliationEvidenceKind.JUSTIFICANTE,
+                source_path=MODELO_130_FIXTURE,
+            ),
+            operation=operation,
+        )
+
+    error = refusal.value
+    assert error.translated_message == "application.modelo.errors.reconcile_no_saved_calculation"
+    verdict = error.terminal_precondition_verdict
+    assert verdict is not None
+    assert verdict.action is not None
+    assert verdict.action.action_id == "operator.modelo.work.calculate"
+    assert set(BucketEventHistoryRepository().load().events) == events_before
 
 
 def test_modelo_reconcile_mismatches_when_modelo_differs(operation: PinnedAuthorityOperation) -> None:
@@ -151,7 +203,7 @@ def test_modelo_reconcile_emits_modelo_reconciled_event(operation: PinnedAuthori
     verdict so downstream auditors can replay the reconciliation
     timeline without re-parsing the evidence."""
 
-    work_unit_id = _seed_work_unit(modelo="130", filing_year=2026, period="1T")
+    work_unit_id = _seed_calculated_work_unit(modelo="130", filing_year=_receipt_year(), period="1T")
 
     modelo_reconcile(
         ModeloReconciliationCommand(
@@ -176,7 +228,7 @@ def test_modelo_reconcile_emits_modelo_reconciled_event(operation: PinnedAuthori
 def test_reconcile_preparation_leaves_the_atomic_write_for_the_commit_boundary(
     operation: PinnedAuthorityOperation,
 ) -> None:
-    work_unit_id = _seed_work_unit(modelo="130", filing_year=2026, period="1T")
+    work_unit_id = _seed_calculated_work_unit(modelo="130", filing_year=_receipt_year(), period="1T")
     command = ModeloReconciliationCommand(
         work_unit_id=work_unit_id,
         source_kind=ModeloReconciliationEvidenceKind.JUSTIFICANTE,
@@ -208,7 +260,7 @@ def test_reconcile_records_its_event_for_an_evidence_path_longer_than_the_payloa
     complete path, and keep the informative tail (the filename) rather than the
     directory prefix.
     """
-    work_unit_id = _seed_work_unit(modelo="130", filing_year=2026, period="1T")
+    work_unit_id = _seed_calculated_work_unit(modelo="130", filing_year=_receipt_year(), period="1T")
     parsed = parse_justificante(MODELO_130_FIXTURE)
     long_directory = "/deeply/nested/" + "evidence-archive/" * 40
     over_long_ref = f"{long_directory}modelo_130_2026Q1.pdf"
@@ -407,6 +459,10 @@ def test_modelo_reconcile_malformed_evidence_refusal_is_clean_and_instructive(
     # The documented "wrong document" guidance is surfaced (es locale default).
     assert "justificante" in message.lower()
     assert "documento" in message.lower()
+    # The refusal names the kind it read the file as and the other kind --kind accepts.
+    assert "--kind declaration" in message
+    assert error.context is not None
+    assert error.context["source_kind"] == "justificante"
     # Ground truth, asserted rather than assumed: default suggestions were retired as
     # the remediation authority and ``REFUSED_RECONCILIATION_EVIDENCE_INVALID`` has not
     # yet been migrated to a catalogue action identity, so no recovery step is offered
@@ -416,3 +472,29 @@ def test_modelo_reconcile_malformed_evidence_refusal_is_clean_and_instructive(
     assert build_error_envelope(error).action is None
     # The raw cause is preserved for diagnostics off the operator surface.
     assert error.__cause__ is not None
+
+
+def test_a_readable_pdf_that_is_not_a_receipt_names_the_fields_not_found(
+    tmp_path: Path,
+    operation: PinnedAuthorityOperation,
+) -> None:
+    """A text PDF without receipt fields is refused naming the kind it was read as and what was missing."""
+    work_unit_id = _seed_work_unit(modelo="130", filing_year=_receipt_year(), period="1T")
+    declaration = tmp_path / "declaracion.pdf"
+    declaration.write_bytes(text_pdf_bytes(("Modelo 303", "Autoliquidacion complementaria")))
+
+    with pytest.raises(ReconciliationEvidenceInvalidError) as caught:
+        modelo_reconcile(
+            ModeloReconciliationCommand(
+                work_unit_id=work_unit_id,
+                source_kind=ModeloReconciliationEvidenceKind.JUSTIFICANTE,
+                source_path=declaration,
+            ),
+            operation=operation,
+        )
+
+    error = caught.value
+    assert error.context is not None
+    assert error.context["unreadable_fields"] == "csv"
+    facts = [evidence.values for evidence in error.terminal_precondition_verdict.evidence]
+    assert facts == [{"usable": False, "source_kind": "justificante", "unreadable_fields": "csv"}]

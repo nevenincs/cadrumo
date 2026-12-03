@@ -1659,6 +1659,15 @@ cli:
       readiness_help: Jelentés arról, hogy az aktív profil készen áll-e egy nyomtatvány/év/időszak
         benyújtására.
       reconcile:
+        advisory:
+          extraction_profile_provisional: A(z) {modelo} modell bevallását egy valódi
+            AEAT-dokumentummal még meg nem erősített oldalelrendezéssel olvastuk be;
+            vesd össze a beolvasott értékeket a PDF-fel.
+          identity_anchor_unverified: A(z) {modelo} modell egyik azonosító adata nem
+            ellenőrizhető, mert az igazolás vagy a profilod nem tartalmazza.
+          totals_not_reconciled: A(z) {modelo} modell benyújtott végösszegei nem lettek
+            összevetve a számítással; ez az eredmény csak az igazolás azonosító adatait
+            fedi le.
         app_help: 'Hasonlítsd össze a mentett helyi számítást az AEAT adataival: a
           aeat app modelo reconcile pull igazolást vagy benyújtott bevallást tölt
           le; az aeat app modelo reconcile import helyi PDF-et hasonlít össze; a aeat

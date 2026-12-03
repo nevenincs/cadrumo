@@ -163,6 +163,23 @@ class TestPeriodPositionalQuarterly:
         assert record.period == Period.from_year_and_code(_YEAR, "1T")
         assert record.ejercicio == str(_YEAR)
 
+    def test_modelo_303_complementaria_reads_its_own_receipt_not_the_earlier_one(self, tmp_path: Path) -> None:
+        """A complementaria receipt also states the earlier return's 13-digit number (303 instructions, (8)).
+
+        The synthetic specimen prints that reference before the receipt's own number, as
+        the form's complementaria box does; the receipt still reads as its own filing.
+        """
+        complementaria = (
+            "Autoliquidacion complementaria X\n"
+            "Numero de justificante de la autoliquidacion anterior: 3030000000001\n"
+            + _SHAPE_M303_QUARTERLY.replace("1T", "3T")
+            + "A deducir (exclusivamente en caso de autoliquidacion complementaria) 70 100,00\n"
+        )
+        record = extract_justificante(complementaria, _pdf_path(tmp_path, "303"))
+        assert record.modelo == "303"
+        assert record.period == Period.from_year_and_code(_YEAR, "3T")
+        assert record.presentation_id == "3050124211223"
+
     def test_modelo_111_period_positional(self, tmp_path: Path) -> None:
         """Modelo 111 also relies on the positional period shape."""
         record = extract_justificante(_SHAPE_M111_QUARTERLY, _pdf_path(tmp_path, "111"))

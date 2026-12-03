@@ -17,6 +17,7 @@ from datetime import UTC, datetime
 
 import pytest
 
+from cadrumo.adapters.persistence.profile.modelos_work_units import WorkUnitCatalogueRepository
 from cadrumo.adapters.persistence.storage.tests.active_profile_isolated_backend_fixture import (
     active_profile_isolated_backend_fixture,
 )
@@ -36,7 +37,7 @@ from .....application.modelo.reconciliation_records import (
     ModeloReconciliationVerdict,
     list_modelo_reconciliations,
 )
-from .reconciliation_persist_support import modelo_reconcile, persist_work_unit
+from .reconciliation_persist_support import modelo_reconcile, persist_filed_revision, persist_work_unit
 
 __all__ = ["isolated_backend"]
 
@@ -60,7 +61,7 @@ def _seed_work_unit(*, modelo: str, filing_year: int, period: str) -> str:
     # one, so the seeded unit carries the revision the registry actually selects.
     with bundled_indexed_authority().operation() as operation:
         revision_id = str(operation.revision_for_context(modelo, filing_year=filing_year, period=period).id)
-    return persist_work_unit(
+    work_unit_id = persist_work_unit(
         bucket_id=bucket_id,
         modelo=modelo,
         filing_year=filing_year,
@@ -68,6 +69,11 @@ def _seed_work_unit(*, modelo: str, filing_year: int, period: str) -> str:
         revision_id=revision_id,
         timestamp=_WORK_UNIT_TIMESTAMP,
     )
+    # A reconcile compares the receipt with a saved calculation, so each unit carries one.
+    work_unit = WorkUnitCatalogueRepository().load().get(work_unit_id)
+    assert work_unit is not None
+    persist_filed_revision(work_unit, casilla_values={}, clock=_WORK_UNIT_TIMESTAMP)
+    return work_unit_id
 
 
 def _reconcile(work_unit_id: str, *, operation: PinnedAuthorityOperation) -> None:

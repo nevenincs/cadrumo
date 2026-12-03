@@ -1733,10 +1733,13 @@ errors:
       declaración todavía no está disponible.
     reconciliation_drift: La conciliación detectó una discrepancia aritmética o de
       identidad entre declaraciones. Revisa los importes antes de continuar.
-    reconciliation_evidence_invalid: No se ha podido leer el PDF. Comprueba que el
-      archivo es el justificante de la AEAT y no otro documento, y que no está dañado.
-      Vuelve a ejecutar `aeat app modelo reconcile import WORK_UNIT_ID --file PATH`
-      con el archivo correcto.
+    reconciliation_evidence_invalid: 'No se ha podido leer el PDF como el tipo de
+      prueba indicado. `--kind` admite `justificante` (el justificante de presentación
+      de la AEAT, por defecto) o `declaration` (la propia declaración presentada):
+      si el archivo es la declaración, vuelve a ejecutar `aeat app modelo reconcile
+      import WORK_UNIT_ID --file PATH --kind declaration`, y si es el justificante,
+      vuelve a ejecutarlo con `--kind justificante`. Si no, comprueba que el documento
+      es el que emitió la AEAT y que no está dañado.'
     refused_access_gate_live_read_not_enabled: El acceso de lectura en vivo a la AEAT
       está desactivado. Esta operación no puede contactar con la AEAT en la configuración
       actual.

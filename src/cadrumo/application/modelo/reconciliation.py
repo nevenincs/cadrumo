@@ -63,15 +63,18 @@ from ...core.identity.digest import ContentDigest
 from ...core.identity.hex_ids import CalculationRevisionId, WorkUnitId
 from ...core.identity.tax_id import same_tax_identifier, tax_id_identity_token
 from ...core.models import STRICT_FROZEN_CONFIG
+from ...core.operator_action_enums import ActionEvidenceProvenance
 from ...core.time.clock import now
 from ...domain.calculations.registry.form_codes import forms_for_role
 from ...domain.calculations.registry.schema_references import RegistrySnapshotRef
 from ...domain.filing.reconciliation.errors import ReconciliationDeclaracionParseError
 from ...domain.justificante.errors import JustificanteParseError
+from ...domain.modelos.errors import ModeloError
 from ...domain.modelos.filing_text import ModeloActorLabel
-from .action_errors import CalculationRevisionNotFoundError, WorkUnitNotFoundError
+from .action_errors import CalculationRevisionNotFoundError, ModeloPreconditionErrorMixin, WorkUnitNotFoundError
 from .calculation_repository import calculation_revision_catalogue_repository
 from .calculation_revision_gate import require_calculation_revision_coordinates_current
+from .preconditions import build_modelo_precondition_failure_for_scenario
 from .reconciliation_comparison import (
     ReconciliationDeclaracionSourceUnsupportedError,
     reconcile_casilla_values,
@@ -287,6 +290,15 @@ class PreparedModeloReconciliation:
         return self.report
 
 
+class ReconciliationCalculationMissingError(ModeloPreconditionErrorMixin, ModeloError):
+    """Raised when a receipt naming the work unit meets no saved calculation to compare with.
+
+    Distinct from a calculation revision the request named and the store does
+    not hold: here nothing was named, the work unit simply has not been
+    calculated, and the calculation of that work unit is the door.
+    """
+
+
 class ReconciliationEvidenceInvalidError(CadrumoError):
     """Raised when the supplied external evidence cannot be parsed.
 
@@ -300,13 +312,20 @@ class ReconciliationEvidenceInvalidError(CadrumoError):
     @property
     def terminal_precondition_verdict(self) -> PreconditionVerdict:
         """Expose the operator's decision on the unusable evidence."""
-        return reconciliation_evidence_decision_verdict()
+        context = self.context or {}
+        source_kind = context.get("source_kind")
+        unreadable_fields = context.get("unreadable_fields")
+        return reconciliation_evidence_decision_verdict(
+            source_kind=source_kind if isinstance(source_kind, str) else None,
+            unreadable_fields=unreadable_fields if isinstance(unreadable_fields, str) else None,
+        )
 
 
 def _evidence_invalid_refusal(
-    exc: BaseException,
+    exc: JustificanteParseError | ReconciliationDeclaracionParseError,
     *,
     source_ref: str,
+    source_kind: ModeloReconciliationEvidenceKind,
 ) -> ReconciliationEvidenceInvalidError:
     """Translate a justificante parse failure into a clean typed refusal.
 
@@ -319,12 +338,31 @@ def _evidence_invalid_refusal(
     ``errors.refused.reconciliation_evidence_invalid`` locale key, which carries
     the documented ``evidence_invalid`` guidance. The exception ``__cause__``
     chain preserves the original parse error for logs.
+
+    The message names the evidence kind the file was read as and the other kind
+    ``--kind`` accepts, since a filed declaration read as a receipt (or the
+    reverse) fails here too. ``unreadable_fields`` names what the parser could not
+    find, without any value read from the document.
     """
+    unreadable_fields = _unreadable_fields(exc)
     return ReconciliationEvidenceInvalidError(
-        f"reconciliation evidence {source_ref!r} could not be parsed",
+        f"reconciliation evidence {source_ref!r} could not be parsed as {source_kind.value}",
         translated_message="errors.refused.reconciliation_evidence_invalid",
-        context={"parse_failure": type(exc).__name__, "source_ref": source_ref},
+        context={
+            "parse_failure": type(exc).__name__,
+            "source_ref": source_ref,
+            "source_kind": source_kind.value,
+            "unreadable_fields": ",".join(unreadable_fields),
+        },
     )
+
+
+def _unreadable_fields(exc: JustificanteParseError | ReconciliationDeclaracionParseError) -> tuple[str, ...]:
+    """Name the fields a parse failure reports as missing, malformed or ambiguous."""
+    if isinstance(exc, JustificanteParseError):
+        return (*exc.missing, *exc.malformed, *exc.ambiguous)
+    fields = (exc.context or {}).get("unreadable_fields")
+    return tuple(field for field in str(fields).split(",") if field) if fields is not None else ()
 
 
 def _require_declaration_enrolled_modelo(
@@ -412,7 +450,9 @@ def prepare_modelo_reconcile(
                 period=work_unit.period.registry_token,
             )
         except ReconciliationDeclaracionParseError as exc:
-            raise _evidence_invalid_refusal(exc, source_ref=str(command.source_path)) from exc
+            raise _evidence_invalid_refusal(
+                exc, source_ref=str(command.source_path), source_kind=command.source_kind
+            ) from exc
         return prepare_parsed_declaracion(
             work_unit=work_unit,
             source_kind=command.source_kind,
@@ -426,7 +466,9 @@ def prepare_modelo_reconcile(
     try:
         justificante = reconciliation_evidence_parser().parse_justificante(command.source_path)
     except JustificanteParseError as exc:
-        raise _evidence_invalid_refusal(exc, source_ref=str(command.source_path)) from exc
+        raise _evidence_invalid_refusal(
+            exc, source_ref=str(command.source_path), source_kind=command.source_kind
+        ) from exc
     catalogue, bucket_id = _active_reconciliation_catalogue()
     return prepare_parsed_justificante(
         work_unit=_resolve_work_unit_for_reconciliation(
@@ -458,7 +500,7 @@ def prepare_modelo_reconcile_bytes(
     try:
         justificante = reconciliation_evidence_parser().parse_justificante_bytes(command.source_bytes)
     except JustificanteParseError as exc:
-        raise _evidence_invalid_refusal(exc, source_ref=command.source_ref) from exc
+        raise _evidence_invalid_refusal(exc, source_ref=command.source_ref, source_kind=command.source_kind) from exc
     catalogue, bucket_id = _active_reconciliation_catalogue()
     return prepare_parsed_justificante(
         work_unit=_resolve_work_unit_for_reconciliation(
@@ -505,6 +547,7 @@ def prepare_parsed_justificante(
     filed_revision = _resolve_reconciliation_revision(
         work_unit, operation=operation, calculation_revision_id=calculation_revision_id
     )
+    _require_saved_calculation_when_identity_matches(work_unit, filed_revision, identity_diffs=diffs)
     total_diffs, total_advisories = reconcile_receipt_totals(
         work_unit=work_unit,
         justificante=justificante,
@@ -573,6 +616,7 @@ def prepare_parsed_declaracion(
     filed_revision = _resolve_reconciliation_revision(
         work_unit, operation=operation, calculation_revision_id=calculation_revision_id
     )
+    _require_saved_calculation_when_identity_matches(work_unit, filed_revision, identity_diffs=diffs)
     casilla_diffs, casilla_advisories = reconcile_declaracion_casillas(
         revision=filed_revision,
         work_unit=work_unit,
@@ -908,6 +952,43 @@ def _identity_anchor_unverified(anchor: str, *, modelo: str) -> ModeloReconcilia
     )
 
 
+def _require_saved_calculation_when_identity_matches(
+    work_unit: WorkUnit,
+    revision: CalculationRevision | None,
+    *,
+    identity_diffs: list[ModeloReconciliationDiff],
+) -> None:
+    """Refuse a reconcile that could compare nothing beyond the receipt identity.
+
+    With no saved calculation the filed values have nothing to be compared
+    against, so a ``matches`` verdict would only say the receipt names this work
+    unit. The closed verdict set has no identity-only member, so the reconcile is
+    refused and names the calculation that supplies the missing side. A receipt
+    whose identity already disagrees is still reported as ``mismatches``: that
+    disagreement is a real comparison result.
+    """
+    if revision is not None or identity_diffs:
+        return
+    raise ReconciliationCalculationMissingError(
+        f"work unit {work_unit.work_unit_id} has no saved calculation to reconcile the filed values against",
+        translated_message="application.modelo.errors.reconcile_no_saved_calculation",
+        context={
+            "work_unit_id": work_unit.work_unit_id,
+            "modelo": str(work_unit.modelo),
+            "filing_year": str(work_unit.filing_year),
+            "period": work_unit.period.registry_token,
+        },
+        precondition_failure=build_modelo_precondition_failure_for_scenario(
+            subject_leaf_key="modelo.work.calculate",
+            scenario_id="modelo.work.calculate.saved_revision.absent_for_reconcile",
+            evidence_id="modelo.work.calculate.saved_revision",
+            evidence_values={"stored": False},
+            provenance=ActionEvidenceProvenance.PERSISTED_STATE,
+            action_argument_values={"work_unit_id": work_unit.work_unit_id},
+        ),
+    )
+
+
 def _resolve_reconciliation_revision(
     work_unit: WorkUnit,
     *,
@@ -1049,5 +1130,6 @@ __all__ = [
     "ModeloReconciliationEvidenceKind",
     "ModeloReconciliationReport",
     "ModeloReconciliationVerdict",
+    "ReconciliationCalculationMissingError",
     "ReconciliationEvidenceInvalidError",
 ]

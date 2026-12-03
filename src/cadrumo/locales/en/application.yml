@@ -3689,6 +3689,10 @@ application:
         program; nothing you can change repairs it.
       reconcile_no_active_bucket: No active profile bucket; run `aeat config profile
         create NAME` before reconciling a declaration.
+      reconcile_no_saved_calculation: 'Nothing was compared: this declaration has
+        no saved calculation, so the filed values have nothing to be checked against.
+        Calculate it first with `aeat app modelo work calculate`, then import the
+        receipt again.'
       reconcile_observation_no_numeric_fields: The captured declaration holds no numeric
         box to compare, so it cannot be reconciled. Choose other evidence.
       reconcile_observation_not_comparable: The captured declaration holds no comparable

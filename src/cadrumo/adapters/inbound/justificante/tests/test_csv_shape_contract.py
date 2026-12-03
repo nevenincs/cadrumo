@@ -56,5 +56,7 @@ def test_every_label_tier_accepts_the_full_width(label_text: str) -> None:
 
 
 def test_a_receipt_with_no_csv_still_refuses() -> None:
-    with pytest.raises(JustificanteCsvNotFoundError):
+    with pytest.raises(JustificanteCsvNotFoundError) as refusal:
         extract_csv("no code here", "no code here", "fixture.pdf")
+    # The refusal names the field it could not find, so a caller can say what is wrong.
+    assert refusal.value.missing == ("csv",)
