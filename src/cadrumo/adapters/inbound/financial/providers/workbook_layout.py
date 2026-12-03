@@ -16,7 +16,6 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .....application.ledger.import_ports import LedgerImportRowFinding
-from .....core.logging import get_logger
 from .base import (
     FinancialProvider,
     FinancialValidationError,
@@ -42,8 +41,6 @@ __all__ = [
     "best_layout_match",
     "iter_worksheet_rows",
 ]
-
-_logger = get_logger(__name__)
 
 #: A header row further down than this is not a statement header.
 LAYOUT_SAMPLE_ROWS = 10

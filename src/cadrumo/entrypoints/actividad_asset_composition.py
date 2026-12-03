@@ -1,6 +1,7 @@
 """Compose worker-bound activity-asset history and retained authority reads.
 
 The worker profile supplies the :class:`TransactionCatalogueRepository` used by register operations.
+The repository loads each :class:`TransactionCatalogue` the registers read.
 """
 
 from __future__ import annotations

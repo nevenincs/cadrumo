@@ -6,7 +6,7 @@ evidence record, whose id is a short metadata digest, or a received catalogue in
 owns which space an id belongs to; this module only says which digest an asset
 acquisition records for each: the stored document's content digest for an evidence
 record, and the content-derived invoice id for a catalogue invoice, which carries no
-document of its own.  An id that resolves to neither has no fingerprint.
+document of its own (see :class:`InvoiceCatalogue`).  An id that resolves to neither has no fingerprint.
 """
 
 from __future__ import annotations
@@ -26,6 +26,8 @@ def stored_evidence_fingerprints(
     invoices: InvoiceCatalogue,
 ) -> dict[str, str]:
     """Map each evidence id that resolves for the bucket to the digest an acquisition records.
+
+    A catalogue invoice id resolves against the given :class:`InvoiceCatalogue`.
 
     Returns:
         One entry per resolving id; an id naming nothing usable is omitted, never guessed.
