@@ -375,16 +375,15 @@ _CROSS_CHECK_VALUE: Final[str] = "cross_check"
 _ACCEPTED_VALUE: Final[str] = "accepted"
 _SOURCES_VALUE: Final[str] = "sources"
 _FIGURE_VALUE: Final[str] = "figure"
-_PRIOR_FIGURE_LOCALE_KEY_ROOT: Final[str] = "application.modelo.calc_diagnostic_words.prior_figure"
 _PRIOR_FIGURE_LOCALE_KEYS: Final[Mapping[str, str]] = MappingProxyType(
     {
         "irpf.previous_year_economic_activity_net_income": (
-            f"{_PRIOR_FIGURE_LOCALE_KEY_ROOT}.previous_year_economic_activity_net_income"
+            "application.modelo.calc_diagnostic_words.prior_figure.previous_year_economic_activity_net_income"
         ),
     }
 )
 """The words for a figure of an earlier return the filer may state, by the binding that reads it."""
-_OTHER_PRIOR_FIGURE_LOCALE_KEY: Final[str] = f"{_PRIOR_FIGURE_LOCALE_KEY_ROOT}.other"
+_OTHER_PRIOR_FIGURE_LOCALE_KEY: Final[str] = "application.modelo.calc_diagnostic_words.prior_figure.other"
 _PRIOR_VALUE_SENTENCES: Final[frozenset[CalculationNoteSentence]] = frozenset(
     {CalculationNoteSentence.PRIOR_VALUE_UNSTATED, CalculationNoteSentence.PRIOR_VALUE_NOT_APPLIED}
 )
