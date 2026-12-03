@@ -1114,6 +1114,10 @@ application:
           de a partner sem letelepedve, sem IVA-azonosítóval nincs egy másik uniós
           tagállamban. Add meg a másik tagállamban kiadott IVA-számát, vagy javítsd
           a kódot.
+        m349_service_clave_goods_only_identification: Ez a Modelo 349 művelet kódja
+          szolgáltatást jelent, de a partner IVA-száma csak az áruval végzett Közösségen
+          belüli műveletekhez azonosítja (mint az észak-írországi XI előtag). Javítsd
+          a kódot vagy az IVA-számot.
         operation_date_role_mismatch: 'A teljesítési dátum a tárolt szerepéhez tartozik:
           tárolt számlán áthelyezheted, de nem adhatod hozzá és nem veheted el.'
         operation_type_required: Ehhez az IVA-kategóriához kell a Modelo 349 műveleti

@@ -192,3 +192,35 @@ def test_another_member_states_identification_admits_a_spanish_established_party
     invoice = Invoice.model_validate(payload, context=INVOICE_WRITE_ADMISSION)
 
     assert invoice.operation_type is IntracomOperationType.E
+
+
+@pytest.mark.parametrize("clave", (IntracomOperationType.S, IntracomOperationType.ADQUISICION_SERVICIOS))
+def test_a_northern_ireland_identification_is_refused_for_a_service_clave(clave: IntracomOperationType) -> None:
+    """Protocolo sobre Irlanda/Irlanda del Norte art. 8 reaches goods only, so ``XI`` reports no service."""
+    payload = _payload(country="GB", tax_id="GB123456789", clave=clave)
+    payload["counterparty_identification_state"] = "xi"
+
+    with pytest.raises(ValidationError) as refusal:
+        Invoice.model_validate(payload, context=INVOICE_WRITE_ADMISSION)
+
+    context = _finding(refusal.value).context
+    assert context is not None
+    assert context["rule_finding_code"] == InvoiceRuleFindingCode.M349_SERVICE_CLAVE_GOODS_ONLY_IDENTIFICATION.value
+    assert context["fields"] == ("operation_type", "counterparty_tax_id")
+
+
+@pytest.mark.parametrize("clave", (IntracomOperationType.E, IntracomOperationType.A, IntracomOperationType.T))
+def test_a_northern_ireland_identification_admits_a_goods_clave(clave: IntracomOperationType) -> None:
+    """The protocol keeps goods to and from Northern Ireland intra-community, so the goods claves report them."""
+    payload = _payload(country="GB", tax_id="GB123456789", clave=clave)
+    payload["counterparty_identification_state"] = "xi"
+
+    assert Invoice.model_validate(payload, context=INVOICE_WRITE_ADMISSION).operation_type is clave
+
+
+def test_another_member_states_identification_admits_a_service_clave() -> None:
+    """Only the goods-only identification is narrowed: a French number still reports a service."""
+    payload = _payload(country="GB", tax_id="GB123456789", clave=IntracomOperationType.S)
+    payload["counterparty_identification_state"] = "fr"
+
+    assert Invoice.model_validate(payload, context=INVOICE_WRITE_ADMISSION).operation_type is IntracomOperationType.S

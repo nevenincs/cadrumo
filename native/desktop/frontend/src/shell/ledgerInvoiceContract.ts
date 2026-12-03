@@ -629,6 +629,7 @@ export type InvoiceRuleFindingCode =
   | "operation_type_required"
   | "m349_clave_category_mismatch"
   | "m349_clave_without_another_member_state"
+  | "m349_service_clave_goods_only_identification"
   | "operation_date_role_mismatch"
   | "advance_payment_not_fully_collected"
   | "lease_only_on_issued"

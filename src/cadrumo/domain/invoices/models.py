@@ -42,6 +42,7 @@ from ...core.time.utc import UtcInstant, parse_iso_datetime
 from ...core.type_adapters import OBJECT_TUPLE_ADAPTER, STR_KEYED_MAPPING_ADAPTER
 from ..calculations.registry.errors import RegistryValidationError
 from ..calculations.registry.eu_member_state_catalogue import require_eu_member_state
+from ..calculations.registry.eu_member_state_goods_only import resolve_goods_only_identification
 from ..calculations.registry.facts.resolution import MappingFactQuery, ResolvedMappingFact
 from ..calculations.registry.governed_fact_scope import GovernedFactSource, governed_facts_in_scope
 from ..calculations.registry.invoice_legal_classification import (
@@ -1412,7 +1413,7 @@ class Invoice(BaseModel):
         identification = self.counterparty_identification_state
         if identification is not None:
             if identification != spain:
-                return self
+                return self._m349_clave_reaches_the_identification(operation_type, identification)
         elif (established := self.counterparty_eu_member_state) is not None and established != spain:
             return self
         raise invoice_rule_refusal(
@@ -1424,6 +1425,32 @@ class Invoice(BaseModel):
                 f"operators of another Member State, LIVA arts. 25 and 69 key the operations on that",
                 ("operation_type", "counterparty_tax_id", "counterparty_country"),
                 {"operation_type": operation_type.value, "counterparty_country": self.counterparty_country},
+            )
+        )
+
+    def _m349_clave_reaches_the_identification(
+        self, operation_type: IntracomOperationType, identification: EUMemberState
+    ) -> Self:
+        """Refuse a service clave for an identification the intra-community rules reach for goods only.
+
+        The Protocolo sobre Irlanda/Irlanda del Norte, art. 8, keeps the Union
+        IVA rules applying in Northern Ireland to goods and not to services, and
+        the Modelo 349 instructions follow it: an ``XI`` number reports entregas
+        and adquisiciones of goods, while the service claves ``S`` and ``I`` do
+        not admit it. Which identifications and claves those are is the
+        registry's dated fact, read on the supply's date.
+        """
+        goods_only = resolve_goods_only_identification(effective_date=self.operation_date or self.issued_at)
+        if goods_only.admits(identification, operation_type.value):
+            return self
+        raise invoice_rule_refusal(
+            InvoiceRuleFinding(
+                InvoiceRuleFindingCode.M349_SERVICE_CLAVE_GOODS_ONLY_IDENTIFICATION,
+                f"modelo 349 clave de operación {operation_type.value!r} reports a service, but the "
+                f"counterparty's IVA identification {str(identification).upper()!r} reaches the "
+                f"intra-community rules for goods only (Protocolo sobre Irlanda/Irlanda del Norte art. 8)",
+                ("operation_type", "counterparty_tax_id"),
+                {"operation_type": operation_type.value, "identification_state": str(identification)},
             )
         )
 

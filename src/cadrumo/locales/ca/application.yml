@@ -1123,6 +1123,10 @@ application:
           però la contrapart no està establerta ni identificada a efectes de l'IVA
           en un altre estat membre de la UE. Indica el seu NIF-IVA d'un altre estat
           membre o corregeix la clau.
+        m349_service_clave_goods_only_identification: Aquesta clau d'operació del
+          Model 349 declara un servei, però el NIF-IVA de la contrapart només la identifica
+          per a operacions intracomunitàries amb béns (com el prefix XI d'Irlanda
+          del Nord). Corregeix la clau o el NIF-IVA.
         operation_date_role_mismatch: 'La data d''operació va unida a la seva funció
           desada: en una factura desada pots moure-la, però no afegir-la ni treure-la.'
         operation_type_required: Aquesta categoria d'IVA necessita una clau d'operació

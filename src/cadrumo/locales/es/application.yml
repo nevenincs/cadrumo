@@ -1130,6 +1130,10 @@ application:
           miembro, pero la contraparte no está establecida ni identificada a efectos
           del IVA en otro Estado miembro de la UE. Indica su NIF-IVA de otro Estado
           miembro o corrige la clave.
+        m349_service_clave_goods_only_identification: Esta clave de operación del
+          Modelo 349 declara un servicio, pero el NIF-IVA de la contraparte solo la
+          identifica para operaciones intracomunitarias con bienes (como el prefijo
+          XI de Irlanda del Norte). Corrige la clave o el NIF-IVA.
         operation_date_role_mismatch: 'La fecha de operación va unida a su función
           guardada: en una factura guardada puedes moverla, pero no añadirla ni quitarla.'
         operation_type_required: Esta categoría de IVA necesita una clave de operación

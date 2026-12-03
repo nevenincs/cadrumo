@@ -1065,6 +1065,10 @@ application:
           state, but the counterparty is neither established nor identified for IVA
           in another EU member state. State its IVA number from another member state
           or correct the clave.
+        m349_service_clave_goods_only_identification: This Modelo 349 clave de operación
+          declares a service, but the counterparty's IVA number identifies it for
+          intra-community operations with goods only (as the Northern Ireland prefix
+          XI does). Correct the clave or the IVA number.
         operation_date_role_mismatch: The operation date travels with its stored role,
           so on a stored invoice it can be moved but not added or removed.
         operation_type_required: This IVA category needs a Modelo 349 operation key.
