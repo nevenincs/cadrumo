@@ -504,19 +504,6 @@ _LEGITIMATE_IDENTICAL_TRANSLATIONS: dict[tuple[str, str], IdenticalTranslation] 
         IdenticalTranslationClass.SHARED_WORD,
         "“Portal” is spelled identically in Catalan.",
     ),
-    (
-        "ca",
-        (
-            "Suma ( [0181] a [0194] + [0198] a [0200] + [0202] + [0203] + [0205] + [0206] + [0208] + "
-            "[0227] + [0214] a [0217] )"
-        ),
-    ): IdenticalTranslation(
-        IdenticalTranslationClass.SHARED_WORD,
-        (
-            "“Suma” (sum) is spelled identically in Catalan and Spanish; the rest of the label is only "
-            "box-reference codes, kept unchanged."
-        ),
-    ),
     ("ca", "Total"): IdenticalTranslation(
         IdenticalTranslationClass.SHARED_WORD, "“Total” is spelled identically in Catalan and Spanish."
     ),

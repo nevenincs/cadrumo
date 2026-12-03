@@ -230,9 +230,13 @@ REVIEWED_SHARED_TRANSLATIONS: Final[dict[tuple[str, str, str], str]] = {
     (
         "hu",
         "100",
-        "Add meg a 65 év feletti és/vagy fogyatékossággal élő személyek nem díjazott befogadása utáni levonást.",
+        ("Add meg a 65 év feletti és/vagy fogyatékossággal élő személyek nem díjazott befogadása utáni levonást."),
     ): "the editions differ only in how they join the two conditions",
-    ("hu", "100", "Add meg a jármű rendszámát."): "el numero de matricula del vehiculo, shortened to la matricula",
+    (
+        "hu",
+        "100",
+        "Add meg a jármű rendszámát.",
+    ): "el numero de matricula del vehiculo, shortened to la matricula",
     (
         "hu",
         "100",
@@ -241,41 +245,49 @@ REVIEWED_SHARED_TRANSLATIONS: Final[dict[tuple[str, str, str], str]] = {
     (
         "ca",
         "100",
-        "IVA suportat (per exemple, recàrrec d'equivalència i/o compensació d'agricultura, ramaderia i pesca)",
+        ("IVA suportat (per exemple, recàrrec d'equivalència i/o compensació d'agricultura, ramaderia i pesca)"),
     ): "one edition misspells por ejemplo as por ejermplo",
     (
         "hu",
         "100",
-        "A szokásos lakóhely bérlete miatt (ezt az összeget vigye át a B.6. melléklet [1130] rovatába)",
+        "A szokásos lakóhely bérlete miatt (ezt az összeget vidd át a B.6. mellékletbe)",
     ): "alquiler, arrendamiento and el arrendamiento de la vivienda habitual name one letting",
     (
         "hu",
         "100",
-        "A szokásos lakóhely bérlete miatt (ezt az összeget vigye át a B.8. melléklet [1130] rovatába)",
+        "A szokásos lakóhely bérlete miatt (ezt az összeget vidd át a B.8. mellékletbe)",
     ): "alquiler, arrendamiento and el arrendamiento de la vivienda habitual name one letting",
     (
         "hu",
         "100",
-        "A szokásos lakóhely bérlete miatt, 36 évesnél fiatalabb adózók számára (ezt az "
-        "összeget vigye át a B.6. melléklet [1130] rovatába)",
+        (
+            "A szokásos lakóhely bérlete miatt, 36 évesnél fiatalabb adózók számára (ezt az összeget vidd "
+            "át a B.6. mellékletbe)"
+        ),
     ): "alquiler, arrendamiento and el arrendamiento de la vivienda habitual name one letting",
     (
         "hu",
         "100",
-        "A szokásos lakóhely bérlete miatt, 36 évesnél fiatalabb adózók számára (ezt az "
-        "összeget vigye át a B.8. melléklet [1130] rovatába)",
+        (
+            "A szokásos lakóhely bérlete miatt, 36 évesnél fiatalabb adózók számára (ezt az összeget vidd "
+            "át a B.8. mellékletbe)"
+        ),
     ): "alquiler, arrendamiento and el arrendamiento de la vivienda habitual name one letting",
     (
         "hu",
         "100",
-        "Új vagy nemrég alakult jogalanyok részvényeinek vagy üzletrészeinek megszerzésébe "
-        "történő befektetés miatt (ezt az összeget vigye át a B.7. melléklet [1136] rovatába)",
+        (
+            "Új vagy nemrég alakult jogalanyok részvényeinek vagy üzletrészeinek megszerzésébe történő "
+            "befektetés miatt (ezt az összeget vidd át a B.7. mellékletbe)"
+        ),
     ): "acciones o participaciones sociales, written with y in another edition",
     (
         "hu",
         "100",
-        "Új vagy nemrég alakult jogalanyok részvényeinek vagy üzletrészeinek megszerzésébe "
-        "történő befektetés miatt (ezt az összeget vigye át a B.8. melléklet [1136] rovatába)",
+        (
+            "Új vagy nemrég alakult jogalanyok részvényeinek vagy üzletrészeinek megszerzésébe történő "
+            "befektetés miatt (ezt az összeget vidd át a B.8. mellékletbe)"
+        ),
     ): "acciones o participaciones sociales, written with y in another edition",
     (
         "en",
@@ -310,10 +322,7 @@ REVIEWED_SHARED_TRANSLATIONS: Final[dict[tuple[str, str, str], str]] = {
     (
         "ca",
         "100",
-        (
-            "Per arrendament d'habitatge habitual per contribuents menors de 36 anys (import de la "
-            "casella [1130] de l'annex B.9)"
-        ),
+        ("Per arrendament d'habitatge habitual per contribuents menors de 36 anys (import traslladat de l'annex B.9)"),
     ): "punctuation (preposition de / en)",
     (
         "ca",
@@ -352,8 +361,8 @@ REVIEWED_SHARED_TRANSLATIONS: Final[dict[tuple[str, str, str], str]] = {
         "ca",
         "202",
         (
-            "Informació addicional (5) - Import exclòs per operacions d'augment de capital o fons "
-            "propis per compensació de crèdits no integrat en la base imposable (art. 17.2 LIS)"
+            "Informació addicional (5) - Import exclòs per operacions d'augment de capital o fons propis "
+            "per compensació de crèdits no integrat en la base imposable (art. 17.2 LIS)"
         ),
     ): "synonym (rewording, same concept)",
     (
@@ -453,8 +462,8 @@ REVIEWED_SHARED_TRANSLATIONS: Final[dict[tuple[str, str, str], str]] = {
         "en",
         "100",
         (
-            "For investment in shares of entities listed on the growth-companies segment of the "
-            "Alternative Stock Market (amount from box [1142] of Annex B.11)"
+            "For investment in shares of entities listed on the growth-companies segment of the Alternative "
+            "Stock Market (amount transferred from annex B.11)"
         ),
     ): "synonym (Bursatil / Bolsista)",
     (
@@ -462,23 +471,23 @@ REVIEWED_SHARED_TRANSLATIONS: Final[dict[tuple[str, str, str], str]] = {
         "100",
         (
             "For investment in the acquisition of shares or company units of newly or recently created "
-            "entities (amount from box [1136] of Annex B.11)"
+            "entities (amount transferred from annex B.11)"
         ),
     ): "punctuation/typo (o/y conjunction, stray parenthesis, capitalization)",
     (
         "en",
         "100",
-        "For rental of the habitual residence (amount from box [1130] of annex B.9)",
+        "For rental of the habitual residence (amount carried over from Annex B.9)",
     ): "synonym (arrendamiento / alquiler)",
     (
         "en",
         "100",
-        "For rental of the habitual residence (this amount is transferred to box [1130] of annex B.9)",
+        "For rental of the habitual residence (this amount is transferred to Annex B.9)",
     ): "synonym (arrendamiento / alquiler, article variant)",
     (
         "en",
         "100",
-        ("For rental of the habitual residence for taxpayers under 36 years old (amount from box [1130] of annex B.9)"),
+        ("For rental of the habitual residence for taxpayers under 36 years old (amount carried over from Annex B.9)"),
     ): "punctuation (preposition de / en)",
     (
         "en",
@@ -498,22 +507,19 @@ REVIEWED_SHARED_TRANSLATIONS: Final[dict[tuple[str, str, str], str]] = {
     (
         "en",
         "100",
-        "For the lease of a primary residence (this amount is carried to box [1130] of Annex B.11)",
+        "For the lease of a primary residence (this amount is carried to annex B.11)",
     ): "punctuation (added article el)",
     (
         "en",
         "100",
-        (
-            "For the lease of a primary residence for taxpayers under 36 years old (amount from box "
-            "[1130] of Annex B.11)"
-        ),
+        ("For the lease of a primary residence for taxpayers under 36 years old (amount transferred from annex B.11)"),
     ): "punctuation (preposition de / en)",
     (
         "en",
         "100",
         (
             "For the lease of a primary residence linked to certain debt-for-property settlement "
-            "transactions (amount from box [1170] of Annex B.12)"
+            "transactions (amount transferred from annex B.12)"
         ),
     ): "punctuation (added article el)",
     (
@@ -575,8 +581,8 @@ REVIEWED_SHARED_TRANSLATIONS: Final[dict[tuple[str, str, str], str]] = {
         "en",
         "202",
         (
-            "Additional information (5) - Amount excluded for capital or equity increases by set-off of"
-            " claims not integrated into the tax base (art. 17.2 LIS)"
+            "Additional information (5) - Amount excluded for capital or equity increases by set-off of "
+            "claims not integrated into the tax base (art. 17.2 LIS)"
         ),
     ): "synonym (rewording, same concept)",
     (
@@ -628,7 +634,7 @@ REVIEWED_SHARED_TRANSLATIONS: Final[dict[tuple[str, str, str], str]] = {
     (
         "hu",
         "100",
-        "36 év alatti adózók szokásos lakóhelyének bérlése után (a B.9 melléklet [1130] rovatának összege)",
+        "36 év alatti adózók szokásos lakóhelyének bérlése után (a B.9. mellékletből átvitt összeg)",
     ): "punctuation (preposition de / en)",
     (
         "hu",
@@ -662,45 +668,45 @@ REVIEWED_SHARED_TRANSLATIONS: Final[dict[tuple[str, str, str], str]] = {
     (
         "hu",
         "100",
-        "A szokásos lakóhely bérlete miatt (ezt az összeget vigye át a B.6. melléklet [1130] casillájába)",
+        ("A szokásos lakóhely bérlete miatt (ezt az összeget vigye át a B.6. melléklet [1130] casillájába)"),
     ): "synonym (arrendamiento / alquiler, article variant)",
     (
         "hu",
         "100",
-        "A szokásos lakóhely bérlete miatt (ezt az összeget vigye át a B.8. melléklet [1130] casillájába)",
+        ("A szokásos lakóhely bérlete miatt (ezt az összeget vigye át a B.8. melléklet [1130] casillájába)"),
     ): "synonym (arrendamiento / alquiler, article variant)",
     (
         "hu",
         "100",
         (
-            "A szokásos lakóhely bérlete miatt, 36 évesnél fiatalabb adózók számára (ezt az összeget "
-            "vigye át a B.6. melléklet [1130] casillájába)"
+            "A szokásos lakóhely bérlete miatt, 36 évesnél fiatalabb adózók számára (ezt az összeget vigye "
+            "át a B.6. melléklet [1130] casillájába)"
         ),
     ): "synonym (arrendamiento / alquiler)",
     (
         "hu",
         "100",
         (
-            "A szokásos lakóhely bérlete miatt, 36 évesnél fiatalabb adózók számára (ezt az összeget "
-            "vigye át a B.8. melléklet [1130] casillájába)"
+            "A szokásos lakóhely bérlete miatt, 36 évesnél fiatalabb adózók számára (ezt az összeget vigye "
+            "át a B.8. melléklet [1130] casillájába)"
         ),
     ): "synonym (arrendamiento / alquiler)",
     (
         "hu",
         "100",
-        "A szokásos lakóhely bérlése után (ez az összeg a B.9 melléklet [1130] rovatába kerül át)",
+        "A szokásos lakóhely bérlése után (ez az összeg a B.9. mellékletbe kerül át)",
     ): "synonym (arrendamiento / alquiler, article variant)",
     (
         "hu",
         "100",
-        ("A szokásos lakóingatlan bérbevétele után (ez az összeg átvitelre kerül a B.11 melléklet [1130] rovatába)"),
+        "A szokásos lakóingatlan bérbevétele után (ez az összeg átvitelre kerül a B.11 mellékletbe)",
     ): "synonym (arrendamiento / alquiler, article variant)",
     (
         "hu",
         "100",
         (
-            "Az Alternatív Tőzsde terjeszkedő vállalkozási szegmensében jegyzett entitások részvényeibe"
-            " történő befektetés után (a B.11 melléklet [1142] rovatának összege)"
+            "Az Alternatív Tőzsde terjeszkedő vállalkozási szegmensében jegyzett entitások részvényeibe "
+            "történő befektetés után (a B.11 mellékletből átvitt összeg)"
         ),
     ): "synonym (Bursatil / Bolsista)",
     (
@@ -736,7 +742,7 @@ REVIEWED_SHARED_TRANSLATIONS: Final[dict[tuple[str, str, str], str]] = {
     (
         "hu",
         "100",
-        "Szokásos lakóhely bérlése után (a B.9 melléklet [1130] rovatának összege)",
+        "Szokásos lakóhely bérlése után (a B.9. mellékletből átvitt összeg)",
     ): "synonym (arrendamiento / alquiler)",
     (
         "hu",
@@ -746,7 +752,7 @@ REVIEWED_SHARED_TRANSLATIONS: Final[dict[tuple[str, str, str], str]] = {
     (
         "hu",
         "100",
-        "Szokásos lakóingatlan bérbevétele után (a B.11 melléklet [1130] rovatának összege)",
+        "Szokásos lakóingatlan bérbevétele után (a B.11 mellékletből átvitt összeg)",
     ): "synonym (arrendamiento / alquiler)",
     (
         "hu",
@@ -791,16 +797,16 @@ REVIEWED_SHARED_TRANSLATIONS: Final[dict[tuple[str, str, str], str]] = {
         "hu",
         "202",
         (
-            "Kiegészítő információ (5) - Az adóalapba adóösszeg szintjén beszámított rész "
-            "adósságelengedési ügyletek után (csak szövetkezetek)"
+            "Kiegészítő információ (5) - Az adóalapba adóösszeg szintjén beszámított rész adósságelengedési "
+            "ügyletek után (csak szövetkezetek)"
         ),
     ): "abbreviation (op. / operaciones)",
     (
         "hu",
         "202",
         (
-            "Kiegészítő információ (5) - Követelés-beszámítással történő tőke- vagy sajáttőke-emelés "
-            "miatt kizárt, az adóalapba be nem számított összeg (LIS 17.2. cikk)"
+            "Kiegészítő információ (5) - Követelés-beszámítással történő tőke- vagy sajáttőke-emelés miatt "
+            "kizárt, az adóalapba be nem számított összeg (LIS 17.2. cikk)"
         ),
     ): "synonym (rewording, same concept)",
     (
@@ -892,7 +898,7 @@ REVIEWED_SHARED_TRANSLATIONS: Final[dict[tuple[str, str, str], str]] = {
         "en",
         "151",
         "Gross income",
-    ): "the design names the same gross amount ingresos íntegros on one page and rendimiento íntegro on another",
+    ): ("the design names the same gross amount ingresos íntegros on one page and rendimiento íntegro on another"),
     (
         "hu",
         "151",
@@ -927,7 +933,127 @@ REVIEWED_SHARED_TRANSLATIONS: Final[dict[tuple[str, str, str], str]] = {
         "hu",
         "151",
         "Bruttó jövedelem",
-    ): "the design names the same gross amount ingresos íntegros on one page and rendimiento íntegro on another",
+    ): ("the design names the same gross amount ingresos íntegros on one page and rendimiento íntegro on another"),
+    (
+        "ca",
+        "100",
+        (
+            "Import del mínim personal i familiar que forma part de la base liquidable general als efectes "
+            "del càlcul del gravamen estatal: la menor de les quantitats consignades a la base liquidable "
+            "general sotmesa a gravamen i al mínim personal i familiar de la part estatal (si la base "
+            "liquidable general és negativa o igual a zero, consigna el número zero)"
+        ),
+    ): (
+        "the editions word the same box differently (article, alquiler or arrendamiento, y or o, "
+        "capitalisation or punctuation)"
+    ),
+    (
+        "ca",
+        "100",
+        (
+            "Import del mínim personal i familiar que forma part de la base liquidable de l'estalvi als "
+            "efectes del càlcul del gravamen estatal: la menor de la diferència entre el mínim personal i "
+            "familiar de la part estatal i la part ja inclosa a la base liquidable general, i la base "
+            "liquidable de l'estalvi"
+        ),
+    ): (
+        "the editions word the same box differently (article, alquiler or arrendamiento, y or o, "
+        "capitalisation or punctuation)"
+    ),
+    (
+        "ca",
+        "100",
+        (
+            "Import del mínim personal i familiar que forma part de la base liquidable general als efectes "
+            "del càlcul del gravamen autonòmic: la menor de les quantitats consignades a la base liquidable "
+            "general sotmesa a gravamen i a l'import total del mínim personal i familiar autonòmic. (Si la "
+            "base liquidable general és negativa o igual a zero, consigna el número zero)"
+        ),
+    ): (
+        "the editions word the same box differently (article, alquiler or arrendamiento, y or o, "
+        "capitalisation or punctuation)"
+    ),
+    (
+        "ca",
+        "100",
+        (
+            "Import del mínim personal i familiar que forma part de la base liquidable de l'estalvi als "
+            "efectes del càlcul del gravamen autonòmic: la menor de la diferència entre l'import total del "
+            "mínim personal i familiar autonòmic i la part ja inclosa a la base liquidable general, i la "
+            "base liquidable de l'estalvi"
+        ),
+    ): (
+        "the editions word the same box differently (article, alquiler or arrendamiento, y or o, "
+        "capitalisation or punctuation)"
+    ),
+    (
+        "en",
+        "100",
+        (
+            "Amount of the personal and family minimum that forms part of the general net taxable base for "
+            "calculating state tax: the lower of the amounts entered for the general net taxable base "
+            "subject to tax and for the state personal and family minimum (if the general net taxable base "
+            "is negative or equal to zero, enter zero)"
+        ),
+    ): (
+        "the editions word the same box differently (article, alquiler or arrendamiento, y or o, "
+        "capitalisation or punctuation)"
+    ),
+    (
+        "en",
+        "100",
+        (
+            "Amount of the personal and family minimum that forms part of the general net taxable base for "
+            "calculating autonomous-community tax: the lower of the amounts entered for the general net "
+            "taxable base subject to tax and for the total autonomous-community personal and family "
+            "minimum. (If the general net taxable base is negative or equal to zero, enter zero)"
+        ),
+    ): (
+        "the editions word the same box differently (article, alquiler or arrendamiento, y or o, "
+        "capitalisation or punctuation)"
+    ),
+    (
+        "en",
+        "100",
+        "For investment in social-economy entities (amount transferred from annex B.11)",
+    ): (
+        "the editions word the same box differently (article, alquiler or arrendamiento, y or o, "
+        "capitalisation or punctuation)"
+    ),
+    (
+        "hu",
+        "100",
+        (
+            "Az általános nettó adóalap részét képező személyi és családi minimum összege az állami adó "
+            "kiszámításához: az adóztatás alá eső általános nettó adóalap és az állami rész személyi és "
+            "családi minimuma közül a kisebb (ha az általános nettó adóalap negatív vagy nulla, nullát adj "
+            "meg)"
+        ),
+    ): (
+        "the editions word the same box differently (article, alquiler or arrendamiento, y or o, "
+        "capitalisation or punctuation)"
+    ),
+    (
+        "hu",
+        "100",
+        (
+            "Az általános nettó adóalap részét képező személyi és családi minimum összege az autonóm "
+            "közösségi adó kiszámításához: az adóztatás alá eső általános nettó adóalap és az autonóm "
+            "közösségi személyi és családi minimum teljes összege közül a kisebb. (Ha az általános nettó "
+            "adóalap negatív vagy nulla, nullát adj meg)"
+        ),
+    ): (
+        "the editions word the same box differently (article, alquiler or arrendamiento, y or o, "
+        "capitalisation or punctuation)"
+    ),
+    (
+        "hu",
+        "100",
+        "Szociális gazdasági entitásokba történő befektetés után (a B.11 mellékletből átvitt összeg)",
+    ): (
+        "the editions word the same box differently (article, alquiler or arrendamiento, y or o, "
+        "capitalisation or punctuation)"
+    ),
 }
 
 
