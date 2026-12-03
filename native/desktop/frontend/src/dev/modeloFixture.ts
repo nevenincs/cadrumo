@@ -195,6 +195,7 @@ export const MODELO_SHAPES = [
   "correction-unknown",
   "export-past-cutoff",
   "export-identity",
+  "export-profile-drift",
   "report-outdated",
   "rebase",
   "moving",
@@ -602,6 +603,7 @@ export function modeloFixture(options: Options): ModeloPort {
       case "export-unknown":
       case "export-past-cutoff":
       case "export-identity":
+      case "export-profile-drift":
       case "report-outdated":
         return recorded ? "130-1T-filed" : "130-1T-exported";
       case "edit":
@@ -978,10 +980,13 @@ export function modeloFixture(options: Options): ModeloPort {
           request.report_language,
         )) as LedgerOutcome<ModeloResult<typeof definition>>;
       }
-      if (definition === "modelo.export" && shape === "export-identity") {
+      if (
+        definition === "modelo.export" &&
+        (shape === "export-identity" || shape === "export-profile-drift")
+      ) {
         issued(request.output_path, false);
         return (await refusedWith(
-          "export-identity",
+          shape,
           request.report_language,
         )) as LedgerOutcome<ModeloResult<typeof definition>>;
       }
@@ -1257,6 +1262,10 @@ export function modeloFixture(options: Options): ModeloPort {
             return created;
           }
           case "modelo.work.calculate": {
+            // A declaration whose export was refused for edited profile facts
+            // is calculated again from that refusal's door.
+            if (shape === "export-profile-drift")
+              return written("calculate-130");
             // The quarter just created, whose id the refusal that followed
             // named.
             const drafted =

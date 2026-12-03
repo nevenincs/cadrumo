@@ -3559,6 +3559,7 @@ def _refusals() -> tuple[tuple[str, BaseException], ...]:
     from cadrumo.application.modelo.calculation_note_gate import ModeloCalculationBlockedError
     from cadrumo.application.modelo.calculation_notes import CALCULATION_SCREEN_OUTDATED_REASON
     from cadrumo.application.modelo.calculation_screen import calculation_screen_outdated_message_key
+    from cadrumo.application.modelo.profile_drift_gate import export_profile_drift_refusal
     from cadrumo.application.modelo.profile_readiness_gate import (
         complete_profile_setup_step,
         open_profile_field_step,
@@ -3569,6 +3570,7 @@ def _refusals() -> tuple[tuple[str, BaseException], ...]:
     )
     from cadrumo.application.user_profile.fact_reading import unreadable_profile_fact_refusal
     from cadrumo.core.i18n.render import tr
+    from cadrumo.core.period import Period
     from cadrumo.domain.user_profile.errors import (
         ProfileFactReadingKind,
         ProfileFactReadingRefusal,
@@ -3663,6 +3665,19 @@ def _refusals() -> tuple[tuple[str, BaseException], ...]:
                     path="identity.surnames",
                     label=tr(profile_field_label_key("identity", "surnames")),
                 ),
+            ),
+        ),
+        # An export of a verified calculation whose profile facts were edited
+        # since: the refusal names the declaration and the edited fact, and
+        # its way out is the declaration's own calculation.
+        (
+            "export-profile-drift",
+            export_profile_drift_refusal(
+                calculation_revision_id="c" * 64,
+                work_unit_id="d" * 32,
+                modelo="130",
+                period=Period.from_year_and_code(year, "1T"),
+                changed_selectors=("vivienda_office.office_m2",),
             ),
         ),
         # A fresh profile that states nothing: one refusal names every fact
