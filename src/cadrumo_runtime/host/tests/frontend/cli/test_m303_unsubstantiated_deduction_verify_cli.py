@@ -1,18 +1,19 @@
-"""Real CLI journey for a 2025 1T Modelo 303 whose deduction row is held back.
+"""Real CLI journey for a 2025 1T Modelo 303 whose deduction row lacks its document.
 
-The IVA calculation holds back a received row whose input deduction carries no
-evidence: the whole row, so an intra-EU acquisition loses its accrued cuota as
-well as its deduction. ``work verify`` must then refuse the revision with a
-worded blocking finding rather than fail internally, and export must refuse it.
-
-Rows reach that state through the live ``aeat app ledger add`` parser:
+LIVA art. 97.Uno names the document that alone justifies each deduction. Rows
+reach the check through the live ``aeat app ledger add`` parser:
 
 * an intra-EU acquisition declared as ``intra_eu_current`` with no supplier
   invoice linked, and a domestic purchase declared as ``domestic_current`` with
-  no purchase-invoice record linked, both of which the filer can repair by
-  attaching the supplier's invoice, so they keep the general evidence finding;
-* an import, a REAGP compensation and a rectification, whose documents no
-  ledger write can record, so each is refused terminally under its own entry.
+  no purchase-invoice record linked. Their document is the invoice (art.
+  97.Uno.1.º and 2.º). The cuota is simply not deducted until it is attached, and
+  a self-assessed cuota still accrues with the operation, so the declaration is
+  complete without the deduction: the check warns, naming each row, and refuses
+  nothing on that account;
+* an import, a REAGP compensation and a rectification, whose documents (the
+  import's liquidation, art. 97.Uno.3.º; the REAGP receipt, 97.Uno.5.º; the
+  rectifying document, 97.Dos) no ledger write can record, so each is refused
+  terminally under its own entry and is never told to attach an invoice.
 
 Attaching the supplier's invoice to the intra-EU acquisition lets the quarter
 calculate its self-assessed cuota and deduct it in the same return
@@ -54,8 +55,7 @@ _OPERATION_DATE = "2025-02-15"
 _BASE = Decimal("200.00")
 _CUOTA = Decimal("42.00")
 _EVIDENCE_CONDITION = "modelo.work.verify.iva_selected_scope_evidence.complete"
-#: A missing supplier invoice is the filer's to attach.
-_GENERAL_FINDING = "operator_decision"
+_WITHHELD_WARNING_LEGAL_REFS = "ley-37-1992:art-97, rd-1619-2012:art-2"
 
 
 def _invoke(args: list[str]) -> Result:
@@ -164,13 +164,45 @@ def _evidence_findings(output: str) -> dict[str, dict[str, str]]:
     return selected
 
 
-def _assert_verify_refuses(calculation_revision_id: str) -> dict[str, dict[str, str]]:
+def _withheld_warning_subjects(output: str) -> list[set[str]]:
+    """The rows each invoice-withheld warning names, one set per warning.
+
+    That warning is the advisory citing the invoice requirement (LIVA art. 97,
+    RD 1619/2012 art. 2) over named ledger rows; the notice carries its facts.
+    """
+    findings = unwrap_schema_envelope(output)["findings"]
+    assert isinstance(findings, list)
+    notices = [
+        notice
+        for notice in unwrap_envelope_notices(output)
+        if str(notice["code"]).startswith("modelo.work.verify.finding.")
+    ]
+    subjects: list[set[str]] = []
+    for finding, notice in zip(findings, notices, strict=True):
+        context = STR_KEYED_MAPPING_ADAPTER.validate_python(notice["context"])
+        if (
+            finding["severity"] != "warning"
+            or context.get("legal_refs") != _WITHHELD_WARNING_LEGAL_REFS
+            or "source_ref_ids" not in context
+        ):
+            continue
+        subjects.append(set(str(context["source_ref_ids"]).split("|")))
+    return subjects
+
+
+def _verify(calculation_revision_id: str) -> str:
+    verified = _invoke(["app", "modelo", "work", "verify", calculation_revision_id])
+    assert "INTERNAL_CLI_UNEXPECTED_BOUNDARY" not in verified.output
+    return verified.output
+
+
+def _verify_refused(calculation_revision_id: str) -> tuple[str, dict[str, dict[str, str]]]:
     verified = _invoke(["app", "modelo", "work", "verify", calculation_revision_id])
 
     assert verified.exit_code == 1, verified.output
     assert "INTERNAL_CLI_UNEXPECTED_BOUNDARY" not in verified.output
     assert unwrap_schema_envelope(verified.output)["granted_verificado_completo"] is False
-    return _evidence_findings(verified.output)
+    return verified.output, _evidence_findings(verified.output)
 
 
 def _assert_export_refuses(work_unit_id: str, tmp_path: Path) -> None:
@@ -182,20 +214,16 @@ def _assert_export_refuses(work_unit_id: str, tmp_path: Path) -> None:
     assert not artefact.exists()
 
 
-def test_verify_refuses_an_intra_eu_acquisition_without_its_invoice_with_the_general_finding(
-    request: pytest.FixtureRequest,
-    tmp_path: Path,
-) -> None:
-    """The supplier's invoice is the filer's to attach, so the refusal is not terminal."""
+def test_an_intra_eu_acquisition_without_its_invoice_is_warned_of_not_refused(request: pytest.FixtureRequest) -> None:
+    """Its cuota accrues with the operation; only the deduction waits for the supplier's invoice."""
     _seed_quarter(request)
     acquisition = _add_intra_eu_acquisition()
-    work_unit_id, calculation_revision_id = _calculate_1t()
+    _work_unit_id, calculation_revision_id = _calculate_1t()
 
-    findings = _assert_verify_refuses(calculation_revision_id)
+    output = _verify(calculation_revision_id)
 
-    assert set(findings) == {f"transaction:{acquisition}"}, findings
-    assert findings[f"transaction:{acquisition}"]["recovery_outcome"] == _GENERAL_FINDING
-    _assert_export_refuses(work_unit_id, tmp_path)
+    assert _evidence_findings(output) == {}, output
+    assert _withheld_warning_subjects(output) == [{f"transaction:{acquisition}"}], output
 
 
 def test_the_supplier_invoice_lets_the_intra_eu_acquisition_accrue_and_deduct_its_cuota(
@@ -227,36 +255,29 @@ def test_the_supplier_invoice_lets_the_intra_eu_acquisition_accrue_and_deduct_it
     assert _evidence_findings(verified.output) == {}, verified.output
 
 
-def test_verify_refuses_a_deduction_without_its_invoice_with_the_general_finding(
-    request: pytest.FixtureRequest,
-    tmp_path: Path,
-) -> None:
-    """A missing invoice is still the filer's to attach, so it keeps the general evidence finding."""
+def test_a_deduction_without_its_invoice_is_warned_of_not_refused(request: pytest.FixtureRequest) -> None:
+    """The cuota is simply not deducted, so the check names the row in a warning and refuses nothing for it."""
     _seed_quarter(request)
     purchase = _add_purchase_without_invoice()
-    work_unit_id, calculation_revision_id = _calculate_1t()
+    _work_unit_id, calculation_revision_id = _calculate_1t()
 
-    findings = _assert_verify_refuses(calculation_revision_id)
+    output = _verify(calculation_revision_id)
 
-    assert set(findings) == {f"transaction:{purchase}"}, findings
-    assert findings[f"transaction:{purchase}"]["recovery_outcome"] == _GENERAL_FINDING
-    assert findings[f"transaction:{purchase}"]["source_ref_ids"] == f"transaction:{purchase}"
-    _assert_export_refuses(work_unit_id, tmp_path)
+    assert _evidence_findings(output) == {}, output
+    assert _withheld_warning_subjects(output) == [{f"transaction:{purchase}"}], output
 
 
-def test_both_held_back_rows_are_named_by_the_general_finding(request: pytest.FixtureRequest) -> None:
-    """Both rows lack the supplier's invoice, so one general finding names each of them."""
+def test_both_rows_without_their_invoice_are_named_by_one_warning(request: pytest.FixtureRequest) -> None:
+    """Both rows lack the supplier's invoice, so one warning names each of them."""
     _seed_quarter(request)
     acquisition = _add_intra_eu_acquisition()
     purchase = _add_purchase_without_invoice()
     _work_unit_id, calculation_revision_id = _calculate_1t()
 
-    findings = _assert_verify_refuses(calculation_revision_id)
+    output = _verify(calculation_revision_id)
 
-    assert len(findings) == 1, findings
-    ((subject, facts),) = findings.items()
-    assert facts["recovery_outcome"] == _GENERAL_FINDING
-    assert set(subject.split("|")) == {f"transaction:{acquisition}", f"transaction:{purchase}"}
+    assert _evidence_findings(output) == {}, output
+    assert _withheld_warning_subjects(output) == [{f"transaction:{acquisition}", f"transaction:{purchase}"}], output
 
 
 @pytest.mark.parametrize(
@@ -317,7 +338,9 @@ def test_each_unrecordable_supporting_document_has_its_own_terminal_finding(
         for index in (1, 2)
     )
     work_unit_id, revision_id = _calculate_1t()
-    findings = _assert_verify_refuses(revision_id)
+    output, findings = _verify_refused(revision_id)
+    # Never told to attach an invoice: its document is another one.
+    assert _withheld_warning_subjects(output) == [], output
     assert set(findings) == set(transactions), findings
     for transaction in transactions:
         facts = findings[transaction]
