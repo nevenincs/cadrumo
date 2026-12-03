@@ -293,12 +293,17 @@ class _InvoiceCatalogueReader:
         return self._catalogue
 
 
-def _uncategorised_eu_service() -> Invoice:
-    """A 0 % service invoiced to a German business, read from the Libro de facturas with no IVA category."""
+def _zero_rated_eu_service() -> Invoice:
+    """A 0 % service invoiced to a German business, recorded under the domestic zero-rate category.
+
+    An invoice with no IVA category is withheld under no regime with its own
+    blocking finding, so the category is stated for the base to reach the screen.
+    """
     return Invoice.model_validate(
         {
             "bucket_id": _BUCKET_ID,
             "kind": InvoiceKind.ISSUED.value,
+            "iva_category": IvaCategory("domestic_zero"),
             "invoice_number": "2025-002",
             "issued_at": "2025-01-31",
             "counterparty_name": "Kunde GmbH",
@@ -329,7 +334,7 @@ def test_an_unrouted_invoice_base_is_named_by_its_invoice_date_and_amount(tmp_pa
     A base no box of the committed Modelo 303 draws still blocks; the note must
     tell the filer which invoice to correct, not only that some record is wrong.
     """
-    invoice = _uncategorised_eu_service()
+    invoice = _zero_rated_eu_service()
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
         repository = TransactionCatalogueRepository(bucket_id=_BUCKET_ID, objects=profile.repository)
         resolver = LedgerIvaAggregationSourceResolver(

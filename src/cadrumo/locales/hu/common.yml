@@ -4148,6 +4148,7 @@ desktop:
         retention_rate: Retención mértéke
         series: Sorozat
         situacion: Ingatlan helyzete
+        taxable_base: Adóalap
       figures_note: A részösszeget és az IVA-t a főkönyv számolja; csak akkor töltsd
         ki, ha a bizonylaton nyomtatott értéket adod meg.
       figures_retry: Próbáld újra

@@ -4172,6 +4172,7 @@ desktop:
         retention_rate: Tipo de retención
         series: Serie
         situacion: Situación del inmueble
+        taxable_base: Base imponible
       figures_note: El libro calcula el subtotal y el IVA; rellénalos solo para indicar
         lo que imprime el documento.
       figures_retry: Vuelve a intentarlo

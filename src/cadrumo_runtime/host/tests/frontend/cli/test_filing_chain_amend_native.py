@@ -49,6 +49,7 @@ _BASELINE_GASTOS = Decimal("250.00")
 _UNRECORDED_BINDINGS = {
     "modelo-130-estimacion-directa-modalidad": "directa_normal",
     "modelo-130-actividad-economica-gastos-cumulative": str(_BASELINE_GASTOS),
+    "modelo-130-actividad-economica-retenciones-cumulative": "0",
     "modelo-130-retenciones-agrarias": "0",
     "modelo-130-volumen-ingresos-agrario": "0",
     "irpf.previous_year_economic_activity_net_income": "20000.00",

@@ -289,6 +289,10 @@ class CalculationNoteSentence(StrEnum):
     """An income family's ledger rows changed after the operator entered its figures by hand."""
     PRIOR_FILING_UNRECORDED = "prior_filing_unrecorded"
     """A box is built on a figure of an earlier filing, and that filing is not recorded, so the box stays open."""
+    PRIOR_VALUE_UNSTATED = "prior_value_unstated"
+    """A box is built on a figure of an earlier filing the filer may state, and neither it nor the filing is held."""
+    PRIOR_VALUE_NOT_APPLIED = "prior_value_not_applied"
+    """An amount applied only when a figure of an earlier filing holds is left out, since the filer has not stated it."""
     WITHHOLDING_INVOICE_KIND_UNDECLARED = "withholding_invoice_kind_undeclared"
     """A received invoice states a retención and its payment says neither rent nor an activity's fee."""
     WITHHOLDING_INVOICE_ENTITY_PROFESSIONAL_FEE = "withholding_invoice_entity_professional_fee"
@@ -550,6 +554,10 @@ class CalculationSourceIssue(BaseModel):
     descendant nor states that there are none: the mínimo por descendientes is
     left unworked rather than read as zero, the result does not include it, and
     it withholds nothing.
+    ``prior_value_not_applied`` is an amount the official text applies only when a
+    figure of an earlier return holds, left out of the result while the filer has
+    not stated that figure; it withholds nothing, since leaving a reduction out
+    cannot lower the tax.
     ``income_family_not_computed`` is an income family the taxpayer has, by
     classified ledger rows or a profile declaration, and the application has no
     calculator for: it withholds checking, exporting and filing until the
@@ -598,6 +606,7 @@ class CalculationSourceIssue(BaseModel):
         "ascendant_disability_minimum_not_computed",
         "descendant_minimum_not_computed",
         "income_family_not_computed",
+        "prior_value_not_applied",
         "advisory_binding_value",
         "credit_source_disagreement",
         "credit_cross_check_absent",

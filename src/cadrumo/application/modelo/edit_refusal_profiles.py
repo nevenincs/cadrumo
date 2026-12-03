@@ -7,7 +7,8 @@ version does not accept is beyond the operator. A carry statement whose
 withdrawal cannot leave the declaration uncalculated is replaced by the
 carried figures, or, on a declaration recorded as filed, amended. A figure
 stated for an earlier return the application holds is refused, since that
-return decides it, and the filer opens it among the declarations.
+return decides it; where the AEAT holds other figures, the filer records the
+filed return on that declaration's filing chain.
 
 A binding value the preview call carried and the pinned contract refuses is
 stated again in that call, which no catalogued action takes, so it is the
@@ -62,9 +63,13 @@ EDIT_REFUSAL_PROFILES: Final[tuple[ManifestActionProfile, ...]] = (
         "carry_withdrawal", "admitted", "filed", "operator.modelo.work.amend", NoRecoveryOutcome.OPERATOR_DECISION
     ),
     # A figure stated for an earlier return the application holds would hide that return, so the
-    # filer opens it among the declarations.
+    # filer records the return the AEAT holds on its filing chain, which reconciles it with the held one.
     _edit_profile(
-        "prior_value", "admitted", "source_held", "operator.modelo.work.list", NoRecoveryOutcome.OPERATOR_DECISION
+        "prior_value",
+        "admitted",
+        "source_held",
+        "operator.modelo.filing_record.import",
+        NoRecoveryOutcome.OPERATOR_DECISION,
     ),
     ManifestActionProfile(
         subject_leaf_key=_BINDING_LEAF,

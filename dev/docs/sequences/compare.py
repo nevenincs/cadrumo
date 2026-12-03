@@ -106,6 +106,7 @@ def validate_live_export_evidence(transcript: SequenceTranscript, *, page: str) 
             profile_id=transcript.profile_id,
             instant=transcript.frozen_instant,
             workdir=transcript.workdir,
+            cited_values_digest=frame.export_cited_values_digest,
         )
         if evidence_problem is not None:
             at = _frame_locator(page, transcript.sequence_id, index, frame)

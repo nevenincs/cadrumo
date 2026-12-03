@@ -117,6 +117,7 @@ _VALUES = {
     "record": "2",
     "payer": "Banco Ejemplo SA",
     "country": "FR",
+    "figure": "irpf.previous_year_economic_activity_net_income",
 }
 _RAW = re.compile(
     r"[0-9a-f]{12,}"  # a hash or the tail of one

@@ -54,6 +54,27 @@ def iva_selected_scope_evidence_issues(target: CalculationRevision) -> tuple[Cal
     )
 
 
+def iva_deduction_withheld_without_invoice_issues(target: CalculationRevision) -> tuple[CalculationSourceIssue, ...]:
+    """Select the persisted rows whose deduction the calculation withheld for want of its document.
+
+    Parameter types: ``target`` (:class:`~cadrumo.domain.modelos.calculation_revision.CalculationRevision`).
+    """
+    return tuple(
+        issue
+        for issue in target.source_issues
+        if issue.binding_source is BindingSourceKind.LEDGER_IVA_AGGREGATION
+        and issue.reason == "iva_deduction_withheld_without_invoice"
+    )
+
+
+def _ledger_transaction_ids(issues: tuple[CalculationSourceIssue, ...]) -> set[str]:
+    return {
+        issue.source_ref.removeprefix(LEDGER_TRANSACTION_SOURCE_REF_PREFIX)
+        for issue in issues
+        if issue.source_ref is not None and issue.source_ref.startswith(LEDGER_TRANSACTION_SOURCE_REF_PREFIX)
+    }
+
+
 @dataclass(frozen=True, slots=True)
 class UnrecordableDeductionDocument:
     """A retained invoice row whose required supporting authority cannot be recorded."""
@@ -75,6 +96,13 @@ def unrecordable_deduction_documents(
     terminal refusal. Missing rows and unresolved authorities keep the general
     finding; removing a row never erases its persisted evidence failure.
 
+    A row whose deduction was withheld for want of its document is read too.
+    LIVA art. 97.Uno names a different document for each kind: the invoice
+    (1.º, 2.º, 4.º), the liquidation of the import (3.º), the REAGP receipt
+    (5.º), and for a rectificación the rectifying document (art. 97.Dos). An
+    import, REAGP or rectification row lacks its own document, not an invoice,
+    so it is refused under that document rather than told to attach a factura.
+
     ``rectification_evidence_recordable`` is whether the records hold a factura
     rectificativa that grounds the ``rectification_evidence`` authority. That
     document is the authority's production writer, so where the catalogue holds
@@ -83,7 +111,9 @@ def unrecordable_deduction_documents(
 
     Parameter types: ``target`` (:class:`~cadrumo.domain.modelos.calculation_revision.CalculationRevision`).
     """
-    transaction_ids = selected_scope_transaction_ids(target)
+    transaction_ids = selected_scope_transaction_ids(target) | _ledger_transaction_ids(
+        iva_deduction_withheld_without_invoice_issues(target)
+    )
     if not transaction_ids:
         return ()
     catalogue = transaction_repository.load()
@@ -210,8 +240,15 @@ def iva_selected_scope_evidence_finding(
     )
 
 
-def iva_deduction_withheld_without_invoice_finding(target: CalculationRevision) -> ModeloVerificationFinding | None:
+def iva_deduction_withheld_without_invoice_finding(
+    target: CalculationRevision,
+    *,
+    excluded_transaction_ids: tuple[str, ...] = (),
+) -> ModeloVerificationFinding | None:
     """Warn of received rows whose cuota the calculation left out for want of their invoice.
+
+    Rows in ``excluded_transaction_ids`` need another document than an invoice
+    and are refused under it, so the warning does not ask for their factura.
 
     Core type: :class:`~cadrumo.domain.modelos.calculation_revision.CalculationRevision`.
 
@@ -221,11 +258,9 @@ def iva_deduction_withheld_without_invoice_finding(target: CalculationRevision) 
     cuota counted as deducible without its invoice is a different case and stays
     blocking (``transaction_evidence_missing_deductible``).
     """
+    excluded = frozenset(f"{LEDGER_TRANSACTION_SOURCE_REF_PREFIX}{tid}" for tid in excluded_transaction_ids)
     issues = tuple(
-        issue
-        for issue in target.source_issues
-        if issue.binding_source is BindingSourceKind.LEDGER_IVA_AGGREGATION
-        and issue.reason == "iva_deduction_withheld_without_invoice"
+        issue for issue in iva_deduction_withheld_without_invoice_issues(target) if issue.source_ref not in excluded
     )
     if not issues:
         return None
@@ -318,7 +353,9 @@ def append_iva_selected_scope_evidence_finding(
             provenance=ActionEvidenceProvenance.DOMAIN_EVALUATION,
         )
     unrecordable_transaction_ids += tuple(document.transaction.transaction_id for document in cuota_documents)
-    withheld_finding = iva_deduction_withheld_without_invoice_finding(target)
+    withheld_finding = iva_deduction_withheld_without_invoice_finding(
+        target, excluded_transaction_ids=tuple(document.transaction.transaction_id for document in documents)
+    )
     if withheld_finding is not None:
         findings.append(withheld_finding)
     for document in documents:
@@ -409,9 +446,4 @@ def selected_scope_transaction_ids(target: CalculationRevision) -> set[str]:
 
     Parameter types: ``target`` (:class:`~cadrumo.domain.modelos.calculation_revision.CalculationRevision`).
     """
-    transaction_ids = {
-        issue.source_ref.removeprefix(LEDGER_TRANSACTION_SOURCE_REF_PREFIX)
-        for issue in iva_selected_scope_evidence_issues(target)
-        if issue.source_ref is not None and issue.source_ref.startswith(LEDGER_TRANSACTION_SOURCE_REF_PREFIX)
-    }
-    return transaction_ids
+    return _ledger_transaction_ids(iva_selected_scope_evidence_issues(target))

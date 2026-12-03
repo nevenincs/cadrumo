@@ -281,8 +281,12 @@ def _ledger_allocate_transaction(transaction_id: str) -> dict[str, object]:
     return require_json_object(allocated)
 
 
-def _assert_ledger_status_one_ready_row(bucket_id: str) -> None:
-    """After one reviewed transaction the status verb reports a single ready row."""
+def _assert_ledger_status_one_row_owing_its_invoice(bucket_id: str) -> None:
+    """After one reviewed expense the status verb reports it, owing only its purchase invoice.
+
+    Only the holder of the factura deducts its IVA (LIVA art. 97.Uno), so a
+    reviewed expense with no invoice attached or linked is the one issue left.
+    """
     status = _run_ledger_cli_json(["app", "ledger", "status", "--period", "05", "--year", "2026"])
     assert bucket_id not in json.dumps(status, sort_keys=True)
     assert status["bucket_id"] == CLI_BUCKET_ID_PLACEHOLDER
@@ -291,8 +295,10 @@ def _assert_ledger_status_one_ready_row(bucket_id: str) -> None:
     assert status["reviewed_count"] == 1
     assert status["pending_review_count"] == 0
     assert status["checked_transaction_count"] == 1
-    assert status["readiness_issue_count"] == 0
-    assert status["ready"] is True
+    assert status["readiness_issue_count"] == 1
+    issues = cast(list[dict[str, object]], status["readiness_issues"])
+    assert [issue["reason"] for issue in issues] == ["missing_deduction_invoice"]
+    assert status["ready"] is False
 
 
 def _assert_ledger_track_returns_lineage(
@@ -358,7 +364,7 @@ def test_app_ledger_create_manual_transaction_persists_in_active_bucket() -> Non
     _seed_usage_ratio_for_home_rent(bucket_id=bucket_id)
     allocated = _ledger_allocate_transaction(transaction_id)
     transaction_id = cast(str, allocated["transaction_id"])
-    _assert_ledger_status_one_ready_row(bucket_id)
+    _assert_ledger_status_one_row_owing_its_invoice(bucket_id)
     _assert_ledger_track_returns_lineage(
         transaction_id,
         expected_created_event_id=created_event_id,

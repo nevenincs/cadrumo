@@ -116,3 +116,16 @@ def test_historical_access_uses_sealed_period_without_repository(target: str) ->
         admitted_request=admitted,
     )
     assert resolver(request, context).request.periods == admitted.periods
+
+
+def test_refusal_of_the_attestation_reaches_the_operator_with_its_own_cause() -> None:
+    def unused_repository() -> WorkLifecyclePorts:
+        raise AssertionError("declaring the definition must not open a repository")
+
+    def unused_attachment_store(_bucket_id: str) -> AttachmentStoreProtocol:
+        raise AssertionError("declaring the definition must not open attachments")
+
+    definition = build_modelo_work_m303_attestation_definition(
+        work_lifecycle_ports_factory=unused_repository, attachment_store_factory=unused_attachment_store
+    )
+    assert definition.public_error_detail is True

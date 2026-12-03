@@ -30,6 +30,7 @@ from ....domain.calculations.registry.ids import (
     BindingId,
     ParameterId,
 )
+from ....domain.calculations.registry.runtime_graph import expression_binding_refs
 from ....domain.calculations.registry.schema_formula import FormulaExpression
 from .errors import CalcSheetsEngineError
 from .layout import SheetLayout
@@ -80,6 +81,7 @@ _SUPPORTED_OPS: Final[frozenset[str]] = frozenset(
         "cross_model_sum",
         "if_then_else",
         "require_condition",
+        "unless_unresolved",
         "unresolved_outcome",
         "less_than",
         "less_equal",
@@ -164,10 +166,31 @@ def _translate_special_op(op: str, expression: FormulaExpression, *, layout: She
         return _translate_record_row_unused(expression, layout=layout)
     if op == "text_equal":
         return _translate_text_equal(expression, layout=layout)
+    if op == "unless_unresolved":
+        return _translate_unless_unresolved(expression, layout=layout)
     if op == "unresolved_outcome":
         # The registry leaves the box without a value; a workbook has no typed reason, so it reads as unknown.
         return "NA()"
     return None
+
+
+def _translate_unless_unresolved(expression: FormulaExpression, *, layout: SheetLayout) -> str:
+    """The value, or the fallback while a figure the value reads is blank.
+
+    Registry validation confines the value to previous-filing carries, literals and
+    parameters, so an unknown input is exactly a blank binding cell: the workbook takes the
+    fallback then, as the local runtime does, rather than reading the blank as zero.
+    """
+    value, fallback = expression.args
+    blanks = ",".join(
+        f"ISBLANK({_binding_reference(binding_id, layout=layout)})"
+        for binding_id in dict.fromkeys(expression_binding_refs(value))
+    )
+    translated_value = _translate(value, layout=layout)
+    translated_fallback = _translate(fallback, layout=layout)
+    if not blanks:
+        return translated_value
+    return f"IF(OR({blanks}),{translated_fallback},{translated_value})"
 
 
 def _translate_text_equal(expression: FormulaExpression, *, layout: SheetLayout) -> str:

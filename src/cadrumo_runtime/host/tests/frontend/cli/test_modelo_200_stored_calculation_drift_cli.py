@@ -114,9 +114,13 @@ def test_verify_after_profile_activity_start_change_reports_scoped_advisories_wi
     report = response["result"]
     assert report["registry_snapshot_ref"]["revision_id"] == "2025-y-siguientes"
     findings = report["findings"]
-    assert any(finding["kind"] == "advisory" and "2026-01-01" in finding["message"] for finding in findings), (
-        "the activity-start change is not reported as a scoped advisory"
-    )
+    # The advisory words the start date for the reader; its notice carries the stated date.
+    assert any(
+        notice["code"] == "modelo.work.verify.finding.advisory"
+        and (notice["context"] or {}).get("activity_start_date") == "2026-01-01"
+        for notice in response["notices"]
+    ), "the activity-start change is not reported as a scoped advisory"
+    assert any(finding["kind"] == "advisory" for finding in findings)
     # Starting the activity on 2026-01-01 puts the preceding período before it, so the turnover the
     # rate read from that período's Modelo 200 stays unresolved there (never zero) and its carry is unclean.
     turnover_carry = [

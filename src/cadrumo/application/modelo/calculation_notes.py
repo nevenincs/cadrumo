@@ -71,6 +71,7 @@ from ..aggregation.source_mesh import CalculationSourceDiagnostic
 from ..operator_actions.models import ActionArgumentBinding, ActionReference, ConditionEvidence, PreconditionVerdict
 from .disagreement_words import CROSS_CHECK_LABEL_LOCALE_KEYS, sources_facts_words, value_facts_words
 from .inventory_purchase_claim_gate import inventory_purchase_claim_verdict
+from .preconditions import ATTEST_PRIOR_VALUE_ACTION_ID
 from .value_presentation import format_casilla_value
 from .work_form_findings import ModeloFormAttention
 
@@ -162,6 +163,10 @@ CALCULATION_NOTE_ATTENTION: Final[Mapping[str, ModeloFormAttention]] = MappingPr
         # The mínimo por descendientes of a household the profile never stated: left out of the
         # result, disclosed, and never a refusal, since leaving a minimum out cannot lower the tax.
         "descendant_minimum_not_computed": _M,
+        # A reduction conditioned on a figure of an earlier return the filer has not stated:
+        # left out of the result, disclosed, and never a refusal, since leaving it out cannot
+        # lower the instalment. The note opens the statement of that figure.
+        "prior_value_not_applied": _M,
         "unconverted_foreign_currency": _M,
         "aggregation_activity_undeclared": _M,
         "m347_declarado_provincia_unrecorded": _M,
@@ -367,6 +372,21 @@ _INCOME_CLASS_VALUE: Final[str] = "income_class"
 _CROSS_CHECK_VALUE: Final[str] = "cross_check"
 _ACCEPTED_VALUE: Final[str] = "accepted"
 _SOURCES_VALUE: Final[str] = "sources"
+_FIGURE_VALUE: Final[str] = "figure"
+_PRIOR_FIGURE_LOCALE_KEY_ROOT: Final[str] = "application.modelo.calc_diagnostic_words.prior_figure"
+_PRIOR_FIGURE_LOCALE_KEYS: Final[Mapping[str, str]] = MappingProxyType(
+    {
+        "irpf.previous_year_economic_activity_net_income": (
+            f"{_PRIOR_FIGURE_LOCALE_KEY_ROOT}.previous_year_economic_activity_net_income"
+        ),
+    }
+)
+"""The words for a figure of an earlier return the filer may state, by the binding that reads it."""
+_OTHER_PRIOR_FIGURE_LOCALE_KEY: Final[str] = f"{_PRIOR_FIGURE_LOCALE_KEY_ROOT}.other"
+_PRIOR_VALUE_SENTENCES: Final[frozenset[CalculationNoteSentence]] = frozenset(
+    {CalculationNoteSentence.PRIOR_VALUE_UNSTATED, CalculationNoteSentence.PRIOR_VALUE_NOT_APPLIED}
+)
+"""The notes about a figure of an earlier return the filer may state, which open the statement."""
 _logger = get_logger(__name__)
 STALE_LOCALE_KEY: Final[str] = "application.modelo.calc_diagnostic.stale"
 REOPEN_HINT_LOCALE_KEY: Final[str] = "application.modelo.calc_diagnostic.reopen_hint"
@@ -427,12 +447,72 @@ def _party_note_verdict(reason: str, action_id: str, operator_arguments: tuple[s
     )
 
 
+_ATTEST_PRIOR_VALUE_ARGUMENTS: Final[tuple[str, ...]] = (
+    "binding_id",
+    "modelo",
+    "period",
+    "value",
+    "work_unit_id",
+    "year",
+)
+"""The arguments of the statement of an earlier return's figure, as the catalogue declares them."""
+
+
+def _prior_value_verdict(fact: CalculationNoteFact) -> PreconditionVerdict | None:
+    """The statement of the earlier return's figure a box waits on, bound to the declaration that reads it."""
+    values = dict(fact.values)
+    known = {
+        argument: values[key]
+        for argument, key in (
+            ("binding_id", _FIGURE_VALUE),
+            ("modelo", "declaration"),
+            ("period", "period"),
+            ("work_unit_id", "work_unit_id"),
+            ("year", "declaration_year"),
+        )
+        if values.get(key, "") != ""
+    }
+    if "binding_id" not in known:
+        return None
+    missing = tuple(name for name in _ATTEST_PRIOR_VALUE_ARGUMENTS if name not in known)
+    condition_id = "modelo.work.calculate.prior_value.stated"
+    return PreconditionVerdict(
+        failed_condition_id=condition_id,
+        evidence=(
+            ConditionEvidence(
+                condition_id=condition_id,
+                evidence_id="modelo.work.calculate.prior_value",
+                provenance=ActionEvidenceProvenance.APPLICATION_STATE,
+                values=known,
+            ),
+        ),
+        action=ActionReference(action_id=ATTEST_PRIOR_VALUE_ACTION_ID),
+        argument_bindings=tuple(
+            ActionArgumentBinding(
+                argument_name=name,
+                status=ActionArgumentStatus.RESOLVED,
+                value=known[name],
+                source=ActionArgumentSource.VERDICT_CONTEXT,
+                source_key=name,
+            )
+            if name in known
+            else ActionArgumentBinding(argument_name=name, status=ActionArgumentStatus.MISSING)
+            for name in _ATTEST_PRIOR_VALUE_ARGUMENTS
+        ),
+        missing_argument_names=missing,
+        conditionality=ActionConditionality.REQUIRES_ARGUMENTS,
+    )
+
+
 def note_record_verdict(reason: str, fact: CalculationNoteFact | None) -> PreconditionVerdict | None:
     """The door a note opens: to the record it names, or to the statement its party lacks, where it has one.
 
     The door is read from the note's reason and fact alone, so a note held with
-    its calculation opens the same door as the diagnostic that raised it.
+    its calculation opens the same door as the diagnostic that raised it. A box
+    waiting on a figure of an earlier return the filer may state opens that statement.
     """
+    if fact is not None and fact.sentence in _PRIOR_VALUE_SENTENCES:
+        return _prior_value_verdict(fact)
     inventory_door = inventory_purchase_claim_verdict(fact)
     if inventory_door is not None:
         return inventory_door
@@ -573,6 +653,8 @@ def _fact_value_text(name: str, value: str, language: OutputLanguage) -> str:
         return value_facts_words(value, language)
     if name == _SOURCES_VALUE:
         return sources_facts_words(value, language)
+    if name == _FIGURE_VALUE:
+        return tr(_PRIOR_FIGURE_LOCALE_KEYS.get(value, _OTHER_PRIOR_FIGURE_LOCALE_KEY), locale=language.value)
     return value
 
 

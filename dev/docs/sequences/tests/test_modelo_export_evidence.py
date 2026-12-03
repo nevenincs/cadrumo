@@ -69,6 +69,7 @@ def _normalised(transcript: SequenceTranscript) -> dict[str, JsonValue]:
         instant=transcript.frozen_instant,
         workdir=transcript.workdir,
         destination_token=SANDBOX_WORKDIR_PLACEHOLDER,
+        cited_values_digest=frame.export_cited_values_digest,
     )
 
 
@@ -175,6 +176,7 @@ def test_missing_artifact_is_rejected_before_release_mask(
             profile_id=changed.profile_id,
             instant=changed.frozen_instant,
             workdir=changed.workdir,
+            cited_values_digest=frame.export_cited_values_digest,
         )
         == "fichero export artifact cannot be verified"
     )

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import cast
 
+from cadrumo.application.modelo.export_cited_values import EXPORT_CITED_VALUES_DIGEST_KEY
 from cadrumo.domain.buckets.event import BucketEventObjectType, BucketEventType, derive_bucket_event_id
 
 from ..runner import SequenceTranscript
@@ -22,6 +23,7 @@ def changed_modelo_export_event(
     result = frame.envelope["result"]
     period = result["period"]
     assert isinstance(period, dict)
+    assert frame.export_cited_values_digest is not None
     prior = result["prior_domiciliation_election"]
     assert isinstance(prior, dict)
     payload = {
@@ -30,6 +32,7 @@ def changed_modelo_export_event(
         "output_path": destination or cast(str, result["output_path"]),
         "byte_size": str(result["byte_size"]),
         "file_sha256": cast(str, result["file_sha256"]),
+        EXPORT_CITED_VALUES_DIGEST_KEY: frame.export_cited_values_digest,
         "format": cast(str, result["format"]),
         "modelo": cast(str, result["modelo"]),
         "filing_year": str(result["filing_year"]),

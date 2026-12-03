@@ -459,6 +459,7 @@ def normalise_frame_envelope(
         instant=transcript.frozen_instant,
         workdir=transcript.workdir,
         destination_token=SANDBOX_WORKDIR_PLACEHOLDER,
+        cited_values_digest=frame.export_cited_values_digest,
     )
     return normalise_document_paths(evidence, storage_root=transcript.storage_root, workdir=transcript.workdir)
 

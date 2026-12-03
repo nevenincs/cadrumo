@@ -47,6 +47,7 @@ def evaluate_expression(
     text_values: Mapping[CasillaId, str] | None = None,
     text_casilla_ids: frozenset[CasillaId] = frozenset(),
     record_row_occupancy: Mapping[BindingId, bool] | None = None,
+    not_applied_for: list[str] | None = None,
 ) -> Decimal:
     """Build the shared :class:`EvalContext` for one formula tree and evaluate it.
 
@@ -81,6 +82,7 @@ def evaluate_expression(
         text_values=resolved_text_values,
         text_casilla_ids=text_casilla_ids,
         record_row_occupancy=record_row_occupancy or {},
+        not_applied_for=[] if not_applied_for is None else not_applied_for,
     )
     return evaluate_with_context(expression, ctx)
 
@@ -121,6 +123,9 @@ class EvalContext:
     #: text-ness from the value it happens to find.
     text_casilla_ids: frozenset[CasillaId] = frozenset()
     record_row_occupancy: Mapping[BindingId, bool] = field(default_factory=dict[BindingId, bool], repr=False)
+    #: The inputs whose unknown value made an ``unless_unresolved`` take its fallback: the
+    #: amount it conditions was left out, which the result's provenance must say.
+    not_applied_for: list[str] = field(default_factory=list[str])
 
 
 def evaluate_with_context(expression: FormulaExpression, ctx: EvalContext) -> Decimal:
@@ -505,6 +510,30 @@ def _evaluate_require_condition(expression: FormulaExpression, ctx: EvalContext)
     return evaluate_with_context(expression.args[1], ctx)
 
 
+def _evaluate_unless_unresolved(expression: FormulaExpression, ctx: EvalContext) -> Decimal:
+    """The value, or the fallback when an input the value reads is not known.
+
+    Declared for an amount the official text applies only when a fact holds, such as a
+    deduction conditioned on a figure of an earlier return: while that figure is unknown the
+    amount is not applied, and the calculation carries on with the fallback instead of leaving
+    every box after it open. Only a missing input selects the fallback; a typed registry outcome
+    or a malformed operand still surfaces. The operands read by the abandoned value are dropped,
+    so the lineage names what the result was computed from, and the unknown inputs are recorded
+    in ``not_applied_for``, so the result says the amount was left out rather than computed.
+    """
+    if len(expression.args) != 2:
+        raise RegistryValidationError("formula op 'unless_unresolved' expects 2 args")
+    marks = (len(ctx.operand_refs), len(ctx.operand_casilla_refs), len(ctx.operand_values))
+    try:
+        return evaluate_with_context(expression.args[0], ctx)
+    except UnresolvedFormulaDependencyError as unknown:
+        del ctx.operand_refs[marks[0] :]
+        del ctx.operand_casilla_refs[marks[1] :]
+        del ctx.operand_values[marks[2] :]
+        ctx.not_applied_for.extend(item for item in unknown.dependency_ids if item not in ctx.not_applied_for)
+        return evaluate_with_context(expression.args[1], ctx)
+
+
 def _evaluate_unresolved_outcome(expression: FormulaExpression, ctx: EvalContext) -> Decimal:
     """Leave the target without a value for the typed reason its literal names.
 
@@ -636,6 +665,7 @@ SPECIALIZED_EXPRESSION_EVALUATORS: dict[str, _FormulaExpressionEvaluator] = {
     "lookup_bracket_by_entity_type": _evaluate_lookup_bracket_by_entity_type,
     "if_then_else": _evaluate_if_then_else,
     "require_condition": _evaluate_require_condition,
+    "unless_unresolved": _evaluate_unless_unresolved,
     "unresolved_outcome": _evaluate_unresolved_outcome,
     "text_equal": _evaluate_text_equal,
     "record_row_unused": _evaluate_record_row_unused,

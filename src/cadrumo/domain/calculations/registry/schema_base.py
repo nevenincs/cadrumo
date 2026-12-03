@@ -841,6 +841,7 @@ FormulaOperator = Literal[
     "copy",
     "if_then_else",
     "require_condition",
+    "unless_unresolved",
     "unresolved_outcome",
     "lookup_parameter",
     "lookup_bracket",

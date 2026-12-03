@@ -4084,6 +4084,7 @@ desktop:
         retention_rate: Withholding tax rate
         series: Series
         situacion: Property situation
+        taxable_base: Taxable base
       figures_note: The ledger works out subtotal and IVA; fill them in only to state
         what the document prints.
       figures_retry: Try again

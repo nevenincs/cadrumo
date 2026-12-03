@@ -176,34 +176,41 @@ required_text = ["Casilla 19.", "casilla 19 es positiva", "apartado \"Ingreso\""
 [[revisions."2019-y-siguientes".formulas]]
 id = "modelo-130-minoracion-rendimientos-netos"
 target_casilla_id = "13"
-expression = { op = "if_then_else", args = [
-    { op = "less_equal", args = [
-        { binding = "irpf.previous_year_economic_activity_net_income" },
-        { literal = "9000" },
-    ] },
-    { literal = "100" },
+# Casilla 13 applies the reduction only when the prior year's net activity income was at most
+# 12.000 euros (RIRPF art. 110.3.c; "se consignará" in the instructions). While that income is
+# unknown the reduction is not applied, so the instalment is never lowered without the fact
+# the reduction rests on; the calculation discloses it and the filer can state the income.
+expression = { op = "unless_unresolved", args = [
     { op = "if_then_else", args = [
         { op = "less_equal", args = [
             { binding = "irpf.previous_year_economic_activity_net_income" },
-            { literal = "10000" },
+            { literal = "9000" },
         ] },
-        { literal = "75" },
+        { literal = "100" },
         { op = "if_then_else", args = [
             { op = "less_equal", args = [
                 { binding = "irpf.previous_year_economic_activity_net_income" },
-                { literal = "11000" },
+                { literal = "10000" },
             ] },
-            { literal = "50" },
+            { literal = "75" },
             { op = "if_then_else", args = [
                 { op = "less_equal", args = [
                     { binding = "irpf.previous_year_economic_activity_net_income" },
-                    { literal = "12000" },
+                    { literal = "11000" },
                 ] },
-                { literal = "25" },
-                { literal = "0" },
+                { literal = "50" },
+                { op = "if_then_else", args = [
+                    { op = "less_equal", args = [
+                        { binding = "irpf.previous_year_economic_activity_net_income" },
+                        { literal = "12000" },
+                    ] },
+                    { literal = "25" },
+                    { literal = "0" },
+                ] },
             ] },
         ] },
     ] },
+    { literal = "0" },
 ] }
 rounding = "money-2"
 legal_refs = ["rd-439-2007:art-110", "orden-eha-672-2007:art-1", "ley-35-2006:art-99", "rd-439-2007:art-95"]

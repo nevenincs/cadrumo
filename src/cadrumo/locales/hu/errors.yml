@@ -1463,6 +1463,13 @@ errors:
       és szerkeszd ismét.
     modelo_edit_intent_unsupported: Ez a fajta szerkesztés még nem érhető el, ezért
       semmi sem változott.
+    modelo_edit_preflight_blocked: 'Az ellenőrzés elutasította ezt a módosítást, és
+      semmi sem változott: %{findings}'
+    modelo_edit_prior_value_source_held: A(z) %{source} bevallás már szerepel az alkalmazásban
+      benyújtottként vagy az AEAT-tól kapottként, és ez határozza meg ezt az összeget,
+      ezért semmi sem változott. Ha az AEAT-nál más összegekkel nyújtották be, rögzítsd
+      a benyújtott bevallást a benyújtási láncában (importáld az igazolását vagy a
+      nyilvántartási bejegyzését), és az összeg abból származik.
     modelo_edit_refused: A szerkesztést elutasította a rendszer, és semmi sem változott.
       Ellenőrizd az értékeket, majd próbáld újra.
     modelo_export_cross_bucket: A célrevízió egy másik tárolóhoz tartozik, nem az

@@ -204,10 +204,20 @@ def validate_binding_intent(
     """Return a refusal unless the admitted surface allows this binding intent.
 
     A row is named only by a statement of a carry; whether the binding's family
-    is stated row by row is the executor's to check against the registry.
+    is stated row by row is the executor's to check against the registry. A
+    figure stated for a writable carry the surface does not offer it on is the
+    executor's to refuse too: only it knows which earlier return the
+    application holds, and its refusal names that return and the way to record
+    the figures filed for it.
     """
     entry = writable_binding_entry(baseline, address.binding_id)
-    if entry is None or kind not in entry.allowed_intents:
+    deferred = (
+        entry is not None
+        and kind is ModeloEditBindingIntentKind.ATTEST_PRIOR_VALUE
+        and address.row_identity is None
+        and ModeloEditBindingIntentKind.SET_OVERRIDE_VALUE in entry.allowed_intents
+    )
+    if entry is None or (kind not in entry.allowed_intents and not deferred):
         return _disallowed_intent_refusal(address)
     if address.row_identity is not None and kind not in _ROW_STATEMENT_INTENTS:
         return _disallowed_intent_refusal(address)

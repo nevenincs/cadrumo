@@ -2261,6 +2261,12 @@ application:
         what: Egy korábbi negyedévet benyújtottként rögzített, de a(z) {box} rovat
           nem vonja le az akkor befizetett összeget.
         what_to_do: Írd be a(z) {box} rovatba a korábbi negyedévekben befizetett összeget.
+      prior_value_not_applied:
+        what: Egy korábbi bevallás összegétől függő csökkentést nem alkalmaztunk,
+          mert ez az összeg nincs rögzítve; az eredményt nélküle számítottuk ki, és
+          sosem kevesebb a fizetendőnél.
+        what_to_do: Ha jár neked, add meg ezt az összeget, vagy rögzítsd azt a bevallást,
+          és számolj újra; ha nem, nincs teendőd.
       prorrata_especial_check_unavailable:
         what: A Cadrumo nem tudta ellenőrizni, hogy a különleges áfa-arányosítás kötelező-e
           neked.
@@ -2572,6 +2578,13 @@ application:
         az exportálás és a rögzítés megvárja, amíg az idei szövegek ezt megerősítik.'
       prior_filing_unrecorded: A(z) {box} mező kiszámításához rögzítsd a(z) {year}.
         évi Modelo {modelo} bevallásodat.
+      prior_value_not_applied: 'A(z) {box} mező csökkentését nem alkalmaztuk, mert
+        hiányzik ez: {figure} ({year}), ahogy a(z) {year}. évi Modelo {modelo} bevallásod
+        tartalmazza; az eredményt nélküle számítottuk ki. Ha jár neked, add meg ezt
+        az összeget, vagy rögzítsd azt a bevallást, hogy alkalmazzuk.'
+      prior_value_unstated: 'A(z) {box} mező kiszámításához szükség van erre: {figure}
+        ({year}), ahogy a(z) {year}. évi Modelo {modelo} bevallásod tartalmazza. Add
+        meg ezt az összeget, vagy rögzítsd azt a bevallást.'
       prize_payment_withholding_uncaptured: A(z) {row_date} napi mozgás {amount} összeget
         fizetett ki nyereményként, és nincs rögzített forrásadó-levonás (retención),
         amely ezt bevallaná. Rögzítsd a nyeremény alapját, a levonását és a nyertest
@@ -2797,6 +2810,10 @@ application:
         other: Egyéb
         trabajo: Munkából származó
       named_element: „{name}”
+      prior_figure:
+        other: egy összeg
+        previous_year_economic_activity_net_income: a gazdasági tevékenységből származó
+          nettó jövedelmed
       unnamed_element: Névtelen eszköz
     calculation_report:
       local_calculation_notice: 'Cadrumo helyi számítási jelentés. Nem hivatalos AEAT-bizonyíték
@@ -4898,8 +4915,8 @@ application:
       prior_value_attestation:
         refusal:
           source_held: A korábbi bevallás itt van tárolva, ezért ez a tétel abból
-            veszi az összegét, és nem adhatsz meg helyette másikat. Nyisd meg a bevallásaid
-            között.
+            veszi az összegét, és nem adhatsz meg helyette másikat. Ha az AEAT-nál
+            más összegek szerepelnek, rögzítsd annál a bevallásnál azt, amelyet beadtál.
         standing:
           applies: 'Az általad megadott összeg érvényes: %{source} itt nincs benyújtottként
             rögzítve, és az AEAT-tól sem érkezett meg. A csak kiszámított bevallás

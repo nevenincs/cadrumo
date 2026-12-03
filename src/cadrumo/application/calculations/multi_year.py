@@ -9,10 +9,12 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, ClassVar
 
 from ...core.aggregation import BindingSourceKind, CalculationSourceLineageRole
+from ...core.casilla_id import CasillaId
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.binding_targets import sole_bound_casilla
 from ...domain.calculations.registry.binding_terminal_origin import TerminalOriginClass
 from ...domain.calculations.registry.ids import BindingId
+from ...domain.calculations.registry.runtime_graph import expression_binding_refs
 from ...domain.calculations.registry.schema import RegistrySnapshot
 from ...domain.modelos.calculation_revision_sources import CalculationNoteFact, CalculationNoteSentence
 from ..aggregation.source_mesh import (
@@ -25,6 +27,7 @@ from ..aggregation.source_resolution_operations import storage_degradation_resol
 from ..modelo.printed_boxes import first_printed_dependent, printed_boxes
 from ..persistence_errors import PersistenceDegradationError
 from ..user_profile.profile_read_ports import ProfileReadPorts
+from .cross_period_clean_state import declared_attestable_carry_requirements
 from .iva_compensation_history_ports import (
     IvaCompensationHistoryPersistenceError,
     IvaCompensationHistoryRepositoryProtocol,
@@ -50,44 +53,88 @@ def _prefill_source_ref(item: PrefilledBinding, unknown: str) -> str:
     )
 
 
-def _unsatisfied_diagnostic(
+def _unsatisfied_message(context: CalculationSourceContext, item: UnsatisfiedBinding) -> str:
+    return (
+        f"Modelo {context.modelo} declares previous-filing binding {item.binding_id!r}, "
+        f"but no observation for modelo {item.source_modelo} {item.source_filing_year} "
+        f"{'+'.join(item.source_periods) if item.source_periods else '(any period)'} "
+        "is in the local store, so the carry contributes nothing. File or capture the "
+        "prior filing, or enter the value by hand, before filing."
+    )
+
+
+def _not_applied_while_unknown(snapshot: RegistrySnapshot, casilla_id: CasillaId | None, binding_id: str) -> bool:
+    """Whether the registry leaves the amount of ``casilla_id`` out, rather than open, while ``binding_id`` is unknown.
+
+    The registry declares such an amount with ``unless_unresolved``: an amount the official text
+    applies only when a fact of an earlier return holds, such as the Modelo 130 reduction of
+    box 13 (RIRPF art. 110.3.c; Modelo 130 instructions, casilla 13).
+    """
+    formula = next((item for item in snapshot.revision.formulas if item.target_casilla_id == casilla_id), None)
+    return (
+        formula is not None
+        and formula.expression.op == "unless_unresolved"
+        and binding_id in expression_binding_refs(formula.expression.args[0])
+    )
+
+
+def _unsatisfied_diagnostics(
     snapshot: RegistrySnapshot,
     item: UnsatisfiedBinding,
     *,
     context: CalculationSourceContext,
     resolver_id: str,
-) -> CalculationSourceDiagnostic:
-    """Name the box an unsupplied prior-filing carry leaves open and the filing that would supply it.
+    attestable: bool,
+) -> tuple[CalculationSourceDiagnostic, ...]:
+    """Name the box an unsupplied prior-filing carry reaches and the filing or statement that would supply it.
 
     A carry usually feeds a formula rather than populating a box, so the box is the first one the
     form prints that waits on it. A carry that reaches no printed box states no fact.
+
+    A carry whose figure the filer may state (``attestable``) names that figure and opens the
+    statement that supplies it. Where the registry leaves the amount it conditions out while the
+    figure is unknown, the box is worked out without it, and the note discloses the amount not
+    applied instead of leaving the box open: leaving a reduction out cannot lower the instalment.
     """
-    casilla_id = sole_bound_casilla(snapshot.revision, item.binding_id)
-    if casilla_id is None:
-        casilla_id = first_printed_dependent(snapshot, item.binding_id)
+    sole = sole_bound_casilla(snapshot.revision, item.binding_id)
+    casilla_id = sole if sole is not None else first_printed_dependent(snapshot, item.binding_id)
     box = printed_boxes(snapshot.revision, None).number(casilla_id)
-    return CalculationSourceDiagnostic(
-        reason="unresolved_binding",
-        source_kind="previous_filing",
-        resolver_id=resolver_id,
-        binding_id=item.binding_id,
-        casilla_id=casilla_id,
-        message=(
-            f"Modelo {context.modelo} declares previous-filing binding {item.binding_id!r}, "
-            f"but no observation for modelo {item.source_modelo} {item.source_filing_year} "
-            f"{'+'.join(item.source_periods) if item.source_periods else '(any period)'} "
-            "is in the local store, so the carry contributes nothing. File or capture the "
-            "prior filing, or enter the value by hand, before filing."
-        ),
-        fact=(
-            None
-            if box is None
-            else CalculationNoteFact.of(
-                CalculationNoteSentence.PRIOR_FILING_UNRECORDED,
-                box=box,
-                modelo=item.source_modelo,
-                year=item.source_filing_year,
-            )
+    not_applied = attestable and _not_applied_while_unknown(snapshot, casilla_id, item.binding_id)
+    if box is None:
+        fact = None
+    elif attestable:
+        fact = CalculationNoteFact.of(
+            (
+                CalculationNoteSentence.PRIOR_VALUE_NOT_APPLIED
+                if not_applied
+                else CalculationNoteSentence.PRIOR_VALUE_UNSTATED
+            ),
+            box=box,
+            modelo=item.source_modelo,
+            year=item.source_filing_year,
+            # What the statement's door binds: the figure, and the declaration that reads it.
+            figure=item.binding_id,
+            declaration=context.modelo,
+            declaration_year=context.filing_year,
+            period=context.period.registry_token,
+            **({} if context.work_unit_id is None else {"work_unit_id": context.work_unit_id}),
+        )
+    else:
+        fact = CalculationNoteFact.of(
+            CalculationNoteSentence.PRIOR_FILING_UNRECORDED,
+            box=box,
+            modelo=item.source_modelo,
+            year=item.source_filing_year,
+        )
+    return (
+        CalculationSourceDiagnostic(
+            reason="prior_value_not_applied" if not_applied else "unresolved_binding",
+            source_kind="previous_filing",
+            resolver_id=resolver_id,
+            binding_id=item.binding_id,
+            casilla_id=casilla_id,
+            message=_unsatisfied_message(context, item),
+            fact=fact,
         ),
     )
 
@@ -152,14 +199,22 @@ class PreviousFilingSourceResolver:
                 source_kinds=self.owned_sources,
                 error=exc,
             )
+        attestable = declared_attestable_carry_requirements(snapshot, support=self._operation.supported_filing_years())
         return CalculationSourceResolution(
             resolver_id=self.resolver_id,
             owned_sources=self.owned_sources,
             binding_values=report.binding_values,
             unresolved_binding_ids=tuple(item.binding_id for item in report.unsatisfied),
             diagnostics=tuple(
-                _unsatisfied_diagnostic(snapshot, item, context=context, resolver_id=self.resolver_id)
+                diagnostic
                 for item in report.unsatisfied
+                for diagnostic in _unsatisfied_diagnostics(
+                    snapshot,
+                    item,
+                    context=context,
+                    resolver_id=self.resolver_id,
+                    attestable=item.binding_id in attestable,
+                )
             ),
             provenance=tuple(
                 CalculationSourceProvenance(

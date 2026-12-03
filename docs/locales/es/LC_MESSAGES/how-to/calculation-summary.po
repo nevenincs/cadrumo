@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: CADRUMO 0.5.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-01 14:39+0100\n"
+"POT-Creation-Date: 2026-12-03 16:45+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: es\n"
@@ -148,7 +148,7 @@ msgid ""
 "cannot be presented at AEAT. For a modelo whose layout Cadrumo does not "
 "fill with a software identity, such as Modelo 130, it says so instead. A "
 "table then shows the calculation's state, its check, whether a filing is "
-"recorded, the export instant, and your NIF and name."
+"recorded, the export time in mainland Spain time, and your NIF and name."
 msgstr ""
 "La primera página indica que el documento es un cálculo local y nombra la"
 " identidad de software que llevaría el fichero de presentación. Con la "
@@ -157,27 +157,33 @@ msgstr ""
 "Para un modelo cuyo diseño Cadrumo no rellena con una identidad de "
 "software, como el Modelo 130, lo indica en su lugar. A continuación, una "
 "tabla muestra el estado del cálculo, su comprobación, si hay una "
-"presentación registrada, el instante de exportación y tu NIF y nombre."
+"presentación registrada, la hora de exportación en hora de la España "
+"peninsular y tu NIF y nombre."
 
-#: ../../how-to/calculation-summary.md:65
+#: ../../how-to/calculation-summary.md:66
 msgid ""
-"Each section of the modelo follows as a table of box, concept and amount."
-" Three states read differently:"
+"The boxes follow in the order the official modelo prints them, grouped "
+"under the headings of its parts, as a table of box, concept and amount. A"
+" rate that the official form prints, such as a Modelo 303 tipo from 2023 "
+"onward, shows that rate. Three states read differently:"
 msgstr ""
-"A continuación aparece cada sección del modelo como una tabla de casilla,"
-" concepto e importe. Tres estados se leen de forma distinta:"
+"Las casillas aparecen en el orden en que las imprime el modelo oficial, "
+"agrupadas bajo los títulos de sus apartados, como una tabla de casilla, "
+"concepto e importe. Un tipo que imprime el formulario oficial, como un "
+"tipo del Modelo 303 desde 2023, muestra ese tipo. Tres estados se leen de"
+" forma distinta:"
 
-#: ../../how-to/calculation-summary.md:68
+#: ../../how-to/calculation-summary.md:71
 msgid "a figure, including a zero, is a calculated value;"
 msgstr "una cifra, incluido un cero, es un valor calculado;"
 
-#: ../../how-to/calculation-summary.md:69
+#: ../../how-to/calculation-summary.md:72
 msgid "`sin dato` (`no data`) means the calculation recorded no value;"
 msgstr ""
 "`sin dato` (`no data` en un resumen en inglés) significa que el cálculo "
 "no registró ningún valor;"
 
-#: ../../how-to/calculation-summary.md:70
+#: ../../how-to/calculation-summary.md:73
 msgid ""
 "`n/a · no aplicable` (`n/a · not applicable`) means the official rules "
 "show that the box does not apply to the period."
@@ -185,28 +191,32 @@ msgstr ""
 "`n/a · no aplicable` (`n/a · not applicable` en inglés) significa que las"
 " normas oficiales muestran que la casilla no se aplica al periodo."
 
-#: ../../how-to/calculation-summary.md:72
+#: ../../how-to/calculation-summary.md:75
 msgid ""
-"Subtotals are set in bold and the result row is shaded. The last section,"
-" Traceability and integrity, prints every identifier in full: the saved "
-"calculation, the declaration, the check report, the filing record, the "
-"tax rules snapshot and its published version, the fingerprint of the "
-"snapshot of your records, the report and CSV digests, and the signing "
-"key's fingerprint."
+"Subtotals are set in bold and the result row is shaded. A section then "
+"says what the calculation rests on: the movements from your records, with"
+" their date, and the invoices. When it rests on no movements, it says so "
+"and lists the invoices it was calculated from."
 msgstr ""
-"Los subtotales aparecen en negrita y la fila del resultado, sombreada. La"
-" última sección, Trazabilidad e integridad, imprime cada identificador "
-"completo: el cálculo guardado, la declaración, el informe de "
-"comprobación, el registro de presentación, la instantánea de las reglas "
-"fiscales y su versión publicada, la huella de la instantánea de tus "
-"registros, los resúmenes criptográficos del informe y del CSV, y la "
-"huella de la clave de firma."
+"Los subtotales aparecen en negrita y la fila del resultado, sombreada. "
+"Después, una sección indica en qué se basa el cálculo: los movimientos de"
+" tus registros, con su fecha, y las facturas. Cuando no se basa en ningún"
+" movimiento, lo indica y enumera las facturas a partir de las que se "
+"calculó."
 
-#: ../../how-to/calculation-summary.md:78
+#: ../../how-to/calculation-summary.md:80
+msgid ""
+"The pages show no identifiers, digests or codes. Those travel only inside"
+" the file, where the check reads them."
+msgstr ""
+"Las páginas no muestran identificadores, resúmenes criptográficos ni "
+"códigos. Solo viajan dentro del fichero, donde los lee la comprobación."
+
+#: ../../how-to/calculation-summary.md:83
 msgid "What travels inside the file"
 msgstr "Qué viaja dentro del fichero"
 
-#: ../../how-to/calculation-summary.md:80
+#: ../../how-to/calculation-summary.md:85
 msgid ""
 "The PDF is archival (PDF/A-3) and tagged for assistive technology "
 "(PDF/UA-1). It embeds four files, which any PDF viewer lists as "
@@ -216,7 +226,7 @@ msgstr ""
 "apoyo (PDF/UA-1). Incorpora cuatro ficheros, que cualquier visor de PDF "
 "muestra como adjuntos:"
 
-#: ../../how-to/calculation-summary.md:83
+#: ../../how-to/calculation-summary.md:88
 msgid ""
 "`cadrumo-calculation-report.json`, the authoritative data the pages "
 "render;"
@@ -224,25 +234,26 @@ msgstr ""
 "`cadrumo-calculation-report.json`, los datos de referencia que reproducen"
 " las páginas;"
 
-#: ../../how-to/calculation-summary.md:84
+#: ../../how-to/calculation-summary.md:89
 msgid ""
-"`cadrumo-calculation-report.csv`, the same table the CSV format writes, "
-"with one row per box and a `value_state` of `value`, `absent`, or "
-"`not_applicable`;"
+"`cadrumo-calculation-report.csv`, the same file the CSV format writes: "
+"the summary's facts, then one row per box with its part, concept, amount "
+"in words and how it was obtained, then what the calculation rests on;"
 msgstr ""
-"`cadrumo-calculation-report.csv`, la misma tabla que escribe el formato "
-"CSV, con una fila por casilla y un `value_state` de `value`, `absent` o "
-"`not_applicable`;"
+"`cadrumo-calculation-report.csv`, el mismo fichero que escribe el formato"
+" CSV: los datos del resumen, después una fila por casilla con su "
+"apartado, concepto, importe en palabras y cómo se obtuvo, y después en "
+"qué se basa el cálculo;"
 
-#: ../../how-to/calculation-summary.md:87
+#: ../../how-to/calculation-summary.md:92
 msgid "`cadrumo-report-certification.json`, the signed integrity statement;"
 msgstr "`cadrumo-report-certification.json`, la declaración de integridad firmada;"
 
-#: ../../how-to/calculation-summary.md:88
+#: ../../how-to/calculation-summary.md:93
 msgid "`cadrumo-report-certification.sig`, its 64-byte Ed25519 signature."
 msgstr "`cadrumo-report-certification.sig`, su firma Ed25519 de 64 bytes."
 
-#: ../../how-to/calculation-summary.md:90
+#: ../../how-to/calculation-summary.md:95
 msgid ""
 "Your NIF and name appear on the pages and in the embedded JSON and CSV, "
 "because the summary is your own document. They never appear in the "
@@ -259,11 +270,11 @@ msgstr ""
 "criptográficos con clave. El fichero de presentación y tus justificantes "
 "no se incorporan."
 
-#: ../../how-to/calculation-summary.md:96
+#: ../../how-to/calculation-summary.md:101
 msgid "What the signature means"
 msgstr "Qué significa la firma"
 
-#: ../../how-to/calculation-summary.md:98
+#: ../../how-to/calculation-summary.md:103
 msgid ""
 "The summary is signed with your profile's key. A valid signature means "
 "that this key declared that, at the export instant by this computer's "
@@ -276,28 +287,39 @@ msgstr ""
 "oficiales indicados produjeron exactamente este informe, este CSV y estas"
 " páginas."
 
-#: ../../how-to/calculation-summary.md:101
+#: ../../how-to/calculation-summary.md:106
 msgid ""
 "It does not mean that AEAT accepted or received a filing, that the "
 "calculation is legally correct, that the inputs were true, or that the "
 "key belongs to a particular person. PDF viewers show no signature badge: "
 "the check is done with Cadrumo or with OpenSSL as described below. A "
-"recipient trusts the key by comparing its fingerprint, printed on the "
-"last page, with one received from you through another channel."
+"recipient trusts the key by asking you for your public key through "
+"another channel and giving it to the check, as `--trusted-key` below "
+"shows."
 msgstr ""
 "No significa que la AEAT aceptara o recibiera una presentación, que el "
 "cálculo sea jurídicamente correcto, que los datos de entrada fueran "
 "ciertos ni que la clave pertenezca a una persona concreta. Los visores de"
 " PDF no muestran ningún distintivo de firma: la comprobación se hace con "
 "Cadrumo o con OpenSSL, como se describe más abajo. Un destinatario confía"
-" en la clave al comparar su huella, impresa en la última página, con una "
-"que haya recibido de ti por otro canal."
+" en la clave pidiéndote tu clave pública por otro canal y pasándola a la "
+"comprobación, como muestra `--trusted-key` más abajo."
 
-#: ../../how-to/calculation-summary.md:109
+#: ../../how-to/calculation-summary.md:113
+msgid ""
+"A summary written by an earlier Cadrumo version, which printed "
+"identifiers on its pages, is refused by the check. Write the summary "
+"again."
+msgstr ""
+"La comprobación rechaza un resumen escrito por una versión anterior de "
+"Cadrumo, que imprimía identificadores en sus páginas. Vuelve a escribir "
+"el resumen."
+
+#: ../../how-to/calculation-summary.md:117
 msgid "Check a summary with Cadrumo"
 msgstr "Comprueba un resumen con Cadrumo"
 
-#: ../../how-to/calculation-summary.md:111
+#: ../../how-to/calculation-summary.md:119
 msgid ""
 "On the computer holding the profile that wrote it, check a summary "
 "against your encrypted store:"
@@ -305,7 +327,7 @@ msgstr ""
 "En el ordenador que guarda el perfil que lo escribió, comprueba un "
 "resumen contra tu almacén cifrado:"
 
-#: ../../how-to/calculation-summary.md:118
+#: ../../how-to/calculation-summary.md:126
 msgid ""
 "Cadrumo checks the signature, the embedded data, the metadata and the "
 "pages, then rebuilds the report from the store and compares it. The "
@@ -315,11 +337,11 @@ msgstr ""
 "páginas; después reconstruye el informe a partir del almacén y lo "
 "compara. El resultado es uno de estos:"
 
-#: ../../how-to/calculation-summary.md:121
+#: ../../how-to/calculation-summary.md:129
 msgid "`verified`: the file is intact and still matches the store;"
 msgstr "`verified`: el fichero está intacto y sigue coincidiendo con el almacén;"
 
-#: ../../how-to/calculation-summary.md:122
+#: ../../how-to/calculation-summary.md:130
 msgid ""
 "`verified_with_later_changes`: it matches the store as it was at export, "
 "and the calculation has since moved on, for example it was filed;"
@@ -328,7 +350,7 @@ msgstr ""
 " la exportación, y desde entonces el cálculo ha avanzado; por ejemplo, se"
 " ha presentado;"
 
-#: ../../how-to/calculation-summary.md:124
+#: ../../how-to/calculation-summary.md:132
 msgid ""
 "`valid_unpinned`: the file is internally consistent, but no key was "
 "trusted and the store was not consulted;"
@@ -336,17 +358,17 @@ msgstr ""
 "`valid_unpinned`: el fichero es coherente internamente, pero no se ha "
 "indicado ninguna clave de confianza ni se ha consultado el almacén;"
 
-#: ../../how-to/calculation-summary.md:126
+#: ../../how-to/calculation-summary.md:134
 msgid "`refused`: a check failed; each check row names its reason."
 msgstr ""
 "`refused`: una comprobación ha fallado; cada fila de comprobación indica "
 "su motivo."
 
-#: ../../how-to/calculation-summary.md:128
+#: ../../how-to/calculation-summary.md:136
 msgid "The command exits with status 1 when the outcome is `refused`."
 msgstr "El comando termina con el estado 1 cuando el resultado es `refused`."
 
-#: ../../how-to/calculation-summary.md:130
+#: ../../how-to/calculation-summary.md:138
 msgid ""
 "To check only the document, without opening your store, add `--document-"
 "only`. Anyone can forge a consistent document with their own key, so a "
@@ -358,11 +380,11 @@ msgstr ""
 " su propia clave, así que una comprobación solo del documento da "
 "`valid_unpinned` salvo que también indiques la clave en la que confías:"
 
-#: ../../how-to/calculation-summary.md:139
+#: ../../how-to/calculation-summary.md:147
 msgid "Check a summary without Cadrumo"
 msgstr "Comprueba un resumen sin Cadrumo"
 
-#: ../../how-to/calculation-summary.md:141
+#: ../../how-to/calculation-summary.md:149
 msgid ""
 "A recipient with OpenSSL 3 can check the signature. First save the four "
 "embedded files into one folder, from the attachments panel of a PDF "
@@ -382,15 +404,15 @@ msgstr ""
 "compara su SHA-256 con la huella que te han dado antes de confiar en "
 "ella. Sustituye `PUBLIC_KEY_HEX` más abajo por ese valor."
 
-#: ../../how-to/calculation-summary.md:149
+#: ../../how-to/calculation-summary.md:157
 msgid "On Linux or macOS:"
 msgstr "En Linux o macOS:"
 
-#: ../../how-to/calculation-summary.md:159
+#: ../../how-to/calculation-summary.md:167
 msgid "In PowerShell 7:"
 msgstr "En PowerShell 7:"
 
-#: ../../how-to/calculation-summary.md:170
+#: ../../how-to/calculation-summary.md:178
 msgid ""
 "OpenSSL prints `Signature Verified Successfully` for an intact statement "
 "and `Signature Verification Failure` otherwise. The statement also lists "
