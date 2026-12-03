@@ -226,10 +226,10 @@ export const MODELO_SHAPES = [
    * are answered as checked and applied and whose staged intents are said
    * back as host calls. */
   "rental-carry",
-  /** Two figures stated for an earlier return, one superseded (100). */
+  /** Figures stated for an earlier return, or a held one (100). */
   "prior-standing",
-  /** A no-expenses statement withheld, with its reason (130 1T). */
-  "withheld-statement",
+  "prior-held",
+  "withheld-statement", // a no-expenses statement withheld (130 1T)
   "refused",
   /** A creation refused for a profile fact the application wants, which names
    * that fact's own row as the way on. */

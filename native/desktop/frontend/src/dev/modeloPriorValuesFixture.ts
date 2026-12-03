@@ -96,6 +96,7 @@ export type PriorShape =
  * writable carries as `withPriorValues` makes them, by the shape it is. */
 export const PRIOR_SCENARIOS: Readonly<Record<string, PriorShape>> = {
   "prior-standing": "superseded",
+  "prior-held": "refused",
 };
 
 /** `envelope` serving its first two writable carries as one family of

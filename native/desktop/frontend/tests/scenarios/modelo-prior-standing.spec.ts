@@ -31,3 +31,24 @@ test("a stated figure says it applies while its earlier return is not presented,
   // The held return's words, with the way to it, stay beside the figure.
   await expect(superseded).toContainText(PRIOR_WORDS.refusal);
 });
+
+// A carry its held return decides, with nothing stated over it, is told as a
+// quiet note; only a stated figure that return supersedes is an alert.
+test("a held return with nothing stated over it is a note, not an alert", async ({
+  page: target,
+}) => {
+  await openFromDialog(target, "100", "en", "prior-held");
+  const held = entries(target).nth(1);
+  await expect(held).toHaveAttribute("data-admitted", "false");
+  await expect(held.locator("[data-prior-held]")).toHaveText(
+    PRIOR_WORDS.refusal,
+  );
+  await expect(held.getByRole("alert")).toHaveCount(0);
+});
+
+test("a stated figure the held return supersedes stays an alert", async ({
+  page: target,
+}) => {
+  await openFromDialog(target, "100", "en", "prior-standing");
+  await expect(entries(target).nth(1).getByRole("alert")).toHaveCount(1);
+});
