@@ -40,6 +40,7 @@ from cadrumo.application.modelo.export_contracts import ModeloExportCommand
 from cadrumo.application.modelo.export_ports import ModeloExportPorts
 from cadrumo.application.modelo.export_sink import ModeloExportOutputPathError
 from cadrumo.application.modelo.modelo_bucket_events import emit_modelo_bucket_event
+from cadrumo.application.modelo.work_form_declaration_facts import ModeloFormExportMatch
 from cadrumo.application.modelo.work_form_models import ModeloWorkForm
 from cadrumo.application.modelo.work_form_service import load_modelo_work_form
 from cadrumo.core.casilla_id import CasillaId, validated_casilla_id
@@ -203,6 +204,7 @@ def test_an_export_of_the_current_calculation_reads_back_as_current(isolated_bac
     assert form.last_export is not None
     assert form.last_export.calculation_revision_id == revision_id
     assert form.last_export.current is True
+    assert form.last_export.match is ModeloFormExportMatch.CURRENT
     assert form.last_export.exported_at == _EXPORTED_AT
     # The event history is what states the export; without it the loader claims none.
     assert without_events.last_export is None
@@ -227,6 +229,7 @@ def test_an_export_of_an_earlier_calculation_reads_back_as_no_longer_current(
     assert form.last_export is not None
     assert form.last_export.calculation_revision_id == exported_revision_id
     assert form.last_export.current is False
+    assert form.last_export.match is ModeloFormExportMatch.EARLIER
     assert form.last_export.exported_at == _EXPORTED_AT
 
 
@@ -259,6 +262,7 @@ def test_a_recalculation_that_states_every_cited_value_again_keeps_the_file_curr
     assert form.last_export is not None
     assert form.last_export.calculation_revision_id == exported_revision_id
     assert form.last_export.current is True
+    assert form.last_export.match is ModeloFormExportMatch.CURRENT
 
 
 def test_an_identity_edit_after_the_export_makes_the_file_stale_under_the_same_calculation(
@@ -278,6 +282,7 @@ def test_an_identity_edit_after_the_export_makes_the_file_stale_under_the_same_c
     assert after.calculation_revision_id == revision_id
     assert after.last_export is not None
     assert after.last_export.current is False
+    assert after.last_export.match is ModeloFormExportMatch.EARLIER
 
 
 def _record_export_event(
@@ -296,7 +301,7 @@ def _record_export_event(
     )
 
 
-def test_an_export_event_without_a_digest_is_not_said_to_match_even_under_its_own_calculation(
+def test_an_export_recorded_without_a_digest_cannot_be_compared_and_is_neither_current_nor_stale(
     isolated_backend: None,
 ) -> None:
     with bundled_indexed_authority().operation() as operation:
@@ -310,6 +315,7 @@ def test_an_export_event_without_a_digest_is_not_said_to_match_even_under_its_ow
     assert same_revision.last_export is not None
     assert same_revision.last_export.calculation_revision_id == exported_revision_id
     assert same_revision.last_export.current is False
+    assert same_revision.last_export.match is ModeloFormExportMatch.UNKNOWN
 
 
 def _export_to(

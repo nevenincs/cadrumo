@@ -12902,6 +12902,8 @@ workspace:
         el justificant de l'AEAT, sí.
       file_local: Generat només en aquest ordinador
       file_title: El fitxer que presentes a l'AEAT
+      file_unverifiable: No es pot comprovar si aquest fitxer coincideix amb el càlcul
+        actual; torna a generar-lo per estar-ne segur
       filter:
         boe: Fitxer de presentació AEAT
         csv: Fitxer CSV
@@ -12989,6 +12991,8 @@ workspace:
       deadline_today: El termini acaba avui, {date}
       file_created: Fitxer generat el {date}
       file_out_of_date: El fitxer del {date} està desactualitzat. Torna a generar-lo.
+      file_unverifiable: No es pot comprovar si el fitxer del {date} coincideix amb
+        el càlcul actual. Torna a generar-lo per estar-ne segur.
       no_deadline: No consta cap termini per a aquest període
       no_deadline_short: Termini no registrat
       own_calculation: Càlcul de Cadrumo. L'AEAT no l'ha vist.

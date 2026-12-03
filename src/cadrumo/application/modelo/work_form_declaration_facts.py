@@ -289,17 +289,37 @@ class ModeloFormFiling(ModeloFormBase):
     recorded_at: datetime | None = None
 
 
-class ModeloFormExport(ModeloFormBase):
-    """The latest file exported for this declaration, and whether it was made from the current calculation.
+class ModeloFormExportMatch(StrEnum):
+    """Whether the latest exported file states what the declaration would state now."""
 
-    A file made from an earlier calculation no longer matches the declaration:
-    changes applied or a recalculation since then created a newer one, so that
-    file must not be uploaded.
+    #: Every value the file cites is what the declaration cites now.
+    CURRENT = "current"
+    #: A value the file cites has changed since: the file must not be uploaded.
+    EARLIER = "earlier"
+    #: The export recorded nothing to compare with, or its values cannot be
+    #: resolved now: nothing says whether the file matches, nor that it does not.
+    UNKNOWN = "unknown"
+
+
+class ModeloFormExport(ModeloFormBase):
+    """The latest file exported for this declaration, and whether it still matches it.
+
+    A file whose cited values changed no longer matches the declaration and must
+    not be uploaded. A file that cannot be compared is neither: it is said so,
+    without holding anything back, and exporting again replaces it.
+    ``current`` is true exactly when ``match`` is :attr:`ModeloFormExportMatch.CURRENT`.
     """
 
     exported_at: datetime
     calculation_revision_id: str = Field(min_length=1)
     current: bool
+    match: ModeloFormExportMatch
+
+    @model_validator(mode="after")
+    def _current_is_a_match(self) -> ModeloFormExport:
+        if self.current is not (self.match is ModeloFormExportMatch.CURRENT):
+            raise ValueError("a file is current exactly when it matches")
+        return self
 
 
 class ModeloFormEditClosure(StrEnum):
@@ -317,6 +337,7 @@ __all__ = [
     "ModeloFormDeadline",
     "ModeloFormEditClosure",
     "ModeloFormExport",
+    "ModeloFormExportMatch",
     "ModeloFormFiling",
     "ModeloFormResolutionAnswer",
     "ModeloFormResult",

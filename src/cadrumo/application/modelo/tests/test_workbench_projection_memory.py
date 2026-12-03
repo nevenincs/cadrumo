@@ -22,7 +22,7 @@ from ....domain.modelos.verification_report import (
     ModeloVerificationFindingSeverity,
 )
 from ...workbench_capture_memory import WorkbenchCaptureMemory
-from ..work_form_declaration_facts import ModeloFormExport
+from ..work_form_declaration_facts import ModeloFormExport, ModeloFormExportMatch
 from ..work_form_findings import ModeloFormIssue
 from ..work_form_service import ModeloWorkFormLoadV1, modelo_work_form_load
 from ..workbench_projection import PublicModeloFormField, PublicModeloWorkFormLoadV1
@@ -74,7 +74,12 @@ def _with_finding(load: ModeloWorkFormLoadV1, finding: ModeloVerificationFinding
 
 
 def test_a_json_restored_export_keeps_its_fixed_offset_timezone_eligible(small_load: ModeloWorkFormLoadV1) -> None:
-    export = ModeloFormExport(exported_at=datetime.now(UTC), calculation_revision_id="synthetic-revision", current=True)
+    export = ModeloFormExport(
+        exported_at=datetime.now(UTC),
+        calculation_revision_id="synthetic-revision",
+        current=True,
+        match=ModeloFormExportMatch.CURRENT,
+    )
     restored = ModeloFormExport.model_validate_json(export.model_dump_json())
     assert type(restored.exported_at.tzinfo) is TzInfo
     assert _form_identity(_with_export(small_load, restored)) is not None
@@ -82,7 +87,12 @@ def test_a_json_restored_export_keeps_its_fixed_offset_timezone_eligible(small_l
 
 
 def test_timezone_identity_distinguishes_same_timestamp_representations(small_load: ModeloWorkFormLoadV1) -> None:
-    export = ModeloFormExport(exported_at=datetime.now(UTC), calculation_revision_id="synthetic-revision", current=True)
+    export = ModeloFormExport(
+        exported_at=datetime.now(UTC),
+        calculation_revision_id="synthetic-revision",
+        current=True,
+        match=ModeloFormExportMatch.CURRENT,
+    )
     restored = ModeloFormExport.model_validate_json(export.model_dump_json())
     variants = (
         export,
@@ -101,7 +111,10 @@ def test_timezone_identity_distinguishes_same_timestamp_representations(small_lo
 
 def test_unreviewed_and_anonymous_timezones_decline_reuse(small_load: ModeloWorkFormLoadV1) -> None:
     restored = ModeloFormExport(
-        exported_at=datetime.now(UTC), calculation_revision_id="synthetic-revision", current=True
+        exported_at=datetime.now(UTC),
+        calculation_revision_id="synthetic-revision",
+        current=True,
+        match=ModeloFormExportMatch.CURRENT,
     )
     unproved = restored.model_copy(update={"exported_at": restored.exported_at.replace(tzinfo=_UnreviewedZone())})
     assert _form_identity(_with_export(small_load, unproved)) is None

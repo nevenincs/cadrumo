@@ -48,7 +48,7 @@ from ...core.models import STRICT_FROZEN_CONFIG
 from ...domain.iva.refund_eligibility import RefundEligibility, RefundEligibilityOutcome
 from .value_presentation import format_casilla_value
 from .work_form_assumed import assumed_fields
-from .work_form_declaration_facts import AMOUNTLESS_RESULT_DIRECTIONS, ModeloFormResultDirection
+from .work_form_declaration_facts import AMOUNTLESS_RESULT_DIRECTIONS, ModeloFormExportMatch, ModeloFormResultDirection
 from .work_form_facts import ModeloFormFacts
 from .work_form_field_vocabulary import ModeloFormOrigin
 from .work_form_findings import ModeloFormAttention
@@ -215,10 +215,12 @@ class ModeloFormDeadlineView(BaseModel):
 
 
 class ModeloFormFileView(BaseModel):
-    """The latest file for the AEAT, and whether it no longer matches the declaration.
+    """The latest file for the AEAT, and whether it still matches the declaration.
 
     ``words`` say when it was created or, for a file made from an earlier
-    calculation, that it is out of date and is to be created again.
+    calculation, that it is out of date and is to be created again, or, for a
+    file that cannot be compared, that it cannot be told and creating it again
+    makes sure. ``stage_words`` say the same as the file's step in the filing.
     """
 
     model_config = STRICT_FROZEN_CONFIG
@@ -227,7 +229,9 @@ class ModeloFormFileView(BaseModel):
     #: The day the file was created, in the filer's language.
     created_on: str = Field(min_length=1)
     current: bool
+    match: ModeloFormExportMatch
     words: str = Field(min_length=1)
+    stage_words: str = Field(min_length=1)
 
 
 class ModeloFormExportHoldReason(StrEnum):
@@ -428,13 +432,31 @@ def file_view(form: ModeloFormFacts, language: OutputLanguage, *, recorded: bool
     if export is None or (recorded and not export.current):
         return None
     day = day_text(export.exported_at, language)
-    key = "workspace.modelo.header.file_created" if export.current else "workspace.modelo.header.file_out_of_date"
+    header_key, stage_key = _FILE_LOCALE_KEYS[export.match]
     return ModeloFormFileView(
         exported_at=export.exported_at,
         created_on=day,
         current=export.current,
-        words=tr(key, date=day, locale=language.value),
+        match=export.match,
+        words=tr(header_key, date=day, locale=language.value),
+        stage_words=tr(stage_key, locale=language.value),
     )
+
+
+#: The header words and the filing-stage words for each way a file matches the declaration.
+_FILE_LOCALE_KEYS: Final[Mapping[ModeloFormExportMatch, tuple[str, str]]] = MappingProxyType(
+    {
+        ModeloFormExportMatch.CURRENT: ("workspace.modelo.header.file_created", "workspace.modelo.filing.file_current"),
+        ModeloFormExportMatch.EARLIER: (
+            "workspace.modelo.header.file_out_of_date",
+            "workspace.modelo.filing.file_earlier",
+        ),
+        ModeloFormExportMatch.UNKNOWN: (
+            "workspace.modelo.header.file_unverifiable",
+            "workspace.modelo.filing.file_unverifiable",
+        ),
+    }
+)
 
 
 def export_hold(

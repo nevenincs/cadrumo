@@ -809,10 +809,12 @@ def _other_declaration(work: Any, modelo: str, period_code: str, *, filing_year:
 
 def _read_ports(bucket_id: str, operation: Any) -> Any:
     from cadrumo.adapters.persistence.profile.modelos_verification_reports import VerificationReportCatalogueRepository
+    from cadrumo.adapters.persistence.storage.runtime_repository import secure_object_repository_for_bucket
     from cadrumo.application.modelo.calculation_actions import calculation_reconciliation_source_needs
     from cadrumo.application.modelo.profile_readiness_gate import load_modelo_work_profile
     from cadrumo.application.modelo.workbench_read import ModeloWorkbenchReadPorts
     from cadrumo.entrypoints.adapter_composition_work_ports import build_calculation_action_ports
+    from cadrumo.entrypoints.operation_composition_inputs import build_export_cited_values_reader
 
     ports = build_calculation_action_ports(bucket_id=bucket_id, operation=operation)
     return ModeloWorkbenchReadPorts(
@@ -834,6 +836,10 @@ def _read_ports(bucket_id: str, operation: Any) -> Any:
         # The captured filings show which carries the application holds no source for, so the form's baseline
         # offers a stated figure for exactly those, as the registered read and renewal admit it.
         observations=ports.observation_repository,
+        # Whether the exported file still cites what the declaration cites, as the window's read states it.
+        export_cited_values=build_export_cited_values_reader(
+            bucket_id, operation, secure_object_repository_for_bucket(bucket_id)
+        ),
     )
 
 

@@ -68,7 +68,7 @@ from ...domain.transactions.own_accounts import OwnAccountRegister, OwnAccountRo
 from .export_settlement import SettlementRefusal, declared_settlement
 from .settlement_casilla import declaration_settlement_casilla_id
 from .value_presentation import format_casilla_value
-from .work_form_declaration_facts import ModeloFormResult, ModeloFormResultDirection
+from .work_form_declaration_facts import ModeloFormExportMatch, ModeloFormResult, ModeloFormResultDirection
 from .work_form_facts import ModeloFormFacts
 from .work_form_field_vocabulary import (
     ModeloFormCasillaAddressV1,
@@ -963,7 +963,8 @@ def record_availability(
     if held is not None:
         return held
     export = form.last_export
-    if export is not None and not export.current:
+    # A file that cannot be compared holds nothing back: only one known to be stale does.
+    if export is not None and export.match is ModeloFormExportMatch.EARLIER:
         words = tr(_FILE_OUT_OF_DATE_LOCALE_KEY, date=day_text(export.exported_at, language), locale=locale)
         return _unavailable(ModeloFormUnavailable.FILE_OUT_OF_DATE, words)
     return _AVAILABLE

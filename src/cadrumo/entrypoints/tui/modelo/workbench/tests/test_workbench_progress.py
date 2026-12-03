@@ -19,6 +19,7 @@ from textual.widgets import Static
 from ......application.modelo.work_form_declaration_facts import (
     ModeloFormCalculationNote,
     ModeloFormExport,
+    ModeloFormExportMatch,
     ModeloFormFiling,
 )
 from ......application.modelo.work_form_findings import ModeloFormAttention, ModeloFormIssue
@@ -74,7 +75,10 @@ def test_a_verified_declaration_offers_the_file_first_and_recording_after_one_at
     revision = form.calculation_revision_id
     assert revision is not None
     filed_file = ModeloFormExport(
-        exported_at=datetime(2026, 4, 2, 9, 0, tzinfo=UTC), calculation_revision_id=revision, current=True
+        exported_at=datetime(2026, 4, 2, 9, 0, tzinfo=UTC),
+        calculation_revision_id=revision,
+        current=True,
+        match=ModeloFormExportMatch.CURRENT,
     )
     progress = served_progress(form, staged=0, verified=True, filed=False)
     exported = served_progress(

@@ -112,7 +112,7 @@ from .taxation_comparison import revision_compares_taxation
 from .verification_report_facts import verification_sources_digest
 from .work_addressing import law_selected_revision_for_work_target
 from .work_form import build_modelo_work_form, summarize_modelo_work_form
-from .work_form_declaration_facts import ModeloFormDeadline, ModeloFormExport
+from .work_form_declaration_facts import ModeloFormDeadline, ModeloFormExport, ModeloFormExportMatch
 from .work_form_facts import ModeloWorkFormSummary
 from .work_form_field_vocabulary import (
     ModeloFormAddressV1,
@@ -928,8 +928,10 @@ def _last_export(
     cite now: the digest the export recorded equals the one resolved now. Which
     calculation the file was made from does not decide it, so a recalculation
     that states every cited value again leaves the file current and an identity
-    edit makes it stale. An event without a digest, or values that cannot be
-    resolved now, leave nothing saying the file matches, so it is not current.
+    edit makes it stale. With no current calculation left, the file is from an
+    earlier one. An event without a digest, made before exports recorded one,
+    or values that cannot be resolved now, leave nothing to compare: whether the
+    file matches is unknown, which is neither current nor stale.
     """
     if bucket_events is None:
         return None
@@ -941,18 +943,32 @@ def _last_export(
     if not exported:
         return None
     latest = exported[-1]
-    recorded = latest.payload.get(EXPORT_CITED_VALUES_DIGEST_KEY)
-    current = (
-        recorded is not None
-        and head is not None
-        and export_cited_values is not None
-        and export_cited_values(head, latest.payload, latest.occurred_at, latest.actor) == recorded
-    )
+    match = _export_match(latest.payload, latest.occurred_at, latest.actor, head, export_cited_values)
     return ModeloFormExport(
         exported_at=latest.occurred_at,
         calculation_revision_id=latest.payload["calculation_revision_id"],
-        current=current,
+        current=match is ModeloFormExportMatch.CURRENT,
+        match=match,
     )
+
+
+def _export_match(
+    exported: Mapping[str, str],
+    exported_at: datetime,
+    actor: str,
+    head: CalculationRevision | None,
+    export_cited_values: ExportCitedValuesReader | None,
+) -> ModeloFormExportMatch:
+    """Whether the recorded export's file cites what the declaration would cite now, or that it cannot be told."""
+    if head is None:
+        return ModeloFormExportMatch.EARLIER
+    recorded = exported.get(EXPORT_CITED_VALUES_DIGEST_KEY)
+    if recorded is None or export_cited_values is None:
+        return ModeloFormExportMatch.UNKNOWN
+    now = export_cited_values(head, exported, exported_at, actor)
+    if now is None:
+        return ModeloFormExportMatch.UNKNOWN
+    return ModeloFormExportMatch.CURRENT if now == recorded else ModeloFormExportMatch.EARLIER
 
 
 def modelo_work_form_changes(before: ModeloWorkForm, after: ModeloWorkForm) -> tuple[ModeloFormValueChangeV1, ...]:

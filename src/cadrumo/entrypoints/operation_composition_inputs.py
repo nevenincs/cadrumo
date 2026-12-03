@@ -177,14 +177,17 @@ def build_modelo_workbench_read_ports(bucket_id: str, operation: PinnedAuthority
             unit, profile=profile, ports=ports, evaluated_at=now()
         ),
         store_epoch=partial(objects.content_epoch, excluding=unread),
-        export_cited_values=_export_cited_values_reader(bucket_id, operation, objects),
+        export_cited_values=build_export_cited_values_reader(bucket_id, operation, objects),
     )
 
 
-def _export_cited_values_reader(
+def build_export_cited_values_reader(
     bucket_id: str, operation: PinnedAuthorityOperation, objects: SecureObjectRepository
 ) -> ExportCitedValuesReader:
-    """Resolve what the latest exported file would cite now, through the export's own ports and the active profile."""
+    """Resolve what the latest exported file would cite now, through the export's own ports and the active profile.
+
+    The workbench read binds it, and so does every read that states whether an exported file still matches.
+    """
     from ..application.modelo.export_cited_values import current_export_cited_values_digest
     from ..application.modelo.operation_shared import resolve_active_workflow_profile
     from ..core.errors.hierarchy import CadrumoError

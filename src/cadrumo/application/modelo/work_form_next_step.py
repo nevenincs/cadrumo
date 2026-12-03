@@ -46,7 +46,7 @@ from .edit_models import (
     ModeloEditRefusalCode,
     ModeloEditRefusedV1,
 )
-from .work_form_declaration_facts import ModeloFormResult
+from .work_form_declaration_facts import ModeloFormExportMatch, ModeloFormResult
 from .work_form_facts import ModeloFormFacts, ModeloFormFieldFactsLike, ModeloFormFieldSource
 from .work_form_field_vocabulary import (
     ModeloFormCasillaAddressV1,
@@ -366,7 +366,9 @@ def _after_verified_review(form: ModeloFormFacts) -> tuple[ModeloFormNextAction,
     export = form.last_export
     if export is None:
         return ModeloFormNextAction.EXPORT, 0, False
-    action = ModeloFormNextAction.RECORD_AFTER_FILE if export.current else ModeloFormNextAction.EXPORT_AGAIN
+    # A file that cannot be compared does not send the filer back: its own words say exporting again makes sure.
+    stale = export.match is ModeloFormExportMatch.EARLIER
+    action = ModeloFormNextAction.EXPORT_AGAIN if stale else ModeloFormNextAction.RECORD_AFTER_FILE
     return action, 0, False
 
 

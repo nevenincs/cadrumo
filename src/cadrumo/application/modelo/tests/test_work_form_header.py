@@ -26,8 +26,10 @@ from ..work_form_declaration_facts import (
     ModeloFormCalculationNote,
     ModeloFormDeadline,
     ModeloFormExport,
+    ModeloFormExportMatch,
     ModeloFormResultDirection,
 )
+from ..work_form_export_offer import record_availability
 from ..work_form_field_vocabulary import ModeloFormOrigin
 from ..work_form_findings import ModeloFormAttention
 from ..work_form_header import (
@@ -210,13 +212,21 @@ def test_the_file_is_said_in_words_and_one_from_an_earlier_calculation_is_out_of
     current = form.model_copy(
         update={
             "last_export": ModeloFormExport(
-                exported_at=_EXPORTED_AT, calculation_revision_id=_CALCULATION, current=True
+                exported_at=_EXPORTED_AT,
+                calculation_revision_id=_CALCULATION,
+                current=True,
+                match=ModeloFormExportMatch.CURRENT,
             )
         }
     )
     earlier = form.model_copy(
         update={
-            "last_export": ModeloFormExport(exported_at=_EXPORTED_AT, calculation_revision_id="d" * 64, current=False)
+            "last_export": ModeloFormExport(
+                exported_at=_EXPORTED_AT,
+                calculation_revision_id="d" * 64,
+                current=False,
+                match=ModeloFormExportMatch.EARLIER,
+            )
         }
     )
 
@@ -229,6 +239,48 @@ def test_the_file_is_said_in_words_and_one_from_an_earlier_calculation_is_out_of
     assert file_view(current, _EN, recorded=True) == made, "recording the filing keeps the file it was made from"
     assert file_view(earlier, _EN, recorded=True) is None, "nothing is left to create again once recorded"
     assert file_view(form, _EN, recorded=False) is None
+
+
+def test_a_file_that_cannot_be_compared_says_so_holds_nothing_back_and_is_not_called_stale(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    form = _calculated(_entered(operation), verification=VerificationCompletenessStatus.COMPLETE)
+    files = {
+        match: form.model_copy(
+            update={
+                "last_export": ModeloFormExport(
+                    exported_at=_EXPORTED_AT,
+                    calculation_revision_id=_CALCULATION,
+                    current=match is ModeloFormExportMatch.CURRENT,
+                    match=match,
+                )
+            }
+        )
+        for match in ModeloFormExportMatch
+    }
+
+    views = {match: file_view(files[match], _ES, recorded=False) for match in ModeloFormExportMatch}
+    unknown = views[ModeloFormExportMatch.UNKNOWN]
+    assert unknown is not None and not unknown.current and unknown.match is ModeloFormExportMatch.UNKNOWN
+    assert unknown.words == tr("workspace.modelo.header.file_unverifiable", date=unknown.created_on, locale="es")
+    assert unknown.stage_words == (
+        "No se puede comprobar si este fichero coincide con el cálculo actual; vuelve a generarlo para estar seguro"
+    )
+    earlier = views[ModeloFormExportMatch.EARLIER]
+    current = views[ModeloFormExportMatch.CURRENT]
+    assert earlier is not None and earlier.stage_words == tr("workspace.modelo.filing.file_earlier", locale="es")
+    assert current is not None and current.stage_words == tr("workspace.modelo.filing.file_current", locale="es")
+    assert len({view.words for view in views.values() if view is not None}) == len(ModeloFormExportMatch)
+    # Only a file known to be stale withholds the recording; one that cannot be compared does not.
+    recordable = {
+        match: record_availability(files[match], _ES, verified=True, filed=False).available
+        for match in ModeloFormExportMatch
+    }
+    assert recordable == {
+        ModeloFormExportMatch.CURRENT: True,
+        ModeloFormExportMatch.EARLIER: False,
+        ModeloFormExportMatch.UNKNOWN: True,
+    }
 
 
 def _note(reason: str) -> ModeloFormCalculationNote:

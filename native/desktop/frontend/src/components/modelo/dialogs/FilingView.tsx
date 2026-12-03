@@ -713,11 +713,7 @@ export function FilingView({
     {
       word: t("workspace.modelo.filing.file_exported"),
       when: file ? formatTime(language, file.exported_at) : notYet,
-      detail: file
-        ? file.current
-          ? t("workspace.modelo.filing.file_current")
-          : t("workspace.modelo.filing.file_earlier")
-        : t("workspace.modelo.filing.file_local"),
+      detail: file ? file.stage_words : t("workspace.modelo.filing.file_local"),
       state: file ? (file.current ? "done" : "stale") : "open",
     },
     {

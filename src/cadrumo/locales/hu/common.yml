@@ -12851,6 +12851,8 @@ workspace:
         az AEAT igazolása igen.
       file_local: Csak ezen a számítógépen készült
       file_title: Az AEAT-nál feltöltendő fájl
+      file_unverifiable: Nem ellenőrizhető, hogy ez a fájl egyezik-e az aktuális számítással;
+        a biztonság kedvéért hozd létre újra
       filter:
         boe: AEAT benyújtási fájl
         csv: CSV-fájl
@@ -12938,6 +12940,8 @@ workspace:
       deadline_today: 'A határidő ma jár le: {date}'
       file_created: 'A fájl létrehozva: {date}'
       file_out_of_date: A(z) {date} napi fájl elavult. Hozd létre újra.
+      file_unverifiable: Nem ellenőrizhető, hogy a(z) {date} napi fájl egyezik-e az
+        aktuális számítással. A biztonság kedvéért hozd létre újra.
       no_deadline: Ehhez az időszakhoz nincs nyilvántartott határidő
       no_deadline_short: Nincs nyilvántartott határidő
       own_calculation: A Cadrumo számítása; az AEAT még nem látta.

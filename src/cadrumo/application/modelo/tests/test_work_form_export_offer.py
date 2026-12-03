@@ -60,7 +60,12 @@ from ..calculation_notes import CALCULATION_NOTE_ATTENTION, CHECK_REFUSED_REASON
 from ..operation_shared import MODELO_EXPORT_OPERATION_DEFINITION_ID
 from ..settlement_casilla import declaration_settlement_casilla_id, declaration_settlement_remainder_casilla_ids
 from ..work_export_contracts import ModeloExportRequest
-from ..work_form_declaration_facts import ModeloFormCalculationNote, ModeloFormDeadline, ModeloFormExport
+from ..work_form_declaration_facts import (
+    ModeloFormCalculationNote,
+    ModeloFormDeadline,
+    ModeloFormExport,
+    ModeloFormExportMatch,
+)
 from ..work_form_export_offer import (
     EXPORT_ARTEFACT_LOCALE_KEYS,
     EXPORT_ARTEFACT_OPERATIONS,
@@ -789,7 +794,14 @@ def test_a_file_from_an_earlier_calculation_withholds_the_recording_and_a_record
         operation, calculation_revision_id="c" * 64, verification=VerificationCompletenessStatus.COMPLETE
     )
     stale = clean.model_copy(
-        update={"last_export": ModeloFormExport(exported_at=_FILED_AT, calculation_revision_id="d" * 64, current=False)}
+        update={
+            "last_export": ModeloFormExport(
+                exported_at=_FILED_AT,
+                calculation_revision_id="d" * 64,
+                current=False,
+                match=ModeloFormExportMatch.EARLIER,
+            )
+        }
     )
 
     artefacts, record = _availability(stale, operation, verified=True)

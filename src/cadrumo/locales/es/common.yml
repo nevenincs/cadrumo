@@ -12932,6 +12932,8 @@ workspace:
         el justificante de la AEAT, sí.
       file_local: Generado solo en este ordenador
       file_title: El fichero que presentas en la AEAT
+      file_unverifiable: No se puede comprobar si este fichero coincide con el cálculo
+        actual; vuelve a generarlo para estar seguro
       filter:
         boe: Fichero de presentación AEAT
         csv: Fichero CSV
@@ -13019,6 +13021,8 @@ workspace:
       deadline_today: El plazo termina hoy, {date}
       file_created: Fichero generado el {date}
       file_out_of_date: El fichero del {date} está desactualizado. Vuelve a generarlo.
+      file_unverifiable: No se puede comprobar si el fichero del {date} coincide con
+        el cálculo actual. Vuelve a generarlo para estar seguro.
       no_deadline: No consta ningún plazo para este periodo
       no_deadline_short: No consta el plazo
       own_calculation: Cálculo de Cadrumo. La AEAT no lo ha visto.

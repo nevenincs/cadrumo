@@ -12648,6 +12648,8 @@ workspace:
         filing; the AEAT's receipt is.
       file_local: Made on this computer only
       file_title: The file to upload at the AEAT
+      file_unverifiable: Cannot check whether this file matches the current calculation;
+        create it again to be sure
       filter:
         boe: AEAT filing file
         csv: CSV file
@@ -12734,6 +12736,8 @@ workspace:
       deadline_today: Deadline today, {date}
       file_created: File created on {date}
       file_out_of_date: The file from {date} is out of date. Create it again.
+      file_unverifiable: Cannot check whether the file from {date} matches the current
+        calculation. Create it again to be sure.
       no_deadline: No deadline on record for this period
       no_deadline_short: No deadline on record
       own_calculation: Cadrumo's calculation. AEAT has not seen it.
