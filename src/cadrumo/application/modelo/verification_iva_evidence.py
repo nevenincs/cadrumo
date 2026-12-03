@@ -288,14 +288,6 @@ def unrecordable_deduction_document_finding(document: UnrecordableDeductionDocum
             message_facts=facts,
             legal_refs=WORKFLOW_GATE_LEGAL_REFS,
         )
-    if document.scenario_code == "reagp_document_unrecordable":
-        return ModeloVerificationFinding(
-            kind=ModeloVerificationFindingKind.BLOCKING_RULE,
-            severity=ModeloVerificationFindingSeverity.BLOCKING,
-            message_locale_key="application.modelo.findings.iva_reagp_document_unrecordable",
-            message_facts=facts,
-            legal_refs=WORKFLOW_GATE_LEGAL_REFS,
-        )
     if document.scenario_code == "rectification_document_unrecordable":
         return ModeloVerificationFinding(
             kind=ModeloVerificationFindingKind.BLOCKING_RULE,

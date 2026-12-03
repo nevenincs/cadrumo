@@ -4067,10 +4067,6 @@ application:
         %{transaction_currency} needs a customs declaration for the import. Cadrumo
         cannot yet record it, so this declaration cannot pass the check. File this
         declaration another way.
-      iva_reagp_document_unrecordable: The entry dated %{transaction_date} for %{transaction_amount}
-        %{transaction_currency} needs a receipt for the special agriculture, livestock
-        and fishing regime (REAGP). Cadrumo cannot yet record it, so this declaration
-        cannot pass the check. File this declaration another way.
       iva_rectification_document_unrecordable: The entry dated %{transaction_date}
         for %{transaction_amount} %{transaction_currency} needs a supporting document
         for the deduction adjustment. Cadrumo cannot yet record it, so this declaration

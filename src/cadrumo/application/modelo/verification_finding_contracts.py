@@ -98,7 +98,6 @@ RECTIFICATION_DOCUMENT_SCENARIO: Final = "rectification_document_unrecordable"
 
 UNRECORDABLE_DEDUCTION_SCENARIOS: Final = {
     "customs_declaration": "import_document_unrecordable",
-    "reagp_receipt": "reagp_document_unrecordable",
     "rectification_evidence": RECTIFICATION_DOCUMENT_SCENARIO,
 }
 

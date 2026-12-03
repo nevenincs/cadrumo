@@ -33,7 +33,7 @@ from ...domain.buckets.event_repository import bucket_event_history_write
 from ...domain.calculations.registry.iva_category_catalogue import require_iva_category
 from ...domain.currency.service import CurrencyNormalizationService
 from ...domain.invoices.errors import InvoiceLinkError
-from ...domain.iva.deduction_facts import IvaDeductionClassificationProvenance, supplier_invoice_deduction_authority
+from ...domain.iva.deduction_facts import IvaDeductionClassificationProvenance, purchase_document_deduction_authority
 from ...domain.transactions.classification_effects import takes_changes, takes_invoice
 from ...domain.transactions.classification_origin import (
     ClassificationOrigin,
@@ -429,15 +429,16 @@ def _invoice_evidence_provenance(
     provenance contract asks for.
 
     The supplier's invoice establishes a domestic deduction and, while the row
-    self-assesses the cuota it deducts, an intra-EU one; the domain names which
-    kinds it justifies and under which authority. A customs declaration, a
-    REAGP receipt or a rectification is established by a record this link
-    cannot see, so those kinds resolve to ``None`` and refuse downstream rather
-    than being stamped with an invoice digest that did not establish them.
+    self-assesses the cuota it deducts, an intra-EU one; the farmer's signed
+    receipt establishes a REAGP compensation. The domain names which kinds the
+    linked document justifies and under which authority. A customs declaration
+    or a rectification is established by a record this link cannot see, so
+    those kinds resolve to ``None`` and refuse downstream rather than being
+    stamped with a purchase-document digest that did not establish them.
     """
     if command.deduction_fact_kind is None or command.purchase_invoice_evidence_id is None:
         return None
-    authority = supplier_invoice_deduction_authority(
+    authority = purchase_document_deduction_authority(
         command.deduction_fact_kind,
         effective_date=command.operation_date or command.value_date or command.booked_date,
     )

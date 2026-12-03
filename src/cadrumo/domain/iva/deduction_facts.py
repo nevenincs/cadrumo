@@ -105,12 +105,12 @@ def required_deduction_evidence_authority(
         raise IvaValidationError(str(exc)) from exc
 
 
-def supplier_invoice_deduction_authority(
+def purchase_document_deduction_authority(
     kind: IvaDeductionFactKind,
     *,
     effective_date: date,
 ) -> IvaDeductionEvidenceAuthority | None:
-    """Return the authority ``kind`` requires when the supplier's invoice justifies it, else ``None``.
+    """Return the authority ``kind`` requires when the purchase document a row links justifies it, else ``None``.
 
     LIVA art. 97.Uno names the documents that justify a deduction. The
     supplier's invoice justifies a domestic purchase (1.º), an intra-community
@@ -121,19 +121,23 @@ def supplier_invoice_deduction_authority(
     recipient's own declaración-liquidación: the intra-EU family's category and
     flow pair, which :func:`validate_iva_deduction_fact` enforces, makes the
     same row accrue the self-assessed cuota it deducts, so deduction and
-    devengo reach the one return together. An import rests on the customs
-    liquidation (3.º), a REAGP compensation on the farmer's receipt (5.º) and a
-    rectification on its rectifying document (art. 97.Dos), none of which is
-    the original purchase invoice the row links, so those kinds answer ``None``.
+    devengo reach the one return together. A purchase from a farmer, forester
+    or fisher under the special regime is justified by "el recibo original
+    firmado por el titular de la explotación" of art. 134.Tres (5.º): the buyer
+    pays the compensation against that receipt, so it is the purchase document
+    the row links. An import rests on the customs liquidation (3.º) and a
+    rectification on its rectifying document (art. 97.Dos), neither of which is
+    the purchase document the row links, so those kinds answer ``None``.
     """
     required = required_deduction_evidence_authority(kind, effective_date=effective_date)
     catalogue = resolve_iva_deduction_catalogue(effective_date=effective_date)
     try:
         invoice = catalogue.authority_for_role("invoice")
         self_assessed = catalogue.projection("kind.intra_eu")
+        compensated = catalogue.projection("kind.reagp")
     except RegistryValidationError as exc:
         raise IvaValidationError(str(exc)) from exc
-    if required == invoice or kind in self_assessed:
+    if required == invoice or kind in self_assessed or kind in compensated:
         return required
     return None
 
@@ -430,8 +434,8 @@ __all__ = [
     "admits_iva_deduction_classification",
     "deduction_evidence_authority_for_row",
     "is_rectification_deduction_kind",
+    "purchase_document_deduction_authority",
     "rectification_settlement_flow",
     "required_deduction_evidence_authority",
-    "supplier_invoice_deduction_authority",
     "validate_iva_deduction_fact",
 ]

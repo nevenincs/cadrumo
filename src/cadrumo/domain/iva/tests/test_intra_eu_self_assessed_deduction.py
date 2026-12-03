@@ -22,7 +22,7 @@ from ...calculations.registry.iva_deduction_catalogue import (
     resolve_iva_deduction_catalogue,
 )
 from ...calculations.registry.tests.authored_editions import filing_year_envelope
-from ..deduction_facts import deduction_evidence_authority_for_row, supplier_invoice_deduction_authority
+from ..deduction_facts import deduction_evidence_authority_for_row, purchase_document_deduction_authority
 from ..schema import IvaCategory
 
 _ON_DATE = date(filing_year_envelope().horizon, 6, 15)
@@ -85,7 +85,7 @@ def test_the_family_answer_matches_the_required_evidence_authority() -> None:
 @pytest.mark.parametrize("kind", ["intra_eu_current", "intra_eu_investment"])
 def test_the_supplier_invoice_justifies_an_intra_eu_deduction_under_the_self_assessment(kind: str) -> None:
     """LIVA art. 97.Uno.2.º and 4.º: the supplier's invoice, the cuota consigned in the buyer's own return."""
-    assert supplier_invoice_deduction_authority(
+    assert purchase_document_deduction_authority(
         IvaDeductionFactKind.from_registry(kind), effective_date=_ON_DATE
     ) == IvaDeductionEvidenceAuthority.from_registry("intra_eu_self_assessment")
 
@@ -93,33 +93,40 @@ def test_the_supplier_invoice_justifies_an_intra_eu_deduction_under_the_self_ass
 @pytest.mark.parametrize("kind", ["domestic_current", "domestic_investment"])
 def test_the_supplier_invoice_justifies_a_domestic_deduction_as_invoice_evidence(kind: str) -> None:
     """LIVA art. 97.Uno.1.º."""
-    assert supplier_invoice_deduction_authority(
+    assert purchase_document_deduction_authority(
         IvaDeductionFactKind.from_registry(kind), effective_date=_ON_DATE
     ) == IvaDeductionEvidenceAuthority.from_registry("invoice_evidence")
 
 
 @pytest.mark.parametrize(
     "kind",
-    ["import_current", "import_investment", "reagp_compensation", "rectification", "investment_goods_regularisation"],
+    ["import_current", "import_investment", "rectification", "investment_goods_regularisation"],
 )
-def test_the_supplier_invoice_justifies_no_deduction_another_document_establishes(kind: str) -> None:
-    """The customs liquidation (3.º), the REAGP receipt (5.º), the rectifying document and the register."""
+def test_the_purchase_document_justifies_no_deduction_another_document_establishes(kind: str) -> None:
+    """The customs liquidation (3.º), the rectifying document and the register."""
     assert (
-        supplier_invoice_deduction_authority(IvaDeductionFactKind.from_registry(kind), effective_date=_ON_DATE) is None
+        purchase_document_deduction_authority(IvaDeductionFactKind.from_registry(kind), effective_date=_ON_DATE) is None
     )
 
 
-def test_the_supplier_invoice_answer_is_the_kind_s_required_authority_or_nothing() -> None:
+def test_the_farmer_s_receipt_justifies_a_reagp_compensation() -> None:
+    """LIVA art. 97.Uno.5.º: the receipt signed by the holder of the holding, art. 134.Tres."""
+    assert purchase_document_deduction_authority(
+        IvaDeductionFactKind.from_registry("reagp_compensation"), effective_date=_ON_DATE
+    ) == IvaDeductionEvidenceAuthority.from_registry("reagp_receipt")
+
+
+def test_the_purchase_document_answer_is_the_kind_s_required_authority_or_nothing() -> None:
     """Whatever the invoice justifies, it justifies under the authority fact 0085 requires of the kind."""
     catalogue = resolve_iva_deduction_catalogue()
     justified = [
         kind
         for kind in catalogue.kinds
-        if supplier_invoice_deduction_authority(kind, effective_date=_ON_DATE) is not None
+        if purchase_document_deduction_authority(kind, effective_date=_ON_DATE) is not None
     ]
 
     assert justified
     for kind in justified:
-        assert supplier_invoice_deduction_authority(kind, effective_date=_ON_DATE) == catalogue.required_authority(
+        assert purchase_document_deduction_authority(kind, effective_date=_ON_DATE) == catalogue.required_authority(
             kind
         ), kind

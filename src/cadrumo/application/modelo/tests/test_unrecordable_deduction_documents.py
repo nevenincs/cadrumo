@@ -155,11 +155,13 @@ def test_unrecordable_documents_are_separate_and_every_unclassified_issue_keeps_
     An intra-EU acquisition's deduction is substantiated by the supplier's invoice
     under the self-assessment authority, a document the operator can record, so
     its issue keeps the general refusal rather than a separate unrecordable one.
+    So is a REAGP compensation: the farmer's signed receipt (LIVA art. 97.Uno.5.º)
+    is linked to the row as its purchase document, so the remedy is to attach it.
     """
     transactions = (
         _transaction("customs", "import_current", "import_third_country", currency="USD"),
-        _transaction("reagp", "reagp_compensation", "reagp_compensation"),
         _transaction("rectification", "rectification", "domestic_general"),
+        _transaction("reagp", "reagp_compensation", "reagp_compensation"),
         _transaction("intra-one", "intra_eu_current", "intra_community_acquisition_reverse_charge"),
         _transaction("intra-two", "intra_eu_current", "intra_community_acquisition_reverse_charge"),
         _transaction("domestic", "domestic_current", "domestic_general"),
@@ -187,14 +189,14 @@ def test_unrecordable_documents_are_separate_and_every_unclassified_issue_keeps_
         findings=findings,
         failures_by_finding_id=failures,
     )
-    assert len(findings) == 4
+    assert len(findings) == 3
     separate = {
         finding.message_facts["transaction_ids"]: finding
         for finding in findings
         if "transaction_ids" in finding.message_facts
     }
-    assert set(separate) == {transaction.transaction_id for transaction in transactions[:3]}
-    for transaction in transactions[:3]:
+    assert set(separate) == {transaction.transaction_id for transaction in transactions[:2]}
+    for transaction in transactions[:2]:
         finding = separate[transaction.transaction_id]
         assert finding.message_facts["transaction_count"] == 1
         assert finding.message_facts["transaction_date"] == "2026-02-15"
@@ -206,10 +208,10 @@ def test_unrecordable_documents_are_separate_and_every_unclassified_issue_keeps_
         assert "description" not in finding.message_facts
     assert separate[transactions[0].transaction_id].message_facts["transaction_currency"] == "USD"
     general = next(finding for finding in findings if "source_ref_ids" in finding.message_facts)
-    assert general.message_facts["source_ref_count"] == 6
+    assert general.message_facts["source_ref_count"] == 7
     assert general.message_facts["unidentified_source_count"] == 1
     refs = str(general.message_facts["source_ref_ids"]).split("|")
-    assert set(refs) == {f"transaction:{transaction.transaction_id}" for transaction in transactions[3:]} | {
+    assert set(refs) == {f"transaction:{transaction.transaction_id}" for transaction in transactions[2:]} | {
         f"transaction:{'f' * 64}"
     }
     assert failures[id(general)].verdict.no_recovery_outcome is NoRecoveryOutcome.OPERATOR_DECISION
@@ -220,8 +222,8 @@ def test_unrecordable_documents_are_separate_and_every_unclassified_issue_keeps_
 def test_a_rectification_row_keeps_the_recoverable_finding_once_a_rectificativa_grounds_its_authority() -> None:
     """A recorded factura rectificativa is the writer of the authority fact 0085 asks for.
 
-    The import and the REAGP receipt stay terminal: no record this application
-    writes establishes either. The rectification row's document now exists, so
+    The import stays terminal: no record this application writes establishes
+    the customs liquidation. The rectification row's document now exists, so
     its refusal is the general one, whose remedy is to correct the row.
     """
     transactions = (

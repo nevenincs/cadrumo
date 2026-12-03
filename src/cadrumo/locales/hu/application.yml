@@ -4218,11 +4218,6 @@ application:
         %{transaction_currency} összegű tételhez a behozatal vámáru-nyilatkozata szükséges.
         A Cadrumo ezt egyelőre nem tudja rögzíteni, ezért a bevallás nem mehet át
         az ellenőrzésen. Nyújtsd be ezt a bevallást más módon.
-      iva_reagp_document_unrecordable: A %{transaction_date} dátumú, %{transaction_amount}
-        %{transaction_currency} összegű tételhez a mezőgazdasági, állattenyésztési
-        és halászati különleges rendszer (REAGP) szerinti bizonylat szükséges. A Cadrumo
-        ezt egyelőre nem tudja rögzíteni, ezért a bevallás nem mehet át az ellenőrzésen.
-        Nyújtsd be ezt a bevallást más módon.
       iva_rectification_document_unrecordable: A %{transaction_date} dátumú, %{transaction_amount}
         %{transaction_currency} összegű tételhez az adólevonás helyesbítésének bizonylata
         szükséges. A Cadrumo ezt egyelőre nem tudja rögzíteni, ezért a bevallás nem
