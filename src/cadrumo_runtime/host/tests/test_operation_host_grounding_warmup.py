@@ -170,3 +170,21 @@ async def test_the_warm_up_defers_to_a_served_request_and_completes_once_request
 
         assert not (await host.close()).needs_containment
         database.unlink()
+
+
+def test_the_warm_up_defers_to_a_running_operation_until_it_settles_or_waits_for_a_person(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """An operation runs on after its submission is answered, and the warm-up waits for it as for a request."""
+    monkeypatch.setattr(worker_request_activity, "_GROUNDING_WARMUP_QUIET_SECONDS", 0.0)
+    running, waiting = "a" * 64, "b" * 64
+    assert not worker_request_activity.grounding_deferred()
+
+    worker_request_activity.operation_running(running, running=True)
+    worker_request_activity.operation_running(waiting, running=True)
+    assert worker_request_activity.grounding_deferred()
+    # Waiting for a person's answer runs nothing.
+    worker_request_activity.operation_running(waiting, running=False)
+    assert worker_request_activity.grounding_deferred()
+    worker_request_activity.operation_running(running, running=False)
+    assert not worker_request_activity.grounding_deferred()

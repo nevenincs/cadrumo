@@ -413,6 +413,13 @@ def test_native_catastrophic_pattern_is_answered_typed_by_the_real_worker_on_tri
         transaction_before = ports.transaction_repository.load().get(transaction_id)
         history_before = ports.bucket_event_repository.load()
 
+        # Every command signs in and starts a worker of its own, so the list
+        # after the overrun is measured against the same list before it.
+        started = time.monotonic()
+        listed_before = invoke_native_profile_revealing(profile, "app", "ledger", "rule", "list")
+        list_seconds_before = time.monotonic() - started
+        assert listed_before.exit_code == 0, listed_before.output
+
         started = time.monotonic()
         refused = invoke_native_profile_revealing(profile, "app", "ledger", "rule", "apply", "--actor", _ACTOR)
         apply_seconds = time.monotonic() - started
@@ -425,8 +432,9 @@ def test_native_catastrophic_pattern_is_answered_typed_by_the_real_worker_on_tri
         assert ports.bucket_event_repository.load().events == history_before.events
         assert rule_repository.list_rules() == rules_after_add
 
-        # The worker answers the next operation at once: nothing of the overrun is left running in it.
+        # The next operation is answered as fast as before the overrun: nothing of it is left running.
         started = time.monotonic()
         listed = invoke_native_profile_revealing(profile, "app", "ledger", "rule", "list")
         assert listed.exit_code == 0, listed.output
-        assert time.monotonic() - started < 5
+        assert unwrap_cli_result(listed) == unwrap_cli_result(listed_before)
+        assert time.monotonic() - started < list_seconds_before + 5
