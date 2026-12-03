@@ -237,6 +237,11 @@ def _require_operation_type_where_the_category_cannot_settle_it(
     )
 
 
+def rate_line_description(invoice_number: str | None) -> str:
+    """The description of the one line an invoice stated as a base and its IVA rate is kept as."""
+    return invoice_number or "Invoice"
+
+
 def resolve_iva_rate_slot(iva_rate: Decimal | None, on_date: date) -> IvaRate:
     """Map a printed percentage to its dated authority-backed persisted slot.
 
@@ -292,7 +297,7 @@ def _resolve_invoice_line_totals(
         iva_amount,
         [
             {
-                "description": invoice_number or "Invoice",
+                "description": rate_line_description(invoice_number),
                 "quantity": "1",
                 "unit_price": format(base_total, "f"),
                 "subtotal": format(base_total, "f"),

@@ -108,6 +108,8 @@ class InvoiceFiguresPreviewRequest(BaseModel):
     issued_at: date | None = None
     lines: tuple[InvoiceFiguresPreviewLine, ...] = ()
     base_total: PublicDecimal | None = None
+    # The IVA percentage of a new draft stated as one base, as an add states it.
+    iva_rate: PublicDecimal | None = None
     recargo_amount: PublicDecimal | None = None
     retention_rate: PublicDecimal | None = None
     retention_amount: PublicDecimal | None = None
@@ -135,6 +137,8 @@ class InvoiceFiguresPreviewRequest(BaseModel):
             raise ValueError("draft line keys must be unique")
         if self.stored is not None and self.base_total is None:
             raise ValueError("a stored invoice is corrected on its stored base_total")
+        if self.iva_rate is not None and (self.lines or self.stored is not None):
+            raise ValueError("an iva_rate states the one line of a new draft stated as a base_total")
         return self
 
 

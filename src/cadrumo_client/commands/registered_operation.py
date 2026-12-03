@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import replace
 from typing import overload
 
 from pydantic import BaseModel
 
 from cadrumo.application.operations.frontend_requests import OperationPublicEventPageV1
 from cadrumo.application.operations.schema_identity import OperationSchemaIdentityV1
+from cadrumo.core.time.clock import now
 from cadrumo_client.commands.errors import (
     CliOperationStillRunningError,
     CliRefusedBoundaryError,
@@ -164,6 +166,7 @@ def run_registered_operation[ResultT: BaseModel, ReviewT: BaseModel](
         if not isinstance(submitted, OperationSubmitted):
             raise RefusalError(RefusalCode.INVALID_FRAME)
         operation_id = submitted.receipt.operation_id
+        progress.started_at = now()
         try:
             submit_registered_secret(client, submitted, operation_id, definition_id, subject_ref, secret, call_deadline)
             start_registered_operation(operation_id, profile_id, session_id, exchange)
@@ -181,6 +184,7 @@ def run_registered_operation[ResultT: BaseModel, ReviewT: BaseModel](
                 review,
                 exchange,
                 on_events,
+                last_read=lambda: _last_read(exchange, settled_read_deadline()),
             )
             if detached_review is not None:
                 return detached_review
@@ -209,3 +213,10 @@ def run_registered_operation[ResultT: BaseModel, ReviewT: BaseModel](
     finally:
         if secret is not None:
             secret[:] = bytes(len(secret))
+
+
+def _last_read(
+    exchange: RegisteredOperationExchange, read_deadline: float
+) -> tuple[RegisteredOperationExchange, float]:
+    """Bound the read after the settlement wait by its own deadline, as a settled-result read is."""
+    return replace(exchange, deadline=read_deadline, call_deadline=lambda: read_deadline), read_deadline

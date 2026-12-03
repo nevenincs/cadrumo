@@ -1251,8 +1251,11 @@ errors:
       magát az alkalmazáson kívül kell elvégezni.
     locked_auth_acquisition: Egy másik folyamat éppen AEAT-hitelesítést szerez. Várd
       meg, amíg befejeződik, és próbáld újra.
-    locked_cli_operation_still_running: A(z) {operation_id} művelet még fut. Az eredménye
-      még nem ismert. Ellenőrizd az eredményét, mielőtt újra próbálkozol.
+    locked_cli_operation_still_running: A(z) „{operation}” művelet, amely {started}
+      indult, még fut. Az eredménye még nem ismert. Ellenőrizd az eredményét, mielőtt
+      újra próbálkozol.
+    locked_cli_operation_still_running_unnamed: Egy {started} indított művelet még
+      fut. Az eredménye még nem ismert. Ellenőrizd az eredményét, mielőtt újra próbálkozol.
     locked_google_keychain: A Google-hitelesítő adatokat tároló operációs rendszer
       kulcstára zárolt vagy elérhetetlen. Oldd fel a kulcstárat, és próbáld újra.
     locked_journal_busy: Egy naplófájlt egy másik program használatban tartott, ezért
@@ -1267,6 +1270,7 @@ errors:
     locked_storage_profile_custody_capsule_generation: A profil letéti kapszulája
       megváltozott olvasás közben. Egy másik folyamat éppen közzéteszi vagy törli.
       Próbáld meg újra a műveletet.
+    operation_started_at: '{year}. {month}. {day}. {hour}:{minute}-kor'
   prefix:
     auth: Hitelesítés.
     error: Hiba.

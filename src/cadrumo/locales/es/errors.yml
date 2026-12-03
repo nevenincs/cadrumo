@@ -1333,9 +1333,12 @@ errors:
       debe realizarse fuera de la aplicación.
     locked_auth_acquisition: Otro proceso está adquiriendo la autenticación con la
       AEAT en este momento. Espera a que termine y vuelve a intentarlo.
-    locked_cli_operation_still_running: La operación {operation_id} sigue en curso.
-      Todavía no se conoce su resultado. Comprueba el resultado antes de volver a
-      intentarlo.
+    locked_cli_operation_still_running: La operación «{operation}», iniciada {started},
+      sigue en curso. Todavía no se conoce su resultado. Comprueba el resultado antes
+      de volver a intentarlo.
+    locked_cli_operation_still_running_unnamed: Una operación iniciada {started} sigue
+      en curso. Todavía no se conoce su resultado. Comprueba el resultado antes de
+      volver a intentarlo.
     locked_google_keychain: El llavero del sistema operativo que guarda las credenciales
       de Google está bloqueado o no es accesible. Desbloquea el llavero y vuelve a
       intentarlo.
@@ -1351,6 +1354,7 @@ errors:
     locked_storage_profile_custody_capsule_generation: La cápsula de custodia del
       perfil cambió mientras se leía. Otro proceso la está publicando o eliminando.
       Reintenta la operación.
+    operation_started_at: el {day}/{month}/{year} a las {hour}:{minute}
   prefix:
     auth: Autenticación.
     error: Error.

@@ -24,6 +24,7 @@ from pathlib import Path
 import pytest
 
 from ....application.calculations.cross_period_clean_state import declared_attestable_carry_requirements
+from ....application.calculations.tests.local_filing_records import presented_locally
 from ....application.modelo.action_errors import ModeloEditCarryWithdrawalKeepsEntriesError
 from ....application.modelo.edit_models import (
     ModeloBindingEditIntentV1,
@@ -44,6 +45,7 @@ from ....application.modelo.work_form_service import load_modelo_work_form, mode
 from ....core.external_constants import OutputLanguage
 from ....core.i18n.render import lookup_translation
 from ....domain.calculations.registry.tests.published_authority import published_supported_filing_years
+from ....domain.modelos.filing_repository import upsert_filing_record
 from ....domain.user_profile.tests.general_regime_facts import RENTA_UNMARRIED_TAXPAYER_FACTS
 from ....domain.user_profile.values import UserProfileFact
 from ...adapter_composition import profile_adapter_composition
@@ -383,13 +385,22 @@ def test_withdrawing_the_figures_of_carries_the_calculation_needs_returns_the_de
         assert not entry.stated and entry.admitted and entry.withdrawal is None
 
 
+def _present_locally(earlier: SeededOperatorWork) -> None:
+    """Register a declaration as presented here: only a presented return is held, not one merely worked."""
+    filings = earlier.ports.filing_repository
+    catalogue = filings.load()
+    for record in presented_locally(earlier.work_unit).records.values():
+        catalogue = upsert_filing_record(catalogue, record)
+    filings.save(catalogue)
+
+
 def test_a_figure_over_an_earlier_return_the_application_holds_is_refused_with_its_words_and_door(
     tmp_path: Path,
 ) -> None:
     with _declaration(tmp_path, _DECLARATIONS[3]) as work:
         before = _entry(_form(work, OutputLanguage.ES), _M303_CARRY)
         (earlier,) = before.earlier_filings
-        work.sibling(earlier.period.code)
+        _present_locally(work.sibling(earlier.period.code))
         held = _entry(_form(work, OutputLanguage.ES), _M303_CARRY)
 
     assert before.admitted

@@ -339,6 +339,7 @@ export type InvoiceFiguresPreviewRequest = {
   issued_at?: string | null;
   lines?: InvoiceFiguresPreviewLine[];
   base_total?: PublicDecimal | null;
+  iva_rate?: PublicDecimal | null;
   recargo_amount?: PublicDecimal | null;
   retention_rate?: PublicDecimal | null;
   retention_amount?: PublicDecimal | null;

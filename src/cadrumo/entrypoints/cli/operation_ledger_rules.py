@@ -34,6 +34,9 @@ from ...application.ledger.rule_results import LEDGER_RULE_VALIDATION_REFUSAL_CO
 from ...core.operations import OperationEffect, OperationTerminalCondition, profile_operation_subject
 from .profile_bound_clients import exact_profile_client
 
+_RULE_LIST_COMMAND = "aeat app ledger rule list"
+"""The read that shows whether a rule change this command stopped waiting for was stored."""
+
 
 def _submit[ProjectionT: BaseModel](
     ctx: typer.Context,
@@ -42,6 +45,7 @@ def _submit[ProjectionT: BaseModel](
     definition_id: str,
     result_type: type[ProjectionT],
     allow_refusal_detail: bool,
+    pending_check_command: str | None = None,
 ) -> RegisteredOperationCompletion[ProjectionT]:
     """Submit one secure operation against the exact active profile subject."""
     profile_id = getattr(request, "profile_id", None)
@@ -58,6 +62,7 @@ def _submit[ProjectionT: BaseModel](
         result_version=1,
         timeout=120,
         allow_refusal_detail=allow_refusal_detail,
+        pending_check_command=pending_check_command,
     )
 
 
@@ -72,6 +77,7 @@ def submit_ledger_rule_add(
         definition_id=LEDGER_RULE_ADD_OPERATION_DEFINITION_ID,
         result_type=LedgerRuleAddProjection,
         allow_refusal_detail=True,
+        pending_check_command=_RULE_LIST_COMMAND,
     )
     projection = completed.projection
     if projection.profile_id != request.profile_id:
@@ -146,6 +152,7 @@ def submit_ledger_rule_remove(
         definition_id=LEDGER_RULE_REMOVE_OPERATION_DEFINITION_ID,
         result_type=LedgerRuleRemoveProjection,
         allow_refusal_detail=False,
+        pending_check_command=_RULE_LIST_COMMAND,
     )
     projection = completed.projection
     removed = projection.outcome == "removed"

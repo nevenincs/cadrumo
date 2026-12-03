@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from typing import Final
 from uuid import UUID
 
@@ -38,6 +37,7 @@ from ...domain.iva.schema import InvoiceKind, IvaCategory
 from .common import emit_envelope
 from .date_parsing import parse_iso_date
 from .decimal_parsing import parse_decimal_amount, parse_fraction
+from .invoice_draft_parsing import invoice_currency, invoice_draft_base_and_rate, invoice_line_objects
 from .ledger_results import LedgerInvoicePreviewResult
 from .ledger_support import ledger_invoice_validation_no_recovery
 from .machine_secret_json_items import json_array_items
@@ -66,6 +66,13 @@ def _secret_lines(text: str) -> tuple[str, ...]:
         raise InvoiceValidationError("lines must be one JSON array of line objects") from exc
 
 
+def _one_source[T](option: T | None, secret: T | None, *, name: str) -> T | None:
+    """A draft fact stated through its option or the machine-secret channel, never both."""
+    if option is not None and secret is not None:
+        raise InvoiceValidationError(f"{name} is stated both as an option and on the machine-secret channel")
+    return option if option is not None else secret
+
+
 def _amount(raw: str | None, *, label: str) -> PublicDecimal | None:
     return None if raw is None else PublicDecimal(decimal=str(parse_decimal_amount(raw, label=label)))
 
@@ -74,14 +81,8 @@ def _fraction(raw: str | None, *, label: str) -> PublicDecimal | None:
     return None if raw is None else PublicDecimal(decimal=str(parse_fraction(raw, label=label)))
 
 
-def _draft_line(raw_line: str, position: int) -> InvoiceFiguresPreviewLine:
-    """Parse one ``--line`` JSON object; a figure stays absent unless the object states it."""
-    try:
-        stated = json.loads(raw_line)
-    except json.JSONDecodeError as exc:
-        raise InvoiceValidationError("line must be one JSON object") from exc
-    if not isinstance(stated, dict):
-        raise InvoiceValidationError("line must be one JSON object")
+def _draft_line(stated: dict[str, object], position: int) -> InvoiceFiguresPreviewLine:
+    """Read one ``--line`` object; a figure stays absent unless the object states it."""
     unknown = sorted(set(stated) - _LINE_TEXT - _LINE_DECIMAL_FRACTIONS - _LINE_DECIMAL_AMOUNTS)
     if unknown:
         raise InvoiceValidationError(f"line states a field the preview does not take: {', '.join(unknown)}")
@@ -143,6 +144,7 @@ def _draft_request(
     invoice_number: str | None,
     invoice_date: str | None,
     currency: str | None,
+    iva_rate: str | None,
     operation_date: str | None,
     operation_type: IntracomOperationType | None,
     iva_category: IvaCategory | None,
@@ -161,7 +163,13 @@ def _draft_request(
     notes: str,
     stored: InvoiceFiguresPreviewStored | None,
 ) -> InvoiceFiguresPreviewRequest:
-    """Parse every stated option at the boundary; an option left out stays absent in the draft."""
+    """Parse every stated option at the boundary; an option left out stays absent in the draft.
+
+    The lines, base, rate and currency are read as ``invoice add`` reads them, so the preview answers
+    the draft its add would submit.
+    """
+    objects = invoice_line_objects(line)
+    base, rate = invoice_draft_base_and_rate(has_lines=bool(objects), taxable_base=taxable_base, iva_rate=iva_rate)
     return InvoiceFiguresPreviewRequest(
         profile_id=profile_id,
         kind=kind,
@@ -170,14 +178,15 @@ def _draft_request(
         counterparty_country=country_code,
         invoice_number=invoice_number,
         issued_at=None if invoice_date is None else parse_iso_date(invoice_date, label="invoice-date"),
-        currency=currency,
+        currency=None if currency is None else invoice_currency(currency),
         operation_date=None if operation_date is None else parse_iso_date(operation_date, label="operation-date"),
         operation_type=operation_type,
         iva_category=None if iva_category is None else str(iva_category),
         invoice_class=invoice_class,
         series=series,
         rectifies_invoice_number=rectifies_invoice_number,
-        base_total=_amount(taxable_base, label="taxable-base"),
+        base_total=None if base is None else PublicDecimal(decimal=str(base)),
+        iva_rate=None if rate is None else PublicDecimal(decimal=str(rate)),
         recargo_amount=_amount(recargo, label="recargo"),
         retention_rate=_fraction(retention_rate, label="retention-rate"),
         retention_amount=_amount(retention_amount, label="retention-amount"),
@@ -187,7 +196,7 @@ def _draft_request(
             situacion_inmueble=situacion_inmueble,
             referencia_catastral=referencia_catastral,
         ),
-        lines=tuple(_draft_line(raw, position) for position, raw in enumerate(line, start=1)),
+        lines=tuple(_draft_line(stated, position) for position, stated in enumerate(objects, start=1)),
         notes=notes,
         stored=stored,
     )
@@ -231,12 +240,14 @@ def invoice_preview(
     invoice_date: str | None = None,
     taxable_base: str | None = None,
     country_code: str | None = None,
+    iva_rate: str | None = None,
     currency: str | None = None,
     operation_type: IntracomOperationType | None = None,
     operation_date: str | None = None,
     retention_rate: str | None = None,
     retention_amount: str | None = None,
     invoice_class: str | None = None,
+    counterparty_nif: str | None = None,
     series: str | None = None,
     rectifies_invoice_number: str | None = None,
     recargo: str | None = None,
@@ -245,6 +256,7 @@ def invoice_preview(
     arrendamiento_local_negocio: bool = False,
     situacion_inmueble: str | None = None,
     referencia_catastral: str | None = None,
+    line: tuple[str, ...] = (),
     notes: str = "",
     stored_invoice_id: str | None = None,
     stored_grand_total: str | None = None,
@@ -260,9 +272,9 @@ def invoice_preview(
         if selection is not None
         else InvoicePreviewSecrets()
     )
-    counterparty_nif = secrets.counterparty_nif or None
     try:
-        line = _secret_lines(secrets.lines)
+        counterparty_nif = _one_source(counterparty_nif, secrets.counterparty_nif or None, name="counterparty_nif")
+        line = _one_source(line or None, _secret_lines(secrets.lines) or None, name="lines") or ()
         request = _draft_request(
             profile_id=client.profile_id,
             kind=kind,
@@ -272,6 +284,7 @@ def invoice_preview(
             invoice_number=invoice_number,
             invoice_date=invoice_date,
             currency=currency,
+            iva_rate=iva_rate,
             operation_date=operation_date,
             operation_type=operation_type,
             iva_category=iva_category,

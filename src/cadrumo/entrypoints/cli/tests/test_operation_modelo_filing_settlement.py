@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from datetime import UTC, datetime
 from typing import override
 from uuid import UUID
@@ -76,6 +76,14 @@ _SESSION = UUID("bb000000-0000-4000-8000-0000000000bb")
 _OPERATION = "c" * 64
 _WORK_UNIT = "b" * 64
 _NOW = datetime(2026, 10, 2, tzinfo=UTC)
+
+
+def _assert_still_running_context(context: Mapping[str, object] | None, *, effect: str) -> None:
+    """The run is kept by identity for a reader that checks it, and its message names its start, not its id."""
+    assert context is not None
+    assert context["operation_id"] == _OPERATION
+    assert context["effect"] == effect
+    assert "started" in context
 
 
 class _FilingWire(FrontendClient):
@@ -280,7 +288,7 @@ def test_filing_wait_expiry_preserves_identity_without_reading_or_replaying(
             )
 
     assert get_registered_error_code(raised.value).code == "LOCKED_CLI_OPERATION_STILL_RUNNING"
-    assert raised.value.context == {"operation_id": _OPERATION, "effect": OperationEffect.UNKNOWN.value}
+    _assert_still_running_context(raised.value.context, effect=OperationEffect.UNKNOWN.value)
     assert wire.result_reads == []
     # Running, then running once subscribed; the cued wake finds the wait expired.
     _assert_filing_admission(wire, observations=2)

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
@@ -23,11 +24,16 @@ from ..contracts.operation_access import OperationReply, OperationRequest
 
 @dataclass(slots=True)
 class RegisteredOperationProgress:
-    """Retain only the observed condition, effect and refusal across transport failures."""
+    """Retain only the observed condition, effect, refusal and start time across transport failures.
+
+    ``started_at`` is when the operation was submitted, then when the runtime
+    says it started once an observation names it.
+    """
 
     condition: OperationTerminalCondition | None = None
     effect: OperationEffect | None = None
     refusal_code: str | None = None
+    started_at: datetime | None = None
 
 
 @dataclass(frozen=True, slots=True)

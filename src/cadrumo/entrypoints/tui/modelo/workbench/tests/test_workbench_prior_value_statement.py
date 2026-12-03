@@ -130,6 +130,7 @@ def _attestation(
         refusal_reason=None if admitted else ModeloFormPriorValueRefusal.SOURCE_HELD,
         refusal_words=None if admitted else f"Synthetic refusal {family}",
         refusal=refusal,
+        standing_words=f"Synthetic standing {family}" if stated else None,
     )
 
 

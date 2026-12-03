@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Mapping
+from datetime import datetime
 from typing import override
 
 from pydantic import BaseModel, ValidationError
@@ -12,6 +13,7 @@ from cadrumo.application.operator_actions.models import PreconditionVerdict
 from cadrumo.core.errors.failure_report import log_boundary_failure, raising_product_frame
 from cadrumo.core.errors.hierarchy import CadrumoError, RecordedRegisteredError
 from cadrumo.core.errors.record_fault import internal_record_fault_context
+from cadrumo.core.i18n.render import tr
 from cadrumo.core.operations import OperationEffect, OperationTerminalCondition
 
 from ..contracts.contracts import RefusalError
@@ -182,14 +184,54 @@ def attach_cli_policy_verdict[ErrorT: Exception](error: ErrorT, *, verdict: Prec
 
 
 class CliOperationStillRunningError(CadrumoError):
-    """Retain an admitted operation whose final effect is not yet known."""
+    """Retain an admitted operation whose final effect is not yet known.
 
-    def __init__(self, *, operation_id: str, effect: str, check_command: str | None = None) -> None:
+    The message names the operation by the words it is served under and the
+    local time it started, never by its identity: ``operation`` is ``None``
+    only for an act no catalogue words. The identity stays in the context for
+    a reader that checks the run.
+    """
+
+    def __init__(
+        self,
+        *,
+        operation_id: str,
+        operation: str | None,
+        started_at: datetime,
+        effect: str,
+        check_command: str | None = None,
+    ) -> None:
         """Record an admitted operation whose final effect is still unknown."""
-        context: dict[str, object] = {"operation_id": operation_id, "effect": effect}
+        context: dict[str, object] = {
+            "operation_id": operation_id,
+            "started": started_words(started_at),
+            "effect": effect,
+        }
+        if operation is not None:
+            context["operation"] = operation
         if check_command is not None:
             context["check_command"] = check_command
-        super().__init__(translated_message="errors.locked.locked_cli_operation_still_running", context=context)
+        super().__init__(
+            translated_message=(
+                "errors.locked.locked_cli_operation_still_running"
+                if operation is not None
+                else "errors.locked.locked_cli_operation_still_running_unnamed"
+            ),
+            context=context,
+        )
+
+
+def started_words(started_at: datetime) -> str:
+    """Say when an operation started, in this computer's local time and the command's language."""
+    local = started_at.astimezone()
+    return tr(
+        "errors.locked.operation_started_at",
+        year=f"{local.year:04d}",
+        month=f"{local.month:02d}",
+        day=f"{local.day:02d}",
+        hour=f"{local.hour:02d}",
+        minute=f"{local.minute:02d}",
+    )
 
 
 class CliOperationReplyUnreadableError(CadrumoError):

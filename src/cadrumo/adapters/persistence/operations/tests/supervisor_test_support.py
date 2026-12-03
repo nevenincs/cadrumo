@@ -612,6 +612,7 @@ def supervisor_capabilities(
     durability: OperationDurability = OperationDurability.RECORDED,
     replay: OperationReplayPolicy = OperationReplayPolicy.IDEMPOTENT_SUBMIT,
     close_policy: OperationClosePolicy = OperationClosePolicy.DETACH_ALLOWED,
+    conflict_scope: OperationConflictScope = OperationConflictScope.DEFINITION_SUBJECT,
 ) -> OperationCapabilities:
     return OperationCapabilities(
         durability=durability,
@@ -621,7 +622,7 @@ def supervisor_capabilities(
         baseline=OperationBaselinePolicy.NONE,
         request_storage=OperationRequestStoragePolicy.SECURE_REFERENCE,
         sensitive_input=OperationSensitiveInputPolicy.SECURE_REFERENCE,
-        conflict_scope=OperationConflictScope.DEFINITION_SUBJECT,
+        conflict_scope=conflict_scope,
         owned_resources=owned_resources,
         permitted_effects=permitted_effects,
         close_policy=close_policy,

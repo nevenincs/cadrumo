@@ -6,11 +6,13 @@ import asyncio
 from collections.abc import Callable, Coroutine
 from contextlib import suppress
 from datetime import datetime, timedelta
+from typing import TYPE_CHECKING
 
 from ...core.errors.hierarchy import InternalInvariantError
 from ...core.hex import Hex64Str
 from ...core.logging import get_logger
 from ...core.operations import OperationLifecycle
+from .capabilities import OperationConflictScope
 from .errors import OperationSubjectBusyError
 from .models import OperationId, OperationIdentity
 from .persistence.idempotency import OperationIdempotencyClaim
@@ -25,9 +27,12 @@ from .persistence.leases import (
     OperationLeaseObservationDisposition,
     OperationLeaseToken,
     OperationOwnerLease,
-    operation_conflict_scope_reference,
+    operation_lease_scope_reference,
 )
 from .persistence.replay import OperationReplayStatus
+
+if TYPE_CHECKING:
+    from .registry import OperationRegistry
 
 _SHORTEST_WAKEUP_SECONDS = 0.001
 _LONGEST_WAKEUP_SECONDS = 30.0
@@ -35,9 +40,30 @@ _LONGEST_WAKEUP_SECONDS = 30.0
 _log = get_logger(__name__)
 
 
+def declared_lease_scope_reference(registry: OperationRegistry, identity: OperationIdentity) -> Hex64Str:
+    """Return the lease scope an invocation holds under its definition's declared conflict scope.
+
+    Only a definition that declares the definition-and-subject scope excludes
+    its other invocations; one that declares none, such as a read, which leaves
+    no effect, holds a lease of its own. A definition this registry no longer
+    holds keeps the exclusive scope every invocation was once leased under.
+    """
+    try:
+        declared = registry.lookup_public_contract(identity.definition_id).conflict_scope
+    except KeyError:
+        declared = OperationConflictScope.DEFINITION_SUBJECT
+    return operation_lease_scope_reference(
+        definition_id=identity.definition_id,
+        subject_ref=identity.subject_ref,
+        operation_id=identity.operation_id,
+        exclusive=declared is OperationConflictScope.DEFINITION_SUBJECT,
+    )
+
+
 class OperationSupervisorLeaseMixin:
     """Own local guards and exact durable-lease transitions for a supervisor."""
 
+    registry: OperationRegistry
     _journal: OperationJournal
     _event_stream: OperationEventStream
     _leases: OperationLeaseRepository
@@ -61,10 +87,7 @@ class OperationSupervisorLeaseMixin:
     def _candidate(self, identity: OperationIdentity, now: datetime) -> OperationOwnerLease:
         return OperationOwnerLease(
             operation_id=identity.operation_id,
-            scope_ref=operation_conflict_scope_reference(
-                definition_id=identity.definition_id,
-                subject_ref=identity.subject_ref,
-            ),
+            scope_ref=declared_lease_scope_reference(self.registry, identity),
             owner_id=self._owner_id,
             token=self._lease_token,
             acquired_at=now,
@@ -95,10 +118,7 @@ class OperationSupervisorLeaseMixin:
         last renewal interval is confirmed against durable state and not
         rewritten; the supervisor's own schedule still renews it.
         """
-        scope_ref = operation_conflict_scope_reference(
-            definition_id=identity.definition_id,
-            subject_ref=identity.subject_ref,
-        )
+        scope_ref = declared_lease_scope_reference(self.registry, identity)
         held = await self._load_owned_lease(identity, scope_ref=scope_ref, now=now)
         if now >= held.expires_at:
             raise ValueError("operation exact lease expired before renewal")
@@ -292,10 +312,7 @@ class OperationSupervisorLeaseMixin:
             raise InternalInvariantError("only a terminal operation may give up a leftover conflict lease")
         observed_at = self._clock()
         observed = await self._leases.inspect(
-            operation_conflict_scope_reference(
-                definition_id=snapshot.identity.definition_id,
-                subject_ref=snapshot.identity.subject_ref,
-            ),
+            declared_lease_scope_reference(self.registry, snapshot.identity),
             snapshot.identity.operation_id,
             observed_at=observed_at,
         )
@@ -317,4 +334,4 @@ class OperationSupervisorLeaseMixin:
         self._durable_change_events.setdefault(operation_id, asyncio.Event()).set()
 
 
-__all__ = ["OperationSupervisorLeaseMixin"]
+__all__ = ["OperationSupervisorLeaseMixin", "declared_lease_scope_reference"]

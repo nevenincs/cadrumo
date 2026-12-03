@@ -13,7 +13,7 @@ from ....application.operations.persistence.events import (
     OperationTerminalEvent,
 )
 from ....application.operations.persistence.journal import OperationPersistedSnapshot
-from ....application.operations.persistence.leases import OperationOwnerLease, operation_conflict_scope_reference
+from ....application.operations.persistence.leases import OperationOwnerLease, operation_lease_scope_reference
 from ....core.errors.hierarchy import pydantic_validation_boundary
 from ....core.models import STRICT_FROZEN_CONFIG
 from ....core.operations import OperationLifecycle
@@ -121,14 +121,25 @@ class OperationJournalRecord(BaseModel):
 
 
 def validate_lease(snapshot: OperationPersistedSnapshot, lease: OperationOwnerLease) -> None:
-    """Require a lease to name the snapshot's operation and conflict scope."""
+    """Require a lease to name the snapshot's operation and a scope its identity derives.
+
+    The definition's declared conflict scope chooses between the shared
+    definition-and-subject scope and the invocation's own; the journal holds
+    no registry, so either is admitted when it is derived from this identity.
+    """
     if lease.operation_id != snapshot.operation_id:
         raise RepositoryError("operation lease does not match the persisted snapshot identity")
-    expected_scope_ref = operation_conflict_scope_reference(
-        definition_id=snapshot.identity.definition_id,
-        subject_ref=snapshot.identity.subject_ref,
-    )
-    if lease.scope_ref != expected_scope_ref:
+    identity = snapshot.identity
+    admitted = {
+        operation_lease_scope_reference(
+            definition_id=identity.definition_id,
+            subject_ref=identity.subject_ref,
+            operation_id=identity.operation_id,
+            exclusive=exclusive,
+        )
+        for exclusive in (True, False)
+    }
+    if lease.scope_ref not in admitted:
         raise RepositoryError("operation lease does not match the persisted snapshot conflict scope")
 
 
