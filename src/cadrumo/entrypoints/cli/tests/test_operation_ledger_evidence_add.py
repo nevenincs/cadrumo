@@ -142,3 +142,16 @@ def test_keyed_add_replay_allows_original_path_and_empty_event_but_requires_upda
     assert captured[0].idempotency_key == key
     assert result.record.source_path == "earlier/invoice.pdf"
     assert result.bucket_event_ids == ()
+
+
+@pytest.mark.parametrize(
+    ("stated", "accepted"),
+    (("inv-2026-05", True), ("  INV-2026-05 ", True), ("INV-2026-06", False), (None, False)),
+)
+def test_the_returned_invoice_number_is_recognised_in_its_canonical_form(stated: str | None, accepted: bool) -> None:
+    """A stored ``INV-2026-05`` is the invoice stated as ``inv-2026-05``, and no other number is."""
+    differs = bridge.invalid_evidence_add_fields(
+        _record(), "Supplier SL", stated, "2026-05-08", Decimal(100), Decimal(21), Decimal(21), "invoice note"
+    )
+
+    assert differs is not accepted

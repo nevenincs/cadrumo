@@ -24,6 +24,7 @@ from ...application.ledger.evidence_read_operation import LedgerEvidenceRecordPr
 from ...core.decimal.grammar import try_parse_canonical_decimal
 from ...core.hex import is_hex16, is_hex64
 from ...core.operations import OperationEffect, OperationTerminalCondition, profile_operation_subject
+from ...domain.invoices.payload_normalisation import canonical_invoice_number
 
 
 def run_ledger_evidence_add(
@@ -88,6 +89,12 @@ def _decimal_matches(projected: str | None, expected: Decimal | None) -> bool:
     return parsed is not None and display_decimal(parsed) == display_decimal(expected)
 
 
+def _invoice_number_matches(projected: str | None, expected: str | None) -> bool:
+    if projected is None or expected is None:
+        return projected is None and expected is None
+    return canonical_invoice_number(projected) == canonical_invoice_number(expected)
+
+
 def _keyed_id(profile_id: UUID, idempotency_key: str) -> str:
     return derive_keyed_purchase_invoice_evidence_id(
         bucket_id=str(profile_id),
@@ -146,7 +153,7 @@ def invalid_evidence_add_fields(
     """Compare the returned invoice fields to the submitted caller values."""
     return (
         record.supplier != supplier
-        or record.invoice_number != invoice_number
+        or (not _invoice_number_matches(record.invoice_number, invoice_number))
         or record.invoice_date != invoice_date
         or (not _decimal_matches(record.taxable_base, taxable_base))
         or (not _decimal_matches(record.iva_rate, iva_rate))
