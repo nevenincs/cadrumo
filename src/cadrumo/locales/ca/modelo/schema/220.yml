@@ -953,6 +953,259 @@ modelo:
         official_name: Modelo 220. Impost sobre Societats. Règim de consolidació fiscal.
           Declaració.
         title: IS autoliquidació anual règim de consolidació fiscal (grups)
+      form:
+        page:
+          numbered-boxes:
+            heading: Altres caselles
+          t22001000:
+            heading: Identificació i caràcters del grup
+            section:
+              general:
+                heading: Tipus de grup i altres caràcters
+          t22003a00:
+            heading: 'Grup general. Balanç consolidat: actiu'
+            section:
+              general:
+                heading: Actiu
+          t22003a01:
+            heading: 'Grup d''entitats de crèdit. Balanç consolidat: actiu'
+            section:
+              general:
+                heading: Actiu
+              general-2:
+                heading: Inversions en negocis conjunts i actius tangibles
+          t22003a02:
+            heading: 'Grup d''entitats asseguradores. Balanç consolidat: actiu (I)'
+            section:
+              general:
+                heading: Actiu
+          t22003a11:
+            heading: 'Grup d''entitats de crèdit. Balanç consolidat: actiu'
+            section:
+              general:
+                heading: Actiu (continuació)
+          t22003b00:
+            heading: 'Grup general. Balanç consolidat: patrimoni net i passiu'
+            section:
+              general:
+                heading: Patrimoni net i passiu
+          t22003b01:
+            heading: 'Grup d''entitats de crèdit. Balanç consolidat: passiu i patrimoni
+              net (I)'
+            section:
+              general:
+                heading: Passiu
+              general-2:
+                heading: Provisions i passius per impostos
+          t22003b02:
+            heading: 'Grup d''entitats asseguradores. Balanç consolidat: actiu (II)'
+            section:
+              general:
+                heading: Actiu (continuació)
+          t22003c01:
+            heading: 'Grup d''entitats de crèdit. Balanç consolidat: passiu i patrimoni
+              net (II)'
+            section:
+              general:
+                heading: Patrimoni net
+          t22003c02:
+            heading: 'Grup d''entitats asseguradores. Balanç consolidat: passiu i
+              patrimoni net (I)'
+            section:
+              general:
+                heading: Passiu
+          t22003d02:
+            heading: 'Grup d''entitats asseguradores. Balanç consolidat: passiu i
+              patrimoni net (II)'
+            section:
+              general:
+                heading: Patrimoni net
+          t22004b00:
+            heading: Grup general. Compte de pèrdues i guanys consolidat (II)
+            section:
+              general:
+                heading: Operacions continuades (continuació)
+          t22004b02:
+            heading: Grup d'entitats asseguradores. Compte de pèrdues i guanys consolidat
+              (II)
+            section:
+              general:
+                heading: Compte tècnic de l'assegurança no vida (continuació)
+          t22004d02:
+            heading: Grup d'entitats asseguradores. Compte de pèrdues i guanys consolidat
+              (IV)
+            section:
+              general:
+                heading: Compte tècnic de l'assegurança de vida (continuació)
+          t22005a00:
+            heading: 'Grup general. Estat de canvis en el patrimoni net: estat d''ingressos
+              i despeses reconeguts consolidat'
+            section:
+              general:
+                heading: Estat d'ingressos i despeses consolidats reconeguts
+          t22005a01:
+            heading: 'Grup d''entitats de crèdit. Estat de canvis en el patrimoni
+              net: estat d''ingressos i despeses reconeguts consolidat'
+            section:
+              general:
+                heading: Estat d'ingressos i despeses reconeguts consolidat de l'exercici
+          t22005a02:
+            heading: 'Grup d''entitats asseguradores. Estat de canvis en el patrimoni
+              net: estat d''ingressos i despeses reconeguts consolidat'
+            section:
+              general:
+                heading: Estat d'ingressos i despeses reconeguts consolidat de l'exercici
+          t22007000:
+            heading: Liquidació (I)
+            section:
+              general:
+                heading: Suma de bases imposables i correccions
+              general-2:
+                heading: Base imposable del grup i tipus de gravamen
+          t22007a01:
+            heading: Bases imposables individuals de les societats del grup fiscal
+              (continuació)
+            section:
+              general:
+                heading: Bases imposables negatives individuals (DA 19a LIS)
+          t22007d00:
+            heading: 'Altres correccions a la suma de bases imposables: eliminació
+              de dividends interns del grup fiscal'
+            section:
+              general:
+                heading: Total de dividend eliminat
+          t22007e00:
+            heading: 'Altres correccions a la suma de bases imposables: incorporació
+              de deterioraments de valor de participacions en fons propis d''empreses
+              del grup fiscal, eliminats en exercicis anteriors'
+            section:
+              general:
+                heading: Total de deteriorament de valor incorporat
+          t22007g00:
+            heading: 'Grups de cooperatives: eliminació de "retorns intragrup", "ajudes
+              econòmiques intragrup" i "resultats distribuïts per l''entitat capçalera
+              del grup" (RD 1345/1992)'
+            section:
+              general:
+                heading: Totals d'eliminacions intragrup
+          t22007h00:
+            heading: 'Altres correccions a la suma de bases imposables: altres correccions
+              a la suma de bases imposables individuals no compreses en els apartats
+              anteriors'
+            section:
+              general:
+                heading: Total de correcció en la base imposable
+          t22007m00:
+            heading: Limitació en la deduïbilitat de despeses financeres en el grup
+              (art. 16 LIS)
+            section:
+              general:
+                heading: Límits dels arts. 16.5, 16.1 i 16.2 LIS
+          t22008a00:
+            heading: Conciliació de la consolidació de resultats i bases imposables
+              del grup
+            section:
+              general:
+                heading: Consolidació de resultats comptables
+              general-2:
+                heading: Consolidació de bases imposables
+              general-3:
+                heading: Diferències per resultats interns i altres conceptes
+          t22008b00:
+            heading: Conciliació de l'import net d'ingressos i despeses del període
+              amb la base imposable de l'Impost sobre beneficis
+            section:
+              general:
+                heading: Saldo d'ingressos i despeses i les seves correccions
+          t22009000:
+            heading: Liquidació (II)
+            section:
+              general:
+                heading: De la quota íntegra al resultat de l'autoliquidació
+          t22009001:
+            heading: Liquidació (III)
+            section:
+              general:
+                heading: Líquid a ingressar o a retornar
+          t22010000:
+            heading: Deduccions del grup per doble imposició no traslladables a períodes
+              següents
+            section:
+              general:
+                heading: 'Detall per entitat: transparència fiscal internacional i
+                  doble imposició interna'
+          t22011000:
+            heading: Bonificacions del grup
+            section:
+              general:
+                heading: 'Detall per entitat: bonificacions'
+          t22012000:
+            heading: Deduccions totals traslladables a períodes següents
+            section:
+              general:
+                heading: Deduccions per doble imposició
+          t22012a01:
+            heading: Deduccions del grup
+            section:
+              general:
+                heading: Deduccions per doble imposició internacional LIS
+          t22012a11:
+            heading: 'Deduccions del grup: deduccions del període impositiu i imputació
+              proporcional de les deduccions pendents'
+            section:
+              general:
+                heading: Deduccions per doble imposició internacional LIS
+          t22012b00:
+            heading: Deduccions pendents d'aplicar en incorporar-se al grup
+            section:
+              general:
+                heading: Deduccions per doble imposició
+          t22012b10:
+            heading: Deduccions individuals pendents d'aplicar en incorporar-se al
+              grup o, si escau, al grup previ (art. 71)
+            section:
+              general:
+                heading: Deduccions per doble imposició
+          t22012b20:
+            heading: Deduccions pendents d'aplicar generades per un grup previ, assumides
+              per l'entitat que l'integrava en incorporar-se al grup (art. 74.3 g)
+              LIS)
+            section:
+              general:
+                heading: Deduccions per doble imposició
+          t22015a00:
+            heading: Deduccions DT 24a.7 LIS i art. 42 RDLeg. 4/2004
+            section:
+              general:
+                heading: Totals de deduccions per reinversió
+          t22015b00:
+            heading: Deducció per inversió de beneficis (DT 24a.5 LIS i art. 37 RDLeg.
+              4/2004)
+            section:
+              general:
+                heading: Totals de la deducció (art. 37)
+          t22016000:
+            heading: Tributació conjunta a l'Estat i a les administracions forals
+              del País Basc i Navarra
+            section:
+              general:
+                heading: Repartiment entre administracions forals
+          t22016001:
+            heading: Tributació conjunta a l'Estat i a les administracions forals
+              del País Basc i Navarra (continuació)
+            section:
+              general:
+                heading: Repartiment entre administracions forals (continuació)
+          t220did00:
+            heading: Document d'ingrés o devolució
+            section:
+              general:
+                heading: Abonament/compensació
+        section:
+          declarante:
+            heading: Tipus de grup i altres caràcters
+          liquidacion:
+            heading: Subvencions de caràcter financer i tipus de gravamen
       revision:
         '2022':
           casilla:
