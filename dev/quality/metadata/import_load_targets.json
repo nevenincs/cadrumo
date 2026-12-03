@@ -5060,6 +5060,7 @@
         "dev.docs.sequences.compare",
         "dev.docs.sequences.contracts",
         "dev.docs.sequences.errors",
+        "dev.docs.sequences.export_cited_digest",
         "dev.docs.sequences.export_evidence",
         "dev.docs.sequences.golden_store",
         "dev.docs.sequences.json_layout",
