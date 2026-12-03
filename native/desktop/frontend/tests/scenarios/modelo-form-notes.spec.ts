@@ -107,6 +107,11 @@ test("the notes open over the pages from the form's toolbar, counted, titled and
   const door = workspace(target).locator("[data-form-notes-door]");
   await expect(door).toBeVisible();
   await expect(door).toContainText(label("desktop.modelo.band.label"));
+  // Its name is its drawn words and count, so a spoken name matches the
+  // label seen.
+  await expect(door).toHaveAccessibleName(
+    new RegExp(`^${label("desktop.modelo.band.label")} [0-9]+$`),
+  );
   await expect(door).toHaveAttribute("aria-expanded", "false");
   const before = await form(target).evaluate(
     (element) => element.getBoundingClientRect().height,

@@ -32,13 +32,13 @@ export function FormNotes({
         <Button
           size="sm"
           variant="ghost"
-          aria-label={t("desktop.modelo.band.label")}
           className="shrink-0"
           data-form-notes-door=""
         >
           <Icon name="bookmark" size="xs" />
-          {/* A narrow toolbar keeps the control's icon and count. */}
-          <span className="hidden @3xl/toolbar:inline">
+          {/* A narrow toolbar draws the control's icon and count; its words
+              stay in its name, which is what is drawn followed by the count. */}
+          <span className="sr-only @3xl/toolbar:not-sr-only">
             {t("desktop.modelo.band.label")}
           </span>
           <Badge variant="neutral">{count}</Badge>
