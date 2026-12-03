@@ -42,7 +42,9 @@ from cadrumo.application.modelo.iva_wallet_seed_ports import ModeloIvaWalletSeed
 from cadrumo.application.modelo.tests.work_form_fixture import built_form
 from cadrumo.application.modelo.verification_gate_findings import iva_wallet_error_verification_finding
 from cadrumo.application.modelo.work_form_issue_lines import form_issue_lines
+from cadrumo.application.operations.error_detail import build_operation_error_detail
 from cadrumo.application.operations.next_step import (
+    OperationCompleteProfileSetupStepV1,
     OperationOpenIvaWalletStepV1,
     OperationOpenProfileFieldStepV1,
     OperationOpenWorkStepV1,
@@ -207,6 +209,8 @@ def test_an_unstated_redeme_inscription_refuses_before_any_carry_is_read(
     # Whether a credit may be carried rests on the REDEME inscription (LIVA
     # art. 115.Dos), so the Modelo 303 readiness gate asks for it before the
     # first quarter is calculated: no carry is ever read on an unstated answer.
+    # The profile it leaves out cannot be declared complete, so the one refusal
+    # also ends with the setup's own door.
     filing_year = SUPPORTED_YEARS[0]
     with secure_backend(tmp_path):
         _store_profile(filing_year, without=("iva.redeme_enrolled",))
@@ -214,10 +218,18 @@ def test_an_unstated_redeme_inscription_refuses_before_any_carry_is_read(
         with pytest.raises(ModeloProfileReadinessError) as refused:
             quarters.calculate(filing_year, "1T", repercutido=Decimal("210.00"), soportado=_SOPORTADO)
 
-    assert refused.value.translated_message == "application.modelo.errors.profile_readiness_missing"
+    assert refused.value.translated_message == "application.modelo.errors.profile_readiness_setup_incomplete_missing"
     step = refused.value.operation_next_step(OutputLanguage.ES)
     assert isinstance(step, OperationOpenProfileFieldStepV1)
     assert step.path == "iva.redeme_enrolled"
+    detail = build_operation_error_detail(refused.value)
+    assert detail is not None
+    *fields, last = (detail.next_step, *detail.further_steps)
+    assert [door.path for door in fields if isinstance(door, OperationOpenProfileFieldStepV1)] == [
+        "iva.redeme_enrolled"
+    ]
+    assert len(fields) == 1
+    assert isinstance(last, OperationCompleteProfileSetupStepV1)
 
 
 def test_a_negative_last_quarter_refuses_because_a_refund_is_allowed(
