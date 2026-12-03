@@ -249,6 +249,46 @@ CLI_PUBLIC_CONTROL_UUID_KEYS = frozenset(
         "reactivated_grants",
     },
 )
+# The operator's own register, ledger and filing records are addressed by these
+# ids on the command line. Some are minted as random UUIDs (an activity asset,
+# an inventory movement or decision), which share their shape with a profile id
+# but identify nothing outside the profile, so the field names them public.
+CLI_PUBLIC_RECORD_UUID_KEYS = frozenset(
+    {
+        "asset_id",
+        "asset_ids",
+        "asset_revision_id",
+        "calculation_revision_id",
+        "claim_id",
+        "claim_ids",
+        "component_id",
+        "correction_id",
+        "decision_id",
+        "disposal_revision_id",
+        "evidence_id",
+        "evidence_ids",
+        "filing_record_id",
+        "invoice_evidence_id",
+        "invoice_id",
+        "invoice_ids",
+        "movement_id",
+        "movement_ids",
+        "observation_id",
+        "observed_transaction_id",
+        "physical_observation_id",
+        "purchase_invoice_evidence_id",
+        "replacement_movement_id",
+        "revision_id",
+        "source_movement_id",
+        "supersedes_claim_id",
+        "supersedes_revision_id",
+        "target_movement_id",
+        "transaction_id",
+        "transaction_ids",
+        "work_unit_id",
+        "work_unit_ids",
+    },
+)
 CLI_BUCKET_ID_KEYS = frozenset(
     {
         "active_bucket_id",

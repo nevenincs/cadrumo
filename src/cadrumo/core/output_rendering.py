@@ -34,7 +34,7 @@ from pydantic import BaseModel, Field
 
 from .errors.hierarchy import CadrumoError
 from .models import STRICT_FROZEN_CONFIG
-from .redaction.rules import redact_for_cli_output, redact_structured_for_cli_output
+from .redaction.rules import public_cli_uuid_references, redact_for_cli_output, redact_structured_for_cli_output
 from .terminal_encoding import encode_terminal_text
 from .type_guards import is_object_collection, is_object_dict, is_object_set_or_frozenset
 
@@ -83,8 +83,9 @@ def render_command_output(
 
     JSON output normalises ``payload`` through :func:`jsonable_output_payload`
     and applies structured CLI redaction before serialization. Text output
-    ignores ``payload`` and joins the supplied ``lines`` after applying
-    line-oriented CLI redaction and then terminal-control encoding, which keeps
+    joins the supplied ``lines`` after applying line-oriented CLI redaction,
+    which reads ``payload`` only for the record ids it names as public, and
+    then terminal-control encoding, which keeps
     only newline and tab as deliberate separators.
 
     The helper does not write to stdout, translate messages, choose exit codes,
@@ -119,10 +120,16 @@ def render_command_output(
                 json.dumps(redacted_payload, default=_json_default, ensure_ascii=False),
             ),
         )
+    # A text row prints a record id without its field name; the typed result
+    # names it, so the ids it holds under a public reference field stay printable.
+    public_uuids = public_cli_uuid_references(jsonable_output_payload(payload))
     return RenderedCommandOutput(
         format=output_format,
         text="\n".join(
-            encode_terminal_text(redact_for_cli_output(line, reveal_identifiers=reveal_identifiers)) for line in lines
+            encode_terminal_text(
+                redact_for_cli_output(line, reveal_identifiers=reveal_identifiers, public_uuids=public_uuids)
+            )
+            for line in lines
         ),
     )
 
