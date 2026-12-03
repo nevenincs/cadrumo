@@ -309,6 +309,22 @@ type Pairing = {
   description: string;
   /** The invoice this movement cites, where it cites one. */
   cites?: string;
+  /** The IVA figures the movement states where they are not the template's. */
+  figures?: {
+    iva_category: string;
+    taxable_base: null;
+    iva_amount: null;
+    iva_rate: null;
+  };
+};
+
+/** A taxed payment that states none of its invoice's figures: the base, the
+ * cuota and the tipo de IVA come from the invoice it is linked to. */
+const UNSTATED = {
+  iva_category: "domestic_general",
+  taxable_base: null,
+  iva_amount: null,
+  iva_rate: null,
 };
 export const MOVEMENTS: Pairing[] = [
   {
@@ -318,6 +334,7 @@ export const MOVEMENTS: Pairing[] = [
     direction: "OUTGOING",
     counterparty: "Imprenta Gráficas Turia SL",
     description: "TRANSF IMPRENTA TURIA FRA GT-2026-0917",
+    figures: UNSTATED,
   },
   {
     key: "arroyo-cuota",

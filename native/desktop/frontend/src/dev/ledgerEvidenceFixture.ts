@@ -508,7 +508,7 @@ export function evidenceOperations(ledger: FixtureLedger, tools: Tools) {
         direction: pairing.direction,
         counterparty: pairing.counterparty,
         description: pairing.description,
-        business_classification: "BUSINESS",
+        ...pairing.figures,
         invoice_id: null,
         purchase_invoice_evidence_id: null,
         attachment_ids: [],

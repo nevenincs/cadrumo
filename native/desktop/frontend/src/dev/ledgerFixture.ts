@@ -112,6 +112,12 @@ const REQUEST_ID_ROOM = 14 + 36 + 1 + 1;
 const encoder = new TextEncoder();
 /** A movement's id as the registered review request takes it. */
 const CANONICAL_ID = /^[0-9a-f]{64}$/;
+/** The readiness reads, whose registered subject is the profile: the
+ * runtime runs one of each at a time. */
+const PROFILE_SUBJECT_READS: ReadonlySet<string> = new Set([
+  "ledger.status",
+  "ledger.preflight",
+]);
 
 /** Whether the host refuses the request before sending it: the payload's
  * bytes of compact JSON, or the whole request's. */
@@ -1116,11 +1122,22 @@ export function ledgerFixture(options: Options): LedgerPort {
     }
   }
 
+  // A read whose subject is the profile holds it until it settles, as the
+  // runtime's lease does: a second one asked meanwhile is refused.
+  const held = new Set<string>();
   const port: LedgerPort = {
     async submit(definition, payload) {
       window.__fixtureLedger = port;
-      const outcome = await run(definition, payload);
-      return outcome as LedgerOutcome<LedgerResult<typeof definition>>;
+      const leased = PROFILE_SUBJECT_READS.has(definition);
+      if (leased && held.has(definition))
+        return reject("refused", { reason: "subject_busy" });
+      if (leased) held.add(definition);
+      try {
+        const outcome = await run(definition, payload);
+        return outcome as LedgerOutcome<LedgerResult<typeof definition>>;
+      } finally {
+        if (leased) held.delete(definition);
+      }
     },
     async observe(operation) {
       say("ledger observe");
