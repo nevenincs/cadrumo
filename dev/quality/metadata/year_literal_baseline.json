@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "count": 11725,
+  "count": 11721,
   "occurrences": [
     "native/desktop/frontend/src/components/ledger/setup/CounterpartyFilingName.stories.tsx: date text: \"2026-11-10T09:30:00Z\"",
     "native/desktop/frontend/src/dev/fixtures/documentPage.ts: date text: \"2026-10-15\"",
@@ -5478,14 +5478,10 @@
     "src/cadrumo/application/modelo/tests/test_work_form_export_offer.py: year argument: built_form(operation, '100', 2025, '0A', entered=frozenset())",
     "src/cadrumo/application/modelo/tests/test_work_form_export_offer.py: year argument: built_form(operation, '100', 2025, '0A', held={str(blank.result.casilla_id): Dec",
     "src/cadrumo/application/modelo/tests/test_work_form_export_offer.py: year argument: built_form(operation, '130', 2026, '1T', held={'01': Decimal('1200.00')}, entere",
-    "src/cadrumo/application/modelo/tests/test_work_form_export_offer.py: year argument: built_form(operation, '210', 2025, '0A', held=_HELD_210, entered=frozenset(_HELD",
     "src/cadrumo/application/modelo/tests/test_work_form_export_offer.py: year argument: built_form(operation, '303', 2026, '1T', entered=frozenset(), lifecycle=Calculat",
     "src/cadrumo/application/modelo/tests/test_work_form_export_offer.py: year argument: form_snapshot(operation, '100', 2025, '0A')",
     "src/cadrumo/application/modelo/tests/test_work_form_export_offer.py: year argument: form_snapshot(operation, '100', 2025, '0A')",
     "src/cadrumo/application/modelo/tests/test_work_form_export_offer.py: year argument: form_snapshot(operation, '100', 2025, '0A')",
-    "src/cadrumo/application/modelo/tests/test_work_form_export_offer.py: year argument: form_snapshot(operation, '210', 2025, '0A')",
-    "src/cadrumo/application/modelo/tests/test_work_form_export_offer.py: year argument: form_snapshot(operation, '210', 2025, '0A')",
-    "src/cadrumo/application/modelo/tests/test_work_form_export_offer.py: year argument: form_snapshot(operation, '210', 2025, '0A')",
     "src/cadrumo/application/modelo/tests/test_work_form_export_offer.py: year argument: form_snapshot(operation, '303', 2026, '1T')",
     "src/cadrumo/application/modelo/tests/test_work_form_export_offer.py: year bound: filing_year=2026",
     "src/cadrumo/application/modelo/tests/test_work_form_export_offer.py: year date: date(2020, 1, 31)",
