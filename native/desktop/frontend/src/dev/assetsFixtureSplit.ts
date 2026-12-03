@@ -224,6 +224,8 @@ export function makeSplit(
           ...revision,
           revision_number: element.list.revision_number + 1,
           supersedes_revision_id: current.revision_id,
+          // A correction states its baja; moving onto a part keeps the one recorded.
+          disposal: revision.disposal ?? null,
           acquisition: {
             ...obj(revision.acquisition)!,
             observed_transaction_id: made[index]!.transaction_id,

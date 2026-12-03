@@ -202,7 +202,12 @@ export function makeWrites(register: Register, parts: SplitParts) {
         : null;
     if (bajaFacts !== null) judge(element, bajaFacts, shape);
     const changes = changesBetween(current.revision, revision);
-    if (changes.length === 0) return invalid();
+    // A correction states some change; moving onto a part of a split
+    // purchase changes only the payment the element names.
+    const acquisitionMoves =
+      JSON.stringify(current.revision.acquisition) !==
+      JSON.stringify(revision.acquisition);
+    if (changes.length === 0 && !acquisitionMoves) return invalid();
     const replaced = superseding.map((entry) => {
       const stated = obj(entry);
       if (!stated) return invalid();
