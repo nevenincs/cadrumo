@@ -119,6 +119,7 @@ export const row = (
   gasto_capital_inmobiliario_words_language: null,
   iva_scope_words: null,
   iva_scope_words_language: null,
+  public_payee_classification: null,
   takes_expense_category: takesExpenseCategory(movement.transaction),
   linked_invoice_classification: null,
 });

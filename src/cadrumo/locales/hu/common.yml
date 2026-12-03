@@ -3901,6 +3901,10 @@ desktop:
       panel_match: Párosítandó tételek
       period_unread: Az új dátum negyedévét nem sikerült beolvasni ({code}), ezért
         nem látszik, hogy átkerül-e másik negyedévbe. Próbáld újra.
+      public_payee_classification:
+        apply: Besorolás mint {classification}, „{category}” kategóriába
+        offer: 'Kedvezményezett: {payee}. Javaslat: sorold be mint {classification},
+          „{category}” kategóriába; alkalmazás előtt ellenőrizd.'
       ratio_missing: 'Nincs: vegyes tételhez számítás előtt kell'
       ratio_not_needed: Nem szükséges
       read_as: Beolvasva mint
@@ -4646,6 +4650,8 @@ desktop:
       title: Prorrata-nyilvántartás
       volumes_pair: '{with_right} / {without_right}'
       whole: Teljes tevékenység
+    public_payee:
+      tesoreria_general_seguridad_social: Tesorería General de la Seguridad Social
     ratios:
       censo_mismatch: 'Visszatartva: az arányok nem egyeznek a cenzussal.'
       change: Módosítás

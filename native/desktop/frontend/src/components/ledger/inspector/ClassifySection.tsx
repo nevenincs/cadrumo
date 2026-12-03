@@ -303,6 +303,8 @@ export function ClassifySection({
   const linkedReading = row.linked_invoice_classification;
   const offeredKind =
     linkedReading?.offered != null ? KIND_OF[linkedReading.offered] : undefined;
+  const payeeOffer = row.public_payee_classification;
+  const payeeKind = payeeOffer ? KIND_OF[payeeOffer.offered] : undefined;
   const stagedClass = changes?.business_classification;
   const earlier = (history?.events ?? []).filter(
     (event) =>
@@ -419,6 +421,40 @@ export function ClassifySection({
                 )}
               </Button>
             )}
+          </div>
+        )}
+        {payeeOffer && payeeKind && !stagedClass && (
+          // Served by the backend from the registry's public payees: an offer
+          // the person applies through the same classify command, never applied
+          // on its own.
+          <div
+            className="ledger-public-payee-classification grid gap-1.5 text-sm"
+            data-payee={payeeOffer.payee}
+          >
+            <p>
+              {t("desktop.ledger.inspector.public_payee_classification.offer", {
+                payee: t(`desktop.ledger.public_payee.${payeeOffer.payee}`),
+                classification: classificationLabel(t, payeeOffer.offered),
+                category: categoryLabel(t, payeeOffer.category_id),
+              })}
+            </p>
+            <Button
+              variant="outline"
+              size="xs"
+              className="ledger-public-payee-classify w-fit"
+              disabled={lock !== null || classify === null}
+              onClick={() =>
+                classify?.(payeeKind, {
+                  ids: [id],
+                  answer: { category: payeeOffer.category_id },
+                })
+              }
+            >
+              {t("desktop.ledger.inspector.public_payee_classification.apply", {
+                classification: classificationLabel(t, payeeOffer.offered),
+                category: categoryLabel(t, payeeOffer.category_id),
+              })}
+            </Button>
           </div>
         )}
         <SegmentedControl

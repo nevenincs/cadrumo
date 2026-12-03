@@ -42,12 +42,14 @@ from .linked_invoice_classification import linked_invoice_classification
 from .linked_invoice_kind import InvoiceLookup, movement_takes_expense_category
 from .list_query import LedgerTransactionListQuery, query_ledger_transaction_list
 from .manual_read import ledger_transaction_payload
+from .public_payee_classification import public_payee_classification
 from .read_access import resolve_ledger_read_access
 from .read_ports import LedgerReadPorts, LedgerReadPortsFactory
 from .review_projection import ledger_transaction_review_status
 from .transaction_projection import (
     LedgerLinkedInvoiceClassificationProjection,
     LedgerMovementWithholdingProjection,
+    LedgerPublicPayeeClassificationProjection,
     LedgerTransactionProjection,
     LedgerTransactionReviewProjection,
     classification_reason_source,
@@ -107,6 +109,7 @@ def ledger_list_row(
     scope_words = iva_scope_words(transaction, language)
     lookup: InvoiceLookup = invoices if invoices is not None else dict[str, Invoice]()
     classification = linked_invoice_classification(transaction, lookup)
+    payee_offer = public_payee_classification(transaction)
     return LedgerTransactionReviewProjection(
         transaction=LedgerTransactionProjection.from_payload(
             ledger_transaction_payload(transaction), language=language
@@ -123,6 +126,13 @@ def ledger_list_row(
         gasto_capital_inmobiliario_words_language=None if concept_words is None else language,
         iva_scope_words=scope_words,
         iva_scope_words_language=None if scope_words is None else language,
+        public_payee_classification=(
+            None
+            if payee_offer is None
+            else LedgerPublicPayeeClassificationProjection(
+                payee=payee_offer.payee, offered=payee_offer.offered, category_id=payee_offer.category.value
+            )
+        ),
         linked_invoice_classification=(
             None if classification is None else LedgerLinkedInvoiceClassificationProjection.from_reading(classification)
         ),

@@ -3922,6 +3922,10 @@ desktop:
       panel_match: Movimientos por vincular
       period_unread: No se pudo leer el trimestre de la nueva fecha ({code}), así
         que no se muestra si cambia de trimestre. Inténtalo de nuevo.
+      public_payee_classification:
+        apply: Clasificar como {classification} en «{category}»
+        offer: Pagado a {payee}. Te propongo clasificarlo como {classification} en
+          «{category}»; revísalo antes de aplicarlo.
       ratio_missing: 'Ninguna: Mixto necesita una antes de calcular'
       ratio_not_needed: No hace falta
       read_as: Leído como
@@ -4671,6 +4675,8 @@ desktop:
       title: Registro de prorrata
       volumes_pair: '{with_right} / {without_right}'
       whole: Toda la actividad
+    public_payee:
+      tesoreria_general_seguridad_social: Tesorería General de la Seguridad Social
     ratios:
       censo_mismatch: 'Retenidos: los porcentajes no coinciden con el censo.'
       change: Cambiar

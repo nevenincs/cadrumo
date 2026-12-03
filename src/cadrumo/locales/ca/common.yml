@@ -3917,6 +3917,10 @@ desktop:
       panel_match: Moviments per vincular
       period_unread: No s'ha pogut llegir el trimestre de la nova data ({code}), així
         que no es mostra si canvia de trimestre. Torna-ho a provar.
+      public_payee_classification:
+        apply: Classificar com a {classification} a «{category}»
+        offer: Pagat a {payee}. Et proposo classificar-lo com a {classification} a
+          «{category}»; revisa-ho abans d'aplicar-ho.
       ratio_missing: 'Cap: Mixt en necessita una abans de calcular'
       ratio_not_needed: No cal
       read_as: Llegit com a
@@ -4666,6 +4670,8 @@ desktop:
       title: Registre de prorrata
       volumes_pair: '{with_right} / {without_right}'
       whole: Tota l'activitat
+    public_payee:
+      tesoreria_general_seguridad_social: Tresoreria General de la Seguretat Social
     ratios:
       censo_mismatch: 'Retinguts: els percentatges no coincideixen amb el cens.'
       change: Canvia

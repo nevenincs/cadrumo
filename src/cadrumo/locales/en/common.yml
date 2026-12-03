@@ -3839,6 +3839,10 @@ desktop:
       panel_match: Movements to match
       period_unread: The quarter of the new date couldn't be read ({code}), so any
         move between quarters isn't shown. Try again.
+      public_payee_classification:
+        apply: Classify as {classification} under “{category}”
+        offer: 'Paid to {payee}. Proposed: classify it as {classification} under “{category}”;
+          review it before you apply it.'
       ratio_missing: 'None: Mixed needs one before calculation'
       ratio_not_needed: Not needed
       read_as: Read as
@@ -4579,6 +4583,8 @@ desktop:
       title: Prorrata register
       volumes_pair: '{with_right} / {without_right}'
       whole: Whole activity
+    public_payee:
+      tesoreria_general_seguridad_social: Tesorería General de la Seguridad Social
     ratios:
       censo_mismatch: 'Withheld: the ratios don''t match the censo.'
       change: Change
