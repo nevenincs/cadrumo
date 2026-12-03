@@ -9,9 +9,9 @@ digest over their identifying fields, mirroring ``derive_transaction_id``:
   with the content id surviving a fresh-repository reload;
 * the id is content-derived, not a constant — a record differing in one
   identifying field derives a different id (the anti-tautology leg);
-* the id is deterministic under a frozen clock, while two genuinely-distinct
-  records minted at the same frozen instant keep distinct ids via the mint's
-  collision disambiguator (the genuine-duplicate case the ledger preserves).
+* the id is deterministic under a frozen clock, and the same document stated as
+  the same invoice is the evidence already held: a re-add returns that record,
+  while a re-add stating another fact for that invoice is refused.
 
 No mocks: every case drives the real ``add`` service against a real bucket
 runtime.
@@ -27,6 +27,9 @@ import pytest
 
 from cadrumo.adapters.persistence.storage.sql.secure_objects import SecureObjectRepository
 from cadrumo.application.ledger.evidence import derive_purchase_invoice_evidence_id
+from cadrumo.application.ledger.evidence_errors import PurchaseInvoiceEvidenceInputError
+from cadrumo.application.ledger.preconditions import LedgerPreconditionCondition
+from cadrumo.application.operator_actions.models import PreconditionVerdict
 from cadrumo.core.config import Settings
 from cadrumo.core.time.clock import frozen_clock
 
@@ -104,7 +107,7 @@ class TestEvidenceIdContentAddressed:
         # the id is bound to content rather than being a constant.
         assert first.evidence_id != second.evidence_id
 
-    def test_evidence_id_genuine_duplicate_preserved_under_frozen_clock(
+    def test_evidence_same_document_and_number_is_held_once_under_frozen_clock(
         self,
         isolated_settings: Settings,
         secure_objects: SecureObjectRepository,
@@ -112,14 +115,33 @@ class TestEvidenceIdContentAddressed:
     ) -> None:
         svc = make_svc(isolated_settings, secure_objects)
         with frozen_clock(_INSTANT):
-            first = svc.add(bucket_id=BUCKET_ID, source_path=pdf_file, invoice_number="DUP").record
-            second = svc.add(bucket_id=BUCKET_ID, source_path=pdf_file, invoice_number="DUP").record
-            # Two identical evidence records minted at the same frozen instant would
-            # collide on the base digest; the mint's disambiguator keeps them distinct
-            # so the genuine-duplicate case the ledger supports is preserved.
-            assert first.evidence_id != second.evidence_id
-            persisted_ids = {r.evidence_id for r in svc.list_all(bucket_id=BUCKET_ID)}
-        assert persisted_ids == {first.evidence_id, second.evidence_id}
+            first = svc.add(bucket_id=BUCKET_ID, source_path=pdf_file, invoice_number="DUP")
+            again = svc.add(bucket_id=BUCKET_ID, source_path=pdf_file, invoice_number="dup")
+            # The same bytes stated as the same invoice (number compared in canonical
+            # form) are the evidence already held: the re-add returns that record and
+            # records no event, even at one frozen instant where the digests coincide.
+            assert again.record == first.record
+            assert again.bucket_event_ids == ()
+            persisted_ids = [r.evidence_id for r in svc.list_all(bucket_id=BUCKET_ID)]
+        assert persisted_ids == [first.record.evidence_id]
+
+    def test_evidence_same_document_and_number_stating_another_fact_is_refused(
+        self,
+        isolated_settings: Settings,
+        secure_objects: SecureObjectRepository,
+        pdf_file: Path,
+    ) -> None:
+        svc = make_svc(isolated_settings, secure_objects)
+        with frozen_clock(_INSTANT):
+            first = svc.add(bucket_id=BUCKET_ID, source_path=pdf_file, invoice_number="DUP", supplier="Acme S.L.")
+            with pytest.raises(PurchaseInvoiceEvidenceInputError) as refused:
+                svc.add(bucket_id=BUCKET_ID, source_path=pdf_file, invoice_number="DUP", supplier="Other S.L.")
+            persisted_ids = [r.evidence_id for r in svc.list_all(bucket_id=BUCKET_ID)]
+        verdict = refused.value.terminal_precondition_verdict
+        assert isinstance(verdict, PreconditionVerdict)
+        assert verdict.failed_condition_id == LedgerPreconditionCondition.EVIDENCE_NOT_ALREADY_HELD
+        # The conflicting statement is neither stored beside nor over the held evidence.
+        assert persisted_ids == [first.record.evidence_id]
 
     def test_evidence_id_roundtrip_antitautology(
         self,
