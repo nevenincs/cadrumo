@@ -1282,22 +1282,29 @@ def _verify(work: Any) -> Any:
     return _run_executor(work, MODELO_WORK_VERIFY_OPERATION_DEFINITION_ID, executor, request)
 
 
-def _check_refused_on_unrecorded_prior_renta(work: Any) -> None:
-    """Check a quarter whose earlier Renta is not on record; the check refuses on box 13.
+def _check_blocked_on_unrecorded_prior_renta(work: Any) -> None:
+    """Check a quarter whose earlier Renta is not on record; box 13 leaves its reduction out and the check blocks.
 
     The activity began before the quarter's year, so box 13 reads the earlier year's net activity income
-    from that Renta. Nothing records it here, so the box is left open and the check is withheld; the form
-    read afterwards names the box and the filing that would answer it.
+    from that Renta (RIRPF art. 110.3.c). Nothing records it here, so the calculation leaves the reduction
+    out (box 13 is zero) with a note saying it was not applied, and the check completes blocked on that
+    unrecorded Renta; the form read afterwards names the box, the note and the filing that would answer it.
     """
-    from cadrumo.application.modelo.calculation_note_gate import ModeloCalculationBlockedError
+    from decimal import Decimal
 
-    try:
-        _verify(work)
-    except ModeloCalculationBlockedError as refused:
-        if (refused.context or {}).get("box") != "13":
-            raise
-        return
-    raise SystemExit("the check of a quarter whose earlier Renta is not on record was not refused")
+    from cadrumo.domain.modelos.verification_report import VerificationCompletenessStatus
+
+    head = work.require_head()
+    if head.casilla_values.get("13") != Decimal(0):
+        raise SystemExit("box 13 of a quarter whose earlier Renta is not on record carries a reduction")
+    if not any(issue.reason == "prior_value_not_applied" and issue.casilla_id == "13" for issue in head.source_issues):
+        raise SystemExit("box 13 does not say its reduction was left out while the earlier Renta is not on record")
+    report = _verify(work).verification.report
+    if report.completeness_status is not VerificationCompletenessStatus.BLOCKED:
+        raise SystemExit("the check of a quarter whose earlier Renta is not on record was not blocked")
+    named = {(fact.key, str(fact.value)) for finding in report.findings for fact in finding.message_facts}
+    if not {("source_modelo", "100"), ("origin_ids", "irpf.previous_year_economic_activity_net_income")} <= named:
+        raise SystemExit("the blocked check does not name the earlier Renta box 13 reads")
 
 
 def _check_refused_on_divergence(work: Any) -> None:
@@ -3978,7 +3985,7 @@ def _write_declarations_part(directory: Path) -> None:
         _write_list(directory, first, "declarations")
         _write_main_edits(directory, first)
         # Checked after everything above was read, so those envelopes stay unchecked.
-        _check_refused_on_unrecorded_prior_renta(first)
+        _check_blocked_on_unrecorded_prior_renta(first)
         _write_form(directory, first, "modelo-130-1T-checked")
         _write_prerequisite(directory, first)
         _write_303_edits(directory, works["303"])
