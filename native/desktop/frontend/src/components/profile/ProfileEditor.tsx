@@ -99,13 +99,16 @@ export function ProfileEditor({
         (field.row_index === null ? 0 : field.row_index.length + 1),
     );
   const title = kind === "field" ? fields[0]!.label : section.title;
-  // A single detail with nothing typed, or left as it was stored, has nothing
-  // to save (an empty masked input keeps the saved value); clearing a stored
-  // detail is the page's own Clear action.
+  // A single detail left as it was stored has nothing to save, nor has an
+  // empty masked input, which keeps the saved value. Emptying a shown detail
+  // saves it cleared, as the page's own Clear action does, and the product
+  // says why when it refuses that.
   const nothing =
     (kind === "field" &&
       !answer &&
-      (!drafted || (values[fields[0]!.path] ?? "").trim() === "")) ||
+      (!drafted ||
+        (fields[0]!.masked &&
+          (values[fields[0]!.path] ?? "").trim() === ""))) ||
     (Boolean(answer) &&
       (!/^\d{4}$/.test(ejercicio.trim()) || !values[fields[0]!.path]));
   const submit = async () => {
@@ -174,6 +177,7 @@ export function ProfileEditor({
       }}
     >
       <DialogContent
+        windowName="profile-editor"
         modalLayer={false}
         closeLabel={busy ? undefined : t("desktop.profile.cancel")}
         onCloseAutoFocus={(event) => {

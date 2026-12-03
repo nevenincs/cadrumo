@@ -84,6 +84,7 @@ from .iva_ledger_classification import (
     iva_rate_kind_for,
     missing_tax_fact_detail,
     missing_tax_fact_reason,
+    received_outside_iva_scope_without_declarable_figures,
     validate_iva_ledger_counterparty_category,
 )
 from .iva_recargo_screen import charged_recargo_issue
@@ -1093,8 +1094,9 @@ def _admit_iva_transaction(
 ) -> _IvaTransactionAdmission | _IvaTransactionOutcome:
     """Run every pre-observation gate, yielding the facts projection needs."""
     _resolve_iva_registry_declarations(effective_date=resolved_period.end_date, operation=operation)
-    if is_payment_outside_iva_scope(transaction):
-        # No IVA soportado arises and no box takes the payment: nothing to observe or report.
+    if is_payment_outside_iva_scope(transaction) or received_outside_iva_scope_without_declarable_figures(transaction):
+        # No IVA soportado arises and no box takes the payment: nothing to observe or report, and no
+        # base, tipo, cuota or euro figure is owed for it.
         return _IvaTransactionOutcome()
     context = _resolve_iva_transaction_context(transaction, resolved_period=resolved_period, operation=operation)
     if isinstance(context, _IvaTransactionOutcome):

@@ -140,6 +140,7 @@ export function ClassifyDialog({
   return (
     <Dialog open onOpenChange={(open) => !open && onCancel()}>
       <DialogContent
+        windowName="ledger-classify"
         className="ledger-classify"
         closeLabel={t("desktop.ledger.form.close")}
         onCloseAutoFocus={(event) => {

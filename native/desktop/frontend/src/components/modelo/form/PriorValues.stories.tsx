@@ -158,15 +158,21 @@ const meta: Meta = {
 export default meta;
 type Story = StoryObj;
 
-/** The offer's section once the form draws it. */
+/** The offer's section once the form draws it, among the form's notes,
+ * which open over the pages from the form's toolbar. */
 const offer = (canvasElement: HTMLElement) =>
   waitFor(
     () => {
-      const found = canvasElement.querySelector<HTMLElement>(
+      const found = canvasElement.ownerDocument.querySelector<HTMLElement>(
         "[data-prior-values]",
       );
-      if (!found) throw new Error("the figures are not offered yet");
-      return found;
+      if (found) return found;
+      canvasElement
+        .querySelector<HTMLElement>(
+          '[data-form-notes-door][aria-expanded="false"]',
+        )
+        ?.click();
+      throw new Error("the figures are not offered yet");
     },
     { timeout: READ_WAIT },
   );
@@ -322,22 +328,15 @@ export const NoEntry: Story = {
         name: PRIOR_WORDS.action,
       }),
     ).toBeVisible();
-    // The band above the pages is titled and says what it holds, in the
-    // same centred column as the form's pages.
-    const band = canvasElement.querySelector<HTMLElement>("[data-form-band]");
-    await expect(band).not.toBeNull();
-    const shown = within(band as HTMLElement);
+    // The notes are titled and say what they hold; nothing of them is
+    // drawn on the pages.
+    const notes = section.closest<HTMLElement>("[data-form-notes]");
+    await expect(notes).not.toBeNull();
+    const shown = within(notes as HTMLElement);
     await expect(shown.getByText(t("desktop.modelo.band.label"))).toBeVisible();
     await expect(shown.getByText(t("desktop.modelo.band.lead"))).toBeVisible();
-    const column = (band as HTMLElement).firstElementChild as HTMLElement;
-    const page = canvasElement.querySelector<HTMLElement>(
-      "[data-modelo-form] > div",
-    );
-    await expect(page).not.toBeNull();
-    // A scrollbar on the pages may narrow their column by its own width.
-    const left = (element: HTMLElement) => element.getBoundingClientRect().left;
     await expect(
-      Math.abs(left(column) - left(page as HTMLElement)),
-    ).toBeLessThanOrEqual(12);
+      canvasElement.querySelector("[data-modelo-form] [data-prior-values]"),
+    ).toBeNull();
   },
 };

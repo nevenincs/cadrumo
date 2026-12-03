@@ -677,6 +677,7 @@ export function App({ host }: { host: Host }) {
             }}
           >
             <DialogContent
+              presentation="layer"
               onCloseAutoFocus={(event) => {
                 event.preventDefault();
                 const opener = arrangement.resetOpener.current;

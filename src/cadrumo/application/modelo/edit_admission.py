@@ -75,6 +75,7 @@ from .edit_value_grammar import (
     binding_value_grammar,
     casilla_value_grammar,
 )
+from .records_none_contradiction import contradicting_records, records_none_binding_sources
 from .row_filled_bindings import row_filled_binding_ids
 
 if TYPE_CHECKING:
@@ -236,6 +237,7 @@ def permitted_binding_entry(
     row_filled: frozenset[str],
     attestable_binding_ids: frozenset[str] = frozenset(),
     channels: ConsumedBindingChannels | None = None,
+    contradicted_binding_ids: frozenset[str] = frozenset(),
 ) -> ModeloEditPermittedSurfaceEntryV1:
     """Classify one binding's override by its source's grounded override policy.
 
@@ -263,10 +265,20 @@ def permitted_binding_entry(
     lines as well, so it takes no override here; its statements, each naming
     its row, are admitted by :func:`row_statement_entry`.
 
+    ``contradicted_binding_ids`` names the figures the records add up whose statement that the records hold
+    nothing the period's own records contradict (:func:`_contradicted_records_none_binding_ids`); they take no
+    such statement, only the withdrawal of one already made.
+
     ``revision`` is the :class:`ModeloRevision`, the registry revision a modelo is calculated against.
     """
     source = binding.source
-    records_statement = _records_none_statement_entry(binding, revision=revision, period=period, channels=channels)
+    records_statement = _records_none_statement_entry(
+        binding,
+        revision=revision,
+        period=period,
+        channels=channels,
+        contradicted=binding.id in contradicted_binding_ids,
+    )
     if records_statement is not None:
         return records_statement
     source_refusal = _source_refusal(binding)
@@ -298,12 +310,14 @@ def _records_none_statement_entry(
     revision: ModeloRevision,
     period: str,
     channels: ConsumedBindingChannels | None,
+    contradicted: bool,
 ) -> ModeloEditPermittedSurfaceEntryV1 | None:
     """Admit the statement that the records a figure adds up hold nothing, or ``None`` for any other binding.
 
     The figure stays the records' own: no value is typed over it. The filer may only state that the
     period held none of those records, a zero they stated, and withdraw that statement again. A
-    figure the calculation does not read for ``period`` takes neither.
+    figure the calculation does not read for ``period`` takes neither, and while records of the period
+    contradict the statement (``contradicted``) only its withdrawal is admitted.
     """
     family = binding.absence_attestation
     if family is None or not family.records_none or binding.source not in BUCKET_AGGREGATION_LOCK_SOURCES:
@@ -314,8 +328,22 @@ def _records_none_statement_entry(
         )
     return ModeloEditWritableBindingOverrideSurfaceEntryV1(
         binding_id=binding.id,
-        allowed_intents=(ModeloEditBindingIntentKind.REMOVE_OVERRIDE, ModeloEditBindingIntentKind.ATTEST_NO_AMOUNT),
+        allowed_intents=(
+            ModeloEditBindingIntentKind.REMOVE_OVERRIDE,
+            *(() if contradicted else (ModeloEditBindingIntentKind.ATTEST_NO_AMOUNT,)),
+        ),
         grammar=binding_value_grammar(binding, revision=revision, channels=channels),
+    )
+
+
+def _contradicted_records_none_binding_ids(
+    revision: ModeloRevision, head: CalculationRevision | None
+) -> frozenset[str]:
+    """The figures whose statement that their records hold nothing the period's records contradict in ``head``."""
+    return frozenset(
+        binding_id
+        for binding_id, source in records_none_binding_sources(revision.bindings).items()
+        if contradicting_records(source, head)
     )
 
 
@@ -354,6 +382,7 @@ def _permitted_surface(
     period: str,
     layout: FormLayoutDefinition | None,
     attestable_binding_ids: frozenset[str],
+    head: CalculationRevision | None = None,
 ) -> tuple[ModeloEditPermittedSurfaceEntryV1, ...]:
     """Classify every casilla and binding of the revision as writable or read-only with its reason."""
     revision = snapshot.revision
@@ -363,6 +392,7 @@ def _permitted_surface(
         _scalar_entry(casilla, row_field_casilla_ids=row_field_casilla_ids) for casilla in revision.casillas
     ]
     channels = ConsumedBindingChannels.of(revision)
+    contradicted = _contradicted_records_none_binding_ids(revision, head)
     entries.extend(
         row_statement_entry(binding, revision=revision, period=period, channels=channels)
         or permitted_binding_entry(
@@ -372,6 +402,7 @@ def _permitted_surface(
             row_filled=row_filled,
             attestable_binding_ids=attestable_binding_ids,
             channels=channels,
+            contradicted_binding_ids=contradicted,
         )
         for binding in revision.bindings
     )
@@ -447,7 +478,6 @@ def _offered_attestable_binding_ids(
     operation: PinnedAuthorityOperation,
     observation_repository: CalculationObservationRepositoryProtocol | None,
     filing_catalogue: ModeloRecordCatalogue | None,
-    work_catalogue: WorkUnitCatalogue,
 ) -> frozenset[BindingId]:
     """The carry bindings a stated figure may be offered for; none without the sources that show the gap.
 
@@ -462,7 +492,6 @@ def _offered_attestable_binding_ids(
         operation=operation,
         observation_repository=observation_repository,
         filing_catalogue=filing_catalogue,
-        work_catalogue=work_catalogue,
     ) | set_aside_declaring_binding_ids(snapshot.revision)
 
 
@@ -556,8 +585,8 @@ def admit_modelo_edit_baseline(
             operation=operation,
             observation_repository=observation_repository,
             filing_catalogue=filing_catalogue,
-            work_catalogue=work_catalogue,
         ),
+        head=head,
     )
     if len(surface) > MAX_MODELO_EDIT_SURFACE_ENTRIES:
         return _refused(

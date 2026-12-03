@@ -35,6 +35,7 @@ import type {
   ModeloFormLayoutProvenance,
   ModeloFormOutlineGroup,
   ModeloFormSourceGroup,
+  ModeloFormWithheldStatement,
   ModeloFormYearProjection,
   ModeloWorkProgress,
   OperationNextStepV1,
@@ -91,6 +92,7 @@ export type PublicModeloWorkForm = {
   last_export: ModeloFormExport | null;
   edit_closure: ModeloFormEditClosure | null;
   carry_attestations: ModeloFormCarryAttestation[];
+  withheld_statements?: ModeloFormWithheldStatement[];
   prior_value_attestations?: PublicModeloFormPriorValueAttestation[];
   modelo_title: string | null;
   modelo_name: string | null;

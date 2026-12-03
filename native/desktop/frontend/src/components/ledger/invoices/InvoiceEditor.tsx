@@ -201,6 +201,7 @@ export function InvoiceEditor({
   return (
     <Sheet open onOpenChange={(open) => !open && close()}>
       <SheetContent
+        windowName="invoice-editor"
         modalLayer={false}
         closeLabel={t("desktop.ledger.invoices.close")}
         className="ledger-invoice-editor gap-5"

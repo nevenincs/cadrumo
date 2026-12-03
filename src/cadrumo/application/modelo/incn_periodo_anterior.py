@@ -246,7 +246,6 @@ def resolve_incn_periodo_anterior(
         operation=operation,
         observation_repository=stores.observation_repository,
         filing_catalogue=stores.filing_repository.load(),
-        work_catalogue=stores.work_unit_repository.load(),
         set_aside_binding_ids=(
             frozenset({INCN_PERIODO_ANTERIOR_BINDING_ID}) if statements.held_return_set_aside else frozenset()
         ),

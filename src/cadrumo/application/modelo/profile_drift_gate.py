@@ -23,7 +23,7 @@ disclosed as a warning and nothing is refused for it.
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import TYPE_CHECKING
@@ -36,13 +36,18 @@ from ...domain.modelos.verification_report import (
     ModeloVerificationFindingKind,
     ModeloVerificationFindingSeverity,
 )
+from ...domain.user_profile.field_path_labels import PROFILE_FIELD_PATH_LIST_SEPARATOR, profile_field_path_label
+from ...domain.user_profile.values import section_field_key
+from ..operations.error_detail import served_words_language
 from .export_contracts import ModeloExportEvidenceMissingError
 from .lifecycle_view_refusal_doors import unit_calculate_verdict
+from .period_wording import filing_period_words
 from .preconditions import ModeloPreconditionFailure, build_modelo_precondition_failure
 from .profile_binding import current_profile_read_fingerprint
 from .profile_derived_facts import ProfileBindingResolutionError
 
 if TYPE_CHECKING:
+    from ...core.period import Period
     from ...domain.calculations.registry.authority import PinnedAuthorityOperation
     from ...domain.modelos.calculation_revision import CalculationRevision
     from ...domain.modelos.work_unit import WorkUnit
@@ -54,6 +59,9 @@ PROFILE_DRIFT_LEGAL_REFS: tuple[str, ...] = ("ley-58-2003:art-120",)
 PROFILE_DRIFT_KEY = "application.modelo.findings.profile_read_drift"
 PROFILE_READS_UNKNOWN_KEY = "application.modelo.findings.profile_read_fingerprint_absent"
 PROFILE_SUPERSEDED_FILED_KEY = "application.modelo.findings.profile_read_superseded_filed"
+
+_EXPORT_DRIFT_KEY = "application.modelo.errors.export_profile_read_drift"
+_EXPORT_DRIFT_NAMED_KEY = "application.modelo.errors.export_profile_read_drift_named"
 
 _VERIFY_CONDITION = "modelo.work.verify.profile_reads.current"
 _VERIFY_EVIDENCE = "modelo.work.verify.profile_reads"
@@ -140,15 +148,63 @@ def require_profile_reads_current_for_export(
     drift = profile_read_drift(revision, work_unit, profile_record=None, operation=operation)
     if drift.status is not ProfileReadDriftStatus.CHANGED:
         return
-    raise ModeloExportEvidenceMissingError(
-        translated_message="application.modelo.errors.export_profile_read_drift",
-        context={
-            "calculation_revision_id": revision.calculation_revision_id,
-            "changed_count": len(drift.changed_selectors),
-            "reason": "profile_read_drift",
-        },
-        precondition_verdict=unit_calculate_verdict("export_profile_reads", work_unit.work_unit_id),
+    raise export_profile_drift_refusal(
+        calculation_revision_id=revision.calculation_revision_id,
+        work_unit_id=work_unit.work_unit_id,
+        modelo=str(work_unit.modelo),
+        period=work_unit.period,
+        changed_selectors=drift.changed_selectors,
     )
+
+
+def export_profile_drift_refusal(
+    *,
+    calculation_revision_id: str,
+    work_unit_id: str,
+    modelo: str,
+    period: Period,
+    changed_selectors: tuple[str, ...],
+) -> ModeloExportEvidenceMissingError:
+    """The export refusal for a revision whose read profile facts were edited since.
+
+    The words name the declaration, its period and the edited facts by their
+    profile labels; the revision stays a structured coordinate and is never
+    worded. The way out is the declaration's own calculation.
+    """
+    language = served_words_language()
+    labels = changed_fact_labels(changed_selectors, locale=language.value)
+    context: dict[str, str | int] = {
+        "calculation_revision_id": calculation_revision_id,
+        "modelo": modelo,
+        "filing_year": period.filing_year,
+        "period": period.registry_token,
+        "period_words": filing_period_words(period, locale=language.value),
+        "changed_count": len(changed_selectors),
+        "reason": "profile_read_drift",
+    }
+    if labels:
+        context["profile_facts"] = PROFILE_FIELD_PATH_LIST_SEPARATOR.join(labels)
+    return ModeloExportEvidenceMissingError(
+        translated_message=_EXPORT_DRIFT_NAMED_KEY if labels else _EXPORT_DRIFT_KEY,
+        context=context,
+        precondition_verdict=unit_calculate_verdict("export_profile_reads", work_unit_id),
+    )
+
+
+def changed_fact_labels(selectors: Iterable[str], *, locale: str) -> tuple[str, ...]:
+    """The profile labels of the changed reads that name a profile field, each once, in read order.
+
+    A read of a row field (``renta_family.descendiente.0.birth_date``) is named
+    by its declared field; a read no profile label names, such as a whole-record
+    projection, is counted but not named rather than shown as its selector.
+    """
+    labels: dict[str, None] = {}
+    for selector in selectors:
+        path = section_field_key(selector.rstrip("."))
+        label = profile_field_path_label(path, locale=locale)
+        if label != path:
+            labels[label] = None
+    return tuple(labels)
 
 
 def _message_facts(work_unit: WorkUnit, drift: ProfileReadDrift) -> dict[str, str | int]:
@@ -262,6 +318,8 @@ __all__ = [
     "PROFILE_SUPERSEDED_FILED_KEY",
     "ProfileReadDrift",
     "ProfileReadDriftStatus",
+    "changed_fact_labels",
+    "export_profile_drift_refusal",
     "filed_profile_superseded_findings",
     "profile_drift_findings",
     "profile_read_drift",

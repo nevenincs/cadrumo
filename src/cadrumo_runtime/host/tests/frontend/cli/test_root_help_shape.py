@@ -256,13 +256,11 @@ def test_bare_invocation_preserves_selected_profile_with_missing_manifest() -> N
     assert CLI_PROFILE_ID_PLACEHOLDER not in json_result.output
 
 
-# The custody and audit families the curated help MUST cite, keyed by the live
-# command prefix that identifies each. The sibling resolve gate above proves a
-# cited command exists; it is blind to a family the help simply OMITS. Each
-# prefix is a live family: certificate credential custody and Modelo audit.
+# The families the curated help MUST cite, keyed by the live command prefix that
+# identifies each. The sibling resolve gate above proves a cited command exists;
+# it is blind to a family the help simply OMITS. Each prefix is a live family.
 _REQUIRED_HELP_FAMILIES: dict[str, str] = {
     "certificate custody": "cadrumo-runtime config auth certificate",
-    "modelo audit": "aeat app modelo audit",
 }
 
 

@@ -30,9 +30,11 @@ See Also:
 
 from __future__ import annotations
 
-from collections.abc import Collection
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass
+from types import MappingProxyType
 
+from ...core.aggregation import BindingSourceKind
 from ...core.casilla_id import CasillaId
 from ...core.identity.documents import SpanishTaxIdFormat
 from ...domain.calculations.registry.ids import BindingId
@@ -60,6 +62,7 @@ from .edit_models import (
 )
 from .edit_parsing import modelo_edit_address_grammar, validate_modelo_edit_value
 from .edit_services import reconfirm_modelo_edit_baseline, validate_binding_intent, validate_scalar_intent
+from .records_none_contradiction import RECORDS_CONTRADICT_ABSENCE, contradicting_records
 
 INTENT_NOT_ADMITTED = "intent_not_admitted"
 CLEAR_OF_SOURCE_FED_CASILLA = "clear_of_source_fed_casilla"
@@ -160,10 +163,20 @@ def _binding_findings(
     head: _Head,
     *,
     tax_id_format: SpanishTaxIdFormat | None,
+    records_none_sources: Mapping[BindingId, BindingSourceKind],
 ) -> list[ModeloEditFindingV1]:
+    binding_id = intent.address.binding_id
+    if intent.kind is ModeloEditBindingIntentKind.ATTEST_NO_AMOUNT:
+        # The admitted surface withholds this statement for the same reason; the check names the records.
+        records = contradicting_records(records_none_sources.get(binding_id), head.revision)
+        if records:
+            return [
+                _finding(
+                    RECORDS_CONTRADICT_ABSENCE, ModeloEditFindingSeverity.ERROR, intent.address, records.arguments()
+                )
+            ]
     if validate_binding_intent(submission.baseline, intent.address, intent.kind) is not None:
         return [_finding(INTENT_NOT_ADMITTED, ModeloEditFindingSeverity.ERROR, intent.address)]
-    binding_id = intent.address.binding_id
     if intent.kind is ModeloEditBindingIntentKind.REMOVE_OVERRIDE:
         if head.layer_known and binding_id not in head.operator_bindings:
             return [_finding(NOTHING_TO_RESTORE, ModeloEditFindingSeverity.INFO, intent.address)]
@@ -296,6 +309,7 @@ def preflight_modelo_edit(
     tax_id_format: SpanishTaxIdFormat | None,
     prior_carry_bindings: Collection[BindingId],
     carry_bindings: frozenset[BindingId] = frozenset(),
+    records_none_sources: Mapping[BindingId, BindingSourceKind] = MappingProxyType({}),
 ) -> ModeloEditPreflightResultV1:
     """Recheck the baseline, then evaluate every intent and the resulting required casillas.
 
@@ -305,7 +319,8 @@ def preflight_modelo_edit(
     of the revision's prior-carry families, which one statement must cover together.
     ``carry_bindings`` are the bindings whose unstated carry refuses the
     calculation; withdrawing a statement of one is previewed as withdrawing the
-    calculation.
+    calculation. ``records_none_sources`` are the source of each binding whose statement says its records
+    hold nothing; such a statement is refused while records of the period contradict it.
     """
     baseline = submission.baseline
     stale = reconfirm_modelo_edit_baseline(
@@ -332,7 +347,15 @@ def preflight_modelo_edit(
     for intent in submission.scalar_intents:
         findings.extend(_scalar_findings(intent, submission, head, tax_id_format=tax_id_format))
     for binding_intent in submission.binding_intents:
-        findings.extend(_binding_findings(binding_intent, submission, head, tax_id_format=tax_id_format))
+        findings.extend(
+            _binding_findings(
+                binding_intent,
+                submission,
+                head,
+                tax_id_format=tax_id_format,
+                records_none_sources=records_none_sources,
+            )
+        )
     findings.extend(_required_empty_findings(submission, head))
     findings.extend(_open_carry_findings(submission, head, prior_carry_bindings))
     findings.extend(

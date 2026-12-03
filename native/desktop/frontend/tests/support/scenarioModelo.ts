@@ -190,6 +190,21 @@ export const formPanel = (target: Page) =>
     .filter({ has: target.getByRole("row") })
     .first();
 
+/** The form's notes: the statements and earlier-return figures the form
+ * serves, which open over the pages from the form's toolbar. */
+export const formNotes = (target: Page) => target.locator("[data-form-notes]");
+
+/** Opens the form's notes from the form's toolbar where they are closed,
+ * and answers them. */
+export async function openFormNotes(target: Page): Promise<Locator> {
+  const notes = formNotes(target);
+  if (!(await notes.isVisible())) {
+    await target.locator("[data-form-notes-door]").click();
+    await expect(notes).toBeVisible();
+  }
+  return notes;
+}
+
 /** The row of a box on the form's open page, found by its printed number. */
 export const boxRow = (target: Page, box: string) =>
   formPanel(target)

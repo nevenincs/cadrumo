@@ -5,8 +5,9 @@ typed value, a cleared value, or a box given back to its source. When the
 declaration moves under them, each held change is judged against the box as it
 stands now, by the same rules that let it be staged:
 
-* the box is gone, or no longer takes that kind of change: the change is
-  dropped;
+* the box is gone, or no longer takes that kind of change (a statement is
+  held as a set, which a box serving the statement still takes): the change
+  is dropped;
 * the box's value or origin moved since the change was staged: the change is
   kept, and the frontend shows it as changed underneath, for the filer to look
   at again;
@@ -70,7 +71,9 @@ class ModeloFormRebaseEntryV1(BaseModel):
 
 _ACCEPTS: Final[Mapping[ModeloEditHeldKind, Callable[[ModeloFormField], bool]]] = MappingProxyType(
     {
-        ModeloEditHeldKind.SET: lambda field: field.takes_typed_value,
+        # A statement is held as a set too: a box that takes no typed value, such as one
+        # that follows the records, still takes the statements it serves.
+        ModeloEditHeldKind.SET: lambda field: field.takes_typed_value or bool(field.statements),
         ModeloEditHeldKind.CLEAR: lambda field: field.clearable,
         ModeloEditHeldKind.RESTORE: lambda field: field.restorable,
         ModeloEditHeldKind.REMOVE: lambda field: field.removable,

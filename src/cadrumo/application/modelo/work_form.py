@@ -84,7 +84,7 @@ from .calculation_notes import UNWORKED_BOX_REASONS
 from .edit_models import (
     ModeloEditPermittedSurfaceEntryV1,
 )
-from .work_form_carry_attestation import form_carry_attestations
+from .work_form_carry_attestation import form_carry_attestations, form_withheld_statements
 from .work_form_context import WorkFormContext
 from .work_form_credits import withholding_credits, withholding_credits_heading
 from .work_form_declaration_facts import ModeloFormDeadline, ModeloFormExport, year_projection
@@ -485,6 +485,7 @@ def _assemble_work_form(
         last_export=summary.last_export,
         edit_closure=summary.edit_closure,
         carry_attestations=form_carry_attestations(context),
+        withheld_statements=form_withheld_statements(context),
         prior_value_attestations=form_prior_value_attestations(context),
     )
 

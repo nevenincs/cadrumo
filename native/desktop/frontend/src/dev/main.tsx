@@ -7,6 +7,7 @@ import ReactDOM from "react-dom/client";
 import { identity } from "virtual:desktop-content";
 import { port as docsPort } from "virtual:docs-fixture";
 import { App } from "../App";
+import { offerTaskWindows } from "../components/ui/task-window";
 import type { DocsLanguage } from "../ipc/environment";
 import { LOG_LEVELS } from "../shell/records";
 import "./index.css";
@@ -435,6 +436,11 @@ if (undelivered.length > 0) {
   root.replaceChildren(refusal);
   throw new Error(refusal.textContent);
 }
+// `windows=native` opens the dialogs as browser popups, as the desktop opens
+// them as native windows, so the scenario tests can drive those windows.
+offerTaskWindows(
+  new URLSearchParams(window.location.search).get("windows") === "native",
+);
 // Strict mode runs every effect twice in development, which is how a missing
 // cleanup shows itself here instead of in the desktop window.
 const shell = ReactDOM.createRoot(root);

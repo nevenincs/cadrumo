@@ -10,7 +10,8 @@ modelo:
           irnr-base-imponible-directa-i:
             label: Base imposable (210 I)
           irnr-base-imponible-ganancias-h:
-            label: Base imposable ([12]+[16]) (210 H)
+            label: Base imposable (guany de l'adquisició més el de la millora o segona
+              adquisició) (210 H)
           irnr-convenio-indicador:
             label: Conveni
           irnr-cuota-diferencial:
@@ -18,9 +19,9 @@ modelo:
           irnr-cuota-integra:
             label: Quota íntegra
           irnr-cuota-integra-reducida:
-            label: Quota íntegra reduïda ([24]-[27])
+            label: Quota íntegra reduïda (quota Llei IRNR menys la reducció per conveni)
           irnr-cuota-ley-irnr:
-            label: Quota Llei IRNR ([22]-[23])
+            label: Quota Llei IRNR (quota íntegra menys la deducció per donatius)
           irnr-deduccion-donativos:
             label: Deducció per donatius
           irnr-exencion-dividendos:
@@ -114,7 +115,7 @@ modelo:
             limite_convenio:
               label: Límit Conveni
             reduccion_convenio:
-              label: Reducció per Conveni ([24]-[26])
+              label: Reducció per Conveni (quota Llei IRNR menys el límit segons conveni)
           construct:
             m210-irnr-calculation:
               field:
@@ -175,7 +176,7 @@ modelo:
               help: Casella 25 del model 210, exercici 2026.
             reduccion_convenio:
               help: Casella 27 del model 210, exercici 2026.
-              label: Reducció per Conveni ([24]-[26])
+              label: Reducció per Conveni (quota Llei IRNR menys el límit segons conveni)
             rendimientos_integros:
               help: Casella 5 del model 210, exercici 2026.
             retencion_practicada:

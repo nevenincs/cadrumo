@@ -6,6 +6,7 @@ import { ownEscapeLayer } from "@/components/ui/escapeLayers";
 import { Icon, type IconName } from "@/components/ui/icon";
 import { Kbd } from "@/components/ui/kbd";
 import { chordParts, type ChordKeys } from "@/shared/chords";
+import { useLayerContainer } from "@/components/ui/task-window";
 
 // Every menu in the window is drawn from this module: the context menu, the
 // account menu and each dropdown share one surface, one row and one set of
@@ -129,8 +130,9 @@ function DropdownMenuContent({
   children,
   ...props
 }: React.ComponentProps<typeof DropdownMenuPrimitive.Content>) {
+  const container = useLayerContainer();
   return (
-    <DropdownMenuPrimitive.Portal>
+    <DropdownMenuPrimitive.Portal container={container}>
       <DropdownMenuPrimitive.Content
         data-slot="dropdown-menu-content"
         sideOffset={sideOffset}
@@ -266,8 +268,9 @@ function DropdownMenuSubContent({
   collisionPadding = 8,
   ...props
 }: React.ComponentProps<typeof DropdownMenuPrimitive.SubContent>) {
+  const container = useLayerContainer();
   return (
-    <DropdownMenuPrimitive.Portal>
+    <DropdownMenuPrimitive.Portal container={container}>
       <DropdownMenuPrimitive.SubContent
         data-slot="dropdown-menu-sub-content"
         collisionPadding={collisionPadding}

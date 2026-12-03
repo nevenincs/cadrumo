@@ -25,18 +25,22 @@ import { ServedStep, useAnswersStep } from "./ledger/documents/ServedStep";
  * destination; without `onAction` no control is live. A `step` the refusal
  * served that this window answers, such as opening the profile detail it
  * names, is its way out: it is offered first, and a served action with no
- * place here is then left out rather than shown disabled.
+ * place here is then left out rather than shown disabled. Where the host
+ * shows only doors that work (`hidesClosed`), a served action it cannot
+ * open is always left out.
  */
 export function RefusalNotice({
   refusal,
   onAction,
   opens,
   step,
+  hidesClosed = false,
 }: {
   refusal: ServedRefusal;
   onAction?: (intent: RefusalIntent) => void;
   opens?: (place: WindowPlace) => boolean;
   step?: OperationNextStepV1 | null;
+  hidesClosed?: boolean;
 }) {
   const t = useStrings();
   const reason = useId();
@@ -50,7 +54,7 @@ export function RefusalNotice({
         ? control
         : { ...control, intent: null },
     )
-    .filter((control) => !answered || control.intent !== null);
+    .filter((control) => !(answered || hidesClosed) || control.intent !== null);
   const unroutable = controls.some((control) => control.intent === null);
   const outcome = refusal.verdict?.no_recovery_outcome ?? undefined;
   if (

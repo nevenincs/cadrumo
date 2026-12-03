@@ -2475,6 +2475,14 @@ application:
       profile_fact_unrecorded: 'To calculate box {box}, record in your profile: {field}.'
       profile_fact_unrecorded_for_ejercicio: 'To calculate box {box}, record in your
         profile: {field}, for tax year {ejercicio}.'
+      received_invoice_no_movement: Received invoice {invoice} accrues in this period
+        and no movement names it, so its category and the share that belongs to your
+        activity are not known (RIRPF art. 7). Link the movement that paid it or,
+        if it is unpaid, add a movement for it.
+      received_invoice_part_covered: Received invoice {invoice} accrues in this period
+        and the movements linked to it do not cover its whole base, or have no euro
+        value to compare it with. Link or add a movement for the rest, or state their
+        euro amounts.
       received_invoices_unclassified: 'Received invoices that accrue in this period
         with no movement to classify them: {count}. This figure stays unresolved rather
         than counting as zero. Open each invoice from its note, link the movement
@@ -2726,6 +2734,15 @@ application:
       origin_informational: For information
       origin_projection_only: Shown on the form only
       origin_result: Result of the return
+      origin_source_zero:
+        aeat_draft: Nothing in the AEAT data, stays at 0
+        earlier_filings: Nothing in an earlier declaration, stays at 0
+        fixed_by_design: Fixed by the form at 0
+        profile: Nothing in your profile, stays at 0
+        records: Nothing in your records, stays at 0
+        registers: Nothing in your register, stays at 0
+        unknown: Nothing in your data, stays at 0
+        your_entries: Nothing you wrote, stays at 0
       origin_subtotal: Settlement subtotal
       page_counter: Page {page} of {pages}
       resolution_label: Box {number} · {label}
@@ -3142,9 +3159,12 @@ application:
         ({reason}).'
       export_period_unmappable: Declaration %{work_unit_id} carries period %{period},
         which cannot be mapped to a filing period of the modelo.
-      export_profile_read_drift: The saved calculation %{calculation_revision_id}
-        rests on profile facts you have changed since (%{changed_count} changed).
-        Calculate it again and verify it before exporting.
+      export_profile_read_drift: Modelo %{modelo} · %{period_words} was calculated
+        with profile facts you have changed since (%{changed_count} changed). Calculate
+        it again and verify it before exporting.
+      export_profile_read_drift_named: 'Modelo %{modelo} · %{period_words} was calculated
+        with profile facts you have changed since: %{profile_facts}. Calculate it
+        again and verify it before exporting.'
       export_revision_state_refused: The saved calculation %{calculation_revision_id}
         is not checked and complete, or recorded as filed, and cannot be exported.
       export_settlement_unknown: The export cannot state how the return is settled
@@ -3796,9 +3816,28 @@ application:
         %{claims_added}, replaced or removed: %{claims_removed}, schedules changed:
         %{schedules_changed}, disposals changed: %{disposals_changed}). Calculate
         it again.'
+      advisory_box_positive_review: Box [%{box}] holds an amount. Check that it applies
+        to you before filing.
+      advisory_box_zero_while_source_positive: Box [%{box}] is zero, although box
+        [%{source_box}], which it follows from, holds an amount. Check whether box
+        [%{box}] should hold an amount.
       advisory_boxes_disagree: 'Box [%{box}] holds %{casilla_value}, but checking
         it against other boxes of this declaration gives %{computed_value}. Review
         the values you gave in the boxes it comes from: one may be missing.'
+      advisory_boxes_zero_while_source_positive: Box [%{source_box}] holds an amount,
+        but boxes %{boxes}, which follow from it, are all zero. Check whether any
+        of them should hold an amount.
+      advisory_deduction_without_admitting_date: Box [%{box}] claims a deduction that
+        applies only if the home was acquired before %{cutoff_date} or works were
+        paid before that date, and neither box [%{acquisition_box}] nor box [%{construction_box}]
+        says so. Review those boxes.
+      advisory_only_one_box_applies: Boxes %{boxes} hold amounts, but the declaration
+        admits only one of them. Check which one applies to you and leave the others
+        at zero.
+      advisory_option_expects_amount: The option stated in box [%{option_box}] expects
+        an amount in box [%{box}], which is zero. Review one of the two boxes.
+      advisory_option_expects_zero: The option stated in box [%{option_box}] expects
+        box [%{box}] to be zero, and it holds an amount. Review one of the two boxes.
       application_not_required_maximum: 'Box [%{box}] holds %{casilla_value}, but
         it must be %{computed_value}: the law requires applying the largest amount
         this year allows, no more and no less.'
@@ -4089,6 +4128,8 @@ application:
       pulled_filing_casilla_mismatch: 'Box [%{casilla_number}] for period %{period_code}
         %{filing_year}: the calculation gives %{computed_value}, but the declaration
         submitted to AEAT shows %{filed_value}.'
+      registry_advisory_boxes_flagged: A built-in check flagged boxes %{boxes} for
+        a closer look.
       registry_advisory_predicate_fired: A built-in check flagged this declaration
         for a closer look.
       registry_authority_grade_insufficient: The rules for modelo %{modelo} %{filing_year},
@@ -4568,6 +4609,14 @@ application:
             made at your decision (0024). Each box is recorded as a 0 you stated,
             apart from a figure you typed. No payer certificate states these amounts,
             so only you can.'
+        withheld:
+          invoice: received invoice %{number}
+          movements:
+            one: '%{count} movement'
+            other: '%{count} movements'
+          records_hold_entries: '“%{action}” is not offered: your records for this
+            period contradict it, because they hold %{records} that the declaration
+            cannot place yet. Place them in the Ledger and the figure comes from them.'
       credits_heading:
         mixed: Withholdings
         practised: Withholdings you have taken
@@ -4640,6 +4689,14 @@ application:
           source_held: The earlier return is stored here, so this carry takes its
             figure from it and you cannot state one in its place. Open that return
             among your declarations.
+        standing:
+          applies: 'The figure you stated is used: %{source} is not registered here
+            as presented or received from the AEAT. A return you have only calculated
+            does not count yet; once you register it as presented, this carry takes
+            its figure from it.'
+          superseded: 'The figure you stated is no longer used: %{source} is registered
+            here as presented or received from the AEAT, and this carry takes its
+            figure from it. You can withdraw your figure.'
         withdrawal:
           action: Withdraw the figures you stated for these earlier returns
           effect: Your stated figure is withdrawn; the carry holds no value until

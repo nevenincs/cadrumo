@@ -2235,6 +2235,13 @@ errors:
       nem egyezik a várt sémával; a lemezen lévő adatok eltértek a jelenlegi formátumtól.
       Diagnosztikához és helyreállításhoz futtasd az `aeat config repair` parancsot.
   transaction:
+    eur_figures:
+      derived_without_rate: A kiszámított euróösszegeknek meg kell nevezniük az árfolyamot,
+        amellyel számolták őket, annak dátumát és forrását.
+      more_than_cents: Az euróban megadott összegek legfeljebb két tizedesjegyet tartalmazhatnak.
+      pair_incomplete: 'Az euróban megadott adóalap és adó összetartozik: add meg
+        mindkettőt, vagy egyiket se.'
+      stated_with_rate: Az általad megadott euróösszegekhez nem tartozik árfolyam.
     eur_figures_derivation:
       native_figures_missing: Ennek a mozgásnak még nincs saját adóalapja vagy IVA-kulcsa,
         így nincs mit átváltani. Előbb sorold be az adóalappal és a kulccsal.

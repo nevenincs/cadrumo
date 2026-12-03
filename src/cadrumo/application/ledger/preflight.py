@@ -76,7 +76,7 @@ from ..aggregation.iva_ledger_classification import (
     IVA_LEDGER_COUNTERPARTY_GATE_REASONS,
     IVA_LEDGER_DEDUCTION_GATE_REASONS,
     IVA_LEDGER_MISSING_FACT_REASONS,
-    is_payment_outside_iva_scope,
+    is_received_outside_iva_scope,
     iva_ledger_missing_fact_reasons,
     validate_iva_ledger_counterparty_category,
     validate_iva_ledger_deduction_classification,
@@ -873,9 +873,10 @@ def _currency_preflight_issues(transaction: Transaction) -> tuple[LedgerPrefligh
                 _words(LedgerPreflightIssueReason.UNSUPPORTED_CURRENCY.value, currency=transaction.raw.currency),
             ),
         )
-    # A payment outside the IVA taxable event has no base or cuota to convert (LIVA art. 79.Once converts
-    # the base imponible), so its euro value alone is all it declares, as the IVA ledger reads it.
-    if not lacks_eur_tax_substrate(transaction) or is_payment_outside_iva_scope(transaction):
+    # A payment for an operation outside the IVA taxable event reaches no Modelo 303 or 390 box, whatever
+    # figures it states (LIVA art. 79.Once converts a base imponible a return declares), so its euro value
+    # alone is all it carries, as the IVA ledger reads it.
+    if not lacks_eur_tax_substrate(transaction) or is_received_outside_iva_scope(transaction):
         return ()
     return (
         _preflight_issue(

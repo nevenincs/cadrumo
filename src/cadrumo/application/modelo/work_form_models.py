@@ -880,6 +880,22 @@ class ModeloFormCarryAttestation(ModeloFormBase):
         return self
 
 
+class ModeloFormWithheldStatement(ModeloFormBase):
+    """A statement that the filer's records hold nothing, not offered because the records hold something.
+
+    The records of the period hold entries the calculation cannot yet place, so
+    saying they hold none would contradict them; ``reason_words`` name those
+    entries and what places them.
+    """
+
+    #: The family of the statement withheld, as the binding declares it.
+    family: AbsenceAttestationFamily
+    #: The statement's action, in the form's language, as it would be offered.
+    action_words: str = Field(min_length=1)
+    #: Why it is not offered, naming the records that contradict it, in the form's language.
+    reason_words: str = Field(min_length=1)
+
+
 class ModeloWorkForm(ModeloFormBase):
     """The editor form of one work target in one language."""
 
@@ -966,6 +982,9 @@ class ModeloWorkForm(ModeloFormBase):
     #: The statements that no earlier-ejercicio amount is pending, one per family, while a carry each
     #: answers holds no value.
     carry_attestations: tuple[ModeloFormCarryAttestation, ...] = ()
+    #: The statements that the records hold nothing which the records themselves contradict, each with why;
+    #: left out when there are none.
+    withheld_statements: tuple[ModeloFormWithheldStatement, ...] = Field(default=(), exclude_if=_is_empty)
     #: The carries whose figure the filer can state for earlier returns the application does not hold, one per
     #: carry the edit takes, with why a statement is refused and how a family's statements are withdrawn; left
     #: out when there are none.
@@ -1194,6 +1213,7 @@ __all__ = [
     "ModeloFormSourceGroupKind",
     "ModeloFormSourceReading",
     "ModeloFormSourceState",
+    "ModeloFormWithheldStatement",
     "ModeloWorkForm",
     "confirmable",
     "edit_address",

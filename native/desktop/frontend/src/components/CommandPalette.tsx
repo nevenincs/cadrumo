@@ -351,6 +351,7 @@ export function CommandPalette({
   return (
     <Dialog open onOpenChange={(open) => !open && close()}>
       <DialogContent
+        presentation="layer"
         placement="top"
         // The palette never holds a navigation: what is chosen in it is
         // a navigation of its own, run once it has closed.

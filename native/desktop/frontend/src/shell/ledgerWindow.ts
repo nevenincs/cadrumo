@@ -9,6 +9,7 @@ import {
   ledgerFailure,
   type LedgerFailureCode,
   type LedgerOutcome,
+  type LedgerDefinitionId,
   type LedgerPort,
   type LedgerRequest,
   type LedgerResult,
@@ -568,6 +569,38 @@ export type Readiness =
       held: ReadinessSnapshot | null;
     };
 
+/** How long a read refused because the profile's other read of the same
+ * definition still runs waits before asking again, and how often it asks. */
+const BUSY_WAIT_MS = 150;
+const BUSY_ASKS = 40;
+
+/**
+ * Submits a read whose subject is the profile. The runtime runs one such read
+ * of a definition at a time and refuses another asked meanwhile with
+ * `subject_busy`; a read changes nothing, so it waits for that one to settle
+ * and is asked again, rather than leaving what it would read unread.
+ */
+export async function submitProfileRead<D extends LedgerDefinitionId>(
+  port: LedgerPort,
+  definition: D,
+  payload: LedgerRequest<D>,
+): Promise<LedgerOutcome<LedgerResult<D>>> {
+  for (let asked = 1; ; asked += 1) {
+    try {
+      return await port.submit(definition, payload);
+    } catch (error) {
+      const failure = ledgerFailure(error);
+      if (
+        failure.code !== "refused" ||
+        failure.reason !== "subject_busy" ||
+        asked >= BUSY_ASKS
+      )
+        throw error;
+      await new Promise((done) => setTimeout(done, BUSY_WAIT_MS));
+    }
+  }
+}
+
 /** Runs the status and, for one period, the preflight read. */
 export async function checkReadiness(
   port: LedgerPort,
@@ -580,13 +613,13 @@ export async function checkReadiness(
   try {
     const wire = period ? publicPeriod(period) : null;
     const status = readAnswer(
-      await port.submit("ledger.status", { period: wire }),
+      await submitProfileRead(port, "ledger.status", { period: wire }),
     );
     if (status.kind === "failed") return status;
     let preflight: LedgerPreflightProjection | null = null;
     if (wire) {
       const answer = readAnswer(
-        await port.submit("ledger.preflight", { period: wire }),
+        await submitProfileRead(port, "ledger.preflight", { period: wire }),
       );
       if (answer.kind === "failed") return answer;
       preflight = answer.result;

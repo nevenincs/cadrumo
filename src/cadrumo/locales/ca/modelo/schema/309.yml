@@ -4,7 +4,7 @@ modelo:
       casilla:
         continuidad:
           a-deducir-23:
-            label: Liquidació - A deduir [23]
+            label: Liquidació - A deduir
           adjudicatario-apellidos:
             label: Adjudicatari - Cognoms o Denominació Social
           adjudicatario-nif:
@@ -125,53 +125,53 @@ modelo:
               el tipus de declaració.
             label: Forma de pagament
           re-base-10:
-            label: Liquidació - Recàrrec d'equivalència - Base imposable [10]
+            label: Liquidació - Recàrrec d'equivalència - base imposable
           re-base-13:
-            label: Liquidació - Recàrrec d'equivalència - Base imposable [13]
+            label: Liquidació - Recàrrec d'equivalència - base imposable
           re-base-16:
-            label: Liquidació - Recàrrec d'equivalència - Base imposable [16]
+            label: Liquidació - Recàrrec d'equivalència - base imposable
           re-base-19:
-            label: Liquidació - Recàrrec d'equivalència - Base imposable [19]
+            label: Liquidació - Recàrrec d'equivalència - base imposable
           re-cuota-12:
-            label: Liquidació - Recàrrec d'equivalència - Quota [12]
+            label: Liquidació - Recàrrec d'equivalència - quota
           re-cuota-15:
-            label: Liquidació - Recàrrec d'equivalència - Quota [15]
+            label: Liquidació - Recàrrec d'equivalència - quota
           re-cuota-18:
-            label: Liquidació - Recàrrec d'equivalència - Quota [18]
+            label: Liquidació - Recàrrec d'equivalència - quota
           re-cuota-21:
-            label: Liquidació - Recàrrec d'equivalència - Quota [21]
+            label: Liquidació - Recàrrec d'equivalència - quota
           re-tipo-11:
-            label: Liquidació - Recàrrec d'equivalència - Tipus % [11]
+            label: Liquidació - Recàrrec d'equivalència - Tipus %
           re-tipo-14:
-            label: Liquidació - Recàrrec d'equivalència - Tipus % [14]
+            label: Liquidació - Recàrrec d'equivalència - Tipus %
           re-tipo-17:
-            label: Liquidació - Recàrrec d'equivalència - Tipus % [17]
+            label: Liquidació - Recàrrec d'equivalència - Tipus %
           re-tipo-20:
-            label: Liquidació - Recàrrec d'equivalència - Tipus % [20]
+            label: Liquidació - Recàrrec d'equivalència - Tipus %
           rg-base-01:
-            label: Liquidació - Règim General - Base imposable [01]
+            label: Liquidació - Règim General - base imposable
           rg-base-04:
-            label: Liquidació - Règim General - Base imposable [04]
+            label: Liquidació - Règim General - base imposable
           rg-base-07:
-            label: Liquidació - Règim General - Base imposable [07]
+            label: Liquidació - Règim General - base imposable
           rg-base-25:
-            label: Liquidació - Règim General - Base imposable [25]
+            label: Liquidació - Règim General - base imposable
           rg-cuota-03:
-            label: Liquidació - Règim General - Quota [03]
+            label: Liquidació - Règim General - quota
           rg-cuota-06:
-            label: Liquidació - Règim General - Quota [06]
+            label: Liquidació - Règim General - quota
           rg-cuota-09:
-            label: Liquidació - Règim General - Quota [09]
+            label: Liquidació - Règim General - quota
           rg-cuota-27:
-            label: Liquidació - Règim General - Quota [27]
+            label: Liquidació - Règim General - Quota
           rg-tipo-02:
-            label: Liquidació - Règim General - Tipus % [02]
+            label: Liquidació - Règim General - Tipus %
           rg-tipo-05:
-            label: Liquidació - Règim General - Tipus % [05]
+            label: Liquidació - Règim General - Tipus %
           rg-tipo-08:
-            label: Liquidació - Règim General - Tipus % [08]
+            label: Liquidació - Règim General - Tipus %
           rg-tipo-26:
-            label: Liquidació - Règim General - Tipus % [26]
+            label: Liquidació - Règim General - Tipus %
           situacion-tributaria:
             label: 'Situació tributària:'
           situacion-tributaria-agricola:

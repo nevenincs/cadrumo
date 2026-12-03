@@ -2558,6 +2558,14 @@ application:
         {field}.'
       profile_fact_unrecorded_for_ejercicio: 'A(z) {box} mező kiszámításához rögzítsd
         a profilodban: {field}, a(z) {ejercicio} adóévre.'
+      received_invoice_no_movement: A(z) {invoice} kapott számla ebben az időszakban
+        merül fel, és egyetlen tétel sem hivatkozik rá, így nem tudható a kategóriája,
+        sem az, hogy mekkora része tartozik a tevékenységedhez (RIRPF 7. cikk). Kapcsold
+        hozzá a kifizető tételt, vagy ha még nincs kifizetve, adj hozzá egy tételt.
+      received_invoice_part_covered: A(z) {invoice} kapott számla ebben az időszakban
+        merül fel, és a hozzá kapcsolt tételek nem fedik le a teljes adóalapját, vagy
+        nincs olyan euróértékük, amellyel összevethetők. Kapcsolj vagy adj hozzá tételt
+        a maradékhoz, vagy add meg az euróösszegeiket.
       received_invoices_unclassified: 'Ebben az időszakban felmerülő kapott számlák,
         amelyeket egyetlen tétel sem sorol be: {count}. Ez az összeg nyitva marad,
         nem számít nullának. Nyisd meg az egyes számlákat a megjegyzésükből, kapcsold
@@ -2819,6 +2827,15 @@ application:
       origin_informational: Tájékoztató
       origin_projection_only: Csak a nyomtatványon szerepel
       origin_result: A bevallás eredménye
+      origin_source_zero:
+        aeat_draft: Nincs adat az AEAT adataiban, 0 marad
+        earlier_filings: Nincs adat korábbi bevallásban, 0 marad
+        fixed_by_design: A nyomtatvány 0-ra rögzíti
+        profile: Nincs adat a profilodban, 0 marad
+        records: Nincs adat a nyilvántartásaidban, 0 marad
+        registers: Nincs adat az általad vezetett nyilvántartásban, 0 marad
+        unknown: Nincs adat az adataidban, 0 marad
+        your_entries: Nem írtál be semmit, 0 marad
       origin_subtotal: Elszámolási részösszeg
       page_counter: '{page}. oldal / {pages}'
       resolution_label: '{number}. mező · {label}'
@@ -3243,9 +3260,12 @@ application:
         ({reason}).'
       export_period_unmappable: A(z) %{work_unit_id} bevallás %{period} időszakot
         tartalmaz, amely nem képezhető le a nyomtatvány bevallási időszakára.
-      export_profile_read_drift: A(z) %{calculation_revision_id} mentett számítás
-        olyan profiladatokon alapul, amelyeket azóta módosítottál (%{changed_count}
+      export_profile_read_drift: A(z) %{modelo} · %{period_words} nyomtatványt olyan
+        profiladatokkal számoltuk, amelyeket azóta módosítottál (%{changed_count}
         módosult). Számítsd ki újra, és ellenőrizd az exportálás előtt.
+      export_profile_read_drift_named: 'A(z) %{modelo} · %{period_words} nyomtatványt
+        olyan profiladatokkal számoltuk, amelyeket azóta módosítottál: %{profile_facts}.
+        Számítsd ki újra, és ellenőrizd az exportálás előtt.'
       export_revision_state_refused: A(z) %{calculation_revision_id} mentett számítás
         nincs ellenőrzött és teljes, illetve benyújtottként rögzített állapotban,
         ezért nem exportálható.
@@ -3934,9 +3954,30 @@ application:
         (hozzáadott értékcsökkenési leírások: %{claims_added}, felváltott vagy törölt:
         %{claims_removed}, módosult leírási ütemtervek: %{schedules_changed}, módosult
         kivezetések: %{disposals_changed}). Számítsd ki újra.'
+      advisory_box_positive_review: A(z) [%{box}] mező összeget tartalmaz. Benyújtás
+        előtt ellenőrizd, hogy vonatkozik-e rád.
+      advisory_box_zero_while_source_positive: A(z) [%{box}] mező értéke nulla, pedig
+        a(z) [%{source_box}] mező, amelyből következik, összeget tartalmaz. Nézd meg,
+        kell-e összeg a(z) [%{box}] mezőbe.
       advisory_boxes_disagree: 'A(z) [%{box}] mező értéke %{casilla_value}, de a bevallás
         más mezőivel összevetve %{computed_value} adódik. Nézd át a mezőkben megadott
         értékeket, amelyekből származik: lehet, hogy valamelyik hiányzik.'
+      advisory_boxes_zero_while_source_positive: A(z) [%{source_box}] mező összeget
+        tartalmaz, de a belőle következő %{boxes} mezők mind nullák. Nézd meg, kell-e
+        valamelyikbe összeg.
+      advisory_deduction_without_admitting_date: A(z) [%{box}] mező olyan kedvezményt
+        érvényesít, amely csak akkor jár, ha a lakást %{cutoff_date} előtt szerezték
+        meg, vagy az építési munkákat ezen időpont előtt fizették ki, de sem a(z)
+        [%{acquisition_box}], sem a(z) [%{construction_box}] mező nem jelzi ezt. Nézd
+        át ezeket a mezőket.
+      advisory_only_one_box_applies: A(z) %{boxes} mezők összeget tartalmaznak, de
+        a bevallás csak az egyiket engedi. Nézd meg, melyik vonatkozik rád, a többit
+        hagyd nullán.
+      advisory_option_expects_amount: A(z) [%{option_box}] mezőben megadott választás
+        összeget vár a(z) [%{box}] mezőben, amely nulla. Nézd át a két mező egyikét.
+      advisory_option_expects_zero: A(z) [%{option_box}] mezőben megadott választás
+        nullát vár a(z) [%{box}] mezőben, de az összeget tartalmaz. Nézd át a két
+        mező egyikét.
       application_not_required_maximum: 'A(z) [%{box}] rovatban %{casilla_value} szerepel,
         de %{computed_value} kell, hogy legyen: a törvény előírja, hogy az adott évben
         megengedett legnagyobb összeget kell alkalmazni, se többet, se kevesebbet.'
@@ -4241,6 +4282,8 @@ application:
       pulled_filing_casilla_mismatch: '[%{casilla_number}] rovat, %{filing_year} %{period_code}
         időszak: a számítás eredménye %{computed_value}, de az AEAT-hez benyújtott
         bevallásban %{filed_value} szerepel.'
+      registry_advisory_boxes_flagged: Egy beépített ellenőrzés alaposabb átnézésre
+        jelölte meg a(z) %{boxes} mezőket.
       registry_advisory_predicate_fired: Egy beépített ellenőrzés alaposabb átnézésre
         jelölte meg ezt a bevallást.
       registry_authority_grade_insufficient: A Modelo %{modelo} (%{filing_year}, %{period}
@@ -4743,6 +4786,15 @@ application:
             munkáltatói befizetések (0024). Minden rovat általad megadott 0-ként kerül
             rögzítésre, a beírt számtól elkülönítve. Ezeket az összegeket egyetlen
             kifizetői igazolás sem tartalmazza, ezért csak te adhatod meg őket.'
+        withheld:
+          invoice: a(z) %{number} kapott számla
+          movements:
+            one: '%{count} tétel'
+            other: '%{count} tétel'
+          records_hold_entries: 'A(z) „%{action}” nyilatkozat nem érhető el: az időszak
+            nyilvántartásai ellentmondanak neki, mert %{records} szerepel bennük,
+            amelyet a bevallás még nem tud elhelyezni. Helyezd el őket a Naplóban,
+            és az összeg belőlük adódik.'
       credits_heading:
         mixed: Levonások
         practised: Az általad levont összegek
@@ -4817,6 +4869,14 @@ application:
           source_held: A korábbi bevallás itt van tárolva, ezért ez a tétel abból
             veszi az összegét, és nem adhatsz meg helyette másikat. Nyisd meg a bevallásaid
             között.
+        standing:
+          applies: 'Az általad megadott összeg érvényes: %{source} itt nincs benyújtottként
+            rögzítve, és az AEAT-tól sem érkezett meg. A csak kiszámított bevallás
+            még nem számít; ha benyújtottként rögzíted, ez a tétel abból veszi az
+            összegét.'
+          superseded: 'Az általad megadott összeg már nem érvényes: %{source} itt
+            benyújtottként vagy az AEAT-tól érkezettként van rögzítve, és ez a tétel
+            abból veszi az összegét. Visszavonhatod az összegedet.'
         withdrawal:
           action: Vond vissza az ezekre a korábbi bevallásokra megadott összegeidet
           effect: A megadott összeged visszavonásra kerül; a tétel értéke üres marad,

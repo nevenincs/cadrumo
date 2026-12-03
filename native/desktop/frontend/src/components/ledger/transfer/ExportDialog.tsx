@@ -436,6 +436,7 @@ export function ExportDialog({
   return (
     <Dialog open onOpenChange={(open) => !open && close()}>
       <DialogContent
+        windowName="ledger-export"
         placement="top"
         closeLabel={t("desktop.ledger.export.close")}
         // The body grows to the dialog's height before it scrolls, and only

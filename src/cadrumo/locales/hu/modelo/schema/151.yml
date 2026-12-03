@@ -32,80 +32,155 @@ modelo:
               kulcsa)'
           impatriado-retenciones:
             label: Levonások és előlegfizetések (előlegfizetések, 93.2.f cikk)
+          m151-adquiriente-nif:
+            label: Vevő. NIF
+          m151-cuota-de-participacion:
+            label: Részesedési hányad
           m151-datos-adicionales-de-las-rentas-derivadas-de-bienes-e-inmuebles-origen-12:
             label: Vagyontárgyakból és ingatlanokból származó jövedelem kiegészítő
-              adatai. Eredet [12]
+              adatai. Eredet
           m151-datos-adicionales-de-las-rentas-derivadas-de-bienes-e-inmuebles-propiedad-10:
             label: Vagyontárgyakból és ingatlanokból származó jövedelem kiegészítő
-              adatai. Tulajdon (%) [10]
+              adatai. Tulajdon (%)
           m151-datos-adicionales-de-las-rentas-derivadas-de-bienes-e-inmuebles-referencia-catastral-14:
             label: Vagyontárgyakból és ingatlanokból származó jövedelem kiegészítő
-              adatai. Kataszteri hivatkozás [14]
+              adatai. Ingatlan-nyilvántartási hivatkozás
           m151-datos-adicionales-de-las-rentas-derivadas-de-bienes-e-inmuebles-situacion-13:
             label: Vagyontárgyakból és ingatlanokból származó jövedelem kiegészítő
-              adatai. Elhelyezkedés [13]
+              adatai. Helyzet
           m151-datos-adicionales-de-las-rentas-derivadas-de-bienes-e-inmuebles-usufructo-11:
             label: Vagyontárgyakból és ingatlanokból származó jövedelem kiegészítő
-              adatai. Haszonélvezet (%) [11]
+              adatai. Haszonélvezet (%)
+          m151-datos-adicionales-rendimiento-trabajo-impuesto-satisfecho-en-el-extranjero-9:
+            label: Munkajövedelem kiegészítő adatai. Külföldön megfizetett adó
+          m151-datos-adicionales-rendimiento-trabajo-rendimiento-integro-obtenido-y-gravado-en-el-extranjero-8:
+            label: Munkajövedelem kiegészítő adatai. Külföldön szerzett és adóztatott
+              bruttó jövedelem
+          m151-diferencia-4:
+            label: Különbözet
+          m151-ganancia-patrimonial-2:
+            label: Tőkenyereség
+          m151-ganancia-patrimonial-3:
+            label: Tőkenyereség
+          m151-ganancia-patrimonial-5:
+            label: Tőkenyereség
           m151-ganancia-patrimonial-total-obtenida-10:
-            label: Elért teljes tőkenyereség [10]
+            label: Elért teljes tőkenyereség
+          m151-naturaleza-2:
+            label: Jelleg
+          m151-notario-o-fedetario:
+            label: Közjegyző vagy hitelesítő
+          m151-p05-gastos-de-personal:
+            label: Személyi jellegű ráfordítások
+          m151-pagador-nif:
+            label: Kifizető. NIF
           m151-retencion-o-ingreso-a-cuenta-11:
-            label: Levonás vagy előlegfizetés [11]
+            label: Levonás vagy előlegfizetés
+          m151-tipo-de-renta-1:
+            label: Jövedelem típusa
+          m151-valor-de-transmision-2:
+            label: Átruházási érték
+          m151-valoracion-3:
+            label: Értékelés
+          p01-asignacion-de-cantidades-a-fines-sociales:
+            label: Összegek felajánlása szociális célokra
           p01-contribuyente-57-codigo-de-municipio:
             label: Adózó. 57 - Településkód.
+          p01-contribuyente-cambio-de-domicilio:
+            label: Adózó. Lakcímváltozás
+          p01-contribuyente-datos-ad-al-referencia-catastral:
+            label: Adózó jelenlegi lakásának kiegészítő adatai. Ingatlan-nyilvántartási
+              hivatkozás
+          p01-contribuyente-datos-ad-enda-actual-titularidad:
+            label: Adózó jelenlegi lakásának kiegészítő adatai. Tulajdonjog
+          p01-contribuyente-datos-ad-orcentaje-participacion:
+            label: Adózó jelenlegi lakásának kiegészítő adatai. Részesedés százaléka
+          p01-contribuyente-datos-ad-vienda-actual-situacion:
+            label: Adózó jelenlegi lakásának kiegészítő adatai. Helyzet
+          p01-contribuyente-fecha-de-nacimiento:
+            label: Adózó. Születési ideje
+          p01-contribuyente-sexo:
+            label: Adózó. Neme
+          p01-declaracion-complementaria:
+            label: Kiegészítő bevallás
+          p01-declaracion-complementaria-2:
+            label: Kiegészítő bevallás 2
           p01-devengo-periodo:
             label: Esedékesség - Időszak
           p01-representante-57-codigo-de-municipio:
             label: Képviselő. 57 - Településkód.
           p01-representante-apellidos:
             label: Képviselő. Vezetéknév
+          p01-representante-nif:
+            label: Képviselő. NIF
           p01-representante-nombre:
             label: Képviselő. Utónév
           p02-datos-adicionales-de-l-inmuebles-propiedad-10-01:
             label: Vagyontárgyakból és ingatlanokból származó jövedelem kiegészítő
-              adatai. Tulajdon (%) [10]
+              adatai. Tulajdon (%)
           p02-datos-adicionales-de-l-inmuebles-propiedad-10-03:
             label: Vagyontárgyakból és ingatlanokból származó jövedelem kiegészítő
-              adatai. Tulajdon (%) [10]
+              adatai. Tulajdon (%)
           p02-datos-adicionales-de-l-inmuebles-propiedad-10-04:
             label: Vagyontárgyakból és ingatlanokból származó jövedelem kiegészítő
-              adatai. Tulajdon (%) [10]
+              adatai. Tulajdon (%)
           p02-datos-adicionales-de-l-inmuebles-situacion-13-01:
             label: Vagyontárgyakból és ingatlanokból származó jövedelem kiegészítő
-              adatai. Elhelyezkedés [13]
+              adatai. Helyzet
           p02-datos-adicionales-de-l-inmuebles-situacion-13-03:
             label: Vagyontárgyakból és ingatlanokból származó jövedelem kiegészítő
-              adatai. Elhelyezkedés [13]
+              adatai. Helyzet
           p02-datos-adicionales-de-l-inmuebles-situacion-13-04:
             label: Vagyontárgyakból és ingatlanokból származó jövedelem kiegészítő
-              adatai. Elhelyezkedés [13]
+              adatai. Helyzet
           p02-datos-adicionales-de-l-inmuebles-usufructo-11-01:
             label: Vagyontárgyakból és ingatlanokból származó jövedelem kiegészítő
-              adatai. Haszonélvezet (%) [11]
+              adatai. Haszonélvezet (%)
           p02-datos-adicionales-de-l-inmuebles-usufructo-11-03:
             label: Vagyontárgyakból és ingatlanokból származó jövedelem kiegészítő
-              adatai. Haszonélvezet (%) [11]
+              adatai. Haszonélvezet (%)
           p02-datos-adicionales-de-l-inmuebles-usufructo-11-04:
             label: Vagyontárgyakból és ingatlanokból származó jövedelem kiegészítő
-              adatai. Haszonélvezet (%) [11]
+              adatai. Haszonélvezet (%)
           p02-datos-adicionales-de-l-referencia-catastral-14-01:
             label: Vagyontárgyakból és ingatlanokból származó jövedelem kiegészítő
-              adatai. Kataszteri hivatkozás [14]
+              adatai. Ingatlan-nyilvántartási hivatkozás
           p02-datos-adicionales-de-l-referencia-catastral-14-03:
             label: Vagyontárgyakból és ingatlanokból származó jövedelem kiegészítő
-              adatai. Kataszteri hivatkozás [14]
+              adatai. Ingatlan-nyilvántartási hivatkozás
           p02-datos-adicionales-de-l-referencia-catastral-14-04:
             label: Vagyontárgyakból és ingatlanokból származó jövedelem kiegészítő
-              adatai. Kataszteri hivatkozás [14]
+              adatai. Ingatlan-nyilvántartási hivatkozás
           p02-datos-adicionales-de-l-s-e-inmuebles-origen-12-01:
             label: Vagyontárgyakból és ingatlanokból származó jövedelem kiegészítő
-              adatai. Eredet [12]
+              adatai. Eredet
           p02-datos-adicionales-de-l-s-e-inmuebles-origen-12-03:
             label: Vagyontárgyakból és ingatlanokból származó jövedelem kiegészítő
-              adatai. Eredet [12]
+              adatai. Eredet
           p02-datos-adicionales-de-l-s-e-inmuebles-origen-12-04:
             label: Vagyontárgyakból és ingatlanokból származó jövedelem kiegészítő
-              adatai. Eredet [12]
+              adatai. Eredet
+          p02-datos-adicionales-rend-echo-en-el-extranjero-9-01:
+            label: Munkajövedelem kiegészítő adatai. Külföldön megfizetett adó
+          p02-datos-adicionales-rend-echo-en-el-extranjero-9-03:
+            label: Munkajövedelem kiegészítő adatai. Külföldön megfizetett adó
+          p02-datos-adicionales-rend-echo-en-el-extranjero-9-04:
+            label: Munkajövedelem kiegészítő adatai. Külföldön megfizetett adó
+          p02-datos-adicionales-rend-vado-en-el-extranjero-8-01:
+            label: Munkajövedelem kiegészítő adatai. Külföldön szerzett és adóztatott
+              bruttó jövedelem
+          p02-datos-adicionales-rend-vado-en-el-extranjero-8-03:
+            label: Munkajövedelem kiegészítő adatai. Külföldön szerzett és adóztatott
+              bruttó jövedelem
+          p02-datos-adicionales-rend-vado-en-el-extranjero-8-04:
+            label: Munkajövedelem kiegészítő adatai. Külföldön szerzett és adóztatott
+              bruttó jövedelem
+          p02-naturaleza-2-02:
+            label: Jelleg
+          p02-naturaleza-2-03:
+            label: Jelleg
+          p02-naturaleza-2-04:
+            label: Jelleg
           p02-pagador-apellidos-o-razon-social-01:
             label: Kifizető. Vezetéknév vagy cégnév
           p02-pagador-apellidos-o-razon-social-02:
@@ -114,6 +189,12 @@ modelo:
             label: Kifizető. Vezetéknév vagy cégnév
           p02-pagador-apellidos-o-razon-social-04:
             label: Kifizető. Vezetéknév vagy cégnév
+          p02-pagador-nif-02:
+            label: Kifizető. NIF
+          p02-pagador-nif-03:
+            label: Kifizető. NIF
+          p02-pagador-nif-04:
+            label: Kifizető. NIF
           p02-pagador-nombre-01:
             label: Kifizető. Utónév
           p02-pagador-nombre-02:
@@ -122,66 +203,108 @@ modelo:
             label: Kifizető. Utónév
           p02-pagador-nombre-04:
             label: Kifizető. Utónév
+          p02-tipo-de-renta-1-01:
+            label: Jövedelem típusa
+          p02-tipo-de-renta-1-02:
+            label: Jövedelem típusa
+          p02-tipo-de-renta-1-03:
+            label: Jövedelem típusa
+          p02-tipo-de-renta-1-04:
+            label: Jövedelem típusa
+          p02-valoracion-3-02:
+            label: Értékelés
+          p02-valoracion-3-03:
+            label: Értékelés
+          p02-valoracion-3-04:
+            label: Értékelés
           p03-datos-adicionales-de-l-inmuebles-propiedad-10-01:
             label: Vagyontárgyakból és ingatlanokból származó jövedelem kiegészítő
-              adatai. Tulajdon (%) [10]
+              adatai. Tulajdon (%)
           p03-datos-adicionales-de-l-inmuebles-propiedad-10-02:
             label: Vagyontárgyakból és ingatlanokból származó jövedelem kiegészítő
-              adatai. Tulajdon (%) [10]
+              adatai. Tulajdon (%)
           p03-datos-adicionales-de-l-inmuebles-propiedad-10-03:
             label: Vagyontárgyakból és ingatlanokból származó jövedelem kiegészítő
-              adatai. Tulajdon (%) [10]
+              adatai. Tulajdon (%)
           p03-datos-adicionales-de-l-inmuebles-propiedad-10-04:
             label: Vagyontárgyakból és ingatlanokból származó jövedelem kiegészítő
-              adatai. Tulajdon (%) [10]
+              adatai. Tulajdon (%)
           p03-datos-adicionales-de-l-inmuebles-situacion-13-01:
             label: Vagyontárgyakból és ingatlanokból származó jövedelem kiegészítő
-              adatai. Elhelyezkedés [13]
+              adatai. Helyzet
           p03-datos-adicionales-de-l-inmuebles-situacion-13-02:
             label: Vagyontárgyakból és ingatlanokból származó jövedelem kiegészítő
-              adatai. Elhelyezkedés [13]
+              adatai. Helyzet
           p03-datos-adicionales-de-l-inmuebles-situacion-13-03:
             label: Vagyontárgyakból és ingatlanokból származó jövedelem kiegészítő
-              adatai. Elhelyezkedés [13]
+              adatai. Helyzet
           p03-datos-adicionales-de-l-inmuebles-situacion-13-04:
             label: Vagyontárgyakból és ingatlanokból származó jövedelem kiegészítő
-              adatai. Elhelyezkedés [13]
+              adatai. Helyzet
           p03-datos-adicionales-de-l-inmuebles-usufructo-11-01:
             label: Vagyontárgyakból és ingatlanokból származó jövedelem kiegészítő
-              adatai. Haszonélvezet (%) [11]
+              adatai. Haszonélvezet (%)
           p03-datos-adicionales-de-l-inmuebles-usufructo-11-02:
             label: Vagyontárgyakból és ingatlanokból származó jövedelem kiegészítő
-              adatai. Haszonélvezet (%) [11]
+              adatai. Haszonélvezet (%)
           p03-datos-adicionales-de-l-inmuebles-usufructo-11-03:
             label: Vagyontárgyakból és ingatlanokból származó jövedelem kiegészítő
-              adatai. Haszonélvezet (%) [11]
+              adatai. Haszonélvezet (%)
           p03-datos-adicionales-de-l-inmuebles-usufructo-11-04:
             label: Vagyontárgyakból és ingatlanokból származó jövedelem kiegészítő
-              adatai. Haszonélvezet (%) [11]
+              adatai. Haszonélvezet (%)
           p03-datos-adicionales-de-l-referencia-catastral-14-01:
             label: Vagyontárgyakból és ingatlanokból származó jövedelem kiegészítő
-              adatai. Kataszteri hivatkozás [14]
+              adatai. Ingatlan-nyilvántartási hivatkozás
           p03-datos-adicionales-de-l-referencia-catastral-14-02:
             label: Vagyontárgyakból és ingatlanokból származó jövedelem kiegészítő
-              adatai. Kataszteri hivatkozás [14]
+              adatai. Ingatlan-nyilvántartási hivatkozás
           p03-datos-adicionales-de-l-referencia-catastral-14-03:
             label: Vagyontárgyakból és ingatlanokból származó jövedelem kiegészítő
-              adatai. Kataszteri hivatkozás [14]
+              adatai. Ingatlan-nyilvántartási hivatkozás
           p03-datos-adicionales-de-l-referencia-catastral-14-04:
             label: Vagyontárgyakból és ingatlanokból származó jövedelem kiegészítő
-              adatai. Kataszteri hivatkozás [14]
+              adatai. Ingatlan-nyilvántartási hivatkozás
           p03-datos-adicionales-de-l-s-e-inmuebles-origen-12-01:
             label: Vagyontárgyakból és ingatlanokból származó jövedelem kiegészítő
-              adatai. Eredet [12]
+              adatai. Eredet
           p03-datos-adicionales-de-l-s-e-inmuebles-origen-12-02:
             label: Vagyontárgyakból és ingatlanokból származó jövedelem kiegészítő
-              adatai. Eredet [12]
+              adatai. Eredet
           p03-datos-adicionales-de-l-s-e-inmuebles-origen-12-03:
             label: Vagyontárgyakból és ingatlanokból származó jövedelem kiegészítő
-              adatai. Eredet [12]
+              adatai. Eredet
           p03-datos-adicionales-de-l-s-e-inmuebles-origen-12-04:
             label: Vagyontárgyakból és ingatlanokból származó jövedelem kiegészítő
-              adatai. Eredet [12]
+              adatai. Eredet
+          p03-datos-adicionales-rend-echo-en-el-extranjero-9-01:
+            label: Munkajövedelem kiegészítő adatai. Külföldön megfizetett adó
+          p03-datos-adicionales-rend-echo-en-el-extranjero-9-02:
+            label: Munkajövedelem kiegészítő adatai. Külföldön megfizetett adó
+          p03-datos-adicionales-rend-echo-en-el-extranjero-9-03:
+            label: Munkajövedelem kiegészítő adatai. Külföldön megfizetett adó
+          p03-datos-adicionales-rend-echo-en-el-extranjero-9-04:
+            label: Munkajövedelem kiegészítő adatai. Külföldön megfizetett adó
+          p03-datos-adicionales-rend-vado-en-el-extranjero-8-01:
+            label: Munkajövedelem kiegészítő adatai. Külföldön szerzett és adóztatott
+              bruttó jövedelem
+          p03-datos-adicionales-rend-vado-en-el-extranjero-8-02:
+            label: Munkajövedelem kiegészítő adatai. Külföldön szerzett és adóztatott
+              bruttó jövedelem
+          p03-datos-adicionales-rend-vado-en-el-extranjero-8-03:
+            label: Munkajövedelem kiegészítő adatai. Külföldön szerzett és adóztatott
+              bruttó jövedelem
+          p03-datos-adicionales-rend-vado-en-el-extranjero-8-04:
+            label: Munkajövedelem kiegészítő adatai. Külföldön szerzett és adóztatott
+              bruttó jövedelem
+          p03-naturaleza-2-01:
+            label: Jelleg
+          p03-naturaleza-2-02:
+            label: Jelleg
+          p03-naturaleza-2-03:
+            label: Jelleg
+          p03-naturaleza-2-04:
+            label: Jelleg
           p03-pagador-apellidos-o-razon-social-01:
             label: Kifizető. Vezetéknév vagy cégnév
           p03-pagador-apellidos-o-razon-social-02:
@@ -190,6 +313,14 @@ modelo:
             label: Kifizető. Vezetéknév vagy cégnév
           p03-pagador-apellidos-o-razon-social-04:
             label: Kifizető. Vezetéknév vagy cégnév
+          p03-pagador-nif-01:
+            label: Kifizető. NIF
+          p03-pagador-nif-02:
+            label: Kifizető. NIF
+          p03-pagador-nif-03:
+            label: Kifizető. NIF
+          p03-pagador-nif-04:
+            label: Kifizető. NIF
           p03-pagador-nombre-01:
             label: Kifizető. Utónév
           p03-pagador-nombre-02:
@@ -198,85 +329,277 @@ modelo:
             label: Kifizető. Utónév
           p03-pagador-nombre-04:
             label: Kifizető. Utónév
+          p03-tipo-de-renta-1-01:
+            label: Jövedelem típusa
+          p03-tipo-de-renta-1-02:
+            label: Jövedelem típusa
+          p03-tipo-de-renta-1-03:
+            label: Jövedelem típusa
+          p03-tipo-de-renta-1-04:
+            label: Jövedelem típusa
           p03-total-rendimientos-int-nmobiliaria-imputada-15:
-            label: Összes bruttó hozam / beszámított ingatlanjövedelem [15]
+            label: Összes bruttó hozam / beszámított ingatlanjövedelem
           p03-total-retenciones-o-ingresos-a-cuenta-16:
-            label: Összes levonás vagy előlegfizetés [16]
+            label: Összes levonás vagy előlegfizetés
+          p03-valoracion-3-01:
+            label: Értékelés
+          p03-valoracion-3-02:
+            label: Értékelés
+          p03-valoracion-3-03:
+            label: Értékelés
+          p03-valoracion-3-04:
+            label: Értékelés
+          p04-naturaleza-2-01:
+            label: Jelleg
+          p04-naturaleza-2-02:
+            label: Jelleg
+          p04-naturaleza-2-03:
+            label: Jelleg
+          p04-naturaleza-2-04:
+            label: Jelleg
+          p04-naturaleza-2-05:
+            label: Jelleg
+          p04-naturaleza-2-06:
+            label: Jelleg
+          p04-naturaleza-2-07:
+            label: Jelleg
+          p04-naturaleza-2-08:
+            label: Jelleg
+          p04-naturaleza-2-09:
+            label: Jelleg
+          p04-tipo-de-renta-1-01:
+            label: Jövedelem típusa
+          p04-tipo-de-renta-1-02:
+            label: Jövedelem típusa
+          p04-tipo-de-renta-1-03:
+            label: Jövedelem típusa
+          p04-tipo-de-renta-1-04:
+            label: Jövedelem típusa
+          p04-tipo-de-renta-1-05:
+            label: Jövedelem típusa
+          p04-tipo-de-renta-1-06:
+            label: Jövedelem típusa
+          p04-tipo-de-renta-1-07:
+            label: Jövedelem típusa
+          p04-tipo-de-renta-1-08:
+            label: Jövedelem típusa
+          p04-tipo-de-renta-1-09:
+            label: Jövedelem típusa
+          p04-valoracion-3-01:
+            label: Értékelés
+          p04-valoracion-3-02:
+            label: Értékelés
+          p04-valoracion-3-03:
+            label: Értékelés
+          p04-valoracion-3-04:
+            label: Értékelés
+          p04-valoracion-3-05:
+            label: Értékelés
+          p04-valoracion-3-06:
+            label: Értékelés
+          p04-valoracion-3-07:
+            label: Értékelés
+          p04-valoracion-3-08:
+            label: Értékelés
+          p04-valoracion-3-09:
+            label: Értékelés
+          p05-ganancia-patrimonial-2-02:
+            label: Tőkenyereség
+          p05-ganancia-patrimonial-2-03:
+            label: Tőkenyereség
+          p05-ganancia-patrimonial-2-04:
+            label: Tőkenyereség
+          p05-ganancia-patrimonial-2-05:
+            label: Tőkenyereség
+          p05-ganancia-patrimonial-2-06:
+            label: Tőkenyereség
+          p05-ganancia-patrimonial-2-07:
+            label: Tőkenyereség
+          p05-ganancia-patrimonial-2-08:
+            label: Tőkenyereség
           p05-rendimientos-negativos-rentencion-o-ingreso-a-cuenta-6:
-            label: Negatív jövedelem. Forrásadó vagy adóelőleg [6]
+            label: Negatív jövedelem. Forrásadó vagy adóelőleg
+          p05-tipo-de-renta-1-01:
+            label: Jövedelem típusa
+          p05-tipo-de-renta-1-02:
+            label: Jövedelem típusa
+          p05-tipo-de-renta-1-03:
+            label: Jövedelem típusa
+          p05-tipo-de-renta-1-04:
+            label: Jövedelem típusa
+          p05-tipo-de-renta-1-05:
+            label: Jövedelem típusa
+          p05-tipo-de-renta-1-06:
+            label: Jövedelem típusa
+          p05-tipo-de-renta-1-07:
+            label: Jövedelem típusa
+          p05-tipo-de-renta-1-08:
+            label: Jövedelem típusa
+          p05-tipo-de-renta-1-09:
+            label: Jövedelem típusa
           p06-adquiriente-apellidos-o-razon-social-01:
             label: Vevő. Vezetéknév vagy cégnév
           p06-adquiriente-apellidos-o-razon-social-02:
             label: Vevő. Vezetéknév vagy cégnév
+          p06-adquiriente-nif-02:
+            label: Vevő. NIF
           p06-adquiriente-nombre-01:
             label: Vevő. Utónév
           p06-adquiriente-nombre-02:
             label: Vevő. Utónév
+          p06-cuota-de-participacion-02:
+            label: Részesedési hányad
           p06-ganancia-patrimonial-total-obtenida-10-02:
-            label: Elért teljes tőkenyereség [10]
+            label: Elért teljes tőkenyereség
+          p06-notario-o-fedetario-02:
+            label: Közjegyző vagy hitelesítő
           p06-resto-ganancia-patrimonial-total-obtenida-10:
-            label: MARADÉK. Elért teljes tőkenyereség [10]
+            label: MARADÉK. Elért teljes tőkenyereség
           p06-resto-retencion-o-ingreso-a-cuenta-11:
-            label: MARADÉK. Levonás vagy előlegfizetés [11]
+            label: MARADÉK. Levonás vagy előlegfizetés
           p06-retencion-o-ingreso-a-cuenta-11-02:
-            label: Levonás vagy előlegfizetés [11]
+            label: Levonás vagy előlegfizetés
+          p06-tipo-de-renta-1-01:
+            label: Jövedelem típusa
+          p06-tipo-de-renta-1-02:
+            label: Jövedelem típusa
           p06-total-ganancias-patrimoniales-12:
-            label: Összes tőkenyereség [12]
+            label: Összes tőkenyereség
           p06-total-retenciones-o-ingresos-a-cuenta-13:
-            label: Összes levonás vagy előlegfizetés [13]
+            label: Összes levonás vagy előlegfizetés
+          p07-diferencia-4-01:
+            label: Különbözet
+          p07-diferencia-4-02:
+            label: Különbözet
+          p07-diferencia-4-03:
+            label: Különbözet
+          p07-diferencia-4-04:
+            label: Különbözet
+          p07-diferencia-4-05:
+            label: Különbözet
+          p07-ganancia-patrimonial-3-02:
+            label: Tőkenyereség
+          p07-ganancia-patrimonial-3-03:
+            label: Tőkenyereség
+          p07-ganancia-patrimonial-5-01:
+            label: Tőkenyereség
+          p07-ganancia-patrimonial-5-02:
+            label: Tőkenyereség
+          p07-ganancia-patrimonial-5-03:
+            label: Tőkenyereség
+          p07-ganancia-patrimonial-5-04:
+            label: Tőkenyereség
+          p07-ganancia-patrimonial-5-05:
+            label: Tőkenyereség
+          p07-naturaleza-2-01:
+            label: Jelleg
+          p07-naturaleza-2-02:
+            label: Jelleg
+          p07-naturaleza-2-03:
+            label: Jelleg
+          p07-tipo-de-renta-1-01:
+            label: Jövedelem típusa
+          p07-tipo-de-renta-1-02:
+            label: Jövedelem típusa
+          p07-tipo-de-renta-1-03:
+            label: Jövedelem típusa
+          p07-tipo-de-renta-1-04:
+            label: Jövedelem típusa
+          p07-tipo-de-renta-1-05:
+            label: Jövedelem típusa
+          p07-tipo-de-renta-1-06:
+            label: Jövedelem típusa
+          p07-tipo-de-renta-1-07:
+            label: Jövedelem típusa
+          p07-tipo-de-renta-1-08:
+            label: Jövedelem típusa
+          p07-valor-de-transmision-2-01:
+            label: Átruházási érték
+          p07-valor-de-transmision-2-02:
+            label: Átruházási érték
+          p07-valor-de-transmision-2-03:
+            label: Átruházási érték
+          p07-valor-de-transmision-2-04:
+            label: Átruházási érték
+          p07-valor-de-transmision-2-05:
+            label: Átruházási érték
           p08-base-liquidable-del-ahorro-18:
-            label: Megtakarítási adóalap [18]
+            label: Megtakarítási adóalap
           p08-cuota-correspondiente-e-general-del-ahorro-20:
-            label: A megtakarítási adóalapra jutó adó [20]
+            label: A megtakarítási adóalapra jutó adó
           p08-cuota-integra-total-21:
-            label: Összes bruttó adó [21]
+            label: Összes bruttó adó
           p08-cuota-integra-total-parte-autonomica-23:
-            label: Összes bruttó adó. Regionális rész [23]
+            label: Összes bruttó adó. Regionális rész
           p08-cuota-integra-total-parte-estatal-22:
-            label: Összes bruttó adó. Állami rész [22]
+            label: Összes bruttó adó. Állami rész
           p08-cuota-liquida-total-30:
-            label: Összes nettó adó [30]
+            label: Összes nettó adó
           p08-cuota-liquida-total-parte-autonomica-32:
-            label: Összes nettó adó. Regionális rész [32]
+            label: Összes nettó adó. Regionális rész
           p08-cuota-liquida-total-parte-estatal-31:
-            label: Összes nettó adó. Állami rész [31]
+            label: Összes nettó adó. Állami rész
           p08-cuotas-del-impuesto-so-as-en-la-declaracion-34:
             label: A bevallásban szereplő jövedelem után megfizetett külföldi illetőségűek
-              jövedelemadója [34]
+              jövedelemadója
           p08-deduccion-por-doble-im-anjero-parte-estatal-28:
             label: Nemzetközi kettős adóztatás miatti levonás a külföldön szerzett
-              és megadóztatott munkajövedelem után. Állami rész [28]
+              és megadóztatott munkajövedelem után. Állami rész
           p08-deduccion-por-doble-im-dos-en-el-extranjero-27:
             label: Nemzetközi kettős adóztatás miatti levonás a külföldön szerzett
-              és megadóztatott munkajövedelem után [27]
+              és megadóztatott munkajövedelem után
           p08-deduccion-por-doble-im-ero-parte-autonomica-29:
             label: Nemzetközi kettős adóztatás miatti levonás a külföldön szerzett
-              és megadóztatott munkajövedelem után. Regionális rész [29]
+              és megadóztatott munkajövedelem után. Regionális rész
           p08-deduccion-por-donativos-24:
-            label: Adományok utáni levonás [24]
+            label: Adományok utáni levonás
           p08-deduccion-por-donativos-parte-autonomica-26:
-            label: Adományok utáni levonás. Regionális rész [26]
+            label: Adományok utáni levonás. Regionális rész
           p08-deduccion-por-donativos-parte-estatal-25:
-            label: Adományok utáni levonás. Állami rész [25]
+            label: Adományok utáni levonás. Állami rész
           p08-devoluciones-acordadas-or-la-administracion-42:
-            label: A hatóság által megállapított visszatérítések [42]
+            label: A hatóság által megállapított visszatérítések
+          p08-diferencia-4-02:
+            label: Különbözet
+          p08-diferencia-4-03:
+            label: Különbözet
+          p08-diferencia-4-04:
+            label: Különbözet
           p08-epigrafe-a1-35:
-            label: A1 tétel [35]
+            label: A1 tétel
           p08-epigrafe-a2-36:
-            label: A2 tétel [36]
+            label: A2 tétel
           p08-epigrafe-b-37:
-            label: B tétel [37]
+            label: B tétel
           p08-epigrafe-c-38:
-            label: C tétel [38]
+            label: C tétel
           p08-epigrafe-d-39:
-            label: D tétel [39]
+            label: D tétel
           p08-epigrafe-e1-y-e2-40:
-            label: E1 és E2 tétel [40]
+            label: E1 és E2 tétel
+          p08-ganancia-patrimonial-5-02:
+            label: Tőkenyereség
+          p08-ganancia-patrimonial-5-03:
+            label: Tőkenyereség
+          p08-ganancia-patrimonial-5-04:
+            label: Tőkenyereség
           p08-resultado-de-la-declaracion-43:
-            label: A bevallás eredménye [43]
+            label: A bevallás eredménye
           p08-resultados-a-ingresar-cion-administrativas-41:
             label: Korábbi bevallásokból vagy hatósági megállapításokból befizetendő
-              összegek [41]
+              összegek
+          p08-tipo-de-renta-1-02:
+            label: Jövedelem típusa
+          p08-tipo-de-renta-1-03:
+            label: Jövedelem típusa
+          p08-tipo-de-renta-1-04:
+            label: Jövedelem típusa
+          p08-valor-de-transmision-2-02:
+            label: Átruházási érték
+          p08-valor-de-transmision-2-03:
+            label: Átruházási érték
+          p08-valor-de-transmision-2-04:
+            label: Átruházási érték
           representante-fax:
             label: Képviselő. 61 - Faxszám.
           tipo-de-declaracion:
@@ -376,8 +699,6 @@ modelo:
             x-d5mn0obke9km2p3f5phnarrkc4mm8qb6clp6arj3d5gmo:
               label: Különbözeti adókötelezettség (bruttó általános adókötelezettség
                 levonva a visszatartásokkal)
-            x-e0o32bj1edkmerj1cdkmurhdchiiqor1dpq6ip31chin6bb15lj6irj5ecmn6rr3d5gmopbj:
-              label: Összegek felajánlása szociális célokra
             x-e0o32bj1edkmerj1cdkmurhdehp6iojlehgn4qb15lgiqr315lkmer35edkm2bb3c5q6ur39cdgg:
               label: Adófelajánlás a katolikus egyház javára
             x-e0o32bj3dtmnarj9chgm8bb1elq6urjfdlgiqp355liiqpbc5limkpbicdkm6qbf5lkmsp39cdgm8ro:
@@ -414,17 +735,6 @@ modelo:
               label: Adózó. 59 - Vezetékes telefon.
             x-e0o32bj3dtn78sj9c9qnipbeehiiqdhg5lq6ar35cpnmsrpddlnncqbc:
               label: Adózó. 60 - Mobiltelefon.
-            x-e0o32bj3dtn78sj9c9qnipbeehiiqor1dlh6irpdchiiqp3fdlkm6qbcd5ng:
-              label: Adózó. Lakcímváltozás
-            x-e0o32bj3dtn78sj9c9qnipbeehiiqp31ehnn6bb1cgmm2r1de9imcpbicln66qb15lhm2t31edq74obc:
-              label: Adózó jelenlegi lakásának kiegészítő adatai. Ingatlan-nyilvántartási
-                hivatkozás
-            x-e0o32bj3dtn78sj9c9qnipbeehiiqp31ehnn6bb1cgmmarj4c4mm2orkelgmobbkd5q7ar31e9km8ob4:
-              label: Adózó jelenlegi lakásának kiegészítő adatai. Tulajdonjog
-            x-e0o32bj3dtn78sj9c9qnipbeehiiqp31ehnn6bb1cgmmusj3cln78obackmn0obiehkm6qbgc5hmirre:
-              label: Adózó jelenlegi lakásának kiegészítő adatai. Részesedés százaléka
-            x-e0o32bj3dtn78sj9c9qnipbeehiiqp31ehnn6bb1cgmncqb5dpi62bb1cdq7aobc5lpmit3lc5hmirre:
-              label: Adózó jelenlegi lakásának kiegészítő adatai. Helyzet
             x-e0o32bj3dtn78sj9c9qnipbeehiiqp3fdlkm6qbcd4mm2rjaclp6ub9n60mn8pbcclj6urjf5lj6iqjf:
               label: Adózó külföldi címe. 70 - Vezetékes telefon
             x-e0o32bj3dtn78sj9c9qnipbeehiiqp3fdlkm6qbcd4mmasjf5kr38bbgdth6oob3d5nmsbb3d5qm8ob4:
@@ -443,14 +753,6 @@ modelo:
               label: Adózó külföldi címe. 65 - E-mail
             x-e0o32bj3dtn78sj9c9qnipbeehiiqp3fdlkm6qbcd5niqpboehp62rjaclp6ub9m70mn0ob9ec:
               label: Adózó külföldi címe. 68 - Ország
-            x-e0o32bj3dtn78sj9c9qnipbeehiiqpj5cdk62bb4ckmmsob3d5mmipbeehng:
-              label: Adózó. Születési ideje
-            x-e0o32bj3dtn78sj9c9qnipbeehiiqsr5f1ng:
-              label: Adózó. Neme
-            x-e0o32bj4clhmoobic5hmirre5lhmurbgdhimqpbeehgn4qb1:
-              label: Kiegészítő bevallás
-            x-e0o32bj4clhmoobic5hmirre5lhmurbgdhimqpbeehgn4qb15kp0:
-              label: Kiegészítő bevallás 2
             x-e0o32bjeelmmasjf5li6abbaelpn8qb6d5hm2rjkck:
               label: Bizonylatszám
             x-e0o32bjiclo74pbjcln78obeehiiqd1k5lq6is3f5li6abbmd5gg:
@@ -485,52 +787,22 @@ modelo:
               label: Képviselő. 59 - Vezetékes telefon.
             x-e0o32bjiclo74pbjcln78obeehiiqdhg5lq6ar35cpnmsrpddlnncqbc:
               label: Képviselő. 60 - Mobiltelefon.
-            x-e0o32bjiclo74pbjcln78obeehiiqrj9co:
-              label: Képviselő. NIF
-            x-e0o34bj4c5q6uspdc5i6ior9dtn62r35ecmn4pbecgmmaor8dsmmarhdclm2qpboehp62rjaclp6ub9p5ko32:
-              label: Munkajövedelem kiegészítő adatai. Külföldön megfizetett adó [9]
-            x-e0o34bj4c5q6uspdc5i6ior9dtn62r35ecmn4pbecgmmaor8dsmmarhdclm2qpboehp62rjaclp6ub9p5ko34:
-              label: Munkajövedelem kiegészítő adatai. Külföldön megfizetett adó [9]
-            x-e0o34bj4c5q6uspdc5i6ior9dtn62r35ecmn4pbecgmmaor8dsmmarhdclm2qpboehp62rjaclp6ub9p5ko36:
-              label: Munkajövedelem kiegészítő adatai. Külföldön megfizetett adó [9]
-            x-e0o34bj4c5q6uspdc5i6ior9dtn62r35ecmn4pbecgmmaor8dsmmarhdclm2qpboehp62rjaclp6ub9p5ko38:
-              label: Munkajövedelem kiegészítő adatai. Külföldön megfizetett adó [9]
-            x-e0o34bj4c5q6uspdc5i6ior9dtn62r35ecmn4pbecgmncob4dsmmarhdclm2qpboehp62rjaclp6ub9o5ko32:
-              label: Munkajövedelem kiegészítő adatai. Külföldön szerzett és adóztatott
-                bruttó jövedelem [8]
-            x-e0o34bj4c5q6uspdc5i6ior9dtn62r35ecmn4pbecgmncob4dsmmarhdclm2qpboehp62rjaclp6ub9o5ko34:
-              label: Munkajövedelem kiegészítő adatai. Külföldön szerzett és adóztatott
-                bruttó jövedelem [8]
-            x-e0o34bj4c5q6uspdc5i6ior9dtn62r35ecmn4pbecgmncob4dsmmarhdclm2qpboehp62rjaclp6ub9o5ko36:
-              label: Munkajövedelem kiegészítő adatai. Külföldön szerzett és adóztatott
-                bruttó jövedelem [8]
-            x-e0o34bj4c5q6uspdc5i6ior9dtn62r35ecmn4pbecgmncob4dsmmarhdclm2qpboehp62rjaclp6ub9o5ko38:
-              label: Munkajövedelem kiegészítő adatai. Külföldön szerzett és adóztatott
-                bruttó jövedelem [8]
             x-e0o34bj9dpjn4pbjdtpiqo9dcdqmarjkc4mj8b9g64:
-              label: Adóelőlegek [4]
+              label: Adóelőlegek
             x-e0o34bj9dpjn4pbjdtpiqo9dcdqmarjkc4mj8b9g68:
-              label: Adóelőlegek [4]
+              label: Adóelőlegek
             x-e0o34bj9dpjn4pbjdtpiqo9dcdqmarjkc4mj8b9g6c:
-              label: Adóelőlegek [4]
+              label: Adóelőlegek
             x-e0o34bj9dpjn4pbjdtpiqo9dcdqmarjkc4mj8b9g6g:
-              label: Adóelőlegek [4]
+              label: Adóelőlegek
             x-e0o34bj9dpjn4pbjdtpiqo9dcdqmarjkc4mn4pbgclp66tbkd5i6uspd6kmj0c8:
-              label: Áthárított adóelőlegek [5]
+              label: Áthárított adóelőlegek
             x-e0o34bj9dpjn4pbjdtpiqo9dcdqmarjkc4mn4pbgclp66tbkd5i6uspd6kmj0cg:
-              label: Áthárított adóelőlegek [5]
+              label: Áthárított adóelőlegek
             x-e0o34bj9dpjn4pbjdtpiqo9dcdqmarjkc4mn4pbgclp66tbkd5i6uspd6kmj0co:
-              label: Áthárított adóelőlegek [5]
+              label: Áthárított adóelőlegek
             x-e0o34bj9dpjn4pbjdtpiqo9dcdqmarjkc4mn4pbgclp66tbkd5i6uspd6kmj0d0:
-              label: Áthárított adóelőlegek [5]
-            x-e0o34bjec5q7asj1dhinko9d68mj0c8:
-              label: Jelleg [2]
-            x-e0o34bjec5q7asj1dhinko9d68mj0cg:
-              label: Jelleg [2]
-            x-e0o34bjec5q7asj1dhinko9d68mj0co:
-              label: Jelleg [2]
-            x-e0o34bjec5q7asj1dhinko9d68mj0d0:
-              label: Jelleg [2]
+              label: Áthárított adóelőlegek
             x-e0o34bjgc5jm2p3fe8mmcbba5ko32:
               label: Kifizető. Természetes/jogi személy
             x-e0o34bjgc5jm2p3fe8mmcbba5ko34:
@@ -539,90 +811,38 @@ modelo:
               label: Kifizető. Természetes/jogi személy
             x-e0o34bjgc5jm2p3fe8mmcbba5ko38:
               label: Kifizető. Természetes/jogi személy
-            x-e0o34bjgc5jm2p3fe8mmsqb65ko32:
-              label: Kifizető. NIF
-            x-e0o34bjgc5jm2p3fe8mmsqb65ko34:
-              label: Kifizető. NIF
-            x-e0o34bjgc5jm2p3fe8mmsqb65ko36:
-              label: Kifizető. NIF
-            x-e0o34bjgc5jm2p3fe8mmsqb65ko38:
-              label: Kifizető. NIF
             x-e0o34bjicln68qbdd5imst3f5lkmst35ctp6ubbickmmirjddth6ir39c5p6io9dd5mn0tbkc5i62b9m5ko32:
-              label: Bruttó jövedelem / vélelmezett ingatlanjövedelem [6]
+              label: Bruttó jövedelem / vélelmezett ingatlanjövedelem
             x-e0o34bjicln68qbdd5imst3f5lkmst35ctp6ubbickmmirjddth6ir39c5p6io9dd5mn0tbkc5i62b9m5ko34:
-              label: Bruttó jövedelem / vélelmezett ingatlanjövedelem [6]
+              label: Bruttó jövedelem / vélelmezett ingatlanjövedelem
             x-e0o34bjicln68qbdd5imst3f5lkmst35ctp6ubbickmmirjddth6ir39c5p6io9dd5mn0tbkc5i62b9m5ko36:
-              label: Bruttó jövedelem / vélelmezett ingatlanjövedelem [6]
+              label: Bruttó jövedelem / vélelmezett ingatlanjövedelem
             x-e0o34bjicln68qbdd5imst3f5lkmst35ctp6ubbickmmirjddth6ir39c5p6io9dd5mn0tbkc5i62b9m5ko38:
-              label: Bruttó jövedelem / vélelmezett ingatlanjövedelem [6]
+              label: Bruttó jövedelem / vélelmezett ingatlanjövedelem
             x-e0o34bjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9n5ko32:
-              label: Forrásadó vagy adóelőleg [7]
+              label: Forrásadó vagy adóelőleg
             x-e0o34bjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9n5ko34:
-              label: Forrásadó vagy adóelőleg [7]
+              label: Forrásadó vagy adóelőleg
             x-e0o34bjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9n5ko36:
-              label: Forrásadó vagy adóelőleg [7]
+              label: Forrásadó vagy adóelőleg
             x-e0o34bjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9n5ko38:
-              label: Forrásadó vagy adóelőleg [7]
-            x-e0o34bjkd5o6ubb4ckmn4pbeehgiqc9d60og:
-              label: Jövedelem típusa [1]
-            x-e0o34bjkd5o6ubb4ckmn4pbeehgiqc9d60p0:
-              label: Jövedelem típusa [1]
-            x-e0o34bjkd5o6ubb4ckmn4pbeehgiqc9d60pg:
-              label: Jövedelem típusa [1]
-            x-e0o34bjkd5o6ubb4ckmn4pbeehgiqc9d60q0:
-              label: Jövedelem típusa [1]
-            x-e0o34bjmc5m6usj1cdkmurhd6cmj0c8:
-              label: Értékelés [3]
-            x-e0o34bjmc5m6usj1cdkmurhd6cmj0cg:
-              label: Értékelés [3]
-            x-e0o34bjmc5m6usj1cdkmurhd6cmj0co:
-              label: Értékelés [3]
-            x-e0o34bjmc5m6usj1cdkmurhd6cmj0d0:
-              label: Értékelés [3]
-            x-e0o36bj4c5q6uspdc5i6ior9dtn62r35ecmn4pbecgmmaor8dsmmarhdclm2qpboehp62rjaclp6ub9p5ko32:
-              label: Munkajövedelem kiegészítő adatai. Külföldön megfizetett adó [9]
-            x-e0o36bj4c5q6uspdc5i6ior9dtn62r35ecmn4pbecgmmaor8dsmmarhdclm2qpboehp62rjaclp6ub9p5ko34:
-              label: Munkajövedelem kiegészítő adatai. Külföldön megfizetett adó [9]
-            x-e0o36bj4c5q6uspdc5i6ior9dtn62r35ecmn4pbecgmmaor8dsmmarhdclm2qpboehp62rjaclp6ub9p5ko36:
-              label: Munkajövedelem kiegészítő adatai. Külföldön megfizetett adó [9]
-            x-e0o36bj4c5q6uspdc5i6ior9dtn62r35ecmn4pbecgmmaor8dsmmarhdclm2qpboehp62rjaclp6ub9p5ko38:
-              label: Munkajövedelem kiegészítő adatai. Külföldön megfizetett adó [9]
-            x-e0o36bj4c5q6uspdc5i6ior9dtn62r35ecmn4pbecgmncob4dsmmarhdclm2qpboehp62rjaclp6ub9o5ko32:
-              label: Munkajövedelem kiegészítő adatai. Külföldön szerzett és adóztatott
-                bruttó jövedelem [8]
-            x-e0o36bj4c5q6uspdc5i6ior9dtn62r35ecmn4pbecgmncob4dsmmarhdclm2qpboehp62rjaclp6ub9o5ko34:
-              label: Munkajövedelem kiegészítő adatai. Külföldön szerzett és adóztatott
-                bruttó jövedelem [8]
-            x-e0o36bj4c5q6uspdc5i6ior9dtn62r35ecmn4pbecgmncob4dsmmarhdclm2qpboehp62rjaclp6ub9o5ko36:
-              label: Munkajövedelem kiegészítő adatai. Külföldön szerzett és adóztatott
-                bruttó jövedelem [8]
-            x-e0o36bj4c5q6uspdc5i6ior9dtn62r35ecmn4pbecgmncob4dsmmarhdclm2qpboehp62rjaclp6ub9o5ko38:
-              label: Munkajövedelem kiegészítő adatai. Külföldön szerzett és adóztatott
-                bruttó jövedelem [8]
+              label: Forrásadó vagy adóelőleg
             x-e0o36bj9dpjn4pbjdtpiqo9dcdqmarjkc4mj8b9g64:
-              label: Adóelőlegek [4]
+              label: Adóelőlegek
             x-e0o36bj9dpjn4pbjdtpiqo9dcdqmarjkc4mj8b9g68:
-              label: Adóelőlegek [4]
+              label: Adóelőlegek
             x-e0o36bj9dpjn4pbjdtpiqo9dcdqmarjkc4mj8b9g6c:
-              label: Adóelőlegek [4]
+              label: Adóelőlegek
             x-e0o36bj9dpjn4pbjdtpiqo9dcdqmarjkc4mj8b9g6g:
-              label: Adóelőlegek [4]
+              label: Adóelőlegek
             x-e0o36bj9dpjn4pbjdtpiqo9dcdqmarjkc4mn4pbgclp66tbkd5i6uspd6kmj0c8:
-              label: Áthárított adóelőlegek [5]
+              label: Áthárított adóelőlegek
             x-e0o36bj9dpjn4pbjdtpiqo9dcdqmarjkc4mn4pbgclp66tbkd5i6uspd6kmj0cg:
-              label: Áthárított adóelőlegek [5]
+              label: Áthárított adóelőlegek
             x-e0o36bj9dpjn4pbjdtpiqo9dcdqmarjkc4mn4pbgclp66tbkd5i6uspd6kmj0co:
-              label: Áthárított adóelőlegek [5]
+              label: Áthárított adóelőlegek
             x-e0o36bj9dpjn4pbjdtpiqo9dcdqmarjkc4mn4pbgclp66tbkd5i6uspd6kmj0d0:
-              label: Áthárított adóelőlegek [5]
-            x-e0o36bjec5q7asj1dhinko9d68mj0c8:
-              label: Jelleg [2]
-            x-e0o36bjec5q7asj1dhinko9d68mj0cg:
-              label: Jelleg [2]
-            x-e0o36bjec5q7asj1dhinko9d68mj0co:
-              label: Jelleg [2]
-            x-e0o36bjec5q7asj1dhinko9d68mj0d0:
-              label: Jelleg [2]
+              label: Áthárított adóelőlegek
             x-e0o36bjgc5jm2p3fe8mmcbba5ko32:
               label: Kifizető. Természetes/jogi személy
             x-e0o36bjgc5jm2p3fe8mmcbba5ko34:
@@ -631,207 +851,110 @@ modelo:
               label: Kifizető. Természetes/jogi személy
             x-e0o36bjgc5jm2p3fe8mmcbba5ko38:
               label: Kifizető. Természetes/jogi személy
-            x-e0o36bjgc5jm2p3fe8mmsqb65ko32:
-              label: Kifizető. NIF
-            x-e0o36bjgc5jm2p3fe8mmsqb65ko34:
-              label: Kifizető. NIF
-            x-e0o36bjgc5jm2p3fe8mmsqb65ko36:
-              label: Kifizető. NIF
-            x-e0o36bjgc5jm2p3fe8mmsqb65ko38:
-              label: Kifizető. NIF
             x-e0o36bjicln68qbdd5imst3f5lkmst35ctp6ubbickmmirjddth6ir39c5p6io9dd5mn0tbkc5i62b9m5ko32:
-              label: Bruttó jövedelem / vélelmezett ingatlanjövedelem [6]
+              label: Bruttó jövedelem / vélelmezett ingatlanjövedelem
             x-e0o36bjicln68qbdd5imst3f5lkmst35ctp6ubbickmmirjddth6ir39c5p6io9dd5mn0tbkc5i62b9m5ko34:
-              label: Bruttó jövedelem / vélelmezett ingatlanjövedelem [6]
+              label: Bruttó jövedelem / vélelmezett ingatlanjövedelem
             x-e0o36bjicln68qbdd5imst3f5lkmst35ctp6ubbickmmirjddth6ir39c5p6io9dd5mn0tbkc5i62b9m5ko36:
-              label: Bruttó jövedelem / vélelmezett ingatlanjövedelem [6]
+              label: Bruttó jövedelem / vélelmezett ingatlanjövedelem
             x-e0o36bjicln68qbdd5imst3f5lkmst35ctp6ubbickmmirjddth6ir39c5p6io9dd5mn0tbkc5i62b9m5ko38:
-              label: Bruttó jövedelem / vélelmezett ingatlanjövedelem [6]
+              label: Bruttó jövedelem / vélelmezett ingatlanjövedelem
             x-e0o36bjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9n5ko32:
-              label: Forrásadó vagy adóelőleg [7]
+              label: Forrásadó vagy adóelőleg
             x-e0o36bjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9n5ko34:
-              label: Forrásadó vagy adóelőleg [7]
+              label: Forrásadó vagy adóelőleg
             x-e0o36bjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9n5ko36:
-              label: Forrásadó vagy adóelőleg [7]
+              label: Forrásadó vagy adóelőleg
             x-e0o36bjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9n5ko38:
-              label: Forrásadó vagy adóelőleg [7]
+              label: Forrásadó vagy adóelőleg
             x-e0o36bjiclpn8rpde9imsp39dlkmarjkdsmmirjkckmmirjddth6ir39c5p6io9dd5mn0tbkc5i62b9m:
               label: FENNMARADÓ. Bruttó jövedelem / vélelmezett ingatlanjövedelem
-                [6]
             x-e0o36bjiclpn8rpde9imst35dphmirre5lniqqbectp6asrf5lgiqorlcln78o9d6s:
-              label: FENNMARADÓ. Forrásadó vagy adóelőleg [7]
-            x-e0o36bjkd5o6ubb4ckmn4pbeehgiqc9d60og:
-              label: Jövedelem típusa [1]
-            x-e0o36bjkd5o6ubb4ckmn4pbeehgiqc9d60p0:
-              label: Jövedelem típusa [1]
-            x-e0o36bjkd5o6ubb4ckmn4pbeehgiqc9d60pg:
-              label: Jövedelem típusa [1]
-            x-e0o36bjkd5o6ubb4ckmn4pbeehgiqc9d60q0:
-              label: Jövedelem típusa [1]
-            x-e0o36bjmc5m6usj1cdkmurhd6cmj0c8:
-              label: Értékelés [3]
-            x-e0o36bjmc5m6usj1cdkmurhd6cmj0cg:
-              label: Értékelés [3]
-            x-e0o36bjmc5m6usj1cdkmurhd6cmj0co:
-              label: Értékelés [3]
-            x-e0o36bjmc5m6usj1cdkmurhd6cmj0d0:
-              label: Értékelés [3]
+              label: FENNMARADÓ. Forrásadó vagy adóelőleg
             x-e0o38bj9dpjn4pbjdtpiqo9dcdqmarjkc4mj8b9g64:
-              label: Adóelőlegek [4]
+              label: Adóelőlegek
             x-e0o38bj9dpjn4pbjdtpiqo9dcdqmarjkc4mj8b9g68:
-              label: Adóelőlegek [4]
+              label: Adóelőlegek
             x-e0o38bj9dpjn4pbjdtpiqo9dcdqmarjkc4mj8b9g6c:
-              label: Adóelőlegek [4]
+              label: Adóelőlegek
             x-e0o38bj9dpjn4pbjdtpiqo9dcdqmarjkc4mj8b9g6g:
-              label: Adóelőlegek [4]
+              label: Adóelőlegek
             x-e0o38bj9dpjn4pbjdtpiqo9dcdqmarjkc4mj8b9g6k:
-              label: Adóelőlegek [4]
+              label: Adóelőlegek
             x-e0o38bj9dpjn4pbjdtpiqo9dcdqmarjkc4mj8b9g6o:
-              label: Adóelőlegek [4]
+              label: Adóelőlegek
             x-e0o38bj9dpjn4pbjdtpiqo9dcdqmarjkc4mj8b9g6s:
-              label: Adóelőlegek [4]
+              label: Adóelőlegek
             x-e0o38bj9dpjn4pbjdtpiqo9dcdqmarjkc4mj8b9g70:
-              label: Adóelőlegek [4]
+              label: Adóelőlegek
             x-e0o38bj9dpjn4pbjdtpiqo9dcdqmarjkc4mj8b9g74:
-              label: Adóelőlegek [4]
+              label: Adóelőlegek
             x-e0o38bj9dpjn4pbjdtpiqo9dcdqmarjkc4mn4pbgclp66tbkd5i6uspd6kmj0c8:
-              label: Áthárított adóelőlegek [5]
+              label: Áthárított adóelőlegek
             x-e0o38bj9dpjn4pbjdtpiqo9dcdqmarjkc4mn4pbgclp66tbkd5i6uspd6kmj0cg:
-              label: Áthárított adóelőlegek [5]
+              label: Áthárított adóelőlegek
             x-e0o38bj9dpjn4pbjdtpiqo9dcdqmarjkc4mn4pbgclp66tbkd5i6uspd6kmj0co:
-              label: Áthárított adóelőlegek [5]
+              label: Áthárított adóelőlegek
             x-e0o38bj9dpjn4pbjdtpiqo9dcdqmarjkc4mn4pbgclp66tbkd5i6uspd6kmj0d0:
-              label: Áthárított adóelőlegek [5]
+              label: Áthárított adóelőlegek
             x-e0o38bj9dpjn4pbjdtpiqo9dcdqmarjkc4mn4pbgclp66tbkd5i6uspd6kmj0d8:
-              label: Áthárított adóelőlegek [5]
+              label: Áthárított adóelőlegek
             x-e0o38bj9dpjn4pbjdtpiqo9dcdqmarjkc4mn4pbgclp66tbkd5i6uspd6kmj0dg:
-              label: Áthárított adóelőlegek [5]
+              label: Áthárított adóelőlegek
             x-e0o38bj9dpjn4pbjdtpiqo9dcdqmarjkc4mn4pbgclp66tbkd5i6uspd6kmj0do:
-              label: Áthárított adóelőlegek [5]
+              label: Áthárított adóelőlegek
             x-e0o38bj9dpjn4pbjdtpiqo9dcdqmarjkc4mn4pbgclp66tbkd5i6uspd6kmj0e0:
-              label: Áthárított adóelőlegek [5]
+              label: Áthárított adóelőlegek
             x-e0o38bj9dpjn4pbjdtpiqo9dcdqmarjkc4mn4pbgclp66tbkd5i6uspd6kmj0e8:
-              label: Áthárított adóelőlegek [5]
-            x-e0o38bjec5q7asj1dhinko9d68mj0c8:
-              label: Jelleg [2]
-            x-e0o38bjec5q7asj1dhinko9d68mj0cg:
-              label: Jelleg [2]
-            x-e0o38bjec5q7asj1dhinko9d68mj0co:
-              label: Jelleg [2]
-            x-e0o38bjec5q7asj1dhinko9d68mj0d0:
-              label: Jelleg [2]
-            x-e0o38bjec5q7asj1dhinko9d68mj0d8:
-              label: Jelleg [2]
-            x-e0o38bjec5q7asj1dhinko9d68mj0dg:
-              label: Jelleg [2]
-            x-e0o38bjec5q7asj1dhinko9d68mj0do:
-              label: Jelleg [2]
-            x-e0o38bjec5q7asj1dhinko9d68mj0e0:
-              label: Jelleg [2]
-            x-e0o38bjec5q7asj1dhinko9d68mj0e8:
-              label: Jelleg [2]
+              label: Áthárított adóelőlegek
             x-e0o38bjicln68qbdd5imst3f5lkmst35ctp6ub9m5ko32:
-              label: Bruttó jövedelem [6]
+              label: Bruttó jövedelem
             x-e0o38bjicln68qbdd5imst3f5lkmst35ctp6ub9m5ko34:
-              label: Bruttó jövedelem [6]
+              label: Bruttó jövedelem
             x-e0o38bjicln68qbdd5imst3f5lkmst35ctp6ub9m5ko36:
-              label: Bruttó jövedelem [6]
+              label: Bruttó jövedelem
             x-e0o38bjicln68qbdd5imst3f5lkmst35ctp6ub9m5ko38:
-              label: Bruttó jövedelem [6]
+              label: Bruttó jövedelem
             x-e0o38bjicln68qbdd5imst3f5lkmst35ctp6ub9m5ko3a:
-              label: Bruttó jövedelem [6]
+              label: Bruttó jövedelem
             x-e0o38bjicln68qbdd5imst3f5lkmst35ctp6ub9m5ko3c:
-              label: Bruttó jövedelem [6]
+              label: Bruttó jövedelem
             x-e0o38bjicln68qbdd5imst3f5lkmst35ctp6ub9m5ko3e:
-              label: Bruttó jövedelem [6]
+              label: Bruttó jövedelem
             x-e0o38bjicln68qbdd5imst3f5lkmst35ctp6ub9m5ko3g:
-              label: Bruttó jövedelem [6]
+              label: Bruttó jövedelem
             x-e0o38bjicln68qbdd5imst3f5lkmst35ctp6ub9m5ko3i:
-              label: Bruttó jövedelem [6]
+              label: Bruttó jövedelem
             x-e0o38bjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9n5ko32:
-              label: Forrásadó vagy adóelőleg [7]
+              label: Forrásadó vagy adóelőleg
             x-e0o38bjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9n5ko34:
-              label: Forrásadó vagy adóelőleg [7]
+              label: Forrásadó vagy adóelőleg
             x-e0o38bjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9n5ko36:
-              label: Forrásadó vagy adóelőleg [7]
+              label: Forrásadó vagy adóelőleg
             x-e0o38bjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9n5ko38:
-              label: Forrásadó vagy adóelőleg [7]
+              label: Forrásadó vagy adóelőleg
             x-e0o38bjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9n5ko3a:
-              label: Forrásadó vagy adóelőleg [7]
+              label: Forrásadó vagy adóelőleg
             x-e0o38bjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9n5ko3c:
-              label: Forrásadó vagy adóelőleg [7]
+              label: Forrásadó vagy adóelőleg
             x-e0o38bjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9n5ko3e:
-              label: Forrásadó vagy adóelőleg [7]
+              label: Forrásadó vagy adóelőleg
             x-e0o38bjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9n5ko3g:
-              label: Forrásadó vagy adóelőleg [7]
+              label: Forrásadó vagy adóelőleg
             x-e0o38bjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9n5ko3i:
-              label: Forrásadó vagy adóelőleg [7]
+              label: Forrásadó vagy adóelőleg
             x-e0o38bjiclpn8rpde9imsp39dlkmarjkdtpiqqbeehimesjf5kr0:
-              label: FENNMARADÓ. Bruttó jövedelem [6]
+              label: FENNMARADÓ. Bruttó jövedelem
             x-e0o38bjiclpn8rpde9imst35dphmirre5lniqqbectp6asrf5lgiqorlcln78o9d6s:
-              label: FENNMARADÓ. Forrásadó vagy adóelőleg [7]
-            x-e0o38bjkd5o6ubb4ckmn4pbeehgiqc9d60og:
-              label: Jövedelem típusa [1]
-            x-e0o38bjkd5o6ubb4ckmn4pbeehgiqc9d60p0:
-              label: Jövedelem típusa [1]
-            x-e0o38bjkd5o6ubb4ckmn4pbeehgiqc9d60pg:
-              label: Jövedelem típusa [1]
-            x-e0o38bjkd5o6ubb4ckmn4pbeehgiqc9d60q0:
-              label: Jövedelem típusa [1]
-            x-e0o38bjkd5o6ubb4ckmn4pbeehgiqc9d60qg:
-              label: Jövedelem típusa [1]
-            x-e0o38bjkd5o6ubb4ckmn4pbeehgiqc9d60r0:
-              label: Jövedelem típusa [1]
-            x-e0o38bjkd5o6ubb4ckmn4pbeehgiqc9d60rg:
-              label: Jövedelem típusa [1]
-            x-e0o38bjkd5o6ubb4ckmn4pbeehgiqc9d60s0:
-              label: Jövedelem típusa [1]
-            x-e0o38bjkd5o6ubb4ckmn4pbeehgiqc9d60sg:
-              label: Jövedelem típusa [1]
+              label: FENNMARADÓ. Forrásadó vagy adóelőleg
             x-e0o38bjkdtq62r1de9imsp39dlkmarjkdtpiqqbeehimesjfecmjg:
-              label: Bruttó jövedelem összesen [8]
+              label: Bruttó jövedelem összesen
             x-e0o38bjkdtq62r1de9in8pbecdkmurj5ecmmubb9dpjn4pbjdtpiqo9dcdqmarjkc4mji:
-              label: Forrásadók vagy adóelőlegek összesen [9]
-            x-e0o38bjmc5m6usj1cdkmurhd6cmj0c8:
-              label: Értékelés [3]
-            x-e0o38bjmc5m6usj1cdkmurhd6cmj0cg:
-              label: Értékelés [3]
-            x-e0o38bjmc5m6usj1cdkmurhd6cmj0co:
-              label: Értékelés [3]
-            x-e0o38bjmc5m6usj1cdkmurhd6cmj0d0:
-              label: Értékelés [3]
-            x-e0o38bjmc5m6usj1cdkmurhd6cmj0d8:
-              label: Értékelés [3]
-            x-e0o38bjmc5m6usj1cdkmurhd6cmj0dg:
-              label: Értékelés [3]
-            x-e0o38bjmc5m6usj1cdkmurhd6cmj0do:
-              label: Értékelés [3]
-            x-e0o38bjmc5m6usj1cdkmurhd6cmj0e0:
-              label: Értékelés [3]
-            x-e0o38bjmc5m6usj1cdkmurhd6cmj0e8:
-              label: Értékelés [3]
-            x-e0o3abj7c5n62rj3d5giqs31ehp6irbfdpkm2r1d68mj0c8:
-              label: Tőkenyereség [2]
-            x-e0o3abj7c5n62rj3d5giqs31ehp6irbfdpkm2r1d68mj0cg:
-              label: Tőkenyereség [2]
-            x-e0o3abj7c5n62rj3d5giqs31ehp6irbfdpkm2r1d68mj0co:
-              label: Tőkenyereség [2]
-            x-e0o3abj7c5n62rj3d5giqs31ehp6irbfdpkm2r1d68mj0d0:
-              label: Tőkenyereség [2]
-            x-e0o3abj7c5n62rj3d5giqs31ehp6irbfdpkm2r1d68mj0d8:
-              label: Tőkenyereség [2]
-            x-e0o3abj7c5n62rj3d5giqs31ehp6irbfdpkm2r1d68mj0dg:
-              label: Tőkenyereség [2]
-            x-e0o3abj7c5n62rj3d5giqs31ehp6irbfdpkm2r1d68mj0do:
-              label: Tőkenyereség [2]
-            x-e0o3abj7c5n62rj3d5giqs31ehp6irbfdpkm2r1d68mj0e0:
-              label: Tőkenyereség [2]
+              label: Forrásadók vagy adóelőlegek összesen
             x-e0o3abj7c5pn8rrj5li6abb1e1p6utj9edkmurj1dkmm2r35ecmnibb4ckmn6tbdd5n6isrke9nn6b9k:
-              label: Anyag- és készletbeszerzési ráfordítások [4]
-            x-e0o3abj7c5pn8rrj5li6abbgclp76rrec5m2qco:
-              label: Személyi jellegű ráfordítások [3]
+              label: Anyag- és készletbeszerzési ráfordítások
             x-e0o3abj9dpjn4pbjdtpiqqbeehimesjfecmj4:
-              label: Bruttó bevételek [2]
+              label: Bruttó bevételek
             x-e0o3abjed5j2qp355lm62bbjdthmipb4c5i2qrpdcpnmsp3f5li6abb9dpr6asjjd5nmsb9g64:
               label: A befektetési társaság vagy alap adóazonosító száma
             x-e0o3abjed5j2qp355lm62bbjdthmipb4c5i2qrpdcpnmsp3f5li6abb9dpr6asjjd5nmsb9g68:
@@ -849,57 +972,39 @@ modelo:
             x-e0o3abjed5j2qp355lm62bbjdthmipb4c5i2qrpdcpnmsp3f5li6abb9dpr6asjjd5nmsb9g70:
               label: A befektetési társaság vagy alap adóazonosító száma
             x-e0o3abjicln68qbdd5imst3f5ln6at3f5kqg:
-              label: Nettó jövedelem [5]
+              label: Nettó jövedelem
             x-e0o3abjicln68qbdd5imst3fecmmspb7c5q6itjfecmn4pbechkmqqb5dpq6ubbeclq6ub9n:
-              label: Negatív jövedelem. Nettó jövedelem [7]
+              label: Negatív jövedelem. Nettó jövedelem
             x-e0o3abjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9j5ko32:
-              label: Forrásadó vagy adóelőleg [3]
+              label: Forrásadó vagy adóelőleg
             x-e0o3abjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9j5ko34:
-              label: Forrásadó vagy adóelőleg [3]
+              label: Forrásadó vagy adóelőleg
             x-e0o3abjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9j5ko36:
-              label: Forrásadó vagy adóelőleg [3]
+              label: Forrásadó vagy adóelőleg
             x-e0o3abjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9j5ko38:
-              label: Forrásadó vagy adóelőleg [3]
+              label: Forrásadó vagy adóelőleg
             x-e0o3abjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9j5ko3a:
-              label: Forrásadó vagy adóelőleg [3]
+              label: Forrásadó vagy adóelőleg
             x-e0o3abjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9j5ko3c:
-              label: Forrásadó vagy adóelőleg [3]
+              label: Forrásadó vagy adóelőleg
             x-e0o3abjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9j5ko3e:
-              label: Forrásadó vagy adóelőleg [3]
+              label: Forrásadó vagy adóelőleg
             x-e0o3abjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9j5ko3g:
-              label: Forrásadó vagy adóelőleg [3]
+              label: Forrásadó vagy adóelőleg
             x-e0o3abjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9m:
-              label: Forrásadó vagy adóelőleg [6]
+              label: Forrásadó vagy adóelőleg
             x-e0o3abjiclpn8rpdctgmsobecdkm2bbgc5q74qbddtn6iobc5kp0:
-              label: FENNMARADÓ. Tőkenyereség [2]
+              label: FENNMARADÓ. Tőkenyereség
             x-e0o3abjiclpn8rpde9imst35dphmirre5lniqqbectp6asrf5lgiqorlcln78o9d6c:
-              label: FENNMARADÓ. Forrásadó vagy adóelőleg [3]
-            x-e0o3abjkd5o6ubb4ckmn4pbeehgiqc9d60og:
-              label: Jövedelem típusa [1]
-            x-e0o3abjkd5o6ubb4ckmn4pbeehgiqc9d60p0:
-              label: Jövedelem típusa [1]
-            x-e0o3abjkd5o6ubb4ckmn4pbeehgiqc9d60pg:
-              label: Jövedelem típusa [1]
-            x-e0o3abjkd5o6ubb4ckmn4pbeehgiqc9d60q0:
-              label: Jövedelem típusa [1]
-            x-e0o3abjkd5o6ubb4ckmn4pbeehgiqc9d60qg:
-              label: Jövedelem típusa [1]
-            x-e0o3abjkd5o6ubb4ckmn4pbeehgiqc9d60r0:
-              label: Jövedelem típusa [1]
-            x-e0o3abjkd5o6ubb4ckmn4pbeehgiqc9d60rg:
-              label: Jövedelem típusa [1]
-            x-e0o3abjkd5o6ubb4ckmn4pbeehgiqc9d60s0:
-              label: Jövedelem típusa [1]
-            x-e0o3abjkd5o6ubb4ckmn4pbeehgiqc9d60sg:
-              label: Jövedelem típusa [1]
+              label: FENNMARADÓ. Forrásadó vagy adóelőleg
             x-e0o3abjkdtq62r1dctgmsobecdkm2spde1gn8sj9dlnmsqb1dhin6b9k:
-              label: Tőkenyereség összesen [4]
+              label: Tőkenyereség összesen
             x-e0o3abjkdtq62r1de9imsp39dlkmarjkdtpiqrj5ehnn6b9o:
-              label: Nettó jövedelem összesen [8]
+              label: Nettó jövedelem összesen
             x-e0o3abjkdtq62r1de9in8pbecdkmurj5ecmmubb9dpjn4pbjdtpiqo9dcdqmarjkc4mja:
-              label: Forrásadók vagy adóelőlegek összesen [5]
+              label: Forrásadók vagy adóelőlegek összesen
             x-e0o3abjkdtq62r1de9in8pbecdkmurj5ecmmubb9dpjn4pbjdtpiqo9dcdqmarjkc4mji:
-              label: Forrásadók vagy adóelőlegek összesen [9]
+              label: Forrásadók vagy adóelőlegek összesen
             x-e0o3cbhk6gmn8qbgdsmm8p9depkm2b9g64:
               label: 44 - Közterület jellege.
             x-e0o3cbhk6gmn8qbgdsmm8p9depkm2b9g68:
@@ -968,22 +1073,14 @@ modelo:
               label: Vevő. Természetes/jogi személy
             x-e0o3cbj1chonaqbid5imst355lj2qqhd60p0:
               label: Vevő. Természetes/jogi személy
-            x-e0o3cbj1chonaqbid5imst355ln6iphd60og:
-              label: Vevő. NIF
-            x-e0o3cbj1chonaqbid5imst355ln6iphd60p0:
-              label: Vevő. NIF
-            x-e0o3cbj3elnn8o9dchiiqs31e9q6ior9e1gm6qbfdomj0c8:
-              label: Részesedési hányad
-            x-e0o3cbj3elnn8o9dchiiqs31e9q6ior9e1gm6qbfdomj0cg:
-              label: Részesedési hányad
             x-e0o3cbj4d5j6asj5dphmio9dc5i72tb9edkm6qbfdomj8b9g64:
-              label: Különbözet (szerzés) [4]
+              label: Különbözet (szerzés)
             x-e0o3cbj4d5j6asj5dphmio9dc5i72tb9edkm6qbfdomj8b9g68:
-              label: Különbözet (szerzés) [4]
+              label: Különbözet (szerzés)
             x-e0o3cbj4d5j6asj5dphmio9ddlimkrric4mmub9ic4mm2p3helkn6qb3d5nmsb9o5ko32:
-              label: Különbözet (felújítás vagy 2. szerzés) [8]
+              label: Különbözet (felújítás vagy 2. szerzés)
             x-e0o3cbj4d5j6asj5dphmio9ddlimkrric4mmub9ic4mm2p3helkn6qb3d5nmsb9o5ko34:
-              label: Különbözet (felújítás vagy 2. szerzés) [8]
+              label: Különbözet (felújítás vagy 2. szerzés)
             x-e0o3cbj4dthnarb5dpq6ubbgelh6oqb3dsmmubbge9kncob4dsmj0c8:
               label: Közokirat vagy magánokirat
             x-e0o3cbj4dthnarb5dpq6ubbgelh6oqb3dsmmubbge9kncob4dsmj0cg:
@@ -1001,17 +1098,13 @@ modelo:
             x-e0o3cbj6clhmgo9dchiiqt3ic5n76rb9edkmurhd60p0:
               label: Átruházás időpontja
             x-e0o3cbj7c5n62rj3d5giqrpde1in4p39chgiqob4e5qmisr9cdkmurhd6kmj0c8:
-              label: Nyereség vagy veszteség (szerzés) [5]
+              label: Nyereség vagy veszteség (szerzés)
             x-e0o3cbj7c5n62rj3d5giqrpde1in4p39chgiqob4e5qmisr9cdkmurhd6kmj0cg:
-              label: Nyereség vagy veszteség (szerzés) [5]
+              label: Nyereség vagy veszteség (szerzés)
             x-e0o3cbj7c5n62rj3d5giqrpde1in4p39chgiqrb5d9nn4o9ddsmj4o9dc5i72tb9edkm6qbfdomjib9g64:
-              label: Nyereség vagy veszteség (felújítás vagy 2. szerzés) [9]
+              label: Nyereség vagy veszteség (felújítás vagy 2. szerzés)
             x-e0o3cbj7c5n62rj3d5giqrpde1in4p39chgiqrb5d9nn4o9ddsmj4o9dc5i72tb9edkm6qbfdomjib9g68:
-              label: Nyereség vagy veszteség (felújítás vagy 2. szerzés) [9]
-            x-e0o3cbjedtq62sj9dsmmubb6cli6at31e9kmub9g64:
-              label: Közjegyző vagy hitelesítő
-            x-e0o3cbjedtq62sj9dsmmubb6cli6at31e9kmub9g68:
-              label: Közjegyző vagy hitelesítő
+              label: Nyereség vagy veszteség (felújítás vagy 2. szerzés)
             x-e0o3cbjeelmmasjf5li6abbge9nn8rr3dtm6ub9g64:
               label: Ügyiratszám
             x-e0o3cbjeelmmasjf5li6abbge9nn8rr3dtm6ub9g68:
@@ -1020,28 +1113,22 @@ modelo:
               label: A Modelo 211 nyomtatvány bizonylatszáma
             x-e0o3cbjeelmmasjf5ll7asrkd5j6ior1dpq6abb4clm2qrbfchimorpd68oj2b9g68:
               label: A Modelo 211 nyomtatvány bizonylatszáma
-            x-e0o3cbjkd5o6ubb4ckmn4pbeehgiqc9d60og:
-              label: Jövedelem típusa [1]
-            x-e0o3cbjkd5o6ubb4ckmn4pbeehgiqc9d60p0:
-              label: Jövedelem típusa [1]
             x-e0o3cbjmc5m6ushdchiiqob4e5qmisr9cdkmurhdc5i72tb9edkm6qbfdomj6b9g64:
-              label: Szerzési érték (szerzés) [3]
+              label: Szerzési érték (szerzés)
             x-e0o3cbjmc5m6ushdchiiqob4e5qmisr9cdkmurhdc5i72tb9edkm6qbfdomj6b9g68:
-              label: Szerzési érték (szerzés) [3]
+              label: Szerzési érték (szerzés)
             x-e0o3cbjmc5m6ushdchiiqrb5d9nn4o9ddsmj4o9dc4mmkrric4mmub9ic4mm2p3helkn6qb3d5nmsb9n5ko32:
               label: Felújítás vagy 2. szerzés értéke (felújítás vagy 2. szerzés)
-                [7]
             x-e0o3cbjmc5m6ushdchiiqrb5d9nn4o9ddsmj4o9dc4mmkrric4mmub9ic4mm2p3helkn6qb3d5nmsb9n5ko34:
               label: Felújítás vagy 2. szerzés értéke (felújítás vagy 2. szerzés)
-                [7]
             x-e0o3cbjmc5m6ushdchiiqt3ic5n76rb9edkmurhdc5i72tb9edkm6qbfdomj4b9g64:
-              label: Átruházási érték (szerzés) [2]
+              label: Átruházási érték (szerzés)
             x-e0o3cbjmc5m6ushdchiiqt3ic5n76rb9edkmurhdc5i72tb9edkm6qbfdomj4b9g68:
-              label: Átruházási érték (szerzés) [2]
+              label: Átruházási érték (szerzés)
             x-e0o3cbjmc5m6ushdchiiqt3ic5n76rb9edkmurhddlimkrric4mmub9ic4mm2p3helkn6qb3d5nmsb9m5ko32:
-              label: Átruházási érték (felújítás vagy 2. szerzés) [6]
+              label: Átruházási érték (felújítás vagy 2. szerzés)
             x-e0o3cbjmc5m6ushdchiiqt3ic5n76rb9edkmurhddlimkrric4mmub9ic4mm2p3helkn6qb3d5nmsb9m5ko34:
-              label: Átruházási érték (felújítás vagy 2. szerzés) [6]
+              label: Átruházási érték (felújítás vagy 2. szerzés)
             x-e0o3ebj4clpm6sj9e1hmirre5li6abbcc4mmeobec5n66qb15lo62t3id5mmurj9c5m2qc1h:
               label: A tőkenyereség megnevezése
             x-e0o3ebj4clpm6sj9e1hmirre5li6abbcc4mmeobec5n66qb15lo62t3id5mmurj9c5m2qc1i:
@@ -1058,16 +1145,6 @@ modelo:
               label: A vagyontárgy megnevezése
             x-e0o3ebj4clpm6sj9e1hmirre5li6ar1dclm6arb5dpq6ubbgc5q74qbddtn6iobc5ko3a:
               label: A vagyontárgy megnevezése
-            x-e0o3ebj4d5j6asj5dphmio9d6gmj0c8:
-              label: Különbözet [4]
-            x-e0o3ebj4d5j6asj5dphmio9d6gmj0cg:
-              label: Különbözet [4]
-            x-e0o3ebj4d5j6asj5dphmio9d6gmj0co:
-              label: Különbözet [4]
-            x-e0o3ebj4d5j6asj5dphmio9d6gmj0d0:
-              label: Különbözet [4]
-            x-e0o3ebj4d5j6asj5dphmio9d6gmj0d8:
-              label: Különbözet [4]
             x-e0o3ebj6clhmgo9dchiiqob4e5qmisr9cdkmurhd60og:
               label: Szerzés időpontja
             x-e0o3ebj6clhmgo9dchiiqob4e5qmisr9cdkmurhd60p0:
@@ -1088,78 +1165,30 @@ modelo:
               label: Átruházás időpontja
             x-e0o3ebj6clhmgo9dchiiqt3ic5n76rb9edkmurhd60qg:
               label: Átruházás időpontja
-            x-e0o3ebj7c5n62rj3d5giqs31ehp6irbfdpkm2r1d6cmj0c8:
-              label: Tőkenyereség [3]
-            x-e0o3ebj7c5n62rj3d5giqs31ehp6irbfdpkm2r1d6cmj0cg:
-              label: Tőkenyereség [3]
-            x-e0o3ebj7c5n62rj3d5giqs31ehp6irbfdpkm2r1d6cmj0co:
-              label: Tőkenyereség [3]
-            x-e0o3ebj7c5n62rj3d5giqs31ehp6irbfdpkm2r1d6kmj0c8:
-              label: Tőkenyereség [5]
-            x-e0o3ebj7c5n62rj3d5giqs31ehp6irbfdpkm2r1d6kmj0cg:
-              label: Tőkenyereség [5]
-            x-e0o3ebj7c5n62rj3d5giqs31ehp6irbfdpkm2r1d6kmj0co:
-              label: Tőkenyereség [5]
-            x-e0o3ebj7c5n62rj3d5giqs31ehp6irbfdpkm2r1d6kmj0d0:
-              label: Tőkenyereség [5]
-            x-e0o3ebj7c5n62rj3d5giqs31ehp6irbfdpkm2r1d6kmj0d8:
-              label: Tőkenyereség [5]
-            x-e0o3ebjec5q7asj1dhinko9d68mj0c8:
-              label: Jelleg [2]
-            x-e0o3ebjec5q7asj1dhinko9d68mj0cg:
-              label: Jelleg [2]
-            x-e0o3ebjec5q7asj1dhinko9d68mj0co:
-              label: Jelleg [2]
             x-e0o3ebjiclpn8rpdctgmsobecdkm2bbgc5q74qbddtn6iobc5kpg:
-              label: FENNMARADÓ. Tőkenyereség [3]
+              label: FENNMARADÓ. Tőkenyereség
             x-e0o3ebjiclpn8rpde9in8pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9k:
-              label: FENNMARADÓ. Forrásadó vagy adóelőleg [4]
+              label: FENNMARADÓ. Forrásadó vagy adóelőleg
             x-e0o3ebjiclq6arj3d5nmsbbf5lkmspriclpmubb15lhnapbeehgiqd1d60og:
-              label: Forrásadó vagy adóelőleg [4]
+              label: Forrásadó vagy adóelőleg
             x-e0o3ebjiclq6arj3d5nmsbbf5lkmspriclpmubb15lhnapbeehgiqd1d60p0:
-              label: Forrásadó vagy adóelőleg [4]
+              label: Forrásadó vagy adóelőleg
             x-e0o3ebjiclq6arj3d5nmsbbf5lkmspriclpmubb15lhnapbeehgiqd1d60pg:
-              label: Forrásadó vagy adóelőleg [4]
-            x-e0o3ebjkd5o6ubb4ckmn4pbeehgiqc9d60og:
-              label: Jövedelem típusa [1]
-            x-e0o3ebjkd5o6ubb4ckmn4pbeehgiqc9d60p0:
-              label: Jövedelem típusa [1]
-            x-e0o3ebjkd5o6ubb4ckmn4pbeehgiqc9d60pg:
-              label: Jövedelem típusa [1]
-            x-e0o3ebjkd5o6ubb4ckmn4pbeehgiqc9d60q0:
-              label: Jövedelem típusa [1]
-            x-e0o3ebjkd5o6ubb4ckmn4pbeehgiqc9d60qg:
-              label: Jövedelem típusa [1]
-            x-e0o3ebjkd5o6ubb4ckmn4pbeehgiqc9d60r0:
-              label: Jövedelem típusa [1]
-            x-e0o3ebjkd5o6ubb4ckmn4pbeehgiqc9d60rg:
-              label: Jövedelem típusa [1]
-            x-e0o3ebjkd5o6ubb4ckmn4pbeehgiqc9d60s0:
-              label: Jövedelem típusa [1]
+              label: Forrásadó vagy adóelőleg
             x-e0o3ebjkdtq62r1dctgmsobecdkm2spde1gn8sj9dlnmsqb1dhin6b9l:
-              label: Tőkenyereség összesen [5]
+              label: Tőkenyereség összesen
             x-e0o3ebjkdtq62r1de9in8pbecdkmurhddsmmirj7e9in6rrj5lgiqorlcln78o9d6o:
-              label: Forrásadók vagy adóelőlegek összesen [6]
+              label: Forrásadók vagy adóelőlegek összesen
             x-e0o3ebjmc5m6ushdchiiqob4e5qmisr9cdkmurhd6cmj0c8:
-              label: Szerzési érték [3]
+              label: Szerzési érték
             x-e0o3ebjmc5m6ushdchiiqob4e5qmisr9cdkmurhd6cmj0cg:
-              label: Szerzési érték [3]
+              label: Szerzési érték
             x-e0o3ebjmc5m6ushdchiiqob4e5qmisr9cdkmurhd6cmj0co:
-              label: Szerzési érték [3]
+              label: Szerzési érték
             x-e0o3ebjmc5m6ushdchiiqob4e5qmisr9cdkmurhd6cmj0d0:
-              label: Szerzési érték [3]
+              label: Szerzési érték
             x-e0o3ebjmc5m6ushdchiiqob4e5qmisr9cdkmurhd6cmj0d8:
-              label: Szerzési érték [3]
-            x-e0o3ebjmc5m6ushdchiiqt3ic5n76rb9edkmurhd68mj0c8:
-              label: Átruházási érték [2]
-            x-e0o3ebjmc5m6ushdchiiqt3ic5n76rb9edkmurhd68mj0cg:
-              label: Átruházási érték [2]
-            x-e0o3ebjmc5m6ushdchiiqt3ic5n76rb9edkmurhd68mj0co:
-              label: Átruházási érték [2]
-            x-e0o3ebjmc5m6ushdchiiqt3ic5n76rb9edkmurhd68mj0d0:
-              label: Átruházási érték [2]
-            x-e0o3ebjmc5m6ushdchiiqt3ic5n76rb9edkmurhd68mj0d8:
-              label: Átruházási érték [2]
+              label: Szerzési érték
             x-e0o3gbj4clpm6sj9e1hmirre5li6ar1dclm6arb5dpq6ubbgc5q74qbddtn6iobc5ko32:
               label: A vagyontárgy megnevezése
             x-e0o3gbj4clpm6sj9e1hmirre5li6ar1dclm6arb5dpq6ubbgc5q74qbddtn6iobc5ko34:
@@ -1168,14 +1197,6 @@ modelo:
               label: A vagyontárgy megnevezése
             x-e0o3gbj4clpm6sj9e1hmirre5li6ar1dclm6arb5dpq6ubbgc5q74qbddtn6iobc5ko38:
               label: A vagyontárgy megnevezése
-            x-e0o3gbj4d5j6asj5dphmio9d6gmj0c8:
-              label: Különbözet [4]
-            x-e0o3gbj4d5j6asj5dphmio9d6gmj0cg:
-              label: Különbözet [4]
-            x-e0o3gbj4d5j6asj5dphmio9d6gmj0co:
-              label: Különbözet [4]
-            x-e0o3gbj4d5j6asj5dphmio9d6gmj0d0:
-              label: Különbözet [4]
             x-e0o3gbj6clhmgo9dchiiqob4e5qmisr9cdkmurhd60og:
               label: Szerzés időpontja
             x-e0o3gbj6clhmgo9dchiiqob4e5qmisr9cdkmurhd60p0:
@@ -1192,42 +1213,18 @@ modelo:
               label: Átruházás időpontja
             x-e0o3gbj6clhmgo9dchiiqt3ic5n76rb9edkmurhd60q0:
               label: Átruházás időpontja
-            x-e0o3gbj7c5n62rj3d5giqs31ehp6irbfdpkm2r1d6kmj0c8:
-              label: Tőkenyereség [5]
-            x-e0o3gbj7c5n62rj3d5giqs31ehp6irbfdpkm2r1d6kmj0cg:
-              label: Tőkenyereség [5]
-            x-e0o3gbj7c5n62rj3d5giqs31ehp6irbfdpkm2r1d6kmj0co:
-              label: Tőkenyereség [5]
-            x-e0o3gbj7c5n62rj3d5giqs31ehp6irbfdpkm2r1d6kmj0d0:
-              label: Tőkenyereség [5]
             x-e0o3gbjiclpn8rpdctgmsobecdkm2bbgc5q74qbddtn6iobc5kqg:
-              label: FENNMARADÓ. Tőkenyereség [5]
-            x-e0o3gbjkd5o6ubb4ckmn4pbeehgiqc9d60og:
-              label: Jövedelem típusa [1]
-            x-e0o3gbjkd5o6ubb4ckmn4pbeehgiqc9d60p0:
-              label: Jövedelem típusa [1]
-            x-e0o3gbjkd5o6ubb4ckmn4pbeehgiqc9d60pg:
-              label: Jövedelem típusa [1]
-            x-e0o3gbjkd5o6ubb4ckmn4pbeehgiqc9d60q0:
-              label: Jövedelem típusa [1]
+              label: FENNMARADÓ. Tőkenyereség
             x-e0o3gbjkdtq62r1dctgmsobecdkm2spde1gn8sj9dlnmsqb1dhin6b9m:
-              label: Tőkenyereség összesen [6]
+              label: Tőkenyereség összesen
             x-e0o3gbjmc5m6ushdchiiqob4e5qmisr9cdkmurhd6cmj0c8:
-              label: Szerzési érték [3]
+              label: Szerzési érték
             x-e0o3gbjmc5m6ushdchiiqob4e5qmisr9cdkmurhd6cmj0cg:
-              label: Szerzési érték [3]
+              label: Szerzési érték
             x-e0o3gbjmc5m6ushdchiiqob4e5qmisr9cdkmurhd6cmj0co:
-              label: Szerzési érték [3]
+              label: Szerzési érték
             x-e0o3gbjmc5m6ushdchiiqob4e5qmisr9cdkmurhd6cmj0d0:
-              label: Szerzési érték [3]
-            x-e0o3gbjmc5m6ushdchiiqt3ic5n76rb9edkmurhd68mj0c8:
-              label: Átruházási érték [2]
-            x-e0o3gbjmc5m6ushdchiiqt3ic5n76rb9edkmurhd68mj0cg:
-              label: Átruházási érték [2]
-            x-e0o3gbjmc5m6ushdchiiqt3ic5n76rb9edkmurhd68mj0co:
-              label: Átruházási érték [2]
-            x-e0o3gbjmc5m6ushdchiiqt3ic5n76rb9edkmurhd68mj0d0:
-              label: Átruházási érték [2]
+              label: Szerzési érték
           field:
             label: Modelo 151 nyomtatvány, 2015–2022 adóévek (bevándorolt munkavállalók
               különleges rendszere; a 93.2.e).1. cikk szerinti általános adótábla
@@ -1290,1106 +1287,780 @@ modelo:
                 sáv: 24% 600 000 EUR-ig, 47% a felette)'
             x-d5mn0obke9km2p3f5pp6at35dphmirreclpg:
               help: Visszatartások és előlegfizetések (93.2.f cikk)
-            x-e0o32bj1edkmerj1cdkmurhdchiiqor1dpq6ip31chin6bb15lj6irj5ecmn6rr3d5gmopbj5kp34:
-              label: Összegek felajánlása szociális célokra [22]
             x-e0o32bj1edkmerj1cdkmurhdehp6iojlehgn4qb15lgiqr315lkmer35edkm2bb3c5q6ur39cdgiqchh:
-              label: Adófelajánlás a katolikus egyháznak [21]
+              label: Adófelajánlás a katolikus egyháznak
             x-e0o32bj3dtmnarj9chgm8bb1elq6urjfdlgiqp355lp6asr9chimsor9c4mm8tbic5n78p9dclm2qpbaclp66qb3d5niqqbecgmj4c0:
-              label: A megadott évben a lakóhely szerinti autonóm közösség [20]
+              label: A megadott évben a lakóhely szerinti autonóm közösség
             x-e0o32bj3dtn78sj9c9qnipbeehiiqojcdtonap9d6cog:
-              label: Adózó. Épületblokk [31]
+              label: Adózó. Tömb
             x-e0o32bj3dtn78sj9c9qnipbeehiiqor1dhkmcqb3c5i6ushdchiiqrjldlin4rpd6co0:
-              label: Adózó. Házszám kiegészítő [30]
-            x-e0o32bj3dtn78sj9c9qnipbeehiiqor1dlh6irpdchiiqp3fdlkm6qbcd5niqc9j:
-              label: Adózó. Címváltozás [13]
+              label: Adózó. Házszám kiegészítő
             x-e0o32bj3dtn78sj9c9qnipbeehiiqorfchkmerpdchiiqs3idtr6irj3d5giqd1g:
-              label: Adózó. Tartománykód [40]
+              label: Adózó. Tartománykód
             x-e0o32bj3dtn78sj9c9qnipbeehiiqorfchkmerpde1nn6t31dgmm8pbc5li6urb9cdkmoqbf5kpjg:
-              label: Adózó. A cím irányítószáma [38]
+              label: Adózó. A cím irányítószáma
             x-e0o32bj3dtn78sj9c9qnipbeehiiqorfdpi6ior9dtn2qorfdpq74qb2elsmarjkckmm2srfcdkm2p3f5lgiqrrke9niqs3id4mj0do:
-              label: Adózó. Jogállás. Másik fő adózóhoz kapcsolt adózó [07]
+              label: Adózó. Jogállás. Másik fő adózóhoz kapcsolt adózó
             x-e0o32bj3dtn78sj9c9qnipbeehiiqorfdpi6ior9dtn2qorfdpq74qb2elsmarjkckmn0sj9dphmis31dgmj0dg:
-              label: Adózó. Jogállás. Fő adózó [06]
-            x-e0o32bj3dtn78sj9c9qnipbeehiiqp31ehnn6bb1chkm6qbfdpgmopbj5lr6itj9cln68o9dc5hn8tb1dgmn0rricdimst31d8mj2d8:
-              label: Adózó jelenlegi lakásának kiegészítő adatai. Részesedés százaléka
-                [15]
-            x-e0o32bj3dtn78sj9c9qnipbeehiiqp31ehnn6bb1chkm6qbfdpgmopbj5lr6itj9cln68o9dc5hn8tb1dgmn4pb6clp6arj3d4mj2do:
-              label: Adózó jelenlegi lakásának kiegészítő adatai. Kataszteri hivatkozás
-                [17]
-            x-e0o32bj3dtn78sj9c9qnipbeehiiqp31ehnn6bb1chkm6qbfdpgmopbj5lr6itj9cln68o9dc5hn8tb1dgmn6qbkelgm6qbfdomj2dg:
-              label: Adózó jelenlegi lakásának kiegészítő adatai. Elhelyezkedés [16]
-            x-e0o32bj3dtn78sj9c9qnipbeehiiqp31ehnn6bb1chkm6qbfdpgmopbj5lr6itj9cln68o9dc5hn8tb1dgmn8qbkelm62sj9cgmj2d0:
-              label: Adózó jelenlegi lakásának kiegészítő adatai. Tulajdonjog [14]
+              label: Adózó. Jogállás. Fő adózó
             x-e0o32bj3dtn78sj9c9qnipbeehiiqp31ehnn6bb3dtmn0r35dlimst31e9kmuspdchimobb4dtmmior9dhkmub9j6o:
-              label: Adózó. Kiegészítő címadatok [36]
+              label: Adózó. További címadatok
             x-e0o32bj3dtn78sj9c9qnipbeehiiqp31ehnn6bb4clm2qorfdpq74qb2elsmarjkckmn0sj9dphmis31dgmm2s35dhm6ip3fecmj2cg:
-              label: Adózó. A fő adózó adatai. Vezetéknév és utónév [12]
+              label: Adózó. A fő adózó adatai. Vezetéknév és utónév
             x-e0o32bj3dtn78sj9c9qnipbeehiiqp31ehnn6bb4clm2qorfdpq74qb2elsmarjkckmn0sj9dphmis31dgmmsqb65koj2:
-              label: Adózó. A fő adózó adatai. NIF [11]
+              label: Adózó. A fő adózó adatai. NIF
             x-e0o32bj3dtn78sj9c9qnipbeehiiqp3fdlkm6qbcd5niqpboehp62rjaclp6ubb3dti6iprf5lo6usrkc5m2quj9e0mj8do:
-              label: Adózó külföldi címe. Irányítószám/ZIP [47]
+              label: Adózó külföldi címe. Irányítószám/ZIP
             x-e0o32bj3dtn78sj9c9qnipbeehiiqp3fdlkm6qbcd5niqpboehp62rjaclp6ubb4c5q6uspdcdnmqs3cclmmarjkc5p6irrj5kq38:
-              label: Adózó külföldi címe. Kiegészítő címadatok [44]
+              label: Adózó külföldi címe. Kiegészítő címadatok
             x-e0o32bj3dtn78sj9c9qnipbeehiiqp3fdlkm6qbcd5niqpboehp62rjaclp6ubb4dtmmior9dhkmub9k6c:
-              label: Adózó külföldi címe. Cím [43]
+              label: Adózó külföldi címe. Lakcím
             x-e0o32bj3dtn78sj9c9qnipbeehiiqp3fdlkm6qbcd5niqpboehp62rjaclp6ubb5dlgmir1d6gr0:
-              label: Adózó külföldi címe. E-mail [46]
+              label: Adózó külföldi címe. E-mail
             x-e0o32bj3dtn78sj9c9qnipbeehiiqp3fdlkm6qbcd5niqpboehp62rjaclp6ubbgc5kn6b9l60:
-              label: Adózó külföldi címe. Ország [50]
+              label: Adózó külföldi címe. Ország
             x-e0o32bj3dtn78sj9c9qnipbeehiiqp3fdlkm6qbcd5niqpboehp62rjaclp6ubbgdth6oob3d5nmsbb3d5qm8ob45kq3a:
-              label: Adózó külföldi címe. Település/Város [45]
+              label: Adózó külföldi címe. Település/város
             x-e0o32bj3dtn78sj9c9qnipbeehiiqp3fdlkm6qbcd5niqpboehp62rjaclp6ubbge9nncqbecdkm2bbicljmirre5lin6t31cgmj8e0:
-              label: Adózó külföldi címe. Tartomány/Régió/Állam [48]
+              label: Adózó külföldi címe. Tartomány/régió/állam
             x-e0o32bj3dtn78sj9c9qnipbeehiiqp3fdlkm6qbcd5niqpboehp62rjaclp6ubbkclm6apjfdpniqpj9d9niqd9h:
-              label: Adózó külföldi címe. Vezetékes telefon [51]
+              label: Adózó külföldi címe. Vezetékes telefon
             x-e0o32bj3dtn78sj9c9qnipbeehiiqp3fdlkm6qbcd5niqpboehp62rjaclp6ubbkclm6apjfdpniqrbfepkmob9l68:
-              label: Adózó külföldi címe. Mobiltelefon [52]
+              label: Adózó külföldi címe. Mobiltelefon
             x-e0o32bj3dtn78sj9c9qnipbeehiiqpbjcdgmopbic4mj6co:
-              label: Adózó. Lépcső [33]
-            x-e0o32bj3dtn78sj9c9qnipbeehiiqpj5cdk62bb4ckmmsob3d5mmipbeehniqc1l:
-              label: Adózó. Születési dátum [05]
+              label: Adózó. Lépcsőház
             x-e0o32bj3dtn78sj9c9qnipbeehiiqr3fcdgmoqb4c5i2qs3fc9m62or9dtn2qcpn:
-              label: Adózó. Helység/Település [37]
+              label: Adózó. Helység
             x-e0o32bj3dtn78sj9c9qnipbeehiiqrjfdlh74p9dchiiqr315lr6io9de1qm4r39cdgiqchn:
-              label: Adózó. Közterület neve [27]
+              label: Adózó. Közterület neve
             x-e0o32bj3dtn78sj9c9qnipbeehiiqrjfdlh74p9dchimobbdeln6ior9e1kmub9j74:
-              label: Adózó. Település neve [39]
+              label: Adózó. Település neve
             x-e0o32bj3dtn78sj9c9qnipbeehiiqrjldlin4rpdchiiqor1edgiqchp:
-              label: Adózó. Házszám [29]
+              label: Adózó. Házszám
             x-e0o32bj3dtn78sj9c9qnipbeehiiqs3cc5n78o9d6cq0:
-              label: Adózó. Emelet [34]
+              label: Adózó. Emelet
             x-e0o32bj3dtn78sj9c9qnipbeehiiqs3fe9q62r1d6cp0:
-              label: Adózó. Lépcsőház [32]
+              label: Adózó. Bejárat
             x-e0o32bj3dtn78sj9c9qnipbeehiiqs3lclp78o9d6cqg:
-              label: Adózó. Ajtó [35]
-            x-e0o32bj3dtn78sj9c9qnipbeehiiqsr5f1niqc1k:
-              label: Adózó. Nem [04]
+              label: Adózó. Ajtó
             x-e0o32bj3dtn78sj9c9qnipbeehiiqt35dhimcrredsmmcqbadsmj8c8:
-              label: Adózó. Vezetékes telefon [41]
+              label: Adózó. Vezetékes telefon
             x-e0o32bj3dtn78sj9c9qnipbeehiiqt35dhimcrredsmmqrrmd5m2qd1i:
-              label: Adózó. Mobiltelefon [42]
+              label: Adózó. Mobiltelefon
             x-e0o32bj3dtn78sj9c9qnipbeehiiqt39e1niqp355ln7arb5e9gm6qbfdomj4e0:
-              label: Adózó. Házszám típusa [28]
+              label: Adózó. Házszámozás típusa
             x-e0o32bj3dtn78sj9c9qnipbeehiiqt39e1niqp355lr6io9d68r0:
-              label: Adózó. Közterület jellege [26]
+              label: Adózó. Közterület jellege
             x-e0o32bj3dtn78sj9c9qnipbeehiiqt39e1niqp355lr6irj3elm62or9dtn2qorfdpsnapr55ko3g:
-              label: Adózó. Kapcsolat típusa. Házastárs [08]
+              label: Adózó. Kapcsolat típusa. Házastárs
             x-e0o32bj3dtn78sj9c9qnipbeehiiqt39e1niqp355lr6irj3elm62or9dtn2qq39d9niqo9d64o0:
-              label: Adózó. Kapcsolat típusa. Gyermek [10]
+              label: Adózó. Kapcsolat típusa. Gyermek
             x-e0o32bj3dtn78sj9c9qnipbeehiiqt39e1niqp355lr6irj3elm62or9dtn2qs3idtjmarj9ehnn4bbjd5n2qtj9dphnar3f5ko3i:
-              label: Adózó. Kapcsolat típusa. Házassági kötelék nélküli szülő [09]
-            x-e0o32bj4clhmoobic5hmirre5lhmurbgdhimqpbeehgn4qb15kp2qchk:
-              label: Kiegészítő bevallás 2 [24]
-            x-e0o32bj4clhmoobic5hmirre5lhmurbgdhimqpbeehgn4qb15kp36:
-              label: Kiegészítő bevallás [23]
+              label: Adózó. Kapcsolat típusa. Házassági kötelék nélküli szülő
             x-e0o32bjeelmmasjf5li6abbaelpn8qb6d5hm2rjkckmj4d8:
-              label: Igazolószám [25]
+              label: Igazolószám
             x-e0o32bjiclo74pbjcln78obeehiiqobgclm6oqb4dtpiqu9ddpnmqojickmmubbic5t6urhdednm6qb1dgmmubb4cln6urb9domj2e8:
-              label: Képviselő. Vezetéknév és utónév, cégnév vagy megnevezés [19]
+              label: Képviselő. Vezetéknév és utónév, cégnév vagy megnevezés
             x-e0o32bjiclo74pbjcln78obeehiiqojcdtonap9d6cog:
-              label: Képviselő. Épületblokk [31]
+              label: Képviselő. Tömb
             x-e0o32bjiclo74pbjcln78obeehiiqor1dhkmcqb3c5i6ushdchiiqrjldlin4rpd6co0:
-              label: Képviselő. Házszám kiegészítő [30]
+              label: Képviselő. Házszám kiegészítő
             x-e0o32bjiclo74pbjcln78obeehiiqorfchkmerpdchiiqs3idtr6irj3d5giqd1g:
-              label: Képviselő. Tartománykód [40]
+              label: Képviselő. Tartománykód
             x-e0o32bjiclo74pbjcln78obeehiiqorfchkmerpde1nn6t31dgmm8pbc5li6urb9cdkmoqbf5kpjg:
-              label: Képviselő. A cím irányítószáma [38]
+              label: Képviselő. A cím irányítószáma
             x-e0o32bjiclo74pbjcln78obeehiiqp31ehnn6bb3dtmn0r35dlimst31e9kmuspdchimobb4dtmmior9dhkmub9j6o:
-              label: Képviselő. Kiegészítő címadatok [36]
+              label: Képviselő. További címadatok
             x-e0o32bjiclo74pbjcln78obeehiiqpbjcdgmopbic4mj6co:
-              label: Képviselő. Lépcső [33]
+              label: Képviselő. Lépcsőház
             x-e0o32bjiclo74pbjcln78obeehiiqr3fcdgmoqb4c5i2qs3fc9m62or9dtn2qsr95lin6bb4d5pn8qbeehgiqp35dgmmqtbed4mj6do:
-              label: Képviselő. Helység/Település (ha eltér a településtől) [37]
-            x-e0o32bjiclo74pbjcln78obeehiiqrj9comj2e0:
-              label: Képviselő. NIF [18]
+              label: Képviselő. Helység/Település (ha eltér a településtől)
             x-e0o32bjiclo74pbjcln78obeehiiqrjfdlh74p9dchiiqr315lr6io9de1qm4r39cdgiqchn:
-              label: Képviselő. Közterület neve [27]
+              label: Képviselő. Közterület neve
             x-e0o32bjiclo74pbjcln78obeehiiqrjfdlh74p9dchimobbdeln6ior9e1kmub9j74:
-              label: Képviselő. Település neve [39]
+              label: Képviselő. Település neve
             x-e0o32bjiclo74pbjcln78obeehiiqrjldlin4rpdchiiqor1edgiqchp:
-              label: Képviselő. Házszám [29]
+              label: Képviselő. Házszám
             x-e0o32bjiclo74pbjcln78obeehiiqs3cc5n78o9d6cq0:
-              label: Képviselő. Emelet [34]
+              label: Képviselő. Emelet
             x-e0o32bjiclo74pbjcln78obeehiiqs3fe9q62r1d6cp0:
-              label: Képviselő. Lépcsőház [32]
+              label: Képviselő. Bejárat
             x-e0o32bjiclo74pbjcln78obeehiiqs3lclp78o9d6cqg:
-              label: Képviselő. Ajtó [35]
+              label: Képviselő. Ajtó
             x-e0o32bjiclo74pbjcln78obeehiiqt35dhimcrredsmmcqbadsmj8c8:
-              label: Képviselő. Vezetékes telefon [41]
+              label: Képviselő. Vezetékes telefon
             x-e0o32bjiclo74pbjcln78obeehiiqt35dhimcrredsmmqrrmd5m2qd1i:
-              label: Képviselő. Mobiltelefon [42]
+              label: Képviselő. Mobiltelefon
             x-e0o32bjiclo74pbjcln78obeehiiqt39e1niqp355ln7arb5e9gm6qbfdomj4e0:
-              label: Képviselő. Házszám típusa [28]
+              label: Képviselő. Házszámozás típusa
             x-e0o32bjiclo74pbjcln78obeehiiqt39e1niqp355lr6io9d68r0:
-              label: Képviselő. Közterület jellege [26]
-            x-e0o34bj4c5q6uspdc5i6ior9dtn62r35ecmn4pbechkmqqb5dpq6ubbke9gm4obadsmmirbgelin6t3f5lpm2t39edj6ab9g74mj0cg:
-              label: Munkajövedelem kiegészítő adatai. Külföldön megfizetett adó [09]
-            x-e0o34bj4c5q6uspdc5i6ior9dtn62r35ecmn4pbechkmqqb5dpq6ubbke9gm4obadsmmirbgelin6t3f5lpm2t39edj6ab9g74mj0co:
-              label: Munkajövedelem kiegészítő adatai. Külföldön megfizetett adó [09]
-            x-e0o34bj4c5q6uspdc5i6ior9dtn62r35ecmn4pbechkmqqb5dpq6ubbke9gm4obadsmmirbgelin6t3f5lpm2t39edj6ab9g74mj0d0:
-              label: Munkajövedelem kiegészítő adatai. Külföldön megfizetett adó [09]
-            x-e0o34bj4c5q6uspdc5i6ior9dtn62r35ecmn4pbechkmqqb5dpq6ubbke9gm4obadsmmirbgelin6t3f5lpm2t39edj6aor8dsmj0e8:
-              label: Munkajövedelem kiegészítő adatai. Külföldön megfizetett adó [09]
-            x-e0o34bj4c5q6uspdc5i6ior9dtn62r35ecmn4pbechkmqqb5dpq6ubbke9gm4obadsmn4pbechkmqqb5dpq6ubb9dpq6ab9g70mj0cg:
-              label: Munkajövedelem kiegészítő adatai. Külföldön szerzett és megadóztatott
-                bruttó hozam [08]
-            x-e0o34bj4c5q6uspdc5i6ior9dtn62r35ecmn4pbechkmqqb5dpq6ubbke9gm4obadsmn4pbechkmqqb5dpq6ubb9dpq6ab9g70mj0co:
-              label: Munkajövedelem kiegészítő adatai. Külföldön szerzett és megadóztatott
-                bruttó hozam [08]
-            x-e0o34bj4c5q6uspdc5i6ior9dtn62r35ecmn4pbechkmqqb5dpq6ubbke9gm4obadsmn4pbechkmqqb5dpq6ubb9dpq6ab9g70mj0d0:
-              label: Munkajövedelem kiegészítő adatai. Külföldön szerzett és megadóztatott
-                bruttó hozam [08]
-            x-e0o34bj4c5q6uspdc5i6ior9dtn62r35ecmn4pbechkmqqb5dpq6ubbke9gm4obadsmn4pbechkmqqb5dpq6ubb9dpq6apridsmj0e0:
-              label: Munkajövedelem kiegészítő adatai. Külföldön szerzett és megadóztatott
-                bruttó hozam [08]
+              label: Képviselő. Közterület jellege
             x-e0o34bj9dpjn4pbjdtpiqo9dcdqmarjkc4mj0d0:
-              label: Előlegfizetések [04]
+              label: Előlegfizetések
             x-e0o34bj9dpjn4pbjdtpiqo9dcdqmarjkc4mj0d1d60p0:
-              label: Előlegfizetések [04]
+              label: Előlegfizetések
             x-e0o34bj9dpjn4pbjdtpiqo9dcdqmarjkc4mj0d1d60pg:
-              label: Előlegfizetések [04]
+              label: Előlegfizetések
             x-e0o34bj9dpjn4pbjdtpiqo9dcdqmarjkc4mj0d1d60q0:
-              label: Előlegfizetések [04]
+              label: Előlegfizetések
             x-e0o34bj9dpjn4pbjdtpiqo9dcdqmarjkc4mn4pbgclp66tbkd5i6uspd60qg:
-              label: Áthárított előlegfizetések [05]
+              label: Áthárított előlegfizetések
             x-e0o34bj9dpjn4pbjdtpiqo9dcdqmarjkc4mn4pbgclp66tbkd5i6uspd60qiqc1i:
-              label: Áthárított előlegfizetések [05]
+              label: Áthárított előlegfizetések
             x-e0o34bj9dpjn4pbjdtpiqo9dcdqmarjkc4mn4pbgclp66tbkd5i6uspd60qiqc1j:
-              label: Áthárított előlegfizetések [05]
+              label: Áthárított előlegfizetések
             x-e0o34bj9dpjn4pbjdtpiqo9dcdqmarjkc4mn4pbgclp66tbkd5i6uspd60qiqc1k:
-              label: Áthárított előlegfizetések [05]
-            x-e0o34bjec5q7asj1dhinko9d60p0:
-              label: Jelleg [02]
-            x-e0o34bjec5q7asj1dhinko9d60p2qc1i:
-              label: Jelleg [02]
-            x-e0o34bjec5q7asj1dhinko9d60p2qc1j:
-              label: Jelleg [02]
-            x-e0o34bjec5q7asj1dhinko9d60p2qc1k:
-              label: Jelleg [02]
+              label: Áthárított előlegfizetések
             x-e0o34bjgc5jm2p3fe8mm2s35dhm6ip3fecmnibbedtmm4sj55lniqsj1f9nmsbbjdthmiobc5kqj4:
-              label: Kifizető. Vezetéknév és utónév vagy cégnév [52]
+              label: Kifizető. Vezetéknév és utónév vagy cégnév
             x-e0o34bjgc5jm2p3fe8mm2s35dhm6ip3fecmnibbedtmm4sj55lniqsj1f9nmsbbjdthmiobc5kqj4b9g68:
-              label: Kifizető. Vezetéknév és utónév vagy cégnév [52]
+              label: Kifizető. Vezetéknév és utónév vagy cégnév
             x-e0o34bjgc5jm2p3fe8mm2s35dhm6ip3fecmnibbedtmm4sj55lniqsj1f9nmsbbjdthmiobc5kqj4b9g6c:
-              label: Kifizető. Vezetéknév és utónév vagy cégnév [52]
+              label: Kifizető. Vezetéknév és utónév vagy cégnév
             x-e0o34bjgc5jm2p3fe8mm2s35dhm6ip3fecmnibbedtmm4sj55lniqsj1f9nmsbbjdthmiobc5kqj4b9g6g:
-              label: Kifizető. Vezetéknév és utónév vagy cégnév [52]
+              label: Kifizető. Vezetéknév és utónév vagy cégnév
             x-e0o34bjgc5jm2p3fe8mmcbba5kqj2:
-              label: Kifizető. Természetes/Jogi személy [51]
+              label: Kifizető. Természetes/Jogi személy
             x-e0o34bjgc5jm2p3fe8mmcbba5kqj2b9g68:
-              label: Kifizető. Természetes/Jogi személy [51]
+              label: Kifizető. Természetes/Jogi személy
             x-e0o34bjgc5jm2p3fe8mmcbba5kqj2b9g6c:
-              label: Kifizető. Természetes/Jogi személy [51]
+              label: Kifizető. Természetes/Jogi személy
             x-e0o34bjgc5jm2p3fe8mmcbba5kqj2b9g6g:
-              label: Kifizető. Természetes/Jogi személy [51]
-            x-e0o34bjgc5jm2p3fe8mmsqb65kqj0:
-              label: Kifizető. NIF [50]
-            x-e0o34bjgc5jm2p3fe8mmsqb65kqj0b9g68:
-              label: Kifizető. NIF [50]
-            x-e0o34bjgc5jm2p3fe8mmsqb65kqj0b9g6c:
-              label: Kifizető. NIF [50]
-            x-e0o34bjgc5jm2p3fe8mmsqb65kqj0b9g6g:
-              label: Kifizető. NIF [50]
+              label: Kifizető. Természetes/Jogi személy
             x-e0o34bjicln68qbdd5imst3f5lkmst35ctp6ubbicln78o9dd5n6qrr2d5m6iobid5giqqbde1qn8ob4c4mj0dg:
-              label: Bruttó hozam / beszámított ingatlanjövedelem [06]
+              label: Bruttó hozam / beszámított ingatlanjövedelem
             x-e0o34bjicln68qbdd5imst3f5lkmst35ctp6ubbicln78o9dd5n6qrr2d5m6iobid5giqqbde1qn8ob4c4mj0dhd60p0:
-              label: Bruttó hozam / beszámított ingatlanjövedelem [06]
+              label: Bruttó hozam / beszámított ingatlanjövedelem
             x-e0o34bjicln68qbdd5imst3f5lkmst35ctp6ubbicln78o9dd5n6qrr2d5m6iobid5giqqbde1qn8ob4c4mj0dhd60pg:
-              label: Bruttó hozam / beszámított ingatlanjövedelem [06]
+              label: Bruttó hozam / beszámított ingatlanjövedelem
             x-e0o34bjicln68qbdd5imst3f5lkmst35ctp6ubbicln78o9dd5n6qrr2d5m6iobid5giqqbde1qn8ob4c4mj0dhd60q0:
-              label: Bruttó hozam / beszámított ingatlanjövedelem [06]
+              label: Bruttó hozam / beszámított ingatlanjövedelem
             x-e0o34bjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9g6s:
-              label: Levonás vagy előlegfizetés [07]
+              label: Levonás vagy előlegfizetés
             x-e0o34bjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9g6smj0cg:
-              label: Levonás vagy előlegfizetés [07]
+              label: Levonás vagy előlegfizetés
             x-e0o34bjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9g6smj0co:
-              label: Levonás vagy előlegfizetés [07]
+              label: Levonás vagy előlegfizetés
             x-e0o34bjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9g6smj0d0:
-              label: Levonás vagy előlegfizetés [07]
-            x-e0o34bjkd5o6ubb4ckmn4pbeehgiqc1h:
-              label: Jövedelem típusa [01]
-            x-e0o34bjkd5o6ubb4ckmn4pbeehgiqc1h5ko34:
-              label: Jövedelem típusa [01]
-            x-e0o34bjkd5o6ubb4ckmn4pbeehgiqc1h5ko36:
-              label: Jövedelem típusa [01]
-            x-e0o34bjkd5o6ubb4ckmn4pbeehgiqc1h5ko38:
-              label: Jövedelem típusa [01]
-            x-e0o34bjmc5m6usj1cdkmurhd60pg:
-              label: Értékelés [03]
-            x-e0o34bjmc5m6usj1cdkmurhd60piqc1i:
-              label: Értékelés [03]
-            x-e0o34bjmc5m6usj1cdkmurhd60piqc1j:
-              label: Értékelés [03]
-            x-e0o34bjmc5m6usj1cdkmurhd60piqc1k:
-              label: Értékelés [03]
-            x-e0o36bj4c5q6uspdc5i6ior9dtn62r35ecmn4pbechkmqqb5dpq6ubbke9gm4obadsmmirbgelin6t3f5lpm2t39edj6ab9g74mj0cg:
-              label: Munkajövedelem kiegészítő adatai. Külföldön megfizetett adó [09]
-            x-e0o36bj4c5q6uspdc5i6ior9dtn62r35ecmn4pbechkmqqb5dpq6ubbke9gm4obadsmmirbgelin6t3f5lpm2t39edj6ab9g74mj0co:
-              label: Munkajövedelem kiegészítő adatai. Külföldön megfizetett adó [09]
-            x-e0o36bj4c5q6uspdc5i6ior9dtn62r35ecmn4pbechkmqqb5dpq6ubbke9gm4obadsmmirbgelin6t3f5lpm2t39edj6ab9g74mj0d0:
-              label: Munkajövedelem kiegészítő adatai. Külföldön megfizetett adó [09]
-            x-e0o36bj4c5q6uspdc5i6ior9dtn62r35ecmn4pbechkmqqb5dpq6ubbke9gm4obadsmmirbgelin6t3f5lpm2t39edj6aor8dsmj0e8:
-              label: Munkajövedelem kiegészítő adatai. Külföldön megfizetett adó [09]
-            x-e0o36bj4c5q6uspdc5i6ior9dtn62r35ecmn4pbechkmqqb5dpq6ubbke9gm4obadsmn4pbechkmqqb5dpq6ubb9dpq6ab9g70mj0cg:
-              label: Munkajövedelem kiegészítő adatai. Külföldön szerzett és megadóztatott
-                bruttó hozam [08]
-            x-e0o36bj4c5q6uspdc5i6ior9dtn62r35ecmn4pbechkmqqb5dpq6ubbke9gm4obadsmn4pbechkmqqb5dpq6ubb9dpq6ab9g70mj0co:
-              label: Munkajövedelem kiegészítő adatai. Külföldön szerzett és megadóztatott
-                bruttó hozam [08]
-            x-e0o36bj4c5q6uspdc5i6ior9dtn62r35ecmn4pbechkmqqb5dpq6ubbke9gm4obadsmn4pbechkmqqb5dpq6ubb9dpq6ab9g70mj0d0:
-              label: Munkajövedelem kiegészítő adatai. Külföldön szerzett és megadóztatott
-                bruttó hozam [08]
-            x-e0o36bj4c5q6uspdc5i6ior9dtn62r35ecmn4pbechkmqqb5dpq6ubbke9gm4obadsmn4pbechkmqqb5dpq6ubb9dpq6apridsmj0e0:
-              label: Munkajövedelem kiegészítő adatai. Külföldön szerzett és megadóztatott
-                bruttó hozam [08]
+              label: Levonás vagy előlegfizetés
             x-e0o36bj9dpjn4pbjdtpiqo9dcdqmarjkc4mj0d0:
-              label: Előlegfizetések [04]
+              label: Előlegfizetések
             x-e0o36bj9dpjn4pbjdtpiqo9dcdqmarjkc4mj0d1d60p0:
-              label: Előlegfizetések [04]
+              label: Előlegfizetések
             x-e0o36bj9dpjn4pbjdtpiqo9dcdqmarjkc4mj0d1d60pg:
-              label: Előlegfizetések [04]
+              label: Előlegfizetések
             x-e0o36bj9dpjn4pbjdtpiqo9dcdqmarjkc4mj0d1d60q0:
-              label: Előlegfizetések [04]
+              label: Előlegfizetések
             x-e0o36bj9dpjn4pbjdtpiqo9dcdqmarjkc4mn4pbgclp66tbkd5i6uspd60qg:
-              label: Áthárított előlegfizetések [05]
+              label: Áthárított előlegfizetések
             x-e0o36bj9dpjn4pbjdtpiqo9dcdqmarjkc4mn4pbgclp66tbkd5i6uspd60qiqc1i:
-              label: Áthárított előlegfizetések [05]
+              label: Áthárított előlegfizetések
             x-e0o36bj9dpjn4pbjdtpiqo9dcdqmarjkc4mn4pbgclp66tbkd5i6uspd60qiqc1j:
-              label: Áthárított előlegfizetések [05]
+              label: Áthárított előlegfizetések
             x-e0o36bj9dpjn4pbjdtpiqo9dcdqmarjkc4mn4pbgclp66tbkd5i6uspd60qiqc1k:
-              label: Áthárított előlegfizetések [05]
-            x-e0o36bjec5q7asj1dhinko9d60p0:
-              label: Jelleg [02]
-            x-e0o36bjec5q7asj1dhinko9d60p2qc1i:
-              label: Jelleg [02]
-            x-e0o36bjec5q7asj1dhinko9d60p2qc1j:
-              label: Jelleg [02]
-            x-e0o36bjec5q7asj1dhinko9d60p2qc1k:
-              label: Jelleg [02]
+              label: Áthárított előlegfizetések
             x-e0o36bjgc5jm2p3fe8mm2s35dhm6ip3fecmnibbedtmm4sj55lniqsj1f9nmsbbjdthmiobc5kqj4:
-              label: Kifizető. Vezetéknév és utónév vagy cégnév [52]
+              label: Kifizető. Vezetéknév és utónév vagy cégnév
             x-e0o36bjgc5jm2p3fe8mm2s35dhm6ip3fecmnibbedtmm4sj55lniqsj1f9nmsbbjdthmiobc5kqj4b9g68:
-              label: Kifizető. Vezetéknév és utónév vagy cégnév [52]
+              label: Kifizető. Vezetéknév és utónév vagy cégnév
             x-e0o36bjgc5jm2p3fe8mm2s35dhm6ip3fecmnibbedtmm4sj55lniqsj1f9nmsbbjdthmiobc5kqj4b9g6c:
-              label: Kifizető. Vezetéknév és utónév vagy cégnév [52]
+              label: Kifizető. Vezetéknév és utónév vagy cégnév
             x-e0o36bjgc5jm2p3fe8mm2s35dhm6ip3fecmnibbedtmm4sj55lniqsj1f9nmsbbjdthmiobc5kqj4b9g6g:
-              label: Kifizető. Vezetéknév és utónév vagy cégnév [52]
+              label: Kifizető. Vezetéknév és utónév vagy cégnév
             x-e0o36bjgc5jm2p3fe8mmcbba5kqj2:
-              label: Kifizető. Természetes/Jogi személy [51]
+              label: Kifizető. Természetes/Jogi személy
             x-e0o36bjgc5jm2p3fe8mmcbba5kqj2b9g68:
-              label: Kifizető. Természetes/Jogi személy [51]
+              label: Kifizető. Természetes/Jogi személy
             x-e0o36bjgc5jm2p3fe8mmcbba5kqj2b9g6c:
-              label: Kifizető. Természetes/Jogi személy [51]
+              label: Kifizető. Természetes/Jogi személy
             x-e0o36bjgc5jm2p3fe8mmcbba5kqj2b9g6g:
-              label: Kifizető. Természetes/Jogi személy [51]
-            x-e0o36bjgc5jm2p3fe8mmsqb65kqj0:
-              label: Kifizető. NIF [50]
-            x-e0o36bjgc5jm2p3fe8mmsqb65kqj0b9g68:
-              label: Kifizető. NIF [50]
-            x-e0o36bjgc5jm2p3fe8mmsqb65kqj0b9g6c:
-              label: Kifizető. NIF [50]
-            x-e0o36bjgc5jm2p3fe8mmsqb65kqj0b9g6g:
-              label: Kifizető. NIF [50]
+              label: Kifizető. Természetes/Jogi személy
             x-e0o36bjicln68qbdd5imst3f5lkmst35ctp6ubbicln78o9dd5n6qrr2d5m6iobid5giqqbde1qn8ob4c4mj0dg:
-              label: Bruttó hozam / beszámított ingatlanjövedelem [06]
+              label: Bruttó hozam / beszámított ingatlanjövedelem
             x-e0o36bjicln68qbdd5imst3f5lkmst35ctp6ubbicln78o9dd5n6qrr2d5m6iobid5giqqbde1qn8ob4c4mj0dhd60p0:
-              label: Bruttó hozam / beszámított ingatlanjövedelem [06]
+              label: Bruttó hozam / beszámított ingatlanjövedelem
             x-e0o36bjicln68qbdd5imst3f5lkmst35ctp6ubbicln78o9dd5n6qrr2d5m6iobid5giqqbde1qn8ob4c4mj0dhd60pg:
-              label: Bruttó hozam / beszámított ingatlanjövedelem [06]
+              label: Bruttó hozam / beszámított ingatlanjövedelem
             x-e0o36bjicln68qbdd5imst3f5lkmst35ctp6ubbicln78o9dd5n6qrr2d5m6iobid5giqqbde1qn8ob4c4mj0dhd60q0:
-              label: Bruttó hozam / beszámított ingatlanjövedelem [06]
+              label: Bruttó hozam / beszámított ingatlanjövedelem
             x-e0o36bjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9g6s:
-              label: Levonás vagy előlegfizetés [07]
+              label: Levonás vagy előlegfizetés
             x-e0o36bjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9g6smj0cg:
-              label: Levonás vagy előlegfizetés [07]
+              label: Levonás vagy előlegfizetés
             x-e0o36bjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9g6smj0co:
-              label: Levonás vagy előlegfizetés [07]
+              label: Levonás vagy előlegfizetés
             x-e0o36bjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9g6smj0d0:
-              label: Levonás vagy előlegfizetés [07]
+              label: Levonás vagy előlegfizetés
             x-e0o36bjiclpn8rpde9imsp39dlkmarjkdsmmirjkcljn4rpde9imst315lkmsrbfc9kmoqb1e9km2bb9dlo7at31chgiqc1m:
-              label: MARADÉK. Bruttó hozam / beszámított ingatlanjövedelem [06]
+              label: MARADÉK. Bruttó hozam / beszámított ingatlanjövedelem
             x-e0o36bjiclpn8rpde9imst35dphmirre5lniqqbectp6asrf5lgiqorlcln78o9d60rg:
-              label: MARADÉK. Levonás vagy előlegfizetés [07]
-            x-e0o36bjkd5o6ubb4ckmn4pbeehgiqc1h:
-              label: Jövedelem típusa [01]
-            x-e0o36bjkd5o6ubb4ckmn4pbeehgiqc1h5ko34:
-              label: Jövedelem típusa [01]
-            x-e0o36bjkd5o6ubb4ckmn4pbeehgiqc1h5ko36:
-              label: Jövedelem típusa [01]
-            x-e0o36bjkd5o6ubb4ckmn4pbeehgiqc1h5ko38:
-              label: Jövedelem típusa [01]
-            x-e0o36bjmc5m6usj1cdkmurhd60pg:
-              label: Értékelés [03]
-            x-e0o36bjmc5m6usj1cdkmurhd60piqc1i:
-              label: Értékelés [03]
-            x-e0o36bjmc5m6usj1cdkmurhd60piqc1j:
-              label: Értékelés [03]
-            x-e0o36bjmc5m6usj1cdkmurhd60piqc1k:
-              label: Értékelés [03]
+              label: MARADÉK. Levonás vagy előlegfizetés
             x-e0o38bj9dpjn4pbjdtpiqo9dcdqmarjkc4mj0d0:
-              label: Előlegfizetések [04]
+              label: Előlegfizetések
             x-e0o38bj9dpjn4pbjdtpiqo9dcdqmarjkc4mj0d1d60p0:
-              label: Előlegfizetések [04]
+              label: Előlegfizetések
             x-e0o38bj9dpjn4pbjdtpiqo9dcdqmarjkc4mj0d1d60pg:
-              label: Előlegfizetések [04]
+              label: Előlegfizetések
             x-e0o38bj9dpjn4pbjdtpiqo9dcdqmarjkc4mj0d1d60q0:
-              label: Előlegfizetések [04]
+              label: Előlegfizetések
             x-e0o38bj9dpjn4pbjdtpiqo9dcdqmarjkc4mj0d1d60qg:
-              label: Előlegfizetések [04]
+              label: Előlegfizetések
             x-e0o38bj9dpjn4pbjdtpiqo9dcdqmarjkc4mj0d1d60r0:
-              label: Előlegfizetések [04]
+              label: Előlegfizetések
             x-e0o38bj9dpjn4pbjdtpiqo9dcdqmarjkc4mj0d1d60rg:
-              label: Előlegfizetések [04]
+              label: Előlegfizetések
             x-e0o38bj9dpjn4pbjdtpiqo9dcdqmarjkc4mj0d1d60s0:
-              label: Előlegfizetések [04]
+              label: Előlegfizetések
             x-e0o38bj9dpjn4pbjdtpiqo9dcdqmarjkc4mj0d1d60sg:
-              label: Előlegfizetések [04]
+              label: Előlegfizetések
             x-e0o38bj9dpjn4pbjdtpiqo9dcdqmarjkc4mn4pbgclp66tbkd5i6uspd60qg:
-              label: Áthárított előlegfizetések [05]
+              label: Áthárított előlegfizetések
             x-e0o38bj9dpjn4pbjdtpiqo9dcdqmarjkc4mn4pbgclp66tbkd5i6uspd60qiqc1i:
-              label: Áthárított előlegfizetések [05]
+              label: Áthárított előlegfizetések
             x-e0o38bj9dpjn4pbjdtpiqo9dcdqmarjkc4mn4pbgclp66tbkd5i6uspd60qiqc1j:
-              label: Áthárított előlegfizetések [05]
+              label: Áthárított előlegfizetések
             x-e0o38bj9dpjn4pbjdtpiqo9dcdqmarjkc4mn4pbgclp66tbkd5i6uspd60qiqc1k:
-              label: Áthárított előlegfizetések [05]
+              label: Áthárított előlegfizetések
             x-e0o38bj9dpjn4pbjdtpiqo9dcdqmarjkc4mn4pbgclp66tbkd5i6uspd60qiqc1l:
-              label: Áthárított előlegfizetések [05]
+              label: Áthárított előlegfizetések
             x-e0o38bj9dpjn4pbjdtpiqo9dcdqmarjkc4mn4pbgclp66tbkd5i6uspd60qiqc1m:
-              label: Áthárított előlegfizetések [05]
+              label: Áthárított előlegfizetések
             x-e0o38bj9dpjn4pbjdtpiqo9dcdqmarjkc4mn4pbgclp66tbkd5i6uspd60qiqc1n:
-              label: Áthárított előlegfizetések [05]
+              label: Áthárított előlegfizetések
             x-e0o38bj9dpjn4pbjdtpiqo9dcdqmarjkc4mn4pbgclp66tbkd5i6uspd60qiqc1o:
-              label: Áthárított előlegfizetések [05]
+              label: Áthárított előlegfizetések
             x-e0o38bj9dpjn4pbjdtpiqo9dcdqmarjkc4mn4pbgclp66tbkd5i6uspd60qiqc1p:
-              label: Áthárított előlegfizetések [05]
-            x-e0o38bjec5q7asj1dhinko9d60p0:
-              label: Jelleg [02]
-            x-e0o38bjec5q7asj1dhinko9d60p2qc1i:
-              label: Jelleg [02]
-            x-e0o38bjec5q7asj1dhinko9d60p2qc1j:
-              label: Jelleg [02]
-            x-e0o38bjec5q7asj1dhinko9d60p2qc1k:
-              label: Jelleg [02]
-            x-e0o38bjec5q7asj1dhinko9d60p2qc1l:
-              label: Jelleg [02]
-            x-e0o38bjec5q7asj1dhinko9d60p2qc1m:
-              label: Jelleg [02]
-            x-e0o38bjec5q7asj1dhinko9d60p2qc1n:
-              label: Jelleg [02]
-            x-e0o38bjec5q7asj1dhinko9d60p2qc1o:
-              label: Jelleg [02]
-            x-e0o38bjec5q7asj1dhinko9d60p2qc1p:
-              label: Jelleg [02]
+              label: Áthárított előlegfizetések
             x-e0o38bjicln68qbdd5imst3f5lkmst35ctp6ub9g6o:
-              label: Bruttó hozam [06]
+              label: Bruttó hozam
             x-e0o38bjicln68qbdd5imst3f5lkmst35ctp6ub9g6omj0cg:
-              label: Bruttó hozam [06]
+              label: Bruttó hozam
             x-e0o38bjicln68qbdd5imst3f5lkmst35ctp6ub9g6omj0co:
-              label: Bruttó hozam [06]
+              label: Bruttó hozam
             x-e0o38bjicln68qbdd5imst3f5lkmst35ctp6ub9g6omj0d0:
-              label: Bruttó hozam [06]
+              label: Bruttó hozam
             x-e0o38bjicln68qbdd5imst3f5lkmst35ctp6ub9g6omj0d8:
-              label: Bruttó hozam [06]
+              label: Bruttó hozam
             x-e0o38bjicln68qbdd5imst3f5lkmst35ctp6ub9g6omj0dg:
-              label: Bruttó hozam [06]
+              label: Bruttó hozam
             x-e0o38bjicln68qbdd5imst3f5lkmst35ctp6ub9g6omj0do:
-              label: Bruttó hozam [06]
+              label: Bruttó hozam
             x-e0o38bjicln68qbdd5imst3f5lkmst35ctp6ub9g6omj0e0:
-              label: Bruttó hozam [06]
+              label: Bruttó hozam
             x-e0o38bjicln68qbdd5imst3f5lkmst35ctp6ub9g6omj0e8:
-              label: Bruttó hozam [06]
+              label: Bruttó hozam
             x-e0o38bjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9g6s:
-              label: Levonás vagy előlegfizetés [07]
+              label: Levonás vagy előlegfizetés
             x-e0o38bjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9g6smj0cg:
-              label: Levonás vagy előlegfizetés [07]
+              label: Levonás vagy előlegfizetés
             x-e0o38bjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9g6smj0co:
-              label: Levonás vagy előlegfizetés [07]
+              label: Levonás vagy előlegfizetés
             x-e0o38bjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9g6smj0d0:
-              label: Levonás vagy előlegfizetés [07]
+              label: Levonás vagy előlegfizetés
             x-e0o38bjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9g6smj0d8:
-              label: Levonás vagy előlegfizetés [07]
+              label: Levonás vagy előlegfizetés
             x-e0o38bjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9g6smj0dg:
-              label: Levonás vagy előlegfizetés [07]
+              label: Levonás vagy előlegfizetés
             x-e0o38bjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9g6smj0do:
-              label: Levonás vagy előlegfizetés [07]
+              label: Levonás vagy előlegfizetés
             x-e0o38bjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9g6smj0e0:
-              label: Levonás vagy előlegfizetés [07]
+              label: Levonás vagy előlegfizetés
             x-e0o38bjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9g6smj0e8:
-              label: Levonás vagy előlegfizetés [07]
+              label: Levonás vagy előlegfizetés
             x-e0o38bjiclpn8rpde9imsp39dlkmarjkdtpiqqbeehimesjf5ko3c:
-              label: MARADÉK. Bruttó hozamok [06]
+              label: MARADÉK. Bruttó hozamok
             x-e0o38bjiclpn8rpde9imst35dphmirre5lniqqbectp6asrf5lgiqorlcln78o9d60rg:
-              label: MARADÉK. Levonás vagy előlegfizetés [07]
-            x-e0o38bjkd5o6ubb4ckmn4pbeehgiqc1h:
-              label: Jövedelem típusa [01]
-            x-e0o38bjkd5o6ubb4ckmn4pbeehgiqc1h5ko34:
-              label: Jövedelem típusa [01]
-            x-e0o38bjkd5o6ubb4ckmn4pbeehgiqc1h5ko36:
-              label: Jövedelem típusa [01]
-            x-e0o38bjkd5o6ubb4ckmn4pbeehgiqc1h5ko38:
-              label: Jövedelem típusa [01]
-            x-e0o38bjkd5o6ubb4ckmn4pbeehgiqc1h5ko3a:
-              label: Jövedelem típusa [01]
-            x-e0o38bjkd5o6ubb4ckmn4pbeehgiqc1h5ko3c:
-              label: Jövedelem típusa [01]
-            x-e0o38bjkd5o6ubb4ckmn4pbeehgiqc1h5ko3e:
-              label: Jövedelem típusa [01]
-            x-e0o38bjkd5o6ubb4ckmn4pbeehgiqc1h5ko3g:
-              label: Jövedelem típusa [01]
-            x-e0o38bjkd5o6ubb4ckmn4pbeehgiqc1h5ko3i:
-              label: Jövedelem típusa [01]
+              label: MARADÉK. Levonás vagy előlegfizetés
             x-e0o38bjkdtq62r1de9imsp39dlkmarjkdtpiqqbeehimesjfecmj0e0:
-              label: Összes bruttó hozam [08]
+              label: Összes bruttó hozam
             x-e0o38bjkdtq62r1de9in8pbecdkmurj5ecmmubb9dpjn4pbjdtpiqo9dcdqmarjkc4mj0e8:
-              label: Összes levonás vagy előlegfizetés [09]
-            x-e0o38bjmc5m6usj1cdkmurhd60pg:
-              label: Értékelés [03]
-            x-e0o38bjmc5m6usj1cdkmurhd60piqc1i:
-              label: Értékelés [03]
-            x-e0o38bjmc5m6usj1cdkmurhd60piqc1j:
-              label: Értékelés [03]
-            x-e0o38bjmc5m6usj1cdkmurhd60piqc1k:
-              label: Értékelés [03]
-            x-e0o38bjmc5m6usj1cdkmurhd60piqc1l:
-              label: Értékelés [03]
-            x-e0o38bjmc5m6usj1cdkmurhd60piqc1m:
-              label: Értékelés [03]
-            x-e0o38bjmc5m6usj1cdkmurhd60piqc1n:
-              label: Értékelés [03]
-            x-e0o38bjmc5m6usj1cdkmurhd60piqc1o:
-              label: Értékelés [03]
-            x-e0o38bjmc5m6usj1cdkmurhd60piqc1p:
-              label: Értékelés [03]
+              label: Összes levonás vagy előlegfizetés
             x-e0o3abj1cdq6itj9chgm8bb3dti6iprf5lsiqt39e1niqp355lgm6t39epkm8ob45koj0:
-              label: 'Tevékenység: tevékenységi kód és típus [10]'
+              label: 'Tevékenység: tevékenységi kód és típus'
             x-e0o3abj1cdq6itj9chgm8bb3dti6iprf5lsiqt39e1niqp355lgm6t39epkm8ob45koj0b9g68:
-              label: 'Tevékenység: tevékenységi kód és típus [10]'
+              label: 'Tevékenység: tevékenységi kód és típus'
             x-e0o3abj1cdq6itj9chgm8bb3dti6iprf5lsiqt39e1niqp355lgm6t39epkm8ob45koj0b9g6c:
-              label: 'Tevékenység: tevékenységi kód és típus [10]'
+              label: 'Tevékenység: tevékenységi kód és típus'
             x-e0o3abj1cdq6itj9chgm8bb3dti6iprf5lsiqt39e1niqp355lgm6t39epkm8ob45koj0b9g6g:
-              label: 'Tevékenység: tevékenységi kód és típus [10]'
+              label: 'Tevékenység: tevékenységi kód és típus'
             x-e0o3abj1cdq6itj9chgm8bb3dti6iprf5lsiqt39e1niqp355lgm6t39epkm8ob45koj0b9g6k:
-              label: 'Tevékenység: tevékenységi kód és típus [10]'
+              label: 'Tevékenység: tevékenységi kód és típus'
             x-e0o3abj1cdq6itj9chgm8bb7e9qn0rpddsmmas39ctp62pj55lkm2p9d64og:
-              label: 'Tevékenység: IAE csoport vagy tétel [11]'
+              label: 'Tevékenység: IAE csoport vagy tétel'
             x-e0o3abj1cdq6itj9chgm8bb7e9qn0rpddsmmas39ctp62pj55lkm2p9d64oiqc1i:
-              label: 'Tevékenység: IAE csoport vagy tétel [11]'
+              label: 'Tevékenység: IAE csoport vagy tétel'
             x-e0o3abj1cdq6itj9chgm8bb7e9qn0rpddsmmas39ctp62pj55lkm2p9d64oiqc1j:
-              label: 'Tevékenység: IAE csoport vagy tétel [11]'
+              label: 'Tevékenység: IAE csoport vagy tétel'
             x-e0o3abj1cdq6itj9chgm8bb7e9qn0rpddsmmas39ctp62pj55lkm2p9d64oiqc1k:
-              label: 'Tevékenység: IAE csoport vagy tétel [11]'
+              label: 'Tevékenység: IAE csoport vagy tétel'
             x-e0o3abj1cdq6itj9chgm8bb7e9qn0rpddsmmas39ctp62pj55lkm2p9d64oiqc1l:
-              label: 'Tevékenység: IAE csoport vagy tétel [11]'
+              label: 'Tevékenység: IAE csoport vagy tétel'
             x-e0o3abj4c5q6uspdc5i6ior9dtn62r35ecmm2orkd5r6ip31cgmmarbge9imsp35chnn4o9dd5mn0tb5edq6ubbjc5q6ib9h6cmj0cg:
               label: Kiegészítő adatok (vállalkozói tevékenység. Külföldön megfizetett
-                adó [13]
+                adó
             x-e0o3abj4c5q6uspdc5i6ior9dtn62r35ecmm2orkd5r6ip31cgmmarbge9imsp35chnn4o9dd5mn0tb5edq6ubbjc5q6ib9h6cmj0co:
               label: Kiegészítő adatok (vállalkozói tevékenység. Külföldön megfizetett
-                adó [13]
+                adó
             x-e0o3abj4c5q6uspdc5i6ior9dtn62r35ecmm2orkd5r6ip31cgmmarbge9imsp35chnn4o9dd5mn0tb5edq6ubbjc5q6ib9h6cmj0d0:
               label: Kiegészítő adatok (vállalkozói tevékenység. Külföldön megfizetett
-                adó [13]
+                adó
             x-e0o3abj4c5q6uspdc5i6ior9dtn62r35ecmm2orkd5r6ip31cgmmarbge9imsp35chnn4o9dd5mn0tb5edq6ubbjc5q6ib9h6cmj0d8:
               label: Kiegészítő adatok (vállalkozói tevékenység. Külföldön megfizetett
-                adó [13]
+                adó
             x-e0o3abj4c5q6uspdc5i6ior9dtn62r35ecmm2orkd5r6ip31cgmmarbge9imsp35chnn4o9dd5mn0tb5edq6ubbjc5q6isr6ckmj2co:
               label: Kiegészítő adatok (vállalkozói tevékenység. Külföldön megfizetett
-                adó [13]
+                adó
             x-e0o3abj4c5q6uspdc5i6ior9dtn62r35ecmm2orkd5r6ip31cgmmarbge9imsp35chnn4o9de9imsp39dlkmarjkdsmmib9h68mj0cg:
               label: Kiegészítő adatok (vállalkozói tevékenység. Külföldön szerzett
-                és megadóztatott bruttó hozam [12]
+                és adóztatott bruttó jövedelem
             x-e0o3abj4c5q6uspdc5i6ior9dtn62r35ecmm2orkd5r6ip31cgmmarbge9imsp35chnn4o9de9imsp39dlkmarjkdsmmib9h68mj0co:
               label: Kiegészítő adatok (vállalkozói tevékenység. Külföldön szerzett
-                és megadóztatott bruttó hozam [12]
+                és adóztatott bruttó jövedelem
             x-e0o3abj4c5q6uspdc5i6ior9dtn62r35ecmm2orkd5r6ip31cgmmarbge9imsp35chnn4o9de9imsp39dlkmarjkdsmmib9h68mj0d0:
               label: Kiegészítő adatok (vállalkozói tevékenység. Külföldön szerzett
-                és megadóztatott bruttó hozam [12]
+                és adóztatott bruttó jövedelem
             x-e0o3abj4c5q6uspdc5i6ior9dtn62r35ecmm2orkd5r6ip31cgmmarbge9imsp35chnn4o9de9imsp39dlkmarjkdsmmib9h68mj0d8:
               label: Kiegészítő adatok (vállalkozói tevékenység. Külföldön szerzett
-                és megadóztatott bruttó hozam [12]
+                és adóztatott bruttó jövedelem
             x-e0o3abj4c5q6uspdc5i6ior9dtn62r35ecmm2orkd5r6ip31cgmmarbge9imsp35chnn4o9de9imsp39dlkmarjkdsmmirjkckmj2cg:
               label: Kiegészítő adatok (vállalkozói tevékenység. Külföldön szerzett
-                és megadóztatott bruttó hozam [12]
+                és adóztatott bruttó jövedelem
             x-e0o3abj7c5pn8rrj5li6abb1e1p6utj9edkmurj1dlkmarjkdsmm8p9ddlgn8pbid5gmopbj5lsiqp355lpnarb9dpkn6b9g6gmj0cg:
-              label: Anyag- és készletbeszerzési költségek [04]
+              label: Anyag- és készletbeszerzési költségek
             x-e0o3abj7c5pn8rrj5li6abb1e1p6utj9edkmurj1dlkmarjkdsmm8p9ddlgn8pbid5gmopbj5lsiqp355lpnarb9dpkn6b9g6gmj0co:
-              label: Anyag- és készletbeszerzési költségek [04]
+              label: Anyag- és készletbeszerzési költségek
             x-e0o3abj7c5pn8rrj5li6abb1e1p6utj9edkmurj1dlkmarjkdsmm8p9ddlgn8pbid5gmopbj5lsiqp355lpnarb9dpkn6b9g6gmj0d0:
-              label: Anyag- és készletbeszerzési költségek [04]
+              label: Anyag- és készletbeszerzési költségek
             x-e0o3abj7c5pn8rrj5li6abb1e1p6utj9edkmurj1dlkmarjkdsmm8p9ddlgn8pbid5gmopbj5lsiqp355lpnarb9dpkn6b9g6gmj0d8:
-              label: Anyag- és készletbeszerzési költségek [04]
+              label: Anyag- és készletbeszerzési költségek
             x-e0o3abj7c5pn8rrj5li6abb1e1p6utj9edkmurj1dlkmarjkdsmm8p9ddlgn8pbid5gmopbj5lsiqp355lpnarb9dpkn6t3idsmj0d0:
-              label: Anyag- és készletbeszerzési költségek [04]
-            x-e0o3abj7c5pn8rrj5li6abbgclp76rrec5m2qc1j:
-              label: Személyi jellegű ráfordítások [03]
+              label: Anyag- és készletbeszerzési költségek
             x-e0o3abj7c5pn8rrj5li6abbgclp76rrec5m2qc1j5ko34:
-              label: Személyi jellegű ráfordítások [03]
+              label: Személyi jellegű ráfordítások
             x-e0o3abj7c5pn8rrj5li6abbgclp76rrec5m2qc1j5ko36:
-              label: Személyi jellegű ráfordítások [03]
+              label: Személyi jellegű ráfordítások
             x-e0o3abj7c5pn8rrj5li6abbgclp76rrec5m2qc1j5ko38:
-              label: Személyi jellegű ráfordítások [03]
+              label: Személyi jellegű ráfordítások
             x-e0o3abj7c5pn8rrj5li6abbgclp76rrec5m2qc1j5ko3a:
-              label: Személyi jellegű ráfordítások [03]
+              label: Személyi jellegű ráfordítások
             x-e0o3abj9dpjn4pbjdtpiqqbeehimesjfecmj0cg:
-              label: Bruttó jövedelem [02]
+              label: Bruttó jövedelem
             x-e0o3abj9dpjn4pbjdtpiqqbeehimesjfecmj0chd60p0:
-              label: Bruttó jövedelem [02]
+              label: Bruttó jövedelem
             x-e0o3abj9dpjn4pbjdtpiqqbeehimesjfecmj0chd60pg:
-              label: Bruttó jövedelem [02]
+              label: Bruttó jövedelem
             x-e0o3abj9dpjn4pbjdtpiqqbeehimesjfecmj0chd60q0:
-              label: Bruttó jövedelem [02]
+              label: Bruttó jövedelem
             x-e0o3abj9dpjn4pbjdtpiqqbeehimesjfecmj0chd60qg:
-              label: Bruttó jövedelem [02]
+              label: Bruttó jövedelem
             x-e0o3abjicln68qbdd5imst3f5ln6at3f5ln6apr1ehkncrpd60rg:
-              label: 'Nettó hozam: negatív [07]'
+              label: 'Nettó hozam: negatív'
             x-e0o3abjicln68qbdd5imst3f5ln6at3f5ln6apr1ehkncrpd60riqc1i:
-              label: 'Nettó hozam: negatív [07]'
+              label: 'Nettó hozam: negatív'
             x-e0o3abjicln68qbdd5imst3f5ln6at3f5ln6apr1ehkncrpd60riqc1j:
-              label: 'Nettó hozam: negatív [07]'
+              label: 'Nettó hozam: negatív'
             x-e0o3abjicln68qbdd5imst3f5ln6at3f5ln6apr1ehkncrpd60riqc1k:
-              label: 'Nettó hozam: negatív [07]'
+              label: 'Nettó hozam: negatív'
             x-e0o3abjicln68qbdd5imst3f5ln6at3f5ln6apr1ehkncrpd60riqc1l:
-              label: 'Nettó hozam: negatív [07]'
+              label: 'Nettó hozam: negatív'
             x-e0o3abjicln68qbdd5imst3f5ln6at3f5lo6usr9ehkncrpd60qg:
-              label: 'Nettó hozam: pozitív [05]'
+              label: 'Nettó hozam: pozitív'
             x-e0o3abjicln68qbdd5imst3f5ln6at3f5lo6usr9ehkncrpd60qiqc1i:
-              label: 'Nettó hozam: pozitív [05]'
+              label: 'Nettó hozam: pozitív'
             x-e0o3abjicln68qbdd5imst3f5ln6at3f5lo6usr9ehkncrpd60qiqc1j:
-              label: 'Nettó hozam: pozitív [05]'
+              label: 'Nettó hozam: pozitív'
             x-e0o3abjicln68qbdd5imst3f5ln6at3f5lo6usr9ehkncrpd60qiqc1k:
-              label: 'Nettó hozam: pozitív [05]'
+              label: 'Nettó hozam: pozitív'
             x-e0o3abjicln68qbdd5imst3f5ln6at3f5lo6usr9ehkncrpd60qiqc1l:
-              label: 'Nettó hozam: pozitív [05]'
+              label: 'Nettó hozam: pozitív'
             x-e0o3abjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9g6o:
-              label: Levonás vagy előlegfizetés [06]
+              label: Levonás vagy előlegfizetés
             x-e0o3abjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9g6omj0cg:
-              label: Levonás vagy előlegfizetés [06]
+              label: Levonás vagy előlegfizetés
             x-e0o3abjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9g6omj0co:
-              label: Levonás vagy előlegfizetés [06]
+              label: Levonás vagy előlegfizetés
             x-e0o3abjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9g6omj0d0:
-              label: Levonás vagy előlegfizetés [06]
+              label: Levonás vagy előlegfizetés
             x-e0o3abjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9g6omj0d8:
-              label: Levonás vagy előlegfizetés [06]
-            x-e0o3abjkd5o6ubb4ckmn4pbeehgiqc1h:
-              label: Jövedelem típusa [01]
+              label: Levonás vagy előlegfizetés
             x-e0o3abjkd5o6ubb4ckmn4pbeehgiqc1h5ko34:
-              label: Jövedelem típusa [01]
+              label: Jövedelem típusa
             x-e0o3abjkd5o6ubb4ckmn4pbeehgiqc1h5ko36:
-              label: Jövedelem típusa [01]
+              label: Jövedelem típusa
             x-e0o3abjkd5o6ubb4ckmn4pbeehgiqc1h5ko38:
-              label: Jövedelem típusa [01]
+              label: Jövedelem típusa
             x-e0o3abjkd5o6ubb4ckmn4pbeehgiqc1h5ko3a:
-              label: Jövedelem típusa [01]
+              label: Jövedelem típusa
             x-e0o3cbj1cdq6itj9chgm8bb3dti6iprf5lsiqt39e1niqp355lgm6t39epkm8ob45koj0:
-              label: 'Tevékenység: tevékenységi kód és típus [10]'
+              label: 'Tevékenység: tevékenységi kód és típus'
             x-e0o3cbj1cdq6itj9chgm8bb3dti6iprf5lsiqt39e1niqp355lgm6t39epkm8ob45koj0b9g68:
-              label: 'Tevékenység: tevékenységi kód és típus [10]'
+              label: 'Tevékenység: tevékenységi kód és típus'
             x-e0o3cbj1cdq6itj9chgm8bb3dti6iprf5lsiqt39e1niqp355lgm6t39epkm8ob45koj0b9g6c:
-              label: 'Tevékenység: tevékenységi kód és típus [10]'
+              label: 'Tevékenység: tevékenységi kód és típus'
             x-e0o3cbj1cdq6itj9chgm8bb3dti6iprf5lsiqt39e1niqp355lgm6t39epkm8ob45koj0b9g6g:
-              label: 'Tevékenység: tevékenységi kód és típus [10]'
+              label: 'Tevékenység: tevékenységi kód és típus'
             x-e0o3cbj1cdq6itj9chgm8bb7e9qn0rpddsmmas39ctp62pj55lkm2p9d64og:
-              label: 'Tevékenység: IAE csoport vagy tétel [11]'
+              label: 'Tevékenység: IAE csoport vagy tétel'
             x-e0o3cbj1cdq6itj9chgm8bb7e9qn0rpddsmmas39ctp62pj55lkm2p9d64oiqc1i:
-              label: 'Tevékenység: IAE csoport vagy tétel [11]'
+              label: 'Tevékenység: IAE csoport vagy tétel'
             x-e0o3cbj1cdq6itj9chgm8bb7e9qn0rpddsmmas39ctp62pj55lkm2p9d64oiqc1j:
-              label: 'Tevékenység: IAE csoport vagy tétel [11]'
+              label: 'Tevékenység: IAE csoport vagy tétel'
             x-e0o3cbj1cdq6itj9chgm8bb7e9qn0rpddsmmas39ctp62pj55lkm2p9d64oiqc1k:
-              label: 'Tevékenység: IAE csoport vagy tétel [11]'
+              label: 'Tevékenység: IAE csoport vagy tétel'
             x-e0o3cbj4c5q6uspdc5i6ior9dtn62r35ecmm2orkd5r6ip31cgmmarbge9imsp35chnn4o9dd5mn0tb5edq6ubbjc5q6ib9h6cmj0cg:
               label: Kiegészítő adatok (vállalkozói tevékenység. Külföldön megfizetett
-                adó [13]
+                adó
             x-e0o3cbj4c5q6uspdc5i6ior9dtn62r35ecmm2orkd5r6ip31cgmmarbge9imsp35chnn4o9dd5mn0tb5edq6ubbjc5q6ib9h6cmj0co:
               label: Kiegészítő adatok (vállalkozói tevékenység. Külföldön megfizetett
-                adó [13]
+                adó
             x-e0o3cbj4c5q6uspdc5i6ior9dtn62r35ecmm2orkd5r6ip31cgmmarbge9imsp35chnn4o9dd5mn0tb5edq6ubbjc5q6ib9h6cmj0d0:
               label: Kiegészítő adatok (vállalkozói tevékenység. Külföldön megfizetett
-                adó [13]
+                adó
             x-e0o3cbj4c5q6uspdc5i6ior9dtn62r35ecmm2orkd5r6ip31cgmmarbge9imsp35chnn4o9dd5mn0tb5edq6ubbjc5q6isr6ckmj2co:
               label: Kiegészítő adatok (vállalkozói tevékenység. Külföldön megfizetett
-                adó [13]
+                adó
             x-e0o3cbj4c5q6uspdc5i6ior9dtn62r35ecmm2orkd5r6ip31cgmmarbge9imsp35chnn4o9de9imsp39dlkmarjkdsmmib9h68mj0cg:
               label: Kiegészítő adatok (vállalkozói tevékenység. Külföldön szerzett
-                és megadóztatott bruttó hozam [12]
+                és adóztatott bruttó jövedelem
             x-e0o3cbj4c5q6uspdc5i6ior9dtn62r35ecmm2orkd5r6ip31cgmmarbge9imsp35chnn4o9de9imsp39dlkmarjkdsmmib9h68mj0co:
               label: Kiegészítő adatok (vállalkozói tevékenység. Külföldön szerzett
-                és megadóztatott bruttó hozam [12]
+                és adóztatott bruttó jövedelem
             x-e0o3cbj4c5q6uspdc5i6ior9dtn62r35ecmm2orkd5r6ip31cgmmarbge9imsp35chnn4o9de9imsp39dlkmarjkdsmmib9h68mj0d0:
               label: Kiegészítő adatok (vállalkozói tevékenység. Külföldön szerzett
-                és megadóztatott bruttó hozam [12]
+                és adóztatott bruttó jövedelem
             x-e0o3cbj4c5q6uspdc5i6ior9dtn62r35ecmm2orkd5r6ip31cgmmarbge9imsp35chnn4o9de9imsp39dlkmarjkdsmmirjkckmj2cg:
               label: Kiegészítő adatok (vállalkozói tevékenység. Külföldön szerzett
-                és megadóztatott bruttó hozam [12]
+                és adóztatott bruttó jövedelem
             x-e0o3cbj7c5pn8rrj5li6abb1e1p6utj9edkmurj1dlkmarjkdsmm8p9ddlgn8pbid5gmopbj5lsiqp355lpnarb9dpkn6b9g6gmj0cg:
-              label: Anyag- és készletbeszerzési költségek [04]
+              label: Anyag- és készletbeszerzési költségek
             x-e0o3cbj7c5pn8rrj5li6abb1e1p6utj9edkmurj1dlkmarjkdsmm8p9ddlgn8pbid5gmopbj5lsiqp355lpnarb9dpkn6b9g6gmj0co:
-              label: Anyag- és készletbeszerzési költségek [04]
+              label: Anyag- és készletbeszerzési költségek
             x-e0o3cbj7c5pn8rrj5li6abb1e1p6utj9edkmurj1dlkmarjkdsmm8p9ddlgn8pbid5gmopbj5lsiqp355lpnarb9dpkn6b9g6gmj0d0:
-              label: Anyag- és készletbeszerzési költségek [04]
+              label: Anyag- és készletbeszerzési költségek
             x-e0o3cbj7c5pn8rrj5li6abb1e1p6utj9edkmurj1dlkmarjkdsmm8p9ddlgn8pbid5gmopbj5lsiqp355lpnarb9dpkn6t3idsmj0d0:
-              label: Anyag- és készletbeszerzési költségek [04]
+              label: Anyag- és készletbeszerzési költségek
             x-e0o3cbj7c5pn8rrj5li6abbgclp76rrec5m2qc1j:
-              label: Személyi jellegű ráfordítások [03]
+              label: Személyi jellegű ráfordítások
             x-e0o3cbj7c5pn8rrj5li6abbgclp76rrec5m2qc1j5ko34:
-              label: Személyi jellegű ráfordítások [03]
+              label: Személyi jellegű ráfordítások
             x-e0o3cbj7c5pn8rrj5li6abbgclp76rrec5m2qc1j5ko36:
-              label: Személyi jellegű ráfordítások [03]
+              label: Személyi jellegű ráfordítások
             x-e0o3cbj7c5pn8rrj5li6abbgclp76rrec5m2qc1j5ko38:
-              label: Személyi jellegű ráfordítások [03]
+              label: Személyi jellegű ráfordítások
             x-e0o3cbj9dpjn4pbjdtpiqqbeehimesjfecmj0cg:
-              label: Bruttó jövedelem [02]
+              label: Bruttó jövedelem
             x-e0o3cbj9dpjn4pbjdtpiqqbeehimesjfecmj0chd60p0:
-              label: Bruttó jövedelem [02]
+              label: Bruttó jövedelem
             x-e0o3cbj9dpjn4pbjdtpiqqbeehimesjfecmj0chd60pg:
-              label: Bruttó jövedelem [02]
+              label: Bruttó jövedelem
             x-e0o3cbj9dpjn4pbjdtpiqqbeehimesjfecmj0chd60q0:
-              label: Bruttó jövedelem [02]
+              label: Bruttó jövedelem
             x-e0o3cbjicln68qbdd5imst3f5ln6at3f5ln6apr1ehkncrpd60rg:
-              label: 'Nettó hozam: negatív [07]'
+              label: 'Nettó hozam: negatív'
             x-e0o3cbjicln68qbdd5imst3f5ln6at3f5ln6apr1ehkncrpd60riqc1i:
-              label: 'Nettó hozam: negatív [07]'
+              label: 'Nettó hozam: negatív'
             x-e0o3cbjicln68qbdd5imst3f5ln6at3f5ln6apr1ehkncrpd60riqc1j:
-              label: 'Nettó hozam: negatív [07]'
+              label: 'Nettó hozam: negatív'
             x-e0o3cbjicln68qbdd5imst3f5ln6at3f5ln6apr1ehkncrpd60riqc1k:
-              label: 'Nettó hozam: negatív [07]'
+              label: 'Nettó hozam: negatív'
             x-e0o3cbjicln68qbdd5imst3f5ln6at3f5lo6usr9ehkncrpd60qg:
-              label: 'Nettó hozam: pozitív [05]'
+              label: 'Nettó hozam: pozitív'
             x-e0o3cbjicln68qbdd5imst3f5ln6at3f5lo6usr9ehkncrpd60qiqc1i:
-              label: 'Nettó hozam: pozitív [05]'
+              label: 'Nettó hozam: pozitív'
             x-e0o3cbjicln68qbdd5imst3f5ln6at3f5lo6usr9ehkncrpd60qiqc1j:
-              label: 'Nettó hozam: pozitív [05]'
+              label: 'Nettó hozam: pozitív'
             x-e0o3cbjicln68qbdd5imst3f5ln6at3f5lo6usr9ehkncrpd60qiqc1k:
-              label: 'Nettó hozam: pozitív [05]'
+              label: 'Nettó hozam: pozitív'
             x-e0o3cbjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9g6o:
-              label: Levonás vagy előlegfizetés [06]
+              label: Levonás vagy előlegfizetés
             x-e0o3cbjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9g6omj0cg:
-              label: Levonás vagy előlegfizetés [06]
+              label: Levonás vagy előlegfizetés
             x-e0o3cbjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9g6omj0co:
-              label: Levonás vagy előlegfizetés [06]
+              label: Levonás vagy előlegfizetés
             x-e0o3cbjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9g6omj0d0:
-              label: Levonás vagy előlegfizetés [06]
+              label: Levonás vagy előlegfizetés
             x-e0o3cbjiclpn8rpde9imsp39dlkmarjkdsmmspbkdsmmspb7c5q6itjf5ko3e:
-              label: 'MARADÉK. Nettó hozam: negatív [07]'
+              label: 'MARADÉK. Nettó hozam: negatív'
             x-e0o3cbjiclpn8rpde9imsp39dlkmarjkdsmmspbkdsmn0rrjd5q6itjf5ko3a:
-              label: 'MARADÉK. Nettó hozam: pozitív [05]'
+              label: 'MARADÉK. Nettó hozam: pozitív'
             x-e0o3cbjiclpn8rpde9imst35dphmirre5lniqqbectp6asrf5lgiqorlcln78o9d60r0:
-              label: MARADÉK. Forrásadó vagy adóelőleg [06]
+              label: MARADÉK. Forrásadó vagy adóelőleg
             x-e0o3cbjkd5o6ubb4ckmn4pbeehgiqc1h:
-              label: Jövedelem típusa [01]
+              label: Jövedelem típusa
             x-e0o3cbjkd5o6ubb4ckmn4pbeehgiqc1h5ko34:
-              label: Jövedelem típusa [01]
+              label: Jövedelem típusa
             x-e0o3cbjkd5o6ubb4ckmn4pbeehgiqc1h5ko36:
-              label: Jövedelem típusa [01]
+              label: Jövedelem típusa
             x-e0o3cbjkd5o6ubb4ckmn4pbeehgiqc1h5ko38:
-              label: Jövedelem típusa [01]
+              label: Jövedelem típusa
             x-e0o3cbjkdtq62r1de9imsp39dlkmarjkdtpiqrj5ehnn6bbgdtpmit39epnn6b9g70:
-              label: Összes pozitív nettó hozam [08]
+              label: Összes pozitív nettó hozam
             x-e0o3cbjkdtq62r1de9in8pbecdkmurj5ecmmubb9dpjn4pbjdtpiqo9dcdqmarjkc4mj0e8:
-              label: Összes levonás vagy előlegfizetés [09]
-            x-e0o3ebj7c5n62rj3d5giqs31ehp6irbfdpkm2r1d60p0:
-              label: Tőkenyereség [02]
-            x-e0o3ebj7c5n62rj3d5giqs31ehp6irbfdpkm2r1d60p2qc1i:
-              label: Tőkenyereség [02]
-            x-e0o3ebj7c5n62rj3d5giqs31ehp6irbfdpkm2r1d60p2qc1j:
-              label: Tőkenyereség [02]
-            x-e0o3ebj7c5n62rj3d5giqs31ehp6irbfdpkm2r1d60p2qc1k:
-              label: Tőkenyereség [02]
-            x-e0o3ebj7c5n62rj3d5giqs31ehp6irbfdpkm2r1d60p2qc1l:
-              label: Tőkenyereség [02]
-            x-e0o3ebj7c5n62rj3d5giqs31ehp6irbfdpkm2r1d60p2qc1m:
-              label: Tőkenyereség [02]
-            x-e0o3ebj7c5n62rj3d5giqs31ehp6irbfdpkm2r1d60p2qc1n:
-              label: Tőkenyereség [02]
-            x-e0o3ebj7c5n62rj3d5giqs31ehp6irbfdpkm2r1d60p2qc1o:
-              label: Tőkenyereség [02]
+              label: Összes levonás vagy előlegfizetés
             x-e0o3ebjed5j2qp355lm62bbjdthmipb4c5i2qrpdcpnmsp3f5li6abb9dpr6asjjd5nmsb9l6c:
-              label: A társaság vagy befektetési alap NIF-je [53]
+              label: A társaság vagy befektetési alap NIF-je
             x-e0o3ebjed5j2qp355lm62bbjdthmipb4c5i2qrpdcpnmsp3f5li6abb9dpr6asjjd5nmsb9l6cmj0cg:
-              label: A társaság vagy befektetési alap NIF-je [53]
+              label: A társaság vagy befektetési alap NIF-je
             x-e0o3ebjed5j2qp355lm62bbjdthmipb4c5i2qrpdcpnmsp3f5li6abb9dpr6asjjd5nmsb9l6cmj0co:
-              label: A társaság vagy befektetési alap NIF-je [53]
+              label: A társaság vagy befektetési alap NIF-je
             x-e0o3ebjed5j2qp355lm62bbjdthmipb4c5i2qrpdcpnmsp3f5li6abb9dpr6asjjd5nmsb9l6cmj0d0:
-              label: A társaság vagy befektetési alap NIF-je [53]
+              label: A társaság vagy befektetési alap NIF-je
             x-e0o3ebjed5j2qp355lm62bbjdthmipb4c5i2qrpdcpnmsp3f5li6abb9dpr6asjjd5nmsb9l6cmj0d8:
-              label: A társaság vagy befektetési alap NIF-je [53]
+              label: A társaság vagy befektetési alap NIF-je
             x-e0o3ebjed5j2qp355lm62bbjdthmipb4c5i2qrpdcpnmsp3f5li6abb9dpr6asjjd5nmsb9l6cmj0dg:
-              label: A társaság vagy befektetési alap NIF-je [53]
+              label: A társaság vagy befektetési alap NIF-je
             x-e0o3ebjed5j2qp355lm62bbjdthmipb4c5i2qrpdcpnmsp3f5li6abb9dpr6asjjd5nmsb9l6cmj0do:
-              label: A társaság vagy befektetési alap NIF-je [53]
+              label: A társaság vagy befektetési alap NIF-je
             x-e0o3ebjed5j2qp355lm62bbjdthmipb4c5i2qrpdcpnmsp3f5li6abb9dpr6asjjd5nmsb9l6cmj0e0:
-              label: A társaság vagy befektetési alap NIF-je [53]
+              label: A társaság vagy befektetési alap NIF-je
             x-e0o3ebjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9g6c:
-              label: Levonás vagy előlegfizetés [03]
+              label: Levonás vagy előlegfizetés
             x-e0o3ebjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9g6cmj0cg:
-              label: Levonás vagy előlegfizetés [03]
+              label: Levonás vagy előlegfizetés
             x-e0o3ebjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9g6cmj0co:
-              label: Levonás vagy előlegfizetés [03]
+              label: Levonás vagy előlegfizetés
             x-e0o3ebjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9g6cmj0d0:
-              label: Levonás vagy előlegfizetés [03]
+              label: Levonás vagy előlegfizetés
             x-e0o3ebjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9g6cmj0d8:
-              label: Levonás vagy előlegfizetés [03]
+              label: Levonás vagy előlegfizetés
             x-e0o3ebjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9g6cmj0dg:
-              label: Levonás vagy előlegfizetés [03]
+              label: Levonás vagy előlegfizetés
             x-e0o3ebjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9g6cmj0do:
-              label: Levonás vagy előlegfizetés [03]
+              label: Levonás vagy előlegfizetés
             x-e0o3ebjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9g6cmj0e0:
-              label: Levonás vagy előlegfizetés [03]
+              label: Levonás vagy előlegfizetés
             x-e0o3ebjiclpn8rpdctgmsobecdkm2bbgc5q74qbddtn6iobc5ko34:
-              label: MARADÉK. Tőkenyereség [02]
+              label: MARADÉK. Tőkenyereség
             x-e0o3ebjiclpn8rpde9imst35dphmirre5lniqqbectp6asrf5lgiqorlcln78o9d60pg:
-              label: MARADÉK. Levonás vagy előlegfizetés [03]
-            x-e0o3ebjkd5o6ubb4ckmn4pbeehgiqc1h:
-              label: Jövedelem típusa [01]
-            x-e0o3ebjkd5o6ubb4ckmn4pbeehgiqc1h5ko34:
-              label: Jövedelem típusa [01]
-            x-e0o3ebjkd5o6ubb4ckmn4pbeehgiqc1h5ko36:
-              label: Jövedelem típusa [01]
-            x-e0o3ebjkd5o6ubb4ckmn4pbeehgiqc1h5ko38:
-              label: Jövedelem típusa [01]
-            x-e0o3ebjkd5o6ubb4ckmn4pbeehgiqc1h5ko3a:
-              label: Jövedelem típusa [01]
-            x-e0o3ebjkd5o6ubb4ckmn4pbeehgiqc1h5ko3c:
-              label: Jövedelem típusa [01]
-            x-e0o3ebjkd5o6ubb4ckmn4pbeehgiqc1h5ko3e:
-              label: Jövedelem típusa [01]
-            x-e0o3ebjkd5o6ubb4ckmn4pbeehgiqc1h5ko3g:
-              label: Jövedelem típusa [01]
+              label: MARADÉK. Levonás vagy előlegfizetés
             x-e0o3ebjkdtq62r1dctgmsobecdkm2spde1gn8sj9dlnmsqb1dhin6b9g6g:
-              label: Összes tőkenyereség [04]
+              label: Összes tőkenyereség
             x-e0o3ebjkdtq62r1de9in8pbecdkmurj5ecmmubb9dpjn4pbjdtpiqo9dcdqmarjkc4mj0d8:
-              label: Összes levonás vagy előlegfizetés [05]
+              label: Összes levonás vagy előlegfizetés
             x-e0o3gbj1chonaqbid5imst355lgn0pbcdhkm8rrj5lsiqrjfdlh74p9ddsmn4obqdtn2qsrfcdkm2r1d6oog:
-              label: Vevő. Vezetéknév és utónév vagy cégnév [61]
+              label: Vevő. Vezetéknév és utónév vagy cégnév
             x-e0o3gbj1chonaqbid5imst355lgn0pbcdhkm8rrj5lsiqrjfdlh74p9ddsmn4obqdtn2qsrfcdkm2r1d6ooiqc1i:
-              label: Vevő. Vezetéknév és utónév vagy cégnév [61]
+              label: Vevő. Vezetéknév és utónév vagy cégnév
             x-e0o3gbj1chonaqbid5imst355lj2qqhd6oo0:
-              label: Beszerző. Természetes/Jogi személy [60]
+              label: Beszerző. Természetes/Jogi személy
             x-e0o3gbj1chonaqbid5imst355lj2qqhd6oo2qc1i:
-              label: Beszerző. Természetes/Jogi személy [60]
-            x-e0o3gbj1chonaqbid5imst355ln6iphd6ksg:
-              label: Vevő. NIF [59]
-            x-e0o3gbj1chonaqbid5imst355ln6iphd6ksiqc1i:
-              label: Vevő. NIF [59]
+              label: Beszerző. Természetes/Jogi személy
             x-e0o3gbj2dhnn2tb55kpj2:
-              label: Épületblokk [31]
+              label: Épületblokk
             x-e0o3gbj2dhnn2tb55kpj2b9g68:
-              label: Épületblokk [31]
+              label: Épületblokk
             x-e0o3gbj3c5m6ipj9cdgm8rri5li6abbeelmmasjf5kpj0:
-              label: Házszám kiegészítő [30]
+              label: Házszám kiegészítő
             x-e0o3gbj3c5m6ipj9cdgm8rri5li6abbeelmmasjf5kpj0b9g68:
-              label: Házszám kiegészítő [30]
+              label: Házszám kiegészítő
             x-e0o3gbj3dti6iprf5lo6usrkc5m2qcpo:
-              label: Irányítószám [38]
+              label: Irányítószám
             x-e0o3gbj3dti6iprf5lo6usrkc5m2qcpo5ko34:
-              label: Irányítószám [38]
-            x-e0o3gbj3elnn8o9dchiiqs31e9q6ior9e1gm6qbfdomjae0:
-              label: Részesedési hányad [58]
-            x-e0o3gbj3elnn8o9dchiiqs31e9q6ior9e1gm6qbfdomjae1d60p0:
-              label: Részesedési hányad [58]
+              label: Irányítószám
             x-e0o3gbj4c5q6uspdcdnmqs3cclmmarjkc5p6irrj5li6abb4dtmmior9dhkmub9j6o:
-              label: Kiegészítő címadatok [36]
+              label: Kiegészítő címadatok
             x-e0o3gbj4c5q6uspdcdnmqs3cclmmarjkc5p6irrj5li6abb4dtmmior9dhkmub9j6omj0cg:
-              label: Kiegészítő címadatok [36]
+              label: Kiegészítő címadatok
             x-e0o3gbj4d5j6asj5dphmio9dc5i72tb9edkm6qbfdomj0d0:
-              label: Különbözet (Beszerzés) [04]
+              label: Különbözet (Beszerzés)
             x-e0o3gbj4d5j6asj5dphmio9dc5i72tb9edkm6qbfdomj0d1d60p0:
-              label: Különbözet (Beszerzés) [04]
+              label: Különbözet (Beszerzés)
             x-e0o3gbj4d5j6asj5dphmio9ddlimkrric4mmub9ic4mm2p3helkn6qb3d5nmsb9g70:
-              label: Különbözet (Felújítás vagy 2. beszerzés) [08]
+              label: Különbözet (Felújítás vagy 2. beszerzés)
             x-e0o3gbj4d5j6asj5dphmio9ddlimkrric4mmub9ic4mm2p3helkn6qb3d5nmsb9g70mj0cg:
-              label: Különbözet (Felújítás vagy 2. beszerzés) [08]
+              label: Különbözet (Felújítás vagy 2. beszerzés)
             x-e0o3gbj4dthnarb5dpq6ubbgelh6oqb3dsmmubbge9kncob4dsmjccg:
-              label: Közokirat vagy magánokirat [62] [63]
+              label: Közokirat vagy magánokirat
             x-e0o3gbj4dthnarb5dpq6ubbgelh6oqb3dsmmubbge9kncob4dsmjcchd60p0:
-              label: Közokirat vagy magánokirat [62] [63]
+              label: Közokirat vagy magánokirat
             x-e0o3gbj5edhm2r35e9giqcpj:
-              label: Lépcső [33]
+              label: Lépcső
             x-e0o3gbj5edhm2r35e9giqcpj5ko34:
-              label: Lépcső [33]
+              label: Lépcső
             x-e0o3gbj6clhmgo9dchiiqob4e5qmisr9cdkmurhd6kqg:
-              label: Beszerzés dátuma [55]
+              label: Beszerzés dátuma
             x-e0o3gbj6clhmgo9dchiiqob4e5qmisr9cdkmurhd6kqiqc1i:
-              label: Beszerzés dátuma [55]
+              label: Beszerzés dátuma
             x-e0o3gbj6clhmgo9dchiiqrb5d9nn4o9ddsmj4o9dc5i72tb9edkm6qbfdomjadg:
-              label: Felújítás vagy 2. beszerzés dátuma [56]
+              label: Felújítás vagy 2. beszerzés dátuma
             x-e0o3gbj6clhmgo9dchiiqrb5d9nn4o9ddsmj4o9dc5i72tb9edkm6qbfdomjadhd60p0:
-              label: Felújítás vagy 2. beszerzés dátuma [56]
+              label: Felújítás vagy 2. beszerzés dátuma
             x-e0o3gbj6clhmgo9dchiiqt3ic5n76rb9edkmurhd6krg:
-              label: Átruházás dátuma [57]
+              label: Átruházás dátuma
             x-e0o3gbj6clhmgo9dchiiqt3ic5n76rb9edkmurhd6kriqc1i:
-              label: Átruházás dátuma [57]
+              label: Átruházás dátuma
             x-e0o3gbj7c5n62rj3d5giqrpde1in4p39chgiqob4e5qmisr9cdkmurhd60qg:
-              label: Nyereség vagy veszteség (Beszerzés) [05]
+              label: Nyereség vagy veszteség (Beszerzés)
             x-e0o3gbj7c5n62rj3d5giqrpde1in4p39chgiqob4e5qmisr9cdkmurhd60qiqc1i:
-              label: Nyereség vagy veszteség (Beszerzés) [05]
+              label: Nyereség vagy veszteség (Beszerzés)
             x-e0o3gbj7c5n62rj3d5giqrpde1in4p39chgiqrb5d9nn4o9ddsmj4o9dc5i72tb9edkm6qbfdomj0e8:
-              label: Nyereség vagy veszteség (Felújítás vagy 2. beszerzés) [09]
+              label: Nyereség vagy veszteség (Felújítás vagy 2. beszerzés)
             x-e0o3gbj7c5n62rj3d5giqrpde1in4p39chgiqrb5d9nn4o9ddsmj4o9dc5i72tb9edkm6qbfdomj0e9d60p0:
-              label: Nyereség vagy veszteség (Felújítás vagy 2. beszerzés) [09]
+              label: Nyereség vagy veszteség (Felújítás vagy 2. beszerzés)
             x-e0o3gbjcdthm2r39chgm8bbgdth6oob3d5nmsb9j6s:
-              label: Helység/Település [37]
+              label: Helység/Település
             x-e0o3gbjcdthm2r39chgm8bbgdth6oob3d5nmsb9j6smj0cg:
-              label: Helység/Település [37]
+              label: Helység/Település
             x-e0o3gbjdeln6ior9e1kmub9k60:
-              label: Település [40]
+              label: Település
             x-e0o3gbjdeln6ior9e1kmub9k60mj0cg:
-              label: Település [40]
+              label: Település
             x-e0o3gbjedtmm4sj55li6abbcc4mncqb15lo7aojcd5hm2b9i6s:
-              label: Közterület neve [27]
+              label: Közterület neve
             x-e0o3gbjedtmm4sj55li6abbcc4mncqb15lo7aojcd5hm2b9i6smj0cg:
-              label: Közterület neve [27]
-            x-e0o3gbjedtq62sj9dsmmubb6cli6at31e9kmub9m6g:
-              label: Közjegyző vagy hitelesítő [64]
-            x-e0o3gbjedtq62sj9dsmmubb6cli6at31e9kmub9m6gmj0cg:
-              label: Közjegyző vagy hitelesítő [64]
+              label: Közterület neve
             x-e0o3gbjeelmmasjf5li6abb3c5pm2b9i74:
-              label: Házszám [29]
+              label: Házszám
             x-e0o3gbjeelmmasjf5li6abb3c5pm2b9i74mj0cg:
-              label: Házszám [29]
+              label: Házszám
             x-e0o3gbjeelmmasjf5li6abbge9nn8rr3dtm6ub9m6k:
-              label: Jegyzőkönyvi szám [65]
+              label: Jegyzőkönyvi szám
             x-e0o3gbjeelmmasjf5li6abbge9nn8rr3dtm6ub9m6kmj0cg:
-              label: Jegyzőkönyvi szám [65]
+              label: Jegyzőkönyvi szám
             x-e0o3gbjeelmmasjf5ll7asrkd5j6ior1dpq6abb4clm2qrbfchimorpd68oj2b9l6g:
-              label: A Modelo 211 nyomtatvány igazolószáma [54]
+              label: A Modelo 211 nyomtatvány igazolószáma
             x-e0o3gbjeelmmasjf5ll7asrkd5j6ior1dpq6abb4clm2qrbfchimorpd68oj2b9l6gmj0cg:
-              label: A Modelo 211 nyomtatvány igazolószáma [54]
+              label: A Modelo 211 nyomtatvány igazolószáma
             x-e0o3gbjgdhgmst315kpj8:
-              label: Emelet [34]
+              label: Emelet
             x-e0o3gbjgdhgmst315kpj8b9g68:
-              label: Emelet [34]
+              label: Emelet
             x-e0o3gbjgdtp78obc5kpj4:
-              label: Lépcsőház [32]
+              label: Lépcsőház
             x-e0o3gbjgdtp78obc5kpj4b9g68:
-              label: Lépcsőház [32]
+              label: Lépcsőház
             x-e0o3gbjge9nncqbecdkm2b9j74:
-              label: Tartomány [39]
+              label: Tartomány
             x-e0o3gbjge9nncqbecdkm2b9j74mj0cg:
-              label: Tartomány [39]
+              label: Tartomány
             x-e0o3gbjgelin4t315kpja:
-              label: Ajtó [35]
+              label: Ajtó
             x-e0o3gbjgelin4t315kpjab9g68:
-              label: Ajtó [35]
+              label: Ajtó
             x-e0o3gbjiclj6asj5dphmio9dcdgn8objehp62r1d6kpg:
-              label: Kataszteri hivatkozás [53]
+              label: Kataszteri hivatkozás
             x-e0o3gbjiclj6asj5dphmio9dcdgn8objehp62r1d6kpiqc1i:
-              label: Kataszteri hivatkozás [53]
+              label: Kataszteri hivatkozás
             x-e0o3gbjkd5o6ubb4ckmmstbdclp62or9dtn2qcho:
-              label: Házszám típusa [28]
+              label: Házszám típusa
             x-e0o3gbjkd5o6ubb4ckmmstbdclp62or9dtn2qcho5ko34:
-              label: Házszám típusa [28]
-            x-e0o3gbjkd5o6ubb4ckmn4pbeehgiqc1h:
-              label: Jövedelem típusa [01]
-            x-e0o3gbjkd5o6ubb4ckmn4pbeehgiqc1h5ko34:
-              label: Jövedelem típusa [01]
+              label: Házszám típusa
             x-e0o3gbjkd5o6ubb4ckmncqb15kp3c:
-              label: Közterület jellege [26]
+              label: Közterület jellege
             x-e0o3gbjkd5o6ubb4ckmncqb15kp3cb9g68:
-              label: Közterület jellege [26]
+              label: Közterület jellege
             x-e0o3gbjmc5m6ushdchiiqob4e5qmisr9cdkmurhdc5i72tb9edkm6qbfdomj0co:
-              label: Beszerzési érték (Beszerzés) [03]
+              label: Beszerzési érték (Beszerzés)
             x-e0o3gbjmc5m6ushdchiiqob4e5qmisr9cdkmurhdc5i72tb9edkm6qbfdomj0cpd60p0:
-              label: Beszerzési érték (Beszerzés) [03]
+              label: Beszerzési érték (Beszerzés)
             x-e0o3gbjmc5m6ushdchiiqrb5d9nn4o9ddsmj4o9dc5i72tb9edkm6qbfdommqpbadtp62bbf5kp62bb1chonaqbjd5hmib9g6smj0cg:
               label: Felújítás vagy 2. beszerzés értéke (Felújítás vagy 2. beszerzés)
-                [07]
             x-e0o3gbjmc5m6ushdchiiqrb5d9nn4o9ddsmj4o9dc5i72tb9edkm6qbfdommqpbadtp62bbf5kp62bb1chonaqbjd5hmirre5ko3e:
               label: Felújítás vagy 2. beszerzés értéke (Felújítás vagy 2. beszerzés)
-                [07]
             x-e0o3gbjmc5m6ushdchiiqt3ic5n76rb9edkmurhdc5i72tb9edkm6qbfdomj0cg:
-              label: Átruházási érték (Beszerzés) [02]
+              label: Átruházási érték (Beszerzés)
             x-e0o3gbjmc5m6ushdchiiqt3ic5n76rb9edkmurhdc5i72tb9edkm6qbfdomj0chd60p0:
-              label: Átruházási érték (Beszerzés) [02]
+              label: Átruházási érték (Beszerzés)
             x-e0o3gbjmc5m6ushdchiiqt3ic5n76rb9edkmurhddlimkrric4mmub9ic4mm2p3helkn6qb3d5nmsb9g6o:
-              label: Átruházási érték (Felújítás vagy 2. beszerzés) [06]
+              label: Átruházási érték (Felújítás vagy 2. beszerzés)
             x-e0o3gbjmc5m6ushdchiiqt3ic5n76rb9edkmurhddlimkrric4mmub9ic4mm2p3helkn6qb3d5nmsb9g6omj0cg:
-              label: Átruházási érték (Felújítás vagy 2. beszerzés) [06]
+              label: Átruházási érték (Felújítás vagy 2. beszerzés)
             x-e0o3ibj4clpm6sj9e1hmirre5li6abbcc4mmeobec5n66qb15lo62t3id5mmurj9c5m2qdhm:
-              label: A tőkenyereség leírása [66]
+              label: A tőkenyereség leírása
             x-e0o3ibj4clpm6sj9e1hmirre5li6abbcc4mmeobec5n66qb15lo62t3id5mmurj9c5m2qdhm5ko34:
-              label: A tőkenyereség leírása [66]
+              label: A tőkenyereség leírása
             x-e0o3ibj4clpm6sj9e1hmirre5li6abbcc4mmeobec5n66qb15lo62t3id5mmurj9c5m2qdhm5ko36:
-              label: A tőkenyereség leírása [66]
+              label: A tőkenyereség leírása
             x-e0o3ibj4clpm6sj9e1hmirre5li6ar1dclm6arb5dpq6ubbgc5q74qbddtn6iobc5kr3e:
-              label: A vagyontárgy leírása [67]
+              label: A vagyontárgy leírása
             x-e0o3ibj4clpm6sj9e1hmirre5li6ar1dclm6arb5dpq6ubbgc5q74qbddtn6iobc5kr3eb9g68:
-              label: A vagyontárgy leírása [67]
+              label: A vagyontárgy leírása
             x-e0o3ibj4clpm6sj9e1hmirre5li6ar1dclm6arb5dpq6ubbgc5q74qbddtn6iobc5kr3eb9g6c:
-              label: A vagyontárgy leírása [67]
+              label: A vagyontárgy leírása
             x-e0o3ibj4clpm6sj9e1hmirre5li6ar1dclm6arb5dpq6ubbgc5q74qbddtn6iobc5kr3eb9g6g:
-              label: A vagyontárgy leírása [67]
+              label: A vagyontárgy leírása
             x-e0o3ibj4clpm6sj9e1hmirre5li6ar1dclm6arb5dpq6ubbgc5q74qbddtn6iobc5kr3eb9g6k:
-              label: A vagyontárgy leírása [67]
-            x-e0o3ibj4d5j6asj5dphmio9d60q0:
-              label: Különbözet [04]
-            x-e0o3ibj4d5j6asj5dphmio9d60q2qc1i:
-              label: Különbözet [04]
-            x-e0o3ibj4d5j6asj5dphmio9d60q2qc1j:
-              label: Különbözet [04]
-            x-e0o3ibj4d5j6asj5dphmio9d60q2qc1k:
-              label: Különbözet [04]
-            x-e0o3ibj4d5j6asj5dphmio9d60q2qc1l:
-              label: Különbözet [04]
+              label: A vagyontárgy leírása
             x-e0o3ibj6clhmgo9dchiiqob4e5qmisr9cdkmurhd6osg:
-              label: Beszerzés dátuma [69]
+              label: Beszerzés dátuma
             x-e0o3ibj6clhmgo9dchiiqob4e5qmisr9cdkmurhd6osiqc1i:
-              label: Beszerzés dátuma [69]
+              label: Beszerzés dátuma
             x-e0o3ibj6clhmgo9dchiiqob4e5qmisr9cdkmurhd6osiqc1j:
-              label: Beszerzés dátuma [69]
+              label: Beszerzés dátuma
             x-e0o3ibj6clhmgo9dchiiqob4e5qmisr9cdkmurhd6osiqc1k:
-              label: Beszerzés dátuma [69]
+              label: Beszerzés dátuma
             x-e0o3ibj6clhmgo9dchiiqob4e5qmisr9cdkmurhd6osiqc1l:
-              label: Beszerzés dátuma [69]
+              label: Beszerzés dátuma
             x-e0o3ibj6clhmgo9dchiiqt3ic5n76rb9edkmurhd6os0:
-              label: Átruházás dátuma [68]
+              label: Átruházás dátuma
             x-e0o3ibj6clhmgo9dchiiqt3ic5n76rb9edkmurhd6os2qc1i:
-              label: Átruházás dátuma [68]
+              label: Átruházás dátuma
             x-e0o3ibj6clhmgo9dchiiqt3ic5n76rb9edkmurhd6os2qc1j:
-              label: Átruházás dátuma [68]
+              label: Átruházás dátuma
             x-e0o3ibj6clhmgo9dchiiqt3ic5n76rb9edkmurhd6os2qc1k:
-              label: Átruházás dátuma [68]
+              label: Átruházás dátuma
             x-e0o3ibj6clhmgo9dchiiqt3ic5n76rb9edkmurhd6os2qc1l:
-              label: Átruházás dátuma [68]
-            x-e0o3ibj7c5n62rj3d5giqs31ehp6irbfdpkm2r1d60pg:
-              label: Tőkenyereség [03]
-            x-e0o3ibj7c5n62rj3d5giqs31ehp6irbfdpkm2r1d60piqc1i:
-              label: Tőkenyereség [03]
-            x-e0o3ibj7c5n62rj3d5giqs31ehp6irbfdpkm2r1d60piqc1j:
-              label: Tőkenyereség [03]
-            x-e0o3ibj7c5n62rj3d5giqs31ehp6irbfdpkm2r1d60qiqc1k:
-              label: Tőkenyereség [05]
-            x-e0o3ibj7c5n62rj3d5giqs31ehp6irbfdpkm2r1d60qiqc1l:
-              label: Tőkenyereség [05]
-            x-e0o3ibj7c5n62rj3d5giqs31ehp6irbfdpkm2r1d60qiqc1m:
-              label: Tőkenyereség [05]
-            x-e0o3ibj7c5n62rj3d5giqs31ehp6irbfdpkm2r1d60qiqc1n:
-              label: Tőkenyereség [05]
-            x-e0o3ibj7c5n62rj3d5giqs31ehp6irbfdpkm2r1d60qiqc1o:
-              label: Tőkenyereség [05]
-            x-e0o3ibjec5q7asj1dhinko9d60p0:
-              label: Jelleg [02]
-            x-e0o3ibjec5q7asj1dhinko9d60p2qc1i:
-              label: Jelleg [02]
-            x-e0o3ibjec5q7asj1dhinko9d60p2qc1j:
-              label: Jelleg [02]
+              label: Átruházás dátuma
             x-e0o3ibjiclpn8rpdctgmsobecdkm2bbgc5q74qbddtn6iobc5ko36:
-              label: MARADÉK. Tőkenyereség [03]
+              label: MARADÉK. Tőkenyereség
             x-e0o3ibjiclpn8rpde9in8pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9g6g:
-              label: MARADÉK. Levonás vagy előlegfizetés [04]
+              label: MARADÉK. Levonás vagy előlegfizetés
             x-e0o3ibjiclq6arj3d5nmsbbf5lkmspriclpmubb15lhnapbeehgiqc1k:
-              label: Levonás vagy előlegfizetés [04]
+              label: Levonás vagy előlegfizetés
             x-e0o3ibjiclq6arj3d5nmsbbf5lkmspriclpmubb15lhnapbeehgiqc1k5ko34:
-              label: Levonás vagy előlegfizetés [04]
+              label: Levonás vagy előlegfizetés
             x-e0o3ibjiclq6arj3d5nmsbbf5lkmspriclpmubb15lhnapbeehgiqc1k5ko36:
-              label: Levonás vagy előlegfizetés [04]
-            x-e0o3ibjkd5o6ubb4ckmn4pbeehgiqc1h:
-              label: Jövedelem típusa [01]
-            x-e0o3ibjkd5o6ubb4ckmn4pbeehgiqc1h5ko34:
-              label: Jövedelem típusa [01]
-            x-e0o3ibjkd5o6ubb4ckmn4pbeehgiqc1h5ko36:
-              label: Jövedelem típusa [01]
-            x-e0o3ibjkd5o6ubb4ckmn4pbeehgiqc1h5ko38:
-              label: Jövedelem típusa [01]
-            x-e0o3ibjkd5o6ubb4ckmn4pbeehgiqc1h5ko3a:
-              label: Jövedelem típusa [01]
-            x-e0o3ibjkd5o6ubb4ckmn4pbeehgiqc1h5ko3c:
-              label: Jövedelem típusa [01]
-            x-e0o3ibjkd5o6ubb4ckmn4pbeehgiqc1h5ko3e:
-              label: Jövedelem típusa [01]
-            x-e0o3ibjkd5o6ubb4ckmn4pbeehgiqc1h5ko3g:
-              label: Jövedelem típusa [01]
+              label: Levonás vagy előlegfizetés
             x-e0o3ibjkdtq62r1dctgmsobecdkm2spde1gn8sj9dlnmsqb1dhin6b9g6k:
-              label: Összes tőkenyereség [05]
+              label: Összes tőkenyereség
             x-e0o3ibjkdtq62r1de9in8pbecdkmurhddsmmirj7e9in6rrj5lgiqorlcln78o9d60r0:
-              label: Összes levonás vagy előlegfizetés [06]
+              label: Összes levonás vagy előlegfizetés
             x-e0o3ibjmc5m6ushdchiiqob4e5qmisr9cdkmurhd60pg:
-              label: Beszerzési érték [03]
+              label: Beszerzési érték
             x-e0o3ibjmc5m6ushdchiiqob4e5qmisr9cdkmurhd60piqc1i:
-              label: Beszerzési érték [03]
+              label: Beszerzési érték
             x-e0o3ibjmc5m6ushdchiiqob4e5qmisr9cdkmurhd60piqc1j:
-              label: Beszerzési érték [03]
+              label: Beszerzési érték
             x-e0o3ibjmc5m6ushdchiiqob4e5qmisr9cdkmurhd60piqc1k:
-              label: Beszerzési érték [03]
+              label: Beszerzési érték
             x-e0o3ibjmc5m6ushdchiiqob4e5qmisr9cdkmurhd60piqc1l:
-              label: Beszerzési érték [03]
-            x-e0o3ibjmc5m6ushdchiiqt3ic5n76rb9edkmurhd60p0:
-              label: Átruházási érték [02]
-            x-e0o3ibjmc5m6ushdchiiqt3ic5n76rb9edkmurhd60p2qc1i:
-              label: Átruházási érték [02]
-            x-e0o3ibjmc5m6ushdchiiqt3ic5n76rb9edkmurhd60p2qc1j:
-              label: Átruházási érték [02]
-            x-e0o3ibjmc5m6ushdchiiqt3ic5n76rb9edkmurhd60p2qc1k:
-              label: Átruházási érték [02]
-            x-e0o3ibjmc5m6ushdchiiqt3ic5n76rb9edkmurhd60p2qc1l:
-              label: Átruházási érték [02]
+              label: Beszerzési érték
             x-e0oj0bj4clpm6sj9e1hmirre5li6ar1dclm6arb5dpq6ubbgc5q74qbddtn6iobc5kr3e:
-              label: A vagyontárgy leírása [67]
+              label: A vagyontárgy leírása
             x-e0oj0bj4clpm6sj9e1hmirre5li6ar1dclm6arb5dpq6ubbgc5q74qbddtn6iobc5kr3eb9g68:
-              label: A vagyontárgy leírása [67]
+              label: A vagyontárgy leírása
             x-e0oj0bj4clpm6sj9e1hmirre5li6ar1dclm6arb5dpq6ubbgc5q74qbddtn6iobc5kr3eb9g6c:
-              label: A vagyontárgy leírása [67]
+              label: A vagyontárgy leírása
             x-e0oj0bj4clpm6sj9e1hmirre5li6ar1dclm6arb5dpq6ubbgc5q74qbddtn6iobc5kr3eb9g6g:
-              label: A vagyontárgy leírása [67]
-            x-e0oj0bj4d5j6asj5dphmio9d60q0:
-              label: Különbözet [04]
-            x-e0oj0bj4d5j6asj5dphmio9d60q2qc1i:
-              label: Különbözet [04]
-            x-e0oj0bj4d5j6asj5dphmio9d60q2qc1j:
-              label: Különbözet [04]
-            x-e0oj0bj4d5j6asj5dphmio9d60q2qc1k:
-              label: Különbözet [04]
+              label: A vagyontárgy leírása
             x-e0oj0bj6clhmgo9dchiiqob4e5qmisr9cdkmurhd6osg:
-              label: Beszerzés dátuma [69]
+              label: Beszerzés dátuma
             x-e0oj0bj6clhmgo9dchiiqob4e5qmisr9cdkmurhd6osiqc1i:
-              label: Beszerzés dátuma [69]
+              label: Beszerzés dátuma
             x-e0oj0bj6clhmgo9dchiiqob4e5qmisr9cdkmurhd6osiqc1j:
-              label: Beszerzés dátuma [69]
+              label: Beszerzés dátuma
             x-e0oj0bj6clhmgo9dchiiqob4e5qmisr9cdkmurhd6osiqc1k:
-              label: Beszerzés dátuma [69]
+              label: Beszerzés dátuma
             x-e0oj0bj6clhmgo9dchiiqt3ic5n76rb9edkmurhd6os0:
-              label: Átruházás dátuma [68]
+              label: Átruházás dátuma
             x-e0oj0bj6clhmgo9dchiiqt3ic5n76rb9edkmurhd6os2qc1i:
-              label: Átruházás dátuma [68]
+              label: Átruházás dátuma
             x-e0oj0bj6clhmgo9dchiiqt3ic5n76rb9edkmurhd6os2qc1j:
-              label: Átruházás dátuma [68]
+              label: Átruházás dátuma
             x-e0oj0bj6clhmgo9dchiiqt3ic5n76rb9edkmurhd6os2qc1k:
-              label: Átruházás dátuma [68]
-            x-e0oj0bj7c5n62rj3d5giqs31ehp6irbfdpkm2r1d60qg:
-              label: Tőkenyereség [05]
-            x-e0oj0bj7c5n62rj3d5giqs31ehp6irbfdpkm2r1d60qiqc1i:
-              label: Tőkenyereség [05]
-            x-e0oj0bj7c5n62rj3d5giqs31ehp6irbfdpkm2r1d60qiqc1j:
-              label: Tőkenyereség [05]
-            x-e0oj0bj7c5n62rj3d5giqs31ehp6irbfdpkm2r1d60qiqc1k:
-              label: Tőkenyereség [05]
+              label: Átruházás dátuma
             x-e0oj0bjiclpn8rpdctgmsobecdkm2bbgc5q74qbddtn6iobc5ko3a:
-              label: MARADÉK. Tőkenyereség [05]
-            x-e0oj0bjkd5o6ubb4ckmn4pbeehgiqc1h:
-              label: Jövedelem típusa [01]
-            x-e0oj0bjkd5o6ubb4ckmn4pbeehgiqc1h5ko34:
-              label: Jövedelem típusa [01]
-            x-e0oj0bjkd5o6ubb4ckmn4pbeehgiqc1h5ko36:
-              label: Jövedelem típusa [01]
-            x-e0oj0bjkd5o6ubb4ckmn4pbeehgiqc1h5ko38:
-              label: Jövedelem típusa [01]
+              label: MARADÉK. Tőkenyereség
             x-e0oj0bjkdtq62r1dctgmsobecdkm2spde1gn8sj9dlnmsqb1dhin6b9g6o:
-              label: Összes tőkenyereség [06]
+              label: Összes tőkenyereség
             x-e0oj0bjmc5m6ushdchiiqob4e5qmisr9cdkmurhd60pg:
-              label: Beszerzési érték [03]
+              label: Beszerzési érték
             x-e0oj0bjmc5m6ushdchiiqob4e5qmisr9cdkmurhd60piqc1i:
-              label: Beszerzési érték [03]
+              label: Beszerzési érték
             x-e0oj0bjmc5m6ushdchiiqob4e5qmisr9cdkmurhd60piqc1j:
-              label: Beszerzési érték [03]
+              label: Beszerzési érték
             x-e0oj0bjmc5m6ushdchiiqob4e5qmisr9cdkmurhd60piqc1k:
-              label: Beszerzési érték [03]
-            x-e0oj0bjmc5m6ushdchiiqt3ic5n76rb9edkmurhd60p0:
-              label: Átruházási érték [02]
-            x-e0oj0bjmc5m6ushdchiiqt3ic5n76rb9edkmurhd60p2qc1i:
-              label: Átruházási érték [02]
-            x-e0oj0bjmc5m6ushdchiiqt3ic5n76rb9edkmurhd60p2qc1j:
-              label: Átruházási érték [02]
-            x-e0oj0bjmc5m6ushdchiiqt3ic5n76rb9edkmurhd60p2qc1k:
-              label: Átruházási érték [02]
+              label: Beszerzési érték
           field:
             label: 151-es modelo, 2025. adóévtől (kiküldött külföldiek rendszere;
               24/47 általános egykulcsos sáv a 93.2.e.1. cikk szerint, valamint a

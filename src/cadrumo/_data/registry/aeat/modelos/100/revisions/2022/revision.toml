@@ -2281,7 +2281,6 @@ fields = { continuidad_origin = "grounded", continuidad_evidence = "aeat-dr-100-
 [[revisions."2022".casilla_overrides]]
 selector = { revision = "2021", id = "0598" }
 fields = { section = ["resultados", "calculo_impuesto_res", "retenciones_res"], semantic_role = "irpf_retencion_arrendamientos_inmuebles_urbanos", source_refs = ["aeat-dr-100-2022-dictionary", "aeat-dr-100-2022-input-dictionary", "aeat-dr-100-2022-xsd"], input_kind = "computed",formula = "renta-retenciones-arrendamientos-urbanos"}
-removed_fields = ["data_type"]
 
 [[revisions."2022".casilla_overrides]]
 selector = { revision = "2021", id = "0599" }

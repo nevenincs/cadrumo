@@ -171,7 +171,8 @@ modelo:
             label: 'Régimen simplificado - 4T: suma de ingresos a cuenta realizados
               en el ejercicio'
           dr303-50:
-            label: 'Régimen simplificado - 4T: resultado ([48] - [49])'
+            label: 'Régimen simplificado - 4T: resultado (cuotas del conjunto de actividades
+              menos los ingresos a cuenta del ejercicio)'
           dr303-51:
             label: Régimen simplificado - Cuotas devengadas por adquisiciones intracomunitarias
               de bienes
@@ -190,9 +191,11 @@ modelo:
             label: Régimen simplificado - IVA deducible por regularización de bienes
               de inversión
           dr303-57:
-            label: Régimen simplificado - Total de IVA deducible ([55] + [56])
+            label: Régimen simplificado - Total de IVA deducible (por activos fijos
+              y por regularización de bienes de inversión)
           dr303-58:
-            label: Resultado del régimen simplificado ([54] - [57])
+            label: Resultado del régimen simplificado (cuota resultante menos el IVA
+              deducible)
           dr303-59:
             label: Información adicional - Entregas intracomunitarias bienes y servicios
           dr303-60:
@@ -1040,49 +1043,77 @@ modelo:
         '2023':
           casilla:
             '64':
-              label: Resultado - Suma de resultados ([46]+[58]+[76])
+              label: Resultado - Suma de resultados (régimen general, régimen simplificado
+                y regularización de cuotas del art. 80.cinco.5.ª LIVA)
             '66':
-              label: Resultado - Importe atribuible Administración del Estado ([64]×[65]/100)
+              label: Resultado - Importe atribuible a la Administración del Estado
+                (suma de resultados por el porcentaje atribuible)
             '71':
-              label: Resultado final ([69]-[70]+[109])
+              label: Resultado final (resultado de la autoliquidación menos lo ingresado
+                en autoliquidaciones anteriores del ejercicio y periodo, más las devoluciones
+                acordadas por la AEAT)
             x-d5r62bjiclpnar3kc5i6u:
-              label: Resultado de la autoliquidación ([66]+[77]+[68]-[78])
+              label: Resultado de la autoliquidación (importe atribuible al Estado,
+                más el IVA a la importación pendiente de ingreso y el resultado de
+                la regularización anual, menos las cuotas a compensar de periodos
+                anteriores aplicadas)
           field:
             label: Modelo 303, ejercicio 2023
         2024-desde-09-y-3t:
           casilla:
             '64':
-              label: Resultado - Suma de resultados ([46]+[58]+[76])
+              label: Resultado - Suma de resultados (régimen general, régimen simplificado
+                y regularización de cuotas del art. 80.cinco.5.ª LIVA)
             '66':
-              label: Resultado - Importe atribuible Administración del Estado ([64]×[65]/100)
+              label: Resultado - Importe atribuible a la Administración del Estado
+                (suma de resultados por el porcentaje atribuible)
             '71':
-              label: Resultado final ([69]-[70]+[109])
+              label: Resultado final (resultado de la autoliquidación menos lo ingresado
+                en autoliquidaciones anteriores del ejercicio y periodo, más las devoluciones
+                acordadas por la AEAT)
             x-d5r62bjiclpnar3kc5i6u:
-              label: Resultado de la autoliquidación ([66]+[77]+[68]-[78])
+              label: Resultado de la autoliquidación (importe atribuible al Estado,
+                más el IVA a la importación pendiente de ingreso y el resultado de
+                la regularización anual, menos las cuotas a compensar de periodos
+                anteriores aplicadas)
           field:
             label: Modelo 303, ejercicio 2024, a partir de períodos 09 y 3T y siguientes
         2024-hasta-08-y-2t:
           casilla:
             '64':
-              label: Resultado - Suma de resultados ([46]+[58]+[76])
+              label: Resultado - Suma de resultados (régimen general, régimen simplificado
+                y regularización de cuotas del art. 80.cinco.5.ª LIVA)
             '66':
-              label: Resultado - Importe atribuible Administración del Estado ([64]×[65]/100)
+              label: Resultado - Importe atribuible a la Administración del Estado
+                (suma de resultados por el porcentaje atribuible)
             '71':
-              label: Resultado final ([69]-[70]+[109])
+              label: Resultado final (resultado de la autoliquidación menos lo ingresado
+                en autoliquidaciones anteriores del ejercicio y periodo, más las devoluciones
+                acordadas por la AEAT)
             x-d5r62bjiclpnar3kc5i6u:
-              label: Resultado de la autoliquidación ([66]+[77]+[68]-[78])
+              label: Resultado de la autoliquidación (importe atribuible al Estado,
+                más el IVA a la importación pendiente de ingreso y el resultado de
+                la regularización anual, menos las cuotas a compensar de periodos
+                anteriores aplicadas)
           field:
             label: Modelo 303, ejercicio 2024, hasta períodos 08 y 2T
         '2025':
           casilla:
             '64':
-              label: Resultado - Suma de resultados ([46]+[58]+[76])
+              label: Resultado - Suma de resultados (régimen general, régimen simplificado
+                y regularización de cuotas del art. 80.cinco.5.ª LIVA)
             '66':
-              label: Resultado - Importe atribuible Administración del Estado ([64]×[65]/100)
+              label: Resultado - Importe atribuible a la Administración del Estado
+                (suma de resultados por el porcentaje atribuible)
             '71':
-              label: Resultado final ([69]-[70]+[109])
+              label: Resultado final (resultado de la autoliquidación menos lo ingresado
+                en autoliquidaciones anteriores del ejercicio y periodo, más las devoluciones
+                acordadas por la AEAT)
             x-d5r62bjiclpnar3kc5i6u:
-              label: Resultado de la autoliquidación ([66]+[77]+[68]-[78])
+              label: Resultado de la autoliquidación (importe atribuible al Estado,
+                más el IVA a la importación pendiente de ingreso y el resultado de
+                la regularización anual, menos las cuotas a compensar de periodos
+                anteriores aplicadas)
           field:
             label: Modelo 303, ejercicio 2025
         2026-hasta-01-y-1t:
@@ -1287,7 +1318,7 @@ modelo:
                 en régimen simplificado en el 4T.'
             '50':
               help: 'Casilla 50: resultado del régimen simplificado en el 4T, calculado
-                como la casilla 48 menos la casilla 49 ([48]-[49]).'
+                como la casilla 48 menos la casilla 49.'
             '51':
               help: 'Casilla 51: cuotas de IVA devengadas por adquisiciones intracomunitarias
                 de bienes en régimen simplificado.'
@@ -1307,10 +1338,10 @@ modelo:
                 en régimen simplificado.'
             '57':
               help: 'Casilla 57: total de IVA deducible en régimen simplificado, calculado
-                como la casilla 55 más la casilla 56 ([55]+[56]).'
+                como la casilla 55 más la casilla 56.'
             '58':
               help: 'Casilla 58: resultado del régimen simplificado, calculado como
-                la casilla 54 menos la casilla 57 ([54]-[57]).'
+                la casilla 54 menos la casilla 57.'
             '59':
               help: 'Casilla 59: información adicional sobre entregas intracomunitarias
                 de bienes y servicios.'
@@ -1324,12 +1355,14 @@ modelo:
               help: 'Casilla 63: cuota de entregas de criterio de caja devengadas
                 según el artículo 75 LIVA.'
             '64':
-              label: Resultado - Suma de resultados ([46]+[58]+[76])
+              label: Resultado - Suma de resultados (régimen general, régimen simplificado
+                y regularización de cuotas del art. 80.cinco.5.ª LIVA)
             '65':
               help: 'Casilla 65: porcentaje del resultado atribuible a la Administración
                 del Estado.'
             '66':
-              label: Resultado - Importe atribuible Administración del Estado ([64]×[65]/100)
+              label: Resultado - Importe atribuible a la Administración del Estado
+                (suma de resultados por el porcentaje atribuible)
             '68':
               help: 'Casilla 68: resultado de regularización anual de tributación
                 conjunta.'
@@ -1337,7 +1370,9 @@ modelo:
               help: 'Casilla 70: resultados a ingresar procedentes de autoliquidaciones
                 anteriores del mismo ejercicio y período.'
             '71':
-              label: Resultado final ([69]-[70]+[109])
+              label: Resultado final (resultado de la autoliquidación menos lo ingresado
+                en autoliquidaciones anteriores del ejercicio y periodo, más las devoluciones
+                acordadas por la AEAT)
             '74':
               help: 'Casilla 74: base imponible de adquisiciones en el régimen de
                 criterio de caja.'
@@ -1404,7 +1439,10 @@ modelo:
             x-d5r62bjiclo6asj3elq6ip3f5ppnas35e8mn4pb4elhmip3f:
               help: Total de IVA repercutido calculado al tipo superreducido del 4%.
             x-d5r62bjiclpnar3kc5i6u:
-              label: Resultado de la autoliquidación ([66]+[77]+[68]-[78])
+              label: Resultado de la autoliquidación (importe atribuible al Estado,
+                más el IVA a la importación pendiente de ingreso y el resultado de
+                la regularización anual, menos las cuotas a compensar de periodos
+                anteriores aplicadas)
             x-d5r62bjiclpnar3kc5i6ubbicljmirb5dommepbeclp62r0:
               help: Resultado del régimen general calculado como IVA devengado menos
                 IVA deducible.

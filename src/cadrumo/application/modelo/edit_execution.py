@@ -1068,7 +1068,6 @@ def _prepare_edit(
             operation=operation,
             observation_repository=ports.observation_repository,
             filing_catalogue=ports.filing_repository.load(),
-            work_catalogue=work_catalogue,
             set_aside_binding_ids=set_aside_binding_ids(snapshot.revision, state.decimal_casilla_inputs),
         ),
         revision=snapshot.revision,

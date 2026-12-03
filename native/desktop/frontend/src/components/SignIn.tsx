@@ -184,6 +184,7 @@ export function SignInDialog({
       }}
     >
       <DialogContent
+        presentation="layer"
         className="sign-in"
         closeLabel={t("desktop.signin.dismiss")}
         {...(lead ? {} : { "aria-describedby": undefined })}

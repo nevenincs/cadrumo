@@ -586,7 +586,10 @@ export const AeatSyncPage = memo(function AeatSyncPage({
           if (!value) setAsking(null);
         }}
       >
-        <DialogContent closeLabel={t("desktop.aeat_sync.before.cancel")}>
+        <DialogContent
+          windowName="aeat-sync-choice"
+          closeLabel={t("desktop.aeat_sync.before.cancel")}
+        >
           {asking?.choose && profile !== undefined ? (
             <UpdateChoice
               port={port}

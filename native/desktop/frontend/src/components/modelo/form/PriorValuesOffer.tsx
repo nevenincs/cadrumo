@@ -277,7 +277,27 @@ function PriorEntry({
           )
         )}
       </div>
-      {!entry.admitted ? (
+      {entry.standing_words && (
+        <p
+          data-prior-standing=""
+          className="flex items-start gap-1 text-sm text-muted-foreground"
+        >
+          <Icon name="info" size="xs" className="mt-0.5 shrink-0" />
+          {entry.standing_words}
+        </p>
+      )}
+      {!entry.admitted && !entry.stated ? (
+        // The held return decides and nothing was stated over it: a note on
+        // the concept, not a warning. Only a stated figure the held return
+        // supersedes is a conflict, and that alone is drawn as an alert.
+        <p
+          data-prior-held=""
+          className="flex items-start gap-1 text-sm text-muted-foreground"
+        >
+          <Icon name="info" size="xs" className="mt-0.5 shrink-0" />
+          {entry.refusal_words}
+        </p>
+      ) : !entry.admitted ? (
         <RefusalNotice
           refusal={{
             refusal_words: entry.refusal_words,

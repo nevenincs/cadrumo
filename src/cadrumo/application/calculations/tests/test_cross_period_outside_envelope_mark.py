@@ -16,14 +16,14 @@ from ....core.authority_grade import RegistryAuthorityGrade
 from ....core.period import Period
 from ....domain.calculations.registry.authority import bundled_indexed_authority
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
-from ....domain.modelos.filing_record import ModeloRecordCatalogue
-from ....domain.modelos.work_unit import WorkUnit, WorkUnitCatalogue, derive_work_unit_id
+from ....domain.modelos.work_unit import WorkUnit, derive_work_unit_id
 from ...modelo.tests.advisory_diagnostic_repositories import EmptyObservationRepository
 from ..cross_period_clean_state import (
     attestable_carry_sources,
     cross_period_dependency_requirements,
 )
 from ..cross_period_models import CrossPeriodDependencyOrigin
+from .local_filing_records import presented_locally
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
@@ -36,8 +36,7 @@ def _attestable(snapshot, operation, *units):
         snapshot,
         operation=operation,
         observation_repository=EmptyObservationRepository(),
-        filing_catalogue=ModeloRecordCatalogue(),
-        work_catalogue=WorkUnitCatalogue(work_units={unit.work_unit_id: unit for unit in units}),
+        filing_catalogue=presented_locally(*units),
     )
 
 

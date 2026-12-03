@@ -4,7 +4,7 @@ modelo:
       casilla:
         continuidad:
           a-deducir-23:
-            label: Settlement - To deduct [23]
+            label: Settlement - To be deducted
           adjudicatario-apellidos:
             label: Awardee - Surnames or company name
           adjudicatario-nif:
@@ -123,53 +123,53 @@ modelo:
               replaces the return type.
             label: Payment method
           re-base-10:
-            label: Settlement - Equivalence surcharge - Taxable base [10]
+            label: Settlement - Equivalence surcharge - Taxable base
           re-base-13:
-            label: Settlement - Equivalence surcharge - Taxable base [13]
+            label: Settlement - Equivalence surcharge - Taxable base
           re-base-16:
-            label: Settlement - Equivalence surcharge - Taxable base [16]
+            label: Settlement - Equivalence surcharge - Taxable base
           re-base-19:
-            label: Settlement - Equivalence surcharge - Taxable base [19]
+            label: Settlement - Equivalence surcharge - Taxable base
           re-cuota-12:
-            label: Settlement - Equivalence surcharge - Tax amount [12]
+            label: Settlement - Equivalence surcharge - Tax amount
           re-cuota-15:
-            label: Settlement - Equivalence surcharge - Tax amount [15]
+            label: Settlement - Equivalence surcharge - Tax amount
           re-cuota-18:
-            label: Settlement - Equivalence surcharge - Tax amount [18]
+            label: Settlement - Equivalence surcharge - Tax amount
           re-cuota-21:
-            label: Settlement - Equivalence surcharge - Tax amount [21]
+            label: Settlement - Equivalence surcharge - Tax amount
           re-tipo-11:
-            label: Settlement - Equivalence surcharge - Rate % [11]
+            label: Settlement - Equivalence surcharge - Rate %
           re-tipo-14:
-            label: Settlement - Equivalence surcharge - Rate % [14]
+            label: Settlement - Equivalence surcharge - Rate %
           re-tipo-17:
-            label: Settlement - Equivalence surcharge - Rate % [17]
+            label: Settlement - Equivalence surcharge - Rate %
           re-tipo-20:
-            label: Settlement - Equivalence surcharge - Rate % [20]
+            label: Settlement - Equivalence surcharge - Rate %
           rg-base-01:
-            label: Settlement - General regime - Taxable base [01]
+            label: Settlement - General regime - Taxable base
           rg-base-04:
-            label: Settlement - General regime - Taxable base [04]
+            label: Settlement - General regime - Taxable base
           rg-base-07:
-            label: Settlement - General regime - Taxable base [07]
+            label: Settlement - General regime - Taxable base
           rg-base-25:
-            label: Settlement - General regime - Taxable base [25]
+            label: Settlement - General regime - Taxable base
           rg-cuota-03:
-            label: Settlement - General regime - Tax amount [03]
+            label: Settlement - General regime - Tax amount
           rg-cuota-06:
-            label: Settlement - General regime - Tax amount [06]
+            label: Settlement - General regime - Tax amount
           rg-cuota-09:
-            label: Settlement - General regime - Tax amount [09]
+            label: Settlement - General regime - Tax amount
           rg-cuota-27:
-            label: Settlement - General regime - Tax amount [27]
+            label: Settlement - General regime - Tax amount
           rg-tipo-02:
-            label: Settlement - General regime - Rate % [02]
+            label: Settlement - General regime - Rate %
           rg-tipo-05:
-            label: Settlement - General regime - Rate % [05]
+            label: Settlement - General regime - Rate %
           rg-tipo-08:
-            label: Settlement - General regime - Rate % [08]
+            label: Settlement - General regime - Rate %
           rg-tipo-26:
-            label: Settlement - General regime - Rate % [26]
+            label: Settlement - General regime - Rate %
           situacion-tributaria:
             label: 'Tax situation:'
           situacion-tributaria-agricola:

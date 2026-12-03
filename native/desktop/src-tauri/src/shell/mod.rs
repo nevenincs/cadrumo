@@ -28,6 +28,7 @@ mod settle;
 pub mod setup;
 pub mod sign_in;
 pub mod single_instance;
+pub mod task_windows;
 pub mod token;
 #[cfg(target_os = "macos")]
 pub mod traffic_lights;
@@ -143,6 +144,7 @@ pub fn plugin<R: Runtime>(launch: &Launch) -> TauriPlugin<R> {
             app.manage(window_controls::Controls::default());
             app.manage(window_controls::CloseGuard::default());
             app.manage(webview::Notices::default());
+            app.manage(Arc::new(task_windows::TaskWindows::default()));
             Ok(())
         })
         .on_window_ready(move |window| {

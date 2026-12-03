@@ -171,7 +171,8 @@ modelo:
             label: 'Règim simplificat - 4T: suma d''ingressos a compte realitzats
               en l''exercici'
           dr303-50:
-            label: 'Règim simplificat - 4T: resultat ([48] - [49])'
+            label: 'Règim simplificat - 4T: resultat (quotes del conjunt d''activitats
+              menys els ingressos a compte de l''exercici)'
           dr303-51:
             label: Règim simplificat - quotes meritades per adquisicions intracomunitàries
               de béns
@@ -188,9 +189,10 @@ modelo:
           dr303-56:
             label: Règim simplificat - IVA deduïble per regularització de béns d'inversió
           dr303-57:
-            label: Règim simplificat - total IVA deduïble ([55] + [56])
+            label: Règim simplificat - total IVA deduïble (per actius fixos i per
+              regularització de béns d'inversió)
           dr303-58:
-            label: Resultat del règim simplificat ([54] - [57])
+            label: Resultat del règim simplificat (quota resultant menys l'IVA deduïble)
           dr303-59:
             label: Informació addicional - lliuraments intracomunitaris de béns i
               serveis
@@ -1022,49 +1024,73 @@ modelo:
         '2023':
           casilla:
             '64':
-              label: Resultat - Suma de resultats ([46]+[58]+[76])
+              label: Resultat - Suma de resultats (règim general, règim simplificat
+                i regularització de quotes de l'art. 80.cinco.5.ª LIVA)
             '66':
-              label: Resultat - Import atribuïble a l'Administració de l'Estat ([64]×[65]/100)
+              label: Resultat - Import atribuïble a l'Administració de l'Estat (suma
+                de resultats pel percentatge atribuïble)
             '71':
-              label: Resultat final ([69]-[70]+[109])
+              label: Resultat final (resultat de l'autoliquidació menys el que s'ha
+                ingressat en autoliquidacions anteriors de l'exercici i període, més
+                les devolucions acordades per l'AEAT)
             x-d5r62bjiclpnar3kc5i6u:
-              label: Resultat de l'autoliquidació ([66]+[77]+[68]-[78])
+              label: Resultat de l'autoliquidació (import atribuïble a l'Estat, més
+                l'IVA a la importació pendent d'ingrés i el resultat de la regularització
+                anual, menys les quotes a compensar de períodes anteriors aplicades)
           field:
             label: Modelo 303, exercici 2023
         2024-desde-09-y-3t:
           casilla:
             '64':
-              label: Resultat - Suma de resultats ([46]+[58]+[76])
+              label: Resultat - Suma de resultats (règim general, règim simplificat
+                i regularització de quotes de l'art. 80.cinco.5.ª LIVA)
             '66':
-              label: Resultat - Import atribuïble a l'Administració de l'Estat ([64]×[65]/100)
+              label: Resultat - Import atribuïble a l'Administració de l'Estat (suma
+                de resultats pel percentatge atribuïble)
             '71':
-              label: Resultat final ([69]-[70]+[109])
+              label: Resultat final (resultat de l'autoliquidació menys el que s'ha
+                ingressat en autoliquidacions anteriors de l'exercici i període, més
+                les devolucions acordades per l'AEAT)
             x-d5r62bjiclpnar3kc5i6u:
-              label: Resultat de l'autoliquidació ([66]+[77]+[68]-[78])
+              label: Resultat de l'autoliquidació (import atribuïble a l'Estat, més
+                l'IVA a la importació pendent d'ingrés i el resultat de la regularització
+                anual, menys les quotes a compensar de períodes anteriors aplicades)
           field:
             label: Modelo 303, exercici 2024, a partir de períodes 09 i 3T i següents
         2024-hasta-08-y-2t:
           casilla:
             '64':
-              label: Resultat - Suma de resultats ([46]+[58]+[76])
+              label: Resultat - Suma de resultats (règim general, règim simplificat
+                i regularització de quotes de l'art. 80.cinco.5.ª LIVA)
             '66':
-              label: Resultat - Import atribuïble a l'Administració de l'Estat ([64]×[65]/100)
+              label: Resultat - Import atribuïble a l'Administració de l'Estat (suma
+                de resultats pel percentatge atribuïble)
             '71':
-              label: Resultat final ([69]-[70]+[109])
+              label: Resultat final (resultat de l'autoliquidació menys el que s'ha
+                ingressat en autoliquidacions anteriors de l'exercici i període, més
+                les devolucions acordades per l'AEAT)
             x-d5r62bjiclpnar3kc5i6u:
-              label: Resultat de l'autoliquidació ([66]+[77]+[68]-[78])
+              label: Resultat de l'autoliquidació (import atribuïble a l'Estat, més
+                l'IVA a la importació pendent d'ingrés i el resultat de la regularització
+                anual, menys les quotes a compensar de períodes anteriors aplicades)
           field:
             label: Model 303, exercici 2024, fins als períodes 08 i 2T
         '2025':
           casilla:
             '64':
-              label: Resultat - Suma de resultats ([46]+[58]+[76])
+              label: Resultat - Suma de resultats (règim general, règim simplificat
+                i regularització de quotes de l'art. 80.cinco.5.ª LIVA)
             '66':
-              label: Resultat - Import atribuïble a l'Administració de l'Estat ([64]×[65]/100)
+              label: Resultat - Import atribuïble a l'Administració de l'Estat (suma
+                de resultats pel percentatge atribuïble)
             '71':
-              label: Resultat final ([69]-[70]+[109])
+              label: Resultat final (resultat de l'autoliquidació menys el que s'ha
+                ingressat en autoliquidacions anteriors de l'exercici i període, més
+                les devolucions acordades per l'AEAT)
             x-d5r62bjiclpnar3kc5i6u:
-              label: Resultat de l'autoliquidació ([66]+[77]+[68]-[78])
+              label: Resultat de l'autoliquidació (import atribuïble a l'Estat, més
+                l'IVA a la importació pendent d'ingrés i el resultat de la regularització
+                anual, menys les quotes a compensar de períodes anteriors aplicades)
           field:
             label: Modelo 303, exercici 2025
         2026-hasta-01-y-1t:
@@ -1266,7 +1292,7 @@ modelo:
                 en règim simplificat en el 4T.'
             '50':
               help: 'Casella 50: resultat del règim simplificat en el 4T, calculat
-                com la casella 48 menys la casella 49 ([48]-[49]).'
+                com la casella 48 menys la casella 49.'
             '51':
               help: 'Casella 51: quotes d''IVA meritades per adquisicions intracomunitàries
                 de béns en règim simplificat.'
@@ -1286,10 +1312,10 @@ modelo:
                 en règim simplificat.'
             '57':
               help: 'Casella 57: total d''IVA deduïble en règim simplificat, calculat
-                com la casella 55 més la casella 56 ([55]+[56]).'
+                com la casella 55 més la casella 56.'
             '58':
               help: 'Casella 58: resultat del règim simplificat, calculat com la casella
-                54 menys la casella 57 ([54]-[57]).'
+                54 menys la casella 57.'
             '59':
               help: 'Casella 59: informació addicional sobre lliuraments intracomunitaris
                 de béns i serveis.'
@@ -1303,19 +1329,23 @@ modelo:
               help: 'Casella 63: quota de lliuraments de criteri de caixa meritades
                 segons l''article 75 LIVA.'
             '64':
-              label: Resultat - Suma de resultats ([46]+[58]+[76])
+              label: Resultat - Suma de resultats (règim general, règim simplificat
+                i regularització de quotes de l'art. 80.cinco.5.ª LIVA)
             '65':
               help: 'Casella 65: percentatge del resultat atribuïble a l''Administració
                 de l''Estat.'
             '66':
-              label: Resultat - Import atribuïble a l'Administració de l'Estat ([64]×[65]/100)
+              label: Resultat - Import atribuïble a l'Administració de l'Estat (suma
+                de resultats pel percentatge atribuïble)
             '68':
               help: 'Casella 68: resultat de regularització anual de tributació conjunta.'
             '70':
               help: 'Casella 70: resultats a ingressar procedents d''autoliquidacions
                 anteriors del mateix exercici i període.'
             '71':
-              label: Resultat final ([69]-[70]+[109])
+              label: Resultat final (resultat de l'autoliquidació menys el que s'ha
+                ingressat en autoliquidacions anteriors de l'exercici i període, més
+                les devolucions acordades per l'AEAT)
             '74':
               help: 'Casella 74: base imposable d''adquisicions en el règim de criteri
                 de caixa.'
@@ -1379,7 +1409,9 @@ modelo:
             x-d5r62bjiclo6asj3elq6ip3f5ppnas35e8mn4pb4elhmip3f:
               help: Total d'IVA repercutit calculat al tipus superreduït del 4%.
             x-d5r62bjiclpnar3kc5i6u:
-              label: Resultat de l'autoliquidació ([66]+[77]+[68]-[78])
+              label: Resultat de l'autoliquidació (import atribuïble a l'Estat, més
+                l'IVA a la importació pendent d'ingrés i el resultat de la regularització
+                anual, menys les quotes a compensar de períodes anteriors aplicades)
             x-d5r62bjiclpnar3kc5i6ubbicljmirb5dommepbeclp62r0:
               help: Resultat del règim general calculat com IVA meritat menys IVA
                 deduïble.

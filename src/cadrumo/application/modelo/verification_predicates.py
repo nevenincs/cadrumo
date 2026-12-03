@@ -661,7 +661,9 @@ def advisory_predicate_finding(
     legal_refs = tuple(predicate.legal_refs)
     message_facts = {"predicate_id": predicate.predicate_id}
     if casilla_values is not None:
-        compared = _compared_figures_finding(predicate, casilla_values)
+        compared = _compared_figures_finding(predicate, casilla_values) or _named_boxes_finding(
+            predicate, casilla_values
+        )
         if compared is not None:
             return compared
     casilla_id = _unique_predicate_casilla_id(predicate, route=_ADVISORY_ROUTE)
@@ -726,7 +728,92 @@ def _compared_figures_finding(
             message_facts={"predicate_id": predicate.predicate_id, "box": total_id, "printed_sum": addend_sum},
             legal_refs=legal_refs,
         )
+    if operator in (
+        VerificationPredicateOperator.ADVISORY_WHEN_COMPUTED_DIVERGES,
+        VerificationPredicateOperator.CASILLA_EQUALS_IMPLIES_DIVERGES,
+    ):
+        box_id, compared_id = admitted.casilla_ids[-2:]
+        return ModeloVerificationFinding(
+            kind=ModeloVerificationFindingKind.ADVISORY,
+            severity=ModeloVerificationFindingSeverity.WARNING,
+            casilla_id=box_id,
+            message_locale_key="application.modelo.findings.advisory_boxes_disagree",
+            message_facts={
+                "predicate_id": predicate.predicate_id,
+                "box": box_id,
+                "casilla_value": casilla_values.get(box_id, Decimal(0)),
+                "computed_value": casilla_values.get(compared_id, Decimal(0)),
+            },
+            legal_refs=legal_refs,
+        )
     return None
+
+
+def _named_boxes_finding(
+    predicate: VerificationPredicateDefinition,
+    casilla_values: Mapping[CasillaId, Decimal],
+) -> ModeloVerificationFinding | None:
+    """The advisory that says which boxes the check read and what it found in them.
+
+    Each operator states its own finding: a box left at zero though the box it
+    follows from holds an amount, several boxes holding an amount where the
+    design admits only one, a deduction claimed with no date that admits it.
+    An operator not named here keeps the general sentence, naming its boxes.
+    """
+    admitted = _required_parsed_predicate(predicate.expression, route=_ADVISORY_ROUTE)
+    operator = admitted.parsed.operator
+    ids = admitted.casilla_ids
+    facts: dict[str, str | Decimal] = {"predicate_id": predicate.predicate_id}
+    if operator is VerificationPredicateOperator.IMPLIES_NONZERO:
+        antecedent_id, box_id = ids
+        key = "application.modelo.findings.advisory_box_zero_while_source_positive"
+        facts |= {"box": box_id, "source_box": antecedent_id}
+    elif operator is VerificationPredicateOperator.IMPLIES_ANY_NONZERO:
+        box_id, *consequent_ids = ids
+        key = "application.modelo.findings.advisory_boxes_zero_while_source_positive"
+        facts |= {"source_box": box_id, "boxes": BOX_LIST_SEPARATOR.join(consequent_ids)}
+    elif operator is VerificationPredicateOperator.AT_MOST_ONE_POSITIVE:
+        positive = [cid for cid in ids if casilla_values.get(cid, Decimal(0)) > Decimal(0)]
+        box_id = positive[0] if positive else ids[0]
+        key = "application.modelo.findings.advisory_only_one_box_applies"
+        facts |= {"boxes": BOX_LIST_SEPARATOR.join(positive or ids)}
+    elif operator is VerificationPredicateOperator.ADVISORY_WHEN_POSITIVE:
+        (box_id,) = ids
+        key = "application.modelo.findings.advisory_box_positive_review"
+        facts |= {"box": box_id}
+    elif (
+        operator is VerificationPredicateOperator.DEDUCCION_REQUIRES_ADQUISICION_BEFORE and admitted.cutoff is not None
+    ):
+        box_id, acquisition_id, construction_id = ids
+        key = "application.modelo.findings.advisory_deduction_without_admitting_date"
+        facts |= {
+            "box": box_id,
+            "acquisition_box": acquisition_id,
+            "construction_box": construction_id,
+            "cutoff_date": admitted.cutoff.isoformat(),
+        }
+    elif operator is VerificationPredicateOperator.CASILLA_EQUALS_IMPLIES_NONZERO:
+        option_id, box_id = ids
+        key = "application.modelo.findings.advisory_option_expects_amount"
+        facts |= {"box": box_id, "option_box": option_id}
+    elif operator is VerificationPredicateOperator.CASILLA_EQUALS_IMPLIES_ZERO:
+        option_id, box_id = ids
+        key = "application.modelo.findings.advisory_option_expects_zero"
+        facts |= {"box": box_id, "option_box": option_id}
+    elif ids:
+        box_id = ids[0]
+        key = "application.modelo.findings.registry_advisory_boxes_flagged"
+        facts |= {"boxes": BOX_LIST_SEPARATOR.join(ids)}
+    else:
+        return None
+    return ModeloVerificationFinding(
+        kind=ModeloVerificationFindingKind.ADVISORY,
+        severity=ModeloVerificationFindingSeverity.WARNING,
+        casilla_id=box_id,
+        message_locale_key=key,
+        message_facts=facts,
+        legal_refs=tuple(predicate.legal_refs),
+    )
 
 
 def _blocking_predicate_finding(

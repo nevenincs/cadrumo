@@ -61,6 +61,7 @@ export function CensoReview({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
+        windowName="censo-review"
         data-censo-review
         className="grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden sm:max-w-3xl"
         closeLabel={t("desktop.profile.close_dialog")}

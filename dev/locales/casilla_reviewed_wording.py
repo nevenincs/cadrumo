@@ -858,6 +858,76 @@ REVIEWED_SHARED_TRANSLATIONS: Final[dict[tuple[str, str, str], str]] = {
         "322",
         "Tevékenységi kód - Egyéb 5.",
     ): "punctuation (ordinal ordinal-indicator vs plain a)",
+    (
+        "ca",
+        "151",
+        "Retenció o ingrés a compte",
+    ): "the design misspells Retención as Rentención on some rows",
+    (
+        "ca",
+        "151",
+        "RESTA. Retenció o ingrés a compte",
+    ): "the design misspells Retención as Rentención on some rows",
+    (
+        "ca",
+        "151",
+        "Total retencions o ingressos a compte",
+    ): "the design writes the total in the singular retención on one page and the plural on another",
+    (
+        "en",
+        "151",
+        "Withholding or payment on account",
+    ): "the design misspells Retención as Rentención on some rows",
+    (
+        "en",
+        "151",
+        "REMAINDER. Withholding or payment on account",
+    ): "the design misspells Retención as Rentención on some rows",
+    (
+        "en",
+        "151",
+        "Total withholdings or payments on account",
+    ): "the design writes the total in the singular retención on one page and the plural on another",
+    (
+        "en",
+        "151",
+        "Gross income",
+    ): "the design names the same gross amount ingresos íntegros on one page and rendimiento íntegro on another",
+    (
+        "hu",
+        "151",
+        "Forrásadó vagy adóelőleg",
+    ): "the design misspells Retención as Rentención on some rows",
+    (
+        "hu",
+        "151",
+        "FENNMARADÓ. Forrásadó vagy adóelőleg",
+    ): "the design misspells Retención as Rentención on some rows",
+    (
+        "hu",
+        "151",
+        "Levonás vagy előlegfizetés",
+    ): "the design misspells Retención as Rentención on some rows",
+    (
+        "hu",
+        "151",
+        "MARADÉK. Levonás vagy előlegfizetés",
+    ): "the design misspells Retención as Rentención on some rows",
+    (
+        "hu",
+        "151",
+        "Összes levonás vagy előlegfizetés",
+    ): "the design writes the total in the singular retención on one page and the plural on another",
+    (
+        "hu",
+        "151",
+        "Forrásadók vagy adóelőlegek összesen",
+    ): "the design writes the total in the singular retención on one page and the plural on another",
+    (
+        "hu",
+        "151",
+        "Bruttó jövedelem",
+    ): "the design names the same gross amount ingresos íntegros on one page and rendimiento íntegro on another",
 }
 
 

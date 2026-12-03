@@ -277,6 +277,10 @@ pub fn run(
             {
                 state.launch.diagnostics.failure(webview_failure(error));
             }
+            // A dialog's window closes without the shell's close and shutdown.
+            if shell::task_windows::is_task_window(window.label()) {
+                return;
+            }
             if window.label() == "startup" {
                 if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                     api.prevent_close();
@@ -705,6 +709,7 @@ pub(crate) async fn assemble<R: Runtime>(
     app.manage(placement.controls);
     let config = &app.config().app.windows[0];
     let origins = startup.origins.clone();
+    let windows = app.clone();
     let workspace = tauri::WebviewWindowBuilder::from_config(&app, config).and_then(|builder| {
         #[cfg(windows)]
         let builder = {
@@ -735,6 +740,8 @@ pub(crate) async fn assemble<R: Runtime>(
         builder
             .initialization_script(startup.script.clone())
             .on_navigation(move |url| shell::navigation::allowed(&origins, url))
+            // A dialog's native window; every other new window is refused.
+            .on_new_window(move |url, features| shell::task_windows::open(&windows, url, features))
             .on_page_load(|window, payload| {
                 if matches!(payload.event(), tauri::webview::PageLoadEvent::Finished) {
                     let shown = if crate::launch::ShowMode::current().activates() {

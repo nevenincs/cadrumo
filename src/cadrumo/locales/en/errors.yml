@@ -2183,6 +2183,13 @@ errors:
       matches the expected schema - the data on disk has drifted from the current
       format. Run `aeat config repair` to diagnose and recover.
   transaction:
+    eur_figures:
+      derived_without_rate: Derived euro figures must name the exchange rate they
+        were worked out at, its date and its source.
+      more_than_cents: Euro figures take at most two decimals.
+      pair_incomplete: 'The euro base and the euro cuota go together: state both,
+        or neither.'
+      stated_with_rate: Euro figures you state carry no exchange rate.
     eur_figures_derivation:
       native_figures_missing: This movement has no tax base or IVA rate of its own
         yet, so there is nothing to convert. Classify it with its base and rate first.

@@ -34,6 +34,7 @@ export function OffHostDialog({
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent
+        presentation="layer"
         closeLabel={t("desktop.ledger.documents.close")}
         className="ledger-off-host w-dialog-md"
       >

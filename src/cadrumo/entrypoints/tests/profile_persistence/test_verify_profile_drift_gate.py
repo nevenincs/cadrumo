@@ -33,6 +33,7 @@ from ....application.modelo.edit_models import (
 )
 from ....application.modelo.edit_services import calculation_head_digest
 from ....application.modelo.export_contracts import ModeloExportEvidenceMissingError
+from ....application.modelo.period_wording import filing_period_words
 from ....application.modelo.profile_drift_gate import (
     PROFILE_DRIFT_KEY,
     PROFILE_READS_UNKNOWN_KEY,
@@ -40,6 +41,7 @@ from ....application.modelo.profile_drift_gate import (
 )
 from ....application.modelo.verification_actions import verify_modelo_revision_with_preconditions
 from ....application.modelo.verification_preconditions import VerificationFindingPreconditionProjection
+from ....application.operations.error_detail import build_operation_error_detail
 from ....domain.calculations.registry.tests.published_authority import published_supported_filing_years
 from ....domain.contribuyente.descendant import DescendantInfo
 from ....domain.contribuyente.descendant_facts import descendant_facts_from_list
@@ -56,9 +58,10 @@ from ....domain.modelos.verification_report import (
     ModeloVerificationFindingKind,
     ModeloVerificationFindingSeverity,
 )
+from ....domain.user_profile.field_path_labels import profile_field_path_label
 from ....domain.user_profile.registry_contract import profile_binding_selectors
 from ....domain.user_profile.tests.general_regime_facts import RENTA_UNMARRIED_TAXPAYER_FACTS
-from ....domain.user_profile.values import UserProfileFact, UserProfileFactValue
+from ....domain.user_profile.values import UserProfileFact, UserProfileFactValue, section_field_key
 from ...adapter_composition import profile_adapter_composition
 from ..modelo_operator_work_storage import SeededOperatorWork, seeded_operator_work
 from .verification_repository_support import (
@@ -302,6 +305,18 @@ def test_export_refuses_a_verified_revision_whose_read_facts_were_edited(tmp_pat
     assert context is not None
     assert context["reason"] == "profile_read_drift"
     assert context["calculation_revision_id"] == verified.calculation_revision_id
+    # The served words name the declaration, its period and the edited fact by its label, never the revision id.
+    detail = build_operation_error_detail(refused.value)
+    assert detail is not None
+    language = detail.refusal_words_language
+    assert language is not None
+    words = detail.refusal_words
+    assert words is not None
+    assert verified.calculation_revision_id not in words
+    assert verified.calculation_revision_id[:8] not in words
+    assert f"{work.work_unit.modelo} · {filing_period_words(work.work_unit.period, locale=language.value)}" in words
+    assert profile_field_path_label(section_field_key(_ELDER), locale=language.value) in words
+    assert _ELDER not in words
 
 
 def test_an_edit_to_a_fact_only_the_ledger_reads_fires(tmp_path: Path) -> None:

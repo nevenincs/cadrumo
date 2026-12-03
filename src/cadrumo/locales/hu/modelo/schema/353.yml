@@ -170,6 +170,13 @@ modelo:
           label: 'Domináns entitás: eredmény'
       casilla:
         continuidad:
+          '05':
+            label: Az önadózás eredménye (az eredmény csökkentve az azonos jogcímre,
+              évre és időszakra korábban benyújtott önadózások eredményével)
+          09:
+            label: Korábbi időszakokból származó, későbbi időszakokra fennmaradó beszámítandó
+              összegek (a korábbi évekből fennmaradók csökkentve az ebben az időszakban
+              beszámítottakkal)
           filing-period:
             label: Havi időszak (01..12)
           filing-year:
@@ -212,6 +219,9 @@ modelo:
             help: Az ebben a részben bevallott összeg. Az eredményből nem következik
               automatikusan.
             label: Befizetett összeg
+          m353-resultado:
+            label: Eredmény (a teljes eredmény csökkentve az ebben az időszakban beszámított
+              korábbi időszaki összegekkel)
       construct:
         modelo-353-importes-papel:
           field:
@@ -320,43 +330,29 @@ modelo:
               label: Teljes eredmény (a szervezetek eredményeinek összege)
             '02':
               label: Korábbi évekről áthozott, beszámítandó összegek
-            '03':
-              label: Eredmény ([01] - [08])
             '04':
               label: 'Levonandó: az ugyanazon jogcímen, évre és időszakra korábban
                 benyújtott önadózások eredménye'
-            '05':
-              label: Az önadózás eredménye ([03] - [04])
             08:
               label: Korábbi időszakokból származó, ebben az időszakban felhasznált
                 beszámítandó összegek
-            09:
-              label: Korábbi időszakokból származó, későbbi időszakokra fennmaradó
-                beszámítandó összegek ([02] - [08])
           field:
             label: 353-as modelo, 2021-2025. adóévek és 2026. január (EHA/3434/2007
               rendelet)
         2026-desde-02:
           casilla:
             '01':
-              label: Teljes eredmény (a csoporttagok eredményeinek összege) [01]
+              label: Teljes eredmény (a csoporttagok eredményeinek összege)
             '02':
-              label: Korábbi évekből fennmaradó, beszámítható összegek [02]
-            '03':
-              label: Eredmény ([01] - [08]) [03]
+              label: Korábbi évekből fennmaradó, beszámítható összegek
             '04':
               label: 'Levonandó: azonos jogcímű, évi és időszaki korábbi önadózások
-                eredménye [04]'
-            '05':
-              label: Az önadózás eredménye ([03] - [04]) [05]
+                eredménye'
             08:
               label: Korábbi időszakok beszámítható összegei, ebben az időszakban
-                felhasználva [08]
-            09:
-              label: Korábbi időszakok beszámítható összegei, későbbi időszakokra
-                átvive ([02]-[08]) [09]
+                felhasználva
             '10':
               label: Benzin, gázolaj és bioüzemanyag értékesítése utáni előleg, az
-                állami adóhatóságnak betudhatóan [10]
+                állami adóhatóságnak betudhatóan
           field:
             label: 353-as modelo, 2026-tól kezdődő adóévek (EHA/3434/2007 rendelet)

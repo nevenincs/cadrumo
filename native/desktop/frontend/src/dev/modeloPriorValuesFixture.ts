@@ -36,6 +36,10 @@ export const PRIOR_WORDS = {
   refusal: "Synthetic: the earlier return is held, so the box follows it.",
   door: "Synthetic: open the declarations",
   noEntry: "Synthetic: this box takes no figure typed here.",
+  applies:
+    "Synthetic: your figure applies, the earlier return is not presented here.",
+  superseded:
+    "Synthetic: your figure is no longer used, the earlier return decides.",
 } as const;
 
 /** The first two boxes the form draws at a binding the baseline makes
@@ -80,9 +84,20 @@ function admitStatement(
 }
 
 /** How the stories' carries stand: offered for a statement, stated, the
- * second refused because its earlier return is held, or the first admitted
- * on a box that takes no typed figure, with the box's served reason. */
-export type PriorShape = "offered" | "stated" | "refused" | "no_entry";
+ * second refused because its earlier return is held, the first admitted
+ * on a box that takes no typed figure, with the box's served reason, or
+ * both stated with the second's earlier return since held, so its figure is
+ * superseded. A stated figure carries the served words of whether it
+ * applies. */
+export type PriorShape =
+  "offered" | "stated" | "refused" | "no_entry" | "superseded";
+
+/** The scenario shapes whose paying filer's Modelo 100 serves its first two
+ * writable carries as `withPriorValues` makes them, by the shape it is. */
+export const PRIOR_SCENARIOS: Readonly<Record<string, PriorShape>> = {
+  "prior-standing": "superseded",
+  "prior-held": "refused",
+};
 
 /** `envelope` serving its first two writable carries as one family of
  * earlier returns, as `shape` says. */
@@ -92,26 +107,29 @@ export function withPriorValues(
 ): void {
   const boxes = carries(envelope);
   const ids = boxes.map(bindingOf);
-  const withdrawal: ModeloFormPriorValueWithdrawal | null =
-    shape === "stated"
-      ? {
-          family_id: PRIOR_FAMILY,
-          binding_ids: [...ids].sort(),
-          intent: "remove_override",
-          action_words: PRIOR_WORDS.withdrawAction,
-          effect_words: PRIOR_WORDS.withdrawEffect,
-        }
-      : null;
+  const stated = shape === "stated" || shape === "superseded";
+  const withdrawal: ModeloFormPriorValueWithdrawal | null = stated
+    ? {
+        family_id: PRIOR_FAMILY,
+        binding_ids: [...ids].sort(),
+        intent: "remove_override",
+        action_words: PRIOR_WORDS.withdrawAction,
+        effect_words: PRIOR_WORDS.withdrawEffect,
+      }
+    : null;
   const entries = boxes.map(
     (field, at): PublicModeloFormPriorValueAttestation => {
       const bindingId = ids[at] ?? "";
-      const admitted = !(shape === "refused" && at === 1);
+      const admitted = !(
+        (shape === "refused" || shape === "superseded") &&
+        at === 1
+      );
       if (admitted) admitStatement(envelope, bindingId);
       if (shape === "no_entry" && at === 0) {
         field.takes_typed_value = false;
         field.editability_words = PRIOR_WORDS.noEntry;
       }
-      if (shape === "stated") {
+      if (stated && admitted) {
         field.stated_prior_value = {
           source_words: PRIOR_WORDS.source,
           origin_words: PRIOR_WORDS.origin,
@@ -143,7 +161,7 @@ export function withPriorValues(
         action_words: PRIOR_WORDS.action,
         statement_words: PRIOR_WORDS.statement,
         effect_words: PRIOR_WORDS.effect,
-        stated: shape === "stated",
+        stated,
         admitted,
         refusal_reason: admitted ? null : "source_held",
         refusal_words: admitted ? null : PRIOR_WORDS.refusal,
@@ -165,6 +183,11 @@ export function withPriorValues(
               alternative_actions: [],
             },
         withdrawal,
+        standing_words: stated
+          ? admitted
+            ? PRIOR_WORDS.applies
+            : PRIOR_WORDS.superseded
+          : null,
       };
     },
   );

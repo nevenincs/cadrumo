@@ -4,17 +4,17 @@ modelo:
       casilla:
         continuidad:
           '02':
-            label: Amount of the operations [02]
+            label: Amount of the operations
           '03':
-            label: Amount of the operations [03]
+            label: Amount of the operations
           '05':
-            label: Compensation percentage [05]
+            label: Compensation percentage
           '06':
-            label: Compensation percentage [06]
+            label: Compensation percentage
           08:
-            label: Amount of the compensation [08]
+            label: Amount of the compensation
           09:
-            label: Amount of the compensation [09]
+            label: Amount of the compensation
           codigo-cuenta-cliente:
             label: Customer account code (C.C.C.)
           filing-period:
@@ -68,13 +68,13 @@ modelo:
           observaciones-presentacion:
             label: Observations
           reagp-importe-compensacion:
-            label: Amount of the compensation [07]
+            label: Amount of the compensation
           reagp-importe-compensacion-total:
-            label: Total amount of the compensations [10]
+            label: Total amount of the compensations
           reagp-importe-operaciones:
-            label: Amount of the operations [01]
+            label: Amount of the operations
           reagp-porcentaje-compensacion:
-            label: Compensation percentage [04]
+            label: Compensation percentage
       construct:
         modelo-341-autoliquidacion:
           field:

@@ -16,6 +16,7 @@ from ..redaction.rules import (
     CLI_OBJECT_KEY_PLACEHOLDER,
     CLI_PROFILE_ID_PLACEHOLDER,
     default_rules_for_class,
+    public_cli_uuid_references,
     redact,
     redact_for_cli_output,
     redact_structured,
@@ -191,6 +192,53 @@ def test_cli_output_keeps_only_canonical_control_reference_uuids_public() -> Non
     assert redacted["key_id"] == CLI_OBJECT_KEY_PLACEHOLDER
     assert redacted["credential_reference"] == "https://example.test"
     assert redacted["session_id"] != sensitive_non_ids["session_id"]
+
+
+def test_cli_output_keeps_a_record_uuid_public_by_its_field_and_a_profile_id_redacted() -> None:
+    """An asset id minted as a UUID is a record id; the same shape under a profile field is not."""
+    asset_id = "5f0c2a4e-9b1d-4e7a-8c3f-2d6b7a1e9c04"
+    payload = {
+        "profile_id": _PROFILE_ID,
+        "bucket_id": _PROFILE_ID,
+        "target_id": _PROFILE_ID,
+        "rows": [{"asset_id": asset_id, "name": "Torno"}, {"asset_id": _NIF_SHAPED_UUID, "name": "Fresa"}],
+        "movement_ids": [asset_id],
+        "notes": _PROFILE_ID,
+    }
+
+    rendered = redact_structured_for_cli_output(payload)
+
+    assert rendered["rows"] == [
+        {"asset_id": asset_id, "name": "Torno"},
+        {"asset_id": _NIF_SHAPED_UUID, "name": "Fresa"},
+    ]
+    assert rendered["movement_ids"] == [asset_id]
+    assert rendered["profile_id"] == CLI_PROFILE_ID_PLACEHOLDER
+    assert rendered["bucket_id"] == CLI_BUCKET_ID_PLACEHOLDER
+    assert rendered["target_id"] == CLI_PROFILE_ID_PLACEHOLDER
+    assert rendered["notes"] == CLI_PROFILE_ID_PLACEHOLDER
+    # A record field still redacts a value that is not a record UUID.
+    assert redact_structured_for_cli_output({"asset_id": _NIF})["asset_id"] == "sha256:1c9f9632"
+
+
+def test_cli_text_keeps_only_the_record_uuids_its_typed_result_names() -> None:
+    """A text row prints an asset id bare; only the result's own record ids survive there."""
+    asset_id = "5f0c2a4e-9b1d-4e7a-8c3f-2d6b7a1e9c04"
+    public = public_cli_uuid_references(
+        {"rows": [{"asset_id": asset_id}, {"asset_id": _NIF_SHAPED_UUID}], "profile_id": _PROFILE_ID},
+    )
+
+    assert public == frozenset({asset_id, _NIF_SHAPED_UUID})
+    assert redact_for_cli_output(f"{asset_id}\tTorno\tactive", public_uuids=public) == f"{asset_id}\tTorno\tactive"
+    assert redact_for_cli_output(f"{_NIF_SHAPED_UUID}\tFresa", public_uuids=public) == f"{_NIF_SHAPED_UUID}\tFresa"
+    assert redact_for_cli_output(f"{_PROFILE_ID}\t{asset_id}", public_uuids=public) == (
+        f"{CLI_PROFILE_ID_PLACEHOLDER}\t{asset_id}"
+    )
+    assert redact_for_cli_output(f"profile_id={asset_id}", public_uuids=public) == (
+        f"profile_id={CLI_PROFILE_ID_PLACEHOLDER}"
+    )
+    # Without the result's record ids, a bare UUID still reads as a profile id.
+    assert redact_for_cli_output(f"{asset_id}\tTorno") == f"{CLI_PROFILE_ID_PLACEHOLDER}\tTorno"
 
 
 def test_cli_output_text_bucket_id_tabular_heuristic_cases() -> None:

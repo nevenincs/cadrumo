@@ -153,9 +153,9 @@ modelo:
             x-e9in6tbcehgm8rpec4mmirj7e9in6obi:
               help: Import total a ingressar per la regularització. El disseny de
                 registre imprimeix l'expressió (558-557+573-572+589-588+591-590),
-                que no inclou el parell de cònjuge [574]/[575] declarat en el mateix
-                registre; per això aquesta casella es pren del contribuent i no es
-                calcula.
+                que no inclou el parell de cònjuge (caselles 574 i 575) declarat en
+                el mateix registre; per això aquesta casella es pren del contribuent
+                i no es calcula.
               label: Resultat de la regularització a ingressar
           field:
             label: Model 122 (Ordre HFP/105/2017), exercicis 2017 i següents

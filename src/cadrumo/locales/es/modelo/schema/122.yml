@@ -155,8 +155,8 @@ modelo:
             x-e9in6tbcehgm8rpec4mmirj7e9in6obi:
               help: Importe total a ingresar por la regularización. El diseño de registro
                 imprime la expresión (558-557+573-572+589-588+591-590), que no incluye
-                el par de cónyuge [574]/[575] declarado en el mismo registro; por
-                eso esta casilla se toma del contribuyente y no se calcula.
+                el par del cónyuge (casillas 574 y 575) declarado en el mismo registro;
+                por eso esta casilla se toma del contribuyente y no se calcula.
               label: Resultado de la regularización a ingresar
           field:
             label: Modelo 122 (orden-hfp-105-2017), ejercicios 2017 y siguientes

@@ -956,7 +956,15 @@ def _canonical_google_sheet_id(value: object) -> str | None:
     return identifier if isinstance(identifier, str) else None
 
 
-def _redact_cli_string(text: str, *, reveal_identifiers: bool = False) -> str:
+def _redact_cli_string(
+    text: str,
+    *,
+    reveal_identifiers: bool = False,
+    public_uuids: frozenset[str] = frozenset(),
+) -> str:
+    named = frozenset(identifier for identifier in public_uuids if identifier in text)
+    if named:
+        return redact_cli_string_uncached(text, reveal_identifiers, public_uuids=named)
     if len(text) > CLI_STRING_CACHE_MAX_LENGTH:
         return redact_cli_string_uncached(text, reveal_identifiers)
     return _redact_cli_string_cached(text, reveal_identifiers, cast(Hashable, tax_identity_admission()))
@@ -980,8 +988,19 @@ def _redact_cli_string_cached(text: str, reveal_identifiers: bool, admission: Ha
     return redact_cli_string_uncached(text, reveal_identifiers)
 
 
-def redact_cli_string_uncached(text: str, reveal_identifiers: bool) -> str:
-    """Redact a CLI output string without the cache, exempting the spreadsheet URL line."""
+def redact_cli_string_uncached(
+    text: str,
+    reveal_identifiers: bool,
+    *,
+    public_uuids: frozenset[str] = frozenset(),
+) -> str:
+    """Redact a CLI output string without the cache, exempting the spreadsheet URL line.
+
+    ``public_uuids`` are the exact UUIDs the command's typed result holds under a
+    public reference field (see :func:`public_cli_uuid_references`); a bare
+    occurrence of one of them is kept, every other bare UUID still reads as a
+    profile id.
+    """
     # This named success-output line is an artifact locator, not an OAuth URL.
     # Keep the exemption out of the generic log/error URL rule entirely.
     sheet_label = "spreadsheet_url\t"
@@ -1031,7 +1050,12 @@ def redact_cli_string_uncached(text: str, reveal_identifiers: bool) -> str:
     if reveal_identifiers:
         redacted = _sub_cli_uuids(redacted, _protect_revealed_uuid)
     else:
-        redacted = _sub_cli_uuids(redacted, lambda _match: CLI_PROFILE_ID_PLACEHOLDER)
+        redacted = _sub_cli_uuids(
+            redacted,
+            lambda match: (
+                _protect_revealed_uuid(match) if match.group(0) in public_uuids else CLI_PROFILE_ID_PLACEHOLDER
+            ),
+        )
     redacted = redact_for_log(redacted)
     redacted = patterns.CLI_OBJECT_KEY_TOKEN_PATTERN.sub(CLI_OBJECT_KEY_PLACEHOLDER, redacted)
     for index, original in enumerate(protected):
@@ -1111,7 +1135,40 @@ def _is_public_cli_reference(key: object | None, value: object) -> bool:
     # Control references let the operator carry out the next reviewed action.
     # Their exact field names and canonical UUID shape keep unrelated identity
     # values, invalid references, and free text in the normal redaction path.
-    return key in patterns.CLI_PUBLIC_CONTROL_UUID_KEYS and _is_cli_profile_reference(value)
+    return _is_public_uuid_key(key) and _is_cli_profile_reference(value)
+
+
+def _is_public_uuid_key(key: object | None) -> bool:
+    """Whether a field names a control reference or one of the operator's own records."""
+    return key in patterns.CLI_PUBLIC_CONTROL_UUID_KEYS or key in patterns.CLI_PUBLIC_RECORD_UUID_KEYS
+
+
+def public_cli_uuid_references(payload: object) -> frozenset[str]:
+    """Collect the UUIDs a JSON-shaped payload names under a public reference field.
+
+    Text output carries no field names, so a bare UUID there reads as a profile
+    id. The command's typed result does carry them: an asset id printed in a row
+    is the value the result holds under ``asset_id``. Only those exact values are
+    returned, and only in canonical UUID shape, so a profile or bucket id held
+    under its own field is never among them.
+    """
+    found: set[str] = set()
+    _collect_public_cli_uuids(payload, None, found)
+    return frozenset(found)
+
+
+def _collect_public_cli_uuids(value: object, key: object | None, found: set[str]) -> None:
+    if isinstance(value, str):
+        if _is_public_uuid_key(key) and _is_cli_profile_reference(value):
+            found.add(value.strip())
+        return
+    if is_object_dict(value):
+        for item_key, item_value in value.items():
+            _collect_public_cli_uuids(item_value, item_key, found)
+        return
+    if is_object_list(value) or is_object_tuple(value):
+        for item in value:
+            _collect_public_cli_uuids(item, key, found)
 
 
 def _unique_mapping_key(candidate: object, existing: Mapping[object, object]) -> object:
@@ -1169,7 +1226,12 @@ def redact_validation_context(context: Mapping[str, object]) -> dict[str, object
     return redacted
 
 
-def redact_for_cli_output(text: str, *, reveal_identifiers: bool = False) -> str:
+def redact_for_cli_output(
+    text: str,
+    *,
+    reveal_identifiers: bool = False,
+    public_uuids: frozenset[str] = frozenset(),
+) -> str:
     """Redact a rendered operator-facing CLI output line.
 
     The CLI public-output profile composes the AUDIT rule set used by
@@ -1186,6 +1248,10 @@ def redact_for_cli_output(text: str, *, reveal_identifiers: bool = False) -> str
             identifier surfaces are emitted raw (the operator opt-out for
             multi-client disambiguation). Tax identities, tokens, URLs,
             and secure-object keys stay redacted regardless.
+        public_uuids: The UUIDs the command's typed result holds under a
+            public reference field, from :func:`public_cli_uuid_references`.
+            They print as they are, so the operator can pass a record's id
+            back to the next command.
 
     Returns:
         Redacted CLI-safe text.
@@ -1197,7 +1263,7 @@ def redact_for_cli_output(text: str, *, reveal_identifiers: bool = False) -> str
         from ..errors.hierarchy import RedactionError
 
         raise RedactionError(f"redact_for_cli_output() expects str; got {type(text).__name__}")
-    return _redact_cli_string(text, reveal_identifiers=reveal_identifiers)
+    return _redact_cli_string(text, reveal_identifiers=reveal_identifiers, public_uuids=public_uuids)
 
 
 @overload

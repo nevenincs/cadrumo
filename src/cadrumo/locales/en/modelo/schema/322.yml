@@ -5,72 +5,68 @@ modelo:
         continuidad:
           '04':
             label: Settlement. VAT ACCRUED. Intra-group transactions. Taxable base
-              [04]
           '05':
-            label: Settlement. VAT ACCRUED. Intra-group transactions. Rate % [05]
+            label: Settlement. VAT ACCRUED. Intra-group transactions. Rate %
           '06':
-            label: Settlement. VAT ACCRUED. Intra-group transactions. Tax amount [06]
+            label: Settlement. VAT ACCRUED. Intra-group transactions. Tax amount
           '07':
             label: Settlement. VAT ACCRUED. Intra-group transactions. Taxable base
-              [07]
           08:
-            label: Settlement. VAT ACCRUED. Intra-group transactions. Rate % [08]
+            label: Settlement. VAT ACCRUED. Intra-group transactions. Rate %
           09:
-            label: Settlement. VAT ACCRUED. Intra-group transactions. Tax amount [09]
+            label: Settlement. VAT ACCRUED. Intra-group transactions. Tax amount
           '11':
             label: Settlement. VAT ACCRUED. Adjustment of bases and tax amounts on
-              intra-group transactions [11]
+              intra-group transactions
           '125':
-            label: Taxable transactions with reverse charge [125]
+            label: Taxable transactions with reverse charge
           '126':
             label: Transactions outside scope by place-of-supply rules under the one-stop-shop
-              special regimes [126]
+              special regimes
           '127':
-            label: Taxable transactions under the one-stop-shop special regimes [127]
+            label: Taxable transactions under the one-stop-shop special regimes
           '15':
             label: Settlement. VAT ACCRUED. Remaining transactions under the general
-              regime [15]
+              regime
           '150':
             label: Settlement. VAT ACCRUED. Remaining transactions under the general
-              regime [150]
+              regime
           '151':
             label: Settlement. VAT ACCRUED. Remaining transactions under the general
-              regime. Rate % [151]
+              regime. Rate %
           '152':
             label: Settlement. VAT ACCRUED. Remaining transactions under the general
-              regime. Tax amount [152]
+              regime. Tax amount
           '153':
             label: Settlement. VAT ACCRUED. Remaining transactions under the general
-              regime [153]
+              regime
           '154':
             label: Settlement. VAT ACCRUED. Remaining transactions under the general
-              regime. Rate % [154]
+              regime. Rate %
           '155':
             label: Settlement. VAT ACCRUED. Remaining transactions under the general
-              regime. Tax amount [155]
+              regime. Tax amount
           '156':
-            label: Settlement. VAT ACCRUED. Equivalence surcharge. Taxable base [156]
+            label: Settlement. VAT ACCRUED. Equivalence surcharge. Taxable base
           '157':
-            label: Settlement. VAT ACCRUED. Equivalence surcharge. Rate % [157]
+            label: Settlement. VAT ACCRUED. Equivalence surcharge. Rate %
           '158':
-            label: Settlement. VAT ACCRUED. Equivalence surcharge. Tax amount [158]
+            label: Settlement. VAT ACCRUED. Equivalence surcharge. Tax amount
           '159':
             label: Settlement. VAT ACCRUED. Intra-group transactions. Taxable base
-              [159]
           '16':
             label: Settlement. VAT ACCRUED. Remaining transactions under the general
-              regime. Rate % [16]
+              regime. Rate %
           '160':
-            label: Settlement. VAT ACCRUED. Intra-group transactions. Rate % [160]
+            label: Settlement. VAT ACCRUED. Intra-group transactions. Rate %
           '161':
-            label: Settlement. VAT ACCRUED. Intra-group transactions. Tax amount [161]
+            label: Settlement. VAT ACCRUED. Intra-group transactions. Tax amount
           '162':
             label: Settlement. VAT ACCRUED. Intra-group transactions. Taxable base
-              [162]
           '163':
-            label: Settlement. VAT ACCRUED. Intra-group transactions. Rate % [163]
+            label: Settlement. VAT ACCRUED. Intra-group transactions. Rate %
           '164':
-            label: Settlement. VAT ACCRUED. Intra-group transactions. Tax amount [164]
+            label: Settlement. VAT ACCRUED. Intra-group transactions. Tax amount
           '166':
             help: Field declared on modelo 322, the group-of-entities individual monthly
               self-assessment.
@@ -85,7 +81,7 @@ modelo:
               for the group of entities.
           '17':
             label: Settlement. VAT ACCRUED. Remaining transactions under the general
-              regime. Tax amount [17]
+              regime. Tax amount
           '170':
             help: Data declared in modelo 322, the individual monthly self-assessment
               for the group of entities.
@@ -100,97 +96,93 @@ modelo:
               for the group of entities.
           '18':
             label: Settlement. VAT ACCRUED. Remaining transactions under the general
-              regime [18]
+              regime
           '19':
             label: Settlement. VAT ACCRUED. Remaining transactions under the general
-              regime. Rate % [19]
+              regime. Rate %
           '20':
             label: Settlement. VAT ACCRUED. Remaining transactions under the general
-              regime. Tax amount [20]
+              regime. Tax amount
           '30':
-            label: Settlement. VAT ACCRUED. Equivalence surcharge. Taxable base [30]
+            label: Settlement. VAT ACCRUED. Equivalence surcharge. Taxable base
           '31':
-            label: Settlement. VAT ACCRUED. Equivalence surcharge. Rate % [31]
+            label: Settlement. VAT ACCRUED. Equivalence surcharge. Rate %
           '32':
-            label: Settlement. VAT ACCRUED. Equivalence surcharge. Tax amount [32]
+            label: Settlement. VAT ACCRUED. Equivalence surcharge. Tax amount
           '33':
-            label: Settlement. VAT ACCRUED. Equivalence surcharge. Taxable base [33]
+            label: Settlement. VAT ACCRUED. Equivalence surcharge. Taxable base
           '34':
-            label: Settlement. VAT ACCRUED. Equivalence surcharge. Rate % [34]
+            label: Settlement. VAT ACCRUED. Equivalence surcharge. Rate %
           '35':
-            label: Settlement. VAT ACCRUED. Equivalence surcharge. Tax amount [35]
+            label: Settlement. VAT ACCRUED. Equivalence surcharge. Tax amount
           '701':
             label: Activities with differentiated deduction regimes. Deductible VAT.
               Group 1. Deductible VAT on domestic transactions. Current goods and
-              services. Deductible tax amount [701]
+              services. Deductible tax amount
           '702':
             label: Activities with differentiated deduction regimes. Deductible VAT.
               Group 1. Deductible VAT on domestic transactions. Capital goods. Taxable
-              base [702]
+              base
           '703':
             label: Activities with differentiated deduction regimes. Deductible VAT.
               Group 1. Deductible VAT on domestic transactions. Capital goods. Deductible
-              tax amount [703]
+              tax amount
           '705':
             label: Activities with differentiated deduction regimes. Deductible VAT.
               Group 1. Deductible VAT on imports. Current goods. Deductible tax amount
-              [705]
           '707':
             label: Activities with differentiated deduction regimes. Deductible VAT.
               Group 1. Deductible VAT on imports. Capital goods. Deductible tax amount
-              [707]
           '709':
             label: Activities with differentiated deduction regimes. Deductible VAT.
               Group 1. Deductible VAT on intra-Community acquisitions. Current goods
-              and services. Deductible tax amount [709]
+              and services. Deductible tax amount
           '710':
             label: Activities with differentiated deduction regimes. Deductible VAT.
               Group 1. Deductible VAT on intra-Community acquisitions. Capital goods.
-              Taxable base [710]
+              Taxable base
           '711':
             label: Activities with differentiated deduction regimes. Deductible VAT.
               Group 1. Deductible VAT on intra-Community acquisitions. Current goods
-              and services. Deductible tax amount [711]
+              and services. Deductible tax amount
           '713':
             label: Activities with differentiated deduction regimes. Deductible VAT.
               Group 1. Compensation under the special agriculture, livestock and fisheries
-              regime. Deductible tax amount [713]
+              regime. Deductible amount
           '719':
             label: Activities with differentiated deduction regimes. Deductible VAT.
               Group 2. Deductible VAT on domestic transactions. Current goods and
-              services. Deductible tax amount [719]
+              services. Deductible tax amount
           '720':
             label: Activities with differentiated deduction regimes. Deductible VAT.
               Group 2. Deductible VAT on domestic transactions. Capital goods. Taxable
-              base [720]
+              base
           '721':
             label: Activities with differentiated deduction regimes. Deductible VAT.
               Group 2. Deductible VAT on domestic transactions. Capital goods. Deductible
-              tax amount [721]
+              tax amount
           '723':
             label: Activities with differentiated deduction regimes. Deductible VAT.
               Group 2. Deductible VAT on imports. Current goods. Deductible tax amount
-              [723]
           '725':
             label: Activities with differentiated deduction regimes. Deductible VAT.
               Group 2. Deductible VAT on imports. Capital goods. Deductible tax amount
-              [725]
           '727':
             label: Activities with differentiated deduction regimes. Deductible VAT.
               Group 2. Deductible VAT on intra-Community acquisitions. Current goods
-              and services. Deductible tax amount [727]
+              and services. Deductible tax amount
           '728':
             label: Activities with differentiated deduction regimes. Deductible VAT.
               Group 2. Deductible VAT on intra-Community acquisitions. Capital goods.
-              Taxable base [728]
+              Taxable base
           '729':
             label: Activities with differentiated deduction regimes. Deductible VAT.
               Group 2. Deductible VAT on intra-Community acquisitions. Current goods
-              and services. Deductible tax amount [729]
+              and services. Deductible tax amount
           '731':
             label: Activities with differentiated deduction regimes. Deductible VAT.
               Group 2. Compensation under the special agriculture, livestock and fisheries
-              regime. Deductible tax amount [731]
+              regime. Deductible amount
           filing-period:
             label: Period (annual, 0A)
           filing-year:
@@ -242,65 +234,65 @@ modelo:
           m322-actividades-con-regimenes-de-deduccion-diferenciados-iva-deducible-grupo-1-compensaciones-en-regimen-especial-de-la:
             label: Activities with differentiated deduction regimes. Deductible VAT.
               Group 1. Compensation under the special agriculture, livestock and fisheries
-              regime. Taxable base [712]
+              regime. Taxable base
           m322-actividades-con-regimenes-de-deduccion-diferenciados-iva-deducible-grupo-1-iva-deducible-en-adquisiciones-intracomu:
             label: Activities with differentiated deduction regimes. Deductible VAT.
               Group 1. Deductible VAT on intra-Community acquisitions. Current goods
-              and services. Taxable base [708]
+              and services. Taxable base
           m322-actividades-con-regimenes-de-deduccion-diferenciados-iva-deducible-grupo-1-iva-deducible-en-importaciones-bienes-co:
             label: Activities with differentiated deduction regimes. Deductible VAT.
-              Group 1. Deductible VAT on imports. Current goods. Taxable base [704]
+              Group 1. Deductible VAT on imports. Current goods. Taxable base
           m322-actividades-con-regimenes-de-deduccion-diferenciados-iva-deducible-grupo-1-iva-deducible-en-importaciones-bienes-de:
             label: Activities with differentiated deduction regimes. Deductible VAT.
-              Group 1. Deductible VAT on imports. Capital goods. Taxable base [706]
+              Group 1. Deductible VAT on imports. Capital goods. Taxable base
           m322-actividades-con-regimenes-de-deduccion-diferenciados-iva-deducible-grupo-1-iva-deducible-en-operaciones-interiores:
             label: Activities with differentiated deduction regimes. Deductible VAT.
               Group 1. Deductible VAT on domestic transactions. Current goods and
-              services. Taxable base [700]
+              services. Taxable base
           ? m322-actividades-con-regimenes-de-deduccion-diferenciados-iva-deducible-grupo-1-rectificacion-de-deducciones-base-imponible
           : label: Activities with differentiated deduction regimes. Deductible VAT.
-              Group 1. Adjustment of deductions. Taxable base [714]
+              Group 1. Adjustment of deductions. Taxable base
           ? m322-actividades-con-regimenes-de-deduccion-diferenciados-iva-deducible-grupo-1-rectificacion-de-deducciones-cuota-deducible
           : label: Activities with differentiated deduction regimes. Deductible VAT.
-              Group 1. Adjustment of deductions. Deductible tax amount [715]
+              Group 1. Adjustment of deductions. Deductible amount
           m322-actividades-con-regimenes-de-deduccion-diferenciados-iva-deducible-grupo-1-suma-de-deducciones-cuota-deducible:
             label: 'Activities with differentiated deduction regimes. Deductible IVA:
               Group 1. Total deductions (701 + 703 + 705 + 707 + 709 + 711 + 713 +
-              715 + 716). Deductible amount [717]'
+              715 + 716). Deductible amount'
           m322-actividades-con-regimenes-de-deduccion-diferenciados-iva-deducible-grupo-2-compensaciones-en-regimen-especial-de-la:
             label: Activities with differentiated deduction regimes. Deductible VAT.
               Group 2. Compensation under the special agriculture, livestock and fisheries
-              regime. Taxable base [730]
+              regime. Taxable base
           m322-actividades-con-regimenes-de-deduccion-diferenciados-iva-deducible-grupo-2-iva-deducible-en-adquisiciones-intracomu:
             label: Activities with differentiated deduction regimes. Deductible VAT.
               Group 2. Deductible VAT on intra-Community acquisitions. Current goods
-              and services. Taxable base [726]
+              and services. Taxable base
           m322-actividades-con-regimenes-de-deduccion-diferenciados-iva-deducible-grupo-2-iva-deducible-en-importaciones-bienes-co:
             label: Activities with differentiated deduction regimes. Deductible VAT.
-              Group 2. Deductible VAT on imports. Current goods. Taxable base [722]
+              Group 2. Deductible VAT on imports. Current goods. Taxable base
           m322-actividades-con-regimenes-de-deduccion-diferenciados-iva-deducible-grupo-2-iva-deducible-en-importaciones-bienes-de:
             label: Activities with differentiated deduction regimes. Deductible VAT.
-              Group 2. Deductible VAT on imports. Capital goods. Taxable base [724]
+              Group 2. Deductible VAT on imports. Capital goods. Taxable base
           m322-actividades-con-regimenes-de-deduccion-diferenciados-iva-deducible-grupo-2-iva-deducible-en-operaciones-interiores:
             label: Activities with differentiated deduction regimes. Deductible VAT.
               Group 2. Deductible VAT on domestic transactions. Current goods and
-              services. Taxable base [718]
+              services. Taxable base
           ? m322-actividades-con-regimenes-de-deduccion-diferenciados-iva-deducible-grupo-2-rectificacion-de-deducciones-base-imponible
           : label: Activities with differentiated deduction regimes. Deductible VAT.
-              Group 2. Adjustment of deductions. Taxable base [732]
+              Group 2. Adjustment of deductions. Taxable base
           ? m322-actividades-con-regimenes-de-deduccion-diferenciados-iva-deducible-grupo-2-rectificacion-de-deducciones-cuota-deducible
           : label: Activities with differentiated deduction regimes. Deductible VAT.
-              Group 2. Adjustment of deductions. Deductible tax amount [733]
+              Group 2. Adjustment of deductions. Deductible amount
           m322-actividades-con-regimenes-de-deduccion-diferenciados-iva-deducible-grupo-2-suma-de-deducciones-cuota-deducible:
             label: 'Activities with differentiated deduction regimes. Deductible IVA:
               Group 2. Total deductions (719 + 721 + 723 + 725 + 727 + 729 + 731 +
-              733 + 734). Deductible amount [735]'
+              733 + 734). Deductible amount'
           m322-actividades-deduccion-diferenciadas-grupo-1-regularizacion-bienes-inversion-cuota:
             label: Activities with differentiated deduction regimes. Deductible VAT.
-              Group 1. Capital-goods regularisation. Deductible tax amount [716]
+              Group 1. Capital-goods regularisation. Deductible amount
           m322-actividades-deduccion-diferenciadas-grupo-2-regularizacion-bienes-inversion-cuota:
             label: Activities with differentiated deduction regimes. Deductible VAT.
-              Group 2. Capital-goods regularisation. Deductible tax amount [734]
+              Group 2. Capital-goods regularisation. Deductible amount
           m322-identificacion-aplicacion-prorrata-especial-opcion-revocacion:
             help: Field declared on modelo 322, the group-of-entities individual monthly
               self-assessment.
@@ -343,30 +335,28 @@ modelo:
               special regime. Input tax
           m322-informacion-adicional-entregas-intracomunitarias-bienes-servicios:
             label: Additional information. Intra-Community supplies of goods and services
-              [71]
           m322-informacion-adicional-exportaciones-operaciones-asimiladas:
-            label: Additional information. Exports and assimilated transactions [72]
+            label: Additional information. Exports and similar transactions
           m322-informacion-tributacion-territorio-alava:
             label: Tax information by territory (only for taxable persons taxed by
-              several Administrations) - Álava [89]
+              several Administrations) - Álava
           m322-informacion-tributacion-territorio-comun:
             label: Tax information by territory (only for taxable persons taxed by
-              several Administrations) - Common territory [107]
+              several Administrations) - Common territory
           m322-informacion-tributacion-territorio-guipuzcoa:
             label: Tax information by territory (only for taxable persons taxed by
-              several Administrations) - Gipuzkoa [90]
+              several Administrations) - Gipuzkoa
           m322-informacion-tributacion-territorio-navarra:
             label: Tax information by territory (only for taxable persons taxed by
-              several Administrations) - Navarre [92]
+              several Administrations) - Navarre
           m322-informacion-tributacion-territorio-vizcaya:
             label: Tax information by territory (only for taxable persons taxed by
-              several Administrations) - Biscay [91]
+              several Administrations) - Biscay
           m322-liquidacion-atribuible-administracion-del-estado-cuota:
             label: Settlement (continued). Attributable to the State Administration
-              [65]
           m322-liquidacion-atribuible-administracion-del-estado-porcentaje:
             label: Settlement (continued). Attributable to the State Administration
-              (%) [64]
+              (%)
           m322-liquidacion-continuacion-a-deducir-resultado-autoliquidaciones-anteriores:
             help: Field declared on modelo 322, the group-of-entities individual monthly
               self-assessment.
@@ -374,137 +364,137 @@ modelo:
               earlier self-assessments filed for the same item, year and period'
           m322-liquidacion-continuacion-cuotas-compensar-periodos-anteriores-incorporacion-grupo:
             label: Settlement (continued). Amounts to offset from periods before joining
-              the group [66]
+              the group
           m322-liquidacion-continuacion-diferencia-total-cuota-devengada-menos-total-a-deducir:
-            label: Settlement (continued). Difference ([38] - [62]) . [63]
+            label: Settlement (continued). Difference (total accrued amount less total
+              deductible)
           m322-liquidacion-continuacion-resultado-regularizacion-anual-administraciones-forales:
             label: Settlement (continued). Only for taxable persons taxed jointly
               by the State Administration and the Foral Treasuries. Result of the
-              annual regularisation [67]
+              annual regularisation
           m322-liquidacion-iva-deducible-adquisiciones-intracomunitarias-de-bienes-de-inversion-base-imponible:
             label: Settlement. Deductible VAT. On intra-Community acquisitions of
-              capital goods. Taxable base [55]
+              capital goods. Taxable base
           m322-liquidacion-iva-deducible-adquisiciones-intracomunitarias-de-bienes-de-inversion-cuota:
             label: Settlement. Deductible VAT. On intra-Community acquisitions of
-              capital goods. Tax amount [56]
+              capital goods. Tax amount
           m322-liquidacion-iva-deducible-adquisiciones-intracomunitarias-de-bienes-y-servicios-corrientes-base-imponible:
             label: Settlement. Deductible VAT. On intra-Community acquisitions of
-              current goods and services. Taxable base [53]
+              current goods and services. Taxable base
           m322-liquidacion-iva-deducible-adquisiciones-intracomunitarias-de-bienes-y-servicios-corrientes-cuota:
             label: Settlement. Deductible VAT. On intra-Community acquisitions of
-              current goods and services. Tax amount [54]
+              current goods and services. Tax amount
           m322-liquidacion-iva-deducible-compensacion-regimen-especial-agricultura-ganaderia-pesca-cuota:
             label: Settlement. Deductible VAT. Compensation under the special A.G.
-              y P regime. Tax amount [59]
+              y P regime. Tax amount
           m322-liquidacion-iva-deducible-importaciones-bienes-corrientes-base-imponible:
             label: Settlement. Deductible VAT. For input tax on imports of current
-              goods. Taxable base [49]
+              goods. Taxable base
           m322-liquidacion-iva-deducible-importaciones-bienes-corrientes-cuota:
             label: Settlement. Deductible VAT. For input tax on imports of current
-              goods. Tax amount [50]
+              goods. Tax amount
           m322-liquidacion-iva-deducible-importaciones-bienes-de-inversion-base-imponible:
             label: Settlement. Deductible VAT. For input tax on imports of capital
-              goods. Taxable base [51]
+              goods. Taxable base
           m322-liquidacion-iva-deducible-importaciones-bienes-de-inversion-cuota:
             label: Settlement. Deductible VAT. For input tax on imports of capital
-              goods. Tax amount [52]
+              goods. Tax amount
           m322-liquidacion-iva-deducible-operaciones-interiores-bienes-de-inversion-base-imponible:
             label: Settlement. Deductible VAT. For input tax on other domestic transactions
-              in capital goods. Taxable base [47]
+              in capital goods. Taxable base
           m322-liquidacion-iva-deducible-operaciones-interiores-bienes-de-inversion-cuota:
             label: Settlement. Deductible VAT. For input tax on other domestic transactions
-              in capital goods. Tax amount [48]
+              in capital goods. Tax amount
           m322-liquidacion-iva-deducible-operaciones-interiores-corrientes-base-imponible:
             label: Settlement. Deductible VAT. For input tax on other current domestic
-              transactions. Taxable base [45]
+              transactions. Taxable base
           m322-liquidacion-iva-deducible-operaciones-interiores-corrientes-cuota:
             label: Settlement. Deductible VAT. For input tax on other current domestic
-              transactions. Tax amount [46]
+              transactions. Tax amount
           m322-liquidacion-iva-deducible-operaciones-intragrupo-bienes-de-inversion-base-imponible:
             label: Settlement. Deductible VAT. For input tax on intra-group transactions
-              in capital goods. Taxable base [41]
+              in capital goods. Taxable base
           m322-liquidacion-iva-deducible-operaciones-intragrupo-bienes-de-inversion-cuota:
             label: Settlement. Deductible VAT. For input tax on intra-group transactions
-              in capital goods. Tax amount [42]
+              in capital goods. Tax amount
           m322-liquidacion-iva-deducible-operaciones-intragrupo-corrientes-base-imponible:
             label: Settlement. Deductible VAT. For input tax on current intra-group
-              transactions. Taxable base [39]
+              transactions. Taxable base
           m322-liquidacion-iva-deducible-operaciones-intragrupo-corrientes-cuota:
             label: Settlement. Deductible VAT. For input tax on current intra-group
-              transactions. Tax amount [40]
+              transactions. Tax amount
           m322-liquidacion-iva-deducible-rectificacion-deducciones-operaciones-intragrupo-base-imponible:
             label: Settlement. Deductible VAT. Adjustment of deductions on intra-group
-              transactions. Taxable base [43]
+              transactions. Taxable base
           m322-liquidacion-iva-deducible-rectificacion-deducciones-operaciones-intragrupo-cuota:
             label: Settlement. Deductible VAT. Adjustment of deductions on intra-group
-              transactions. Tax amount [44]
+              transactions. Tax amount
           m322-liquidacion-iva-deducible-rectificacion-deducciones-resto-de-operaciones-no-intragrupo-base-imponible:
             label: Settlement. Deductible VAT. Adjustment of deductions on remaining
-              transactions (non intra-group). Taxable base [57]
+              transactions (non intra-group). Taxable base
           m322-liquidacion-iva-deducible-rectificacion-deducciones-resto-de-operaciones-no-intragrupo-cuota:
             label: Settlement. Deductible VAT. Adjustment of deductions on remaining
-              transactions (non intra-group). Tax amount [58]
+              transactions (non intra-group). Tax amount
           m322-liquidacion-iva-deducible-regularizacion-bienes-de-inversion-cuota:
             label: Settlement. Deductible VAT. Capital-goods regularisation. Tax amount
-              [60]
           m322-liquidacion-iva-deducible-regularizacion-por-aplicacion-del-porcentaje-definitivo-de-prorrata-cuota:
             label: Settlement. Deductible VAT. Regularisation for the definitive pro
-              rata percentage. Tax amount [61]
+              rata percentage. Tax amount
           m322-liquidacion-iva-deducible-total-a-deducir:
-            label: Total deductible ([40]+[42]+[44]+[46]+[48]+[50]+[52]+[54]+[56]+[58]+[59]+[60]+[61])
-              [62]
+            label: Total deductible
           m322-liquidacion-iva-devengado-adquisiciones-intracomunitarias-de-bienes-y-servicios-base-imponible:
             label: Settlement. VAT ACCRUED. Intra-Community acquisitions of goods
-              and services. Taxable base [21]
+              and services. Taxable base
           m322-liquidacion-iva-devengado-adquisiciones-intracomunitarias-de-bienes-y-servicios-cuota:
             label: Settlement. VAT ACCRUED. Intra-Community acquisitions of goods
-              and services. Tax amount [22]
+              and services. Tax amount
           m322-liquidacion-iva-devengado-modificacion-bases-y-cuotas-de-operaciones-intragrupo:
             label: Settlement. VAT ACCRUED. Adjustment of bases and tax amounts on
-              intra-group transactions [10]
+              intra-group transactions
           m322-liquidacion-iva-devengado-modificacion-bases-y-cuotas-del-recargo-de-equivalencia-base-imponible:
             label: Settlement. VAT ACCRUED. Adjustment of equivalence-surcharge bases
-              and amounts. Taxable base [36]
+              and amounts. Taxable base
           m322-liquidacion-iva-devengado-modificacion-bases-y-cuotas-del-recargo-de-equivalencia-cuota:
             label: Settlement. VAT ACCRUED. Adjustment of equivalence-surcharge bases
-              and amounts. Tax amount [37]
+              and amounts. Tax amount
           m322-liquidacion-iva-devengado-modificacion-bases-y-cuotas-en-regimen-general-base-imponible:
             label: Settlement. VAT ACCRUED. Adjustment of bases and tax amounts under
-              the general regime. Taxable base [25]
+              the general regime. Taxable base
           m322-liquidacion-iva-devengado-modificacion-bases-y-cuotas-en-regimen-general-cuota:
             label: Settlement. VAT ACCRUED. Adjustment of bases and tax amounts under
-              the general regime. Tax amount [26]
+              the general regime. Tax amount
           m322-liquidacion-iva-devengado-operaciones-intragrupo-base-imponible:
             label: Settlement. VAT ACCRUED. Intra-group transactions. Taxable base
-              [01]
           m322-liquidacion-iva-devengado-operaciones-intragrupo-cuota:
-            label: Settlement. VAT ACCRUED. Intra-group transactions. Tax amount [03]
+            label: Settlement. VAT ACCRUED. Intra-group transactions. Tax amount
           m322-liquidacion-iva-devengado-operaciones-intragrupo-tipo:
-            label: Settlement. VAT ACCRUED. Intra-group transactions. Rate % [02]
+            label: Settlement. VAT ACCRUED. Intra-group transactions. Rate %
           m322-liquidacion-iva-devengado-otras-operaciones-con-inversion-del-sujeto-pasivo-excepto-adquisiciones-intracomunitarias:
             label: Settlement. VAT ACCRUED. Other transactions under the reverse charge
-              (except intra-Community acquisitions) [23]
+              (except intra-Community acquisitions)
           ? m322-liquidacion-iva-devengado-otras-operaciones-con-inversion-del-sujeto-pasivo-excepto-adquisiciones-intracomunitarias-cuota
           : label: Settlement. VAT ACCRUED. Other transactions under the reverse charge
-              (except intra-Community acquisitions). Tax amount [24]
+              (except intra-Community acquisitions). Tax amount
           m322-liquidacion-iva-devengado-recargo-de-equivalencia-base-imponible:
-            label: Settlement. VAT ACCRUED. Equivalence surcharge. Taxable base [27]
+            label: Settlement. VAT ACCRUED. Equivalence surcharge. Taxable base
           m322-liquidacion-iva-devengado-recargo-de-equivalencia-cuota:
-            label: Settlement. VAT ACCRUED. Equivalence surcharge. Tax amount [29]
+            label: Settlement. VAT ACCRUED. Equivalence surcharge. Tax amount
           m322-liquidacion-iva-devengado-recargo-de-equivalencia-tipo:
-            label: Settlement. VAT ACCRUED. Equivalence surcharge. Rate % [28]
+            label: Settlement. VAT ACCRUED. Equivalence surcharge. Rate %
           m322-liquidacion-iva-devengado-resto-de-operaciones-en-regimen-general:
             label: Settlement. VAT ACCRUED. Remaining transactions under the general
-              regime [12]
+              regime
           m322-liquidacion-iva-devengado-resto-de-operaciones-en-regimen-general-base-imponible:
             help: Field declared on modelo 322, the group-of-entities individual monthly
               self-assessment.
           m322-liquidacion-iva-devengado-resto-de-operaciones-en-regimen-general-cuota:
             label: Settlement. VAT ACCRUED. Remaining transactions under the general
-              regime. Tax amount [14]
+              regime. Tax amount
           m322-liquidacion-iva-devengado-resto-de-operaciones-en-regimen-general-tipo:
             label: Settlement. VAT ACCRUED. Remaining transactions under the general
-              regime. Rate % [13]
+              regime. Rate %
+          m322-liquidacion-iva-devengado-total-cuota:
+            label: Total accrued amount
           m322-operaciones-ejercicio-criterio-caja-regla-general-art-75-liva:
             help: Field declared on modelo 322, the group-of-entities individual monthly
               self-assessment.
@@ -512,62 +502,60 @@ modelo:
               the general rule of art. 75 LIVA
           m322-operaciones-ejercicio-entregas-bienes-inversion:
             label: Transactions carried out in the year. Supplies of capital goods
-              [99]
           m322-operaciones-ejercicio-entregas-inmuebles-financieras-no-habituales:
             label: Transactions carried out in the year. Supplies of immovable property
-              and non-habitual financial transactions [79]
+              and non-habitual financial transactions
           m322-operaciones-ejercicio-entregas-intracomunitarias-bienes-servicios:
             label: Transactions carried out in the year. Intra-Community supplies
-              of goods and services [93]
+              of goods and services
           m322-operaciones-ejercicio-exentas-sin-derecho-deduccion:
-            label: Transactions carried out in the year. Exempt transactions without
-              the right to deduct [83]
+            label: Transactions carried out in the year. Exempt transactions with
+              no right to deduct
           m322-operaciones-ejercicio-exportaciones-otras-operaciones-exentas-derecho-deduccion:
             label: Transactions carried out in the year. Exports and other exempt
-              transactions with the right to deduct [94]
+              transactions with the right to deduct
           m322-operaciones-ejercicio-no-sujetas-reglas-localizacion-excepto-casilla-126:
             label: Transactions outside scope by place-of-supply rules (except those
-              in box 126) [84]
+              in box 126)
           m322-operaciones-ejercicio-regimen-especial-agencias-viajes:
             label: Transactions carried out in the year. Transactions under the special
-              Travel Agencies regime [98]
+              regime for travel agencies
           m322-operaciones-ejercicio-regimen-especial-agricultura-ganaderia-pesca:
             label: Transactions carried out in the year. Transactions under the special
-              agriculture, livestock and fisheries regime [95]
+              regime for agriculture, livestock and fishing
           m322-operaciones-ejercicio-regimen-especial-bienes-usados-objetos-arte-antiguedades-coleccion:
             label: Transactions carried out in the year. Transactions under the special
               regime for second-hand goods, works of art, antiques and collectors'
-              items [97]
+              items
           m322-operaciones-ejercicio-regimen-especial-recargo-equivalencia:
             label: Transactions carried out in the year. Transactions by taxable persons
-              under the special equivalence surcharge regime [96]
+              under the special equivalence surcharge regime
           m322-operaciones-ejercicio-regimen-general:
-            label: Transactions carried out in the year. Transactions under the general
-              regime [80]
+            label: Transactions carried out in the year. General-regime transactions
           m322-operaciones-ejercicio-regimen-simplificado:
             label: Transactions carried out in the year. Transactions under the simplified
-              regime [86]
+              regime
           m322-operaciones-ejercicio-total-volumen-operaciones:
             label: Transactions carried out in the year. Total turnover (art. 121
               Ley IVA) (80 + 81 + 93 + 94 + 83 + 84 + 125 + 126 + 127 + 128 + 86 +
-              95 + 96 + 97 + 98 - 79 - 99) [88]
+              95 + 96 + 97 + 98 - 79 - 99)
           m322-operaciones-intragrupo-valoradas-arts-78-79-liva:
-            label: Intra-group transactions valued under arts. 78 y 79 LIVA [128]
+            label: Intra-group transactions valued under arts. 78 y 79 LIVA
           m322-operaciones-no-sujetas-o-inversion-con-derecho-deduccion:
             help: Box 73 of modelo 322, tax year 2008.
             label: Additional information. Transactions not subject to tax or under
-              the reverse charge that give rise to the right to deduct [73] (until
-              30 June, remainder at 0)
+              the reverse charge that give rise to the right to deduct (until 30 June,
+              remainder at 0)
           m322-operaciones-no-sujetas-por-reglas-de-localizacion:
             label: Transactions outside scope by place-of-supply rules (except those
-              in box 123) [120]
+              in box 123)
           m322-operaciones-no-sujetas-por-reglas-de-localizacion-acogidas-a-los-regimenes-especiales-de-ventanilla-unica:
             label: Transactions outside scope by place-of-supply rules under the one-stop-shop
-              special regimes [123]
+              special regimes
           m322-operaciones-sujetas-con-inversion-del-sujeto-pasivo:
-            label: Taxable transactions with reverse charge [122]
+            label: Taxable transactions with reverse charge
           m322-operaciones-sujetas-y-acogidas-a-los-regimenes-especiales-de-ventanilla-unica:
-            label: Taxable transactions under the one-stop-shop special regimes [124]
+            label: Taxable transactions under the one-stop-shop special regimes
           m322-papel-actividad-otras-1-descripcion:
             label: 'Other activity 1: description'
           m322-papel-actividad-otras-2-descripcion:
@@ -581,62 +569,57 @@ modelo:
           m322-papel-actividad-principal-descripcion:
             label: Main activity description
           m322-prorratas-1-codigo-cnae:
-            label: Prorrata - 1 - CNAE code [500]
+            label: Prorrata - 1 - CNAE code
           m322-prorratas-1-importe-operaciones:
-            label: Prorrata - 1 - Transaction amount [501]
+            label: Prorrata - 1 - Transaction amount
           m322-prorratas-1-importe-operaciones-con-derecho-a-deduccion:
             label: Prorrata - 1 - Amount of transactions with the right to deduct
-              [502]
           m322-prorratas-1-porcentaje-de-prorrata:
-            label: Prorrata - 1 - Prorrata % [504]
+            label: Prorrata - 1 - Prorrata %
           m322-prorratas-1-tipo-de-prorrata:
-            label: Prorrata - 1 - Prorrata type [503]
+            label: Prorrata - 1 - Prorrata type
           m322-prorratas-2-codigo-cnae:
-            label: Prorrata - 2 - CNAE code [505]
+            label: Prorrata - 2 - CNAE code
           m322-prorratas-2-importe-operaciones:
-            label: Prorrata - 2 - Transaction amount [506]
+            label: Prorrata - 2 - Transaction amount
           m322-prorratas-2-importe-operaciones-con-derecho-a-deduccion:
             label: Prorrata - 2 - Amount of transactions with the right to deduct
-              [507]
           m322-prorratas-2-porcentaje-de-prorrata:
-            label: Prorrata - 2 - Prorrata % [509]
+            label: Prorrata - 2 - Prorrata %
           m322-prorratas-2-tipo-de-prorrata:
-            label: Prorrata - 2 - Prorrata type [508]
+            label: Prorrata - 2 - Prorrata type
           m322-prorratas-3-codigo-cnae:
-            label: Prorrata - 3 - CNAE code [510]
+            label: Prorrata - 3 - CNAE code
           m322-prorratas-3-importe-operaciones:
-            label: Prorrata - 3 - Transaction amount [511]
+            label: Prorrata - 3 - Transaction amount
           m322-prorratas-3-importe-operaciones-con-derecho-a-deduccion:
             label: Prorrata - 3 - Amount of transactions with the right to deduct
-              [512]
           m322-prorratas-3-porcentaje-de-prorrata:
-            label: Prorrata - 3 - Prorrata % [514]
+            label: Prorrata - 3 - Prorrata %
           m322-prorratas-3-tipo-de-prorrata:
-            label: Prorrata - 3 - Prorrata type [513]
+            label: Prorrata - 3 - Prorrata type
           m322-prorratas-4-codigo-cnae:
-            label: Prorrata - 4 - CNAE code [515]
+            label: Prorrata - 4 - CNAE code
           m322-prorratas-4-importe-operaciones:
-            label: Prorrata - 4 - Transaction amount [516]
+            label: Prorrata - 4 - Transaction amount
           m322-prorratas-4-importe-operaciones-con-derecho-a-deduccion:
             label: Prorrata - 4 - Amount of transactions with the right to deduct
-              [517]
           m322-prorratas-4-porcentaje-de-prorrata:
-            label: Prorrata - 4 - Prorrata % [519]
+            label: Prorrata - 4 - Prorrata %
           m322-prorratas-4-tipo-de-prorrata:
-            label: Prorrata - 4 - Prorrata type [518]
+            label: Prorrata - 4 - Prorrata type
           m322-prorratas-5-codigo-cnae:
-            label: Prorrata - 5 - CNAE code [520]
+            label: Prorrata - 5 - CNAE code
           m322-prorratas-5-importe-operaciones:
-            label: Prorrata - 5 - Transaction amount [521]
+            label: Prorrata - 5 - Transaction amount
           m322-prorratas-5-importe-operaciones-con-derecho-a-deduccion:
             label: Prorrata - 5 - Amount of transactions with the right to deduct
-              [522]
           m322-prorratas-5-porcentaje-de-prorrata:
-            label: Prorrata - 5 - Prorrata % [524]
+            label: Prorrata - 5 - Prorrata %
           m322-prorratas-5-tipo-de-prorrata:
-            label: Prorrata - 5 - Prorrata type [523]
+            label: Prorrata - 5 - Prorrata type
           m322-regularizacion-cuotas-art-80-cinco-5-liva:
-            label: Regularisation of amounts under art. 80.Cinco.5ª LIVA [76]
+            label: Regularisation of amounts under art. 80.Cinco.5ª LIVA
           m322-sin-actividad:
             label: No activity (X if no output or input VAT accrued during the period)
       construct:
@@ -887,8 +870,6 @@ modelo:
               help: Box 37 of modelo 322, tax year 2008.
             '38':
               help: Box 38 of modelo 322, tax year 2008.
-              label: Total accrued amount ([161]+[03]+[164]+[06]+[09]+[152]+[11]+[14]+[155]+[17]+[20]+[22]+[24]+[26]+[158]+[29]+[32]+[35]+[37]).
-                [38]
             '39':
               help: Box 39 of modelo 322, tax year 2008.
             '40':
@@ -999,10 +980,13 @@ modelo:
               help: Box 67 of modelo 322, tax year 2008.
             '68':
               help: Box 68 of modelo 322, tax year 2008.
-              label: Settlement (continued). Result ([65] - [66] + [67]) [68]
+              label: Settlement (continued). Result (amount attributable to the State
+                Administration, less amounts to offset from periods before joining
+                the group, plus the result of the annual adjustment)
             '70':
               help: Box 70 of modelo 322, tax year 2008.
-              label: Result of the self-assessment ([68] - [69]) [70]
+              label: Result of the self-assessment (result less that of earlier self-assessments
+                for the same concept, year and period)
             '700':
               help: Box 700 of modelo 322, tax year 2008.
             '701':
@@ -1083,7 +1067,7 @@ modelo:
               help: Box 76 of modelo 322, tax year 2008.
             '77':
               help: Box 77 of modelo 322, tax year 2008.
-              label: Import VAT assessed by Customs pending payment [77]
+              label: Import VAT assessed by Customs pending payment
             '79':
               help: Box 79 of modelo 322, tax year 2008.
             '80':
@@ -1618,42 +1602,39 @@ modelo:
             '112':
               label: Settlement (continued). Payment on account for supplies of petrol,
                 diesel and biofuels after the end of the non-customs warehousing regime
-                [112]
             '165':
               label: Settlement. VAT ACCRUED. Remaining transactions under the general
-                regime. Taxable base [165]
+                regime. Taxable base
             '166':
               label: Settlement. VAT ACCRUED. Remaining transactions under the general
-                regime. Rate % [166]
+                regime. Rate %
             '167':
               label: Settlement. VAT ACCRUED. Remaining transactions under the general
-                regime. Tax amount [167]
+                regime. Tax amount
             '168':
               label: Settlement. VAT ACCRUED. Equivalence surcharge. Taxable base
-                [168]
             '169':
-              label: Settlement. VAT ACCRUED. Equivalence surcharge. Rate % [169]
+              label: Settlement. VAT ACCRUED. Equivalence surcharge. Rate %
             '170':
-              label: Settlement. VAT ACCRUED. Equivalence surcharge. Tax amount [170]
+              label: Settlement. VAT ACCRUED. Equivalence surcharge. Tax amount
             '171':
               label: Settlement. VAT ACCRUED. Intra-group transactions. Taxable base
-                [171]
             '172':
-              label: Settlement. VAT ACCRUED. Intra-group transactions. Rate % [172]
+              label: Settlement. VAT ACCRUED. Intra-group transactions. Rate %
             '173':
               label: Settlement. VAT ACCRUED. Intra-group transactions. Tax amount
-                [173]
-            '38':
-              label: Total amount accrued ([161]+[173]+[03]+[164]+[06]+[09]+[152]+[167]+[11]+[14]+[155]+[17]+[20]+[22]+[24]+[26]+[158]+[29]+[170]+[32]+[35]+[37]).
-                [38]
             '68':
-              label: Assessment (continuación). Result ([65] + [77] - [66] + [67])
-                [68]
+              label: Settlement (continued). Result (amount attributable to the State
+                Administration plus import VAT assessed by Customs and pending payment,
+                less amounts to offset from periods before joining the group, plus
+                the result of the annual adjustment)
             '70':
-              label: Result of the self-assessment ([68] - [69] - [112]) [70]
+              label: Result of the self-assessment (result less that of earlier self-assessments
+                for the same concept, year and period and the payment on account for
+                supplies of petrol, diesel and biofuels)
             '77':
               label: Settlement (continued). Import VAT assessed by Customs pending
-                payment [77]
+                payment
             x-c5hn8qbmd5i62p1edtq74obj5koisorfchkmero:
               label: Activity code - Other 1st
             x-c5hn8qbmd5i62p1edtq74obj5koispbgd5jn4ob6ckmmiob5:

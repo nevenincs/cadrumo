@@ -139,16 +139,17 @@ def test_a_payment_outside_the_iva_taxable_event_owes_no_iva_substrate(*, operat
     assert _reasons(_reta_quota(declare_substrate=False), operation=operation) == []
 
 
-def test_a_payment_outside_the_iva_taxable_event_still_reports_a_stated_partial_substrate(
+def test_a_payment_outside_the_iva_taxable_event_stating_part_of_a_substrate_owes_the_rest_none(
     *, operation: PinnedAuthorityOperation
 ) -> None:
-    """A row that states one IVA figure is read by what it states, so the rest is still asked for."""
+    """A row that states only a tipo is still outside the taxable event, so its base and cuota are not asked for.
+
+    Its category gives its base no box on Modelo 303 or 390 whatever it
+    states, so the missing base and cuota could reach no return.
+    """
     row = _reta_quota(declare_substrate=False, iva_rate=Decimal("0"))
 
-    assert _reasons(row, operation=operation) == [
-        LedgerPreflightIssueReason.MISSING_TAXABLE_BASE,
-        LedgerPreflightIssueReason.MISSING_IVA_AMOUNT,
-    ]
+    assert _reasons(row, operation=operation) == []
 
 
 @pytest.mark.parametrize("row_factory", [_reta_quota, _exempt_premium])

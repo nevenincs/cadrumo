@@ -52,7 +52,7 @@ import { CalculationNotes } from "../workspace/CalculationNotes";
 import { Settlement } from "../workspace/Settlement";
 import { useModeloOperation } from "../WriteScope";
 import { useModeloReading } from "../WriteHoldNotice";
-import { servedRefusal } from "../../../shell/refusal";
+import { servedRefusal, type WindowPlace } from "../../../shell/refusal";
 import { RefusalNotice } from "../../RefusalNotice";
 import { servedNextStep, type LedgerErrorDetail } from "../../../shell/ledger";
 import { exportWarnings, type ExportWarning } from "./exportDisclosures";
@@ -272,6 +272,15 @@ export function FilingView({
   );
 
   const [notice, setNotice] = useState<Notice | null>(null);
+  // A refusal stands for the declaration as it was read when it was refused.
+  // The next read of the declaration, after a recalculation or a check, may
+  // have taken its cause away, so it is not said again over that read.
+  const readEnvelope = useRef(envelope);
+  useEffect(() => {
+    if (readEnvelope.current === envelope) return;
+    readEnvelope.current = envelope;
+    setNotice((shown) => (shown?.kind === "refused" ? null : shown));
+  }, [envelope]);
   // What the last filing file's calculation noted, kept beside the file
   // while this view shows it, whatever is done after.
   const [notes, setNotes] = useState<readonly RecordedCalculationNote[]>([]);
@@ -773,14 +782,28 @@ export function FilingView({
         ))}
       </ol>
 
-      {(working !== null || reading) && (
-        <Alert tone="neutral" icon={<Spinner />}>
-          {t("desktop.navigation.in_progress")}
-        </Alert>
-      )}
-      {notice && notice.kind !== "busy" && (
-        <FilingNotice notice={notice} openLink={openLink} />
-      )}
+      {/* What the last export, record or publication answered, and the
+          work in progress, take turns in one place that keeps a line's
+          height while empty, so their coming and going does not move the
+          view. */}
+      <div data-filing-status="" className="flex min-h-10 flex-col gap-3">
+        {(working !== null || reading) && (
+          <Alert tone="neutral" icon={<Spinner />}>
+            {t("desktop.navigation.in_progress")}
+          </Alert>
+        )}
+        {notice && notice.kind !== "busy" && (
+          <FilingNotice
+            notice={notice}
+            openLink={openLink}
+            onRecalculate={
+              form.edit_closure === null && writeHold === undefined
+                ? () => onTakeAction("recalculate")
+                : null
+            }
+          />
+        )}
+      </div>
       {pending && (
         <Alert tone="warning" icon={<Icon name="edit" />}>
           {t("workspace.modelo.next.apply", { count: session.stagedCount })}
@@ -1100,9 +1123,11 @@ export function FilingView({
 function FilingNotice({
   notice,
   openLink,
+  onRecalculate,
 }: {
   notice: Exclude<Notice, { kind: "busy" }>;
   openLink: (url: string) => void;
+  onRecalculate: (() => void) | null;
 }) {
   const t = useStrings();
   switch (notice.kind) {
@@ -1160,13 +1185,17 @@ function FilingNotice({
     case "refused":
       // The served refusal, through the window's one refusal notice; a
       // refusal that served no words says only that nothing was done. The
-      // filing view follows no served action itself: the one way out it
-      // offers is the step the refusal served, such as opening the profile
-      // detail an export needs, where the window answers that step.
+      // ways out it offers are the step the refusal served, such as opening
+      // the profile detail an export needs, where the window answers that
+      // step, and the declaration's own calculation while it can be run
+      // here. A served way out this page cannot take is not shown.
       return notice.words !== null ? (
         <RefusalNotice
           refusal={servedRefusal(notice.words, notice.detail)}
           step={servedNextStep(notice.detail)}
+          hidesClosed
+          opens={(place) => onRecalculate !== null && opensCalculation(place)}
+          onAction={() => onRecalculate?.()}
         />
       ) : (
         <Alert tone="warning" icon={<Icon name="alert" />}>
@@ -1295,5 +1324,13 @@ function GoogleReviewDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** Whether a served way out is this declaration's own calculation. */
+function opensCalculation(place: WindowPlace): boolean {
+  return (
+    place.page === "declarations" &&
+    place.definition === "modelo.work.calculate"
   );
 }

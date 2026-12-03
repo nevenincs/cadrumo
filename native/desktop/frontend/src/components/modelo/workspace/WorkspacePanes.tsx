@@ -44,9 +44,6 @@ const DETAILS_SIDE = { size: 22, min: 8, max: 40, share: 0.45 };
 // Under the form the details open at two fifths of the area and give way to
 // the form's least room on a short window.
 const DETAILS_BOTTOM = { share: 0.4, min: 6, max: 48, maxShare: 0.6 };
-// The room under the form kept for the details before a band above the form
-// gives way to them, in rem.
-const DETAILS_BOTTOM_ROOM = 10;
 // The least room under the form's least height that stacking needs, in rem:
 // the details' least and two rem of travel for their line. A window that
 // cannot give it draws the details beside the form instead.
@@ -57,9 +54,6 @@ const DETAILS_STACK_ROOM = DETAILS_BOTTOM.min + 2;
 const FORM_BESIDE_LEAST = 15;
 // The two separators' hairlines, in CSS pixels.
 const HANDLES = 2;
-// What a band that gives way keeps of itself before the details give way
-// to it, in rem: its first lines stay readable and its controls reachable.
-const BAND_KEEP_REM = 6;
 
 const remPx = () =>
   parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
@@ -192,31 +186,13 @@ function useBoxSize() {
   return [box, size] as const;
 }
 
-/** What the form column holds against the details under it: its fixed bands
- * and its scroller's least height (`data-modelo-form`), and apart from them
- * the first lines of a band that gives way (`data-form-gives-way`). A band
- * drawn as a resizable pane counts with its frame, so its line coming and
- * going as its room changes moves nothing else. */
-type FormLeast = { fixed: number; band: number };
-
-function formLeast(element: HTMLElement, bandKeep: number): FormLeast {
+/** What the form column holds against the details under it: its toolbar
+ * and tabs as drawn and its scroller's (`data-modelo-form`) least height. */
+function formLeast(element: HTMLElement): number {
   const scroller = element.querySelector<HTMLElement>("[data-modelo-form]");
-  if (!scroller) return { fixed: 0, band: 0 };
-  let drawn = 0;
-  let band = 0;
-  for (const giving of element.querySelectorAll<HTMLElement>(
-    "[data-form-gives-way]",
-  )) {
-    const frame = giving.parentElement;
-    drawn += (frame?.dataset.slot === "resizable-pane" ? frame : giving)
-      .offsetHeight;
-    band += Math.min(giving.scrollHeight, bandKeep);
-  }
+  if (!scroller) return 0;
   const least = parseFloat(getComputedStyle(scroller).minHeight) || 0;
-  return {
-    fixed: element.scrollHeight - scroller.offsetHeight - drawn + least,
-    band,
-  };
+  return element.scrollHeight - scroller.offsetHeight + least;
 }
 
 /** The width the form column has with the details under it: its own track
@@ -240,21 +216,17 @@ function stackedWidth(column: HTMLElement): number | null {
   return form + beside;
 }
 
-/** `formLeast` with the column laid out `width` wide. A band above the form
+/** `formLeast` with the column laid out `width` wide. The form's toolbar
  * wraps onto more lines in the narrower column beside the details, so what
  * stacking leaves the form is measured at the width stacking draws it, and
  * the column is put back before anything is painted. */
-function formLeastAt(
-  column: HTMLElement,
-  width: number | null,
-  bandKeep: number,
-): FormLeast {
+function formLeastAt(column: HTMLElement, width: number | null): number {
   if (width === null || Math.abs(column.offsetWidth - width) < 1)
-    return formLeast(column, bandKeep);
+    return formLeast(column);
   const drawn = column.style.width;
   column.style.width = `${width}px`;
   try {
-    return formLeast(column, bandKeep);
+    return formLeast(column);
   } finally {
     column.style.width = drawn;
   }
@@ -262,22 +234,14 @@ function formLeastAt(
 
 /** What the form column holds as drawn, and as it would hold with the
  * details under it, which decides whether they can go there. */
-type FormRoom = { drawn: FormLeast; stacked: FormLeast };
+type FormRoom = { drawn: number; stacked: number };
 
-/** The form column's least room, with what is drawn under the details
- * counted as fixed, as the window, the form and the staged bar change. */
-function useFormLeast(
-  column: RefObject<HTMLDivElement | null>,
-  below: RefObject<HTMLDivElement | null>,
-): FormRoom {
-  const [room, setRoom] = useState<FormRoom>({
-    drawn: { fixed: 0, band: 0 },
-    stacked: { fixed: 0, band: 0 },
-  });
+/** The form column's least room, as the window and the form change. */
+function useFormLeast(column: RefObject<HTMLDivElement | null>): FormRoom {
+  const [room, setRoom] = useState<FormRoom>({ drawn: 0, stacked: 0 });
   useLayoutEffect(() => {
     const form = column.current;
-    const under = below.current;
-    if (!form || !under) return;
+    if (!form) return;
     let watched: Element | null = null;
     const measure = () => {
       const scroller = form.querySelector("[data-modelo-form]");
@@ -286,28 +250,19 @@ function useFormLeast(
         if (scroller) observer.observe(scroller);
         watched = scroller;
       }
-      const keep = BAND_KEEP_REM * remPx();
-      const rounded = (least: FormLeast): FormLeast => ({
-        fixed: Math.ceil(least.fixed + under.offsetHeight),
-        band: Math.ceil(least.band),
-      });
-      const drawn = rounded(formLeast(form, keep));
-      const stacked = rounded(formLeastAt(form, stackedWidth(form), keep));
+      const drawn = Math.ceil(formLeast(form));
+      const stacked = Math.ceil(formLeastAt(form, stackedWidth(form)));
       setRoom((now) =>
-        now.drawn.fixed === drawn.fixed &&
-        now.drawn.band === drawn.band &&
-        now.stacked.fixed === stacked.fixed &&
-        now.stacked.band === stacked.band
+        now.drawn === drawn && now.stacked === stacked
           ? now
           : { drawn, stacked },
       );
     };
     const observer = new ResizeObserver(measure);
     observer.observe(form);
-    observer.observe(under);
     measure();
     return () => observer.disconnect();
-  }, [column, below]);
+  }, [column]);
   return room;
 }
 
@@ -393,32 +348,23 @@ function railDrawn(
 /** Whether the details under the form get their least when the area is
  * first measured; null until it is. */
 function roomyUnder(
-  least: FormLeast,
+  least: number,
   room: { height: number } | null,
   rem: number,
 ): boolean | null {
-  if (least.fixed <= 0 || room === null) return null;
-  return room.height - least.fixed - least.band >= DETAILS_BOTTOM.min * rem;
-}
-
-/** What the form keeps above the details under it: its fixed bands and
- * least height, then as much of a band that gives way as leaves the
- * details their kept room. */
-function keptAbove(least: FormLeast, height: number, kept: number): number {
-  return (
-    least.fixed + Math.min(least.band, Math.max(0, height - least.fixed - kept))
-  );
+  if (least <= 0 || room === null) return null;
+  return room.height - least >= DETAILS_BOTTOM.min * rem;
 }
 
 /** Whether the area can hold the form's least room and the details' least
  * under it with room for their line to move; true until it is measured. */
 function stackFits(
-  least: FormLeast,
+  least: number,
   room: { height: number } | null,
   rem: number,
 ): boolean {
-  if (least.fixed <= 0 || room === null) return true;
-  return room.height - least.fixed >= DETAILS_STACK_ROOM * rem + HANDLES;
+  if (least <= 0 || room === null) return true;
+  return room.height - least >= DETAILS_STACK_ROOM * rem + HANDLES;
 }
 
 /** Whether the rail is shown and where the details go: as the person chose,
@@ -452,7 +398,7 @@ function useArrangement(
 ) {
   // Whether and how the details go under the form is judged on the column as
   // stacking draws it, whichever arrangement is drawn now: judged beside the
-  // details, a band wrapped by the narrower column would hold the details
+  // details, a toolbar wrapped by the narrower column would hold the details
   // beside a form that has room for them under it.
   const least = formRoom.stacked;
   const rem = remPx();
@@ -468,13 +414,11 @@ function useArrangement(
     stackFits(least, room, rem),
   );
   const beside = placement === "side";
-  // Under the form, the form's fixed bands and its scroller's least height
-  // come first, then the room kept for the details, then the first lines of
-  // a band that gives way, then the rest of the details. Opened where the
-  // details would get less than their least, they start hidden; a window
-  // made shorter later keeps them shown. Whether they start shown follows
-  // the arrangement asked for, not the one a short area holds them in.
-  const kept = DETAILS_BOTTOM_ROOM * rem;
+  // Under the form, the form's toolbar, tabs and its scroller's least height
+  // come first, then the details. Opened where the details would get less
+  // than their least, they start hidden; a window made shorter later keeps
+  // them shown. Whether they start shown follows the arrangement asked for,
+  // not the one a short area holds them in.
   const roomy = useRoomAtOpening(roomyUnder(least, room, rem));
   const detailsOpen =
     hasDetails &&
@@ -491,19 +435,19 @@ function useArrangement(
     details: detailsBounds(placement, rem, {
       height,
       rail: railDrawn(side, rail, sideOpen, rem, width),
-      keep: keptAbove(least, height, kept),
+      keep: least,
     }),
     // Only the form's own least: the details are stacked only where the
     // area holds them, so the area is never drawn taller for them.
-    areaLeast: formRoom.drawn.fixed > 0 ? formRoom.drawn.fixed : 0,
+    areaLeast: Math.max(formRoom.drawn, 0),
   };
 }
 
 /**
  * The form view's area: the rail at its start, the form, the details beside
- * it or under it, and the staged-edit bar under the form. Each pane is shown
- * or hidden from the form's toolbar and resized by its separator, in either
- * arrangement of the details.
+ * it or under it, and the staged-edit bar over the form's foot. Each pane is
+ * shown or hidden from the form's toolbar and resized by its separator, in
+ * either arrangement of the details.
  *
  * Where the details go is the person's: the toolbar's arrangement control
  * puts them beside the form (a vertical line) or under it (a horizontal
@@ -514,7 +458,7 @@ function useArrangement(
  * presentation, kept by the caller, never a fact about the declaration.
  *
  * The form's least room wins over any arrangement: under the form, the form
- * keeps its bands and its scroller's least height; beside it, the form keeps
+ * keeps its toolbar, its tabs and its scroller's least height; beside it, the form keeps
  * its least width and the details give way to it. Where the area is too
  * short to hold the form's least height and the details' least under it,
  * with room for their line to move, the details are drawn beside the form
@@ -548,8 +492,7 @@ export function FormPanes({
   const t = useStrings();
   const [panel, room] = useBoxSize();
   const column = useRef<HTMLDivElement>(null);
-  const below = useRef<HTMLDivElement>(null);
-  const least = useFormLeast(column, below);
+  const least = useFormLeast(column);
   const railId = useId();
   const detailsId = useId();
   const layout = useArrangement(panes, room, least, details !== null);
@@ -651,13 +594,12 @@ export function FormPanes({
             {details}
           </ResizablePane>
         )}
-        {/* Where the workspace scrolls as a whole, the staged-edit bar is
-            held at the bottom of what is drawn of it, over the form's end,
-            so applying or discarding never takes a scroll. */}
-        <div
-          ref={below}
-          className="sticky bottom-0 col-start-2 row-start-3 min-w-0"
-        >
+        {/* The staged-edit bar is drawn over the form's foot, in the
+            form's own cell, so it takes no height from the boxes when it
+            comes or goes; where the workspace scrolls as a whole it is held
+            at the bottom of what is drawn, so applying or discarding never
+            takes a scroll. */}
+        <div className="sticky bottom-0 z-(--layer-pinned) col-start-2 row-start-1 min-w-0 self-end">
           {staged}
         </div>
       </div>

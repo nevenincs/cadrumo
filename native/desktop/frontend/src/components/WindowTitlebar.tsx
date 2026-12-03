@@ -65,6 +65,7 @@ export function WindowTitlebar({
     <Titlebar
       host={host}
       onPresentation={fullscreen.observe}
+      fullscreen={fullscreen.fullscreen}
       guardClose={(proceed) => guardNavigation({ kind: "close" }, proceed)}
       onFailure={() => say(t("desktop.titlebar.failed"))}
       tasks={

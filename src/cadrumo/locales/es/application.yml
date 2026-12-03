@@ -2598,6 +2598,14 @@ application:
         {field}.'
       profile_fact_unrecorded_for_ejercicio: 'Para calcular la casilla {box}, registra
         en tu perfil: {field}, para el ejercicio {ejercicio}.'
+      received_invoice_no_movement: La factura recibida {invoice} se devenga en este
+        periodo y ningún movimiento la nombra, así que no se sabe su categoría ni
+        qué parte es de tu actividad (art. 7 RIRPF). Vincula el movimiento que la
+        pagó o, si no está pagada, añade un movimiento para ella.
+      received_invoice_part_covered: La factura recibida {invoice} se devenga en este
+        periodo y los movimientos vinculados a ella no cubren toda su base, o no tienen
+        un valor en euros que la compare. Vincula o añade un movimiento para el resto,
+        o indica sus importes en euros.
       received_invoices_unclassified: 'Facturas recibidas que se devengan en este
         periodo sin un movimiento que las clasifique: {count}. Esta cifra queda sin
         resolver en lugar de contar como cero. Abre cada factura desde su nota, vincula
@@ -2854,6 +2862,15 @@ application:
       origin_informational: Informativo
       origin_projection_only: Solo figura en el modelo
       origin_result: Resultado de la declaración
+      origin_source_zero:
+        aeat_draft: Nada en los datos de la AEAT, queda en 0
+        earlier_filings: Nada en una declaración anterior, queda en 0
+        fixed_by_design: Fijado por el modelo en 0
+        profile: Nada en tu perfil, queda en 0
+        records: Nada en tus registros, queda en 0
+        registers: Nada en tu registro, queda en 0
+        unknown: Nada en tus datos, queda en 0
+        your_entries: Nada escrito por ti, queda en 0
       origin_subtotal: Subtotal de la liquidación
       page_counter: Página {page} de {pages}
       resolution_label: Casilla {number} · {label}
@@ -3285,9 +3302,12 @@ application:
         {output_path} ({reason}).'
       export_period_unmappable: La declaración %{work_unit_id} contiene el periodo
         %{period}, que no se puede asignar a un periodo de presentación del modelo.
-      export_profile_read_drift: El cálculo guardado %{calculation_revision_id} se
-        basa en datos del perfil que has cambiado desde entonces (%{changed_count}
-        cambiados). Vuelve a calcularlo y verifica el resultado antes de exportarlo.
+      export_profile_read_drift: El Modelo %{modelo} · %{period_words} se calculó
+        con datos del perfil que has cambiado desde entonces (%{changed_count} cambiados).
+        Vuelve a calcularlo y verifica el resultado antes de exportarlo.
+      export_profile_read_drift_named: 'El Modelo %{modelo} · %{period_words} se calculó
+        con datos del perfil que has cambiado desde entonces: %{profile_facts}. Vuelve
+        a calcularlo y verifica el resultado antes de exportarlo.'
       export_revision_state_refused: El cálculo guardado %{calculation_revision_id}
         no está comprobado y completo, ni registrado como presentado, y no se puede
         exportar.
@@ -3983,10 +4003,31 @@ application:
         añadidas: %{claims_added}, sustituidas o retiradas: %{claims_removed}, cuadros
         de amortización modificados: %{schedules_changed}, bajas modificadas: %{disposals_changed}).
         Vuelve a calcularlo.'
+      advisory_box_positive_review: La casilla [%{box}] tiene un importe. Revisa que
+        te corresponda antes de presentar.
+      advisory_box_zero_while_source_positive: La casilla [%{box}] está a cero, aunque
+        la casilla [%{source_box}], de la que depende, tiene un importe. Revisa si
+        a la casilla [%{box}] le corresponde un importe.
       advisory_boxes_disagree: 'La casilla [%{box}] tiene %{casilla_value}, pero la
         comprobación con otras casillas de esta declaración da %{computed_value}.
         Revisa los valores que has dado en las casillas de las que sale: puede que
         falte alguno.'
+      advisory_boxes_zero_while_source_positive: La casilla [%{source_box}] tiene
+        un importe, pero las casillas %{boxes}, que dependen de ella, están todas
+        a cero. Revisa si a alguna le corresponde un importe.
+      advisory_deduction_without_admitting_date: La casilla [%{box}] aplica una deducción
+        que solo corresponde si la vivienda se adquirió antes del %{cutoff_date} o
+        se pagaron obras antes de esa fecha, y ni la casilla [%{acquisition_box}]
+        ni la [%{construction_box}] lo indican. Revisa esas casillas.
+      advisory_only_one_box_applies: Las casillas %{boxes} tienen importe, pero la
+        declaración solo admite una de ellas. Revisa cuál te corresponde y deja las
+        demás a cero.
+      advisory_option_expects_amount: La opción indicada en la casilla [%{option_box}]
+        espera un importe en la casilla [%{box}], que está a cero. Revisa una de las
+        dos casillas.
+      advisory_option_expects_zero: La opción indicada en la casilla [%{option_box}]
+        espera la casilla [%{box}] a cero, y tiene un importe. Revisa una de las dos
+        casillas.
       application_not_required_maximum: 'La casilla [%{box}] tiene %{casilla_value},
         pero debe ser %{computed_value}: la ley exige aplicar la mayor cuantía que
         permite este ejercicio, ni más ni menos.'
@@ -4289,6 +4330,8 @@ application:
       pulled_filing_casilla_mismatch: 'Casilla [%{casilla_number}] del periodo %{period_code}
         de %{filing_year}: el cálculo da %{computed_value}, pero la declaración presentada
         ante la AEAT muestra %{filed_value}.'
+      registry_advisory_boxes_flagged: Una comprobación integrada ha marcado las casillas
+        %{boxes} para que las revises.
       registry_advisory_predicate_fired: Una comprobación integrada ha marcado esta
         declaración para que la revises.
       registry_authority_grade_insufficient: Las reglas del modelo %{modelo} de %{filing_year},
@@ -4803,6 +4846,14 @@ application:
             (0024). Cada casilla queda registrada como un 0 que declaraste, distinto
             de una cifra que escribiste. Ningún certificado del pagador indica estos
             importes, así que solo tú puedes declararlos.'
+        withheld:
+          invoice: la factura recibida %{number}
+          movements:
+            one: '%{count} movimiento'
+            other: '%{count} movimientos'
+          records_hold_entries: 'No se ofrece «%{action}»: tus registros de este periodo
+            contradicen esa declaración, porque guardan %{records} que la declaración
+            aún no puede situar. Sitúalos en el Libro y la cifra saldrá de ellos.'
       credits_heading:
         mixed: Retenciones
         practised: Retenciones que has practicado
@@ -4872,6 +4923,14 @@ application:
           source_held: La declaración anterior está guardada aquí, así que este concepto
             toma su importe de ella y no puedes indicar otro en su lugar. Ábrela entre
             tus declaraciones.
+        standing:
+          applies: 'Se usa la cifra que indicaste: %{source} no está registrada aquí
+            como presentada ni recibida de la AEAT. Si solo la has calculado, aún
+            no cuenta; cuando la registres como presentada, este concepto tomará su
+            importe de ella.'
+          superseded: 'La cifra que indicaste ya no se usa: %{source} está registrada
+            aquí como presentada o recibida de la AEAT, y este concepto toma su importe
+            de ella. Puedes retirar tu cifra.'
         withdrawal:
           action: Retira los importes que indicaste para estas declaraciones anteriores
           effect: Se retira el importe que indicaste; el concepto queda sin valor

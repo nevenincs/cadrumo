@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { openFormNotes } from "../support/scenarioModelo";
 import { label } from "../support/strings";
 
 // The packaged window's audit of the Modelo workspace, measured the same way
@@ -38,9 +39,10 @@ const chooseView = (target: Page, key: string) =>
     .getByRole("tab", { name: label(key) })
     .click();
 
-/** Collapses the prior-values offer when it is open. */
+/** Collapses the prior-values offer, among the form's notes, when it is
+ * open. */
 async function hidePriorValues(target: Page) {
-  const hide = workspace(target)
+  const hide = (await openFormNotes(target))
     .locator("section[data-prior-values]")
     .getByRole("button", { name: label("desktop.modelo.statements.hide") });
   if ((await hide.count()) > 0) await hide.click();
@@ -61,12 +63,15 @@ test("UX-03 the hidden prior-values offer stays hidden after a view change", asy
   page: target,
 }) => {
   await openDeclaration(target);
-  const listed = workspace(target).locator("section[data-prior-values] li");
+  const listed = target.locator("section[data-prior-values] li");
+  await openFormNotes(target);
   await expect(listed.first()).toBeVisible();
   await hidePriorValues(target);
   await expect(listed, "the offer is collapsed after hiding it").toHaveCount(0);
+  await target.keyboard.press("Escape");
   await chooseView(target, "workspace.modelo.step.review");
   await chooseView(target, "desktop.modelo.view.form");
+  await openFormNotes(target);
   await expect(
     listed,
     "the offer the person hid is open again after switching views",
@@ -83,7 +88,6 @@ for (const [width, height] of [
   }) => {
     await target.setViewportSize({ width, height });
     await openDeclaration(target);
-    await hidePriorValues(target);
     const g = await formGeometry(target);
     expect(
       g.client,
