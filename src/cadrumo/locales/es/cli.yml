@@ -4039,6 +4039,11 @@ cli:
       command_input_invalid_fallback: uno o más campos no superaron la validación
       confirm_required: Pasa --yes para confirmar esta operación destructiva en tus
         registros.
+      evidence_negative_amount_is_rectificativa: 'El valor de %{label} (%{raw}) es
+        negativo. Un documento de compra con un importe negativo es una factura rectificativa,
+        no una justificación: regístrala con app ledger invoice add --kind received
+        --invoice-class RECTIFICATIVA, indica la factura que rectifica con --rectifies-invoice-number,
+        da sus importes sin signo menos e indica la minoración con --rectification-direction.'
       invalid_decimal: 'Valor decimal no válido para %{label}: %{raw}. Usa el punto
         como separador decimal y sin separador de miles, p. ej. 1234.56.'
       irpf_category_unknown: 'Categoría IRPF desconocida ''%{value}''. Identificadores

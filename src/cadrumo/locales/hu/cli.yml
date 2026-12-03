@@ -3987,6 +3987,12 @@ cli:
       command_input_invalid_fallback: Egy vagy több mező érvényesítése sikertelen.
       confirm_required: Add meg a --yes kapcsolót a nyilvántartást érintő romboló
         művelet megerősítéséhez.
+      evidence_negative_amount_is_rectificativa: 'A(z) %{label} értéke (%{raw}) negatív.
+        A negatív összegű beszerzési bizonylat helyesbítő számla (factura rectificativa),
+        nem igazolás: rögzítsd az app ledger invoice add --kind received --invoice-class
+        RECTIFICATIVA paranccsal, a helyesbített számlát add meg a --rectifies-invoice-number
+        kapcsolóval, az összegeit mínuszjel nélkül add meg, a csökkentést pedig a
+        --rectification-direction kapcsolóval jelöld.'
       invalid_decimal: 'Érvénytelen tizedes érték a(z) %{label} mezőhöz: %{raw}. Használj
         tizedespontot ezreselválasztó nélkül, pl. 1234.56.'
       irpf_category_unknown: 'Ismeretlen IRPF-kategória: ''%{value}''. Elfogadott
