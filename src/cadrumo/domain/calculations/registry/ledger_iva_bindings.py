@@ -32,6 +32,7 @@ from ...iva.deduction_facts import (
     admits_iva_deduction_classification,
     validate_iva_deduction_fact,
 )
+from ...iva.errors import IvaValidationError
 from ...iva.flow import (
     IvaFlowDirection,
     is_deducible_flow,
@@ -310,48 +311,99 @@ class IvaLedgerObservation(BaseModel):
                 "exemption_article is only valid when category is DOMESTIC_EXEMPT; "
                 f"got category {self.category.value!r}",
             )
-        # Fact 0085, not the flow direction, decides whether a deduction arises on
-        # this row. Every RECEIVED operation settles as ``soportado``, and LIVA
-        # art. 92.Uno grants a deduction only of a cuota devengada and borne by
-        # repercusión, so an exempt (art. 20) or not-subject (art. 7) purchase and
-        # a recargo de equivalencia acquisition raise none to classify. Keyed on
-        # the flow alone, this required authority that the same fact then refused,
-        # leaving those rows representable in no form at all.
-        if not is_deducible_flow(
-            self.flow_direction, effective_date=self.transaction_date
-        ) or not admits_iva_deduction_classification(
-            category=self.category,
-            flow_direction=self.flow_direction,
-            effective_date=self.transaction_date,
-        ):
-            if self.deduction_fact_kind is not None or self.deduction_provenance is not None:
-                raise RegistryValidationError("an IVA row bearing no deducible cuota cannot carry deduction authority")
-            return self
-        if (
-            self.deduction_fact_kind is None
-            and self.deduction_provenance is None
-            and is_devengada_flow(self.flow_direction, effective_date=self.transaction_date)
-        ):
-            # A self-assessed cuota accrues with the operation (LIVA arts. 75 and
-            # 84.Uno.2.º) whatever the evidence on file; only its deduction waits
-            # for the factura (art. 97.Uno). Bearing no authority, the row
-            # declares the devengo and matches no deducible binding.
-            return self
-        if self.deduction_fact_kind is None or self.deduction_provenance is None:
-            raise RegistryValidationError("input IVA facts require exact deduction authority")
-        validate_iva_deduction_fact(
-            kind=self.deduction_fact_kind,
-            provenance=self.deduction_provenance,
+        validate_observation_deduction_authority(
             category=self.category,
             rate_kind=self.rate_kind,
             flow_direction=self.flow_direction,
             base_amount=self.base_amount,
             iva_amount=self.iva_amount,
+            deduction_fact_kind=self.deduction_fact_kind,
+            deduction_provenance=self.deduction_provenance,
             investment_asset_id=self.investment_asset_id,
             rectifies_ledger_id=self.rectifies_ledger_id,
             effective_date=self.transaction_date,
         )
         return self
+
+
+#: The observation fields a deduction-authority refusal concerns, named so a
+#: model-level fault report can say which invariant broke without any value.
+_DEDUCTION_AUTHORITY_FIELDS: Final = "deduction_fact_kind,deduction_provenance,category,flow_direction"
+
+
+def validate_observation_deduction_authority(
+    *,
+    category: IvaCategory,
+    rate_kind: IvaRateKind,
+    flow_direction: IvaFlowDirection,
+    base_amount: Decimal,
+    iva_amount: Decimal,
+    deduction_fact_kind: IvaDeductionFactKind | None,
+    deduction_provenance: IvaDeductionClassificationProvenance | None,
+    investment_asset_id: str | None,
+    rectifies_ledger_id: str | None,
+    effective_date: date,
+) -> None:
+    """Refuse a deduction identity an IVA observation of this shape cannot carry.
+
+    The one rule :class:`IvaLedgerObservation` enforces on its deduction fields,
+    exposed so a producer can ask before it builds a row rather than learn it
+    from a failed construction.
+
+    Raises:
+        RegistryValidationError: When the authority is present where no
+            deduction arises, or absent where one does.
+        IvaValidationError: When fact 0085 grants the stated deduction no
+            authority on this category, flow, rate and amounts.
+    """
+    # Fact 0085, not the flow direction, decides whether a deduction arises on
+    # this row. Every RECEIVED operation settles as ``soportado``, and LIVA
+    # art. 92.Uno grants a deduction only of a cuota devengada and borne by
+    # repercusión, so an exempt (art. 20) or not-subject (art. 7) purchase and
+    # a recargo de equivalencia acquisition raise none to classify. Keyed on
+    # the flow alone, this required authority that the same fact then refused,
+    # leaving those rows representable in no form at all.
+    if not is_deducible_flow(flow_direction, effective_date=effective_date) or not admits_iva_deduction_classification(
+        category=category,
+        flow_direction=flow_direction,
+        effective_date=effective_date,
+    ):
+        if deduction_fact_kind is not None or deduction_provenance is not None:
+            raise RegistryValidationError(
+                "an IVA row bearing no deducible cuota cannot carry deduction authority",
+                context={"fields": _DEDUCTION_AUTHORITY_FIELDS},
+            )
+        return
+    if (
+        deduction_fact_kind is None
+        and deduction_provenance is None
+        and is_devengada_flow(flow_direction, effective_date=effective_date)
+    ):
+        # A self-assessed cuota accrues with the operation (LIVA arts. 75 and
+        # 84.Uno.2.º) whatever the evidence on file; only its deduction waits
+        # for the factura (art. 97.Uno). Bearing no authority, the row
+        # declares the devengo and matches no deducible binding.
+        return
+    if deduction_fact_kind is None or deduction_provenance is None:
+        raise RegistryValidationError(
+            "input IVA facts require exact deduction authority",
+            context={"fields": "deduction_fact_kind,deduction_provenance"},
+        )
+    try:
+        validate_iva_deduction_fact(
+            kind=deduction_fact_kind,
+            provenance=deduction_provenance,
+            category=category,
+            rate_kind=rate_kind,
+            flow_direction=flow_direction,
+            base_amount=base_amount,
+            iva_amount=iva_amount,
+            investment_asset_id=investment_asset_id,
+            rectifies_ledger_id=rectifies_ledger_id,
+            effective_date=effective_date,
+        )
+    except IvaValidationError as refusal:
+        raise IvaValidationError(str(refusal), context={"fields": _DEDUCTION_AUTHORITY_FIELDS}) from refusal
 
 
 class LedgerIvaProvider(BaseModel):

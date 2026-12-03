@@ -20,7 +20,7 @@ from ...core.money.rounding import round_to_cents
 from ...core.period import Period, PeriodKind
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.binding_selector_utils import provider_member
-from ...domain.calculations.registry.errors import RegistryError
+from ...domain.calculations.registry.errors import RegistryError, RegistryValidationError
 from ...domain.calculations.registry.facts.resolution import MappingFactQuery, ResolvedMappingFact
 from ...domain.calculations.registry.invoice_legal_classification import (
     resolve_invoice_legal_classification_catalogue,
@@ -31,7 +31,11 @@ from ...domain.calculations.registry.iva_category_catalogue import (
 from ...domain.calculations.registry.iva_category_catalogue import resolve_iva_category_catalogue
 from ...domain.calculations.registry.iva_deduction_catalogue import resolve_iva_deduction_catalogue
 from ...domain.calculations.registry.iva_rate_kind_catalogue import resolve_iva_rate_kind_catalogue
-from ...domain.calculations.registry.ledger_iva_bindings import IvaLedgerObservation, LedgerIvaProvider
+from ...domain.calculations.registry.ledger_iva_bindings import (
+    IvaLedgerObservation,
+    LedgerIvaProvider,
+    validate_observation_deduction_authority,
+)
 from ...domain.calculations.registry.schema_base import DateAxis
 from ...domain.invoices.enums import IvaRate, iva_rate_kind, iva_rate_percentage
 from ...domain.invoices.models import Invoice, InvoiceLine
@@ -47,7 +51,9 @@ from ...domain.invoices.rectification_period import (
 )
 from ...domain.iva.components import registry_category_projection
 from ...domain.iva.deduction_facts import IvaDeductionClassificationProvenance
+from ...domain.iva.errors import IvaValidationError
 from ...domain.iva.flow import (
+    IvaFlowDirection,
     derive_flow_for_classification,
     is_deducible_flow,
     is_devengada_flow,
@@ -56,7 +62,7 @@ from ...domain.iva.flow import (
 from ...domain.iva.invoice_classification import classify_invoice_line_for_iva, invoice_line_to_iva_observation
 from ...domain.iva.prorrata import InputClassification
 from ...domain.iva.recargo_equivalencia import recargo_rate_record_for_applied_rate
-from ...domain.iva.schema import InvoiceKind, IvaCategory, IvaLedgerObservationRole
+from ...domain.iva.schema import InvoiceKind, IvaCategory, IvaLedgerObservationRole, IvaRateKind
 from ...domain.transactions.date_partition import OutOfWindowTransactionSummary
 from ...domain.transactions.models import Transaction
 from ..invoices.source_observations import is_rectificativa, rectified_invoices
@@ -1675,7 +1681,12 @@ def invoice_deduction_authority(
         if movement.deduction_fact_kind is not None and movement.deduction_provenance is not None
     )
     if classified:
-        return _agreed_classification(classified)
+        agreed = _agreed_classification(classified)
+        if agreed is None or not _classification_fits_invoice(
+            agreed, invoice, devengo_date=devengo_date, operation=operation
+        ):
+            return None
+        return agreed
     if not _category_is_domestic(invoice, devengo_date=devengo_date, operation=operation):
         return None
     threshold = bien_inversion_threshold(operation_date=devengo_date, operation=operation)
@@ -1689,6 +1700,80 @@ def invoice_deduction_authority(
             evidence_digest=invoice.invoice_id,
         ),
     )
+
+
+def _classification_fits_invoice(
+    authority: DeductionAuthority,
+    invoice: Invoice,
+    *,
+    devengo_date: date,
+    operation: PinnedAuthorityOperation,
+) -> bool:
+    """Whether the paying movements' classification can stand as the deduction of every cuota line.
+
+    The invoice owns the IVA figures and the movement only the payment, so the
+    classification recorded on the movement is checked against the invoice's own
+    lines, under the fact 0085 rule every observation enforces. A movement
+    classified as, for example, an intra-community acquisition cannot ground a
+    domestic purchase; the invoice then has no deduction identity and is
+    reported, rather than built into a row the rule refuses.
+    """
+    for line_index, line in enumerate(invoice.lines):
+        if line.iva_amount <= Decimal("0"):
+            # A received line without cuota is never declared on the input side.
+            continue
+        frame = _cuota_line_frame(invoice, line, devengo_date=devengo_date, operation=operation)
+        if frame is None:
+            continue
+        category, rate_kind, flow_direction = frame
+        base_amount_eur, iva_amount_eur = line_eur_amounts_or_refuse(invoice, line_index, line)
+        try:
+            validate_observation_deduction_authority(
+                category=category,
+                rate_kind=rate_kind,
+                flow_direction=flow_direction,
+                base_amount=base_amount_eur,
+                iva_amount=iva_amount_eur,
+                deduction_fact_kind=authority.deduction_fact_kind,
+                deduction_provenance=authority.deduction_provenance,
+                investment_asset_id=authority.investment_asset_id,
+                rectifies_ledger_id=authority.rectifies_ledger_id,
+                effective_date=devengo_date,
+            )
+        except (IvaValidationError, RegistryValidationError):
+            return False
+    return True
+
+
+def _cuota_line_frame(
+    invoice: Invoice,
+    line: InvoiceLine,
+    *,
+    devengo_date: date,
+    operation: PinnedAuthorityOperation,
+) -> tuple[IvaCategory, IvaRateKind, IvaFlowDirection] | None:
+    """The category, rate tier and flow a received cuota line is declared under, as the line builders read them.
+
+    ``None`` where the builders declare the line nowhere, so no deduction is asked of it.
+    """
+    classification = classify_invoice_line_for_iva(
+        iva_rate=line.iva_rate,
+        invoice_kind=invoice.kind,
+        on_date=devengo_date,
+    )
+    if classification.rate_kind is None:
+        return None
+    if not _declares_reverse_charge(invoice, devengo_date=devengo_date, operation=operation):
+        return classification.category, classification.rate_kind, classification.flow_direction
+    category = _declared_invoice_category(invoice, devengo_date=devengo_date, operation=operation)
+    if category is None or _invoice_category_counterparty_contradicted(
+        invoice, category=category, devengo_date=devengo_date, operation=operation
+    ):
+        return None
+    flow_direction = derive_flow_for_classification(
+        category=category, invoice_direction=invoice.kind, effective_date=devengo_date
+    )
+    return category, classification.rate_kind, flow_direction
 
 
 def _cuota_lines_by_rate(invoice: Invoice) -> dict[IvaRate, list[int]]:

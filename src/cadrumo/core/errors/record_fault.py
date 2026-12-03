@@ -75,6 +75,23 @@ def _declared_field_names(record: type[BaseModel] | None) -> frozenset[str]:
     return frozenset(names)
 
 
+def _models_titled(title: str) -> tuple[type[BaseModel], ...]:
+    """Return every loaded model class whose name is ``title``, the only model identity an error carries."""
+    found: list[type[BaseModel]] = []
+    seen: set[type] = set()
+    pending: list[type] = [BaseModel]
+    while pending:
+        model = pending.pop()
+        for subclass in model.__subclasses__():
+            if subclass in seen:
+                continue
+            seen.add(subclass)
+            pending.append(subclass)
+            if subclass.__name__ == title and issubclass(subclass, BaseModel):
+                found.append(subclass)
+    return tuple(found)
+
+
 def _violation_path(loc: tuple[object, ...], declared: frozenset[str]) -> str:
     """Return the failing path with anything unprovable replaced, never elided.
 
@@ -173,7 +190,12 @@ def _violation_rule(item: Mapping[str, object]) -> str:
     context = item.get("ctx")
     typed_context = cast(Mapping[str, object], context) if isinstance(context, Mapping) else None
     raised = typed_context.get("error") if typed_context is not None else None
-    named = type(raised).__name__ if raised is not None else None
+    # A validator bridged through ``pydantic_validation_boundary`` raises a bare
+    # ``ValueError`` from the registered domain error; that cause's class is the
+    # contract that broke, so it is named in place of the bridge.
+    cause = getattr(raised, "__cause__", None)
+    origin = cause if isinstance(cause, Exception) else raised
+    named = type(origin).__name__ if origin is not None else None
     return f"{kind} ({named})" if (named is not None and named) else kind
 
 
@@ -218,16 +240,23 @@ def internal_record_fault_context(
     a component cannot be classified from the error alone; *record* is how a
     caller that knows the model supplies the missing half. Every string
     component is replaced unless that model's tree declares it as a field name.
-    **Without *record* every string component is replaced**, which is a real loss
-    of detail and the deliberate direction to fail in: a projection that guesses
-    which strings are safe is the guess this whole helper exists to avoid, and
+    Without *record*, the models declared under the error's own title stand in
+    for it: every one of them is a class in the source tree, so the names their
+    trees declare are still programmer identifiers, never data. Where no model
+    of that name is loaded every string component is replaced, which is the
+    deliberate direction to fail in: a projection that guesses which strings
+    are safe is the guess this whole helper exists to avoid, and
     ``failing_record`` plus the broken rule still identify the contract. Pattern
     matching the component against known identifier shapes was rejected for the
     same reason it was rejected for the message.
     """
     violations = error.errors()
     reported = violations[:_INTERNAL_FAULT_VIOLATION_LIMIT]
-    declared = _declared_field_names(record)
+    declared = (
+        _declared_field_names(record)
+        if record is not None
+        else frozenset[str]().union(*(_declared_field_names(model) for model in _models_titled(error.title)))
+    )
     named = tuple(f"{_violation_location(item, declared)}: {_violation_rule(item)}" for item in reported)
     withheld = sum(1 for item in reported if item.get("type", "") in _VALIDATOR_AUTHORED_MESSAGE_TYPES)
     context: dict[str, object] = {
