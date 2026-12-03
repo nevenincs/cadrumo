@@ -87,8 +87,10 @@ def test_an_add_stating_clave_s_for_a_british_customer_is_refused_naming_why_and
     assert unwrap_cli_result(listed)["count"] == 0
 
 
-def test_an_update_adding_a_clave_to_a_british_customers_invoice_is_refused(tmp_path: Path, run_cadrumo_cli) -> None:
-    """The correction path admits the record again, so it refuses the same clave the add would."""
+def test_an_update_adding_a_clave_to_a_british_customers_invoice_is_refused_naming_its_options(
+    tmp_path: Path, run_cadrumo_cli
+) -> None:
+    """The correction path admits the record again, so it refuses the same clave, and names its options as add does."""
     with native_invoice_runtime_session(tmp_path, invoke_cli=run_cadrumo_cli, operation_ids=_OPERATIONS) as session:
         added = session.invoke_password(
             "app", "ledger", "invoice", "add", *_SERVICES_TO_GB,
@@ -102,11 +104,17 @@ def test_an_update_adding_a_clave_to_a_british_customers_invoice_is_refused(tmp_
         )  # fmt: skip
         shown = session.invoke_password("app", "ledger", "invoice", "list")
 
-    assert refused.exit_code != 0, refused.output
+    assert refused.exit_code == 2, refused.output
     error = require_error_document(refused.output)["error"]
     context = cast(dict[str, object], error["context"])
+    assert error["code"] == "REFUSED_CLI_BOUNDARY"
     assert context["rule_finding_code"] == InvoiceRuleFindingCode.M349_CLAVE_WITHOUT_ANOTHER_MEMBER_STATE.value
     assert context["fields"] == "operation_type, counterparty_tax_id, counterparty_country"
-    assert error["message"] == tr(_RULE_WORDS_KEY, locale="es")
+    # The update states no tax id, which is part of the record's identity; it names the options it has.
+    assert context["options"] == "--operation-type,--counterparty-country"
+    hint = tr(
+        "cli.app.ledger.invoice.add_refused_options", locale="es", options="--operation-type, --counterparty-country"
+    )
+    assert error["message"] == f"{tr(_RULE_WORDS_KEY, locale='es')} {hint}"
     rows = cast(list[dict[str, object]], unwrap_cli_result(shown)["rows"])
     assert [(row["iva_category"], row.get("operation_type")) for row in rows] == [("operacion_no_sujeta", None)]

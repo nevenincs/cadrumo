@@ -12,7 +12,7 @@ operations over that same catalogue identity.
 from __future__ import annotations
 
 import json
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from decimal import Decimal
 from pathlib import Path
 from typing import Final, Never
@@ -21,7 +21,7 @@ from uuid import UUID
 import typer
 from pydantic import ValidationError
 
-from cadrumo_client.commands.errors import CliRefusedBoundaryError
+from cadrumo_client.commands.errors import CliRecordedOperationError, CliRefusedBoundaryError
 from cadrumo_client.commands.registered_operation_contracts import RegisteredOperationCompletion
 from cadrumo_client.commands.registered_operation_errors import submitted_operation_error
 from cadrumo_client.contracts.contracts import RefusalCode
@@ -48,6 +48,7 @@ from ...application.invoices.simplificada_advisory import (
 from ...application.invoices.source_observations import iva_category_for_operation_type
 from ...application.operations.public_scalar import PublicDecimal
 from ...core.aggregation import IntracomOperationType
+from ...core.errors.error_codes import resolve_error_message
 from ...core.errors.hierarchy import CoreValidationError
 from ...core.external_constants import DEFAULT_CURRENCY
 from ...core.i18n.render import tr
@@ -923,11 +924,14 @@ def invoice_update(
         if (refusal := ledger_invoice_validation_no_recovery(empty_patch)) is not None:
             raise refusal from None
         raise empty_patch
-    completed, result = update_invoice_catalogue(
-        ctx,
-        invoice_id=invoice_id,
-        patch=InvoiceUpdatePatch.from_patch(patch),
-    )
+    try:
+        completed, result = update_invoice_catalogue(
+            ctx,
+            invoice_id=invoice_id,
+            patch=InvoiceUpdatePatch.from_patch(patch),
+        )
+    except CliRecordedOperationError as refused:
+        _raise_invoice_update_validation(ctx, refused)
 
     try:
         invoice = snapshot_invoice_payload(result.invoice)
@@ -1117,8 +1121,36 @@ def _options_for_fields(ctx: typer.Context, fields: Sequence[str]) -> tuple[str,
         for param in ctx.command.params
         if param.param_type_name == "option"
     }
-    named = (options.get(_ADD_OPTION_FOR_FIELD.get(field, field)) for field in fields)
+    named = (options.get(_ADD_OPTION_FOR_FIELD.get(field, field)) or options.get(field) for field in fields)
     return tuple(dict.fromkeys(option for option in named if option is not None))
+
+
+_INVOICE_VALIDATION_CODE: Final = "ERROR_INVOICE_VALIDATION"
+
+
+def _refused_fields(context: Mapping[str, object]) -> tuple[str, ...]:
+    stated = context.get("fields", ())
+    if isinstance(stated, str):
+        return tuple(field.strip() for field in stated.split(",") if field.strip())
+    if isinstance(stated, tuple | list):
+        return tuple(str(field) for field in stated)
+    return ()
+
+
+def _raise_invoice_update_validation(ctx: typer.Context, refused: CliRecordedOperationError) -> Never:
+    """Add to a refused correction the options that state the fields its rule names, as the add does."""
+    context = dict(refused.context or {})
+    options = _options_for_fields(ctx, _refused_fields(context))
+    if refused.recorded_code != _INVOICE_VALIDATION_CODE or not options:
+        raise refused
+    context["options"] = ",".join(options)
+    hint = tr("cli.app.ledger.invoice.add_refused_options", options=", ".join(options))
+    error = CliRefusedBoundaryError(message=f"{resolve_error_message(refused)} {hint}", context=context)
+    raise ledger_cli_no_recovery(
+        error,
+        condition=CliExceptionPrecondition.LEDGER_INVOICE_VALID,
+        facts={"invoice_valid": False},
+    ) from None
 
 
 def _raise_invoice_add_validation(
