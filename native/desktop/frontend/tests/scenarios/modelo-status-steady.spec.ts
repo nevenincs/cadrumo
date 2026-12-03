@@ -44,8 +44,9 @@ async function serveHeldCalculation(target: Page) {
           const answer = window.__steady!.answer;
           if (answer === "settle") return submit(...args);
           if (answer === "fail")
-            throw Object.assign(new Error("fixture transport failure"), {
-              code: "unavailable",
+            throw Object.assign(new Error("fixture outcome unknown"), {
+              code: "unknown",
+              operation_id: "steady-unknown",
             });
           return {
             kind: "refused",
