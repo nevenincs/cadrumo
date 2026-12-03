@@ -3574,6 +3574,7 @@ desktop:
         statement_account_missing: 'No importado: el archivo no indica ninguna cuenta
           que registrar.'
         transaction_validation: No se ha podido leer como extracto bancario.
+      refusal_findings: Por qué no se importó
       refused_rows: Filas no aceptadas
       remove: Quitar {name}
       role:
@@ -9200,7 +9201,40 @@ transactions:
     message_082074: Transacción duplicada ya presente en el libro mayor.
     message_185962: El archivo de origen no contiene transacciones válidas.
     message_829073: 'Posible hueco en el historial: más de 35 días entre transacciones.'
+    paged_refusal_remedy: 'No importado: un PDF no se puede corregir. Importa ese
+      periodo desde el CSV, Excel u OFX que exporta tu banco, o añade esos movimientos
+      a mano.'
+    row_field:
+      amount: el importe
+      booked_date: la fecha de operación
+      currency: la moneda
+      description: el concepto
+      direction: el sentido del movimiento (cargo o abono)
+      operation_date: la fecha de devengo
+      value_date: la fecha valor
+    row_finding:
+      invalid: '{where}: sus valores no forman un movimiento válido'
+      invalid_field: '{where}: el libro de movimientos no admite {field} tal como
+        está'
+      missing: '{where}: falta {field}'
+      more: y {count} filas no válidas más
+      unaccounted: '{where}: imprime una fecha y un importe que ningún movimiento
+        leído explica'
+      unconfirmed: '{where}: el extracto no imprime {field} y ningún saldo impreso
+        confirma el que se ha leído'
+      unreadable: '{where}: {field} no se puede leer'
+      zero_amount: '{where}: el importe es cero, así que no es un movimiento'
+    row_location:
+      page_line: página {page}, línea {line}
+      row: fila {row}
     some_rows_already_in_ledger: Algunas filas ya están en el libro mayor y se omiten.
+    statement_problem:
+      balances_contradicted: los saldos impresos no cuadran con los movimientos leídos,
+        así que falta, sobra o se ha leído mal algún movimiento
+      date_order_conflict: el extracto imprime fechas en orden día-mes y también mes-día
+      no_movement: ningún movimiento leído aparece impreso en el extracto
+      pages_unread: alguna página no tiene texto y no se ha podido transcribir, así
+        que el extracto quedaría incompleto
     unreadable: Archivo ilegible o formato no soportado
     verified: Importación verificada con éxito
 tui:

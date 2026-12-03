@@ -3554,6 +3554,7 @@ desktop:
         statement_account_missing: 'Nincs importálva: a fájl nem nevez meg felvehető
           számlát.'
         transaction_validation: Nem olvasható be bankszámlakivonatként.
+      refusal_findings: Miért nem lett importálva
       refused_rows: Nem elfogadott sorok
       remove: '{name} eltávolítása'
       role:
@@ -9142,7 +9143,40 @@ transactions:
     message_185962: A forrásfájl nem tartalmaz érvényes tranzakciót.
     message_829073: 'Lehetséges hiány: a tranzakciók között több mint 35 nap telt
       el.'
+    paged_refusal_remedy: 'Nem lett importálva: egy PDF nem javítható. Importáld ezt
+      az időszakot a bankod által exportált CSV, Excel vagy OFX fájlból, vagy vedd
+      fel ezeket a pénzmozgásokat kézzel.'
+    row_field:
+      amount: az összeg
+      booked_date: a könyvelés dátuma
+      currency: a pénznem
+      description: a közlemény
+      direction: az irány (terhelés vagy jóváírás)
+      operation_date: a teljesítés dátuma
+      value_date: az értéknap
+    row_finding:
+      invalid: '{where}: az értékei nem adnak érvényes pénzmozgást'
+      invalid_field: '{where}: a főkönyv ebben a formában nem fogadja el ezt: {field}'
+      missing: '{where}: hiányzik {field}'
+      more: és még {count} érvénytelen sor
+      unaccounted: '{where}: dátumot és összeget nyomtat, amelyet egyetlen beolvasott
+        pénzmozgás sem magyaráz'
+      unconfirmed: '{where}: a kivonat nem nyomtatja ki {field} adatot, és egyetlen
+        kinyomtatott egyenleg sem erősíti meg a beolvasottat'
+      unreadable: '{where}: {field} nem olvasható'
+      zero_amount: '{where}: az összeg nulla, ezért ez nem pénzmozgás'
+    row_location:
+      page_line: '{page}. oldal, {line}. sor'
+      row: '{row}. sor'
     some_rows_already_in_ledger: Néhány sor már szerepel a főkönyvben, ezek kimaradnak.
+    statement_problem:
+      balances_contradicted: a kinyomtatott egyenlegek nem egyeznek a beolvasott pénzmozgásokkal,
+        tehát egy pénzmozgás hiányzik, fölösleges vagy rosszul lett beolvasva
+      date_order_conflict: a kivonat a dátumokat nap-hónap és hónap-nap sorrendben
+        is nyomtatja
+      no_movement: egyetlen beolvasott pénzmozgás sincs kinyomtatva a kivonaton
+      pages_unread: egy oldalon nincs szöveg, és nem sikerült átírni, így a kivonat
+        hiányos lenne
     unreadable: Olvashatatlan fájl vagy nem támogatott formátum.
     verified: Az import sikeresen ellenőrizve.
 tui:

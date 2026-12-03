@@ -20,6 +20,8 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Final, NamedTuple
 
+from pydantic import ValidationError
+
 from ...core.directory_scan import DirectoryEntryKind, scan_directory
 from ...core.errors.severity import BaseSeverity
 from ...core.external_constants import (
@@ -35,6 +37,7 @@ from ...core.hashing import canonical_json_bytes, sha256_file, sha256_hex
 from ...core.i18n.render import tr as render_translation
 from ...core.i18n.translatable import Translatable as tr
 from ...core.iban import mask_iban, normalise_iban
+from ...core.logging import get_logger
 from ...core.optional_extras import OFX_EXTRA, OptionalExtra, optional_extra_available
 from ...core.period import Period
 from ...domain.buckets.event import BucketEvent, BucketEventObjectType, BucketEventType
@@ -70,7 +73,15 @@ from .actions_common import (
     save_transaction_catalogue_and_events,
 )
 from .fx_value_consistency import require_consistent_fx_value
-from .import_ports import LedgerImportPorts, LedgerImportReaderUnavailableError, LedgerParsedRow
+from .import_ports import (
+    LedgerImportInvalidRowsError,
+    LedgerImportPorts,
+    LedgerImportReaderUnavailableError,
+    LedgerImportRowField,
+    LedgerImportRowFinding,
+    LedgerImportRowProblem,
+    LedgerParsedRow,
+)
 from .models import (
     LedgerImportDiagnosticReport,
     LedgerImportOperationResult,
@@ -238,6 +249,69 @@ def _apply_fx_conversion(
     return (result.rate, abs(result.eur_amount), result.rate_source, rate_date_iso)
 
 
+def _imported_transaction(fields: Mapping[str, object]) -> Transaction:
+    """Build one imported row and hold its euro value to its amount at its rate."""
+    transaction = Transaction.model_validate(fields)
+    require_consistent_fx_value(transaction)
+    return transaction
+
+
+_logger = get_logger(__name__)
+
+
+#: The ledger fields a refused row's failing field names, by the statement
+#: field the person can check on that row.
+_ROW_FIELD_OF_LEDGER_FIELD: Final[Mapping[str, LedgerImportRowField]] = {
+    "amount": LedgerImportRowField.AMOUNT,
+    "fx_rate": LedgerImportRowField.AMOUNT,
+    "value_in_eur": LedgerImportRowField.AMOUNT,
+    "rate_date": LedgerImportRowField.AMOUNT,
+    "rate_source": LedgerImportRowField.AMOUNT,
+    "currency": LedgerImportRowField.CURRENCY,
+    "booked_date": LedgerImportRowField.BOOKED_DATE,
+    "value_date": LedgerImportRowField.VALUE_DATE,
+    "operation_date": LedgerImportRowField.OPERATION_DATE,
+    "direction": LedgerImportRowField.DIRECTION,
+    "description": LedgerImportRowField.DESCRIPTION,
+    "counterparty": LedgerImportRowField.DESCRIPTION,
+}
+
+#: Refusals that are about the row's euro value at its exchange rate.
+_FX_REFUSAL_KEYS: Final = frozenset({"application.ledger.errors.fx_value_inconsistent"})
+
+
+def _refused_row_finding(raw: RawTransaction, error: Exception) -> LedgerImportRowFinding:
+    """Name the source row the ledger refused, with the field it failed on when the refusal names one.
+
+    No value from the row is kept: the row is named by its position, and the
+    refusal's kind is logged for diagnosis without its message.
+    """
+    field = _refused_row_field(error)
+    _logger.warning(
+        "ledger import row refused row=%d field=%s error=%s key=%s",
+        raw.provenance.source_row_index,
+        field.value if field is not None else "-",
+        type(error).__name__,
+        getattr(error, "translated_message", None) or "-",
+    )
+    return LedgerImportRowFinding(
+        row=raw.provenance.source_row_index, field=field, problem=LedgerImportRowProblem.INVALID
+    )
+
+
+def _refused_row_field(error: Exception) -> LedgerImportRowField | None:
+    if isinstance(error, ValidationError):
+        for item in error.errors():
+            for part in reversed(item.get("loc", ())):
+                field = _ROW_FIELD_OF_LEDGER_FIELD.get(str(part))
+                if field is not None:
+                    return field
+        return None
+    if getattr(error, "translated_message", None) in _FX_REFUSAL_KEYS:
+        return LedgerImportRowField.AMOUNT
+    return None
+
+
 def evaluate_import_rows(
     *,
     bucket_id: str,
@@ -276,6 +350,7 @@ def evaluate_import_rows(
     batch_transaction_ids: set[str] = set()
     batch_fingerprints: set[str] = set()
     batch_day_keys: set[str] = set()
+    refused: list[LedgerImportRowFinding] = []
     for parsed in parsed_rows:
         raw = parsed.raw
         fingerprint = derive_import_fingerprint(
@@ -312,26 +387,32 @@ def evaluate_import_rows(
             continue
         fx_rate, value_in_eur, rate_source, rate_date = _apply_fx_conversion(raw, currency_normalizer)
         stamped_at = occurred_at if occurred_at is not None else raw.provenance.ingested_at
-        transaction = Transaction.model_validate(
-            {
-                "raw": raw,
-                "own_account_id": parsed.own_account_id,
-                "direction": parsed.direction,
-                # Only a column that states the devengo itself; never a bank date.
-                "operation_date": parsed.operation_date,
-                "import_fingerprint": fingerprint,
-                "fx_rate": fx_rate,
-                "value_in_eur": value_in_eur,
-                "rate_source": rate_source,
-                "rate_date": rate_date,
-                "source_jurisdiction": _source_jurisdiction_from_raw_fields(raw.raw_fields),
-                "group_label": None,
-                # D6: an imported row is freshly created at import time.
-                "created_at": stamped_at,
-                "modified_at": stamped_at,
-            },
-        )
-        require_consistent_fx_value(transaction)
+        try:
+            transaction = _imported_transaction(
+                {
+                    "raw": raw,
+                    "own_account_id": parsed.own_account_id,
+                    "direction": parsed.direction,
+                    # Only a column that states the devengo itself; never a bank date.
+                    "operation_date": parsed.operation_date,
+                    "import_fingerprint": fingerprint,
+                    "fx_rate": fx_rate,
+                    "value_in_eur": value_in_eur,
+                    "rate_source": rate_source,
+                    "rate_date": rate_date,
+                    "source_jurisdiction": _source_jurisdiction_from_raw_fields(raw.raw_fields),
+                    "group_label": None,
+                    # D6: an imported row is freshly created at import time.
+                    "created_at": stamped_at,
+                    "modified_at": stamped_at,
+                },
+            )
+        except (TransactionValidationError, ValidationError) as exc:
+            # The row read as a movement, but the ledger does not hold it as
+            # one: it is named, and the statement is refused once every row
+            # has been tried, so all such rows are named together.
+            refused.append(_refused_row_finding(raw, exc))
+            continue
         batch_transaction_ids.add(transaction_id)
         imported.append(transaction)
         # Two same-day, same-amount rows in one statement both import, but the
@@ -343,6 +424,12 @@ def evaluate_import_rows(
                 BucketTransactionRef(bucket_id=bucket_id, transaction_id=transaction.transaction_id),
             )
         batch_day_keys.add(day_key)
+    if refused:
+        raise LedgerImportInvalidRowsError(
+            f"{len(refused)} statement row(s) are not movements the ledger holds",
+            findings=tuple(refused),
+            valid_row_count=len(imported),
+        )
     return _ImportRowPlan(
         imported=tuple(imported),
         skipped_refs=tuple(skipped_refs),

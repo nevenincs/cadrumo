@@ -4055,6 +4055,10 @@ cli:
         una cuenta propia distinta de la que elegiste.'
       file_refused_format_not_installed: 'Extracto no leído: {file} está en un formato
         cuyo lector no forma parte de esta instalación.'
+      file_refused_invalid_lines: 'Extracto no importado: {file} no se puede importar
+        tal como está, y no se importa nada de él. Un PDF no se puede corregir: importa
+        ese periodo desde el CSV, Excel u OFX que exporta tu banco, o añade esos movimientos
+        a mano en el libro de movimientos.'
       file_refused_invalid_rows: 'Extracto no importado: en {file}, {invalid} filas
         no son movimientos válidos y {valid} sí lo son. Mientras haya alguna fila
         no válida, no se importa nada de este extracto; corrige esas filas y vuelve
@@ -4083,20 +4087,10 @@ cli:
         en este periodo AEAT: 1T-4T (trimestres), 0A (anual), 01-12 (meses). Requiere
         --year.'
       provider_help: Proveedor del formato del extracto.
-      row_field:
-        amount: el importe
-        booked_date: la fecha de operación
-        currency: la moneda
-        description: el concepto
-        direction: el sentido del movimiento (cargo o abono)
-        operation_date: la fecha de devengo
-        value_date: la fecha valor
-      row_finding:
-        invalid: 'fila {row}: sus valores no forman un movimiento válido'
-        missing: 'fila {row}: falta {field}'
-        more: y {count} filas no válidas más
-        unreadable: 'fila {row}: {field} no se puede leer'
-        zero_amount: 'fila {row}: el importe es cero, así que no es un movimiento'
+      statement_lines_invalid: 'Extracto rechazado: no se ha importado nada de {file}:
+        {rows}. Un PDF no se puede corregir: importa ese periodo desde el CSV, Excel
+        u OFX que exporta tu banco, o añade esos movimientos a mano en el libro de
+        movimientos.'
       statement_refused: 'Extracto rechazado: {file} tiene un movimiento que no es
         una transacción válida, así que no se ha importado nada.'
       statement_rows_invalid: 'Extracto rechazado: en {file}, {invalid} filas no son

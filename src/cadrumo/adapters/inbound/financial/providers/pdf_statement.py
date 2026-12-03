@@ -30,7 +30,12 @@ from typing import override
 
 from .....application.ledger.document_transcription import DocumentTranscription
 from .....application.ledger.evidence_textlayer import text_layer_transcriber_identity
-from .....application.ledger.import_ports import LedgerImportReaderUnavailableError
+from .....application.ledger.import_ports import (
+    LedgerImportInvalidRowsError,
+    LedgerImportReaderUnavailableError,
+    LedgerImportStatementProblem,
+    invalid_row_count,
+)
 from .....application.ledger.statement_reading import (
     StatementReaderFactory,
     StatementReaderPort,
@@ -106,9 +111,11 @@ class PdfStatementProvider(FinancialProvider):
         Validation is the full read: every dropped proposal and every
         reconciliation finding is reported here, so the operator sees the whole
         picture before ingest. The source is valid when at least one movement
-        is anchored and nothing refuses the statement. A statement whose
-        reader could not be asked is invalid and carries the reader's verdict,
-        so detection keeps this provider and the import names the setup.
+        is anchored: it is a statement this provider reads. A statement the
+        grounding refuses is still valid here, so detection keeps this provider
+        and ingest names every line and problem it is refused over. A statement
+        whose reader could not be asked is invalid and carries the reader's
+        verdict, so detection keeps this provider and the import names the setup.
         """
         try:
             source_bytes = self._read_source_bytes(path)
@@ -133,7 +140,7 @@ class PdfStatementProvider(FinancialProvider):
             )
         statement = read.statement
         return ProviderValidation(
-            is_valid=statement.importable,
+            is_valid=bool(statement.movements),
             warnings=(*statement.warnings, *statement.refusals),
             detected_encoding="pdfplumber",
             detected_dialect=(
@@ -148,7 +155,10 @@ class PdfStatementProvider(FinancialProvider):
 
         Raises:
             InvalidFinancialSourceError: The source is not a PDF, no reader is
-                bound, the PDF cannot be read, or the statement is refused.
+                bound, the PDF cannot be read, or no movement on it is printed.
+            LedgerImportInvalidRowsError: The statement prints movements but is
+                refused; every line and statement problem it is refused over is
+                named, by page and line, with no value quoted.
             LedgerImportReaderUnavailableError: The local AI the bound reader
                 needs is not available; the verdict states why.
         """
@@ -159,9 +169,23 @@ class PdfStatementProvider(FinancialProvider):
             raise InvalidFinancialSourceError(_NO_READER)
         source_sha256 = self._compute_sha256(source_bytes)
         read = self._read(source_bytes)
-        if not read.statement.importable:
+        statement = read.statement
+        if not statement.importable and statement.movements:
+            invalid_lines = {(finding.page, finding.row) for finding in statement.row_findings}
+            raise LedgerImportInvalidRowsError(
+                f"{invalid_row_count(statement.row_findings)} statement line(s) and "
+                f"{len(statement.statement_problems)} statement problem(s) refuse the PDF statement",
+                findings=statement.row_findings,
+                statement_problems=statement.statement_problems,
+                valid_row_count=sum(
+                    1
+                    for movement in statement.movements
+                    if (movement.page_number, movement.line_number) not in invalid_lines
+                ),
+            )
+        if not statement.importable:
             raise InvalidFinancialSourceError(
-                "the PDF statement cannot be imported: " + "; ".join(read.statement.refusals),
+                "the PDF statement cannot be imported: " + "; ".join(statement.refusals),
             )
         for source_row_index, movement in enumerate(read.statement.movements, start=1):
             yield build_raw_transaction(
@@ -222,6 +246,7 @@ class PdfStatementProvider(FinancialProvider):
                     f"page(s) {', '.join(str(number) for number in unread)} carry no text layer and could not be "
                     "transcribed, so the statement would be imported incomplete",
                 ),
+                statement_problems=(*statement.statement_problems, LedgerImportStatementProblem.PAGES_UNREAD),
             )
         read = _StatementRead(statement=statement, decided_by=reader.decided_by, page_count=len(page_texts))
         self._reads[source_sha256] = read

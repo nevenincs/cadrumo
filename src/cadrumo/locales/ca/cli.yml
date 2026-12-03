@@ -4039,6 +4039,10 @@ cli:
         propi diferent del que has triat.'
       file_refused_format_not_installed: 'Extracte no llegit: {file} és en un format
         el lector del qual no forma part d''aquesta instal·lació.'
+      file_refused_invalid_lines: 'Extracte no importat: {file} no es pot importar
+        tal com és, i no se n''importa res. Un PDF no es pot corregir: importa aquest
+        període des del CSV, Excel o OFX que exporta el teu banc, o afegeix aquests
+        moviments a mà al llibre de moviments.'
       file_refused_invalid_rows: 'Extracte no importat: a {file}, {invalid} files
         no són moviments vàlids i {valid} sí que ho són. Mentre hi hagi alguna fila
         no vàlida, no s''importa res d''aquest extracte; corregeix aquestes files
@@ -4068,20 +4072,10 @@ cli:
         d''aquest període AEAT: 1T-4T (trimestres), 0A (anual), 01-12 (mesos). Requereix
         --year.'
       provider_help: Proveïdor del format de l'extracte.
-      row_field:
-        amount: l'import
-        booked_date: la data d'operació
-        currency: la moneda
-        description: el concepte
-        direction: el sentit del moviment (càrrec o abonament)
-        operation_date: la data de meritació
-        value_date: la data valor
-      row_finding:
-        invalid: 'fila {row}: els seus valors no formen un moviment vàlid'
-        missing: 'fila {row}: hi falta {field}'
-        more: i {count} files no vàlides més
-        unreadable: 'fila {row}: {field} no es pot llegir'
-        zero_amount: 'fila {row}: l''import és zero, així que no és cap moviment'
+      statement_lines_invalid: 'Extracte rebutjat: no s''ha importat res de {file}:
+        {rows}. Un PDF no es pot corregir: importa aquest període des del CSV, Excel
+        o OFX que exporta el teu banc, o afegeix aquests moviments a mà al llibre
+        de moviments.'
       statement_refused: 'Extracte rebutjat: {file} té un moviment que no és una transacció
         vàlida, així que no s''ha importat res.'
       statement_rows_invalid: 'Extracte rebutjat: a {file}, {invalid} files no són

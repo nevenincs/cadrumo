@@ -4007,6 +4007,10 @@ cli:
         más saját számlát nevez meg, mint amelyet választottál.'
       file_refused_format_not_installed: 'A kivonat nincs beolvasva: a(z) {file} olyan
         formátumú, amelynek olvasója nem része ennek a telepítésnek.'
+      file_refused_invalid_lines: 'A kivonat nem lett importálva: a(z) {file} fájl
+        így nem importálható, és semmi sem kerül be belőle. Egy PDF nem javítható:
+        importáld ezt az időszakot a bankod által exportált CSV, Excel vagy OFX fájlból,
+        vagy vedd fel ezeket a pénzmozgásokat kézzel a főkönyvben.'
       file_refused_invalid_rows: 'A kivonat nincs importálva: a(z) {file} fájlban
         {invalid} sor nem érvényes pénzmozgás, {valid} pedig az. Amíg van érvénytelen
         sor, ebből a kivonatból semmi sem kerül importálásra; javítsd ki ezeket a
@@ -4034,20 +4038,10 @@ cli:
         napja) ebbe az AEAT-időszakba esik: 1T-4T (negyedévek), 0A (éves), 01-12 (hónapok).
         A --year megadása kötelező.'
       provider_help: Kivonatformátum-szolgáltató.
-      row_field:
-        amount: az összeg
-        booked_date: a könyvelés dátuma
-        currency: a pénznem
-        description: a közlemény
-        direction: az irány (terhelés vagy jóváírás)
-        operation_date: a teljesítés dátuma
-        value_date: az értéknap
-      row_finding:
-        invalid: '{row}. sor: az értékei nem adnak érvényes pénzmozgást'
-        missing: '{row}. sor: hiányzik {field}'
-        more: és még {count} érvénytelen sor
-        unreadable: '{row}. sor: {field} nem olvasható'
-        zero_amount: '{row}. sor: az összeg nulla, ezért ez nem pénzmozgás'
+      statement_lines_invalid: 'Elutasított kivonat: a(z) {file} fájlból semmi sem
+        lett importálva: {rows}. Egy PDF nem javítható: importáld ezt az időszakot
+        a bankod által exportált CSV, Excel vagy OFX fájlból, vagy vedd fel ezeket
+        a pénzmozgásokat kézzel a főkönyvben.'
       statement_refused: 'Kivonat elutasítva: a(z) {file} olyan tételt tartalmaz,
         amely nem érvényes tranzakció, ezért semmi sem lett importálva.'
       statement_rows_invalid: 'Elutasított kivonat: a(z) {file} fájlban {invalid}

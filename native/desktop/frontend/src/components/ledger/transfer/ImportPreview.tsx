@@ -21,6 +21,7 @@ import type { Translate } from "../../../shell/strings";
 import { formatDay } from "../../../shared/dateFormats";
 import { formatAmount, formatSize } from "../../../shared/numbers";
 import { ReaderRemedy } from "./ReaderRemedy";
+import { RefusalFindings } from "./RefusalFindings";
 import { FileRow } from "./ImportFileRow";
 import {
   NO_ACCOUNT,
@@ -264,13 +265,15 @@ export function ImportBankPreview({
                 refused
               >
                 <span className="text-sm">
-                  {importRefusal(
-                    t,
-                    preview.reason,
-                    preview.setup ?? null,
-                    preview.step ?? null,
-                  )}
+                  {preview.remedy ??
+                    importRefusal(
+                      t,
+                      preview.reason,
+                      preview.setup ?? null,
+                      preview.step ?? null,
+                    )}
                 </span>
+                <RefusalFindings findings={preview.findings} className="mt-1" />
                 <ReaderRemedy
                   setup={preview.setup ?? null}
                   step={preview.step ?? null}

@@ -186,6 +186,12 @@ export type BankFilePreview =
       setup?: string | null;
       /** The step the backend served for the refusal, if any. */
       step?: OperationNextStepV1 | null;
+      /** Each line or problem the backend named the file refused over, in
+       * its words. */
+      findings?: readonly string[];
+      /** How the backend says to bring a statement in that cannot be
+       * corrected, in its words; it stands for the page's own sentence. */
+      remedy?: string | null;
     }
   | { kind: "failed"; file: PickedFile; code: string };
 
@@ -245,6 +251,8 @@ function readOf(result: LedgerImportResultProjection) {
     refusal: refused ? refusalReason(refused) : null,
     setup: provisionActionOf(refused),
     step: refused?.next_step ?? null,
+    findings: refused?.finding_words ?? [],
+    remedy: refused?.remedy_words ?? null,
     digest: result.source_digests[0]?.sha256 ?? null,
   };
 }
@@ -268,8 +276,19 @@ export async function previewBankFile(
     return { kind: "failed", file, code: base.reason ?? base.code };
   if (base.kind === "refused")
     return { kind: "failed", file, code: base.reason ?? "refused" };
-  const { refusal, setup, step, digest } = readOf(base.result);
-  if (refusal) return { kind: "refused", file, reason: refusal, setup, step };
+  const { refusal, setup, step, findings, remedy, digest } = readOf(
+    base.result,
+  );
+  if (refusal)
+    return {
+      kind: "refused",
+      file,
+      reason: refusal,
+      setup,
+      step,
+      findings,
+      remedy,
+    };
   const named =
     base.result.statement_accounts.find((item) => item.file_index === 0) ??
     null;
@@ -317,6 +336,8 @@ export async function previewBankFile(
         reason: read.refusal,
         setup: read.setup,
         step: read.step,
+        findings: read.findings,
+        remedy: read.remedy,
       };
     preview.byAccount[REGISTER_ACCOUNT] = read.result;
     preview.mismatched = accounts.map((account) => account.id);
@@ -341,6 +362,8 @@ export async function previewBankFile(
         reason: read.refusal,
         setup: read.setup,
         step: read.step,
+        findings: read.findings,
+        remedy: read.remedy,
       };
     preview.byAccount[account.id] = read.result;
     if (
@@ -369,6 +392,8 @@ export async function previewForAccount(
       refusal: ImportRefusalReason | null;
       setup: string | null;
       step: OperationNextStepV1 | null;
+      findings: readonly string[];
+      remedy: string | null;
       digest: string | null;
     }
   | { kind: "failed"; code: string }
@@ -438,6 +463,12 @@ export type BankApplied =
       setup?: string | null;
       /** The step the backend served for the refusal, if any. */
       step?: OperationNextStepV1 | null;
+      /** Each line or problem the backend named the file refused over, in
+       * its words. */
+      findings?: readonly string[];
+      /** How the backend says to bring a statement in that cannot be
+       * corrected, in its words; it stands for the page's own sentence. */
+      remedy?: string | null;
     }
   /** Its bytes are not those the preview read: preview it again. */
   | { kind: "changed"; file: PickedFile }
@@ -512,6 +543,8 @@ export async function applyBank(
                 reason: refusal,
                 setup: provisionActionOf(refused),
                 step: refused?.next_step ?? null,
+                findings: refused?.finding_words ?? [],
+                remedy: refused?.remedy_words ?? null,
               }
             : { kind: "imported", file, result: sent.result },
       );
