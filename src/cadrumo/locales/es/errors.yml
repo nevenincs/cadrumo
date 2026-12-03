@@ -450,6 +450,8 @@ errors:
     modelo_projection: Falló la proyección del modelo.
     modelo_work_address_not_found: No hay una unidad de trabajo de modelo activa que
       coincida con el modelo, ejercicio y periodo solicitados.
+    modelo_work_declaration_absent: No has creado la declaración del modelo {modelo}
+      del periodo {period} de {year}.
     modelo_work_selector: El selector de trabajo de modelo falló.
     modelo_work_selector_unit_not_found: No se encontró la unidad de trabajo de modelo
       seleccionada.

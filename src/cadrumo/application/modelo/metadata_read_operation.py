@@ -36,7 +36,7 @@ from ..operations.subject_reference import OperationSubjectReferenceV1
 from ..user_profile.access_errors import ProfileAccessRefusedError
 from .metadata_projection import ModeloWorkMetadataSnapshot
 from .work_address_errors import ModeloWorkAddressNotFoundError, ModeloWorkPeriodTokenError, ModeloWorkSelectorError
-from .work_addressing import resolve_modelo_work_unit_for_operator_target
+from .work_addressing import resolve_modelo_work_unit_for_operator_target, stated_declaration_period
 from .work_lifecycle_ports import ActiveWorkLifecyclePortsFactory
 
 MODELO_WORK_METADATA_OPERATION_DEFINITION_ID = "modelo.work.metadata"
@@ -149,7 +149,20 @@ def build_modelo_metadata_registration(
         def fresh_period(operation: PinnedAuthorityOperation) -> Period:
             try:
                 unit = _read_unit(payload, factory, operation=operation)
-            except (ModeloWorkSelectorError, ModeloWorkAddressNotFoundError, ModeloWorkPeriodTokenError):
+            except ModeloWorkAddressNotFoundError:
+                stated = stated_declaration_period(
+                    work_unit_id=payload.work_unit_id,
+                    modelo=payload.modelo,
+                    year=payload.year,
+                    period=payload.period.to_period() if payload.period is not None else None,
+                    operation=operation,
+                )
+                if stated is None:
+                    raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_DENIED) from None
+                # A stated declaration with no work unit is refused by the read
+                # itself, naming the declaration and opening its creation.
+                return stated
+            except (ModeloWorkSelectorError, ModeloWorkPeriodTokenError):
                 # Invalid or ambiguous operator selection is a normal refusal.
                 # Candidate identities remain private; repository/custody faults
                 # still propagate to the worker's fail-closed lifetime boundary.
