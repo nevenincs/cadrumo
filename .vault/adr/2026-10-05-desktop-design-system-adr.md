@@ -3,15 +3,16 @@ tags:
   - '#adr'
   - '#desktop-design-system'
 date: '2026-10-05'
-modified: '2026-12-02'
+modified: '2026-12-03'
 body_schema: 'body-v2'
-body_hash: 'sha256:4fbb961317775dbb6acd2dbb86667815eea090c051201766d9635472e047c06c'
+body_hash: 'sha256:ac4654dc75e0ddde382bfcc568bf443add882ae3107756b65959240be140cadd'
 related:
   - "[[2026-10-05-desktop-design-system-reference]]"
   - "[[2026-10-04-desktop-shell-adr]]"
   - "[[2026-10-04-application-sign-in-adr]]"
   - '[[2026-10-15-language-sync-reference]]'
 ---
+
 # `desktop-design-system` adr: `Desktop shell design system and browser development loop` | (**status:** `accepted`)
 
 ## Problem Statement
@@ -185,3 +186,13 @@ Basis: Constraint 7 of `2026-12-01-desktop-tui-decoupling-adr`, accepted by the 
 
 - "Opened whenever the active profile has no live sign-in and the TUI pane would otherwise start" now reads "opened whenever the active profile has no live sign-in".
 - The rail order drops the TUI item: search, docs home, the shortcuts group, the bottom-panel toggle, then settings alone in the last group.
+
+### Amendment 2026-12-03: unified settings presentation and typography
+
+Accepted on the operator's 2026-12-03 advance authorization for complete implementation and verification of the unified desktop settings redesign. The original implementation's Popover choice was a hypothesis; Settings now composes the shared Dialog task surface, with one sidebar search, one selected main pane and visible Preferences/Advanced groups. Existing controls, offered choice order and acceptance hooks survive where their controls survive. Browser and Storybook use the same production composition and the dialog's in-place fallback; owned-window behavior needs separate native evidence.
+
+The earlier Settings/frontend-only wording applies to locally persisted presentation preferences, not to the location of already-authorized language, Agent, setup or installation content. Those controls keep their existing controllers and authority; the shell and titlebar amendments of this date reconcile that placement. Required sections are Appearance, Language, Terminals, Workspace and eligible Agent; Advanced offers Component setup and Installation only where their capabilities exist. Accounts remain in the application header. Item search uses localized, currently offered public labels and actions; it never includes entered values, filenames, secrets, raw refusal codes or translation identifiers. A result reveals its row and focuses it, without executing the action. Pending and unreadable groups remain distinguishable from an empty result set.
+
+Application typography extends the existing validated shell preference store. Family choices, in order, are default, system UI, the generated heading stack and the generated monospace stack. Default keeps the designed body/heading pairing; an explicit choice covers interface body, controls and headings while semantic code/identifier/secret text keeps its monospace role. Size choices are 100%, 112.5%, 125% and 150% of the user's default root size, formatted by the existing locale formatter. Generated palette/font values, bundled font assets, rem tokens, terminal canvas metrics and document typography retain their owners. No new dependency, font download or parallel catalogue is added.
+
+The real Settings stories replace the old popover and duplicate wrapper compositions after their unique scenarios have moved. Independently reused provider, access, task, setup and model-picker components keep focused stories. Evidence: `native/desktop/frontend/src/styles/{tokens,theme,base,fonts}.css`, `src/components/Settings.stories.tsx`, `src/components/LanguageSelect.tsx`, `src/components/agent/AgentSettingsPanel.tsx`, `src/shell/layout.ts`, `src/shell/useWindowAppearance.ts` and the existing scenario suites. New copy and search aliases follow canonical catalogue ownership in en/es/ca/hu; visible text and accessible names never expose dotted keys.

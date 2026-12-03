@@ -3,9 +3,9 @@ tags:
   - '#adr'
   - '#desktop-shell'
 date: '2026-10-04'
-modified: '2026-12-02'
+modified: '2026-12-03'
 body_schema: 'body-v2'
-body_hash: 'sha256:9c453dae9e8eb7ea34d7680617f3539cfb2b375a7cbb4f90acea2aaf4b0a89ce'
+body_hash: 'sha256:bc8e4745598e429818842a83a9398d310fbf1a6405890af66b31200295cfb928'
 related:
   - "[[2026-10-04-desktop-shell-reference]]"
   - "[[2026-10-03-application-packaging-adr]]"
@@ -19,7 +19,6 @@ related:
   - '[[2026-10-15-language-sync-reference]]'
   - '[[2026-10-27-sede-browser-adr]]'
 ---
-
 # `desktop-shell` adr: `Desktop shell` | (**status:** `accepted`)
 
 ## Problem Statement
@@ -496,3 +495,14 @@ Basis: Constraint 7 of `2026-12-01-desktop-tui-decoupling-adr`, accepted by the 
 - The shell no longer withholds or starts a TUI on sign-in state; it shows the sign-in view on the same conditions as before.
 - The shell offers the sessionless installation acts on a Settings, Instalación screen through closed host commands that start the canonical command line. This is an exception to "no runtime control", limited to the acts the runtime's installation table serves. The window holds no act, rule or wording of its own.
 - A person may still start the TUI by hand in the console pane. That is a command they type; the app never issues it and never reacts to it.
+
+## Amendment 2026-12-03: one settings destination, existing owners
+
+Accepted under the operator's advance authorization on 2026-12-03 to implement and verify unified desktop settings, including both shell entry points, the existing Agent entry, item search, common and advanced sections, persistent application typography, four-language copy and consolidated real-component stories. This refines presentation and local preferences within the existing boundaries; it creates no host command, custody capability or installation authority.
+
+- The earlier Settings popover description is replaced by one Settings task surface. The rail gear, Show Settings action in the existing command registry and Mod+, open its Appearance section directly; the Agent entry opens its Agent section. Targeted setup and installation entries open their corresponding sections. Task hosting uses the shared dialog primitive and its owned-window policy, with its browser fallback. Account/profile management stays in the application header, About stays its existing view, and conversation model/effort stays its existing picker.
+- The sentence "Shell settings are frontend preferences only. They never write product Settings or reach the backend" continues to govern shell presentation preferences. The unified frame may also embed the already-authorized shared language controller, exact-reader Agent controls, component setup store and served installation acts. Each retains its current host/service/runtime owner, eligibility, read states, secret channels, revision checks and actions. One frame does not turn them into shell preferences or introduce a second state owner.
+- Application font family and text-size choices are validated, nonsecret local shell preferences alongside the existing appearance and terminal preferences. They use the existing generated type stacks and bundled fonts, respect system scaling, and apply to shell interface documents and owned task windows. Terminal canvas metrics and external document content retain their current owners. Workspace reset preserves typography; typography reset changes only those two fields. Query, targets, drafts and private values are never persisted.
+- Settings navigation, item-search activation and dismissal all preserve operation-owner guards. Installation running and recovery-code handover stages cannot be abandoned by section switching, Back, Escape, backdrop or task-window Close. Navigation never approves or cancels an action. Profile replacement/loss clears old-reader content, drafts and search destinations, and ignores late replies. Search indexes public offered labels only and reveals/focuses a control without executing it.
+
+Evidence: current `native/desktop/frontend/src/components/Settings.tsx`, `components/WindowOverlays.tsx`, `components/AgentColumn.tsx`, `components/agent/AgentSettingsPanel.tsx`, `components/installation/InstallationDialog.tsx`, `components/setup/ProvisioningPanel.tsx`, `shell/layout.ts`, `shell/useWindowAppearance.ts`, `shell/useWorkspaceArrangement.ts`, `shell/useWindowOverlays.ts` and `shell/windowActions.ts`. Existing language, provider custody, setup and installation decisions remain binding. The primitive owner separately records the owned-task-window refinement; this amendment does not redefine it. Acceptance records authorized work, not passing implementation evidence.
