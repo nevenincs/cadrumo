@@ -7739,6 +7739,10 @@ operation:
         plan:
           description: Calcula el plan de amortización de un elemento.
           name: Plan de amortización
+        split-acquisition:
+          description: Divide una compra en los elementos que adquiriste, cada uno
+            con su base imponible y su IVA.
+          name: Dividir una compra en elementos
         timeline:
           description: Muestra en orden lo que ha pasado con un elemento.
           name: Historia de un elemento

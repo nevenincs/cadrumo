@@ -7705,6 +7705,10 @@ operation:
         plan:
           description: Kiszámítja egy eszköz értékcsökkenési tervét.
           name: Értékcsökkenési terv
+        split-acquisition:
+          description: Egy beszerzést feloszt a beszerzett elemekre, mindegyiket saját
+            adóalappal és ÁFA-val.
+          name: Beszerzés felosztása elemekre
         timeline:
           description: Időrendben megmutatja, mi történt egy eszközzel.
           name: Eszköz története

@@ -7726,6 +7726,10 @@ operation:
         plan:
           description: Calcula el pla d'amortització d'un element.
           name: Pla d'amortització
+        split-acquisition:
+          description: Divideix una compra en els elements que vas adquirir, cadascun
+            amb la seva base imposable i el seu IVA.
+          name: Dividir una compra en elements
         timeline:
           description: Mostra en ordre el que ha passat amb un element.
           name: Història d'un element

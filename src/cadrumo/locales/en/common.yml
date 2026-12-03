@@ -7562,6 +7562,10 @@ operation:
         plan:
           description: Work out an asset's depreciation plan.
           name: Depreciation plan
+        split-acquisition:
+          description: Split a purchase into the elements you acquired, each with
+            its own taxable base and IVA.
+          name: Split a purchase into elements
         timeline:
           description: Show what happened to an asset, in order.
           name: Asset history
