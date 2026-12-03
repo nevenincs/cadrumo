@@ -59,7 +59,7 @@
       "exit_code": 0,
       "kind": "command",
       "stderr_text": null,
-      "text": "Bucket\t<profile-id>\nExport ID\t01598a6cff7951e1127b3b1ce389256d3c27f98116e0a24fd7faeef0ca3baa11\nRows\t2\nSHA-256\t670c70d478b011c6d685811d213b5e474f54159428887d691a59c789d66b7aa8\nOutput\tledger-2026-q1.csv\nnotice\tconfig.login.session_not_persisted\tProfile authentication supplied to this command applies to this process only; supply it again to the next process.\n"
+      "text": "Bucket\t<profile-id>\nExport ID\t2866df49dc2032c9cefaf98dad5bca9ac9d862d978e0cbc075e4d5e1d74a8397\nRows\t2\nSHA-256\tafcde61df51ff489a280c128f9b536ba0484f999b257e1ffcf1b76336274f7c3\nOutput\tledger-2026-q1.csv\nnotice\tconfig.login.session_not_persisted\tProfile authentication supplied to this command applies to this process only; supply it again to the next process.\n"
     },
     {
       "argv": [
@@ -127,6 +127,10 @@
             "deduction_fact_kind": null,
             "description": "Compra de material de oficina",
             "direction": "OUTGOING",
+            "eur_figures_origin": null,
+            "eur_figures_rate": null,
+            "eur_figures_rate_date": null,
+            "eur_figures_rate_source": null,
             "figures_derived": false,
             "fx_rate": null,
             "gasto_capital_inmobiliario": null,
@@ -135,6 +139,7 @@
             "invoice_id": null,
             "irpf_category": null,
             "iva_amount": null,
+            "iva_amount_eur": null,
             "iva_category": null,
             "iva_rate": null,
             "lifecycle_state": "ACTIVE",
@@ -168,9 +173,11 @@
             "prorrata_reference": null,
             "purchase_invoice_evidence_id": null,
             "recargo_amount": null,
+            "recargo_amount_eur": null,
             "source_jurisdiction": null,
             "statement_reference": "ALT-MAT-01",
             "taxable_base": null,
+            "taxable_base_eur": null,
             "transaction_id": "1703f84035f8f1b9e95d99784e08d3a3fd56d526fb555e3d71d59887f5082e3e",
             "usage_ratio_id": null,
             "value_date": "2026-02-11",

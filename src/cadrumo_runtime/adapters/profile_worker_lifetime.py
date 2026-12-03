@@ -15,7 +15,7 @@ from uuid import UUID
 from cadrumo.application.user_profile.proof_cancellation import ProfileProofCancellation
 from cadrumo.core.diagnostic_log import diagnostic_event
 from cadrumo.core.logging import get_logger
-from cadrumo_client.contracts.contracts import RefusalCode, RefusalError
+from cadrumo_client.contracts.contracts import ChannelWake, RefusalCode, RefusalError
 from cadrumo_client.contracts.worker_identity import ProfileWorkerIdentity
 from cadrumo_client.transport.native_wake import NativeWake
 from cadrumo_client.transport.windows_owned_process import WindowsOwnedProcess
@@ -33,6 +33,8 @@ if TYPE_CHECKING:
 
 _WORKER_NATIVE_HEALTH_WAIT_SECONDS = 2.0
 _NATIVE_GUARD_SLOW_SECONDS = 0.5
+LOST_WORKER_EXIT_SETTLE_SECONDS = 0.5
+"""How long a lost worker is given to finish ending on its own before containment replaces its exit status."""
 _NativeCallName = Literal[
     "process_health",
     "peer_verification",
@@ -58,6 +60,8 @@ class ProfileWorkerNativeLifetime:
     _process: WindowsOwnedProcess | LinuxOwnedProcess | MacosOwnedProcess
     _authorization: WorkerAuthorizationServer | None
     _stopping: NativeWake
+    _owner_stopping: ChannelWake | None
+    _stop_requested: bool = False
     _channel: WorkerChannel | None
     _operation_channel: WorkerChannel | None
     _proof_channel: WorkerChannel | None = None
@@ -103,6 +107,25 @@ class ProfileWorkerNativeLifetime:
     def _owns_native_process(self, process_id: int) -> bool:
         with self._native_guard, self._native_call("process_membership"):
             return not self._stopping.is_set() and process_id in self._scope.active_process_ids()
+
+    def _report_ended_worker(self, *, within: float = 0.0) -> None:
+        """Account for a worker that ended on its own; the launching process class records its exit."""
+
+    def _settle_lost_worker(self) -> None:
+        """Record how a lost worker ended before containment terminates its job and replaces that status.
+
+        A worker found lost before any requested stop is given a short fixed
+        bound to finish ending on its own. A requested stop is neither extended
+        nor reported: the exit it observes is the stop's own.
+        """
+        if self._stop_requested or (self._owner_stopping is not None and self._owner_stopping.is_set()):
+            return
+        self._report_ended_worker(within=LOST_WORKER_EXIT_SETTLE_SECONDS)
+
+    def _contain_lost_worker(self) -> None:
+        """Contain a worker whose permit or channel was lost, after recording how it ended."""
+        self._settle_lost_worker()
+        self._contain_native_process()
 
     def _contain_native_process(self, *, timeout: float = 2.0) -> None:
         self._stopping.set()
@@ -191,6 +214,10 @@ class ProfileWorkerNativeLifetime:
 
     def close(self, *, deadline: float | None = None) -> None:
         """Fence calls and terminate the complete owned process scope."""
+        if not self._stop_requested:
+            # A worker already ended before this stop ended on its own, however the loss was observed.
+            self._report_ended_worker()
+        self._stop_requested = True
         self._close_resources(deadline=deadline, retire_listeners=True)
 
     def _close_resources(self, *, deadline: float | None, retire_listeners: bool) -> None:

@@ -1681,6 +1681,26 @@ cli:
       readiness_help: Informa de si el perfil actiu està a punt per presentar un model
         / exercici / període.
       reconcile:
+        advisory:
+          extraction_profile_provisional: La declaració del model {modelo} s'ha llegit
+            amb un disseny de pàgina encara no confirmat amb un document real de l'AEAT;
+            comprova els valors llegits amb el PDF.
+          filed_figures_not_in_force_extraction_incomplete: 'S''han comparat les xifres
+            del PDF del Model {modelo}, però no s''han registrat com la declaració
+            presentada: un PDF no porta totes les caselles ni el tipus de declaració
+            del fitxer presentat. Perquè les declaracions posteriors facin servir
+            el que es va presentar, importa el fitxer amb aeat app modelo filing-record
+            import.'
+          filed_figures_not_in_force_extraction_provisional: 'S''han comparat les
+            xifres del PDF del Model {modelo}, però no s''han registrat com la declaració
+            presentada: es van llegir amb un disseny encara no confirmat amb un document
+            real de l''AEAT. Perquè les declaracions posteriors facin servir el que
+            es va presentar, importa el fitxer amb aeat app modelo filing-record import.'
+          identity_anchor_unverified: No s'ha pogut comprovar una dada identificativa
+            del model {modelo}, perquè el justificant o el teu perfil no la indica.
+          totals_not_reconciled: Els totals presentats del model {modelo} no s'han
+            comparat amb el càlcul; aquest resultat només cobreix la identitat del
+            justificant.
         app_help: 'Compara un càlcul local desat amb evidència de l''AEAT: aeat app
           modelo reconcile pull descarrega un justificant o una declaració presentada;
           aeat app modelo reconcile import compara un PDF local; aeat app modelo reconcile
@@ -1736,6 +1756,13 @@ cli:
         unbucketed_binding_source: Alguns orígens de caselles declarats no pertanyen
           a cap categoria de l'inventari de dades de modelo.requires. Es mostren sense
           suggerir cap reparació perquè cal revisar d'on surt el seu valor.
+      source_advisory:
+        row_amount: '%{amount}'
+        row_dated: '%{date} per %{amount}'
+        row_numbered: núm. %{number}
+        row_on: '%{date}'
+        rows: '%{what} Afecta %{count} registres: %{rows}.'
+        unnamed_rows: '%{count} sense data, import ni número'
       spreadsheet:
         app_help: Exporta fulls de càlcul. Les còpies de Google són documents de revisió
           de sortida; no pots importar canvis, calcular ni verificar des de Google.
@@ -1860,11 +1887,16 @@ cli:
         amendment_reason_help: Motiu lliure de la correcció (es conserva al registre
           d'auditoria)
         app_help: Gestionar el cicle de vida de les declaracions d'un model
-        attest_m303_exonerado_390_help: Registra en custòdia xifrada la teva confirmació
-          que la secció d'exoneració del Model 390 no s'aplica a aquesta autoliquidació
-          del Model 303 de l'últim període de l'any (codi de període 12 o 4T), i imprimeix
-          el seu identificador i SHA-256 per a `work calculate`. Els altres períodes
-          no ho pregunten.
+        attest_m303_exonerado_390_help: Registra en custòdia xifrada la teva declaració
+          que no estàs exonerat de presentar la declaració resum anual de l'IVA (model
+          390) d'aquest exercici, de manera que el model 303 de l'últim període de
+          l'any (codi de període 12 o 4T) respon «No» a la casella d'exoneració. `work
+          calculate` la llegeix del teu perfil per a aquest exercici i període. Els
+          altres períodes no ho pregunten.
+        attest_m303_exonerado_390_recorded: 'Registrat: no estàs exonerat de presentar
+          el model 390 de %{filing_year}; el model 303 del període %{period} respon
+          «No» a l''exoneració. Ja pots calcular: el càlcul llegeix aquesta declaració
+          del teu perfil.'
         attest_no_amount_help: Indica que un import que s'arrossega d'una declaració
           anterior és nul. Mostra la comprovació del canvi; amb --yes el registra
           com un 0 que has declarat, diferent d'una xifra escrita.
@@ -2117,11 +2149,13 @@ cli:
         m210_plazo_resolved: 'S''ha resolt el termini de presentació del Model 210:
           la presentació voluntària finalitza el %{closes_on}.'
         m303_exonerado_390_attachment_id_help: 'Model 303, només a l''últim període
-          de l''any (12 o 4T): identificador de l''atestació segura de no aplicació
-          del Model 390 que retorna `app modelo work attest-m303-exonerado-390`. Es
-          rebutja en qualsevol altre període.'
+          de l''any (12 o 4T): identificador d''una declaració concreta de no exoneració
+          del model 390, tal com l''imprimeix `app modelo work attest-m303-exonerado-390`.
+          Sense ell, el càlcul fa servir la que vas registrar per a aquest exercici
+          i període. Es rebutja en qualsevol altre període.'
         m303_exonerado_390_sha256_help: 'Model 303, només a l''últim període de l''any
-          (12 o 4T): SHA-256 d''aquesta atestació, tal com l''ha retornat `attest-m303-exonerado-390`.'
+          (12 o 4T): SHA-256 d''aquesta declaració, que és el mateix valor que el
+          seu identificador. S''indica juntament amb --m303-exonerado-390-attachment-id.'
         m303_filing_evidence_help: Camí al document JSON complet d'evidències de presentació
           del model 303.
         m303_rectificativa_motive_help: 'Obligatori per a una rectificativa aplicable

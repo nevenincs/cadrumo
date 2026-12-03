@@ -1499,6 +1499,15 @@ errors:
       valor d’edició.
     ledger_batch_plan_changed: Els moviments han canviat des que vas revisar aquesta
       edició; revisa-la de nou abans de desar.
+    ledger_evidence_empty: El fitxer de la prova és buit. Tria el fitxer del document
+      i torna a afegir-lo.
+    ledger_evidence_format_unrecognised: 'El fitxer no és un PDF, una factura XML
+      estructurada ni una imatge: no apareix cap capçalera PDF als seus primers {header_search_bytes}
+      bytes i no coincideix amb cap altre format llegible. Afegeix el document en
+      un d''aquests formats.'
+    ledger_evidence_pdf_unopenable: 'El fitxer té capçalera PDF, però no es pot obrir
+      com a PDF: pot estar malmès o incomplet. Torna''l a baixar o exportar i afegeix
+      la còpia nova.'
     ledger_preflight: La comprovació prèvia del llibre ha rebutjat l'execució del
       model perquè encara no es pot presentar.
     ledger_purchase_evidence_release: 'No pots treure el document d''aquest moviment:
@@ -1746,10 +1755,13 @@ errors:
       encara no està disponible.
     reconciliation_drift: La conciliació ha detectat una discrepància aritmètica o
       d'identitat entre declaracions. Revisa els imports abans de continuar.
-    reconciliation_evidence_invalid: No s'ha pogut llegir el PDF. Comprova que el
-      fitxer és el justificant de l'AEAT i no un altre document, i que no està malmès.
-      Torna a executar `aeat app modelo reconcile import WORK_UNIT_ID --file PATH`
-      amb el fitxer correcte.
+    reconciliation_evidence_invalid: 'No s''ha pogut llegir el PDF com el tipus de
+      prova indicat. `--kind` admet `justificante` (el justificant de presentació
+      de l''AEAT, per defecte) o `declaration` (la mateixa declaració presentada):
+      si el fitxer és la declaració, torna a executar `aeat app modelo reconcile import
+      WORK_UNIT_ID --file PATH --kind declaration`, i si és el justificant, torna
+      a executar-lo amb `--kind justificante`. Si no, comprova que el document és
+      el que va emetre l''AEAT i que no està malmès.'
     refused_access_gate_live_read_not_enabled: L'accés de lectura en viu a l'AEAT
       està desactivat. Aquesta operació no pot contactar amb l'AEAT amb la configuració
       actual.
@@ -2252,13 +2264,13 @@ errors:
       NIF al perfil i torna a revisar.
     refused_review_filter_parse: No s'ha pogut interpretar `--filter CLAU=VALOR`.
       Comprova la sintaxi del filtre indicat.
-    refused_runtime_custody_recovering: S'està restablint l'accés a aquest perfil.
-      Repeteix la sol·licitud d'aquí a un moment; si es torna a rebutjar, torna a
-      iniciar la sessió.
-    refused_runtime_custody_recovering_effect_unknown: 'S''està restablint l''accés
-      a aquest perfil i el canvi que estava en curs pot haver-se aplicat ja. No el
-      repeteixis encara: quan torni l''accés, comprova primer l''operació o el que
-      canvia.'
+    refused_runtime_custody_recovering: El procés que atén aquest perfil s'ha aturat
+      mentre atenia la sol·licitud, així que s'està restablint l'accés. Repeteix la
+      sol·licitud d'aquí a un moment; si es torna a rebutjar, torna a iniciar la sessió.
+    refused_runtime_custody_recovering_effect_unknown: 'El procés que atén aquest
+      perfil s''ha aturat durant un canvi, així que s''està restablint l''accés i
+      el canvi pot haver-se aplicat ja. No el repeteixis encara: quan torni l''accés,
+      comprova primer l''operació o el que canvia.'
     refused_runtime_frontend: L'entorn d'execució del perfil ha rebutjat aquesta sol·licitud.
     refused_source_mesh_invariant: 'Refusat: invariant de la malla de fonts incomplit.'
     refused_storage_bucket_already_present: Ja existeix un bucket amb aquest identificador.

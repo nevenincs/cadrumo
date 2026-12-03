@@ -2156,6 +2156,16 @@ application:
           épül, amelyekből hiányzik az igazolás.
         what_to_do: Nézd át az egész év áfa-nyilvántartását, pótold a hiányzó igazolást,
           majd számolj újra.
+      iva_deduction_withheld_without_document:
+        what: 'Néhány tétel levonását nem számla igazolja, hanem más dokumentum: egy
+          behozatal vámáru-nyilatkozata, a mezőgazdasági, állattenyésztési és halászati
+          különleges rendszer (REAGP) szerinti vásárlás bizonylata vagy egy levonást
+          helyesbítő dokumentum. Egyik sincs rögzítve, ezért az IVA-juk kimarad a
+          levonható IVA-ból.'
+        what_to_do: A Cadrumo ezeket a dokumentumokat egyelőre nem tudja rögzíteni,
+          ezért a bevallás nem mehet át az ellenőrzésen. Nyújtsd be más módon, vagy
+          javítsd a tétel levonási fajtáját, ha nem behozatal, REAGP-vásárlás vagy
+          helyesbítés.
       iva_deduction_withheld_without_invoice:
         what: Néhány kiadáshoz nincs csatolt vagy összekapcsolt számla, ezért az IVA-juk
           kimarad a levonható IVA-ból.
@@ -3344,6 +3354,13 @@ application:
         egy mező értéke szükséges; a megadott leképezés üres.
       external_import_duplicate_revision: A(z) %{calculation_revision_id} számítási
         revízió már létezik a katalógusban; egy azonos import már rögzítve van.
+      external_import_fichero_other_declaration: Ez a fájl egy másik bevallásé ({modelo}-es
+        nyomtatvány, {filing_year} {period}), ezért semmi sem lett rögzítve. Importáld
+        a kiválasztott bevallás fájlját.
+      external_import_filed_header_requires_fichero: A benyújtott {modelo}-es nyomtatványt
+        ({period}) az AEAT-nak benyújtott fájlból rögzítjük, mert csak az a fájl adja
+        meg a bevallás típusát; egy mezőtáblázat nem. Importáld a benyújtott fájlt,
+        vagy add meg a benyújtott összegeket egyenként a --set kapcsolóval.
       external_import_justificante_mismatch: A(z) %{evidence_reference_id} külső bevallásimport-bizonyíték
         nem egyezik a Modelo %{modelo} nyomtatvánnyal, a(z) %{filing_year} bevallási
         évvel és a(z) %{period} időszakkal.
@@ -3536,8 +3553,14 @@ application:
           IVA-célból
         missing_deduction_classification: megvan a számlája, de nincs megadva a levonás
           típusa, ezért az IVA-ja nem vonható le
+        missing_deduction_import_document: nincs hozzá vámáru-nyilatkozat a behozatalról,
+          ezért az IVA-ja nem vonható le
         missing_deduction_invoice: nincs hozzá csatolt vagy összekapcsolt számla,
           ezért az IVA-ja nem vonható le
+        missing_deduction_reagp_receipt: nincs hozzá REAGP-bizonylat, ezért a kompenzációja
+          nem vonható le
+        missing_deduction_rectification_document: nincs hozzá helyesbítő dokumentum,
+          ezért az IVA-helyesbítése nem vonható le
         missing_eur_tax_substrate: hiányoznak az euróban kifejezett összegei
         missing_home_office_afectacion: hiányzik, a lakás mekkora részét használod
           a tevékenységhez
@@ -3819,6 +3842,10 @@ application:
         semmi, amit te megváltoztatsz, nem javítja ki.
       reconcile_no_active_bucket: Nincs aktív profilmappa; futtasd a(z) `aeat config
         profile create NÉV` parancsot a bevallás egyeztetése előtt.
+      reconcile_no_saved_calculation: 'Semmi sem lett összevetve: ennek a bevallásnak
+        nincs mentett számítása, így a benyújtott értékeket nincs mihez hasonlítani.
+        Előbb számítsd ki: `aeat app modelo work calculate`, majd importáld újra az
+        igazolást.'
       reconcile_observation_no_numeric_fields: A rögzített bevallás nem tartalmaz
         összehasonlítható numerikus rovatot, ezért nem egyeztethető. Válassz másik
         bizonyítékot.
@@ -4983,8 +5010,8 @@ application:
         modelo_verification_report_list: Nézd át az ellenőrzési jelentéseket
         modelo_work_amend: Javítsd a benyújtott bevallást
         modelo_work_amend_wizard: Javítsd lépésről lépésre a benyújtott bevallást
-        modelo_work_attest_m303_exonerado_390: Erősítsd meg, hogy mentesülsz a 390-es
-          modelo alól
+        modelo_work_attest_m303_exonerado_390: Erősítsd meg, hogy nem mentesülsz a
+          390-es modelo alól
         modelo_work_attest_prior_carries: Add meg a korábbi évekből áthozott összegeket
         modelo_work_attest_prior_value: Add meg a korábbi bevallás összegét
         modelo_work_attest_work_income: Add meg, hogy nincs más munkából származó
@@ -5134,6 +5161,9 @@ application:
     advisory_count: Figyelmeztetések
     advisory_extraction_profile_provisional: 'A dokumentum elrendezését még nem igazolta
       valódi AEAT-dokumentum: vesd össze a beolvasott értékeket a nyomtatott dokumentummal.'
+    advisory_filed_figures_not_in_force: Az összegeket összevetettük, de nem rögzítettük
+      benyújtott bevallásként; importáld a benyújtott fájlt, hogy a későbbi bevallások
+      azt használják.
     advisory_identity_anchor_unverified: A bevallást azonosító egyik adatot nem lehetett
       összevetni, mert a dokumentum vagy a profilod nem tartalmazza.
     advisory_other: Az összevetés egy részét nem lehetett ellenőrizni.

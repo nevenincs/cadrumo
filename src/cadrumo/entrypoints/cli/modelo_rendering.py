@@ -56,7 +56,7 @@ if TYPE_CHECKING:
     # Annotation-only: `from __future__ import annotations` keeps this lazy so the
     # state-free CLI surface pays no runtime aggregation-import cost, matching the
     # calculate module's own deferral of the same type.
-    from ...application.aggregation.source_mesh import CalculationSourceDiagnostic
+    from ...application.aggregation.source_mesh import CalculationSourceDiagnostic, CalculationSourceRow
     from ...application.modelo.printed_boxes import PrintedBoxes
     from ...domain.modelos.calculation_revision_sources import RecordedCalculationNote
 
@@ -240,6 +240,89 @@ def source_diagnostic_notice(
     )
 
 
+_ROWS_LOCALE_KEY: Final[str] = "cli.app.modelo.source_advisory.rows"
+_UNNAMED_ROWS_LOCALE_KEY: Final[str] = "cli.app.modelo.source_advisory.unnamed_rows"
+_ROW_NUMBERED_LOCALE_KEY: Final[str] = "cli.app.modelo.source_advisory.row_numbered"
+_ROW_DATED_LOCALE_KEY: Final[str] = "cli.app.modelo.source_advisory.row_dated"
+_ROW_ON_LOCALE_KEY: Final[str] = "cli.app.modelo.source_advisory.row_on"
+_ROW_AMOUNT_LOCALE_KEY: Final[str] = "cli.app.modelo.source_advisory.row_amount"
+#: Context keys that differ from row to row; a grouped advisory states its rows instead.
+_PER_ROW_CONTEXT_KEYS: Final[frozenset[str]] = frozenset({"detail", "source_ref"})
+
+
+def _row_label(row: CalculationSourceRow) -> str:
+    """Name one row as a person recognises it: by its number, else by its date and amount."""
+    from ...application.modelo.value_presentation import format_casilla_value
+
+    language = OutputLanguage(output_language())
+    if row.number is not None:
+        return tr(_ROW_NUMBERED_LOCALE_KEY, number=row.number)
+    on = None if row.on is None else format_casilla_value(row.on, data_type="date", language=language)
+    amount = (
+        None if row.amount is None else format_casilla_value(Decimal(row.amount), data_type="money", language=language)
+    )
+    if on is not None and amount is not None:
+        return tr(_ROW_DATED_LOCALE_KEY, date=on, amount=amount)
+    if on is not None:
+        return tr(_ROW_ON_LOCALE_KEY, date=on)
+    return tr(_ROW_AMOUNT_LOCALE_KEY, amount=amount)
+
+
+def _grouped_notice(members: Sequence[tuple[Notice, CalculationSourceRow | None]]) -> Notice:
+    """One advisory for several rows the same note is about, naming each row it can."""
+    first = members[0][0]
+    if len(members) == 1:
+        return first
+    labels = list(dict.fromkeys(_row_label(row) for _notice, row in members if row is not None))
+    unnamed = len(members) - sum(1 for _notice, row in members if row is not None)
+    rows = labels + ([tr(_UNNAMED_ROWS_LOCALE_KEY, count=unnamed)] if unnamed else [])
+    context = {key: value for key, value in (first.context or {}).items() if key not in _PER_ROW_CONTEXT_KEYS}
+    refs = [
+        ref
+        for notice, _row in members
+        if notice.context is not None and (ref := notice.context.get("source_ref")) is not None
+    ]
+    context["row_count"] = str(len(members))
+    if refs:
+        context["source_ref"] = ", ".join(dict.fromkeys(refs))
+    return first.model_copy(
+        update={
+            "message": tr(_ROWS_LOCALE_KEY, what=first.message, count=len(members), rows="; ".join(rows)),
+            "context": MappingProxyType(dict(sorted(context.items()))),
+        }
+    )
+
+
+def source_diagnostic_notices(
+    diagnostics: Iterable[CalculationSourceDiagnostic], *, code: str, boxes: PrintedBoxes | None = None
+) -> tuple[list[Notice], list[str]]:
+    """Project source diagnostics to notices and text lines, one advisory per thing said.
+
+    Diagnostics that say the same about different rows (the same reason, words,
+    level and box) become one advisory that names those rows, instead of one
+    nameless advisory per row. An exact repeat is dropped.
+    """
+    groups: dict[tuple[str, ...], list[tuple[Notice, CalculationSourceRow | None]]] = {}
+    seen: set[tuple[str, str | None]] = set()
+    for diagnostic in diagnostics:
+        notice = source_diagnostic_notice(diagnostic, code=code, boxes=boxes)
+        identity = (notice.model_dump_json(), None if diagnostic.row is None else diagnostic.row.model_dump_json())
+        if identity in seen:
+            continue
+        seen.add(identity)
+        context = notice.context or {}
+        action = None if notice.action is None else notice.action.model_dump_json()
+        key = (
+            notice.severity.value,
+            notice.message,
+            *(context.get(name) or "" for name in ("reason", "source_kind", "level", "box", "casilla_id")),
+            action or "",
+        )
+        groups.setdefault(key, []).append((notice, diagnostic.row))
+    notices = [_grouped_notice(members) for members in groups.values()]
+    return notices, list(dict.fromkeys(source_diagnostic_notice_text(notice) for notice in notices))
+
+
 def _record_action(diagnostic: CalculationSourceDiagnostic) -> ResolvedPreconditionAction | None:
     """The live command that opens the record a note names, where the note names one."""
     from ...application.modelo.calculation_notes import note_record_verdict
@@ -265,9 +348,19 @@ def recorded_note_notice(note: RecordedCalculationNote, *, code: str) -> Notice:
 def recorded_note_notices(
     notes: Iterable[RecordedCalculationNote], *, code: str
 ) -> tuple[tuple[Notice, ...], tuple[str, ...]]:
-    """Restate kept notes as notices and as the text lines that say the same."""
-    notices = tuple(recorded_note_notice(note, code=code) for note in notes)
-    return notices, tuple(source_diagnostic_notice_text(notice) for notice in notices)
+    """Restate kept notes as notices and as the text lines that say the same.
+
+    Notes that say the same about different rows become one notice saying how
+    many rows it concerns, instead of one identical notice per row.
+    """
+    groups: dict[tuple[str, ...], list[tuple[Notice, CalculationSourceRow | None]]] = {}
+    for note in notes:
+        notice = recorded_note_notice(note, code=code)
+        context = notice.context or {}
+        key = (notice.severity.value, notice.message, context.get("reason") or "", context.get("level") or "")
+        groups.setdefault(key, []).append((notice, None))
+    grouped = tuple(_grouped_notice(members) for members in groups.values())
+    return grouped, tuple(source_diagnostic_notice_text(notice) for notice in grouped)
 
 
 def _box_words(box: str | None) -> str:

@@ -217,6 +217,13 @@ class IvaLedgerAggregationIssueReason(StrEnum):
     # the document that justifies the deduction. Its cuota stays out of the
     # deducible total until the invoice is attached or linked.
     MISSING_DEDUCTION_INVOICE = "missing_deduction_invoice"
+    # The same absence where fact 0085 makes another document the deduction's
+    # justification: the import's liquidation document (LIVA art. 97.Uno.3.º),
+    # the REAGP receipt (art. 97.Uno.5.º) or the rectifying document (art.
+    # 97.Dos). The row lacks that document, not a factura.
+    MISSING_DEDUCTION_IMPORT_DOCUMENT = "missing_deduction_import_document"
+    MISSING_DEDUCTION_REAGP_RECEIPT = "missing_deduction_reagp_receipt"
+    MISSING_DEDUCTION_RECTIFICATION_DOCUMENT = "missing_deduction_rectification_document"
     # The sibling of the reason above, one step further along. There the
     # deduction taxonomy is ABSENT; here it is PRESENT and the combination it
     # names has no legal authority -- an exempt purchase classified as an

@@ -12,7 +12,9 @@ add service and the read-path resolver can both depend on it without a cycle.
 
 from __future__ import annotations
 
-from ...core.document_shape import DocumentShape
+from typing import Literal
+
+from ...core.document_shape import PDF_HEADER_SEARCH_BYTES, DocumentShape, pdf_header_present
 from .evidence_errors import PurchaseInvoiceEvidenceInputError
 from .evidence_input_ports import EvidenceDocumentShapeProbe
 from .preconditions import LedgerPreconditionCondition, ledger_no_recovery_verdict
@@ -39,13 +41,32 @@ def require_readable_document_shape(
     """
     document_shape = probe(data)
     if document_shape is DocumentShape.UNKNOWN:
+        problem = _unreadable_problem(data)
         raise PurchaseInvoiceEvidenceInputError(
-            f"evidence bytes (labelled {mime_type!r}) match no readable document shape; "
-            "only PDF, structured XML and image evidence can be read",
-            translated_message="errors.refused.refused_ledger_evidence_input",
+            f"evidence bytes (labelled {mime_type!r}) match no readable document shape: {problem}",
+            translated_message=_PROBLEM_LOCALE_KEYS[problem],
+            context={"header_search_bytes": PDF_HEADER_SEARCH_BYTES},
             precondition_verdict=ledger_no_recovery_verdict(
                 LedgerPreconditionCondition.EVIDENCE_BYTES_READABLE,
-                facts={"document_shape_recognized": False},
+                facts={"document_shape_recognized": False, "problem": problem},
             ),
         )
     return document_shape
+
+
+type _UnreadableProblem = Literal["empty", "pdf_unopenable", "format_unrecognised"]
+
+_PROBLEM_LOCALE_KEYS: dict[_UnreadableProblem, str] = {
+    "empty": "errors.refused.ledger_evidence_empty",
+    "pdf_unopenable": "errors.refused.ledger_evidence_pdf_unopenable",
+    "format_unrecognised": "errors.refused.ledger_evidence_format_unrecognised",
+}
+
+
+def _unreadable_problem(data: bytes) -> _UnreadableProblem:
+    """Name what keeps bytes the probe refused from being read."""
+    if not data:
+        return "empty"
+    if pdf_header_present(data):
+        return "pdf_unopenable"
+    return "format_unrecognised"

@@ -215,6 +215,43 @@ def resolve_m303_exonerado_390_not_applicable_attestation(
     return _filing_evidence_reference(attachment.attachment_id, attachment.sha256)
 
 
+def stored_m303_exonerado_390_not_applicable_reference(
+    *,
+    bucket_id: str,
+    filing_year: int,
+    period: Period,
+    store: AttachmentStoreProtocol,
+) -> FilingEvidenceReference | None:
+    """Find the profile's recorded not-applicable attestation for exactly ``filing_year`` and ``period``.
+
+    Only the profile's own custody is read, and only attestation attachments
+    whose verified content names that year and period count. The latest
+    capture is chosen; :func:`resolve_m303_exonerado_390_not_applicable_attestation`
+    then applies every check an explicitly named attestation receives, so a
+    conflicting answer for the same period still refuses. None means the
+    profile has recorded no such attestation.
+    """
+    found: list[tuple[datetime, str, str]] = []
+    for attachment in store.iter_manifests():
+        if (
+            attachment.bucket_id != bucket_id
+            or attachment.kind is not AttachmentKind.M303_EXONERADO_390_APPLICABILITY_ATTESTATION
+        ):
+            continue
+        store.verify_blob(attachment.attachment_id)
+        attestation = _parse_attachment_attestation(attachment_id=attachment.attachment_id, store=store)
+        if (
+            attestation.filing_year == filing_year
+            and attestation.period == period
+            and attestation.asserted_value is M303Exonerado390ApplicabilityAssertion.NOT_APPLICABLE
+        ):
+            found.append((attachment.captured_at, attachment.attachment_id, attachment.sha256))
+    if not found:
+        return None
+    _, attachment_id, sha256 = max(found)
+    return _filing_evidence_reference(attachment_id, sha256)
+
+
 def m303_exonerado_390_filing_evidence_reference(*, attachment_id: str, sha256: str) -> FilingEvidenceReference:
     """Validate split CLI-safe identifiers and construct the internal reference."""
     try:
@@ -406,4 +443,5 @@ __all__ = [
     "record_m303_exonerado_390_applicability_attestation",
     "require_modelo_390_question_in_period",
     "resolve_m303_exonerado_390_not_applicable_attestation",
+    "stored_m303_exonerado_390_not_applicable_reference",
 ]

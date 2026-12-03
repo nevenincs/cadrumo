@@ -8,4 +8,6 @@ aeat app ledger preflight --year 2026 --period 1T
 @step Read the overall records state for the period.
 @result aeat --format json app ledger status --year 2026 --period 1T
 @expect result.business_income_total == "1210"
+@expect result.ready == false
+@expect result.readiness_issues[0].reason == "missing_deduction_invoice"
 @expect exit_code == 0

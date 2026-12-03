@@ -126,9 +126,9 @@ def test_rows_correlate_by_date_magnitude_direction_and_concept_and_ambiguity_st
     assert ambiguous == (first.ref,)
 
 
-def test_a_fourth_quarter_303_calculates_with_its_attestation_and_no_joint_return() -> None:
-    args = commands.calculate_arguments("wu-1", modelo="303", attestation=("att-1", "f" * 64), actor="operator:x")
+def test_a_303_calculates_with_no_joint_return_and_names_no_stored_attestation() -> None:
+    args = commands.calculate_arguments("wu-1", modelo="303", actor="operator:x")
     assert "--no-joint-return-elected" in args
-    assert args[args.index("--m303-exonerado-390-attachment-id") + 1] == "att-1"
-    other = commands.calculate_arguments("wu-1", modelo="130", attestation=None, actor="operator:x")
+    assert "--m303-exonerado-390-attachment-id" not in args
+    other = commands.calculate_arguments("wu-1", modelo="130", actor="operator:x")
     assert "--no-joint-return-elected" not in other

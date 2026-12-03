@@ -162,7 +162,7 @@ def calculate_and_verify_quarter(
     work_id = required_id(created, "work_unit_id")
     evidence_args: tuple[str, ...] = ("--no-joint-return-elected",)
     if period == FINAL_QUARTER:
-        attestation = result(
+        result(
             run(
                 cli,
                 receipts,
@@ -179,15 +179,8 @@ def calculate_and_verify_quarter(
                     "--observed-at",
                     journey_year.noon_utc(12, 31),
                 ),
-                result_keys=("attachment_id", "sha256"),
+                result_keys=("attachment_id",),
             )
-        )
-        evidence_args = (
-            *evidence_args,
-            "--m303-exonerado-390-attachment-id",
-            required_id(attestation, "attachment_id"),
-            "--m303-exonerado-390-sha256",
-            required_id(attestation, "sha256"),
         )
     calculated = result(
         run(

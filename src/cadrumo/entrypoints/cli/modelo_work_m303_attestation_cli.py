@@ -15,6 +15,7 @@ from ...application.modelo.m303_attestation_operation import (
 )
 from ...application.operations.public_period import PublicPeriod
 from ...core.external_constants import OutputLanguage
+from ...core.i18n.render import tr
 from ...core.time.utc import parse_iso_datetime
 from .common import emit_envelope
 from .modelo_behavior_support import resolve_year_period
@@ -45,11 +46,16 @@ def work_attest_m303_exonerado_390(
     )
     completed = run_modelo_m303_attestation(client, request)
     admission = completed.projection
+    attested = tr(
+        "cli.app.modelo.work.attest_m303_exonerado_390_recorded",
+        filing_year=resolved_period.filing_year,
+        period=resolved_period.registry_token,
+    )
     result = M303Exonerado390AttestationResult(
         filing_year=resolved_period.filing_year,
         period=resolved_period,
         attachment_id=admission.attachment_id,
-        sha256=admission.sha256,
+        attested=attested,
     )
     emit_envelope(
         ctx,
@@ -60,7 +66,7 @@ def work_attest_m303_exonerado_390(
             f"filing_year\t{resolved_period.filing_year}",
             f"period\t{resolved_period.registry_token}",
             f"attachment_id\t{admission.attachment_id}",
-            f"sha256\t{admission.sha256}",
+            attested,
         ),
     )
 

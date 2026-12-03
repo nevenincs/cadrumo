@@ -69,13 +69,12 @@ def admit_ordinary_m303_secure_evidence(
     assert result.exit_code == 0, result.output
     payload = unwrap_schema_envelope(result.output)
     attachment_id = payload["attachment_id"]
-    sha256 = payload["sha256"]
     assert isinstance(attachment_id, str) and len(attachment_id) == 64
-    assert isinstance(sha256, str) and len(sha256) == 64
-    assert attachment_id == sha256
+    # The attestation is named by its content digest, so one identifier is printed once.
+    assert "sha256" not in payload
     assert "attachment:" not in result.output
     assert "profile_witness" not in result.output
-    return OrdinaryM303SecureEvidence(attachment_id=attachment_id, sha256=sha256)
+    return OrdinaryM303SecureEvidence(attachment_id=attachment_id, sha256=attachment_id)
 
 
 __all__ = ["OrdinaryM303SecureEvidence", "admit_ordinary_m303_secure_evidence", "joint_return_options"]

@@ -53,7 +53,7 @@
       "exit_code": 0,
       "kind": "command",
       "stderr_text": null,
-      "text": "dry-run: 0 transaction(s) would be classified\nnotice\tconfig.login.session_not_persisted\tProfile authentication supplied to this command applies to this process only; supply it again to the next process.\n"
+      "text": "dry-run: 0 transactions would be classified\nnotice\tconfig.login.session_not_persisted\tProfile authentication supplied to this command applies to this process only; supply it again to the next process.\n"
     },
     {
       "argv": [

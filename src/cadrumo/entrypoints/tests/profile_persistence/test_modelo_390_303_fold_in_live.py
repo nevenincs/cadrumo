@@ -94,8 +94,9 @@ _TAX_ID = ready_profile_tax_id()
 
 # Seeded M303 casilla ids consumed by the three M390←M303 relations and the
 # annual compensation partition source.
-_DEVENGADA: CasillaId = validated_casilla_id("iva.cuota-devengada-total")
-_DEDUCIBLE: CasillaId = validated_casilla_id("iva.cuota-deducible-total")
+# The printed totals of each filed quarter: [27] cuota devengada and [45] total a deducir.
+_DEVENGADA: CasillaId = validated_casilla_id("27")
+_DEDUCIBLE: CasillaId = validated_casilla_id("45")
 _RESULTADO: CasillaId = validated_casilla_id("iva.resultado-regimen-general")
 _COMPENSACION: CasillaId = validated_casilla_id("iva.compensacion-generada-periodo")
 _M390_RECONCILIACION_DEVENGADA_303_CASILLA: CasillaId = validated_casilla_id("iva.anual.reconciliacion.devengada-303")

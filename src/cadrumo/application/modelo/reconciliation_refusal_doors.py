@@ -24,11 +24,23 @@ RECONCILIATION_DIFFERENCE_GROUNDED_CONDITION = "modelo.reconciliation.difference
 """Condition identity a difference in an undeclared box fails."""
 
 
-def reconciliation_evidence_decision_verdict() -> PreconditionVerdict:
-    """The operator's decision on evidence the reconciliation cannot compare."""
+def reconciliation_evidence_decision_verdict(
+    *, source_kind: str | None = None, unreadable_fields: str | None = None
+) -> PreconditionVerdict:
+    """The operator's decision on evidence the reconciliation cannot compare.
+
+    When the file failed to parse, the facts name the kind it was read as and the
+    fields the parser could not find, so the operator can tell a wrong ``--kind``
+    from a document the parser does not recognise. No value from the file is stated.
+    """
+    facts: dict[str, str | bool] = {"usable": False}
+    if source_kind is not None:
+        facts["source_kind"] = source_kind
+    if unreadable_fields is not None and unreadable_fields != "":
+        facts["unreadable_fields"] = unreadable_fields
     return no_action_precondition_verdict(
         condition_id=RECONCILIATION_EVIDENCE_USABLE_CONDITION,
-        facts={"usable": False},
+        facts=facts,
         provenance=ActionEvidenceProvenance.APPLICATION_STATE,
         outcome=NoRecoveryOutcome.OPERATOR_DECISION,
     )

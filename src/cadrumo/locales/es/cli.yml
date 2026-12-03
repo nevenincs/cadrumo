@@ -1693,6 +1693,25 @@ cli:
       readiness_help: Informa de si el perfil activo está listo para presentar un
         modelo / ejercicio / periodo.
       reconcile:
+        advisory:
+          extraction_profile_provisional: La declaración del modelo {modelo} se ha
+            leído con un diseño de página aún no confirmado con un documento real
+            de la AEAT; comprueba los valores leídos con el PDF.
+          filed_figures_not_in_force_extraction_incomplete: 'Las cifras del PDF del
+            Modelo {modelo} se han comparado, pero no se han registrado como la declaración
+            presentada: un PDF no lleva todas las casillas ni el tipo de declaración
+            del fichero presentado. Para que las declaraciones posteriores usen lo
+            presentado, importa el fichero con aeat app modelo filing-record import.'
+          filed_figures_not_in_force_extraction_provisional: 'Las cifras del PDF del
+            Modelo {modelo} se han comparado, pero no se han registrado como la declaración
+            presentada: se leyeron con un diseño aún no confirmado con un documento
+            real de la AEAT. Para que las declaraciones posteriores usen lo presentado,
+            importa el fichero con aeat app modelo filing-record import.'
+          identity_anchor_unverified: No se ha podido comprobar un dato identificativo
+            del modelo {modelo}, porque el justificante o tu perfil no lo indica.
+          totals_not_reconciled: Los totales presentados del modelo {modelo} no se
+            han comparado con el cálculo; este resultado solo cubre la identidad del
+            justificante.
         app_help: 'Compara un cálculo local guardado con evidencia de la AEAT: aeat
           app modelo reconcile pull descarga un justificante o una declaración presentada;
           aeat app modelo reconcile import compara un PDF local; aeat app modelo reconcile
@@ -1748,6 +1767,13 @@ cli:
         unbucketed_binding_source: Algunos orígenes de casillas declarados no pertenecen
           a ninguna categoría del inventario de datos de modelo.requires. Se muestran
           sin sugerir una reparación porque hay que revisar de dónde sale su valor.
+      source_advisory:
+        row_amount: '%{amount}'
+        row_dated: '%{date} por %{amount}'
+        row_numbered: n.º %{number}
+        row_on: '%{date}'
+        rows: '%{what} Afecta a %{count} registros: %{rows}.'
+        unnamed_rows: '%{count} sin fecha, importe ni número'
       spreadsheet:
         app_help: Exporta hojas de cálculo. Las copias de Google son documentos de
           revisión de salida; no puedes importar cambios, calcular ni verificar desde
@@ -1873,11 +1899,16 @@ cli:
         amendment_reason_help: Motivo libre de la corrección (se conserva en el registro
           de auditoría)
         app_help: Gestionar el ciclo de vida de las declaraciones de un modelo
-        attest_m303_exonerado_390_help: Registra en custodia cifrada tu confirmación
-          de que la sección de exoneración del Modelo 390 no se aplica a esta autoliquidación
-          del Modelo 303 del último periodo del año (código de periodo 12 o 4T), e
-          imprime su identificador y SHA-256 para `work calculate`. Los demás periodos
-          no lo preguntan.
+        attest_m303_exonerado_390_help: Registra en custodia cifrada tu declaración
+          de que no estás exonerado de presentar la declaración-resumen anual del
+          IVA (modelo 390) de ese ejercicio, de modo que el modelo 303 del último
+          periodo del año (código de periodo 12 o 4T) responde «No» a la casilla de
+          exoneración. `work calculate` la lee de tu perfil para ese ejercicio y periodo.
+          Los demás periodos no lo preguntan.
+        attest_m303_exonerado_390_recorded: 'Registrado: no estás exonerado de presentar
+          el modelo 390 de %{filing_year}; el modelo 303 del periodo %{period} responde
+          «No» a la exoneración. Ya puedes calcular: el cálculo lee esta declaración
+          de tu perfil.'
         attest_no_amount_help: Indica que un importe que se arrastra de una declaración
           anterior es nulo. Muestra la comprobación del cambio; con --yes lo registra
           como un 0 que has declarado, distinto de una cifra escrita.
@@ -2131,12 +2162,14 @@ cli:
           tus registros.'
         m210_plazo_resolved: 'Se resolvió el plazo de presentación del Modelo 210:
           la presentación voluntaria finaliza el %{closes_on}.'
-        m303_exonerado_390_attachment_id_help: 'Modelo 303, solo en el último período
-          del año (12 o 4T): identificador de la atestación segura de no aplicación
-          del modelo 390 que devuelve `app modelo work attest-m303-exonerado-390`.
-          Se rechaza en cualquier otro período.'
-        m303_exonerado_390_sha256_help: 'Modelo 303, solo en el último período del
-          año (12 o 4T): SHA-256 de esa atestación, tal como lo devolvió `attest-m303-exonerado-390`.'
+        m303_exonerado_390_attachment_id_help: 'Modelo 303, solo en el último periodo
+          del año (12 o 4T): identificador de una declaración concreta de no exoneración
+          del modelo 390, tal como lo imprime `app modelo work attest-m303-exonerado-390`.
+          Sin él, el cálculo usa la que registraste para ese ejercicio y periodo.
+          Se rechaza en cualquier otro periodo.'
+        m303_exonerado_390_sha256_help: 'Modelo 303, solo en el último periodo del
+          año (12 o 4T): SHA-256 de esa declaración, que es el mismo valor que su
+          identificador. Se indica junto con --m303-exonerado-390-attachment-id.'
         m303_filing_evidence_help: Ruta al documento JSON completo de evidencias de
           presentación del modelo 303.
         m303_rectificativa_motive_help: 'Obligatorio para una rectificativa aplicable

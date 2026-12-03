@@ -38,6 +38,7 @@ from ....application.modelo.aggregate_request import ModeloAggregateOperationReq
 from ....application.operations.public_period import PublicPeriod
 from ....application.operations.public_scalar import PublicDecimal
 from ....core.aggregation import BindingSourceKind, RetencionScheme
+from ....core.errors.hierarchy import RecordedRegisteredError
 from ....core.hashing import content_hash_hex
 from ....core.json_contract import Notice, NoticeSeverity
 from ....core.operations import OperationEffect, OperationTerminalCondition, profile_operation_subject
@@ -235,8 +236,12 @@ def test_bridge_renders_only_a_correlated_registered_domain_refusal(
         ),
     )
 
-    with pytest.raises(typer.BadParameter, match=reason):
+    with pytest.raises(RecordedRegisteredError) as refused:
         _run()
+
+    assert refused.value.recorded_code == MODELO_AGGREGATE_LEDGER_PAYMENT_REFUSAL_CODE
+    assert refused.value.context is not None
+    assert refused.value.context["reason"] == reason
 
 
 @pytest.mark.parametrize("mismatch", ["profile", "modelo", "period", "breakdown", "terminal", "refusal_code", "effect"])

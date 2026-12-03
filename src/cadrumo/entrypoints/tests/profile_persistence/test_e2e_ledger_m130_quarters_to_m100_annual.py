@@ -52,12 +52,14 @@ from pathlib import Path
 import pytest
 from defusedxml import ElementTree as DefusedElementTree
 
+from cadrumo.adapters.inbound.reconciliation_parser import InboundReconciliationEvidenceParser
 from cadrumo.adapters.persistence.profile.buckets import BucketEventHistoryRepository
 from cadrumo.adapters.persistence.profile.calculation_observations import CalculationObservationRepository
 from cadrumo.adapters.persistence.profile.inventory import InventoryLedgerRepository
 from cadrumo.adapters.persistence.profile.invoices import InvoiceCatalogueRepository
 from cadrumo.adapters.persistence.profile.iva_compensation_history import IvaCompensationHistoryRepository
 from cadrumo.adapters.persistence.profile.modelos_calculation import CalculationRevisionCatalogueRepository
+from cadrumo.adapters.persistence.profile.modelos_filing import ModeloRecordCatalogueRepository
 from cadrumo.adapters.persistence.profile.modelos_work_units import WorkUnitCatalogueRepository
 from cadrumo.adapters.persistence.profile.tests.modelo_export_ports_support import modelo_export_ports_for_test
 from cadrumo.adapters.persistence.profile.tests.secure_objects_fixture import secure_objects
@@ -68,6 +70,9 @@ from cadrumo.application.aggregation.tests.inventory_source_support import close
 from cadrumo.application.calculations.observations_repository import observation_key
 from cadrumo.application.modelo.action_errors import ModeloLedgerPreflightBlockedError
 from cadrumo.application.modelo.export_contracts import ModeloExportCommand
+from cadrumo.application.modelo.filed_record_source import read_filed_record_source
+from cadrumo.application.modelo.filing_chain_reconciliation import FilingReconciliationOutcome
+from cadrumo.application.modelo.reconciliation_parsing import bind_reconciliation_evidence_parser
 from cadrumo.application.modelo.work_lifecycle import create_work_unit
 from cadrumo.application.modelo.work_lifecycle_ports import WorkLifecyclePorts
 from cadrumo.application.user_profile.tests.persona_profile_facts import persona_facts_beneath
@@ -83,7 +88,8 @@ from cadrumo.domain.invoices.catalogue import InvoiceCatalogue
 from cadrumo.domain.modelos.calculation_revision import CalculationRevision
 from cadrumo.domain.modelos.calculation_revision_sources import CalculationNoteFact, CalculationNoteSentence
 from cadrumo.domain.modelos.filing_kind_evidence import FilingKindEvidenceBasis
-from cadrumo.domain.modelos.filing_record import FilingDeclarationKind
+from cadrumo.domain.modelos.filing_record import ExternalEvidenceKind, FilingDeclarationKind
+from cadrumo.domain.modelos.work_unit import WorkUnit
 from cadrumo.domain.transactions.models import TransactionCatalogue
 from cadrumo.domain.user_profile.tests.profile_creation_authority import profile_creation_context_for_test
 from cadrumo.domain.user_profile.values import ProfileSetupState, UserProfileFact, create_user_profile_record
@@ -107,6 +113,8 @@ from .m130_m100_annual_support import (
     M130_PRIOR_RETURN_RESULT_CASILLA,
     M130_RESULTADO_FINAL_CASILLA,
     OPERATOR_SCOPE_PORTS,
+    PRIOR_YEAR,
+    PRIOR_YEAR_M100_FILED_VALUES,
     T0,
     TAX_ID,
     YEAR,
@@ -114,6 +122,7 @@ from .m130_m100_annual_support import (
     calculate_revision_from_bucket_aggregation,
     expense_transaction,
     export_revision_for_test,
+    import_filing_evidence_for_test,
     import_official_m130_result_observation,
     income_transaction,
     m100_non_relation_zero_bindings,
@@ -240,24 +249,13 @@ def persist_autonoma_style_ledger(secure_objects: SecureObjectRepository, *, inv
         )
 
 
-def calculate_and_file_m130_quarter(
+def calculate_m130_quarter(
     secure_objects: SecureObjectRepository,
     *,
     period: str,
-) -> CalculationRevision:
-    """Run the live bucket-aggregation M130 calc for one quarter and file it.
-
-    Casilla 01 is drawn from the persisted ledger (cumulative YTD); casillas 05
-    (pagos anteriores) and 15 (resultados negativos anteriores) auto-resolve from
-    the prior filed quarters via the ``previous_filing`` resolver; the prior-year
-    net-income minoración input is supplied through the caller channel. The
-    computed revision is then persisted through the production filing-observation
-    path so the next quarter (and the annual fold-in) can carry it.
-    """
+) -> tuple[WorkUnit, CalculationRevision]:
+    """Run the live bucket-aggregation M130 calc for one quarter, leaving it unfiled."""
     wu_repo = WorkUnitCatalogueRepository(bucket_id=BUCKET_ID, objects=secure_objects)
-    cr_repo = CalculationRevisionCatalogueRepository(objects=secure_objects)
-    tx_repo = TransactionCatalogueRepository(bucket_id=BUCKET_ID, objects=secure_objects)
-    invoice_repo = InvoiceCatalogueRepository(bucket_id=BUCKET_ID, objects=secure_objects)
     with bundled_indexed_authority().operation() as operation:
         work_unit = create_work_unit(
             bucket_id=BUCKET_ID,
@@ -276,11 +274,26 @@ def calculate_and_file_m130_quarter(
         work_unit.work_unit_id,
         casilla_inputs=_M130_MANUAL_INPUTS,
         work_unit_repository=wu_repo,
-        calculation_repository=cr_repo,
-        transaction_repository=tx_repo,
-        invoice_repository=invoice_repo,
         clock=T0,
     ).revision
+    return work_unit, revision
+
+
+def calculate_and_file_m130_quarter(
+    secure_objects: SecureObjectRepository,
+    *,
+    period: str,
+) -> CalculationRevision:
+    """Run the live bucket-aggregation M130 calc for one quarter and file it.
+
+    Casilla 01 is drawn from the persisted ledger (cumulative YTD); casillas 05
+    (pagos anteriores) and 15 (resultados negativos anteriores) auto-resolve from
+    the prior filed quarters via the ``previous_filing`` resolver; the prior-year
+    net-income minoración input is supplied through the caller channel. The
+    computed revision is then persisted through the production filing-observation
+    path so the next quarter (and the annual fold-in) can carry it.
+    """
+    work_unit, revision = calculate_m130_quarter(secure_objects, period=period)
     persist_filed_revision_observation(
         revision=revision,
         work_unit=work_unit,
@@ -405,6 +418,118 @@ def test_ledger_drives_m130_quarters_and_folds_into_m100_annual(
     # which is also 20 per cent of the 9120.00 fourth-quarter casilla 03.
     casilla_0604 = Decimal(annual.casilla_values[_M100_PAGOS_CASILLA])
     assert casilla_0604 == Decimal("1824.00"), casilla_0604
+
+
+def test_filed_m130_ficheros_imported_over_the_quarters_fold_into_m100(
+    secure_objects: SecureObjectRepository,
+    tmp_path: Path,
+) -> None:
+    """Each quarter's exported Modelo 130 fichero, brought back as the filed return, feeds the next and the Renta.
+
+    No quarter is filed here: each is calculated, verified and exported, and its
+    fichero is imported as the return filed with the AEAT. The next quarter
+    carries box 05 from that filed return (RIRPF art. 110.3.c) and the annual
+    Modelo 100 credits the four filed casilla 19 figures in 0604.
+    """
+    _seed_taxpayer_profile()
+    persist_autonoma_style_ledger(secure_objects)
+    _import_prior_year_m100_as_filed(secure_objects)
+
+    outcomes: list[FilingReconciliationOutcome] = []
+    for period in _QUARTER_ORDER:
+        work_unit, revision = calculate_m130_quarter(secure_objects, period=period)
+        report = verify_revision_for_test(
+            revision.calculation_revision_id,
+            actor="autonoma",
+            workflow_profile=autonomaworkflow_profile(),
+            settings=ready_clave_settings(TAX_ID),
+            operator_scope_ports=OPERATOR_SCOPE_PORTS,
+        )
+        assert report.granted_verificado_completo is True, report.findings
+        fichero = tmp_path / f"modelo-130-{period}.txt"
+        export_revision_for_test(
+            ModeloExportCommand(
+                calculation_revision_id=revision.calculation_revision_id, output_path=fichero, actor="autonoma"
+            ),
+            workflow_profile=autonomaworkflow_profile(),
+            export_ports=modelo_export_ports_for_test(
+                bucket_id=BUCKET_ID, taxpayer_tax_id=TAX_ID, secure_objects=secure_objects
+            ),
+        )
+        outcomes.append(_import_filed_fichero(secure_objects, work_unit, fichero, period=period))
+
+    annual = calculate_m100_annual(secure_objects)
+
+    assert outcomes == [FilingReconciliationOutcome.APPENDED] * len(_QUARTER_ORDER)
+    # oracle: AEAT-MODELO-130-INSTRUCCIONES casillas 18, 19 y (4) Ingreso; 665 + 532 + 323 + 304 = 1824.00.
+    assert Decimal(annual.casilla_values[_M100_PAGOS_CASILLA]) == Decimal("1824.00")
+
+
+def _import_prior_year_m100_as_filed(secure_objects: SecureObjectRepository) -> None:
+    """Record last year's Renta as the return filed with the AEAT, so a quarter that reads it verifies."""
+    wu_repo = WorkUnitCatalogueRepository(bucket_id=BUCKET_ID, objects=secure_objects)
+    with bundled_indexed_authority().operation() as operation:
+        snapshot = operation.snapshot("100", filing_year=PRIOR_YEAR, period=M100_ANNUAL_PERIOD)
+        work_unit = create_work_unit(
+            bucket_id=BUCKET_ID,
+            modelo="100",
+            filing_year=PRIOR_YEAR,
+            period=Period.from_year_and_code(PRIOR_YEAR, M100_ANNUAL_PERIOD),
+            revision_id=snapshot.revision.id,
+            ports=WorkLifecyclePorts(
+                work_unit_repository=wu_repo,
+                bucket_event_repository=BucketEventHistoryRepository(objects=secure_objects),
+            ),
+            operation=operation,
+            clock=T0,
+        )
+        import_filing_evidence_for_test(
+            work_unit_id=work_unit.work_unit_id,
+            casilla_values=PRIOR_YEAR_M100_FILED_VALUES,
+            evidence_kind=ExternalEvidenceKind.AEAT_CSV_REGISTER,
+            evidence_reference_id=f"CSVSINTETICO100{PRIOR_YEAR}",
+            expected_tax_id=TAX_ID,
+            work_unit_repository=wu_repo,
+            calculation_repository=CalculationRevisionCatalogueRepository(objects=secure_objects),
+            filing_repository=ModeloRecordCatalogueRepository(objects=secure_objects),
+            bucket_event_repository=BucketEventHistoryRepository(objects=secure_objects),
+            observation_repository=CalculationObservationRepository(objects=secure_objects),
+            operation=operation,
+        )
+
+
+def _import_filed_fichero(
+    secure_objects: SecureObjectRepository, work_unit: WorkUnit, fichero: Path, *, period: str
+) -> FilingReconciliationOutcome:
+    """Import the fichero as the filing-record import executor does."""
+    reference = f"CSVSINTETICO130{period}"
+    with bundled_indexed_authority().operation() as operation:
+        with bind_reconciliation_evidence_parser(InboundReconciliationEvidenceParser()):
+            source = read_filed_record_source(
+                fichero,
+                work_unit=work_unit,
+                evidence_kind=ExternalEvidenceKind.AEAT_CSV_REGISTER,
+                evidence_reference_id=reference,
+                tax_id=TAX_ID,
+                operation=operation,
+            )
+        imported = import_filing_evidence_for_test(
+            work_unit_id=work_unit.work_unit_id,
+            casilla_values=source.casilla_values,
+            source_headers=source.headers,
+            evidence_kind=ExternalEvidenceKind.AEAT_CSV_REGISTER,
+            evidence_reference_id=reference,
+            expected_tax_id=TAX_ID,
+            work_unit_repository=WorkUnitCatalogueRepository(bucket_id=BUCKET_ID, objects=secure_objects),
+            calculation_repository=CalculationRevisionCatalogueRepository(objects=secure_objects),
+            filing_repository=ModeloRecordCatalogueRepository(objects=secure_objects),
+            bucket_event_repository=BucketEventHistoryRepository(objects=secure_objects),
+            observation_repository=CalculationObservationRepository(objects=secure_objects),
+            operation=operation,
+        )
+    outcome = imported.reconciliation.outcome
+    assert isinstance(outcome, FilingReconciliationOutcome)
+    return outcome
 
 
 def test_without_an_inventory_book_the_activity_expenses_and_net_income_stay_unresolved(

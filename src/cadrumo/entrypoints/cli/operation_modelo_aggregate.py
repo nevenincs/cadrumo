@@ -19,6 +19,7 @@ from ...application.modelo.aggregate_contracts import (
 from ...application.modelo.aggregate_projection import ModeloAggregateProjection
 from ...application.modelo.aggregate_request import ModeloAggregateOperationRequest
 from ...application.operations.public_period import PublicPeriod
+from ...core.errors.hierarchy import RecordedRegisteredError
 from ...core.operations import OperationEffect, OperationTerminalCondition, profile_operation_subject
 
 
@@ -64,8 +65,18 @@ def run_modelo_aggregate(
             _require_aggregate_success(projection, completed, command, ledger_payment)
     except Exception:
         raise invalid_completion_error(completed) from None
-    if refusal_reason is not None:
-        raise typer.BadParameter(refusal_reason)
+    if refusal_reason is not None and completed.refusal_code is not None:
+        # The receipt's registered code carries the catalogue sentence; the reason token
+        # and the request name what was refused.
+        raise RecordedRegisteredError(
+            completed.refusal_code,
+            context={
+                "modelo": command.modelo,
+                "year": str(command.period.filing_year),
+                "period": command.period.code,
+                "reason": refusal_reason,
+            },
+        )
     return projection
 
 

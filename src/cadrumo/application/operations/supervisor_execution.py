@@ -320,9 +320,35 @@ class SupervisorExecutionMixin(SupervisorHost):
             failure = error
         finally:
             await self._settle_financial_operand_custody(operation_id)
+        if operation_id in self._stalled_operations:
+            return await self._settle_stalled_executor(operation_id)
         if failure is not None:
             return await self._settle_executor_failure(context.snapshot, failure)
         return await self._settle_returned_result(context.snapshot, result_ref)
+
+    @override
+    async def _settle_stalled_executor(self: SupervisorHost, operation_id: OperationId) -> OperationPersistedSnapshot:
+        """Settle an executor abandoned past its stall bound as interrupted, its effect as the journal holds it.
+
+        The executor cannot be stopped from here and may still finish a write,
+        so no outcome is claimed: an effect the executor reported stays what
+        it reported, and nothing is ever settled as succeeded.
+        """
+        self._stalled_operations.discard(operation_id)
+        self._executor_tasks.pop(operation_id, None)
+        snapshot = await self.inspect(operation_id)
+        if snapshot.lifecycle is OperationLifecycle.TERMINAL:
+            return snapshot
+        return await self.settle(
+            operation_id,
+            OperationTerminalReceipt(
+                identity=snapshot.identity,
+                revision=snapshot.revision + 1,
+                condition=OperationTerminalCondition.INTERRUPTED,
+                effect=snapshot.interruption_effect,
+                settled_at=self._clock(),
+            ),
+        )
 
     @override
     async def settled(self: SupervisorHost, operation_id: OperationId) -> OperationPersistedSnapshot:
@@ -552,6 +578,7 @@ class SupervisorExecutionMixin(SupervisorHost):
             self._renew_while_executing(
                 identity=identity,
                 executor=_forwarding_operator_progress(context, executor),
+                stall_bound=self._require_pinned_definition(entry).stall_bound,
             ),
             name=f"operation-supervision-{identity.operation_id}",
         )

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import sys
 from collections.abc import Callable
 from contextlib import AbstractContextManager
@@ -66,13 +67,20 @@ pytestmark = [
 _EXERCISE = max(revision.valid_from.year for revision in authored_revisions("303") if revision.valid_to is not None)
 _PERIOD = Period.from_year_and_code(_EXERCISE, "1T")
 _WALLET_DECIDED_AT = datetime(_EXERCISE, 4, 1, 10, tzinfo=UTC)
+# The newest closed-design exercise whose last quarter has already ended: an attestation is
+# observed from the day after the period closes, and a future observation is refused.
+_ATTESTABLE_EXERCISE = max(
+    revision.valid_from.year
+    for revision in authored_revisions("303")
+    if revision.valid_to is not None and date(revision.valid_from.year + 1, 1, 1) <= datetime.now(UTC).date()
+)
 
 type _Seed = Callable[[str], str | None]
 
 
-def _ordinary_m303_profile_facts() -> dict[str, str]:
+def _ordinary_m303_profile_facts(activity_year: int) -> dict[str, str]:
     """Reuse the application readiness baseline with the CLI's activity fact for the exercise."""
-    facts = operator_profile_facts(activity_start_date=f"{_EXERCISE}-01-01")
+    facts = operator_profile_facts(activity_start_date=f"{activity_year}-01-01")
     return facts
 
 
@@ -96,13 +104,17 @@ def _operator_session(
     seed: _Seed = _no_sources,
     *,
     invoke_cli: Callable[..., Result],
+    activity_year: int = _EXERCISE,
 ) -> AbstractContextManager[NativeApiCliSession[str | None]]:
     """Complete the ordinary Modelo 303 operator, seed its sources and serve its native worker."""
 
     def prepare(profile_id: UUID, root: Path) -> str | None:
         facts = complete_profile_facts(
             authority_operation.profile_schema(),
-            tuple(UserProfileFact(path=path, value=value) for path, value in _ordinary_m303_profile_facts().items()),
+            tuple(
+                UserProfileFact(path=path, value=value)
+                for path, value in _ordinary_m303_profile_facts(activity_year).items()
+            ),
         )
         populated = upsert_test_profile_facts(profile_id, facts, root=root)
         with bound_test_profile_record(profile_id, root=root) as repository:
@@ -206,9 +218,9 @@ def _seed_ledger_and_wallet(bucket_id: str, *, purchase_deduction_fact_kind: str
     return purchase.transaction_id
 
 
-def _create_m303_work_unit(session: NativeApiCliSession[str | None], period: str) -> str:
+def _create_m303_work_unit(session: NativeApiCliSession[str | None], period: str, *, year: int = _EXERCISE) -> str:
     created = session.invoke_password(
-        "app", "modelo", "work", "create", "--modelo", "303", "--year", str(_EXERCISE), "--period", period
+        "app", "modelo", "work", "create", "--modelo", "303", "--year", str(year), "--period", period
     )
     assert created.exit_code == 0, f"{created.output}\n{session.runtime_failure_observations!r}"
     work_unit_id = unwrap_schema_envelope(created.output)["work_unit_id"]
@@ -348,3 +360,73 @@ def test_work_calculate_refuses_the_last_quarter_without_an_attestation(
     assert context["exonerado_390_attestation_present"] == "false"
     assert context["filing_year"] == str(_EXERCISE)
     assert "attest-m303-exonerado-390" in error["message"]
+
+
+def test_the_last_quarter_calculates_once_the_refusal_remedy_is_run_as_written(
+    tmp_path: Path,
+    authority_operation: PinnedAuthorityOperation,
+    run_cadrumo_cli: Callable[..., Result],
+) -> None:
+    """The refusal says to attest and retry; the same calculate then reads the recorded attestation itself."""
+    observed_at = datetime(_ATTESTABLE_EXERCISE + 1, 1, 1, 12, tzinfo=UTC).isoformat()
+    with _operator_session(
+        tmp_path, authority_operation, invoke_cli=run_cadrumo_cli, activity_year=_ATTESTABLE_EXERCISE
+    ) as session:
+        work_unit_id = _create_m303_work_unit(session, "4T", year=_ATTESTABLE_EXERCISE)
+        answers = joint_return_options(joint_return_elected=False)
+        refused = _calculate(session, work_unit_id, *answers)
+        assert "m303_filing_evidence.missing" in refused.output, refused.output
+
+        attested = session.invoke_password(
+            *("app", "modelo", "work", "attest-m303-exonerado-390", "--year", str(_ATTESTABLE_EXERCISE)),
+            *("--period", "4T", "--observed-at", observed_at),
+        )
+        assert attested.exit_code == 0, attested.output
+        attachment_id = unwrap_schema_envelope(attested.output)["attachment_id"]
+        # The fourth quarter also carries the third's VAT balance; state it so the retry has every answer.
+        seeded = session.invoke_password(
+            *("app", "modelo", "iva-wallet", "seed", "--filing-year", str(_ATTESTABLE_EXERCISE)),
+            *("--period", "3T", "--amount", "0", "--confirm"),
+        )
+        assert seeded.exit_code == 0, seeded.output
+
+        calculated = _calculate(session, work_unit_id, *answers)
+        assert calculated.exit_code == 0, f"{calculated.output}\n{session.runtime_failure_observations!r}"
+        revision_id = unwrap_schema_envelope(calculated.output)["calculation_revision_id"]
+        assert isinstance(revision_id, str)
+
+        with password_profile_session(session.profile_id, authority_operation):
+            persisted = CalculationRevisionCatalogueRepository().load().revisions[revision_id]
+
+    evidence = persisted.filing_instance_evidence
+    assert evidence is not None
+    exonerado_390 = evidence.m303.exonerado_390
+    assert exonerado_390 is not None
+    assert exonerado_390.applicable is False
+    assert exonerado_390.applicability_reference.reference == f"attachment:{attachment_id}:{attachment_id}"
+
+
+def test_aggregate_of_a_calculated_quarter_names_why_it_is_refused_not_a_profile_access_refusal(
+    tmp_path: Path,
+    authority_operation: PinnedAuthorityOperation,
+    run_cadrumo_cli: Callable[..., Result],
+) -> None:
+    """The same secret that admits calculate admits aggregate, which then says what it refuses and why."""
+    with _operator_session(
+        tmp_path, authority_operation, _seed_ledger_and_wallet, invoke_cli=run_cadrumo_cli
+    ) as session:
+        work_unit_id = _create_m303_work_unit(session, "1T")
+        calculated = _calculate(session, work_unit_id, *joint_return_options(joint_return_elected=True))
+        assert calculated.exit_code == 0, calculated.output
+
+        aggregated = session.invoke_password(
+            "app", "modelo", "aggregate", "--modelo", "303", "--year", str(_EXERCISE), "--period", "1T"
+        )
+
+    assert aggregated.exit_code != 0, aggregated.output
+    error = json.loads(aggregated.output)["error"]
+    # The aggregate command does not serve Modelo 303; its own refusal says so.
+    assert error["code"] == "REFUSED_FINANCIAL_AGGREGATION_UNSUPPORTED_MODELO", aggregated.output
+    assert error["context"]["modelo"] == "303"
+    assert error["context"]["period"] == "1T"
+    assert error["context"]["reason"] == "unsupported_modelo"

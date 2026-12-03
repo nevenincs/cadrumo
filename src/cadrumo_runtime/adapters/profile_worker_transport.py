@@ -426,6 +426,9 @@ class ProfileWorkerTransport(ProfileWorkerNativeLifetime):
     def retire_failed_exchange(self, error: BaseException, deadline: float | None) -> None:
         """Retain failed native cleanup without closing an already released channel twice."""
         self._stopping.set()
+        if isinstance(error, RefusalError) and error.reason is RefusalCode.CONNECTION_CLOSED:
+            # The worker closed its end: let it finish ending, so its own exit is recorded, not the job's.
+            self._settle_lost_worker()
         released = error.__dict__.get("_transport_cleanup")
         if isinstance(released, TransportCleanup) and released.released:
             # Framing has already released this exact native channel.

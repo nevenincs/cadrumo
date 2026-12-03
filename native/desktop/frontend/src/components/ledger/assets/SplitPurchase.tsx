@@ -12,18 +12,22 @@ import { setupCall } from "../setup/setupModel";
 import { FieldsGrid } from "./AssetFieldsGrid";
 import { WriteLine } from "./AssetFormStatus";
 import { useLedgerRead } from "./assetFormState";
+import type { RevisionBase } from "./assetRevision";
 import { answer, type FormDraft, type FormField } from "./assetFormValues";
-import { neverReused, purchaseOf } from "./assetWrites";
+import { correctionLanding, neverReused, purchaseOf } from "./assetWrites";
 import { ASSET_KEYS } from "./assetsWords";
 import {
   KEPT_BASIS,
   KEPT_IVA,
   KEPT_PART,
+  KEPT_TRANSACTION,
   keptFields,
+  keptPartRequest,
   MAX_PARTS,
   MIN_PARTS,
   partFields,
   partKey,
+  pickedPartFields,
   splitLanding,
   splitRequest,
 } from "./purchaseSplit";
@@ -309,9 +313,132 @@ export function SplitDoor(props: SplitProps) {
 }
 
 /**
+ * Moving an element whose purchase was split since it took it onto the part it
+ * keeps: one of the parts no element names yet, and the cost stated for it,
+ * saved as a correction of the element.
+ */
+function KeepPart({
+  port,
+  locale,
+  assetId,
+  base,
+  parts,
+  onKept,
+}: {
+  port: LedgerPort;
+  locale: string;
+  assetId: string;
+  base: RevisionBase;
+  /** The parts of the purchase no element names. */
+  parts: readonly ActivityAssetAcquisitionCandidate[];
+  onKept(): void;
+}) {
+  const t = useStrings();
+  const [draft, setDraft] = useState<FormDraft>({});
+  const [tried, setTried] = useState(false);
+  const write = useSetupWrite(t("desktop.ledger.assets.split.kept"));
+  const fields = pickedPartFields();
+  const answered = answer(fields, draft, null);
+  const request = keptPartRequest(base, answered.values);
+  const missing = new Set(
+    tried
+      ? fields
+          .filter((field) => (answered.values[field.key] ?? null) === null)
+          .map((field) => field.key)
+      : [],
+  );
+  const onField = (field: FormField, value: string) =>
+    setDraft((current) => {
+      const next = { ...current, [field.key]: value };
+      // A part fills the cost it knows, until another part is picked.
+      const part = parts.find((found) => found.transaction_id === value);
+      if (field.key === KEPT_TRANSACTION && part !== undefined) {
+        next[KEPT_BASIS] = part.taxable_base?.decimal ?? "";
+        next[KEPT_IVA] = part.non_deductible_iva?.decimal ?? "";
+      }
+      return next;
+    });
+  const send = async () => {
+    if (write.busy) return;
+    if (request === null || Object.keys(answered.problems).length > 0) {
+      setTried(true);
+      return;
+    }
+    const done = await write.run(
+      () => setupCall(port, "ledger.actividad-asset.correct", request, true),
+      correctionLanding(port, assetId, base.revision.revision_number),
+    );
+    if (done.kind === "done" && done.result.outcome === "succeeded") onKept();
+  };
+  return (
+    <div
+      role="group"
+      aria-label={t("desktop.ledger.assets.split.kept")}
+      className="ledger-asset-keep-part flex flex-col gap-3 rounded-md border p-3"
+      onKeyDown={(event) => {
+        // Enter in a field would send the form this control sits in.
+        if (event.key === "Enter" && event.target instanceof HTMLInputElement) {
+          event.preventDefault();
+          event.stopPropagation();
+        }
+      }}
+    >
+      <p className="text-sm text-muted-foreground">
+        {t("desktop.ledger.assets.split.pick_intro")}
+      </p>
+      <FieldsGrid
+        fields={fields}
+        options={null}
+        draft={draft}
+        onField={onField}
+        problems={answered.problems}
+        missing={missing}
+        candidates={parts}
+        purchaseKnown={NO_KEYS}
+        locale={locale}
+      />
+      {tried &&
+        (request === null || Object.keys(answered.problems).length > 0) && (
+          <p
+            role="alert"
+            className="ledger-asset-split-missing flex items-start gap-1.5 text-sm text-destructive"
+          >
+            <Icon name="alert" size="xs" className="mt-0.5" />
+            <span>{t("desktop.ledger.assets.write.fix_marked")}</span>
+          </p>
+        )}
+      <WriteHold>
+        <Button
+          type="button"
+          size="sm"
+          className="ledger-asset-keep-part-submit self-start"
+          aria-disabled={write.busy || undefined}
+          onClick={() => void send()}
+        >
+          {write.busy
+            ? t("desktop.ledger.form.saving")
+            : t("desktop.ledger.assets.split.pick_submit")}
+        </Button>
+      </WriteHold>
+      <WriteLine
+        call={write.last}
+        fields={fields}
+        saved={{
+          done: t("desktop.ledger.assets.split.kept_done"),
+          reused: t(ASSET_KEYS.write.reused),
+          reusedOf: neverReused,
+        }}
+      />
+    </div>
+  );
+}
+
+/**
  * Splitting the purchase an element took whole: the element keeps one part,
  * at the cost stated for it, and the other parts are offered to new elements.
- * Drawn only for an element that names a purchase of the ledger.
+ * Drawn only for an element that names a purchase of the ledger. Once that
+ * purchase is split, its parts no element names are offered instead, and the
+ * element moves onto the one it keeps.
  */
 export function KeptSplit({
   port,
@@ -342,6 +469,24 @@ export function KeptSplit({
       ? (inspected.read.result.revisions?.at(-1) ?? null)
       : null;
   const purchase = base === null ? null : purchaseOf(base.revision);
+  const candidates = useLedgerRead(
+    port,
+    reader,
+    "ledger.actividad-asset.acquisition-candidates",
+    purchase === null ? null : {},
+    `${assetId}:${purchase ?? ""}`,
+  );
+  const parts =
+    candidates.read?.kind === "done"
+      ? (candidates.read.result.candidates ?? NO_CANDIDATES).filter(
+          (found) => found.split_from_transaction_id === purchase,
+        )
+      : null;
+  const landed = () => {
+    inspected.reload();
+    candidates.reload();
+    onSplit();
+  };
   return (
     <div className="ledger-asset-kept-split flex flex-col gap-2">
       {split && (
@@ -353,19 +498,29 @@ export function KeptSplit({
           {t("desktop.ledger.assets.split.kept_done")}
         </Alert>
       )}
-      {base !== null && purchase !== null && (
-        <SplitDoor
-          key={purchase}
-          port={port}
-          locale={locale}
-          transactionId={purchase}
-          keeping={{ assetId, revision: base.revision.revision_number }}
-          onSplit={() => {
-            inspected.reload();
-            onSplit();
-          }}
-        />
-      )}
+      {base !== null &&
+        purchase !== null &&
+        parts !== null &&
+        (parts.length > 0 ? (
+          <KeepPart
+            key={purchase}
+            port={port}
+            locale={locale}
+            assetId={assetId}
+            base={base}
+            parts={parts}
+            onKept={landed}
+          />
+        ) : (
+          <SplitDoor
+            key={purchase}
+            port={port}
+            locale={locale}
+            transactionId={purchase}
+            keeping={{ assetId, revision: base.revision.revision_number }}
+            onSplit={landed}
+          />
+        ))}
     </div>
   );
 }

@@ -1359,6 +1359,14 @@ errors:
       safely purged. Its operation is unavailable. No edit value was loaded.
     ledger_batch_plan_changed: The movements changed since you reviewed this edit;
       review it again before saving.
+    ledger_evidence_empty: The evidence file is empty. Choose the document file itself
+      and add it again.
+    ledger_evidence_format_unrecognised: 'The file is not a PDF, a structured invoice
+      XML or an image: no PDF header appears in its first {header_search_bytes} bytes
+      and it matches no other readable format. Add the document in one of those formats.'
+    ledger_evidence_pdf_unopenable: 'The file has a PDF header but cannot be opened
+      as a PDF: it may be damaged or incomplete. Download or export it again and add
+      the new copy.'
     ledger_preflight: Ledger preflight rejected the modelo run because it is not yet
       fileable.
     ledger_purchase_evidence_release: 'The document can''t be removed from this movement:
@@ -1591,10 +1599,12 @@ errors:
       is not available yet.
     reconciliation_drift: Reconciliation detected arithmetic or identity drift across
       declarations. Review the amounts before continuing.
-    reconciliation_evidence_invalid: The PDF could not be read. Check that the file
-      is the AEAT justificante and not a different document, and that it is not corrupt.
-      Re-run `aeat app modelo reconcile import WORK_UNIT_ID --file PATH` with the
-      correct file.
+    reconciliation_evidence_invalid: 'The PDF could not be read as the evidence kind
+      given. `--kind` accepts `justificante` (the AEAT filing receipt, the default)
+      or `declaration` (the filed declaration itself): if the file is the declaration,
+      re-run `aeat app modelo reconcile import WORK_UNIT_ID --file PATH --kind declaration`,
+      and if it is the receipt, re-run it with `--kind justificante`. Otherwise check
+      that the document is the one the AEAT issued and that it is not damaged.'
     refused_access_gate_live_read_not_enabled: Live-read access to the AEAT is disabled.
       This operation cannot contact the AEAT under the current configuration.
     refused_active_profile_pointer_manual_recovery: The active-profile pointer {path}
@@ -2067,12 +2077,13 @@ errors:
       profile and review again.
     refused_review_filter_parse: '`--filter KEY=VALUE` could not be parsed. Check
       the syntax of the filter provided.'
-    refused_runtime_custody_recovering: Access to this profile is being restored.
-      Repeat the request in a moment; if it is refused again, sign in again.
-    refused_runtime_custody_recovering_effect_unknown: 'Access to this profile is
-      being restored, and the change in progress when it was lost may already have
-      been made. Do not repeat it yet: once access returns, check the operation, or
-      what it changes, first.'
+    refused_runtime_custody_recovering: The process serving this profile stopped while
+      handling the request, so access is being restored. Repeat the request in a moment;
+      if it is refused again, sign in again.
+    refused_runtime_custody_recovering_effect_unknown: 'The process serving this profile
+      stopped during a change, so access is being restored and the change may already
+      have been made. Do not repeat it yet: once access returns, check the operation,
+      or what it changes, first.'
     refused_runtime_frontend: The profile runtime refused this request.
     refused_source_mesh_invariant: Source mesh invariant violation.
     refused_storage_bucket_already_present: A bucket with that identifier already

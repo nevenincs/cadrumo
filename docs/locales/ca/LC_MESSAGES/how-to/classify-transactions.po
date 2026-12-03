@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: CADRUMO 0.2.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-05 18:59+0100\n"
+"POT-Creation-Date: 2026-12-03 19:30+0100\n"
 "PO-Revision-Date: 2026-07-18 13:10+0000\n"
 "Last-Translator: Cadrumo translation team <docs@cadrumo.example>\n"
 "Language: ca\n"
@@ -691,17 +691,31 @@ msgstr ""
 #: ../../how-to/classify-transactions.md:292
 msgid ""
 "`preflight` names rows that still need category, taxable base, VAT "
-"amount, VAT rate, currency, or proportionality reference."
+"amount, VAT rate, currency, or proportionality reference. Classifying a "
+"deductible expense does not by itself make it ready: until its purchase "
+"invoice is attached or linked, `preflight` reports it as "
+"`missing_deduction_invoice` and its VAT stays out of the deductible VAT. "
+"In the example the office-supplies purchase has no invoice yet, so the "
+"quarter is not ready. Attach or link the invoice as [Supporting documents"
+" and input VAT deduction](ledger-evidence.md#evidence-and-input-iva-"
+"deduction) describes, then run `preflight` again."
 msgstr ""
 "El `preflight` indica les files que encara necessiten categoria, base "
 "imposable, import d'IVA, tipus d'IVA, divisa o referència de "
-"proporcionalitat."
+"proporcionalitat. Classificar una despesa deduïble no n'hi ha prou perquè"
+" estigui llesta: fins que no hi adjuntis o vinculis la factura de compra,"
+" `preflight` la indica com a `missing_deduction_invoice` i el seu IVA "
+"queda fora de l'IVA deduïble. A l'exemple, la compra de material "
+"d'oficina encara no té factura, de manera que el trimestre no està llest."
+" Adjunta o vincula la factura tal com descriu [Justificants i deducció de"
+" l'IVA suportat](ledger-evidence.md#evidence-and-input-iva-deduction) i "
+"torna a executar `preflight`."
 
-#: ../../how-to/classify-transactions.md:295
+#: ../../how-to/classify-transactions.md:301
 msgid "Correct a classification"
 msgstr "Corregeix una classificació"
 
-#: ../../how-to/classify-transactions.md:297
+#: ../../how-to/classify-transactions.md:303
 msgid ""
 "Re-run `classify` on the same transaction id. A manual decision replaces "
 "the previous classification. The example starts from a row classified as "
@@ -711,23 +725,23 @@ msgstr ""
 "manual substitueix la classificació anterior. L'exemple parteix d'una "
 "fila classificada com a professional i la corregeix després a personal:"
 
-#: ../../how-to/classify-transactions.md:305
+#: ../../how-to/classify-transactions.md:311
 msgid "Inspect the row again with `ledger view` before calculating."
 msgstr "Inspecciona la fila de nou amb `ledger view` abans de calcular."
 
-#: ../../how-to/classify-transactions.md:307
+#: ../../how-to/classify-transactions.md:313
 msgid "Next steps"
 msgstr "Passos següents"
 
-#: ../../how-to/classify-transactions.md:309
+#: ../../how-to/classify-transactions.md:315
 msgid "[Import and manage transactions](import-bank-statements.md)"
 msgstr "[Importa i gestiona els moviments](import-bank-statements.md)"
 
-#: ../../how-to/classify-transactions.md:310
+#: ../../how-to/classify-transactions.md:316
 msgid "[Classify transactions with an LLM](classify-with-llm.md)"
 msgstr "[Classifica els moviments amb un LLM](classify-with-llm.md)"
 
-#: ../../how-to/classify-transactions.md:311
+#: ../../how-to/classify-transactions.md:317
 msgid ""
 "[How your records become tax figures](../explanation/from-records-to-"
 "figures.md)"
@@ -735,14 +749,14 @@ msgstr ""
 "[Com els teus registres es converteixen en xifres "
 "tributàries](../explanation/from-records-to-figures.md)"
 
-#: ../../how-to/classify-transactions.md:312
+#: ../../how-to/classify-transactions.md:318
 msgid "[Review and supply calculation inputs](review-calculation-values.md)"
 msgstr "[Revisa i aporta entrades de càlcul](review-calculation-values.md)"
 
-#: ../../how-to/classify-transactions.md:313
+#: ../../how-to/classify-transactions.md:319
 msgid "[Review calculations with Google Sheets](review-with-google-sheets.md)"
 msgstr "[Revisa càlculs amb Google Sheets](review-with-google-sheets.md)"
 
-#: ../../how-to/classify-transactions.md:314
+#: ../../how-to/classify-transactions.md:320
 msgid "[CLI reference](../cli/index.rst)"
 msgstr "[Referència de la CLI](../cli/index.rst)"

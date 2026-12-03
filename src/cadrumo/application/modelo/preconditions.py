@@ -544,6 +544,15 @@ MODELO_PRECONDITION_PROFILES: tuple[ManifestActionProfile, ...] = (
         "modelo.work.calculate.prior_carries.stated",
         "modelo.work.calculate.prior_carries.renta_capital_inmobiliario_gastos_pendientes_unstated",
     ),
+    # A reconcile with no saved calculation could compare only the receipt's
+    # identity; calculating the work unit supplies the side the filed values
+    # are compared with.
+    _profile(
+        "modelo.work.calculate",
+        "modelo.work.calculate.saved_revision.present",
+        "modelo.work.calculate.saved_revision.absent_for_reconcile",
+        action_id="operator.modelo.work.calculate",
+    ),
     # A stored revision that no longer matches its content address is replaced
     # by calculating the work unit again from its sources.
     _profile(

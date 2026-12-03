@@ -48,7 +48,7 @@ from __future__ import annotations
 import re
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
 from typing import Final
@@ -419,30 +419,21 @@ def _filing_frames(persona: Persona, envelope: YearEnvelope, modelo: str, *, nam
                 f"@capture {work} result.work_unit_id",
             )
         )
-        attestation = ""
         if period == periods[-1] and period == "4T":
             month = _QUARTER_END_MONTH[period]
-            observed = date(year, month, _QUARTER_END_DAY[month]).isoformat()
+            # The attestation is admitted from the day after the last period closes.
+            observed = (date(year, month, _QUARTER_END_DAY[month]) + timedelta(days=1)).isoformat()
             lines.extend(
                 (
                     (
                         f"@setup aeat --format json app modelo work attest-m303-exonerado-390 --year {year} "
                         f"--period {period} --observed-at {observed}T12:00:00+00:00"
                     ),
-                    f"@capture {prefix}_attestation result.attachment_id",
-                    f"@capture {prefix}_attestation_sha256 result.sha256",
                 )
-            )
-            attestation = (
-                f" --m303-exonerado-390-attachment-id {{{prefix}_attestation}}"
-                f" --m303-exonerado-390-sha256 {{{prefix}_attestation_sha256}}"
             )
         lines.extend(
             (
-                (
-                    f"@setup aeat --format json app modelo work calculate {{{work}}} "
-                    f"--no-joint-return-elected{attestation}"
-                ),
+                (f"@setup aeat --format json app modelo work calculate {{{work}}} --no-joint-return-elected"),
                 f"@capture {revision} result.calculation_revision_id",
                 f"@setup aeat --format json app modelo work verify {{{revision}}}",
                 f"@setup aeat --format json app modelo work file {{{revision}}}",

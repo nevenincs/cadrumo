@@ -1389,6 +1389,14 @@ errors:
       lett betöltve.
     ledger_batch_plan_changed: A tételek megváltoztak, mióta átnézted ezt a szerkesztést;
       nézd át újra mentés előtt.
+    ledger_evidence_empty: A bizonylatfájl üres. Válaszd ki magát a dokumentumfájlt,
+      és add hozzá újra.
+    ledger_evidence_format_unrecognised: 'A fájl nem PDF, nem strukturált XML-számla
+      és nem kép: az első {header_search_bytes} bájtjában nincs PDF-fejléc, és más
+      olvasható formátumnak sem felel meg. Ezek egyikében add hozzá a dokumentumot.'
+    ledger_evidence_pdf_unopenable: 'A fájlnak van PDF-fejléce, de PDF-ként nem nyitható
+      meg: sérült vagy hiányos lehet. Töltsd le vagy exportáld újra, és az új példányt
+      add hozzá.'
     ledger_preflight: A főkönyvi előzetes ellenőrzés elutasította a bevallás számítását,
       mert az még nem nyújtható be.
     ledger_purchase_evidence_release: 'Nem tudod levenni a dokumentumot erről a tételről:
@@ -1626,10 +1634,12 @@ errors:
       nem elérhető.
     reconciliation_drift: Az egyeztetés számtani vagy azonossági eltérést észlelt
       a bevallások között. A folytatás előtt tekintsd át az összegeket.
-    reconciliation_evidence_invalid: A PDF nem olvasható. Ellenőrizd, hogy a fájl
-      az AEAT justificante és nem más dokumentum, és hogy nem sérült. Futtasd újra
-      a(z) `aeat app modelo reconcile import WORK_UNIT_ID --file PATH` parancsot a
-      helyes fájllal.
+    reconciliation_evidence_invalid: 'A PDF nem olvasható a megadott bizonyítéktípusként.
+      A `--kind` értéke `justificante` (az AEAT benyújtási igazolása, alapértelmezett)
+      vagy `declaration` (maga a benyújtott bevallás) lehet: ha a fájl a bevallás,
+      futtasd újra: `aeat app modelo reconcile import WORK_UNIT_ID --file PATH --kind
+      declaration`; ha az igazolás, futtasd újra `--kind justificante` értékkel. Egyébként
+      ellenőrizd, hogy a dokumentum az AEAT által kiadott példány, és hogy nem sérült.'
     refused_access_gate_live_read_not_enabled: Az AEAT élő olvasási hozzáférés le
       van tiltva. Ez a művelet az aktuális konfiguráció alatt nem léphet kapcsolatba
       az AEAT-tal.
@@ -2114,13 +2124,13 @@ errors:
       az adóazonosítódat a profilodban, és nézd át újra.
     refused_review_filter_parse: A `--filter KULCS=ÉRTÉK` paramétert nem sikerült
       elemezni. Ellenőrizd a megadott szűrő szintaxisát.
-    refused_runtime_custody_recovering: A profilhoz való hozzáférés helyreállítása
-      folyamatban van. Ismételd meg a kérést egy kis idő múlva; ha újra elutasításra
-      kerül, jelentkezz be újra.
-    refused_runtime_custody_recovering_effect_unknown: 'A profilhoz való hozzáférés
-      helyreállítása folyamatban van, és a folyamatban lévő módosítás már végbemehetett.
-      Még ne ismételd meg: amikor a hozzáférés visszatér, először ellenőrizd a műveletet
-      vagy azt, amit módosít.'
+    refused_runtime_custody_recovering: A profilt kiszolgáló folyamat leállt a kérés
+      feldolgozása közben, ezért a hozzáférés helyreállítása folyamatban van. Ismételd
+      meg a kérést egy kis idő múlva; ha újra elutasításra kerül, jelentkezz be újra.
+    refused_runtime_custody_recovering_effect_unknown: 'A profilt kiszolgáló folyamat
+      leállt egy módosítás közben, ezért a hozzáférés helyreállítása folyamatban van,
+      és a módosítás már végbemehetett. Még ne ismételd meg: amikor a hozzáférés visszatér,
+      először ellenőrizd a műveletet vagy azt, amit módosít.'
     refused_runtime_frontend: A profil futtatókörnyezete elutasította a kérést.
     refused_source_mesh_invariant: A forrásháló invariánsának megsértése.
     refused_storage_bucket_already_present: Már létezik ilyen azonosítójú bucket.

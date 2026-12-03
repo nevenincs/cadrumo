@@ -495,14 +495,12 @@ def attestation_arguments(year: int, period: str, actor: str) -> tuple[str, ...]
     )
 
 
-def calculate_arguments(
-    work_unit_id: str, *, modelo: str, attestation: tuple[str, str] | None, actor: str
-) -> tuple[str, ...]:
-    """The ``modelo work calculate`` of one unit: a Modelo 303 states no joint return and any attestation it holds."""
+def calculate_arguments(work_unit_id: str, *, modelo: str, actor: str) -> tuple[str, ...]:
+    """The ``modelo work calculate`` of one unit: a Modelo 303 states no joint return.
+
+    A last-period Modelo 303 names no attestation: calculate reads the one the profile recorded for that period.
+    """
     evidence: list[str] = []
     if modelo == "303":
         evidence.append("--no-joint-return-elected")
-    if attestation is not None:
-        attachment_id, sha256 = attestation
-        evidence.extend(("--m303-exonerado-390-attachment-id", attachment_id, "--m303-exonerado-390-sha256", sha256))
     return ("app", "modelo", "work", "calculate", work_unit_id, *evidence, "--by", actor)

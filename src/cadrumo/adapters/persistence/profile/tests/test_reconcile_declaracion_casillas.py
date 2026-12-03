@@ -37,6 +37,7 @@ from cadrumo.core.authority_grade import RegistryAuthorityGrade
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.domain.modelos.work_unit import WorkUnit
 
+from .....application.modelo.reconciliation import ReconciliationCalculationMissingError
 from .....application.modelo.reconciliation_evidence_kind import ModeloReconciliationEvidenceKind
 from .....application.modelo.reconciliation_records import ModeloReconciliationDiffKind, ModeloReconciliationVerdict
 from .reconciliation_persist_support import (
@@ -245,23 +246,24 @@ def test_filed_declaracion_divergence_within_tolerance_does_not_flag(
     assert not report.diffs
 
 
-def test_no_persisted_revision_surfaces_advisory_not_false_green(
+def test_no_persisted_revision_is_refused_not_a_false_green(
     authority_operation: PinnedAuthorityOperation,
 ) -> None:
+    """With no saved calculation the filed casillas have nothing to be compared with: refused, not ``matches``."""
     work_unit = _seed_work_unit(operation=authority_operation)
     # No revision persisted.
 
-    report = _reconcile(
-        work_unit,
-        _synthetic_declaracion(work_unit, values={"19": Decimal("900.00")}, operation=authority_operation),
-        operation=authority_operation,
-    )
+    with pytest.raises(ReconciliationCalculationMissingError) as refusal:
+        _reconcile(
+            work_unit,
+            _synthetic_declaracion(work_unit, values={"19": Decimal("900.00")}, operation=authority_operation),
+            operation=authority_operation,
+        )
 
-    assert report.verdict is ModeloReconciliationVerdict.MATCHES
-    codes = {a.code for a in report.advisories}
-    assert "totals_not_reconciled" in codes
-    reasons = {a.context.get("reason") for a in report.advisories if a.code == "totals_not_reconciled"}
-    assert "no_persisted_revision" in reasons
+    verdict = refusal.value.terminal_precondition_verdict
+    assert verdict is not None
+    assert verdict.action is not None
+    assert verdict.action.action_id == "operator.modelo.work.calculate"
 
 
 def test_header_mismatch_and_casilla_mismatch_both_surface_together(

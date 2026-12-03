@@ -61,6 +61,14 @@ _FINDINGS_OF_THE_SAME_CAUSE: Final[Mapping[str, frozenset[str]]] = {
     "iva_deduction_withheld_without_invoice": frozenset(
         {"application.modelo.findings.iva_deduction_withheld_without_invoice"}
     ),
+    "iva_deduction_withheld_without_document": frozenset(
+        {
+            "application.modelo.findings.iva_selected_scope_evidence_failure",
+            "application.modelo.findings.iva_import_document_unrecordable",
+            "application.modelo.findings.iva_reagp_document_unrecordable",
+            "application.modelo.findings.iva_rectification_document_unrecordable",
+        }
+    ),
     "iva_compensation_annual_source_evidence_failure": frozenset(
         {"application.modelo.findings.iva_compensation_annual_source_evidence_failure"}
     ),

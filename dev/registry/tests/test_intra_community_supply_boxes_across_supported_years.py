@@ -202,14 +202,16 @@ def test_a_tiered_row_is_reported_unrouted_rather_than_declared(
 
 
 @pytest.mark.parametrize("year", _supported_years())
-def test_casilla_120_is_entered_by_the_operator_and_no_binding_draws_the_services_into_it(year: int) -> None:
-    """The instructions keep intra-community services out of casilla 120."""
+def test_casilla_120_draws_no_intra_community_supply(year: int) -> None:
+    """The instructions keep intra-community services out of casilla 120; they are casilla 59's."""
     for period in _M303_PERIODS:
         revision = _revision("303", year, period)
         casilla_120 = next(casilla for casilla in revision.casillas if casilla.id == "120")
+        assert casilla_120.input_kind is InputKind.BOUND, (year, period)
+        assert casilla_120.binding is not None, (year, period)
+        box_120 = _selector(revision, str(casilla_120.binding))
 
-        assert casilla_120.input_kind is not InputKind.BOUND, (year, period)
-        assert casilla_120.binding is None, (year, period)
+        assert not set(box_120.categories) & set(_selector(revision, _M303_BOX_59).categories), (year, period)
 
 
 @pytest.mark.parametrize("year", _supported_years())

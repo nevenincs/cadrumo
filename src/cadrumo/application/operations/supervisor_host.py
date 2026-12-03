@@ -80,6 +80,7 @@ class SupervisorHost:
         _leases_by_operation: dict[OperationId, OperationOwnerLease]
         _contexts: dict[OperationId, DefinitionBoundContext]
         _executor_tasks: dict[OperationId, asyncio.Task[OperationExecutorResult]]
+        _stalled_operations: set[OperationId]
         _continuation_tasks: dict[OperationId, asyncio.Task[OperationPersistedSnapshot]]
         _settlement_tasks: dict[OperationId, asyncio.Task[OperationPersistedSnapshot]]
         _accepting_admissions: bool
@@ -160,6 +161,7 @@ class SupervisorHost:
             *,
             identity: OperationIdentity,
             executor: Coroutine[None, None, ResultT],
+            stall_bound: timedelta | None = None,
         ) -> ResultT: ...
 
         @staticmethod
@@ -186,6 +188,8 @@ class SupervisorHost:
         def _continuation_completed(self, task: asyncio.Task[OperationPersistedSnapshot]) -> None: ...
 
         def _settlement_completed(self, task: asyncio.Task[OperationPersistedSnapshot]) -> None: ...
+
+        async def _settle_stalled_executor(self, operation_id: OperationId) -> OperationPersistedSnapshot: ...
 
         async def _execute_and_settle(
             self,

@@ -369,6 +369,18 @@ const REASON_FIXES: Record<LedgerPreflightReason, ReasonFix> = {
   },
   // The invoice cell is where the invoice is attached or linked.
   missing_deduction_invoice: { preset: "review", column: "invoice" },
+  // An import, REAGP or rectification row rests on a document the records
+  // cannot hold; its deduction kind, which names that document, is the cell
+  // to check.
+  missing_deduction_import_document: {
+    preset: "review",
+    column: "classification",
+  },
+  missing_deduction_reagp_receipt: { preset: "review", column: "classification" },
+  missing_deduction_rectification_document: {
+    preset: "review",
+    column: "classification",
+  },
   // The classification cell is where the deduction kind is stated.
   missing_deduction_classification: {
     preset: "review",

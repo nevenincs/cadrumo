@@ -77,6 +77,7 @@ from .modelo_bindings_support import (
     empty_source_resolution,
     revision_has_binding_source,
 )
+from .source_diagnostic_reason import CalculationSourceDiagnosticReason
 from .source_mesh import (
     CalculationSourceContext,
     CalculationSourceDiagnostic,
@@ -109,6 +110,9 @@ _IVA_SELECTED_SCOPE_EVIDENCE_FAILURE_REASONS = frozenset(
         IvaLedgerAggregationIssueReason.UNSUPPORTED_IVA_RATE,
         IvaLedgerAggregationIssueReason.MISSING_DEDUCTION_CLASSIFICATION,
         IvaLedgerAggregationIssueReason.MISSING_DEDUCTION_INVOICE,
+        IvaLedgerAggregationIssueReason.MISSING_DEDUCTION_IMPORT_DOCUMENT,
+        IvaLedgerAggregationIssueReason.MISSING_DEDUCTION_REAGP_RECEIPT,
+        IvaLedgerAggregationIssueReason.MISSING_DEDUCTION_RECTIFICATION_DOCUMENT,
         IvaLedgerAggregationIssueReason.INADMISSIBLE_DEDUCTION_CLASSIFICATION,
         IvaLedgerAggregationIssueReason.CUOTA_ON_ZERO_RATED_ROW,
         IvaLedgerAggregationIssueReason.CUOTA_DISAGREES_WITH_RATE,
@@ -175,6 +179,23 @@ def selected_scope_iva_evidence_message(issue: IvaLedgerAggregationIssue) -> str
     return marker
 
 
+_MISSING_DEDUCTION_DOCUMENT_REASONS = frozenset(
+    {
+        IvaLedgerAggregationIssueReason.MISSING_DEDUCTION_IMPORT_DOCUMENT,
+        IvaLedgerAggregationIssueReason.MISSING_DEDUCTION_REAGP_RECEIPT,
+        IvaLedgerAggregationIssueReason.MISSING_DEDUCTION_RECTIFICATION_DOCUMENT,
+    }
+)
+
+
+def _selected_scope_iva_evidence_marker(reason: IvaLedgerAggregationIssueReason) -> CalculationSourceDiagnosticReason:
+    if reason is IvaLedgerAggregationIssueReason.MISSING_DEDUCTION_INVOICE:
+        return "iva_deduction_withheld_without_invoice"
+    if reason in _MISSING_DEDUCTION_DOCUMENT_REASONS:
+        return "iva_deduction_withheld_without_document"
+    return "iva_selected_scope_evidence_failure"
+
+
 def selected_scope_iva_evidence_diagnostics(
     issues: Sequence[IvaLedgerAggregationIssue],
     *,
@@ -184,14 +205,12 @@ def selected_scope_iva_evidence_diagnostics(
 
     A cuota withheld for want of its invoice is marked apart: the filing is
     complete without it, so it is a warning where the other failures withhold.
+    A cuota withheld for want of an import, REAGP or rectifying document is
+    marked apart too, so its note names that document rather than an invoice.
     """
     return tuple(
         CalculationSourceDiagnostic(
-            reason=(
-                "iva_deduction_withheld_without_invoice"
-                if issue.reason is IvaLedgerAggregationIssueReason.MISSING_DEDUCTION_INVOICE
-                else "iva_selected_scope_evidence_failure"
-            ),
+            reason=_selected_scope_iva_evidence_marker(issue.reason),
             source_kind="ledger_iva_aggregation",
             resolver_id=resolver_id,
             source_ref=f"transaction:{issue.transaction_id}",

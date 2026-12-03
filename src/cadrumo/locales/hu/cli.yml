@@ -1659,6 +1659,25 @@ cli:
       readiness_help: Jelentés arról, hogy az aktív profil készen áll-e egy nyomtatvány/év/időszak
         benyújtására.
       reconcile:
+        advisory:
+          extraction_profile_provisional: A(z) {modelo} modell bevallását egy valódi
+            AEAT-dokumentummal még meg nem erősített oldalelrendezéssel olvastuk be;
+            vesd össze a beolvasott értékeket a PDF-fel.
+          filed_figures_not_in_force_extraction_incomplete: 'A {modelo}-es nyomtatvány
+            PDF-jének összegeit összevetettük, de nem rögzítettük benyújtott bevallásként:
+            egy PDF nem tartalmazza az összes mezőt és a benyújtott fájl bevallástípusát.
+            Ahhoz, hogy a későbbi bevallások a benyújtottat használják, importáld
+            a fájlt az aeat app modelo filing-record import paranccsal.'
+          filed_figures_not_in_force_extraction_provisional: 'A {modelo}-es nyomtatvány
+            PDF-jének összegeit összevetettük, de nem rögzítettük benyújtott bevallásként:
+            valódi AEAT-dokumentummal még nem igazolt elrendezéssel olvastuk be őket.
+            Ahhoz, hogy a későbbi bevallások a benyújtottat használják, importáld
+            a fájlt az aeat app modelo filing-record import paranccsal.'
+          identity_anchor_unverified: A(z) {modelo} modell egyik azonosító adata nem
+            ellenőrizhető, mert az igazolás vagy a profilod nem tartalmazza.
+          totals_not_reconciled: A(z) {modelo} modell benyújtott végösszegei nem lettek
+            összevetve a számítással; ez az eredmény csak az igazolás azonosító adatait
+            fedi le.
         app_help: 'Hasonlítsd össze a mentett helyi számítást az AEAT adataival: a
           aeat app modelo reconcile pull igazolást vagy benyújtott bevallást tölt
           le; az aeat app modelo reconcile import helyi PDF-et hasonlít össze; a aeat
@@ -1713,6 +1732,13 @@ cli:
         unbucketed_binding_source: Néhány deklarált rovatforrás nem tartozik a modelo.requires
           adatleltár egyik kategóriájába sem. Javítási javaslat nélkül jelennek meg,
           mert felül kell vizsgálni, honnan származik az értékük.
+      source_advisory:
+        row_amount: '%{amount}'
+        row_dated: '%{date}, %{amount}'
+        row_numbered: '%{number} számú'
+        row_on: '%{date}'
+        rows: '%{what} %{count} tételt érint: %{rows}.'
+        unnamed_rows: '%{count} dátum, összeg és szám nélkül'
       spreadsheet:
         app_help: Táblázatok exportálása. A Google-másolatok kizárólag felülvizsgálatra
           szolgálnak; a távoli módosítások beolvasása, számítás és ellenőrzés nem
@@ -1841,10 +1867,15 @@ cli:
           ellenőrzési naplóban).
         app_help: Nyomtatványbevallások életciklusának kezelése.
         attest_m303_exonerado_390_help: Titkosított őrzésben rögzíti a nyilatkozatodat
-          arról, hogy a Modelo 390 nyomtatvány alóli mentesség szakasza nem alkalmazandó
-          az év utolsó időszakára (12 vagy 4T időszakkód) szóló 303-as bevallásra,
-          és kiírja az azonosítóját és SHA-256 értékét a `work calculate` számára.
-          A többi időszak ezt nem kérdezi.
+          arról, hogy abban az évben nem vagy mentes az éves ÁFA-összesítő (Modelo
+          390) benyújtása alól, így az év utolsó időszakára (12 vagy 4T időszakkód)
+          szóló 303-as bevallás a mentességi mezőre „Nem” választ ad. A `work calculate`
+          ezt a profilodból olvassa be az adott évre és időszakra. A többi időszak
+          ezt nem kérdezi.
+        attest_m303_exonerado_390_recorded: 'Rögzítve: %{filing_year} évre nem vagy
+          mentes a Modelo 390 benyújtása alól; a(z) %{period} időszak 303-as bevallása
+          a mentességre „Nem” választ ad. Most már számolhatsz: a számítás a profilodból
+          olvassa be ezt a nyilatkozatot.'
         attest_no_amount_help: Kijelented, hogy egy korábbi bevallásból áthozott tételnek
           nincs összege. Megmutatja a módosítás ellenőrzését; a --yes kapcsolóval
           általad kijelentett 0-ként rögzíti, a beírt számtól külön.
@@ -2100,12 +2131,13 @@ cli:
         m210_plazo_resolved: 'A Modelo 210 benyújtási időszaka meghatározva: az önkéntes
           benyújtás határideje %{closes_on}.'
         m303_exonerado_390_attachment_id_help: 'Modelo 303, csak az év utolsó időszakában
-          (12 vagy 4T): a Modelo 390 alkalmazhatatlanságáról szóló biztonságos nyilatkozat
-          azonosítója, amelyet az `app modelo work attest-m303-exonerado-390` ad vissza.
-          Bármely más időszakban elutasításra kerül.'
+          (12 vagy 4T): egy konkrét nyilatkozat azonosítója arról, hogy nem vagy mentes
+          a Modelo 390 alól, ahogy az `app modelo work attest-m303-exonerado-390`
+          kiírja. Enélkül a számítás az adott évre és időszakra rögzített nyilatkozatot
+          használja. Bármely más időszakban elutasításra kerül.'
         m303_exonerado_390_sha256_help: 'Modelo 303, csak az év utolsó időszakában
-          (12 vagy 4T): a nyilatkozat SHA-256 értéke, pontosan úgy, ahogy az `attest-m303-exonerado-390`
-          visszaadta.'
+          (12 vagy 4T): a nyilatkozat SHA-256 értéke, amely megegyezik az azonosítójával.
+          A --m303-exonerado-390-attachment-id kapcsolóval együtt add meg.'
         m303_filing_evidence_help: A teljes, típusos Modelo 303 bevallási bizonyíték
           JSON-dokumentumának elérési útja.
         m303_rectificativa_motive_help: 'Alkalmazható 303-as rectificativa esetén

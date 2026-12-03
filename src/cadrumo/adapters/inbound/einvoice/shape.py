@@ -17,7 +17,7 @@ from io import BytesIO
 from typing import Protocol, cast
 from xml.etree.ElementTree import Element
 
-from ....core.document_shape import DocumentShape
+from ....core.document_shape import DocumentShape, pdf_header_present
 from ....core.errors.hierarchy import CoreValidationError
 from ....core.image_media_type import detect_image_media_type
 from .xml import EInvoiceXmlParseError, parse_hardened_xml
@@ -29,8 +29,6 @@ __all__ = [
     "iter_pdf_embedded_files",
     "probe_document_shape",
 ]
-
-_PDF_MAGIC = b"%PDF-"
 
 
 class _AttachmentFile(Protocol):
@@ -276,7 +274,7 @@ def probe_document_shape(data: bytes, *, has_text_layer: bool | None = None) -> 
     """
     if not data:
         return DocumentShape.UNKNOWN
-    if data.startswith(_PDF_MAGIC):
+    if pdf_header_present(data):
         if not _pdf_container_is_readable(data):
             return DocumentShape.UNKNOWN
         for name, payload in sorted(iter_pdf_embedded_files(data), key=_rank_embedded):

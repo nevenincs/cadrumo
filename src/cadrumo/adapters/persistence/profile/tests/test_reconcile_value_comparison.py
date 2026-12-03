@@ -19,6 +19,7 @@ from decimal import Decimal
 
 import pytest
 
+from .....application.modelo.reconciliation import ReconciliationCalculationMissingError
 from .....application.modelo.reconciliation_evidence_kind import ModeloReconciliationEvidenceKind
 from .....application.modelo.reconciliation_records import (
     ModeloReconciliationDiffKind,
@@ -143,22 +144,24 @@ def test_divergence_within_tolerance_does_not_flag(operation: PinnedAuthorityOpe
     assert not report.diffs
 
 
-def test_no_persisted_revision_surfaces_advisory_not_false_green(operation: PinnedAuthorityOperation) -> None:
+def test_no_persisted_revision_is_refused_not_a_false_green(operation: PinnedAuthorityOperation) -> None:
+    """With no saved calculation the filed total has nothing to be compared with: refused, not ``matches``."""
     work_unit = seed_work_unit(modelo="131", filing_year=2024, period="1T")
     # No revision persisted.
-    report = _reconcile(work_unit, receipt_for_m131(total_ingresar=Decimal("500.00")), operation=operation)
+    with pytest.raises(ReconciliationCalculationMissingError) as refusal:
+        _reconcile(work_unit, receipt_for_m131(total_ingresar=Decimal("500.00")), operation=operation)
 
-    assert report.verdict is ModeloReconciliationVerdict.MATCHES
-    codes = {a.code for a in report.advisories}
-    assert "totals_not_reconciled" in codes
-    reasons = {a.context.get("reason") for a in report.advisories if a.code == "totals_not_reconciled"}
-    assert "no_persisted_revision" in reasons
+    verdict = refusal.value.terminal_precondition_verdict
+    assert verdict is not None
+    assert verdict.action is not None
+    assert verdict.action.action_id == "operator.modelo.work.calculate"
 
 
 def test_undeclared_total_map_modelo_surfaces_advisory(operation: PinnedAuthorityOperation) -> None:
     """Modelo 130 declares no reconciliation_total_casilla_ids: the filed total
     is disclosed as not reconciled, never silently passed."""
     work_unit = seed_work_unit(modelo="130", filing_year=2026, period="1T")
+    persist_filed_revision(work_unit, casilla_values={}, clock=_CLOCK)
 
     receipt = parse_justificante(MODELO_130_FIXTURE).model_copy(update={"tax_id": _PROFILE_TAX_ID})
     report = _reconcile(work_unit, receipt, operation=operation)

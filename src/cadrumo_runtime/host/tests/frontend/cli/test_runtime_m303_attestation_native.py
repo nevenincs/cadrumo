@@ -87,7 +87,8 @@ def test_cli_attests_period_before_any_work_unit_and_refuses_other_periods(
         assert accepted.exit_code == 0, accepted.output
         payload = unwrap_schema_envelope(accepted.output)
         assert payload["filing_year"] == 2025
-        assert payload["attachment_id"] == payload["sha256"]
+        assert "sha256" not in payload
+        assert isinstance(payload["attested"], str) and payload["attested"]
         rejected = invoke("3T")
         assert rejected.exit_code != 0
 
@@ -102,6 +103,7 @@ def test_cli_attests_period_before_any_work_unit_and_refuses_other_periods(
             store = AttachmentStore()
             manifests = tuple(store.iter_manifests())
             assert len(manifests) == 1
+            assert payload["attachment_id"] == manifests[0].attachment_id == manifests[0].sha256
             evidence = parse_m303_exonerado_390_applicability_attestation(store.read_bytes(payload["attachment_id"]))
             assert evidence.period == attested
             assert evidence.asserted_value is M303Exonerado390ApplicabilityAssertion.NOT_APPLICABLE

@@ -24,10 +24,12 @@ from ......domain.calculations.registry.export import resolve_export_layout
 from ......domain.calculations.registry.schema import RegistrySnapshot
 from ......domain.calculations.registry.schema_base import RegistrySourceKind
 from ......domain.calculations.registry.tests.authored_editions import filing_year_envelope
-from ..declarations_observations import (
-    observed_casillas_from_submitted_file,
+from .....inbound.declaracion.filed_fichero import (
     observed_header_facts_from_submitted_file,
     published_layout_source_payloads,
+)
+from ..declarations_observations import (
+    observed_casillas_from_submitted_file,
     registry_observation_from_filed_declaration,
 )
 from ..errors import SedeParseError
