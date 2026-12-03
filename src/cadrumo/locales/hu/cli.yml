@@ -624,6 +624,9 @@ cli:
           Baszkföld és Navarra kivételével; 2 Baszkföldön vagy Navarrában; 3 Spanyolországban
           kataszteri azonosító nélkül; 4 külföldön. Hagyd üresen, ha nincs rögzítve.'
         update_help: Üzleti számla adatainak frissítése.
+        update_taxable_base_help: Javított adóalap. Az áfát (cuota) a tétel kulcsával
+          számolja újra, és a számla új azonosítót kap. Csak olyan számlára, amelyet
+          egyetlen lezárt bevallás sem olvasott, és amelyhez semmi sem kapcsolódik.
         view_help: Egy egyeztetési katalógusbeli számla megjelenítése azonosító vagy
           egyértelmű előtag alapján.
         wizard_help: Irányított, nem interaktív kézi bevitel, ha a kinyerés nem elérhető.

@@ -431,6 +431,7 @@ _EXPECTED_PARAMETERS = {
             declarations=("--art-80-tres-obligations-attested", "--no-art-80-tres-obligations-attested"),
         ),
         _option("fx_rate", "builtins:str", None, "cli.app.ledger.invoice.fx_rate_help"),
+        _option("taxable_base", "builtins:str", None, "cli.app.ledger.invoice.update_taxable_base_help"),
     ),
     "app_ledger_invoice_view": (_argument("invoice_id", "builtins:str", "cli.app.ledger.invoice.invoice_id_help"),),
     "app_ledger_invoice_wizard": (

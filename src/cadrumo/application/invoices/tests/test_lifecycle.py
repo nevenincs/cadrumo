@@ -264,3 +264,63 @@ def test_an_operation_date_added_without_its_role_is_refused_in_served_words_and
     assert refused.value.context["rule_finding_code"] == InvoiceRuleFindingCode.OPERATION_DATE_ROLE_MISMATCH.value
     assert creation_ports.invoice_repository.load().get(original.invoice_id) == original
     assert len(creation_ports.event_repository.load().events) == event_count
+
+
+def test_a_corrected_base_recomputes_the_cuota_at_the_line_rate_and_records_the_replaced_id() -> None:
+    """A base entered as 100.00 at 21 % corrected to 120.00 carries 25.20 of cuota and 145.20 in all."""
+    creation_ports = in_memory_catalogue_creation_ports()
+    original = create_catalogue_invoice(invoice=_build("F-0307"), ports=creation_ports).invoice
+
+    result = update_catalogue_invoice(
+        bucket_id=_BUCKET_ID,
+        invoice_id=original.invoice_id,
+        patch=CatalogueInvoicePatch(taxable_base=Decimal("120.00")),
+        ports=_lifecycle_ports(creation_ports),
+    )
+
+    corrected = result.invoice
+    assert (corrected.base_total, corrected.iva_total, corrected.grand_total) == (
+        Decimal("120.00"),
+        Decimal("25.20"),
+        Decimal("145.20"),
+    )
+    (line,) = corrected.lines
+    assert (line.subtotal, line.iva_amount, line.iva_rate) == (
+        Decimal("120.00"),
+        Decimal("25.20"),
+        original.lines[0].iva_rate,
+    )
+    assert corrected.invoice_id != original.invoice_id
+    stored = creation_ports.invoice_repository.load()
+    assert stored.get(original.invoice_id) is None
+    assert stored.get(corrected.invoice_id) == corrected
+    (event_id,) = result.bucket_event_ids
+    event = creation_ports.event_repository.load().events[event_id]
+    assert event.object_id == original.invoice_id
+    assert event.payload["corrected_invoice_id"] == corrected.invoice_id
+
+
+def test_a_base_correction_on_a_linked_invoice_is_refused_and_writes_nothing() -> None:
+    """A transaction link names the old id, so re-identifying the invoice would strand it."""
+    creation_ports = in_memory_catalogue_creation_ports()
+    built = _build("F-0308")
+    linked = Invoice.model_validate({**built.model_dump(), "linked_transaction_ids": ("a" * 64,)})
+    original = create_catalogue_invoice(invoice=linked, ports=creation_ports).invoice
+    event_count = len(creation_ports.event_repository.load().events)
+
+    with pytest.raises(InvoiceValidationError) as refused:
+        update_catalogue_invoice(
+            bucket_id=_BUCKET_ID,
+            invoice_id=original.invoice_id,
+            patch=CatalogueInvoicePatch(taxable_base=Decimal("120.00")),
+            ports=_lifecycle_ports(creation_ports),
+        )
+
+    assert refused.value.translated_message == "application.invoices.lifecycle.errors.base_correction_linked_invoice"
+    assert creation_ports.invoice_repository.load().get(original.invoice_id) == original
+    assert len(creation_ports.event_repository.load().events) == event_count
+
+
+def test_a_base_correction_cannot_clear_the_base() -> None:
+    with pytest.raises(ValueError, match="taxable_base"):
+        CatalogueInvoicePatch(taxable_base=None)

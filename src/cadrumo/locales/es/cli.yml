@@ -636,6 +636,9 @@ cli:
           sin referencia catastral; 4 para el extranjero. Déjalo sin indicar si no
           consta.'
         update_help: Actualiza los datos de una factura de negocio
+        update_taxable_base_help: Base imponible corregida. La cuota se recalcula
+          al tipo de la línea y la factura queda con un identificador nuevo. Solo
+          para una factura que ninguna declaración sellada ha leído y que nada vincula.
         view_help: Muestra una factura del catálogo de conciliación por identificador
           o prefijo no ambiguo.
         wizard_help: Entrada manual guiada y no interactiva cuando la extracción no

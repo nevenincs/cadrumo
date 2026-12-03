@@ -668,6 +668,7 @@ export type InvoiceUpdateResult = {
   invoice_id: string;
   invoice: CatalogueInvoiceSnapshot;
   bucket_event_ids: string[];
+  corrected_from_invoice_id: string | null;
 };
 
 /**
@@ -698,6 +699,7 @@ export type InvoiceUpdateValues = {
   exercised_deduction_period?: string | null;
   payment_id?: string | null;
   declared_fx_rate?: PublicDecimal | null;
+  taxable_base?: PublicDecimal | null;
 };
 
 export type InvoiceViewOutcome = InvoiceViewSuccess | InvoiceViewRefusal;

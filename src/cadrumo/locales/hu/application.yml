@@ -1148,6 +1148,20 @@ application:
       errors:
         ambiguous_invoice_prefix: 'A(z) %{invoice_id} számlaazonosító-előtag nem egyértelmű;
           több találat: %{candidates}.'
+        base_correction_linked_invoice: 'A(z) %{invoice_id} számla adóalapja nem javítható:
+          %{linked_transaction_count} mozgás és %{document_count} dokumentum a jelenlegi
+          azonosítójával hivatkozik rá, az adóalap javítása pedig újat ad neki. Ha
+          a számlát így állították ki, javítsd helyesbítő számlával (factura rectificativa);
+          ha rögzítési hiba volt, előbb bontsd a mozgások kapcsolatát az `aeat app
+          ledger unlink` paranccsal.'
+        base_correction_needs_one_line: 'A(z) %{invoice_id} számla adóalapja nem javítható:
+          %{line_count} tétele van, vagy a mennyiség nem egy, az adóalap pedig csak
+          egy adóalappal és egy kulccsal rögzített számlán javítható. Töröld, és hozd
+          létre újra a tételeivel.'
+        base_correction_with_recargo: 'A(z) %{invoice_id} számla adóalapja nem javítható:
+          kiegyenlítő pótadót (recargo de equivalencia) tartalmaz, amely szintén az
+          adóalapra számítódik. Töröld, és hozd létre újra a helyes adóalappal és
+          pótadóval.'
         empty_invoice_patch: A számla javításához legalább egy módosítandó mezőt meg
           kell adni.
         invoice_id_required: Számlaazonosító megadása kötelező.

@@ -1098,6 +1098,19 @@ application:
       errors:
         ambiguous_invoice_prefix: 'The invoice id prefix %{invoice_id} is ambiguous;
           it matches: %{candidates}.'
+        base_correction_linked_invoice: 'The base of invoice %{invoice_id} cannot
+          be corrected: %{linked_transaction_count} movements and %{document_count}
+          documents name it by its current id, and correcting the base gives it a
+          new one. If the invoice was issued this way, correct it with a factura rectificativa;
+          if it was entered wrongly, first unlink its movements with `aeat app ledger
+          unlink`.'
+        base_correction_needs_one_line: 'The base of invoice %{invoice_id} cannot
+          be corrected: it has %{line_count} lines or a quantity other than one, and
+          a base is corrected only on an invoice entered as one base at one rate.
+          Remove it and create it again with its lines.'
+        base_correction_with_recargo: 'The base of invoice %{invoice_id} cannot be
+          corrected: it carries a recargo de equivalencia, which is charged on the
+          base too. Remove it and create it again with the right base and recargo.'
         empty_invoice_patch: An invoice correction must state at least one field to
           change.
         invoice_id_required: An invoice id is required.

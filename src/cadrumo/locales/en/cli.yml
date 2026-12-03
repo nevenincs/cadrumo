@@ -599,6 +599,9 @@ cli:
           without a cadastral reference; 4 for abroad. Leave it unset if it is not
           recorded.'
         update_help: Update business invoice details
+        update_taxable_base_help: Corrected taxable base. The cuota is recalculated
+          at the line's rate and the invoice is kept under a new id. Only for an invoice
+          no sealed return has read and nothing links to.
         view_help: Show one reconciliation catalogue invoice by id or unambiguous
           prefix.
         wizard_help: Guided, non-interactive manual entry when extraction is unavailable.

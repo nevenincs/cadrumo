@@ -213,7 +213,14 @@ def update_invoice_catalogue(
         timeout=120,
     )
     projection = completed.projection
-    if invalid_selected_invoice_mutation(completed, projection, invoice_id, client.profile_id):
+    # A corrected base re-identifies the invoice: the handle selected the id it replaced.
+    if invalid_selected_invoice_mutation(
+        completed,
+        projection,
+        invoice_id,
+        client.profile_id,
+        selected_invoice_id=projection.corrected_from_invoice_id or projection.invoice.invoice_id,
+    ):
         raise invalid_completion_error(completed)
     return completed, projection
 
@@ -357,13 +364,20 @@ def invalid_selected_invoice_mutation[ResultT: BaseModel](
     result: _SelectedInvoiceMutation,
     invoice_id: str,
     profile_id: UUID,
+    *,
+    selected_invoice_id: str | None = None,
 ) -> bool:
-    """Require the updated receipt and the resolved invoice to match the submitted handle and profile."""
+    """Require the updated receipt and the resolved invoice to match the submitted handle and profile.
+
+    ``selected_invoice_id`` is the id the handle resolved to when the mutation
+    kept the invoice under another; it defaults to the returned invoice's.
+    """
+    selected = result.invoice.invoice_id if selected_invoice_id is None else selected_invoice_id
     return (
         result.profile_id != profile_id
         or result.invoice_id != invoice_id
         or not invoice_id.strip()
-        or not result.invoice.invoice_id.startswith(invoice_id.strip())
+        or not selected.startswith(invoice_id.strip())
         or (result.invoice.bucket_id is not None and str(result.invoice.bucket_id) != str(profile_id))
         or completed.terminal_condition is not OperationTerminalCondition.SUCCEEDED
         or completed.effect is not OperationEffect.UPDATED

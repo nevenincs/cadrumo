@@ -633,6 +633,10 @@ cli:
           sense referència cadastral; 4 per a l''estranger. Deixa''l sense indicar
           si no consta.'
         update_help: Actualitza les dades d'una factura de negoci
+        update_taxable_base_help: Base imposable corregida. La quota es recalcula
+          al tipus de la línia i la factura queda amb un identificador nou. Només
+          per a una factura que cap declaració segellada no ha llegit i que res no
+          vincula.
         view_help: Mostra una factura del catàleg de conciliació per identificador
           o prefix no ambigu.
         wizard_help: Entrada manual guiada i no interactiva quan l'extracció no està

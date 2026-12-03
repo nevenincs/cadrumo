@@ -1157,6 +1157,19 @@ application:
       errors:
         ambiguous_invoice_prefix: 'El prefix d''identificador de factura %{invoice_id}
           és ambigu; coincideix amb: %{candidates}.'
+        base_correction_linked_invoice: 'No es pot corregir la base de la factura
+          %{invoice_id}: l''anomenen %{linked_transaction_count} moviments i %{document_count}
+          documents pel seu identificador actual, i corregir la base li dona un de
+          nou. Si la factura es va emetre així, corregeix-la amb una factura rectificativa;
+          si va ser un error en anotar-la, desvincula abans els seus moviments amb
+          `aeat app ledger unlink`.'
+        base_correction_needs_one_line: 'No es pot corregir la base de la factura
+          %{invoice_id}: té %{line_count} línies o una quantitat diferent d''u, i
+          la base només es corregeix en una factura anotada amb una base i un tipus.
+          Elimina-la i torna-la a crear amb les seves línies.'
+        base_correction_with_recargo: 'No es pot corregir la base de la factura %{invoice_id}:
+          porta recàrrec d''equivalència, que també es calcula sobre la base. Elimina-la
+          i torna-la a crear amb la base i el recàrrec correctes.'
         empty_invoice_patch: Una correcció de factura ha d'indicar almenys un camp
           a modificar.
         invoice_id_required: Cal un identificador de factura.
