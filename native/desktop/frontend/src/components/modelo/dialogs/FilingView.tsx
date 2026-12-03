@@ -679,21 +679,25 @@ export function FilingView({
   const recordHeld = !recorded && mayRecord && quiet;
   const recordHeldWords = !recordHeld
     ? null
-    : working !== null || reading || writeHold?.phase === "running"
-      ? t("desktop.navigation.busy")
-      : writeHold?.phase === "refresh"
-        ? t(
-            writeHold.savedUnread
-              ? "workspace.modelo.write_hold.saved_unread"
-              : "workspace.modelo.write_hold.reload_needed",
-          )
-        : writeHold
+    : working !== null || reading
+      ? // This view's own write or read is still running: it is progress,
+        // not a refusal.
+        t("desktop.navigation.in_progress")
+      : writeHold?.phase === "running"
+        ? t("desktop.navigation.busy")
+        : writeHold?.phase === "refresh"
           ? t(
-              writeHold.operationId === null
-                ? "workspace.modelo.write_hold.unresolved"
-                : "workspace.modelo.write_hold.unknown",
+              writeHold.savedUnread
+                ? "workspace.modelo.write_hold.saved_unread"
+                : "workspace.modelo.write_hold.reload_needed",
             )
-          : t("workspace.modelo.next.apply", { count: session.stagedCount });
+          : writeHold
+            ? t(
+                writeHold.operationId === null
+                  ? "workspace.modelo.write_hold.unresolved"
+                  : "workspace.modelo.write_hold.unknown",
+              )
+            : t("workspace.modelo.next.apply", { count: session.stagedCount });
   const copyOptions = [
     ...copies,
     ...(offer
@@ -771,7 +775,7 @@ export function FilingView({
 
       {(working !== null || reading) && (
         <Alert tone="neutral" icon={<Spinner />}>
-          {t("desktop.navigation.busy")}
+          {t("desktop.navigation.in_progress")}
         </Alert>
       )}
       {notice && notice.kind !== "busy" && (
@@ -1052,7 +1056,7 @@ export function FilingView({
               data-google-review="running"
             >
               <Spinner />
-              {t("desktop.navigation.busy")}
+              {t("desktop.navigation.in_progress")}
             </span>
           )}
           {!calculation && (

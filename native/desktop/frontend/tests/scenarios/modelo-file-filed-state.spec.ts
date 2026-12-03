@@ -11,7 +11,7 @@ import { openDeclaration, tab } from "../support/scenarioModelo";
 // answers, never reads the whole form behind it and never leaves a write hold
 // asking the person to read again.
 
-const BUSY = () => label("desktop.navigation.busy");
+const BUSY = () => label("desktop.navigation.in_progress");
 const recordButton = (target: Page) =>
   target.getByRole("button", {
     name: label("workspace.modelo.filing.record_as_filed"),

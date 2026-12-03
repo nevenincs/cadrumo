@@ -7,7 +7,7 @@ import { calls, filing } from "../support/scenarioModeloWrites";
 // working; once that read has answered, the next step (recording the filing)
 // is open without the person pressing "read again".
 
-const BUSY = () => label("desktop.navigation.busy");
+const BUSY = () => label("desktop.navigation.in_progress");
 const exportButton = (target: Page) =>
   target.getByRole("button", {
     name: label("workspace.modelo.filing.export_again"),
