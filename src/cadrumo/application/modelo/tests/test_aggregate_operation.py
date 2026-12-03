@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import AsyncGenerator, Iterator, Mapping, Sequence
+from contextlib import asynccontextmanager
 from dataclasses import replace
 from datetime import UTC, date, datetime
 from decimal import Decimal
@@ -975,3 +976,36 @@ def test_a_provider_that_changes_between_preflight_and_selection_is_a_terminal_i
     assert verdict.action is None
     assert verdict.no_recovery_outcome is NoRecoveryOutcome.TERMINAL
     assert refused.value.translated_message == "application.modelo.errors.aggregate_preflight_provider_changed"
+
+
+class _ReadOnlyLease:
+    """Refuse a commit section as the runtime does for a lease that only reads."""
+
+    @asynccontextmanager
+    async def irreversible_section(self) -> AsyncGenerator[None]:
+        raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_DENIED)
+        yield
+
+
+def test_a_modelo_the_aggregate_does_not_serve_is_refused_as_such_under_a_read_only_lease(
+    monkeypatch: pytest.MonkeyPatch,
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
+    """The refusal writes nothing, so it asks for no commit and keeps its own reason."""
+    events = RecordingEvents()
+    operands = _Operands()
+    ports = _ports()
+    executor = ModeloAggregateExecutor(cast(ModeloAggregateOperationPortsFactory, cast(object, lambda **_kw: ports)))
+    context = _executor_context(events, operands, authority_operation=authority_operation)
+    context = cast(OperationExecutorContext, SimpleNamespace(**{**vars(context), "cancellation": _ReadOnlyLease()}))
+    monkeypatch.setattr(
+        "cadrumo.application.modelo.aggregate_operation.require_active_bucket_id",
+        lambda: str(_PROFILE),
+    )
+    monkeypatch.setattr("cadrumo.application.operations.profile_guard.require_active_bucket_id", lambda: str(_PROFILE))
+
+    refused = asyncio.run(executor.execute(_request(command=_command(modelo="303")), context))
+
+    assert isinstance(refused, OperationRefusalEvidence)
+    assert refused.refusal_code == MODELO_AGGREGATE_UNSUPPORTED_MODELO_REFUSAL_CODE
+    assert events.effects == [OperationEffect.NONE]
