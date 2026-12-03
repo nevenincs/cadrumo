@@ -92,6 +92,7 @@ export function makeSplit(
       non_deductible_iva: null,
       invoice_evidence_id: textOf(acquisition.invoice_evidence_id),
       evidence_fingerprint: textOf(acquisition.evidence_fingerprint),
+      split_from_transaction_id: null,
     };
   };
 
@@ -209,6 +210,7 @@ export function makeSplit(
       non_deductible_iva_state: "unknown",
       non_deductible_iva_state_key: `${STATE}unknown`,
       non_deductible_iva: null,
+      split_from_transaction_id: parentId,
     }));
 
     let history: JsonObject | null = null;
