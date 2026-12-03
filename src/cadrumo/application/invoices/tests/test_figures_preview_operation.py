@@ -367,6 +367,11 @@ _ISSUED_FRENCH = {
     "counterparty_tax_id": "FR40303265045",
     "counterparty_country": "FR",
 }
+_ISSUED_BRITISH = {
+    "kind": InvoiceKind.ISSUED,
+    "counterparty_tax_id": "GB123456789",
+    "counterparty_country": "GB",
+}
 _ON_SPANISH_PREMISES = "spain_other_than_basque_navarre"
 
 
@@ -469,6 +474,14 @@ _RULE_TABLE = (
         "operation-type-stated",
         {**_ISSUED_FRENCH, "iva_category": "intra_community_supply", "operation_type": IntracomOperationType("E")},
         "would_accept",
+    ),
+    # RIVA art. 79: a 349 clave reports an intra-community operation, which a British customer cannot receive.
+    _Case(
+        "operation-type-outside-the-union",
+        {**_ISSUED_BRITISH, "iva_category": "intra_community_supply", "operation_type": IntracomOperationType("E")},
+        "would_refuse",
+        "invalid_invoice",
+        rule=InvoiceRuleFindingCode.M349_CLAVE_OUTSIDE_THE_UNION,
     ),
     _Case(
         "class-undeclared",

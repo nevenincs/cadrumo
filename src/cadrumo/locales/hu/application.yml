@@ -1109,6 +1109,10 @@ application:
         m349_clave_category_mismatch: A Modelo 349 művelet kódja ellentmond a megadott
           IVA-kategóriának; ugyanaz a művelet nem jelenthető egyszerre belföldiként
           és Közösségen belüliként.
+        m349_clave_outside_the_union: A Modelo 349 művelet kódja Közösségen belüli
+          műveletet jelent, de a partner nincs letelepedve az EU egyik tagállamában
+          sem, és egy másik tagállamban sincs IVA-azonosítója. Add meg a másik tagállamban
+          kiadott IVA-számát, vagy javítsd a kódot.
         operation_date_role_mismatch: 'A teljesítési dátum a tárolt szerepéhez tartozik:
           tárolt számlán áthelyezheted, de nem adhatod hozzá és nem veheted el.'
         operation_type_required: Ehhez az IVA-kategóriához kell a Modelo 349 műveleti

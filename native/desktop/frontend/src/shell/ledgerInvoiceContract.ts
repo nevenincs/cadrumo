@@ -628,6 +628,7 @@ export type InvoiceRuleFindingCode =
   | "intra_community_spanish_identification"
   | "operation_type_required"
   | "m349_clave_category_mismatch"
+  | "m349_clave_outside_the_union"
   | "operation_date_role_mismatch"
   | "advance_payment_not_fully_collected"
   | "lease_only_on_issued"

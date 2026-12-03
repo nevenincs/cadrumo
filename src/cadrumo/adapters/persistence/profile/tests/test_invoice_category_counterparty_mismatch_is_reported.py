@@ -50,6 +50,7 @@ from .....application.invoices.catalogue_reads_ports import InvoiceCatalogueRead
 from .....core.aggregation import IntracomOperationType
 from .....core.period import Period
 from .....domain.bienes_inversion.register import BienesInversionIvaRegister
+from .....domain.invoices.models import Invoice
 from .....domain.iva.schema import InvoiceKind, IvaCategory
 from .....domain.transactions.date_partition import LedgerDatePartition
 from .....domain.transactions.models import TransactionCatalogue
@@ -85,12 +86,15 @@ def _persist_contradicted_supply(secure_objects: SecureObjectRepository) -> str:
     this operation -- but the base is a real 4,500 euro of turnover that the
     operator entered and expects to see somewhere.
     """
-    invoice = build_catalogue_invoice(
+    # A record stored before a Modelo 349 clave needed a counterparty in the Union: it is
+    # admitted for a German acquirer and then read back as the Swiss one it was stored as,
+    # which a hydrating read still accepts so the record can be corrected.
+    admitted = build_catalogue_invoice(
         bucket_id=_BUCKET_ID,
         kind=InvoiceKind.ISSUED,
-        counterparty_name="Zuerich Handel AG",
-        counterparty_tax_id="CHE116281838",
-        counterparty_country="CH",
+        counterparty_name="Muenchen Handel GmbH",
+        counterparty_tax_id="DE123456789",
+        counterparty_country="DE",
         invoice_number=f"FAC-{_YEAR}-CONTRADICTED",
         issued_at=date(_YEAR, 2, 14),
         taxable_base=_BASE,
@@ -101,6 +105,15 @@ def _persist_contradicted_supply(secure_objects: SecureObjectRepository) -> str:
         # category alone cannot separate E from the exempt-importation claves.
         operation_type=IntracomOperationType.E,
         rate_provider=recorded_ecb_rate_provider(),
+    )
+    invoice = Invoice.model_validate(
+        admitted.model_dump(exclude={"invoice_id"})
+        | {
+            "counterparty_name": "Zuerich Handel AG",
+            "counterparty_tax_id": "CHE116281838",
+            "counterparty_country": "CH",
+            "counterparty_identification_state": None,
+        }
     )
     catalogue = build_invoice_catalogue((invoice,))
     InvoiceCatalogueRepository(bucket_id=_BUCKET_ID, objects=secure_objects).save(catalogue)
