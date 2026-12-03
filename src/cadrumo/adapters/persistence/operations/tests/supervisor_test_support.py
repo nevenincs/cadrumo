@@ -636,6 +636,7 @@ def _definition(
     capabilities: OperationCapabilities | None = None,
     interaction_kinds: frozenset[OperationInteractionKind] = frozenset(),
     reconciliation_policy: OperationReconciliationPolicy = OperationReconciliationPolicy.INTERRUPT,
+    stall_bound: timedelta | None = None,
 ) -> OperationDefinition:
     return OperationDefinition(
         definition_id="operation.supervisor.test",
@@ -651,6 +652,7 @@ def _definition(
         interaction_kinds=interaction_kinds,
         capabilities=supervisor_capabilities() if capabilities is None else capabilities,
         reconciliation_policy=reconciliation_policy,
+        stall_bound=stall_bound,
     )
 
 
@@ -661,6 +663,7 @@ def supervisor_registry(
     capabilities: OperationCapabilities | None = None,
     interaction_kinds: frozenset[OperationInteractionKind] = frozenset(),
     reconciliation_policy: OperationReconciliationPolicy = OperationReconciliationPolicy.INTERRUPT,
+    stall_bound: timedelta | None = None,
 ) -> OperationRegistry:
     item = _definition(
         executor_type=executor_type,
@@ -668,6 +671,7 @@ def supervisor_registry(
         capabilities=capabilities,
         interaction_kinds=interaction_kinds,
         reconciliation_policy=reconciliation_policy,
+        stall_bound=stall_bound,
     )
     request_schema = OperationSchemaBindingV1.bind(
         schema_id="operation.supervisor.test.request",
