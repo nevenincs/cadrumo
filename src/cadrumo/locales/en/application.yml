@@ -2734,6 +2734,15 @@ application:
       origin_informational: For information
       origin_projection_only: Shown on the form only
       origin_result: Result of the return
+      origin_source_zero:
+        aeat_draft: Nothing in the AEAT data, stays at 0
+        earlier_filings: Nothing in an earlier declaration, stays at 0
+        fixed_by_design: Fixed by the form at 0
+        profile: Nothing in your profile, stays at 0
+        records: Nothing in your records, stays at 0
+        registers: Nothing in your register, stays at 0
+        unknown: Nothing in your data, stays at 0
+        your_entries: Nothing you wrote, stays at 0
       origin_subtotal: Settlement subtotal
       page_counter: Page {page} of {pages}
       resolution_label: Box {number} · {label}

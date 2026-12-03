@@ -2827,6 +2827,15 @@ application:
       origin_informational: Tájékoztató
       origin_projection_only: Csak a nyomtatványon szerepel
       origin_result: A bevallás eredménye
+      origin_source_zero:
+        aeat_draft: Nincs adat az AEAT adataiban, 0 marad
+        earlier_filings: Nincs adat korábbi bevallásban, 0 marad
+        fixed_by_design: A nyomtatvány 0-ra rögzíti
+        profile: Nincs adat a profilodban, 0 marad
+        records: Nincs adat a nyilvántartásaidban, 0 marad
+        registers: Nincs adat az általad vezetett nyilvántartásban, 0 marad
+        unknown: Nincs adat az adataidban, 0 marad
+        your_entries: Nem írtál be semmit, 0 marad
       origin_subtotal: Elszámolási részösszeg
       page_counter: '{page}. oldal / {pages}'
       resolution_label: '{number}. mező · {label}'

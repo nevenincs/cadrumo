@@ -2862,6 +2862,15 @@ application:
       origin_informational: Informativo
       origin_projection_only: Solo figura en el modelo
       origin_result: Resultado de la declaración
+      origin_source_zero:
+        aeat_draft: Nada en los datos de la AEAT, queda en 0
+        earlier_filings: Nada en una declaración anterior, queda en 0
+        fixed_by_design: Fijado por el modelo en 0
+        profile: Nada en tu perfil, queda en 0
+        records: Nada en tus registros, queda en 0
+        registers: Nada en tu registro, queda en 0
+        unknown: Nada en tus datos, queda en 0
+        your_entries: Nada escrito por ti, queda en 0
       origin_subtotal: Subtotal de la liquidación
       page_counter: Página {page} de {pages}
       resolution_label: Casilla {number} · {label}

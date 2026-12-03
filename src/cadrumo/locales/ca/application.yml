@@ -2863,6 +2863,15 @@ application:
       origin_informational: Informatiu
       origin_projection_only: Només figura al model
       origin_result: Resultat de la declaració
+      origin_source_zero:
+        aeat_draft: Res a les dades de l'AEAT, queda a 0
+        earlier_filings: Res en una declaració anterior, queda a 0
+        fixed_by_design: Fixat pel model a 0
+        profile: Res al teu perfil, queda a 0
+        records: Res als teus registres, queda a 0
+        registers: Res al teu registre, queda a 0
+        unknown: Res a les teves dades, queda a 0
+        your_entries: Res escrit per tu, queda a 0
       origin_subtotal: Subtotal de la liquidació
       page_counter: Pàgina {page} de {pages}
       resolution_label: Casella {number} · {label}

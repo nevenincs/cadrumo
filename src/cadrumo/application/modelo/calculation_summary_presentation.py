@@ -51,10 +51,18 @@ from .calculation_report import (
     ModeloCalculationReportSourceLine,
     report_catalogue_text,
 )
+from .source_policy import BINDING_SOURCE_FAMILIES, SourceFamily, source_policy
 from .value_presentation import date_words
 from .work_form_field_vocabulary import ModeloFormOrigin
 from .work_form_scalar_values import holds_zero
-from .work_form_wording import FILED_LOCALE_KEYS, HELD_ZERO_LOCALE_KEYS, modelo_title, origin_words_key, period_words
+from .work_form_wording import (
+    FILED_LOCALE_KEYS,
+    HELD_ZERO_LOCALE_KEYS,
+    modelo_title,
+    origin_source_words_key,
+    origin_words_key,
+    period_words,
+)
 
 TITLE_LOCALE_KEY: Final[str] = "application.modelo.calculation_summary.title"
 NOTICE_TITLE_LOCALE_KEY: Final[str] = "application.modelo.calculation_summary.notice_title"
@@ -144,12 +152,36 @@ _OVERRIDES_ORIGIN_LOCALE_KEY: Final[str] = origin_words_key(ModeloFormOrigin.OVE
 _IMPORTED_ORIGIN_LOCALE_KEY: Final[str] = origin_words_key(ModeloFormOrigin.IMPORTED)
 _HELD_ZERO_ORIGIN_LOCALE_KEY: Final[str] = HELD_ZERO_LOCALE_KEYS[ModeloFormOrigin.OPTIONAL_EMPTY]
 _UNENTERED_ORIGIN_LOCALE_KEY: Final[str] = FILED_LOCALE_KEYS[ModeloFormOrigin.DEFAULT_TO_CONFIRM]
+_NOT_IMPORTED_ORIGIN_LOCALE_KEY: Final[str] = origin_words_key(ModeloFormOrigin.NOT_IMPORTED_YET)
+_NOT_APPLICABLE_ORIGIN_LOCALE_KEY: Final[str] = origin_words_key(ModeloFormOrigin.NOT_APPLICABLE)
+_SOURCED_ORIGIN_LOCALE_KEYS: Final[Mapping[SourceFamily, str]] = MappingProxyType(
+    {family: origin_source_words_key(ModeloFormOrigin.IMPORTED, family) for family in BINDING_SOURCE_FAMILIES}
+)
+"""The form's words for a figure one kind of source supplied, such as "from your records"."""
+_SOURCED_ZERO_ORIGIN_LOCALE_KEYS: Final[Mapping[SourceFamily, str]] = MappingProxyType(
+    {
+        SourceFamily.RECORDS: "application.modelo.calculation_summary.origin_source_zero.records",
+        SourceFamily.REGISTERS: "application.modelo.calculation_summary.origin_source_zero.registers",
+        SourceFamily.PROFILE: "application.modelo.calculation_summary.origin_source_zero.profile",
+        SourceFamily.EARLIER_FILINGS: "application.modelo.calculation_summary.origin_source_zero.earlier_filings",
+        SourceFamily.AEAT_DRAFT: "application.modelo.calculation_summary.origin_source_zero.aeat_draft",
+        SourceFamily.YOUR_ENTRIES: "application.modelo.calculation_summary.origin_source_zero.your_entries",
+        SourceFamily.FIXED_BY_DESIGN: "application.modelo.calculation_summary.origin_source_zero.fixed_by_design",
+    }
+)
+"""Words for a zero a source holds nothing for, naming the kind of source that was read."""
+_UNSOURCED_ZERO_ORIGIN_LOCALE_KEY: Final[str] = "application.modelo.calculation_summary.origin_source_zero.unknown"
 INPUT_ORIGIN_LOCALE_KEYS: Final[tuple[str, ...]] = (
     _ENTERED_ORIGIN_LOCALE_KEY,
     _OVERRIDES_ORIGIN_LOCALE_KEY,
     _IMPORTED_ORIGIN_LOCALE_KEY,
     _HELD_ZERO_ORIGIN_LOCALE_KEY,
     _UNENTERED_ORIGIN_LOCALE_KEY,
+    _NOT_IMPORTED_ORIGIN_LOCALE_KEY,
+    _NOT_APPLICABLE_ORIGIN_LOCALE_KEY,
+    *_SOURCED_ORIGIN_LOCALE_KEYS.values(),
+    *_SOURCED_ZERO_ORIGIN_LOCALE_KEYS.values(),
+    _UNSOURCED_ZERO_ORIGIN_LOCALE_KEY,
 )
 """The words a supplied figure can carry, the ones the declaration's own form shows beside a box."""
 
@@ -392,14 +424,30 @@ def _input_origin_key(row: ModeloCalculationReportRow, *, entered: bool) -> str:
 
     Only a sealed calculation is reported, and verification refuses one whose
     required box nobody typed, so a box nobody entered is one the filer could
-    leave: holding zero, it says so.
+    leave: holding zero, it says so. A box a source fills names the kind of
+    source its trace records, and a zero says that source held nothing for it,
+    so a zero nothing supplied never reads as an imported figure. A box no
+    source filled says so.
     """
     bound = row.declared_input_kind is InputKind.BOUND
     if entered or (bound and row.realised_kind is ModeloValueKind.LITERAL):
         return _OVERRIDES_ORIGIN_LOCALE_KEY if bound else _ENTERED_ORIGIN_LOCALE_KEY
     if bound:
-        return _IMPORTED_ORIGIN_LOCALE_KEY
+        return _bound_origin_key(row)
     return _HELD_ZERO_ORIGIN_LOCALE_KEY if holds_zero(row.value) else _UNENTERED_ORIGIN_LOCALE_KEY
+
+
+def _bound_origin_key(row: ModeloCalculationReportRow) -> str:
+    """Where a figure a source fed came from: the one kind of source its trace names, else a source in general."""
+    if row.value_state is CalculationReportValueState.NOT_APPLICABLE:
+        return _NOT_APPLICABLE_ORIGIN_LOCALE_KEY
+    if row.value_state is CalculationReportValueState.ABSENT:
+        return _NOT_IMPORTED_ORIGIN_LOCALE_KEY
+    families = {source_policy(trace.resolved_binding_source).family for trace in row.source_provenance}
+    family = next(iter(families)) if len(families) == 1 else None
+    if holds_zero(row.value):
+        return _UNSOURCED_ZERO_ORIGIN_LOCALE_KEY if family is None else _SOURCED_ZERO_ORIGIN_LOCALE_KEYS[family]
+    return _IMPORTED_ORIGIN_LOCALE_KEY if family is None else _SOURCED_ORIGIN_LOCALE_KEYS[family]
 
 
 def build_calculation_summary_presentation(
