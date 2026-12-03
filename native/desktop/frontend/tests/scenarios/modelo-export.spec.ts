@@ -311,6 +311,53 @@ test("an export whose settlement was not seen is unknown and holds", async ({
     .toBeGreaterThan(listsBeforeCompletion);
 });
 
+test("an export whose journal says it stopped is released by checking its state and reading again", async ({
+  page: target,
+}) => {
+  await filing(target, "export-unknown");
+  const exportAgain = target.getByRole("button", {
+    name: label("workspace.modelo.filing.export_again"),
+  });
+  await exportAgain.click();
+  await expect(
+    target.getByText(label("workspace.modelo.write_hold.unknown")).first(),
+  ).toBeVisible();
+  await expect(exportAgain).toBeDisabled();
+  const stoppedWords = "The archive could not be finished.";
+  // The runtime answers the look with the operation's own stop: it ran no
+  // further, and what it may have changed is read from the declaration.
+  await target.evaluate((words) => {
+    window.__fixtureModelo!.observe = async (operation) => {
+      throw {
+        code: "unknown",
+        operation_id: operation,
+        terminal_failure: {
+          operation_id: operation,
+          definition_id: "modelo.export",
+          effect: "unknown",
+          refusal_words: words,
+        },
+      };
+    };
+  }, stoppedWords);
+  await target
+    .getByRole("button", {
+      name: label("workspace.modelo.write_hold.check_status"),
+    })
+    .click();
+  const hold = target.locator(".modelo-write-hold");
+  await expect(
+    hold.getByText(label("workspace.modelo.write_hold.reload_needed")),
+  ).toBeVisible();
+  await expect(hold.getByText(stoppedWords, { exact: true })).toBeVisible();
+  await target
+    .getByRole("button", { name: label("workspace.modelo.read_again") })
+    .click();
+  await expect(hold).toHaveCount(0);
+  await expect(exportAgain).toBeEnabled();
+  expect(await calls(target, "modelo submit modelo.export")).toHaveLength(1);
+});
+
 for (const picker of ["saveFile", "pickFile"] as const) {
   test(`a late ${picker} result releases its files without submitting after leaving filing`, async ({
     page: target,
