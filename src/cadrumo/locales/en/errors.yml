@@ -2092,6 +2092,21 @@ errors:
       have been made. Do not repeat it yet: once access returns, check the operation,
       or what it changes, first.'
     refused_runtime_frontend: The profile runtime refused this request.
+    refused_runtime_subject_busy_bound: An earlier operation on the same item (%{holder_operation_id})
+      started at %{holder_started_at} and has not finished. It is released by itself
+      at %{holder_releases_by} at the latest. It may already have changed the item,
+      and if it was an add that timed out its outcome is unknown. List the records
+      first (for evidence, `aeat app ledger evidence list`) so nothing is added twice,
+      then try again once it has settled.
+    refused_runtime_subject_busy_holder: An earlier operation on the same item (%{holder_operation_id})
+      started at %{holder_started_at} and has not finished. It may already have changed
+      the item, and if it was an add that timed out its outcome is unknown. List the
+      records first (for evidence, `aeat app ledger evidence list`) so nothing is
+      added twice, then try again once it has settled.
+    refused_runtime_timeout: 'The profile runtime did not answer in time. The request
+      had already been sent, so what it did is not known. Do not repeat a change yet:
+      list the records first (for evidence, `aeat app ledger evidence list`) so nothing
+      is added twice. Reading is always safe to repeat.'
     refused_source_mesh_invariant: Source mesh invariant violation.
     refused_storage_bucket_already_present: A bucket with that identifier already
       exists.

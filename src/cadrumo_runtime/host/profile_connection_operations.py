@@ -241,6 +241,8 @@ def operation_refusal(
             sign_in=error.sign_in if isinstance(error, ProfileAccessRefusedError) else None,
             request_faults=error.request_faults if isinstance(error, AutomationCustodyError) else (),
             holder_operation_id=error.holder_operation_id if isinstance(error, ProfileAccessRefusedError) else None,
+            holder_started_at=error.holder_started_at if isinstance(error, ProfileAccessRefusedError) else None,
+            holder_releases_by=error.holder_releases_by if isinstance(error, ProfileAccessRefusedError) else None,
             recovery_remaining_seconds=error.recovery_remaining_seconds
             if isinstance(error, ProfileAccessRefusedError)
             else None,

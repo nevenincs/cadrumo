@@ -2280,6 +2280,23 @@ errors:
       el canvi pot haver-se aplicat ja. No el repeteixis encara: quan torni l''accés,
       comprova primer l''operació o el que canvia.'
     refused_runtime_frontend: L'entorn d'execució del perfil ha rebutjat aquesta sol·licitud.
+    refused_runtime_subject_busy_bound: Una operació anterior sobre el mateix element
+      (%{holder_operation_id}) va començar a les %{holder_started_at} i no ha acabat.
+      S'allibera sola a les %{holder_releases_by} com a molt tard. Pot ser que ja
+      hagi canviat l'element i, si era una alta que va esgotar el temps, el resultat
+      és desconegut. Llista abans els registres (per a evidències, `aeat app ledger
+      evidence list`) perquè res s'afegeixi dues vegades i torna-ho a provar quan
+      hagi acabat.
+    refused_runtime_subject_busy_holder: Una operació anterior sobre el mateix element
+      (%{holder_operation_id}) va començar a les %{holder_started_at} i no ha acabat.
+      Pot ser que ja hagi canviat l'element i, si era una alta que va esgotar el temps,
+      el resultat és desconegut. Llista abans els registres (per a evidències, `aeat
+      app ledger evidence list`) perquè res s'afegeixi dues vegades i torna-ho a provar
+      quan hagi acabat.
+    refused_runtime_timeout: 'L''entorn d''execució del perfil no ha respost a temps.
+      La sol·licitud ja s''havia enviat, així que no se sap què va fer. No repeteixis
+      encara un canvi: llista abans els registres (per a evidències, `aeat app ledger
+      evidence list`) perquè res s''afegeixi dues vegades. Llegir sempre es pot repetir.'
     refused_source_mesh_invariant: 'Refusat: invariant de la malla de fonts incomplit.'
     refused_storage_bucket_already_present: Ja existeix un bucket amb aquest identificador.
     refused_storage_master_key_no_active_session: El xifratge requereix una sessió

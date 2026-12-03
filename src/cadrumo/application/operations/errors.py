@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import TYPE_CHECKING
 
 from ...core.errors.hierarchy import CadrumoError, CoreValidationError, InternalInvariantError
@@ -47,9 +48,23 @@ class OperationSubjectBusyError(CadrumoError):
     so an operator can find and recover a holder that will not settle by itself.
     """
 
-    def __init__(self, holder_operation_id: str | None = None) -> None:
-        """Refuse without naming the holder in the message."""
+    def __init__(
+        self,
+        holder_operation_id: str | None = None,
+        *,
+        holder_started_at: datetime | None = None,
+        holder_releases_by: datetime | None = None,
+    ) -> None:
+        """Refuse without naming the holder in the message.
+
+        ``holder_started_at`` is when the holder began and ``holder_releases_by``
+        the latest instant its subject is freed without anyone acting: the end of
+        its stall bound, or of its lease while it is unstarted. ``None`` when the
+        holder's definition declares neither.
+        """
         self.holder_operation_id = holder_operation_id
+        self.holder_started_at = holder_started_at
+        self.holder_releases_by = holder_releases_by
         super().__init__("another operation still owns this definition subject")
 
 

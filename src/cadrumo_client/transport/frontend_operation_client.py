@@ -97,6 +97,8 @@ class OperationFrontend:
             sign_in=reply.sign_in,
             request_faults=reply.request_faults,
             holder_operation_id=reply.holder_operation_id,
+            holder_started_at=reply.holder_started_at,
+            holder_releases_by=reply.holder_releases_by,
             recovery_remaining_seconds=reply.recovery_remaining_seconds,
             effect=reply.effect,
             operation_id=None if reply.operation_id is None else str(reply.operation_id),

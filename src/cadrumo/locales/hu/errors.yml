@@ -2139,6 +2139,21 @@ errors:
       és a módosítás már végbemehetett. Még ne ismételd meg: amikor a hozzáférés visszatér,
       először ellenőrizd a műveletet vagy azt, amit módosít.'
     refused_runtime_frontend: A profil futtatókörnyezete elutasította a kérést.
+    refused_runtime_subject_busy_bound: Ugyanezen az elemen egy korábbi művelet (%{holder_operation_id})
+      %{holder_started_at} kor indult, és még nem fejeződött be. Legkésőbb %{holder_releases_by}
+      kor magától felszabadul. Lehet, hogy már módosította az elemet, és ha időtúllépéses
+      felvétel volt, az eredménye ismeretlen. Előbb listázd a nyilvántartást (bizonylatoknál
+      `aeat app ledger evidence list`), hogy semmi ne kerüljön be kétszer, majd próbáld
+      újra, ha a művelet lezárult.
+    refused_runtime_subject_busy_holder: Ugyanezen az elemen egy korábbi művelet (%{holder_operation_id})
+      %{holder_started_at} kor indult, és még nem fejeződött be. Lehet, hogy már módosította
+      az elemet, és ha időtúllépéses felvétel volt, az eredménye ismeretlen. Előbb
+      listázd a nyilvántartást (bizonylatoknál `aeat app ledger evidence list`), hogy
+      semmi ne kerüljön be kétszer, majd próbáld újra, ha a művelet lezárult.
+    refused_runtime_timeout: 'A profil futtatókörnyezete nem válaszolt időben. A kérés
+      már elment, ezért nem tudni, mit csinált. Még ne ismételd a változtatást: előbb
+      listázd a nyilvántartást (bizonylatoknál `aeat app ledger evidence list`), hogy
+      semmi ne kerüljön be kétszer. Olvasni mindig biztonságos újra.'
     refused_source_mesh_invariant: A forrásháló invariánsának megsértése.
     refused_storage_bucket_already_present: Már létezik ilyen azonosítójú bucket.
     refused_storage_master_key_no_active_session: A titkosításhoz aktív munkamenet

@@ -276,7 +276,7 @@ class OperationSupervisorLeaseMixin:
         if not await self._holder_is_settled(holder) and not (
             acquired.disposition is OperationLeaseDisposition.EXPIRED and await self._recover_lapsed_holder(holder)
         ):
-            raise OperationSubjectBusyError(holder.operation_id)
+            raise await self._busy_error(holder)
         # Crash recovery, not the settlement path: settlement clears the lease
         # in the same critical section that writes the terminal record, so a
         # settled holder still owning the subject can only be left by a
@@ -298,7 +298,25 @@ class OperationSupervisorLeaseMixin:
         if existing_operation_id is not None:
             return existing_operation_id
         contender = reacquired.current if reacquired.disposition is OperationLeaseDisposition.CONFLICT else None
-        raise OperationSubjectBusyError(None if contender is None else contender.operation_id)
+        raise await self._busy_error(contender)
+
+    async def _busy_error(self, holder: OperationOwnerLease | None) -> OperationSubjectBusyError:
+        """The busy refusal naming ``holder``, when it began and the latest instant its subject frees itself."""
+        if holder is None:
+            return OperationSubjectBusyError()
+        try:
+            snapshot = await self._journal.load(holder.operation_id)
+            bound = self.registry.lookup(snapshot.identity.definition_id).stall_bound
+        except Exception:
+            # Naming the holder is a courtesy to the person; its facts never replace the refusal.
+            return OperationSubjectBusyError(holder.operation_id)
+        if snapshot.executor_entered_at is None:
+            releases_by: datetime | None = holder.expires_at
+        else:
+            releases_by = None if bound is None else snapshot.executor_entered_at + bound
+        return OperationSubjectBusyError(
+            holder.operation_id, holder_started_at=snapshot.started_at, holder_releases_by=releases_by
+        )
 
     async def _recover_lapsed_holder(self, holder: OperationOwnerLease) -> bool:
         """Settle a holder whose owner stopped renewing, so the waiting submission can proceed.

@@ -2262,6 +2262,22 @@ errors:
       y el cambio puede haberse aplicado ya. No lo repitas todavía: cuando vuelva
       el acceso, comprueba primero la operación o lo que cambia.'
     refused_runtime_frontend: El entorno de ejecución del perfil rechazó esta solicitud.
+    refused_runtime_subject_busy_bound: Una operación anterior sobre el mismo elemento
+      (%{holder_operation_id}) empezó a las %{holder_started_at} y no ha terminado.
+      Se libera sola a las %{holder_releases_by} como muy tarde. Puede que ya haya
+      cambiado el elemento y, si era una alta que agotó el tiempo, su resultado es
+      desconocido. Lista antes los registros (para evidencias, `aeat app ledger evidence
+      list`) para que nada se añada dos veces y vuelve a intentarlo cuando haya terminado.
+    refused_runtime_subject_busy_holder: Una operación anterior sobre el mismo elemento
+      (%{holder_operation_id}) empezó a las %{holder_started_at} y no ha terminado.
+      Puede que ya haya cambiado el elemento y, si era una alta que agotó el tiempo,
+      su resultado es desconocido. Lista antes los registros (para evidencias, `aeat
+      app ledger evidence list`) para que nada se añada dos veces y vuelve a intentarlo
+      cuando haya terminado.
+    refused_runtime_timeout: 'El entorno de ejecución del perfil no respondió a tiempo.
+      La solicitud ya se había enviado, así que no se sabe qué hizo. No repitas todavía
+      un cambio: lista antes los registros (para evidencias, `aeat app ledger evidence
+      list`) para que nada se añada dos veces. Leer siempre se puede repetir.'
     refused_source_mesh_invariant: Invariante de la malla de fuentes incumplida.
     refused_storage_bucket_already_present: Ya existe un bucket con ese identificador.
     refused_storage_master_key_no_active_session: El cifrado requiere una sesión activa.

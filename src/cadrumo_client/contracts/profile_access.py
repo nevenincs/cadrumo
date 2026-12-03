@@ -7,7 +7,7 @@ from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, Field, RootModel, model_validator
+from pydantic import AwareDatetime, BaseModel, Field, RootModel, model_validator
 
 from cadrumo.application.operations.models import OperationId
 from cadrumo.application.user_profile.proof_cancellation import ProfileProofCancellation
@@ -313,6 +313,9 @@ class AccessRefusal(BaseModel):
     request_faults: Annotated[tuple[RequestFault, ...], Field(max_length=MAX_REQUEST_FAULTS)] = ()
     #: The unsettled operation that holds the subject of a ``subject_busy`` refusal.
     holder_operation_id: OperationId | None = None
+    #: When that operation began, and the latest instant its subject frees itself.
+    holder_started_at: AwareDatetime | None = None
+    holder_releases_by: AwareDatetime | None = None
     #: Whole seconds left in the recovery window of a ``custody_recovering`` refusal.
     recovery_remaining_seconds: int | None = Field(default=None, ge=0)
     #: ``unknown`` when the worker was lost while it served a change this request
@@ -325,7 +328,12 @@ class AccessRefusal(BaseModel):
     def _only_an_invalid_request_has_faults(self) -> AccessRefusal:
         if self.request_faults and self.code is not AutomationCustodyCode.INVALID:
             raise ValueError("only an invalid request carries request faults")
-        if self.holder_operation_id is not None and self.code is not AccessDenialCode.SUBJECT_BUSY:
+        names_holder = (
+            self.holder_operation_id is not None
+            or self.holder_started_at is not None
+            or self.holder_releases_by is not None
+        )
+        if names_holder and self.code is not AccessDenialCode.SUBJECT_BUSY:
             raise ValueError("only a busy subject names the operation that holds it")
         if self.recovery_remaining_seconds is not None and self.code is not AccessDenialCode.CUSTODY_RECOVERING:
             raise ValueError("only a session suspended for custody recovery carries a recovery window")

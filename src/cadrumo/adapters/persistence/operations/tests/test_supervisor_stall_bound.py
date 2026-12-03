@@ -16,6 +16,7 @@ from pydantic import BaseModel
 from cadrumo.adapters.persistence.storage.namespace_registry import STORAGE_NAMESPACE_REGISTRY
 from cadrumo.adapters.persistence.storage.sql.secure_objects import SecureObjectRepository
 from cadrumo.adapters.persistence.storage.tests.secure_sql import isolated_ephemeral_secure_sql
+from cadrumo.application.operations.errors import OperationSubjectBusyError
 from cadrumo.application.operations.models import OperationRequest
 from cadrumo.application.operations.owner import OperationExecutorContext
 from cadrumo.application.operations.persistence.journal import OperationPersistedSnapshot
@@ -127,3 +128,39 @@ def test_an_executor_that_finishes_inside_its_bound_settles_as_succeeded(tmp_pat
 
         settled = asyncio.run(scenario())
         assert settled.terminal_condition is OperationTerminalCondition.SUCCEEDED
+
+
+def test_a_busy_refusal_names_when_the_holder_began_and_when_its_bound_frees_the_subject(tmp_path: Path) -> None:
+    with isolated_ephemeral_secure_sql(tmp_path=tmp_path):
+        journal, leases, operands = operation_repositories(
+            storage_root=tmp_path / "durable-state",
+            profile_objects=SecureObjectRepository(namespace_registry=STORAGE_NAMESPACE_REGISTRY),
+        )
+        entered = asyncio.Event()
+        stalling = _StallingExecutor(entered=entered)
+        bound = timedelta(minutes=4)
+        registry = supervisor_registry(executor_type=_StallingExecutor, build=lambda: stalling, stall_bound=bound)
+        holder = operation_supervisor(
+            registry=registry, journal=journal, leases=leases, operands=operands, owner_id="1" * 64, token="2" * 64
+        )
+        contender = operation_supervisor(
+            registry=registry, journal=journal, leases=leases, operands=operands, owner_id="4" * 64, token="5" * 64
+        )
+
+        async def scenario() -> tuple[OperationSubjectBusyError, OperationPersistedSnapshot]:
+            held = await holder.submit(supervisor_request(subject_ref=SHARED_SUBJECT), operation_id="3" * 64)
+            await holder.start(held)
+            await entered.wait()
+            with pytest.raises(OperationSubjectBusyError) as refused:
+                await contender.submit(supervisor_request(subject_ref=SHARED_SUBJECT), operation_id="6" * 64)
+            running = await journal.load(held)
+            stalling.never_released.set()
+            await holder.shutdown()
+            return refused.value, running
+
+        busy, running = asyncio.run(scenario())
+
+        assert busy.holder_operation_id == "3" * 64
+        assert busy.holder_started_at == running.started_at
+        assert running.executor_entered_at is not None
+        assert busy.holder_releases_by == running.executor_entered_at + bound

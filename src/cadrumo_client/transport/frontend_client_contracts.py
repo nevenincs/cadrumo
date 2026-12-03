@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime
 from typing import TYPE_CHECKING
 from uuid import UUID
 
@@ -26,6 +27,29 @@ if TYPE_CHECKING:
     )
 
 
+_TIMEOUT_REFUSAL_LOCALE_KEY = "errors.refused.refused_runtime_timeout"
+_BUSY_REFUSAL_LOCALE_KEY = "errors.refused.profile_access_subject_busy"
+_BUSY_HOLDER_REFUSAL_LOCALE_KEY = "errors.refused.refused_runtime_subject_busy_holder"
+_BUSY_BOUND_REFUSAL_LOCALE_KEY = "errors.refused.refused_runtime_subject_busy_bound"
+
+
+def _refusal_locale_key(
+    code: str, holder_operation_id: str | None, holder_started_at: datetime | None, holder_releases_by: datetime | None
+) -> str | None:
+    """The catalogue sentence for the two refusals an operator meets while an act is in flight, or ``None``.
+
+    A timeout leaves the act's effect unknown and a busy subject names the
+    operation that holds it, so neither is shown as its bare token.
+    """
+    if code == RefusalCode.TIMEOUT.value:
+        return _TIMEOUT_REFUSAL_LOCALE_KEY
+    if code == AccessDenialCode.SUBJECT_BUSY.value:
+        if holder_operation_id is None or holder_started_at is None:
+            return _BUSY_REFUSAL_LOCALE_KEY
+        return _BUSY_HOLDER_REFUSAL_LOCALE_KEY if holder_releases_by is None else _BUSY_BOUND_REFUSAL_LOCALE_KEY
+    return None
+
+
 class FrontendRefusedError(CadrumoError):
     """A safe, typed application refusal from the installed runtime."""
 
@@ -37,6 +61,8 @@ class FrontendRefusedError(CadrumoError):
         custody_transaction_id: UUID | None = None,
         request_faults: tuple[RequestFault, ...] = (),
         holder_operation_id: str | None = None,
+        holder_started_at: datetime | None = None,
+        holder_releases_by: datetime | None = None,
     ) -> None:
         """Retain an allowlisted refusal code and the reasons the runtime returned with it.
 
@@ -53,6 +79,10 @@ class FrontendRefusedError(CadrumoError):
         context: dict[str, object] = {"reason": code}
         if holder_operation_id is not None:
             context["holder_operation_id"] = holder_operation_id
+        if holder_started_at is not None:
+            context["holder_started_at"] = holder_started_at.isoformat()
+        if holder_releases_by is not None:
+            context["holder_releases_by"] = holder_releases_by.isoformat()
         if request_faults:
             context["request_faults"] = request_faults_text(request_faults)
         if custody_transaction_id is not None:
@@ -63,7 +93,11 @@ class FrontendRefusedError(CadrumoError):
                 context["sign_in_binding"] = sign_in.binding
             if sign_in.remaining_seconds is not None:
                 context["seconds"] = sign_in.remaining_seconds
-        super().__init__(code, context=context)
+        super().__init__(
+            code,
+            context=context,
+            translated_message=_refusal_locale_key(code, holder_operation_id, holder_started_at, holder_releases_by),
+        )
 
     @property
     def holder_operation_id(self) -> str | None:
@@ -115,6 +149,8 @@ def frontend_refusal(
     sign_in: SignInRefusal | None = None,
     request_faults: tuple[RequestFault, ...] = (),
     holder_operation_id: str | None = None,
+    holder_started_at: datetime | None = None,
+    holder_releases_by: datetime | None = None,
     recovery_remaining_seconds: int | None = None,
     effect: OperationEffect | None = None,
     operation_id: str | None = None,
@@ -131,7 +167,12 @@ def frontend_refusal(
             )
         return CustodyRecoveringError(remaining_seconds=recovery_remaining_seconds)
     return FrontendRefusedError(
-        code, sign_in=sign_in, request_faults=request_faults, holder_operation_id=holder_operation_id
+        code,
+        sign_in=sign_in,
+        request_faults=request_faults,
+        holder_operation_id=holder_operation_id,
+        holder_started_at=holder_started_at,
+        holder_releases_by=holder_releases_by,
     )
 
 

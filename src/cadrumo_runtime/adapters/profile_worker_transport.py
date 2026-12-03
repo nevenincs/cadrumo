@@ -448,7 +448,11 @@ def _raise_worker_refusal(result: ProfileWorkerRefusal) -> NoReturn:
         raise RefusalError(RefusalCode.TIMEOUT)
     if isinstance(result.reason, AccessDenialCode):
         raise ProfileAccessRefusedError(
-            result.reason, sign_in=result.sign_in, holder_operation_id=result.holder_operation_id
+            result.reason,
+            sign_in=result.sign_in,
+            holder_operation_id=result.holder_operation_id,
+            holder_started_at=result.holder_started_at,
+            holder_releases_by=result.holder_releases_by,
         )
     raise AutomationCustodyError(result.reason, request_faults=result.request_faults)
 

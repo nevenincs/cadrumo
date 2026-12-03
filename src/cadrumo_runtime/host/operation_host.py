@@ -590,7 +590,10 @@ class ProfileWorkerOperationHost:
                     busy.holder_operation_id or "unknown",
                 )
                 raise ProfileAccessRefusedError(
-                    AccessDenialCode.SUBJECT_BUSY, holder_operation_id=busy.holder_operation_id
+                    AccessDenialCode.SUBJECT_BUSY,
+                    holder_operation_id=busy.holder_operation_id,
+                    holder_started_at=busy.holder_started_at,
+                    holder_releases_by=busy.holder_releases_by,
                 ) from None
             except RepositoryError:
                 execution.discard(operation_id)
