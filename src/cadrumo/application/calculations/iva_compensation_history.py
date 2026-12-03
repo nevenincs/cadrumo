@@ -46,6 +46,7 @@ from ...domain.iva_compensation.errors import (
     IvaCompensationSeedConflictError,
     IvaCompensationYearRangeError,
 )
+from ...domain.iva_compensation.reconciliation import IvaCompensationReconciliationDecision
 from .errors import IvaCompensationModeloError
 from .iva_compensation_history_ports import IvaCompensationHistoryRepositoryProtocol
 from .observations_repository import CalculationObservationRepositoryProtocol, ObservationEnvelopePayload
@@ -86,6 +87,27 @@ def require_iva_compensation_period_coordinates_current(
             "persisted IVA compensation period state registry coordinate cannot be re-confirmed: "
             f"{reference.revision_id}: {outcome.detail}"
         )
+
+
+def require_decision_boundary_sources_current(
+    decision: IvaCompensationReconciliationDecision,
+    *,
+    operation: PinnedAuthorityOperation,
+) -> None:
+    """Refuse a persisted IVA decision whose stated boundary balance now lies inside the support envelope.
+
+    A source read as outside the support envelope carries no registry design;
+    once the envelope admits its year, that period has a design and the source
+    no longer stands, the same way a stated balance's own state does not.
+    """
+    for source in decision.authority_sources:
+        if not source.source_period_outside_support:
+            continue
+        for period in source.source_periods:
+            if _m303_support_admits(period.filing_year, operation=operation):
+                raise IvaCompensationModeloError(
+                    "persisted IVA compensation decision carries no registry design for a supported year"
+                )
 
 
 def _m303_support_admits(filing_year: int, *, operation: PinnedAuthorityOperation) -> bool:
@@ -379,6 +401,7 @@ __all__ = [
     "iva_compensation_period_key",
     "iva_compensation_state_from_observation_envelope",
     "persist_observation_envelope_and_iva_history",
+    "require_decision_boundary_sources_current",
     "require_iva_compensation_period_coordinates_current",
     "seed_iva_compensation_period",
 ]

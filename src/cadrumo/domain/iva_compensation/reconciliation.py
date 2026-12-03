@@ -144,6 +144,16 @@ class IvaCompensationAuthoritySource(BaseModel):
     source_filing_year: FilingYear | None = None
     source_periods: tuple[Period, ...] = ()
     registry_snapshot_refs: tuple[RegistrySnapshotRef, ...]
+    source_period_outside_support: bool = Field(
+        default=False,
+        description=(
+            "True only on a local recurrence that carries the balance the person stated "
+            "for the period just before the support floor, as the support envelope "
+            "decided when the source was read. No edition is selected for that period, "
+            "so the source has no registry coordinate; every other registry-derived "
+            "source names its period's exact coordinates."
+        ),
+    )
 
     @model_validator(mode="after")
     @pydantic_validation_boundary
@@ -214,6 +224,8 @@ class IvaCompensationReconciliationDecision(BaseModel):
 
 
 def _validate_empty_authority_source_periods(source: IvaCompensationAuthoritySource) -> None:
+    if source.source_period_outside_support:
+        raise ValueError("a source outside the support envelope names the one period it carries")
     if source.source_kind in _REGISTRY_DERIVED_AUTHORITY_SOURCE_KINDS:
         raise ValueError("registry-derived authority sources require source periods and coordinates")
     _require_no_authority_source_coordinates(source)
@@ -232,14 +244,15 @@ def _require_authority_source_period_years(source: IvaCompensationAuthoritySourc
 def _require_no_authority_source_coordinates(source: IvaCompensationAuthoritySource) -> None:
     if source.registry_snapshot_refs:
         raise ValueError("non-registry authority sources cannot carry registry coordinates")
+    if source.source_period_outside_support:
+        raise ValueError("only a local recurrence may carry a period outside the support envelope")
 
 
 def _require_registry_authority_source_coordinates(source: IvaCompensationAuthoritySource) -> None:
     if source.source_modelo is None:
         raise ValueError("registry-derived authority sources require source_modelo")
-    if source.source_kind == "local_recurrence" and not source.registry_snapshot_refs:
-        # An opening balance the person stated for a period outside the support
-        # envelope: no design is selected for that period, so it has no coordinate.
+    if source.source_period_outside_support:
+        _require_stated_boundary_source_shape(source)
         return
     expected_coordinates = {
         (source.source_modelo, source.source_filing_year, period.registry_token) for period in source.source_periods
@@ -247,6 +260,16 @@ def _require_registry_authority_source_coordinates(source: IvaCompensationAuthor
     actual_coordinates = {(ref.modelo, ref.modelo_year, ref.period) for ref in source.registry_snapshot_refs}
     if actual_coordinates != expected_coordinates:
         raise ValueError("registry-derived authority source coordinates must exactly match its source periods")
+
+
+def _require_stated_boundary_source_shape(source: IvaCompensationAuthoritySource) -> None:
+    """A balance stated for the period before the support floor: one period, no coordinate."""
+    if source.source_kind != "local_recurrence":
+        raise ValueError("only a local recurrence may carry a period outside the support envelope")
+    if len(source.source_periods) != 1:
+        raise ValueError("a source outside the support envelope names the one period it carries")
+    if source.registry_snapshot_refs:
+        raise ValueError("a period outside the support envelope has no registry coordinates")
 
 
 def _validate_reconciliation_target_and_amount(decision: IvaCompensationReconciliationDecision) -> None:
@@ -392,6 +415,11 @@ class LocalIvaCompensationRecurrenceProtocol(Protocol):
     @property
     def source_registry_snapshot_refs(self) -> tuple[RegistrySnapshotRef, ...]:
         """Canonical registry coordinates that produced the recurrence."""
+        ...
+
+    @property
+    def source_period_outside_support(self) -> bool:
+        """Whether the recurrence carries a stated balance for the period just before the support floor."""
         ...
 
     @property
@@ -938,6 +966,7 @@ def local_recurrence_authority_source(
         source_filing_year=source_filing_year,
         source_periods=source_periods,
         registry_snapshot_refs=recurrence.source_registry_snapshot_refs,
+        source_period_outside_support=recurrence.source_period_outside_support,
     )
 
 

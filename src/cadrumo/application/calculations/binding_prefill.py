@@ -288,6 +288,7 @@ class LocalIvaCompensationRecurrence(BaseModel):
     source_registry_snapshot_refs: tuple[RegistrySnapshotRef, ...]
     resolved_at: datetime
     source_locator: str | None = None
+    source_period_outside_support: bool = False
 
 
 def _gather_grouped_member_observations(
