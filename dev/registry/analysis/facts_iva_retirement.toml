@@ -12,7 +12,7 @@ safe_next_scope = "Introduce a typed regulation fact family with citation-level 
 
 [[remaining_structured_tables]]
 data_path = "src/cadrumo/_data/registry/aeat/iva/place_of_supply.toml"
-row_count = 23
+row_count = 25
 classification = "needs_typed_schema_and_fact_migration"
 decision = "retain_until_lossless_replacement"
 reason = "Each classification-rule key carries a closed temporal legal basis, an establishing provision, optional supply nature, and a legal-basis-exempt sentinel. Existing generic facts cannot encode the row-level legal-reference ordering and exempt-versus-silent distinction."
