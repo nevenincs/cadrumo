@@ -408,9 +408,10 @@ def test_a_figure_over_an_earlier_return_the_application_holds_is_refused_with_i
     assert held.refusal_reason is ModeloFormPriorValueRefusal.SOURCE_HELD
     assert held.refusal_words == _words(f"{_ENTRY}.refusal.source_held", OutputLanguage.ES)
     assert held.refusal is not None
-    assert held.refusal.action_id == "operator.modelo.work.list"
+    # The door records the return the AEAT holds on that declaration's filing chain.
+    assert held.refusal.action_id == "operator.modelo.filing_record.import"
     assert held.refusal.action_words == _words(
-        "application.operator_actions.served.action.modelo_work_list", OutputLanguage.ES
+        "application.operator_actions.served.action.modelo_filing_record_import", OutputLanguage.ES
     )
     assert held.refusal.target_operation_ids
     assert held.family_id == before.family_id

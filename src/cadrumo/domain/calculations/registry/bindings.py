@@ -159,6 +159,12 @@ class CasillaObservation(BaseModel):
     # Downstream audit and review surfaces should distinguish
     # absent-by-design zeros from value-bearing observations.
     absent_by_design: bool = False
+    # The inputs whose unknown value left out the amount an ``unless_unresolved`` formula
+    # conditions on them (e.g. Modelo 130 casilla 13 while the prior year's net activity
+    # income is unstated): the value is the declared fallback, not a computed figure, and
+    # review, verification and export surfaces read it as not applied. Empty, and left out
+    # of the serialized form, for every value the formula computed.
+    not_applied_for: tuple[str, ...] = Field(default=(), exclude_if=lambda value: not value)
 
     @field_validator("value", mode="before")
     @classmethod
@@ -183,7 +189,9 @@ class CasillaObservation(BaseModel):
             raise RegistryValidationError("text casilla observation must carry a string value")
         return self
 
-    @field_validator("operand_refs", "operand_casilla_refs", "legal_refs", "source_refs", mode="before")
+    @field_validator(
+        "operand_refs", "operand_casilla_refs", "legal_refs", "source_refs", "not_applied_for", mode="before"
+    )
     @classmethod
     @pydantic_validation_boundary
     def _tuple_fields_from_json_arrays(cls, value: object) -> object:

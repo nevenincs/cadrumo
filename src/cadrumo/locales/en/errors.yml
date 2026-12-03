@@ -1431,6 +1431,13 @@ errors:
       does not accept, so nothing was changed. Reopen the declaration and edit again.
     modelo_edit_intent_unsupported: This kind of edit is not available yet, so nothing
       was changed.
+    modelo_edit_preflight_blocked: 'The check refused this change and nothing was
+      changed: %{findings}'
+    modelo_edit_prior_value_source_held: The %{source} return is already held here,
+      recorded as filed or received from the AEAT, and it decides this amount, so
+      nothing was changed. If it was filed at the AEAT with other figures, record
+      that filed return on its filing chain (import its justificante or register entry),
+      and the amount is taken from it.
     modelo_edit_refused: The edit was refused and nothing was changed. Review the
       values and try again.
     modelo_export_cross_bucket: The addressed revision belongs to a bucket other than

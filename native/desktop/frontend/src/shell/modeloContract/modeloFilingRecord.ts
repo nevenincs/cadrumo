@@ -112,17 +112,20 @@ import type {
  * `descendant_minimum_not_computed` is a profile that neither records a
  * descendant nor states that there are none: the mínimo por descendientes is
  * left unworked rather than read as zero, the result does not include it, and
- * it withholds nothing. `income_family_not_computed` is an income family the
- * taxpayer has, by classified ledger rows or a profile declaration, and the
- * application has no calculator for: it withholds checking, exporting and
- * filing until the family's casillas are entered by hand. `fact` states such a
- * note's own row, element, interval and amount. `binding_source` is `None`
- * only where the condition names no binding source kind.
- * `precedence_tier_divergence` is a filed figure for which a higher source
- * tier replaced a different value a lower tier held; `disagreement` states
- * every tier's value and which one the calculation used, and it withholds
- * filing until the sources agree. `disagreement` is carried by exactly the
- * reasons in `DISAGREEMENT_REASONS`.
+ * it withholds nothing. `prior_value_not_applied` is an amount the official
+ * text applies only when a figure of an earlier return holds, left out of the
+ * result while the filer has not stated that figure; it withholds nothing,
+ * since leaving a reduction out cannot lower the tax.
+ * `income_family_not_computed` is an income family the taxpayer has, by
+ * classified ledger rows or a profile declaration, and the application has no
+ * calculator for: it withholds checking, exporting and filing until the
+ * family's casillas are entered by hand. `fact` states such a note's own row,
+ * element, interval and amount. `binding_source` is `None` only where the
+ * condition names no binding source kind. `precedence_tier_divergence` is a
+ * filed figure for which a higher source tier replaced a different value a
+ * lower tier held; `disagreement` states every tier's value and which one the
+ * calculation used, and it withholds filing until the sources agree.
+ * `disagreement` is carried by exactly the reasons in `DISAGREEMENT_REASONS`.
  */
 export type CalculationSourceIssue = {
   reason:
@@ -158,6 +161,7 @@ export type CalculationSourceIssue = {
     | "ascendant_disability_minimum_not_computed"
     | "descendant_minimum_not_computed"
     | "income_family_not_computed"
+    | "prior_value_not_applied"
     | "advisory_binding_value"
     | "credit_source_disagreement"
     | "credit_cross_check_absent"

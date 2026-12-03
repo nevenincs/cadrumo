@@ -1575,6 +1575,13 @@ errors:
       i edita-la de nou.
     modelo_edit_intent_unsupported: Aquest tipus d'edició encara no està disponible,
       de manera que no s'ha canviat res.
+    modelo_edit_preflight_blocked: 'La comprovació ha rebutjat aquest canvi i no s''ha
+      canviat res: %{findings}'
+    modelo_edit_prior_value_source_held: La declaració %{source} ja consta a l'aplicació
+      com a presentada o obtinguda de l'AEAT, i és la que fixa aquest import; no s'ha
+      canviat res. Si a l'AEAT es va presentar amb altres xifres, registra aquesta
+      declaració presentada a la seva cadena de presentacions (importa'n el justificant
+      o el registre) i l'import es prendrà d'aquesta.
     modelo_edit_refused: S'ha rebutjat l'edició i no s'ha canviat res. Revisa els
       valors i torna-ho a provar.
     modelo_export_cross_bucket: La revisió apuntada pertany a un bucket diferent del

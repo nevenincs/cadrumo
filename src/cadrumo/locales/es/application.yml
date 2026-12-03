@@ -2303,6 +2303,12 @@ application:
         what: Registraste un trimestre anterior como presentado, pero la casilla {box}
           no descuenta lo que pagaste entonces.
         what_to_do: Escribe en la casilla {box} lo que pagaste en los trimestres anteriores.
+      prior_value_not_applied:
+        what: Una reducción que depende de un importe de una declaración anterior
+          no se ha aplicado, porque ese importe no consta; el resultado se ha calculado
+          sin ella y nunca es inferior a lo debido.
+        what_to_do: Si te corresponde, indica ese importe o registra esa declaración
+          y vuelve a calcular; si no, no tienes que hacer nada.
       prorrata_especial_check_unavailable:
         what: Cadrumo no ha podido comprobar si la prorrata especial de IVA es obligatoria
           para ti.
@@ -2610,6 +2616,13 @@ application:
         esperan a que los textos de este ejercicio lo confirmen.'
       prior_filing_unrecorded: Para calcular la casilla {box}, registra tu Modelo
         {modelo} de {year}.
+      prior_value_not_applied: La reducción de la casilla {box} no se ha aplicado
+        porque falta {figure} de {year}, tal como consta en tu Modelo {modelo} de
+        ese año; el resultado se ha calculado sin ella. Indica ese importe o registra
+        esa declaración para aplicarla si te corresponde.
+      prior_value_unstated: Para calcular la casilla {box} falta {figure} de {year},
+        tal como consta en tu Modelo {modelo} de ese año. Indica ese importe o registra
+        esa declaración.
       prize_payment_withholding_uncaptured: Un movimiento del {row_date} pagó {amount}
         como premio y ninguna retención capturada lo declara. Captura la base del
         premio, su retención y quien lo ganó con `aeat app modelo aggregate --modelo
@@ -2829,6 +2842,10 @@ application:
         other: otra renta
         trabajo: rendimientos del trabajo
       named_element: «{name}»
+      prior_figure:
+        other: un importe
+        previous_year_economic_activity_net_income: tu rendimiento neto de actividades
+          económicas
       unnamed_element: Un elemento sin nombre
     calculation_report:
       local_calculation_notice: 'Informe de cálculo local de Cadrumo. No es evidencia
@@ -4950,8 +4967,8 @@ application:
       prior_value_attestation:
         refusal:
           source_held: La declaración anterior está guardada aquí, así que este concepto
-            toma su importe de ella y no puedes indicar otro en su lugar. Ábrela entre
-            tus declaraciones.
+            toma su importe de ella y no puedes indicar otro en su lugar. Si la AEAT
+            tiene otras cifras, registra en esa declaración la que presentaste.
         standing:
           applies: 'Se usa la cifra que indicaste: %{source} no está registrada aquí
             como presentada ni recibida de la AEAT. Si solo la has calculado, aún

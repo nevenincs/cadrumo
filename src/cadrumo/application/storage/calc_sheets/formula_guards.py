@@ -49,7 +49,14 @@ class _ConditionalGuardCompiler:
             self._validate_dependencies(arg, visiting)
 
     def _branches(self, node: FormulaExpression, visited: frozenset[str]) -> bool:
-        if node.op in ("if_then_else", "require_condition", "record_row_unused", "text_equal", "unresolved_outcome"):
+        if node.op in (
+            "if_then_else",
+            "require_condition",
+            "record_row_unused",
+            "text_equal",
+            "unresolved_outcome",
+            "unless_unresolved",
+        ):
             return True
         if node.casilla_id is not None and node.casilla_id in self._formulas:
             if node.casilla_id in visited:
@@ -87,6 +94,11 @@ class _ConditionalGuardCompiler:
             return f"ISERROR({translate_formula(node, layout=self._layout)})", True
         if node.op == "require_condition":
             return self._require_condition_missing(node, visited)
+        if node.op == "unless_unresolved":
+            # The value stands in for nothing missing: only a missing fallback leaves the cell unknown.
+            _value, fallback = node.args
+            missing, _ = self._visit(fallback, visited)
+            return missing, True
         if node.op == "if_then_else":
             return self._if_then_else_missing(node, visited)
         if node.op in (

@@ -418,6 +418,8 @@ export type CalculationNoteSentence =
   | "profile_fact_unrecorded_for_ejercicio"
   | "income_family_rows_changed_since_entry"
   | "prior_filing_unrecorded"
+  | "prior_value_unstated"
+  | "prior_value_not_applied"
   | "withholding_invoice_kind_undeclared"
   | "withholding_invoice_entity_professional_fee"
   | "withholding_invoice_recipient_unknown"

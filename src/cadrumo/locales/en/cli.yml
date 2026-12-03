@@ -1900,6 +1900,8 @@ cli:
           `aeat app modelo casillas`).
         entry_casilla_unknown: '%{casilla} is not a box identifier.'
         entry_confirm: Nothing was recorded yet. Run `%{command}` to record it.
+        entry_not_confirmed: 'Nothing was recorded yet: the change was only checked.
+          Run the command again with --yes to record it.'
         entry_row_help: The row the statement is for, by the source row identity the
           calculation shows (for example `inmueble:1`). Only for inputs stated per
           row.

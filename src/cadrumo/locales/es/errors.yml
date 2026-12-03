@@ -1554,6 +1554,13 @@ errors:
       y edítala de nuevo.
     modelo_edit_intent_unsupported: Este tipo de edición todavía no está disponible,
       por lo que no se ha cambiado nada.
+    modelo_edit_preflight_blocked: 'La comprobación ha rechazado este cambio y no
+      se ha cambiado nada: %{findings}'
+    modelo_edit_prior_value_source_held: La declaración %{source} ya consta en la
+      aplicación como presentada u obtenida de la AEAT, y es la que fija este importe;
+      no se ha cambiado nada. Si en la AEAT se presentó con otras cifras, registra
+      esa declaración presentada en su cadena de presentaciones (importa su justificante
+      o su registro) y el importe se tomará de ella.
     modelo_edit_refused: Se ha rechazado la edición y no se ha cambiado nada. Revisa
       los valores y vuelve a intentarlo.
     modelo_export_cross_bucket: La revisión apuntada pertenece a un bucket distinto

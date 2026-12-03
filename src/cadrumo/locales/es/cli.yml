@@ -2031,6 +2031,8 @@ cli:
         entry_casilla_unknown: '%{casilla} no es un identificador de casilla.'
         entry_confirm: Todavía no se ha registrado nada. Ejecuta `%{command}` para
           registrarlo.
+        entry_not_confirmed: 'Todavía no se ha registrado nada: el cambio solo se
+          ha comprobado. Repite la orden con --yes para registrarlo.'
         entry_row_help: Fila a la que se refiere la declaración, por la identidad
           de fila de origen que muestra el cálculo (por ejemplo inmueble:1). Solo
           para datos que se declaran por fila.

@@ -19,13 +19,19 @@ from collections.abc import Mapping
 from graphlib import CycleError
 from typing import Final
 
+from cadrumo.core.aggregation import BindingSourceKind
 from cadrumo.core.casilla_id import CasillaId
 from cadrumo.domain.calculations.registry.binding_value_contract import BindingValueChannel
 from cadrumo.domain.calculations.registry.casilla_membership import text_family_casilla_ids
 from cadrumo.domain.calculations.registry.formula_runtime_ops import RegistryUnresolvedOutcomeReason
 from cadrumo.domain.calculations.registry.ids import BindingId
 from cadrumo.domain.calculations.registry.manual_input_selector import ManualInputProvider
-from cadrumo.domain.calculations.registry.runtime_graph import formula_evaluation_order
+from cadrumo.domain.calculations.registry.runtime_graph import (
+    expression_binding_refs,
+    expression_casilla_refs,
+    expression_date_binding_refs,
+    formula_evaluation_order,
+)
 from cadrumo.domain.calculations.registry.schema import FormulaDefinition, ModeloRevision
 from cadrumo.domain.calculations.registry.schema_formula import FormulaExpression
 from cadrumo.domain.calculations.registry.schema_input_kind import InputKind
@@ -89,6 +95,7 @@ def validate_formula_section(
         failures.extend(validate_boolean_channel_operands(prefix, formula, revision=revision))
         failures.extend(validate_text_comparison_operands(prefix, formula, revision=revision))
         failures.extend(validate_record_row_operands(prefix, formula, revision=revision))
+        failures.extend(validate_unless_unresolved_operands(prefix, formula, revision=revision))
 
     for target in sorted(duplicates([formula.target_casilla_id for formula in revision.formulas])):
         failures.append(f"{prefix}: duplicate formula target {target!r}")
@@ -111,6 +118,57 @@ def validate_record_row_operands(scope: str, formula: FormulaDefinition, *, revi
             visit(arg)
 
     visit(formula.expression)
+    return failures
+
+
+def validate_unless_unresolved_operands(
+    scope: str, formula: FormulaDefinition, *, revision: ModeloRevision
+) -> list[str]:
+    """Admit ``unless_unresolved`` only where the calculation discloses the amount it leaves out.
+
+    Formulas keep an unknown input unknown rather than reading it as zero, so the one
+    operator that takes a fallback for an unknown input is confined to the case whose
+    omission is disclosed: an amount conditioned on a figure of an earlier return. The
+    previous-filing resolver reports an unsupplied scalar carry read by such a formula as
+    ``prior_value_not_applied``, a note naming the figure and opening its statement, and only
+    when the operator is the formula's whole expression. So the operator must be the whole
+    expression, its value must read at least one binding and only scalar previous-filing
+    carries (no box or date, whose unknown value no note would name), and its
+    fallback must be a literal.
+    """
+    label = f"{scope}: formula {formula.id!r}"
+    failures: list[str] = []
+    carries = {
+        binding.id
+        for binding in revision.bindings
+        if binding.source is BindingSourceKind.PREVIOUS_FILING
+        and binding.value.channel is not BindingValueChannel.ROW_SET
+    }
+
+    def nested(expression: FormulaExpression) -> None:
+        for arg in expression.args:
+            if arg.op == "unless_unresolved":
+                failures.append(f"{label} unless_unresolved must be the whole expression of its formula")
+            nested(arg)
+
+    nested(formula.expression)
+    if formula.expression.op != "unless_unresolved":
+        return failures
+    value, fallback = formula.expression.args
+    read = expression_binding_refs(value)
+    if not read:
+        failures.append(f"{label} unless_unresolved reads no binding, so it has nothing to leave out")
+    for binding_id in sorted(set(read) - carries):
+        failures.append(
+            f"{label} unless_unresolved reads {binding_id!r}, which is not a scalar previous-filing carry "
+            "whose omission the calculation discloses (prior_value_not_applied)"
+        )
+    if expression_casilla_refs(value) or expression_date_binding_refs(value):
+        failures.append(
+            f"{label} unless_unresolved value may read only previous-filing carries, literals and parameters"
+        )
+    if fallback.literal is None or fallback.op is not None:
+        failures.append(f"{label} unless_unresolved fallback must be a literal")
     return failures
 
 

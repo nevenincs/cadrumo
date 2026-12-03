@@ -29,7 +29,7 @@ See Also:
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from types import MappingProxyType
 from typing import TYPE_CHECKING, ClassVar, Final, Literal, override
 
@@ -895,6 +895,56 @@ class ModeloEditCarryWithdrawalFiledError(ModeloEditRefusedError):
     edit_scenario: ClassVar[str] = "filed"
 
 
+class ModeloEditPreflightBlockedError(ModeloEditRefusedError):
+    """Raised when a confirmed edit is refused because its check reported blocking findings; it names them."""
+
+    def __init__(self, *, findings: Sequence[str]) -> None:
+        """Carry the check's blocking findings, in the words the check served."""
+        super().__init__(context={"findings": " ".join(findings)})
+
+
+class ModeloEditPriorValueSourceHeldError(ModeloEditRefusedError):
+    """Raised when a figure is stated for an earlier return the application holds, recorded as filed or observed.
+
+    The held return decides the carry, so a statement over it would hide it.
+    When the figures filed at the AEAT differ from the held ones, the filer
+    records the filed return on that declaration's filing chain, which
+    reconciles it with the held entry; the carry then reads the filed figures.
+    The refusal names the earlier return and, when the application holds its
+    declaration, binds that declaration to the door.
+    """
+
+    edit_condition: ClassVar[str] = "prior_value"
+    edit_scenario: ClassVar[str] = "source_held"
+
+    def __init__(self, *, source: str, held_work_unit_id: str | None) -> None:
+        """Name the held return, and bind its declaration to the door where the application holds one."""
+        super().__init__(
+            context={"source": source},
+            precondition_failure=prior_value_source_held_failure(held_work_unit_id),
+        )
+
+
+def prior_value_source_held_failure(held_work_unit_id: str | None) -> ModeloPreconditionFailure:
+    """The door of a figure stated over a held earlier return: record the return the AEAT holds on its chain.
+
+    The evidence kind and its reference are the filer's to give; the held
+    declaration is bound when the application knows it.
+    """
+    known = {} if held_work_unit_id is None else {"work_unit_id": held_work_unit_id}
+    return build_modelo_precondition_failure_for_scenario(
+        subject_leaf_key="modelo.work.set_value",
+        scenario_id="modelo.work.edit.prior_value.source_held",
+        evidence_id="modelo.work.edit.prior_value",
+        evidence_values={"admitted": False},
+        provenance=ActionEvidenceProvenance.APPLICATION_STATE,
+        action_argument_values=known or None,
+        missing_action_arguments=tuple(
+            name for name in ("evidence_kind", "evidence_reference_id", "work_unit_id") if name not in known
+        ),
+    )
+
+
 _EDIT_MISSING_ACTION_ARGUMENTS: Final[Mapping[str, tuple[str, ...]]] = MappingProxyType(
     {
         "value": ("work_unit_id", "casilla_id", "value"),
@@ -904,6 +954,8 @@ _EDIT_MISSING_ACTION_ARGUMENTS: Final[Mapping[str, tuple[str, ...]]] = MappingPr
     }
 )
 
+PRIOR_VALUE_SOURCE_HELD_FACT: Final[str] = "upstream_source_held"
+"""The fact of a refused figure stated for an earlier return the application holds; its evidence names that return."""
 _PRIOR_CARRY_CODE: Final[str] = "REFUSED_MODELO_PRIOR_CARRY_ABSENCE_UNSTATED"
 _PRIOR_CARRY_EDIT_MESSAGE_KEY: Final[str] = "application.modelo.errors.edit_prior_carries_unstated"
 _REQUIRED_BINDINGS_CODE: Final[str] = "REFUSED_MODELO_REQUIRED_BINDINGS_MISSING"
@@ -981,6 +1033,9 @@ def _domain_refusal_error(refusal: ModeloEditDomainRefusalV1) -> CadrumoError:
             return _prior_carry_edit_refusal(family)
     if refusal.downstream is not None:
         return downstream_refusal_error(refusal.downstream)
+    if PRIOR_VALUE_SOURCE_HELD_FACT in refusal.facts and refusal.evidence:
+        source, *held = refusal.evidence
+        return ModeloEditPriorValueSourceHeldError(source=source, held_work_unit_id=held[0] if held else None)
     return ModeloEditRefusedError()
 
 
@@ -1018,6 +1073,7 @@ def modelo_edit_refusal_error(refusal: ModeloEditRefusalV1) -> CadrumoError:
 
 
 __all__ = [
+    "PRIOR_VALUE_SOURCE_HELD_FACT",
     "WORKFLOW_GATE_LEGAL_REFS",
     "AmendmentComplementariaLiabilityDecreaseError",
     "AmendmentDetailRowsRequiredError",
@@ -1043,6 +1099,8 @@ __all__ = [
     "ModeloEditCarryWithdrawalKeepsEntriesError",
     "ModeloEditContractIncompatibleError",
     "ModeloEditIntentUnsupportedError",
+    "ModeloEditPreflightBlockedError",
+    "ModeloEditPriorValueSourceHeldError",
     "ModeloEditRefusedError",
     "ModeloExportPeriodUnmappableError",
     "ModeloInstalmentElectionRefusedError",
@@ -1071,4 +1129,5 @@ __all__ = [
     "modelo_edit_value_refusal_verdict",
     "modelo_work_wizard_retry_exhausted_precondition",
     "own_account_missing_error",
+    "prior_value_source_held_failure",
 ]

@@ -2294,6 +2294,12 @@ application:
         what: Vas registrar un trimestre anterior com a presentat, però la casella
           {box} no descompta el que vas pagar llavors.
         what_to_do: Escriu a la casella {box} el que vas pagar en els trimestres anteriors.
+      prior_value_not_applied:
+        what: Una reducció que depèn d'un import d'una declaració anterior no s'ha
+          aplicat, perquè aquest import no consta; el resultat s'ha calculat sense
+          ella i mai no és inferior al que es deu.
+        what_to_do: Si et correspon, indica aquest import o registra aquesta declaració
+          i torna a calcular; si no, no has de fer res.
       prorrata_especial_check_unavailable:
         what: Cadrumo no ha pogut comprovar si la prorrata especial d'IVA és obligatòria
           per a tu.
@@ -2608,6 +2614,13 @@ application:
         que els textos d''aquest exercici ho confirmin.'
       prior_filing_unrecorded: Per calcular la casella {box}, registra el teu Modelo
         {modelo} de {year}.
+      prior_value_not_applied: La reducció de la casella {box} no s'ha aplicat perquè
+        falta {figure} de {year}, tal com consta al teu Modelo {modelo} d'aquell any;
+        el resultat s'ha calculat sense ella. Indica aquest import o registra aquesta
+        declaració per aplicar-la si et correspon.
+      prior_value_unstated: Per calcular la casella {box} falta {figure} de {year},
+        tal com consta al teu Modelo {modelo} d'aquell any. Indica aquest import o
+        registra aquesta declaració.
       prize_payment_withholding_uncaptured: Un moviment del {row_date} va pagar {amount}
         com a premi i cap retenció capturada no el declara. Captura la base del premi,
         la seva retenció i qui el va guanyar amb `aeat app modelo aggregate --modelo
@@ -2829,6 +2842,10 @@ application:
         other: una altra renda
         trabajo: rendiments del treball
       named_element: «{name}»
+      prior_figure:
+        other: un import
+        previous_year_economic_activity_net_income: el teu rendiment net d'activitats
+          econòmiques
       unnamed_element: Un element sense nom
     calculation_report:
       local_calculation_notice: 'Informe de càlcul local de Cadrumo. No és evidència
@@ -4948,7 +4965,8 @@ application:
         refusal:
           source_held: La declaració anterior està desada aquí, de manera que aquest
             concepte en pren l'import i no en pots indicar un altre en el seu lloc.
-            Obre-la entre les teves declaracions.
+            Si l'AEAT té altres xifres, registra en aquesta declaració la que vas
+            presentar.
         standing:
           applies: 'S''usa la xifra que vas indicar: %{source} no està registrada
             aquí com a presentada ni rebuda de l''AEAT. Si només l''has calculada,

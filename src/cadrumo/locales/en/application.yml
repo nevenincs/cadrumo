@@ -2194,6 +2194,12 @@ application:
         what: You recorded an earlier quarter as filed, but box {box} does not deduct
           what you paid then.
         what_to_do: Enter what you paid in earlier quarters in box {box}.
+      prior_value_not_applied:
+        what: A reduction that depends on a figure of an earlier return was not applied,
+          because that figure is not on record; the result was worked out without
+          it and is never less than what is due.
+        what_to_do: If it is due to you, state that figure or record that return and
+          calculate again; otherwise there is nothing to do.
       prorrata_especial_check_unavailable:
         what: Cadrumo could not check whether the special VAT prorrata is compulsory
           for you.
@@ -2488,6 +2494,13 @@ application:
         and recording wait until this year''s texts confirm it.'
       prior_filing_unrecorded: To calculate box {box}, record your Modelo {modelo}
         for {year}.
+      prior_value_not_applied: The reduction in box {box} was not applied because
+        {figure} for {year} is missing, as your Modelo {modelo} for that year states
+        it; the result was worked out without it. State that figure, or record that
+        return, to apply it if it is due to you.
+      prior_value_unstated: To calculate box {box}, Cadrumo needs {figure} for {year},
+        as your Modelo {modelo} for that year states it. State that figure, or record
+        that return.
       prize_payment_withholding_uncaptured: A movement of {row_date} paid {amount}
         as a prize and no captured withholding declares it. Capture the prize's base,
         its withholding and the winner with `aeat app modelo aggregate --modelo 111
@@ -2703,6 +2716,10 @@ application:
         other: another income
         trabajo: employment income
       named_element: '"{name}"'
+      prior_figure:
+        other: a figure
+        previous_year_economic_activity_net_income: your net income from economic
+          activities
       unnamed_element: An asset with no name
     calculation_report:
       local_calculation_notice: 'Cadrumo local calculation report. Not official AEAT
@@ -4716,8 +4733,8 @@ application:
       prior_value_attestation:
         refusal:
           source_held: The earlier return is stored here, so this carry takes its
-            figure from it and you cannot state one in its place. Open that return
-            among your declarations.
+            figure from it and you cannot state one in its place. If the AEAT holds
+            other figures, record the return you filed on that declaration.
         standing:
           applies: 'The figure you stated is used: %{source} is not registered here
             as presented or received from the AEAT. A return you have only calculated

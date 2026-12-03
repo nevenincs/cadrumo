@@ -1997,6 +1997,8 @@ cli:
           (lásd: `aeat app modelo casillas`).'
         entry_casilla_unknown: '%{casilla} nem mezőazonosító.'
         entry_confirm: 'Még semmit sem rögzítettél. Futtasd: `%{command}`, hogy rögzítsd.'
+        entry_not_confirmed: 'Még semmit sem rögzítettél: a módosítást csak ellenőrizted.
+          Futtasd újra a parancsot --yes kapcsolóval, hogy rögzítsd.'
         entry_row_help: A sor, amelyre a nyilatkozat vonatkozik, a számítás által
           mutatott forrássor-azonosítóval (például `inmueble:1`). Csak soronként megadott
           adatoknál.

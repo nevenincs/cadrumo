@@ -394,6 +394,11 @@ CalculationSourceDiagnosticReason = Literal[
     # mínimo por descendientes is left unworked, never read as zero, and the result does not
     # include it; the declaration is not stopped, since leaving a minimum out cannot lower the tax.
     "descendant_minimum_not_computed",
+    # An amount the official text applies only when a figure of an earlier return holds, such
+    # as the Modelo 130 reduction of box 13 (RIRPF art. 110.3.c), while the filer has not stated
+    # that figure. The amount is left out and disclosed, and the declaration is not stopped,
+    # since leaving a reduction out cannot lower the instalment.
+    "prior_value_not_applied",
     # An income family the taxpayer has (ledger rows classified to it, or a profile
     # that declares it) and the application has no calculator for yet. Distinct from
     # "unrouted_observation", whose remedy is to reclassify the row so a binding takes
