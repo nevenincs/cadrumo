@@ -528,6 +528,7 @@ async def test_invoice_entry_clears_private_form_when_the_add_door_reports_expir
             "invoice_date": _INVOICE_DATE.isoformat(),
             "taxable_base": "100.00",
             "iva_rate": "21",
+            "iva_category": "domestic_general",
             "notes": "private note",
         }.items():
             screen.query_one(f"#ledger-invoice-{name.replace('_', '-')}", Input).value = value
