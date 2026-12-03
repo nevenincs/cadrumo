@@ -134,6 +134,9 @@ def _default_standing(data: dict[str, object]) -> ModeloFormStanding:
 
 
 _OVERRIDE_EDITABILITIES = frozenset({ModeloFormEditability.OVERRIDABLE_SOURCE, ModeloFormEditability.EDITABLE_OVERRIDE})
+# A box that follows the filer's records takes no value of theirs, but the statement that the records hold
+# nothing for the period stands at the binding that adds them up, and is given back to the records there.
+_BINDING_EDITABILITIES = _OVERRIDE_EDITABILITIES | {ModeloFormEditability.LOCKED_SOURCE}
 _CONFIRMING_EDITABILITIES = frozenset({ModeloFormEditability.EDITABLE_VALUE, ModeloFormEditability.EDITABLE_OVERRIDE})
 
 
@@ -159,7 +162,7 @@ def _edit_address_of(
     editability: ModeloFormEditability,
     bindings: tuple[ModeloFormBinding, ...] | list[ModeloFormBinding],
 ) -> ModeloFormAddressV1:
-    if isinstance(address, ModeloFormCasillaAddressV1) and editability in _OVERRIDE_EDITABILITIES and bindings:
+    if isinstance(address, ModeloFormCasillaAddressV1) and editability in _BINDING_EDITABILITIES and bindings:
         return ModeloFormBindingAddressV1(binding_id=bindings[0].binding_id)
     return address
 
@@ -269,7 +272,7 @@ def _filers_own_of(data: dict[str, object]) -> bool:
 
 
 def _restorable_of(data: dict[str, object]) -> bool:
-    return data["editability"] in _OVERRIDE_EDITABILITIES and _filers_own_of(data)
+    return data["editability"] in _BINDING_EDITABILITIES and _filers_own_of(data)
 
 
 def _confirm_value_of(data: dict[str, object]) -> ModeloEditWireScalar:
@@ -361,7 +364,7 @@ class ModeloFormField(ModeloFormBase):
     #: :func:`~cadrumo.application.modelo.work_form_field_vocabulary.field_attention_rank`.
     attention_rank: int = Field(default_factory=_attention_rank_of, ge=0)
     #: The address a change to the box is submitted to: the binding that feeds it when the filer
-    #: replaces a source's value, otherwise the box itself.
+    #: replaces a source's value or states what their records hold, otherwise the box itself.
     edit_address: ModeloFormAddressV1 = Field(default_factory=_default_edit_address)
     #: Whether the box holds an assumed value the filer can confirm here as their own.
     confirmable: bool = Field(default_factory=_confirmable_of)
