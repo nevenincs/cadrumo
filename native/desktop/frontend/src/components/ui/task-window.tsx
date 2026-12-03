@@ -102,6 +102,7 @@ function mirror(target: Document): () => void {
   return () => {
     heads.disconnect();
     roots.disconnect();
+    copies.forEach((copy) => (copy as ChildNode).remove());
   };
 }
 
@@ -130,10 +131,41 @@ let holds = 0;
 function holdOwner(): () => void {
   holds += 1;
   document.body.inert = true;
+  followFocus(true);
   return () => {
     holds -= 1;
-    if (holds === 0) document.body.inert = false;
+    if (holds > 0) return;
+    document.body.inert = false;
+    followFocus(false);
   };
+}
+
+/**
+ * While a task window is open this document reports, as its focused
+ * element, the one focused in the newest task window. The foundation's focus
+ * and roving-focus code compares against this document's focus wherever it
+ * runs; without this an arrow key in a radio group or menu inside a task
+ * window would pass over every item to the last. This document takes no
+ * input meanwhile, so its own focus has nothing to say.
+ */
+function followFocus(follow: boolean) {
+  if (!follow) {
+    Reflect.deleteProperty(document, "activeElement");
+    return;
+  }
+  const own = Object.getOwnPropertyDescriptor(
+    Document.prototype,
+    "activeElement",
+  );
+  Object.defineProperty(document, "activeElement", {
+    configurable: true,
+    get() {
+      const mine = own?.get?.call(document) as Element | null;
+      const top = documents.at(-1);
+      const theirs = top?.activeElement;
+      return theirs && theirs !== top.body ? theirs : mine;
+    },
+  });
 }
 
 /** Grows or shrinks a new window to the height its content asks for, within
@@ -178,16 +210,23 @@ function focusOnOpen(own?: (event: Event) => void): (event: Event) => void {
     event.preventDefault();
     const surface = event.currentTarget as HTMLElement;
     const owner = surface.ownerDocument;
+    const before = owner.activeElement;
     for (const node of surface.querySelectorAll<HTMLElement>("*")) {
       if (!tabbable(node)) continue;
       node.focus({ preventScroll: true });
-      if (owner.activeElement === node) return;
+      // A group that hands its focus on to an item has taken it too.
+      if (owner.activeElement !== before) return;
     }
     surface.focus({ preventScroll: true });
   };
 }
 
 type Opened = { view: Window; body: HTMLElement };
+
+/** Windows a surface let go of in this task, closed at the next one unless
+ * the surface takes them back: one that mounts again at once, as a
+ * development render does, keeps its window instead of opening a second. */
+const parked = new Map<string, { view: Window; timer: number }>();
 
 /**
  * Renders `children` into a native window named `name` while mounted, and
@@ -220,12 +259,18 @@ function TaskWindow({
     const top = Math.round(
       window.screenY + Math.max(48, window.outerHeight * 0.08),
     );
-    const view = window.open(
-      `about:blank#${name}`,
-      // No target name: a window still closing is never reused.
-      "_blank",
-      `popup,width=${w},height=${h},left=${left},top=${top}`,
-    );
+    const kept = parked.get(name);
+    parked.delete(name);
+    if (kept) window.clearTimeout(kept.timer);
+    const view =
+      kept && !kept.view.closed
+        ? kept.view
+        : window.open(
+            `about:blank#${name}`,
+            // No target name: a window still closing is never reused.
+            "_blank",
+            `popup,width=${w},height=${h},left=${left},top=${top}`,
+          );
     if (!view) {
       setRefused(true);
       return;
@@ -272,7 +317,12 @@ function TaskWindow({
         leave();
         release();
       }
-      if (!view.closed) view.close();
+      if (view.closed) return;
+      const timer = window.setTimeout(() => {
+        parked.delete(name);
+        if (!view.closed) view.close();
+      }, 0);
+      parked.set(name, { view, timer });
     };
   }, [name, width, attempt]);
   React.useEffect(() => {
