@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "count": 11721,
+  "count": 11720,
   "occurrences": [
     "native/desktop/frontend/src/components/ledger/setup/CounterpartyFilingName.stories.tsx: date text: \"2026-11-10T09:30:00Z\"",
     "native/desktop/frontend/src/dev/fixtures/documentPage.ts: date text: \"2026-10-15\"",
@@ -5620,7 +5620,6 @@
     "src/cadrumo/application/modelo/tests/test_work_form_projection_records.py: year bound: filing_year=2026",
     "src/cadrumo/application/modelo/tests/test_work_form_projection_records.py: year date: datetime(2026, 7, 1, tzinfo=UTC)",
     "src/cadrumo/application/modelo/tests/test_work_form_projection_records.py: year text: '2025'",
-    "src/cadrumo/application/modelo/tests/test_work_form_rebase.py: year argument: built_form(operation, '130', 2026, '1T')",
     "src/cadrumo/application/modelo/tests/test_work_form_service.py: year bound: _YEAR=2026",
     "src/cadrumo/application/modelo/tests/test_work_form_source_groups.py: year argument: built_form(operation, '303', 2026, '1T')",
     "src/cadrumo/application/modelo/tests/test_work_form_source_groups.py: year argument: built_form(operation, '303', 2026, '1T')",
