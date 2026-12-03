@@ -34,6 +34,7 @@ from ...domain.renta.actividad_asset.claims import (
     ClaimProjection,
     asset_schedule_history,
     claims_through_year,
+    current_revisions,
     effective_claims,
     equal_figures_claim,
     project_m100,
@@ -61,6 +62,7 @@ from ...domain.renta.actividad_asset.schedule import (
     ScheduledAmortizationCharge,
     require_method_continuity,
 )
+from ...domain.transactions.enums import TransactionLifecycleState
 from .acquisition_candidates import acquisition_candidates
 from .acquisition_ledger import require_acquisition_in_ledger, require_current_acquisition_evidence
 from .activity_asset_read_models import (
@@ -725,6 +727,12 @@ class ActivityAssetOperations:
             )
 
     def _read_context(self, history: ActivityAssetHistory) -> RegisterReadContext:
+        owned = {
+            transaction_id
+            for revision in current_revisions(history.revisions).values()
+            for transaction_id in revision.acquisition_transaction_ids
+        }
+        rows = self._ledger.load_by_ids(owned).transactions.values() if owned else ()
         return RegisterReadContext(
             history=history,
             forecast=self._forecast_operation,
@@ -735,6 +743,9 @@ class ActivityAssetOperations:
             today=self._authority.today(),
             minimum_bounds=self._authority.disposal_bounds,
             class_labels=self._authority.class_labels,
+            split_acquisitions=frozenset(
+                row.transaction_id for row in rows if row.lifecycle_state is TransactionLifecycleState.SPLIT
+            ),
         )
 
     def _election_year(self, revision: ActivityAssetRevision) -> int:

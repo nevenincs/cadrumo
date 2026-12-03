@@ -2187,6 +2187,8 @@ desktop:
         missing: 'Évek, amelyekben még van mit rögzíteni, minden évben: {count}'
         stale: 'Az ütemezéssel már nem egyező értékcsökkenési leírások, minden évben:
           {count}'
+        stale_acquisition: 'Az elem rögzítése után a könyvben megbontott beszerzések:
+          {count}'
         unsupported: 'Évek, amelyeket itt nem lehet kiszámítani, minden évben: {count}'
         without_tables: 'Hivatalos táblázatok nélküli évek, minden évben: {count}'
       detail:

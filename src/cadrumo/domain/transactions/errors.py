@@ -117,6 +117,23 @@ class TransactionFiguresWithoutBusinessError(TransactionValidationError):
         )
 
 
+class TransactionSplitOwnedByAssetError(TransactionValidationError):
+    """Raised when a ledger split would cut a payment an activity asset names as its acquisition.
+
+    The asset would keep naming the split row, whose amount no longer stands in the
+    ledger, so the split goes through the asset's own form, which moves the asset
+    onto its part. ``context["asset"]`` names the asset(s) for the served sentence.
+    """
+
+    def __init__(self, message: str, *, context: Mapping[str, object]) -> None:
+        """Keep the untranslated detail for logs while a person reads the registered sentence."""
+        super().__init__(
+            message,
+            context=context,
+            translated_message=get_registered_error_code(type(self)).message_key,
+        )
+
+
 class TransactionIvaRateNotFractionError(TransactionValidationError):
     """Raised when an IVA rate above one is written where a fraction is kept.
 

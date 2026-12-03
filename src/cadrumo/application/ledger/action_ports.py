@@ -15,6 +15,7 @@ from ...domain.attachments.protocols import AttachmentStoreProtocol
 from ...domain.modelos.protocols import CalculationRevisionCatalogueRepositoryProtocol
 from ...domain.modelos.work_unit_repository import WorkUnitCatalogueRepositoryProtocol
 from ...domain.usage_ratios.model import UsageRatioProfile
+from ..actividad_asset.ports import ActivityAssetHistoryRepository
 from ..user_profile.access_errors import ProfileAccessRefusedError
 from .evidence import PurchaseInvoiceEvidence
 from .protocols import (
@@ -46,6 +47,9 @@ class LedgerActionPorts(LedgerReadPorts):
     #: Reads the profile's facts to admit the lease or property a row names. A bundle
     #: without it admits no rental reference: every one is refused as unknown.
     rental_profile_facts: RentalProfileFactsLoader | None = None
+    #: Reads the activity-asset register, so a split never cuts a payment an asset
+    #: names as its acquisition. A split refuses to run without it.
+    activity_asset_history: ActivityAssetHistoryRepository | None = None
 
 
 class LedgerActionPortsFactory(Protocol):

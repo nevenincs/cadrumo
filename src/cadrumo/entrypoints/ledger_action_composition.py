@@ -48,6 +48,7 @@ def compose_ledger_action_ports(
     Parameter types: ``objects``
     (:class:`~cadrumo.adapters.persistence.storage.sql.secure_objects.SecureObjectRepository`).
     """
+    from ..adapters.persistence.profile.actividad_asset import ActividadAssetHistoryRepository
     from ..adapters.persistence.profile.buckets import BucketEventHistoryRepository
     from ..adapters.persistence.profile.invoices import InvoiceCatalogueRepository
     from ..adapters.persistence.profile.modelos_work_units import WorkUnitCatalogueRepository
@@ -98,6 +99,7 @@ def compose_ledger_action_ports(
         purchase_invoice_evidence_records=evidence_records,
         fully_validated_transaction_reader=transaction_repository,
         rental_profile_facts=load_profile_facts,
+        activity_asset_history=ActividadAssetHistoryRepository(bucket_id=bucket_id, objects=objects),
     )
 
 

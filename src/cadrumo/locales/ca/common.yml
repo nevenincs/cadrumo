@@ -2208,6 +2208,8 @@ desktop:
         incomplete: 'Anys que no es poden calcular, tots els anys: {count}'
         missing: 'Anys amb alguna cosa pendent de registrar, tots els anys: {count}'
         stale: 'Dotacions que ja no coincideixen amb el quadre, tots els anys: {count}'
+        stale_acquisition: 'Compres dividides al llibre després de registrar l''element:
+          {count}'
         unsupported: 'Anys que no es poden calcular aquí, tots els anys: {count}'
         without_tables: 'Anys sense taules oficials, tots els anys: {count}'
       detail:
