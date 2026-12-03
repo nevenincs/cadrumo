@@ -438,7 +438,9 @@ export function FormView({
         {/* What is said about the whole form can run longer than the
             window; the person sizes it with its line, it scrolls on its own
             and gives way first, so the boxes keep their room. */}
-        {(session.statements.length > 0 || session.priorValues.length > 0) && (
+        {(session.statements.length > 0 ||
+          session.priorValues.length > 0 ||
+          (form.withheld_statements ?? []).length > 0) && (
           <FormBand>
             <StatementsOffer
               key={`${envelope.work_unit_id}:${session.statements
@@ -448,6 +450,7 @@ export function FormView({
                 )
                 .join()}`}
               session={session}
+              withheld={form.withheld_statements ?? []}
             />
             <PriorValuesOffer
               key={`${envelope.work_unit_id}:prior`}

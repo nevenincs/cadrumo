@@ -3,9 +3,13 @@
 The quarter is the one :mod:`.m130_unplaced_expense_support` keeps: box 01 is the
 sale's base, 2.000,00, and the expenses before the simplified provision cannot be
 placed, so box 02 and every box worked out from it hold no figure. Absent records
-never become a zero on their own. The form offers the statement that the period
-had no expenses; made, it stands for those expenses as a zero the filer stated
-and is shown as such, and the boxes follow by hand:
+never become a zero on their own. The quarter's records hold an outgoing payment
+(and, in the second scenario, received invoices no movement names), so the form
+does not offer the statement that the period had no expenses: those records
+contradict it, and the form says so, naming each received invoice by its number
+and counting the movements. A statement already made (staged before the records
+arrived) still stands for those expenses as a zero the filer stated and is shown
+as such, and the boxes follow by hand:
 
 * box 02 is the art. 30.2.ª provision alone, the published rate of the
   1.er trimestre's year on 2.000,00 (under the 2.000 euro cap);
@@ -28,6 +32,8 @@ from pathlib import Path
 
 import pytest
 
+from ....adapters.persistence.profile.catalogue_creation import build_catalogue_creation_ports
+from ....application.invoices.catalogue_creation import build_catalogue_invoice
 from ....application.modelo.edit_models import (
     ModeloBindingEditIntentV1,
     ModeloEditAdmittedV1,
@@ -45,6 +51,7 @@ from ....core.absence_attestation_family import AbsenceAttestationFamily
 from ....core.external_constants import OutputLanguage
 from ....domain.calculations.registry.formula_runtime_ops import resolve_parameter
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
+from ....domain.iva.schema import InvoiceKind
 from ...adapter_composition import profile_adapter_composition
 from ..modelo_operator_work_storage import SeededOperatorWork, seeded_operator_work
 from .m130_unplaced_expense_support import (
@@ -107,8 +114,40 @@ def _offered(form: ModeloWorkForm) -> bool:
     return any(item.family is _FAMILY and EXPENSES_BINDING in item.binding_ids for item in form.carry_attestations)
 
 
+def _withheld_reason(form: ModeloWorkForm) -> str:
+    reasons = [item.reason_words for item in form.withheld_statements if item.family is _FAMILY]
+    assert len(reasons) == 1
+    return reasons[0]
+
+
+def _keep_received_invoices(work: SeededOperatorWork, *numbers: str) -> None:
+    """Store received invoices accruing in the quarter that no movement names."""
+    year = work.work_unit.filing_year
+    bucket_id = work.work_unit.bucket_id
+    catalogue = work.ports.invoice_repository.load()
+    invoices = dict(catalogue.invoices)
+    for day, number in enumerate(numbers, start=3):
+        invoice = build_catalogue_invoice(
+            bucket_id=bucket_id,
+            kind=InvoiceKind.RECEIVED,
+            counterparty_name="Proveedor SL",
+            counterparty_tax_id="B00015016",
+            counterparty_country="ES",
+            invoice_number=number,
+            issued_at=date(year, 2, day),
+            taxable_base=Decimal("120.00"),
+            iva_rate=Decimal("21"),
+            currency="EUR",
+            retention_amount=None,
+            iva_category=None,
+            rate_provider=build_catalogue_creation_ports(bucket_id=bucket_id).rate_provider,
+        )
+        invoices[invoice.invoice_id] = invoice
+    work.ports.invoice_repository.save(catalogue.model_copy(update={"invoices": invoices}))
+
+
 @pytest.mark.parametrize("year", _envelope_years())
-def test_the_statement_resolves_the_expenses_as_a_stated_zero_and_withdrawing_it_leaves_them_unknown(
+def test_a_stated_zero_resolves_the_expenses_while_the_records_withhold_the_offer_and_say_why(
     tmp_path: Path, year: int
 ) -> None:
     with (
@@ -142,7 +181,9 @@ def test_the_statement_resolves_the_expenses_as_a_stated_zero_and_withdrawing_it
     assert unknown.casilla_values["01"] == SALE_BASE
     assert _EXPENSES_BOX not in unknown.casilla_values
     assert "02" not in unknown.casilla_values
-    assert _offered(unknown_form)
+    # The quarter's own payment contradicts a statement that there were no expenses: not offered, and why.
+    assert not _offered(unknown_form)
+    assert "1 movimiento" in _withheld_reason(unknown_form)
     # The box the statement stands on is served at the binding the statement is submitted to, so a
     # frontend stages the served statement on the box the form draws.
     unknown_expenses = _expenses_field(unknown_form)
@@ -178,4 +219,31 @@ def test_the_statement_resolves_the_expenses_as_a_stated_zero_and_withdrawing_it
     assert _EXPENSES_BOX not in unknown_again.casilla_values
     assert "02" not in unknown_again.casilla_values
     assert unknown_again.casilla_values["01"] == SALE_BASE
-    assert _offered(withdrawn_form)
+    assert not _offered(withdrawn_form)
+    assert "1 movimiento" in _withheld_reason(withdrawn_form)
+
+
+def test_received_invoices_no_movement_names_withhold_the_statement_and_are_named(tmp_path: Path) -> None:
+    year = filing_year_envelope().years[-1]
+    with (
+        profile_adapter_composition(),
+        seeded_operator_work(
+            tmp_path,
+            modelo="130",
+            filing_year=year,
+            period_code="1T",
+            estimation_regime="directa_simplificada",
+            extra_facts=(accrual_criterion(year),),
+        ) as quarter,
+    ):
+        keep_unplaced_expense_quarter(quarter)
+        _keep_received_invoices(quarter, "R-0007", "R-0008", "R-0009")
+        head = quarter.recalculate()
+        form = _form(quarter)
+
+    assert _EXPENSES_BOX not in head.casilla_values
+    assert not _offered(form)
+    reason = _withheld_reason(form)
+    for number in ("R-0007", "R-0008", "R-0009"):
+        assert f"la factura recibida {number}" in reason
+    assert "1 movimiento" in reason, reason

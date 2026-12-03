@@ -340,6 +340,10 @@ class CalculationNoteSentence(StrEnum):
     """The ejercicio's inventory books are not one for each activity in estimacion directa."""
     INVENTORY_ESTIMATION_REGIME_UNSTATED = "inventory_estimation_regime_unstated"
     """Inventory books are kept and the profile states no estimation regime on a day an activity is in force."""
+    RECEIVED_INVOICE_NO_MOVEMENT = "received_invoice_no_movement"
+    """A received invoice accrues in the period and no movement names it; ``invoice`` is its number."""
+    RECEIVED_INVOICE_PART_COVERED = "received_invoice_part_covered"
+    """A received invoice accrues in the period and its movements fall short of its base; ``invoice`` is its number."""
     # A let property's finding, one sentence per cause; ``record`` is the property or lease it names.
     RENTA_INMUEBLE_RECORD_UNREADABLE = "renta_inmueble_record_unreadable"
     RENTA_INMUEBLE_TITULARIDAD_UNSTATED = "renta_inmueble_titularidad_unstated"

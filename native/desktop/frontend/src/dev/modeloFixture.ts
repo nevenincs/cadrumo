@@ -67,6 +67,8 @@ import {
   withRentalRows,
 } from "./modeloRentalCarryFixture";
 import { hex64 } from "./fixtures/ledger";
+import { PRIOR_SCENARIOS, withPriorValues } from "./modeloPriorValuesFixture";
+import { withWithheldStatement } from "./modeloWithheldStatementFixture";
 import { servingGooglePublications } from "./googlePublicationFixture";
 
 /** How the scenario's modelo family answers. `checked`, `filed`, `receipt`
@@ -224,6 +226,10 @@ export const MODELO_SHAPES = [
    * are answered as checked and applied and whose staged intents are said
    * back as host calls. */
   "rental-carry",
+  /** Two figures stated for an earlier return, one superseded (100). */
+  "prior-standing",
+  /** A no-expenses statement withheld, with its reason (130 1T). */
+  "withheld-statement",
   "refused",
   /** A creation refused for a profile fact the application wants, which names
    * that fact's own row as the way on. */
@@ -285,7 +291,7 @@ const RENTA = "100-0A";
 /** The filer's form a `renta` shape reads: the salaried filer without a
  * certificate is the declaration itself. */
 const rentaForm = (shape: ModeloShape): string =>
-  shape === "rental-carry"
+  shape === "rental-carry" || shape in PRIOR_SCENARIOS
     ? `${RENTA}-pay`
     : shape.startsWith("renta-")
       ? `${RENTA}-${shape.slice("renta-".length)}`
@@ -660,8 +666,12 @@ export function modeloFixture(options: Options): ModeloPort {
     if (read && admitted) admittedBy.set(admitted, read);
     if (!form) return reject("refused", { reason: "profile_mismatch" });
     if (shape === "rental-carry") withRentalRows(form);
+    const prior = PRIOR_SCENARIOS[shape];
+    if (prior && name === RENTA) withPriorValues(form, prior);
     if (shape === "read-only-boxes")
       return withReadOnlyBoxes(form, options.translate(language));
+    if (shape === "withheld-statement" && name === LATER_STATES)
+      withWithheldStatement(form);
     if (shape === "withholding-link" && name === LATER_STATES)
       return withWithholdingLine(form);
     if (shape === "income-profile-fact" && name === LATER_STATES)

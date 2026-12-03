@@ -25,6 +25,7 @@ from ...core.absence_attestation_family import ROW_GRAIN_FAMILIES, AbsenceAttest
 from ...core.errors.hierarchy import InternalInvariantError
 from ...core.i18n.render import tr
 from ...domain.calculations.registry.ids import BindingId
+from ...domain.modelos.calculation_revision_sources import CalculationNoteSentence, CalculationSourceIssue
 from ..operator_actions.invariant_verdicts import internal_invariant_verdict
 from .edit_models import (
     ModeloEditBindingIntentKind,
@@ -33,7 +34,7 @@ from .edit_models import (
 )
 from .trabajo_income_findings import trabajo_recorded
 from .work_form_context import WorkFormContext
-from .work_form_models import ModeloFormCarryAttestation
+from .work_form_models import ModeloFormCarryAttestation, ModeloFormWithheldStatement
 from .work_form_row_carry_attestation import OpenCarryRow, open_carry_rows
 
 _ACTION_LOCALE_KEYS: Final[Mapping[AbsenceAttestationFamily, str]] = MappingProxyType(
@@ -154,7 +155,10 @@ def _open_carries_by_family(
         family = None if binding is None else binding.absence_attestation
         if family is None or family not in _FORM_FAMILIES:
             continue
-        if family.records_none and not _records_left_without_figure(entry.binding_id, context):
+        if family.records_none and (
+            not _records_left_without_figure(entry.binding_id, context)
+            or records_contradicting_absence(entry.binding_id, context)
+        ):
             continue
         open_by_family.setdefault(family, []).append(entry.binding_id)
     if revision is None or not trabajo_recorded(revision):
@@ -172,6 +176,107 @@ def _records_left_without_figure(binding_id: BindingId, context: WorkFormContext
     revision = context.revision
     casilla_id = context.casilla_by_binding.get(binding_id)
     return revision is not None and casilla_id is not None and casilla_id not in revision.casilla_values
+
+
+_RECORD_ISSUE_PREFIXES: Final = ("invoice:", "transaction:")
+"""The source references of a note about one record of the period: a received invoice or a ledger movement."""
+
+_INVOICE_SENTENCES: Final = frozenset(
+    {CalculationNoteSentence.RECEIVED_INVOICE_NO_MOVEMENT, CalculationNoteSentence.RECEIVED_INVOICE_PART_COVERED}
+)
+_WITHHELD_REASON_LOCALE_KEY: Final = "application.modelo.work_form.carry_attestation.withheld.records_hold_entries"
+_WITHHELD_INVOICE_LOCALE_KEY: Final = "application.modelo.work_form.carry_attestation.withheld.invoice"
+#: The count of movements named, by plural form.
+_WITHHELD_MOVEMENTS_LOCALE_KEYS: Final[Mapping[bool, str]] = MappingProxyType(
+    {
+        True: "application.modelo.work_form.carry_attestation.withheld.movements.one",
+        False: "application.modelo.work_form.carry_attestation.withheld.movements.other",
+    }
+)
+
+
+def records_contradicting_absence(
+    binding_id: BindingId, context: WorkFormContext
+) -> tuple[CalculationSourceIssue, ...]:
+    """The notes of the calculation about records of the period the figure's own source could not place.
+
+    Only for a figure the records add up (a family stated as the records holding none): such a record is an
+    entry the filer kept, so a statement that the records hold none would contradict it and is not offered.
+    """
+    revision = context.revision
+    binding = context.bindings.get(binding_id)
+    family = None if binding is None else binding.absence_attestation
+    if revision is None or binding is None or family is None or not family.records_none:
+        return ()
+    return tuple(
+        issue
+        for issue in revision.source_issues
+        if issue.binding_source == binding.provider.kind
+        and issue.source_ref is not None
+        and issue.source_ref.startswith(_RECORD_ISSUE_PREFIXES)
+    )
+
+
+def _records_words(issues: Iterable[CalculationSourceIssue], locale: str) -> str:
+    """The records named one by one where the calculation kept their name (received invoices), else counted."""
+    named: list[str] = []
+    counted = 0
+    # One record can hold several of the source's figures; it is named or counted once.
+    by_record = {issue.source_ref: issue for issue in issues}
+    for issue in by_record.values():
+        fact = issue.fact
+        number = None if fact is None else dict(fact.values).get("invoice")
+        if fact is not None and fact.sentence in _INVOICE_SENTENCES and number is not None:
+            named.append(tr(_WITHHELD_INVOICE_LOCALE_KEY, number=number, locale=locale))
+        else:
+            counted += 1
+    if counted:
+        named.append(tr(_WITHHELD_MOVEMENTS_LOCALE_KEYS[counted == 1], count=counted, locale=locale))
+    return ", ".join(dict.fromkeys(named))
+
+
+def form_withheld_statements(context: WorkFormContext) -> tuple[ModeloFormWithheldStatement, ...]:
+    """The statements that the records hold nothing which records of the period contradict, each naming them.
+
+    A figure the records add up and leave without a value only because entries of the period cannot be placed
+    is not answered by saying there were none: the entries are named, so the filer places them instead.
+    """
+    if context.surface is None:
+        return ()
+    contradicted: dict[AbsenceAttestationFamily, list[CalculationSourceIssue]] = {}
+    revision = context.revision
+    held = frozenset(()) if revision is None else frozenset(revision.binding_overrides)
+    entered = context.overridden or frozenset(())
+    for entry in context.surface.values():
+        if not _attestable_open(entry, held, entered):
+            continue
+        binding = context.bindings.get(entry.binding_id)
+        family = None if binding is None else binding.absence_attestation
+        if (
+            family is None
+            or family not in _FORM_FAMILIES
+            or not family.records_none
+            or not _records_left_without_figure(entry.binding_id, context)
+        ):
+            continue
+        issues = records_contradicting_absence(entry.binding_id, context)
+        if issues:
+            contradicted.setdefault(family, []).extend(issues)
+    locale = context.language.value
+    return tuple(
+        ModeloFormWithheldStatement(
+            family=family,
+            action_words=tr(_ACTION_LOCALE_KEYS[family], locale=locale),
+            reason_words=tr(
+                _WITHHELD_REASON_LOCALE_KEY,
+                action=tr(_ACTION_LOCALE_KEYS[family], locale=locale),
+                records=_records_words(contradicted[family], locale),
+                locale=locale,
+            ),
+        )
+        for family in AbsenceAttestationFamily
+        if family in contradicted
+    )
 
 
 def form_carry_attestations(context: WorkFormContext) -> tuple[ModeloFormCarryAttestation, ...]:
@@ -213,4 +318,4 @@ def _row_attestation(row: OpenCarryRow, locale: str) -> ModeloFormCarryAttestati
     )
 
 
-__all__ = ["form_carry_attestations"]
+__all__ = ["form_carry_attestations", "form_withheld_statements", "records_contradicting_absence"]

@@ -27,6 +27,7 @@ from ...core.period import Period
 from ...domain.calculations.registry.ids import BindingId
 from ...domain.modelos.calculation_revision_operator_layer import ValueAttestation
 from .edit_models import ModeloEditBindingIntentKind, ModeloEditWritableBindingOverrideSurfaceEntryV1
+from .work_form_carry_attestation import records_contradicting_absence
 from .work_form_context import WorkFormContext
 from .work_form_field_vocabulary import ModeloFormBindingAddressV1, ModeloFormEarlierFiling
 from .work_form_models import (
@@ -152,7 +153,8 @@ def _offered_statements(
         if intent not in entry.allowed_intents:
             continue
         if intent is ModeloEditBindingIntentKind.ATTEST_NO_AMOUNT:
-            if field.stated_absent is None:
+            # Records of the period the figure's source cannot place contradict a statement that there were none.
+            if field.stated_absent is None and not records_contradicting_absence(binding_id, context):
                 statements.append(_statement(intent, binding_id, None, locale))
         elif filings and field.stated_prior_value is None:
             statements.append(_statement(intent, binding_id, earlier_filing_text(filings, context.language), locale))

@@ -442,6 +442,8 @@ export type CalculationNoteSentence =
   | "inventory_retired_book_holds_stock"
   | "inventory_books_do_not_match_activities"
   | "inventory_estimation_regime_unstated"
+  | "received_invoice_no_movement"
+  | "received_invoice_part_covered"
   | "renta_inmueble_record_unreadable"
   | "renta_inmueble_titularidad_unstated"
   | "renta_inmueble_acquisition_date_unstated"
