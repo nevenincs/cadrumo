@@ -277,3 +277,15 @@
     @slot;
   }
 }
+
+/* Settings follows the existing large-dialog and narrow-window thresholds. */
+@custom-variant settings-narrow {
+  @container settings (width < 46rem) {
+    @slot;
+  }
+}
+@custom-variant settings-short {
+  @media (height <= 30rem) {
+    @slot;
+  }
+}

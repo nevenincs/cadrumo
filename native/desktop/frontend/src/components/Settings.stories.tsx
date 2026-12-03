@@ -1,11 +1,12 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ProvisioningStage, type StagedStart } from "../dev/ProvisioningStage";
 import type { SetupShape } from "../dev/setupFixture";
 import { DEFAULT_PREFS, type Prefs } from "../shell/layout";
 import { useStrings } from "../shell/strings";
 import { useSettingsNavigation } from "../shell/SettingsContext";
-import { useLayoutEffect } from "react";
+import { useWindowAppearance } from "../shell/useWindowAppearance";
+import { useWindowPresentation } from "../shell/useWindowPresentation";
 import { Rail } from "./Rail";
 import { Settings } from "./Settings";
 
@@ -33,13 +34,30 @@ function Screen({
   const t = useStrings();
   const [prefs, setPrefs] = useState(initial);
   const [language, setLanguage] = useState(initialLanguage);
+  const workspace = useRef<HTMLDivElement>(null);
+  const { prefersDark } = useWindowPresentation(workspace);
+  useEffect(() => {
+    const root = document.documentElement;
+    const font = root.dataset.uiFont;
+    const scale = root.dataset.uiScale;
+    return () => {
+      if (font === undefined) delete root.dataset.uiFont;
+      else root.dataset.uiFont = font;
+      if (scale === undefined) delete root.dataset.uiScale;
+      else root.dataset.uiScale = scale;
+    };
+  }, []);
+  useWindowAppearance({ prefs, prefersDark, locale: t.locale ?? language });
   const navigation = useSettingsNavigation(null);
   useLayoutEffect(() => {
     navigation.open();
   }, [navigation]);
   return (
     <ProvisioningStage shape={shape} latencyMs={900} starts={starts}>
-      <div className="grid h-dvh grid-cols-[auto_1fr] bg-chrome">
+      <div
+        ref={workspace}
+        className="grid h-dvh grid-cols-[auto_1fr] bg-chrome"
+      >
         <Rail
           label={t("desktop.rail.label")}
           top={[

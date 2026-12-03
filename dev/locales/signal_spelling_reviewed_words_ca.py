@@ -4,6 +4,10 @@ from __future__ import annotations
 
 REVIEWED_CATALAN_SPELLINGS: frozenset[str] = frozenset(
     {
+        # Exact bundled family names in native/desktop/frontend/src/styles/fonts.css:
+        # JetBrains Mono and Newsreader use their docs/_static/*.woff2 assets.
+        "JetBrains",
+        "Newsreader",
         # The vendor uses this exact Catalan form for its macOS app:
         # https://teler.ai/ca/download
         "notaritzada",

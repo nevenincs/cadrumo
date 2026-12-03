@@ -29,6 +29,10 @@ REVIEWED_SPANISH_LEGAL_SPELLINGS = frozenset(
 )
 REVIEWED_SPANISH_SPELLINGS: frozenset[str] = frozenset(
     {
+        # Exact bundled family names in native/desktop/frontend/src/styles/fonts.css:
+        # JetBrains Mono and Newsreader use their docs/_static/*.woff2 assets.
+        "JetBrains",
+        "Newsreader",
         # Legal and business labels in the housing, ownership and Modelo 200
         # declarations, plus the XML converter and serialiser diagnostics.
         "tensionado",

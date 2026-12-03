@@ -5,7 +5,7 @@ tags:
 date: '2026-10-04'
 modified: '2026-12-03'
 body_schema: 'body-v2'
-body_hash: 'sha256:bc8e4745598e429818842a83a9398d310fbf1a6405890af66b31200295cfb928'
+body_hash: 'sha256:cb0faf5489507a62b2b4e050e3d0eaa2e0129cd7761ef5b7f11f51f0e6a6fe2d'
 related:
   - "[[2026-10-04-desktop-shell-reference]]"
   - "[[2026-10-03-application-packaging-adr]]"
@@ -506,3 +506,7 @@ Accepted under the operator's advance authorization on 2026-12-03 to implement a
 - Settings navigation, item-search activation and dismissal all preserve operation-owner guards. Installation running and recovery-code handover stages cannot be abandoned by section switching, Back, Escape, backdrop or task-window Close. Navigation never approves or cancels an action. Profile replacement/loss clears old-reader content, drafts and search destinations, and ignores late replies. Search indexes public offered labels only and reveals/focuses a control without executing it.
 
 Evidence: current `native/desktop/frontend/src/components/Settings.tsx`, `components/WindowOverlays.tsx`, `components/AgentColumn.tsx`, `components/agent/AgentSettingsPanel.tsx`, `components/installation/InstallationDialog.tsx`, `components/setup/ProvisioningPanel.tsx`, `shell/layout.ts`, `shell/useWindowAppearance.ts`, `shell/useWorkspaceArrangement.ts`, `shell/useWindowOverlays.ts` and `shell/windowActions.ts`. Existing language, provider custody, setup and installation decisions remain binding. The primitive owner separately records the owned-task-window refinement; this amendment does not redefine it. Acceptance records authorized work, not passing implementation evidence.
+
+## Amendment 2026-12-03: Follow system is the default appearance
+
+The operator corrected the settings preview in this session: Follow docs was intended to mean Follow system. This explicit correction supersedes the earlier documentation-following appearance choice, including the appearance bullet in the shell implementation and any inherited selector wording. The stored follow token now resolves directly from the operating system light/dark preference, observes later system changes and does not take the documentation's selected theme as shell authority. Existing explicit light and dark choices, choice order, generated palette ownership and terminal colour preference keep their behavior. Existing follow records use the corrected system meaning without a new persisted schema. Required en/es/ca/hu copy uses the new canonical follow_system key; retired follow_docs wording is removed from active controls and declarations. Evidence: the operator's preview correction and the prior implementation in native/desktop/frontend/src/shell/useWindowAppearance.ts, which resolved follow from docsTheme.

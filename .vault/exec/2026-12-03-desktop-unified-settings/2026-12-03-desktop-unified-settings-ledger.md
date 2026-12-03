@@ -5,7 +5,7 @@ tags:
 date: '2026-12-03'
 modified: '2026-12-03'
 body_schema: 'body-v2'
-body_hash: 'sha256:26cd7e5406a6efacf246c4e7f96dbdb864a241ac70c36b96958be5157c52a142'
+body_hash: 'sha256:94912aa4579d22965a5bdbf6d4f2e1bb121e533cf0df9054e13dfe6ded3624a4'
 related:
   - "[[2026-12-03-desktop-unified-settings-plan]]"
 ---
@@ -64,3 +64,36 @@ related:
 - `S01` `verify:` `strict controller TypeScript` -> `pass`
 - `S01` `verify:` `CMake frontend-generated and desktop-window-fixtures` -> `pass`
 - `S01` `by:` `gpt-6.1-sol-high`
+- `S02` `M` `.vault/adr/2026-10-04-desktop-shell-adr.md`
+- `S02` `M` `.vault/adr/2026-10-05-desktop-design-system-adr.md`
+- `S02` `M` `dev/locales/desktop_interface_keys.py`
+- `S02` `M` `dev/locales/signal_spelling_reviewed_words_ca.py`
+- `S02` `M` `dev/locales/signal_spelling_reviewed_words_en.py`
+- `S02` `M` `dev/locales/signal_spelling_reviewed_words_es.py`
+- `S02` `M` `dev/locales/signal_spelling_reviewed_words_hu.py`
+- `S02` `A` `dev/locales/tests/test_bundled_font_spelling.py`
+- `S02` `M` `native/desktop/frontend/src/App.tsx`
+- `S02` `M` `native/desktop/frontend/src/components/Settings.stories.tsx`
+- `S02` `M` `native/desktop/frontend/src/components/Settings.tsx`
+- `S02` `A` `native/desktop/frontend/src/components/settings/PreferenceSections.tsx`
+- `S02` `A` `native/desktop/frontend/src/components/settings/SettingsNavigation.tsx`
+- `S02` `A` `native/desktop/frontend/src/shell/settingsPreferences.ts`
+- `S02` `A` `native/desktop/frontend/src/shell/settingsSearch.ts`
+- `S02` `M` `native/desktop/frontend/src/shell/useWindowAppearance.ts`
+- `S02` `M` `native/desktop/frontend/src/shell/windowActions.ts`
+- `S02` `M` `native/desktop/frontend/src/styles/tokens.css`
+- `S02` `A` `native/desktop/frontend/tests/live/settings-search.unit.ts`
+- `S02` `M` `src/cadrumo/locales/ca/common.yml`
+- `S02` `M` `src/cadrumo/locales/en/common.yml`
+- `S02` `M` `src/cadrumo/locales/es/common.yml`
+- `S02` `M` `src/cadrumo/locales/hu/common.yml`
+- `S02` `verify:` `scoped ESLint Prettier configured import-graph types and Ruff ty` -> `pass`
+- `S02` `verify:` `node settings-search and stylesheet tests (9 tests)` -> `pass`
+- `S02` `verify:` `pytest bundled-font spelling actual dictionaries (6 tests)` -> `pass`
+- `S02` `verify:` `live Storybook Playwright font scale reset OS search no-results Spanish and Hungarian checks` -> `pass`
+- `S02` `verify:` `just check-locales` -> `fail`
+- `S02` `by:` `gpt-6.1-sol-medium`
+
+## Notes
+
+- `S02` Broad locale scan reported 180 aggregate findings; introduced Settings font/spelling observations resolved with focused actual-dictionary coverage in four locales. Broader inventory attribution and integrated gate remain S06 work; no broad pass claimed. App follow-system call-site hunk staged with its changed hook; remaining Agent composition belongs to S03.

@@ -5965,19 +5965,51 @@ desktop:
       stopped: the program stopped with an error
     restart_console: Restart console
   settings:
+    advanced: Advanced
     agent_search: Search settings
     agent_search_empty: No matching settings. Try another search.
     always_dark: Always dark
+    app_font: App font
+    app_text_size: App text size
     appearance: Appearance
+    clear_search: Clear search
+    close: Close settings
     dark: Dark
-    follow_docs: Follow docs
-    language: Language
+    follow_system: Follow system
+    font_aliases: font typeface text size
+    font_default: Cadrumo default
+    font_mono: JetBrains Mono
+    font_serif: Newsreader
+    font_system: System font
+    language: Cadrumo language
+    language_help: This also changes the language of Cadrumo output.
     layout_reset: Layout reset
     light: Light
     match_appearance: Match appearance
-    reset_layout: Reset layout
-    terminal_text: Terminal text
-    terminals: Terminals
+    no_results: No matching settings
+    preferences: Preferences
+    preview: Preview
+    preview_text: App text · 0123456789
+    reset_layout: Reset workspace layout
+    reset_typography: Restore default typography
+    results: '{count} results'
+    results_one: '{count} result'
+    search: Search settings
+    search_failed: Some settings could not be loaded.
+    search_idle: Some settings have not been loaded yet.
+    search_loading: Still checking…
+    search_unavailable: Some settings are unavailable.
+    section: Section
+    section_appearance: Appearance
+    section_language: Language
+    section_terminals: Terminals
+    section_unavailable: This section is no longer available.
+    section_workspace: Workspace
+    show: Show Settings
+    terminal_aliases: terminal console font size
+    terminal_text: Terminal text size
+    terminals: Terminal colours
+    theme: Theme
     title: Settings
     window: Window
   setup:

@@ -6087,19 +6087,51 @@ desktop:
       stopped: el programa se ha detenido con un error
     restart_console: Reiniciar la consola
   settings:
+    advanced: Avanzado
     agent_search: Buscar en ajustes
     agent_search_empty: No hay ajustes que coincidan. Prueba otra búsqueda.
     always_dark: Siempre oscuro
+    app_font: Fuente de la aplicación
+    app_text_size: Tamaño del texto de la aplicación
     appearance: Apariencia
+    clear_search: Borrar búsqueda
+    close: Cerrar ajustes
     dark: Oscuro
-    follow_docs: Como la documentación
-    language: Idioma
+    follow_system: Según el sistema
+    font_aliases: fuente letra tamaño texto
+    font_default: Predeterminada de Cadrumo
+    font_mono: JetBrains Mono
+    font_serif: Newsreader
+    font_system: Fuente del sistema
+    language: Idioma de Cadrumo
+    language_help: También cambia el idioma de los resultados de Cadrumo.
     layout_reset: Disposición restablecida
     light: Claro
     match_appearance: Según la apariencia
-    reset_layout: Restablecer la disposición
-    terminal_text: Texto del terminal
-    terminals: Terminales
+    no_results: No se han encontrado ajustes
+    preferences: Preferencias
+    preview: Vista previa
+    preview_text: Texto de la aplicación · 0123456789
+    reset_layout: Restablecer la disposición del espacio de trabajo
+    reset_typography: Restablecer la tipografía
+    results: '{count} resultados'
+    results_one: '{count} resultado'
+    search: Buscar ajustes
+    search_failed: No se han podido cargar algunos ajustes.
+    search_idle: Algunos ajustes aún no se han cargado.
+    search_loading: Buscando…
+    search_unavailable: Algunos ajustes no están disponibles.
+    section: Sección
+    section_appearance: Apariencia
+    section_language: Idioma
+    section_terminals: Terminales
+    section_unavailable: Esta sección ya no está disponible.
+    section_workspace: Espacio de trabajo
+    show: Mostrar ajustes
+    terminal_aliases: terminal consola fuente tamaño
+    terminal_text: Tamaño del texto del terminal
+    terminals: Colores del terminal
+    theme: Tema
     title: Ajustes
     window: Ventana
   setup:

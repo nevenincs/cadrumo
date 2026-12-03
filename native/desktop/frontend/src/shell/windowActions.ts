@@ -95,7 +95,7 @@ export function useWindowDialogActions({
     () => [
       {
         id: "settings.open",
-        label: t("desktop.settings.title"),
+        label: t("desktop.settings.show"),
         group: "general",
         icon: "settings",
         chords: [{ mod: true, code: "Comma", key: ",", scope: "app" }],

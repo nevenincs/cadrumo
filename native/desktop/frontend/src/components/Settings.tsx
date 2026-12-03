@@ -5,279 +5,211 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { identity } from "virtual:desktop-content";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Field, FieldLabel } from "@/components/ui/field";
-import { LanguageSelect, type LanguageControl } from "./LanguageSelect";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
-import type { SettingsNavigation } from "../shell/settingsNavigation";
+import type { SettingsNavigation as Navigation } from "../shell/settingsNavigation";
 import {
   useSettingsSnapshot,
   type SettingsSection,
 } from "../shell/SettingsContext";
-import {
-  SegmentedControl,
-  SegmentedControlItem,
-} from "@/components/ui/segmented-control";
-import { Spinner } from "@/components/ui/spinner";
-import { TERMINAL_FONT_SIZES, type Prefs } from "../shell/layout";
-import { versionLine, type AboutState } from "../shell/about";
-import { terminalFontPx } from "../shell/metrics";
-import { useProvisioning } from "../shell/provisioning";
 import { useStrings } from "../shell/strings";
+import { SettingsNavigation } from "./settings/SettingsNavigation";
+import {
+  PreferenceSections,
+  type PreferenceSectionProps,
+} from "./settings/PreferenceSections";
+import {
+  preferenceSections,
+  preferenceSearchItems,
+} from "../shell/settingsPreferences";
 
-/** A choice among a few short options: a labelled segmented control. */
-function Choice<T extends string>({
-  label,
-  value,
-  options,
-  onChange,
-}: {
-  label: string;
-  value: T;
-  options: readonly (readonly [T, string])[];
-  onChange: (value: T) => void;
-}) {
-  const id = useId();
-  return (
-    <Field>
-      <FieldLabel id={id}>{label}</FieldLabel>
-      <SegmentedControl
-        aria-labelledby={id}
-        value={value}
-        onValueChange={(next) => {
-          const chosen = options.find(([key]) => key === next);
-          if (chosen) onChange(chosen[0]);
-        }}
-      >
-        {options.map(([key, text]) => (
-          <SegmentedControlItem key={key} value={key}>
-            {text}
-          </SegmentedControlItem>
-        ))}
-      </SegmentedControl>
-    </Field>
-  );
-}
-
-/** What the window provisions, said once, and the way into the one panel
- * that lists and sets up each component. Absent where this window offers no
- * setup. */
-function ProvisioningSection() {
-  const t = useStrings();
-  const id = useId();
-  const store = useProvisioning();
-  if (!store.offered) return null;
-  const { control, snapshot } = store;
-  let status: ReactNode;
-  if (store.anyLive)
-    status = (
-      <>
-        <Spinner />
-        {t("desktop.setup.rail_busy")}
-      </>
-    );
-  else if (snapshot === null)
-    status =
-      control.read.kind === "loading" ? (
-        <>
-          <Spinner />
-          {t("desktop.setup.checking")}
-        </>
-      ) : (
-        t("desktop.setup.unavailable")
-      );
-  else
-    status = store.incomplete
-      ? t("desktop.setup.rail_incomplete")
-      : t("desktop.setup.outcome_completed");
-  return (
-    <section
-      data-settings-provisioning
-      className="grid gap-3"
-      aria-labelledby={id}
-    >
-      <h3 id={id} className="text-sm font-medium text-muted-foreground">
-        {t("desktop.setup.title")}
-      </h3>
-      <p
-        data-settings-provisioning-status
-        className="flex items-center gap-2 text-sm text-foreground"
-      >
-        {status}
-      </p>
-      <Button
-        variant="outline"
-        size="sm"
-        className="justify-self-start"
-        onClick={() => store.open(null)}
-      >
-        {t("desktop.setup.open")}
-      </Button>
-    </section>
-  );
-}
-
-/** The provisioning section, then window presentation settings and the
- * shared output language. */
+/** One selected slot hosts common preferences or the actual composed owner. */
 export function Settings({
-  prefs,
-  setPrefs,
-  language,
-  onReset,
-  close,
-  about,
-  installation,
   navigation,
   sections = [],
   confirmation,
-}: {
-  prefs: Prefs;
-  setPrefs: (prefs: Prefs) => void;
-  language: LanguageControl;
-  onReset: () => void;
+  close,
+  installation,
+  ...preferences
+}: PreferenceSectionProps & {
   close: () => void;
-  navigation: SettingsNavigation;
+  navigation: Navigation;
   sections?: readonly SettingsSection[];
   confirmation?: ReactNode;
-  /** The installation's version row, which opens the About dialog; absent
-   * where the host cannot say what is installed. */
-  about?: { state: AboutState | null; onOpen: () => void };
-  /** Opens the Instalación dialog; absent where the host runs no
-   * installation act. */
   installation?: { onOpen: () => void };
 }) {
   const t = useStrings();
-  const windowId = useId();
-  const [content, setContent] = useState<HTMLDivElement | null>(null);
-  const heading = useRef<HTMLHeadingElement>(null);
+  const headingId = useId();
   const state = useSettingsSnapshot(navigation);
-  useLayoutEffect(() => {
-    if (!content) return;
-    return navigation.registerMount(state.location.section, {
-      node: content,
-      heading: heading.current,
+  const [slot, setSlot] = useState<HTMLDivElement | null>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const search = useRef<HTMLInputElement>(null);
+  const previousVisit = useRef(0);
+  const common = preferenceSections(t);
+  const offered = [
+    ...common,
+    ...sections.filter(
+      (section) => !common.some((value) => value.id === section.id),
+    ),
+  ];
+  // Retain the host's existing entry until composition supplies its embedded body.
+  if (installation && !offered.some((section) => section.id === "installation"))
+    offered.push({
+      id: "installation",
+      label: t("navigation.view.installation.label"),
+      group: "advanced",
+      content: (
+        <Button
+          data-settings-installation
+          variant="outline"
+          className="justify-self-start"
+          onClick={installation.onOpen}
+        >
+          {t("navigation.view.installation.label")}
+        </Button>
+      ),
     });
-  }, [navigation, state.location.section, content]);
-  useLayoutEffect(() => {
-    if (state.takeFocus && !state.location.item) heading.current?.focus();
-  }, [state.request, state.takeFocus, state.location.item]);
-  const selected = sections.find(
+  const selected = offered.find(
     (section) => section.id === state.location.section,
   );
+  const selectedId = selected?.id ?? "appearance";
+  const isCommon = common.some((section) => section.id === selectedId);
+  useLayoutEffect(() => {
+    if (state.isOpen && !selected) navigation.select({ section: "appearance" });
+  }, [navigation, state.isOpen, selected]);
+  useLayoutEffect(() => {
+    if (!slot || !state.isOpen) return;
+    return navigation.registerMount(selectedId, {
+      node: slot,
+      heading: heading.current,
+    });
+  }, [navigation, selectedId, slot, state.isOpen]);
+  useLayoutEffect(() => {
+    if (!slot || !state.isOpen || !isCommon) return;
+    return navigation.registerReveal(selectedId, null, (item) => {
+      const row = [
+        ...slot.querySelectorAll<HTMLElement>("[data-settings-item]"),
+      ].find((element) => element.dataset.settingsItem === item);
+      const target = row?.matches("button, input, select, textarea")
+        ? row
+        : (row?.querySelector<HTMLElement>('button[data-state="checked"]') ??
+          row?.querySelector<HTMLElement>("button, select, input") ??
+          row);
+      return target?.matches(":disabled")
+        ? (row ?? heading.current)
+        : (target ?? null);
+    });
+  }, [navigation, selectedId, slot, state.isOpen, isCommon]);
+  useLayoutEffect(() => {
+    if (!state.isOpen || !slot || !state.takeFocus) return;
+    const fresh = previousVisit.current !== state.visit;
+    previousVisit.current = state.visit;
+    if (!state.location.item) {
+      if (fresh && selectedId === "appearance") search.current?.focus();
+      else heading.current?.focus();
+    }
+  }, [
+    state.isOpen,
+    state.request,
+    state.visit,
+    state.location.item,
+    state.takeFocus,
+    selectedId,
+    slot,
+  ]);
   return (
-    <Dialog open={state.isOpen} onOpenChange={(open) => !open && close()}>
+    <Dialog
+      open={state.isOpen}
+      onOpenChange={(open) => {
+        if (!open) close();
+      }}
+    >
       <DialogContent
-        ref={setContent}
         aria-describedby={undefined}
-        closeLabel={t("desktop.profile.close_dialog")}
-        className="settings grid w-dialog-xl grid-cols-1 gap-3"
+        closeLabel={t("desktop.settings.close")}
+        className="settings @container/settings flex min-h-0 w-dialog-xl min-w-0 flex-col gap-5 overflow-hidden"
+        onInteractOutside={(event) => {
+          const target = event.detail.originalEvent.target;
+          const element =
+            target && "closest" in target
+              ? target
+              : target && "parentElement" in target
+                ? target.parentElement
+                : null;
+          if (
+            element &&
+            typeof element === "object" &&
+            "closest" in element &&
+            typeof element.closest === "function" &&
+            element.closest("[data-settings-agent-layer]")
+          )
+            event.preventDefault();
+        }}
         onOpenAutoFocus={(event) => {
           event.preventDefault();
-          if (state.takeFocus) heading.current?.focus();
+          if (state.takeFocus && !state.location.item) {
+            if (state.location.section === "appearance")
+              search.current?.focus();
+            else heading.current?.focus();
+          }
         }}
         onCloseAutoFocus={(event) => {
           event.preventDefault();
           navigation.finishClose();
         }}
         onEscapeKeyDown={(event) => {
+          if (event.defaultPrevented) return;
           if (state.query) {
             event.preventDefault();
             navigation.setQuery("");
+            search.current?.focus();
           }
         }}
       >
-        <DialogTitle ref={heading} tabIndex={-1}>
-          {selected?.label ?? t("desktop.settings.title")}
-        </DialogTitle>
-        {selected ? (
-          selected.content
-        ) : (
-          <>
-            <ProvisioningSection />
-            {installation && (
-              <Button
-                data-settings-installation
-                variant="outline"
-                size="sm"
-                className="justify-self-start"
-                onClick={installation.onOpen}
-              >
-                {t("navigation.view.installation.label")}
-              </Button>
+        <DialogTitle>{t("desktop.settings.title")}</DialogTitle>
+        <div className="grid min-h-0 min-w-0 grid-cols-[var(--spacing-field)_minmax(0,1fr)] gap-5 overflow-hidden settings-narrow:grid-cols-1 settings-narrow:overflow-y-auto settings-short:overflow-y-auto">
+          <SettingsNavigation
+            navigation={navigation}
+            state={state}
+            sections={offered}
+            items={preferenceSearchItems(
+              t,
+              preferences.language,
+              Boolean(preferences.about),
             )}
-            <section className="grid gap-3" aria-labelledby={windowId}>
-              <h3
-                id={windowId}
-                className="text-sm font-medium text-muted-foreground"
-              >
-                {t("desktop.settings.window")}
-              </h3>
-              <Choice
-                label={t("desktop.settings.appearance")}
-                value={prefs.appearance}
-                options={[
-                  ["follow", t("desktop.settings.follow_docs")],
-                  ["light", t("desktop.settings.light")],
-                  ["dark", t("desktop.settings.dark")],
-                ]}
-                onChange={(appearance) => setPrefs({ ...prefs, appearance })}
-              />
-              <Choice
-                label={t("desktop.settings.terminals")}
-                value={prefs.terminals}
-                options={[
-                  ["match", t("desktop.settings.match_appearance")],
-                  ["dark", t("desktop.settings.always_dark")],
-                ]}
-                onChange={(terminals) => setPrefs({ ...prefs, terminals })}
-              />
-              <Choice
-                label={t("desktop.settings.terminal_text")}
-                value={prefs.fontSize}
-                options={TERMINAL_FONT_SIZES.map(
-                  (step) =>
-                    [step, String(Math.round(terminalFontPx(step)))] as const,
-                )}
-                onChange={(fontSize) => setPrefs({ ...prefs, fontSize })}
-              />
-              <LanguageSelect {...language} />
-              <Button
-                variant="outline"
-                size="sm"
-                className="justify-self-start"
-                onClick={onReset}
-              >
-                {t("desktop.settings.reset_layout")}
-              </Button>
-            </section>
-            {about && (
-              <button
-                type="button"
-                data-about-open
-                className="flex min-w-0 items-center justify-between gap-2 rounded-md px-1 py-1 text-left text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-                title={t("desktop.about.settings_hint")}
-                onClick={about.onOpen}
-              >
-                <span className="min-w-0 break-words">
-                  {t("desktop.about.version_row", {
-                    version:
-                      (about.state?.status === "ready"
-                        ? versionLine(about.state.info)
-                        : null) ?? identity.version,
-                  })}
-                </span>
-                {about.state?.status === "ready" &&
-                  about.state.info.build_type === "debug" && (
-                    <Badge variant="warning">
-                      {t("desktop.about.debug_badge")}
-                    </Badge>
-                  )}
-              </button>
+            searchRef={search}
+          />
+          <section
+            className="grid min-h-0 min-w-0 content-start gap-5 overflow-y-auto border-l border-border pl-5 settings-narrow:overflow-visible settings-narrow:border-t settings-narrow:border-l-0 settings-narrow:pt-5 settings-narrow:pl-0 settings-short:overflow-visible"
+            aria-labelledby={headingId}
+          >
+            <h2
+              id={headingId}
+              ref={heading}
+              tabIndex={-1}
+              className="rounded-sm text-lg font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {selected?.label ?? t("desktop.settings.section_appearance")}
+            </h2>
+            {!selected && (
+              <p role="status" className="text-sm text-muted-foreground">
+                {t("desktop.settings.section_unavailable")}
+              </p>
             )}
-          </>
-        )}
+            <div
+              key={selectedId}
+              ref={setSlot}
+              data-settings-section={selectedId}
+              className="grid min-w-0 gap-5"
+            >
+              {isCommon ? (
+                <PreferenceSections section={selectedId} {...preferences} />
+              ) : (
+                selected?.content
+              )}
+            </div>
+          </section>
+        </div>
         {confirmation}
       </DialogContent>
     </Dialog>

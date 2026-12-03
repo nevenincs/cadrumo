@@ -5,14 +5,13 @@ tags:
 date: '2026-10-05'
 modified: '2026-12-03'
 body_schema: 'body-v2'
-body_hash: 'sha256:ac4654dc75e0ddde382bfcc568bf443add882ae3107756b65959240be140cadd'
+body_hash: 'sha256:0d66efcb56e757f49bdad89ed8b9d91e097e9e42879fe4583e0cbb34dc02572e'
 related:
   - "[[2026-10-05-desktop-design-system-reference]]"
   - "[[2026-10-04-desktop-shell-adr]]"
   - "[[2026-10-04-application-sign-in-adr]]"
   - '[[2026-10-15-language-sync-reference]]'
 ---
-
 # `desktop-design-system` adr: `Desktop shell design system and browser development loop` | (**status:** `accepted`)
 
 ## Problem Statement
@@ -196,3 +195,7 @@ The earlier Settings/frontend-only wording applies to locally persisted presenta
 Application typography extends the existing validated shell preference store. Family choices, in order, are default, system UI, the generated heading stack and the generated monospace stack. Default keeps the designed body/heading pairing; an explicit choice covers interface body, controls and headings while semantic code/identifier/secret text keeps its monospace role. Size choices are 100%, 112.5%, 125% and 150% of the user's default root size, formatted by the existing locale formatter. Generated palette/font values, bundled font assets, rem tokens, terminal canvas metrics and document typography retain their owners. No new dependency, font download or parallel catalogue is added.
 
 The real Settings stories replace the old popover and duplicate wrapper compositions after their unique scenarios have moved. Independently reused provider, access, task, setup and model-picker components keep focused stories. Evidence: `native/desktop/frontend/src/styles/{tokens,theme,base,fonts}.css`, `src/components/Settings.stories.tsx`, `src/components/LanguageSelect.tsx`, `src/components/agent/AgentSettingsPanel.tsx`, `src/shell/layout.ts`, `src/shell/useWindowAppearance.ts` and the existing scenario suites. New copy and search aliases follow canonical catalogue ownership in en/es/ca/hu; visible text and accessible names never expose dotted keys.
+
+## Amendment 2026-12-03: Follow system is the default appearance
+
+The operator corrected the settings preview in this session: Follow docs was intended to mean Follow system. This explicit correction supersedes the earlier documentation-following appearance choice, including the appearance bullet in the shell implementation and any inherited selector wording. The stored follow token now resolves directly from the operating system light/dark preference, observes later system changes and does not take the documentation's selected theme as shell authority. Existing explicit light and dark choices, choice order, generated palette ownership and terminal colour preference keep their behavior. Existing follow records use the corrected system meaning without a new persisted schema. Required en/es/ca/hu copy uses the new canonical follow_system key; retired follow_docs wording is removed from active controls and declarations. Evidence: the operator's preview correction and the prior implementation in native/desktop/frontend/src/shell/useWindowAppearance.ts, which resolved follow from docsTheme.

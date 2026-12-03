@@ -231,7 +231,6 @@ export function App({ host }: { host: Host }) {
     setPage,
   });
   const { terminalTheme } = useWindowAppearance({
-    docsTheme: docsFrame.docsTheme,
     prefersDark: arrangement.prefersDark,
     prefs,
     locale,
