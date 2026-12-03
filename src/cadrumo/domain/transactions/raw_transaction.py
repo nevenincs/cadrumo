@@ -66,6 +66,10 @@ class RawProvenance(BaseModel):
         ingested_at: Timezone-aware UTC timestamp of the ingest run.
         provider_name: Non-blank logical name of the upstream
             financial provider.
+        description_from_counterparty: Whether the row's description cell was
+            blank, so its counterparty cell supplied the description. Omitted
+            when false, so a record read from its description column keeps its
+            stored form.
     """
 
     model_config = STRICT_FROZEN_CONFIG
@@ -76,6 +80,7 @@ class RawProvenance(BaseModel):
     source_format: SourceFormat
     ingested_at: UtcInstant
     provider_name: str = Field(min_length=1)
+    description_from_counterparty: bool = Field(default=False, exclude_if=lambda value: not value)
 
     @field_validator("source_path")
     @classmethod

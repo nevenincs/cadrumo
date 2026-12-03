@@ -67,6 +67,7 @@ from .base import (
     normalize_header,
     parse_date_value,
     parse_statement_amount,
+    row_description,
     synthesize_transaction_id,
 )
 
@@ -266,6 +267,7 @@ class ParsedTabularTransactionRow:
     description: str
     counterparty: str | None
     statement_reference: str | None
+    description_from_counterparty: bool = False
 
 
 class CsvProvider(FinancialProvider):
@@ -683,12 +685,12 @@ def parse_tabular_transaction_row(
         currency = currency_from_aliases(raw_fields, lookup, columns.currency, "statement row")
     except FinancialValidationError:
         finding(LedgerImportRowField.CURRENCY, LedgerImportRowProblem.UNREADABLE)
-    description = _value_from_aliases(raw_fields, lookup, columns.description)
+    counterparty = _value_from_aliases(raw_fields, lookup, columns.counterparty)
+    description = row_description(_value_from_aliases(raw_fields, lookup, columns.description), counterparty)
     if description is None:
         finding(LedgerImportRowField.DESCRIPTION, LedgerImportRowProblem.MISSING)
     if findings or booked_date is None or amount is None or currency is None or description is None:
         return tuple(findings)
-    counterparty = _value_from_aliases(raw_fields, lookup, columns.counterparty)
     return ParsedTabularTransactionRow(
         provider_transaction_id=transaction_id,
         booked_date=booked_date,
@@ -697,9 +699,10 @@ def parse_tabular_transaction_row(
         amount=amount,
         direction=direction,
         currency=currency,
-        description=description,
+        description=description.text,
         counterparty=counterparty,
         statement_reference=statement_reference,
+        description_from_counterparty=description.from_counterparty,
     )
 
 
@@ -797,6 +800,7 @@ def build_provider_row(
         description=parsed.description,
         raw_fields=raw_fields,
         statement_reference=parsed.statement_reference,
+        description_from_counterparty=parsed.description_from_counterparty,
     )
     return ParsedLedgerRow(
         raw=built.raw,

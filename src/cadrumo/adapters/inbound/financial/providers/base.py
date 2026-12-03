@@ -52,7 +52,7 @@ from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 from functools import lru_cache
 from pathlib import Path
-from typing import ClassVar, Final, Literal
+from typing import ClassVar, Final, Literal, NamedTuple
 
 from pydantic import BaseModel
 
@@ -417,6 +417,7 @@ class FinancialProvider(ABC):
         path: Path,
         source_sha256: str,
         source_row_index: int,
+        description_from_counterparty: bool = False,
     ) -> RawProvenance:
         """Create the common provenance record for one source row.
 
@@ -425,6 +426,8 @@ class FinancialProvider(ABC):
                 before storage.
             source_sha256: Lowercase SHA-256 of the source bytes.
             source_row_index: 1-based row index within the source.
+            description_from_counterparty: Whether the row's counterparty
+                cell supplied its blank description.
 
         Returns:
             A :class:`RawProvenance` record stamped with the current
@@ -438,7 +441,29 @@ class FinancialProvider(ABC):
             source_format=self.source_format,
             ingested_at=now(),
             provider_name=self.name,
+            description_from_counterparty=description_from_counterparty,
         )
+
+
+class RowDescription(NamedTuple):
+    """A statement row's description and whether its counterparty cell supplied it."""
+
+    text: str
+    from_counterparty: bool
+
+
+def row_description(description: str | None, counterparty: str | None) -> RowDescription | None:
+    """Read a row's description, taking its counterparty when the description cell is blank.
+
+    A statement that leaves a movement's free-text reference empty still names
+    who it was with; that name describes the movement. A row with neither has no
+    description, and its reader refuses it naming the row.
+    """
+    if description is not None and description.strip():
+        return RowDescription(description, from_counterparty=False)
+    if counterparty is not None and counterparty.strip():
+        return RowDescription(counterparty, from_counterparty=True)
+    return None
 
 
 def canonical_valid_iban(text: str) -> str | None:
@@ -902,6 +927,7 @@ def build_raw_transaction(
     description: str,
     raw_fields: Mapping[str, str],
     statement_reference: str | None,
+    description_from_counterparty: bool = False,
 ) -> ParsedLedgerRow:
     """Create one :class:`ParsedLedgerRow` from a source-signed amount.
 
@@ -936,6 +962,7 @@ def build_raw_transaction(
             path=path,
             source_sha256=source_sha256,
             source_row_index=source_row_index,
+            description_from_counterparty=description_from_counterparty,
         ),
         raw_fields=raw_fields,
         statement_reference=statement_reference,

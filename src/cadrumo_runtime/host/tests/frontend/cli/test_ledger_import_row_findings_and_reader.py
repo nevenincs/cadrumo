@@ -53,7 +53,8 @@ _GOOD_ROWS = (
 # File rows 5, 6 and 7 (the header is row 1).
 _INVALID_ROWS = (
     ";11/04/2026;Sin fecha de operacion;Proveedor SL;-10,00;3485,75;EUR\n"
-    "12/04/2026;12/04/2026;;Proveedor SL;-10,00;3475,75;EUR\n"
+    # Neither a concepto nor a beneficiario describes this movement.
+    "12/04/2026;12/04/2026;;;-10,00;3475,75;EUR\n"
     "13/04/2026;13/04/2026;Importe ilegible;Proveedor SL;diez;3465,75;EUR\n"
 )
 
