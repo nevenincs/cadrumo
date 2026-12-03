@@ -268,7 +268,7 @@ def test_preflight_takes_a_reta_cuota_outside_the_iva_taxable_event_without_a_ba
             [
                 "app", "ledger", "add",
                 "--date", date(year, 1, 30).isoformat(),
-                "--amount", "294.00",
+                "--amount", "250.00",
                 "--direction", "OUTGOING",
                 "--description", f"cuota RETA {key}",
                 "--classification", "BUSINESS",
