@@ -40,7 +40,7 @@ const open = (target: Page, setup = "ready") =>
   );
 
 const settings = (target: Page) =>
-  target.locator(".pane-agent").getByRole("region", {
+  target.locator(".settings").getByRole("region", {
     name: label("desktop.providers.title"),
   });
 
@@ -65,6 +65,19 @@ const storedList = (target: Page) =>
 
 const calls = (target: Page) =>
   target.evaluate(() => window.__scenarioHostCalls ?? []);
+
+async function showComponentSetup(target: Page) {
+  if (!(await target.locator(".settings").isVisible()))
+    await target.locator('[data-rail="settings"]').click();
+  await target
+    .locator(".settings nav")
+    .getByRole("button", {
+      name: label("desktop.settings.section_component_setup"),
+      exact: true,
+    })
+    .click();
+  await expect(target.locator("[data-setup-content]")).toBeVisible();
+}
 
 /** Adds `model` to the open lane's list by name. */
 async function addByName(lane: Locator, model: string) {
@@ -106,7 +119,7 @@ test("the list holds the catalog's recommended models alone, with no capability 
   await expect(lane.getByRole("combobox")).toHaveCount(0);
   await expect(lane.getByRole("checkbox")).toHaveCount(0);
   await expect(
-    target.locator(".pane-agent").getByText(/reading (images|text)/i),
+    target.locator(".settings").getByText(/reading (images|text)/i),
   ).toHaveCount(0);
   expect(await storedList(target)).toEqual([]);
 });
@@ -166,9 +179,8 @@ for (const source of ["catalog", "settings"] as const) {
     page: target,
   }) => {
     await open(target, "partial");
-    const setup = target.getByRole("dialog", {
-      name: label("desktop.setup.title"),
-    });
+    await showComponentSetup(target);
+    const setup = target.locator("[data-setup-content]");
     const localAi = setup.locator('[data-setup-element="local_ai"]');
     await expect(localAi).toBeVisible();
     await expect
@@ -272,8 +284,8 @@ test("the model picker offers the local lane's list, and a model added to it joi
   ).toBeVisible();
   // Settings cover the composer; closing them brings the picker back.
   await target
-    .locator(".pane-agent")
-    .getByRole("button", { name: label("desktop.agent.settings") })
+    .locator(".settings")
+    .getByRole("button", { name: label("desktop.settings.close") })
     .click();
   await expect(settings(target)).toBeHidden();
   picker = await openModelPicker(target);
@@ -316,7 +328,7 @@ test("Download plans that model's setup in the lane, sized by the catalog where 
   await expect(vision).not.toContainText(label("desktop.setup.step_waiting"));
   await expect(vision.locator("[data-setup-progress]")).toHaveCount(0);
   // No other window opens: the plan is answered where it was asked for.
-  await expect(target.getByRole("dialog")).toHaveCount(0);
+  await expect(target.locator('[role="dialog"]:not(.settings)')).toHaveCount(0);
   await expect(review.locator('[data-setup-plan="local_ai"]')).toHaveCount(1);
   await expect(review.locator('[data-setup-plan="browser"]')).toHaveCount(0);
   await expect
@@ -339,7 +351,7 @@ test("Download plans that model's setup in the lane, sized by the catalog where 
   await expect(
     lane.locator('[data-setup-row="local_ai"] [data-setup-progress]'),
   ).toHaveCount(0);
-  await expect(target.getByRole("dialog")).toHaveCount(0);
+  await expect(target.locator('[role="dialog"]:not(.settings)')).toHaveCount(0);
 });
 
 test("a download still being planned says it is checking, on its row and the local AI's, not that it waits", async ({
@@ -476,9 +488,7 @@ test("a download the setup refuses says why on that model's row alone", async ({
 }) => {
   await open(target, "busy");
   // Setup not complete opens nothing on its own.
-  await expect(
-    target.getByRole("dialog", { name: label("desktop.setup.title") }),
-  ).toHaveCount(0);
+  await expect(target.locator("[data-setup-content]")).toHaveCount(0);
   const lane = await openLane(target);
   const vision = lane.locator('li[data-model="synthetic-vision:1"]');
   await vision
@@ -711,7 +721,7 @@ test("a check the setup refuses is not told as a model's download refusal", asyn
   // The panel the check opened says it; no model row does.
   await expect(
     target
-      .getByRole("dialog", { name: label("desktop.setup.title") })
+      .locator("[data-setup-content]")
       .getByRole("alert")
       .filter({ hasText: label("desktop.setup.refused_busy") }),
   ).toBeVisible();
@@ -817,20 +827,19 @@ test("window settings holds one provisioning section that opens the panel, with 
 }) => {
   await open(target);
   await target.locator("[data-rail=settings]").click();
-  const section = target.locator(".settings [data-settings-provisioning]");
-  await expect(section).toContainText(label("desktop.setup.outcome_completed"));
+  const section = target.locator(".settings nav").getByRole("button", {
+    name: label("desktop.settings.section_component_setup"),
+    exact: true,
+  });
+  await expect(section).toBeVisible();
   await expect(
     target.locator(".settings").getByRole("button", {
       name: label("desktop.setup.item.local_ai"),
       exact: true,
     }),
   ).toHaveCount(0);
-  await section
-    .getByRole("button", { name: label("desktop.setup.open"), exact: true })
-    .click();
-  const panel = target.getByRole("dialog", {
-    name: label("desktop.setup.title"),
-  });
+  await section.click();
+  const panel = target.locator("[data-setup-content]");
   await expect(panel).toBeVisible();
   await expect(panel.locator('[data-setup-element="local_ai"]')).toBeVisible();
   expect(await calls(target)).not.toContain("setup.start local_ai");
@@ -840,9 +849,8 @@ test("the panel's local AI holds the same model list without starting a download
   page: target,
 }) => {
   await open(target, "partial");
-  const setup = target.getByRole("dialog", {
-    name: label("desktop.setup.title"),
-  });
+  await showComponentSetup(target);
+  const setup = target.locator("[data-setup-content]");
   const localAi = setup.locator('[data-setup-element="local_ai"]');
   await localAi
     .getByRole("button", { name: label("desktop.setup.item.local_ai") })
@@ -896,10 +904,19 @@ test("a host without setup cannot offer a model download", async ({
       name: label("desktop.providers.local_model_download"),
     }),
   ).toBeDisabled();
-  await target.locator("[data-rail=settings]").click();
+  await target
+    .locator(".settings nav")
+    .getByRole("button", {
+      name: label("desktop.settings.section_appearance"),
+      exact: true,
+    })
+    .click();
   await expect(target.locator(".settings")).toBeVisible();
   await expect(
-    target.locator(".settings [data-settings-provisioning]"),
+    target.locator(".settings nav").getByRole("button", {
+      name: label("desktop.settings.section_component_setup"),
+      exact: true,
+    }),
   ).toHaveCount(0);
 });
 
@@ -912,9 +929,8 @@ declare global {
 
 /** The local AI's element of the setup panel, opened. */
 async function openSetupLocalAi(target: Page) {
-  const setup = target.getByRole("dialog", {
-    name: label("desktop.setup.title"),
-  });
+  await showComponentSetup(target);
+  const setup = target.locator("[data-setup-content]");
   const localAi = setup.locator('[data-setup-element="local_ai"]');
   await localAi
     .getByRole("button", {

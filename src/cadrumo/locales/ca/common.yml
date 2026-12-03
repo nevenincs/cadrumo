@@ -6148,19 +6148,53 @@ desktop:
       stopped: el programa s'ha aturat amb un error
     restart_console: Reiniciar la consola
   settings:
+    advanced: Avançat
     agent_search: Cerca als ajustos
     agent_search_empty: No hi ha ajustos coincidents. Prova una altra cerca.
     always_dark: Sempre fosc
+    app_font: Lletra de l’aplicació
+    app_text_size: Mida del text de l’aplicació
     appearance: Aparença
+    clear_search: Esborra la cerca
+    close: Tanca la configuració
     dark: Fosc
-    follow_docs: Com la documentació
-    language: Idioma
+    follow_system: Segons el sistema
+    font_aliases: lletra font mida text
+    font_default: Predeterminada de Cadrumo
+    font_mono: JetBrains Mono
+    font_serif: Newsreader
+    font_system: Lletra del sistema
+    language: Idioma del Cadrumo
+    language_failed: No s'ha pogut canviar l'idioma.
+    language_help: També canvia l’idioma dels resultats de Cadrumo.
     layout_reset: Disposició restablerta
     light: Clar
-    match_appearance: Segons l'aparença
+    match_appearance: Segons l’aparença
+    no_results: No s’ha trobat cap ajust
+    preferences: Preferències
+    preview: Vista prèvia
+    preview_text: Text de l’aplicació · 0123456789
     reset_layout: Restableix la disposició
-    terminal_text: Text del terminal
-    terminals: Terminals
+    reset_typography: Restableix la tipografia
+    results: '{count} resultats'
+    results_one: '{count} resultat'
+    search: Cerca a la configuració
+    search_failed: No s’han pogut carregar alguns ajustos.
+    search_idle: Alguns ajustos encara no s’han carregat.
+    search_loading: S’està cercant…
+    search_unavailable: Alguns ajustos no estan disponibles.
+    section: Secció
+    section_appearance: Aparença
+    section_component_setup: Configuració de components
+    section_language: Idioma
+    section_terminals: Terminals
+    section_unavailable: Aquesta secció ja no està disponible.
+    section_workspace: Espai de treball
+    show: Mostra la configuració
+    terminal_aliases: terminal consola lletra mida
+    terminal_text: Mida del text del terminal
+    terminals: Colors del terminal
+    theme: Tema
     title: Configuració
     window: Finestra
   setup:

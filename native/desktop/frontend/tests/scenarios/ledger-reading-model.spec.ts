@@ -71,9 +71,7 @@ test("a scan refused for want of a picked model shows the served sentence and a 
   await expect(refused.locator(".ledger-draft-refusal")).toHaveText(REFUSAL);
   // Nothing is missing from the local AI: no setup is offered or opened.
   await expect(refused.locator(".setup-offer")).toHaveCount(0);
-  await expect(
-    target.getByRole("dialog", { name: label("desktop.setup.title") }),
-  ).toHaveCount(0);
+  await expect(target.locator("[data-setup-content]")).toHaveCount(0);
   await expect(picker(target)).toHaveCount(0);
   await refused.getByRole("button", { name: STEP, exact: true }).click();
   await expect(picker(target)).toBeVisible();

@@ -3,9 +3,9 @@ tags:
   - '#adr'
   - '#dependency-provisioning'
 date: '2026-10-18'
-modified: '2026-11-07'
+modified: '2026-12-03'
 body_schema: 'body-v2'
-body_hash: 'sha256:8364dedadfb6de573faf9480a10f3b9026e52e85c520b084914c53574cdae9cb'
+body_hash: 'sha256:f487c64a024400430156f9ae87c8d4db11c5e164b3052e63b0eee1924ccfc551'
 related:
   - "[[2026-10-18-dependency-provisioning-mechanisms-reference]]"
   - "[[2026-06-15-dependency-provisioning-adr]]"
@@ -18,6 +18,7 @@ related:
   - "[[2026-10-17-single-binary-process-tree-adr]]"
   - '[[2026-10-04-application-distribution-adr]]'
 ---
+
 # `dependency-provisioning` adr: `One setup system for the browser and the local AI` | (**status:** `accepted`)
 
 ## Problem Statement
@@ -206,3 +207,9 @@ Basis: the operator's first-hand ruling to the orchestrating session on 2026-11-
 Basis: the Linux amendment of 2026-11-07 in `2026-11-07-local-inference-engine-adr`, which the coordinating session approved that day under the same operator ruling. The pinned Linux release archives need glibc 2.34 or later, above the package floor of 2.28. On Linux, therefore, the native build compiles the pinned upstream llama-server source tarball, unmodified, at that floor. The status of this record is unchanged.
 
 - **Rejected option "Let Cadrumo build its own model runtime binary", and D14's "a Cadrumo-built model runtime".** Both still stand for any runtime Cadrumo authors and for Ollama, which Cadrumo never builds. Compiling the unmodified, size- and SHA-256-pinned upstream llama-server source on Linux is not a Cadrumo-built runtime in that sense, and is admitted. The amendment of the same day above stated "not a Cadrumo build". That sentence now holds for Windows and macOS, which stage the upstream release binaries.
+
+## Amendment 2026-12-03: component setup is a Settings section
+
+Accepted under the operator's 2026-12-03 advance authorization to unify desktop settings while preserving all setup behavior. D10's separate Settings status/button and popup placement are refined: Component setup is an offered Advanced section of the one Settings surface, showing the summary and the same provisioning content and actions. SetupOffer and existing recovery entries target that section and its named element, preserving request identity and take-focus intent. There is still one provisioning store and one component body, not a second setup implementation. LocalAi and local model controls remain shared with the eligible Agent lanes. Signed-out persons retain machine setup while personal model lists require sign-in.
+
+Closing or leaving the setup section does not cancel a run or answer an approval. Digest-bound approvals, refusals, progress, retry, cancellation/removal, detail copying and the existing first-run/on-demand policy remain at their owners. This placement change introduces no automatic download, startup check or service start. Evidence: `native/desktop/frontend/src/shell/provisioning.ts`, `shell/useWindowSetup.ts`, `components/setup/ProvisioningPanel.tsx`, `components/setup/SetupOffer.tsx`, `components/setup/LocalAi.tsx` and `components/settings/LocalModels.tsx`. All other D1-D14 constraints and subsequent engine amendments stay binding.

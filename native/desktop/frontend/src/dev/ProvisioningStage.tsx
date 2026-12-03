@@ -1,15 +1,13 @@
 import { useEffect, useMemo, useRef, type ReactNode } from "react";
 import type { SetupItemId, SetupModelDownload } from "../ipc/componentSetup";
-import type { LocalAiSource } from "../shell/localAiLanes";
-import type { LocalModelHost } from "../shell/localModels";
+
 import {
   ProvisioningContext,
   useProvisioningStore,
 } from "../shell/provisioning";
 import { useSetup } from "../shell/setup";
-import { fixtureAgent } from "./agentFixtureHost";
+
 import type { FixtureModelPresence } from "./fixtures/agentCatalog";
-import { providerSettingsFixture } from "./providerSettingsFixture";
 import { setupFixture, type SetupShape } from "./setupFixture";
 
 // A story's provisioning store over the scenario host's synthetic setup, the
@@ -40,8 +38,7 @@ export function ProvisioningStage({
   starts?: readonly StagedStart[];
   /** Opens the provisioning panel at once. */
   openPanel?: boolean;
-  /** Where a model the setup downloads is marked held, for the agent of
-   * `stageLocalAi` to report. */
+  /** Shared synthetic presence updated when a model download completes. */
   models?: FixtureModelPresence;
   children: ReactNode;
 }) {
@@ -90,59 +87,4 @@ export function ProvisioningStage({
       {children}
     </ProvisioningContext.Provider>
   );
-}
-
-/** The made-up agent's own local model lists, as the settings read and
- * change them; `added` is on the list already. */
-export function stageListHost(lane: string, added?: string): LocalModelHost {
-  const { session } = fixtureAgent({
-    say: () => undefined,
-    wait: () => Promise.resolve(),
-    signedIn: () => true,
-    readable: () => true,
-    empty: true,
-    stream: "steady",
-    asks: null,
-    refused: () => new Error("refused"),
-  });
-  const { localModels, addLocalModel, removeLocalModel, resetLocalModels } =
-    session;
-  if (!localModels || !addLocalModel || !removeLocalModel || !resetLocalModels)
-    throw new Error("The made-up agent offers no model list.");
-  const seeded = added
-    ? localModels
-        .call(session)
-        .then((held) => addLocalModel.call(session, lane, added, held.revision))
-    : Promise.resolve();
-  return {
-    read: async () => {
-      await seeded;
-      return localModels.call(session);
-    },
-    add: addLocalModel.bind(session),
-    remove: removeLocalModel.bind(session),
-    reset: resetLocalModels.bind(session),
-  };
-}
-
-/** The made-up profile's provider settings and agent, where the panel reads
- * the local AI's model lists from; its catalog reports `models` as held. */
-export function stageLocalAi(models?: FixtureModelPresence): LocalAiSource {
-  const { settings } = providerSettingsFixture({
-    say: () => undefined,
-    wait: () => Promise.resolve(),
-    readable: () => true,
-  });
-  const { session } = fixtureAgent({
-    say: () => undefined,
-    wait: () => Promise.resolve(),
-    signedIn: () => true,
-    readable: () => true,
-    empty: true,
-    stream: "steady",
-    asks: null,
-    refused: () => new Error("refused"),
-    ...(models ? { models } : {}),
-  });
-  return { session, providerSettings: settings, reader: "Demo profile" };
 }

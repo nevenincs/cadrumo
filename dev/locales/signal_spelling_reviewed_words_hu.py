@@ -4,6 +4,10 @@ from __future__ import annotations
 
 REVIEWED_HUNGARIAN_SPELLINGS: frozenset[str] = frozenset(
     {
+        # Exact bundled family names in native/desktop/frontend/src/styles/fonts.css:
+        # JetBrains Mono and Newsreader use their docs/_static/*.woff2 assets.
+        "JetBrains",
+        "Newsreader",
         # Hungarian accounting and software terminology in primary sources:
         # https://www.allamkincstar.gov.hu/nem-lakossagi-ugyek/kozponti-koltsegvetes-vegrehajtasat-tamogato-rendszer-kkvtr--ifmis1/oktatasi-anyagok/3_kotelezettsegvallalas/3.3_bizonylatzaras-zaras-evvaltas/%24rppid0x1602400x13_pageNumber/numeral
         # https://www.nefmi.gov.hu/letolt/minisz/eves_beszamolo_2007/debreceni_egyetem.pdf

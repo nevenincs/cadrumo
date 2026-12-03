@@ -1,15 +1,19 @@
-import type { ComponentProps, Dispatch, SetStateAction } from "react";
+import {
+  type ComponentProps,
+  type Dispatch,
+  type SetStateAction,
+  type ReactNode,
+} from "react";
+import {
+  useSettingsSnapshot,
+  type SettingsSection,
+} from "../shell/SettingsContext";
+import { useInstallation } from "../shell/useInstallation";
 import { Toast } from "@/components/ui/toast";
 import type { AboutState } from "../shell/about";
 import type { Action } from "../shell/actions";
 import type { Host } from "../shell/host";
-import {
-  DEFAULT_LAYOUT,
-  DEFAULT_PREFS,
-  type Layout,
-  type Maximized,
-  type Prefs,
-} from "../shell/layout";
+import type { Prefs } from "../shell/layout";
 import type { NavigatorPrompt } from "../shell/navigation/useNavigator";
 import type { SignInController } from "../shell/signIn";
 import type { Translate } from "../shell/strings";
@@ -17,7 +21,7 @@ import type { useDocsNavigation } from "../shell/useDocsNavigation";
 import type { useWindowOverlays } from "../shell/useWindowOverlays";
 import { AboutDialog } from "./AboutDialog";
 import { CommandPalette } from "./CommandPalette";
-import { InstallationDialog } from "./installation/InstallationDialog";
+import { InstallationContent } from "./installation/InstallationContent";
 import { ContextMenu, type MenuAction, type MenuEntry } from "./ContextMenu";
 import type { LanguageControl } from "./LanguageSelect";
 import { NavigationPrompt } from "./NavigationPrompt";
@@ -25,15 +29,13 @@ import { ReconnectingNotice } from "./ReconnectingNotice";
 import { WindowRecoveryNotice } from "./WindowRecoveryNotice";
 import type { WebviewRecovery } from "../shell/webviewContract";
 import { Settings } from "./Settings";
-import { ProvisioningPanel } from "./setup/ProvisioningPanel";
+import { ProvisioningContent } from "./setup/ProvisioningContent";
 
 const isAction = (item: MenuEntry): item is MenuAction => "id" in item;
 
 type Docs = ReturnType<typeof useDocsNavigation>;
 
-/** What the window lays over the workspace: the settings, About, the
- * Instalación dialog, the palette, a context menu, the toast, the reconnection notice, the
- * window's recovery notice, the navigation's question and the setup panel. */
+/** The shared Settings destination, About and the shell's transient surfaces. */
 export function WindowOverlays({
   host,
   t,
@@ -44,8 +46,8 @@ export function WindowOverlays({
   overlays,
   prefs,
   setPrefs,
-  setLayout,
-  setMaximized,
+  onResetLayout,
+  resetConfirmation,
   languageControl,
   about,
   actions,
@@ -58,7 +60,6 @@ export function WindowOverlays({
   openLedgerHit,
   focusRail,
   copy,
-  say,
   toast,
   recovery,
   dismissRecovery,
@@ -75,8 +76,8 @@ export function WindowOverlays({
   overlays: ReturnType<typeof useWindowOverlays>;
   prefs: Prefs;
   setPrefs: Dispatch<SetStateAction<Prefs>>;
-  setLayout: Dispatch<SetStateAction<Layout>>;
-  setMaximized: (update: SetStateAction<Maximized>) => void;
+  onResetLayout: (opener?: HTMLElement | null) => void;
+  resetConfirmation: ReactNode;
   languageControl: LanguageControl;
   about: AboutState | null;
   actions: Action[];
@@ -93,7 +94,6 @@ export function WindowOverlays({
   openLedgerHit: ComponentProps<typeof CommandPalette>["openLedgerHit"];
   focusRail: () => void;
   copy: (text: string) => void;
-  say: (text: string) => void;
   toast: string | null;
   /** Why the host reloaded the window, until the person dismisses it. */
   recovery: WebviewRecovery | null;
@@ -104,11 +104,8 @@ export function WindowOverlays({
 }) {
   const {
     settingsOpen,
-    setSettingsOpen,
     aboutOpen,
     setAboutOpen,
-    installationOpen,
-    setInstallationOpen,
     paletteOpen,
     setPaletteOpen,
     paletteExtra,
@@ -116,63 +113,106 @@ export function WindowOverlays({
     setMenu,
   } = overlays;
   const agentSession = host.agentSession;
+  const settingsState = useSettingsSnapshot(overlays.settings);
+  const installation = useInstallation(
+    host.installation ?? null,
+    locale,
+    settingsState.isOpen && settingsState.location.section === "installation"
+      ? settingsState.visit
+      : null,
+    overlays.settings,
+    settingsState.isOpen ? settingsState.visit : null,
+  );
+  const sections: SettingsSection[] = [];
+  if (
+    signedIn &&
+    reader !== null &&
+    (host.providerSettings || host.agentAccess)
+  )
+    sections.push({
+      id: "agent",
+      label: t("desktop.pane.agent"),
+      group: "preferences",
+    });
+  if (setupOffered)
+    sections.push({
+      id: "component-setup",
+      label: t("desktop.settings.section_component_setup"),
+      group: "advanced",
+      content: (
+        <ProvisioningContent
+          locale={locale}
+          onCopyDetails={copy}
+          signedOut={!signedIn}
+          navigation={overlays.settings}
+          localAi={
+            signedIn && agentSession && host.providerSettings
+              ? {
+                  session: agentSession,
+                  providerSettings: host.providerSettings,
+                  reader,
+                }
+              : null
+          }
+        />
+      ),
+    });
+  if (host.installation)
+    sections.push({
+      id: "installation",
+      label: t("navigation.view.installation.label"),
+      group: "advanced",
+      content: (
+        <InstallationContent
+          controller={installation}
+          onClose={() => {
+            overlays.settings.close();
+          }}
+          navigation={overlays.settings}
+        />
+      ),
+    });
   return (
     <>
       {settingsOpen && (
         <Settings
+          sections={sections}
+          navigation={overlays.settings}
           prefs={prefs}
           setPrefs={setPrefs}
           language={languageControl}
-          close={() => setSettingsOpen(false)}
+          close={() => {
+            overlays.settings.close();
+          }}
+          confirmation={resetConfirmation}
           about={
             about
               ? {
                   state: about,
                   onOpen: () => {
-                    setSettingsOpen(false);
-                    setAboutOpen(true);
-                  },
-                }
-              : undefined
-          }
-          installation={
-            host.installation
-              ? {
-                  onOpen: () => {
-                    setSettingsOpen(false);
-                    setInstallationOpen(true);
+                    overlays.settings.handoff(() => setAboutOpen(true));
                   },
                 }
               : undefined
           }
           onReset={() => {
-            setPrefs(DEFAULT_PREFS);
-            setLayout((current) => ({
-              ...DEFAULT_LAYOUT,
-              logLevel: current.logLevel,
-              calendarView: current.calendarView,
-              profileView: current.profileView,
-              ledgerView: current.ledgerView,
-            }));
-            setMaximized(null);
-            say(t("desktop.settings.layout_reset"));
+            const state = overlays.settings.getSnapshot();
+            const held =
+              state.mounts[state.location.section]?.node.ownerDocument
+                .activeElement;
+            onResetLayout(
+              held && "focus" in held ? (held as HTMLElement) : null,
+            );
           }}
         />
       )}
+      {!settingsOpen && resetConfirmation}
       <AboutDialog
         open={aboutOpen && about !== null}
         onOpenChange={setAboutOpen}
         state={about}
         onCopy={copy}
       />
-      {host.installation && (
-        <InstallationDialog
-          open={installationOpen}
-          onOpenChange={setInstallationOpen}
-          installation={host.installation}
-          language={locale}
-        />
-      )}
       {paletteOpen && (
         <CommandPalette
           actions={[...paletteExtra, ...actions]}
@@ -214,22 +254,6 @@ export function WindowOverlays({
       />
       <WindowRecoveryNotice recovery={recovery} onDismiss={dismissRecovery} />
       {prompt && <NavigationPrompt prompt={prompt} />}
-      {setupOffered && (
-        <ProvisioningPanel
-          locale={locale}
-          onCopyDetails={copy}
-          signedOut={!signedIn}
-          localAi={
-            signedIn && agentSession && host.providerSettings
-              ? {
-                  session: agentSession,
-                  providerSettings: host.providerSettings,
-                  reader,
-                }
-              : null
-          }
-        />
-      )}
     </>
   );
 }

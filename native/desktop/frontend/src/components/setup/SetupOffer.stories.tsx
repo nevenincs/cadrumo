@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { ProvisioningStage } from "../../dev/ProvisioningStage";
 import type { SetupShape } from "../../dev/setupFixture";
-import { ProvisioningPanel } from "./ProvisioningPanel";
+import { ProvisioningContent } from "./ProvisioningContent";
+import { useProvisioning } from "../../shell/provisioning";
 import { SetupOffer } from "./SetupOffer";
 import { SOURCE_LOCALE, useStrings } from "../../shell/strings";
 
@@ -12,15 +13,30 @@ import { SOURCE_LOCALE, useStrings } from "../../shell/strings";
 // offered.
 
 function Screen({ shape, action }: { shape: SetupShape; action: string }) {
-  const { locale = SOURCE_LOCALE } = useStrings();
   return (
     <ProvisioningStage shape={shape} latencyMs={0}>
       <div className="grid w-settings gap-3 bg-popover p-3.5">
         <SetupOffer action={action} />
       </div>
-      <ProvisioningPanel locale={locale} onCopyDetails={() => undefined} />
+      <OfferedContent />
     </ProvisioningStage>
   );
+}
+
+/** Focused offer specimen; navigation stories exercise the full App destination. */
+function OfferedContent() {
+  const { locale = SOURCE_LOCALE } = useStrings();
+  const store = useProvisioning();
+  return store.panel.open ? (
+    <div className="w-dialog-lg max-w-full p-5">
+      <ProvisioningContent
+        locale={locale}
+        onCopyDetails={(text) => {
+          void navigator.clipboard.writeText(text);
+        }}
+      />
+    </div>
+  ) : null;
 }
 
 type Args = { shape: SetupShape; action: string };

@@ -10,6 +10,9 @@ from __future__ import annotations
 # adapters.yml. Keep only the observed spellings and capitalisation.
 REVIEWED_ENGLISH_SPELLINGS: frozenset[str] = frozenset(
     {
+        # Exact bundled family name in native/desktop/frontend/src/styles/fonts.css:
+        # JetBrains Mono uses docs/_static/jetbrains-mono-400-latin*.woff2.
+        "JetBrains",
         # English legal and administrative usage, including real fostering
         # and signing roles in the operator interface:
         # https://www.merriam-webster.com/dictionary/declarant

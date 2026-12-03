@@ -26,7 +26,6 @@ export function railItems({
   setPage,
   paletteOpen,
   settingsOpen,
-  setSettingsOpen,
   signedIn,
   phase,
   reader,
@@ -64,7 +63,6 @@ export function railItems({
   setPage: (next: Layout["page"]) => void;
   paletteOpen: boolean;
   settingsOpen: boolean;
-  setSettingsOpen: (update: SetStateAction<boolean>) => void;
   signedIn: boolean;
   phase: AccountPhase;
   reader: string | null;
@@ -357,7 +355,7 @@ export function railItems({
         : setupIncomplete
           ? { pin: "attention", hint: t("desktop.setup.rail_incomplete") }
           : {}),
-      onClick: () => setSettingsOpen((open) => !open),
+      onClick: () => runAction("settings.open"),
     },
   ];
   return { top: railTop, bottom: railBottom };

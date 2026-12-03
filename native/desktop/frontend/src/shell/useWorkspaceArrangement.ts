@@ -1,8 +1,8 @@
 import { useCallback, useRef, useState } from "react";
-import { activateDockPane, initialDockLayout, type DockPane } from "./docking";
+import { activateDockPane, type DockPane } from "./docking";
 import type { Host } from "./host";
 import {
-  DEFAULT_LAYOUT,
+  resetWorkspaceLayout,
   type Layout,
   type LedgerView,
   type ProfileView,
@@ -45,15 +45,15 @@ export function useWorkspaceArrangement({
     "closed",
   );
   const resetOpener = useRef<HTMLElement | null>(null);
-  const askResetLayout = useCallback(() => {
-    const held = document.activeElement;
+  const askResetLayout = useCallback((opener?: HTMLElement | null) => {
+    const held = opener ?? document.activeElement;
     const triggerId = held
       ?.closest("[data-dock-menu]")
       ?.getAttribute("aria-labelledby");
     resetOpener.current = triggerId
-      ? document.getElementById(triggerId)
-      : held instanceof HTMLElement
-        ? held
+      ? (held?.ownerDocument.getElementById(triggerId) ?? null)
+      : held && "focus" in held
+        ? (held as HTMLElement)
         : null;
     setReset("confirm");
   }, []);
@@ -66,18 +66,7 @@ export function useWorkspaceArrangement({
       setReset("confirm");
       return;
     }
-    setLayout((current) => ({
-      ...current,
-      docking: initialDockLayout(DEFAULT_LAYOUT),
-      maximized: DEFAULT_LAYOUT.maximized,
-      agentShown: DEFAULT_LAYOUT.agentShown,
-      agentRatio: DEFAULT_LAYOUT.agentRatio,
-      // A document requested by the user stays on screen.
-      docsShown: current.page === "docs" && current.docsShown,
-      panelOpen: DEFAULT_LAYOUT.panelOpen,
-      panelRatio: DEFAULT_LAYOUT.panelRatio,
-      tab: DEFAULT_LAYOUT.tab,
-    }));
+    setLayout(resetWorkspaceLayout);
     resetOpener.current = null;
     setReset("closed");
   };

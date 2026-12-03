@@ -179,6 +179,45 @@ export class Session {
     return this.page.evaluate(fn, arg);
   }
 
+  /** Observe the blank documents the shipped task-window primitive renders.
+   * This adds no host call and grants no script/IPC authority to a child. */
+  async taskWindows(name) {
+    const candidates = this.browser
+      .contexts()
+      .flatMap((context) => context.pages());
+    const observed = await Promise.all(
+      candidates.map(async (page) => {
+        if (
+          page === this.page ||
+          page.isClosed() ||
+          !page.url().startsWith("about:blank")
+        )
+          return null;
+        const actual = await page
+          .evaluate(() => document.body?.dataset.taskWindow)
+          .catch(() => null);
+        return actual === name ? page : null;
+      }),
+    );
+    return observed.filter(Boolean);
+  }
+
+  waitTaskWindow(name, timeout = 15000) {
+    return waitFor(
+      async () => {
+        const pages = await this.taskWindows(name);
+        if (pages.length > 1)
+          throw new Error(`More than one ${name} task window`);
+        return pages[0] ?? null;
+      },
+      {
+        timeout,
+        what: `the ${name} task-window document`,
+        fatal: (error) => error.message.startsWith("More than one "),
+      },
+    );
+  }
+
   docs(fn, arg) {
     const frame = this.docsFrame();
     if (!frame) throw new Error("No documentation frame");

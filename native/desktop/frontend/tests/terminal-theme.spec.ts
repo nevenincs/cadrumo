@@ -139,6 +139,14 @@ async function choose(page: Page, key: string, value: string) {
   await page
     .getByRole("button", { name: label("desktop.rail.settings"), exact: true })
     .click();
+  if (key !== "desktop.settings.theme")
+    await page
+      .locator(".settings nav")
+      .getByRole("button", {
+        name: label("desktop.settings.section_terminals"),
+        exact: true,
+      })
+      .click();
   await page
     .getByRole("radiogroup", { name: label(key) })
     .getByRole("radio", { name: label(value), exact: true })
@@ -182,13 +190,13 @@ test("live appearance recolors existing shell content without restarting", async
   await openHost(page);
   let pixels = await colors(page, "console");
   expect(pixels["1c1a17"]).toBeGreaterThan(1000);
-  await choose(page, "desktop.settings.appearance", "desktop.settings.light");
+  await choose(page, "desktop.settings.theme", "desktop.settings.light");
   pixels = await colors(page, "console");
   expect(pixels["faf8f4"]).toBeGreaterThan(1000);
   // What is left of the dark background is no more than the cursor's cell,
   // which is drawn in the text color.
   expect(pixels["1c1a17"] ?? 0).toBeLessThan(200);
-  await choose(page, "desktop.settings.appearance", "desktop.settings.dark");
+  await choose(page, "desktop.settings.theme", "desktop.settings.dark");
   expect((await colors(page, "console"))["1c1a17"]).toBeGreaterThan(1000);
   const state = await page.evaluate(() => {
     const { opens, writes } = (window as unknown as { __themeTest: Probe })
@@ -211,7 +219,7 @@ test("hidden Python pane adopts the latest palette and explicit dark override re
   await page
     .getByRole("tab", { name: label("desktop.rail.console"), exact: true })
     .click();
-  await choose(page, "desktop.settings.appearance", "desktop.settings.light");
+  await choose(page, "desktop.settings.theme", "desktop.settings.light");
   await page
     .getByRole("tab", { name: label("desktop.rail.python"), exact: true })
     .click();
@@ -247,8 +255,8 @@ test("automatic appearance updates terminals with the DOM renderer too", async (
   await openHost(page);
   await choose(
     page,
-    "desktop.settings.appearance",
-    "desktop.settings.follow_docs",
+    "desktop.settings.theme",
+    "desktop.settings.follow_system",
   );
   expect((await colors(page, "console"))["faf8f4"]).toBeGreaterThan(1000);
   await page.emulateMedia({ colorScheme: "dark" });

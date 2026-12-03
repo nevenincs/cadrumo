@@ -87,8 +87,12 @@ async function open(
   // column is reached once it is closed.
   if (setup !== "ready") {
     await expect(setupPanel(target)).toBeVisible();
-    await setupPanel(target)
-      .getByLabel(label("desktop.setup.close"), { exact: true })
+    await target
+      .locator(".settings")
+      .getByRole("button", {
+        name: label("desktop.settings.close"),
+        exact: true,
+      })
       .click();
     await expect(setupPanel(target)).toBeHidden();
   }
@@ -122,8 +126,7 @@ const doorButton = (scope: ReturnType<typeof column>) =>
     name: label("desktop.agent.engine_door_local_ai_setup"),
     exact: true,
   });
-const setupPanel = (target: Page) =>
-  target.getByRole("dialog", { name: label("desktop.setup.title") });
+const setupPanel = (target: Page) => target.locator("[data-setup-content]");
 
 /** The picker holds the engine's lane back, says `words` for it rather
  * than that its transport is unreachable, and offers none of its models:

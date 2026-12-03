@@ -128,12 +128,31 @@ test("Escape in a task window closes its dialog and the window", async ({
   page: target,
 }) => {
   await target.goto(`/scenarios.html?scenario=signed-in&${NATIVE}`);
-  await target
-    .getByRole("button", { name: label("desktop.rail.settings"), exact: true })
-    .click();
-  const view = await taskWindow(target, () =>
-    target.locator(".settings [data-about-open]").click(),
+  const settings = await taskWindow(target, () =>
+    target
+      .getByRole("button", {
+        name: label("desktop.rail.settings"),
+        exact: true,
+      })
+      .click(),
   );
+  await sized(settings, "dialog-xl");
+  await expect(settings.locator("body")).toHaveAttribute(
+    "data-task-window",
+    "settings",
+  );
+  await settings
+    .locator(".settings nav")
+    .getByRole("button", {
+      name: label("desktop.settings.section_workspace"),
+      exact: true,
+    })
+    .click();
+  const settingsClosed = settings.waitForEvent("close");
+  const view = await taskWindow(target, () =>
+    settings.locator(".settings [data-about-open]").click(),
+  );
+  await settingsClosed;
   await sized(view, "dialog-lg");
   const about = view.getByRole("dialog", {
     name: label("desktop.about.title"),
@@ -141,7 +160,10 @@ test("Escape in a task window closes its dialog and the window", async ({
   await expect(about).toBeVisible();
   await shot(view, "about");
   const closed = view.waitForEvent("close");
-  await view.keyboard.press("Escape");
+  await view.keyboard.press("Escape").catch((error: unknown) => {
+    // Escape can close the target before Playwright sends its key-up.
+    if (!view.isClosed()) throw error;
+  });
   await closed;
   await expect.poll(() => held(target)).toBe(false);
 });

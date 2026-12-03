@@ -60,6 +60,8 @@ export function ShellDock({
   recordMenu,
   agentControl,
   agentBody,
+  settingsNavigation,
+  onChooseReadingModel,
   openMenu,
   onToolRefused,
   openLink,
@@ -134,6 +136,8 @@ export function ShellDock({
   recordMenu: ReturnType<typeof useShellMenus>["recordMenu"];
   agentControl: ComponentProps<typeof AgentColumn>["control"];
   agentBody: ComponentProps<typeof AgentColumn>["body"];
+  settingsNavigation?: ComponentProps<typeof AgentColumn>["settingsNavigation"];
+  onChooseReadingModel?: () => void;
   openMenu: OpenMenu;
   onToolRefused: ReturnType<typeof useWindowSetup>["onToolRefused"];
   openLink: (url: string) => void;
@@ -213,6 +217,8 @@ export function ShellDock({
   const docsPane = <div className={cn(PANE_SURFACE, "pane-docs")}>{main}</div>;
   const agentPane = (
     <AgentPane
+      settingsNavigation={settingsNavigation}
+      onChooseReadingModel={onChooseReadingModel}
       host={host}
       t={t}
       locale={locale}

@@ -404,9 +404,7 @@ test("a missing secure browser is installed in the page and the update then goes
     "/scenarios.html?scenario=aeat-sync-browser&latency=0&bar=off",
   );
   // Setup not complete opens nothing on its own.
-  await expect(
-    target.getByRole("dialog", { name: label("desktop.setup.title") }),
-  ).toHaveCount(0);
+  await expect(target.locator("[data-setup-content]")).toHaveCount(0);
   const page = await reach(target);
   await bring(page);
   const card = page.getByTestId("aeat-sync-browser");
@@ -531,9 +529,7 @@ test("a browser that cannot be downloaded says why, offers another try and a way
     "/scenarios.html?scenario=aeat-sync-browser-blocked&latency=0&bar=off",
   );
   // Setup not complete opens nothing on its own.
-  await expect(
-    target.getByRole("dialog", { name: label("desktop.setup.title") }),
-  ).toHaveCount(0);
+  await expect(target.locator("[data-setup-content]")).toHaveCount(0);
   const page = await reach(target);
   await bring(page);
   const card = page.getByTestId("aeat-sync-browser");

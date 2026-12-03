@@ -35,6 +35,8 @@ export function AgentPane({
   byId,
   toggleMaximize,
   close,
+  settingsNavigation,
+  onChooseReadingModel,
 }: {
   host: Host;
   t: Translate;
@@ -53,12 +55,16 @@ export function AgentPane({
   byId: (id: string) => Action | undefined;
   toggleMaximize: () => void;
   close: () => void;
+  settingsNavigation?: ComponentProps<typeof AgentColumn>["settingsNavigation"];
+  onChooseReadingModel?: () => void;
 }) {
   return (
     <div className={cn(PANE_SURFACE, "pane-agent")}>
       {/* One bar: the conversation's own actions, then the column's maximize
           and close as every column has them. */}
       <AgentColumn
+        settingsNavigation={settingsNavigation}
+        onChooseReadingModel={onChooseReadingModel}
         control={agentControl}
         agent={host.agent}
         session={host.agentSession}

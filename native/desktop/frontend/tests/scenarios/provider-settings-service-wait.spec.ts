@@ -7,7 +7,7 @@ import { label } from "../support/strings";
 // service publishes: the settings once it is admitted, or the reason it
 // stopped with the way on, never a spinner left turning.
 
-const pane = (target: Page) => target.locator(".pane-agent");
+const pane = (target: Page) => target.locator(".settings");
 
 const providers = (target: Page) =>
   pane(target).getByRole("region", { name: label("desktop.providers.title") });
@@ -19,7 +19,8 @@ const hostCalls = (target: Page) =>
   target.evaluate(() => window.__scenarioHostCalls ?? []);
 
 async function openSettings(target: Page) {
-  await pane(target)
+  await target
+    .locator(".pane-agent")
     .getByRole("button", { name: label("desktop.agent.settings") })
     .click();
 }

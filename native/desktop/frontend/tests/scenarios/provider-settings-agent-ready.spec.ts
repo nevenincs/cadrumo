@@ -13,7 +13,7 @@ test.beforeEach(() => {
   scenarioOnly("The scenario host decides when the agent turns ready.");
 });
 
-const pane = (target: Page) => target.locator(".pane-agent");
+const pane = (target: Page) => target.locator(".settings");
 
 const settings = (target: Page) =>
   pane(target).getByRole("region", { name: label("desktop.providers.title") });
@@ -33,14 +33,17 @@ test("settings refused while the agent starts are read again when it is ready", 
     "/scenarios.html?scenario=signed-in&latency=0&bar=off&catalog=declared",
   );
   await expect(
-    pane(target).getByText(label("desktop.agent.service_starting")),
+    target
+      .locator(".pane-agent")
+      .getByText(label("desktop.agent.service_starting")),
   ).toBeVisible();
   await target.evaluate(() =>
     window.__scenarioProviderSignIn!.failNextSettingsRead({
       reason: "agent_admin_unavailable",
     }),
   );
-  await pane(target)
+  await target
+    .locator(".pane-agent")
     .getByRole("button", { name: label("desktop.agent.settings") })
     .click();
   const failed = pane(target).getByText(

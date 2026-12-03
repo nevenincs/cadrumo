@@ -1,16 +1,10 @@
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  type Dispatch,
-  type SetStateAction,
-} from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { SignInOpener } from "../components/AccountDialogs";
 import type { Host } from "./host";
 import type { useNavigator } from "./navigation/useNavigator";
 import type { SignInController } from "./signIn";
 import { usePersonActivity } from "./usePersonActivity";
+import type { SettingsNavigation } from "./settingsNavigation";
 
 /** The window's way through the account: when the sign-in dialog is asked
  * for or put aside, as the sign-in or as the form that creates a profile,
@@ -20,12 +14,12 @@ export function useSignInFlow({
   host,
   account,
   guardNavigation,
-  setSettingsOpen,
+  settingsNavigation,
 }: {
   host: Host;
   account: SignInController;
   guardNavigation: ReturnType<typeof useNavigator>["guard"];
-  setSettingsOpen: Dispatch<SetStateAction<boolean>>;
+  settingsNavigation: SettingsNavigation;
 }) {
   // What held focus when the sign-in dialog was asked for, and whether
   // that was in the calendar: the control itself may be gone by the close.
@@ -57,12 +51,13 @@ export function useSignInFlow({
   // The palette shortcut enters the same account flow as the header.
   const switchProfile = useCallback(() => {
     guardNavigation({ kind: "switch" }, () => {
-      setSettingsOpen(false);
-      signInOpener.current = null;
-      setSignInDismissed(false);
-      void accountRef.current.signOut();
+      settingsNavigation.handoff(() => {
+        signInOpener.current = null;
+        setSignInDismissed(false);
+        void accountRef.current.signOut();
+      });
     });
-  }, [guardNavigation, setSettingsOpen]);
+  }, [guardNavigation, settingsNavigation]);
   useEffect(() => {
     if (signInAsked) return;
     // Admitted: the next time the gate closes, the dialog opens again, and
@@ -97,10 +92,11 @@ export function useSignInFlow({
   // Another profile, or a new one, only while nobody is signed in.
   const offersProfiles = account.offering;
   const askNewProfile = useCallback(() => {
-    setSettingsOpen(false);
-    askSignIn();
-    setCreatingProfile(true);
-  }, [askSignIn, setSettingsOpen]);
+    settingsNavigation.handoff(() => {
+      askSignIn();
+      setCreatingProfile(true);
+    });
+  }, [askSignIn, settingsNavigation]);
   return {
     accountRef,
     signInOpener,

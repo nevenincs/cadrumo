@@ -7,6 +7,13 @@ async function settings(page: Page) {
   await page
     .getByRole("button", { name: label("desktop.rail.settings"), exact: true })
     .click();
+  await page
+    .locator(".settings nav")
+    .getByRole("button", {
+      name: label("desktop.settings.section_language"),
+      exact: true,
+    })
+    .click();
   return page.getByRole("combobox", {
     name: label("desktop.settings.language"),
   });
@@ -108,7 +115,7 @@ test("a refused write keeps the canonical language and reports the failure", asy
   await page.evaluate(() => window.__scenarioLanguage!.refuseNextSet());
   await choice.selectOption("hu");
   await expect(page.getByRole("alert")).toHaveText(
-    label("desktop.messages.failed"),
+    label("desktop.settings.language_failed"),
   );
   await expect(page.getByRole("alert")).not.toContainText(
     "language_change_failed",
@@ -151,7 +158,7 @@ test("a cached previous profile observation is refused and a fresh current profi
     window.__scenarioLanguage!.switchAccount("Other profile", "ca");
   });
   await expect(page.getByRole("alert")).toHaveText(
-    label("desktop.messages.failed"),
+    label("desktop.settings.language_failed"),
   );
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
   await expect(
@@ -178,7 +185,7 @@ test("a cached previous profile observation is refused and a fresh current profi
     })
     .selectOption("es");
   await expect(page.getByRole("alert")).toHaveText(
-    label("desktop.messages.failed", {}, "ca"),
+    label("desktop.settings.language_failed", {}, "ca"),
   );
   await page.evaluate(() => {
     const controls = window.__scenarioLanguage!;
@@ -203,7 +210,7 @@ test("a cached previous profile observation is refused and a fresh current profi
   });
   await settleRendering(page);
   await expect(page.getByRole("alert")).toHaveText(
-    label("desktop.messages.failed", {}, "ca"),
+    label("desktop.settings.language_failed", {}, "ca"),
   );
   await expect(page.locator("html")).toHaveAttribute("lang", "ca");
   await page.evaluate(() =>
@@ -295,6 +302,13 @@ test("settings, palette and docs share the language without restarting terminals
   });
   await page
     .getByRole("button", { name: label("desktop.rail.settings"), exact: true })
+    .click();
+  await page
+    .locator(".settings nav")
+    .getByRole("button", {
+      name: label("desktop.settings.section_language"),
+      exact: true,
+    })
     .click();
   await page
     .getByRole("combobox", { name: label("desktop.settings.language") })

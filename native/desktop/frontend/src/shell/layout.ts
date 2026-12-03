@@ -1,5 +1,9 @@
 import type { TerminalKind } from "./host";
-import { readDockLayout, type DockLayout } from "./docking.ts";
+import {
+  initialDockLayout,
+  readDockLayout,
+  type DockLayout,
+} from "./docking.ts";
 
 export type PanelTab = TerminalKind | "logs";
 export type Maximized = "agent" | "docs" | "panel" | null;
@@ -19,6 +23,8 @@ export type Prefs = {
   appearance: "follow" | "light" | "dark";
   terminals: "match" | "dark";
   fontSize: TerminalFontSize;
+  uiFont: "default" | "system" | "serif" | "mono";
+  uiScale: "100" | "112.5" | "125" | "150";
 };
 
 export type ProfileView = {
@@ -114,7 +120,18 @@ export const DEFAULT_PREFS: Prefs = {
   appearance: "follow",
   terminals: "match",
   fontSize: "medium",
+  uiFont: "default",
+  uiScale: "100",
 };
+
+/** Restore only interface typography; terminal and appearance choices survive. */
+export function resetTypography(prefs: Prefs): Prefs {
+  return {
+    ...prefs,
+    uiFont: DEFAULT_PREFS.uiFont,
+    uiScale: DEFAULT_PREFS.uiScale,
+  };
+}
 
 export const DEFAULT_LAYOUT: Layout = {
   docking: null,
@@ -148,6 +165,22 @@ export const DEFAULT_LAYOUT: Layout = {
   tab: "console",
   zoom: 1,
 };
+
+/** Reset pane arrangement while retaining the person's current work and
+ * view choices. Preferences, including typography, are a separate store. */
+export function resetWorkspaceLayout(current: Layout): Layout {
+  return {
+    ...current,
+    docking: initialDockLayout(DEFAULT_LAYOUT),
+    maximized: DEFAULT_LAYOUT.maximized,
+    agentShown: DEFAULT_LAYOUT.agentShown,
+    agentRatio: DEFAULT_LAYOUT.agentRatio,
+    docsShown: current.page === "docs" && current.docsShown,
+    panelOpen: DEFAULT_LAYOUT.panelOpen,
+    panelRatio: DEFAULT_LAYOUT.panelRatio,
+    tab: DEFAULT_LAYOUT.tab,
+  };
+}
 
 const STORE = "cadrumo-shell-layout";
 
@@ -280,6 +313,16 @@ export function loadState(): { prefs: Prefs; layout: Layout } {
       // An older shell stored a numeric point size (12/13/14/16); that no
       // longer matches a named step, so it falls back to the default here.
       fontSize: pick(p.fontSize, TERMINAL_FONT_SIZES, DEFAULT_PREFS.fontSize),
+      uiFont: pick(
+        p.uiFont,
+        ["default", "system", "serif", "mono"] as const,
+        DEFAULT_PREFS.uiFont,
+      ),
+      uiScale: pick(
+        p.uiScale,
+        ["100", "112.5", "125", "150"] as const,
+        DEFAULT_PREFS.uiScale,
+      ),
     },
     layout: {
       docking: readDockLayout(l.docking),

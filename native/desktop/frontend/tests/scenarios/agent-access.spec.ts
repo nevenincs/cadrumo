@@ -34,13 +34,13 @@ const dated = (days: number) =>
     new Date(Date.now() + days * DAY),
   );
 
-const column = (target: Page) => target.locator(".pane-agent");
-
 const settingsButton = (target: Page) =>
-  column(target).getByRole("button", { name: label("desktop.agent.settings") });
+  target
+    .locator(".pane-agent")
+    .getByRole("button", { name: label("desktop.agent.settings") });
 
 const section = (target: Page) =>
-  column(target).getByRole("region", {
+  target.locator(".settings").getByRole("region", {
     name: label("desktop.automation_access.title"),
   });
 
@@ -267,7 +267,7 @@ test("nothing asks for a password, and issuing needs no second approval", async 
   ).toBeVisible();
   await expect(field).toHaveCount(0);
   await expect(section(target).getByRole("dialog")).toHaveCount(0);
-  await expect(target.getByRole("dialog")).toHaveCount(0);
+  await expect(target.locator('[role="dialog"]:not(.settings)')).toHaveCount(0);
   await expect(section(target)).not.toContainText(/password|contraseña/i);
 });
 
@@ -346,12 +346,15 @@ test("the keys are read when the settings open, with the providers' own section 
   ).toEqual(["agentAccessList"]);
   // The providers' keys are the other section, read on their own.
   await expect(
-    column(target).getByRole("region", {
+    target.locator(".settings").getByRole("region", {
       name: label("desktop.providers.title"),
     }),
   ).toBeVisible();
   // Closing the settings forgets nothing it must keep and asks nothing more.
-  await settingsButton(target).click();
+  await target
+    .locator(".settings")
+    .getByRole("button", { name: label("desktop.settings.close") })
+    .click();
   await expect(section(target)).toHaveCount(0);
   expect(
     (await calls(target)).filter((call) => /^agentAccess/.test(call)),

@@ -47,7 +47,7 @@ export function LanguageSelect({
       </NativeSelect>
       {failed && (
         <p role="alert" className="text-sm text-destructive">
-          {t("desktop.messages.failed")}
+          {t("desktop.settings.language_failed")}
         </p>
       )}
     </Field>

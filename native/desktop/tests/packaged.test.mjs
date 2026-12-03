@@ -45,6 +45,7 @@ import {
   recordedChecks,
 } from "./packaged/product-log.mjs";
 import { docsUiChecks } from "./packaged/docs-ui.mjs";
+import { settingsWindowChecks } from "./packaged/settings-window.mjs";
 import {
   captureAgentLogs,
   captureGatedLogs,
@@ -710,6 +711,29 @@ test("packaged desktop window", WINDOW_RUN, async (t) => {
       "real password form signs in through the packaged CLI",
       () => signIn.signIn(session, input, hostPid),
     );
+    if (authenticated.verdict === PASS) {
+      const chrome = JSON.parse(
+        readFileSync(
+          resolve(
+            buildPath("desktop_frontend_generated"),
+            "chrome-strings.json",
+          ),
+          "utf8",
+        ),
+      );
+      const language = await session.shell(() => document.documentElement.lang);
+      await settingsWindowChecks({
+        session,
+        input,
+        hostPid,
+        check,
+        words: chrome[language] ?? chrome.en ?? chrome,
+        evidence,
+      });
+    }
+    // A bounded acceptance run uses the same admitted host, real disposable
+    // sign-in fixture, recorder and cleanup without unrelated terminal/setup acts.
+    if (process.env.CADRUMO_PACKAGED_SETTINGS_ONLY === "1") return;
     await check(
       "provisioning-6-settings",
       "Settings has one provisioning entry opening the panel",

@@ -3,9 +3,9 @@ tags:
   - '#adr'
   - '#desktop-titlebar'
 date: '2026-10-09'
-modified: '2026-11-02'
+modified: '2026-12-03'
 body_schema: 'body-v2'
-body_hash: 'sha256:616dbeb7b035242d36b117fb5865f70ea7fbecd21322dc7c8300543e54a42d00'
+body_hash: 'sha256:d0e4683da05c0691b58c6810fdbf73265a77240a2820f61b58d3c20b2c106c26'
 related:
   - "[[2026-10-09-desktop-titlebar-reference]]"
   - "[[2026-10-04-desktop-shell-adr]]"
@@ -73,3 +73,7 @@ The desktop IPC gains a bounded window-control interface. Browser controls remai
 ## Amendment 2026-11-02: fullscreen actions
 
 Accepted under the user's true F11 fullscreen request. The closed main-window action set adds explicit toggle-fullscreen and leave-fullscreen operations through supported Tauri Rust calls. The frontend shares the existing single presentation subscription. Fullscreen does not overwrite docking or normal-window bounds. Invoking-main-window and per-launch token restrictions remain binding. Evidence: `2026-11-02-cadrumo-windowmanager-reference`.
+
+## Amendment 2026-12-03: Settings composition preserves account placement
+
+Accepted under the operator's advance authorization of the unified desktop settings redesign on 2026-12-03. The earlier sentence "Settings contains frontend preferences only" is refined for surface composition: shell presentation preferences remain frontend-owned, while the same Settings destination may embed the already-authorized shared language, exact-reader Agent, component setup and served installation controls under their existing owners. No account switcher or credential authority moves into Settings. The application header remains the one account/profile surface, and About retains its existing view. Task windows use the shared owned-window primitive; this refinement does not widen main-window command authority or change main-window shutdown. Evidence: `native/desktop/frontend/src/components/WindowTitlebar.tsx`, `components/WindowOverlays.tsx`, `components/AgentColumn.tsx`, `shell/useWindowOverlays.ts` and `shell/windowActions.ts`.

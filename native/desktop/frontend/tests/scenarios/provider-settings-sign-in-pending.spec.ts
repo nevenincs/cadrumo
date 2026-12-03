@@ -12,7 +12,7 @@ const open = (target: Page) =>
   target.goto("/scenarios.html?scenario=signed-in&latency=0&bar=off&lang=en");
 
 const settings = (target: Page) =>
-  target.locator(".pane-agent").getByRole("region", {
+  target.locator(".settings").getByRole("region", {
     name: label("desktop.providers.title"),
   });
 

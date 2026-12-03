@@ -39,8 +39,7 @@ async function open(target: Page, health: unknown) {
   });
 }
 
-const setupPanel = (target: Page) =>
-  target.getByRole("dialog", { name: label("desktop.setup.title") });
+const setupPanel = (target: Page) => target.locator("[data-setup-content]");
 const localAiElement = (target: Page) =>
   setupPanel(target).locator('[data-setup-element="local_ai"]');
 
@@ -48,15 +47,19 @@ const localAiElement = (target: Page) =>
 async function openSetupPanel(target: Page) {
   await target.locator("[data-rail=settings]").click();
   await target
-    .locator(".settings [data-settings-provisioning]")
-    .getByRole("button", { name: label("desktop.setup.open"), exact: true })
+    .locator(".settings nav")
+    .getByRole("button", {
+      name: label("desktop.settings.section_component_setup"),
+      exact: true,
+    })
     .click();
   await expect(setupPanel(target)).toBeVisible();
 }
 
 async function closeSetupPanel(target: Page) {
-  await setupPanel(target)
-    .getByLabel(label("desktop.setup.close"), { exact: true })
+  await target
+    .locator(".settings")
+    .getByRole("button", { name: label("desktop.settings.close"), exact: true })
     .click();
   await expect(setupPanel(target)).toBeHidden();
 }

@@ -16,7 +16,7 @@ const open = (target: Page) =>
   target.goto("/scenarios.html?scenario=signed-in&latency=0&bar=off&lang=en");
 
 const settings = (target: Page) =>
-  target.locator(".pane-agent").getByRole("region", {
+  target.locator(".settings").getByRole("region", {
     name: label("desktop.providers.title"),
   });
 
@@ -97,7 +97,7 @@ async function startSignIn(target: Page, shape: Shape) {
   await lane(target, shape.laneId)
     .getByRole("button", { name: label("desktop.providers.sign_in_action") })
     .click();
-  return target.getByRole("dialog");
+  return target.locator('[role="dialog"]:not(.settings)');
 }
 
 /** The attempt the window is observing, once it has asked about it. */

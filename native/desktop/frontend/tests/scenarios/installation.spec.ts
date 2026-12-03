@@ -46,7 +46,10 @@ test("Settings opens Instalación with every served act grouped by its family", 
 }) => {
   const dialog = await openInstallation(page);
   await expect(
-    dialog.getByRole("heading", { name: words.title, exact: true }),
+    page.locator(".settings").getByRole("heading", {
+      name: label("navigation.view.installation.label"),
+      exact: true,
+    }),
   ).toBeVisible();
   for (const family of served.catalogue.families) {
     await expect(
@@ -173,7 +176,12 @@ test("Settings offers no Instalación where the host runs no installation act", 
   await page
     .getByRole("button", { name: label("desktop.rail.settings"), exact: true })
     .click();
-  await expect(page.locator("[data-settings-installation]")).toHaveCount(0);
+  await expect(
+    page.locator(".settings nav").getByRole("button", {
+      name: label("navigation.view.installation.label"),
+      exact: true,
+    }),
+  ).toHaveCount(0);
 });
 
 const read = (act: string) => served.reads[act]!;
@@ -306,7 +314,14 @@ test("reopening Instalación shows the task list, not the last task's result", a
     dialog.locator('[data-installation-outcome="settled"]'),
   ).toBeVisible();
   await page.keyboard.press("Escape");
-  await page.locator("[data-settings-installation]").click();
+  await page.locator('[data-rail="settings"]').click();
+  await page
+    .locator(".settings nav")
+    .getByRole("button", {
+      name: label("navigation.view.installation.label"),
+      exact: true,
+    })
+    .click();
   await expect(dialog.locator("[data-installation-list]")).toBeVisible();
   await expect(dialog.locator("[data-installation-outcome]")).toHaveCount(0);
 });
@@ -327,11 +342,14 @@ test("after a task, Volver returns to the list and another task opens on its fir
   ).toBeVisible();
 });
 
-test("Volver from the task list returns to Settings", async ({ page }) => {
+test("Volver from the task list closes Settings to its caller", async ({
+  page,
+}) => {
   const dialog = await openInstallation(page);
   await back(dialog).click();
   await expect(dialog).toHaveCount(0);
-  await expect(page.locator("[data-settings-installation]")).toBeVisible();
+  await expect(page.locator(".settings")).toHaveCount(0);
+  await expect(page.locator('[data-rail="settings"]')).toBeFocused();
 });
 
 test("restoring a backup takes a sealed archive or a backup folder, each from its own chooser", async ({

@@ -6126,19 +6126,53 @@ desktop:
       stopped: a program hibával leállt
     restart_console: Konzol újraindítása
   settings:
+    advanced: Speciális
     agent_search: Keresés a beállításokban
     agent_search_empty: Nincs találat a beállításokban. Próbálj más keresést.
     always_dark: Mindig sötét
+    app_font: Az alkalmazás betűtípusa
+    app_text_size: Az alkalmazás szövegmérete
     appearance: Megjelenés
+    clear_search: Keresés törlése
+    close: Beállítások bezárása
     dark: Sötét
-    follow_docs: A dokumentáció szerint
-    language: Nyelv
+    follow_system: Rendszerbeállítás követése
+    font_aliases: betűtípus betű szöveg méret
+    font_default: Cadrumo alapértelmezés
+    font_mono: JetBrains Mono
+    font_serif: Newsreader
+    font_system: Rendszerbetűtípus
+    language: A Cadrumo nyelve
+    language_failed: Nem sikerült módosítani a nyelvet.
+    language_help: Ez a Cadrumo kimenetének nyelvét is módosítja.
     layout_reset: Elrendezés visszaállítva
     light: Világos
-    match_appearance: A megjelenés szerint
-    reset_layout: Elrendezés alaphelyzetbe
+    match_appearance: Megjelenés követése
+    no_results: Nincs megfelelő beállítás
+    preferences: Személyes beállítások
+    preview: Előnézet
+    preview_text: Alkalmazásszöveg · 0123456789
+    reset_layout: Munkaterület elrendezésének visszaállítása
+    reset_typography: Alapértelmezett tipográfia visszaállítása
+    results: '{count} találat'
+    results_one: '{count} találat'
+    search: Keresés a beállításokban
+    search_failed: Egyes beállításokat nem sikerült betölteni.
+    search_idle: Egyes beállítások még nem töltődtek be.
+    search_loading: Keresés folyamatban…
+    search_unavailable: Egyes beállítások nem érhetők el.
+    section: Szakasz
+    section_appearance: Megjelenés
+    section_component_setup: Összetevők beállítása
+    section_language: Nyelv
+    section_terminals: Terminálok
+    section_unavailable: Ez a szakasz már nem érhető el.
+    section_workspace: Munkaterület
+    show: Beállítások megjelenítése
+    terminal_aliases: terminál konzol betűméret
     terminal_text: Terminál szövegmérete
-    terminals: Terminálok
+    terminals: Terminál színei
+    theme: Téma
     title: Beállítások
     window: Ablak
   setup:

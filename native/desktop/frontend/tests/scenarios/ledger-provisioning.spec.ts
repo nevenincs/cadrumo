@@ -21,8 +21,7 @@ const tab = (target: Page, name: string) =>
   section(target).getByRole("tab", {
     name: new RegExp(`^${label(`desktop.ledger.documents.tab.${name}`)}`),
   });
-const setupDialog = (target: Page) =>
-  target.getByRole("dialog", { name: label("desktop.setup.title") });
+const setupDialog = (target: Page) => target.locator("[data-setup-content]");
 /** The panel's local AI element, opened on its program and model list. */
 const prompt = (target: Page) =>
   setupDialog(target).locator('[data-setup-element="local_ai"]');

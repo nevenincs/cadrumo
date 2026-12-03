@@ -25,7 +25,7 @@ const open = (target: Page) =>
 
 const section = (target: Page) =>
   target
-    .locator(".pane-agent details")
+    .locator(".settings details")
     .filter({ hasText: label("desktop.providers.task_models_title") });
 
 const row = (target: Page, kind: string) =>
@@ -358,7 +358,7 @@ test("a lane a task cannot run on yet says why with the picker's step, and a mod
 
   const providerExpander = (provider: string) =>
     target
-      .locator(".pane-agent")
+      .locator(".settings")
       .locator(`li[data-provider="${provider}"]`)
       .first()
       .locator("[data-slot=lane-expander]");
@@ -385,7 +385,7 @@ test("a lane a task cannot run on yet says why with the picker's step, and a mod
   );
   await expect(
     target
-      .locator(".pane-agent")
+      .locator(".settings")
       .locator('li[data-provider="zai"] [data-slot=local-models]')
       .first(),
   ).toBeInViewport();
