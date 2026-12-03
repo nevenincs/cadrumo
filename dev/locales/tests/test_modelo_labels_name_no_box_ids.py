@@ -2,13 +2,12 @@
 
 A filer reads "Resultado del régimen simplificado ([54] - [57])" as a code to
 decode: the bracketed numbers name other boxes by position rather than saying
-what is added or taken away. The 390 and 303 labels were rewritten in words;
-this holds every modelo's catalogue in every locale to that, so a bracketed box
-id cannot come back.
+what is added or taken away. Every modelo's labels are now written in words;
+this holds every catalogue in every locale to that, so a bracketed box id
+cannot come back.
 
-Some modelos still carry them and are listed by name below. The list only
-shrinks: a listed modelo that no longer carries any fails until it is taken
-off, so a modelo once worded stays held.
+The not-yet-worded list below is empty and only shrinks: a listed modelo that
+no longer carries any fails until it is taken off.
 """
 
 from __future__ import annotations
@@ -31,7 +30,7 @@ _BOX_ID = re.compile(r"\[\s*\d{1,4}\s*\]")
 #: The strings a filer reads for a box.
 _WORDED_FIELDS = frozenset({"label", "help"})
 #: Modelos whose labels still cite boxes by bracketed number, pending their rewrite in words.
-_NOT_YET_WORDED = frozenset({"100"})
+_NOT_YET_WORDED: frozenset[str] = frozenset()
 
 
 def _catalogues(locale: str) -> list[Path]:
