@@ -62,17 +62,19 @@ def test_ledger_exports_xlsx_workbook_carrying_every_row(tmp_path: Path) -> None
 
     workbook = load_workbook(out, read_only=True)
     try:
-        sheet = workbook["ledger"]
-        data = [[cell for cell in row] for row in sheet.iter_rows(values_only=True)]
+        sheet = workbook.active
+        assert sheet is not None
+        data = [list(row) for row in sheet.iter_rows(values_only=True)]
     finally:
         workbook.close()
 
+    # The file is for a person: its columns are the ledger grid's names in the
+    # requested language, and it carries no stored field names or identifiers.
     header = data[0]
-    assert "transaction_id" in header and "amount" in header and "description" in header
+    assert all(isinstance(name, str) and name.strip() for name in header), header
+    assert "transaction_id" not in header and "bucket_id" not in header
     # One header row + one row per ledger transaction; no rows silently dropped.
     assert len(data) - 1 == rows
-    tx_col = header.index("transaction_id")
-    assert all(str(r[tx_col]).strip() for r in data[1:]), "every exported row carries its transaction id"
 
 
 def test_xlsx_export_roundtrips_back_through_import(tmp_path: Path) -> None:
