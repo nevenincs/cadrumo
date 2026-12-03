@@ -3959,6 +3959,12 @@ cli:
         kulcsot. A felismert azonosítókért tekintsd meg a nyilvántartásod kategóriakatalógusát.'
       unknown_provider: 'Ismeretlen importálási --provider {provider!r}. Elismert
         szolgáltatók: {providers}.'
+    eur_figures_effect:
+      rederived: Az euróban kifejezett adóalapot és adót újraszámoltuk a tárolt árfolyammal,
+        mert megváltoztattad azokat az összegeket, amelyekből származtak.
+      withdrawn: A tétel euróban kifejezett adóalapját és adóját visszavontuk, mert
+        már nem felelnek meg az új összegeinek. Ha szükség van rájuk, add meg őket
+        magad, vagy számold ki újra.
     exclude:
       help: Egy átnézett tranzakciót a nyilvántartásban szándékosan kizártként jelöl
         a bevallásból.

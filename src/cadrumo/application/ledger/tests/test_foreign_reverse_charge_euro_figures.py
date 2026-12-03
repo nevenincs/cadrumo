@@ -86,6 +86,7 @@ from .. import update_contracts as contracts
 from .. import update_operation
 from ..action_ports import LedgerActionPorts, LedgerActionPortsFactory
 from ..actions_manual import transaction_from_command
+from ..eur_figures import EurFiguresEffect
 from ..evidence import MediaKind, PurchaseInvoiceEvidence
 from ..models import ManualLedgerTransactionCommand
 from ..own_account_ports import OwnAccountRepositoryProtocol
@@ -635,3 +636,106 @@ async def test_a_euro_base_without_its_cuota_is_refused_in_the_requested_languag
     assert sentence == tr("errors.transaction.eur_figures.pair_incomplete", locale=language.value)
     if language is OutputLanguage.ES:
         assert sentence == "La base y la cuota en euros van juntas: indica las dos, o ninguna."
+
+
+# What an edit that says nothing about the euro figures does to the pair the row holds. A stated pair is
+# the person's own fact: it stays, unless the edit contradicts it, which is refused. A derived pair follows
+# the native figures it was derived from: it is derived again, or withdrawn when the stored rate can no
+# longer give it. The result names either.
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("year", _YEARS)
+async def test_a_stated_pair_survives_an_iva_edit_it_agrees_with(
+    year: int, operation: PinnedAuthorityOperation
+) -> None:
+    stored = _non_subject(year, "domestic_not_subject", taxable_base=_NON_SUBJECT_USD)
+    scenario = _scenario(stored, operation, year)
+    await _update(scenario, operation, stored.transaction_id, taxable_base_eur="13.15", iva_amount_eur="0")
+
+    detail = await _update(scenario, operation, stored.transaction_id, iva_rate="0", iva_amount="0")
+
+    assert detail.outcome == "updated", detail
+    assert detail.result is not None
+    assert detail.result.eur_figures_effect is None
+    figures = _stored(scenario).eur_tax_substrate
+    assert figures is not None
+    assert (figures.origin, figures.taxable_base_eur, figures.iva_amount_eur) == (
+        EurTaxSubstrateOrigin.STATED,
+        Decimal("13.15"),
+        Decimal("0"),
+    )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("year", _YEARS)
+async def test_an_edit_contradicting_a_stated_pair_is_refused_and_names_the_conflict(
+    year: int, operation: PinnedAuthorityOperation
+) -> None:
+    stored = _subscription(year, rate_source=ECB_RATE_SOURCE_ID)
+    scenario = _scenario(stored, operation, year)
+    await _update(
+        scenario,
+        operation,
+        stored.transaction_id,
+        taxable_base_eur=str(_STATED_BASE),
+        iva_amount_eur=str(_STATED_CUOTA),
+    )
+    held = _stored(scenario)
+
+    detail = await _update(
+        scenario, operation, stored.transaction_id, language=OutputLanguage.ES, iva_rate="0", iva_amount="0"
+    )
+
+    assert detail.outcome == "validation_error", detail
+    assert _stored(scenario) == held
+    assert detail.validation_messages == (
+        tr("errors.transaction.eur_figures.stated_cuota_contradicted", locale=OutputLanguage.ES.value),
+    )
+    assert detail.validation_messages[0].startswith("La cuota en euros que indicaste no casa")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("year", _YEARS)
+async def test_a_derived_pair_is_derived_again_when_its_base_moves_and_the_result_says_so(
+    year: int, operation: PinnedAuthorityOperation
+) -> None:
+    stored = _subscription(year, rate_source=ECB_RATE_SOURCE_ID)
+    scenario = _scenario(stored, operation, year)
+    await _update(scenario, operation, stored.transaction_id, derive=True)
+
+    # 1000.00 x 0.8765 = 876.50; 876.50 x 0.21 = 184.065, half up 184.07 (LIVA arts. 79.Once and 90.Uno).
+    detail = await _update(
+        scenario, operation, stored.transaction_id, amount="1000", taxable_base="1000", iva_amount="210"
+    )
+
+    assert detail.outcome == "updated", detail
+    assert detail.result is not None
+    assert detail.result.eur_figures_effect is EurFiguresEffect.REDERIVED
+    figures = _stored(scenario).eur_tax_substrate
+    assert figures is not None
+    assert (figures.origin, figures.taxable_base_eur, figures.iva_amount_eur) == (
+        EurTaxSubstrateOrigin.DERIVED_FROM_STORED_RATE,
+        Decimal("876.50"),
+        Decimal("184.07"),
+    )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("year", _YEARS)
+async def test_a_derived_pair_the_stored_rate_can_no_longer_give_is_withdrawn_and_the_result_says_so(
+    year: int, operation: PinnedAuthorityOperation
+) -> None:
+    stored = _subscription(year, rate_source=ECB_RATE_SOURCE_ID)
+    scenario = _scenario(stored, operation, year)
+    await _update(scenario, operation, stored.transaction_id, derive=True)
+
+    # The stored rate is the one of the old devengo; art. 79.Once takes the rate in force at the new one.
+    detail = await _update(scenario, operation, stored.transaction_id, operation_date=date(year, 5, 2).isoformat())
+
+    assert detail.outcome == "updated", detail
+    assert detail.result is not None
+    assert detail.result.eur_figures_effect is EurFiguresEffect.WITHDRAWN
+    row = _stored(scenario)
+    assert row.eur_tax_substrate is None
+    assert [pair.origin for pair in row.eur_tax_substrate_history] == [EurTaxSubstrateOrigin.DERIVED_FROM_STORED_RATE]

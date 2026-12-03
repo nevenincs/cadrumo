@@ -41,6 +41,12 @@ export type BulkClassifyResult = {
 };
 
 /**
+ * What a write that did not ask about the euro figures did to the pair the row
+ * held.
+ */
+export type EurFiguresEffect = "rederived" | "withdrawn";
+
+/**
  * Why removing a movement's invoice link was refused.
  */
 export type InvoiceUnlinkCause =
@@ -749,6 +755,7 @@ export type LedgerUpdateOperationResult = {
   bucket_event_ids: string[];
   group_label: string | null;
   own_account_id: string | null;
+  eur_figures_effect: EurFiguresEffect | null;
   validation_messages: string[];
 };
 

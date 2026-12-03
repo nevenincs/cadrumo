@@ -3992,6 +3992,12 @@ cli:
         els identificadors reconeguts.
       unknown_provider: 'Proveïdor d''importació --provider {provider!r} desconegut.
         Proveïdors reconeguts: {providers}.'
+    eur_figures_effect:
+      rederived: La base i la quota en euros s'han tornat a calcular amb el tipus
+        de canvi desat, perquè has canviat les xifres de les quals sortien.
+      withdrawn: S'han retirat la base i la quota en euros que desava aquest moviment,
+        perquè ja no corresponen a les seves xifres noves. Si les necessita, indica-les
+        tu o torna-les a calcular.
     exclude:
       help: Marca un moviment revisat dels teus registres com a exclòs deliberadament
         de la declaració.

@@ -4008,6 +4008,12 @@ cli:
         ver los identificadores reconocidos.
       unknown_provider: 'Proveedor de importación --provider {provider!r} desconocido.
         Proveedores reconocidos: {providers}.'
+    eur_figures_effect:
+      rederived: La base y la cuota en euros se han vuelto a calcular con el tipo
+        de cambio guardado, porque has cambiado las cifras de las que salían.
+      withdrawn: Se han retirado la base y la cuota en euros que guardaba este movimiento,
+        porque ya no corresponden a sus cifras nuevas. Si las necesita, indícalas
+        tú o vuelve a calcularlas.
     exclude:
       help: Marca un movimiento revisado de tus registros como excluido deliberadamente
         de la declaración.

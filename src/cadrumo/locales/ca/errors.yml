@@ -2376,6 +2376,12 @@ errors:
       more_than_cents: Les xifres en euros admeten com a molt dos decimals.
       pair_incomplete: 'La base i la quota en euros van juntes: indica-les totes dues,
         o cap.'
+      stated_cuota_contradicted: 'La quota en euros que vas indicar no lliga amb la
+        quota d''aquest moviment: una és zero i l''altra no. Indica de nou la base
+        i la quota en euros en la mateixa edició.'
+      stated_recargo_contradicted: Vas indicar un recàrrec d'equivalència en euros,
+        però aquest moviment ja no porta recàrrec. Indica de nou la base i la quota
+        en euros en la mateixa edició.
       stated_with_rate: Les xifres en euros que indiques tu no porten tipus de canvi.
     eur_figures_derivation:
       native_figures_missing: Aquest moviment encara no té base imposable ni tipus

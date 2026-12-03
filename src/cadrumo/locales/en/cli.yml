@@ -3742,6 +3742,12 @@ cli:
         category catalogue of your records for recognised ids.
       unknown_provider: 'Unknown import --provider {provider!r}. Recognised providers:
         {providers}.'
+    eur_figures_effect:
+      rederived: The euro base and cuota were worked out again at the stored exchange
+        rate, because you changed the figures they came from.
+      withdrawn: The euro base and cuota this movement held were withdrawn, because
+        they no longer match its new figures. If it needs them, state them yourself
+        or derive them again.
     exclude:
       help: Mark one reviewed transaction in your records as deliberately excluded
         from filing.
