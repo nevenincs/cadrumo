@@ -5906,7 +5906,7 @@ desktop:
       blocked_hidden: Algunos valores de este grupo están ocultos, así que aquí no
         se pueden editar sus personas. Aún puedes añadir o quitar una persona.
       cap_reached: Este grupo está lleno, así que no se pueden añadir más personas.
-      declare_none: Indicar que no hay ninguna
+      declare_none: Indicar que no hay ninguno
       edit_person: Editar persona {number}
       hidden: Valor oculto
       lead: Las personas que figuran en tu declaración. Un grupo que no has respondido
@@ -5924,14 +5924,14 @@ desktop:
       saved: Familia guardada.
       state:
         incomplete: Incompleto
-        none_declared: Ninguna declarada
-        none_declared_help: Has indicado que no hay ninguna.
+        none_declared: Ninguno declarado
+        none_declared_help: Has indicado que no hay ninguno.
         not_served: No disponible aquí
         not_served_help: Tu perfil no ofrece este grupo.
         rows: Personas registradas
         unknown: Aún sin indicar
         unknown_help: No hay nada registrado para este grupo. Eso no es lo mismo que
-          ninguna.
+          ninguno.
       title: Familia
     keys:
       actions: Abrir la paleta con las acciones del perfil

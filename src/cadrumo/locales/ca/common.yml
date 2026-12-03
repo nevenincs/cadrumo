@@ -5915,7 +5915,7 @@ desktop:
       saved: Família desada.
       state:
         incomplete: Incomplet
-        none_declared: Cap declarada
+        none_declared: Cap declarat
         none_declared_help: Has indicat que no n'hi ha cap.
         not_served: No disponible aquí
         not_served_help: El teu perfil no ofereix aquest grup.
