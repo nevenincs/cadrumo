@@ -385,7 +385,9 @@ _DECLARED_TOOLS: Final[tuple[tuple[str, str, _ToolSchema, ToolHints], ...]] = (
         "code as its type refuses the whole request, with the message the command line prints for that error. "
         "No fault attaches the refused input itself. "
         "A refusal with code subject_busy means an earlier operation of this definition on the same subject has "
-        "not settled, and holder_operation_id names it; signing in again changes nothing, so report it to the "
+        "not settled, and holder_operation_id names it, with holder_started_at and holder_releases_by when the "
+        "runtime knows when it began and the latest instant it frees the subject; signing in again changes "
+        "nothing, so report it to the "
         "person with that id rather than retrying. "
         "A submitted or unresolved reply carries page: the workspace view that shows the operation's records, "
         "with url, a cadrumo://view link for the person to open it; it is navigation, not evidence of a change. "
@@ -589,13 +591,21 @@ def sign_in_refusal_facts(sign_in: SignInRefusal | None) -> dict[str, Any]:
 def refusal_facts(error: Exception) -> dict[str, Any]:
     """Return the public facts a refusal carries beside its code, so no sign-in refusal collapses to it.
 
-    A busy subject also names the unsettled operation that holds it, for the person to follow. A change
-    the lost worker was serving reports its unknown effect, and its operation when named, so it is not repeated.
+    A busy subject also names the unsettled operation that holds it, when it began and the latest instant
+    it frees the subject, for the person to follow. A refusal the runtime words as a sentence carries that
+    sentence's catalogue key as message_key, as the command line words it. A change the lost worker was
+    serving reports its unknown effect, and its operation when named, so it is not repeated.
     """
     if isinstance(error, FrontendRefusedError):
         facts = sign_in_refusal_facts(error.sign_in)
         if error.holder_operation_id is not None:
             facts["holder_operation_id"] = error.holder_operation_id
+        if error.holder_started_at is not None:
+            facts["holder_started_at"] = error.holder_started_at.isoformat()
+        if error.holder_releases_by is not None:
+            facts["holder_releases_by"] = error.holder_releases_by.isoformat()
+        if error.translated_message is not None:
+            facts["message_key"] = error.translated_message
         if isinstance(error, CustodyRecoveringEffectUnknownError):
             facts["effect"] = OperationEffect.UNKNOWN.value
             if error.operation_id is not None:

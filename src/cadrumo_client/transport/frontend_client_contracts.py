@@ -76,6 +76,8 @@ class FrontendRefusedError(CadrumoError):
         self.request_faults = request_faults
         # Every error context copies public attributes; only a refusal that has a holder names one.
         self._holder_operation_id = holder_operation_id
+        self._holder_started_at = holder_started_at
+        self._holder_releases_by = holder_releases_by
         context: dict[str, object] = {"reason": code}
         if holder_operation_id is not None:
             context["holder_operation_id"] = holder_operation_id
@@ -103,6 +105,16 @@ class FrontendRefusedError(CadrumoError):
     def holder_operation_id(self) -> str | None:
         """The unsettled operation that holds a busy subject, when the runtime named one."""
         return self._holder_operation_id
+
+    @property
+    def holder_started_at(self) -> datetime | None:
+        """When the operation holding a busy subject began, when the runtime said."""
+        return self._holder_started_at
+
+    @property
+    def holder_releases_by(self) -> datetime | None:
+        """The latest instant the holder's bound frees a busy subject, when the runtime said."""
+        return self._holder_releases_by
 
 
 class CustodyRecoveringError(FrontendRefusedError):
