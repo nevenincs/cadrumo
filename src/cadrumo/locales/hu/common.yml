@@ -2401,6 +2401,9 @@ desktop:
         kept_part: Megtartott rész
         open: Bontsd fel ezt a vásárlást tételekre
         part: '{part}. rész'
+        pick_intro: Ez a vásárlás már részekre van bontva. Válaszd ki, melyik részt
+          tartja meg ez a tétel, és add meg a költségét abban a részben.
+        pick_submit: Rész megtartása
         submit: Vásárlás felbontása
         taken: Ez a felbontott vásárlás {parts} részének egyike; minden további tételhez
           válassz másikat.

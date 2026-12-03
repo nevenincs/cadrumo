@@ -213,12 +213,38 @@ export function makeSplit(
       split_from_transaction_id: parentId,
     }));
 
+    const keptBasis = kept === null ? null : obj(kept.basis_amount);
+    const keptIva = kept === null ? null : obj(kept.non_deductible_iva);
+    if (kept !== null && (keptBasis === null || keptIva === null))
+      return invalid();
+
+    // The ledger splits first; the element then moves onto its part. Should
+    // that correction be refused, the split stays and the element still names
+    // the split purchase, for its own correction to repair.
+    parts.set(parentId, made);
+    taken.delete(parentId);
     let history: JsonObject | null = null;
     if (
       element !== undefined &&
       current !== null &&
       typeof index === "number"
     ) {
+      const paid = made[index]!.paid_in_euro?.decimal ?? null;
+      const cost =
+        toCents(decimalOf(keptBasis) ?? "0") +
+        toCents(decimalOf(keptIva) ?? "0");
+      if (paid !== null && cost > toCents(paid))
+        return refuse(
+          VALIDATION,
+          "acquisition_cost_exceeds_payment",
+          {
+            cost: asAmount(fromCents(cost)),
+            price: asAmount(decimalOf(keptBasis)!),
+            non_deductible_iva: asAmount(decimalOf(keptIva)!),
+            paid: asAmount(paid),
+          },
+          shape,
+        );
       const revision = structuredClone(current.revision) as JsonObject;
       const basis = obj(revision.basis)!;
       const corrected = correct({
@@ -234,8 +260,8 @@ export function makeSplit(
           },
           basis: {
             ...basis,
-            basis_amount: obj(kept!.basis_amount) ?? invalid(),
-            non_deductible_iva: obj(kept!.non_deductible_iva) ?? invalid(),
+            basis_amount: keptBasis!,
+            non_deductible_iva: keptIva!,
           },
         },
         superseding_claims: [],
@@ -243,8 +269,6 @@ export function makeSplit(
       history = (corrected.history as JsonObject | null) ?? null;
       taken.add(made[index]!.transaction_id);
     }
-    parts.set(parentId, made);
-    taken.delete(parentId);
     return json({
       ...ok,
       parent_transaction_id: parentId,

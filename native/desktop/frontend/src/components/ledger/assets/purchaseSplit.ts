@@ -1,5 +1,7 @@
 import type { LedgerPort } from "../../../shell/ledger";
 import type {
+  ActivityAssetCorrectionRevisionSnapshot,
+  ActivityAssetCorrectWindowRequest,
   ActivityAssetKeptPart,
   ActivityAssetSplitAcquisitionWindowRequest,
 } from "../../../shell/ledgerActivityAssetContract";
@@ -7,6 +9,7 @@ import type { PublicDecimal } from "../../../shell/ledgerInvoiceContract";
 import type { LandingCheck } from "../WritePause";
 import { setupCall } from "../setup/setupModel";
 import type { FieldChoice, FormField, FormValues } from "./assetFormValues";
+import type { RevisionBase } from "./assetRevision";
 import { correctionLanding } from "./assetWrites";
 
 // One purchase invoice can list several elements, each taking its own part of
@@ -27,6 +30,8 @@ const PART_FACTS = [
 export const KEPT_PART = "kept.part_index";
 export const KEPT_BASIS = "kept.basis_amount";
 export const KEPT_IVA = "kept.non_deductible_iva";
+/** The part, of a purchase already split, that an element moves onto. */
+export const KEPT_TRANSACTION = "kept.transaction_id";
 
 /** The draft key of one fact of the part at `at`. */
 export const partKey = (at: number, fact: string) => `part.${at}.${fact}`;
@@ -121,6 +126,55 @@ export function splitRequest(
     non_deductible_iva: iva,
   };
   return { transaction_id: transactionId, parts, kept };
+}
+
+/** The fields an element whose purchase is already split states to move onto
+ * one of its parts: the part, a payment of the ledger, and its cost for it. */
+export const pickedPartFields = (): FormField[] => [
+  {
+    key: KEPT_TRANSACTION,
+    label_key: "desktop.ledger.assets.split.kept_part",
+    control: "candidate",
+    required: true,
+    choices: [],
+  },
+  ...keptFields(0, String).slice(1),
+];
+
+/**
+ * The correction that moves an element from a purchase already split onto the
+ * part it keeps: the revision it supersedes whole, naming that part and the
+ * cost stated for it, or null while one is missing. The element keeps its
+ * evidence, which every part of the purchase holds.
+ */
+export function keptPartRequest(
+  base: RevisionBase | null,
+  values: FormValues,
+): ActivityAssetCorrectWindowRequest | null {
+  const part = values[KEPT_TRANSACTION];
+  const basis = decimal(values[KEPT_BASIS]);
+  const iva = decimal(values[KEPT_IVA]);
+  if (
+    base === null ||
+    typeof part !== "string" ||
+    basis === null ||
+    iva === null
+  )
+    return null;
+  const before = structuredClone(base.revision);
+  const revision = {
+    ...before,
+    supersedes_revision_id: base.revision_id,
+    disposal: before.disposal ?? null,
+    acquisition: { ...before.acquisition, observed_transaction_id: part },
+    basis: { ...before.basis, basis_amount: basis, non_deductible_iva: iva },
+  } as Record<string, unknown>;
+  // The register numbers the revision a correction makes.
+  delete revision.revision_number;
+  return {
+    revision: revision as unknown as ActivityAssetCorrectionRevisionSnapshot,
+    superseding_claims: [],
+  };
 }
 
 /** A split landed if the purchase is no longer offered whole; one that moved

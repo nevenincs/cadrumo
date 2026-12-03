@@ -2351,6 +2351,9 @@ desktop:
         kept_part: Part it keeps
         open: Split this purchase into items
         part: Part {part}
+        pick_intro: This purchase is already split into parts. Pick the part this
+          item keeps and its cost for that part.
+        pick_submit: Keep this part
         submit: Split the purchase
         taken: This is one of the {parts} parts of the split purchase; pick another
           for each further item.

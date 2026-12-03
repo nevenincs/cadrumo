@@ -2420,6 +2420,9 @@ desktop:
         kept_part: Part que conserva
         open: Divideix aquesta compra en elements
         part: Part {part}
+        pick_intro: Aquesta compra ja està dividida en parts. Tria la part que conserva
+          aquest element i el seu cost en aquesta part.
+        pick_submit: Conserva aquesta part
         submit: Divideix la compra
         taken: És una de les {parts} parts de la compra dividida; tria'n una altra
           per a cada element més.
