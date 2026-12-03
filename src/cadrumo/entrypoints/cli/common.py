@@ -541,7 +541,7 @@ def emit_help_text(ctx: typer.Context) -> None:
     typer.echo(encode_terminal_text(ctx.get_help()))
 
 
-def _render_and_echo(*, format_name: str, payload: object, lines: tuple[str, ...]) -> None:
+def _render_and_echo(*, format_name: str, payload: object, lines: tuple[str, ...], err: bool = False) -> None:
     """Render through the output boundary and emit whatever text it returns.
 
     The single place operator-facing success text crosses from rendering into
@@ -549,14 +549,15 @@ def _render_and_echo(*, format_name: str, payload: object, lines: tuple[str, ...
     channel funnel through here, so the redaction pass and the
     reveal-identifiers resolver are applied once, in one place, rather than
     once per emitter. A second copy of these three lines is how the streamed
-    channel came to bypass redaction in the first place.
+    channel came to bypass redaction in the first place. ``err`` sends the text
+    to stderr, for a streamed line that must stay out of a JSON result.
     """
     rendered = render_command_output(format_name=format_name, payload=payload, lines=lines)
     if rendered.text:
-        typer.echo(rendered.text)
+        typer.echo(rendered.text, err=err)
 
 
-def emit_progress_line(line: str) -> None:
+def emit_progress_line(line: str, *, err: bool = False) -> None:
     """Emit one streamed text-mode progress line through the success-output funnel.
 
     A long-running command reports per-item progress while the run is still
@@ -573,6 +574,9 @@ def emit_progress_line(line: str) -> None:
     This is deliberately not a second envelope: it carries no schema spine, no
     notices, and no sandbox banner. Callers gate the stream to text mode
     themselves, because in JSON the closing envelope already carries every row.
+    A line an operator must still read in JSON mode, such as a review shown
+    before an approval prompt, passes ``err=True`` so stdout holds the envelope
+    alone.
 
     **What the funnel masks, stated because the change that introduced this
     primitive overstated it.** The redaction policy substitutes embedded tax
@@ -583,7 +587,7 @@ def emit_progress_line(line: str) -> None:
     none, which is narrower than "the material the funnel exists to mask" and
     is the accurate claim to reason from.
     """
-    _render_and_echo(format_name=OutputFormat.TEXT.value, payload=None, lines=(line,))
+    _render_and_echo(format_name=OutputFormat.TEXT.value, payload=None, lines=(line,), err=err)
 
 
 @cache

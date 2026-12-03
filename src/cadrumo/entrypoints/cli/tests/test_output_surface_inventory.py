@@ -359,4 +359,5 @@ def test_emit_boundaries_are_present_for_success_output() -> None:
     # of the boundary and the shape the whole gate exists to prevent. Pinning the
     # count keeps a third emitter from quietly minting a third copy.
     assert "def _render_and_echo(" in common
-    assert common.count("typer.echo(rendered.text)") == 1
+    assert common.count("typer.echo(rendered.text, err=err)") == 1
+    assert common.count("typer.echo(rendered.text") == 1
