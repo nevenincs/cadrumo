@@ -29,6 +29,7 @@ from ...core.period import Period
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.invoices.service import LinkInconsistency
 from ..aggregation.invoice_iva_source import cash_accounting_enrolled
+from ..aggregation.iva_one_stop_shop_gate import one_stop_shop_unregistered_on
 from ..invoices.catalogue_reads import verify_invoice_repository_links
 from ..invoices.catalogue_reads_ports import InvoiceCatalogueReadPorts
 from .preflight import HeldTransactionCatalogue, LedgerPreflightIssue, preflight_transaction_catalogue
@@ -89,7 +90,9 @@ def read_ledger_check(
         ports: Required invoice catalogue read capability; the transaction
             reader is not read again because ``transactions`` is the catalogue.
         profile_record: The bucket's decrypted profile, or ``None`` when it has
-            none; read for the criterio de caja the invoice side depends on.
+            none; read for the criterio de caja the invoice side depends on and
+            for the one-stop-shop registration an issued not-subject row's box
+            turns on.
         operation: Caller-owned generation-pinned authority for preflight facts.
         period: One period to check; when omitted, every year the ledger spans
             is swept over its annual period.
@@ -108,6 +111,8 @@ def read_ledger_check(
     def enrolled(checked: Period) -> bool:
         return checked.has_date_span() and cash_accounting_enrolled(profile_record, as_of=checked.end_date)
 
+    unregistered_on = one_stop_shop_unregistered_on(profile_record)
+
     if period is not None:
         report = preflight_transaction_catalogue(
             bucket_id=bucket_id,
@@ -116,6 +121,7 @@ def read_ledger_check(
             invoices=invoices,
             movement_reader=movements,
             cash_accounting_enrolled=enrolled(period),
+            one_stop_shop_unregistered_on=unregistered_on,
             operation=operation,
         )
         periods = (str(period),)
@@ -135,6 +141,7 @@ def read_ledger_check(
                 invoices=invoices,
                 movement_reader=movements,
                 cash_accounting_enrolled=enrolled(annual),
+                one_stop_shop_unregistered_on=unregistered_on,
                 operation=operation,
             )
             checked += report.checked_transaction_count

@@ -208,24 +208,33 @@ entries = [
   { key = "rule.R16_external_scheme_services.consumes", value = "territorial_establishment" },
   { key = "rule.R16_external_scheme_services.label", value = "External scheme services" },
   { key = "rule.R16_external_scheme_services.legal_refs", value = "ley-37-1992:art-163" },
+  # A supply declared through the Union scheme is located in the Member State of
+  # destination or consumption (LIVA art. 68.Cuatro for distance sales of goods,
+  # art. 70.Uno for the services the scheme covers), so it is not subject in the
+  # territorio de aplicacion by the place-of-supply rules: operacion_no_sujeta,
+  # as the external-scheme and import-scheme rules already say. The Modelo 303
+  # instructions put exactly these in box 123, "Operaciones no sujetas por reglas
+  # de localizacion acogidas a los regimenes especiales de ventanilla unica"
+  # (aeat-modelo-303-instructions-20261106). domestic_not_subject is the art. 7
+  # family and has no box among them.
   { key = "rule.R17_oss_union_goods_distance_sale.priority", value = "12" },
   { key = "rule.R17_oss_union_goods_distance_sale.predicate", value = "issuer=es_mainland;customer=eu_member;status=b2c;kind=oss_union_goods_distance_sale;direction=issued" },
-  { key = "rule.R17_oss_union_goods_distance_sale.category", value = "domestic_not_subject" },
+  { key = "rule.R17_oss_union_goods_distance_sale.category", value = "operacion_no_sujeta" },
   { key = "rule.R17_oss_union_goods_distance_sale.consumes", value = "territorial_establishment" },
   { key = "rule.R17_oss_union_goods_distance_sale.label", value = "OSS Union goods distance sale" },
-  { key = "rule.R17_oss_union_goods_distance_sale.legal_refs", value = "ley-37-1992:art-163" },
+  { key = "rule.R17_oss_union_goods_distance_sale.legal_refs", value = "ley-37-1992:art-68,ley-37-1992:art-163" },
   { key = "rule.R18_oss_union_goods_interface_facilitated.priority", value = "13" },
   { key = "rule.R18_oss_union_goods_interface_facilitated.predicate", value = "issuer=es_mainland;customer=eu_member;status=b2c;kind=oss_union_goods_interface_facilitated;direction=issued" },
-  { key = "rule.R18_oss_union_goods_interface_facilitated.category", value = "domestic_not_subject" },
+  { key = "rule.R18_oss_union_goods_interface_facilitated.category", value = "operacion_no_sujeta" },
   { key = "rule.R18_oss_union_goods_interface_facilitated.consumes", value = "territorial_establishment" },
   { key = "rule.R18_oss_union_goods_interface_facilitated.label", value = "OSS Union interface-facilitated goods" },
-  { key = "rule.R18_oss_union_goods_interface_facilitated.legal_refs", value = "ley-37-1992:art-163" },
+  { key = "rule.R18_oss_union_goods_interface_facilitated.legal_refs", value = "ley-37-1992:art-68,ley-37-1992:art-163" },
   { key = "rule.R19_oss_union_services.priority", value = "14" },
   { key = "rule.R19_oss_union_services.predicate", value = "issuer=es_mainland;customer=eu_member;status=b2c;kind=oss_union_services;direction=issued" },
-  { key = "rule.R19_oss_union_services.category", value = "domestic_not_subject" },
+  { key = "rule.R19_oss_union_services.category", value = "operacion_no_sujeta" },
   { key = "rule.R19_oss_union_services.consumes", value = "territorial_establishment" },
   { key = "rule.R19_oss_union_services.label", value = "OSS Union services" },
-  { key = "rule.R19_oss_union_services.legal_refs", value = "ley-37-1992:art-163" },
+  { key = "rule.R19_oss_union_services.legal_refs", value = "ley-37-1992:art-70,ley-37-1992:art-163" },
   { key = "rule.R20_export_goods.priority", value = "15" },
   { key = "rule.R20_export_goods.predicate", value = "issuer=es_mainland;customer=outside_comunidad;kind=goods;direction=issued" },
   { key = "rule.R20_export_goods.category", value = "export_third_country_zero_rated" },

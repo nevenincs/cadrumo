@@ -3611,6 +3611,8 @@ application:
         missing_taxable_base: falta la base imposable
         movement_invoice_double_count: 'porta les seves pròpies xifres d''IVA i coincideix
           amb una factura que ja declara l''operació: vincula''ls o descarta la parella'
+        one_stop_shop_registration_unstated: no està subjecta per les regles de localització
+          i no consta si va per la finestreta única
         unsupported_currency: la seva moneda no es pot convertir a euros
         unsupported_period: aquest període no es pot comprovar amb el Llibre
       local_observation_actor_blank: Una correcció manual d'una observació ha d'indicar

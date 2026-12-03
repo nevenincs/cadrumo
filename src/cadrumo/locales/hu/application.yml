@@ -3571,6 +3571,8 @@ application:
         missing_taxable_base: hiányzik az adóalap
         movement_invoice_double_count: 'saját IVA-adatai vannak, és egyezik egy számlával,
           amely már bevallja az ügyletet: kapcsold össze őket, vagy vesd el a párosítást'
+        one_stop_shop_registration_unstated: a teljesítési hely szabályai miatt nem
+          adóköteles, és nincs megadva, hogy egyablakos rendszerben megy-e
         unsupported_currency: a pénzneme nem váltható át euróra
         unsupported_period: ez az időszak nem ellenőrizhető a Napló alapján
       local_observation_actor_blank: A megfigyelés kézi javításának meg kell neveznie

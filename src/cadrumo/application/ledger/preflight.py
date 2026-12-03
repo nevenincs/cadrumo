@@ -81,6 +81,13 @@ from ..aggregation.iva_ledger_classification import (
     validate_iva_ledger_counterparty_category,
     validate_iva_ledger_deduction_classification,
 )
+from ..aggregation.iva_one_stop_shop_gate import (
+    OneStopShopUnregisteredOn,
+    one_stop_shop_registration_issue,
+)
+from ..aggregation.iva_one_stop_shop_gate import (
+    one_stop_shop_unregistered_on as profile_one_stop_shop_unregistered_on,
+)
 from ..invoices.catalogue_reads_ports import InvoiceCatalogueReader
 from ..modelo.edit_value_grammar import ModeloEditRatioUnit
 from ..modelo.value_presentation import format_casilla_value
@@ -122,6 +129,12 @@ class LedgerPreflightIssueReason(StrEnum):
     # place at all was silently accepted as a third country. The operator is
     # sent to the same field either way, which is why both name establishment.
     MISSING_COUNTERPARTY_ESTABLISHMENT_ON_EXPORT = "missing_counterparty_establishment_on_export"
+    # An issued row not subject by the place-of-supply rules, with no invoice to
+    # name a one-stop-shop scheme, while the profile does not state the taxpayer
+    # is registered in none: its Modelo 303 box (120 or 123) turns on that
+    # registration, so it holds the period until the invoice is attached or the
+    # profile states the regime.
+    ONE_STOP_SHOP_REGISTRATION_UNSTATED = "one_stop_shop_registration_unstated"
     # The row declares an input-IVA deduction the law does not grant on it: an
     # exempt or not-subject purchase classified as an ordinary domestic
     # deduction, an investment kind with no reciprocal asset identity, a kind
@@ -381,7 +394,9 @@ def preflight_ledger_tax_readiness(
     # The profile is decrypted at most once and handed to every check that reads it.
     profile_record = (
         _bucket_profile_record(bucket_id, operation=operation)
-        if invoices or _catalogue_uses_home_office_usage_ratio(period=period, transactions=transactions)
+        if invoices
+        or _catalogue_uses_home_office_usage_ratio(period=period, transactions=transactions)
+        or _catalogue_has_issued_rows(transactions)
         else None
     )
     if _catalogue_uses_home_office_usage_ratio(period=period, transactions=transactions):
@@ -407,6 +422,7 @@ def preflight_ledger_tax_readiness(
         invoices=invoices,
         movement_reader=repository,
         cash_accounting_enrolled=_cash_accounting_enrolled(profile_record, period=period),
+        one_stop_shop_unregistered_on=profile_one_stop_shop_unregistered_on(profile_record),
         operation=operation,
         censo_ratio_mismatch_detail=censo_ratio_mismatch_detail,
         missing_home_office_afectacion_detail=missing_home_office_afectacion_detail,
@@ -445,6 +461,7 @@ def preflight_transaction_catalogue(
     movement_reader: TransactionCatalogueByIdReader,
     cash_accounting_enrolled: bool,
     operation: PinnedAuthorityOperation,
+    one_stop_shop_unregistered_on: OneStopShopUnregisteredOn | None = None,
     censo_ratio_mismatch_detail: str | None = None,
     missing_home_office_afectacion_detail: str | None = None,
 ) -> LedgerPreflightReport:
@@ -464,6 +481,9 @@ def preflight_transaction_catalogue(
             outside ``transactions``.
         cash_accounting_enrolled: Whether the profile declares the criterio de caja.
         operation: Generation-pinned authority for governed IVA and category facts.
+        one_stop_shop_unregistered_on: Whether the profile states, on a date,
+            that the taxpayer is registered in no one-stop-shop scheme; omitted,
+            nothing is stated, as in calculation.
         censo_ratio_mismatch_detail: Optional censo mismatch detail previously
             resolved from the secure ratio profile. When supplied, active
             HOME_OFFICE ratio rows surface it as a preflight issue.
@@ -504,6 +524,11 @@ def preflight_transaction_catalogue(
                 missing_home_office_afectacion_detail=missing_home_office_afectacion_detail,
                 linked_invoices=linked_invoices,
                 paid_by_invoice=transaction.transaction_id in invoice_side.payments.paid_transaction_ids,
+                one_stop_shop_unregistered_on=(
+                    one_stop_shop_unregistered_on
+                    if one_stop_shop_unregistered_on is not None
+                    else profile_one_stop_shop_unregistered_on(None)
+                ),
             ),
         )
     issues.extend(invoice_side_preflight_issues(invoice_side, cash_accounting_enrolled=cash_accounting_enrolled))
@@ -529,6 +554,11 @@ class HeldTransactionCatalogue:
             for transaction_id in transaction_ids
             if (transaction := self._catalogue.get(transaction_id)) is not None
         )
+
+
+def _catalogue_has_issued_rows(transactions: TransactionCatalogue) -> bool:
+    """Whether any row is money in, the only side the one-stop-shop registration gate reads."""
+    return any(transaction.direction is TransactionDirection.INCOMING for transaction in transactions.values())
 
 
 def _cash_accounting_enrolled(record: UserProfileRecord | None, *, period: Period) -> bool:
@@ -964,6 +994,7 @@ def _iva_preflight_issues(
     transaction: Transaction,
     *,
     period: Period,
+    one_stop_shop_unregistered_on: OneStopShopUnregisteredOn,
     operation: PinnedAuthorityOperation,
 ) -> tuple[LedgerPreflightIssue, ...]:
     # Trabajo (nómina) incoming rows are IVA-exempt by definition: an
@@ -1004,6 +1035,17 @@ def _iva_preflight_issues(
                 deduction_issue.detail,
             ),
         )
+    registration_issue = one_stop_shop_registration_issue(
+        transaction, unregistered_on=one_stop_shop_unregistered_on, operation=operation
+    )
+    if registration_issue is not None:
+        issues.append(
+            _preflight_issue(
+                transaction,
+                preflight_reason_for_iva_issue(registration_issue.reason),
+                registration_issue.detail,
+            ),
+        )
     return tuple(issues)
 
 
@@ -1016,6 +1058,7 @@ def issues_for_transaction(
     missing_home_office_afectacion_detail: str | None = None,
     linked_invoices: InvoiceLookup,
     paid_by_invoice: bool = False,
+    one_stop_shop_unregistered_on: OneStopShopUnregisteredOn | None = None,
 ) -> tuple[LedgerPreflightIssue, ...]:
     """Return the preflight issues found on one transaction for a period.
 
@@ -1054,7 +1097,18 @@ def issues_for_transaction(
         ),
     )
     if not paid_by_invoice:
-        issues.extend(_iva_preflight_issues(transaction, period=period, operation=operation))
+        issues.extend(
+            _iva_preflight_issues(
+                transaction,
+                period=period,
+                one_stop_shop_unregistered_on=(
+                    one_stop_shop_unregistered_on
+                    if one_stop_shop_unregistered_on is not None
+                    else profile_one_stop_shop_unregistered_on(None)
+                ),
+                operation=operation,
+            )
+        )
     return tuple(issues)
 
 
@@ -1094,11 +1148,12 @@ def _transaction_is_trabajo_income(
 
 #: The preflight counterpart of every aggregation reason that reaches preflight.
 #:
-#: Preflight consumes exactly three aggregation screens --
+#: Preflight consumes exactly four aggregation screens --
 #: :func:`~cadrumo.application.aggregation.iva_ledger_classification.iva_ledger_missing_fact_reasons`,
-#: :func:`~cadrumo.application.aggregation.iva_ledger_classification.validate_iva_ledger_counterparty_category`
-#: and
+#: :func:`~cadrumo.application.aggregation.iva_ledger_classification.validate_iva_ledger_counterparty_category`,
 #: :func:`~cadrumo.application.aggregation.iva_ledger_classification.validate_iva_ledger_deduction_classification`
+#: and
+#: :func:`~cadrumo.application.aggregation.iva_one_stop_shop_gate.one_stop_shop_registration_issue`
 #: -- so this mapping's domain is their union, not the whole enum. The lookup is
 #: a bare subscript and therefore total by construction: an arriving reason that
 #: is absent here raises rather than resolving to a wrong operator message.
@@ -1120,6 +1175,9 @@ PREFLIGHT_REASON_BY_IVA_ISSUE: Final[Mapping[IvaLedgerAggregationIssueReason, Le
     ),
     IvaLedgerAggregationIssueReason.MISSING_COUNTERPARTY_ESTABLISHMENT_ON_EXPORT: (
         LedgerPreflightIssueReason.MISSING_COUNTERPARTY_ESTABLISHMENT_ON_EXPORT
+    ),
+    IvaLedgerAggregationIssueReason.ONE_STOP_SHOP_REGISTRATION_UNSTATED: (
+        LedgerPreflightIssueReason.ONE_STOP_SHOP_REGISTRATION_UNSTATED
     ),
     IvaLedgerAggregationIssueReason.INADMISSIBLE_DEDUCTION_CLASSIFICATION: (
         LedgerPreflightIssueReason.INADMISSIBLE_DEDUCTION_CLASSIFICATION
@@ -1275,6 +1333,7 @@ OPERATOR_ACTION_BY_IVA_LEDGER_AGGREGATION_ISSUE: Mapping[
         IvaLedgerAggregationIssueReason.MISSING_COUNTERPARTY_ESTABLISHMENT_ON_EXPORT: (
             OperatorActionAxis.RESOLVE_IDENTITY
         ),
+        IvaLedgerAggregationIssueReason.ONE_STOP_SHOP_REGISTRATION_UNSTATED: OperatorActionAxis.SUPPLY_MANUAL_INPUT,
         IvaLedgerAggregationIssueReason.CASH_ACCOUNTING_EXCLUDED_CATEGORY: OperatorActionAxis.SUPPLY_MANUAL_INPUT,
         IvaLedgerAggregationIssueReason.UNACCEPTED_REGISTRY_VALUE: OperatorActionAxis.RESOLVE_REVISION_MISMATCH,
         IvaLedgerAggregationIssueReason.CASH_ACCOUNTING_EVIDENCE_INCOHERENT: (

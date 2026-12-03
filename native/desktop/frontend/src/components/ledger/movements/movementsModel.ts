@@ -369,6 +369,9 @@ const REASON_FIXES: Record<LedgerPreflightReason, ReasonFix> = {
   },
   // The invoice cell is where the invoice is attached or linked.
   missing_deduction_invoice: { preset: "review", column: "invoice" },
+  // A not-subject sale whose box turns on the one-stop-shop scheme: its
+  // invoice names the scheme, so the invoice cell is where it is put right.
+  one_stop_shop_registration_unstated: { preset: "review", column: "invoice" },
   // An import, REAGP or rectification row rests on a document the records
   // cannot hold; its deduction kind, which names that document, is the cell
   // to check.

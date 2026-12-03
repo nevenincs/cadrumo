@@ -107,6 +107,11 @@ aggregation:
         rögzítve a helyesbítő dokumentum, ezért az IVA-összege kimarad a levonható
         IVA-ból. A helyesbítést az eredetit helyesbítő dokumentum igazolja, nem új
         számla.
+      one_stop_shop_registration_unstated: Ez az értékesítés a teljesítési hely szabályai
+        miatt nem tartozik a spanyol IVA hatálya alá, és nincs számla, amely megmondaná,
+        hogy egyablakos (OSS) rendszerben megy-e, ezért sem a 120-as, sem a 123-as
+        mezőben nem kerül bevallásra. Csatold vagy kapcsold hozzá a számláját, vagy
+        add meg a profilodban, hogy be vagy-e jelentkezve valamelyik egyablakos rendszerbe.
       recargo_departs_from_published_rate: A(z) %{base} alapra %{rate} ÁFA-kulccsal
         felszámított %{declared} kiegyenlítő pótlék (recargo de equivalencia) eltér
         attól a %{recargo_rate} kulcstól, amelyet a törvény %{date} napján ehhez a
@@ -4769,6 +4774,7 @@ desktop:
       missing_proportionality_reference: Használati arány
       missing_taxable_base: Adóalap
       movement_invoice_double_count: Kétszer
+      one_stop_shop_registration_unstated: Egyablakos rendszer
       unsupported_currency: EUR-árfolyam
       unsupported_period: Időszak
     reason_detail:
@@ -4820,6 +4826,8 @@ desktop:
       missing_proportionality_reference: Vegyes, használati arány nélkül
       missing_taxable_base: Hiányzik az adóalap
       movement_invoice_double_count: Egyezik egy össze nem kapcsolt számlával
+      one_stop_shop_registration_unstated: Nincs számla és nincs megadva egyablakos
+        rendszer, ezért nem kerül bevallásra
       unsupported_currency: A pénznem nem támogatott
       unsupported_period: Az időszak nem támogatott
     registers:

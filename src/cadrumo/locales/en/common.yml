@@ -105,6 +105,11 @@ aggregation:
         document recorded, so its IVA cuota is left out of the deductible IVA. The
         adjustment rests on the document that rectifies the original one, not on a
         new invoice.
+      one_stop_shop_registration_unstated: This sale is not subject to Spanish IVA
+        under the place-of-supply rules, and no invoice says whether it goes through
+        the one-stop shop (OSS), so it is declared in neither box 120 nor box 123.
+        Attach or link its invoice, or state in your profile whether you are registered
+        in a one-stop-shop scheme.
       recargo_departs_from_published_rate: The recargo de equivalencia %{declared}
         charged on base %{base} at the %{rate} IVA rate departs from the %{recargo_rate}
         the law pairs with that rate on %{date} (%{provision}), which gives %{expected}.
@@ -4702,6 +4707,7 @@ desktop:
       missing_proportionality_reference: Usage ratio
       missing_taxable_base: Base
       movement_invoice_double_count: Twice
+      one_stop_shop_registration_unstated: One-stop shop
       unsupported_currency: EUR rate
       unsupported_period: Period
     reason_detail:
@@ -4754,6 +4760,8 @@ desktop:
       missing_proportionality_reference: Mixed without a usage ratio
       missing_taxable_base: Taxable base missing
       movement_invoice_double_count: Matches an invoice not yet linked
+      one_stop_shop_registration_unstated: No invoice and no one-stop-shop regime
+        stated, so it is not declared
       unsupported_currency: Currency not supported
       unsupported_period: Period not supported
     registers:

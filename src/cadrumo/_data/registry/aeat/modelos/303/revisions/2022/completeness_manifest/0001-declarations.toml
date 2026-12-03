@@ -560,3 +560,8 @@ number = "iva.repercutido.reducido.transitorio-electricidad.base"
 [[revisions.2022.completeness_manifest.casillas]]
 casilla_id = "iva.tipo-02.operador"
 number = "iva.tipo-02.operador"
+
+# Box [123], the one-stop-shop counterpart of box [120], joins the closure once it is bound.
+[[revisions.2022.completeness_manifest.casillas]]
+casilla_id = "123"
+number = "123"

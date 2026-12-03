@@ -438,13 +438,18 @@ input_kind = "bound"
 binding = "modelo-303-casilla-122-inversion-sujeto-pasivo-base"
 legal_refs = ["ley-37-1992:art-84", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
 
+# The Modelo 303 instructions fill box 123 with the supplies not subject by the
+# place-of-supply rules that are declared through the external, Union or import
+# one-stop-shop scheme; box 120 takes the rest.
 [[revisions.2022.casillas]]
 id = "123"
 number = "123"
 section = ["iva", "resultado"]
 semantic_role = "dr303_123"
 continuidad_id = "dr303-123"
-legal_refs = ["ley-37-1992:art-88", "ley-37-1992:art-92", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+input_kind = "bound"
+binding = "modelo-303-casilla-123-no-sujetas-ventanilla-unica-base"
+legal_refs = ["ley-37-1992:art-68", "ley-37-1992:art-70", "ley-37-1992:art-163-duovicies", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
 
 [[revisions.2022.casillas]]
 id = "124"

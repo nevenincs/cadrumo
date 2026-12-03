@@ -115,6 +115,11 @@ aggregation:
         no tiene registrado el documento rectificativo, así que su cuota de IVA queda
         fuera del IVA deducible. La rectificación se justifica con el documento que
         rectifica el original, no con una factura nueva.
+      one_stop_shop_registration_unstated: Esta venta no está sujeta al IVA español
+        por las reglas de localización y no tiene factura que diga si va por la ventanilla
+        única (OSS), así que no se declara ni en la casilla 120 ni en la 123. Adjunta
+        o vincula su factura, o indica en tu perfil si estás dado de alta en algún
+        régimen de ventanilla única.
       recargo_departs_from_published_rate: El recargo de equivalencia %{declared}
         repercutido sobre la base %{base} al tipo de IVA del %{rate} no coincide con
         el %{recargo_rate} que la ley asocia a ese tipo el %{date} (%{provision}),
@@ -4796,6 +4801,7 @@ desktop:
       missing_proportionality_reference: Ratio de uso
       missing_taxable_base: Base
       movement_invoice_double_count: Doble
+      one_stop_shop_registration_unstated: Ventanilla única
       unsupported_currency: Tipo EUR
       unsupported_period: Periodo
     reason_detail:
@@ -4847,6 +4853,8 @@ desktop:
       missing_proportionality_reference: Mixto sin ratio de uso
       missing_taxable_base: Falta la base imponible
       movement_invoice_double_count: Coincide con una factura sin vincular
+      one_stop_shop_registration_unstated: Sin factura ni régimen de ventanilla única
+        indicado, no se declara
       unsupported_currency: Moneda no admitida
       unsupported_period: Periodo no admitido
     registers:

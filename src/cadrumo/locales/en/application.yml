@@ -3453,6 +3453,8 @@ application:
         movement_invoice_double_count: 'it carries its own IVA figures and matches
           an invoice that already declares the operation: link them or dismiss the
           pair'
+        one_stop_shop_registration_unstated: it is not subject under the place-of-supply
+          rules and nothing states whether it goes through the one-stop shop
         unsupported_currency: its currency cannot be converted to euros
         unsupported_period: this period cannot be checked against the Ledger
       local_observation_actor_blank: A manual correction of an observation must name

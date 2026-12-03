@@ -113,6 +113,11 @@ aggregation:
         no té registrat el document rectificatiu, de manera que la seva quota d'IVA
         queda fora de l'IVA deduïble. La rectificació es justifica amb el document
         que rectifica l'original, no amb una factura nova.
+      one_stop_shop_registration_unstated: Aquesta venda no està subjecta a l'IVA
+        espanyol per les regles de localització i no té cap factura que digui si va
+        per la finestreta única (OSS), de manera que no es declara ni a la casella
+        120 ni a la 123. Adjunta o vincula'n la factura, o indica al teu perfil si
+        estàs donat d'alta en algun règim de finestreta única.
       recargo_departs_from_published_rate: El recàrrec d'equivalència %{declared}
         repercutit sobre la base %{base} al tipus d'IVA del %{rate} no coincideix
         amb el %{recargo_rate} que la llei associa a aquest tipus el %{date} (%{provision}),
@@ -4790,6 +4795,7 @@ desktop:
       missing_proportionality_reference: Ràtio d'ús
       missing_taxable_base: Base
       movement_invoice_double_count: Doble
+      one_stop_shop_registration_unstated: Finestreta única
       unsupported_currency: Tipus EUR
       unsupported_period: Període
     reason_detail:
@@ -4843,6 +4849,8 @@ desktop:
       missing_proportionality_reference: Mixt sense ràtio d'ús
       missing_taxable_base: Falta la base imposable
       movement_invoice_double_count: Coincideix amb una factura sense vincular
+      one_stop_shop_registration_unstated: Sense factura ni règim de finestreta única
+        indicat, no es declara
       unsupported_currency: Moneda no admesa
       unsupported_period: Període no admès
     registers:

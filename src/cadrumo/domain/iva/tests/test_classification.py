@@ -201,7 +201,7 @@ _CLASSIFICATION_CASES = (
             "kind": TransactionKind("oss_union_services"),
             "direction": InvoiceKind.ISSUED,
         },
-        IvaCategory("domestic_not_subject"),
+        IvaCategory("operacion_no_sujeta"),
         "R19_oss_union_services",
         None,
         None,

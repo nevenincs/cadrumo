@@ -660,6 +660,27 @@ required_text = [
 [revisions."2022".bindings.aggregation]
 op = "sum"
 
+# Box [126] "OSS. Operaciones no sujetas por reglas de localizacion acogidas a la
+# OSS" is the annual counterpart of Modelo 303 box 123 and draws the same
+# population over the year: the operacion_no_sujeta supplies declared through a
+# one-stop-shop scheme (LIVA arts. 163 noniesdecies, 163 duovicies and 163
+# septvicies).
+[[revisions."2022".bindings]]
+id = "modelo-390-volumen-oss-no-sujetas-localizacion-base"
+provider = { kind = "ledger_iva_aggregation", categories = ["operacion_no_sujeta"], rate_kinds = ["general", "reduced", "super_reduced", "zero", "exempt"], flow_direction = "repercutido", fact = "base_amount_sum", observation_roles = ["settlement"], cash_accounting_treatments = ["none", "taxpayer_regime", "supplier_regime"], one_stop_shop_regimes = ["external_scheme", "union_scheme", "import_scheme"] }
+value = { data_type = "money", channel = "decimal" }
+legal_refs = ["ley-37-1992:art-68", "ley-37-1992:art-70", "ley-37-1992:art-121", "ley-37-1992:art-163-noniesdecies", "ley-37-1992:art-163-duovicies", "ley-37-1992:art-163-septvicies", "rd-1624-1992:art-71", "orden-eha-3111-2009:art-1"]
+additional_source_refs = ["aeat-modelo-303-instructions-20261106", "boe-modelo-390-2009-form"]
+
+[[revisions."2022".bindings.source_citations]]
+source_ref = "aeat-modelo-303-instructions-20261106"
+required_text = [
+    "Operaciones no sujetas por reglas de localización acogidas a los regímenes especiales de ventanilla única",
+]
+
+[revisions."2022".bindings.aggregation]
+op = "sum"
+
 [[revisions."2022".bindings]]
 id = "modelo-390-volumen-exportaciones-exentas-base"
 provider = { kind = "ledger_iva_aggregation", categories = ["export_third_country_zero_rated", "export_assimilated_zero_rated"], rate_kinds = ["zero"], flow_direction = "repercutido", fact = "base_amount_sum", observation_roles = ["settlement"], cash_accounting_treatments = ["none", "taxpayer_regime", "supplier_regime"] }
