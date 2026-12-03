@@ -18,7 +18,7 @@ from ....domain.calculations.registry.schema_formula import FormulaExpression
 from ....domain.calculations.registry.schema_surfaces import CasillaConstraints
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ..casilla_help import build_casilla_help_card
-from ..value_presentation import VALUE_ABSENT_LOCALE_KEY
+from ..value_presentation import VALUE_ABSENT_LOCALE_KEY, format_casilla_value
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
@@ -171,13 +171,15 @@ def test_a_conditional_deduction_shows_its_saved_income_without_exposing_binding
 
     formula = _formula(operation, snapshot, observations["13"], "13", language)
 
-    assert formula.values_text is not None
-    assert "€" in formula.values_text
-    assert not any(key in formula.values_text for key in observations["13"].operand_refs if len(key) > 3)
-    # The deduction table uses the preceding year's income of EUR 13,000.
-    # Its saved input must remain visible even though no box carries it.
-    assert "13" in formula.values_text
-    assert formula.values_text.endswith("€")
+    text = formula.values_text
+    assert text is not None
+    assert not any(key in text for key in observations["13"].operand_refs if len(key) > 3)
+    # The reduction reads the preceding year's income of EUR 13,000, above the RIRPF art. 110.3.c
+    # limit, so it is nil. The saved income stays visible even though no box carries it, and the
+    # saved result is stated beside it.
+    assert format_casilla_value(Decimal("13000"), data_type="money", language=language) in text
+    assert format_casilla_value(observations["13"].value, data_type="money", language=language) in text
+    assert observations["13"].value == Decimal(0)
 
 
 def test_a_complex_rule_reports_its_trace_as_inputs_not_guessed_arithmetic(operation: PinnedAuthorityOperation) -> None:
