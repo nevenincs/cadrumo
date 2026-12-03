@@ -91,9 +91,20 @@ aggregation:
       missing_deduction_classification: This expense holds its invoice but states
         no IVA deduction kind, so its cuota is left out of the deductible IVA. State
         its deduction kind to deduct it.
+      missing_deduction_import_document: This import has no customs declaration recorded,
+        so its IVA cuota is left out of the deductible IVA. The deduction of import
+        IVA rests on that document, not on an invoice.
       missing_deduction_invoice: This expense has no invoice attached or linked, so
         its IVA cuota is left out of the deductible IVA. Attach or link its invoice
         to deduct it.
+      missing_deduction_reagp_receipt: This purchase from a farmer under the special
+        agriculture, livestock and fishing regime (REAGP) has no receipt recorded,
+        so its compensation is left out of the deductible IVA. The deduction rests
+        on that receipt, not on an invoice.
+      missing_deduction_rectification_document: This deduction adjustment has no rectifying
+        document recorded, so its IVA cuota is left out of the deductible IVA. The
+        adjustment rests on the document that rectifies the original one, not on a
+        new invoice.
       recargo_departs_from_published_rate: The recargo de equivalencia %{declared}
         charged on base %{base} at the %{rate} IVA rate departs from the %{recargo_rate}
         the law pairs with that rate on %{date} (%{provision}), which gives %{expected}.
@@ -4680,7 +4691,10 @@ desktop:
       missing_counterparty_establishment_on_export: Establishment
       missing_counterparty_identification_state: VAT state
       missing_deduction_classification: Deduction
+      missing_deduction_import_document: Customs declaration
       missing_deduction_invoice: Invoice
+      missing_deduction_reagp_receipt: REAGP receipt
+      missing_deduction_rectification_document: Rectifying document
       missing_eur_tax_substrate: EUR figures
       missing_home_office_afectacion: Business-use allocation
       missing_iva_amount: IVA amount
@@ -4726,7 +4740,13 @@ desktop:
       missing_counterparty_identification_state: Counterparty's VAT identification
         not stated
       missing_deduction_classification: No deduction kind, so its IVA is not deducted
+      missing_deduction_import_document: No customs declaration for the import, so
+        its IVA is not deducted
       missing_deduction_invoice: No invoice, so its IVA is not deducted
+      missing_deduction_reagp_receipt: No REAGP receipt, so its compensation is not
+        deducted
+      missing_deduction_rectification_document: No rectifying document, so its IVA
+        adjustment is not deducted
       missing_eur_tax_substrate: Euro figures missing
       missing_home_office_afectacion: Home-office business-use allocation missing
       missing_iva_amount: IVA amount missing

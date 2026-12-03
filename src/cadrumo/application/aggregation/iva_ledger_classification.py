@@ -659,6 +659,9 @@ IVA_LEDGER_DEDUCTION_GATE_REASONS: Final[frozenset[IvaLedgerAggregationIssueReas
     {
         IvaLedgerAggregationIssueReason.INADMISSIBLE_DEDUCTION_CLASSIFICATION,
         IvaLedgerAggregationIssueReason.MISSING_DEDUCTION_INVOICE,
+        IvaLedgerAggregationIssueReason.MISSING_DEDUCTION_IMPORT_DOCUMENT,
+        IvaLedgerAggregationIssueReason.MISSING_DEDUCTION_REAGP_RECEIPT,
+        IvaLedgerAggregationIssueReason.MISSING_DEDUCTION_RECTIFICATION_DOCUMENT,
         IvaLedgerAggregationIssueReason.MISSING_DEDUCTION_CLASSIFICATION,
     },
 )

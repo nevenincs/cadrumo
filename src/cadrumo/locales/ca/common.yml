@@ -98,9 +98,21 @@ aggregation:
       missing_deduction_classification: Aquesta despesa té la seva factura, però no
         indica quin tipus de deducció d'IVA és, de manera que la seva quota queda
         fora de l'IVA deduïble. Indica'n el tipus de deducció per deduir-la.
+      missing_deduction_import_document: Aquesta importació no té registrada la declaració
+        duanera, de manera que la seva quota d'IVA queda fora de l'IVA deduïble. La
+        deducció de l'IVA a la importació es justifica amb aquest document, no amb
+        una factura.
       missing_deduction_invoice: Aquesta despesa no té cap factura adjunta ni vinculada,
         de manera que la seva quota d'IVA queda fora de l'IVA deduïble. Adjunta o
         vincula'n la factura per deduir-la.
+      missing_deduction_reagp_receipt: Aquesta compra a un agricultor del règim especial
+        de l'agricultura, la ramaderia i la pesca (REAGP) no té registrat el rebut,
+        de manera que la seva compensació queda fora de l'IVA deduïble. La deducció
+        es justifica amb aquest rebut, no amb una factura.
+      missing_deduction_rectification_document: Aquesta rectificació de deduccions
+        no té registrat el document rectificatiu, de manera que la seva quota d'IVA
+        queda fora de l'IVA deduïble. La rectificació es justifica amb el document
+        que rectifica l'original, no amb una factura nova.
       recargo_departs_from_published_rate: El recàrrec d'equivalència %{declared}
         repercutit sobre la base %{base} al tipus d'IVA del %{rate} no coincideix
         amb el %{recargo_rate} que la llei associa a aquest tipus el %{date} (%{provision}),
@@ -4767,7 +4779,10 @@ desktop:
       missing_counterparty_establishment_on_export: Establiment
       missing_counterparty_identification_state: Estat IVA
       missing_deduction_classification: Deducció
+      missing_deduction_import_document: Declaració duanera
       missing_deduction_invoice: Factura
+      missing_deduction_reagp_receipt: Rebut del REAGP
+      missing_deduction_rectification_document: Document rectificatiu
       missing_eur_tax_substrate: Xifres EUR
       missing_home_office_afectacion: Afectació
       missing_iva_amount: Quota IVA
@@ -4814,7 +4829,13 @@ desktop:
         d'IVA de la contrapart
       missing_deduction_classification: Sense tipus de deducció, el seu IVA no es
         dedueix
+      missing_deduction_import_document: Sense declaració duanera de la importació,
+        el seu IVA no es dedueix
       missing_deduction_invoice: Sense factura, el seu IVA no es dedueix
+      missing_deduction_reagp_receipt: Sense rebut del REAGP, la seva compensació
+        no es dedueix
+      missing_deduction_rectification_document: Sense document rectificatiu, la seva
+        rectificació d'IVA no es dedueix
       missing_eur_tax_substrate: Falten les xifres en euros
       missing_home_office_afectacion: Falta l'afectació de l'habitatge
       missing_iva_amount: Falta la quota d'IVA

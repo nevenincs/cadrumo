@@ -2187,6 +2187,16 @@ application:
           justificant.
         what_to_do: Revisa els registres d'IVA de tot l'any, afegeix el justificant
           que falti i torna a calcular.
+      iva_deduction_withheld_without_document:
+        what: 'Alguns apunts es justifiquen amb un document que no és una factura:
+          la declaració duanera d''una importació, el rebut d''una compra del règim
+          especial de l''agricultura, la ramaderia i la pesca (REAGP) o el document
+          que rectifica una deducció. Cap no està registrat, de manera que el seu
+          IVA queda fora de l''IVA deduïble.'
+        what_to_do: Cadrumo encara no pot registrar aquests documents, de manera que
+          aquesta declaració no pot superar la comprovació. Presenta-la per una altra
+          via, o corregeix el tipus de deducció de l'apunt si no és una importació,
+          una compra del REAGP ni una rectificació.
       iva_deduction_withheld_without_invoice:
         what: Algunes despeses no tenen cap factura adjunta ni vinculada, de manera
           que el seu IVA queda fora de l'IVA deduïble.
@@ -3577,8 +3587,14 @@ application:
           d'IVA la contrapart
         missing_deduction_classification: té la seva factura però no n'indica el tipus
           de deducció, de manera que el seu IVA no es dedueix
+        missing_deduction_import_document: no té la declaració duanera de la importació,
+          de manera que el seu IVA no es dedueix
         missing_deduction_invoice: no té cap factura adjunta ni vinculada, de manera
           que el seu IVA no es dedueix
+        missing_deduction_reagp_receipt: no té el rebut del REAGP, de manera que la
+          seva compensació no es dedueix
+        missing_deduction_rectification_document: no té el document rectificatiu,
+          de manera que la seva rectificació d'IVA no es dedueix
         missing_eur_tax_substrate: falten les seves xifres en euros
         missing_home_office_afectacion: falta la part de l'habitatge afecta a l'activitat
         missing_iva_amount: falta la quota d'IVA

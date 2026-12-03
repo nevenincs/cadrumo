@@ -137,6 +137,12 @@ class LedgerPreflightIssueReason(StrEnum):
     # linked invoice (LIVA art. 97.Uno). It does not hold the period's calculation;
     # the row is not done until its invoice is attached or linked.
     MISSING_DEDUCTION_INVOICE = "missing_deduction_invoice"
+    # The same absence where the deduction rests on another document than an
+    # invoice (fact 0085; LIVA art. 97.Uno.3.º and 5.º, art. 97.Dos): the import's
+    # liquidation document, the REAGP receipt or the rectifying document.
+    MISSING_DEDUCTION_IMPORT_DOCUMENT = "missing_deduction_import_document"
+    MISSING_DEDUCTION_REAGP_RECEIPT = "missing_deduction_reagp_receipt"
+    MISSING_DEDUCTION_RECTIFICATION_DOCUMENT = "missing_deduction_rectification_document"
     # A received row that holds its purchase invoice but states no IVA
     # deduction kind, so the IVA aggregation leaves its cuota out of the
     # deducible total although the invoice justifies it. A part of a split
@@ -181,8 +187,15 @@ class LedgerPreflightIssueReason(StrEnum):
 #: A cuota withheld for want of its invoice is simply not deducted: the figure
 #: filed is complete without it. The calculation's hold and a Modelo's ledger
 #: readiness both read this one set, so neither refuses what the other admits.
+#: A cuota withheld for want of an import, REAGP or rectifying document is left
+#: out the same way; verification then refuses the row under that document.
 CALCULATION_NON_HOLDING_PREFLIGHT_REASONS: Final[frozenset[LedgerPreflightIssueReason]] = frozenset(
-    {LedgerPreflightIssueReason.MISSING_DEDUCTION_INVOICE},
+    {
+        LedgerPreflightIssueReason.MISSING_DEDUCTION_INVOICE,
+        LedgerPreflightIssueReason.MISSING_DEDUCTION_IMPORT_DOCUMENT,
+        LedgerPreflightIssueReason.MISSING_DEDUCTION_REAGP_RECEIPT,
+        LedgerPreflightIssueReason.MISSING_DEDUCTION_RECTIFICATION_DOCUMENT,
+    },
 )
 
 
@@ -1112,6 +1125,15 @@ PREFLIGHT_REASON_BY_IVA_ISSUE: Final[Mapping[IvaLedgerAggregationIssueReason, Le
         LedgerPreflightIssueReason.INADMISSIBLE_DEDUCTION_CLASSIFICATION
     ),
     IvaLedgerAggregationIssueReason.MISSING_DEDUCTION_INVOICE: LedgerPreflightIssueReason.MISSING_DEDUCTION_INVOICE,
+    IvaLedgerAggregationIssueReason.MISSING_DEDUCTION_IMPORT_DOCUMENT: (
+        LedgerPreflightIssueReason.MISSING_DEDUCTION_IMPORT_DOCUMENT
+    ),
+    IvaLedgerAggregationIssueReason.MISSING_DEDUCTION_REAGP_RECEIPT: (
+        LedgerPreflightIssueReason.MISSING_DEDUCTION_REAGP_RECEIPT
+    ),
+    IvaLedgerAggregationIssueReason.MISSING_DEDUCTION_RECTIFICATION_DOCUMENT: (
+        LedgerPreflightIssueReason.MISSING_DEDUCTION_RECTIFICATION_DOCUMENT
+    ),
     IvaLedgerAggregationIssueReason.MISSING_DEDUCTION_CLASSIFICATION: (
         LedgerPreflightIssueReason.MISSING_DEDUCTION_CLASSIFICATION
     ),
@@ -1262,6 +1284,13 @@ OPERATOR_ACTION_BY_IVA_LEDGER_AGGREGATION_ISSUE: Mapping[
             OperatorActionAxis.COMPLETE_DOCUMENT_EVIDENCE
         ),
         IvaLedgerAggregationIssueReason.MISSING_DEDUCTION_INVOICE: OperatorActionAxis.COMPLETE_DOCUMENT_EVIDENCE,
+        IvaLedgerAggregationIssueReason.MISSING_DEDUCTION_IMPORT_DOCUMENT: (
+            OperatorActionAxis.COMPLETE_DOCUMENT_EVIDENCE
+        ),
+        IvaLedgerAggregationIssueReason.MISSING_DEDUCTION_REAGP_RECEIPT: OperatorActionAxis.COMPLETE_DOCUMENT_EVIDENCE,
+        IvaLedgerAggregationIssueReason.MISSING_DEDUCTION_RECTIFICATION_DOCUMENT: (
+            OperatorActionAxis.COMPLETE_DOCUMENT_EVIDENCE
+        ),
         # Not COMPLETE_DOCUMENT_EVIDENCE like its absent sibling: the evidence
         # is already attached and it is one of the declared facts that is wrong,
         # so the operator resolves a disagreement rather than supplying a

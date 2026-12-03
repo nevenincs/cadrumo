@@ -93,9 +93,20 @@ aggregation:
       missing_deduction_classification: Ehhez a kiadáshoz megvan a számla, de nincs
         megadva az IVA-levonás típusa, ezért az IVA-összege kimarad a levonható IVA-ból.
         Add meg a levonás típusát, hogy levonhasd.
+      missing_deduction_import_document: Ehhez a behozatalhoz nincs rögzítve a vámáru-nyilatkozat,
+        ezért az IVA-összege kimarad a levonható IVA-ból. A behozatali IVA levonását
+        ez a dokumentum igazolja, nem számla.
       missing_deduction_invoice: Ehhez a kiadáshoz nincs csatolt vagy összekapcsolt
         számla, ezért az IVA-összege kimarad a levonható IVA-ból. Csatold vagy kapcsold
         hozzá a számláját, hogy levonhasd.
+      missing_deduction_reagp_receipt: Ehhez a mezőgazdasági, állattenyésztési és
+        halászati különleges rendszerbe (REAGP) tartozó termelőtől történt vásárláshoz
+        nincs rögzítve a bizonylat, ezért a kompenzációja kimarad a levonható IVA-ból.
+        A levonást ez a bizonylat igazolja, nem számla.
+      missing_deduction_rectification_document: Ehhez a levonás-helyesbítéshez nincs
+        rögzítve a helyesbítő dokumentum, ezért az IVA-összege kimarad a levonható
+        IVA-ból. A helyesbítést az eredetit helyesbítő dokumentum igazolja, nem új
+        számla.
       recargo_departs_from_published_rate: A(z) %{base} alapra %{rate} ÁFA-kulccsal
         felszámított %{declared} kiegyenlítő pótlék (recargo de equivalencia) eltér
         attól a %{recargo_rate} kulcstól, amelyet a törvény %{date} napján ehhez a
@@ -4747,7 +4758,10 @@ desktop:
       missing_counterparty_establishment_on_export: Telephely
       missing_counterparty_identification_state: IVA-azonosítás
       missing_deduction_classification: Levonás
+      missing_deduction_import_document: Vámáru-nyilatkozat
       missing_deduction_invoice: Számla
+      missing_deduction_reagp_receipt: REAGP-bizonylat
+      missing_deduction_rectification_document: Helyesbítő dokumentum
       missing_eur_tax_substrate: EUR-adatok
       missing_home_office_afectacion: Üzleti célú használat
       missing_iva_amount: IVA összeg
@@ -4791,7 +4805,13 @@ desktop:
       missing_counterparty_identification_state: Hiányzik a partner IVA-azonosítása
       missing_deduction_classification: Nincs levonási típus, ezért az IVA-ja nem
         vonható le
+      missing_deduction_import_document: Nincs vámáru-nyilatkozat a behozatalhoz,
+        ezért az IVA-ja nem vonható le
       missing_deduction_invoice: Nincs számla, ezért az IVA-ja nem vonható le
+      missing_deduction_reagp_receipt: Nincs REAGP-bizonylat, ezért a kompenzációja
+        nem vonható le
+      missing_deduction_rectification_document: Nincs helyesbítő dokumentum, ezért
+        az IVA-helyesbítése nem vonható le
       missing_eur_tax_substrate: Hiányoznak az euróadatok
       missing_home_office_afectacion: Hiányzik az otthoni iroda üzleti célú használatának
         értéke

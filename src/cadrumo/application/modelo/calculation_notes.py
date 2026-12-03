@@ -107,6 +107,7 @@ one such note the gate passes (:func:`note_attention`).
 CHECK_REFUSED_REASONS: Final[frozenset[str]] = frozenset(
     {
         "iva_selected_scope_evidence_failure",
+        "iva_deduction_withheld_without_document",
         "iva_compensation_annual_source_evidence_failure",
         "withholding_detail_absent",
     }
@@ -256,6 +257,7 @@ RECORDS_REASONS: Final[frozenset[str]] = frozenset(
         "withholding_detail_absent",
         "iva_selected_scope_evidence_failure",
         "iva_deduction_withheld_without_invoice",
+        "iva_deduction_withheld_without_document",
         "iva_compensation_annual_source_evidence_failure",
         "missing_transaction_evidence",
         "devengo_date_proxy_attribution",

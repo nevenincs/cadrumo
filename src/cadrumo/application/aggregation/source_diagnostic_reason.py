@@ -19,6 +19,12 @@ CalculationSourceDiagnosticReason = Literal[
     # simply not deducted -- so this warns rather than withholds filing; the
     # ledger keeps the row to fix until the invoice arrives.
     "iva_deduction_withheld_without_invoice",
+    # The same for a row whose deduction rests on another document (fact 0085):
+    # the import's liquidation document (LIVA art. 97.Uno.3.º), the REAGP receipt
+    # (art. 97.Uno.5.º) or the rectifying document (art. 97.Dos). The application
+    # records none of them yet, so verification refuses the row under that
+    # document rather than warning of a missing invoice.
+    "iva_deduction_withheld_without_document",
     "iva_compensation_annual_source_evidence_failure",
     "unresolved_binding",
     "storage_degraded",

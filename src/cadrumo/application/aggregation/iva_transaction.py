@@ -7,9 +7,12 @@ classification, and observation sinks consumed by that orchestrator.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
+from types import MappingProxyType
+from typing import Final
 
 from ...core.i18n.render import tr
 from ...core.period import Period
@@ -38,6 +41,7 @@ from ...domain.iva.components import (
 )
 from ...domain.iva.deduction_facts import (
     admits_iva_deduction_classification,
+    deduction_evidence_authority_for_row,
     is_rectification_deduction_kind,
     rectification_settlement_flow,
 )
@@ -983,6 +987,47 @@ def _cash_accounting_category_issue(
     )
 
 
+#: The reason a received row is reported under when nothing on it justifies the
+#: deduction, by the evidence authority fact 0085 requires of it. LIVA art.
+#: 97.Uno names the invoice for most kinds, the import's liquidation document
+#: (3.º) and the REAGP receipt (5.º); art. 97.Dos names the rectifying document.
+#: Any authority not listed, or none resolved, is the invoice.
+_MISSING_DEDUCTION_DOCUMENT_REASONS: Final[Mapping[str, IvaLedgerAggregationIssueReason]] = MappingProxyType(
+    {
+        "customs_declaration": IvaLedgerAggregationIssueReason.MISSING_DEDUCTION_IMPORT_DOCUMENT,
+        "reagp_receipt": IvaLedgerAggregationIssueReason.MISSING_DEDUCTION_REAGP_RECEIPT,
+        "rectification_evidence": IvaLedgerAggregationIssueReason.MISSING_DEDUCTION_RECTIFICATION_DOCUMENT,
+    }
+)
+
+
+def _missing_deduction_detail(reason: IvaLedgerAggregationIssueReason) -> str:
+    if reason is IvaLedgerAggregationIssueReason.MISSING_DEDUCTION_IMPORT_DOCUMENT:
+        return tr("aggregation.iva_ledger.errors.missing_deduction_import_document")
+    if reason is IvaLedgerAggregationIssueReason.MISSING_DEDUCTION_REAGP_RECEIPT:
+        return tr("aggregation.iva_ledger.errors.missing_deduction_reagp_receipt")
+    if reason is IvaLedgerAggregationIssueReason.MISSING_DEDUCTION_RECTIFICATION_DOCUMENT:
+        return tr("aggregation.iva_ledger.errors.missing_deduction_rectification_document")
+    return tr("aggregation.iva_ledger.errors.missing_deduction_invoice")
+
+
+def _missing_deduction_document_reason(
+    transaction: Transaction,
+    *,
+    effective_date: date,
+) -> IvaLedgerAggregationIssueReason:
+    authority = deduction_evidence_authority_for_row(
+        kind=transaction.deduction_fact_kind,
+        category=transaction.iva_category,
+        effective_date=effective_date,
+    )
+    if authority is None:
+        return IvaLedgerAggregationIssueReason.MISSING_DEDUCTION_INVOICE
+    return _MISSING_DEDUCTION_DOCUMENT_REASONS.get(
+        authority.value, IvaLedgerAggregationIssueReason.MISSING_DEDUCTION_INVOICE
+    )
+
+
 def _missing_deduction_classification_issue(
     transaction: Transaction,
     *,
@@ -1009,13 +1054,13 @@ def _missing_deduction_classification_issue(
     ):
         return None
     if transaction.deduction_provenance is None and transaction.purchase_invoice_evidence_id is None:
-        # Nothing on the row can justify the deduction: the provenance is minted
-        # only from purchase-invoice evidence (LIVA art. 97.Uno), so the invoice is
-        # what is missing, not a classification the person could choose.
+        # Nothing on the row can justify the deduction, so the document its kind
+        # requires is what is missing, not a classification the person could choose.
+        reason = _missing_deduction_document_reason(transaction, effective_date=effective_date)
         return IvaLedgerAggregationIssue(
             transaction_id=transaction_id,
-            reason=IvaLedgerAggregationIssueReason.MISSING_DEDUCTION_INVOICE,
-            detail=tr("aggregation.iva_ledger.errors.missing_deduction_invoice"),
+            reason=reason,
+            detail=_missing_deduction_detail(reason),
         )
     return IvaLedgerAggregationIssue(
         transaction_id=transaction_id,

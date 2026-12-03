@@ -2090,6 +2090,14 @@ application:
           missing proof.
         what_to_do: Check the VAT records of the whole year, add the missing proof,
           then calculate again.
+      iva_deduction_withheld_without_document:
+        what: 'Some entries rest on a document other than an invoice: the customs
+          declaration of an import, the receipt of a purchase under the special agriculture,
+          livestock and fishing regime (REAGP), or the document that rectifies a deduction.
+          None is recorded, so their VAT is left out of the deductible VAT.'
+        what_to_do: Cadrumo cannot yet record these documents, so this declaration
+          cannot pass the check. File it another way, or correct the entry's deduction
+          kind if it is not an import, a REAGP purchase or a rectification.
       iva_deduction_withheld_without_invoice:
         what: Some expenses have no invoice attached or linked, so their VAT is left
           out of the deductible VAT.
@@ -3420,8 +3428,14 @@ application:
           for IVA is missing
         missing_deduction_classification: it holds its invoice but states no deduction
           kind, so its IVA is not deducted
+        missing_deduction_import_document: it has no customs declaration for the import,
+          so its IVA is not deducted
         missing_deduction_invoice: it has no invoice attached or linked, so its IVA
           is not deducted
+        missing_deduction_reagp_receipt: it has no REAGP receipt, so its compensation
+          is not deducted
+        missing_deduction_rectification_document: it has no rectifying document, so
+          its IVA adjustment is not deducted
         missing_eur_tax_substrate: its figures in euros are missing
         missing_home_office_afectacion: the share of the home used for the activity
           is missing

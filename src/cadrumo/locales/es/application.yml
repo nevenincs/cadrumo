@@ -2196,6 +2196,16 @@ application:
           justificante.
         what_to_do: Revisa los registros de IVA de todo el año, añade el justificante
           que falte y vuelve a calcular.
+      iva_deduction_withheld_without_document:
+        what: 'Algunos apuntes se justifican con un documento que no es una factura:
+          la declaración aduanera de una importación, el recibo de una compra del
+          régimen especial de la agricultura, ganadería y pesca (REAGP) o el documento
+          que rectifica una deducción. Ninguno está registrado, así que su IVA queda
+          fuera del IVA deducible.'
+        what_to_do: Cadrumo todavía no puede registrar estos documentos, por lo que
+          esta declaración no puede superar la comprobación. Preséntala por otra vía,
+          o corrige el tipo de deducción del apunte si no es una importación, una
+          compra del REAGP ni una rectificación.
       iva_deduction_withheld_without_invoice:
         what: Algunos gastos no tienen ninguna factura adjunta ni vinculada, así que
           su IVA queda fuera del IVA deducible.
@@ -3576,8 +3586,14 @@ application:
           efectos de IVA la contraparte
         missing_deduction_classification: tiene su factura pero no indica su tipo
           de deducción, así que su IVA no se deduce
+        missing_deduction_import_document: no tiene la declaración aduanera de la
+          importación, así que su IVA no se deduce
         missing_deduction_invoice: no tiene ninguna factura adjunta ni vinculada,
           así que su IVA no se deduce
+        missing_deduction_reagp_receipt: no tiene el recibo del REAGP, así que su
+          compensación no se deduce
+        missing_deduction_rectification_document: no tiene el documento rectificativo,
+          así que su rectificación de IVA no se deduce
         missing_eur_tax_substrate: faltan sus cifras en euros
         missing_home_office_afectacion: falta la parte de la vivienda afecta a la
           actividad
