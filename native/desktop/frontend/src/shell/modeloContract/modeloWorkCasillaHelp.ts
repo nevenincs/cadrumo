@@ -91,13 +91,16 @@ export type ModeloHelpFormulaV1 = {
  * Exactly one of `casilla_id` and `binding_id` names the figure: a working
  * figure the application computes, or a source the formula reads directly.
  * `surface` is `NONE` when no area owns it, such as a figure calculated from
- * other boxes.
+ * other boxes. `source_work_unit_id` is the profile's declaration of the one
+ * earlier return the figure is read from, where the profile holds one, so
+ * opening it opens that declaration; `None` otherwise.
  */
 export type ModeloHelpOutsideFigureV1 = {
   label: string;
   surface: SourceSurface;
   casilla_id: CasillaId | null;
   binding_id: string | null;
+  source_work_unit_id: WorkUnitId | null;
 };
 
 /**

@@ -920,6 +920,7 @@ function Ready({
             openLink={openLink}
             onOpenSurface={onOpenSurface}
             canOpenSurface={canOpenSurface}
+            onOpenWork={onOpenWork}
             onClose={() => panes.details.setOpen(false)}
           />
         ),
