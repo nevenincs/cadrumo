@@ -856,8 +856,15 @@ def _raise_extraction_failed(
     malformed: list[CasillaId],
     ambiguous: list[CasillaId],
     coverage: Decimal,
+    printed_box_numbers: dict[CasillaId, str],
 ) -> None:
-    """Raise the degraded-extraction error with a human-readable detail summary."""
+    """Raise the degraded-extraction error with a human-readable detail summary.
+
+    ``unreadable_boxes`` names each failed target by the box number the form
+    prints for it, so a refusal can tell the operator which boxes to look at.
+    A target whose printed number the registry does not record is left out of
+    it rather than named by its internal id.
+    """
     details: list[str] = []
     if missing:
         details.append(f"missing={','.join(missing)}")
@@ -866,9 +873,12 @@ def _raise_extraction_failed(
     if ambiguous:
         details.append(f"ambiguous={','.join(ambiguous)}")
     details.append(f"coverage={coverage}")
+    boxes = [
+        printed_box_numbers[casilla] for casilla in (*missing, *malformed, *ambiguous) if casilla in printed_box_numbers
+    ]
     raise DeclaracionParseError(
         translated_message="adapters.inbound.declaracion.errors.extraction_failed",
-        context={"profile": profile.id, "details": "; ".join(details)},
+        context={"profile": profile.id, "details": "; ".join(details), "unreadable_boxes": ",".join(boxes)},
         missing=tuple(missing),
         malformed=tuple(malformed),
         ambiguous=tuple(ambiguous),
@@ -927,6 +937,7 @@ def extract_profile_values(
             malformed=outcomes.malformed,
             ambiguous=outcomes.ambiguous,
             coverage=coverage,
+            printed_box_numbers=printed_box_numbers,
         )
     return tuple(outcomes.values)
 

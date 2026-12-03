@@ -1755,6 +1755,14 @@ errors:
       encara no està disponible.
     reconciliation_drift: La conciliació ha detectat una discrepància aritmètica o
       d'identitat entre declaracions. Revisa els imports abans de continuar.
+    reconciliation_evidence_fields_unreadable: 'No s''ha pogut llegir el PDF com el
+      tipus de prova indicat; no s''ha pogut llegir: {unreadable_field_names}. `--kind`
+      admet `justificante` (el justificant de presentació de l''AEAT, per defecte)
+      o `declaration` (la mateixa declaració presentada): si el fitxer és la declaració,
+      torna a executar `aeat app modelo reconcile import WORK_UNIT_ID --file PATH
+      --kind declaration`, i si és el justificant, torna a executar-lo amb `--kind
+      justificante`. Si no, comprova que el document és el que va emetre l''AEAT i
+      que no està malmès.'
     reconciliation_evidence_invalid: 'No s''ha pogut llegir el PDF com el tipus de
       prova indicat. `--kind` admet `justificante` (el justificant de presentació
       de l''AEAT, per defecte) o `declaration` (la mateixa declaració presentada):

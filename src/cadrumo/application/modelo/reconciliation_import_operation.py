@@ -542,6 +542,7 @@ def build_modelo_reconciliation_import_definition(
         interaction_kinds=frozenset(),
         capabilities=RECORDED_NON_IDEMPOTENT_JOURNALED_UPDATE_CAPABILITIES,
         reconciliation_policy=OperationReconciliationPolicy.INTERRUPT,
+        public_error_detail=True,
     )
 
 

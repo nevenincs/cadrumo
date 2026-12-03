@@ -4741,6 +4741,21 @@ application:
       stage_incomplete: L'etapa %{stage} de `quickfile` ha acabat amb l'estat %{status}.
       stage_refused: '`quickfile` s''ha aturat a l''etapa %{stage}: l''etapa s''ha
         rebutjat amb %{error_code}.'
+    reconcile:
+      unreadable_box: la casella {box}
+      unreadable_field:
+        csv: el Codi Segur de Verificació (CSV)
+        ejercicio: l'exercici
+        form_edition: l'edició del formulari
+        modelo: el model
+        period: el període
+        presentation_id: el número de justificant
+        presented_at: la data de presentació
+        record: les dades de la presentació
+        source_pdf: el mateix fitxer PDF
+        tax_id: el NIF
+        text: el text del document
+        verification_url: l'adreça de verificació
     reconciliation_sources:
       standing:
         missing: '%{modelo}, %{period}: falta calcular-la, comprovar-la i registrar-la

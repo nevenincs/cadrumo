@@ -24,6 +24,37 @@ if TYPE_CHECKING:
     from ...domain.justificante.schema import Justificante
 
 
+#: The declaration step a parse refusal stopped at, named in the receipt's field vocabulary.
+_REFUSAL_FIELDS: dict[str, str] = {
+    "adapters.inbound.declaracion.errors.tax_id_unresolved": "tax_id",
+    "adapters.inbound.declaracion.errors.period_unresolved": "period",
+    "adapters.inbound.declaracion.errors.template_not_detected": "modelo",
+    "adapters.inbound.declaracion.errors.modelo_conflict": "modelo",
+    "adapters.inbound.declaracion.errors.snapshot_modelo_conflict": "modelo",
+    "adapters.inbound.declaracion.errors.year_conflict": "ejercicio",
+    "adapters.inbound.declaracion.errors.registry_snapshot_required": "form_edition",
+    "adapters.inbound.declaracion.errors.profile_unavailable": "form_edition",
+    "adapters.inbound.declaracion.errors.profile_count_invalid": "form_edition",
+}
+
+
+def _unreadable_context(error: DeclaracionParseError) -> dict[str, str]:
+    """Name what a declaration parse could not read, by printed box number or header field.
+
+    An extraction failure names the boxes by the numbers the form prints; any
+    other refusal names the header field it stopped at. Nothing read from the
+    document is carried.
+    """
+    context = error.context or {}
+    boxes = context.get("unreadable_boxes")
+    key = error.translated_message
+    field = _REFUSAL_FIELDS.get(key) if isinstance(key, str) else None
+    return {
+        "unreadable_fields": "" if field is None else field,
+        "unreadable_boxes": boxes if isinstance(boxes, str) else "",
+    }
+
+
 class InboundReconciliationEvidenceParser(ReconciliationEvidenceParserPort):
     """Compose the shipped declaración and justificante PDF parsers.
 
@@ -63,7 +94,7 @@ class InboundReconciliationEvidenceParser(ReconciliationEvidenceParserPort):
         except DeclaracionParseError as error:
             raise ReconciliationDeclaracionParseError(
                 "filed declaración evidence could not be parsed",
-                context={"unreadable_fields": ",".join((*error.missing, *error.malformed, *error.ambiguous))},
+                context=_unreadable_context(error),
             ) from error
 
     @override
@@ -90,7 +121,7 @@ class InboundReconciliationEvidenceParser(ReconciliationEvidenceParserPort):
         except DeclaracionParseError as error:
             raise ReconciliationDeclaracionParseError(
                 "filed declaración evidence could not be parsed",
-                context={"unreadable_fields": ",".join((*error.missing, *error.malformed, *error.ambiguous))},
+                context=_unreadable_context(error),
             ) from error
 
     @override

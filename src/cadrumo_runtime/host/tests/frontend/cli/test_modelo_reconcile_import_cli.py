@@ -14,7 +14,7 @@ from cadrumo.adapters.persistence.storage.tests.secure_sql import (
 )
 from cadrumo.tests.cli_envelope import unwrap_envelope_notices, unwrap_schema_envelope
 from cadrumo.tests.inventory import FIXTURES_DIR
-from cadrumo.tests.pdf_fixtures import text_pdf_bytes
+from cadrumo.tests.pdf_fixtures import multi_page_text_pdf_bytes, text_pdf_bytes
 
 from ...native_profile_facts import native_general_iva_facts
 from .cli_runner import invoke_cached_cli
@@ -89,6 +89,11 @@ def test_a_matching_receipt_with_nothing_calculated_is_refused_and_opens_the_cal
     # The settled refusal names the missing calculation and the command that supplies it.
     assert "no saved calculation" in error["message"], imported.output
     assert "aeat app modelo work calculate" in error["message"], imported.output
+    # The calculate door crosses the runtime with the refusal, bound to this work unit.
+    door = error["action"]["action"]
+    assert door is not None, imported.output
+    assert door["action_id"] == "operator.modelo.work.calculate", imported.output
+    assert work_unit_id in json.dumps(error["action"]["argument_bindings"]), imported.output
     history = invoke_cached_cli(["--format", "json", "app", "modelo", "reconcile", "list"])
     assert history.exit_code == 0, history.output
     assert unwrap_schema_envelope(history.output)["reconciliation_count"] == 0
@@ -125,3 +130,56 @@ def test_an_unreadable_receipt_names_the_kind_option_and_its_values(tmp_path: Pa
     # The hint names --kind with both values it accepts, so a filed declaration read as a receipt is recoverable.
     assert "--kind declaration" in error["message"], imported.output
     assert "--kind justificante" in error["message"], imported.output
+    # What could not be read is named in catalogue words, not by the parser's field id.
+    assert "the secure verification code (CSV)" in error["message"], imported.output
+
+
+def _declaration_with_blank_compensation_boxes(tax_id: str) -> bytes:
+    """A synthetic four-page 303 declaration whose compensation boxes print no value.
+
+    A blank box leaves only its own printed number on the line, so the reading
+    falls below the profile's coverage and the import is refused.
+    """
+    return multi_page_text_pdf_bytes(
+        (
+            "Modelo 303 Autoliquidacion Impuesto sobre el Valor Anadido",
+            f"Identificacion (1) NIF: {tax_id}",
+            f"Devengo (2) Ejercicio {_receipt_year()} Periodo 1T",
+            "Total cuota devengada (152 + 167 + 03) ........ 27 2.100,00",
+            "Por cuotas soportadas en operaciones interiores corrientes ........ 28 5.000,00 29 1.050,00",
+            "En adquisiciones intracomunitarias de bienes y servicios corrientes ........ 36 37",
+            "Total a deducir (29 + 31 + 33) ........ 45 1.050,00",
+            "Resultado regimen general (27 - 45) ........ 46 1.050,00",
+        ),
+        (
+            "Suma de resultados (46 + 58 + 76) ........ 64 1.050,00",
+            "Atribuible a la Administracion del Estado ........ 66 1.050,00",
+            "Cuotas a compensar pendientes de periodos anteriores ........ 110",
+            "Cuotas a compensar de periodos anteriores aplicadas en este periodo ........ 78",
+            "Cuotas a compensar de periodos previos pendientes para periodos posteriores (110 - 78) ........ 87",
+            "Resultado de la autoliquidacion (66 + 77 - 78 + 68 + 108) ........ 69 1.050,00",
+            "Resultado (69 - 70 + 109) ........ 71 1.050,00",
+        ),
+        ("Ingreso (7) Importe: I 1.050,00",),
+        ("Codigo Seguro de Verificacion: SANITIZED",),
+    )
+
+
+def test_a_declaration_with_unreadable_boxes_names_each_box_by_its_printed_number(tmp_path: Path) -> None:
+    """The refusal tells which boxes could not be read, by the numbers the form prints, never internal ids."""
+    tax_id = parse_justificante(_RECEIPT).tax_id
+    _create_profile(tax_id)
+    work_unit_id = _create_work("303")
+    declaration = tmp_path / "declaracion.pdf"
+    declaration.write_bytes(_declaration_with_blank_compensation_boxes(tax_id))
+
+    imported = _import(work_unit_id, declaration, "--kind", "declaration")
+
+    assert imported.exit_code != 0, imported.output
+    error = json.loads(imported.output)["error"]
+    assert error["code"] == "REFUSED_RECONCILIATION_EVIDENCE_INVALID", imported.output
+    message = error["message"]
+    for box in ("37", "110", "78", "87"):
+        assert f"box {box}" in message, imported.output
+    assert "iva.compensacion" not in imported.output, imported.output
+    assert "--kind justificante" in message, imported.output

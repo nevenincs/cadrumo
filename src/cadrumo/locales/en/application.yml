@@ -4521,6 +4521,21 @@ application:
       stage_incomplete: The `quickfile` %{stage} stage finished with status %{status}.
       stage_refused: '`quickfile` stopped at the %{stage} stage: the stage was refused
         with %{error_code}.'
+    reconcile:
+      unreadable_box: box {box}
+      unreadable_field:
+        csv: the secure verification code (CSV)
+        ejercicio: the tax year
+        form_edition: the form edition
+        modelo: the modelo
+        period: the period
+        presentation_id: the receipt number
+        presented_at: the filing date
+        record: the filing details
+        source_pdf: the PDF file itself
+        tax_id: the NIF
+        text: the document's text
+        verification_url: the verification address
     reconciliation_sources:
       standing:
         missing: '%{modelo}, %{period}: still to calculate, check and record as filed'

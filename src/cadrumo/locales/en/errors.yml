@@ -1599,6 +1599,13 @@ errors:
       is not available yet.
     reconciliation_drift: Reconciliation detected arithmetic or identity drift across
       declarations. Review the amounts before continuing.
+    reconciliation_evidence_fields_unreadable: 'The PDF could not be read as the evidence
+      kind given: {unreadable_field_names} could not be read. `--kind` accepts `justificante`
+      (the AEAT filing receipt, the default) or `declaration` (the filed declaration
+      itself): if the file is the declaration, re-run `aeat app modelo reconcile import
+      WORK_UNIT_ID --file PATH --kind declaration`, and if it is the receipt, re-run
+      it with `--kind justificante`. Otherwise check that the document is the one
+      the AEAT issued and that it is not damaged.'
     reconciliation_evidence_invalid: 'The PDF could not be read as the evidence kind
       given. `--kind` accepts `justificante` (the AEAT filing receipt, the default)
       or `declaration` (the filed declaration itself): if the file is the declaration,

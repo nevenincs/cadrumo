@@ -1634,6 +1634,13 @@ errors:
       nem elérhető.
     reconciliation_drift: Az egyeztetés számtani vagy azonossági eltérést észlelt
       a bevallások között. A folytatás előtt tekintsd át az összegeket.
+    reconciliation_evidence_fields_unreadable: 'A PDF nem olvasható a megadott bizonyítéktípusként:
+      nem sikerült kiolvasni ezeket: {unreadable_field_names}. A `--kind` értéke `justificante`
+      (az AEAT benyújtási igazolása, alapértelmezett) vagy `declaration` (maga a benyújtott
+      bevallás) lehet: ha a fájl a bevallás, futtasd újra: `aeat app modelo reconcile
+      import WORK_UNIT_ID --file PATH --kind declaration`; ha az igazolás, futtasd
+      újra `--kind justificante` értékkel. Egyébként ellenőrizd, hogy a dokumentum
+      az AEAT által kiadott példány, és hogy nem sérült.'
     reconciliation_evidence_invalid: 'A PDF nem olvasható a megadott bizonyítéktípusként.
       A `--kind` értéke `justificante` (az AEAT benyújtási igazolása, alapértelmezett)
       vagy `declaration` (maga a benyújtott bevallás) lehet: ha a fájl a bevallás,

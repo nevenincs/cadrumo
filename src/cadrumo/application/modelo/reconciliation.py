@@ -58,6 +58,7 @@ from pydantic import BaseModel, Field
 from ...core.casilla_value_kind import CasillaValueKind
 from ...core.decimal.coercion import coerce_decimal_strict
 from ...core.errors.hierarchy import CadrumoError
+from ...core.i18n.render import tr
 from ...core.identity.bucket import BucketId
 from ...core.identity.digest import ContentDigest
 from ...core.identity.hex_ids import CalculationRevisionId, WorkUnitId
@@ -345,16 +346,43 @@ def _evidence_invalid_refusal(
     find, without any value read from the document.
     """
     unreadable_fields = _unreadable_fields(exc)
+    unreadable_boxes = _unreadable_boxes(exc)
+    names = _unreadable_names(unreadable_fields, unreadable_boxes)
+    context = {
+        "parse_failure": type(exc).__name__,
+        "source_ref": source_ref,
+        "source_kind": source_kind.value,
+        "unreadable_fields": ",".join(unreadable_fields),
+        "unreadable_boxes": ",".join(unreadable_boxes),
+    }
+    if names:
+        context["unreadable_field_names"] = names
     return ReconciliationEvidenceInvalidError(
         f"reconciliation evidence {source_ref!r} could not be parsed as {source_kind.value}",
-        translated_message="errors.refused.reconciliation_evidence_invalid",
-        context={
-            "parse_failure": type(exc).__name__,
-            "source_ref": source_ref,
-            "source_kind": source_kind.value,
-            "unreadable_fields": ",".join(unreadable_fields),
-        },
+        translated_message=(
+            "errors.refused.reconciliation_evidence_fields_unreadable"
+            if names
+            else "errors.refused.reconciliation_evidence_invalid"
+        ),
+        context=context,
     )
+
+
+#: Receipt and declaration header fields a parse refusal can name, each worded by its own catalogue key.
+_UNREADABLE_FIELD_KEYS: dict[str, str] = {
+    "csv": "application.modelo.reconcile.unreadable_field.csv",
+    "ejercicio": "application.modelo.reconcile.unreadable_field.ejercicio",
+    "form_edition": "application.modelo.reconcile.unreadable_field.form_edition",
+    "modelo": "application.modelo.reconcile.unreadable_field.modelo",
+    "period": "application.modelo.reconcile.unreadable_field.period",
+    "presentation_id": "application.modelo.reconcile.unreadable_field.presentation_id",
+    "presented_at": "application.modelo.reconcile.unreadable_field.presented_at",
+    "record": "application.modelo.reconcile.unreadable_field.record",
+    "source_pdf": "application.modelo.reconcile.unreadable_field.source_pdf",
+    "tax_id": "application.modelo.reconcile.unreadable_field.tax_id",
+    "text": "application.modelo.reconcile.unreadable_field.text",
+    "verification_url": "application.modelo.reconcile.unreadable_field.verification_url",
+}
 
 
 def _unreadable_fields(exc: JustificanteParseError | ReconciliationDeclaracionParseError) -> tuple[str, ...]:
@@ -363,6 +391,25 @@ def _unreadable_fields(exc: JustificanteParseError | ReconciliationDeclaracionPa
         return (*exc.missing, *exc.malformed, *exc.ambiguous)
     fields = (exc.context or {}).get("unreadable_fields")
     return tuple(field for field in str(fields).split(",") if field) if fields is not None else ()
+
+
+def _unreadable_boxes(exc: JustificanteParseError | ReconciliationDeclaracionParseError) -> tuple[str, ...]:
+    """The printed box numbers a declaration parse could not read."""
+    if isinstance(exc, JustificanteParseError):
+        return ()
+    boxes = (exc.context or {}).get("unreadable_boxes")
+    return tuple(box for box in str(boxes).split(",") if box) if boxes is not None else ()
+
+
+def _unreadable_names(fields: tuple[str, ...], boxes: tuple[str, ...]) -> str:
+    """Word what could not be read: each field by its catalogue name, each box by its printed number.
+
+    A field with no catalogue name is left out rather than shown by its
+    internal id; with nothing left to name the refusal keeps its general text.
+    """
+    words = [tr(_UNREADABLE_FIELD_KEYS[field]) for field in fields if field in _UNREADABLE_FIELD_KEYS]
+    words.extend(tr("application.modelo.reconcile.unreadable_box", box=box) for box in boxes)
+    return ", ".join(words)
 
 
 def _require_declaration_enrolled_modelo(

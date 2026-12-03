@@ -4744,6 +4744,21 @@ application:
       stage_incomplete: La etapa %{stage} de `quickfile` terminó con el estado %{status}.
       stage_refused: '`quickfile` se detuvo en la etapa %{stage}: la etapa se rechazó
         con %{error_code}.'
+    reconcile:
+      unreadable_box: la casilla {box}
+      unreadable_field:
+        csv: el Código Seguro de Verificación (CSV)
+        ejercicio: el ejercicio
+        form_edition: la edición del formulario
+        modelo: el modelo
+        period: el período
+        presentation_id: el número de justificante
+        presented_at: la fecha de presentación
+        record: los datos de la presentación
+        source_pdf: el propio archivo PDF
+        tax_id: el NIF
+        text: el texto del documento
+        verification_url: la dirección de verificación
     reconciliation_sources:
       standing:
         missing: '%{modelo}, %{period}: falta calcularla, comprobarla y registrarla

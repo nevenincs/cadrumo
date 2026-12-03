@@ -4696,6 +4696,21 @@ application:
         be.
       stage_refused: 'A `quickfile` a(z) %{stage} szakasznál leállt: a szakaszt %{error_code}
         kóddal elutasították.'
+    reconcile:
+      unreadable_box: a(z) {box}. mező
+      unreadable_field:
+        csv: a biztonsági ellenőrző kód (CSV)
+        ejercicio: az adóév
+        form_edition: a nyomtatvány kiadása
+        modelo: a modelo
+        period: az időszak
+        presentation_id: az igazolás száma
+        presented_at: a benyújtás dátuma
+        record: a benyújtás adatai
+        source_pdf: maga a PDF-fájl
+        tax_id: az adóazonosító (NIF)
+        text: a dokumentum szövege
+        verification_url: az ellenőrzési cím
     reconciliation_sources:
       standing:
         missing: '%{modelo}, %{period}: még ki kell számolni, ellenőrizni és benyújtottként
