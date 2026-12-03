@@ -157,8 +157,12 @@ pub fn plugin<R: Runtime>(launch: &Launch) -> TauriPlugin<R> {
                 return;
             }
             // A new top document has no channel to the view the old one held,
-            // and cannot ask for the frames the old one left waiting.
-            if let Some(view) = webview.try_state::<Arc<sede_view::SedeViewHost>>() {
+            // and cannot ask for the frames the old one left waiting. The view
+            // belongs to the main document; a task window's blank document
+            // starting replaces nothing of it.
+            if !task_windows::is_task_window(webview.label())
+                && let Some(view) = webview.try_state::<Arc<sede_view::SedeViewHost>>()
+            {
                 view.page_replaced();
             }
             if let Some(deliveries) = webview.try_state::<channel::Deliveries>() {

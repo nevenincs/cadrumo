@@ -404,7 +404,7 @@ fn hub(log: PathBuf, diagnostics: Arc<Diagnostics>) -> (LogHub, Poller) {
 
 fn subscribe(hub: &LogHub) -> (u64, Frames) {
     let (channel, frames) = channel();
-    let subscribed = hub.subscribe(Arc::new(move |batch| channel.send(batch).is_ok()));
+    let subscribed = hub.subscribe("main", Arc::new(move |batch| channel.send(batch).is_ok()));
     (subscribed.subscription, frames)
 }
 
@@ -848,7 +848,7 @@ fn subscribing_returns_while_a_large_first_read_runs_on_the_poller() {
     let other = Instant::now();
     let (second, _) = subscribe(&hub);
     hub.unsubscribe(second).unwrap();
-    hub.clear_subscriptions();
+    hub.clear_subscriptions("main");
     let (_, frames_after_clear) = subscribe(&hub);
     let locked = other.elapsed();
     let read_pending = frames_after_clear.lock().unwrap().is_empty();
@@ -913,7 +913,7 @@ fn no_batch_exceeds_the_byte_cap_and_a_large_backlog_spreads_over_paced_batches(
         ));
         Ok(())
     });
-    hub.subscribe(Arc::new(move |batch| records.send(batch).is_ok()));
+    hub.subscribe("main", Arc::new(move |batch| records.send(batch).is_ok()));
     start(poller);
     let last = "rec-000039".to_owned();
     let deadline = Instant::now() + Duration::from_secs(60);
@@ -1071,6 +1071,33 @@ fn nothing_is_listed_or_opened_without_a_subscription_and_a_later_one_gets_the_c
 }
 
 #[test]
+fn a_task_window_loading_leaves_the_main_window_feed_running() {
+    let scratch = Scratch::new("task-window-load");
+    append(&scratch.log(), line(0).as_bytes());
+    let (hub, mut poller) = hub(scratch.log(), Arc::new(Diagnostics::default()));
+    let (_, frames) = subscribe(&hub);
+    let now = Instant::now();
+    poller.tick(now);
+    poller.tick(now + SETTLE);
+    assert!(messages_of(&records_of(&frames.lock().unwrap())).contains(&"rec-000000".to_owned()));
+    // A dialog's native window starts its blank document, then closes.
+    hub.clear_subscriptions("task-modelo-file-confirm");
+    append(&scratch.log(), line(1).as_bytes());
+    poller.tick(now + SETTLE * 2);
+    poller.tick(now + SETTLE * 3);
+    assert!(
+        messages_of(&records_of(&frames.lock().unwrap())).contains(&"rec-000001".to_owned()),
+        "the main window lost its feed when a task window loaded"
+    );
+    // The main window's own document loading again does end its feed.
+    hub.clear_subscriptions("main");
+    append(&scratch.log(), line(2).as_bytes());
+    poller.tick(now + SETTLE * 4);
+    poller.tick(now + SETTLE * 5);
+    assert!(!messages_of(&records_of(&frames.lock().unwrap())).contains(&"rec-000002".to_owned()));
+}
+
+#[test]
 fn a_frame_the_shell_could_not_deliver_ends_the_subscription() {
     use crate::shell::channel::{Deliveries, interceptor};
     use std::str::FromStr;
@@ -1098,16 +1125,16 @@ fn a_frame_the_shell_could_not_deliver_ends_the_subscription() {
     append(&scratch.log(), line(0).as_bytes());
     let (hub, mut poller) = hub(scratch.log(), diagnostics);
     let failing = hub
-        .subscribe(super::channel_sink(
-            webview.clone(),
-            channel("__CHANNEL__:7"),
-        ))
+        .subscribe(
+            "main",
+            super::channel_sink(webview.clone(), channel("__CHANNEL__:7")),
+        )
         .subscription;
     let healthy = hub
-        .subscribe(super::channel_sink(
-            webview.clone(),
-            channel("__CHANNEL__:8"),
-        ))
+        .subscribe(
+            "main",
+            super::channel_sink(webview.clone(), channel("__CHANNEL__:8")),
+        )
         .subscription;
     let start = Instant::now();
     poller.tick(start);
@@ -1126,12 +1153,12 @@ fn a_probe_reports_the_state_before_any_poll() {
     let scratch = Scratch::new("probe");
     let (hub, _poller) = hub(scratch.log(), Arc::new(Diagnostics::default()));
     assert_eq!(
-        hub.subscribe(Arc::new(|_| true)).states.python.kind,
+        hub.subscribe("main", Arc::new(|_| true)).states.python.kind,
         SourceKind::Missing
     );
     append(&scratch.log(), line(0).as_bytes());
     assert_eq!(
-        hub.subscribe(Arc::new(|_| true)).states.python.kind,
+        hub.subscribe("main", Arc::new(|_| true)).states.python.kind,
         SourceKind::Available
     );
     let (refused, _poller) = LogHub::new(
@@ -1140,7 +1167,7 @@ fn a_probe_reports_the_state_before_any_poll() {
         "%(message)s %(message)s",
         Arc::new(Diagnostics::default()),
     );
-    let state = refused.subscribe(Arc::new(|_| true)).states.python;
+    let state = refused.subscribe("main", Arc::new(|_| true)).states.python;
     assert_eq!(
         (state.kind, state.failure.map(|f| f.code)),
         (SourceKind::Unreadable, Some(ErrorCode::EnvironmentFailed))
@@ -1233,7 +1260,7 @@ fn manager_and_python_availability_and_rejections_are_delivered_independently() 
     let manager = scratch.0.join("cadrumo-manager.log");
     append(&manager, &manager_line(1));
     let (hub, mut poller) = hub(scratch.log(), Arc::new(Diagnostics::default()));
-    let subscribed = hub.subscribe(Arc::new(|_| true));
+    let subscribed = hub.subscribe("main", Arc::new(|_| true));
     assert_eq!(subscribed.states.python.kind, SourceKind::Missing);
     assert_eq!(
         subscribed.states.manager.map(|state| state.kind),
@@ -1266,7 +1293,12 @@ fn an_absent_manager_log_is_no_source_until_a_standalone_manager_writes_it() {
     let scratch = Scratch::new("manager-absent");
     append(&scratch.log(), line(1).as_bytes());
     let (hub, mut poller) = hub(scratch.log(), Arc::new(Diagnostics::default()));
-    assert!(hub.subscribe(Arc::new(|_| true)).states.manager.is_none());
+    assert!(
+        hub.subscribe("main", Arc::new(|_| true))
+            .states
+            .manager
+            .is_none()
+    );
     let (_, frames) = subscribe(&hub);
     let now = Instant::now();
     poller.tick(now);
@@ -1291,7 +1323,7 @@ fn manager_directory_refusal_does_not_mark_python_unreadable() {
         FORMAT,
         Arc::new(Diagnostics::default()),
     );
-    let states = hub.subscribe(Arc::new(|_| true)).states;
+    let states = hub.subscribe("main", Arc::new(|_| true)).states;
     assert_eq!(states.python.kind, SourceKind::Available);
     assert_eq!(
         states.manager.map(|state| state.kind),

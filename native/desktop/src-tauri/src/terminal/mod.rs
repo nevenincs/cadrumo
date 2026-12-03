@@ -24,8 +24,12 @@ use tauri::{Manager, Runtime, plugin::TauriPlugin, webview::PageLoadEvent};
 
 pub fn plugin<R: Runtime>(_launch: &Launch) -> TauriPlugin<R> {
     tauri::plugin::Builder::new("cadrumo-terminal")
+        // The terminals belong to the main document; a task window's blank
+        // document loading settles none of them.
         .on_page_load(|webview, payload| {
-            if let Some(state) = webview.try_state::<Arc<TerminalState>>() {
+            if !crate::shell::task_windows::is_task_window(webview.label())
+                && let Some(state) = webview.try_state::<Arc<TerminalState>>()
+            {
                 state.page_load(payload.event());
             }
         })
