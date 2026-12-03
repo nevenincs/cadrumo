@@ -702,10 +702,27 @@ def _merge_error_context(
     for key, value in vars(error).items():
         if key.startswith("_") or key in {"code", "context", "translated_message", "suggestion", "original_exception"}:
             continue
+        if value is None or not _renders_verbatim(value):
+            # An unset attribute says nothing to the operator, and a typed object
+            # would reach them as a bare type-name placeholder; the error's own
+            # context mapping carries whatever words it means them to read.
+            continue
         merged[key] = value
     if context is not None and context:
         merged.update(context)
     return merged or None
+
+
+def _renders_verbatim(value: object) -> bool:
+    """Report whether ``value`` stringifies to its content rather than a type-name placeholder."""
+    if _stringify_scalar_context_value(value) is not None:
+        return True
+    if isinstance(value, (list, tuple, frozenset, set)):
+        return all(_renders_verbatim(item) for item in cast("Iterable[object]", value))
+    if isinstance(value, Mapping):
+        mapping = cast("Mapping[object, object]", value)
+        return all(_renders_verbatim(key) and _renders_verbatim(item) for key, item in mapping.items())
+    return False
 
 
 def _stringify_context_value(value: object) -> str:
