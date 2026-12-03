@@ -332,8 +332,9 @@ def test_m303_attestation_cli_admits_only_a_sanitized_secure_reference_without_a
             # (DP30301 Nota 4), so only its period admits the attestation.
             "--period",
             "4T",
+            # The attestation is first admitted the day after the period closes.
             "--observed-at",
-            "2025-12-31T12:00:00+00:00",
+            "2026-01-01T12:00:00+00:00",
         )
 
     assert exit_code == 0, output
