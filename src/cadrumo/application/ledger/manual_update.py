@@ -955,7 +955,7 @@ def _update_event_specs(
             "mutation_kind": "classification",
         },
     )
-    if _classification_changed(current, replacement):
+    if _classification_changed(current, replacement, source_command=command.source_command):
         specs.append(classification_spec)
     if _allocation_changed(current, replacement):
         specs.append(
@@ -973,10 +973,6 @@ def _update_event_specs(
             ),
         )
     specs.extend(_evidence_event_specs(current=current, replacement=replacement, common_payload=common_payload))
-    if not specs and _origin_changed(current, replacement):
-        # Nothing moved but whose decision the classification is: the person accepted what the
-        # row carried, and the history shows that as the classification it is.
-        specs.append(classification_spec)
     if not specs:
         specs.append(
             (
@@ -1008,11 +1004,24 @@ def _core_edit_changed(current: Transaction, replacement: Transaction) -> bool:
     )
 
 
-def _classification_changed(current: Transaction, replacement: Transaction) -> bool:
-    return any(
-        getattr(current, field) != getattr(replacement, field)
-        for field in ("business_classification", "category_id", "classification_reason")
-    )
+def _classification_changed(current: Transaction, replacement: Transaction, *, source_command: str) -> bool:
+    """Return whether the write changes the classification decision the row carries.
+
+    The decision is the classification and category, a reason the person states,
+    and whose decision it is. Every write to a classified row restamps its reason
+    with the writing command's name when no reason is stated; that names the
+    write, not a decision, so a write that only does so classifies nothing.
+    """
+    if current.business_classification != replacement.business_classification:
+        return True
+    if current.category_id != replacement.category_id:
+        return True
+    if _origin_changed(current, replacement):
+        # Nothing else need move: the person accepted what the row carried, and the
+        # history shows that as the classification it is.
+        return True
+    reason = replacement.classification_reason
+    return reason != current.classification_reason and reason != source_command
 
 
 def _allocation_changed(current: Transaction, replacement: Transaction) -> bool:

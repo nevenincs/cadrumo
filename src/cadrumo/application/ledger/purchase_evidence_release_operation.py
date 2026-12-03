@@ -58,8 +58,9 @@ LEDGER_PURCHASE_EVIDENCE_RELEASE_OPERATION_DEFINITION_ID = "ledger.purchase_evid
 LEDGER_PURCHASE_EVIDENCE_RELEASE_REFUSAL_CODE = "REFUSED_LEDGER_PURCHASE_EVIDENCE_RELEASE"
 _PERSON_FRONTEND_ACTOR = "cli"
 # A release changes only the movement's evidence slot and, to keep the document,
-# adds one attachment. The rebuilt row also records the release as its
-# classification's source, so the manual-update writer records at most these events.
+# adds one attachment. The evidence is a fact the classification rests on, so on
+# a row a rule or a model classified the release also makes the classification
+# the person's; the manual-update writer records at most these events.
 _RELEASE_EVENT_TYPES = (
     BucketEventType.PURCHASE_INVOICE_EVIDENCE_DETACHED,
     BucketEventType.LEDGER_TRANSACTION_CLASSIFIED,
