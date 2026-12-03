@@ -95,7 +95,7 @@ def _create_catalogue_invoice(session: NativeApiCliSession[None]) -> str:
         "--invoice-number", f"{_PAID_ON.year}-0142",
         "--invoice-date", _PAID_ON.isoformat(),
         "--country-code", "ES",
-        "--taxable-base", "100.00", "--iva-rate", "21",
+        "--taxable-base", "100.00", "--iva-rate", "21", "--iva-category", "domestic_general",
         output_format="text",
     )  # fmt: skip
     assert result.exit_code == 0, result.output
