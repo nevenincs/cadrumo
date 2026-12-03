@@ -193,17 +193,6 @@ def _draft_request(
     )
 
 
-def _unwrapped(value: object) -> object:
-    """Flatten the wire's tagged decimal, ``{"decimal": "21.00"}``, to the text it carries."""
-    if isinstance(value, dict):
-        if set(value) == {"decimal"}:
-            return value["decimal"]
-        return {key: _unwrapped(item) for key, item in value.items()}
-    if isinstance(value, list):
-        return [_unwrapped(item) for item in value]
-    return value
-
-
 def _finding_line(finding: InvoiceFiguresPreviewFinding | InvoiceFiguresPreviewRuleFinding) -> str:
     words = {key: str(value) for key, value in restore_facts(finding.values).items()}
     where = finding.line_key or ""
@@ -328,10 +317,9 @@ def invoice_preview(
         or answer.profile_id != client.profile_id
     ):
         raise invalid_completion_error(completed)
-    result = LedgerInvoicePreviewResult.model_validate(
-        _unwrapped(answer.model_dump(mode="json", exclude={"profile_id"}))
+    emit_envelope(
+        ctx, command="ledger.invoice.preview", result=LedgerInvoicePreviewResult(answer), lines=_result_lines(answer)
     )
-    emit_envelope(ctx, command="ledger.invoice.preview", result=result, lines=_result_lines(answer))
 
 
 __all__ = ["invoice_preview"]

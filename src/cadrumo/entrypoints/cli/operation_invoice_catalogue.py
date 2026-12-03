@@ -52,6 +52,7 @@ from ...application.invoices.document_attach_operation import (
 )
 from ...core.bucket_pointer import require_active_bucket_id
 from ...core.operations import OperationEffect, OperationTerminalCondition, profile_operation_subject
+from ...domain.invoices.payload_normalisation import canonical_invoice_number
 from ...domain.iva.schema import InvoiceKind
 
 _REFUSAL_LOCALE_KEYS = {
@@ -101,7 +102,7 @@ def add_invoice_catalogue(
         invoice = result.invoice
         invalid = invalid or (invalid_invoice_add_success(completed, invoice, request, client.profile_id))
     if invalid:
-        raise invalid_completion_error(completed)
+        raise invalid_completion_error(completed, committed_effect=OperationEffect.UPDATED)
     return completed, result
 
 
@@ -286,7 +287,7 @@ def invalid_invoice_add_success(
         invoice is None
         or (invoice.bucket_id is not None and str(invoice.bucket_id) != str(profile_id))
         or invoice.kind is not request.kind
-        or (invoice.invoice_number != request.invoice_number)
+        or (invoice.invoice_number != canonical_invoice_number(request.invoice_number))
         or (invoice.issued_at != request.issued_at)
         or (completed.terminal_condition is not OperationTerminalCondition.SUCCEEDED)
         or (completed.effect is not OperationEffect.UPDATED)

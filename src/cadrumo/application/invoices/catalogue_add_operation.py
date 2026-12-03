@@ -37,6 +37,7 @@ from ...domain.invoices.business_premises import BusinessPremisesLease
 from ...domain.invoices.enums import InvoiceClass, IvaRate, iva_rate_slots_on
 from ...domain.invoices.errors import InvoiceValidationError
 from ...domain.invoices.models import Invoice, InvoiceLine
+from ...domain.invoices.rule_findings import refusal_fields
 from ...domain.iva.schema import IvaCategory
 from ..ledger.read_access import resolve_ledger_request_commit_access
 from ..operations.access_resolution import OperationAccessContext, ResolvedOperationAccess
@@ -154,7 +155,13 @@ async def _record_invoice_add_refusal(
 ) -> OperationRefusalEvidence:
     detail = InvoiceAddExecutionResult(
         result=InvoiceAddResult.validation_refusal(
-            payload.profile_id, code=code, invoice_id=invoice_id, words=operation_refusal_words(refused_by)
+            payload.profile_id,
+            code=code,
+            invoice_id=invoice_id,
+            words=operation_refusal_words(refused_by),
+            fields=refusal_fields(refused_by)
+            if isinstance(refused_by, ValidationError | InvoiceValidationError)
+            else (),
         )
     )
     detail_ref = await context.operands.put(detail, written_at=now())
@@ -448,6 +455,7 @@ def prepare_invoice_add(
         # invoice without a category is counted under none, so the add asks for it.
         raise InvoiceValidationError(
             "an invoice states its IVA category",
+            context={"fields": ("iva_category",)},
             translated_message="application.invoices.add.errors.iva_category_required",
         )
     # The transport carries plain text; re-enter the domain owner before port creation.

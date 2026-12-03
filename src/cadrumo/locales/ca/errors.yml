@@ -244,6 +244,12 @@ errors:
     error_categories_validation: Un registre de categoria no ha superat la validació.
     error_certificado_censal: L'operació amb el Certificado de Situación Censal ha
       fallat.
+    error_cli_operation_reply_unreadable: 'L''operació {operation_id} ha acabat i
+      ha desat els canvis, però no se n''ha pogut llegir la resposta. No la repeteixis:
+      comprova primer què s''ha desat.'
+    error_cli_operation_reply_unreadable_effect_unknown: 'L''operació {operation_id}
+      pot haver desat canvis, però no se n''ha pogut llegir la resposta. No la repeteixis:
+      comprova primer què s''ha desat.'
     error_config_boundary: L'ordre de configuració ha trobat un error intern inesperat.
     error_corpus_search: No s'ha pogut completar la cerca local al corpus.
     error_deadlines_deadline: S'ha produït un error en el càlcul de terminis.
@@ -1791,6 +1797,8 @@ errors:
       operació un contracte diferent del que espera aquesta ordre, així que no s'ha
       enviat res. Actualitza o reinstal·la Cadrumo perquè l'ordre i el servei en segon
       pla siguin de la mateixa versió.
+    refused_cli_operation_reply_unreadable: No s'ha pogut llegir la resposta de l'operació
+      {operation_id}, així que l'ordre no l'accepta.
     refused_cli_validation_boundary: L'entrada de l'ordre no ha superat la validació.
       Comprova els arguments o executa `aeat --help`.
     refused_config_reset_unconfirmed: El restabliment de la configuració no s'ha confirmat.

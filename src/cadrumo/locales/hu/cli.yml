@@ -464,6 +464,7 @@ cli:
         year_help: Adóév.
       invoice:
         add_help: Kapcsolható egyeztetési számla létrehozása a katalógusban.
+        add_refused_options: 'Add meg vagy javítsd ezzel: {options}.'
         arrendamiento_local_negocio_help: Jelöld, ha az ingatlan bérbeadója által
           kibocsátott számla üzleti célú helyiség bérbeadásához kapcsolódik. A fekvés
           és a kataszteri azonosító mezővel rögzítheted az ingatlan adatait.

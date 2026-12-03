@@ -192,9 +192,34 @@ class CliOperationStillRunningError(CadrumoError):
         super().__init__(translated_message="errors.locked.locked_cli_operation_still_running", context=context)
 
 
+class CliOperationReplyUnreadableError(CadrumoError):
+    """An operation that settled with an effect, or a possible one, whose reply its command could not read.
+
+    The effect stands, so this is neither a refusal nor an invitation to retry:
+    the message says what was kept and that the result is to be checked first.
+    """
+
+    def __init__(self, *, operation_id: str, effect: str, terminal_condition: str) -> None:
+        """Name the operation and the effect it reported; an unknown effect may still have committed."""
+        context: dict[str, object] = {
+            "operation_id": operation_id,
+            "effect": effect,
+            "terminal_condition": terminal_condition,
+        }
+        super().__init__(
+            translated_message=(
+                "errors.error.error_cli_operation_reply_unreadable_effect_unknown"
+                if effect == "unknown"
+                else "errors.error.error_cli_operation_reply_unreadable"
+            ),
+            context=context,
+        )
+
+
 __all__ = [
     "OPERATION_CONTRACT_STALE_REASON",
     "CliOperationContractStaleError",
+    "CliOperationReplyUnreadableError",
     "CliOperationStillRunningError",
     "CliOutboundPayloadBoundaryError",
     "CliRecordedOperationError",

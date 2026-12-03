@@ -13,10 +13,11 @@ from cadrumo.application.operations.error_detail import (
 from cadrumo.application.operations.models import OperationId
 from cadrumo.core.async_cleanup import AsyncResourceCleanupError
 from cadrumo.core.errors.error_codes import get_registered_error_code, get_registered_error_code_by_code
-from cadrumo.core.errors.hierarchy import InternalInvariantError
+from cadrumo.core.errors.hierarchy import CadrumoError, InternalInvariantError
 from cadrumo.core.operations import OperationEffect, OperationTerminalCondition
 from cadrumo.core.request_faults import request_faults_text
 from cadrumo_client.commands.errors import (
+    CliOperationReplyUnreadableError,
     CliOperationStillRunningError,
     CliOutboundPayloadBoundaryError,
     CliRecordedOperationError,
@@ -115,19 +116,33 @@ def _unexpected_operation_error(facts: Mapping[str, str], diagnostic_ref: str | 
 
 def invalid_completion_error[ResultT: BaseModel](
     completed: RegisteredOperationCompletion[ResultT],
-) -> CliRefusedBoundaryError:
-    """Refuse a settled result its command cannot correlate with the request or receipt.
+    *,
+    committed_effect: OperationEffect | None = None,
+) -> CadrumoError:
+    """Report a settled result its command cannot correlate with the request or receipt.
 
-    The refusal is an invalid frame that still names the operation and keeps
-    its observed terminal condition, effect and refusal code, so a committed
-    effect is never hidden behind a client-side validation failure.
+    ``committed_effect`` is the effect a mutating command's operation commits
+    when it succeeds. An operation that settled with that effect, or one it
+    could not know, keeps it: the reply is unreadable, the change is not
+    refused, and a retry could repeat it. Any other reply, a read's included,
+    is refused as an invalid frame, worded rather than shown as its code.
     """
-    return submitted_operation_error(
-        completed.operation_id,
-        RefusalCode.INVALID_FRAME.value,
-        terminal_condition=completed.terminal_condition,
-        effect=completed.effect,
-        refusal_code=completed.refusal_code,
+    if committed_effect is not None and completed.effect in {committed_effect, OperationEffect.UNKNOWN}:
+        return CliOperationReplyUnreadableError(
+            operation_id=str(completed.operation_id),
+            effect=completed.effect.value,
+            terminal_condition=completed.terminal_condition.value,
+        )
+    context = {
+        "operation_id": str(completed.operation_id),
+        "effect": completed.effect.value,
+        "reason": RefusalCode.INVALID_FRAME.value,
+        "terminal_condition": completed.terminal_condition.value,
+    }
+    if completed.refusal_code is not None:
+        context["refusal_code"] = completed.refusal_code
+    return CliRefusedBoundaryError(
+        translated_message="errors.refused.refused_cli_operation_reply_unreadable", context=context
     )
 
 

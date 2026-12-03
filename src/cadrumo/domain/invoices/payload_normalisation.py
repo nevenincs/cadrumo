@@ -53,7 +53,7 @@ from .enums import (
 from .errors import InvoiceValidationError
 from .validation_pass import answer_once
 
-__all__ = ["normalise_invoice_enum_fields", "normalise_invoice_string_fields"]
+__all__ = ["canonical_invoice_number", "normalise_invoice_enum_fields", "normalise_invoice_string_fields"]
 
 
 class _EnumFieldRule(NamedTuple):
@@ -301,12 +301,21 @@ def normalise_invoice_enum_fields(payload: dict[str, object]) -> dict[str, objec
     return payload
 
 
+def _canonical_text(raw: str, rule: _StringFieldRule) -> str:
+    return raw.strip().upper() if rule.uppercase else raw.strip()
+
+
 def normalise_invoice_string_fields(payload: dict[str, object]) -> dict[str, object]:
     """Canonicalise every free-text invoice payload field."""
     for rule in _STRING_FIELD_RULES:
         raw = payload.get(rule.field)
         if not isinstance(raw, str):
             continue
-        text = raw.strip().upper() if rule.uppercase else raw.strip()
+        text = _canonical_text(raw, rule)
         payload[rule.field] = (text or None) if rule.absent_when_blank else text
     return payload
+
+
+def canonical_invoice_number(raw: str) -> str:
+    """The invoice number as the record keeps it, so a caller can recognise the invoice it stated."""
+    return _canonical_text(raw, next(rule for rule in _STRING_FIELD_RULES if rule.field == "invoice_number"))

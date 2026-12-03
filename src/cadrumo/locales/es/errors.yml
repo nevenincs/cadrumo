@@ -243,6 +243,12 @@ errors:
     error_categories_validation: Un registro de categoría no superó la validación.
     error_certificado_censal: La operación con el Certificado de Situación Censal
       ha fallado.
+    error_cli_operation_reply_unreadable: 'La operación {operation_id} ha terminado
+      y ha guardado sus cambios, pero su respuesta no se ha podido leer. No la repitas:
+      comprueba primero lo que se ha guardado.'
+    error_cli_operation_reply_unreadable_effect_unknown: 'La operación {operation_id}
+      puede haber guardado cambios, pero su respuesta no se ha podido leer. No la
+      repitas: comprueba primero lo que se ha guardado.'
     error_config_boundary: El comando de configuración encontró un error interno inesperado.
     error_corpus_search: No se pudo completar la búsqueda local en el corpus.
     error_deadlines_deadline: Se produjo un error en el cálculo de plazos.
@@ -1771,6 +1777,8 @@ errors:
       esta operación un contrato distinto del que espera este comando, así que no
       se ha enviado nada. Actualiza o reinstala Cadrumo para que el comando y el servicio
       en segundo plano sean de la misma versión.
+    refused_cli_operation_reply_unreadable: La respuesta de la operación {operation_id}
+      no se ha podido leer, así que el comando no la acepta.
     refused_cli_validation_boundary: La entrada del comando no superó la validación.
       Comprueba los argumentos o ejecuta `aeat --help`.
     refused_config_reset_unconfirmed: El restablecimiento de la configuración no se

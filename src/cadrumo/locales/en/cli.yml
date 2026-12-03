@@ -443,6 +443,7 @@ cli:
         year_help: Tax year
       invoice:
         add_help: Create a linkable reconciliation invoice in the catalogue.
+        add_refused_options: State or correct it with {options}.
         arrendamiento_local_negocio_help: Mark an invoice issued by the lessor as
           relating to a business premises lease. Use the situation and cadastral reference
           options to record the premises details.

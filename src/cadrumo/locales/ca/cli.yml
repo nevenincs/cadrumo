@@ -470,6 +470,7 @@ cli:
         year_help: Exercici fiscal
       invoice:
         add_help: Crea una factura de conciliació vinculable al catàleg.
+        add_refused_options: Indica-ho o corregeix-ho amb {options}.
         arrendamiento_local_negocio_help: Marca que la factura emesa per l'arrendador
           correspon al lloguer d'un local de negoci. Fes servir les opcions de situació
           i referència cadastral per registrar les dades de l'immoble.

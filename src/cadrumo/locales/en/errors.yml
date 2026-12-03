@@ -228,6 +228,12 @@ errors:
     error_categories: An error occurred in the expense categories.
     error_categories_validation: A category record failed validation.
     error_certificado_censal: Certificado de Situación Censal operation failed.
+    error_cli_operation_reply_unreadable: 'Operation {operation_id} finished and saved
+      its changes, but its reply could not be read. Do not repeat it: check what was
+      saved first.'
+    error_cli_operation_reply_unreadable_effect_unknown: 'Operation {operation_id}
+      may have saved changes, but its reply could not be read. Do not repeat it: check
+      what was saved first.'
     error_config_boundary: The config command encountered an unexpected internal error.
     error_corpus_search: The on-host corpus search could not be completed.
     error_deadlines_deadline: An error occurred in the deadline calculation.
@@ -1631,6 +1637,8 @@ errors:
       contract for this operation than this command expects, so nothing was sent.
       Update or reinstall Cadrumo so the command and the background service come from
       the same version.
+    refused_cli_operation_reply_unreadable: The reply of operation {operation_id}
+      could not be read, so the command does not accept it.
     refused_cli_validation_boundary: The command input failed validation. Check the
       command's arguments or run `aeat --help`.
     refused_config_reset_unconfirmed: The configuration reset was not confirmed. Re-run

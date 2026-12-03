@@ -15,7 +15,7 @@ import json
 from collections.abc import Sequence
 from decimal import Decimal
 from pathlib import Path
-from typing import Never
+from typing import Final, Never
 from uuid import UUID
 
 import typer
@@ -421,7 +421,7 @@ def invoice_add(
 
     completed, added = add_invoice_catalogue(ctx, request=request)
     if added.outcome == "validation_error":
-        _raise_invoice_add_validation(completed, added)
+        _raise_invoice_add_validation(ctx, completed, added)
     try:
         if added.invoice is None:
             raise ValueError("created invoice result is missing its snapshot")
@@ -1098,10 +1098,33 @@ def _invoice_add_base_and_rate(
     return parsed_taxable_base, parsed_iva_rate
 
 
+#: The invoice record fields this command states under an option of another name.
+_ADD_OPTION_FOR_FIELD: Final = {
+    "base_total": "taxable_base",
+    "counterparty_country": "country_code",
+    "counterparty_tax_id": "counterparty_nif",
+    "declared_fx_rate": "fx_rate",
+    "issued_at": "invoice_date",
+    "lines": "line",
+    "recargo_amount": "recargo",
+}
+
+
+def _options_for_fields(ctx: typer.Context, fields: Sequence[str]) -> tuple[str, ...]:
+    """The command's own options that state ``fields``; a field it has no option for names none."""
+    options = {
+        param.name: next((flag for flag in param.opts if flag.startswith("--")), param.opts[0])
+        for param in ctx.command.params
+        if param.param_type_name == "option"
+    }
+    named = (options.get(_ADD_OPTION_FOR_FIELD.get(field, field)) for field in fields)
+    return tuple(dict.fromkeys(option for option in named if option is not None))
+
+
 def _raise_invoice_add_validation(
-    completed: RegisteredOperationCompletion[InvoiceAddResult], added: InvoiceAddResult
+    ctx: typer.Context, completed: RegisteredOperationCompletion[InvoiceAddResult], added: InvoiceAddResult
 ) -> Never:
-    """Keep the exact invoice validation refusal and its complete settled receipt."""
+    """Keep the exact invoice validation refusal, the rule's words and fields, and the complete settled receipt."""
     details: dict[str, str] = {
         "operation_id": str(completed.operation_id),
         "terminal_condition": completed.terminal_condition.value,
@@ -1110,14 +1133,26 @@ def _raise_invoice_add_validation(
     }
     if added.invoice_id is not None:
         details["invoice_id"] = added.invoice_id
-    error = CliRefusedBoundaryError(
-        translated_message=(
-            "application.invoices.creation.errors.duplicate_invoice"
-            if added.validation_code == "duplicate_invoice"
-            else "errors.refused.refused_cli_validation_boundary"
-        ),
-        context=details,
-    )
+    if added.validation_code is not None:
+        details["validation_code"] = added.validation_code
+    options = _options_for_fields(ctx, added.refusal_fields)
+    if added.refusal_fields:
+        details["fields"] = ",".join(added.refusal_fields)
+    if options:
+        details["options"] = ",".join(options)
+    if added.refusal_words is not None:
+        # The worker worded the rule that refused the invoice; the command adds where to state its fields.
+        hint = tr("cli.app.ledger.invoice.add_refused_options", options=", ".join(options)) if options else ""
+        error = CliRefusedBoundaryError(message=" ".join(filter(None, (added.refusal_words, hint))), context=details)
+    else:
+        error = CliRefusedBoundaryError(
+            translated_message=(
+                "application.invoices.creation.errors.duplicate_invoice"
+                if added.validation_code == "duplicate_invoice"
+                else "errors.refused.refused_cli_validation_boundary"
+            ),
+            context=details,
+        )
     raise ledger_cli_no_recovery(
         error,
         condition=CliExceptionPrecondition.LEDGER_INVOICE_VALID,

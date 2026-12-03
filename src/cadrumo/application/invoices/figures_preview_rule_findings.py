@@ -11,7 +11,6 @@ from ...core.errors.hierarchy import CoreValidationError
 from ...core.identity.documents import IdentityError
 from ...core.identity.tax_id import tax_id_identity_token
 from ...core.parsing.codes import normalise_iso_4217_currency
-from ...core.type_adapters import OBJECT_TUPLE_ADAPTER
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.errors import RegistryValidationError
 from ...domain.calculations.registry.governed_fact_scope import validating_governed_facts
@@ -30,6 +29,9 @@ from ...domain.invoices.rule_findings import (
     InvoiceRuleFindingCode,
     lease_kind_finding,
     operation_date_role_finding,
+    refusal_causes,
+    refusal_fields,
+    stated_refusal_fields,
 )
 from ...domain.invoices.validators import validate_counterparty_tax_id, validate_country_code
 from ...domain.iva.schema import InvoiceKind, IvaCategory
@@ -64,17 +66,12 @@ class Verdict(NamedTuple):
 
 def rule_finding_of(error: ValidationError | InvoiceValidationError) -> InvoiceRuleFinding:
     """Read the rule a refusal names, or the fields a nameless one concerns."""
-    causes: list[object] = [error]
-    located: tuple[str, ...] = ()
-    if isinstance(error, ValidationError):
-        details = error.errors()
-        causes = [getattr(detail.get("ctx", {}).get("error"), "__cause__", None) for detail in details]
-        located = tuple(str(detail["loc"][-1]) for detail in details if detail["loc"])
+    causes, located = refusal_causes(error)
     for cause in causes:
         named = _named_rule_finding(cause, located)
         if named is not None:
             return named
-    return other_rule_finding(located)
+    return other_rule_finding(refusal_fields(error))
 
 
 def _named_rule_finding(cause: object, located: tuple[str, ...]) -> InvoiceRuleFinding | None:
@@ -83,8 +80,7 @@ def _named_rule_finding(cause: object, located: tuple[str, ...]) -> InvoiceRuleF
     code = cause.context.get("rule_finding_code")
     if code is None:
         return None
-    named = tuple(str(name) for name in OBJECT_TUPLE_ADAPTER.validate_python(cause.context.get("fields", ())))
-    return InvoiceRuleFinding(InvoiceRuleFindingCode(str(code)), str(cause), named or located)
+    return InvoiceRuleFinding(InvoiceRuleFindingCode(str(code)), str(cause), stated_refusal_fields(cause) or located)
 
 
 def other_rule_finding(fields: tuple[str, ...] = ()) -> InvoiceRuleFinding:

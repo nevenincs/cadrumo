@@ -208,6 +208,7 @@ export type InvoiceAddResult = {
   validation_code: "invalid_invoice" | "duplicate_invoice" | null;
   refusal_words: string | null;
   refusal_words_language: OutputLanguage | null;
+  refusal_fields: string[];
 };
 
 /**
@@ -549,7 +550,8 @@ export type InvoicePresentedDeclaration = {
  * dates.
  *
  * A correction asks with the dates as stored and as corrected: a move out of a
- * presented period changes that declaration as much as a move into one.
+ * presented period changes that declaration as much as a move into one. The
+ * answer is the union over every date given, so the count carries no meaning.
  */
 export type InvoicePresentedDeclarationsRequest = {
   profile_id: string;

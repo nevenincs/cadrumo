@@ -240,6 +240,12 @@ errors:
     error_categories: A kiadáskategóriákban hiba történt.
     error_categories_validation: Egy kategória-rekord nem ment át az érvényesítésen.
     error_certificado_censal: A Certificado de Situación Censal művelet meghiúsult.
+    error_cli_operation_reply_unreadable: 'A(z) {operation_id} művelet befejeződött
+      és mentette a változásokat, de a válaszát nem sikerült beolvasni. Ne ismételd
+      meg: előbb ellenőrizd, mi lett mentve.'
+    error_cli_operation_reply_unreadable_effect_unknown: 'A(z) {operation_id} művelet
+      menthetett változásokat, de a válaszát nem sikerült beolvasni. Ne ismételd meg:
+      előbb ellenőrizd, mi lett mentve.'
     error_config_boundary: A konfigurációs parancs váratlan belső hibát észlelt.
     error_corpus_search: A helyi korpuszkeresés nem fejeződött be.
     error_deadlines_deadline: A határidő-számítás során hiba történt.
@@ -1670,6 +1676,8 @@ errors:
       ehhez a művelethez, mint amit ez a parancs vár, ezért semmi sem lett elküldve.
       Frissítsd vagy telepítsd újra a Cadrumót, hogy a parancs és a háttérszolgáltatás
       ugyanabból a verzióból származzon.
+    refused_cli_operation_reply_unreadable: A(z) {operation_id} művelet válaszát nem
+      sikerült beolvasni, ezért a parancs nem fogadja el.
     refused_cli_validation_boundary: A parancs bemenete nem ment át az érvényesítésen.
       Ellenőrizd az argumentumokat, vagy futtasd a `aeat --help` parancsot.
     refused_config_reset_unconfirmed: A konfigurációs visszaállítást nem erősítette
