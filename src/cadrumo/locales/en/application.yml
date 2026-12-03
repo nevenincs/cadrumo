@@ -3807,9 +3807,28 @@ application:
         %{claims_added}, replaced or removed: %{claims_removed}, schedules changed:
         %{schedules_changed}, disposals changed: %{disposals_changed}). Calculate
         it again.'
+      advisory_box_positive_review: Box [%{box}] holds an amount. Check that it applies
+        to you before filing.
+      advisory_box_zero_while_source_positive: Box [%{box}] is zero, although box
+        [%{source_box}], which it follows from, holds an amount. Check whether box
+        [%{box}] should hold an amount.
       advisory_boxes_disagree: 'Box [%{box}] holds %{casilla_value}, but checking
         it against other boxes of this declaration gives %{computed_value}. Review
         the values you gave in the boxes it comes from: one may be missing.'
+      advisory_boxes_zero_while_source_positive: Box [%{source_box}] holds an amount,
+        but boxes %{boxes}, which follow from it, are all zero. Check whether any
+        of them should hold an amount.
+      advisory_deduction_without_admitting_date: Box [%{box}] claims a deduction that
+        applies only if the home was acquired before %{cutoff_date} or works were
+        paid before that date, and neither box [%{acquisition_box}] nor box [%{construction_box}]
+        says so. Review those boxes.
+      advisory_only_one_box_applies: Boxes %{boxes} hold amounts, but the declaration
+        admits only one of them. Check which one applies to you and leave the others
+        at zero.
+      advisory_option_expects_amount: The option stated in box [%{option_box}] expects
+        an amount in box [%{box}], which is zero. Review one of the two boxes.
+      advisory_option_expects_zero: The option stated in box [%{option_box}] expects
+        box [%{box}] to be zero, and it holds an amount. Review one of the two boxes.
       application_not_required_maximum: 'Box [%{box}] holds %{casilla_value}, but
         it must be %{computed_value}: the law requires applying the largest amount
         this year allows, no more and no less.'
@@ -4100,6 +4119,8 @@ application:
       pulled_filing_casilla_mismatch: 'Box [%{casilla_number}] for period %{period_code}
         %{filing_year}: the calculation gives %{computed_value}, but the declaration
         submitted to AEAT shows %{filed_value}.'
+      registry_advisory_boxes_flagged: A built-in check flagged boxes %{boxes} for
+        a closer look.
       registry_advisory_predicate_fired: A built-in check flagged this declaration
         for a closer look.
       registry_authority_grade_insufficient: The rules for modelo %{modelo} %{filing_year},

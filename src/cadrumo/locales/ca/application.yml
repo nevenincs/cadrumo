@@ -3993,9 +3993,29 @@ application:
         afegides: %{claims_added}, substituïdes o retirades: %{claims_removed}, quadres
         d''amortització modificats: %{schedules_changed}, baixes modificades: %{disposals_changed}).
         Torna a calcular-lo.'
+      advisory_box_positive_review: La casella [%{box}] té un import. Revisa que et
+        correspongui abans de presentar.
+      advisory_box_zero_while_source_positive: La casella [%{box}] és a zero, tot
+        i que la casella [%{source_box}], de la qual depèn, té un import. Revisa si
+        a la casella [%{box}] li correspon un import.
       advisory_boxes_disagree: 'La casella [%{box}] té %{casilla_value}, però la comprovació
         amb altres caselles d''aquesta declaració dona %{computed_value}. Revisa els
         valors que has donat a les caselles de què surt: potser en falta algun.'
+      advisory_boxes_zero_while_source_positive: La casella [%{source_box}] té un
+        import, però les caselles %{boxes}, que en depenen, són totes a zero. Revisa
+        si a alguna li correspon un import.
+      advisory_deduction_without_admitting_date: La casella [%{box}] aplica una deducció
+        que només correspon si l'habitatge es va adquirir abans del %{cutoff_date}
+        o es van pagar obres abans d'aquesta data, i ni la casella [%{acquisition_box}]
+        ni la [%{construction_box}] ho indiquen. Revisa aquestes caselles.
+      advisory_only_one_box_applies: Les caselles %{boxes} tenen import, però la declaració
+        només n'admet una. Revisa quina et correspon i deixa les altres a zero.
+      advisory_option_expects_amount: L'opció indicada a la casella [%{option_box}]
+        espera un import a la casella [%{box}], que és a zero. Revisa una de les dues
+        caselles.
+      advisory_option_expects_zero: L'opció indicada a la casella [%{option_box}]
+        espera la casella [%{box}] a zero, i té un import. Revisa una de les dues
+        caselles.
       application_not_required_maximum: 'La casella [%{box}] té %{casilla_value},
         però ha de ser %{computed_value}: la llei exigeix aplicar la quantia més gran
         que permet aquest exercici, ni més ni menys.'
@@ -4301,6 +4321,8 @@ application:
       pulled_filing_casilla_mismatch: 'Casella [%{casilla_number}] del període %{period_code}
         de %{filing_year}: el càlcul dona %{computed_value}, però la declaració presentada
         a l''AEAT mostra %{filed_value}.'
+      registry_advisory_boxes_flagged: Una comprovació integrada ha marcat les caselles
+        %{boxes} perquè les revisis.
       registry_advisory_predicate_fired: Una comprovació integrada ha marcat aquesta
         declaració perquè la revisis.
       registry_authority_grade_insufficient: Les regles del model %{modelo} de %{filing_year},

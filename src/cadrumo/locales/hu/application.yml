@@ -3945,9 +3945,30 @@ application:
         (hozzáadott értékcsökkenési leírások: %{claims_added}, felváltott vagy törölt:
         %{claims_removed}, módosult leírási ütemtervek: %{schedules_changed}, módosult
         kivezetések: %{disposals_changed}). Számítsd ki újra.'
+      advisory_box_positive_review: A(z) [%{box}] mező összeget tartalmaz. Benyújtás
+        előtt ellenőrizd, hogy vonatkozik-e rád.
+      advisory_box_zero_while_source_positive: A(z) [%{box}] mező értéke nulla, pedig
+        a(z) [%{source_box}] mező, amelyből következik, összeget tartalmaz. Nézd meg,
+        kell-e összeg a(z) [%{box}] mezőbe.
       advisory_boxes_disagree: 'A(z) [%{box}] mező értéke %{casilla_value}, de a bevallás
         más mezőivel összevetve %{computed_value} adódik. Nézd át a mezőkben megadott
         értékeket, amelyekből származik: lehet, hogy valamelyik hiányzik.'
+      advisory_boxes_zero_while_source_positive: A(z) [%{source_box}] mező összeget
+        tartalmaz, de a belőle következő %{boxes} mezők mind nullák. Nézd meg, kell-e
+        valamelyikbe összeg.
+      advisory_deduction_without_admitting_date: A(z) [%{box}] mező olyan kedvezményt
+        érvényesít, amely csak akkor jár, ha a lakást %{cutoff_date} előtt szerezték
+        meg, vagy az építési munkákat ezen időpont előtt fizették ki, de sem a(z)
+        [%{acquisition_box}], sem a(z) [%{construction_box}] mező nem jelzi ezt. Nézd
+        át ezeket a mezőket.
+      advisory_only_one_box_applies: A(z) %{boxes} mezők összeget tartalmaznak, de
+        a bevallás csak az egyiket engedi. Nézd meg, melyik vonatkozik rád, a többit
+        hagyd nullán.
+      advisory_option_expects_amount: A(z) [%{option_box}] mezőben megadott választás
+        összeget vár a(z) [%{box}] mezőben, amely nulla. Nézd át a két mező egyikét.
+      advisory_option_expects_zero: A(z) [%{option_box}] mezőben megadott választás
+        nullát vár a(z) [%{box}] mezőben, de az összeget tartalmaz. Nézd át a két
+        mező egyikét.
       application_not_required_maximum: 'A(z) [%{box}] rovatban %{casilla_value} szerepel,
         de %{computed_value} kell, hogy legyen: a törvény előírja, hogy az adott évben
         megengedett legnagyobb összeget kell alkalmazni, se többet, se kevesebbet.'
@@ -4252,6 +4273,8 @@ application:
       pulled_filing_casilla_mismatch: '[%{casilla_number}] rovat, %{filing_year} %{period_code}
         időszak: a számítás eredménye %{computed_value}, de az AEAT-hez benyújtott
         bevallásban %{filed_value} szerepel.'
+      registry_advisory_boxes_flagged: Egy beépített ellenőrzés alaposabb átnézésre
+        jelölte meg a(z) %{boxes} mezőket.
       registry_advisory_predicate_fired: Egy beépített ellenőrzés alaposabb átnézésre
         jelölte meg ezt a bevallást.
       registry_authority_grade_insufficient: A Modelo %{modelo} (%{filing_year}, %{period}

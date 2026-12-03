@@ -3994,10 +3994,31 @@ application:
         añadidas: %{claims_added}, sustituidas o retiradas: %{claims_removed}, cuadros
         de amortización modificados: %{schedules_changed}, bajas modificadas: %{disposals_changed}).
         Vuelve a calcularlo.'
+      advisory_box_positive_review: La casilla [%{box}] tiene un importe. Revisa que
+        te corresponda antes de presentar.
+      advisory_box_zero_while_source_positive: La casilla [%{box}] está a cero, aunque
+        la casilla [%{source_box}], de la que depende, tiene un importe. Revisa si
+        a la casilla [%{box}] le corresponde un importe.
       advisory_boxes_disagree: 'La casilla [%{box}] tiene %{casilla_value}, pero la
         comprobación con otras casillas de esta declaración da %{computed_value}.
         Revisa los valores que has dado en las casillas de las que sale: puede que
         falte alguno.'
+      advisory_boxes_zero_while_source_positive: La casilla [%{source_box}] tiene
+        un importe, pero las casillas %{boxes}, que dependen de ella, están todas
+        a cero. Revisa si a alguna le corresponde un importe.
+      advisory_deduction_without_admitting_date: La casilla [%{box}] aplica una deducción
+        que solo corresponde si la vivienda se adquirió antes del %{cutoff_date} o
+        se pagaron obras antes de esa fecha, y ni la casilla [%{acquisition_box}]
+        ni la [%{construction_box}] lo indican. Revisa esas casillas.
+      advisory_only_one_box_applies: Las casillas %{boxes} tienen importe, pero la
+        declaración solo admite una de ellas. Revisa cuál te corresponde y deja las
+        demás a cero.
+      advisory_option_expects_amount: La opción indicada en la casilla [%{option_box}]
+        espera un importe en la casilla [%{box}], que está a cero. Revisa una de las
+        dos casillas.
+      advisory_option_expects_zero: La opción indicada en la casilla [%{option_box}]
+        espera la casilla [%{box}] a cero, y tiene un importe. Revisa una de las dos
+        casillas.
       application_not_required_maximum: 'La casilla [%{box}] tiene %{casilla_value},
         pero debe ser %{computed_value}: la ley exige aplicar la mayor cuantía que
         permite este ejercicio, ni más ni menos.'
@@ -4300,6 +4321,8 @@ application:
       pulled_filing_casilla_mismatch: 'Casilla [%{casilla_number}] del periodo %{period_code}
         de %{filing_year}: el cálculo da %{computed_value}, pero la declaración presentada
         ante la AEAT muestra %{filed_value}.'
+      registry_advisory_boxes_flagged: Una comprobación integrada ha marcado las casillas
+        %{boxes} para que las revises.
       registry_advisory_predicate_fired: Una comprobación integrada ha marcado esta
         declaración para que la revises.
       registry_authority_grade_insufficient: Las reglas del modelo %{modelo} de %{filing_year},

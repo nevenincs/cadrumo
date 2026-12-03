@@ -98,6 +98,7 @@ FINDING_FACT_KINDS: Final[Mapping[str, FindingFactKind]] = MappingProxyType(
         "activity_start_date": FindingFactKind.DATE,
         "transaction_date": FindingFactKind.DATE,
         "invoice_date": FindingFactKind.DATE,
+        "cutoff_date": FindingFactKind.DATE,
         # Boxes, by casilla id or printed number.
         "casilla_id": FindingFactKind.BOX,
         "open_casilla_id": FindingFactKind.BOX,
@@ -107,6 +108,10 @@ FINDING_FACT_KINDS: Final[Mapping[str, FindingFactKind]] = MappingProxyType(
         "rnt_id": FindingFactKind.BOX,
         "floor_box": FindingFactKind.BOX,
         "contribution_casilla_id": FindingFactKind.BOX,
+        "source_box": FindingFactKind.BOX,
+        "option_box": FindingFactKind.BOX,
+        "acquisition_box": FindingFactKind.BOX,
+        "construction_box": FindingFactKind.BOX,
         "boxes": FindingFactKind.BOXES,
         "casilla_number": FindingFactKind.BOX_NUMBER,
         # The carry a stated prior-period figure fills, by the box the form shows it in.
