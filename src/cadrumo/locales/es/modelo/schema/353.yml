@@ -170,6 +170,15 @@ modelo:
           label: 'Entidad dominante: resultado'
       casilla:
         continuidad:
+          '05':
+            label: Resultado de la autoliquidación (resultado menos el de las autoliquidaciones
+              anteriores del mismo concepto, ejercicio y periodo)
+          08:
+            label: Cuotas a compensar de periodos anteriores aplicadas en este periodo
+          09:
+            label: Cuotas a compensar de periodos previos pendientes para periodos
+              posteriores (las pendientes de ejercicios anteriores menos las aplicadas
+              en este periodo)
           filing-period:
             label: Periodo mensual (01..12)
           filing-year:
@@ -203,6 +212,8 @@ modelo:
           iva-resultado-regimen-general:
             label: Resultado del grupo (cuota devengada agregada - cuota deducible
               agregada)
+          m353-cuotas-a-compensar:
+            label: Cuotas a compensar pendientes de ejercicios anteriores
           m353-importe-compensar:
             help: Importe declarado en este apartado. No se deduce automáticamente
               del resultado.
@@ -215,6 +226,11 @@ modelo:
             help: Importe declarado en este apartado. No se deduce automáticamente
               del resultado.
             label: Importe del ingreso
+          m353-resultado:
+            label: Resultado (resultado total menos las cuotas a compensar de periodos
+              anteriores aplicadas en este periodo)
+          m353-resultado-total-entidades:
+            label: Resultado total (sumatorio del resultado de entidades)
       construct:
         modelo-353-importes-papel:
           field:
@@ -320,45 +336,18 @@ modelo:
       revision:
         2021-hasta-2026-01:
           casilla:
-            '01':
-              label: Resultado total (sumatorio del resultado de entidades)
-            '02':
-              label: Cuotas a compensar pendientes de ejercicios anteriores
-            '03':
-              label: Resultado ([01] - [08])
             '04':
               label: 'A deducir: resultado de las autoliquidaciones anteriores presentadas
                 por el mismo concepto, ejercicio y periodo'
-            '05':
-              label: Resultado de la autoliquidación ([03] - [04])
-            08:
-              label: Cuotas a compensar de periodos anteriores aplicadas en este periodo
-            09:
-              label: Cuotas a compensar de periodos previos pendientes para periodos
-                posteriores ([02] - [08])
           field:
             label: Modelo 353, ejercicios 2021 a 2025 y enero de 2026 (Orden EHA/3434/2007)
         2026-desde-02:
           casilla:
-            '01':
-              label: Resultado total (sumatorio del resultado de entidades) [01]
-            '02':
-              label: Cuotas a compensar pendientes de ejercicios anteriores [02]
-            '03':
-              label: Resultado ([01] - [08]) [03]
             '04':
               label: 'A deducir: resultado de autoliquidaciones anteriores del mismo
-                concepto, ejercicio y periodo [04]'
-            '05':
-              label: Resultado de la autoliquidación ([03] - [04]) [05]
-            08:
-              label: Cuotas a compensar de periodos anteriores aplicadas en este periodo
-                [08]
-            09:
-              label: Cuotas a compensar de periodos previos pendientes para periodos
-                posteriores ([02]-[08]) [09]
+                concepto, ejercicio y periodo'
             '10':
               label: Pago a cuenta de entregas de gasolinas, gasóleos y biocarburantes
-                atribuible a la Administración del Estado [10]
+                atribuible a la Administración del Estado
           field:
             label: Modelo 353 ejercicio 2026 y siguientes (Orden EHA/3434/2007)

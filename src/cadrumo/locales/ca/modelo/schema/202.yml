@@ -94,8 +94,8 @@ modelo:
           is-pf-mod-40-3-bonificaciones:
             label: Modalitat art. 40.3 LIS - Bonificacions del període computat
           is-pf-mod-40-3-cantidad-a-ingresar:
-            label: Modalitat art. 40.3 LIS - Quantitat a ingressar (major de les claus
-              [32] i [33])
+            label: Modalitat art. 40.3 LIS - Quantitat a ingressar (la major entre
+              el resultat i el mínim a ingressar)
           is-pf-mod-40-3-compensacion-bases-negativas:
             label: Modalitat art. 40.3 LIS - Compensació de bases negatives d'exercicis
               anteriors

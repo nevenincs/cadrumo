@@ -420,11 +420,11 @@ _LEGITIMATE_IDENTICAL_TRANSLATIONS: dict[tuple[str, str], IdenticalTranslation] 
     ),
     ("ca", "Cooperativa protegida [00017]"): IdenticalTranslation(
         IdenticalTranslationClass.SHARED_WORD,
-        "“Cooperativa protegida” is spelled identically in Catalan; the box suffix is kept as in the Spanish.",
+        "“Cooperativa protegida” is spelled identically in Catalan.",
     ),
     ("ca", "Gran empresa [00023]"): IdenticalTranslation(
         IdenticalTranslationClass.SHARED_WORD,
-        "“Gran empresa” is spelled identically in Catalan; the box suffix is kept as in the Spanish.",
+        "“Gran empresa” is spelled identically in Catalan.",
     ),
     ("ca", "IBAN (10)"): IdenticalTranslation(
         IdenticalTranslationClass.ACRONYM,
@@ -488,28 +488,21 @@ _LEGITIMATE_IDENTICAL_TRANSLATIONS: dict[tuple[str, str], IdenticalTranslation] 
     ("ca", "NIF/NIE 4"): IdenticalTranslation(
         IdenticalTranslationClass.ACRONYM, "NIF and NIE are universal AEAT acronyms, unchanged across languages."
     ),
-    ("ca", "Número de casa [29]"): IdenticalTranslation(
+    ("ca", "Número de casa"): IdenticalTranslation(
         IdenticalTranslationClass.SHARED_WORD,
-        "“Número de casa” is spelled identically in Catalan; the box suffix is kept as in the Spanish.",
+        "“Número de casa” is spelled identically in Catalan.",
     ),
     ("ca", "PERCEPTOR MEDIADOR"): IdenticalTranslation(
         IdenticalTranslationClass.SHARED_WORD,
         "“Perceptor” and “mediador” are spelled identically in Catalan; capitalisation is kept as in the Spanish.",
     ),
-    ("ca", "Pagador. NIF [50]"): IdenticalTranslation(
-        IdenticalTranslationClass.ACRONYM,
-        (
-            "“Pagador” is spelled identically in Catalan and NIF is a universal acronym; the box suffix"
-            " is kept as in the Spanish."
-        ),
-    ),
-    ("ca", "Planta [34]"): IdenticalTranslation(
+    ("ca", "Planta"): IdenticalTranslation(
         IdenticalTranslationClass.SHARED_WORD,
-        "“Planta” is spelled identically in Catalan; the box suffix is kept as in the Spanish.",
+        "“Planta” is spelled identically in Catalan.",
     ),
-    ("ca", "Portal [32]"): IdenticalTranslation(
+    ("ca", "Portal"): IdenticalTranslation(
         IdenticalTranslationClass.SHARED_WORD,
-        "“Portal” is spelled identically in Catalan; the box suffix is kept as in the Spanish.",
+        "“Portal” is spelled identically in Catalan.",
     ),
     (
         "ca",

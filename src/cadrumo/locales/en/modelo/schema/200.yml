@@ -6133,7 +6133,6 @@ modelo:
           '2231':
             label: Deduction for reversal of temporary measures (Transitional Provision
               37.1 LIS) - 2020 - Amount generated/carried forward at start of period
-              [2231]
           aieg-ute-balearic-goods-bonus-amount:
             label: Economic interest grouping and UTEs - B) Financial data - 7.- rebates
               - Rebate on income from sales of tangible goods produced in the Balearic
@@ -16832,10 +16831,10 @@ modelo:
             help: Box 1508 of the annual corporate income tax return, modelo 200.
           is-participaciones-directas-d-valor-en-libros-en-el-activo-de-la-declarante-de-la-particip:
             help: Box 1502 of modelo 200.
-            label: Book value of the holding (in the declarant's assets) [1502]
+            label: Book value of the holding (in the declarant's assets)
           is-participaciones-directas-d-valor-nominal-total-de-la-participacion:
             help: Box 1501 of modelo 200.
-            label: Total nominal value of the holding [1501]
+            label: Total nominal value of the holding
           is-participe-de-agrupacion-de-interes-economico-o-de-union-temporal-de-empresas:
             label: Participant in an economic interest grouping or temporary consortium
               of companies [00089]
@@ -17190,7 +17189,7 @@ modelo:
             label: Tax regime for asset contributions to companies for asset management
               (Law 8/2012) [00062]
           is-reg-transparencia-fiscal-internacional-total-importe:
-            label: International tax transparency regime - Total amount [387]
+            label: International tax transparency regime - Total amount
           is-regimen-entidades-navieras-en-funcion-del-tonelaje:
             help: Flag indicating the shipping entities regime based on tonnage [00022].
             label: Shipping entities regime based on tonnage [00022]

@@ -90,7 +90,8 @@ modelo:
           is-pf-mod-40-3-bonificaciones:
             label: Mod. 40.3 LIS - Bonificaciones del periodo computado
           is-pf-mod-40-3-cantidad-a-ingresar:
-            label: Mod. 40.3 LIS - Cantidad a ingresar (mayor de claves [32] y [33])
+            label: Mod. 40.3 LIS - Cantidad a ingresar (la mayor entre el resultado
+              y el mínimo a ingresar)
           is-pf-mod-40-3-compensacion-bases-negativas:
             label: Mod. 40.3 LIS - Compensación de bases negativas de ejercicios anteriores
           is-pf-mod-40-3-correcciones-is-aumentos:

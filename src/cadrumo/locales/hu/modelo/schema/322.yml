@@ -4,84 +4,73 @@ modelo:
       casilla:
         continuidad:
           '04':
-            label: Elszámolás. FELSZÁMÍTOTT ÁFA. Csoporton belüli ügyletek. Adóalap
-              [04]
+            label: Elszámolás. FELSZÁMÍTOTT ÁFA. Csoporton belüli ügyletek. adóalap
           '05':
             label: Elszámolás. FELSZÁMÍTOTT ÁFA. Csoporton belüli ügyletek. Adókulcs
-              % [05]
+              %
           '06':
-            label: Elszámolás. FELSZÁMÍTOTT ÁFA. Csoporton belüli ügyletek. Adóösszeg
-              [06]
+            label: Elszámolás. FELSZÁMÍTOTT ÁFA. Csoporton belüli ügyletek. adóösszeg
           '07':
-            label: Elszámolás. FELSZÁMÍTOTT ÁFA. Csoporton belüli ügyletek. Adóalap
-              [07]
+            label: Elszámolás. FELSZÁMÍTOTT ÁFA. Csoporton belüli ügyletek. adóalap
           08:
             label: Elszámolás. FELSZÁMÍTOTT ÁFA. Csoporton belüli ügyletek. Adókulcs
-              % [08]
+              %
           09:
-            label: Elszámolás. FELSZÁMÍTOTT ÁFA. Csoporton belüli ügyletek. Adóösszeg
-              [09]
+            label: Elszámolás. FELSZÁMÍTOTT ÁFA. Csoporton belüli ügyletek. adóösszeg
           '11':
             label: Elszámolás. FELSZÁMÍTOTT ÁFA. Csoporton belüli ügyletek adóalapjainak
-              és adóösszegeinek módosítása [11]
+              és adóösszegeinek módosítása
           '125':
-            label: Fordított adózás alá eső adóköteles ügyletek [125]
+            label: Fordított adózás alá eső adóköteles ügyletek
           '126':
             label: A teljesítési hely szabályai szerint nem adóztatandó, egyablakos
-              szabályozás alá tartozó ügyletek [126]
+              szabályozás alá tartozó ügyletek
           '127':
             label: Az egyablakos különleges szabályozás alá tartozó adóköteles ügyletek
-              [127]
           '15':
             label: Elszámolás. FELSZÁMÍTOTT ÁFA. A többi ügylet az általános szabályozás
-              szerint [15]
+              szerint
           '150':
             label: Elszámolás. FELSZÁMÍTOTT ÁFA. A többi ügylet az általános szabályozás
-              szerint [150]
+              szerint
           '151':
             label: Elszámolás. FELSZÁMÍTOTT ÁFA. A többi ügylet az általános szabályozás
-              szerint. Adókulcs % [151]
+              szerint. Adókulcs %
           '152':
             label: Elszámolás. FELSZÁMÍTOTT ÁFA. A többi ügylet az általános szabályozás
-              szerint. Adóösszeg [152]
+              szerint. adóösszeg
           '153':
             label: Elszámolás. FELSZÁMÍTOTT ÁFA. A többi ügylet az általános szabályozás
-              szerint [153]
+              szerint
           '154':
             label: Elszámolás. FELSZÁMÍTOTT ÁFA. A többi ügylet az általános szabályozás
-              szerint. Adókulcs % [154]
+              szerint. Adókulcs %
           '155':
             label: Elszámolás. FELSZÁMÍTOTT ÁFA. A többi ügylet az általános szabályozás
-              szerint. Adóösszeg [155]
+              szerint. adóösszeg
           '156':
-            label: Elszámolás. FELSZÁMÍTOTT ÁFA. Egyenértékűségi felár. Adóalap [156]
+            label: Elszámolás. FELSZÁMÍTOTT ÁFA. Egyenértékűségi felár. adóalap
           '157':
             label: Elszámolás. FELSZÁMÍTOTT ÁFA. Egyenértékűségi felár. Adókulcs %
-              [157]
           '158':
-            label: Elszámolás. FELSZÁMÍTOTT ÁFA. Egyenértékűségi felár. Adóösszeg
-              [158]
+            label: Elszámolás. FELSZÁMÍTOTT ÁFA. Egyenértékűségi felár. adóösszeg
           '159':
-            label: Elszámolás. FELSZÁMÍTOTT ÁFA. Csoporton belüli ügyletek. Adóalap
-              [159]
+            label: Elszámolás. FELSZÁMÍTOTT ÁFA. Csoporton belüli ügyletek. adóalap
           '16':
             label: Elszámolás. FELSZÁMÍTOTT ÁFA. A többi ügylet az általános szabályozás
-              szerint. Adókulcs % [16]
+              szerint. Adókulcs %
           '160':
             label: Elszámolás. FELSZÁMÍTOTT ÁFA. Csoporton belüli ügyletek. Adókulcs
-              % [160]
+              %
           '161':
-            label: Elszámolás. FELSZÁMÍTOTT ÁFA. Csoporton belüli ügyletek. Adóösszeg
-              [161]
+            label: Elszámolás. FELSZÁMÍTOTT ÁFA. Csoporton belüli ügyletek. adóösszeg
           '162':
-            label: Elszámolás. FELSZÁMÍTOTT ÁFA. Csoporton belüli ügyletek. Adóalap
-              [162]
+            label: Elszámolás. FELSZÁMÍTOTT ÁFA. Csoporton belüli ügyletek. adóalap
           '163':
             label: Elszámolás. FELSZÁMÍTOTT ÁFA. Csoporton belüli ügyletek. Adókulcs
-              % [163]
+              %
           '164':
-            label: Elszámolás. FELSZÁMÍTOTT ÁFA. Csoporton belüli ügyletek. Adóösszeg
-              [164]
+            label: Elszámolás. FELSZÁMÍTOTT ÁFA. Csoporton belüli ügyletek. adóösszeg
           '166':
             help: A Modelo 322 nyomtatványon, a szervezetcsoport egyedi havi önadózásán
               bevallott adat.
@@ -96,7 +85,7 @@ modelo:
               bevallott adat.
           '17':
             label: Elszámolás. FELSZÁMÍTOTT ÁFA. A többi ügylet az általános szabályozás
-              szerint. Adóösszeg [17]
+              szerint. adóösszeg
           '170':
             help: A Modelo 322 nyomtatványon, a szervezetcsoport egyedi havi önadózásán
               bevallott adat.
@@ -111,95 +100,87 @@ modelo:
               bevallott adat.
           '18':
             label: Elszámolás. FELSZÁMÍTOTT ÁFA. A többi ügylet az általános szabályozás
-              szerint [18]
+              szerint
           '19':
             label: Elszámolás. FELSZÁMÍTOTT ÁFA. A többi ügylet az általános szabályozás
-              szerint. Adókulcs % [19]
+              szerint. Adókulcs %
           '20':
             label: Elszámolás. FELSZÁMÍTOTT ÁFA. A többi ügylet az általános szabályozás
-              szerint. Adóösszeg [20]
+              szerint. adóösszeg
           '30':
-            label: Elszámolás. FELSZÁMÍTOTT ÁFA. Egyenértékűségi felár. Adóalap [30]
+            label: Elszámolás. FELSZÁMÍTOTT ÁFA. Egyenértékűségi felár. adóalap
           '31':
             label: Elszámolás. FELSZÁMÍTOTT ÁFA. Egyenértékűségi felár. Adókulcs %
-              [31]
           '32':
-            label: Elszámolás. FELSZÁMÍTOTT ÁFA. Egyenértékűségi felár. Adóösszeg
-              [32]
+            label: Elszámolás. FELSZÁMÍTOTT ÁFA. Egyenértékűségi felár. adóösszeg
           '33':
-            label: Elszámolás. FELSZÁMÍTOTT ÁFA. Egyenértékűségi felár. Adóalap [33]
+            label: Elszámolás. FELSZÁMÍTOTT ÁFA. Egyenértékűségi felár. adóalap
           '34':
             label: Elszámolás. FELSZÁMÍTOTT ÁFA. Egyenértékűségi felár. Adókulcs %
-              [34]
           '35':
-            label: Elszámolás. FELSZÁMÍTOTT ÁFA. Egyenértékűségi felár. Adóösszeg
-              [35]
+            label: Elszámolás. FELSZÁMÍTOTT ÁFA. Egyenértékűségi felár. adóösszeg
           '701':
             label: Eltérő levonási rendszerű tevékenységek. Levonható áfa. 1. csoport.
               Belföldi ügyletek levonható áfája. Forgóeszközök és szolgáltatások.
-              Levonható adóösszeg [701]
+              Levonható adóösszeg
           '702':
             label: Eltérő levonási rendszerű tevékenységek. Levonható áfa. 1. csoport.
-              Belföldi ügyletek levonható áfája. Tárgyi eszközök. Adóalap [702]
+              Belföldi ügyletek levonható áfája. Tárgyi eszközök. Adóalap
           '703':
             label: Eltérő levonási rendszerű tevékenységek. Levonható áfa. 1. csoport.
               Belföldi ügyletek levonható áfája. Tárgyi eszközök. Levonható adóösszeg
-              [703]
           '705':
             label: Eltérő levonási rendszerű tevékenységek. Levonható áfa. 1. csoport.
-              Import levonható áfája. Forgóeszközök. Levonható adóösszeg [705]
+              Import levonható áfája. Forgóeszközök. Levonható adóösszeg
           '707':
             label: Eltérő levonási rendszerű tevékenységek. Levonható áfa. 1. csoport.
-              Import levonható áfája. Tárgyi eszközök. Levonható adóösszeg [707]
+              Import levonható áfája. Tárgyi eszközök. Levonható adóösszeg
           '709':
             label: Eltérő levonási rendszerű tevékenységek. Levonható áfa. 1. csoport.
               Közösségen belüli beszerzések levonható áfája. Forgóeszközök és szolgáltatások.
-              Levonható adóösszeg [709]
+              Levonható adóösszeg
           '710':
             label: Eltérő levonási rendszerű tevékenységek. Levonható áfa. 1. csoport.
               Közösségen belüli beszerzések levonható áfája. Tárgyi eszközök. Adóalap
-              [710]
           '711':
             label: Eltérő levonási rendszerű tevékenységek. Levonható áfa. 1. csoport.
               Közösségen belüli beszerzések levonható áfája. Forgóeszközök és szolgáltatások.
-              Levonható adóösszeg [711]
+              Levonható adóösszeg
           '713':
             label: Eltérő levonási rendszerű tevékenységek. Levonható áfa. 1. csoport.
               Kompenzáció a mezőgazdasági, állattenyésztési és halászati különleges
-              szabályozásban. Levonható adóösszeg [713]
+              szabályozásban. Levonható adóösszeg
           '719':
             label: Eltérő levonási rendszerű tevékenységek. Levonható áfa. 2. csoport.
               Belföldi ügyletek levonható áfája. Forgóeszközök és szolgáltatások.
-              Levonható adóösszeg [719]
+              Levonható adóösszeg
           '720':
             label: Eltérő levonási rendszerű tevékenységek. Levonható áfa. 2. csoport.
-              Belföldi ügyletek levonható áfája. Tárgyi eszközök. Adóalap [720]
+              Belföldi ügyletek levonható áfája. Tárgyi eszközök. Adóalap
           '721':
             label: Eltérő levonási rendszerű tevékenységek. Levonható áfa. 2. csoport.
               Belföldi ügyletek levonható áfája. Tárgyi eszközök. Levonható adóösszeg
-              [721]
           '723':
             label: Eltérő levonási rendszerű tevékenységek. Levonható áfa. 2. csoport.
-              Import levonható áfája. Forgóeszközök. Levonható adóösszeg [723]
+              Import levonható áfája. Forgóeszközök. Levonható adóösszeg
           '725':
             label: Eltérő levonási rendszerű tevékenységek. Levonható áfa. 2. csoport.
-              Import levonható áfája. Tárgyi eszközök. Levonható adóösszeg [725]
+              Import levonható áfája. Tárgyi eszközök. Levonható adóösszeg
           '727':
             label: Eltérő levonási rendszerű tevékenységek. Levonható áfa. 2. csoport.
               Közösségen belüli beszerzések levonható áfája. Forgóeszközök és szolgáltatások.
-              Levonható adóösszeg [727]
+              Levonható adóösszeg
           '728':
             label: Eltérő levonási rendszerű tevékenységek. Levonható áfa. 2. csoport.
               Közösségen belüli beszerzések levonható áfája. Tárgyi eszközök. Adóalap
-              [728]
           '729':
             label: Eltérő levonási rendszerű tevékenységek. Levonható áfa. 2. csoport.
               Közösségen belüli beszerzések levonható áfája. Forgóeszközök és szolgáltatások.
-              Levonható adóösszeg [729]
+              Levonható adóösszeg
           '731':
             label: Eltérő levonási rendszerű tevékenységek. Levonható áfa. 2. csoport.
               Kompenzáció a mezőgazdasági, állattenyésztési és halászati különleges
-              szabályozásban. Levonható adóösszeg [731]
+              szabályozásban. Levonható adóösszeg
           filing-period:
             label: Időszak (éves, 0A)
           filing-year:
@@ -251,65 +232,65 @@ modelo:
           m322-actividades-con-regimenes-de-deduccion-diferenciados-iva-deducible-grupo-1-compensaciones-en-regimen-especial-de-la:
             label: Eltérő levonási rendszerű tevékenységek. Levonható áfa. 1. csoport.
               Kompenzáció a mezőgazdasági, állattenyésztési és halászati különleges
-              szabályozásban. Adóalap [712]
+              szabályozásban. Adóalap
           m322-actividades-con-regimenes-de-deduccion-diferenciados-iva-deducible-grupo-1-iva-deducible-en-adquisiciones-intracomu:
             label: Eltérő levonási rendszerű tevékenységek. Levonható áfa. 1. csoport.
               Közösségen belüli beszerzések levonható áfája. Forgóeszközök és szolgáltatások.
-              Adóalap [708]
+              Adóalap
           m322-actividades-con-regimenes-de-deduccion-diferenciados-iva-deducible-grupo-1-iva-deducible-en-importaciones-bienes-co:
             label: Eltérő levonási rendszerű tevékenységek. Levonható áfa. 1. csoport.
-              Import levonható áfája. Forgóeszközök. Adóalap [704]
+              Import levonható áfája. Forgóeszközök. Adóalap
           m322-actividades-con-regimenes-de-deduccion-diferenciados-iva-deducible-grupo-1-iva-deducible-en-importaciones-bienes-de:
             label: Eltérő levonási rendszerű tevékenységek. Levonható áfa. 1. csoport.
-              Import levonható áfája. Tárgyi eszközök. Adóalap [706]
+              Import levonható áfája. Tárgyi eszközök. Adóalap
           m322-actividades-con-regimenes-de-deduccion-diferenciados-iva-deducible-grupo-1-iva-deducible-en-operaciones-interiores:
             label: Eltérő levonási rendszerű tevékenységek. Levonható áfa. 1. csoport.
               Belföldi ügyletek levonható áfája. Forgóeszközök és szolgáltatások.
-              Adóalap [700]
+              Adóalap
           ? m322-actividades-con-regimenes-de-deduccion-diferenciados-iva-deducible-grupo-1-rectificacion-de-deducciones-base-imponible
           : label: Eltérő levonási rendszerű tevékenységek. Levonható áfa. 1. csoport.
-              Levonások helyesbítése. Adóalap [714]
+              Levonások helyesbítése. Adóalap
           ? m322-actividades-con-regimenes-de-deduccion-diferenciados-iva-deducible-grupo-1-rectificacion-de-deducciones-cuota-deducible
           : label: Eltérő levonási rendszerű tevékenységek. Levonható áfa. 1. csoport.
-              Levonások helyesbítése. Levonható adóösszeg [715]
+              Levonások helyesbítése. Levonható adóösszeg
           m322-actividades-con-regimenes-de-deduccion-diferenciados-iva-deducible-grupo-1-suma-de-deducciones-cuota-deducible:
             label: 'Elkülönített levonási szabályozás alá tartozó tevékenységek. Levonható
               IVA: csoport 1. Levonások összege (701 + 703 + 705 + 707 + 709 + 711
-              + 713 + 715 + 716). Levonható adóösszeg [717]'
+              + 713 + 715 + 716). Levonható adóösszeg'
           m322-actividades-con-regimenes-de-deduccion-diferenciados-iva-deducible-grupo-2-compensaciones-en-regimen-especial-de-la:
             label: Eltérő levonási rendszerű tevékenységek. Levonható áfa. 2. csoport.
               Kompenzáció a mezőgazdasági, állattenyésztési és halászati különleges
-              szabályozásban. Adóalap [730]
+              szabályozásban. Adóalap
           m322-actividades-con-regimenes-de-deduccion-diferenciados-iva-deducible-grupo-2-iva-deducible-en-adquisiciones-intracomu:
             label: Eltérő levonási rendszerű tevékenységek. Levonható áfa. 2. csoport.
               Közösségen belüli beszerzések levonható áfája. Forgóeszközök és szolgáltatások.
-              Adóalap [726]
+              Adóalap
           m322-actividades-con-regimenes-de-deduccion-diferenciados-iva-deducible-grupo-2-iva-deducible-en-importaciones-bienes-co:
             label: Eltérő levonási rendszerű tevékenységek. Levonható áfa. 2. csoport.
-              Import levonható áfája. Forgóeszközök. Adóalap [722]
+              Import levonható áfája. Forgóeszközök. Adóalap
           m322-actividades-con-regimenes-de-deduccion-diferenciados-iva-deducible-grupo-2-iva-deducible-en-importaciones-bienes-de:
             label: Eltérő levonási rendszerű tevékenységek. Levonható áfa. 2. csoport.
-              Import levonható áfája. Tárgyi eszközök. Adóalap [724]
+              Import levonható áfája. Tárgyi eszközök. Adóalap
           m322-actividades-con-regimenes-de-deduccion-diferenciados-iva-deducible-grupo-2-iva-deducible-en-operaciones-interiores:
             label: Eltérő levonási rendszerű tevékenységek. Levonható áfa. 2. csoport.
               Belföldi ügyletek levonható áfája. Forgóeszközök és szolgáltatások.
-              Adóalap [718]
+              Adóalap
           ? m322-actividades-con-regimenes-de-deduccion-diferenciados-iva-deducible-grupo-2-rectificacion-de-deducciones-base-imponible
           : label: Eltérő levonási rendszerű tevékenységek. Levonható áfa. 2. csoport.
-              Levonások helyesbítése. Adóalap [732]
+              Levonások helyesbítése. Adóalap
           ? m322-actividades-con-regimenes-de-deduccion-diferenciados-iva-deducible-grupo-2-rectificacion-de-deducciones-cuota-deducible
           : label: Eltérő levonási rendszerű tevékenységek. Levonható áfa. 2. csoport.
-              Levonások helyesbítése. Levonható adóösszeg [733]
+              Levonások helyesbítése. Levonható adóösszeg
           m322-actividades-con-regimenes-de-deduccion-diferenciados-iva-deducible-grupo-2-suma-de-deducciones-cuota-deducible:
             label: 'Elkülönített levonási szabályozás alá tartozó tevékenységek. Levonható
               IVA: csoport 2. Levonások összege (719 + 721 + 723 + 725 + 727 + 729
-              + 731 + 733 + 734). Levonható adóösszeg [735]'
+              + 731 + 733 + 734). Levonható adóösszeg'
           m322-actividades-deduccion-diferenciadas-grupo-1-regularizacion-bienes-inversion-cuota:
             label: Eltérő levonási rendszerű tevékenységek. Levonható áfa. 1. csoport.
-              Tárgyi eszközök korrekciója. Levonható adóösszeg [716]
+              Tárgyi eszközök korrekciója. Levonható adóösszeg
           m322-actividades-deduccion-diferenciadas-grupo-2-regularizacion-bienes-inversion-cuota:
             label: Eltérő levonási rendszerű tevékenységek. Levonható áfa. 2. csoport.
-              Tárgyi eszközök korrekciója. Levonható adóösszeg [734]
+              Tárgyi eszközök korrekciója. Levonható adóösszeg
           m322-identificacion-aplicacion-prorrata-especial-opcion-revocacion:
             help: A Modelo 322 nyomtatványon, a szervezetcsoport egyedi havi önadózásán
               bevallott adat.
@@ -351,32 +332,30 @@ modelo:
             label: A pénzforgalmi különös rendszer alá tartozó termék- és szolgáltatásbeszerzések.
               Előzetesen felszámított adó
           m322-informacion-adicional-entregas-intracomunitarias-bienes-servicios:
-            label: Kiegészítő információ. Közösségen belüli termék- és szolgáltatásértékesítések
-              [71]
+            label: Kiegészítő információ. Közösségen belüli termékértékesítés és szolgáltatásnyújtás
           m322-informacion-adicional-exportaciones-operaciones-asimiladas:
-            label: Kiegészítő információ. Export és azzal egy tekintet alá eső ügyletek
-              [72]
+            label: Kiegészítő információ. exportok és azokkal egy tekintet alá eső
+              ügyletek
           m322-informacion-tributacion-territorio-alava:
             label: Területenkénti adózási információ (csak több adóhatóság által adóztatott
-              adóalanyoknak) - Álava [89]
+              adóalanyoknak) - Álava
           m322-informacion-tributacion-territorio-comun:
             label: Területenkénti adózási információ (csak több adóhatóság által adóztatott
-              adóalanyoknak) - Közös terület [107]
+              adóalanyoknak) - Közös terület
           m322-informacion-tributacion-territorio-guipuzcoa:
             label: Területenkénti adózási információ (csak több adóhatóság által adóztatott
-              adóalanyoknak) - Gipuzkoa [90]
+              adóalanyoknak) - Gipuzkoa
           m322-informacion-tributacion-territorio-navarra:
             label: Területenkénti adózási információ (csak több adóhatóság által adóztatott
-              adóalanyoknak) - Navarra [92]
+              adóalanyoknak) - Navarra
           m322-informacion-tributacion-territorio-vizcaya:
             label: Területenkénti adózási információ (csak több adóhatóság által adóztatott
-              adóalanyoknak) - Biscaya [91]
+              adóalanyoknak) - Biscaya
           m322-liquidacion-atribuible-administracion-del-estado-cuota:
             label: Elszámolás (folytatás). Az állami adóhatóságnak tulajdonítható
-              [65]
           m322-liquidacion-atribuible-administracion-del-estado-porcentaje:
             label: Elszámolás (folytatás). Az állami adóhatóságnak tulajdonítható
-              (%) [64]
+              (%)
           m322-liquidacion-continuacion-a-deducir-resultado-autoliquidaciones-anteriores:
             help: A Modelo 322 nyomtatványon, a szervezetcsoport egyedi havi önadózásán
               bevallott adat.
@@ -384,204 +363,197 @@ modelo:
               évre és időszakra korábban benyújtott önadózások eredménye'
           m322-liquidacion-continuacion-cuotas-compensar-periodos-anteriores-incorporacion-grupo:
             label: Elszámolás (folytatás). A csoporthoz csatlakozás előtti időszakokból
-              beszámítandó összegek [66]
+              beszámítandó összegek
           m322-liquidacion-continuacion-diferencia-total-cuota-devengada-menos-total-a-deducir:
-            label: Elszámolás (folytatás). Különbözet ([38] - [62]) . [63]
+            label: Elszámolás (folytatás). Különbözet (összes fizetendő adó csökkentve
+              az összes levonható adóval)
           m322-liquidacion-continuacion-resultado-regularizacion-anual-administraciones-forales:
             label: Elszámolás (folytatás). Kizárólag az állami adóhatóság és a foral
               adóhatóságok által együttesen adóztatott adóalanyoknak. Az éves korrekció
-              eredménye [67]
+              eredménye
           m322-liquidacion-iva-deducible-adquisiciones-intracomunitarias-de-bienes-de-inversion-base-imponible:
             label: Elszámolás. Levonható áfa. Közösségen belüli tárgyieszköz-beszerzésekre.
-              Adóalap [55]
+              Adóalap
           m322-liquidacion-iva-deducible-adquisiciones-intracomunitarias-de-bienes-de-inversion-cuota:
             label: Elszámolás. Levonható áfa. Közösségen belüli tárgyieszköz-beszerzésekre.
-              Adóösszeg [56]
+              Adóösszeg
           m322-liquidacion-iva-deducible-adquisiciones-intracomunitarias-de-bienes-y-servicios-corrientes-base-imponible:
             label: Elszámolás. Levonható áfa. Közösségen belüli forgóeszköz- és szolgáltatásbeszerzésekre.
-              Adóalap [53]
+              Adóalap
           m322-liquidacion-iva-deducible-adquisiciones-intracomunitarias-de-bienes-y-servicios-corrientes-cuota:
             label: Elszámolás. Levonható áfa. Közösségen belüli forgóeszköz- és szolgáltatásbeszerzésekre.
-              Adóösszeg [54]
+              Adóösszeg
           m322-liquidacion-iva-deducible-compensacion-regimen-especial-agricultura-ganaderia-pesca-cuota:
             label: Elszámolás. Levonható áfa. Kompenzáció az A.G. y P különleges szabályozásban.
-              Adóösszeg [59]
+              Adóösszeg
           m322-liquidacion-iva-deducible-importaciones-bienes-corrientes-base-imponible:
             label: Elszámolás. Levonható áfa. Forgóeszköz-import után felszámított
-              adóra. Adóalap [49]
+              adóra. Adóalap
           m322-liquidacion-iva-deducible-importaciones-bienes-corrientes-cuota:
             label: Elszámolás. Levonható áfa. Forgóeszköz-import után felszámított
-              adóra. Adóösszeg [50]
+              adóra. Adóösszeg
           m322-liquidacion-iva-deducible-importaciones-bienes-de-inversion-base-imponible:
             label: Elszámolás. Levonható áfa. Tárgyieszköz-import után felszámított
-              adóra. Adóalap [51]
+              adóra. Adóalap
           m322-liquidacion-iva-deducible-importaciones-bienes-de-inversion-cuota:
             label: Elszámolás. Levonható áfa. Tárgyieszköz-import után felszámított
-              adóra. Adóösszeg [52]
+              adóra. Adóösszeg
           m322-liquidacion-iva-deducible-operaciones-interiores-bienes-de-inversion-base-imponible:
             label: Elszámolás. Levonható áfa. Egyéb belföldi tárgyieszköz-ügyletek
-              után felszámított adóra. Adóalap [47]
+              után felszámított adóra. Adóalap
           m322-liquidacion-iva-deducible-operaciones-interiores-bienes-de-inversion-cuota:
             label: Elszámolás. Levonható áfa. Egyéb belföldi tárgyieszköz-ügyletek
-              után felszámított adóra. Adóösszeg [48]
+              után felszámított adóra. Adóösszeg
           m322-liquidacion-iva-deducible-operaciones-interiores-corrientes-base-imponible:
             label: Elszámolás. Levonható áfa. Egyéb belföldi folyó ügyletek után felszámított
-              adóra. Adóalap [45]
+              adóra. Adóalap
           m322-liquidacion-iva-deducible-operaciones-interiores-corrientes-cuota:
             label: Elszámolás. Levonható áfa. Egyéb belföldi folyó ügyletek után felszámított
-              adóra. Adóösszeg [46]
+              adóra. Adóösszeg
           m322-liquidacion-iva-deducible-operaciones-intragrupo-bienes-de-inversion-base-imponible:
             label: Elszámolás. Levonható áfa. Csoporton belüli tárgyieszköz-ügyletek
-              után felszámított adóra. Adóalap [41]
+              után felszámított adóra. Adóalap
           m322-liquidacion-iva-deducible-operaciones-intragrupo-bienes-de-inversion-cuota:
             label: Elszámolás. Levonható áfa. Csoporton belüli tárgyieszköz-ügyletek
-              után felszámított adóra. Adóösszeg [42]
+              után felszámított adóra. Adóösszeg
           m322-liquidacion-iva-deducible-operaciones-intragrupo-corrientes-base-imponible:
             label: Elszámolás. Levonható áfa. Csoporton belüli folyó ügyletek után
-              felszámított adóra. Adóalap [39]
+              felszámított adóra. Adóalap
           m322-liquidacion-iva-deducible-operaciones-intragrupo-corrientes-cuota:
             label: Elszámolás. Levonható áfa. Csoporton belüli folyó ügyletek után
-              felszámított adóra. Adóösszeg [40]
+              felszámított adóra. Adóösszeg
           m322-liquidacion-iva-deducible-rectificacion-deducciones-operaciones-intragrupo-base-imponible:
             label: Elszámolás. Levonható áfa. Csoporton belüli ügyletek levonásainak
-              helyesbítése. Adóalap [43]
+              helyesbítése. Adóalap
           m322-liquidacion-iva-deducible-rectificacion-deducciones-operaciones-intragrupo-cuota:
             label: Elszámolás. Levonható áfa. Csoporton belüli ügyletek levonásainak
-              helyesbítése. Adóösszeg [44]
+              helyesbítése. Adóösszeg
           m322-liquidacion-iva-deducible-rectificacion-deducciones-resto-de-operaciones-no-intragrupo-base-imponible:
             label: Elszámolás. Levonható áfa. A többi ügylet levonásainak helyesbítése
-              (nem csoporton belüli). Adóalap [57]
+              (nem csoporton belüli). Adóalap
           m322-liquidacion-iva-deducible-rectificacion-deducciones-resto-de-operaciones-no-intragrupo-cuota:
             label: Elszámolás. Levonható áfa. A többi ügylet levonásainak helyesbítése
-              (nem csoporton belüli). Adóösszeg [58]
+              (nem csoporton belüli). Adóösszeg
           m322-liquidacion-iva-deducible-regularizacion-bienes-de-inversion-cuota:
             label: Elszámolás. Levonható áfa. Tárgyi eszközök korrekciója. Adóösszeg
-              [60]
           m322-liquidacion-iva-deducible-regularizacion-por-aplicacion-del-porcentaje-definitivo-de-prorrata-cuota:
             label: Elszámolás. Levonható áfa. A végleges arányosítási százalék alkalmazása
-              miatti korrekció. Adóösszeg [61]
+              miatti korrekció. Adóösszeg
           m322-liquidacion-iva-deducible-total-a-deducir:
-            label: Összes levonható ([40]+[42]+[44]+[46]+[48]+[50]+[52]+[54]+[56]+[58]+[59]+[60]+[61])
-              [62]
+            label: Összes levonható
           m322-liquidacion-iva-devengado-adquisiciones-intracomunitarias-de-bienes-y-servicios-base-imponible:
             label: Elszámolás. FELSZÁMÍTOTT ÁFA. Közösségen belüli termék- és szolgáltatásbeszerzések.
-              Adóalap [21]
+              adóalap
           m322-liquidacion-iva-devengado-adquisiciones-intracomunitarias-de-bienes-y-servicios-cuota:
             label: Elszámolás. FELSZÁMÍTOTT ÁFA. Közösségen belüli termék- és szolgáltatásbeszerzések.
-              Adóösszeg [22]
+              adóösszeg
           m322-liquidacion-iva-devengado-modificacion-bases-y-cuotas-de-operaciones-intragrupo:
             label: Elszámolás. FELSZÁMÍTOTT ÁFA. Csoporton belüli ügyletek adóalapjainak
-              és adóösszegeinek módosítása [10]
+              és adóösszegeinek módosítása
           m322-liquidacion-iva-devengado-modificacion-bases-y-cuotas-del-recargo-de-equivalencia-base-imponible:
             label: Elszámolás. FELSZÁMÍTOTT ÁFA. Az egyenértékűségi felár alapjainak
-              és összegeinek módosítása. Adóalap [36]
+              és összegeinek módosítása. adóalap
           m322-liquidacion-iva-devengado-modificacion-bases-y-cuotas-del-recargo-de-equivalencia-cuota:
             label: Elszámolás. FELSZÁMÍTOTT ÁFA. Az egyenértékűségi felár alapjainak
-              és összegeinek módosítása. Adóösszeg [37]
+              és összegeinek módosítása. adóösszeg
           m322-liquidacion-iva-devengado-modificacion-bases-y-cuotas-en-regimen-general-base-imponible:
-            label: Elszámolás. FELSZÁMÍTOTT ÁFA. Adóalapok és adóösszegek módosítása
-              az általános szabályozásban. Adóalap [25]
+            label: Elszámolás. FELSZÁMÍTOTT ÁFA. adóalapok és adóösszegek módosítása
+              az általános szabályozásban. adóalap
           m322-liquidacion-iva-devengado-modificacion-bases-y-cuotas-en-regimen-general-cuota:
             label: Elszámolás. FELSZÁMÍTOTT ÁFA. Adóalapok és adóösszegek módosítása
-              az általános szabályozásban. Adóösszeg [26]
+              az általános szabályozásban. adóösszeg
           m322-liquidacion-iva-devengado-operaciones-intragrupo-base-imponible:
-            label: Elszámolás. FELSZÁMÍTOTT ÁFA. Csoporton belüli ügyletek. Adóalap
-              [01]
+            label: Elszámolás. FELSZÁMÍTOTT ÁFA. Csoporton belüli ügyletek. adóalap
           m322-liquidacion-iva-devengado-operaciones-intragrupo-cuota:
-            label: Elszámolás. FELSZÁMÍTOTT ÁFA. Csoporton belüli ügyletek. Adóösszeg
-              [03]
+            label: Elszámolás. FELSZÁMÍTOTT ÁFA. Csoporton belüli ügyletek. adóösszeg
           m322-liquidacion-iva-devengado-operaciones-intragrupo-tipo:
             label: Elszámolás. FELSZÁMÍTOTT ÁFA. Csoporton belüli ügyletek. Adókulcs
-              % [02]
+              %
           m322-liquidacion-iva-devengado-otras-operaciones-con-inversion-del-sujeto-pasivo-excepto-adquisiciones-intracomunitarias:
             label: Elszámolás. FIZETENDŐ IVA. Egyéb fordított adózású ügyletek (a
-              Közösségen belüli beszerzések kivételével) [23]
+              Közösségen belüli beszerzések kivételével)
           ? m322-liquidacion-iva-devengado-otras-operaciones-con-inversion-del-sujeto-pasivo-excepto-adquisiciones-intracomunitarias-cuota
           : label: Elszámolás. FIZETENDŐ IVA. Egyéb fordított adózású ügyletek (a
-              Közösségen belüli beszerzések kivételével). Adóösszeg [24]
+              Közösségen belüli beszerzések kivételével). Adóösszeg
           m322-liquidacion-iva-devengado-recargo-de-equivalencia-base-imponible:
-            label: Elszámolás. FELSZÁMÍTOTT ÁFA. Egyenértékűségi felár. Adóalap [27]
+            label: Elszámolás. FELSZÁMÍTOTT ÁFA. Egyenértékűségi felár. adóalap
           m322-liquidacion-iva-devengado-recargo-de-equivalencia-cuota:
-            label: Elszámolás. FELSZÁMÍTOTT ÁFA. Egyenértékűségi felár. Adóösszeg
-              [29]
+            label: Elszámolás. FELSZÁMÍTOTT ÁFA. Egyenértékűségi felár. adóösszeg
           m322-liquidacion-iva-devengado-recargo-de-equivalencia-tipo:
             label: Elszámolás. FELSZÁMÍTOTT ÁFA. Egyenértékűségi felár. Adókulcs %
-              [28]
           m322-liquidacion-iva-devengado-resto-de-operaciones-en-regimen-general:
             label: Elszámolás. FELSZÁMÍTOTT ÁFA. A többi ügylet az általános szabályozás
-              szerint [12]
+              szerint
           m322-liquidacion-iva-devengado-resto-de-operaciones-en-regimen-general-base-imponible:
             help: A Modelo 322 nyomtatványon, a szervezetcsoport egyedi havi önadózásán
               bevallott adat.
           m322-liquidacion-iva-devengado-resto-de-operaciones-en-regimen-general-cuota:
             label: Elszámolás. FELSZÁMÍTOTT ÁFA. A többi ügylet az általános szabályozás
-              szerint. Adóösszeg [14]
+              szerint. adóösszeg
           m322-liquidacion-iva-devengado-resto-de-operaciones-en-regimen-general-tipo:
             label: Elszámolás. FELSZÁMÍTOTT ÁFA. A többi ügylet az általános szabályozás
-              szerint. Adókulcs % [13]
+              szerint. Adókulcs %
+          m322-liquidacion-iva-devengado-total-cuota:
+            label: Összes fizetendő adó
           m322-operaciones-ejercicio-criterio-caja-regla-general-art-75-liva:
             help: A Modelo 322 nyomtatványon, a szervezetcsoport egyedi havi önadózásán
               bevallott adat.
             label: A pénzforgalmi különös rendszer alá tartozó ügyletek, amelyek a
               LIVA 75. cikke szerinti általános szabály alapján váltak esedékessé
           m322-operaciones-ejercicio-entregas-bienes-inversion:
-            label: Az adóévben végzett ügyletek. Tárgyi eszközök értékesítése [99]
+            label: Az adóévben végzett ügyletek. Beruházási javak értékesítése
           m322-operaciones-ejercicio-entregas-inmuebles-financieras-no-habituales:
             label: Az adóévben végzett ügyletek. Ingatlanértékesítések és nem szokásos
-              pénzügyi ügyletek [79]
+              pénzügyi ügyletek
           m322-operaciones-ejercicio-entregas-intracomunitarias-bienes-servicios:
-            label: Az adóévben végzett ügyletek. Közösségen belüli termék- és szolgáltatásértékesítések
-              [93]
+            label: Az adóévben végzett ügyletek. Közösségen belüli termékértékesítés
+              és szolgáltatásnyújtás
           m322-operaciones-ejercicio-exentas-sin-derecho-deduccion:
-            label: Az adóévben végzett ügyletek. Levonási jog nélküli mentes ügyletek
-              [83]
+            label: Az adóévben végzett ügyletek. Levonási jogot nem keletkeztető adómentes
+              ügyletek
           m322-operaciones-ejercicio-exportaciones-otras-operaciones-exentas-derecho-deduccion:
             label: Az adóévben végzett ügyletek. Export és egyéb, levonási joggal
-              járó mentes ügyletek [94]
+              járó mentes ügyletek
           m322-operaciones-ejercicio-no-sujetas-reglas-localizacion-excepto-casilla-126:
             label: A teljesítési hely szabályai szerint nem adóztatandó ügyletek (a
-              126. rovatban szereplők kivételével) [84]
+              126. rovatban szereplők kivételével)
           m322-operaciones-ejercicio-regimen-especial-agencias-viajes:
-            label: Az adóévben végzett ügyletek. Ügyletek az utazási irodákra vonatkozó
-              különleges szabályozás szerint [98]
+            label: Az adóévben végzett ügyletek. Utazási irodák különszabályozásának
+              ügyletei
           m322-operaciones-ejercicio-regimen-especial-agricultura-ganaderia-pesca:
-            label: Az adóévben végzett ügyletek. Ügyletek a mezőgazdasági, állattenyésztési
-              és halászati különleges szabályozás szerint [95]
+            label: Az adóévben végzett ügyletek. Mezőgazdasági, állattenyésztési és
+              halászati különszabályozás ügyletei
           m322-operaciones-ejercicio-regimen-especial-bienes-usados-objetos-arte-antiguedades-coleccion:
-            label: Az adóévben végzett ügyletek. Ügyletek a használt cikkekre, műalkotásokra,
-              régiségekre és gyűjteménydarabokra vonatkozó különleges szabályozás
-              szerint [97]
+            label: Az adóévben végzett ügyletek. Használt cikkek, műalkotások, régiségek
+              és gyűjteménydarabok különszabályozásának ügyletei
           m322-operaciones-ejercicio-regimen-especial-recargo-equivalencia:
             label: Az adóévben végzett ügyletek. Az egyenértékűségi felár különleges
-              szabályozása alá tartozó adóalanyok ügyletei [96]
+              szabályozása alá tartozó adóalanyok ügyletei
           m322-operaciones-ejercicio-regimen-general:
-            label: Az adóévben végzett ügyletek. Ügyletek az általános szabályozás
-              szerint [80]
+            label: Az adóévben végzett ügyletek. Általános rendszerű ügyletek
           m322-operaciones-ejercicio-regimen-simplificado:
-            label: Az adóévben végzett ügyletek. Ügyletek az egyszerűsített szabályozás
-              szerint [86]
+            label: Az adóévben végzett ügyletek. Egyszerűsített szabályozás szerinti
+              ügyletek
           m322-operaciones-ejercicio-total-volumen-operaciones:
             label: Az adóévben végzett ügyletek. Teljes ügyleti forgalom (a IVA-törvény
               121. cikke) (80 + 81 + 93 + 94 + 83 + 84 + 125 + 126 + 127 + 128 + 86
-              + 95 + 96 + 97 + 98 - 79 - 99) [88]
+              + 95 + 96 + 97 + 98 - 79 - 99)
           m322-operaciones-intragrupo-valoradas-arts-78-79-liva:
-            label: A 78 y 79 LIVA szerint értékelt csoporton belüli ügyletek [128]
+            label: A 78 y 79 LIVA szerint értékelt csoporton belüli ügyletek
           m322-operaciones-no-sujetas-o-inversion-con-derecho-deduccion:
             help: A Modelo 322 nyomtatvány 73. rovata, 2008. adóév.
             label: Kiegészítő információ. Nem adóköteles vagy fordított adózás alá
-              eső, levonási jogot keletkeztető ügyletek [73] (június 30-ig, a többi
-              0)
+              eső, levonási jogot keletkeztető ügyletek (június 30-ig, a többi 0)
           m322-operaciones-no-sujetas-por-reglas-de-localizacion:
             label: A teljesítési hely szabályai szerint nem adóztatandó ügyletek (a
-              123. rovatban szereplők kivételével) [120]
+              123. rovatban szereplők kivételével)
           m322-operaciones-no-sujetas-por-reglas-de-localizacion-acogidas-a-los-regimenes-especiales-de-ventanilla-unica:
             label: A teljesítési hely szabályai szerint nem adóztatandó, egyablakos
-              szabályozás alá tartozó ügyletek [123]
+              szabályozás alá tartozó ügyletek
           m322-operaciones-sujetas-con-inversion-del-sujeto-pasivo:
-            label: Fordított adózás alá eső adóköteles ügyletek [122]
+            label: Fordított adózás alá eső adóköteles ügyletek
           m322-operaciones-sujetas-y-acogidas-a-los-regimenes-especiales-de-ventanilla-unica:
             label: Az egyablakos különleges szabályozás alá tartozó adóköteles ügyletek
-              [124]
           m322-papel-actividad-otras-1-descripcion:
             label: 1. egyéb tevékenység leírása
           m322-papel-actividad-otras-2-descripcion:
@@ -595,57 +567,57 @@ modelo:
           m322-papel-actividad-principal-descripcion:
             label: Főtevékenység leírása
           m322-prorratas-1-codigo-cnae:
-            label: Prorrata - 1 - CNAE-kód [500]
+            label: Prorrata - 1 - CNAE-kód
           m322-prorratas-1-importe-operaciones:
-            label: Prorrata - 1 - Ügyletek összege [501]
+            label: Prorrata - 1 - Ügyletek összege
           m322-prorratas-1-importe-operaciones-con-derecho-a-deduccion:
-            label: Prorrata - 1 - Levonási joggal járó ügyletek összege [502]
+            label: Prorrata - 1 - Levonási joggal járó ügyletek összege
           m322-prorratas-1-porcentaje-de-prorrata:
-            label: Prorrata - 1 - Arányosítás %-a [504]
+            label: Prorrata - 1 - Arányosítás %-a
           m322-prorratas-1-tipo-de-prorrata:
-            label: Prorrata - 1 - Arányosítás típusa [503]
+            label: Prorrata - 1 - Arányosítás típusa
           m322-prorratas-2-codigo-cnae:
-            label: Prorrata - 2 - CNAE-kód [505]
+            label: Prorrata - 2 - CNAE-kód
           m322-prorratas-2-importe-operaciones:
-            label: Prorrata - 2 - Ügyletek összege [506]
+            label: Prorrata - 2 - Ügyletek összege
           m322-prorratas-2-importe-operaciones-con-derecho-a-deduccion:
-            label: Prorrata - 2 - Levonási joggal járó ügyletek összege [507]
+            label: Prorrata - 2 - Levonási joggal járó ügyletek összege
           m322-prorratas-2-porcentaje-de-prorrata:
-            label: Prorrata - 2 - Arányosítás %-a [509]
+            label: Prorrata - 2 - Arányosítás %-a
           m322-prorratas-2-tipo-de-prorrata:
-            label: Prorrata - 2 - Arányosítás típusa [508]
+            label: Prorrata - 2 - Arányosítás típusa
           m322-prorratas-3-codigo-cnae:
-            label: Prorrata - 3 - CNAE-kód [510]
+            label: Prorrata - 3 - CNAE-kód
           m322-prorratas-3-importe-operaciones:
-            label: Prorrata - 3 - Ügyletek összege [511]
+            label: Prorrata - 3 - Ügyletek összege
           m322-prorratas-3-importe-operaciones-con-derecho-a-deduccion:
-            label: Prorrata - 3 - Levonási joggal járó ügyletek összege [512]
+            label: Prorrata - 3 - Levonási joggal járó ügyletek összege
           m322-prorratas-3-porcentaje-de-prorrata:
-            label: Prorrata - 3 - Arányosítás %-a [514]
+            label: Prorrata - 3 - Arányosítás %-a
           m322-prorratas-3-tipo-de-prorrata:
-            label: Prorrata - 3 - Arányosítás típusa [513]
+            label: Prorrata - 3 - Arányosítás típusa
           m322-prorratas-4-codigo-cnae:
-            label: Prorrata - 4 - CNAE-kód [515]
+            label: Prorrata - 4 - CNAE-kód
           m322-prorratas-4-importe-operaciones:
-            label: Prorrata - 4 - Ügyletek összege [516]
+            label: Prorrata - 4 - Ügyletek összege
           m322-prorratas-4-importe-operaciones-con-derecho-a-deduccion:
-            label: Prorrata - 4 - Levonási joggal járó ügyletek összege [517]
+            label: Prorrata - 4 - Levonási joggal járó ügyletek összege
           m322-prorratas-4-porcentaje-de-prorrata:
-            label: Prorrata - 4 - Arányosítás %-a [519]
+            label: Prorrata - 4 - Arányosítás %-a
           m322-prorratas-4-tipo-de-prorrata:
-            label: Prorrata - 4 - Arányosítás típusa [518]
+            label: Prorrata - 4 - Arányosítás típusa
           m322-prorratas-5-codigo-cnae:
-            label: Prorrata - 5 - CNAE-kód [520]
+            label: Prorrata - 5 - CNAE-kód
           m322-prorratas-5-importe-operaciones:
-            label: Prorrata - 5 - Ügyletek összege [521]
+            label: Prorrata - 5 - Ügyletek összege
           m322-prorratas-5-importe-operaciones-con-derecho-a-deduccion:
-            label: Prorrata - 5 - Levonási joggal járó ügyletek összege [522]
+            label: Prorrata - 5 - Levonási joggal járó ügyletek összege
           m322-prorratas-5-porcentaje-de-prorrata:
-            label: Prorrata - 5 - Arányosítás %-a [524]
+            label: Prorrata - 5 - Arányosítás %-a
           m322-prorratas-5-tipo-de-prorrata:
-            label: Prorrata - 5 - Arányosítás típusa [523]
+            label: Prorrata - 5 - Arányosítás típusa
           m322-regularizacion-cuotas-art-80-cinco-5-liva:
-            label: Adóösszegek korrekciója a 80.Cinco.5ª LIVA szerint [76]
+            label: Adóösszegek korrekciója a 80.Cinco.5ª LIVA szerint
           m322-sin-actividad:
             label: Tevékenység nélkül (X, ha az időszakban sem fizetendő, sem előzetesen
               felszámított áfa nem keletkezett)
@@ -897,8 +869,6 @@ modelo:
               help: A Modelo 322 nyomtatvány 37. rovata, 2008. adóév.
             '38':
               help: A Modelo 322 nyomtatvány 38. rovata, 2008. adóév.
-              label: Összes fizetendő adó ([161]+[03]+[164]+[06]+[09]+[152]+[11]+[14]+[155]+[17]+[20]+[22]+[24]+[26]+[158]+[29]+[32]+[35]+[37]).
-                [38]
             '39':
               help: A Modelo 322 nyomtatvány 39. rovata, 2008. adóév.
             '40':
@@ -1009,10 +979,13 @@ modelo:
               help: A Modelo 322 nyomtatvány 67. rovata, 2008. adóév.
             '68':
               help: A Modelo 322 nyomtatvány 68. rovata, 2008. adóév.
-              label: Elszámolás (folytatás). Eredmény ([65] - [66] + [67]) [68]
+              label: Elszámolás (folytatás). Eredmény (az államigazgatásnak betudható
+                összeg, csökkentve a csoporthoz csatlakozás előtti időszakokból beszámítandó
+                összegekkel, növelve az éves korrekció eredményével)
             '70':
               help: A Modelo 322 nyomtatvány 70. rovata, 2008. adóév.
-              label: Az önadózás eredménye ([68] - [69]) [70]
+              label: Az önadózás eredménye (az eredmény csökkentve az azonos jogcímre,
+                évre és időszakra korábban benyújtott önadózások eredményével)
             '700':
               help: A Modelo 322 nyomtatvány 700. rovata, 2008. adóév.
             '701':
@@ -1094,7 +1067,7 @@ modelo:
             '77':
               help: A Modelo 322 nyomtatvány 77. rovata, 2008. adóév.
               label: A vámhatóság által megállapított, még be nem fizetett import
-                áfa [77]
+                áfa
             '79':
               help: A Modelo 322 nyomtatvány 79. rovata, 2008. adóév.
             '80':
@@ -1641,45 +1614,42 @@ modelo:
             '112':
               label: Elszámolás (folytatás). Benzin, gázolaj és bioüzemanyag értékesítése
                 utáni előlegfizetés a nem vámjellegű raktározási eljárás lezárását
-                követően [112]
+                követően
             '165':
               label: Elszámolás. FELSZÁMÍTOTT ÁFA. A többi ügylet az általános szabályozás
-                szerint. Adóalap [165]
+                szerint. adóalap
             '166':
               label: Elszámolás. FELSZÁMÍTOTT ÁFA. A többi ügylet az általános szabályozás
-                szerint. Adókulcs % [166]
+                szerint. Adókulcs %
             '167':
               label: Elszámolás. FELSZÁMÍTOTT ÁFA. A többi ügylet az általános szabályozás
-                szerint. Adóösszeg [167]
+                szerint. adóösszeg
             '168':
-              label: Elszámolás. FELSZÁMÍTOTT ÁFA. Egyenértékűségi felár. Adóalap
-                [168]
+              label: Elszámolás. FELSZÁMÍTOTT ÁFA. Egyenértékűségi felár. adóalap
             '169':
               label: Elszámolás. FELSZÁMÍTOTT ÁFA. Egyenértékűségi felár. Adókulcs
-                % [169]
+                %
             '170':
-              label: Elszámolás. FELSZÁMÍTOTT ÁFA. Egyenértékűségi felár. Adóösszeg
-                [170]
+              label: Elszámolás. FELSZÁMÍTOTT ÁFA. Egyenértékűségi felár. adóösszeg
             '171':
-              label: Elszámolás. FELSZÁMÍTOTT ÁFA. Csoporton belüli ügyletek. Adóalap
-                [171]
+              label: Elszámolás. FELSZÁMÍTOTT ÁFA. Csoporton belüli ügyletek. adóalap
             '172':
               label: Elszámolás. FELSZÁMÍTOTT ÁFA. Csoporton belüli ügyletek. Adókulcs
-                % [172]
+                %
             '173':
-              label: Elszámolás. FELSZÁMÍTOTT ÁFA. Csoporton belüli ügyletek. Adóösszeg
-                [173]
-            '38':
-              label: Total adóösszeg felszámított ([161]+[173]+[03]+[164]+[06]+[09]+[152]+[167]+[11]+[14]+[155]+[17]+[20]+[22]+[24]+[26]+[158]+[29]+[170]+[32]+[35]+[37]).
-                [38]
+              label: Elszámolás. FELSZÁMÍTOTT ÁFA. Csoporton belüli ügyletek. adóösszeg
             '68':
-              label: Adóelszámolás (continuación). Eredmény ([65] + [77] - [66] +
-                [67]) [68]
+              label: Elszámolás (folytatás). Eredmény (az államigazgatásnak betudható
+                összeg és a vámhatóság által megállapított, még meg nem fizetett import
+                áfa, csökkentve a csoporthoz csatlakozás előtti időszakokból beszámítandó
+                összegekkel, növelve az éves korrekció eredményével)
             '70':
-              label: Eredmény - önadózási bevallás ([68] - [69] - [112]) [70]
+              label: Az önadózás eredménye (az eredmény csökkentve az azonos jogcímre,
+                évre és időszakra korábban benyújtott önadózások eredményével és a
+                benzin, gázolaj és bioüzemanyag értékesítése utáni előleggel)
             '77':
               label: Elszámolás (folytatás). A vámhatóság által megállapított, még
-                be nem fizetett import áfa [77]
+                be nem fizetett import áfa
             x-c5hn8qbmd5i62p1edtq74obj5koisorfchkmero:
               label: Tevékenységi kód - Egyéb 1.
             x-c5hn8qbmd5i62p1edtq74obj5koispbgd5jn4ob6ckmmiob5:

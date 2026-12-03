@@ -170,6 +170,14 @@ modelo:
           label: 'Entitat dominant: resultat'
       casilla:
         continuidad:
+          '05':
+            label: Resultat de l'autoliquidació (resultat menys el de les autoliquidacions
+              anteriors del mateix concepte, exercici i període)
+          08:
+            label: Quotes a compensar de períodes anteriors aplicades en aquest període
+          09:
+            label: Quotes a compensar de períodes previs pendents per a períodes posteriors
+              (les pendents d'exercicis anteriors menys les aplicades en aquest període)
           filing-period:
             label: Període mensual (01..12)
           filing-year:
@@ -202,6 +210,8 @@ modelo:
               del grup
           iva-resultado-regimen-general:
             label: Resultat del grup (quota meritada agregada - quota deduïble agregada)
+          m353-cuotas-a-compensar:
+            label: Quotes a compensar pendents d'exercicis anteriors
           m353-importe-compensar:
             help: Import declarat en aquest apartat. No es dedueix automàticament
               del resultat.
@@ -214,6 +224,11 @@ modelo:
             help: Import declarat en aquest apartat. No es dedueix automàticament
               del resultat.
             label: Import de l’ingrés
+          m353-resultado:
+            label: Resultat (resultat total menys les quotes a compensar de períodes
+              anteriors aplicades en aquest període)
+          m353-resultado-total-entidades:
+            label: Resultat total (sumatori del resultat d'entitats)
       construct:
         modelo-353-importes-papel:
           field:
@@ -319,46 +334,18 @@ modelo:
       revision:
         2021-hasta-2026-01:
           casilla:
-            '01':
-              label: Resultat total (sumatori del resultat d'entitats)
-            '02':
-              label: Quotes a compensar pendents d'exercicis anteriors
-            '03':
-              label: Resultat ([01] - [08])
             '04':
               label: 'A deduir: resultat de les autoliquidacions anteriors presentades
                 pel mateix concepte, exercici i període'
-            '05':
-              label: Resultat de l'autoliquidació ([03] - [04])
-            08:
-              label: Quotes a compensar de períodes anteriors aplicades en aquest
-                període
-            09:
-              label: Quotes a compensar de períodes previs pendents per a períodes
-                posteriors ([02] - [08])
           field:
             label: Model 353, exercicis 2021 a 2025 i gener de 2026 (Ordre EHA/3434/2007)
         2026-desde-02:
           casilla:
-            '01':
-              label: Resultat total (sumatori del resultat d'entitats) [01]
-            '02':
-              label: Quotes a compensar pendents d'exercicis anteriors [02]
-            '03':
-              label: Resultat ([01] - [08]) [03]
             '04':
               label: 'A deduir: resultat d''autoliquidacions anteriors del mateix
-                concepte, exercici i període [04]'
-            '05':
-              label: Resultat de l'autoliquidació ([03] - [04]) [05]
-            08:
-              label: Quotes a compensar de períodes anteriors aplicades en aquest
-                període [08]
-            09:
-              label: Quotes a compensar de períodes previs pendents per a períodes
-                posteriors ([02]-[08]) [09]
+                concepte, exercici i període'
             '10':
               label: Pagament a compte de lliuraments de gasolines, gasoils i biocarburants
-                atribuïble a l'Administració de l'Estat [10]
+                atribuïble a l'Administració de l'Estat
           field:
             label: Model 353 exercici 2026 i següents (Ordre EHA/3434/2007)

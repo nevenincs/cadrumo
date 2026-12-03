@@ -10,7 +10,8 @@ modelo:
           irnr-base-imponible-directa-i:
             label: Base imponible (210 I)
           irnr-base-imponible-ganancias-h:
-            label: Base imponible ([12]+[16]) (210 H)
+            label: Base imponible (ganancia de la adquisición más la de la mejora
+              o segunda adquisición) (210 H)
           irnr-convenio-indicador:
             label: Convenio
           irnr-cuota-diferencial:
@@ -18,9 +19,9 @@ modelo:
           irnr-cuota-integra:
             label: Cuota íntegra
           irnr-cuota-integra-reducida:
-            label: Cuota íntegra reducida ([24]-[27])
+            label: Cuota íntegra reducida (cuota Ley IRNR menos la reducción por convenio)
           irnr-cuota-ley-irnr:
-            label: Cuota Ley IRNR ([22]-[23])
+            label: Cuota Ley IRNR (cuota íntegra menos la deducción por donativos)
           irnr-deduccion-donativos:
             label: Deducción por donativos
           irnr-exencion-dividendos:
@@ -115,7 +116,8 @@ modelo:
             limite_convenio:
               label: Límite Convenio
             reduccion_convenio:
-              label: Reducción por Convenio ([24]-[26])
+              label: Reducción por Convenio (cuota Ley IRNR menos el límite según
+                convenio)
           construct:
             m210-irnr-calculation:
               field:
@@ -177,7 +179,8 @@ modelo:
               help: Casilla 25 del modelo 210, ejercicio 2026.
             reduccion_convenio:
               help: Casilla 27 del modelo 210, ejercicio 2026.
-              label: Reducción por Convenio ([24]-[26])
+              label: Reducción por Convenio (cuota Ley IRNR menos el límite según
+                convenio)
             rendimientos_integros:
               help: Casilla 5 del modelo 210, ejercicio 2026.
             retencion_practicada:

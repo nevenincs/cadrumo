@@ -4,7 +4,7 @@ modelo:
       casilla:
         continuidad:
           a-deducir-23:
-            label: Liquidación - A deducir [23]
+            label: Liquidación - A deducir
           adjudicatario-apellidos:
             label: Adjudicatario - Apellidos o Denominación Social
           adjudicatario-nif:
@@ -127,53 +127,53 @@ modelo:
               sustituye al tipo de declaración.
             label: Forma de pago
           re-base-10:
-            label: Liquidación - Recargo equivalencia - Base imponible [10]
+            label: Liquidación - Recargo equivalencia - Base imponible
           re-base-13:
-            label: Liquidación - Recargo equivalencia - Base imponible [13]
+            label: Liquidación - Recargo equivalencia - Base imponible
           re-base-16:
-            label: Liquidación - Recargo equivalencia - Base imponible [16]
+            label: Liquidación - Recargo equivalencia - Base imponible
           re-base-19:
-            label: Liquidación - Recargo equivalencia - Base imponible [19]
+            label: Liquidación - Recargo equivalencia - Base imponible
           re-cuota-12:
-            label: Liquidación - Recargo equivalencia - Cuota [12]
+            label: Liquidación - Recargo equivalencia - Cuota
           re-cuota-15:
-            label: Liquidación - Recargo equivalencia - Cuota [15]
+            label: Liquidación - Recargo equivalencia - Cuota
           re-cuota-18:
-            label: Liquidación - Recargo equivalencia - Cuota [18]
+            label: Liquidación - Recargo equivalencia - Cuota
           re-cuota-21:
-            label: Liquidación - Recargo equivalencia - Cuota [21]
+            label: Liquidación - Recargo equivalencia - Cuota
           re-tipo-11:
-            label: Liquidación - Recargo equivalencia - Tipo % [11]
+            label: Liquidación - Recargo equivalencia - Tipo %
           re-tipo-14:
-            label: Liquidación - Recargo equivalencia - Tipo % [14]
+            label: Liquidación - Recargo equivalencia - Tipo %
           re-tipo-17:
-            label: Liquidación - Recargo equivalencia - Tipo % [17]
+            label: Liquidación - Recargo equivalencia - Tipo %
           re-tipo-20:
-            label: Liquidación - Recargo equivalencia - Tipo % [20]
+            label: Liquidación - Recargo equivalencia - Tipo %
           rg-base-01:
-            label: Liquidación - Régimen General - Base imponible [01]
+            label: Liquidación - Régimen General - Base imponible
           rg-base-04:
-            label: Liquidación - Régimen General - Base imponible [04]
+            label: Liquidación - Régimen General - Base imponible
           rg-base-07:
-            label: Liquidación - Régimen General - Base imponible [07]
+            label: Liquidación - Régimen General - Base imponible
           rg-base-25:
-            label: Liquidación - Régimen General - Base imponible [25]
+            label: Liquidación - Régimen General - Base imponible
           rg-cuota-03:
-            label: Liquidación - Régimen General - Cuota [03]
+            label: Liquidación - Régimen General - Cuota
           rg-cuota-06:
-            label: Liquidación - Régimen General - Cuota [06]
+            label: Liquidación - Régimen General - Cuota
           rg-cuota-09:
-            label: Liquidación - Régimen General - Cuota [09]
+            label: Liquidación - Régimen General - Cuota
           rg-cuota-27:
-            label: Liquidación -Régimen General - Cuota [27]
+            label: Liquidación -Régimen General - Cuota
           rg-tipo-02:
-            label: Liquidación - Régimen General - Tipo % [02]
+            label: Liquidación - Régimen General - Tipo %
           rg-tipo-05:
-            label: Liquidación - Régimen General - Tipo % [05]
+            label: Liquidación - Régimen General - Tipo %
           rg-tipo-08:
-            label: Liquidación - Régimen General - Tipo % [08]
+            label: Liquidación - Régimen General - Tipo %
           rg-tipo-26:
-            label: Liquidación - Régimen General - Tipo % [26]
+            label: Liquidación - Régimen General - Tipo %
           situacion-tributaria:
             label: 'Situación tributaria:'
           situacion-tributaria-agricola:

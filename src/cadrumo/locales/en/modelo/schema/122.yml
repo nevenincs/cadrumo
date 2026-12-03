@@ -153,8 +153,8 @@ modelo:
             x-e9in6tbcehgm8rpec4mmirj7e9in6obi:
               help: Total amount payable for the regularisation. The record design
                 prints the expression (558-557+573-572+589-588+591-590), which omits
-                the spouse pair [574]/[575] declared in the same record; the box is
-                therefore taken from the taxpayer rather than computed.
+                the spouse pair (boxes 574 and 575) declared in the same record; the
+                box is therefore taken from the taxpayer rather than computed.
               label: Result of the regularisation payable
           field:
             label: Modelo 122 (Order HFP/105/2017), tax years 2017 onwards
