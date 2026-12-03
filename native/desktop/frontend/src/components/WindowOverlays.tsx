@@ -1,15 +1,14 @@
-import type { ComponentProps, Dispatch, SetStateAction } from "react";
+import type {
+  ComponentProps,
+  Dispatch,
+  SetStateAction,
+  ReactNode,
+} from "react";
 import { Toast } from "@/components/ui/toast";
 import type { AboutState } from "../shell/about";
 import type { Action } from "../shell/actions";
 import type { Host } from "../shell/host";
-import {
-  DEFAULT_LAYOUT,
-  DEFAULT_PREFS,
-  type Layout,
-  type Maximized,
-  type Prefs,
-} from "../shell/layout";
+import type { Prefs } from "../shell/layout";
 import type { NavigatorPrompt } from "../shell/navigation/useNavigator";
 import type { SignInController } from "../shell/signIn";
 import type { Translate } from "../shell/strings";
@@ -44,8 +43,8 @@ export function WindowOverlays({
   overlays,
   prefs,
   setPrefs,
-  setLayout,
-  setMaximized,
+  onResetLayout,
+  resetConfirmation,
   languageControl,
   about,
   actions,
@@ -58,7 +57,6 @@ export function WindowOverlays({
   openLedgerHit,
   focusRail,
   copy,
-  say,
   toast,
   recovery,
   dismissRecovery,
@@ -75,8 +73,8 @@ export function WindowOverlays({
   overlays: ReturnType<typeof useWindowOverlays>;
   prefs: Prefs;
   setPrefs: Dispatch<SetStateAction<Prefs>>;
-  setLayout: Dispatch<SetStateAction<Layout>>;
-  setMaximized: (update: SetStateAction<Maximized>) => void;
+  onResetLayout: (opener?: HTMLElement | null) => void;
+  resetConfirmation: ReactNode;
   languageControl: LanguageControl;
   about: AboutState | null;
   actions: Action[];
@@ -93,7 +91,6 @@ export function WindowOverlays({
   openLedgerHit: ComponentProps<typeof CommandPalette>["openLedgerHit"];
   focusRail: () => void;
   copy: (text: string) => void;
-  say: (text: string) => void;
   toast: string | null;
   /** Why the host reloaded the window, until the person dismisses it. */
   recovery: WebviewRecovery | null;
@@ -104,7 +101,6 @@ export function WindowOverlays({
 }) {
   const {
     settingsOpen,
-    setSettingsOpen,
     aboutOpen,
     setAboutOpen,
     installationOpen,
@@ -120,17 +116,20 @@ export function WindowOverlays({
     <>
       {settingsOpen && (
         <Settings
+          navigation={overlays.settings}
           prefs={prefs}
           setPrefs={setPrefs}
           language={languageControl}
-          close={() => setSettingsOpen(false)}
+          close={() => {
+            overlays.settings.close();
+          }}
+          confirmation={resetConfirmation}
           about={
             about
               ? {
                   state: about,
                   onOpen: () => {
-                    setSettingsOpen(false);
-                    setAboutOpen(true);
+                    overlays.settings.handoff(() => setAboutOpen(true));
                   },
                 }
               : undefined
@@ -139,26 +138,23 @@ export function WindowOverlays({
             host.installation
               ? {
                   onOpen: () => {
-                    setSettingsOpen(false);
                     setInstallationOpen(true);
                   },
                 }
               : undefined
           }
           onReset={() => {
-            setPrefs(DEFAULT_PREFS);
-            setLayout((current) => ({
-              ...DEFAULT_LAYOUT,
-              logLevel: current.logLevel,
-              calendarView: current.calendarView,
-              profileView: current.profileView,
-              ledgerView: current.ledgerView,
-            }));
-            setMaximized(null);
-            say(t("desktop.settings.layout_reset"));
+            const state = overlays.settings.getSnapshot();
+            const held =
+              state.mounts[state.location.section]?.node.ownerDocument
+                .activeElement;
+            onResetLayout(
+              held && "focus" in held ? (held as HTMLElement) : null,
+            );
           }}
         />
       )}
+      {!settingsOpen && resetConfirmation}
       <AboutDialog
         open={aboutOpen && about !== null}
         onOpenChange={setAboutOpen}

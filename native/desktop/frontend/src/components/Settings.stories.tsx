@@ -4,6 +4,8 @@ import { ProvisioningStage, type StagedStart } from "../dev/ProvisioningStage";
 import type { SetupShape } from "../dev/setupFixture";
 import { DEFAULT_PREFS, type Prefs } from "../shell/layout";
 import { useStrings } from "../shell/strings";
+import { useSettingsNavigation } from "../shell/SettingsContext";
+import { useLayoutEffect } from "react";
 import { Rail } from "./Rail";
 import { Settings } from "./Settings";
 
@@ -31,6 +33,10 @@ function Screen({
   const t = useStrings();
   const [prefs, setPrefs] = useState(initial);
   const [language, setLanguage] = useState(initialLanguage);
+  const navigation = useSettingsNavigation(null);
+  useLayoutEffect(() => {
+    navigation.open();
+  }, [navigation]);
   return (
     <ProvisioningStage shape={shape} latencyMs={900} starts={starts}>
       <div className="grid h-dvh grid-cols-[auto_1fr] bg-chrome">
@@ -56,11 +62,14 @@ function Screen({
         />
         <div className="bg-background" />
         <Settings
+          navigation={navigation}
           prefs={prefs}
           setPrefs={setPrefs}
           language={{ value: language, languages, onChange: setLanguage }}
           onReset={() => setPrefs(initial)}
-          close={noop}
+          close={() => {
+            navigation.close();
+          }}
         />
       </div>
     </ProvisioningStage>
@@ -87,6 +96,7 @@ export const EveryChoiceChanged: Story = {
   args: {
     initialLanguage: "ca",
     initial: {
+      ...DEFAULT_PREFS,
       appearance: "dark",
       terminals: "dark",
       fontSize: "x-large",

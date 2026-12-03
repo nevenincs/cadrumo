@@ -221,6 +221,21 @@
   --term-font-xlarge: 16px;
 }
 
+/* Interface scale is relative to the person's default root size, applied
+   once. Owned documents mirror these root attributes through the primitive. */
+:root {
+  --ui-root-size: 100%;
+}
+:root[data-ui-scale="112.5"] {
+  --ui-root-size: 112.5%;
+}
+:root[data-ui-scale="125"] {
+  --ui-root-size: 125%;
+}
+:root[data-ui-scale="150"] {
+  --ui-root-size: 150%;
+}
+
 /* With finger-sized controls the bottom panel's own bars are taller, so its
    floor rises to keep a few rows of content under them. */
 @media (pointer: coarse) {

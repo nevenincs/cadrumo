@@ -14,10 +14,15 @@
   body {
     overflow: clip;
   }
+  /* Percentages retain the browser/OS default root size and its zoom. The
+     terminal canvas continues to use its separately chosen pixel metric. */
+  html {
+    font-size: var(--ui-root-size);
+  }
   body {
     background: var(--chrome);
     color: var(--foreground);
-    font-family: var(--font-stack);
+    font-family: var(--font-ui-body);
     font-size: var(--text-base);
     line-height: var(--text-base--line-height);
   }

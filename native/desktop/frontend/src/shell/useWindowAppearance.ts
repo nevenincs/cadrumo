@@ -29,6 +29,8 @@ export function useWindowAppearance({
   useEffect(() => {
     document.documentElement.dataset.scheme = scheme;
     document.documentElement.lang = locale;
-  }, [scheme, locale]);
+    document.documentElement.dataset.uiFont = prefs.uiFont;
+    document.documentElement.dataset.uiScale = prefs.uiScale;
+  }, [scheme, locale, prefs.uiFont, prefs.uiScale]);
   return { scheme, terminalTheme };
 }

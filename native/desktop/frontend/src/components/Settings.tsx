@@ -1,14 +1,21 @@
-import { useId, useRef, useState, type ReactNode } from "react";
+import {
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { identity } from "virtual:desktop-content";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { LanguageSelect, type LanguageControl } from "./LanguageSelect";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import type { SettingsNavigation } from "../shell/settingsNavigation";
 import {
-  Popover,
-  PopoverAnchor,
-  PopoverContent,
-} from "@/components/ui/popover";
+  useSettingsSnapshot,
+  type SettingsSection,
+} from "../shell/SettingsContext";
 import {
   SegmentedControl,
   SegmentedControlItem,
@@ -122,12 +129,18 @@ export function Settings({
   close,
   about,
   installation,
+  navigation,
+  sections = [],
+  confirmation,
 }: {
   prefs: Prefs;
   setPrefs: (prefs: Prefs) => void;
   language: LanguageControl;
   onReset: () => void;
   close: () => void;
+  navigation: SettingsNavigation;
+  sections?: readonly SettingsSection[];
+  confirmation?: ReactNode;
   /** The installation's version row, which opens the About dialog; absent
    * where the host cannot say what is installed. */
   about?: { state: AboutState | null; onOpen: () => void };
@@ -137,132 +150,136 @@ export function Settings({
 }) {
   const t = useStrings();
   const windowId = useId();
-  const content = useRef<HTMLDivElement>(null);
-  // Closing returns focus to where settings was opened from.
-  const [returnTo] = useState(() => document.activeElement);
+  const [content, setContent] = useState<HTMLDivElement | null>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const state = useSettingsSnapshot(navigation);
+  useLayoutEffect(() => {
+    if (!content) return;
+    return navigation.registerMount(state.location.section, {
+      node: content,
+      heading: heading.current,
+    });
+  }, [navigation, state.location.section, content]);
+  useLayoutEffect(() => {
+    if (state.takeFocus && !state.location.item) heading.current?.focus();
+  }, [state.request, state.takeFocus, state.location.item]);
+  const selected = sections.find(
+    (section) => section.id === state.location.section,
+  );
   return (
-    <Popover open onOpenChange={(open) => !open && close()}>
-      {/* It opens beside the rail's last button; the anchor marks the spot. */}
-      <PopoverAnchor asChild>
-        <span
-          aria-hidden="true"
-          className="pointer-events-none fixed bottom-2 left-rail size-0"
-        />
-      </PopoverAnchor>
-      <PopoverContent
-        ref={content}
-        side="right"
-        align="end"
-        aria-label={t("desktop.settings.title")}
-        className="settings grid w-settings grid-cols-1 gap-3"
+    <Dialog open={state.isOpen} onOpenChange={(open) => !open && close()}>
+      <DialogContent
+        ref={setContent}
+        aria-describedby={undefined}
+        closeLabel={t("desktop.profile.close_dialog")}
+        className="settings grid w-dialog-xl grid-cols-1 gap-3"
         onOpenAutoFocus={(event) => {
-          // The current appearance, not whatever control happens to be first.
-          const chosen = content.current?.querySelector<HTMLElement>(
-            "[role=radio][aria-checked=true]",
-          );
-          if (!chosen) return;
           event.preventDefault();
-          chosen.focus();
+          if (state.takeFocus) heading.current?.focus();
         }}
         onCloseAutoFocus={(event) => {
           event.preventDefault();
-          // Unless focus has already been put somewhere: what closed
-          // settings may have sent the keyboard on.
-          if (
-            returnTo instanceof HTMLElement &&
-            document.activeElement === document.body
-          )
-            returnTo.focus();
+          navigation.finishClose();
         }}
-        onInteractOutside={(event) => {
-          // The rail's own button toggles this popover; let it.
-          if ((event.target as Element | null)?.closest?.(".rail"))
+        onEscapeKeyDown={(event) => {
+          if (state.query) {
             event.preventDefault();
+            navigation.setQuery("");
+          }
         }}
       >
-        <h2 className="font-serif text-lg">{t("desktop.settings.title")}</h2>
-        <ProvisioningSection />
-        {installation && (
-          <Button
-            data-settings-installation
-            variant="outline"
-            size="sm"
-            className="justify-self-start"
-            onClick={installation.onOpen}
-          >
-            {t("navigation.view.installation.label")}
-          </Button>
-        )}
-        <section className="grid gap-3" aria-labelledby={windowId}>
-          <h3
-            id={windowId}
-            className="text-sm font-medium text-muted-foreground"
-          >
-            {t("desktop.settings.window")}
-          </h3>
-          <Choice
-            label={t("desktop.settings.appearance")}
-            value={prefs.appearance}
-            options={[
-              ["follow", t("desktop.settings.follow_docs")],
-              ["light", t("desktop.settings.light")],
-              ["dark", t("desktop.settings.dark")],
-            ]}
-            onChange={(appearance) => setPrefs({ ...prefs, appearance })}
-          />
-          <Choice
-            label={t("desktop.settings.terminals")}
-            value={prefs.terminals}
-            options={[
-              ["match", t("desktop.settings.match_appearance")],
-              ["dark", t("desktop.settings.always_dark")],
-            ]}
-            onChange={(terminals) => setPrefs({ ...prefs, terminals })}
-          />
-          <Choice
-            label={t("desktop.settings.terminal_text")}
-            value={prefs.fontSize}
-            options={TERMINAL_FONT_SIZES.map(
-              (step) =>
-                [step, String(Math.round(terminalFontPx(step)))] as const,
+        <DialogTitle ref={heading} tabIndex={-1}>
+          {selected?.label ?? t("desktop.settings.title")}
+        </DialogTitle>
+        {selected ? (
+          selected.content
+        ) : (
+          <>
+            <ProvisioningSection />
+            {installation && (
+              <Button
+                data-settings-installation
+                variant="outline"
+                size="sm"
+                className="justify-self-start"
+                onClick={installation.onOpen}
+              >
+                {t("navigation.view.installation.label")}
+              </Button>
             )}
-            onChange={(fontSize) => setPrefs({ ...prefs, fontSize })}
-          />
-          <LanguageSelect {...language} />
-          <Button
-            variant="outline"
-            size="sm"
-            className="justify-self-start"
-            onClick={onReset}
-          >
-            {t("desktop.settings.reset_layout")}
-          </Button>
-        </section>
-        {about && (
-          <button
-            type="button"
-            data-about-open
-            className="flex min-w-0 items-center justify-between gap-2 rounded-md px-1 py-1 text-left text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-            title={t("desktop.about.settings_hint")}
-            onClick={about.onOpen}
-          >
-            <span className="min-w-0 break-words">
-              {t("desktop.about.version_row", {
-                version:
-                  (about.state?.status === "ready"
-                    ? versionLine(about.state.info)
-                    : null) ?? identity.version,
-              })}
-            </span>
-            {about.state?.status === "ready" &&
-              about.state.info.build_type === "debug" && (
-                <Badge variant="warning">
-                  {t("desktop.about.debug_badge")}
-                </Badge>
-              )}
-          </button>
+            <section className="grid gap-3" aria-labelledby={windowId}>
+              <h3
+                id={windowId}
+                className="text-sm font-medium text-muted-foreground"
+              >
+                {t("desktop.settings.window")}
+              </h3>
+              <Choice
+                label={t("desktop.settings.appearance")}
+                value={prefs.appearance}
+                options={[
+                  ["follow", t("desktop.settings.follow_docs")],
+                  ["light", t("desktop.settings.light")],
+                  ["dark", t("desktop.settings.dark")],
+                ]}
+                onChange={(appearance) => setPrefs({ ...prefs, appearance })}
+              />
+              <Choice
+                label={t("desktop.settings.terminals")}
+                value={prefs.terminals}
+                options={[
+                  ["match", t("desktop.settings.match_appearance")],
+                  ["dark", t("desktop.settings.always_dark")],
+                ]}
+                onChange={(terminals) => setPrefs({ ...prefs, terminals })}
+              />
+              <Choice
+                label={t("desktop.settings.terminal_text")}
+                value={prefs.fontSize}
+                options={TERMINAL_FONT_SIZES.map(
+                  (step) =>
+                    [step, String(Math.round(terminalFontPx(step)))] as const,
+                )}
+                onChange={(fontSize) => setPrefs({ ...prefs, fontSize })}
+              />
+              <LanguageSelect {...language} />
+              <Button
+                variant="outline"
+                size="sm"
+                className="justify-self-start"
+                onClick={onReset}
+              >
+                {t("desktop.settings.reset_layout")}
+              </Button>
+            </section>
+            {about && (
+              <button
+                type="button"
+                data-about-open
+                className="flex min-w-0 items-center justify-between gap-2 rounded-md px-1 py-1 text-left text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                title={t("desktop.about.settings_hint")}
+                onClick={about.onOpen}
+              >
+                <span className="min-w-0 break-words">
+                  {t("desktop.about.version_row", {
+                    version:
+                      (about.state?.status === "ready"
+                        ? versionLine(about.state.info)
+                        : null) ?? identity.version,
+                  })}
+                </span>
+                {about.state?.status === "ready" &&
+                  about.state.info.build_type === "debug" && (
+                    <Badge variant="warning">
+                      {t("desktop.about.debug_badge")}
+                    </Badge>
+                  )}
+              </button>
+            )}
+          </>
         )}
-      </PopoverContent>
-    </Popover>
+        {confirmation}
+      </DialogContent>
+    </Dialog>
   );
 }

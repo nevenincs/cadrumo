@@ -69,6 +69,7 @@ import { useWorkspaceFocus } from "./shell/useWorkspaceFocus";
 import { useWorkspaceMetrics } from "./shell/useWorkspaceMetrics";
 import { useWorkspaceVisibility } from "./shell/useWorkspaceVisibility";
 import { windowViewApplication } from "./shell/windowViewApplication";
+import { SettingsProvider } from "./shell/SettingsContext";
 
 /** The desktop window: composes the hooks that own its state and behaviour
  * and the components that draw it. Hooks run in call order, and so do their
@@ -122,7 +123,11 @@ export function App({ host }: { host: Host }) {
     guardNavigation,
   });
   const about = useAbout(host);
-  const overlays = useWindowOverlays();
+  const overlays = useWindowOverlays(
+    account.phase === "signed-in" || account.phase === "unsupported"
+      ? (account.status?.active_profile ?? "")
+      : null,
+  );
   const { setSettingsOpen } = overlays;
   const docsFrame = useDocsFrameState();
   const { docs } = docsFrame;
@@ -135,7 +140,7 @@ export function App({ host }: { host: Host }) {
     host,
     account,
     guardNavigation,
-    setSettingsOpen,
+    settingsNavigation: overlays.settings,
   });
   const { phase, signedIn, reader } = signIn;
   const views = host.views;
@@ -408,8 +413,8 @@ export function App({ host }: { host: Host }) {
     defaultFilters: logs.defaultFilters,
     host,
     revealLogs: logs.revealLogs,
-    setSettingsOpen,
     about,
+    settingsNavigation: overlays.settings,
     setAboutOpen: overlays.setAboutOpen,
     setup: setup.setup,
     setupOffered: setup.setupOffered,
@@ -527,7 +532,6 @@ export function App({ host }: { host: Host }) {
     setPage,
     paletteOpen: overlays.paletteOpen,
     settingsOpen: overlays.settingsOpen,
-    setSettingsOpen,
     signedIn,
     phase,
     reader,
@@ -661,7 +665,51 @@ export function App({ host }: { host: Host }) {
     />
   );
 
-  return (
+  const resetConfirmation = (
+    <Dialog
+      open={arrangement.resetOpen}
+      onOpenChange={(open) => {
+        if (!open) arrangement.closeReset();
+      }}
+    >
+      <DialogContent
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          const opener = arrangement.resetOpener.current;
+          if (
+            opener?.isConnected &&
+            opener !== opener.ownerDocument.body &&
+            opener.getClientRects().length
+          )
+            opener.focus();
+          else focusRail();
+        }}
+      >
+        <DialogHeader>
+          <DialogTitle>{t("desktop.dock.reset_layout")}</DialogTitle>
+          <DialogDescription>
+            {t("desktop.dock.reset_layout_description")}
+          </DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <Button
+            variant="ghost"
+            disabled={arrangement.resetPending}
+            onClick={arrangement.closeReset}
+          >
+            {t("desktop.profile.cancel")}
+          </Button>
+          <Button
+            disabled={arrangement.resetPending}
+            onClick={() => void arrangement.resetLayout()}
+          >
+            {t("desktop.dock.reset_layout")}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+  const shell = (
     <ShellContexts
       t={t}
       navigation={nav.runtime}
@@ -670,48 +718,6 @@ export function App({ host }: { host: Host }) {
     >
       <TooltipProvider>
         <div className="desktop-window flex h-dvh min-w-0 flex-col bg-chrome">
-          <Dialog
-            open={arrangement.resetOpen}
-            onOpenChange={(open) => {
-              if (!open) arrangement.closeReset();
-            }}
-          >
-            <DialogContent
-              onCloseAutoFocus={(event) => {
-                event.preventDefault();
-                const opener = arrangement.resetOpener.current;
-                if (
-                  opener?.isConnected &&
-                  opener !== document.body &&
-                  opener.getClientRects().length
-                ) {
-                  opener.focus();
-                } else focusRail();
-              }}
-            >
-              <DialogHeader>
-                <DialogTitle>{t("desktop.dock.reset_layout")}</DialogTitle>
-                <DialogDescription>
-                  {t("desktop.dock.reset_layout_description")}
-                </DialogDescription>
-              </DialogHeader>
-              <DialogFooter>
-                <Button
-                  variant="ghost"
-                  disabled={arrangement.resetPending}
-                  onClick={arrangement.closeReset}
-                >
-                  {t("desktop.profile.cancel")}
-                </Button>
-                <Button
-                  disabled={arrangement.resetPending}
-                  onClick={() => void arrangement.resetLayout()}
-                >
-                  {t("desktop.dock.reset_layout")}
-                </Button>
-              </DialogFooter>
-            </DialogContent>
-          </Dialog>
           <WindowTitlebar
             host={host}
             t={t}
@@ -822,9 +828,9 @@ export function App({ host }: { host: Host }) {
               overlays={overlays}
               prefs={prefs}
               setPrefs={setPrefs}
-              setLayout={setLayout}
-              setMaximized={setMaximized}
               languageControl={languageControl}
+              onResetLayout={arrangement.askResetLayout}
+              resetConfirmation={resetConfirmation}
               about={about}
               actions={actions}
               pastedLink={pastedLink}
@@ -836,7 +842,6 @@ export function App({ host }: { host: Host }) {
               openLedgerHit={openLedgerHit}
               focusRail={focusRail}
               copy={copy}
-              say={say}
               toast={toast}
               recovery={webviewRecovery.recovery}
               dismissRecovery={webviewRecovery.dismiss}
@@ -874,5 +879,8 @@ export function App({ host }: { host: Host }) {
         />
       </TooltipProvider>
     </ShellContexts>
+  );
+  return (
+    <SettingsProvider navigation={overlays.settings}>{shell}</SettingsProvider>
   );
 }

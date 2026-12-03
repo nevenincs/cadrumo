@@ -15,12 +15,10 @@ related:
   - '[[2026-12-01-desktop-tui-decoupling-adr]]'
 modified: '2026-12-03'
 body_schema: body-v2
-body_hash: 'sha256:397b9fc61e6517ce0d0eb4a1d78c1efa154bed86ea7bf7c4030cb9acecc31d18'
+body_hash: 'sha256:acb2cb1101f6d912c9da0e6dde7aaaa160d572ac5d27afb98d899e7654ddcae8'
 ---
 
 # `desktop-unified-settings` plan
-
-
 
 ## Description
 
@@ -36,30 +34,20 @@ Grounding used the documented fallback while a separate owner builds the RAG cod
 
 Dependency: per coordinator steering msg_66a15cecd6f4, WAIT for filing-smoke W-LAND4 landing in dev and its pushed SHA, rather than cherry-picking the partial primitive set. The landing includes authority 3bbc21649d, host 3c93dbf139, frontend 06e7a81530, focus fix 809c9a6808 and spec e612499301; the API is unchanged. Coordinator integrates the complete landed dev dependency into this branch. Contracts and disjoint source preparation can proceed independently; native API-dependent verification waits for that landing. Preserve both shell ADR amendments if their appends meet. Use DialogContent windowName settings, optional window/layer presentation and w-dialog-xl. Do not cherry-pick filing-smoke work, modify its checkout or manually edit its primitive/host files. ProviderSignInDialog's possible provider-sign-in windowName addition must remain compatible. Native hosting/style/focus/Close behavior stays primitive-owned.
 
+Sequencing clarification 2026-12-03: filing-smoke coordinator msg_8ede1622e454 estimates another one to two hours for W-LAND4 gates and explicitly clears independent source work. S01 may implement and verify the functional in-place dialog/navigation/typography foundation against the current primitive API before the landing. Do not edit primitives, add type suppressions or fake unsupported props. The coordinator integrates the complete pushed dev dependency at a clean checkpoint; S06 adds the actual settings windowName prop and verifies native hosting after that integration. Native-dependent acceptance stays open until then.
+
 S01 supplies working navigation/guard/focus contracts, shell entry composition and validated uiFont/uiScale persistence/application through root attributes and existing CSS tokens, then hands Settings.tsx to the UI owner. S02 implements responsive navigation, four-language copy, preference controls, public metadata and pure search. S03 portals the actual AgentSettingsPanel from its existing mounted AgentColumn owner into the shared destination, retaining hook instances and AgentOffer context; external read eligibility includes an explicitly selected Agent destination while the pane is hidden. Dynamic owner projections publish known public targets independently. Search itself never enables service/status/catalogue reads: native Supervisor.status/admin_now/administer call begin and are not passive observations. A never-requested group is idle, an outstanding read is loading, and neither means empty. S04 extracts installation controller above task-window remount and embeds one installation/provisioning body. All exits, section/result activations, reopen requests and handoffs consult the operation guard; running/recovery-code handover cannot be abandoned. Locale changes must not reset a protected installation stage. Reader loss/replacement immediately clears old Agent content, sensitive drafts and privileged targets and discards late replies. S05 replaces wrapper stories only after unique scenarios move, and exercises production components/ports using synthetic fixtures. S06 resolves integrated issues and establishes final acceptance/review.
 
 Implementation scope is only desktop settings and necessary composition/tests/catalogue changes named in the Steps. No source placeholders, manual generated edits, broad unrelated fixes, primitive implementation changes, service-index management or new agent sessions belong to this plan. Keep existing acceptance selectors and option order for surviving controls; migrate obsolete popover/column placement expectations only. Existing `.vaultspec/mcps/vaultspec-rag.builtin.json` edits are another owner's work.
 
 ## Steps
 
-- [ ] `S01` - Establish the single guarded Settings destination and validated shell typography; `native/desktop/frontend/src/components/Settings.tsx, src/App.tsx, components/WindowOverlays.tsx and railItems.ts, shell/settingsNavigation.ts and settingsContext.tsx (new), shell/layout.ts, useWindowAppearance.ts, useWindowOverlays.ts, windowActions.ts, useShellActions.ts, useSignInFlow.ts, useWorkspaceArrangement.ts, styles/base.css, theme.css and tokens.css, explicit Prefs literals`.
+- [x] `S01` - Establish the single guarded Settings destination and validated shell typography; `native/desktop/frontend/src/components/Settings.tsx, src/App.tsx, components/WindowOverlays.tsx and railItems.ts, shell/settingsNavigation.ts and settingsContext.tsx (new), shell/layout.ts, useWindowAppearance.ts, useWindowOverlays.ts, windowActions.ts, useShellActions.ts, useSignInFlow.ts, useWorkspaceArrangement.ts, styles/base.css, theme.css and tokens.css, explicit Prefs literals`.
 - [ ] `S02` - Render responsive common and advanced navigation with localized individual-control search; `native/desktop/frontend/src/components/Settings.tsx, components/settings/SettingsNavigation.tsx, PreferenceSections.tsx and settings.css (new), shell/settingsSearch.ts (new), dev/locales/desktop_interface_keys.py, canonical en/es/ca/hu catalogues via dev.locales, tests/live/settings-search.unit.ts (new)`.
 - [ ] `S03` - Relocate the existing reader-scoped Agent controls into the same Settings destination; `native/desktop/frontend/src/components/AgentColumn.tsx, AgentPane.tsx and ShellDock.tsx, components/agent/AgentSettingsPanel.tsx, AgentHeader.tsx, AgentSettingsPopover.tsx, agentColumnView.ts and optional AgentSettingsDestination.tsx (new), settings ProviderSettings, AgentAccess, LocalModels and TaskAssignments reveal/metadata seams, setup/LocalAi.tsx reveal seam, shell/useReadingModelPicker.ts, components/WindowOverlays.tsx and App.tsx composition joins`.
 - [ ] `S04` - Embed the one provisioning body and served installation flow behind their existing action guards; `native/desktop/frontend/src/components/installation/InstallationDialog.tsx, installation/InstallationContent.tsx and shell/useInstallation.ts (new), setup/ProvisioningPanel.tsx and ProvisioningContent.tsx (new), shell/provisioning.ts, useWindowSetup.ts and useWindowOverlays.ts, components/WindowOverlays.tsx and App.tsx, existing InstallationOutcome, ProvisioningRow and SetupOffer reused`.
 - [ ] `S05` - Consolidate production Settings stories and prove routing, search, persistence and owner parity; `native/desktop/frontend/src/components/Settings.stories.tsx, installation wrapper stories and affected owner stories, dev/SettingsStage.tsx (new), ProvisioningStage.tsx and scoped existing synthetic fixtures, tests/scenarios/unified-settings.spec.ts and settings-typography.spec.ts (new), existing shell, palette, Agent, provider/access/model, provisioning and installation scenarios`.
 - [ ] `S06` - Resolve integrated lifecycle findings and establish frontend, visual and owned-window acceptance; `native/desktop/frontend settings composition and targeted tests from S01-S05 only, selected build/windows-x64 generated inputs and desktop_testing evidence, .vault plan, execution ledger and integrated review through owning verbs, no primitive or host implementation edits`.
-
-
-
-
-
-
-
-
-
-
-
-
 
 ## Parallelization
 
@@ -74,7 +62,7 @@ Coordinator owns all plan/ledger mutations, dependency imports, commits and shar
 
 ## Verification
 
-Before source execution, verify the committed primitive dependency is present and the source tree is ready for shared checks. Observed prerequisites: Node 26.12.1, npm 12.2.2, CMake 4.4.4, uv 0.13.7, just 1.59.0 and repository Python exist; the read-only frontend-install --check passes with 520 matching packages. build/windows-x64 currently has fixtures but no CMakeCache.txt or generated frontend inputs. The local agent source X:/code/cadrumo-agent/pyproject.toml exists. Coordinator configures from repository root with `cmake --preset windows-x64 -DCADRUMO_PACKAGE_AGENT_SOURCE_DIR=X:/code/cadrumo-agent`, then builds `cmake --build --preset debug --target desktop-frontend-generated desktop-window-fixtures`. Configure admits Rust/MSVC/SDK against native/toolchain.json. A payload-OFF native-test preset does not supply desktop targets. Follow named stale-authority/fixture remedies; never copy generated files from another checkout. Install only if the read-only package check reports a mismatch.
+Before native API-dependent execution and final acceptance, verify the committed primitive dependency is present. Independent source execution may proceed against the current supported in-place Dialog API under the sequencing clarification above. Keep the source tree stable for shared checks. Observed prerequisites: Node 26.12.1, npm 12.2.2, CMake 4.4.4, uv 0.13.7, just 1.59.0 and repository Python exist; the read-only frontend-install --check passes with 520 matching packages. build/windows-x64 currently has fixtures but no CMakeCache.txt or generated frontend inputs. The local agent source X:/code/cadrumo-agent/pyproject.toml exists. Coordinator configures from repository root with `cmake --preset windows-x64 -DCADRUMO_PACKAGE_AGENT_SOURCE_DIR=X:/code/cadrumo-agent`, then builds `cmake --build --preset debug --target desktop-frontend-generated desktop-window-fixtures`. Configure admits Rust/MSVC/SDK against native/toolchain.json. A payload-OFF native-test preset does not supply desktop targets. Follow named stale-authority/fixture remedies; never copy generated files from another checkout. Install only if the read-only package check reports a mismatch.
 
 For direct frontend commands set CADRUMO_CMAKE_BINARY_DIR to the absolute worktree build/windows-x64 path and use native/desktop/frontend as cwd. Run scoped Prettier/format checks on touched files and the existing Node test path for pure search normalization/ranking. S01 proves backward-compatible per-field preference validation, unavailable storage, root percentage/family application and workspace-reset scope. S02 proves IME-safe all-token/accent folding, ranking and original-label highlighting, keyboard results, no results and clear, localized counts/statuses and no visible/accessibility dotted keys. Canonical catalogue writes, chrome generation and `just check-locales` pass in all four languages.
 

@@ -8,6 +8,7 @@ import type { AboutState } from "./about";
 import type { Action } from "./actions";
 import type { Translate } from "./strings";
 import type { useFullscreen } from "./useFullscreen";
+import type { SettingsNavigation } from "./settingsNavigation";
 
 type Flag = Dispatch<SetStateAction<boolean>>;
 
@@ -81,12 +82,12 @@ export function useWindowChromeActions({
 /** The settings and the About dialog. */
 export function useWindowDialogActions({
   t,
-  setSettingsOpen,
+  settingsNavigation,
   about,
   setAboutOpen,
 }: {
   t: Translate;
-  setSettingsOpen: Flag;
+  settingsNavigation: SettingsNavigation;
   about: AboutState | null;
   setAboutOpen: Flag;
 }): Action[] {
@@ -98,7 +99,9 @@ export function useWindowDialogActions({
         group: "general",
         icon: "settings",
         chords: [{ mod: true, code: "Comma", key: ",", scope: "app" }],
-        run: () => setSettingsOpen((open) => !open),
+        run: () => {
+          settingsNavigation.open();
+        },
       },
       {
         id: "about.open",
@@ -108,12 +111,11 @@ export function useWindowDialogActions({
         keywords: t("desktop.palette.keywords.about"),
         enabled: () => about !== null,
         run: () => {
-          setSettingsOpen(false);
-          setAboutOpen(true);
+          settingsNavigation.handoff(() => setAboutOpen(true));
         },
       },
     ],
-    [t, setSettingsOpen, about, setAboutOpen],
+    [t, settingsNavigation, about, setAboutOpen],
   );
 }
 

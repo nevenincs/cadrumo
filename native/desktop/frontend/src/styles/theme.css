@@ -13,6 +13,24 @@
 
 @custom-variant dark (&:where([data-scheme="dark"], [data-scheme="dark"] *));
 @layer base {
+  :root {
+    --font-stack--system:
+      system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    --font-ui-body: var(--font-stack);
+    --font-ui-headings: var(--font-stack--headings);
+  }
+  :root[data-ui-font="system"] {
+    --font-ui-body: var(--font-stack--system);
+    --font-ui-headings: var(--font-stack--system);
+  }
+  :root[data-ui-font="serif"] {
+    --font-ui-body: var(--font-stack--headings);
+    --font-ui-headings: var(--font-stack--headings);
+  }
+  :root[data-ui-font="mono"] {
+    --font-ui-body: var(--font-stack--monospace);
+    --font-ui-headings: var(--font-stack--monospace);
+  }
   :root,
   [data-scheme] {
     /* Surfaces. */
@@ -167,8 +185,8 @@
   --shadow-docked: var(--elevation-docked);
 
   /* The documentation's own type stacks, from the generated palette. */
-  --font-sans: var(--font-stack);
-  --font-serif: var(--font-stack--headings);
+  --font-sans: var(--font-ui-body);
+  --font-serif: var(--font-ui-headings);
   --font-mono: var(--font-stack--monospace);
 
   --default-transition-duration: var(--motion-fast);
