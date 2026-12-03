@@ -437,7 +437,8 @@ mod tests {
         assert!(Pages::new("p".into()).accept(late).is_err());
     }
     #[test]
-    fn a_field_keeps_the_country_codes_the_ejercicio_answer_and_the_value_words_it_is_served_with() {
+    fn a_field_keeps_the_country_codes_the_ejercicio_answer_and_the_value_words_it_is_served_with()
+    {
         let served = json!({
             "path": "irpf.activity_income_imputation_criterion",
             "label": "Criterion",
