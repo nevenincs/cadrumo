@@ -102,14 +102,20 @@ function effortOf(t: Translate, offer: AgentOffer, task: OfferedTask): string {
 
 /** The way to the agent's model picker, where the model documents are read
  * with is picked, beside a task that runs on it while none is. */
-function ReadingDoor({ onChoose }: { onChoose: () => void }) {
+function ReadingDoor({
+  onChoose,
+  className = "mt-1 block",
+}: {
+  onChoose: () => void;
+  className?: string;
+}) {
   const t = useStrings();
   return (
     <Button
       variant="outline"
       size="xs"
       data-slot="task-model-reading-door"
-      className="mt-1 block"
+      className={className}
       onClick={onChoose}
     >
       {t("desktop.providers.task_model_reading_pick")}
@@ -361,28 +367,33 @@ export function TaskAssignments({
             <p id={headingId} className="font-medium">
               {t("desktop.providers.task_model_model", { task: task.name })}
             </p>
-            <Button
-              variant="outline"
-              size="sm"
-              className="justify-self-start"
-              aria-pressed={task.setting === null}
-              disabled={locked}
-              onClick={() => choose(task.id, null)}
-            >
-              {t("desktop.providers.task_model_use_reading")}
-            </Button>
+            {/* The way to the reading model's picker shares the row of the
+                choice that runs on it, so the list keeps its share of a
+                narrow window. */}
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                aria-pressed={task.setting === null}
+                disabled={locked}
+                onClick={() => choose(task.id, null)}
+              >
+                {t("desktop.providers.task_model_use_reading")}
+              </Button>
+              {!offer.reading && onChooseReadingModel && (
+                <ReadingDoor
+                  className=""
+                  onChoose={() => {
+                    ledAway.current = true;
+                    setEditing(null);
+                    onChooseReadingModel();
+                  }}
+                />
+              )}
+            </div>
             <p className="text-sm text-muted-foreground">
               {runsWith(t, offer, { ...task, setting: null })}
             </p>
-            {!offer.reading && onChooseReadingModel && (
-              <ReadingDoor
-                onChoose={() => {
-                  ledAway.current = true;
-                  setEditing(null);
-                  onChooseReadingModel();
-                }}
-              />
-            )}
             <ModelMatrix
               mode="task"
               label={t("desktop.providers.task_model_model", {
