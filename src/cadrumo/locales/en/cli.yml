@@ -601,6 +601,11 @@ cli:
           Basque Country and Navarre; 2 for the Basque Country or Navarre; 3 for Spain
           without a cadastral reference; 4 for abroad. Leave it unset if it is not
           recorded.'
+        stated_iva_amount_help: The IVA cuota the invoice prints for its base and
+          rate. It is kept as printed when it is within a cent of base times rate;
+          leave it out and it is computed.
+        stated_total_help: The total the invoice prints. It must be the sum of the
+          base, the cuota and the charges the record keeps, or it is refused.
         update_help: Update business invoice details
         update_taxable_base_help: Corrected taxable base. The cuota is recalculated
           at the line's rate and the invoice is kept under a new id. Only for an invoice

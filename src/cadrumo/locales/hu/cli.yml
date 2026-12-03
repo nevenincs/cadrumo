@@ -626,6 +626,11 @@ cli:
         situacion_inmueble_help: 'Az ingatlan fekvésének kódja: 1 Spanyolországban,
           Baszkföld és Navarra kivételével; 2 Baszkföldön vagy Navarrában; 3 Spanyolországban
           kataszteri azonosító nélkül; 4 külföldön. Hagyd üresen, ha nincs rögzítve.'
+        stated_iva_amount_help: A számlán az adóalapra és a kulcsra feltüntetett ÁFA-összeg
+          (cuota). Változatlanul rögzül, ha legfeljebb egy centtel tér el az adóalap
+          és a kulcs szorzatától; ha nem adod meg, kiszámítjuk.
+        stated_total_help: A számlán feltüntetett végösszeg. Meg kell egyeznie a rögzített
+          adóalap, ÁFA-összeg és pótdíjak összegével, különben elutasítjuk.
         update_help: Üzleti számla adatainak frissítése.
         update_taxable_base_help: Javított adóalap. Az áfát (cuota) a tétel kulcsával
           számolja újra, és a számla új azonosítót kap. Csak olyan számlára, amelyet

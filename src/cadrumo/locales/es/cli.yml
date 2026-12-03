@@ -638,6 +638,11 @@ cli:
           excepto País Vasco y Navarra; 2 para País Vasco o Navarra; 3 para España
           sin referencia catastral; 4 para el extranjero. Déjalo sin indicar si no
           consta.'
+        stated_iva_amount_help: Cuota de IVA que figura en la factura para su base
+          y su tipo. Se guarda tal cual si no difiere en más de un céntimo de la base
+          por el tipo; si no la indicas, se calcula.
+        stated_total_help: Total que figura en la factura. Debe ser la suma de la
+          base, la cuota y los recargos que se guardan; si no lo es, se rechaza.
         update_help: Actualiza los datos de una factura de negocio
         update_taxable_base_help: Base imponible corregida. La cuota se recalcula
           al tipo de la línea y la factura queda con un identificador nuevo. Solo

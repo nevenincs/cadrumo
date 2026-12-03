@@ -965,6 +965,9 @@ application:
           Modelo 349 operation type: the category alone cannot tell an ordinary intra-community
           supply (code E) from a supply following an exempt importation (code M, or
           H via a fiscal representative).'
+        stated_total_mismatch: The stated total, %{stated}, is not the sum of the
+          invoice's base, cuota and charges, which is %{expected}. Check the base,
+          the cuota and the total as the invoice prints them.
         unsupported_iva_rate: 'IVA rate %{iva_rate} is not recognised; use one of:
           %{accepted}.'
     figures_preview:
@@ -1101,27 +1104,27 @@ application:
       errors:
         ambiguous_invoice_prefix: 'The invoice id prefix %{invoice_id} is ambiguous;
           it matches: %{candidates}.'
-        base_correction_linked_invoice: 'The base of invoice %{invoice_id} cannot
-          be corrected: %{linked_transaction_count} movements and %{document_count}
-          documents name it by its current id, and correcting the base gives it a
-          new one. If the invoice was issued this way, correct it with a factura rectificativa;
-          if it was entered wrongly, first unlink its movements with `aeat app ledger
-          unlink`.'
-        base_correction_needs_one_line: 'The base of invoice %{invoice_id} cannot
-          be corrected: it has %{line_count} lines or a quantity other than one, and
-          a base is corrected only on an invoice entered as one base at one rate.
-          Remove it and create it again with its lines.'
-        base_correction_with_recargo: 'The base of invoice %{invoice_id} cannot be
-          corrected: it carries a recargo de equivalencia, which is charged on the
-          base too. Remove it and create it again with the right base and recargo.'
         empty_invoice_patch: An invoice correction must state at least one field to
           change.
+        figure_correction_linked_invoice: 'The figures of invoice %{invoice_id} cannot
+          be corrected: %{linked_transaction_count} movements and %{document_count}
+          documents name it by its current id, and correcting its figures gives it
+          a new one. If the invoice was issued this way, correct it with a factura
+          rectificativa; if it was entered wrongly, first unlink its movements with
+          `aeat app ledger unlink`.'
+        figure_correction_needs_one_line: 'The figures of invoice %{invoice_id} cannot
+          be corrected: it has %{line_count} lines or a quantity other than one, and
+          its figures are corrected only on an invoice entered as one base at one
+          rate. Remove it and create it again with its lines.'
+        figure_correction_with_recargo: 'The figures of invoice %{invoice_id} cannot
+          be corrected: it carries a recargo de equivalencia, which is charged on
+          the base too. Remove it and create it again with the right base, cuota and
+          recargo.'
         invoice_id_required: An invoice id is required.
         invoice_not_found: 'Catalogue invoice not found: %{invoice_id}.'
-        remove_linked_invoice: 'Cannot remove invoice %{invoice_id} while it is still
-          linked to transactions: %{linked_transaction_ids}. There is no unlink command:
-          remove those transactions with `aeat app ledger remove`, which releases
-          the link, then remove the invoice.'
+        remove_linked_invoice: Invoice %{invoice_id} cannot be removed while movements
+          %{linked_transaction_ids} link it. Unlink each with `aeat app ledger unlink
+          <movement> %{invoice_id}`, then remove the invoice.
         sealed_invoice_refused: Invoice %{invoice_id} was read by the Modelo %{modelo}
           of %{filing_year} %{period} (%{revision_state}, revision %{calculation_revision_id}),
           so this change is refused to keep those figures true. If it has not been

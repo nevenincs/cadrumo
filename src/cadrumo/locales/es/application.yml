@@ -1025,6 +1025,9 @@ application:
           su clave de operación del Modelo 349: la categoría por sí sola no distingue
           una entrega intracomunitaria ordinaria (clave E) de una entrega posterior
           a una importación exenta (clave M, o H mediante representante fiscal).'
+        stated_total_mismatch: El total indicado, %{stated}, no es la suma de la base,
+          la cuota y los recargos de la factura, que da %{expected}. Revisa la base,
+          la cuota y el total tal como figuran en la factura.
         unsupported_iva_rate: 'El tipo de IVA %{iva_rate} no se reconoce; usa uno
           de: %{accepted}.'
     figures_preview:
@@ -1167,27 +1170,28 @@ application:
       errors:
         ambiguous_invoice_prefix: 'El prefijo de identificador de factura %{invoice_id}
           es ambiguo; coincide con: %{candidates}.'
-        base_correction_linked_invoice: 'No se puede corregir la base de la factura
-          %{invoice_id}: la nombran %{linked_transaction_count} movimientos y %{document_count}
-          documentos por su identificador actual, y corregir la base le da uno nuevo.
-          Si la factura se emitió así, corrígela con una factura rectificativa; si
-          fue un error al anotarla, desvincula antes sus movimientos con `aeat app
-          ledger unlink`.'
-        base_correction_needs_one_line: 'No se puede corregir la base de la factura
-          %{invoice_id}: tiene %{line_count} líneas o una cantidad distinta de uno,
-          y la base solo se corrige en una factura anotada con una base y un tipo.
-          Elimínala y vuelve a crearla con sus líneas.'
-        base_correction_with_recargo: 'No se puede corregir la base de la factura
-          %{invoice_id}: lleva recargo de equivalencia, que también se calcula sobre
-          la base. Elimínala y vuelve a crearla con la base y el recargo correctos.'
         empty_invoice_patch: Una corrección de factura debe indicar al menos un campo
           a modificar.
+        figure_correction_linked_invoice: 'No se pueden corregir las cifras de la
+          factura %{invoice_id}: la nombran %{linked_transaction_count} movimientos
+          y %{document_count} documentos por su identificador actual, y corregir sus
+          cifras le da uno nuevo. Si la factura se emitió así, corrígela con una factura
+          rectificativa; si fue un error al anotarla, desvincula antes sus movimientos
+          con `aeat app ledger unlink`.'
+        figure_correction_needs_one_line: 'No se pueden corregir las cifras de la
+          factura %{invoice_id}: tiene %{line_count} líneas o una cantidad distinta
+          de uno, y las cifras solo se corrigen en una factura anotada con una base
+          y un tipo. Elimínala y vuelve a crearla con sus líneas.'
+        figure_correction_with_recargo: 'No se pueden corregir las cifras de la factura
+          %{invoice_id}: lleva recargo de equivalencia, que también se calcula sobre
+          la base. Elimínala y vuelve a crearla con la base, la cuota y el recargo
+          correctos.'
         invoice_id_required: Se requiere un identificador de factura.
         invoice_not_found: 'Factura del catálogo no encontrada: %{invoice_id}.'
-        remove_linked_invoice: 'No se puede eliminar la factura %{invoice_id} mientras
-          siga vinculada a transacciones: %{linked_transaction_ids}. No existe un
-          comando de desvinculación: elimina esas transacciones con `aeat app ledger
-          remove`, lo que libera el vínculo, y elimina después la factura.'
+        remove_linked_invoice: No se puede eliminar la factura %{invoice_id} mientras
+          siga vinculada a los movimientos %{linked_transaction_ids}. Desvincula cada
+          uno con `aeat app ledger unlink <movimiento> %{invoice_id}` y elimina después
+          la factura.
         sealed_invoice_refused: La factura %{invoice_id} la leyó el Modelo %{modelo}
           de %{filing_year} %{period} (%{revision_state}, revisión %{calculation_revision_id}),
           así que se rechaza este cambio para que esas cifras sigan siendo ciertas.

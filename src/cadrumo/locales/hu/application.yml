@@ -1012,6 +1012,9 @@ application:
           különbözteti meg a szokásos Közösségen belüli értékesítést (E kulcs) az
           adómentes importot követő értékesítéstől (M kulcs, illetve H pénzügyi képviselő
           esetén).'
+        stated_total_mismatch: A megadott végösszeg (%{stated}) nem a számla adóalapjának,
+          ÁFA-összegének és pótdíjainak összege, amely %{expected}. Ellenőrizd az
+          adóalapot, az ÁFA-összeget és a végösszeget úgy, ahogy a számlán szerepelnek.
         unsupported_iva_rate: 'A(z) %{iva_rate} IVA-kulcs nem ismert; használd az
           alábbiak egyikét: %{accepted}.'
     figures_preview:
@@ -1151,28 +1154,28 @@ application:
       errors:
         ambiguous_invoice_prefix: 'A(z) %{invoice_id} számlaazonosító-előtag nem egyértelmű;
           több találat: %{candidates}.'
-        base_correction_linked_invoice: 'A(z) %{invoice_id} számla adóalapja nem javítható:
-          %{linked_transaction_count} mozgás és %{document_count} dokumentum a jelenlegi
-          azonosítójával hivatkozik rá, az adóalap javítása pedig újat ad neki. Ha
-          a számlát így állították ki, javítsd helyesbítő számlával (factura rectificativa);
-          ha rögzítési hiba volt, előbb bontsd a mozgások kapcsolatát az `aeat app
-          ledger unlink` paranccsal.'
-        base_correction_needs_one_line: 'A(z) %{invoice_id} számla adóalapja nem javítható:
-          %{line_count} tétele van, vagy a mennyiség nem egy, az adóalap pedig csak
-          egy adóalappal és egy kulccsal rögzített számlán javítható. Töröld, és hozd
-          létre újra a tételeivel.'
-        base_correction_with_recargo: 'A(z) %{invoice_id} számla adóalapja nem javítható:
-          kiegyenlítő pótadót (recargo de equivalencia) tartalmaz, amely szintén az
-          adóalapra számítódik. Töröld, és hozd létre újra a helyes adóalappal és
-          pótadóval.'
         empty_invoice_patch: A számla javításához legalább egy módosítandó mezőt meg
           kell adni.
+        figure_correction_linked_invoice: 'A(z) %{invoice_id} számla összegei nem
+          javíthatók: %{linked_transaction_count} mozgás és %{document_count} dokumentum
+          a jelenlegi azonosítójával hivatkozik rá, az összegek javítása pedig újat
+          ad neki. Ha a számlát így állították ki, javítsd helyesbítő számlával (factura
+          rectificativa); ha rögzítési hiba volt, előbb bontsd a mozgások kapcsolatát
+          az `aeat app ledger unlink` paranccsal.'
+        figure_correction_needs_one_line: 'A(z) %{invoice_id} számla összegei nem
+          javíthatók: %{line_count} tétele van, vagy a mennyiség nem egy, az összegek
+          pedig csak egy adóalappal és egy kulccsal rögzített számlán javíthatók.
+          Töröld, és hozd létre újra a tételeivel.'
+        figure_correction_with_recargo: 'A(z) %{invoice_id} számla összegei nem javíthatók:
+          kiegyenlítő pótadót (recargo de equivalencia) tartalmaz, amely szintén az
+          adóalapra számítódik. Töröld, és hozd létre újra a helyes adóalappal, ÁFA-összeggel
+          és pótadóval.'
         invoice_id_required: Számlaazonosító megadása kötelező.
         invoice_not_found: 'A katalógusban nem található számla: %{invoice_id}.'
-        remove_linked_invoice: 'A(z) %{invoice_id} számla nem törölhető, amíg tranzakciókhoz
-          kapcsolódik: %{linked_transaction_ids}. Nincs kapcsolatbontó parancs: töröld
-          ezeket a tranzakciókat az `aeat app ledger remove` paranccsal, ami feloldja
-          a kapcsolatot, majd töröld a számlát.'
+        remove_linked_invoice: A(z) %{invoice_id} számla nem törölhető, amíg a(z)
+          %{linked_transaction_ids} mozgások kapcsolódnak hozzá. Bontsd mindegyik
+          kapcsolatát az `aeat app ledger unlink <mozgás> %{invoice_id}` paranccsal,
+          majd töröld a számlát.
         sealed_invoice_refused: A(z) %{invoice_id} számlát beolvasta a(z) %{modelo}
           modell (%{filing_year} %{period}, %{revision_state}, %{calculation_revision_id}
           változat), ezért ezt a módosítást elutasítottuk, hogy azok a számok igazak

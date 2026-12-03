@@ -1019,6 +1019,9 @@ application:
           la seva clau d''operació del Model 349: la categoria per si sola no distingeix
           un lliurament intracomunitari ordinari (clau E) d''un lliurament posterior
           a una importació exempta (clau M, o H mitjançant representant fiscal).'
+        stated_total_mismatch: El total indicat, %{stated}, no és la suma de la base,
+          la quota i els recàrrecs de la factura, que dona %{expected}. Revisa la
+          base, la quota i el total tal com figuren a la factura.
         unsupported_iva_rate: 'El tipus d''IVA %{iva_rate} no es reconeix; usa un
           de: %{accepted}.'
     figures_preview:
@@ -1160,27 +1163,28 @@ application:
       errors:
         ambiguous_invoice_prefix: 'El prefix d''identificador de factura %{invoice_id}
           és ambigu; coincideix amb: %{candidates}.'
-        base_correction_linked_invoice: 'No es pot corregir la base de la factura
-          %{invoice_id}: l''anomenen %{linked_transaction_count} moviments i %{document_count}
-          documents pel seu identificador actual, i corregir la base li dona un de
-          nou. Si la factura es va emetre així, corregeix-la amb una factura rectificativa;
-          si va ser un error en anotar-la, desvincula abans els seus moviments amb
-          `aeat app ledger unlink`.'
-        base_correction_needs_one_line: 'No es pot corregir la base de la factura
-          %{invoice_id}: té %{line_count} línies o una quantitat diferent d''u, i
-          la base només es corregeix en una factura anotada amb una base i un tipus.
-          Elimina-la i torna-la a crear amb les seves línies.'
-        base_correction_with_recargo: 'No es pot corregir la base de la factura %{invoice_id}:
-          porta recàrrec d''equivalència, que també es calcula sobre la base. Elimina-la
-          i torna-la a crear amb la base i el recàrrec correctes.'
         empty_invoice_patch: Una correcció de factura ha d'indicar almenys un camp
           a modificar.
+        figure_correction_linked_invoice: 'No es poden corregir les xifres de la factura
+          %{invoice_id}: l''anomenen %{linked_transaction_count} moviments i %{document_count}
+          documents pel seu identificador actual, i corregir-ne les xifres li dona
+          un de nou. Si la factura es va emetre així, corregeix-la amb una factura
+          rectificativa; si va ser un error en anotar-la, desvincula abans els seus
+          moviments amb `aeat app ledger unlink`.'
+        figure_correction_needs_one_line: 'No es poden corregir les xifres de la factura
+          %{invoice_id}: té %{line_count} línies o una quantitat diferent d''u, i
+          les xifres només es corregeixen en una factura anotada amb una base i un
+          tipus. Elimina-la i torna-la a crear amb les seves línies.'
+        figure_correction_with_recargo: 'No es poden corregir les xifres de la factura
+          %{invoice_id}: porta recàrrec d''equivalència, que també es calcula sobre
+          la base. Elimina-la i torna-la a crear amb la base, la quota i el recàrrec
+          correctes.'
         invoice_id_required: Cal un identificador de factura.
         invoice_not_found: 'Factura del catàleg no trobada: %{invoice_id}.'
-        remove_linked_invoice: 'No es pot eliminar la factura %{invoice_id} mentre
-          continuï vinculada a transaccions: %{linked_transaction_ids}. No hi ha cap
-          ordre de desvinculació: elimina aquestes transaccions amb `aeat app ledger
-          remove`, cosa que allibera el vincle, i elimina després la factura.'
+        remove_linked_invoice: No es pot eliminar la factura %{invoice_id} mentre
+          continuï vinculada als moviments %{linked_transaction_ids}. Desvincula'n
+          cadascun amb `aeat app ledger unlink <moviment> %{invoice_id}` i elimina
+          després la factura.
         sealed_invoice_refused: La factura %{invoice_id} la va llegir el Model %{modelo}
           de %{filing_year} %{period} (%{revision_state}, revisió %{calculation_revision_id}),
           així que es rebutja aquest canvi perquè aquestes xifres continuïn sent certes.

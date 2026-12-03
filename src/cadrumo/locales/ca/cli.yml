@@ -635,6 +635,11 @@ cli:
           excepte el País Basc i Navarra; 2 per al País Basc o Navarra; 3 per a Espanya
           sense referència cadastral; 4 per a l''estranger. Deixa''l sense indicar
           si no consta.'
+        stated_iva_amount_help: Quota d'IVA que figura a la factura per a la seva
+          base i el seu tipus. Es desa tal com és si no difereix en més d'un cèntim
+          de la base pel tipus; si no la indiques, es calcula.
+        stated_total_help: Total que figura a la factura. Ha de ser la suma de la
+          base, la quota i els recàrrecs que es desen; si no ho és, es rebutja.
         update_help: Actualitza les dades d'una factura de negoci
         update_taxable_base_help: Base imposable corregida. La quota es recalcula
           al tipus de la línia i la factura queda amb un identificador nou. Només
