@@ -72,6 +72,21 @@ for (const size of [
     expect(box.bottom).toBeLessThanOrEqual(size.height + 1);
     expect(box.above).toBeDefined();
     expect(Math.abs(box.top - (box.above ?? 0))).toBeLessThanOrEqual(1);
+    // Nothing in a box's row runs past the list's edges: its words wrap.
+    const overflowing = () =>
+      form(target).evaluate((element) => {
+        const edge = element.getBoundingClientRect();
+        return [...element.querySelectorAll("[role=row][data-key] *")]
+          .filter((part) => {
+            const drawn = part.getBoundingClientRect();
+            return (
+              drawn.width > 0 &&
+              (drawn.right > edge.right + 1 || drawn.left < edge.left - 1)
+            );
+          })
+          .map((part) => part.textContent?.trim().slice(0, 40) ?? "");
+      });
+    expect(await overflowing()).toEqual([]);
     // Choosing a box shows its details beside the boxes, never under them.
     await form(target).locator("[role=row][data-key]").first().click();
     await expect(area).toHaveAttribute("data-details", "side");
@@ -80,6 +95,7 @@ for (const size of [
     );
     expect(after).toBeGreaterThanOrEqual(size.height - 1);
     expect(after).toBeLessThanOrEqual(size.height + 1);
+    expect(await overflowing()).toEqual([]);
   });
 }
 

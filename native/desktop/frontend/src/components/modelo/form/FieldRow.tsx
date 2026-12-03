@@ -235,7 +235,7 @@ export function FieldRow({ field }: { field: PublicModeloFormField }) {
       </span>
       <span
         role="gridcell"
-        className="flex min-w-0 flex-col items-start gap-0.5 @max-xl:col-start-2"
+        className="flex min-w-0 flex-col items-start gap-0.5 wrap-break-word @max-xl:col-start-2"
       >
         <OriginMark field={field} staged={staged} />
         {reason && (
@@ -248,7 +248,7 @@ export function FieldRow({ field }: { field: PublicModeloFormField }) {
           <Button
             size="xs"
             variant="link"
-            className="h-auto p-0 text-sm"
+            className="h-auto max-w-full shrink p-0 text-start text-sm whitespace-normal"
             data-box-door="profile_field"
             data-profile-field={profileStep.path}
             onClick={(event) => {
@@ -264,7 +264,7 @@ export function FieldRow({ field }: { field: PublicModeloFormField }) {
           <Button
             size="xs"
             variant="link"
-            className="h-auto p-0 text-sm"
+            className="h-auto max-w-full shrink p-0 text-start text-sm whitespace-normal"
             onClick={(event) => {
               event.stopPropagation();
               onOpenSurface(correctAt);
