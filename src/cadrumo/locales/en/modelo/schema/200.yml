@@ -18225,6 +18225,166 @@ modelo:
           and income-attribution entities incorporated abroad with a presence in Spanish
           territory). Return-settlement.
         title: IS annual self-assessment
+      form:
+        page:
+          dp200001:
+            heading: Identification and characteristics of the return
+            section:
+              general:
+                heading: Characteristics of the return
+              general-2:
+                heading: Reduced rates, options and other characteristics
+              general-3:
+                heading: Salaried staff
+          dp200001b:
+            heading: Group, financial statements and salaried staff
+            section:
+              general:
+                heading: Financial statements and salaried staff
+          dp200002:
+            heading: Directors and direct shareholdings
+          dp200003:
+            heading: 'Balance sheet: assets (I)'
+          dp200004:
+            heading: 'Balance sheet: assets (II)'
+          dp200005:
+            heading: 'Balance sheet: equity and liabilities (I)'
+          dp200006:
+            heading: 'Balance sheet: equity and liabilities (II)'
+          dp200007:
+            heading: Profit and loss account (I)
+          dp200008:
+            heading: Profit and loss account (II)
+          dp200009:
+            heading: Statement of changes in equity (I)
+          dp200010:
+            heading: Statement of changes in equity (II)
+          dp200011:
+            heading: Statement of changes in equity (III)
+          dp200012:
+            heading: Tax computation (I)
+          dp200013:
+            heading: Tax computation (II)
+          dp200014:
+            heading: Tax computation (III)
+          dp200014b:
+            heading: Tax computation (IV)
+          dp200015:
+            heading: Offset of negative tax bases in detail
+          dp200015b:
+            heading: Domestic and international double taxation deductions
+          dp200016:
+            heading: International double taxation deductions and DT 24ª LIS deductions
+          dp200016b:
+            heading: Canary Islands investment deductions
+          dp200016c:
+            heading: Additional information for calculating deduction limits
+          dp200017:
+            heading: 'Deductions to encourage certain activities: earlier years'
+          dp200018:
+            heading: 'Deductions to encourage certain activities: current year'
+          dp200018b:
+            heading: Deductions for foreign film productions and port authorities
+          dp200018c:
+            heading: Deduction for donations to non-profit entities
+          dp200019:
+            heading: R&D&I deductions outside the limit and for reversal of temporary
+              measures
+          dp200019b:
+            heading: 'R&D&I deductions outside the limit: additional information'
+          dp200020:
+            heading: Limit on deductible financial expenses
+          dp200020b:
+            heading: Capitalisation reserve and levelling reserve
+            section:
+              general:
+                heading: Capitalisation reserve set aside in the year
+          dp200020c:
+            heading: Conversion of deferred tax assets into a claim against the tax
+              authority
+          dp200020d:
+            heading: Impairment of receivables or other assets and appropriation of
+              profit
+          dp200021:
+            heading: Net turnover, tonnage regime and prior documentation
+            section:
+              general:
+                heading: Tonnage regime for shipping companies
+          dp200022:
+            heading: Cooperatives regime and Canary Islands investment reserve
+          dp200022b:
+            heading: Balearic Islands investment reserve
+          dp200024:
+            heading: 'Economic interest groupings and UTEs: attribution and financial
+              data'
+          dp200024b:
+            heading: 'Economic interest groupings and UTEs: list of members'
+          dp200025:
+            heading: International tax transparency regime
+          dp200026:
+            heading: Joint taxation by the State and the Foral Councils
+          dp200026b:
+            heading: Adjustments to the accounting result in detail (page 26 bis)
+            section:
+              general:
+                heading: Adjustment for the tax on net interest and commission income
+          dp200026c:
+            heading: Adjustments to the accounting result in detail (page 26 ter)
+          dp200026d:
+            heading: Adjustments to the accounting result in detail (page 26 quater)
+          dp200026e:
+            heading: Adjustments to the accounting result in detail (page 26 quinquies)
+          dp200026f:
+            heading: Adjustments to the accounting result in detail (page 26 sexies)
+          dp200026g:
+            heading: Adjustments to the accounting result in detail (page 26 septies)
+          dp200027:
+            heading: 'Bank of Spain accounting: balance sheet (I)'
+          dp200027b:
+            heading: 'Bank of Spain accounting: balance sheet (I), continued'
+          dp200028:
+            heading: 'Bank of Spain accounting: balance sheet (II)'
+          dp200030:
+            heading: 'Bank of Spain accounting: profit and loss'
+          dp200031:
+            heading: 'Bank of Spain accounting: statement of changes in equity (I)'
+          dp200032:
+            heading: 'Bank of Spain accounting: statement of changes in equity (II)'
+          dp200033:
+            heading: 'Bank of Spain accounting: statement of changes in equity (II),
+              continued'
+          dp200034:
+            heading: 'Insurance companies: balance sheet: assets (I)'
+          dp200035:
+            heading: 'Insurance companies: balance sheet: assets (II)'
+          dp200036:
+            heading: 'Insurance companies: balance sheet: liabilities and equity (I)'
+          dp200037:
+            heading: 'Insurance companies: balance sheet: liabilities and equity (II)'
+          dp200038:
+            heading: 'Insurance companies: profit and loss (I)'
+          dp200040:
+            heading: 'Insurance companies: profit and loss (III)'
+          dp200041:
+            heading: 'Insurance companies: statement of changes in equity (I)'
+          dp200042:
+            heading: 'Insurance companies: statement of changes in equity (II)'
+          dp200043:
+            heading: 'Insurance companies: statement of changes in equity (III)'
+          dp200044:
+            heading: 'Collective investment schemes: balance sheet: assets'
+          dp200050:
+            heading: 'Mutual guarantee companies: balance sheet (II)'
+          dp200052:
+            heading: 'Mutual guarantee companies: statement of recognised income and
+              expense'
+          dp200053:
+            heading: 'Mutual guarantee companies: statement of total changes in equity'
+          dp200054:
+            heading: 'Mutual guarantee companies: statement of total changes in equity,
+              continued'
+          dp200did:
+            heading: Payment or refund document
       revision:
         '2022':
           casilla:

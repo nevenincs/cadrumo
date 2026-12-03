@@ -18123,6 +18123,182 @@ modelo:
           (establecimientos permanentes y entidades en régimen de atribución de rentas
           constituidas en el extranjero con presencia en territorio español). Declaración-liquidación.
         title: IS autoliquidación anual
+      form:
+        page:
+          dp200001:
+            heading: Identificación y caracteres de la declaración
+            section:
+              general:
+                heading: Caracteres de la declaración
+              general-2:
+                heading: Tipos reducidos, opciones y otros caracteres
+              general-3:
+                heading: Personal asalariado
+          dp200001b:
+            heading: Grupo, estados de cuentas y personal asalariado
+            section:
+              general:
+                heading: Estados de cuentas y personal asalariado
+          dp200002:
+            heading: Administradores y participaciones directas
+          dp200003:
+            heading: 'Balance: activo (I)'
+          dp200004:
+            heading: 'Balance: activo (II)'
+          dp200005:
+            heading: 'Balance: patrimonio neto y pasivo (I)'
+          dp200006:
+            heading: 'Balance: patrimonio neto y pasivo (II)'
+          dp200007:
+            heading: Cuenta de pérdidas y ganancias (I)
+          dp200008:
+            heading: Cuenta de pérdidas y ganancias (II)
+          dp200009:
+            heading: Estado de cambios en el patrimonio neto (I)
+          dp200010:
+            heading: Estado de cambios en el patrimonio neto (II)
+          dp200011:
+            heading: Estado de cambios en el patrimonio neto (III)
+          dp200012:
+            heading: Liquidación (I)
+          dp200013:
+            heading: Liquidación (II)
+          dp200014:
+            heading: Liquidación (III)
+          dp200014b:
+            heading: Liquidación (IV)
+          dp200015:
+            heading: Detalle de compensación de bases imponibles negativas
+          dp200015b:
+            heading: Deducciones por doble imposición interna e internacional
+          dp200016:
+            heading: Deducciones por doble imposición internacional y de la DT 24ª
+              LIS
+          dp200016b:
+            heading: Deducciones por inversiones en Canarias
+          dp200016c:
+            heading: Información adicional para el cálculo de límites de deducciones
+          dp200017:
+            heading: 'Deducciones para incentivar determinadas actividades: ejercicios
+              anteriores'
+          dp200018:
+            heading: 'Deducciones para incentivar determinadas actividades: del ejercicio'
+          dp200018b:
+            heading: Deducciones por producciones cinematográficas extranjeras y autoridades
+              portuarias
+          dp200018c:
+            heading: Deducción por donativos a entidades sin fines lucrativos
+          dp200019:
+            heading: Deducciones de I+D+i excluidas de límite y por reversión de medidas
+              temporales
+          dp200019b:
+            heading: 'Deducciones de I+D+i excluidas de límite: información adicional'
+          dp200020:
+            heading: Limitación en la deducibilidad de gastos financieros
+          dp200020b:
+            heading: Reserva de capitalización y reserva de nivelación
+            section:
+              general:
+                heading: Reserva de capitalización dotada en el ejercicio
+          dp200020c:
+            heading: Conversión de activos por impuesto diferido en crédito exigible
+              frente a la Administración tributaria
+          dp200020d:
+            heading: Dotaciones por deterioro de créditos u otros activos y aplicación
+              de resultados
+          dp200021:
+            heading: Cifra de negocios, régimen de tonelaje y documentación previa
+            section:
+              general:
+                heading: Régimen de entidades navieras en función del tonelaje
+          dp200022:
+            heading: Régimen de cooperativas y reserva para inversiones en Canarias
+          dp200022b:
+            heading: Reserva para inversiones en Illes Balears
+          dp200024:
+            heading: 'Agrupaciones de interés económico y UTE: imputación y datos
+              económicos'
+          dp200024b:
+            heading: 'Agrupaciones de interés económico y UTE: relación de partícipes'
+          dp200025:
+            heading: Régimen de transparencia fiscal internacional
+          dp200026:
+            heading: Tributación conjunta al Estado y a las Diputaciones Forales
+          dp200026b:
+            heading: Detalle de las correcciones al resultado contable (página 26
+              bis)
+            section:
+              general:
+                heading: Corrección por el impuesto sobre el margen de intereses y
+                  comisiones
+          dp200026c:
+            heading: Detalle de las correcciones al resultado contable (página 26
+              ter)
+          dp200026d:
+            heading: Detalle de las correcciones al resultado contable (página 26
+              quater)
+          dp200026e:
+            heading: Detalle de las correcciones al resultado contable (página 26
+              quinquies)
+          dp200026f:
+            heading: Detalle de las correcciones al resultado contable (página 26
+              sexies)
+          dp200026g:
+            heading: Detalle de las correcciones al resultado contable (página 26
+              septies)
+          dp200027:
+            heading: 'Contabilidad Banco de España: balance (I)'
+          dp200027b:
+            heading: 'Contabilidad Banco de España: balance (I), continuación'
+          dp200028:
+            heading: 'Contabilidad Banco de España: balance (II)'
+          dp200030:
+            heading: 'Contabilidad Banco de España: pérdidas y ganancias'
+          dp200031:
+            heading: 'Contabilidad Banco de España: estado de cambios en el patrimonio
+              neto (I)'
+          dp200032:
+            heading: 'Contabilidad Banco de España: estado de cambios en el patrimonio
+              neto (II)'
+          dp200033:
+            heading: 'Contabilidad Banco de España: estado de cambios en el patrimonio
+              neto (II), continuación'
+          dp200034:
+            heading: 'Entidades aseguradoras: balance: activo (I)'
+          dp200035:
+            heading: 'Entidades aseguradoras: balance: activo (II)'
+          dp200036:
+            heading: 'Entidades aseguradoras: balance: pasivo y patrimonio neto (I)'
+          dp200037:
+            heading: 'Entidades aseguradoras: balance: pasivo y patrimonio neto (II)'
+          dp200038:
+            heading: 'Entidades aseguradoras: pérdidas y ganancias (I)'
+          dp200040:
+            heading: 'Entidades aseguradoras: pérdidas y ganancias (III)'
+          dp200041:
+            heading: 'Entidades aseguradoras: estado de cambios en el patrimonio propio
+              (I)'
+          dp200042:
+            heading: 'Entidades aseguradoras: estado de cambios en el patrimonio propio
+              (II)'
+          dp200043:
+            heading: 'Entidades aseguradoras: estado de cambios en el patrimonio propio
+              (III)'
+          dp200044:
+            heading: 'Instituciones de inversión colectiva: balance: activo'
+          dp200050:
+            heading: 'Sociedades de garantía recíproca: balance (II)'
+          dp200052:
+            heading: 'Sociedades de garantía recíproca: estado de ingresos y gastos
+              reconocidos'
+          dp200053:
+            heading: 'Sociedades de garantía recíproca: estado total de cambios en
+              el patrimonio neto'
+          dp200054:
+            heading: 'Sociedades de garantía recíproca: estado total de cambios en
+              el patrimonio neto, continuación'
+          dp200did:
+            heading: Documento de ingreso o devolución
       revision:
         '2022':
           casilla:

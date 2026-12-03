@@ -18281,6 +18281,170 @@ modelo:
           telephelyek, valamint külföldön alapított, spanyol területen jelenléttel
           rendelkező, jövedelem-hozzárendelési rendszerbe tartozó szervezetek). Bevallás-elszámolás.
         title: IS éves önbevallás
+      form:
+        page:
+          dp200001:
+            heading: Azonosítás és a bevallás jellemzői
+            section:
+              general:
+                heading: A bevallás jellemzői
+              general-2:
+                heading: Kedvezményes kulcsok, választások és egyéb jellemzők
+              general-3:
+                heading: Munkavállalói létszám
+          dp200001b:
+            heading: Csoport, beszámolók és munkavállalói létszám
+            section:
+              general:
+                heading: Beszámolók és munkavállalói létszám
+          dp200002:
+            heading: Ügyvezetők és közvetlen részesedések
+          dp200003:
+            heading: 'Mérleg: eszközök (I)'
+          dp200004:
+            heading: 'Mérleg: eszközök (II)'
+          dp200005:
+            heading: 'Mérleg: saját tőke és kötelezettségek (I)'
+          dp200006:
+            heading: 'Mérleg: saját tőke és kötelezettségek (II)'
+          dp200007:
+            heading: Eredménykimutatás (I)
+          dp200008:
+            heading: Eredménykimutatás (II)
+          dp200009:
+            heading: Sajáttőke-változás kimutatása (I)
+          dp200010:
+            heading: Sajáttőke-változás kimutatása (II)
+          dp200011:
+            heading: Sajáttőke-változás kimutatása (III)
+          dp200012:
+            heading: Adómegállapítás (I)
+          dp200013:
+            heading: Adómegállapítás (II)
+          dp200014:
+            heading: Adómegállapítás (III)
+          dp200014b:
+            heading: Adómegállapítás (IV)
+          dp200015:
+            heading: A negatív adóalapok beszámításának részletezése
+          dp200015b:
+            heading: Belföldi és nemzetközi kettős adóztatás miatti levonások
+          dp200016:
+            heading: Nemzetközi kettős adóztatás miatti és DT 24ª LIS szerinti levonások
+          dp200016b:
+            heading: Kanári-szigeteki beruházási levonások
+          dp200016c:
+            heading: Kiegészítő adatok a levonási korlátok számításához
+          dp200017:
+            heading: 'Egyes tevékenységek ösztönzését szolgáló levonások: korábbi
+              évek'
+          dp200018:
+            heading: 'Egyes tevékenységek ösztönzését szolgáló levonások: tárgyév'
+          dp200018b:
+            heading: Külföldi filmgyártási és kikötői hatósági levonások
+          dp200018c:
+            heading: Nonprofit szervezeteknek adott adományok levonása
+          dp200019:
+            heading: Korláton kívüli K+F+I levonások és az átmeneti intézkedések visszafordítása
+              miatti levonás
+          dp200019b:
+            heading: 'Korláton kívüli K+F+I levonások: kiegészítő adatok'
+          dp200020:
+            heading: A finanszírozási költségek levonhatóságának korlátozása
+          dp200020b:
+            heading: Tőkésítési tartalék és kiegyenlítési tartalék
+            section:
+              general:
+                heading: A tárgyévben képzett tőkésítési tartalék
+          dp200020c:
+            heading: Halasztott adókövetelések átalakítása az adóhatósággal szemben
+              érvényesíthető követeléssé
+          dp200020d:
+            heading: Követelések és egyéb eszközök értékvesztése és az eredmény felosztása
+          dp200021:
+            heading: Nettó árbevétel, tonnaalapú adózás és előzetes dokumentáció
+            section:
+              general:
+                heading: Hajózási vállalkozások tonnaalapú adózása
+          dp200022:
+            heading: Szövetkezetek adózása és kanári-szigeteki beruházási tartalék
+          dp200022b:
+            heading: Baleári-szigeteki beruházási tartalék
+          dp200024:
+            heading: 'Gazdasági egyesülések és UTE-k: hozzárendelés és gazdasági adatok'
+          dp200024b:
+            heading: 'Gazdasági egyesülések és UTE-k: a tagok listája'
+          dp200025:
+            heading: Nemzetközi adóügyi átláthatósági rendszer
+          dp200026:
+            heading: Közös adózás az államnál és a baszk és navarrai tartományi adóhatóságoknál
+          dp200026b:
+            heading: A számviteli eredmény korrekcióinak részletezése (26 bis oldal)
+            section:
+              general:
+                heading: Korrekció a kamat- és jutalékrést terhelő adó miatt
+          dp200026c:
+            heading: A számviteli eredmény korrekcióinak részletezése (26 ter oldal)
+          dp200026d:
+            heading: A számviteli eredmény korrekcióinak részletezése (26 quater oldal)
+          dp200026e:
+            heading: A számviteli eredmény korrekcióinak részletezése (26 quinquies
+              oldal)
+          dp200026f:
+            heading: A számviteli eredmény korrekcióinak részletezése (26 sexies oldal)
+          dp200026g:
+            heading: A számviteli eredmény korrekcióinak részletezése (26 septies
+              oldal)
+          dp200027:
+            heading: 'Spanyol Nemzeti Bank szerinti számvitel: mérleg (I)'
+          dp200027b:
+            heading: 'Spanyol Nemzeti Bank szerinti számvitel: mérleg (I), folytatás'
+          dp200028:
+            heading: 'Spanyol Nemzeti Bank szerinti számvitel: mérleg (II)'
+          dp200030:
+            heading: 'Spanyol Nemzeti Bank szerinti számvitel: eredménykimutatás'
+          dp200031:
+            heading: 'Spanyol Nemzeti Bank szerinti számvitel: sajáttőke-változás
+              kimutatása (I)'
+          dp200032:
+            heading: 'Spanyol Nemzeti Bank szerinti számvitel: sajáttőke-változás
+              kimutatása (II)'
+          dp200033:
+            heading: 'Spanyol Nemzeti Bank szerinti számvitel: sajáttőke-változás
+              kimutatása (II), folytatás'
+          dp200034:
+            heading: 'Biztosítók: mérleg: eszközök (I)'
+          dp200035:
+            heading: 'Biztosítók: mérleg: eszközök (II)'
+          dp200036:
+            heading: 'Biztosítók: mérleg: kötelezettségek és saját tőke (I)'
+          dp200037:
+            heading: 'Biztosítók: mérleg: kötelezettségek és saját tőke (II)'
+          dp200038:
+            heading: 'Biztosítók: eredménykimutatás (I)'
+          dp200040:
+            heading: 'Biztosítók: eredménykimutatás (III)'
+          dp200041:
+            heading: 'Biztosítók: sajáttőke-változás kimutatása (I)'
+          dp200042:
+            heading: 'Biztosítók: sajáttőke-változás kimutatása (II)'
+          dp200043:
+            heading: 'Biztosítók: sajáttőke-változás kimutatása (III)'
+          dp200044:
+            heading: 'Kollektív befektetési formák: mérleg: eszközök'
+          dp200050:
+            heading: 'Kölcsönös garanciatársaságok: mérleg (II)'
+          dp200052:
+            heading: 'Kölcsönös garanciatársaságok: az elszámolt bevételek és ráfordítások
+              kimutatása'
+          dp200053:
+            heading: 'Kölcsönös garanciatársaságok: a saját tőke összes változásának
+              kimutatása'
+          dp200054:
+            heading: 'Kölcsönös garanciatársaságok: a saját tőke összes változásának
+              kimutatása, folytatás'
+          dp200did:
+            heading: Befizetési vagy visszatérítési bizonylat
       revision:
         '2022':
           casilla:

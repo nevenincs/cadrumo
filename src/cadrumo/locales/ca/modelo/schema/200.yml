@@ -18052,6 +18052,173 @@ modelo:
           (establiments permanents i entitats en règim d'atribució de rendes constituïdes
           a l'estranger amb presència en territori espanyol). Declaració-liquidació.
         title: IS autoliquidació anual
+      form:
+        page:
+          dp200001:
+            heading: Identificació i caràcters de la declaració
+            section:
+              general:
+                heading: Caràcters de la declaració
+              general-2:
+                heading: Tipus reduïts, opcions i altres caràcters
+              general-3:
+                heading: Personal assalariat
+          dp200001b:
+            heading: Grup, estats de comptes i personal assalariat
+            section:
+              general:
+                heading: Estats de comptes i personal assalariat
+          dp200002:
+            heading: Administradors i participacions directes
+          dp200003:
+            heading: 'Balanç: actiu (I)'
+          dp200004:
+            heading: 'Balanç: actiu (II)'
+          dp200005:
+            heading: 'Balanç: patrimoni net i passiu (I)'
+          dp200006:
+            heading: 'Balanç: patrimoni net i passiu (II)'
+          dp200007:
+            heading: Compte de pèrdues i guanys (I)
+          dp200008:
+            heading: Compte de pèrdues i guanys (II)
+          dp200009:
+            heading: Estat de canvis en el patrimoni net (I)
+          dp200010:
+            heading: Estat de canvis en el patrimoni net (II)
+          dp200011:
+            heading: Estat de canvis en el patrimoni net (III)
+          dp200012:
+            heading: Liquidació (I)
+          dp200013:
+            heading: Liquidació (II)
+          dp200014:
+            heading: Liquidació (III)
+          dp200014b:
+            heading: Liquidació (IV)
+          dp200015:
+            heading: Detall de compensació de bases imposables negatives
+          dp200015b:
+            heading: Deduccions per doble imposició interna i internacional
+          dp200016:
+            heading: Deduccions per doble imposició internacional i de la DT 24a LIS
+          dp200016b:
+            heading: Deduccions per inversions a Canàries
+          dp200016c:
+            heading: Informació addicional per al càlcul de límits de deduccions
+          dp200017:
+            heading: 'Deduccions per incentivar determinades activitats: exercicis
+              anteriors'
+          dp200018:
+            heading: 'Deduccions per incentivar determinades activitats: de l''exercici'
+          dp200018b:
+            heading: Deduccions per produccions cinematogràfiques estrangeres i autoritats
+              portuàries
+          dp200018c:
+            heading: Deducció per donatius a entitats sense finalitat lucrativa
+          dp200019:
+            heading: Deduccions d'R+D+i excloses de límit i per reversió de mesures
+              temporals
+          dp200019b:
+            heading: 'Deduccions d''R+D+i excloses de límit: informació addicional'
+          dp200020:
+            heading: Limitació en la deduïbilitat de despeses financeres
+          dp200020b:
+            heading: Reserva de capitalització i reserva d'anivellament
+            section:
+              general:
+                heading: Reserva de capitalització dotada en l'exercici
+          dp200020c:
+            heading: Conversió d'actius per impost diferit en crèdit exigible davant
+              l'Administració tributària
+          dp200020d:
+            heading: Dotacions per deteriorament de crèdits o altres actius i aplicació
+              de resultats
+          dp200021:
+            heading: Xifra de negocis, règim de tonatge i documentació prèvia
+            section:
+              general:
+                heading: Règim d'entitats navilieres en funció del tonatge
+          dp200022:
+            heading: Règim de cooperatives i reserva per a inversions a Canàries
+          dp200022b:
+            heading: Reserva per a inversions a les Illes Balears
+          dp200024:
+            heading: 'Agrupacions d''interès econòmic i UTE: imputació i dades econòmiques'
+          dp200024b:
+            heading: 'Agrupacions d''interès econòmic i UTE: relació de partícips'
+          dp200025:
+            heading: Règim de transparència fiscal internacional
+          dp200026:
+            heading: Tributació conjunta a l'Estat i a les Diputacions Forals
+          dp200026b:
+            heading: Detall de les correccions al resultat comptable (pàgina 26 bis)
+            section:
+              general:
+                heading: Correcció per l'impost sobre el marge d'interessos i comissions
+          dp200026c:
+            heading: Detall de les correccions al resultat comptable (pàgina 26 ter)
+          dp200026d:
+            heading: Detall de les correccions al resultat comptable (pàgina 26 quater)
+          dp200026e:
+            heading: Detall de les correccions al resultat comptable (pàgina 26 quinquies)
+          dp200026f:
+            heading: Detall de les correccions al resultat comptable (pàgina 26 sexies)
+          dp200026g:
+            heading: Detall de les correccions al resultat comptable (pàgina 26 septies)
+          dp200027:
+            heading: 'Comptabilitat Banc d''Espanya: balanç (I)'
+          dp200027b:
+            heading: 'Comptabilitat Banc d''Espanya: balanç (I), continuació'
+          dp200028:
+            heading: 'Comptabilitat Banc d''Espanya: balanç (II)'
+          dp200030:
+            heading: 'Comptabilitat Banc d''Espanya: pèrdues i guanys'
+          dp200031:
+            heading: 'Comptabilitat Banc d''Espanya: estat de canvis en el patrimoni
+              net (I)'
+          dp200032:
+            heading: 'Comptabilitat Banc d''Espanya: estat de canvis en el patrimoni
+              net (II)'
+          dp200033:
+            heading: 'Comptabilitat Banc d''Espanya: estat de canvis en el patrimoni
+              net (II), continuació'
+          dp200034:
+            heading: 'Entitats asseguradores: balanç: actiu (I)'
+          dp200035:
+            heading: 'Entitats asseguradores: balanç: actiu (II)'
+          dp200036:
+            heading: 'Entitats asseguradores: balanç: passiu i patrimoni net (I)'
+          dp200037:
+            heading: 'Entitats asseguradores: balanç: passiu i patrimoni net (II)'
+          dp200038:
+            heading: 'Entitats asseguradores: pèrdues i guanys (I)'
+          dp200040:
+            heading: 'Entitats asseguradores: pèrdues i guanys (III)'
+          dp200041:
+            heading: 'Entitats asseguradores: estat de canvis en el patrimoni propi
+              (I)'
+          dp200042:
+            heading: 'Entitats asseguradores: estat de canvis en el patrimoni propi
+              (II)'
+          dp200043:
+            heading: 'Entitats asseguradores: estat de canvis en el patrimoni propi
+              (III)'
+          dp200044:
+            heading: 'Institucions d''inversió col·lectiva: balanç: actiu'
+          dp200050:
+            heading: 'Societats de garantia recíproca: balanç (II)'
+          dp200052:
+            heading: 'Societats de garantia recíproca: estat d''ingressos i despeses
+              reconeguts'
+          dp200053:
+            heading: 'Societats de garantia recíproca: estat total de canvis en el
+              patrimoni net'
+          dp200054:
+            heading: 'Societats de garantia recíproca: estat total de canvis en el
+              patrimoni net, continuació'
+          dp200did:
+            heading: Document d'ingrés o devolució
       revision:
         '2022':
           casilla:
