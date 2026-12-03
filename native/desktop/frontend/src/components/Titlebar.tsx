@@ -20,6 +20,7 @@ export function Titlebar({
   guardClose,
   onPresentation,
   tasks,
+  fullscreen = false,
 }: {
   host: Host;
   children: ReactNode;
@@ -29,6 +30,10 @@ export function Titlebar({
   /** Asks first where closing would drop the window's unsaved work. */
   guardClose?: (proceed: () => void) => void;
   onPresentation?: (state: WindowPresentation) => void;
+  /** The window is in full screen, as the window's full-screen state
+   * observes it: the whole row is hidden, as a full screen hides the
+   * system's own title bar. */
+  fullscreen?: boolean;
 }) {
   const t = useStrings();
   const [state, setState] = useState<WindowPresentation | null>(null);
@@ -80,18 +85,19 @@ export function Titlebar({
         "--titlebar-native-controls-inset": `${seated.inset}px`,
       } as React.CSSProperties)
     : undefined;
+  const full = fullscreen || (state?.fullscreen ?? false);
   const dragging = (event: React.MouseEvent) => {
     if (event.button !== 0 || (event.target as Element).closest("button"))
       return;
     if (event.detail === 2) {
-      if (state && !state.fullscreen) run("toggle_maximize");
+      if (state && !full) run("toggle_maximize");
     } else run("drag");
   };
   return (
     <header
       className="titlebar"
       data-chrome={chrome}
-      data-fullscreen={state?.fullscreen ? "" : undefined}
+      data-fullscreen={full ? "" : undefined}
       style={geometry}
       aria-label={t("desktop.titlebar.label")}
     >
@@ -129,7 +135,7 @@ export function Titlebar({
             variant="ghost"
             size="icon-lg"
             className="window-control"
-            disabled={!native || !state || state.fullscreen}
+            disabled={!native || !state || full}
             aria-label={t(
               state?.maximized
                 ? "desktop.titlebar.restore"
