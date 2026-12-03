@@ -3,10 +3,14 @@ import {
   useEffect,
   useMemo,
   useRef,
-  type Dispatch,
-  type SetStateAction,
+  useLayoutEffect,
 } from "react";
-import { outcomeToast } from "../components/setup/setupWords";
+import {
+  actionWords,
+  itemName,
+  outcomeToast,
+} from "../components/setup/setupWords";
+import { approveLabel } from "../components/setup/SetupPlan";
 import type { AgentToolRefusal } from "./agentSession";
 import type { Host } from "./host";
 import { useLedgerPeriodsReader } from "./ledgerPeriods";
@@ -18,13 +22,20 @@ import {
 } from "./provisioningRecovery";
 import { liveRuns, runOf, startOf, useSetup } from "./setup";
 import type { Translate } from "./strings";
+import { useSettingsSnapshot } from "./SettingsContext";
+import type {
+  SettingsLocation,
+  SettingsNavigation,
+  SettingsSearchItem,
+  SettingsSearchSource,
+} from "./settingsNavigation";
 
 export function useWindowSetup({
   host,
   reader,
   signedIn,
   locale,
-  setSettingsOpen,
+  settingsNavigation,
   say,
   t,
 }: {
@@ -32,7 +43,7 @@ export function useWindowSetup({
   reader: string | null;
   signedIn: boolean;
   locale: string;
-  setSettingsOpen: Dispatch<SetStateAction<boolean>>;
+  settingsNavigation: SettingsNavigation;
   say: (text: string) => void;
   t: Translate;
 }) {
@@ -103,8 +114,127 @@ export function useWindowSetup({
   // The one provisioning store every surface reads, and the one panel it
   // opens: when the person asks for it, and on a recovery of something the
   // person asked for, on the element the recovery names.
-  const provisioning = useProvisioningStore(setup, reader, () =>
-    setSettingsOpen(false),
+  const destination = useSettingsSnapshot(settingsNavigation);
+  const returnTo = useRef<SettingsLocation | null>(null);
+  const provisioning = useProvisioningStore(
+    setup,
+    reader,
+    (item, options) => {
+      const state = settingsNavigation.getSnapshot();
+      const origin =
+        state.isOpen && state.location.section !== "component-setup"
+          ? state.location
+          : null;
+      const accepted = settingsNavigation.open({
+        section: "component-setup",
+        ...(item === null
+          ? {}
+          : { item: `setup:${encodeURIComponent(item)}:row` }),
+        takeFocus: options?.takeFocus,
+      });
+      if (
+        accepted &&
+        (!state.isOpen || state.location.section !== "component-setup")
+      )
+        returnTo.current = origin;
+      return accepted;
+    },
+    () => {
+      const state = settingsNavigation.getSnapshot();
+      if (!state.isOpen || state.location.section !== "component-setup")
+        return true;
+      const origin = returnTo.current;
+      const accepted = origin
+        ? settingsNavigation.select(origin)
+        : settingsNavigation.close();
+      if (accepted) returnTo.current = null;
+      return accepted;
+    },
+  );
+  const panelOpen = provisioning.panel.open;
+  const closePanel = provisioning.close;
+  useEffect(() => {
+    if (
+      destination.isOpen &&
+      destination.location.section === "component-setup"
+    )
+      return;
+    returnTo.current = null;
+    if (panelOpen) closePanel();
+  }, [destination.isOpen, destination.location.section, panelOpen, closePanel]);
+
+  // Only public, already-owned engine rows are indexed. Search starts no read,
+  // local-model service, plan, approval or recovery action.
+  const setupSource = useMemo((): SettingsSearchSource => {
+    const items: SettingsSearchItem[] = [];
+    const add = (id: string, label: string, context: string[]) =>
+      items.push({
+        id,
+        label,
+        context,
+        aliases: [],
+        section: "component-setup",
+        order: items.length,
+      });
+    for (const row of provisioning.rows) {
+      const id = `setup:${encodeURIComponent(row.item)}`;
+      const context = [
+        t("desktop.settings.section_component_setup"),
+        itemName(t, row.item),
+      ];
+      add(`${id}:row`, itemName(t, row.item), [
+        t("desktop.settings.section_component_setup"),
+      ]);
+      const run = provisioning.runOf(row.item);
+      if (run?.stage === "planning" || run?.stage === "running")
+        add(`${id}:cancel`, t("desktop.setup.cancel"), context);
+      else if (run?.stage === "review" && run.review) {
+        add(`${id}:reject`, t("desktop.setup.reject"), context);
+        add(`${id}:approve`, approveLabel(t, run.review, locale), context);
+      } else if (!run || run.stage === "settled") {
+        const action = actionWords(t, row.recovery);
+        if (action) add(`${id}:act`, action, context);
+        for (const removal of row.removals) {
+          if (row.item === provisioning.localAiRow?.item) {
+            if (removal === "local_ai_program")
+              add(
+                `${id}:remove_local_ai_program`,
+                t("desktop.setup.remove_local_ai_program"),
+                context,
+              );
+            else if (removal === "local_ai" && signedIn)
+              add(
+                `${id}:remove_local_ai`,
+                t("desktop.setup.remove_local_ai"),
+                context,
+              );
+          } else if (row.item === "browser" && removal === "browser")
+            add(`${id}:remove`, t("desktop.setup.remove"), context);
+        }
+      }
+    }
+    if (provisioning.snapshot?.details)
+      add("setup-details", t("desktop.setup.copy_details"), [
+        t("desktop.settings.section_component_setup"),
+      ]);
+    return {
+      owner: "setup.components",
+      reader: null,
+      state:
+        setup.read.kind === "loading"
+          ? "loading"
+          : setup.read.kind === "failed"
+            ? "failed"
+            : setupSnapshot === null
+              ? "unavailable"
+              : "ready",
+      items,
+    };
+  }, [provisioning, setup.read.kind, setupSnapshot, signedIn, locale, t]);
+  useLayoutEffect(
+    () =>
+      setupOffered ? settingsNavigation.registerSource(setupSource) : undefined,
+    [settingsNavigation, setupSource, setupOffered],
   );
   const setupIncomplete = provisioning.incomplete;
   const openSetup = provisioning.open;

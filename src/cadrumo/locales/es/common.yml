@@ -6123,6 +6123,7 @@ desktop:
     search_unavailable: Algunos ajustes no están disponibles.
     section: Sección
     section_appearance: Apariencia
+    section_component_setup: Configuración de componentes
     section_language: Idioma
     section_terminals: Terminales
     section_unavailable: Esta sección ya no está disponible.

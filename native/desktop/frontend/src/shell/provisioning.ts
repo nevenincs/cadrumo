@@ -203,12 +203,17 @@ function localAiOf(rows: readonly SetupRow[]): SetupRow | null {
  * its own: it opens when the person asks for it, and on a recovery raised by
  * something the person did. Setup not complete is a state the rail and
  * Settings show, not a reason to cover the window. `onOpen` is told each
- * time it opens, so a surface it would cover can make way.
+ * time it opens, so the destination can select its real body. Returning false
+ * refuses presentation only; it never answers or cancels an engine operation.
  */
 export function useProvisioningStore(
   control: SetupControl,
   owner: string | null,
-  onOpen?: () => void,
+  onOpen?: (
+    item: SetupItemId | null,
+    options?: { takeFocus?: boolean },
+  ) => boolean | void,
+  onClose?: () => boolean | void,
 ): ProvisioningStore {
   const { offered, snapshot } = control;
   const rows = useMemo(() => snapshot?.rows ?? [], [snapshot]);
@@ -218,9 +223,11 @@ export function useProvisioningStore(
   const [ask, setAsk] = useState<Ask | null>(null);
   const opened = useRef(onOpen);
   opened.current = onOpen;
+  const closed = useRef(onClose);
+  closed.current = onClose;
   const open = useCallback(
     (item: SetupItemId | null = null, options?: { takeFocus?: boolean }) => {
-      opened.current?.();
+      if (opened.current?.(item, options) === false) return;
       setPanel((held) => ({
         open: true,
         focus: item,
@@ -230,10 +237,10 @@ export function useProvisioningStore(
     },
     [],
   );
-  const close = useCallback(
-    () => setPanel((held) => ({ ...held, open: false })),
-    [],
-  );
+  const close = useCallback(() => {
+    if (closed.current?.() === false) return;
+    setPanel((held) => ({ ...held, open: false }));
+  }, []);
 
   // Read through refs by the callbacks, so a recovery wired once into a
   // port routes by the rows read since.

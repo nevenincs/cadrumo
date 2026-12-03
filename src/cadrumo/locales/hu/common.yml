@@ -6094,6 +6094,7 @@ desktop:
     search_unavailable: Egyes beállítások nem érhetők el.
     section: Szakasz
     section_appearance: Megjelenés
+    section_component_setup: Összetevők beállítása
     section_language: Nyelv
     section_terminals: Terminálok
     section_unavailable: Ez a szakasz már nem érhető el.

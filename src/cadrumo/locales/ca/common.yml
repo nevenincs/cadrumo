@@ -6115,6 +6115,7 @@ desktop:
     search_unavailable: Alguns ajustos no estan disponibles.
     section: Secció
     section_appearance: Aparença
+    section_component_setup: Configuració de components
     section_language: Idioma
     section_terminals: Terminals
     section_unavailable: Aquesta secció ja no està disponible.

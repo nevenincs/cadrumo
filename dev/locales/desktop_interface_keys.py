@@ -1438,6 +1438,7 @@ DESKTOP_INTERFACE_KEYS: Final[frozenset[str]] = _PROFILE_AND_ENGINE_KEYS | froze
         "desktop.settings.search_unavailable",
         "desktop.settings.section",
         "desktop.settings.section_appearance",
+        "desktop.settings.section_component_setup",
         "desktop.settings.section_language",
         "desktop.settings.section_terminals",
         "desktop.settings.section_unavailable",

@@ -5,7 +5,7 @@ tags:
 date: '2026-12-03'
 modified: '2026-12-03'
 body_schema: 'body-v2'
-body_hash: 'sha256:f4b8e9cb1b80b03f7b28ce20008f4f6b99e3f5592250bd9551a213b5376c04cb'
+body_hash: 'sha256:b5a72cddcf565a4e1caa2631ea91eb9d20ffda01116e25785a9b4b510053adc8'
 related:
   - "[[2026-12-03-desktop-unified-settings-plan]]"
 ---
@@ -110,8 +110,29 @@ related:
 - `S03` `verify:` `scoped Prettier ESLint and 14-root TypeScript import graph` -> `pass`
 - `S03` `verify:` `real-App Agent parity across 16 distinct scenarios with resolved reruns` -> `pass`
 - `S03` `by:` `gpt-6.1-sol-high`
+- `S04` `M` `dev/locales/desktop_interface_keys.py`
+- `S04` `M` `native/desktop/frontend/src/App.tsx`
+- `S04` `M` `native/desktop/frontend/src/components/WindowOverlays.tsx`
+- `S04` `M` `native/desktop/frontend/src/components/installation/InstallationDialog.tsx`
+- `S04` `M` `native/desktop/frontend/src/components/setup/ProvisioningPanel.tsx`
+- `S04` `M` `native/desktop/frontend/src/shell/provisioning.ts`
+- `S04` `M` `native/desktop/frontend/src/shell/useWindowOverlays.ts`
+- `S04` `M` `native/desktop/frontend/src/shell/useWindowSetup.ts`
+- `S04` `M` `src/cadrumo/locales/ca/common.yml`
+- `S04` `M` `src/cadrumo/locales/en/common.yml`
+- `S04` `M` `src/cadrumo/locales/es/common.yml`
+- `S04` `M` `src/cadrumo/locales/hu/common.yml`
+- `S04` `A` `native/desktop/frontend/src/components/installation/InstallationContent.tsx`
+- `S04` `A` `native/desktop/frontend/src/components/setup/ProvisioningContent.tsx`
+- `S04` `A` `native/desktop/frontend/src/shell/useInstallation.ts`
+- `S04` `verify:` `scoped ESLint Prettier configured TypeScript import graph (0 diagnostics)` -> `pass`
+- `S04` `verify:` `latest immutable installation setup guard search reader locale scenarios (24 cases)` -> `pass`
+- `S04` `verify:` `applicable unchanged setup action scenarios (49 cases)` -> `pass`
+- `S04` `verify:` `canonical chrome generation and four-locale focused Settings spelling (6 tests)` -> `pass`
+- `S04` `by:` `gpt-6.1-sol-high`
 
 ## Notes
 
 - `S02` Broad locale scan reported 180 aggregate findings; introduced Settings font/spelling observations resolved with focused actual-dictionary coverage in four locales. Broader inventory attribution and integrated gate remain S06 work; no broad pass claimed. App follow-system call-site hunk staged with its changed hook; remaining Agent composition belongs to S03.
 - `S03` Initial three scenario failures resolved: two obsolete modal selectors migrated in temporary parity copies and real task-picker outside-dismissal fixed. Permanent scenario migration is S05; destination LayerContainer and native hosting remain S06.
+- `S04` Native owned-window/remount acceptance remains S06 after clean pushed dependency; no native proof claimed. Permanent scenario/story migration and obsolete wrapper retirement remain S05.

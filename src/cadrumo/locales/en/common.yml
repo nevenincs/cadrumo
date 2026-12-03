@@ -6001,6 +6001,7 @@ desktop:
     search_unavailable: Some settings are unavailable.
     section: Section
     section_appearance: Appearance
+    section_component_setup: Component setup
     section_language: Language
     section_terminals: Terminals
     section_unavailable: This section is no longer available.

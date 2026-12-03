@@ -18,7 +18,7 @@ export type ShownMenu = {
 };
 
 /** What the window lays over the workspace: the palette with what the shown
- * page adds to it, the settings, the About and Instalación dialogs and the
+ * page adds to it, the settings, the About dialog and the
  * context menu. */
 export function useWindowOverlays(reader: string | null = null) {
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -51,24 +51,11 @@ export function useWindowOverlays(reader: string | null = null) {
     },
     [settings, aboutOpen],
   );
-  const [installationOpen, showInstallation] = useState(false);
-  // Instalación opened from Settings goes back to Settings when it is left;
-  // opened from anywhere else, it simply closes. Settings is still shown at
-  // the moment its row opens Instalación, which is how the origin is read.
-  const returnToSettings = useRef(false);
   const setInstallationOpen = useCallback(
     (open: boolean) => {
-      if (open && settings.getSnapshot().isOpen) {
-        settings.handoff(() => {
-          returnToSettings.current = true;
-          showInstallation(true);
-        });
-        return;
-      } else if (!open && returnToSettings.current) {
-        returnToSettings.current = false;
-        settings.open();
-      }
-      showInstallation(open);
+      if (open) settings.open({ section: "installation" });
+      else if (settings.getSnapshot().location.section === "installation")
+        settings.close();
     },
     [settings],
   );
@@ -98,7 +85,6 @@ export function useWindowOverlays(reader: string | null = null) {
     setSettingsOpen,
     aboutOpen,
     setAboutOpen,
-    installationOpen,
     setInstallationOpen,
     menu,
     setMenu,

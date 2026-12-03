@@ -282,7 +282,7 @@ export function App({ host }: { host: Host }) {
     reader,
     signedIn,
     locale,
-    setSettingsOpen,
+    settingsNavigation: overlays.settings,
     say,
     t,
   });
