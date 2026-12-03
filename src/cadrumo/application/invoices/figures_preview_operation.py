@@ -36,6 +36,7 @@ from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.errors import RegistryValidationError
 from ...domain.calculations.registry.facts.resolution import reading_dated_facts_below_support
 from ...domain.calculations.registry.governed_fact_scope import validating_governed_facts
+from ...domain.invoices.enums import resolve_iva_rate_slot
 from ...domain.invoices.errors import InvoiceValidationError
 from ...domain.invoices.figures import (
     DatedRateSlot,
@@ -50,6 +51,7 @@ from ...domain.invoices.figures import (
     dated_rate_slots,
     rate_refusal_finding,
 )
+from ...domain.iva.errors import IvaRateNotFoundError
 from ..ledger.read_access import resolve_ledger_request_read_access
 from ..operations.access_resolution import OperationAccessContext, ResolvedOperationAccess
 from ..operations.capabilities import RECORDED_IDEMPOTENT_SECURE_INPUT_READ_CAPABILITIES
@@ -66,6 +68,7 @@ from .catalogue_add_operation import (
     invoice_add_lease,
     invoice_date_outside_registry_support,
 )
+from .catalogue_creation import rate_line_description
 from .catalogue_creation_ports import CatalogueInvoiceRateProviderPort
 from .figures_preview_contracts import (
     INVALID_INVOICE_REFUSAL,
@@ -193,6 +196,33 @@ def _line_figures(
         findings=(*figures.findings, *rate_findings),
         numeric_slot=figures.numeric_slot,
     )
+
+
+def _with_rate_line(
+    request: InvoiceFiguresPreviewRequest, on_date: date, operation: PinnedAuthorityOperation
+) -> InvoiceFiguresPreviewRequest:
+    """A new draft stated as one base and its IVA rate, read as the one line an add keeps it as.
+
+    The percentage resolves to its slot through the add's own resolver; one the date publishes no
+    unique slot for stays as typed, so the line names it as an undeclared rate. A base stated
+    without a rate is no line: the rate is not inferred, so the draft stays incomplete.
+    """
+    percentage = _decimal(request.iva_rate)
+    if request.stored is not None or request.lines or request.base_total is None or percentage is None:
+        return request
+    try:
+        with validating_governed_facts(operation):
+            token = str(resolve_iva_rate_slot(percentage, on_date))
+    except (IvaRateNotFoundError, RegistryValidationError):
+        token = format(percentage, "f")
+    line = InvoiceFiguresPreviewLine(
+        key="line-1",
+        description=rate_line_description(request.invoice_number),
+        quantity=PublicDecimal(decimal="1"),
+        unit_price=request.base_total,
+        iva_rate=token,
+    )
+    return request.model_copy(update={"lines": (line,), "base_total": None, "iva_rate": None})
 
 
 _LINES_REQUIREMENT = "lines"
@@ -474,6 +504,8 @@ def _preview_invoice_figures(
     """
     on_date, on_date_source = _resolve_on_date(request)
     slots = _slots_on_date(on_date, operation)
+    digest = content_hash_hex(request.model_dump(mode="json"))
+    request = _with_rate_line(request, on_date, operation)
     lines = tuple(_line_figures(line, slots, on_date) for line in request.lines)
     invoice = _invoice_figures(request, lines)
     date_findings = _rate_date_findings(on_date, slots, operation)
@@ -491,7 +523,7 @@ def _preview_invoice_figures(
     rule_findings = _with_other_rule_finding(with_refusing_rule(rule_findings, verdict), verdict, every_finding)
     return InvoiceFiguresPreviewResult(
         profile_id=request.profile_id,
-        input_digest=content_hash_hex(request.model_dump(mode="json")),
+        input_digest=digest,
         on_date=on_date,
         on_date_source=on_date_source,
         rate_slots=() if slots is None else tuple(project_slot(slot) for slot in slots),

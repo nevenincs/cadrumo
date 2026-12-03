@@ -241,12 +241,33 @@ def test_a_rule_refusal_names_itself_and_a_correction_serves_what_is_left_to_pay
         assert answer["totals"]["net_of_retention"] == {"decimal": "1140.00"}
 
 
-def test_a_counterparty_tax_id_or_line_on_the_command_line_is_refused_as_an_unknown_option(tmp_path: Path) -> None:
+def test_the_draft_options_of_add_preview_the_invoice_add_then_stores(tmp_path: Path) -> None:
+    """The counterparty tax id, base and IVA rate add takes are previewed as add reads them, to the same invoice."""
+    draft = (*_COMPLETE_DRAFT, "--counterparty-nif", _NIF, "--taxable-base", "100.00", "--iva-rate", "21")
     with native_cli_profile_scope(tmp_path) as profile:
-        profile.register(label="native-invoice-preview-argv", facts=_PROFILE_FACTS)
+        profile.register(label="native-invoice-preview-add-options", facts=_PROFILE_FACTS)
 
-        for option, value in (("--counterparty-nif", _NIF), ("--line", _line())):
-            refused = _invoke(profile, "app", "ledger", "invoice", "preview", option, value)
+        previewed = _invoke(profile, "app", "ledger", "invoice", "preview", *draft)
+        as_lines = _invoke(
+            profile, "app", "ledger", "invoice", "preview", *_COMPLETE_DRAFT, "--counterparty-nif", _NIF,
+            "--line", _line(iva_rate="RATE_21"),
+        )  # fmt: skip
+        both = _invoke(profile, "app", "ledger", "invoice", "preview", *draft, "--line", _line(iva_rate="RATE_21"))
+        added = _invoke(profile, "app", "ledger", "invoice", "add", *draft)
 
-            assert refused.exit_code != 0
-            assert f"Unknown option '{option}'" in refused.output
+        assert previewed.exit_code == 0, previewed.output
+        answer = unwrap_cli_result(previewed)
+        assert answer["verdict"] == "would_accept", answer
+        assert answer["missing_fields"] == []
+        # 100.00 at the 21 % slot is 21.00 of IVA, and 121.00 in all.
+        assert (answer["totals"]["base"], answer["totals"]["iva"], answer["totals"]["total"]) == (
+            {"decimal": "100.00"},
+            {"decimal": "21.00"},
+            {"decimal": "121.00"},
+        )
+        assert as_lines.exit_code == 0, as_lines.output
+        assert unwrap_cli_result(as_lines)["verdict"] == "would_accept"
+        # A line and a base with its rate are two ways to state one draft, never both, as for add.
+        assert both.exit_code != 0
+        assert added.exit_code == 0, added.output
+        assert unwrap_cli_result(added)["invoice_id"] == answer["invoice_id"]
