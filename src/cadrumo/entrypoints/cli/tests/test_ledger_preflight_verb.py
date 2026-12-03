@@ -256,11 +256,13 @@ def test_preflight_json_parses_with_foreign_movements_and_unlinked_invoices() ->
     assert "__period__" in {issue["transaction_id"] for issue in checked["issues"]}, checked
 
 
-def test_preflight_takes_a_reta_cuota_outside_the_iva_taxable_event_without_a_base() -> None:
-    """A RETA cuota added with its IVA situation alone is ready: no base imponible is asked for.
+def test_preflight_takes_a_reta_cuota_as_outside_iva_whether_or_not_its_situation_is_stated() -> None:
+    """A RETA cuota is ready with or without a stated IVA situation: no base imponible is asked for.
 
-    The same row added with no IVA situation is still held, so the person is
-    asked for one of the two answers rather than for a base the payment lacks.
+    A RETA cuota is a compulsory levy, not the consideration for a supply
+    (LIVA art. 4.Uno), so the registry relates its spending category to
+    domestic_not_subject. The category itself settles that no cuota is due;
+    asking the person for a situation it already settles would be redundant.
     """
     year = filing_year_envelope().horizon
     for key, situation in (("fs251-reta-outside", ["--iva-category", "operacion_no_sujeta"]), ("fs251-reta-bare", [])):
@@ -284,8 +286,8 @@ def test_preflight_takes_a_reta_cuota_outside_the_iva_taxable_event_without_a_ba
     assert result.exit_code == 0, result.output
     report = json.loads(result.stdout)["result"]
     assert report["checked_transaction_count"] == 2, report
-    held = {issue["transaction_id"] for issue in report["issues"] if issue["reason"] == "missing_taxable_base"}
-    assert len(held) == 1, report
+    assert report["issues"] == [], report
+    assert report["ready"] is True, report
 
 
 def test_preflight_serves_each_issue_in_the_persons_language_without_field_names() -> None:
