@@ -71,6 +71,18 @@ modelo:
           employer contributions.
         title: Annual informative return of pension plans and funds, participants,
           contributions and employer contributions
+      form:
+        page:
+          modelo-345-declarado:
+            heading: Declared persons record
+            section:
+              general:
+                heading: Details of each declared person
+          modelo-345-declarante:
+            heading: Filer record
+            section:
+              general:
+                heading: Filer details
       revision:
         '2022':
           field:

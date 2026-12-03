@@ -70,6 +70,18 @@ modelo:
           i sistemes alternatius. Declaració anual de partícips, aportacions i contribucions.
         title: Declaració informativa anual de plans i fons de pensions, partícips,
           aportacions i contribucions
+      form:
+        page:
+          modelo-345-declarado:
+            heading: Registre de declarats
+            section:
+              general:
+                heading: Dades de cada declarat
+          modelo-345-declarante:
+            heading: Registre del declarant
+            section:
+              general:
+                heading: Dades del declarant
       revision:
         '2022':
           field:

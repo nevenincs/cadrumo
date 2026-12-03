@@ -222,3 +222,29 @@ def test_every_reachable_revision_shows_only_unpositioned_casillas_among_its_oth
         if modelo == "100":
             assert set(kept) <= {"AJ"}, f"100/{revision_id}: {kept}"
     assert misplaced == {}
+
+
+def test_every_reachable_345_revision_heads_its_pages_and_sections_in_words(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    """The Modelo 345 pages and their sections are headed by the record design's names, never by a layout id.
+
+    The AEAT record design ("Modelo 345. Diseños de registro") has a "registro de
+    tipo 1: registro del declarante" and a "registro de tipo 2: registro de
+    declarados"; a form whose edition cannot be filled in yet still shows both by name.
+    """
+    contexts = {key: value for key, value in _reachable_contexts(operation).items() if key[0] == "345"}
+    assert contexts, "the support envelope reaches no Modelo 345 revision, so this proves nothing"
+
+    technical: list[str] = []
+    for (modelo, revision_id), (year, code) in sorted(contexts.items()):
+        form, _ = _form(operation, modelo, year, code)
+        assert form.pages, f"{modelo}/{revision_id}"
+        for page in form.pages:
+            headings = [(page.id, page.heading), *((section.id, section.heading) for section in page.sections)]
+            technical.extend(
+                f"{modelo}/{revision_id}: {part} -> {heading.text}"
+                for part, heading in headings
+                if heading.disclosure is ModeloFormTextDisclosure.TECHNICAL
+            )
+    assert not technical, "\n".join(technical)
