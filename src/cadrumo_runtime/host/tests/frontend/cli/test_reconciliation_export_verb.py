@@ -13,6 +13,9 @@ from cadrumo.adapters.inbound.justificante.parser import parse_justificante
 from cadrumo.adapters.persistence.profile.modelos_work_units import WorkUnitCatalogueRepository
 from cadrumo.application.modelo.reconciliation import prepare_parsed_justificante
 from cadrumo.application.modelo.reconciliation_evidence_kind import ModeloReconciliationEvidenceKind
+from cadrumo.application.modelo.reconciliation_export_labels import ReconciliationWorkbookLabels
+from cadrumo.application.modelo.reconciliation_records import ModeloReconciliationDiffKind
+from cadrumo.core.external_constants import OutputLanguage
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.entrypoints.cli.tests.modelo_export_support import seed_exportable_modelo_revision
 from cadrumo.tests.cli_envelope import unwrap_schema_envelope
@@ -77,8 +80,16 @@ def test_saved_difference_review_exports_through_the_registered_cli(
     workbook = openpyxl.load_workbook(output)
     try:
         strings = [str(cell.value) for sheet in workbook for row in sheet for cell in row if cell.value is not None]
+        labels = ReconciliationWorkbookLabels(OutputLanguage.EN)
         for difference in prepared.report.diffs:
-            assert difference.field_name in strings
+            # The workbook names a field in words: a casilla by its number, a
+            # receipt field by its printed name, never the bare field name.
+            words = (
+                f"{labels('casilla')} {difference.field_name}"
+                if difference.diff_kind is ModeloReconciliationDiffKind.CASILLA
+                else labels(f"field:{difference.field_name}")
+            )
+            assert words in strings
             assert difference.work_unit_value in strings
             assert difference.evidence_value in strings
     finally:
