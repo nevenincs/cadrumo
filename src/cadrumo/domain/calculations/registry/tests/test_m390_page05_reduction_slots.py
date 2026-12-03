@@ -31,10 +31,11 @@ from decimal import Decimal
 
 import pytest
 
+from .....core.export_layout_format import ExportLayoutFormat
 from .....core.resources.bundled_data import bundled_path
 from ..fixed_width_codec import render_fixed_width_export_field
 from ..fixed_width_parser import parse_fixed_width_export_field
-from ..schema_exports import ExportFieldDefinition, ExportLayoutFormat
+from ..schema_exports import ExportFieldDefinition
 from .authored_editions import filing_grade_exercises
 from .published_authority import published_snapshot, published_source_reference
 
