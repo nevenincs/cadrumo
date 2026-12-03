@@ -41,6 +41,7 @@ export function StagedAttachmentsDialog({
       }}
     >
       <DialogContent
+        windowName="agent-attachments"
         closeLabel={t("desktop.agent.close_documents")}
         aria-describedby={undefined}
         onCloseAutoFocus={(event) => {

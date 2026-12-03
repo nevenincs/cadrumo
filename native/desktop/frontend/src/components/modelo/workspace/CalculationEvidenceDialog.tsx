@@ -101,6 +101,7 @@ export function CalculationEvidenceDialog({
       }}
     >
       <DialogContent
+        windowName="calculation-evidence"
         closeLabel={t("workspace.modelo.calculate.evidence.cancel")}
       >
         <DialogHeader>

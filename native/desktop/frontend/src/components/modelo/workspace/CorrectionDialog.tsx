@@ -165,6 +165,7 @@ export function CorrectionDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
+        windowName="modelo-correction"
         className="w-palette"
         closeLabel={t("workspace.modelo.key.close")}
         aria-busy={busy}

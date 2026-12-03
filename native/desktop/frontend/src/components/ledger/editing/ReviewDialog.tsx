@@ -1251,6 +1251,7 @@ export function ReviewDialog({
   return (
     <Dialog open onOpenChange={(open) => !open && close()}>
       <DialogContent
+        windowName="ledger-review"
         placement="top"
         className="ledger-review w-dialog-xl overflow-y-auto"
         closeLabel={busy ? undefined : t("desktop.ledger.apply.close")}

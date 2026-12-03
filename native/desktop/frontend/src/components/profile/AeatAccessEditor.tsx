@@ -388,6 +388,7 @@ export function AeatAccessEditor({
       }}
     >
       <DialogContent
+        windowName="aeat-access"
         modalLayer={false}
         onCloseAutoFocus={(event) => {
           if (returnFocus instanceof HTMLElement && returnFocus.isConnected) {

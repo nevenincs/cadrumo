@@ -369,6 +369,7 @@ export function InstallationDialog({
       }
     >
       <DialogContent
+        windowName="installation"
         data-installation
         className="installation grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden"
         closeLabel={words?.close ?? t("desktop.about.close")}

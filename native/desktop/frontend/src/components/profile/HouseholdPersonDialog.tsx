@@ -181,6 +181,7 @@ export function HouseholdPersonDialog({
       }}
     >
       <DialogContent
+        windowName="household-person"
         modalLayer={false}
         closeLabel={busy ? undefined : t("desktop.profile.cancel")}
         onCloseAutoFocus={(event) => {

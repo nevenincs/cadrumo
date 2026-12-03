@@ -29,6 +29,7 @@ export function LeaveDialog({
   return (
     <Dialog open onOpenChange={(open) => !open && onCancel()}>
       <DialogContent
+        presentation="layer"
         className="ledger-leave w-dialog-md"
         closeLabel={t("desktop.ledger.form.close")}
       >

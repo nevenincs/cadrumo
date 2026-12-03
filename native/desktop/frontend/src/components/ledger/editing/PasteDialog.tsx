@@ -54,6 +54,7 @@ export function PasteDialog({
   return (
     <Dialog open onOpenChange={(open) => !open && onCancel()}>
       <DialogContent
+        windowName="ledger-paste"
         className="ledger-paste w-dialog-md"
         closeLabel={t("desktop.ledger.form.close")}
         onCloseAutoFocus={onCloseAutoFocus}
@@ -138,6 +139,7 @@ export function CostDialog({
   return (
     <Dialog open onOpenChange={(open) => !open && onCancel()}>
       <DialogContent
+        windowName="ledger-cost"
         className="ledger-cost w-dialog-md"
         closeLabel={t("desktop.ledger.form.close")}
         onCloseAutoFocus={onCloseAutoFocus}

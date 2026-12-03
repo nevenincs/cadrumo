@@ -134,6 +134,7 @@ export function ManageProfiles({
       }}
     >
       <DialogContent
+        windowName="manage-profiles"
         closeLabel={t("desktop.signin.dismiss")}
         onInteractOutside={(event) => {
           if (busy) event.preventDefault();

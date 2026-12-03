@@ -172,7 +172,10 @@ export function AccessConfirm({
         if (!value) onCancel();
       }}
     >
-      <DialogContent closeLabel={t("desktop.profile.cancel")}>
+      <DialogContent
+        presentation="layer"
+        closeLabel={t("desktop.profile.cancel")}
+      >
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{lead}</DialogDescription>

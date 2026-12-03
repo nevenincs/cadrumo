@@ -1019,6 +1019,7 @@ export function ProviderSignInDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
+        windowName="provider-sign-in"
         closeLabel={t("desktop.providers.sign_in_close")}
         aria-describedby="provider-sign-in-description"
       >

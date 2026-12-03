@@ -174,6 +174,7 @@ export function ProfileEditor({
       }}
     >
       <DialogContent
+        windowName="profile-editor"
         modalLayer={false}
         closeLabel={busy ? undefined : t("desktop.profile.cancel")}
         onCloseAutoFocus={(event) => {

@@ -161,6 +161,7 @@ export function ProvisioningPanel({
   return (
     <Dialog open={panel.open} onOpenChange={(open) => !open && store.close()}>
       <DialogContent
+        windowName="setup"
         ref={content}
         placement="top"
         closeLabel={t("desktop.setup.close")}
