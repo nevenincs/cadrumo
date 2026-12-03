@@ -72,6 +72,7 @@ from ...core.draft_discrepancy import DraftFindingWording
 from ...core.iva_category_resolution import IvaCategoryOutcome
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.parsing.dates import parse_iso8601_date
+from ...domain.iva.classification import DistanceSalePlace, distance_sale_place
 from ...domain.iva.establishment import record_country_code_status
 from ...domain.iva.regime_legend import RegimeLegend
 from ...domain.iva.schema import InvoiceKind, IvaCategory, IvaRateKind, IvaTerritorialScope
@@ -296,6 +297,7 @@ def declared_facts(
     transaction_date: date | None,
     supply_nature: SupplyNature | None = None,
     printed_citation: str | None = None,
+    filer_distance_sale_place: DistanceSalePlace | None = None,
 ) -> DeclaredFacts:
     """Place each resolved fact on the party it belongs to, by direction.
 
@@ -308,7 +310,9 @@ def declared_facts(
 
     The stated category takes no side: it is a fact about the OPERATION rather
     than about either party, so it rides the same channel without a direction
-    swap.
+    swap. The filer's distance-sale place rides only an ISSUED document: it
+    says where the filer's own distance sales are located, and a document the
+    filer received is never one of them.
     """
     counterparty_scope = counterparty.declared_fact
     counterparty_identification = (
@@ -337,6 +341,11 @@ def declared_facts(
         issuer_scope=filer,
         customer_scope=counterparty_scope,
         customer_identification_state=counterparty_identification,
+        distance_sale_place=(
+            None
+            if filer_distance_sale_place is None
+            else DeclaredFact(value=filer_distance_sale_place, source=ClassifierInputSource.PROFILE_AUTHORITY)
+        ),
         stated_category=stated_category,
         supply_nature=asserted_nature,
     )
@@ -465,7 +474,14 @@ def resolve_confirmed_establishment(
         profile = None
 
     declared = _confirmed_declared_facts(
-        operation, draft, kind, counterparty, filer_scope, supply_nature, transaction_date
+        operation,
+        draft,
+        kind,
+        counterparty,
+        filer_scope,
+        supply_nature,
+        transaction_date,
+        filer_distance_sale_place(state.active_profile_record(), on=transaction_date),
     )
     assembly = assemble_classification_criteria(
         operation=operation,
@@ -534,12 +550,14 @@ def _confirmed_declared_facts(
     filer_scope: IvaTerritorialScope | None,
     supply_nature: SupplyNature | None,
     transaction_date: date | None,
+    distance_sale: DistanceSalePlace | None,
 ) -> DeclaredFacts:
     return declared_facts(
         kind=kind,
         transaction_date=transaction_date,
         counterparty=counterparty,
         filer_scope=filer_scope,
+        filer_distance_sale_place=distance_sale,
         # Read through the classification authority, never minted beside the
         # document reader: what a tax-category token means about the operation
         # is a classification question, and a reader answering it was a second
@@ -558,3 +576,32 @@ def _confirmed_declared_facts(
         # every lane.
         printed_citation=draft.regime_legend,
     )
+
+
+_DISTANCE_SALES_THRESHOLD_EXCEEDED_PATH = "iva.distance_sales_art_73_threshold_exceeded"
+_DISTANCE_SALES_DESTINATION_OPTION_PATH = "iva.distance_sales_art_73_destination_option"
+
+
+def filer_distance_sale_place(record: UserProfileRecord | None, *, on: date | None) -> DistanceSalePlace | None:
+    """Read where the filer's distance sales are located on ``on`` from its dated LIVA art. 73 profile facts.
+
+    ``None`` whenever either needed fact is unstated on that date, which the
+    assembly then reports as a missing input naming both facts.
+    """
+    if record is None or on is None:
+        return None
+    from ..user_profile.projections import record_to_path_values
+
+    values = record_to_path_values(record, as_of=on)
+    return distance_sale_place(
+        threshold_exceeded=_stated_bool(values.get(_DISTANCE_SALES_THRESHOLD_EXCEEDED_PATH)),
+        destination_option=_stated_bool(values.get(_DISTANCE_SALES_DESTINATION_OPTION_PATH)),
+    )
+
+
+def _stated_bool(value: str | None) -> bool | None:
+    if value == "true":
+        return True
+    if value == "false":
+        return False
+    return None

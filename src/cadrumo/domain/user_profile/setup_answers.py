@@ -233,6 +233,10 @@ class SetupAnswers(BaseModel):
     iva_regime: OptionalIVARegime = ""
     iva_roi_enrolled: OptionalWizardBool = ""
     iva_oss_enrolled: OptionalWizardBool = ""
+    iva_distance_sales_art_73_threshold_exceeded: OptionalWizardBool = ""
+    """LIVA art. 73 limit exceeded on the answer's date: ``True``, ``False`` or blank when unanswered."""
+    iva_distance_sales_art_73_destination_option: OptionalWizardBool = ""
+    """LIVA art. 73.Dos option to tax distance sales at destination: ``True``, ``False`` or blank."""
     iva_group_member_enrolled: OptionalWizardBool = ""
     iva_group_dominant_entity_enrolled: OptionalWizardBool = ""
     iva_sii_enrolled: OptionalWizardBool = ""
@@ -338,6 +342,8 @@ class SetupAnswers(BaseModel):
         "colegio_concertado",
         "iva_roi_enrolled",
         "iva_oss_enrolled",
+        "iva_distance_sales_art_73_threshold_exceeded",
+        "iva_distance_sales_art_73_destination_option",
         "iva_group_member_enrolled",
         "iva_group_dominant_entity_enrolled",
         "iva_sii_enrolled",

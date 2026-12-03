@@ -81,6 +81,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 from datetime import date
+from decimal import Decimal
 from typing import TYPE_CHECKING, NamedTuple
 
 from pydantic import BaseModel, Field
@@ -88,8 +89,10 @@ from pydantic import BaseModel, Field
 from ...core.classifier_input_source import ClassifierInputSource, CounterpartyTaxablePersonStatus
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+from ...domain.calculations.registry.errors import RegistryValidationError
 from ...domain.iva.classification import (
     CustomerTaxStatus,
+    DistanceSalePlace,
     IvaClassificationRule,
     IvaInvoiceClassificationCriteria,
     PartyFact,
@@ -462,6 +465,10 @@ class DeclaredFacts(BaseModel):
             issuer, where no IVA number was printed to establish it. Never
             supplies the establishment, symmetrically.
         customer_identification_state: The same for the customer.
+        distance_sale_place: Where LIVA art. 68 locates an intra-community
+            distance sale the filer dispatches from Spain, derived from the
+            filer's dated art. 73 profile facts. A fact about the seller, so it
+            is the profile's to state and never the document's.
         stated_category: The IVA treatment the document's own machine-readable
             record declares. Supplied as a FACT rather than used as a category
             in its own right: it is evidence about the operation on the same
@@ -478,6 +485,7 @@ class DeclaredFacts(BaseModel):
     customer_scope: DeclaredFact[IvaTerritorialScope] | None = None
     issuer_identification_state: DeclaredFact[EUMemberState] | None = None
     customer_identification_state: DeclaredFact[EUMemberState] | None = None
+    distance_sale_place: DeclaredFact[DistanceSalePlace] | None = None
     stated_category: DeclaredFact[IvaCategory] | None = None
 
 
@@ -920,6 +928,7 @@ def assemble_classification_criteria(
             direction=direction,
             issuer_identification_state=issuer_state,
             customer_identification_state=customer_state,
+            distance_sale_place=_value_of(declared.distance_sale_place),
             rate_tier=rate_tier,
         )
 
@@ -947,15 +956,71 @@ def assemble_classification_criteria(
     if missing:
         return ClassificationAssembly(missing=tuple(missing), transaction_date=transaction_date)
 
-    return ClassificationAssembly(
-        transaction_date=transaction_date,
-        criteria=_criteria_for(
-            status
-            if status is not None
-            else _undetermined_status(effective_date=transaction_date, operation=operation),
-            _transaction_kind_for(supply_nature, effective_date=transaction_date, operation=operation),
-        ),
+    criteria = _criteria_for(
+        status if status is not None else _undetermined_status(effective_date=transaction_date, operation=operation),
+        _transaction_kind_for(supply_nature, effective_date=transaction_date, operation=operation),
     )
+    if _distance_sale_place_decides(criteria, projected.rules):
+        return ClassificationAssembly(
+            missing=(_distance_sale_place_gap(transaction_date, operation=operation),),
+            transaction_date=transaction_date,
+        )
+    return ClassificationAssembly(transaction_date=transaction_date, criteria=criteria)
+
+
+def _distance_sale_place_decides(
+    criteria: IvaInvoiceClassificationCriteria,
+    rules: tuple[IvaClassificationRule, ...],
+) -> bool:
+    """Return whether an unstated distance-sale place would change which row these criteria reach.
+
+    Asked of the table's own rows rather than of a second statement of which
+    operations are distance sales: only where the first matching row differs
+    between the places the sale could be in does the place need to be stated.
+    """
+    if criteria.distance_sale_place is not None:
+        return False
+    reached = {
+        next((rule.rule_id for rule in rules if rule.predicate(candidate)), None)
+        for candidate in (
+            criteria,
+            *(criteria.model_copy(update={"distance_sale_place": place}) for place in DistanceSalePlace),
+        )
+    }
+    return len(reached) > 1
+
+
+def _distance_sale_place_gap(on: date, *, operation: PinnedAuthorityOperation) -> MissingClassifierInput:
+    """Name the two profile facts a distance sale is held on, with the dated art. 73 limit."""
+    from ...core.decimal.formatting import format_decimal
+    from ...core.i18n.render import tr
+
+    threshold = format_decimal(distance_sales_threshold(on=on, operation=operation), normalize=True)
+    return MissingClassifierInput(
+        field="distance_sale_place",
+        reason=tr("ledger.classification.distance_sale_place.reason", threshold=threshold),
+        settled_by=tr("ledger.classification.distance_sale_place.settled_by"),
+    )
+
+
+_DISTANCE_SALES_THRESHOLD_FACT_ID = "liva-art-73-distance-sales-threshold"
+
+
+def distance_sales_threshold(*, on: date, operation: PinnedAuthorityOperation) -> Decimal:
+    """Return the LIVA art. 73 limit on intra-community distance sales in force on ``on``."""
+    from ...domain.calculations.registry.facts.resolution import ResolvedScalarFact, ScalarFactQuery
+    from ...domain.calculations.registry.schema_base import DateAxis
+
+    resolved = operation.resolve_governed_fact(
+        ScalarFactQuery(
+            fact_id=_DISTANCE_SALES_THRESHOLD_FACT_ID,
+            date_axis=DateAxis.TRANSACTION_DATE,
+            effective_date=on,
+        )
+    )
+    if not isinstance(resolved, ResolvedScalarFact) or not isinstance(resolved.payload.value, Decimal):
+        raise RegistryValidationError(f"{_DISTANCE_SALES_THRESHOLD_FACT_ID} must resolve to one decimal amount")
+    return resolved.payload.value
 
 
 def classify_from_assembled_criteria(

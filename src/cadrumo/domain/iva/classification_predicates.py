@@ -175,6 +175,8 @@ def _compile_classification_condition(
         return _compile_identification_condition(field, value, context.spanish_state)
     if field == "art_69_dos_service":
         return _compile_art69_condition(value, context.third_country)
+    if field == "distance_sale_place":
+        return _compile_distance_sale_place_condition(value)
     raise IvaValidationError(f"IVA classification predicate names unknown field {field!r}")
 
 
@@ -245,3 +247,15 @@ def _compile_art69_condition(
     if value == "absent":
         return lambda criteria: criteria.art_69_dos_service is None
     raise IvaValidationError(f"IVA classification predicate names unknown Art. 69.Dos selector {value!r}")
+
+
+def _compile_distance_sale_place_condition(value: str) -> Callable[[IvaInvoiceClassificationCriteria], bool]:
+    from .classification import DistanceSalePlace
+
+    if value == "unstated":
+        return lambda criteria: criteria.distance_sale_place is None
+    try:
+        place = DistanceSalePlace(value)
+    except ValueError as exc:
+        raise IvaValidationError(f"IVA classification predicate names unknown distance-sale place {value!r}") from exc
+    return lambda criteria: criteria.distance_sale_place is place

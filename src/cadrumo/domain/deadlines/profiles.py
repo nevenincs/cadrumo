@@ -518,6 +518,8 @@ MODELO_IVA_BLOCK_CLAIMING_PATHS: frozenset[str] = frozenset(
         "iva.regime",
         "iva.roi_enrolled",
         "iva.oss_enrolled",
+        "iva.distance_sales_art_73_threshold_exceeded",
+        "iva.distance_sales_art_73_destination_option",
         "iva.group_member_enrolled",
         "iva.group_dominant_entity_enrolled",
         "iva.sii_enrolled",

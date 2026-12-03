@@ -63,6 +63,19 @@ applies_from = 2004-03-10
 source_url = "https://www.boe.es/buscar/act.php?id=BOE-A-2004-4214#a82"
 review_status = "agent_reviewed"
 
+[sources."boe-liva-statutory-facts"]
+evidence_tier = "legal_authority"
+authority = "boe"
+kind = "instructions"
+corpus_path = "corpus/normatives/html/ley-37-1992.html"
+sha256 = "58f98b80ca2b01fda4a8c3e5dff1f7e61e6c91b2902ae4b7723317f247a71a69"
+bytes = 1760893
+retrieved_at = 2026-08-05
+published_at = 1992-12-29
+applies_from = 1993-01-01
+source_url = "https://www.boe.es/buscar/act.php?id=BOE-A-1992-28740"
+review_status = "agent_reviewed"
+
 [sources."boe-lirpf-statutory-facts"]
 evidence_tier = "legal_authority"
 authority = "boe"

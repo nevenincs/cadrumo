@@ -656,6 +656,25 @@ required_text = [
     "Los relacionados con bienes inmuebles que radiquen en el citado territorio",
 ]
 
+[legal."ley-37-1992:art-73"]
+evidence_tier = "legal_authority"
+authority = "boe"
+kind = "ley"
+corpus_ref = "corpus/normatives/html/ley-37-1992.html#a73"
+document_id = "BOE-A-1992-28740"
+article = "73"
+permalink = "https://www.boe.es/buscar/act.php?id=BOE-A-1992-28740#a73"
+published_at = 1992-12-29
+effective_from = 2021-07-01
+review_status = "agent_reviewed"
+reviewed_at = 2026-12-03
+reviewed_by = "agent-review"
+notes = "LIVA art 73: the 10.000 euros limit on intra-community distance sales of goods (art. 68.Tres.a and b) and on the services of art. 70.Uno.4.º and 8.º, counted over the preceding calendar year and, once crossed, over the current one; and the option to tax at destination below it, binding for at least two calendar years. Read with art. 68.Tres.b) and Cuatro it decides whether a distance sale dispatched from the TAI is located here or in the Member State of arrival. Added with effect from 1 July 2021 by RDL 7/2021 art. 10.11."
+required_text = [
+    "Límite cuantitativo aplicable a las ventas a distancia intracomunitarias",
+    "el límite referido será de 10.000 euros",
+]
+
 [legal."ley-37-1992:art-86"]
 evidence_tier = "legal_authority"
 authority = "boe"

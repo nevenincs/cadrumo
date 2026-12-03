@@ -133,6 +133,45 @@ class PartyFact(StrEnum):
     TERRITORIAL_ESTABLISHMENT = "territorial_establishment"
 
 
+class DistanceSalePlace(StrEnum):
+    """Where LIVA art. 68 locates an intra-community distance sale dispatched from Spain.
+
+    A seller established only in the TAI that dispatches goods from here to a
+    consumer in another Member State supplies them here while it has neither
+    exceeded the art. 73 limit nor opted to tax at destination
+    (art. 68.Tres.b); once either holds, the sale is located in the Member State
+    of arrival (art. 68.Cuatro). Two places, because the statute names two.
+    Which applies is a fact about the seller on the sale's date, not about the
+    invoice, so it reaches the criteria from the taxpayer's profile.
+
+    Attributes:
+        IN_SPAIN: Located in the TAI and taxed at the Spanish rate.
+        AT_DESTINATION: Located in the Member State of arrival, not subject here.
+    """
+
+    IN_SPAIN = "in_spain"
+    AT_DESTINATION = "at_destination"
+
+
+def distance_sale_place(
+    *,
+    threshold_exceeded: bool | None,
+    destination_option: bool | None,
+) -> DistanceSalePlace | None:
+    """Place a distance sale from the two LIVA art. 73 facts, or return ``None`` while either is needed and unstated.
+
+    Either fact stated true places the sale at destination whatever the other
+    says (art. 68.Tres.b requires BOTH that the limit was not exceeded AND that
+    the option was not exercised). Only both stated false place it in Spain.
+    Anything else is not yet known, and is never read as either answer.
+    """
+    if threshold_exceeded is True or destination_option is True:
+        return DistanceSalePlace.AT_DESTINATION
+    if threshold_exceeded is False and destination_option is False:
+        return DistanceSalePlace.IN_SPAIN
+    return None
+
+
 class CustomerTaxStatus(_RegistryProjectedToken):
     """Registry-projected customer IVA-status token."""
 
@@ -464,6 +503,7 @@ def domestic_rate_tier_is_required(
     transaction_date: date,
     customer_tax_status: CustomerTaxStatus | None = None,
     art_69_dos_service: IvaArt69DosService | None = None,
+    distance_sale_place: DistanceSalePlace | None = None,
     operation: PinnedAuthorityOperation,
 ) -> bool:
     """Return whether any registry row this operation can reach derives its category from a rate tier.
@@ -474,25 +514,30 @@ def domestic_rate_tier_is_required(
     customer status is a union over every status, so an open status demands
     the tier rather than excusing it, and the direction is unioned the same
     way. Identification is probed absent: a row that needs one cannot then
-    preempt a later rate-tier row, which errs toward asking.
+    preempt a later rate-tier row, which errs toward asking. An unstated
+    distance-sale place is likewise a union over every place it could become,
+    so a sale that may yet prove taxable here is asked for its tier.
     """
     vocabulary = resolve_iva_classification_catalogue(transaction_date, operation=operation)
     rules = resolve_iva_classification_inputs(effective_date=transaction_date, operation=operation).rules
     statuses = (customer_tax_status,) if customer_tax_status is not None else vocabulary.customer_tax_statuses
+    places = (distance_sale_place,) if distance_sale_place is not None else (None, *DistanceSalePlace)
     for status in statuses:
         for direction in InvoiceKind:
-            criteria = IvaInvoiceClassificationCriteria(
-                transaction_date=transaction_date,
-                issuer_residency=issuer_residency,
-                customer_residency=customer_residency,
-                customer_tax_status=status,
-                kind=kind,
-                direction=direction,
-                art_69_dos_service=art_69_dos_service,
-            )
-            matched = next((rule for rule in rules if rule.predicate(criteria)), None)
-            if matched is not None and matched.category is None:
-                return True
+            for place in places:
+                criteria = IvaInvoiceClassificationCriteria(
+                    transaction_date=transaction_date,
+                    issuer_residency=issuer_residency,
+                    customer_residency=customer_residency,
+                    customer_tax_status=status,
+                    kind=kind,
+                    direction=direction,
+                    art_69_dos_service=art_69_dos_service,
+                    distance_sale_place=place,
+                )
+                matched = next((rule for rule in rules if rule.predicate(criteria)), None)
+                if matched is not None and matched.category is None:
+                    return True
     return False
 
 
@@ -529,6 +574,9 @@ class IvaInvoiceClassificationCriteria(IvaStrictFrozen):
             conflation :class:`PartyFact` exists to end. Branches that need it
             declare so, and the producer demands it only for those.
         customer_identification_state: The same for the customer.
+        distance_sale_place: Where an intra-community distance sale dispatched
+            from Spain is located (:class:`DistanceSalePlace`), from the seller's
+            LIVA art. 73 facts. ``None`` when they are unstated.
         rate_tier: Explicit rate-tier axis for ES-to-ES domestic rules.
     """
 
@@ -555,6 +603,15 @@ class IvaInvoiceClassificationCriteria(IvaStrictFrozen):
             "stated by the operator. Absent by default, and absence is not "
             "evidence that no item applies: an unstated service stays taxed in "
             "the TAI rather than being lifted out of it on a fact nobody gave."
+        ),
+    )
+    distance_sale_place: DistanceSalePlace | None = Field(
+        default=None,
+        description=(
+            "Where LIVA art. 68 locates an intra-community distance sale "
+            "dispatched from Spain, read from the seller's art. 73 facts on the "
+            "sale's date. Absent means unstated, never either place: such a "
+            "sale is held until the facts are declared."
         ),
     )
     rate_tier: IvaRateKind | None = Field(
@@ -835,6 +892,7 @@ def classify_iva(
 
 __all__ = [
     "CustomerTaxStatus",
+    "DistanceSalePlace",
     "IvaClassificationCatalogue",
     "IvaClassificationInputs",
     "IvaClassificationResult",
@@ -846,6 +904,7 @@ __all__ = [
     "TransactionKindDefinition",
     "classify_iva",
     "customer_tax_status_alias",
+    "distance_sale_place",
     "domestic_categories_by_rate_kind",
     "rate_kind_for_domestic_category",
     "require_customer_tax_status",

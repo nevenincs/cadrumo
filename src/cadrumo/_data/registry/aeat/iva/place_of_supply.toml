@@ -90,13 +90,31 @@ establishing_reference = "ley-37-1992:art-15"
 notes = "Adquisición intracomunitaria de bienes. El art. 15 define el concepto y el art. 13 la sujeta; el art. 84 convierte al adquirente en sujeto pasivo. Descansa en los arts. 13/15 y no en la regla de servicios."
 
 [[place_of_supply_rules]]
+rule_id = "R14_distance_sales_b2c_in_spain"
+valid_from = 2022-01-01
+valid_to = 2026-12-31
+supply_nature = "goods"
+legal_references = ["ley-37-1992:art-68", "ley-37-1992:art-73"]
+establishing_reference = "ley-37-1992:art-68"
+notes = "Venta a distancia intracomunitaria de bienes a consumidor, expedida desde el TAI por quien solo está establecido aquí, sin superar el límite del art. 73 ni ejercer la opción de tributar en destino. El art. 68.Tres.b) la localiza en el TAI y tributa al tipo español. El art. 68 es la regla de localización de entregas de bienes y fija la naturaleza."
+
+[[place_of_supply_rules]]
 rule_id = "R15_distance_sales_b2c"
 valid_from = 2022-01-01
 valid_to = 2026-12-31
 supply_nature = "goods"
-legal_references = ["ley-37-1992:art-68"]
+legal_references = ["ley-37-1992:art-68", "ley-37-1992:art-73"]
 establishing_reference = "ley-37-1992:art-68"
-notes = "Venta a distancia intracomunitaria de bienes a consumidor. El art. 68 es la regla de localización de entregas de bienes y fija la naturaleza."
+notes = "Venta a distancia intracomunitaria de bienes a consumidor una vez superado el límite del art. 73 o ejercida la opción de tributar en destino. El art. 68.Cuatro la localiza en el Estado miembro de llegada, de modo que no está sujeta en el TAI. El art. 68 es la regla de localización de entregas de bienes y fija la naturaleza."
+
+[[place_of_supply_rules]]
+rule_id = "R28_distance_sales_b2c_place_unstated"
+valid_from = 2022-01-01
+valid_to = 2026-12-31
+supply_nature = "goods"
+legal_references = ["ley-37-1992:art-68", "ley-37-1992:art-73"]
+establishing_reference = "ley-37-1992:art-68"
+notes = "Venta a distancia intracomunitaria de bienes a consumidor cuya posición respecto del límite y la opción del art. 73 no consta. El art. 68.Tres.b) y Cuatro la sitúan en el TAI o en destino según ese dato, de modo que la operación queda retenida hasta que se declare y nunca se localiza por suposición."
 
 [[place_of_supply_rules]]
 rule_id = "R17_oss_union_goods_distance_sale"

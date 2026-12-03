@@ -1,0 +1,20 @@
+[fact]
+fact_id = "liva-art-73-distance-sales-threshold"
+family = "scalar"
+
+[[fact.variants]]
+variant_id = "liva-art-73-distance-sales-threshold:2021-07-01"
+date_axis = "transaction_date"
+valid_from = 2021-07-01
+legal_refs = ["ley-37-1992:art-73"]
+source_refs = ["boe-liva-statutory-facts"]
+review_status = "agent_reviewed"
+ownership = "authored"
+[[fact.variants.source_citations]]
+source_ref = "boe-liva-statutory-facts"
+required_text = ["el límite referido será de 10.000 euros"]
+[fact.variants.payload]
+kind = "scalar"
+value_type = "decimal"
+value = "10000"
+unit = "eur"

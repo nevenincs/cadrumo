@@ -21,7 +21,7 @@ required_text = ["Modelo 303"]
 [fact.variants.payload]
 kind = "mapping"
 entries = [
-  { key = "rule_order", value = "R01_construction_reverse_charge,R02_waste_reverse_charge,R03_electronics_reverse_charge,R04_immovable_property_exempt,R05_domestic_at_rate_tier,R10_intra_community_supply,R11_intra_community_acquisition,R12_services_b2b_eu_outbound,R13_services_b2b_eu_inbound,R26_services_b2b_non_tai_inbound,R15_distance_sales_b2c,R16_external_scheme_services,R17_oss_union_goods_distance_sale,R18_oss_union_goods_interface_facilitated,R19_oss_union_services,R20_export_goods,R21_import_goods,R22_services_outbound_b2b,R25_services_outbound_b2c_art_69_dos,R24_services_outbound_b2c_at_rate_tier,R23_ioss_distance_sale_low_value,R30_canarias_ceuta_melilla,R99_fallthrough" },
+  { key = "rule_order", value = "R01_construction_reverse_charge,R02_waste_reverse_charge,R03_electronics_reverse_charge,R04_immovable_property_exempt,R05_domestic_at_rate_tier,R10_intra_community_supply,R11_intra_community_acquisition,R12_services_b2b_eu_outbound,R13_services_b2b_eu_inbound,R26_services_b2b_non_tai_inbound,R14_distance_sales_b2c_in_spain,R15_distance_sales_b2c,R28_distance_sales_b2c_place_unstated,R16_external_scheme_services,R17_oss_union_goods_distance_sale,R18_oss_union_goods_interface_facilitated,R19_oss_union_services,R20_export_goods,R21_import_goods,R22_services_outbound_b2b,R25_services_outbound_b2c_art_69_dos,R24_services_outbound_b2c_at_rate_tier,R23_ioss_distance_sale_low_value,R30_canarias_ceuta_melilla,R99_fallthrough" },
   { key = "rate_categories.general", value = "domestic_general" },
   { key = "rate_categories.reduced", value = "domestic_reduced" },
   { key = "rate_categories.super_reduced", value = "domestic_super_reduced" },
@@ -202,12 +202,32 @@ entries = [
   { key = "rule.R26_services_b2b_non_tai_inbound.consumes", value = "territorial_establishment" },
   { key = "rule.R26_services_b2b_non_tai_inbound.label", value = "Inbound B2B services from a supplier outside the Community" },
   { key = "rule.R26_services_b2b_non_tai_inbound.legal_refs", value = "ley-37-1992:art-69,ley-37-1992:art-84" },
+  # An intra-community distance sale dispatched from the TAI by a seller
+  # established only here is located here while the seller has neither exceeded
+  # the art. 73 limit nor opted to tax at destination (LIVA art. 68.Tres.b):
+  # Spanish IVA at the Spanish rate. Once either holds, it is located in the
+  # Member State of arrival (art. 68.Cuatro) and is not subject here, which
+  # Modelo 303 declares in box 120, or in box 123 when the invoice declares it
+  # through the Union scheme. Which of the two applies is a dated profile fact;
+  # while it is unstated the sale is held rather than placed by guess.
+  { key = "rule.R14_distance_sales_b2c_in_spain.priority", value = "23" },
+  { key = "rule.R14_distance_sales_b2c_in_spain.predicate", value = "issuer=es_mainland;customer=eu_member;status=b2c;kind=goods;direction=issued;distance_sale_place=in_spain" },
+  { key = "rule.R14_distance_sales_b2c_in_spain.category", value = "rate_categories[rate_tier]" },
+  { key = "rule.R14_distance_sales_b2c_in_spain.consumes", value = "territorial_establishment" },
+  { key = "rule.R14_distance_sales_b2c_in_spain.label", value = "EU B2C distance sale located in Spain" },
+  { key = "rule.R14_distance_sales_b2c_in_spain.legal_refs", value = "ley-37-1992:art-68,ley-37-1992:art-73" },
   { key = "rule.R15_distance_sales_b2c.priority", value = "10" },
-  { key = "rule.R15_distance_sales_b2c.predicate", value = "issuer=es_mainland;customer=eu_member;status=b2c;kind=goods;direction=issued" },
-  { key = "rule.R15_distance_sales_b2c.category", value = "domestic_not_subject" },
+  { key = "rule.R15_distance_sales_b2c.predicate", value = "issuer=es_mainland;customer=eu_member;status=b2c;kind=goods;direction=issued;distance_sale_place=at_destination" },
+  { key = "rule.R15_distance_sales_b2c.category", value = "operacion_no_sujeta" },
   { key = "rule.R15_distance_sales_b2c.consumes", value = "territorial_establishment" },
-  { key = "rule.R15_distance_sales_b2c.label", value = "EU B2C distance sale" },
-  { key = "rule.R15_distance_sales_b2c.legal_refs", value = "ley-37-1992:art-68" },
+  { key = "rule.R15_distance_sales_b2c.label", value = "EU B2C distance sale located at destination" },
+  { key = "rule.R15_distance_sales_b2c.legal_refs", value = "ley-37-1992:art-68,ley-37-1992:art-73" },
+  { key = "rule.R28_distance_sales_b2c_place_unstated.priority", value = "24" },
+  { key = "rule.R28_distance_sales_b2c_place_unstated.predicate", value = "issuer=es_mainland;customer=eu_member;status=b2c;kind=goods;direction=issued;distance_sale_place=unstated" },
+  { key = "rule.R28_distance_sales_b2c_place_unstated.category", value = "unknown" },
+  { key = "rule.R28_distance_sales_b2c_place_unstated.consumes", value = "territorial_establishment" },
+  { key = "rule.R28_distance_sales_b2c_place_unstated.label", value = "EU B2C distance sale whose art. 73 position is unstated" },
+  { key = "rule.R28_distance_sales_b2c_place_unstated.legal_refs", value = "ley-37-1992:art-68,ley-37-1992:art-73" },
   { key = "rule.R16_external_scheme_services.priority", value = "11" },
   { key = "rule.R16_external_scheme_services.predicate", value = "issuer=third_country;customer=eu_member;status=b2c;kind=external_scheme_services;direction=issued" },
   { key = "rule.R16_external_scheme_services.category", value = "operacion_no_sujeta" },

@@ -2654,6 +2654,24 @@ model_selectors = ["iva.oss_enrolled"]
 schedule_predicates = ["iva.oss_enrolled"]
 
 [[sections.fields]]
+key = "distance_sales_art_73_threshold_exceeded"
+type = "boolean"
+required = false
+sensitivity = "financial"
+effective_dated = true
+description = "Whether intra-community distance sales of goods plus telecommunications, broadcasting and electronic services to consumers in other Member States exceeded the LIVA art. 73 limit (a dated registry value) in the preceding calendar year, or have in the current one. true from the date it was exceeded; false is a stated no. With the art. 73 option it decides whether a distance sale from Spain is taxed here (art. 68.Tres.b) or at destination (art. 68.Cuatro). Unset is never presumed: such a sale is held."
+legal_refs = ["ley-37-1992:art-68", "ley-37-1992:art-73"]
+
+[[sections.fields]]
+key = "distance_sales_art_73_destination_option"
+type = "boolean"
+required = false
+sensitivity = "financial"
+effective_dated = true
+description = "Whether the taxpayer has opted, under LIVA art. 73.Dos, to tax its intra-community distance sales of goods in the Member State of arrival although the art. 73 limit was not exceeded. The option is declared on the censal declaration and binds for at least two calendar years. true is the option in force from valid_from; false is a stated answer that it was not exercised, or a renunciation. Unset is unasked and is never presumed."
+legal_refs = ["ley-37-1992:art-68", "ley-37-1992:art-73"]
+
+[[sections.fields]]
 key = "group_member_enrolled"
 type = "boolean"
 required = false

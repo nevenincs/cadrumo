@@ -48,6 +48,8 @@ entries = [
   { key = "setup.field.iva_group_member_enrolled", value = "iva.group_member_enrolled|bool|" },
   { key = "setup.field.iva_intracommunity_operations_exceed_50000_eur", value = "iva.intracommunity_operations_exceed_50000_eur|bool|" },
   { key = "setup.field.iva_oss_enrolled", value = "iva.oss_enrolled|bool|" },
+  { key = "setup.field.iva_distance_sales_art_73_threshold_exceeded", value = "iva.distance_sales_art_73_threshold_exceeded|bool|" },
+  { key = "setup.field.iva_distance_sales_art_73_destination_option", value = "iva.distance_sales_art_73_destination_option|bool|" },
   { key = "setup.field.iva_redeme_enrolled", value = "iva.redeme_enrolled|bool|" },
   { key = "setup.field.iva_regime", value = "iva.regime|str|" },
   { key = "setup.field.iva_roi_enrolled", value = "iva.roi_enrolled|bool|" },

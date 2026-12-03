@@ -67,6 +67,20 @@ def build_iva_section(
                 visible_when=_iva_block_claimed,
             ),
             confirmation_question(
+                "iva-distance-sales-art-73-threshold-exceeded",
+                "iva.distance_sales_art_73_threshold_exceeded",
+                suffix="iva",
+                default=None,
+                visible_when=_iva_block_claimed,
+            ),
+            confirmation_question(
+                "iva-distance-sales-art-73-destination-option",
+                "iva.distance_sales_art_73_destination_option",
+                suffix="iva",
+                default=None,
+                visible_when=_iva_block_claimed,
+            ),
+            confirmation_question(
                 "iva-group-member-enrolled",
                 "iva.group_member_enrolled",
                 suffix="iva",
