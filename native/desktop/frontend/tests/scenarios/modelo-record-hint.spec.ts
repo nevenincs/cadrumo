@@ -4,10 +4,12 @@ import { filing } from "../support/scenarioModeloWrites";
 
 // After an export settles, the window reads the declaration again. While that
 // read is outstanding the record button is closed; the words beside it must
-// say why (the busy words), never the served "available" sentence. Once the
-// read answers, the button is open with the served words.
+// say why, never the served "available" sentence. The read is the window's
+// own work, so its words say it is in progress, not that something else holds
+// the declaration. Once the read answers, the button is open with the served
+// words.
 
-const BUSY = () => label("desktop.navigation.busy");
+const IN_PROGRESS = () => label("desktop.navigation.in_progress");
 const AVAILABLE = () => label("workspace.modelo.filing.also_other_way");
 const exportButton = (target: Page) =>
   target.getByRole("button", {
@@ -20,7 +22,7 @@ const recordButton = (target: Page) =>
 /** The row the record button and its words share. */
 const recordRow = (target: Page) => recordButton(target).locator("xpath=..");
 const busyNotice = (target: Page) =>
-  target.locator('[data-slot="alert"]').filter({ hasText: BUSY() });
+  target.locator('[data-slot="alert"]').filter({ hasText: IN_PROGRESS() });
 
 type Gates = {
   releaseRead: (() => void) | null;
@@ -75,7 +77,7 @@ test("while the window re-reads after an export, the record button's words say w
   expect(samples.every((sample) => sample.disabled)).toBe(true);
   for (const sample of samples) {
     expect(sample.row).not.toContain(AVAILABLE());
-    expect(sample.row).toContain(BUSY());
+    expect(sample.row).toContain(IN_PROGRESS());
     expect(sample.busy).toBe(true);
   }
 
@@ -86,5 +88,5 @@ test("while the window re-reads after an export, the record button's words say w
   await expect(busyNotice(target)).toHaveCount(0);
   await expect(recordButton(target)).toBeEnabled();
   await expect(recordRow(target)).toContainText(AVAILABLE());
-  await expect(recordRow(target)).not.toContainText(BUSY());
+  await expect(recordRow(target)).not.toContainText(IN_PROGRESS());
 });
