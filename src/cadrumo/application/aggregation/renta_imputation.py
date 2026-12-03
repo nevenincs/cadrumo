@@ -720,6 +720,7 @@ def imputation_blocking_diagnostics(
     criterion_dependent: Sequence[str] = (),
     routed_casillas: Mapping[BindingId, CasillaId] | None = None,
     unplaced_rows: Sequence[str] = (),
+    unclassified_invoices: Sequence[str] = (),
 ) -> tuple[CalculationSourceDiagnostic, ...]:
     """Withhold a year's activity boxes while its election is shut or a row cannot be placed.
 
@@ -734,10 +735,11 @@ def imputation_blocking_diagnostics(
     ``routed_casillas`` names the box a binding no casilla binds is handed to, so its note names that box.
 
     ``unplaced_rows`` are the ledger movements among ``unresolved_details``, by
-    transaction id. When the boxes wait on them alone, every detail being one of
-    them, each note states how many
-    movements hold the box and keeps their ids, so the box's words name the
-    movements to open rather than only saying a value is missing.
+    transaction id, and ``unclassified_invoices`` the accruing received invoices
+    among them that no movement classifies, by invoice id. When the boxes wait on
+    those alone, every detail being one of them, each note states how many
+    movements and invoices hold the box and keeps their ids, so the box's words
+    name what to open rather than only saying a value is missing.
 
     ``revision`` is the :class:`ModeloRevision`, the registry revision a modelo is calculated against.
     """
@@ -776,20 +778,35 @@ def imputation_blocking_diagnostics(
     if shut:
         return diagnostics
     if not hinges:
-        if not unplaced_rows or len(unplaced_rows) != len(unresolved_details):
+        held_by = len(unplaced_rows) + len(unclassified_invoices)
+        if not held_by or held_by != len(unresolved_details):
             return diagnostics
-        return tuple(_naming_the_rows(diagnostic, unplaced_rows) for diagnostic in diagnostics)
+        return tuple(_naming_the_items(diagnostic, unplaced_rows, unclassified_invoices) for diagnostic in diagnostics)
     return tuple(_naming_the_criterion(diagnostic, revision, year) for diagnostic in diagnostics)
 
 
-def _naming_the_rows(diagnostic: CalculationSourceDiagnostic, rows: Sequence[str]) -> CalculationSourceDiagnostic:
-    """State the note as the movements the box waits on, by how many there are and which they are."""
-    unique = tuple(dict.fromkeys(rows))
-    return diagnostic.model_copy(
-        update={
-            "fact": CalculationNoteFact.of(CalculationNoteSentence.LEDGER_ROWS_UNPLACED, rows=unique, count=len(unique))
-        }
-    )
+def _naming_the_items(
+    diagnostic: CalculationSourceDiagnostic, rows: Sequence[str], invoices: Sequence[str]
+) -> CalculationSourceDiagnostic:
+    """State the note as the movements and received invoices the box waits on, how many and which they are."""
+    movements = tuple(dict.fromkeys(rows))
+    unclassified = tuple(dict.fromkeys(invoices))
+    if not unclassified:
+        fact = CalculationNoteFact.of(
+            CalculationNoteSentence.LEDGER_ROWS_UNPLACED, rows=movements, count=len(movements)
+        )
+    elif not movements:
+        fact = CalculationNoteFact.of(
+            CalculationNoteSentence.RECEIVED_INVOICES_UNCLASSIFIED, rows=unclassified, count=len(unclassified)
+        )
+    else:
+        fact = CalculationNoteFact.of(
+            CalculationNoteSentence.EXPENSE_ITEMS_UNPLACED,
+            rows=(*movements, *unclassified),
+            invoices=len(unclassified),
+            movements=len(movements),
+        )
+    return diagnostic.model_copy(update={"fact": fact})
 
 
 def _at_routed_casilla(

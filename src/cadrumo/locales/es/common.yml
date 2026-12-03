@@ -411,6 +411,15 @@ aggregation:
       Si lleva IVA, anota su base imponible; si no está sujeto al IVA, como la cuota
       de autónomos a la Seguridad Social, indica en su categoría de IVA que no está
       sujeto y el pago entero contará como gasto.
+    unclassified_invoice:
+      no_movement: La factura recibida %{number} se devenga en este periodo y ningún
+        movimiento la nombra, así que no se sabe su categoría ni qué parte es de tu
+        actividad (art. 7 RIRPF). Vincula el movimiento que la pagó o, si no está
+        pagada, añade un movimiento para ella.
+      part_covered: La factura recibida %{number} se devenga en este periodo y los
+        movimientos vinculados a ella no cubren toda su base, o no tienen un valor
+        en euros que la compare. Vincula o añade un movimiento para el resto, o indica
+        sus importes en euros.
     unplaced:
       accrual_conflict: La fecha de devengo indicada en el movimiento no coincide
         con la de su factura. Corrige la que esté mal.

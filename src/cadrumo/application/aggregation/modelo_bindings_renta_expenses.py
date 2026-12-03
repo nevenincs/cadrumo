@@ -10,6 +10,7 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
+from enum import StrEnum
 from typing import ClassVar, Final, Protocol
 
 from ...core.aggregation import BindingSourceKind, BindingValueOutcome, CalculationSourceLineageRole
@@ -642,20 +643,73 @@ def accrual_coverage_gap(invoice: Invoice, rows: Sequence[Transaction]) -> str |
     return None
 
 
-def _unpaid_received_invoice_details(
+class UnclassifiedInvoiceCause(StrEnum):
+    """Why an accruing received invoice holds an expense box under devengo."""
+
+    NO_MOVEMENT = "no_movement"
+    """No ledger movement names the invoice, so nothing carries its category and business share."""
+
+    PART_COVERED = "part_covered"
+    """The movements naming it cover less than its base, or share no euro value with it to compare."""
+
+
+@dataclass(frozen=True, slots=True)
+class _UnclassifiedInvoice:
+    """An accruing received invoice whose movements leave part of its base unclassified."""
+
+    invoice_id: str
+    invoice_number: str
+    cause: UnclassifiedInvoiceCause
+    detail: str
+
+
+#: The catalogue root of the sentence naming why one received invoice holds an expense box and what clears it.
+_UNCLASSIFIED_INVOICE_LOCALE_ROOT: Final[str] = "aggregation.renta_gasto_ledger.unclassified_invoice"
+
+
+def _unpaid_received_invoices(
     accruing: Iterable[Invoice],
     rows_by_invoice: Mapping[str, Sequence[Transaction]],
     criteria: ImputationCriteria,
     year: int,
-) -> tuple[str, ...]:
-    """Describe each accruing received invoice whose ledger rows leave part of its base unplaced."""
+) -> tuple[_UnclassifiedInvoice, ...]:
+    """Each accruing received invoice whose ledger rows leave part of its base unplaced."""
     if criteria.usable(year) is not ActivityImputationCriterion.DEVENGO:
         return ()
+    found: list[_UnclassifiedInvoice] = []
+    for invoice in accruing:
+        if is_rectificativa(invoice):
+            continue
+        rows = rows_by_invoice.get(invoice.invoice_id, ())
+        detail = accrual_coverage_gap(invoice, rows)
+        if detail is not None:
+            cause = UnclassifiedInvoiceCause.PART_COVERED if rows else UnclassifiedInvoiceCause.NO_MOVEMENT
+            found.append(_UnclassifiedInvoice(invoice.invoice_id, invoice.invoice_number, cause, detail))
+    return tuple(found)
+
+
+def _unclassified_invoice_diagnostics(
+    unclassified: Iterable[_UnclassifiedInvoice], *, source_kind: str, resolver_id: str
+) -> tuple[CalculationSourceDiagnostic, ...]:
+    """Name each received invoice an expense box waits on, why, and what clears it, in served words.
+
+    Keyed to the invoice, so the filer opens it from the note rather than searching for it.
+    """
+    language = OutputLanguage(normalise_supported_language(output_language()) or OutputLanguage.EN.value)
     return tuple(
-        detail
-        for invoice in accruing
-        if not is_rectificativa(invoice)
-        and (detail := accrual_coverage_gap(invoice, rows_by_invoice.get(invoice.invoice_id, ()))) is not None
+        CalculationSourceDiagnostic(
+            reason="source_domain_not_ready",
+            source_kind=source_kind,
+            resolver_id=resolver_id,
+            message=tr(
+                f"{_UNCLASSIFIED_INVOICE_LOCALE_ROOT}.{invoice.cause.value}",
+                locale=language.value,
+                number=invoice.invoice_number,
+            ),
+            message_language=language,
+            source_ref=f"invoice:{invoice.invoice_id}",
+        )
+        for invoice in unclassified
     )
 
 
@@ -691,7 +745,7 @@ def _expense_imputation_diagnostics(
             criteria=criteria,
         )
     rows_by_invoice = _received_invoice_rows(transactions)
-    unpaid = _unpaid_received_invoice_details(accruing, rows_by_invoice, criteria, period.filing_year)
+    unpaid = _unpaid_received_invoices(accruing, rows_by_invoice, criteria, period.filing_year)
     # With no criterion declared, an invoice the window's payments leave unpaid is placed by the election.
     dependent = (
         criterion_dependent_invoices(
@@ -713,19 +767,22 @@ def _expense_imputation_diagnostics(
         window_end=period.end_date,
         criteria=criteria,
     )
-    return received_rectificativa_netting_diagnostics(
-        corrected.netted, source_kind=source_kind, resolver_id=resolver_id
-    ) + imputation_blocking_diagnostics(
-        source_kind=source_kind,
-        resolver_id=resolver_id,
-        revision=context.revision,
-        binding_ids=binding_ids,
-        criteria=criteria,
-        year=period.filing_year,
-        activity_present=bool(rows_present or accruing or unresolved),
-        unresolved_details=(*unresolved, *unpaid, *corrected.refused),
-        criterion_dependent=dependent,
-        unplaced_rows=unplaced_rows,
+    return (
+        received_rectificativa_netting_diagnostics(corrected.netted, source_kind=source_kind, resolver_id=resolver_id)
+        + imputation_blocking_diagnostics(
+            source_kind=source_kind,
+            resolver_id=resolver_id,
+            revision=context.revision,
+            binding_ids=binding_ids,
+            criteria=criteria,
+            year=period.filing_year,
+            activity_present=bool(rows_present or accruing or unresolved),
+            unresolved_details=(*unresolved, *(invoice.detail for invoice in unpaid), *corrected.refused),
+            criterion_dependent=dependent,
+            unplaced_rows=unplaced_rows,
+            unclassified_invoices=tuple(invoice.invoice_id for invoice in unpaid),
+        )
+        + _unclassified_invoice_diagnostics(unpaid, source_kind=source_kind, resolver_id=resolver_id)
     )
 
 

@@ -365,6 +365,8 @@ export type CalculationNoteSentence =
   | "possibly_durable_expense"
   | "ledger_rows_outside_period"
   | "ledger_rows_unplaced"
+  | "received_invoices_unclassified"
+  | "expense_items_unplaced"
   | "register_row_missing"
   | "register_cost_exceeds_paid"
   | "register_price_exceeds_base"

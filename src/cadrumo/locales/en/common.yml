@@ -384,6 +384,14 @@ aggregation:
       IVA, enter its base imponible; if it is not subject to IVA, like the Seguridad
       Social cuota de autónomos, set its IVA category to not subject and the whole
       payment counts as the expense.
+    unclassified_invoice:
+      no_movement: Received invoice %{number} accrues in this period and no movement
+        names it, so its category and the share that belongs to your activity are
+        not known (RIRPF art. 7). Link the movement that paid it or, if it is unpaid,
+        add a movement for it.
+      part_covered: Received invoice %{number} accrues in this period and the movements
+        linked to it do not cover its whole base, or have no euro value to compare
+        it with. Link or add a movement for the rest, or state their euro amounts.
     unplaced:
       accrual_conflict: The accrual date stated on the movement differs from its invoice's.
         Correct whichever is wrong.

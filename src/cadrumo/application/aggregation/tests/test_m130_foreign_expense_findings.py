@@ -28,6 +28,7 @@ from ....domain.calculations.registry.tests.authored_editions import filing_year
 from ....domain.categories.spending_category import SpendingCategory
 from ....domain.currency.models import EurRateLookup, EurRateLookupStatus
 from ....domain.currency.service import ECB_RATE_SOURCE_ID, CurrencyNormalizationService
+from ....domain.invoices.tests.catalogue_support import build_invoice_catalogue
 from ....domain.iva.schema import IvaCategory
 from ....domain.modelos.calculation_revision_sources import CalculationNoteSentence
 from ....domain.transactions.enums import BusinessClassification, TransactionDirection
@@ -40,7 +41,15 @@ from ...ledger.models import ManualLedgerTransactionCommand
 from ...ledger.preflight import HeldTransactionCatalogue, LedgerPreflightIssueReason, preflight_transaction_catalogue
 from ...modelo.projection_words import unresolved_binding_words
 from ...modelo.work_profile import ModeloWorkProfile
-from .ledger_source_mesh_support import BUCKET_ID, cash_criterion_profile, resolve_m100, resolve_m130
+from ..source_mesh import CalculationSourceResolution
+from .ledger_source_mesh_support import (
+    BUCKET_ID,
+    InMemoryInvoiceCatalogueRepository,
+    cash_criterion_profile,
+    resolve_m100,
+    resolve_m130,
+)
+from .test_renta_imputation_criterion import received
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application, pytest.mark.usefixtures("authority_operation")]
 
@@ -271,3 +280,111 @@ def test_the_annual_expense_boxes_name_the_unplaced_movements_too(year: int) -> 
         and diagnostic.source_ref.startswith("transaction:")
     }
     assert movement_notes == {f"transaction:{row.transaction_id}": cause for row in rows}
+
+
+def _reporter_ledger(year: int) -> tuple[Transaction, ...]:
+    """Every movement dated for accrual: euro purchases, USD reverse-charge services and USD payments outside IVA."""
+    accrued = date(year, 2, 12)
+    reverse_charge = IvaCategory("intra_community_service_acquisition_reverse_charge")
+    return (
+        *(
+            _expense(
+                year,
+                f"compra {index}",
+                Decimal("121.00"),
+                "EUR",
+                taxable_base=Decimal("100.00"),
+                iva_rate=Decimal("0.21"),
+                iva_amount=Decimal("21.00"),
+                accrual_date=accrued,
+            )
+            for index in range(3)
+        ),
+        *(
+            _expense(
+                year,
+                f"servicio {index}",
+                Decimal("50.00"),
+                "USD",
+                taxable_base=Decimal("50.00"),
+                iva_rate=Decimal("0.21"),
+                iva_amount=Decimal("10.50"),
+                accrual_date=accrued,
+                iva_category=reverse_charge,
+            )
+            for index in range(4)
+        ),
+        *(
+            Transaction.model_validate(
+                _expense(year, f"cuota {index}", Decimal("30.00"), "USD", accrual_date=accrued).model_dump()
+                | {"iva_category": _outside_iva_scope(year)}
+            )
+            for index in range(3)
+        ),
+    )
+
+
+def _resolve_in_spanish(
+    rows: tuple[Transaction, ...], year: int, invoices: InMemoryInvoiceCatalogueRepository
+) -> CalculationSourceResolution:
+    with override_settings(cadrumo_output_language=OutputLanguage.ES.value):
+        clear_output_language_cache()
+        try:
+            return resolve_m130(
+                ActivityAssetHistory(), "1T", rows=rows, year=year, profile=_accrual_profile(year), invoices=invoices
+            )
+        finally:
+            clear_output_language_cache()
+
+
+@pytest.mark.parametrize("year", tuple(filing_year_envelope().years))
+def test_a_received_invoice_no_movement_names_is_what_holds_a_fully_dated_expense_box(year: int) -> None:
+    unpaid = received(date(year, 2, 1), linked=())
+    invoices = InMemoryInvoiceCatalogueRepository()
+    invoices.save(build_invoice_catalogue((unpaid,)))
+    rows = _reporter_ledger(year)
+
+    resolution = _resolve_in_spanish(rows, year, invoices)
+
+    # Every dated movement is placed, the USD ones at their stamped rate; none has a note of its own.
+    assert not [d for d in resolution.diagnostics if (d.source_ref or "").startswith("transaction:")]
+    (box_note,) = [
+        d for d in resolution.diagnostics if d.reason == "unresolved_binding" and d.binding_id == _EXPENSES_BINDING
+    ]
+    assert box_note.fact is not None
+    assert box_note.fact.sentence is CalculationNoteSentence.RECEIVED_INVOICES_UNCLASSIFIED
+    assert box_note.fact.row_refs == (unpaid.invoice_id,)
+    assert dict(box_note.fact.values)["count"] == "1"
+    assert unresolved_binding_words(box_note.fact, language=OutputLanguage.ES) != unresolved_binding_words(
+        None, language=OutputLanguage.ES
+    )
+
+    (invoice_note,) = [d for d in resolution.diagnostics if d.source_ref == f"invoice:{unpaid.invoice_id}"]
+    assert invoice_note.reason == "source_domain_not_ready"
+    assert invoice_note.message_language is OutputLanguage.ES
+    assert invoice_note.message == tr(
+        "aggregation.renta_gasto_ledger.unclassified_invoice.no_movement",
+        locale=OutputLanguage.ES.value,
+        number=unpaid.invoice_number,
+    )
+    assert unpaid.invoice_number in invoice_note.message
+
+
+@pytest.mark.parametrize("year", tuple(filing_year_envelope().years))
+def test_a_box_held_by_an_invoice_and_a_movement_counts_both(year: int) -> None:
+    unpaid = received(date(year, 2, 1), linked=())
+    invoices = InMemoryInvoiceCatalogueRepository()
+    invoices.save(build_invoice_catalogue((unpaid,)))
+    undated = _expense(year, "licencia", Decimal("40.00"), "EUR")
+
+    resolution = _resolve_in_spanish((*_reporter_ledger(year), undated), year, invoices)
+
+    (box_note,) = [
+        d for d in resolution.diagnostics if d.reason == "unresolved_binding" and d.binding_id == _EXPENSES_BINDING
+    ]
+    assert box_note.fact is not None
+    assert box_note.fact.sentence is CalculationNoteSentence.EXPENSE_ITEMS_UNPLACED
+    assert dict(box_note.fact.values) == {"invoices": "1", "movements": "1"}
+    assert set(box_note.fact.row_refs) == {undated.transaction_id, unpaid.invoice_id}
+    notes = {d.source_ref for d in resolution.diagnostics if d.reason == "source_domain_not_ready"}
+    assert {f"transaction:{undated.transaction_id}", f"invoice:{unpaid.invoice_id}"} <= notes

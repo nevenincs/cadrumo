@@ -2485,6 +2485,10 @@ application:
       disposal_zero_result: '{element}: a(z) {date} napi eladás {transmission_value}
         átruházási értékkel és {net_value} nettó értékkel sem nyereséget, sem veszteséget
         nem eredményez, ezért egyik mezőbe sem kerül.'
+      expense_items_unplaced: 'Kapott számlák, amelyeket egyetlen tétel sem sorol
+        be: {invoices}. Egyetlen adóévhez sem rendelhető tételek: {movements}. Ez
+        az összeg nyitva marad, nem számít nullának. Nyisd meg mindegyiket a megjegyzéséből,
+        pótold, ami hiányzik, és számolj újra.'
       household_row_fact_unstated: '{group}: {recorded} rögzítve, ebből {omitting}
         {leaf} nélkül.'
       household_rows_incomplete: '{group}: {stated} megadva, {recorded} rögzítve.'
@@ -2544,6 +2548,10 @@ application:
         {field}.'
       profile_fact_unrecorded_for_ejercicio: 'A(z) {box} mező kiszámításához rögzítsd
         a profilodban: {field}, a(z) {ejercicio} adóévre.'
+      received_invoices_unclassified: 'Ebben az időszakban felmerülő kapott számlák,
+        amelyeket egyetlen tétel sem sorol be: {count}. Ez az összeg nyitva marad,
+        nem számít nullának. Nyisd meg az egyes számlákat a megjegyzésükből, kapcsold
+        hozzájuk a kifizető tételt, vagy adj hozzá egyet, és számolj újra.'
       register_cost_exceeds_paid: '{elements}: ezek az eszközök {cost} költséget adnak
         meg, a megnevezett tételek pedig {paid} összeget fizettek.'
       register_owned_acquisition: '{element}: a(z) {row_date} napi, {row_amount} összegű

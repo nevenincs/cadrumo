@@ -2518,6 +2518,10 @@ application:
       disposal_zero_result: '{element}: la seva venda el {date}, amb {transmission_value}
         de valor de transmissió i {net_value} de valor net, no dona ni guany ni pèrdua,
         així que cap casella no la recull.'
+      expense_items_unplaced: 'Factures rebudes sense un moviment que les classifiqui:
+        {invoices}. Moviments que no es poden imputar a cap exercici: {movements}.
+        Aquesta xifra queda sense resoldre en lloc de comptar com a zero. Obre cadascun
+        des de la seva nota, resol el que li falta i torna a calcular.'
       household_row_fact_unstated: '{group}: {recorded} registrades, {omitting} sense
         {leaf}.'
       household_rows_incomplete: '{group}: {stated} indicades, {recorded} registrades.'
@@ -2581,6 +2585,10 @@ application:
         {field}.'
       profile_fact_unrecorded_for_ejercicio: 'Per calcular la casella {box}, registra
         al teu perfil: {field}, per a l''exercici {ejercicio}.'
+      received_invoices_unclassified: 'Factures rebudes que es meriten en aquest període
+        sense un moviment que les classifiqui: {count}. Aquesta xifra queda sense
+        resoldre en lloc de comptar com a zero. Obre cada factura des de la seva nota,
+        vincula el moviment que la va pagar o afegeix-ne un, i torna a calcular.'
       register_cost_exceeds_paid: '{elements}: aquests elements indiquen un cost de
         {cost}, i els moviments que anomenen van pagar {paid}.'
       register_owned_acquisition: '{element}: el moviment del {row_date} per {row_amount}

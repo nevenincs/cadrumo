@@ -2521,6 +2521,10 @@ application:
       disposal_zero_result: '{element}: su venta el {date}, con {transmission_value}
         de valor de transmisión y {net_value} de valor neto, no da ganancia ni pérdida,
         así que ninguna casilla la recoge.'
+      expense_items_unplaced: 'Facturas recibidas sin un movimiento que las clasifique:
+        {invoices}. Movimientos que no se pueden imputar a ningún ejercicio: {movements}.
+        Esta cifra queda sin resolver en lugar de contar como cero. Abre cada una
+        desde su nota, resuelve lo que le falta y vuelve a calcular.'
       household_row_fact_unstated: '{group}: {recorded} registradas, {omitting} sin
         {leaf}.'
       household_rows_incomplete: '{group}: {stated} indicadas, {recorded} registradas.'
@@ -2583,6 +2587,10 @@ application:
         {field}.'
       profile_fact_unrecorded_for_ejercicio: 'Para calcular la casilla {box}, registra
         en tu perfil: {field}, para el ejercicio {ejercicio}.'
+      received_invoices_unclassified: 'Facturas recibidas que se devengan en este
+        periodo sin un movimiento que las clasifique: {count}. Esta cifra queda sin
+        resolver en lugar de contar como cero. Abre cada factura desde su nota, vincula
+        el movimiento que la pagó o añade uno, y vuelve a calcular.'
       register_cost_exceeds_paid: '{elements}: estos elementos indican un coste de
         {cost}, y los movimientos que nombran pagaron {paid}.'
       register_owned_acquisition: '{element}: el movimiento del {row_date} por {row_amount}

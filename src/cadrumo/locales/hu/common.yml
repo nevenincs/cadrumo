@@ -408,6 +408,15 @@ aggregation:
       IVA hatálya alá, mint az önálló vállalkozói társadalombiztosítási járulék (cuota
       de autónomos), állítsd az IVA-kategóriáját nem adókötelesre, és a teljes kifizetés
       költségként számít.
+    unclassified_invoice:
+      no_movement: A(z) %{number} kapott számla ebben az időszakban merül fel, és
+        egyetlen tétel sem hivatkozik rá, így nem tudható a kategóriája, sem az, hogy
+        mekkora része tartozik a tevékenységedhez (RIRPF 7. cikk). Kapcsold hozzá
+        a kifizető tételt, vagy ha még nincs kifizetve, adj hozzá egy tételt.
+      part_covered: A(z) %{number} kapott számla ebben az időszakban merül fel, és
+        a hozzá kapcsolt tételek nem fedik le a teljes adóalapját, vagy nincs olyan
+        euróértékük, amellyel összevethetők. Kapcsolj vagy adj hozzá tételt a maradékhoz,
+        vagy add meg az euróösszegeiket.
     unplaced:
       accrual_conflict: A tételen megadott felmerülési dátum eltér a számláján szereplőtől.
         Javítsd ki, amelyik hibás.

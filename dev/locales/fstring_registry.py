@@ -321,6 +321,7 @@ def _automation_inventory_registration() -> FStringKeyRegistration:
 
 def _ledger_finding_registrations() -> tuple[FStringKeyRegistration, ...]:
     """Enumerate the words served for an invoice reading's blockers and findings."""
+    from cadrumo.application.aggregation.modelo_bindings_renta_expenses import UnclassifiedInvoiceCause
     from cadrumo.application.aggregation.renta_imputation import ImputationUnresolved
     from cadrumo.application.ledger.preflight import PREFLIGHT_DETAIL_SENTENCES
     from cadrumo.core.confirmation_gate import ConfirmationBlockReason
@@ -363,6 +364,11 @@ def _ledger_finding_registrations() -> tuple[FStringKeyRegistration, ...]:
                 for value in _enum_values(ImputationUnresolved)
                 if value != ImputationUnresolved.CRITERION_UNDECLARED.value
             ),
+        ),
+        FStringKeyRegistration(
+            description="aggregation.renta_gasto_ledger.unclassified_invoice.* (UnclassifiedInvoiceCause)",
+            key_factory=lambda value: f"aggregation.renta_gasto_ledger.unclassified_invoice.{value}",
+            values=_enum_values(UnclassifiedInvoiceCause),
         ),
     )
 

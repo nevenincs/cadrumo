@@ -2405,6 +2405,10 @@ application:
       disposal_zero_result: '{element}: its sale on {date}, at {transmission_value}
         of transmission value against {net_value} of net value, neither gains nor
         loses, so no box carries it.'
+      expense_items_unplaced: 'Received invoices with no movement to classify them:
+        {invoices}. Movements that cannot be placed in any tax year: {movements}.
+        This figure stays unresolved rather than counting as zero. Open each from
+        its note, settle what it lacks and calculate again.'
       household_row_fact_unstated: '{group}: {recorded} recorded, {omitting} without
         {leaf}.'
       household_rows_incomplete: '{group}: {stated} stated, {recorded} recorded.'
@@ -2460,6 +2464,10 @@ application:
       profile_fact_unrecorded: 'To calculate box {box}, record in your profile: {field}.'
       profile_fact_unrecorded_for_ejercicio: 'To calculate box {box}, record in your
         profile: {field}, for tax year {ejercicio}.'
+      received_invoices_unclassified: 'Received invoices that accrue in this period
+        with no movement to classify them: {count}. This figure stays unresolved rather
+        than counting as zero. Open each invoice from its note, link the movement
+        that paid it or add one, and calculate again.'
       register_cost_exceeds_paid: '{elements}: these assets state a cost of {cost},
         and the ledger entries they name paid {paid}.'
       register_owned_acquisition: '{element}: the ledger entry of {row_date} for {row_amount}

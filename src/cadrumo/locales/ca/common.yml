@@ -407,6 +407,15 @@ aggregation:
       Si porta IVA, anota'n la base imposable; si no està subjecta a l'IVA, com la
       quota d'autònoms a la Seguretat Social, indica a la seva categoria d'IVA que
       no hi està subjecta i el pagament sencer comptarà com a despesa.
+    unclassified_invoice:
+      no_movement: La factura rebuda %{number} es merita en aquest període i cap moviment
+        no la nomena, així que no se'n sap la categoria ni quina part és de la teva
+        activitat (art. 7 RIRPF). Vincula el moviment que la va pagar o, si no està
+        pagada, afegeix-hi un moviment.
+      part_covered: La factura rebuda %{number} es merita en aquest període i els
+        moviments vinculats no cobreixen tota la seva base, o no tenen un valor en
+        euros que la compari. Vincula o afegeix un moviment per a la resta, o indica'n
+        els imports en euros.
     unplaced:
       accrual_conflict: La data de meritació indicada al moviment no coincideix amb
         la de la seva factura. Corregeix la que sigui errònia.
