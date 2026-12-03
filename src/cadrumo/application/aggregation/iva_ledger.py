@@ -895,6 +895,8 @@ def _collect_iva_transaction(
         return
     if outcome.prorrata_issue is not None:
         collected.issues.append(outcome.prorrata_issue)
+    if outcome.withheld_deduction is not None:
+        collected.issues.append(outcome.withheld_deduction)
     if outcome.prorrata_reference is not None:
         collected.prorrata_references.append(outcome.prorrata_reference)
     collected.observations.extend(outcome.observations)

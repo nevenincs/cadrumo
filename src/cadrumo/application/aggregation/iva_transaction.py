@@ -45,6 +45,7 @@ from ...domain.iva.flow import (
     IvaFlowDirection,
     derive_flow_for_classification,
     is_deducible_flow,
+    is_devengada_flow,
 )
 from ...domain.iva.lookup import rate_table_covers_any_positive_tier
 from ...domain.iva.schema import (
@@ -144,6 +145,8 @@ class _IvaTransactionOutcome:
     observations: tuple[IvaLedgerObservation, ...] = ()
     prorrata_reference: ProrrataLedgerReference | None = None
     prorrata_issue: IvaLedgerAggregationIssue | None = None
+    withheld_deduction: IvaLedgerAggregationIssue | None = None
+    """Why a self-assessed row's deduction is left out while its devengo is declared."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -167,6 +170,7 @@ class _IvaTransactionAmounts:
 class _IvaTransactionClassification:
     category: IvaCategory
     flow_direction: IvaFlowDirection
+    withheld_deduction: IvaLedgerAggregationIssue | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -908,6 +912,16 @@ def _resolve_iva_transaction_classification(
         flow_direction=flow_direction,
     )
     if missing_deduction_issue is not None:
+        if is_devengada_flow(flow_direction, effective_date=operation_date):
+            # The recipient's self-assessed cuota accrues with the operation
+            # (LIVA arts. 75 and 84.Uno.2.º); only its deduction needs the
+            # factura (art. 97.Uno). The row declares its devengo and the
+            # deduction is withheld and reported, rather than both dropped.
+            return _IvaTransactionClassification(
+                category=effective_category,
+                flow_direction=flow_direction,
+                withheld_deduction=missing_deduction_issue,
+            )
         return _IvaTransactionOutcome(gate_issue=missing_deduction_issue)
     inadmissible_deduction = inadmissible_deduction_issue(
         transaction,
@@ -1006,7 +1020,7 @@ def _missing_deduction_classification_issue(
     return IvaLedgerAggregationIssue(
         transaction_id=transaction_id,
         reason=IvaLedgerAggregationIssueReason.MISSING_DEDUCTION_CLASSIFICATION,
-        detail="IVA deduction facts require an exact kind and immutable evidence provenance before calculation",
+        detail=tr("aggregation.iva_ledger.errors.missing_deduction_classification"),
     )
 
 
@@ -1060,7 +1074,7 @@ def iva_transaction_gate_issue(
     admission = _admit_iva_transaction(transaction, resolved_period=resolved_period, operation=operation)
     if isinstance(admission, _IvaTransactionOutcome):
         return admission.gate_issue
-    return None
+    return admission.classification.withheld_deduction
 
 
 def _cuota_disagrees_with_rate_issue(transaction: Transaction) -> IvaLedgerAggregationIssue | None:
@@ -1138,6 +1152,9 @@ def _project_iva_transaction(
     classification: _IvaTransactionClassification,
     operation: PinnedAuthorityOperation,
 ) -> _IvaTransactionOutcome:
+    withheld = classification.withheld_deduction
+    deduction_fact_kind = None if withheld is not None else transaction.deduction_fact_kind
+    deduction_provenance = None if withheld is not None else transaction.deduction_provenance
     prorrata_reference, prorrata_issue, linked_prorrata_id = resolve_iva_prorrata_attachment(
         transaction,
         flow_direction=classification.flow_direction,
@@ -1157,8 +1174,8 @@ def _project_iva_transaction(
             full_base_amount=amounts.base_amount,
             full_iva_amount=amounts.iva_amount,
             linked_prorrata_id=linked_prorrata_id,
-            deduction_fact_kind=transaction.deduction_fact_kind,
-            deduction_provenance=transaction.deduction_provenance,
+            deduction_fact_kind=deduction_fact_kind,
+            deduction_provenance=deduction_provenance,
             operation=operation,
         )
         if isinstance(observations, IvaLedgerAggregationIssue):
@@ -1178,6 +1195,7 @@ def _project_iva_transaction(
             observations=observations,
             prorrata_reference=prorrata_reference,
             prorrata_issue=prorrata_issue,
+            withheld_deduction=withheld,
         )
     observation = iva_observation(
         ledger_id=transaction.transaction_id,
@@ -1199,9 +1217,9 @@ def _project_iva_transaction(
         # would answer "what does this tier mean today" when the question is
         # "what was this line actually charged".
         applied_rate=transaction.iva_rate,
-        deduction_fact_kind=transaction.deduction_fact_kind,
-        deduction_provenance=transaction.deduction_provenance,
-        investment_asset_id=transaction.investment_asset_id,
+        deduction_fact_kind=deduction_fact_kind,
+        deduction_provenance=deduction_provenance,
+        investment_asset_id=None if withheld is not None else transaction.investment_asset_id,
         rectifies_ledger_id=transaction.rectifies_ledger_id,
         art_104_tres_exclusion=transaction.art_104_tres_exclusion,
         operation=operation,
@@ -1210,4 +1228,5 @@ def _project_iva_transaction(
         observations=(observation,),
         prorrata_reference=prorrata_reference,
         prorrata_issue=prorrata_issue,
+        withheld_deduction=withheld,
     )

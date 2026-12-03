@@ -429,19 +429,19 @@ def validate_iva_ledger_deduction_classification(
     report blocking a filing over a row the projection path had already
     excluded for an unrelated reason.
 
-    Scoped to rows that carry deduction authority, and to money out that holds
-    no purchase-invoice evidence: the first can be inadmissible, the second can
-    have its cuota withheld for want of the invoice that alone mints a deduction
-    provenance (LIVA art. 97.Uno). Any other row with neither a kind nor a
-    provenance has nothing to report on this axis, and skipping it keeps the
-    readiness pass off the classification pipeline for the rest of a ledger.
+    Scoped to rows that carry deduction authority, and to money out: the first
+    can be inadmissible; money out with no purchase-invoice evidence can have
+    its cuota withheld for want of the invoice that alone mints a deduction
+    provenance (LIVA art. 97.Uno), and money out that holds the invoice but no
+    deduction kind is left out of the deducible total until the kind is stated.
+    Any other row with neither a kind nor a provenance has nothing to report on
+    this axis, and skipping it keeps the readiness pass off the classification
+    pipeline for the rest of a ledger.
     """
     if (
         transaction.deduction_fact_kind is None
         and transaction.deduction_provenance is None
-        and not (
-            transaction.direction is TransactionDirection.OUTGOING and transaction.purchase_invoice_evidence_id is None
-        )
+        and transaction.direction is not TransactionDirection.OUTGOING
     ):
         return None
     from .iva_transaction import iva_transaction_gate_issue
@@ -651,14 +651,15 @@ IVA_LEDGER_COUNTERPARTY_GATE_REASONS: Final[frozenset[IvaLedgerAggregationIssueR
 
 #: Every reason :func:`validate_iva_ledger_deduction_classification` can emit.
 #:
-#: One member, and still declared as a set for the same reason its two siblings
-#: are: the readiness layer derives its own mapped domain from the union of the
-#: screens it runs, so a screen that gains a second reason has to move this set
-#: rather than arrive at a bare subscript with no entry.
+#: Declared as a set for the same reason its two siblings are: the readiness
+#: layer derives its own mapped domain from the union of the screens it runs,
+#: so a screen that gains a reason has to move this set rather than arrive at a
+#: bare subscript with no entry.
 IVA_LEDGER_DEDUCTION_GATE_REASONS: Final[frozenset[IvaLedgerAggregationIssueReason]] = frozenset(
     {
         IvaLedgerAggregationIssueReason.INADMISSIBLE_DEDUCTION_CLASSIFICATION,
         IvaLedgerAggregationIssueReason.MISSING_DEDUCTION_INVOICE,
+        IvaLedgerAggregationIssueReason.MISSING_DEDUCTION_CLASSIFICATION,
     },
 )
 

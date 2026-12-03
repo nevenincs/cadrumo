@@ -42,7 +42,10 @@ from ...domain.buckets.event_repository import build_bucket_event
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ...domain.calculations.registry.errors import RegistryValidationError
 from ...domain.calculations.registry.governed_fact_scope import validating_governed_facts
-from ...domain.calculations.registry.iva_category_catalogue import require_iva_category
+from ...domain.calculations.registry.iva_category_catalogue import (
+    registry_category_projection,
+    require_iva_category,
+)
 from ...domain.calculations.registry.temporal import select_revision_metadata_for_year
 from ...domain.currency.models import FxConversionStamp
 from ...domain.currency.service import declared_fx_conversion_stamp, resolve_fx_conversion_stamp
@@ -235,6 +238,28 @@ def _require_operation_type_where_the_category_cannot_settle_it(
             "fields": ("operation_type", "iva_category"),
         },
     )
+
+
+def category_settles_no_cuota(iva_category: str | None, on_date: date) -> bool:
+    """Whether the stated IVA category itself establishes that the operation bears no IVA cuota.
+
+    Exemption and non-subjection are classifications: they come from the category the
+    invoice states (fact 0084's ``cuota_less_m303`` projection), never from a missing rate.
+    """
+    if iva_category is None:
+        return False
+    settled = registry_category_projection("cuota_less_m303", effective_date=on_date)
+    return iva_category.strip() in {category.value for category in settled}
+
+
+def require_stated_iva_rate(*, iva_rate: Decimal | None, iva_category: str | None, on_date: date) -> None:
+    """Refuse a base stated without its rate unless the stated category settles that no cuota applies."""
+    if iva_rate is None and not category_settles_no_cuota(iva_category, on_date):
+        raise InvoiceValidationError(
+            "an invoice stated as a base states its IVA rate unless its IVA category bears no cuota",
+            context={"fields": ("iva_rate",)},
+            translated_message="application.invoices.add.errors.iva_rate_required",
+        )
 
 
 def rate_line_description(invoice_number: str | None) -> str:

@@ -168,11 +168,13 @@ def test_a_deduction_claimed_on_a_cuota_less_row_is_reported(
     ) == [LedgerPreflightIssueReason.INADMISSIBLE_DEDUCTION_CLASSIFICATION]
 
 
-def test_an_ordinary_taxable_purchase_holding_its_invoice_keeps_passing_readiness_unclassified(
+def test_an_ordinary_taxable_purchase_holding_its_invoice_without_a_deduction_kind_is_named(
     *, operation: PinnedAuthorityOperation
 ) -> None:
-    """With its invoice held, an absent classification is supplied at the ledger write, not reported here."""
-    assert _reasons(preflight_transaction("taxable-purchase", booked_date=_BOOKED), operation=operation) == []
+    """Unlike a 0 % or exempt purchase, a taxable one needs its deduction kind, or its cuota is left out."""
+    assert _reasons(preflight_transaction("taxable-purchase", booked_date=_BOOKED), operation=operation) == [
+        LedgerPreflightIssueReason.MISSING_DEDUCTION_CLASSIFICATION
+    ]
 
 
 def test_an_ordinary_taxable_purchase_without_its_invoice_names_the_invoice(

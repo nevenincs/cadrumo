@@ -164,7 +164,7 @@ def test_preflight_ignores_personal_internal_transfer_and_out_of_period_rows(
 
 
 def test_preflight_ignores_archived_and_stashed_rows(operation: PinnedAuthorityOperation) -> None:
-    ready = preflight_transaction("row-ready")
+    ready = preflight_transaction("row-ready", deduction_stated=True)
     archived_missing_facts = preflight_transaction(
         "row-archived",
         category_id=None,

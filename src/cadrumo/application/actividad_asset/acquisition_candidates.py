@@ -8,7 +8,12 @@ from decimal import Decimal
 from ...core.external_constants import DEFAULT_CURRENCY
 from ...domain.calculations.registry.prorrata_vocabulary import resolve_input_classification_definition
 from ...domain.renta.actividad_asset.claims import current_revisions
-from ...domain.transactions.enums import BUSINESS_BEARING_STATES, TransactionDirection, TransactionLifecycleState
+from ...domain.transactions.enums import (
+    BUSINESS_BEARING_STATES,
+    SplitRole,
+    TransactionDirection,
+    TransactionLifecycleState,
+)
 from ...domain.transactions.models import Transaction, TransactionCatalogue
 from ..operations.public_scalar import PublicDecimal, project_scalar
 from .activity_asset_read_models import (
@@ -47,6 +52,11 @@ def acquisition_candidates(
         for revision in current_revisions(history.revisions).values()
         for transaction_id in revision.acquisition_transaction_ids
     }
+    split_parents = {
+        row.split_lineage.split_group_id: row.transaction_id
+        for row in catalogue.transactions.values()
+        if row.split_lineage is not None and row.split_lineage.role is SplitRole.PARENT
+    }
     rows = (
         row
         for row in catalogue.transactions.values()
@@ -56,7 +66,7 @@ def acquisition_candidates(
         and row.transaction_id not in owned
     )
     return tuple(
-        _candidate(row, evidence_fingerprints)
+        _candidate(row, evidence_fingerprints, split_parents)
         for row in sorted(rows, key=lambda item: (item.raw.booked_date, item.transaction_id), reverse=True)
     )
 
@@ -75,7 +85,11 @@ def _non_deductible_iva(row: Transaction) -> Decimal | None:
     return None
 
 
-def _candidate(row: Transaction, evidence_fingerprints: Mapping[str, str]) -> ActivityAssetAcquisitionCandidate:
+def _candidate(
+    row: Transaction,
+    evidence_fingerprints: Mapping[str, str],
+    split_parents: Mapping[str, str],
+) -> ActivityAssetAcquisitionCandidate:
     non_deductible = _non_deductible_iva(row)
     state = (
         ActivityAssetNonDeductibleIvaState.UNKNOWN
@@ -98,4 +112,9 @@ def _candidate(row: Transaction, evidence_fingerprints: Mapping[str, str]) -> Ac
         non_deductible_iva=_optional_amount(non_deductible),
         invoice_evidence_id=evidence_id,
         evidence_fingerprint=None if evidence_id is None else evidence_fingerprints.get(evidence_id),
+        split_from_transaction_id=(
+            split_parents.get(row.split_lineage.split_group_id)
+            if row.split_lineage is not None and row.split_lineage.role is SplitRole.CHILD
+            else None
+        ),
     )

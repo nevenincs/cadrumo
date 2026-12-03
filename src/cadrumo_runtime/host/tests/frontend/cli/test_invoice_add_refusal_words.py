@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import sys
 from datetime import date
+from decimal import Decimal
 from pathlib import Path
 from typing import cast
 
@@ -112,6 +113,37 @@ def test_services_to_a_third_country_business_are_stored_as_not_subject(tmp_path
     assert (invoice["base_total"], invoice["iva_total"], invoice["grand_total"]) == ("1000.00", "0.00", "1000.00")
 
 
+def test_a_base_without_a_rate_is_refused_unless_its_category_bears_no_cuota(tmp_path: Path, run_cadrumo_cli) -> None:
+    """A missing rate never makes a taxed invoice exempt; a not-subject category needs none."""
+    with native_invoice_runtime_session(tmp_path, invoke_cli=run_cadrumo_cli, operation_ids=_OPERATIONS) as session:
+        refused = session.invoke_password(
+            "app", "ledger", "invoice", "add", *_SERVICES_TO_GB[:-4],
+            "--country-code", "ES", "--currency", "EUR", "--invoice-number", "ES-NO-RATE-1",
+            "--iva-category", "domestic_general", "--counterparty-nif", "B00010157",
+        )  # fmt: skip
+        not_subject = session.invoke_password(
+            "app", "ledger", "invoice", "add", *_SERVICES_TO_GB,
+            "--invoice-number", "GB-NO-RATE-1",
+            "--iva-category", "operacion_no_sujeta", "--counterparty-nif", _GB_TAX_ID,
+        )  # fmt: skip
+
+    assert refused.exit_code == 2, refused.output
+    error = require_error_document(refused.output)["error"]
+    context = cast(dict[str, object], error["context"])
+    assert (context["validation_code"], context["fields"], context["options"]) == (
+        "invalid_invoice",
+        "iva_rate",
+        "--iva-rate",
+    )
+    rule_words = tr("application.invoices.add.errors.iva_rate_required", locale="es")
+    hint = tr("cli.app.ledger.invoice.add_refused_options", locale="es", options="--iva-rate")
+    assert error["message"] == f"{rule_words} {hint}"
+    assert not_subject.exit_code == 0, not_subject.output
+    stored = unwrap_cli_result(not_subject)
+    assert stored["iva_category"] == "operacion_no_sujeta"
+    assert (Decimal(stored["iva_total"]), Decimal(stored["grand_total"])) == (Decimal("0"), Decimal("1000.00"))
+
+
 def test_a_clave_on_a_third_country_service_names_the_member_state_it_lacks(tmp_path: Path, run_cadrumo_cli) -> None:
     """Clave S on a service to a GB business: the 349 reports operations with another Member State only.
 
@@ -196,8 +228,10 @@ def test_the_preview_answer_through_the_command_line_is_the_preview_operations_o
     result = unwrap_cli_result(previewed)
     # The test runner masks the profile id in captured output; restore it to parse the record strictly.
     answer = InvoiceFiguresPreviewResult.model_validate_json(json.dumps({**result, "profile_id": str(profile_id)}))
-    assert answer.verdict == "incomplete"
+    # A not-subject category bears no cuota, so the base alone is the one exempt line add keeps: the
+    # draft is whole, and only the missing tax id refuses it.
+    assert answer.verdict == "would_refuse"
     assert "iva_category" in answer.required_fields
-    assert answer.missing_fields == ("lines",)
+    assert answer.missing_fields == ()
     assert answer.totals.base is not None and answer.totals.base.decimal == "1000.00"
     assert [finding.code.value for finding in answer.rule_findings] == ["counterparty_tax_id_required"]

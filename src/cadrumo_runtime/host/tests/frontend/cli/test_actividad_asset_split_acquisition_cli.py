@@ -138,6 +138,76 @@ def test_a_purchase_of_two_elements_feeds_two_elements(tmp_path: Path) -> None:
         assert all(row["findings"]["stale_acquisition"] == 0 for row in rows), rows
 
 
+def test_an_element_left_on_a_split_purchase_moves_onto_the_part_it_keeps(tmp_path: Path) -> None:
+    with runtime_cli_profile(tmp_path=tmp_path, label="split acquisition kept later") as profile:
+        seed_direct_normal_profile(profile.storage_root, profile.bucket_id)
+        purchase = _two_tool_purchase(tmp_path)
+        cli_result(
+            [
+                *("app", "ledger", "actividad-asset", "create", "--name", "Taladro"),
+                machine_revision("taladro", purchase, in_service=_BOUGHT_ON, basis_amount=_BASE),
+            ]
+        )
+        # The ledger splits first and the drill moves onto its part after: a cost above what its part
+        # paid refuses that move, so the split stays and the drill still names the whole purchase.
+        refused = invoke_cached_cli(
+            [
+                *("--format", "json", "app", "ledger", "actividad-asset", "split-acquisition", purchase),
+                *("--parts-json", json.dumps([_part(*_DRILL), _part(*_SANDER)])),
+                *(
+                    "--kept-json",
+                    json.dumps(
+                        {
+                            "asset_id": "taladro",
+                            "part_index": 0,
+                            "basis_amount": {"decimal": str(_BASE)},
+                            "non_deductible_iva": {"decimal": "0.00"},
+                        },
+                    ),
+                ),
+            ]
+        )
+        assert refused.exit_code == get_error_exit_code(ErrorCategory.REFUSED), refused.output
+        assert json.loads(refused.output)["error"]["context"]["refusal_code"] == (
+            "REFUSED_ACTIVIDAD_ASSET_VALIDATION"
+        ), refused.output
+        (drill,) = cli_result(["app", "ledger", "actividad-asset", "list"])["rows"]
+        assert drill["findings"]["stale_acquisition"] == 1, drill
+        candidates = _candidates()
+        assert purchase not in candidates
+        # Each part names the purchase it was split from, so the drill's correction can offer them.
+        parts = {
+            str(item["description"]): key
+            for key, item in candidates.items()
+            if item["split_from_transaction_id"] == purchase
+        }
+        assert sorted(parts) == sorted((_DRILL[0], _SANDER[0])), candidates
+        drill_part, sander_part = parts[_DRILL[0]], parts[_SANDER[0]]
+
+        inspected = cli_result(["app", "ledger", "actividad-asset", "inspect", "taladro"])
+        # The command serves each revision whole, beside the id a correction supersedes.
+        latest = dict(inspected["revisions"][-1])
+        superseded = latest.pop("revision_id")
+        revision = {
+            **latest,
+            "revision_number": latest["revision_number"] + 1,
+            "supersedes_revision_id": superseded,
+            "acquisition": {**latest["acquisition"], "observed_transaction_id": drill_part},
+            "basis": {**latest["basis"], "basis_amount": str(_DRILL[1]), "non_deductible_iva": "0.00"},
+        }
+        cli_result(["app", "ledger", "actividad-asset", "correct", json.dumps(revision)])
+
+        (drill,) = cli_result(["app", "ledger", "actividad-asset", "list"])["rows"]
+        assert drill["findings"]["stale_acquisition"] == 0, drill
+        candidates = _candidates()
+        assert drill_part not in candidates
+        assert candidates[sander_part]["split_from_transaction_id"] == purchase
+        # A payment no split made names no purchase.
+        assert all(
+            item["split_from_transaction_id"] is None for key, item in candidates.items() if key != sander_part
+        ), candidates
+
+
 def test_parts_whose_bases_do_not_add_up_split_nothing(tmp_path: Path) -> None:
     with runtime_cli_profile(tmp_path=tmp_path, label="split acquisition refused") as profile:
         seed_direct_normal_profile(profile.storage_root, profile.bucket_id)

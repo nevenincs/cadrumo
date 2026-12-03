@@ -4,7 +4,8 @@ A family such as the statement that a quarter had no deductible expenses says
 the records a figure adds up hold none for the period. While the calculation
 holds a record of the period that the figure's own source could not place (a
 received invoice no movement names, a movement it cannot date or classify),
-the records do hold something, so the statement would contradict them. The
+the records do hold something (the source issues of the current
+:class:`CalculationRevision`), so the statement would contradict them. The
 edit refuses it, its check names those records, and the form, mirroring the
 same rule, does not offer it and says why: the filer places the records
 instead, and the figure comes from them.
@@ -83,7 +84,8 @@ def contradicting_records(source: BindingSourceKind | None, head: CalculationRev
     """The records of the period the current calculation could not place for a figure drawn from ``source``.
 
     ``source`` is ``None`` for a binding whose statement is not that its records hold nothing, which nothing
-    contradicts this way.
+    contradicts this way. ``head`` is the current :class:`CalculationRevision`, whose source issues name the
+    records; with none, nothing contradicts the statement.
     """
     if source is None or head is None:
         return ContradictingRecords()

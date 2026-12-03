@@ -68,7 +68,7 @@ from .catalogue_add_operation import (
     invoice_add_lease,
     invoice_date_outside_registry_support,
 )
-from .catalogue_creation import rate_line_description
+from .catalogue_creation import category_settles_no_cuota, rate_line_description
 from .catalogue_creation_ports import CatalogueInvoiceRateProviderPort
 from .figures_preview_contracts import (
     INVALID_INVOICE_REFUSAL,
@@ -205,15 +205,20 @@ def _with_rate_line(
 
     The percentage resolves to its slot through the add's own resolver; one the date publishes no
     unique slot for stays as typed, so the line names it as an undeclared rate. A base stated
-    without a rate is no line: the rate is not inferred, so the draft stays incomplete.
+    without a rate is the exempt line add keeps only when the stated category settles that no
+    cuota applies; otherwise no rate is inferred and the draft stays incomplete, as add refuses it.
     """
-    percentage = _decimal(request.iva_rate)
-    if request.stored is not None or request.lines or request.base_total is None or percentage is None:
+    if request.stored is not None or request.lines or request.base_total is None:
         return request
+    percentage = _decimal(request.iva_rate)
     try:
         with validating_governed_facts(operation):
+            if percentage is None and not category_settles_no_cuota(request.iva_category, on_date):
+                return request
             token = str(resolve_iva_rate_slot(percentage, on_date))
     except (IvaRateNotFoundError, RegistryValidationError):
+        if percentage is None:
+            return request
         token = format(percentage, "f")
     line = InvoiceFiguresPreviewLine(
         key="line-1",

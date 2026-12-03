@@ -930,6 +930,9 @@ application:
           and the period code separated by a space, for example 2026 2T.'
         iva_category_required: 'State the invoice''s IVA category: its lines do not
           say which territory or regime the operation falls under.'
+        iva_rate_required: 'State the invoice''s IVA rate: its IVA category does not
+          by itself establish that the operation bears no cuota, and a missing rate
+          does not make it exempt.'
     bulk_import:
       errors:
         column_role_not_accepted: The invoice book import has no field for the role
@@ -3398,6 +3401,8 @@ application:
           counterparty is established is missing
         missing_counterparty_identification_state: where the counterparty is identified
           for IVA is missing
+        missing_deduction_classification: it holds its invoice but states no deduction
+          kind, so its IVA is not deducted
         missing_deduction_invoice: it has no invoice attached or linked, so its IVA
           is not deducted
         missing_eur_tax_substrate: its figures in euros are missing

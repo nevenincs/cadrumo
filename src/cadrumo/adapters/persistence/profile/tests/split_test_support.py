@@ -10,6 +10,7 @@ from cadrumo.adapters.persistence.profile.tests.ledger_action_create_support imp
 from cadrumo.adapters.persistence.profile.transactions import TransactionCatalogueRepository
 from cadrumo.adapters.persistence.storage.sql.secure_objects import SecureObjectRepository
 from cadrumo.application.ledger.models import ManualLedgerTransactionCommand
+from cadrumo.core.iva_deduction_fact import IvaDeductionFactKind
 from cadrumo.domain.transactions.enums import TransactionDirection
 
 from .....application.ledger.tests.manual_transaction_support import create_manual_transaction
@@ -31,6 +32,7 @@ def create_parent(
     *,
     amount: Decimal = Decimal("100.00"),
     direction: TransactionDirection = TransactionDirection.OUTGOING,
+    deduction_fact_kind: IvaDeductionFactKind | None = None,
 ):
     command = ManualLedgerTransactionCommand(
         bucket_id=BUCKET_ID,
@@ -40,6 +42,7 @@ def create_parent(
         counterparty="Vendor SL",
         description="materials",
         actor="operator-A",
+        deduction_fact_kind=deduction_fact_kind,
     )
     with ledger_ports_for_test(
         bucket_id=BUCKET_ID,

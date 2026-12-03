@@ -764,13 +764,11 @@ def _named_boxes_finding(
     operator = admitted.parsed.operator
     ids = admitted.casilla_ids
     legal_refs = tuple(predicate.legal_refs)
-    advisory = ModeloVerificationFindingKind.ADVISORY
-    warning = ModeloVerificationFindingSeverity.WARNING
     if operator is VerificationPredicateOperator.IMPLIES_NONZERO:
         antecedent_id, box_id = ids
         return ModeloVerificationFinding(
-            kind=advisory,
-            severity=warning,
+            kind=ModeloVerificationFindingKind.ADVISORY,
+            severity=ModeloVerificationFindingSeverity.WARNING,
             casilla_id=box_id,
             message_locale_key="application.modelo.findings.advisory_box_zero_while_source_positive",
             message_facts={"predicate_id": predicate.predicate_id, "box": box_id, "source_box": antecedent_id},
@@ -779,8 +777,8 @@ def _named_boxes_finding(
     if operator is VerificationPredicateOperator.IMPLIES_ANY_NONZERO:
         source_id, *consequent_ids = ids
         return ModeloVerificationFinding(
-            kind=advisory,
-            severity=warning,
+            kind=ModeloVerificationFindingKind.ADVISORY,
+            severity=ModeloVerificationFindingSeverity.WARNING,
             casilla_id=source_id,
             message_locale_key="application.modelo.findings.advisory_boxes_zero_while_source_positive",
             message_facts={
@@ -794,8 +792,8 @@ def _named_boxes_finding(
         positive = [cid for cid in ids if casilla_values.get(cid, Decimal(0)) > Decimal(0)]
         named = positive or list(ids)
         return ModeloVerificationFinding(
-            kind=advisory,
-            severity=warning,
+            kind=ModeloVerificationFindingKind.ADVISORY,
+            severity=ModeloVerificationFindingSeverity.WARNING,
             casilla_id=named[0],
             message_locale_key="application.modelo.findings.advisory_only_one_box_applies",
             message_facts={"predicate_id": predicate.predicate_id, "boxes": BOX_LIST_SEPARATOR.join(named)},
@@ -804,8 +802,8 @@ def _named_boxes_finding(
     if operator is VerificationPredicateOperator.ADVISORY_WHEN_POSITIVE:
         (box_id,) = ids
         return ModeloVerificationFinding(
-            kind=advisory,
-            severity=warning,
+            kind=ModeloVerificationFindingKind.ADVISORY,
+            severity=ModeloVerificationFindingSeverity.WARNING,
             casilla_id=box_id,
             message_locale_key="application.modelo.findings.advisory_box_positive_review",
             message_facts={"predicate_id": predicate.predicate_id, "box": box_id},
@@ -814,8 +812,8 @@ def _named_boxes_finding(
     if operator is VerificationPredicateOperator.DEDUCCION_REQUIRES_ADQUISICION_BEFORE and admitted.cutoff is not None:
         box_id, acquisition_id, construction_id = ids
         return ModeloVerificationFinding(
-            kind=advisory,
-            severity=warning,
+            kind=ModeloVerificationFindingKind.ADVISORY,
+            severity=ModeloVerificationFindingSeverity.WARNING,
             casilla_id=box_id,
             message_locale_key="application.modelo.findings.advisory_deduction_without_admitting_date",
             message_facts={
@@ -830,8 +828,8 @@ def _named_boxes_finding(
     if operator is VerificationPredicateOperator.CASILLA_EQUALS_IMPLIES_NONZERO:
         option_id, box_id = ids
         return ModeloVerificationFinding(
-            kind=advisory,
-            severity=warning,
+            kind=ModeloVerificationFindingKind.ADVISORY,
+            severity=ModeloVerificationFindingSeverity.WARNING,
             casilla_id=box_id,
             message_locale_key="application.modelo.findings.advisory_option_expects_amount",
             message_facts={"predicate_id": predicate.predicate_id, "box": box_id, "option_box": option_id},
@@ -840,8 +838,8 @@ def _named_boxes_finding(
     if operator is VerificationPredicateOperator.CASILLA_EQUALS_IMPLIES_ZERO:
         option_id, box_id = ids
         return ModeloVerificationFinding(
-            kind=advisory,
-            severity=warning,
+            kind=ModeloVerificationFindingKind.ADVISORY,
+            severity=ModeloVerificationFindingSeverity.WARNING,
             casilla_id=box_id,
             message_locale_key="application.modelo.findings.advisory_option_expects_zero",
             message_facts={"predicate_id": predicate.predicate_id, "box": box_id, "option_box": option_id},
@@ -850,8 +848,8 @@ def _named_boxes_finding(
     if not ids:
         return None
     return ModeloVerificationFinding(
-        kind=advisory,
-        severity=warning,
+        kind=ModeloVerificationFindingKind.ADVISORY,
+        severity=ModeloVerificationFindingSeverity.WARNING,
         casilla_id=ids[0],
         message_locale_key="application.modelo.findings.registry_advisory_boxes_flagged",
         message_facts={"predicate_id": predicate.predicate_id, "boxes": BOX_LIST_SEPARATOR.join(ids)},

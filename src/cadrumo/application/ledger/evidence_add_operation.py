@@ -326,7 +326,7 @@ def _require_add_event_receipt(
 ) -> None:
     """One event for a new record; none for a keyed replay or for evidence already held."""
     record = result.record
-    if len(result.bucket_event_ids) not in {0, 1}:
+    if len(result.bucket_event_ids) > 1:
         raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_DENIED)
     if any(not event_id or len(event_id) > 64 for event_id in result.bucket_event_ids):
         raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_DENIED)

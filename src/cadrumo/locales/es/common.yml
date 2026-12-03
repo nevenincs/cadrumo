@@ -98,6 +98,9 @@ aggregation:
       missing_counterparty_identification_state: Una operación intracomunitaria requiere
         el Estado miembro en el que la contraparte está identificada a efectos del
         IVA.
+      missing_deduction_classification: Este gasto tiene su factura, pero no indica
+        qué tipo de deducción de IVA es, así que su cuota queda fuera del IVA deducible.
+        Indica su tipo de deducción para deducirla.
       missing_deduction_invoice: Este gasto no tiene ninguna factura adjunta ni vinculada,
         así que su cuota de IVA queda fuera del IVA deducible. Adjunta o vincula su
         factura para deducirla.
@@ -4766,6 +4769,7 @@ desktop:
       missing_category: Categoría
       missing_counterparty_establishment_on_export: Establecimiento
       missing_counterparty_identification_state: Estado IVA
+      missing_deduction_classification: Deducción
       missing_deduction_invoice: Factura
       missing_eur_tax_substrate: Cifras EUR
       missing_home_office_afectacion: Afectación
@@ -4810,6 +4814,7 @@ desktop:
         contraparte en una exportación
       missing_counterparty_identification_state: Falta la identificación a efectos
         de IVA de la contraparte
+      missing_deduction_classification: Sin tipo de deducción, su IVA no se deduce
       missing_deduction_invoice: Sin factura, su IVA no se deduce
       missing_eur_tax_substrate: Faltan las cifras en euros
       missing_home_office_afectacion: Falta la afectación de la vivienda
@@ -7734,6 +7739,10 @@ operation:
         plan:
           description: Calcula el plan de amortización de un elemento.
           name: Plan de amortización
+        split-acquisition:
+          description: Divide una compra en los elementos que adquiriste, cada uno
+            con su base imponible y su IVA.
+          name: Dividir una compra en elementos
         timeline:
           description: Muestra en orden lo que ha pasado con un elemento.
           name: Historia de un elemento

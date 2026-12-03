@@ -163,6 +163,7 @@ class TestReadOnlyStructuralInvariants:
             ("live", "verify"),
             ("live", "borrador"),
             ("live", "borrador", "100"),
+            ("live", "sync"),
         }
 
     def test_no_forbidden_mutation_verb_exists_anywhere_in_live_tree(self) -> None:

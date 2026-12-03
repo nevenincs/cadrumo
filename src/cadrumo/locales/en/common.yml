@@ -88,6 +88,9 @@ aggregation:
         nothing, and its VAT identification cannot answer this.
       missing_counterparty_identification_state: An intra-community transaction requires
         the Member State in which the counterparty is VAT-identified.
+      missing_deduction_classification: This expense holds its invoice but states
+        no IVA deduction kind, so its cuota is left out of the deductible IVA. State
+        its deduction kind to deduct it.
       missing_deduction_invoice: This expense has no invoice attached or linked, so
         its IVA cuota is left out of the deductible IVA. Attach or link its invoice
         to deduct it.
@@ -4672,6 +4675,7 @@ desktop:
       missing_category: Category
       missing_counterparty_establishment_on_export: Establishment
       missing_counterparty_identification_state: VAT state
+      missing_deduction_classification: Deduction
       missing_deduction_invoice: Invoice
       missing_eur_tax_substrate: EUR figures
       missing_home_office_afectacion: Business-use allocation
@@ -4717,6 +4721,7 @@ desktop:
         on an export
       missing_counterparty_identification_state: Counterparty's VAT identification
         not stated
+      missing_deduction_classification: No deduction kind, so its IVA is not deducted
       missing_deduction_invoice: No invoice, so its IVA is not deducted
       missing_eur_tax_substrate: Euro figures missing
       missing_home_office_afectacion: Home-office business-use allocation missing
@@ -7557,6 +7562,10 @@ operation:
         plan:
           description: Work out an asset's depreciation plan.
           name: Depreciation plan
+        split-acquisition:
+          description: Split a purchase into the elements you acquired, each with
+            its own taxable base and IVA.
+          name: Split a purchase into elements
         timeline:
           description: Show what happened to an asset, in order.
           name: Asset history
