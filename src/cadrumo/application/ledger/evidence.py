@@ -68,6 +68,7 @@ from ...domain.buckets.event import BucketEventObjectType, BucketEventType
 from ...domain.buckets.event_repository import bucket_event_history_write, build_bucket_event, emit_bucket_event
 from ...domain.buckets.protocols import BucketEventHistoryRepositoryProtocol
 from ...domain.identifiers import canonical_decimal_string
+from ...domain.invoices.payload_normalisation import canonical_invoice_number
 from .evidence_errors import PurchaseInvoiceEvidenceInputError, PurchaseInvoiceEvidenceNotFoundError
 from .evidence_ports import (
     EvidenceAttachmentIngestRequest,
@@ -422,7 +423,7 @@ def prepare_purchase_invoice_evidence_update(
     data = record.model_dump()
     for key, value in patch.model_dump(exclude_unset=True).items():
         if value is not None:
-            data[key] = value
+            data[key] = canonical_invoice_number(value) if key == "invoice_number" else value
     data["updated_at"] = updated_at
     return PurchaseInvoiceEvidence.model_validate(data)
 
@@ -768,8 +769,10 @@ def _keyed_add_replay(
     prior = next((row for row in records if row.evidence_id == keyed_id), None)
     if prior is None:
         return None
+    # A record kept before numbers were stored canonical is still the invoice its canonical number names.
+    stored_number = None if prior.invoice_number is None else canonical_invoice_number(prior.invoice_number)
     divergent = divergent_evidence_fields(
-        prior,
+        prior.model_copy(update={"invoice_number": stored_number}),
         source_sha256=facts.digest,
         media_kind=facts.media_kind,
         supplier=facts.supplier,
@@ -789,6 +792,52 @@ def _keyed_add_replay(
             ),
         )
     # A keyed replay has already passed the separate custody ingestion above.
+    return PurchaseInvoiceEvidenceResult(record=prior, bucket_event_ids=())
+
+
+def _held_document_replay(
+    records: list[PurchaseInvoiceEvidence], facts: _EvidenceAddFacts
+) -> PurchaseInvoiceEvidenceResult | None:
+    """Return the evidence already held for this document and invoice number, refusing a conflicting re-add.
+
+    The same bytes stated as the same invoice (its number compared in canonical form) are the same
+    evidence, whatever key or spelling a later add brings: they are recognised, never stored twice.
+    A re-add stating other facts for that invoice is refused rather than silently dropped or doubled.
+    """
+    if facts.invoice_number is None:
+        return None
+    prior = next(
+        (
+            row
+            for row in records
+            if row.source_sha256 == facts.digest
+            and row.invoice_number is not None
+            and canonical_invoice_number(row.invoice_number) == facts.invoice_number
+        ),
+        None,
+    )
+    if prior is None:
+        return None
+    divergent = divergent_evidence_fields(
+        prior.model_copy(update={"invoice_number": facts.invoice_number}),
+        source_sha256=facts.digest,
+        media_kind=facts.media_kind,
+        supplier=facts.supplier,
+        invoice_number=facts.invoice_number,
+        invoice_date=facts.invoice_date,
+        taxable_base=facts.taxable_base,
+        iva_rate=facts.iva_rate,
+        iva_amount=facts.iva_amount,
+        notes=facts.notes,
+    )
+    if divergent:
+        raise PurchaseInvoiceEvidenceInputError(
+            translated_message="errors.refused.refused_ledger_evidence_input",
+            precondition_verdict=ledger_no_recovery_verdict(
+                LedgerPreconditionCondition.EVIDENCE_NOT_ALREADY_HELD,
+                facts={"evidence_already_held": True},
+            ),
+        )
     return PurchaseInvoiceEvidenceResult(record=prior, bucket_event_ids=())
 
 
@@ -834,6 +883,8 @@ def _commit_evidence_add(
         existing_ids = {existing.evidence_id for existing in records}
         if replay := _keyed_add_replay(records, facts, keyed_id):
             return replay
+        if held := _held_document_replay(records, facts):
+            return held
         evidence_id = keyed_id
         if evidence_id is None:
             evidence_id = _derive_additive_evidence_id(
@@ -948,7 +999,11 @@ class PurchaseInvoiceEvidenceService:
                 re-add whose content differs refuses naming the divergent
                 fields. When omitted the verb stays deliberately ADDITIVE --
                 two attachments of one file are two distinct pieces of
-                evidence, and collapsing them would be its own defect.
+                evidence, and collapsing them would be its own defect -- except
+                that, keyed or not, the same bytes stated as the same invoice
+                (its number compared in canonical form) are the evidence
+                already held: returned unchanged with no event, or refused
+                when the re-add states a conflicting fact.
             expected_content_digest: Optional planned source identity checked
                 against the bytes that are probed and then stored.
 
@@ -1007,7 +1062,7 @@ class PurchaseInvoiceEvidenceService:
             document_shape=document_shape,
             media_kind=media_kind,
             supplier=supplier,
-            invoice_number=invoice_number,
+            invoice_number=None if invoice_number is None else canonical_invoice_number(invoice_number),
             invoice_date=invoice_date,
             taxable_base=taxable_base,
             iva_rate=iva_rate,
