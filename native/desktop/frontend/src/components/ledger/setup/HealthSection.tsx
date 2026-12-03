@@ -161,7 +161,7 @@ export function HealthSection({
             readiness:
               answer.kind === "checked"
                 ? answer
-                : { kind: "failed", failure: answer.failure, held },
+                : { kind: "failed", failure: answer.failure },
           },
     );
   };

@@ -262,7 +262,7 @@ export function ExportDialog({
         readiness:
           answer.kind === "checked"
             ? answer
-            : { kind: "failed", failure: answer.failure, held: null },
+            : { kind: "failed", failure: answer.failure },
       });
     });
     return () => {
