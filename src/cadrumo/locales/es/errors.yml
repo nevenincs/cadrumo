@@ -1478,6 +1478,15 @@ errors:
       de edición.
     ledger_batch_plan_changed: Los movimientos cambiaron desde que revisaste esta
       edición; revísala de nuevo antes de guardar.
+    ledger_evidence_empty: El archivo de la prueba está vacío. Elige el propio archivo
+      del documento y vuelve a añadirlo.
+    ledger_evidence_format_unrecognised: 'El archivo no es un PDF, una factura XML
+      estructurada ni una imagen: no aparece ninguna cabecera PDF en sus primeros
+      {header_search_bytes} bytes y no coincide con ningún otro formato legible. Añade
+      el documento en uno de esos formatos.'
+    ledger_evidence_pdf_unopenable: 'El archivo tiene cabecera PDF, pero no se puede
+      abrir como PDF: puede estar dañado o incompleto. Descárgalo o expórtalo de nuevo
+      y añade la copia nueva.'
     ledger_preflight: La comprobación previa del libro rechazó la ejecución del modelo
       porque aún no se puede presentar.
     ledger_purchase_evidence_release: 'No puedes quitar el documento de este movimiento:

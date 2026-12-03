@@ -17,7 +17,25 @@ from __future__ import annotations
 
 from enum import StrEnum
 
-__all__ = ["PDF_CONTAINER_SHAPES", "STRUCTURED_DOCUMENT_SHAPES", "DocumentShape"]
+__all__ = [
+    "PDF_CONTAINER_SHAPES",
+    "PDF_HEADER_SEARCH_BYTES",
+    "STRUCTURED_DOCUMENT_SHAPES",
+    "DocumentShape",
+    "pdf_header_present",
+]
+
+PDF_HEADER_SEARCH_BYTES = 1024
+"""How far into a file a PDF reader looks for the ``%PDF-`` header (ISO 32000-1, Annex H.3).
+
+Producers and transfer tools sometimes write a few bytes before the header;
+readers that follow the standard still open such a file, so it is a PDF here too.
+"""
+
+
+def pdf_header_present(data: bytes) -> bool:
+    """Whether ``data`` carries the ``%PDF-`` header within its first :data:`PDF_HEADER_SEARCH_BYTES` bytes."""
+    return b"%PDF-" in data[:PDF_HEADER_SEARCH_BYTES]
 
 
 class DocumentShape(StrEnum):

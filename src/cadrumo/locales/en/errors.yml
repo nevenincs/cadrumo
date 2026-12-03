@@ -1359,6 +1359,14 @@ errors:
       safely purged. Its operation is unavailable. No edit value was loaded.
     ledger_batch_plan_changed: The movements changed since you reviewed this edit;
       review it again before saving.
+    ledger_evidence_empty: The evidence file is empty. Choose the document file itself
+      and add it again.
+    ledger_evidence_format_unrecognised: 'The file is not a PDF, a structured invoice
+      XML or an image: no PDF header appears in its first {header_search_bytes} bytes
+      and it matches no other readable format. Add the document in one of those formats.'
+    ledger_evidence_pdf_unopenable: 'The file has a PDF header but cannot be opened
+      as a PDF: it may be damaged or incomplete. Download or export it again and add
+      the new copy.'
     ledger_preflight: Ledger preflight rejected the modelo run because it is not yet
       fileable.
     ledger_purchase_evidence_release: 'The document can''t be removed from this movement:

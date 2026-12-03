@@ -67,18 +67,24 @@ def _assert_nothing_was_written(
     assert _event_ids(secure_objects) == events_before
 
 
-def _assert_bytes_refusal(refusal: pytest.ExceptionInfo[PurchaseInvoiceEvidenceInputError]) -> None:
+def _assert_bytes_refusal(refusal: pytest.ExceptionInfo[PurchaseInvoiceEvidenceInputError], *, problem: str) -> None:
+    """The refusal names what is wrong with the bytes, in its message key and its verdict."""
     error = refusal.value
-    assert error.translated_message == "errors.refused.refused_ledger_evidence_input"
+    assert error.translated_message == f"errors.refused.ledger_evidence_{problem}"
     verdict = error.terminal_precondition_verdict
     assert verdict is not None
     assert verdict.failed_condition_id == LedgerPreconditionCondition.EVIDENCE_BYTES_READABLE.value
-    assert [evidence.values for evidence in verdict.evidence] == [{"document_shape_recognized": False}]
+    assert [evidence.values for evidence in verdict.evidence] == [
+        {"document_shape_recognized": False, "problem": problem}
+    ]
 
 
-@pytest.mark.parametrize("name", ["adversarial_malformed.pdf", "adversarial_empty.pdf"])
+@pytest.mark.parametrize(
+    ("name", "problem"),
+    [("adversarial_malformed.pdf", "pdf_unopenable"), ("adversarial_empty.pdf", "empty")],
+)
 def test_add_refuses_a_pdf_whose_bytes_are_not_a_readable_document(
-    isolated_settings: Settings, secure_objects: SecureObjectRepository, tmp_path: Path, name: str
+    isolated_settings: Settings, secure_objects: SecureObjectRepository, tmp_path: Path, name: str, problem: str
 ) -> None:
     source = tmp_path / name
     source.write_bytes((_CORPUS / name).read_bytes())
@@ -88,7 +94,7 @@ def test_add_refuses_a_pdf_whose_bytes_are_not_a_readable_document(
     with pytest.raises(PurchaseInvoiceEvidenceInputError) as refusal:
         svc.add(bucket_id=BUCKET_ID, source_path=source)
 
-    _assert_bytes_refusal(refusal)
+    _assert_bytes_refusal(refusal, problem=problem)
     _assert_nothing_was_written(secure_objects, source, events_before=events_before)
 
 
@@ -104,7 +110,7 @@ def test_add_refuses_bytes_whose_extension_names_another_type(
     with pytest.raises(PurchaseInvoiceEvidenceInputError) as refusal:
         svc.add(bucket_id=BUCKET_ID, source_path=source)
 
-    _assert_bytes_refusal(refusal)
+    _assert_bytes_refusal(refusal, problem="format_unrecognised")
     _assert_nothing_was_written(secure_objects, source, events_before=events_before)
 
 
@@ -119,7 +125,7 @@ def test_a_retry_under_an_idempotency_key_is_refused_each_time_and_writes_nothin
     for _attempt in range(2):
         with pytest.raises(PurchaseInvoiceEvidenceInputError) as refusal:
             svc.add(bucket_id=BUCKET_ID, source_path=source, idempotency_key="retry-key")
-        _assert_bytes_refusal(refusal)
+        _assert_bytes_refusal(refusal, problem="pdf_unopenable")
     _assert_nothing_was_written(secure_objects, source, events_before=events_before)
 
 
@@ -136,6 +142,38 @@ def test_add_stores_a_readable_pdf_and_records_the_digest_of_the_probed_bytes(
     assert result.record.media_kind is MediaKind.PDF
     assert AttachmentStore(objects=secure_objects).read_bytes(expected_digest) == pdf_file.read_bytes()
     assert len(result.bucket_event_ids) == 1
+
+
+def test_add_stores_a_pdf_whose_header_follows_a_few_leading_bytes(
+    isolated_settings: Settings, secure_objects: SecureObjectRepository, tmp_path: Path
+) -> None:
+    """A PDF reader finds the header within the first 1024 bytes (ISO 32000-1, H.3), so evidence add does too."""
+    source = tmp_path / "factura.pdf"
+    source.write_bytes(b"\r\n\x00\n" + text_pdf_bytes(("Factura 1", "Base 10,00")))
+    svc = make_svc(isolated_settings, secure_objects)
+
+    result = svc.add(bucket_id=BUCKET_ID, source_path=source, supplier="Acme S.L.")
+
+    digest = hashlib.sha256(source.read_bytes()).hexdigest()
+    assert result.record.source_sha256 == digest
+    assert result.record.media_kind is MediaKind.PDF
+    assert AttachmentStore(objects=secure_objects).read_bytes(digest) == source.read_bytes()
+
+
+def test_a_header_beyond_the_first_1024_bytes_is_not_a_pdf(
+    isolated_settings: Settings, secure_objects: SecureObjectRepository, tmp_path: Path
+) -> None:
+    """The search stops where the standard stops it; the refusal says the format is not recognised."""
+    source = tmp_path / "factura.pdf"
+    source.write_bytes(b"x" * 1024 + text_pdf_bytes(("Factura 1",)))
+    svc = make_svc(isolated_settings, secure_objects)
+    events_before = _event_ids(secure_objects)
+
+    with pytest.raises(PurchaseInvoiceEvidenceInputError) as refusal:
+        svc.add(bucket_id=BUCKET_ID, source_path=source)
+
+    _assert_bytes_refusal(refusal, problem="format_unrecognised")
+    _assert_nothing_was_written(secure_objects, source, events_before=events_before)
 
 
 def test_add_stores_a_readable_image(
@@ -194,8 +232,8 @@ def test_custody_only_ingestion_refuses_an_unreadable_file_before_any_write(
     with pytest.raises(PurchaseInvoiceEvidenceInputError) as ingestion:
         ingest_evidence_file(ports=ports, bucket_id=BUCKET_ID, admitted=admitted, now=now(), actor="cli")
 
-    _assert_bytes_refusal(preflight)
-    _assert_bytes_refusal(ingestion)
+    _assert_bytes_refusal(preflight, problem="pdf_unopenable")
+    _assert_bytes_refusal(ingestion, problem="pdf_unopenable")
     _assert_nothing_was_written(secure_objects, source, events_before=events_before)
 
 

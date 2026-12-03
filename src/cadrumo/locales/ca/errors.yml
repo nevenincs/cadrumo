@@ -1499,6 +1499,15 @@ errors:
       valor d’edició.
     ledger_batch_plan_changed: Els moviments han canviat des que vas revisar aquesta
       edició; revisa-la de nou abans de desar.
+    ledger_evidence_empty: El fitxer de la prova és buit. Tria el fitxer del document
+      i torna a afegir-lo.
+    ledger_evidence_format_unrecognised: 'El fitxer no és un PDF, una factura XML
+      estructurada ni una imatge: no apareix cap capçalera PDF als seus primers {header_search_bytes}
+      bytes i no coincideix amb cap altre format llegible. Afegeix el document en
+      un d''aquests formats.'
+    ledger_evidence_pdf_unopenable: 'El fitxer té capçalera PDF, però no es pot obrir
+      com a PDF: pot estar malmès o incomplet. Torna''l a baixar o exportar i afegeix
+      la còpia nova.'
     ledger_preflight: La comprovació prèvia del llibre ha rebutjat l'execució del
       model perquè encara no es pot presentar.
     ledger_purchase_evidence_release: 'No pots treure el document d''aquest moviment:

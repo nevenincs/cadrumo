@@ -129,6 +129,9 @@ def test_unsupported_drive_content_refuses_without_leaving_the_queue() -> None:
     assert error["context"]["terminal_condition"] == "refused"
     assert error["context"]["effect"] == "none"
     assert error["action"]["failed_condition_id"] == "ledger.evidence.bytes_readable"
-    assert error["action"]["evidence"][0]["values"] == {"document_shape_recognized": False}
+    assert error["action"]["evidence"][0]["values"] == {
+        "document_shape_recognized": False,
+        "problem": "format_unrecognised",
+    }
     queued = invoke(["--format", "json", "app", "ledger", "evidence", "attachment-queue"])
     assert json.loads(queued.output)["result"]["rows"][0]["attachment_id"] == attachment_id
