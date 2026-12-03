@@ -80,7 +80,12 @@ def _named_rule_finding(cause: object, located: tuple[str, ...]) -> InvoiceRuleF
     code = cause.context.get("rule_finding_code")
     if code is None:
         return None
-    return InvoiceRuleFinding(InvoiceRuleFindingCode(str(code)), str(cause), stated_refusal_fields(cause) or located)
+    carried = {
+        str(name): str(value) for name, value in cause.context.items() if name not in {"rule_finding_code", "fields"}
+    }
+    return InvoiceRuleFinding(
+        InvoiceRuleFindingCode(str(code)), str(cause), stated_refusal_fields(cause) or located, values=carried
+    )
 
 
 def other_rule_finding(fields: tuple[str, ...] = ()) -> InvoiceRuleFinding:

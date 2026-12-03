@@ -1106,9 +1106,9 @@ application:
         line_description_too_long: A tétel leírása legfeljebb {limit} karakter lehet.
         line_oss_rate_kind_refused: Ez az OSS-kulcstípus ennél a tételnél nem érhető
           el.
-        m349_clave_category_mismatch: A Modelo 349 művelet kódja ellentmond a megadott
-          IVA-kategóriának; ugyanaz a művelet nem jelenthető egyszerre belföldiként
-          és Közösségen belüliként.
+        m349_clave_category_mismatch: A Modelo 349 {clave} műveleti kódja a megadottól
+          eltérő IVA-kategóriájú, Közösségen belüli műveletet jelöl. Add meg a kódnak
+          megfelelő kategóriát, vagy javítsd a kódot.
         m349_clave_without_another_member_state: A Modelo 349 művelet kódja egy másik
           tagállam gazdasági szereplőjével végzett Közösségen belüli műveletet jelent,
           de a partner sem letelepedve, sem IVA-azonosítóval nincs egy másik uniós
