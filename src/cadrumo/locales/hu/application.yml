@@ -1489,6 +1489,12 @@ application:
     errors:
       evidence_attachment_requires_ids: A bizonylatnak a nyilvántartásaidhoz való
         csatolásához vásárlási bizonyítékra vagy csatolmány-azonosítókra van szükség.
+      evidence_detachment_names_purchase_evidence: A(z) %{evidence_id} ennek a tételnek
+        a beszerzési számla bizonylata, nem melléklet, ezért az `aeat app ledger detach`
+        nem választja le. Oldd le az `aeat app ledger evidence release <tétel> --disposition
+        detach` paranccsal, megadva a bizonylatot és az `aeat app ledger view` által
+        mutatott modified_at értéket; utána a helyeset az `aeat app ledger attach
+        <tétel> --purchase-invoice-evidence-id <bizonylat>` paranccsal csatolhatod.
       evidence_detachment_requires_ids: A bizonylat leválasztásához legalább egy csatolmányazonosító
         szükséges.
       evidence_detachment_unknown_attachment: 'A nyilvántartásaidban szereplő tranzakció
@@ -1499,9 +1505,9 @@ application:
       idempotency_key_conflict: Az idempotencia-kulcs már egy eltérő adatokkal tárolt
         tranzakciót azonosít. Használj új idempotencia-kulcsot másik mozgáshoz, vagy
         hagyd el a kulcsot szándékos duplikátum hozzáadásához.
-      purchase_evidence_already_set: A beszerzési számla bizonylata a csatolás után
-        nem módosítható. Töröld a tranzakciót a nyilvántartásodból, majd add hozzá
-        újra a helyes bizonylattal.
+      purchase_evidence_already_set: Ennek a tételnek már van beszerzési számla bizonylata,
+        és az `attach` nem cseréli le. Előbb oldd le az `aeat app ledger evidence
+        release <tétel> --disposition detach` paranccsal, majd csatold a helyeset.
       split_requires_image_evidence: A képolvasó modell a(z) %{transaction_id} tranzakcióhoz
         csak beolvasott vagy kép alapú bizonyítékból tud felosztást javasolni, és
         ehhez a tranzakcióhoz nincs ilyen, amit el tudna olvasni. Csatolj beolvasott

@@ -159,7 +159,7 @@ def _ports_factory_for(context: OperationExecutorContext):
         bucket_id = str(_PROFILE)
 
         def load(self):
-            return SimpleNamespace(transactions={_TRANSACTION_ID: object()})
+            return SimpleNamespace(transactions={_TRANSACTION_ID: SimpleNamespace(purchase_invoice_evidence_id=None)})
 
     return lambda *, bucket_id, operation: cast(
         LedgerActionPorts,

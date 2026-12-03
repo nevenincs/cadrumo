@@ -12,9 +12,11 @@ from cadrumo_client.contracts.access_refusals import AccessDenialCode
 from cadrumo_client.contracts.projection_pages import PROJECTION_RESULT_MAX_BYTES
 
 from ...core.async_cleanup import await_cancellation_complete
+from ...core.errors.error_codes import resolve_error_message
 from ...core.errors.hierarchy import CadrumoError
 from ...core.external_constants import DEFAULT_OUTPUT_LANGUAGE, OutputLanguage
 from ...core.filing_year import FilingYear
+from ...core.i18n.render import tr
 from ...core.identity.hex_ids import CalculationRevisionId, WorkUnitId
 from ...core.identity.transaction_ids import TransactionId
 from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
@@ -92,8 +94,8 @@ class LedgerAttachmentValidationRefusedError(CadrumoError):
     """A canonical attachment mutation rejected before its transaction/event commit."""
 
     def __init__(self, validation_messages: tuple[str, ...]) -> None:
-        """Retain bounded canonical validation facts for the CLI error envelope."""
-        super().__init__(context={"validation_messages": list(validation_messages)})
+        """Say the refusal in the words the operation served, in the request's language."""
+        super().__init__(" ".join(validation_messages), context={"validation_messages": list(validation_messages)})
 
 
 class LedgerAttachRequest(BaseModel):
@@ -264,8 +266,24 @@ class _LedgerAttachmentExecutor:
             catalogue = await asyncio.to_thread(ports.transaction_repository.load)
             transaction_id = resolve_transaction_id(payload.transaction_id, catalogue.transactions)
         except TransactionIdPrefixError as error:
-            refused = _validation_result(payload.profile_id, self._operation_id, error)
+            refused = _validation_result(payload.profile_id, self._operation_id, error, payload.output_language)
             return await _publish_refusal(context, refused)
+        if isinstance(payload, LedgerDetachRequest):
+            named = _purchase_evidence_named(
+                payload, catalogue.transactions[transaction_id].purchase_invoice_evidence_id
+            )
+            if named is not None:
+                refused = _validation_result(
+                    payload.profile_id,
+                    self._operation_id,
+                    TransactionValidationError(
+                        "ledger detach names the movement's purchase invoice evidence, not an attachment",
+                        translated_message="application.ledger.errors.evidence_detachment_names_purchase_evidence",
+                        context={"evidence_id": named},
+                    ),
+                    payload.output_language,
+                )
+                return await _publish_refusal(context, refused)
 
         prepared = _PreparedAttachmentMutation(
             profile_id=payload.profile_id,
@@ -290,7 +308,7 @@ class _LedgerAttachmentExecutor:
                     )
                 except (TransactionValidationError, TransactionNotFoundError) as error:
                     await context.events.effect(OperationEffect.NONE)
-                    return _validation_result(payload.profile_id, self._operation_id, error)
+                    return _validation_result(payload.profile_id, self._operation_id, error, payload.output_language)
                 except (AttachmentNotFoundError, AttachmentValidationError):
                     # The canonical attach action translates these errors during
                     # its read-only preflight. If they escape the service, its
@@ -470,15 +488,30 @@ def operation_projection(
     )
 
 
+def _purchase_evidence_named(payload: LedgerDetachRequest, evidence_id: str | None) -> str | None:
+    """Return the movement's purchase invoice evidence id when a detach names it as an attachment."""
+    if evidence_id is None:
+        return None
+    return evidence_id if evidence_id in {value.strip() for value in payload.attachment_ids} else None
+
+
 def _validation_result(
     profile_id: UUID,
     operation_id: LedgerAttachmentOperationId,
     error: Exception,
+    language: OutputLanguage,
 ) -> LedgerAttachmentOperationResult:
-    """Retain bounded domain refusal text without exposing raw request objects."""
-    message = str(error).strip()[:_MAX_VALIDATION_MESSAGE_LENGTH]
-    if not message:
-        message = "ledger attachment values did not satisfy canonical validation"
+    """Retain the refusal in the request's language, without exposing raw request objects.
+
+    A refusal that names its reason is said in its own words; any other is the
+    generic validation sentence, so no internal text reaches the person.
+    """
+    keyed = isinstance(error, CadrumoError) and bool(error.translated_message)
+    message = (
+        resolve_error_message(error, locale=language.value)
+        if keyed
+        else tr("errors.refused.refused_cli_validation_boundary", locale=language.value)
+    ).strip()[:_MAX_VALIDATION_MESSAGE_LENGTH]
     return LedgerAttachmentOperationResult(
         outcome="validation_error",
         profile_id=profile_id,

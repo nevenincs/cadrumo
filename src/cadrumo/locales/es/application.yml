@@ -1507,6 +1507,12 @@ application:
     errors:
       evidence_attachment_requires_ids: Adjuntar un justificante a tus registros requiere
         evidencia de compra o identificadores de adjunto.
+      evidence_detachment_names_purchase_evidence: '%{evidence_id} es el justificante
+        de factura de compra de este movimiento, no un adjunto, así que `aeat app
+        ledger detach` no lo separa. Desvincúlalo con `aeat app ledger evidence release
+        <movimiento> --disposition detach`, indicando el justificante y el modified_at
+        que muestra `aeat app ledger view`; después puedes adjuntar el correcto con
+        `aeat app ledger attach <movimiento> --purchase-invoice-evidence-id <justificante>`.'
       evidence_detachment_requires_ids: Separar un justificante de tus registros requiere
         al menos un id de adjunto.
       evidence_detachment_unknown_attachment: 'La transacción de tus registros no
@@ -1517,9 +1523,9 @@ application:
       idempotency_key_conflict: La clave de idempotencia ya identifica una transacción
         almacenada con datos distintos. Usa una clave de idempotencia nueva para un
         movimiento diferente, u omite la clave para añadir un duplicado deliberado.
-      purchase_evidence_already_set: El justificante de una factura de compra no se
-        puede cambiar una vez adjuntado. Elimina la transacción de tus registros y
-        vuelve a añadirla con el justificante correcto.
+      purchase_evidence_already_set: Este movimiento ya tiene un justificante de factura
+        de compra y `attach` no lo sustituye. Desvincúlalo primero con `aeat app ledger
+        evidence release <movimiento> --disposition detach` y después adjunta el correcto.
       split_requires_image_evidence: El modelo de lectura de imágenes solo puede proponer
         una división para la transacción %{transaction_id} a partir de evidencia escaneada
         o en imagen, y esta transacción no tiene ninguna que pueda leer. Adjunta una

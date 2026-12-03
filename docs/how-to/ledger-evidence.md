@@ -35,7 +35,7 @@ Attach the supporting document to the transaction it supports. The example start
 :verify: Confirm the purchase invoice attached to the transaction.
 ```
 
-A transaction carries at most one purchase-invoice supporting document. An attached purchase-invoice supporting document cannot be changed: the command refuses a different one, and refuses re-attaching the same one. To change it, remove the transaction and add it again with the correct supporting document.
+A transaction carries at most one purchase-invoice supporting document. `attach` does not replace an attached one: it refuses a different one, and refuses re-attaching the same one. To change it, see [Replace a wrongly attached supporting document](#replace-a-wrongly-attached-supporting-document).
 
 Do not reach for `aeat app ledger link` here. `attach` and `link` are different operations on the same transaction: `attach` carries the supporting document, while `link` ties the transaction to an invoice and requires `--invoice-id`. That id comes from an imported, reconciled, or manually added invoice - the id `aeat app ledger invoice add` prints is exactly the one to pass.
 
@@ -43,7 +43,19 @@ For most receipts and invoices, use `--purchase-invoice-evidence-id`; the id com
 
 The `attach` command also has an `--attachment-id` option (repeatable) for a generic secure attachment that does not carry the purchase-invoice role. It expects the 64-character content id of a document already in encrypted attachment storage, and it refuses any id that has no stored document (`attachment_ids must reference existing secure attachment manifests and blobs`). The command that stores a document prints that id: `evidence add`, as `attachment_id` in JSON output and as `source_sha256` in text output. The supporting document's ID from `evidence add` is a shorter id and is not accepted here. Inspect a stored attachment with `aeat app ledger evidence attachment-view <attachment-id>`.
 
-To unlink a supplementary attachment without deleting its bytes, run `aeat app ledger detach` with the transaction id and the attachment's `--attachment-id`. Detach cannot clear a purchase-invoice supporting document.
+To unlink a supplementary attachment without deleting its bytes, run `aeat app ledger detach` with the transaction id and the attachment's `--attachment-id`. Detach does not unlink a purchase-invoice supporting document: given that supporting document's ID, it refuses and names `evidence release`, described in [Replace a wrongly attached supporting document](#replace-a-wrongly-attached-supporting-document).
+
+(replace-a-wrongly-attached-supporting-document)=
+## Replace a wrongly attached supporting document
+
+If you attached the wrong purchase-invoice supporting document, for example a payment receipt instead of the supplier's invoice, unlink it first and then attach the right one. `aeat app ledger view <transaction-id>` shows the supporting document's ID the transaction carries and its `modified_at`. Pass both to `evidence release`, so the command refuses if the transaction changed since you looked at it:
+
+```text
+aeat app ledger evidence release <transaction-id> --disposition detach --expected-evidence-id <evidence-id> --expected-modified-at <modified-at>
+aeat app ledger attach <transaction-id> --purchase-invoice-evidence-id <correct-evidence-id>
+```
+
+`--disposition detach` unlinks the supporting document from the transaction and keeps the supporting document itself, so you can attach it elsewhere or remove it with `evidence remove`. `--disposition keep_as_document` unlinks it as the purchase invoice but keeps its document on the transaction as a supplementary attachment, which suits a receipt you want to keep next to the real invoice.
 
 ## Invoice records are a separate feature
 

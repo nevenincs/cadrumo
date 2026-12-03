@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: CADRUMO 0.2.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-01 14:39+0100\n"
+"POT-Creation-Date: 2026-12-03 20:09+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: hu\n"
@@ -134,16 +134,15 @@ msgstr ""
 #: ../../how-to/ledger-evidence.md:38
 msgid ""
 "A transaction carries at most one purchase-invoice supporting document. "
-"An attached purchase-invoice supporting document cannot be changed: the "
-"command refuses a different one, and refuses re-attaching the same one. "
-"To change it, remove the transaction and add it again with the correct "
-"supporting document."
+"`attach` does not replace an attached one: it refuses a different one, "
+"and refuses re-attaching the same one. To change it, see [Replace a "
+"wrongly attached supporting document](#replace-a-wrongly-attached-"
+"supporting-document)."
 msgstr ""
-"Egy tranzakcióhoz legfeljebb egy beszerzési számlát alátámasztó bizonylat"
-" tartozhat. A csatolt beszerzési számlás bizonylatot nem lehet "
-"módosítani: a parancs elutasítja a másikat, és ugyanannak az újbóli "
-"csatolását is. Ha módosítani szeretnéd, távolítsd el a tranzakciót, majd "
-"add hozzá újra a helyes bizonylattal."
+"Egy tételhez legfeljebb egy beszerzési számla bizonylat tartozhat. Az "
+"`attach` nem cseréli le a már csatoltat: elutasít egy másikat, és azt is,"
+" ha ugyanazt csatolnád újra. A cseréhez lásd: [Tévesen csatolt bizonylat "
+"cseréje](#replace-a-wrongly-attached-supporting-document)."
 
 #: ../../how-to/ledger-evidence.md:40
 msgid ""
@@ -200,19 +199,60 @@ msgstr ""
 msgid ""
 "To unlink a supplementary attachment without deleting its bytes, run "
 "`aeat app ledger detach` with the transaction id and the attachment's "
-"`--attachment-id`. Detach cannot clear a purchase-invoice supporting "
-"document."
+"`--attachment-id`. Detach does not unlink a purchase-invoice supporting "
+"document: given that supporting document's ID, it refuses and names "
+"`evidence release`, described in [Replace a wrongly attached supporting "
+"document](#replace-a-wrongly-attached-supporting-document)."
 msgstr ""
-"Ha egy kiegészítő csatolmányt a bájtjai törlése nélkül szeretnél "
-"leválasztani, futtasd az `aeat app ledger detach` parancsot a tranzakció "
-"azonosítójával és a csatolmány `--attachment-id` kapcsolójával. A "
-"leválasztás nem törölhet beszerzési számlás bizonylatot."
+"Ha egy kiegészítő mellékletet a bájtjai törlése nélkül szeretnél "
+"leválasztani, futtasd az `aeat app ledger detach` parancsot a tétel "
+"azonosítójával és a melléklet `--attachment-id` értékével. Ez a parancs "
+"nem választja le a beszerzési számla bizonylatát: ha annak azonosítóját "
+"adod meg, elutasítja, és az `evidence release` parancsot nevezi meg, "
+"amelyet a [Tévesen csatolt bizonylat cseréje](#replace-a-wrongly-"
+"attached-supporting-document) szakasz ismertet."
 
-#: ../../how-to/ledger-evidence.md:48
+#: ../../how-to/ledger-evidence.md:49
+msgid "Replace a wrongly attached supporting document"
+msgstr "Tévesen csatolt bizonylat cseréje"
+
+#: ../../how-to/ledger-evidence.md:51
+msgid ""
+"If you attached the wrong purchase-invoice supporting document, for "
+"example a payment receipt instead of the supplier's invoice, unlink it "
+"first and then attach the right one. `aeat app ledger view <transaction-"
+"id>` shows the supporting document's ID the transaction carries and its "
+"`modified_at`. Pass both to `evidence release`, so the command refuses if"
+" the transaction changed since you looked at it:"
+msgstr ""
+"Ha rossz beszerzési számla bizonylatot csatoltál, például a szállító "
+"számlája helyett egy fizetési nyugtát, előbb válaszd le, majd csatold a "
+"helyeset. Az `aeat app ledger view <transaction-id>` megmutatja a "
+"tételhez csatolt bizonylat azonosítóját és a tétel `modified_at` értékét."
+" Add meg mindkettőt az `evidence release` parancsnak, így az elutasítja a"
+" műveletet, ha a tétel azóta megváltozott, hogy megnézted:"
+
+#: ../../how-to/ledger-evidence.md:58
+msgid ""
+"`--disposition detach` unlinks the supporting document from the "
+"transaction and keeps the supporting document itself, so you can attach "
+"it elsewhere or remove it with `evidence remove`. `--disposition "
+"keep_as_document` unlinks it as the purchase invoice but keeps its "
+"document on the transaction as a supplementary attachment, which suits a "
+"receipt you want to keep next to the real invoice."
+msgstr ""
+"A `--disposition detach` leválasztja a bizonylatot a tételről, magát a "
+"bizonylatot pedig megtartja, így máshoz csatolhatod, vagy az `evidence "
+"remove` paranccsal törölheted. A `--disposition keep_as_document` "
+"beszerzési számlaként leválasztja, de a dokumentumát kiegészítő "
+"mellékletként a tételen hagyja, ami egy olyan nyugtához illik, amelyet a "
+"valódi számla mellett szeretnél megtartani."
+
+#: ../../how-to/ledger-evidence.md:60
 msgid "Invoice records are a separate feature"
 msgstr "A számlarekordok külön funkció"
 
-#: ../../how-to/ledger-evidence.md:50
+#: ../../how-to/ledger-evidence.md:62
 msgid ""
 "An invoice *record* - who owes whom, for what amount - is not a stored "
 "document. [Manage business invoices](manage-invoices.md) owns invoice "
@@ -229,11 +269,11 @@ msgstr ""
 " Ez az oldal azokról a dokumentumokról szól (PDF-ekről és képekről), "
 "amelyeket bizonylatként tárol, és tranzakciókhoz köt."
 
-#: ../../how-to/ledger-evidence.md:57
+#: ../../how-to/ledger-evidence.md:69
 msgid "List, view, update, and remove supporting documents"
 msgstr "Bizonylatok listázása, megtekintése, frissítése és eltávolítása"
 
-#: ../../how-to/ledger-evidence.md:59
+#: ../../how-to/ledger-evidence.md:71
 msgid ""
 "List every stored record, view one in full, update its details, and "
 "remove one you no longer need. The sequence records a supporting "
@@ -245,13 +285,13 @@ msgstr ""
 "A sorozat rögzít egy bizonylatot, kilistázza és megvizsgálja, módosítja a"
 " beszállítót, majd megerősíti a változtatást:"
 
-#: ../../how-to/ledger-evidence.md:66
+#: ../../how-to/ledger-evidence.md:78
 msgid "Remove a supporting document you no longer need, addressing it by id:"
 msgstr ""
 "Távolíts el egy bizonylatot, amelyre már nincs szükséged, azonosító "
 "szerint hivatkozva rá:"
 
-#: ../../how-to/ledger-evidence.md:72
+#: ../../how-to/ledger-evidence.md:84
 msgid ""
 "Removing applies to supporting documents, not transactions. To fix a "
 "transaction row itself, see [Correct mistakes in your records](correct-"
@@ -261,11 +301,11 @@ msgstr ""
 " tranzakciósornak a javításához lásd: [Javítsd ki a hibákat a "
 "nyilvántartásaidban](correct-ledger-entries.md)."
 
-#: ../../how-to/ledger-evidence.md:75
+#: ../../how-to/ledger-evidence.md:87
 msgid "Supporting documents and input VAT deduction"
 msgstr "Bizonylatok és a beszerzési IVA levonása"
 
-#: ../../how-to/ledger-evidence.md:77
+#: ../../how-to/ledger-evidence.md:89
 msgid ""
 "Supporting documents also decide whether input VAT deducts. For a "
 "transaction row, declare the deduction kind with `--deduction-kind` on "
@@ -281,7 +321,7 @@ msgstr ""
 "`import_current`, `import_investment`, `intra_eu_current`, "
 "`intra_eu_investment`, `reagp_compensation` és `rectification`."
 
-#: ../../how-to/ledger-evidence.md:79
+#: ../../how-to/ledger-evidence.md:91
 msgid ""
 "The domestic and intra-EU kinds take their supporting document from the "
 "linked purchase-invoice record, so attach it first. For an intra-EU "
@@ -297,7 +337,7 @@ msgstr ""
 "a bevallásba kerül. A `domestic_investment` és az `intra_eu_investment` "
 "ezen felül a `--investment-asset-id` kapcsolót is igényli."
 
-#: ../../how-to/ledger-evidence.md:81
+#: ../../how-to/ledger-evidence.md:93
 msgid ""
 "The import, REAGP, and rectification kinds need a customs declaration, a "
 "REAGP receipt, or proof of the rectification. Cadrumo cannot yet record "
@@ -314,7 +354,7 @@ msgstr ""
 " bevallás nem megy át az ellenőrzésen, ezért az adott időszakot más módon"
 " nyújtsd be."
 
-#: ../../how-to/ledger-evidence.md:83
+#: ../../how-to/ledger-evidence.md:95
 msgid ""
 "`investment_goods_regularisation` comes from the bienes de inversión "
 "register. Declare and inspect capital goods with `aeat app ledger bienes-"
@@ -332,11 +372,11 @@ msgstr ""
 "rovatába. Ennek a típusnak a megadása egy tranzakciósoron nem hozza létre"
 " ezt a korrekciót."
 
-#: ../../how-to/ledger-evidence.md:85
+#: ../../how-to/ledger-evidence.md:97
 msgid "After you correct a row"
 msgstr "Miután kijavított egy sort"
 
-#: ../../how-to/ledger-evidence.md:87
+#: ../../how-to/ledger-evidence.md:99
 msgid ""
 "If you merge or split transactions, check the new rows and re-attach "
 "supporting documents where needed. [Correct mistakes in your records"
@@ -347,11 +387,11 @@ msgstr ""
 "[Javítsd ki a hibákat a nyilvántartásaidban](correct-ledger-entries.md) "
 "oldal szól."
 
-#: ../../how-to/ledger-evidence.md:90
+#: ../../how-to/ledger-evidence.md:102
 msgid "Where supporting documents show up"
 msgstr "Hol jelennek meg a bizonylatok"
 
-#: ../../how-to/ledger-evidence.md:92
+#: ../../how-to/ledger-evidence.md:104
 msgid ""
 "Exports of your records include the link to the supporting document with "
 "each transaction. Calculations based on your records carry the trail of "
@@ -361,7 +401,7 @@ msgstr ""
 "bizonylatra mutató hivatkozást. A nyilvántartásaidon alapuló számítások a"
 " benyújtási fájlokig továbbviszik a bizonylatok nyomvonalát."
 
-#: ../../how-to/ledger-evidence.md:94
+#: ../../how-to/ledger-evidence.md:106
 msgid ""
 "Read [Import, export, and supporting documents](../reference/import-"
 "export-and-evidence.md) for the difference between linked supporting "
@@ -374,24 +414,24 @@ msgstr ""
 "fájl, a hivatalos benyújtási bizonyíték és az exportarchívum közötti "
 "különbséget."
 
-#: ../../how-to/ledger-evidence.md:98
+#: ../../how-to/ledger-evidence.md:110
 msgid "Where to get help"
 msgstr "Hol kérhetsz segítséget"
 
-#: ../../how-to/ledger-evidence.md:100
+#: ../../how-to/ledger-evidence.md:112
 msgid "If a command fails or refuses, see [Troubleshooting](troubleshooting.md)."
 msgstr ""
 "Ha egy parancs meghiúsul vagy elutasít egy műveletet, lásd: "
 "[Hibaelhárítás](troubleshooting.md)."
 
-#: ../../how-to/ledger-evidence.md:101
+#: ../../how-to/ledger-evidence.md:113
 #, python-brace-format
 msgid "If a term is unfamiliar, see the {doc}`Glossary </_generated/glossary>`."
 msgstr ""
 "Ha egy kifejezés ismeretlen, lásd a {doc}`Szójegyzék "
 "</_generated/glossary>` oldalt."
 
-#: ../../how-to/ledger-evidence.md:102
+#: ../../how-to/ledger-evidence.md:114
 msgid ""
 "Before sharing command output with anyone, strip tax identifiers such as "
 "your NIF, DNI, or NIE."
@@ -399,11 +439,11 @@ msgstr ""
 "Mielőtt bárkivel megosztod a parancs kimenetét, távolítsd el az "
 "adóazonosítóidat, például a NIF-, DNI- vagy NIE-azonosítóidat."
 
-#: ../../how-to/ledger-evidence.md:104
+#: ../../how-to/ledger-evidence.md:116
 msgid "Next steps"
 msgstr "Következő lépések"
 
-#: ../../how-to/ledger-evidence.md:106
+#: ../../how-to/ledger-evidence.md:118
 msgid ""
 "[Import, export, and supporting documents](../reference/import-export-"
 "and-evidence.md) - understand how supporting documents take part in "
@@ -413,7 +453,7 @@ msgstr ""
 "evidence.md): értse meg, hogyan vesznek részt a bizonylatok a "
 "számításban, a benyújtásban és az auditban."
 
-#: ../../how-to/ledger-evidence.md:107
+#: ../../how-to/ledger-evidence.md:119
 msgid ""
 "[Import and manage transactions](import-bank-statements.md) - bring more "
 "transactions into your records."
@@ -421,7 +461,7 @@ msgstr ""
 "[Tranzakciók importálása és kezelése](import-bank-statements.md): hozzon "
 "több tranzakciót a nyilvántartásába."
 
-#: ../../how-to/ledger-evidence.md:108
+#: ../../how-to/ledger-evidence.md:120
 msgid ""
 "[Correct mistakes in your records](correct-ledger-entries.md) - fix "
 "mistakes in transaction rows."
@@ -429,7 +469,7 @@ msgstr ""
 "[Javítsd ki a hibákat a nyilvántartásaidban](correct-ledger-entries.md) -"
 " javítsd ki a tranzakciósorok hibáit."
 
-#: ../../how-to/ledger-evidence.md:109
+#: ../../how-to/ledger-evidence.md:121
 msgid ""
 "[Classify transactions](classify-transactions.md) - assign tax categories"
 " to your transactions."
@@ -437,6 +477,6 @@ msgstr ""
 "[Tranzakciók besorolása](classify-transactions.md): rendelj "
 "adókategóriákat a tranzakcióidhoz."
 
-#: ../../how-to/ledger-evidence.md:110
+#: ../../how-to/ledger-evidence.md:122
 msgid "[CLI reference](../cli/index.rst) - the full command surface."
 msgstr "[CLI-referencia](../cli/index.rst): a teljes parancsfelület."

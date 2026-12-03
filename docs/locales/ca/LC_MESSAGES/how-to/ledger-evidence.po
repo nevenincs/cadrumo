@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: CADRUMO 0.2.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-01 14:39+0100\n"
+"POT-Creation-Date: 2026-12-03 20:09+0100\n"
 "PO-Revision-Date: 2026-07-18 13:10+0200\n"
 "Last-Translator: Cadrumo translation team\n"
 "Language: ca\n"
@@ -134,16 +134,16 @@ msgstr ""
 #: ../../how-to/ledger-evidence.md:38
 msgid ""
 "A transaction carries at most one purchase-invoice supporting document. "
-"An attached purchase-invoice supporting document cannot be changed: the "
-"command refuses a different one, and refuses re-attaching the same one. "
-"To change it, remove the transaction and add it again with the correct "
-"supporting document."
+"`attach` does not replace an attached one: it refuses a different one, "
+"and refuses re-attaching the same one. To change it, see [Replace a "
+"wrongly attached supporting document](#replace-a-wrongly-attached-"
+"supporting-document)."
 msgstr ""
-"Un moviment porta com a màxim un justificant de factura de compra. El "
-"justificant de factura de compra adjunt no es pot canviar: l'ordre en "
-"rebutja un de diferent i rebutja tornar a adjuntar el mateix. Per "
-"canviar-lo, elimina el moviment i torna'l a afegir amb el justificant "
-"correcte."
+"Un moviment porta com a màxim un justificant de factura de compra. "
+"`attach` no substitueix el que ja té: rebutja un de diferent i rebutja "
+"tornar a adjuntar el mateix. Per canviar-lo, consulta [Substitueix un "
+"justificant adjuntat per error](#replace-a-wrongly-attached-supporting-"
+"document)."
 
 #: ../../how-to/ledger-evidence.md:40
 msgid ""
@@ -198,19 +198,59 @@ msgstr ""
 msgid ""
 "To unlink a supplementary attachment without deleting its bytes, run "
 "`aeat app ledger detach` with the transaction id and the attachment's "
-"`--attachment-id`. Detach cannot clear a purchase-invoice supporting "
-"document."
+"`--attachment-id`. Detach does not unlink a purchase-invoice supporting "
+"document: given that supporting document's ID, it refuses and names "
+"`evidence release`, described in [Replace a wrongly attached supporting "
+"document](#replace-a-wrongly-attached-supporting-document)."
 msgstr ""
-"Per desvincular un adjunt complementari sense eliminar-ne els bytes, "
-"executa `aeat app ledger detach` amb l'id del moviment i l'`--attachment-"
-"id` de l'adjunt. Aquesta ordre no pot esborrar el justificant de factura "
-"de compra."
+"Per desvincular un adjunt complementari sense esborrar-ne els bytes, "
+"executa `aeat app ledger detach` amb l'id del moviment i el "
+"`--attachment-id` de l'adjunt. Aquesta ordre no desvincula el justificant"
+" de factura de compra: si li dones l'ID d'aquest justificant, el rebutja "
+"i indica `evidence release`, que s'explica a [Substitueix un justificant "
+"adjuntat per error](#replace-a-wrongly-attached-supporting-document)."
 
-#: ../../how-to/ledger-evidence.md:48
+#: ../../how-to/ledger-evidence.md:49
+msgid "Replace a wrongly attached supporting document"
+msgstr "Substitueix un justificant adjuntat per error"
+
+#: ../../how-to/ledger-evidence.md:51
+msgid ""
+"If you attached the wrong purchase-invoice supporting document, for "
+"example a payment receipt instead of the supplier's invoice, unlink it "
+"first and then attach the right one. `aeat app ledger view <transaction-"
+"id>` shows the supporting document's ID the transaction carries and its "
+"`modified_at`. Pass both to `evidence release`, so the command refuses if"
+" the transaction changed since you looked at it:"
+msgstr ""
+"Si vas adjuntar el justificant de factura de compra equivocat, per "
+"exemple un rebut de pagament en lloc de la factura del proveïdor, "
+"desvincula'l primer i adjunta després el correcte. `aeat app ledger view "
+"<transaction-id>` mostra l'ID del justificant que porta el moviment i el "
+"seu `modified_at`. Passa tots dos a `evidence release`, perquè l'ordre es"
+" negui si el moviment ha canviat des que el vas consultar:"
+
+#: ../../how-to/ledger-evidence.md:58
+msgid ""
+"`--disposition detach` unlinks the supporting document from the "
+"transaction and keeps the supporting document itself, so you can attach "
+"it elsewhere or remove it with `evidence remove`. `--disposition "
+"keep_as_document` unlinks it as the purchase invoice but keeps its "
+"document on the transaction as a supplementary attachment, which suits a "
+"receipt you want to keep next to the real invoice."
+msgstr ""
+"`--disposition detach` desvincula el justificant del moviment i conserva "
+"el justificant mateix, perquè el puguis adjuntar a un altre moviment o "
+"eliminar-lo amb `evidence remove`. `--disposition keep_as_document` el "
+"desvincula com a factura de compra però en conserva el document al "
+"moviment com a adjunt complementari, cosa que convé a un rebut que vols "
+"guardar al costat de la factura real."
+
+#: ../../how-to/ledger-evidence.md:60
 msgid "Invoice records are a separate feature"
 msgstr "Els registres de factura són una funcionalitat a part"
 
-#: ../../how-to/ledger-evidence.md:50
+#: ../../how-to/ledger-evidence.md:62
 msgid ""
 "An invoice *record* - who owes whom, for what amount - is not a stored "
 "document. [Manage business invoices](manage-invoices.md) owns invoice "
@@ -226,11 +266,11 @@ msgstr ""
 "amb el moviment que la liquida. Aquesta pàgina tracta dels documents (PDF"
 " i imatges) que deses com a justificants i vincules a moviments."
 
-#: ../../how-to/ledger-evidence.md:57
+#: ../../how-to/ledger-evidence.md:69
 msgid "List, view, update, and remove supporting documents"
 msgstr "Llista, consulta, actualitza i elimina justificants"
 
-#: ../../how-to/ledger-evidence.md:59
+#: ../../how-to/ledger-evidence.md:71
 msgid ""
 "List every stored record, view one in full, update its details, and "
 "remove one you no longer need. The sequence records a supporting "
@@ -242,11 +282,11 @@ msgstr ""
 "justificant, el llista i l'inspecciona, canvia el proveïdor i confirma el"
 " canvi:"
 
-#: ../../how-to/ledger-evidence.md:66
+#: ../../how-to/ledger-evidence.md:78
 msgid "Remove a supporting document you no longer need, addressing it by id:"
 msgstr "Elimina un justificant que ja no necessitis, indicant-lo per id:"
 
-#: ../../how-to/ledger-evidence.md:72
+#: ../../how-to/ledger-evidence.md:84
 msgid ""
 "Removing applies to supporting documents, not transactions. To fix a "
 "transaction row itself, see [Correct mistakes in your records](correct-"
@@ -256,11 +296,11 @@ msgstr ""
 " fila d'un moviment, consulta [Corregeix els errors dels teus registres"
 "](correct-ledger-entries.md)."
 
-#: ../../how-to/ledger-evidence.md:75
+#: ../../how-to/ledger-evidence.md:87
 msgid "Supporting documents and input VAT deduction"
 msgstr "Justificants i deducció de l'IVA suportat"
 
-#: ../../how-to/ledger-evidence.md:77
+#: ../../how-to/ledger-evidence.md:89
 msgid ""
 "Supporting documents also decide whether input VAT deducts. For a "
 "transaction row, declare the deduction kind with `--deduction-kind` on "
@@ -276,7 +316,7 @@ msgstr ""
 "`import_investment`, `intra_eu_current`, `intra_eu_investment`, "
 "`reagp_compensation` i `rectification`."
 
-#: ../../how-to/ledger-evidence.md:79
+#: ../../how-to/ledger-evidence.md:91
 msgid ""
 "The domestic and intra-EU kinds take their supporting document from the "
 "linked purchase-invoice record, so attach it first. For an intra-EU "
@@ -293,7 +333,7 @@ msgstr ""
 "`domestic_investment` i `intra_eu_investment` necessiten a més "
 "`--investment-asset-id`."
 
-#: ../../how-to/ledger-evidence.md:81
+#: ../../how-to/ledger-evidence.md:93
 msgid ""
 "The import, REAGP, and rectification kinds need a customs declaration, a "
 "REAGP receipt, or proof of the rectification. Cadrumo cannot yet record "
@@ -310,7 +350,7 @@ msgstr ""
 "contingui una fila així no pot superar la verificació, així que presenta "
 "aquest període per una altra via."
 
-#: ../../how-to/ledger-evidence.md:83
+#: ../../how-to/ledger-evidence.md:95
 msgid ""
 "`investment_goods_regularisation` comes from the bienes de inversión "
 "register. Declare and inspect capital goods with `aeat app ledger bienes-"
@@ -327,11 +367,11 @@ msgstr ""
 "casella 63 del Modelo 390. Indicar aquest tipus en una fila de moviment "
 "no acredita aquesta regularització."
 
-#: ../../how-to/ledger-evidence.md:85
+#: ../../how-to/ledger-evidence.md:97
 msgid "After you correct a row"
 msgstr "Després de corregir una fila"
 
-#: ../../how-to/ledger-evidence.md:87
+#: ../../how-to/ledger-evidence.md:99
 msgid ""
 "If you merge or split transactions, check the new rows and re-attach "
 "supporting documents where needed. [Correct mistakes in your records"
@@ -341,11 +381,11 @@ msgstr ""
 "adjuntar els justificants on calgui. [Corregeix els errors dels teus "
 "registres](correct-ledger-entries.md) tracta els canvis de files."
 
-#: ../../how-to/ledger-evidence.md:90
+#: ../../how-to/ledger-evidence.md:102
 msgid "Where supporting documents show up"
 msgstr "On apareixen els justificants"
 
-#: ../../how-to/ledger-evidence.md:92
+#: ../../how-to/ledger-evidence.md:104
 msgid ""
 "Exports of your records include the link to the supporting document with "
 "each transaction. Calculations based on your records carry the trail of "
@@ -355,7 +395,7 @@ msgstr ""
 " cada moviment. Els càlculs basats en els teus registres arrosseguen el "
 "rastre dels justificants fins als fitxers de presentació."
 
-#: ../../how-to/ledger-evidence.md:94
+#: ../../how-to/ledger-evidence.md:106
 msgid ""
 "Read [Import, export, and supporting documents](../reference/import-"
 "export-and-evidence.md) for the difference between linked supporting "
@@ -367,24 +407,24 @@ msgstr ""
 " vinculats, un fitxer de pujada a l'AEAT, la prova oficial de presentació"
 " i un arxiu d'exportació."
 
-#: ../../how-to/ledger-evidence.md:98
+#: ../../how-to/ledger-evidence.md:110
 msgid "Where to get help"
 msgstr "On demanar ajuda"
 
-#: ../../how-to/ledger-evidence.md:100
+#: ../../how-to/ledger-evidence.md:112
 msgid "If a command fails or refuses, see [Troubleshooting](troubleshooting.md)."
 msgstr ""
 "Si una ordre falla o es nega a continuar, consulta [Resolució de "
 "problemes](troubleshooting.md)."
 
-#: ../../how-to/ledger-evidence.md:101
+#: ../../how-to/ledger-evidence.md:113
 #, python-brace-format
 msgid "If a term is unfamiliar, see the {doc}`Glossary </_generated/glossary>`."
 msgstr ""
 "Si algun terme no et resulta familiar, consulta el {doc}`Glossari "
 "</_generated/glossary>`."
 
-#: ../../how-to/ledger-evidence.md:102
+#: ../../how-to/ledger-evidence.md:114
 msgid ""
 "Before sharing command output with anyone, strip tax identifiers such as "
 "your NIF, DNI, or NIE."
@@ -392,11 +432,11 @@ msgstr ""
 "Abans de compartir la sortida d'una ordre amb ningú, elimina els "
 "identificadors fiscals com ara el teu NIF, DNI o NIE."
 
-#: ../../how-to/ledger-evidence.md:104
+#: ../../how-to/ledger-evidence.md:116
 msgid "Next steps"
 msgstr "Passos següents"
 
-#: ../../how-to/ledger-evidence.md:106
+#: ../../how-to/ledger-evidence.md:118
 msgid ""
 "[Import, export, and supporting documents](../reference/import-export-"
 "and-evidence.md) - understand how supporting documents take part in "
@@ -406,7 +446,7 @@ msgstr ""
 "evidence.md) - entén com participen els justificants en el càlcul, la "
 "presentació i l'auditoria."
 
-#: ../../how-to/ledger-evidence.md:107
+#: ../../how-to/ledger-evidence.md:119
 msgid ""
 "[Import and manage transactions](import-bank-statements.md) - bring more "
 "transactions into your records."
@@ -414,7 +454,7 @@ msgstr ""
 "[Importa i gestiona els moviments](import-bank-statements.md) - porta més"
 " moviments als teus registres."
 
-#: ../../how-to/ledger-evidence.md:108
+#: ../../how-to/ledger-evidence.md:120
 msgid ""
 "[Correct mistakes in your records](correct-ledger-entries.md) - fix "
 "mistakes in transaction rows."
@@ -422,7 +462,7 @@ msgstr ""
 "[Corregeix els errors dels teus registres](correct-ledger-entries.md) - "
 "corregeix errors a les files de moviments."
 
-#: ../../how-to/ledger-evidence.md:109
+#: ../../how-to/ledger-evidence.md:121
 msgid ""
 "[Classify transactions](classify-transactions.md) - assign tax categories"
 " to your transactions."
@@ -430,6 +470,6 @@ msgstr ""
 "[Classifica els moviments](classify-transactions.md) - assigna categories"
 " tributàries als teus moviments."
 
-#: ../../how-to/ledger-evidence.md:110
+#: ../../how-to/ledger-evidence.md:122
 msgid "[CLI reference](../cli/index.rst) - the full command surface."
 msgstr "[Referència de la CLI](../cli/index.rst) - el conjunt complet d'ordres."

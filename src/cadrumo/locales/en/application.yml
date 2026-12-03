@@ -1430,6 +1430,12 @@ application:
     errors:
       evidence_attachment_requires_ids: Attaching a supporting document to your records
         requires purchase evidence or attachment ids.
+      evidence_detachment_names_purchase_evidence: '%{evidence_id} is this movement''s
+        purchase invoice evidence, not an attachment, so `aeat app ledger detach`
+        does not separate it. Unlink it with `aeat app ledger evidence release <movement>
+        --disposition detach`, giving the evidence and the modified_at that `aeat
+        app ledger view` shows; then you can attach the right one with `aeat app ledger
+        attach <movement> --purchase-invoice-evidence-id <evidence>`.'
       evidence_detachment_requires_ids: Detaching a supporting document from your
         records requires at least one attachment id.
       evidence_detachment_unknown_attachment: 'The transaction in your records does
@@ -1440,9 +1446,9 @@ application:
       idempotency_key_conflict: The idempotency key already identifies a stored transaction
         with different details. Use a new idempotency key for a different movement,
         or omit the key to append a deliberate duplicate.
-      purchase_evidence_already_set: Purchase invoice supporting documents cannot
-        be changed once attached. Remove the transaction from your records and add
-        it again with the correct document.
+      purchase_evidence_already_set: This movement already has purchase invoice evidence,
+        and `attach` does not replace it. Unlink it first with `aeat app ledger evidence
+        release <movement> --disposition detach`, then attach the right one.
       split_requires_image_evidence: The image-reading model can only propose a split
         for transaction %{transaction_id} from scanned or image evidence, and this
         transaction has none it can read. Attach a scanned or image invoice and re-run

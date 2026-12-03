@@ -223,6 +223,7 @@ PROFILE_CONNECTION_KEYS = frozenset(
         "app_ledger_evidence_view",
         "app_ledger_evidence_update",
         "app_ledger_evidence_remove",
+        "app_ledger_evidence_release",
         "app_ledger_evidence_extract",
         "app_ledger_evidence_confirm",
         "app_ledger_split",
