@@ -1,4 +1,4 @@
-"""Persona test: Marc — intracom goods supply vs DOMESTIC_NOT_SUBJECT services.
+"""Persona test: Marc — intra-community goods and services supplies.
 
 Scenario (cross-border contract):
   Marc sells both physical goods and IT-consultancy services to a German
@@ -6,10 +6,12 @@ Scenario (cross-border contract):
 
   - Goods invoice: INTRA_COMMUNITY_SUPPLY, counterparty_country=DE,
     iva_rate=0, iva_amount=0, taxable_base=5000.  Expected: casilla 59 += 5000.
-  - Services invoice: DOMESTIC_NOT_SUBJECT (R12 — place-of-supply is Germany
-    under Ley 37/1992 art. 69), iva_rate=0, iva_amount=0.  Expected: casilla 59
-    remains 0; the R12 row flows through the pipeline as a zero-IVA observation
-    with category=DOMESTIC_NOT_SUBJECT.
+  - Services invoice: INTRA_COMMUNITY_SERVICE_SUPPLY (R12 — place of supply is
+    Germany under Ley 37/1992 art. 69.Uno.1.º), iva_rate=0, iva_amount=0.
+    Expected: casilla 59 += 2000, which the Modelo 303 instructions require:
+    casilla 59 carries "el importe de las prestaciones de servicios
+    intracomunitarias".
+  - A generic DOMESTIC_NOT_SUBJECT row stays out of casilla 59.
   - D5 gate: an INTRA_COMMUNITY_SUPPLY row whose counterparty is IVA-identified
     in Spain is rejected as
     DOMESTIC_IDENTIFICATION_ON_INTRA_COMMUNITY_TRANSACTION -- the acquirer's
@@ -170,15 +172,14 @@ def test_northern_ireland_xi_goods_supply_populates_casilla_59() -> None:
 
 
 def test_domestic_not_subject_services_do_not_populate_casilla_59() -> None:
-    """A DOMESTIC_NOT_SUBJECT (R12) services row does NOT feed casilla 59.
+    """A DOMESTIC_NOT_SUBJECT services row does NOT feed casilla 59.
 
-    Per cross-border contract D4: B2B services to EU taxable persons under art. 69 land in
-    DOMESTIC_NOT_SUBJECT, not INTRA_COMMUNITY_SUPPLY.  The observation is
-    produced (category=DOMESTIC_NOT_SUBJECT) but the casilla 59 registry binding
-    returns 0 for this observation.
+    Casilla 59 carries intra-community supplies only; a service that is merely
+    not subject is not one of them. The observation is produced
+    (category=DOMESTIC_NOT_SUBJECT) but the casilla 59 registry binding returns 0.
     """
     tx = _inbound_tx(
-        "services-r12-01",
+        "services-not-subject-01",
         amount=Decimal("2000.00"),
         taxable_base=Decimal("2000.00"),
         iva_category=IvaCategory("domestic_not_subject"),
@@ -310,7 +311,7 @@ def test_d5_export_assimilated_with_eu_member_state_is_rejected() -> None:
 
 
 def test_marc_combined_scenario() -> None:
-    """Full Marc scenario: goods (casilla 59) + services R12 (no casilla 59)."""
+    """Full Marc scenario: goods and R12 services both feed casilla 59."""
     goods_tx = _inbound_tx(
         "marc-goods-de",
         amount=Decimal("5000.00"),
@@ -323,7 +324,9 @@ def test_marc_combined_scenario() -> None:
         "marc-services-r12",
         amount=Decimal("2000.00"),
         taxable_base=Decimal("2000.00"),
-        iva_category=IvaCategory("domestic_not_subject"),
+        iva_category=IvaCategory("intra_community_service_supply"),
+        counterparty_country="DE",
+        counterparty_identification_state=_DE,
     )
     catalogue = TransactionCatalogue.from_transactions([goods_tx, services_tx])
     aggregation = aggregate_iva_ledger_observations(catalogue, period=_PERIOD)
@@ -332,7 +335,6 @@ def test_marc_combined_scenario() -> None:
     assert len(aggregation.observations) == 2
     categories = {obs.category for obs in aggregation.observations}
     assert IvaCategory("intra_community_supply") in categories
-    assert IvaCategory("domestic_not_subject") in categories
-    # Only the goods invoice feeds casilla 59
-    assert _casilla_base(aggregation, "59") == Decimal("5000.00")
+    assert IvaCategory("intra_community_service_supply") in categories
+    assert _casilla_base(aggregation, "59") == Decimal("7000.00")
     assert _casilla_base(aggregation, "60") == Decimal("0")

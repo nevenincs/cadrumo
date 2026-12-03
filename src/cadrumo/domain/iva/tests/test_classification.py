@@ -138,7 +138,7 @@ _CLASSIFICATION_CASES = (
             "kind": TransactionKind("services_general"),
             "direction": InvoiceKind.ISSUED,
         },
-        IvaCategory("domestic_not_subject"),
+        IvaCategory("intra_community_service_supply"),
         "R12_services_b2b_eu_outbound",
         None,
         None,

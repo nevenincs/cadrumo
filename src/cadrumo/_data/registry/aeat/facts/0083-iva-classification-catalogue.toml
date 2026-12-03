@@ -178,9 +178,15 @@ entries = [
   { key = "rule.R11_intra_community_acquisition.consumes", value = "territorial_establishment,iva_identification_state" },
   { key = "rule.R11_intra_community_acquisition.label", value = "Intra-community goods acquisition" },
   { key = "rule.R11_intra_community_acquisition.legal_refs", value = "ley-37-1992:art-13" },
+  # A service to a business identified in another Member State is located where
+  # the recipient is established (LIVA art. 69.Uno.1.º), so it is not supplied in
+  # Spain. Modelo 303 declares it in box 59 with the intra-community supplies,
+  # "el importe de las prestaciones de servicios intracomunitarias", and box 120
+  # excludes it: "Las prestaciones de servicios no sujetas, excepto las
+  # prestaciones de servicios intracomunitarias, incluidas en la casilla 59".
   { key = "rule.R12_services_b2b_eu_outbound.priority", value = "8" },
   { key = "rule.R12_services_b2b_eu_outbound.predicate", value = "issuer=es_mainland;customer=eu_member;status=b2b_registered;kind=services_general;direction=issued;customer_identification=other_member_state" },
-  { key = "rule.R12_services_b2b_eu_outbound.category", value = "domestic_not_subject" },
+  { key = "rule.R12_services_b2b_eu_outbound.category", value = "intra_community_service_supply" },
   { key = "rule.R12_services_b2b_eu_outbound.consumes", value = "territorial_establishment,iva_identification_state" },
   { key = "rule.R12_services_b2b_eu_outbound.label", value = "EU outbound B2B services" },
   { key = "rule.R12_services_b2b_eu_outbound.legal_refs", value = "ley-37-1992:art-69" },

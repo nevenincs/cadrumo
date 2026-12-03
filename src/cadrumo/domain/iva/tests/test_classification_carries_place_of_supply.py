@@ -66,14 +66,26 @@ def _services_b2b_eu_outbound(*, on: date = _GROUNDED_DAY) -> IvaInvoiceClassifi
     )
 
 
-def _distance_sale_b2c(*, on: date = _GROUNDED_DAY) -> IvaInvoiceClassificationCriteria:
-    """A B2C goods distance sale from the peninsula into the Union (``R15``)."""
+def _services_b2b_third_country() -> IvaInvoiceClassificationCriteria:
+    """A B2B service from the peninsula to a business established outside the Union (``R22``)."""
     return IvaInvoiceClassificationCriteria(
-        transaction_date=on,
+        transaction_date=_GROUNDED_DAY,
+        issuer_residency=IvaTerritorialScope.from_registry("es_mainland"),
+        customer_residency=IvaTerritorialScope.from_registry("third_country"),
+        customer_tax_status=CustomerTaxStatus.from_registry("b2b_iva_registered"),
+        kind=TransactionKind("services_general"),
+        direction=InvoiceKind.ISSUED,
+    )
+
+
+def _union_scheme_distance_sale() -> IvaInvoiceClassificationCriteria:
+    """A B2C goods distance sale into the Union declared through the Union scheme (``R17``)."""
+    return IvaInvoiceClassificationCriteria(
+        transaction_date=_GROUNDED_DAY,
         issuer_residency=IvaTerritorialScope.from_registry("es_mainland"),
         customer_residency=IvaTerritorialScope.from_registry("eu_member"),
         customer_tax_status=CustomerTaxStatus.from_registry("b2c_consumer"),
-        kind=TransactionKind("goods"),
+        kind=TransactionKind("oss_union_goods_distance_sale"),
         direction=InvoiceKind.ISSUED,
     )
 
@@ -160,16 +172,18 @@ def test_a_resolution_that_cannot_be_performed_raises_instead_of_arriving_absent
 def test_the_provision_is_resolved_from_the_rule_and_not_from_the_category() -> None:
     """Two rules reaching one category carry different articles and different natures.
 
-    ``R12`` and ``R15`` both resolve to
-    ``IvaCategory("domestic_not_subject")``, and they rest
+    ``R22`` and ``R17`` both resolve to
+    ``IvaCategory("operacion_no_sujeta")``, and they rest
     on different provisions: art. 69 locates the service, art. 68 locates the
     goods. A grounding derived from the category could not tell them apart.
     """
     with bundled_indexed_authority().operation() as _authority_operation_for_test:
-        services = classify_with_registry_rules(_services_b2b_eu_outbound(), operation=_authority_operation_for_test)
-        goods = classify_with_registry_rules(_distance_sale_b2c(), operation=_authority_operation_for_test)
+        services = classify_with_registry_rules(_services_b2b_third_country(), operation=_authority_operation_for_test)
+        goods = classify_with_registry_rules(_union_scheme_distance_sale(), operation=_authority_operation_for_test)
 
-        assert services.category == goods.category == IvaCategory("domestic_not_subject")
+        assert services.matched_rule_id == "R22_services_outbound_b2b"
+        assert goods.matched_rule_id == "R17_oss_union_goods_distance_sale"
+        assert services.category == goods.category == IvaCategory("operacion_no_sujeta")
         assert services.matched_rule_id != goods.matched_rule_id
 
         services_grounding = services.place_of_supply

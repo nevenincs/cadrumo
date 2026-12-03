@@ -213,7 +213,7 @@ class TestTheServiceRowsReadTheIdentificationTheyDeclare:
             )
 
             assert result.matched_rule_id == "R12_services_b2b_eu_outbound"
-            assert result.category == IvaCategory("domestic_not_subject")
+            assert result.category == IvaCategory("intra_community_service_supply")
 
     def test_an_inbound_service_with_no_supplier_identification_does_not_place(self) -> None:
         with bundled_indexed_authority().operation() as _authority_operation_for_test:
