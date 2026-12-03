@@ -139,6 +139,18 @@ modelo:
         official_name: Modelo 270. Resum anual de retencions i ingressos a compte.
           Gravamen especial sobre els premis de determinades loteries i apostes.
         title: Resum anual de retencions del gravamen especial sobre premis de loteries
+      form:
+        page:
+          modelo-270-declarante:
+            heading: Registre del declarant
+            section:
+              general:
+                heading: Dades identificatives i resum de la declaració
+          modelo-270-perceptor:
+            heading: Registre de perceptor
+            section:
+              general:
+                heading: Dades del perceptor i del premi
       revision:
         2013-2022:
           casilla:

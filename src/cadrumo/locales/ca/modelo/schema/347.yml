@@ -195,6 +195,8 @@ modelo:
             heading: Dades de la declaració
           firma:
             heading: Data i signatura
+          general:
+            heading: Registres de detall
           identificacion:
             heading: Identificació del declarant
           resumen:

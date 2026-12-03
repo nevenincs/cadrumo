@@ -61,6 +61,19 @@ modelo:
         official_name: Modelo 280. A hosszú távú megtakarítási programok éves adatszolgáltatási
           bevallása.
         title: A hosszú távú megtakarítási programok éves adatszolgáltatási bevallása
+      form:
+        page:
+          modelo-280-declarado:
+            heading: A bejelentett személy rekordja
+            section:
+              general:
+                heading: A bejelentett személy és a hosszú távú megtakarítási terv
+                  adatai
+          modelo-280-declarante:
+            heading: Bejelentő rekordja
+            section:
+              general:
+                heading: Azonosító adatok és a bevallás összesítése
       revision:
         2022-2024:
           field:

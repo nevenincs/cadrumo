@@ -84,6 +84,17 @@ modelo:
           telephellyel nem rendelkező külföldi illetőségűek. Önbevallás.
         title: IRNR önbevallás állandó telephellyel nem rendelkező külföldi illetőségűek
           számára
+      form:
+        page:
+          pagina-01:
+            heading: Állandó telephely nélküli külföldi illetőségűek
+            section:
+              general:
+                heading: Az adóalap megállapítása és adómegállapítás
+              general-2:
+                heading: Egyezmény szerinti korlát
+              general-3:
+                heading: Levont adó és korábbi befizetés vagy visszatérítés
       revision:
         '2023':
           construct:

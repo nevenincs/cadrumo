@@ -193,6 +193,8 @@ modelo:
             heading: Declaration details
           firma:
             heading: Date and signature
+          general:
+            heading: Detail records
           identificacion:
             heading: Declarant identification
           resumen:

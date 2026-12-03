@@ -10,6 +10,18 @@ modelo:
         official_name: Modelo 840. Tax on Economic Activities return (registration,
           amendment, deregistration).
         title: Tax on Economic Activities (census declaration)
+      form:
+        page:
+          m840-pagina01:
+            heading: Impuesto sobre Actividades Económicas (IAE) · Page 1
+            section:
+              general:
+                heading: Taxpayer, return, representative and activity
+          m840-pagina02:
+            heading: Impuesto sobre Actividades Económicas (IAE) · Page 2
+            section:
+              general:
+                heading: Tax elements and tax due
       revision:
         2003-y-siguientes:
           casilla:

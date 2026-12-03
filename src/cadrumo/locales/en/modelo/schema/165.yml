@@ -48,6 +48,18 @@ modelo:
           to shareholders or members of newly or recently created entities.
         title: Certificates issued to shareholders of newly or recently created entities
           (annual informative return)
+      form:
+        page:
+          modelo-165-declarante:
+            heading: Declarant record
+            section:
+              general:
+                heading: Identification data and return summary
+          modelo-165-socio:
+            heading: Shareholder or member record
+            section:
+              general:
+                heading: Shareholder or member details
       revision:
         2013-2015:
           field:

@@ -36,6 +36,18 @@ modelo:
         official_name: Modelo 720. Declaración informativa sobre bienes y derechos
           situados en el extranjero.
         title: Bienes y derechos en el extranjero (informativa anual)
+      form:
+        page:
+          modelo-720-type-1:
+            heading: Registro del declarante
+            section:
+              general:
+                heading: Datos identificativos y resumen de la declaración
+          modelo-720-type-2:
+            heading: Registro de detalle
+            section:
+              general:
+                heading: Bienes y derechos declarados
       revision:
         2013-y-siguientes:
           casilla:

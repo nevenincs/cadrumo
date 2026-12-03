@@ -9,6 +9,18 @@ modelo:
         official_name: Modelo 840. Declaració de l'Impost sobre Activitats Econòmiques
           (alta, variació, baixa).
         title: Impost sobre Activitats Econòmiques (declaració censal)
+      form:
+        page:
+          m840-pagina01:
+            heading: Impost sobre Activitats Econòmiques · Pàgina 1
+            section:
+              general:
+                heading: Subjecte passiu, declaració, representant i activitat
+          m840-pagina02:
+            heading: Impost sobre Activitats Econòmiques · Pàgina 2
+            section:
+              general:
+                heading: Elements tributaris i quota
       revision:
         2003-y-siguientes:
           casilla:

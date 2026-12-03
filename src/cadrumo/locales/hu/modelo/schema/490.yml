@@ -662,6 +662,43 @@ modelo:
       field:
         official_name: Modelo 490. Egyes digitális szolgáltatások adója. Önbevallás.
         title: Egyes digitális szolgáltatások adója - önbevallás
+      form:
+        page:
+          dr49001:
+            heading: Önbevallás
+            section:
+              general:
+                heading: A bevallás típusa
+              general-2:
+                heading: A csoport azonosítása és adómegállapítás
+              general-3:
+                heading: Eredmény és befizetés vagy visszatérítés
+          dr49002:
+            heading: Helyesbítés (4/2020. törvény 10.3. cikk) · 2. oldal
+            section:
+              general:
+                heading: Helyesbítés (4/2020. törvény 10.3. cikk)
+              general-2:
+                heading: Az államnak betudható bruttó adó teljes kiigazítása
+              general-3:
+                heading: Helyesbítés (4/2020. törvény 10.3. cikk) · Következő adóév
+              general-4:
+                heading: Az államnak betudható bruttó adó teljes kiigazítása · Következő
+                  adóév
+          dr49003:
+            heading: Helyesbítés (4/2020. törvény 10.3. cikk) · 3. oldal
+            section:
+              general:
+                heading: Helyesbítés (4/2020. törvény 10.3. cikk)
+              general-2:
+                heading: Az államnak betudható bruttó adó teljes kiigazítása
+              general-3:
+                heading: Helyesbítés (4/2020. törvény 10.3. cikk) · Következő adóév
+              general-4:
+                heading: Az államnak betudható bruttó adó teljes kiigazítása · Következő
+                  adóév
+              general-5:
+                heading: A helyesbítés összesen
       revision:
         '2021':
           casilla:

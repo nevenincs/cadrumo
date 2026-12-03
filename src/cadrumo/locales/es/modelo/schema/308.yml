@@ -168,6 +168,10 @@ modelo:
             heading: NIF del solicitante
           nombre:
             heading: Apellidos o razón social
+        page:
+          m30801:
+            heading: 'Solicitud de devolución: recargo de equivalencia y sujetos pasivos
+              ocasionales'
         row:
           adquisicion:
             heading: Adquisición

@@ -48,6 +48,18 @@ modelo:
           vagy résztvevői részére kiadott egyedi igazolások adatszolgáltatási bevallása.
         title: Újonnan vagy nemrég alapított szervezetek tagjai részére kiadott igazolások
           (éves adatszolgáltatás)
+      form:
+        page:
+          modelo-165-declarante:
+            heading: Bejelentő rekordja
+            section:
+              general:
+                heading: Azonosító adatok és a bevallás összesítése
+          modelo-165-socio:
+            heading: Tagok vagy részesek rekordja
+            section:
+              general:
+                heading: A tag vagy részes adatai
       revision:
         2013-2015:
           field:

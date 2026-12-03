@@ -61,6 +61,18 @@ modelo:
         official_name: Modelo 280. Annual informative return of Long-Term Savings
           Plans.
         title: Annual informative return of Long-Term Savings Plans
+      form:
+        page:
+          modelo-280-declarado:
+            heading: Declared party record
+            section:
+              general:
+                heading: Declared party and long-term savings plan details
+          modelo-280-declarante:
+            heading: Declarant record
+            section:
+              general:
+                heading: Identification data and return summary
       revision:
         2022-2024:
           field:

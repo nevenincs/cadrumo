@@ -168,6 +168,9 @@ modelo:
             heading: Kérelmező adóazonosítója
           nombre:
             heading: Vezetéknév vagy cégnév
+        page:
+          m30801:
+            heading: 'Visszatérítési kérelem: kiegyenlítő felár és alkalmi adóalanyok'
         row:
           adquisicion:
             heading: Beszerzés

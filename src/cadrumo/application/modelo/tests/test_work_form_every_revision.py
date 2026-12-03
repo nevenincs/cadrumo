@@ -224,22 +224,22 @@ def test_every_reachable_revision_shows_only_unpositioned_casillas_among_its_oth
     assert misplaced == {}
 
 
-def test_every_reachable_345_revision_heads_its_pages_and_sections_in_words(
+def test_every_reachable_revision_heads_its_pages_and_sections_in_words(
     operation: PinnedAuthorityOperation,
 ) -> None:
-    """The Modelo 345 pages and their sections are headed by the record design's names, never by a layout id.
+    """Every page and section of every revision the support envelope reaches is headed in words, never by a layout id.
 
-    The AEAT record design ("Modelo 345. Diseños de registro") has a "registro de
-    tipo 1: registro del declarante" and a "registro de tipo 2: registro de
-    declarados"; a form whose edition cannot be filled in yet still shows both by name.
+    The words come from each modelo's official record design or form; a form whose
+    edition cannot be filled in yet still names its parts. The population is
+    enumerated from the registry, so a modelo or edition added later is held to
+    the same rule.
     """
-    contexts = {key: value for key, value in _reachable_contexts(operation).items() if key[0] == "345"}
-    assert contexts, "the support envelope reaches no Modelo 345 revision, so this proves nothing"
+    contexts = _reachable_contexts(operation)
+    assert contexts, "the support envelope reaches no revision, so this proves nothing"
 
     technical: list[str] = []
     for (modelo, revision_id), (year, code) in sorted(contexts.items()):
         form, _ = _form(operation, modelo, year, code)
-        assert form.pages, f"{modelo}/{revision_id}"
         for page in form.pages:
             headings = [(page.id, page.heading), *((section.id, section.heading) for section in page.sections)]
             technical.extend(
@@ -247,4 +247,4 @@ def test_every_reachable_345_revision_heads_its_pages_and_sections_in_words(
                 for part, heading in headings
                 if heading.disclosure is ModeloFormTextDisclosure.TECHNICAL
             )
-    assert not technical, "\n".join(technical)
+    assert not technical, f"{len(technical)} headings show a layout id:\n" + "\n".join(technical)

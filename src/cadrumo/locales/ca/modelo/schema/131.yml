@@ -239,6 +239,13 @@ modelo:
           nif: NIF
           nombre: Nom
           periodo: Període
+        page:
+          did:
+            heading: Domiciliació bancària
+          dpa:
+            heading: Dades addicionals de l'activitat
+          pag-1:
+            heading: Pagament fraccionat · Autoliquidació
         section:
           devengo:
             heading: Meritació

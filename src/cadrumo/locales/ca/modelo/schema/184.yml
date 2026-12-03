@@ -273,6 +273,15 @@ modelo:
         official_name: Modelo 184. Declaració informativa anual d'entitats en règim
           d'atribució de rendes.
         title: Entitats en règim d'atribució de rendes (informativa anual)
+      form:
+        page:
+          numbered-boxes:
+            heading: Entitats en règim d'atribució de rendes · Declaració anual
+        section:
+          declarado:
+            heading: Registre de declarat
+          declarante:
+            heading: Registre del declarant
       revision:
         '2015':
           casilla:

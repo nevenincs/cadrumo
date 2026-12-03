@@ -15,6 +15,13 @@ modelo:
           Transporte. Autoliquidación.
         title: IEDMT - autoliquidación por matriculación de determinados medios de
           transporte
+      form:
+        page:
+          pag-1:
+            heading: Impuesto especial sobre determinados medios de transporte
+            section:
+              general:
+                heading: Características del medio de transporte y liquidación
       revision:
         '2007':
           field:

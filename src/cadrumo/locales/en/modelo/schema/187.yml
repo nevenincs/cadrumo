@@ -12,6 +12,13 @@ modelo:
           Corporate Income Tax and Non-Resident Income Tax in relation to the income
           or capital gains obtained.
         title: Shares and units in collective investment undertakings - annual summary
+      form:
+        page:
+          numbered-boxes:
+            heading: Shares and units in collective investment undertakings
+        section:
+          resumen:
+            heading: Return summary
       revision:
         2022-y-siguientes:
           casilla:

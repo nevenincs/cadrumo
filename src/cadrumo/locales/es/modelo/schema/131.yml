@@ -238,6 +238,13 @@ modelo:
           nif: NIF
           nombre: Nombre
           periodo: Período
+        page:
+          did:
+            heading: Domiciliación bancaria
+          dpa:
+            heading: Datos adicionales de la actividad
+          pag-1:
+            heading: Pago fraccionado · Autoliquidación
         section:
           devengo:
             heading: Devengo

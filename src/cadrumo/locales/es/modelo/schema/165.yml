@@ -48,6 +48,18 @@ modelo:
           emitidas a los socios o partícipes de entidades de nueva o reciente creación.
         title: Certificaciones a socios de entidades de nueva o reciente creación
           (informativa anual)
+      form:
+        page:
+          modelo-165-declarante:
+            heading: Registro del declarante
+            section:
+              general:
+                heading: Datos identificativos y resumen de la declaración
+          modelo-165-socio:
+            heading: Registro de socios o partícipes
+            section:
+              general:
+                heading: Datos del socio o partícipe
       revision:
         2013-2015:
           field:

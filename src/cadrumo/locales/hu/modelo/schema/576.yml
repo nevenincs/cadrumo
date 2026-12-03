@@ -13,6 +13,13 @@ modelo:
         official_name: Modelo 576. Egyes közlekedési eszközök különadója. Önbevallás.
         title: IEDMT - önbevallás egyes közlekedési eszközök nyilvántartásba vétele
           után
+      form:
+        page:
+          pag-1:
+            heading: Egyes közlekedési eszközök különadója
+            section:
+              general:
+                heading: A közlekedési eszköz jellemzői és adómegállapítás
       revision:
         '2007':
           field:

@@ -1875,6 +1875,8 @@ modelo:
             heading: Régimen simplificado · Actividad 2
           9-resultado-de-las-liquidaciones:
             heading: Resultado de las liquidaciones
+          general:
+            heading: Página complementaria
       revision:
         '2021':
           casilla:

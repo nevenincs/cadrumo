@@ -48,6 +48,18 @@ modelo:
           emeses als socis o partícips d'entitats de nova o recent creació.
         title: Certificacions a socis d'entitats de nova o recent creació (informativa
           anual)
+      form:
+        page:
+          modelo-165-declarante:
+            heading: Registre del declarant
+            section:
+              general:
+                heading: Dades identificatives i resum de la declaració
+          modelo-165-socio:
+            heading: Registre de socis o partícips
+            section:
+              general:
+                heading: Dades del soci o partícip
       revision:
         2013-2015:
           field:

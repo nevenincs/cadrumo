@@ -168,6 +168,10 @@ modelo:
             heading: NIF del sol·licitant
           nombre:
             heading: Cognoms o raó social
+        page:
+          m30801:
+            heading: 'Sol·licitud de devolució: recàrrec d''equivalència i subjectes
+              passius ocasionals'
         row:
           adquisicion:
             heading: Adquisició

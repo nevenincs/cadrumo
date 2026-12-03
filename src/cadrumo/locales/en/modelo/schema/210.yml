@@ -81,6 +81,17 @@ modelo:
         official_name: Modelo 210. Non-Resident Income Tax. Non-residents without
           a permanent establishment. Self-assessment.
         title: IRNR self-assessment for non-residents without a permanent establishment
+      form:
+        page:
+          pagina-01:
+            heading: Non-residents without a permanent establishment
+            section:
+              general:
+                heading: Tax base and assessment
+              general-2:
+                heading: Treaty limit
+              general-3:
+                heading: Withholdings and previous payment or refund
       revision:
         '2023':
           construct:

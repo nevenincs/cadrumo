@@ -14,6 +14,13 @@ modelo:
         official_name: Modelo 576. Impost Especial sobre Determinats Mitjans de Transport.
           Autoliquidació.
         title: IEDMT - autoliquidació per matriculació de determinats mitjans de transport
+      form:
+        page:
+          pag-1:
+            heading: Impost especial sobre determinats mitjans de transport
+            section:
+              general:
+                heading: Característiques del mitjà de transport i liquidació
       revision:
         '2007':
           field:

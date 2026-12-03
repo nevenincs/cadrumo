@@ -96,6 +96,15 @@ modelo:
       field:
         official_name: Modelo 604. Pénzügyi tranzakciós adó. Önbevallás.
         title: Pénzügyi tranzakciós adó - önbevallás
+      form:
+        page:
+          pag-1:
+            heading: Pénzügyi tranzakciós adó
+            section:
+              general:
+                heading: Az önbevallás típusa
+          pag-2:
+            heading: Területi adózási információk
       revision:
         2021-2023:
           casilla:

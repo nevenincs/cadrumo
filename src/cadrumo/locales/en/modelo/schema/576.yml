@@ -12,6 +12,13 @@ modelo:
       field:
         official_name: Modelo 576. Special Tax on Certain Means of Transport. Self-assessment.
         title: IEDMT - self-assessment on registration of certain means of transport
+      form:
+        page:
+          pag-1:
+            heading: Special tax on certain means of transport
+            section:
+              general:
+                heading: Means of transport details and assessment
       revision:
         '2007':
           field:

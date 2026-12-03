@@ -233,6 +233,13 @@ modelo:
           nif: Tax identification number (NIF)
           nombre: Given name
           periodo: Period
+        page:
+          did:
+            heading: Direct debit
+          dpa:
+            heading: Additional activity data
+          pag-1:
+            heading: Instalment payment · Self-assessment
         section:
           devengo:
             heading: Tax period
