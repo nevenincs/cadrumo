@@ -203,7 +203,7 @@ def kept_part_revision(
     )
 
 
-_PARTS_DO_NOT_ADD_UP = {
+_PARTS_DO_NOT_ADD_UP_LOCALE_KEYS = {
     "taxable_base": "ledger.actividad_asset.errors.split_acquisition_bases_do_not_add_up",
     "iva_amount": "ledger.actividad_asset.errors.split_acquisition_iva_does_not_add_up",
 }
@@ -216,6 +216,6 @@ def _require_parts_add_up(parent: Transaction, parts: Sequence[AcquisitionPart])
         total = sum((getattr(part, field) for part in parts), Decimal("0"))
         if total != stated:
             raise ActividadAssetValidationError(
-                translated_message=_PARTS_DO_NOT_ADD_UP[field],
+                translated_message=_PARTS_DO_NOT_ADD_UP_LOCALE_KEYS[field],
                 context={"stated": stated, "parts": total},
             )
