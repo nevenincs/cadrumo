@@ -62,7 +62,12 @@ from ..buckets import BucketEventHistoryRepository
 from ..modelo_reconciliation import ModeloReconciliationRecordRepository, modelo_reconciliation_record_key
 from ..modelos_work_units import WorkUnitCatalogueRepository
 from .published_authority_support import published_authority_operation
-from .reconciliation_persist_support import modelo_reconcile, persist_work_unit, reconcile_parsed_justificante
+from .reconciliation_persist_support import (
+    modelo_reconcile,
+    persist_filed_revision,
+    persist_work_unit,
+    reconcile_parsed_justificante,
+)
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_persistence_adapter, pytest.mark.usefixtures("authority_operation")]
 
@@ -108,6 +113,15 @@ def _seed_work_unit(*, modelo: str = "130", filing_year: int = 2026, period: str
         revision_id=revision_id,
         timestamp=_WORK_UNIT_TIMESTAMP,
     )
+
+
+def _seed_calculated_work_unit() -> str:
+    """Seed a work unit with a saved calculation, so a matching receipt has a side to compare."""
+    work_unit_id = _seed_work_unit()
+    work_unit = WorkUnitCatalogueRepository().load().get(work_unit_id)
+    assert work_unit is not None
+    persist_filed_revision(work_unit, casilla_values={}, clock=_WORK_UNIT_TIMESTAMP)
+    return work_unit_id
 
 
 def _registry_snapshot_ref_for_work_unit(work_unit_id: str) -> RegistrySnapshotRef:
@@ -341,7 +355,7 @@ def test_repeated_reconciliation_of_one_work_unit_records_every_run(
     Drives the production verb rather than the repository, so it gates the key
     as the write path actually composes it.
     """
-    work_unit_id = _seed_work_unit()
+    work_unit_id = _seed_calculated_work_unit()
 
     _reconcile(work_unit_id, operation=operation)
     _reconcile(work_unit_id, operation=operation)
@@ -366,9 +380,11 @@ def test_reconciliation_with_no_persisted_revision_still_persists_and_reads_back
 
     Modelo 131 declares a ``reconciliation_total_casilla_ids`` map, so with no
     persisted revision the receipt-total reconcile emits exactly
-    ``no_persisted_revision`` and still produces a report. The store must hold
-    that run: this is the case a revision-derived key could not have stored,
-    which is why the key derives from none.
+    ``no_persisted_revision`` and still produces a report. A receipt naming
+    another taxpayer is a real identity disagreement, so the run is reported as
+    ``mismatches`` rather than refused for the missing calculation. The store
+    must hold that run: this is the case a revision-derived key could not have
+    stored, which is why the key derives from none.
     """
     work_unit_id = _seed_work_unit(modelo="131", filing_year=2024, period="1T")
     receipt = parse_justificante(MODELO_130_FIXTURE).model_copy(
@@ -376,7 +392,7 @@ def test_reconciliation_with_no_persisted_revision_still_persists_and_reads_back
             "modelo": "131",
             "ejercicio": "2024",
             "period": Period.from_year_and_code(2024, "1T"),
-            "tax_id": "00000000T",
+            "tax_id": "00000001R",
             "total_a_ingresar": Decimal("500.00"),
             "total_a_devolver": None,
         },
@@ -393,6 +409,8 @@ def test_reconciliation_with_no_persisted_revision_still_persists_and_reads_back
         operation=operation,
     )
 
+    assert report.verdict is ModeloReconciliationVerdict.MISMATCHES
+    assert report.calculation_revision_id is None
     assert "no_persisted_revision" in {
         advisory.context.get("reason") for advisory in report.advisories if advisory.code == "totals_not_reconciled"
     }
@@ -475,7 +493,7 @@ def test_a_failed_write_in_the_batch_rolls_the_whole_batch_back(
     compare-and-swap guard against a key that already exists, which fails INSIDE
     that session; the event-catalogue write queued ahead of it must not survive.
     """
-    work_unit_id = _seed_work_unit()
+    work_unit_id = _seed_calculated_work_unit()
     _reconcile(work_unit_id, operation=operation)
 
     catalogue_repo = BucketEventHistoryRepository()

@@ -1173,7 +1173,8 @@ async fn profile_views_operations(
     filter: Option<serde_json::Value>,
     language: String,
 ) -> Result<views::OperationsPage> {
-    host.operations_history(limit, after, filter, language).await
+    host.operations_history(limit, after, filter, language)
+        .await
 }
 #[tauri::command]
 async fn profile_views_record_groups(

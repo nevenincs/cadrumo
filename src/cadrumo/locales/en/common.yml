@@ -91,9 +91,25 @@ aggregation:
       missing_deduction_classification: This expense holds its invoice but states
         no IVA deduction kind, so its cuota is left out of the deductible IVA. State
         its deduction kind to deduct it.
+      missing_deduction_import_document: This import has no customs declaration recorded,
+        so its IVA cuota is left out of the deductible IVA. The deduction of import
+        IVA rests on that document, not on an invoice.
       missing_deduction_invoice: This expense has no invoice attached or linked, so
         its IVA cuota is left out of the deductible IVA. Attach or link its invoice
         to deduct it.
+      missing_deduction_reagp_receipt: This purchase from a farmer under the special
+        agriculture, livestock and fishing regime (REAGP) has no receipt recorded,
+        so its compensation is left out of the deductible IVA. The deduction rests
+        on that receipt, not on an invoice.
+      missing_deduction_rectification_document: This deduction adjustment has no rectifying
+        document recorded, so its IVA cuota is left out of the deductible IVA. The
+        adjustment rests on the document that rectifies the original one, not on a
+        new invoice.
+      one_stop_shop_registration_unstated: This sale is not subject to Spanish IVA
+        under the place-of-supply rules, and no invoice says whether it goes through
+        the one-stop shop (OSS), so it is declared in neither box 120 nor box 123.
+        Attach or link its invoice, or state in your profile whether you are registered
+        in a one-stop-shop scheme.
       recargo_departs_from_published_rate: The recargo de equivalencia %{declared}
         charged on base %{base} at the %{rate} IVA rate departs from the %{recargo_rate}
         the law pairs with that rate on %{date} (%{provision}), which gives %{expected}.
@@ -2351,6 +2367,9 @@ desktop:
         kept_part: Part it keeps
         open: Split this purchase into items
         part: Part {part}
+        pick_intro: This purchase is already split into parts. Pick the part this
+          item keeps and its cost for that part.
+        pick_submit: Keep this part
         submit: Split the purchase
         taken: This is one of the {parts} parts of the split purchase; pick another
           for each further item.
@@ -4677,7 +4696,10 @@ desktop:
       missing_counterparty_establishment_on_export: Establishment
       missing_counterparty_identification_state: VAT state
       missing_deduction_classification: Deduction
+      missing_deduction_import_document: Customs declaration
       missing_deduction_invoice: Invoice
+      missing_deduction_reagp_receipt: REAGP receipt
+      missing_deduction_rectification_document: Rectifying document
       missing_eur_tax_substrate: EUR figures
       missing_home_office_afectacion: Business-use allocation
       missing_iva_amount: IVA amount
@@ -4685,6 +4707,7 @@ desktop:
       missing_proportionality_reference: Usage ratio
       missing_taxable_base: Base
       movement_invoice_double_count: Twice
+      one_stop_shop_registration_unstated: One-stop shop
       unsupported_currency: EUR rate
       unsupported_period: Period
     reason_detail:
@@ -4723,7 +4746,13 @@ desktop:
       missing_counterparty_identification_state: Counterparty's VAT identification
         not stated
       missing_deduction_classification: No deduction kind, so its IVA is not deducted
+      missing_deduction_import_document: No customs declaration for the import, so
+        its IVA is not deducted
       missing_deduction_invoice: No invoice, so its IVA is not deducted
+      missing_deduction_reagp_receipt: No REAGP receipt, so its compensation is not
+        deducted
+      missing_deduction_rectification_document: No rectifying document, so its IVA
+        adjustment is not deducted
       missing_eur_tax_substrate: Euro figures missing
       missing_home_office_afectacion: Home-office business-use allocation missing
       missing_iva_amount: IVA amount missing
@@ -4731,6 +4760,8 @@ desktop:
       missing_proportionality_reference: Mixed without a usage ratio
       missing_taxable_base: Taxable base missing
       movement_invoice_double_count: Matches an invoice not yet linked
+      one_stop_shop_registration_unstated: No invoice and no one-stop-shop regime
+        stated, so it is not declared
       unsupported_currency: Currency not supported
       unsupported_period: Period not supported
     registers:
@@ -12508,8 +12539,9 @@ workspace:
         cancel: Cancel
         description: Answer these questions before calculating this declaration.
         joint_return: Joint self-assessment (autoliquidación conjunta)?
-        modelo_390_confirm: I confirm that the Modelo 390 exemption section does not
-          apply to this declaration.
+        modelo_390_confirm: I confirm that I am not exempt from filing Modelo 390
+          (the annual VAT summary) for this year; this declaration answers "No" to
+          the exemption.
         modelo_390_hint: This last period needs your confirmation about the Modelo
           390 exemption. If you cannot confirm the statement, cancel and review your
           tax situation.

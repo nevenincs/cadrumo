@@ -228,6 +228,52 @@ def test_an_incomplete_attestation_identity_refuses_at_the_shared_entry(
             )
 
 
+def test_the_last_period_reads_the_profile_recorded_attestation_when_none_is_named(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
+    """Attesting and then calculating needs no identifier: the recorded attestation for the period is read."""
+    with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID):
+        seed_modelo_ready_profile(bucket_id=_BUCKET_ID, at=_CLOCK)
+        with bound_test_profile_record(_BUCKET_ID):
+            reference = _attestation_reference(operation=operation, store=AttachmentStore(), period=_LAST_QUARTER)
+            evidence = author_ordinary_m303_evidence_for_work(
+                work_unit=_work_unit(operation, _LAST_QUARTER),
+                joint_return_elected=False,
+                exonerado_390_attachment_id=None,
+                exonerado_390_sha256=None,
+                operation=operation,
+                open_attachment_store=AttachmentStore,
+            )
+
+    exonerado_390 = evidence.m303.exonerado_390
+    assert exonerado_390 is not None
+    assert exonerado_390.applicable is False
+    assert exonerado_390.applicability_reference == reference
+
+
+def test_an_attestation_recorded_for_another_period_does_not_answer_the_last_one(
+    tmp_path: Path, operation: PinnedAuthorityOperation
+) -> None:
+    """Only the year and period of the return count; another year's attestation leaves the question unanswered."""
+    previous_year_last = Period.from_year_and_code(_LAST_QUARTER.filing_year - 1, "4T")
+    with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID):
+        seed_modelo_ready_profile(bucket_id=_BUCKET_ID, at=_CLOCK)
+        with bound_test_profile_record(_BUCKET_ID), pytest.raises(M303FilingEvidenceError) as raised:
+            _attestation_reference(operation=operation, store=AttachmentStore(), period=previous_year_last)
+            author_ordinary_m303_evidence_for_work(
+                work_unit=_work_unit(operation, _LAST_QUARTER),
+                joint_return_elected=False,
+                exonerado_390_attachment_id=None,
+                exonerado_390_sha256=None,
+                operation=operation,
+                open_attachment_store=AttachmentStore,
+            )
+
+    failure = raised.value.precondition_failure
+    assert failure is not None
+    assert failure.scenario_id == "modelo.work.calculate.m303_filing_evidence.missing"
+
+
 def test_refuses_an_unresolved_secure_applicability_reference(
     tmp_path: Path, operation: PinnedAuthorityOperation
 ) -> None:

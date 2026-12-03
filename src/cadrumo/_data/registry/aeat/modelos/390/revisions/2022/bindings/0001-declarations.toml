@@ -220,7 +220,7 @@ required_text = ["modelo 390"]
 
 [[revisions."2022".bindings]]
 id = "modelo-390-prev-303-cuota-devengada-total"
-provider = { kind = "relation_prefill", relation_kind = "annual_summary", dependency_role = "periodic_to_annual_summary", source_modelo = "303", source_casilla_id = "iva.cuota-devengada-total", temporal = { kind = "same_filing_year_periods", source_periods = ["1T", "2T", "3T", "4T"] } }
+provider = { kind = "relation_prefill", relation_kind = "annual_summary", dependency_role = "periodic_to_annual_summary", source_modelo = "303", source_casilla_id = "27", temporal = { kind = "same_filing_year_periods", source_periods = ["1T", "2T", "3T", "4T"] } }
 applicability = { kind = "target_periods", periods = ["0A"] }
 value = { data_type = "money", channel = "decimal" }
 aggregation = { op = "sum" }
@@ -233,7 +233,7 @@ required_text = ["modelo 390"]
 
 [[revisions."2022".bindings]]
 id = "modelo-390-prev-303-cuota-deducible-total"
-provider = { kind = "relation_prefill", relation_kind = "annual_summary", dependency_role = "periodic_to_annual_summary", source_modelo = "303", source_casilla_id = "iva.cuota-deducible-total", temporal = { kind = "same_filing_year_periods", source_periods = ["1T", "2T", "3T", "4T"] } }
+provider = { kind = "relation_prefill", relation_kind = "annual_summary", dependency_role = "periodic_to_annual_summary", source_modelo = "303", source_casilla_id = "45", temporal = { kind = "same_filing_year_periods", source_periods = ["1T", "2T", "3T", "4T"] } }
 applicability = { kind = "target_periods", periods = ["0A"] }
 value = { data_type = "money", channel = "decimal" }
 aggregation = { op = "sum" }
@@ -634,6 +634,48 @@ source_ref = "aeat-modelo-303-instructions-20261106"
 required_text = [
     "el importe de las prestaciones de servicios intracomunitarias del ejercicio",
     "excepto las prestaciones de servicios intracomunitarias, incluidas en la casilla 59",
+]
+
+[revisions."2022".bindings.aggregation]
+op = "sum"
+
+# Box [110] "Operaciones no sujetas por reglas de localizacion (excepto las
+# incluidas en la casilla 126)" is the annual counterpart of Modelo 303 box 120,
+# and box [126] the one-stop-shop counterpart of box 123, so the year draws the
+# quarters' population with the same selector.
+[[revisions."2022".bindings]]
+id = "modelo-390-volumen-no-sujetas-reglas-localizacion-base"
+provider = { kind = "ledger_iva_aggregation", categories = ["operacion_no_sujeta"], rate_kinds = ["zero", "exempt"], flow_direction = "repercutido", fact = "base_amount_sum", observation_roles = ["settlement"], cash_accounting_treatments = ["none", "taxpayer_regime", "supplier_regime"], excluded_one_stop_shop_regimes = ["external_scheme", "union_scheme", "import_scheme"] }
+value = { data_type = "money", channel = "decimal" }
+legal_refs = ["ley-37-1992:art-68", "ley-37-1992:art-69", "ley-37-1992:art-70", "ley-37-1992:art-121", "rd-1624-1992:art-71", "orden-eha-3111-2009:art-1"]
+additional_source_refs = ["aeat-modelo-303-instructions-20261106", "boe-modelo-390-2009-form"]
+
+[[revisions."2022".bindings.source_citations]]
+source_ref = "aeat-modelo-303-instructions-20261106"
+required_text = [
+    "(excepto las incluidas en la casilla 123)",
+    "Las prestaciones de servicios no sujetas, excepto las prestaciones de servicios intracomunitarias, incluidas en la casilla 59",
+]
+
+[revisions."2022".bindings.aggregation]
+op = "sum"
+
+# Box [126] "OSS. Operaciones no sujetas por reglas de localizacion acogidas a la
+# OSS" is the annual counterpart of Modelo 303 box 123 and draws the same
+# population over the year: the operacion_no_sujeta supplies declared through a
+# one-stop-shop scheme (LIVA arts. 163 noniesdecies, 163 duovicies and 163
+# septvicies).
+[[revisions."2022".bindings]]
+id = "modelo-390-volumen-oss-no-sujetas-localizacion-base"
+provider = { kind = "ledger_iva_aggregation", categories = ["operacion_no_sujeta"], rate_kinds = ["general", "reduced", "super_reduced", "zero", "exempt"], flow_direction = "repercutido", fact = "base_amount_sum", observation_roles = ["settlement"], cash_accounting_treatments = ["none", "taxpayer_regime", "supplier_regime"], one_stop_shop_regimes = ["external_scheme", "union_scheme", "import_scheme"] }
+value = { data_type = "money", channel = "decimal" }
+legal_refs = ["ley-37-1992:art-68", "ley-37-1992:art-70", "ley-37-1992:art-121", "ley-37-1992:art-163-noniesdecies", "ley-37-1992:art-163-duovicies", "ley-37-1992:art-163-septvicies", "rd-1624-1992:art-71", "orden-eha-3111-2009:art-1"]
+additional_source_refs = ["aeat-modelo-303-instructions-20261106", "boe-modelo-390-2009-form"]
+
+[[revisions."2022".bindings.source_citations]]
+source_ref = "aeat-modelo-303-instructions-20261106"
+required_text = [
+    "Operaciones no sujetas por reglas de localización acogidas a los regímenes especiales de ventanilla única",
 ]
 
 [revisions."2022".bindings.aggregation]

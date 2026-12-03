@@ -11,7 +11,7 @@ from ...core.operator_action_enums import (
     ActionArgumentStatus,
     ActionConditionality,
 )
-from ..operator_actions.catalogue import lookup_action
+from ..operator_actions.catalogue import ActionArgumentBindingSpecification, lookup_action
 from ..operator_actions.models import (
     ActionArgumentBinding,
     ActionReference,
@@ -82,18 +82,35 @@ def action_argument_bindings(
     ):
         raise ValueError("modelo action argument values must exactly match the catalogue declaration")
     return (
-        *(
-            ActionArgumentBinding(
-                argument_name=name,
-                status=ActionArgumentStatus.RESOLVED,
-                value=value,
-                source=ActionArgumentSource.VERDICT_CONTEXT,
-                source_key=name,
-            )
-            for name, value in values.items()
-        ),
+        *(_resolved_binding(name, value, declaration.argument_specifications) for name, value in values.items()),
         *(
             ActionArgumentBinding(argument_name=name, status=ActionArgumentStatus.MISSING)
             for name in missing_action_arguments
         ),
+    )
+
+
+def _resolved_binding(
+    name: str,
+    value: str | int | bool | Decimal,
+    specifications: tuple[ActionArgumentBindingSpecification, ...],
+) -> ActionArgumentBinding:
+    """Bind ``value`` with the source the catalogue declares for ``name``.
+
+    An argument the catalogue declares from more than one source is bound from
+    the verdict's own context, the one this module supplies values for.
+    """
+    declared = tuple(item for item in specifications if item.argument_name == name)
+    if len(declared) > 1:
+        declared = tuple(item for item in declared if item.source is ActionArgumentSource.VERDICT_CONTEXT)
+    if len(declared) != 1:
+        raise ValueError("modelo action argument has no single declared source")
+    specification = declared[0]
+    return ActionArgumentBinding(
+        argument_name=name,
+        status=ActionArgumentStatus.RESOLVED,
+        value=value,
+        source=specification.source,
+        source_key=specification.source_key,
+        source_evidence_id=specification.source_evidence_id,
     )

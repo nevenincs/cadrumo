@@ -51,7 +51,7 @@ def test_classifier_routes_oss_union_goods_distance_sale_to_r17() -> None:
         )
         result = classify_with_registry_rules(criteria, operation=_authority_operation_for_test)
         assert result.matched_rule_id == "R17_oss_union_goods_distance_sale"
-        assert result.category == IvaCategory("domestic_not_subject")
+        assert result.category == IvaCategory("operacion_no_sujeta")
 
 
 def test_classifier_routes_oss_union_goods_interface_facilitated_to_r18() -> None:
@@ -67,7 +67,7 @@ def test_classifier_routes_oss_union_goods_interface_facilitated_to_r18() -> Non
         )
         result = classify_with_registry_rules(criteria, operation=_authority_operation_for_test)
         assert result.matched_rule_id == "R18_oss_union_goods_interface_facilitated"
-        assert result.category == IvaCategory("domestic_not_subject")
+        assert result.category == IvaCategory("operacion_no_sujeta")
 
 
 def test_classifier_routes_oss_union_services_to_r19() -> None:
@@ -83,7 +83,7 @@ def test_classifier_routes_oss_union_services_to_r19() -> None:
         )
         result = classify_with_registry_rules(criteria, operation=_authority_operation_for_test)
         assert result.matched_rule_id == "R19_oss_union_services"
-        assert result.category == IvaCategory("domestic_not_subject")
+        assert result.category == IvaCategory("operacion_no_sujeta")
 
 
 def test_classifier_routes_external_scheme_services_to_r16() -> None:

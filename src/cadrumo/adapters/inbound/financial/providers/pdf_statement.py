@@ -42,6 +42,7 @@ from .....application.ledger.statement_reading import (
     statement_reader_factory,
 )
 from .....application.reader_refusal_wording import statement_reader_refusal_reason
+from .....core.document_shape import pdf_header_present
 from .....core.errors.error_codes import resolve_error_message
 from .....core.errors.hierarchy import CadrumoError
 from .....core.logging import get_logger
@@ -65,7 +66,6 @@ __all__ = ["PdfStatementProvider"]
 _logger = get_logger(__name__)
 
 #: Every PDF document opens with this signature.
-_PDF_SIGNATURE = b"%PDF"
 
 _NOT_A_PDF = "source is not a PDF document"
 _NO_READER = "no statement reader is installed for PDF statements"
@@ -121,7 +121,7 @@ class PdfStatementProvider(FinancialProvider):
             source_bytes = self._read_source_bytes(path)
         except InvalidFinancialSourceError as exc:
             return ProviderValidation(is_valid=False, warnings=(resolve_error_message(exc),))
-        if not source_bytes.startswith(_PDF_SIGNATURE):
+        if not pdf_header_present(source_bytes):
             return ProviderValidation(is_valid=False, warnings=(_NOT_A_PDF,))
         if self.reader_factory is None:
             return ProviderValidation(is_valid=False, warnings=(_NO_READER,))
@@ -163,7 +163,7 @@ class PdfStatementProvider(FinancialProvider):
                 needs is not available; the verdict states why.
         """
         source_bytes = self._read_source_bytes(path)
-        if not source_bytes.startswith(_PDF_SIGNATURE):
+        if not pdf_header_present(source_bytes):
             raise InvalidFinancialSourceError(_NOT_A_PDF)
         if self.reader_factory is None:
             raise InvalidFinancialSourceError(_NO_READER)

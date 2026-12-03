@@ -29,6 +29,7 @@ from ...application.modelo.reconciliation_import_operation import (
     ModeloReconciliationImportRequest,
 )
 from ...application.modelo.reconciliation_parsing import (
+    FiledFicheroObservation,
     ReconciliationDeclaracionObservation,
     ReconciliationEvidenceParserPort,
     reconciliation_evidence_parser,
@@ -311,6 +312,16 @@ class _PathSwappingParser(ReconciliationEvidenceParserPort):
         self.parsed.append(source)
         self._during_parse()
         return self._delegate(source)
+
+    @override
+    def read_filed_fichero_bytes(
+        self,
+        source: bytes,
+        *,
+        registry_snapshot: RegistrySnapshot,
+        operation: PinnedAuthorityOperation,
+    ) -> FiledFicheroObservation:
+        raise AssertionError("this parser is asked for a declaración only")
 
 
 def _refusal_reason(error: ReconciliationEvidenceInvalidError) -> str:

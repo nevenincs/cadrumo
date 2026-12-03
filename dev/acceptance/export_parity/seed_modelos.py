@@ -114,15 +114,17 @@ class ModeloSeedStage(SeedState):
         if modelo == "303":
             inputs: tuple[str, ...] = ("--no-joint-return-elected",)
             if period == QUARTERS[-1]:
-                attachment_id, sha256 = self._m303_exonerado_390_attestation(year, period)
-                inputs += ("--m303-exonerado-390-attachment-id", attachment_id, "--m303-exonerado-390-sha256", sha256)
+                self._m303_exonerado_390_attestation(year, period)
             return inputs
         if modelo == "100":
             return tuple(argument for value in M100_CASILLAS for argument in ("--casilla", value))
         return ()
 
-    def _m303_exonerado_390_attestation(self, year: int, period: str) -> tuple[str, str]:
-        """Attest that the filer is not exempt from Modelo 390, once per year, as the last 303 asks."""
+    def _m303_exonerado_390_attestation(self, year: int, period: str) -> None:
+        """Attest that the filer is not exempt from Modelo 390, once per year, as the last 303 asks.
+
+        Calculate reads the recorded attestation for that year and period from the profile's custody.
+        """
         key = f"attest:303:{year}:{period}"
         if self._pending(key):
             attested = self._result(
@@ -143,6 +145,4 @@ class ModeloSeedStage(SeedState):
                 stage=f"{key}.attest",
             )
             self._remember(f"{key}:attachment_id", attested["attachment_id"])
-            self._remember(f"{key}:sha256", attested["sha256"])
             self._complete(key)
-        return self.receipt.identifiers[f"{key}:attachment_id"], self.receipt.identifiers[f"{key}:sha256"]

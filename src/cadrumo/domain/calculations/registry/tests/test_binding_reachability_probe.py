@@ -25,6 +25,7 @@ from .....core.iva_deduction_fact import IvaDeductionFactKind
 from .....core.modelo import Modelo
 from .....core.prorrata_exclusions import Art104TresExclusion
 from ....iva.flow import IvaFlowDirection
+from ....iva.oss import OssIossRegime
 from ....iva.schema import (
     IvaCashAccountingTreatment,
     IvaCategory,
@@ -149,6 +150,8 @@ class _MinimalIvaObservation:
         self.deduction_fact_kind = deduction_fact_kind
         # Operated inside the Spanish territory, as every row these tests probe.
         self.art_104_tres_exclusion: Art104TresExclusion | None = None
+        # Registered in no one-stop-shop regime, as every row these tests probe.
+        self.one_stop_shop_regime: OssIossRegime | None = None
 
 
 def test_a_casilla_keyed_selector_probe_is_structurally_unable_to_fail() -> None:

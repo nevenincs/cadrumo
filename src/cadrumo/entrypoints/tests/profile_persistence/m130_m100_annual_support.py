@@ -362,6 +362,21 @@ def import_official_quarter_observation(
     )
 
 
+def _prior_year_m100_filed_values() -> dict[CasillaId, Decimal]:
+    return {
+        M100_ACTIVIDAD_ECONOMICA_NET_INCOME_CASILLA: PRIOR_YEAR_NET_INCOME,
+        M100_RENDIMIENTO_SOURCE_1479_CASILLA: Decimal("0"),
+        M100_RENDIMIENTO_SOURCE_1553_CASILLA: Decimal("0"),
+        M100_RENDIMIENTO_SOURCE_1577_CASILLA: Decimal("0"),
+        M100_BASE_LIQUIDABLE_NEGATIVA_GENERAL_CASILLA: Decimal("0"),
+        **dict.fromkeys(PRIOR_ANEXO_C_REMAINDERS, Decimal("0")),
+    }
+
+
+#: Every prior-year Renta casilla a ``previous_filing`` binding of the ejercicio reads.
+PRIOR_YEAR_M100_FILED_VALUES = _prior_year_m100_filed_values()
+
+
 def seed_prior_year_m100(secure_objects: SecureObjectRepository) -> None:
     """Observe the prior-year annual Renta (M100 2023) net-income casillas.
 
@@ -382,14 +397,7 @@ def seed_prior_year_m100(secure_objects: SecureObjectRepository) -> None:
                 modelo="100",
                 filing_year=PRIOR_YEAR,
                 period=M100_ANNUAL_PERIOD,
-                casilla_values={
-                    M100_ACTIVIDAD_ECONOMICA_NET_INCOME_CASILLA: PRIOR_YEAR_NET_INCOME,
-                    M100_RENDIMIENTO_SOURCE_1479_CASILLA: Decimal("0"),
-                    M100_RENDIMIENTO_SOURCE_1553_CASILLA: Decimal("0"),
-                    M100_RENDIMIENTO_SOURCE_1577_CASILLA: Decimal("0"),
-                    M100_BASE_LIQUIDABLE_NEGATIVA_GENERAL_CASILLA: Decimal("0"),
-                    **dict.fromkeys(PRIOR_ANEXO_C_REMAINDERS, Decimal("0")),
-                },
+                casilla_values=PRIOR_YEAR_M100_FILED_VALUES,
             ),
         ),
         source_kind="app_filing",

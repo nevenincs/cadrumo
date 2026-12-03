@@ -2187,6 +2187,16 @@ application:
           justificant.
         what_to_do: Revisa els registres d'IVA de tot l'any, afegeix el justificant
           que falti i torna a calcular.
+      iva_deduction_withheld_without_document:
+        what: 'Alguns apunts es justifiquen amb un document que no és una factura:
+          la declaració duanera d''una importació, el rebut d''una compra del règim
+          especial de l''agricultura, la ramaderia i la pesca (REAGP) o el document
+          que rectifica una deducció. Cap no està registrat, de manera que el seu
+          IVA queda fora de l''IVA deduïble.'
+        what_to_do: Cadrumo encara no pot registrar aquests documents, de manera que
+          aquesta declaració no pot superar la comprovació. Presenta-la per una altra
+          via, o corregeix el tipus de deducció de l'apunt si no és una importació,
+          una compra del REAGP ni una rectificació.
       iva_deduction_withheld_without_invoice:
         what: Algunes despeses no tenen cap factura adjunta ni vinculada, de manera
           que el seu IVA queda fora de l'IVA deduïble.
@@ -3385,6 +3395,14 @@ application:
         com a mínim un valor de casella; el mapatge aportat és buit.
       external_import_duplicate_revision: La revisió de càlcul %{calculation_revision_id}
         ja existeix al catàleg; ja s'havia registrat una importació idèntica.
+      external_import_fichero_other_declaration: Aquest fitxer és d'una altra declaració
+        (Model {modelo}, {period} de {filing_year}), així que no s'ha registrat res.
+        Importa el fitxer de la declaració que has triat.
+      external_import_filed_header_requires_fichero: Una declaració presentada del
+        Model {modelo} ({period}) es registra des del fitxer que es va presentar a
+        l'AEAT, perquè només el fitxer indica el tipus de declaració; un full de caselles
+        no ho indica. Importa el fitxer presentat o indica les xifres presentades
+        una a una amb --set.
       external_import_justificante_mismatch: L'evidència d'importació externa %{evidence_reference_id}
         no coincideix amb el model %{modelo}, exercici %{filing_year}, període %{period}.
       external_import_justificante_missing: L'evidència d'importació externa %{evidence_reference_id}
@@ -3577,8 +3595,14 @@ application:
           d'IVA la contrapart
         missing_deduction_classification: té la seva factura però no n'indica el tipus
           de deducció, de manera que el seu IVA no es dedueix
+        missing_deduction_import_document: no té la declaració duanera de la importació,
+          de manera que el seu IVA no es dedueix
         missing_deduction_invoice: no té cap factura adjunta ni vinculada, de manera
           que el seu IVA no es dedueix
+        missing_deduction_reagp_receipt: no té el rebut del REAGP, de manera que la
+          seva compensació no es dedueix
+        missing_deduction_rectification_document: no té el document rectificatiu,
+          de manera que la seva rectificació d'IVA no es dedueix
         missing_eur_tax_substrate: falten les seves xifres en euros
         missing_home_office_afectacion: falta la part de l'habitatge afecta a l'activitat
         missing_iva_amount: falta la quota d'IVA
@@ -3587,6 +3611,8 @@ application:
         missing_taxable_base: falta la base imposable
         movement_invoice_double_count: 'porta les seves pròpies xifres d''IVA i coincideix
           amb una factura que ja declara l''operació: vincula''ls o descarta la parella'
+        one_stop_shop_registration_unstated: no està subjecta per les regles de localització
+          i no consta si va per la finestreta única
         unsupported_currency: la seva moneda no es pot convertir a euros
         unsupported_period: aquest període no es pot comprovar amb el Llibre
       local_observation_actor_blank: Una correcció manual d'una observació ha d'indicar
@@ -3864,6 +3890,10 @@ application:
         o del programa: res del que facis no el repara.'
       reconcile_no_active_bucket: No hi ha cap perfil actiu; executa `aeat config
         profile create NAME` abans de reconciliar una declaració.
+      reconcile_no_saved_calculation: 'No s''ha comparat res: aquesta declaració no
+        té cap càlcul desat, així que els valors presentats no tenen amb què contrastar-se.
+        Calcula-la primer amb `aeat app modelo work calculate` i torna a importar
+        el justificant.'
       reconcile_observation_no_numeric_fields: La declaració capturada no conté cap
         casella numèrica per comparar, així que no es pot conciliar. Tria una altra
         prova.
@@ -5031,8 +5061,8 @@ application:
         modelo_verification_report_list: Revisa els informes de verificació
         modelo_work_amend: Corregeix la declaració presentada
         modelo_work_amend_wizard: Corregeix pas a pas la declaració presentada
-        modelo_work_attest_m303_exonerado_390: Confirma que estàs exonerat del model
-          390
+        modelo_work_attest_m303_exonerado_390: Confirma que no estàs exonerat del
+          model 390
         modelo_work_attest_prior_carries: Indica els imports pendents d'exercicis
           anteriors
         modelo_work_attest_prior_value: Indica l'import de la declaració anterior
@@ -5184,6 +5214,9 @@ application:
     advisory_extraction_profile_provisional: 'El disseny d''aquest document encara
       no està confirmat amb un document real de l''AEAT: comprova els valors llegits
       amb el document imprès.'
+    advisory_filed_figures_not_in_force: Les xifres es van comparar, però no es van
+      registrar com la declaració presentada; importa el fitxer presentat perquè les
+      declaracions posteriors el facin servir.
     advisory_identity_anchor_unverified: No s'ha pogut comparar una dada que identifica
       la declaració, perquè el document o el teu perfil no la indica.
     advisory_other: Part d'aquesta comparació no s'ha pogut comprovar.

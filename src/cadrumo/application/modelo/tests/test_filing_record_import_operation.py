@@ -46,6 +46,7 @@ from ...operations.registry import OperationRegistry
 from ...user_profile.access_errors import ProfileAccessRefusedError
 from ..action_errors import WorkUnitMutationRefusedError
 from ..calculation_action_ports import CalculationActionPorts, CalculationActionPortsFactory
+from ..filed_record_source import FiledRecordSource
 from ..filing_chain_reconciliation import (
     FilingReconciliationNotice,
     FilingReconciliationNoticeCode,
@@ -395,14 +396,14 @@ def test_executor_parses_source_before_commit_and_guards_source_and_receipt_writ
     record = _record(work_unit_id=requested_unit.work_unit_id)
     imported = SimpleNamespace(filing_record=record, reconciliation=_reconciliation(record))
 
-    def parse(_path):
+    def read_source(_path, **_kwargs):
         assert not state["inside_commit"]
-        return {validated_casilla_id("01", surface="test"): "12.30"}
-
-    def validate_source(_source):
-        assert state["inside_commit"]
         casilla_id = validated_casilla_id("01", surface="test")
-        return {casilla_id: "12.30"}, {casilla_id: Decimal("12.30")}
+        return FiledRecordSource(
+            casilla_values={casilla_id: Decimal("12.30")},
+            source_lexicals={casilla_id: "12.30"},
+            headers=(),
+        )
 
     def import_evidence(**kwargs):
         assert state["inside_commit"]
@@ -413,9 +414,9 @@ def test_executor_parses_source_before_commit_and_guards_source_and_receipt_writ
         return imported
 
     monkeypatch.setattr(operation_module, "require_active_bucket_id", lambda: str(_PROFILE))
-    monkeypatch.setattr(operation_module, "parse_casilla_lexical_spreadsheet", parse)
+    monkeypatch.setattr(operation_module, "read_filed_record_source", read_source)
+    monkeypatch.setattr(operation_module, "replayed_filing_instance_evidence", lambda *_args, **_kwargs: None)
     monkeypatch.setattr("cadrumo.application.operations.profile_guard.require_active_bucket_id", lambda: str(_PROFILE))
-    monkeypatch.setattr(operation_module, "external_filing_source_casillas", validate_source)
     monkeypatch.setattr(
         operation_module,
         "law_selected_revision_for_work_target",

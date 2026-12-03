@@ -103,7 +103,8 @@ def test_history_retains_stored_coordinates_after_authority_changes(operation: P
         source_kind=ModeloReconciliationEvidenceKind.JUSTIFICANTE,
         source_ref="test://retired-law",
         actor="operator",
-        justificante=receipt_for_m131(total_ingresar=Decimal("600")),
+        # Another taxpayer's receipt: an identity disagreement is reported without a saved calculation.
+        justificante=receipt_for_m131(total_ingresar=Decimal("600")).model_copy(update={"tax_id": "00000001R"}),
         operation=operation,
     )
     historic_ref = prepared.record.registry_snapshot_ref.model_copy(update={"revision_id": "retired-law"})

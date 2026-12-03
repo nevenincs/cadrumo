@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from datetime import timedelta
 from typing import TypeIs
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from ...core.errors.hierarchy import pydantic_validation_boundary
 from ...core.models import STRICT_FROZEN_CONFIG
-from ...core.operations import OperationDurability, OperationEffect, OperationInteractionKind
+from ...core.operations import OperationDeadline, OperationDurability, OperationEffect, OperationInteractionKind
 from ..operator_actions.models import ActionReference
 from .capabilities import OperationCapabilities, OperationRequestStoragePolicy
 from .events import OperationEventCode
@@ -80,6 +81,11 @@ class OperationDefinition(BaseModel):
     #: refusal settled with no effect, which its executor words without the
     #: operator's values.
     public_error_detail: bool = False
+    #: How long an executor that cannot be cancelled may run before the
+    #: supervisor stops renewing its owner lease and settles the operation as
+    #: interrupted, effect unknown. Without it a hung executor renews its lease
+    #: for ever and its subject stays held. ``None`` leaves the run unbounded.
+    stall_bound: timedelta | None = Field(default=None, gt=timedelta())
 
     @field_validator("phase_codes")
     @classmethod
@@ -100,7 +106,12 @@ class OperationDefinition(BaseModel):
         self._validate_typed_financial_operand()
         self._validate_owner_loss_effect()
         self._validate_checkpoint_reconciliation()
+        self._validate_stall_bound()
         return self
+
+    def _validate_stall_bound(self) -> None:
+        if self.stall_bound is not None and self.capabilities.deadline is not OperationDeadline.ABSENT:
+            raise ValueError("a stall bound belongs to an operation that declares no aggregate deadline")
 
     def _validate_refusal_evidence_declaration(self) -> None:
         if self.refusal_detail_codes and self.result_type is None:
@@ -188,6 +199,7 @@ def build_single_phase_definition(
     refusal_detail_codes: frozenset[OperationFailureErrorCode] = frozenset(),
     public_error_detail: bool = False,
     transient_financial_operand: OperationTransientFinancialOperandDeclarationV1 | None = None,
+    stall_bound: timedelta | None = None,
 ) -> OperationDefinition:
     """Declare ``definition_id`` as its own sole phase: no interactions, interrupted on owner loss."""
     return OperationDefinition(
@@ -209,6 +221,7 @@ def build_single_phase_definition(
         transient_financial_operand=transient_financial_operand,
         refusal_detail_codes=refusal_detail_codes,
         public_error_detail=public_error_detail,
+        stall_bound=stall_bound,
     )
 
 

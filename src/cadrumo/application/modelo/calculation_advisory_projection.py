@@ -24,6 +24,7 @@ from ..aggregation.source_mesh import (
     DIAGNOSTIC_MESSAGE_MAX_LENGTH,
     DIAGNOSTIC_REMEDY_MAX_LENGTH,
     CalculationSourceDiagnostic,
+    CalculationSourceRow,
 )
 from .calculate_input import Modelo202ModalitySummary, ModeloWorkCalculationServiceResult
 from .lifecycle_advisories import ModeloM210PlazoAdvisoryV1
@@ -63,6 +64,7 @@ class CalculationSourceDiagnosticSnapshot(BaseModel):
     out_of_window_max_filing_date: date | None = None
     value_outcome: BindingValueOutcome | None = None
     disagreement: SourceDisagreementFact | None = None
+    row: CalculationSourceRow | None = None
 
     @classmethod
     def from_diagnostic(cls, diagnostic: CalculationSourceDiagnostic) -> Self:

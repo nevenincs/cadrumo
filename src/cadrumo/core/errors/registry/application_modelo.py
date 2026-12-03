@@ -188,6 +188,16 @@ DECLARED_ERROR_CODES: tuple[tuple[str, ErrorCode], ...] = (
         ),
     ),
     (
+        "cadrumo.application.modelo.reconciliation.ReconciliationCalculationMissingError",
+        ErrorCode(
+            code="REFUSED_RECONCILIATION_CALCULATION_MISSING",
+            category=ErrorCategory.REFUSED,
+            message_key="application.modelo.errors.reconcile_no_saved_calculation",
+            retryable=False,
+            runbook_id=None,
+        ),
+    ),
+    (
         "cadrumo.application.modelo.reconciliation.ReconciliationEvidenceInvalidError",
         ErrorCode(
             code="REFUSED_RECONCILIATION_EVIDENCE_INVALID",

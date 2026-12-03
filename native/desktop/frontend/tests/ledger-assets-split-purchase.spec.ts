@@ -5,9 +5,12 @@ import {
   KEPT_BASIS,
   KEPT_IVA,
   KEPT_PART,
+  KEPT_TRANSACTION,
   keptFields,
+  keptPartRequest,
   partFields,
   partKey,
+  pickedPartFields,
   splitRequest,
 } from "../src/components/ledger/assets/purchaseSplit";
 import { purchaseOf } from "../src/components/ledger/assets/assetWrites";
@@ -16,6 +19,7 @@ import { canonicalDecimal } from "../src/shell/ledgerGrammar";
 import type { ActivityAssetAcquisitionCandidate } from "../src/shell/ledgerActivityAssetReadContract";
 import {
   CANDIDATES,
+  CORRECT,
   INSPECT,
   listOf,
   portOf,
@@ -44,6 +48,32 @@ const statedPurchase = (found: readonly ActivityAssetAcquisitionCandidate[]) =>
     (candidate) =>
       candidate.taxable_base !== null && candidate.iva_amount !== null,
   )!;
+
+/** What an element's revision records it cost: price plus non-deductible
+ * IVA, in cents. */
+const recordedCost = (basis: {
+  basis_amount: { decimal: string };
+  non_deductible_iva: { decimal: string };
+}) =>
+  toCents(basis.basis_amount.decimal) +
+  toCents(basis.non_deductible_iva.decimal);
+
+/** Two parts of an element's own purchase, the first paying `paid` cents, so
+ * that a cost up to it fits the part. */
+const ownParts = (paid: number) => [
+  {
+    description: "Parte de este elemento",
+    taxable_base: { decimal: fromCents(paid) },
+    iva_amount: { decimal: "0.00" },
+    amount: { decimal: fromCents(paid) },
+  },
+  {
+    description: "Otro elemento",
+    taxable_base: { decimal: "40" },
+    iva_amount: { decimal: "8.4" },
+    amount: { decimal: "48.4" },
+  },
+];
 
 /** What a person types into two parts that share the purchase's figures:
  * the first takes `share` cents of the base, the second the rest. */
@@ -229,20 +259,8 @@ test("an element that took the whole purchase keeps its part at the cost stated,
     basis_amount: latest.revision.basis.basis_amount,
     non_deductible_iva: latest.revision.basis.non_deductible_iva,
   };
-  const parts = [
-    {
-      description: "Parte de este elemento",
-      taxable_base: { decimal: "100" },
-      iva_amount: { decimal: "21" },
-      amount: { decimal: "121" },
-    },
-    {
-      description: "Otro elemento",
-      taxable_base: { decimal: "40" },
-      iva_amount: { decimal: "8.4" },
-      amount: { decimal: "48.4" },
-    },
-  ];
+  // The part it keeps pays exactly what the element records it cost.
+  const parts = ownParts(recordedCost(latest.revision.basis));
   // Another element does not own this purchase.
   const other = owning.find((found) => found.purchase !== purchase);
   if (other !== undefined) {
@@ -291,4 +309,97 @@ test("an element that took the whole purchase keeps its part at the cost stated,
   );
   expect(offered).toContain(freePart);
   expect(offered).not.toContain(keptPart);
+});
+
+test("an element left on its purchase once split moves onto the part its correction picks, at the cost stated", async () => {
+  const port = portOf();
+  const owning = [];
+  for (const row of await listOf(port)) {
+    const inspected = await settled<LedgerResult<typeof INSPECT>>(
+      port.submit(INSPECT, { asset_id: row.asset_id }),
+    );
+    const latest = inspected.revisions!.at(-1)!;
+    const purchase = purchaseOf(latest.revision);
+    if (purchase !== null) owning.push({ row, latest, purchase });
+  }
+  const { row, latest, purchase } = owning[0]!;
+  const cost = recordedCost(latest.revision.basis);
+  const parts = ownParts(cost);
+  // The ledger splits first; a cost above what the kept part paid refuses
+  // the element's move, and the split stays.
+  const refusal = await refused(
+    port.submit(SPLIT, {
+      transaction_id: purchase,
+      parts,
+      kept: {
+        asset_id: row.asset_id,
+        part_index: 0,
+        basis_amount: { decimal: fromCents(cost + 1) },
+        non_deductible_iva: { decimal: "0" },
+      },
+    }),
+  );
+  expect(refusal.detail.refusal.reason_key).toBe(
+    "ledger.actividad_asset.errors.acquisition_cost_exceeds_payment",
+  );
+  const still = await settled<LedgerResult<typeof INSPECT>>(
+    port.submit(INSPECT, { asset_id: row.asset_id }),
+  );
+  expect(purchaseOf(still.revisions!.at(-1)!.revision)).toBe(purchase);
+  const offered = (await candidatesOf(port)).filter(
+    (candidate) => candidate.split_from_transaction_id === purchase,
+  );
+  expect(offered.map((candidate) => candidate.description)).toEqual(
+    parts.map((part) => part.description),
+  );
+  const [kept, other] = offered;
+
+  // The correction form's fields: the part, then its cost.
+  const fields = pickedPartFields();
+  expect(fields.map((field) => [field.key, field.control])).toEqual([
+    [KEPT_TRANSACTION, "candidate"],
+    [KEPT_BASIS, "amount"],
+    [KEPT_IVA, "amount"],
+  ]);
+  expect(
+    keptPartRequest(
+      latest,
+      answer(fields, { [KEPT_TRANSACTION]: kept!.transaction_id }, null).values,
+    ),
+  ).toBeNull();
+  const stated = answer(
+    fields,
+    {
+      [KEPT_TRANSACTION]: kept!.transaction_id,
+      // The element keeps the cost it records, so no claim it carries is
+      // left above it.
+      [KEPT_BASIS]: latest.revision.basis.basis_amount.decimal,
+      [KEPT_IVA]: latest.revision.basis.non_deductible_iva.decimal,
+    },
+    null,
+  );
+  const request = keptPartRequest(latest, stated.values)!;
+  expect(request.superseding_claims).toEqual([]);
+  expect(request.revision.supersedes_revision_id).toBe(latest.revision_id);
+  expect(Object.hasOwn(request.revision, "revision_number")).toBe(false);
+  const result = await settled<LedgerResult<typeof CORRECT>>(
+    port.submit(CORRECT, request),
+  );
+  expect(result.outcome).toBe("succeeded");
+
+  const now = (
+    await settled<LedgerResult<typeof INSPECT>>(
+      port.submit(INSPECT, { asset_id: row.asset_id }),
+    )
+  ).revisions!.at(-1)!;
+  expect(purchaseOf(now.revision)).toBe(kept!.transaction_id);
+  expect(now.revision.basis).toMatchObject({
+    basis_amount: stated.values[KEPT_BASIS],
+    non_deductible_iva: stated.values[KEPT_IVA],
+  });
+  const after = (await candidatesOf(port)).map(
+    (candidate) => candidate.transaction_id,
+  );
+  expect(after).not.toContain(kept!.transaction_id);
+  expect(after).toContain(other!.transaction_id);
 });

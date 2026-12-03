@@ -634,13 +634,19 @@ class WorkCalculateResult(CalculationRevisionProjectionFields, UnresolvedFinding
 
 
 class M303Exonerado390AttestationResult(OutputSchema):
-    """Sanitized secure-reference result of ordinary M303 applicability admission."""
+    """Sanitized secure-reference result of ordinary M303 applicability admission.
+
+    The attestation is identified by the SHA-256 of its content, so its one
+    identifier is both. ``modelo work calculate`` reads it from custody by the
+    declaration's year and period; the identifier is needed only to bind this
+    exact attestation explicitly.
+    """
 
     operation: str = "modelo.work.attest-m303-exonerado-390"
     filing_year: int
     period: Period
     attachment_id: str
-    sha256: str
+    attested: str
 
 
 class CalculationRevisionSummaryPayload(OutputSchema):

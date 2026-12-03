@@ -59,6 +59,7 @@ export type CalculationSourceDiagnosticSnapshot = {
     | "ledger_rows_outside_period"
     | "iva_selected_scope_evidence_failure"
     | "iva_deduction_withheld_without_invoice"
+    | "iva_deduction_withheld_without_document"
     | "iva_compensation_annual_source_evidence_failure"
     | "unresolved_binding"
     | "storage_degraded"
@@ -163,6 +164,22 @@ export type CalculationSourceDiagnosticSnapshot = {
   out_of_window_max_filing_date: string | null;
   value_outcome: BindingValueOutcome | null;
   disagreement: SourceDisagreementFact | null;
+  row: CalculationSourceRow | null;
+};
+
+/**
+ * The one ledger row or document a per-row diagnostic is about, as a person
+ * recognises it.
+ *
+ * A row is named by its number where it has one (an invoice), else by its date
+ * and amount (a movement). Internal ids never name a row to a person, so
+ * several diagnostics that say the same about different rows can be shown as
+ * one advisory listing the rows it concerns.
+ */
+export type CalculationSourceRow = {
+  number: string | null;
+  on: string | null;
+  amount: string | null;
 };
 
 /**

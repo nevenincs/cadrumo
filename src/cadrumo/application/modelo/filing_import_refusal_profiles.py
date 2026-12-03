@@ -27,6 +27,8 @@ class FilingImportRefusalCause(StrEnum):
     """One cause a brought-in declaration, receipt or local observation is refused for."""
 
     SOURCE_VALUES = "source_values"
+    #: A filed observation of this modelo needs a header fact only AEAT's fichero states.
+    FILED_HEADER = "filed_header"
     EVIDENCE_REFERENCE = "evidence_reference"
     JUSTIFICANTE_TARGET = "justificante"
     TAXPAYER_TAX_ID = "taxpayer_tax_id"
@@ -70,6 +72,7 @@ FILING_IMPORT_REFUSAL_SPECS: Final[dict[FilingImportRefusalCause, FilingImportRe
     cause: FilingImportRefusalSpec(leaf, sound, refused, action_id, outcome)
     for cause, leaf, sound, refused, action_id, outcome in (
         (_CAUSE.SOURCE_VALUES, IMPORT_LEAF, "usable", "unusable", IMPORT_ACTION_ID, _DECISION),
+        (_CAUSE.FILED_HEADER, IMPORT_LEAF, "stated", "missing", IMPORT_ACTION_ID, _DECISION),
         (_CAUSE.EVIDENCE_REFERENCE, IMPORT_LEAF, "stated", "blank", IMPORT_ACTION_ID, _DECISION),
         (_CAUSE.JUSTIFICANTE_TARGET, IMPORT_LEAF, "matches_target", "mismatch", IMPORT_ACTION_ID, _DECISION),
         (_CAUSE.TAXPAYER_TAX_ID, IMPORT_LEAF, "declared", "missing", PROFILE_EDIT_ACTION_ID, _DECISION),

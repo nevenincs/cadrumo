@@ -339,8 +339,14 @@ OPERATOR_ACTION_BY_MODELO_READINESS_LEDGER_ISSUE: Mapping[
         ),
         LedgerPreflightIssueReason.EU_MEMBER_STATE_ON_EXPORT_TRANSACTION: OperatorActionAxis.RESOLVE_IDENTITY,
         LedgerPreflightIssueReason.MISSING_COUNTERPARTY_ESTABLISHMENT_ON_EXPORT: (OperatorActionAxis.RESOLVE_IDENTITY),
+        LedgerPreflightIssueReason.ONE_STOP_SHOP_REGISTRATION_UNSTATED: OperatorActionAxis.SUPPLY_MANUAL_INPUT,
         LedgerPreflightIssueReason.INADMISSIBLE_DEDUCTION_CLASSIFICATION: (OperatorActionAxis.RESOLVE_VALUE_DIVERGENCE),
         LedgerPreflightIssueReason.MISSING_DEDUCTION_INVOICE: OperatorActionAxis.COMPLETE_DOCUMENT_EVIDENCE,
+        LedgerPreflightIssueReason.MISSING_DEDUCTION_IMPORT_DOCUMENT: OperatorActionAxis.COMPLETE_DOCUMENT_EVIDENCE,
+        LedgerPreflightIssueReason.MISSING_DEDUCTION_REAGP_RECEIPT: OperatorActionAxis.COMPLETE_DOCUMENT_EVIDENCE,
+        LedgerPreflightIssueReason.MISSING_DEDUCTION_RECTIFICATION_DOCUMENT: (
+            OperatorActionAxis.COMPLETE_DOCUMENT_EVIDENCE
+        ),
         LedgerPreflightIssueReason.MISSING_DEDUCTION_CLASSIFICATION: OperatorActionAxis.SUPPLY_MANUAL_INPUT,
         LedgerPreflightIssueReason.MISSING_PROPORTIONALITY_REFERENCE: (OperatorActionAxis.COMPLETE_DOCUMENT_EVIDENCE),
         LedgerPreflightIssueReason.UNSUPPORTED_CURRENCY: OperatorActionAxis.IMPORT_LEDGER_DATA,

@@ -21,7 +21,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from datetime import date, datetime
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from enum import StrEnum
 from types import MappingProxyType
 from typing import Annotated, ClassVar, Final, Protocol, Self, runtime_checkable
@@ -269,6 +269,46 @@ _DiagnosticMessage = Annotated[str, ElidedProse(DIAGNOSTIC_MESSAGE_MAX_LENGTH)]
 DIAGNOSTIC_REMEDY_MAX_LENGTH: Final[int] = 512
 
 
+class CalculationSourceRow(BaseModel):
+    """The one ledger row or document a per-row diagnostic is about, as a person recognises it.
+
+    A row is named by its number where it has one (an invoice), else by its
+    date and amount (a movement). Internal ids never name a row to a person, so
+    several diagnostics that say the same about different rows can be shown as
+    one advisory listing the rows it concerns.
+    """
+
+    model_config = STRICT_FROZEN_CONFIG
+
+    number: str | None = Field(default=None, min_length=1, max_length=64)
+    on: date | None = None
+    amount: str | None = Field(default=None, min_length=1, max_length=64)
+    """The amount as its canonical decimal text, so it travels unchanged."""
+
+    @field_validator("amount")
+    @classmethod
+    def _canonical_amount(cls, value: str | None) -> str | None:
+        if value is not None:
+            try:
+                canonical = format(Decimal(value), "f")
+            except InvalidOperation as error:
+                raise ValueError("a diagnostic row amount is decimal text") from error
+            if canonical != value:
+                raise ValueError("a diagnostic row amount is canonical decimal text")
+        return value
+
+    @model_validator(mode="after")
+    def _named(self) -> Self:
+        if self.number is None and self.on is None and self.amount is None:
+            raise ValueError("a diagnostic row is named by its number, its date or its amount")
+        return self
+
+    @classmethod
+    def movement(cls, on: date, amount: Decimal) -> Self:
+        """Name a ledger movement by its date and amount."""
+        return cls(on=on, amount=format(amount, "f"))
+
+
 class CalculationSourceDiagnostic(BaseModel):
     """Diagnostic emitted while resolving source-backed calculation values."""
 
@@ -380,6 +420,8 @@ class CalculationSourceDiagnostic(BaseModel):
     """The resolver's stated outcome for a capped value; set only on ``advisory_binding_value``."""
     disagreement: SourceDisagreementFact | None = None
     """Every source's value for one figure and which one the calculation used, when two sources disagree."""
+    row: CalculationSourceRow | None = None
+    """The ledger row or document this diagnostic is about, when it is about exactly one."""
 
     @model_validator(mode="before")
     @classmethod

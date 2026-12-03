@@ -60,6 +60,7 @@ from .reconciliation import (
 from .reconciliation_evidence_kind import ModeloReconciliationEvidenceKind
 from .reconciliation_list_operation import MAX_MODELO_RECONCILIATION_SOURCE_PATH_LENGTH
 from .reconciliation_parsing import (
+    FiledFicheroObservation,
     ReconciliationDeclaracionObservation,
     ReconciliationEvidenceParserPort,
     bind_reconciliation_evidence_parser,
@@ -72,6 +73,7 @@ from .work_selection import ModeloWorkSelectorRequest, ModeloWorkSelectorState, 
 from .work_unit_repository import work_unit_catalogue_repository
 
 if TYPE_CHECKING:
+    from ...domain.calculations.registry.authority import PinnedAuthorityOperation
     from ...domain.calculations.registry.schema import RegistrySnapshot
     from ...domain.justificante.schema import Justificante
 
@@ -389,6 +391,17 @@ class HandleVerifiedEvidenceParser(ReconciliationEvidenceParserPort):
             period=period,
             registry_snapshot=registry_snapshot,
         )
+
+    @override
+    def read_filed_fichero_bytes(
+        self,
+        source: bytes,
+        *,
+        registry_snapshot: RegistrySnapshot,
+        operation: PinnedAuthorityOperation,
+    ) -> FiledFicheroObservation:
+        """Read fichero bytes the caller already holds through the composed parser."""
+        return self._parser.read_filed_fichero_bytes(source, registry_snapshot=registry_snapshot, operation=operation)
 
 
 def _require_import_projection(

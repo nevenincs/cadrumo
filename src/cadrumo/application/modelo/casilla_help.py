@@ -45,6 +45,7 @@ from ...core.casilla_id import CasillaId
 from ...core.errors.hierarchy import InternalInvariantError
 from ...core.external_constants import OutputLanguage
 from ...core.i18n.render import lookup_translation
+from ...core.identity.hex_ids import WorkUnitId
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.bindings import CasillaObservation
@@ -137,6 +138,9 @@ class ModeloHelpOutsideFigureV1(BaseModel):
     working figure the application computes, or a source the formula reads
     directly. ``surface`` is :attr:`~.source_policy.SourceSurface.NONE` when
     no area owns it, such as a figure calculated from other boxes.
+    ``source_work_unit_id`` is the profile's declaration of the one earlier
+    return the figure is read from, where the profile holds one, so opening it
+    opens that declaration; ``None`` otherwise.
     """
 
     model_config = STRICT_FROZEN_CONFIG
@@ -145,6 +149,7 @@ class ModeloHelpOutsideFigureV1(BaseModel):
     surface: SourceSurface
     casilla_id: CasillaId | None = None
     binding_id: str | None = None
+    source_work_unit_id: WorkUnitId | None = None
 
 
 class ModeloCasillaHelpCardV1(BaseModel):

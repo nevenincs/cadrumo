@@ -33,12 +33,14 @@ operations in the Modelo 303 for the last period instead - see the AEAT guide to
 the
 [exoneration from Modelo 390](https://sede.agenciatributaria.gob.es/Sede/ayuda/manuales-videos-folletos/manuales-practicos/manual-gran-empresa/se-declara-volumen-operaciones/obligados-presentar-modelo-303/exonerados-presentacion-modelo-390.html).
 The Modelo 303 for the last period of the year (`4T`, or `12` for monthly
-filers) needs a confirmation that the exemption does not apply. Create it with
-`aeat app modelo work attest-m303-exonerado-390`, passing the year, the last
-period (`--period 4T`), and the moment you checked the conditions
-(`--observed-at`).
-Then pass the identifier and SHA-256 it prints to `work calculate` as
-`--m303-exonerado-390-attachment-id` and `--m303-exonerado-390-sha256`.
+filers) asks whether you are exempt from Modelo 390. When you are not, record
+that with `aeat app modelo work attest-m303-exonerado-390`, passing the year,
+the last period (`--period 4T`), and the moment you checked the conditions
+(`--observed-at`). The return then answers "No" to the exemption.
+Then run `work calculate`: it reads the statement you recorded for that year
+and period from your profile. To bind one specific statement instead, pass the
+identifier it prints as both `--m303-exonerado-390-attachment-id` and
+`--m303-exonerado-390-sha256`.
 
 The rest of this guide walks through these steps with the checks each one
 needs. To understand how the tool organises the filing work behind the

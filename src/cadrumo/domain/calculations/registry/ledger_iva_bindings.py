@@ -38,6 +38,7 @@ from ...iva.flow import (
     is_devengada_flow,
     received_flow_direction,
 )
+from ...iva.oss import OssIossRegime, resolve_oss_ioss_regime_catalogue
 from ...iva.prorrata import InputClassification
 from ...iva.schema import (
     IvaCashAccountingTreatment,
@@ -260,6 +261,14 @@ class IvaLedgerObservation(BaseModel):
     leave the row out by its declared token; every other binding still reads it.
     ``None`` is a row with no declaration, never a row proven not to be excluded.
     """
+    one_stop_shop_regime: OssIossRegime | None = Field(default=None, exclude_if=later_absent_when_none)
+    """The one-stop-shop special scheme (LIVA Title IX, Chapter XI) the source declares the operation under.
+
+    Carried so the boxes for operations not subject by the place-of-supply rules
+    can tell the ones declared through the scheme (Modelo 303 box 123, Modelo
+    390 box 126) from the rest (boxes 120 and 110). ``None`` is a row the source
+    declares under no scheme.
+    """
 
     @field_validator("input_classification", mode="before")
     @classmethod
@@ -422,6 +431,26 @@ class LedgerIvaProvider(BaseModel):
     the operations art. 104.Tres names, so a row the operator declared under one
     of these tokens does not enter the box. A row with no declaration is read.
     """
+    excluded_one_stop_shop_regimes: (
+        Annotated[tuple[OssIossRegime, ...], BeforeValidator(coerce_enum_tuple(OssIossRegime))] | None
+    ) = Field(default=None, min_length=1, exclude_if=later_absent_when_none)
+    """One-stop-shop regimes whose rows this binding leaves out, when the box asks for that.
+
+    ``None`` -- the default -- reads every row the other axes admit, under a
+    scheme or not. Set it where the form measures the box without the operations
+    declared through the one-stop-shop schemes, as Modelo 303 box 120 does
+    ("excepto las incluidas en la casilla 123"). A row under no scheme is read.
+    """
+    one_stop_shop_regimes: (
+        Annotated[tuple[OssIossRegime, ...], BeforeValidator(coerce_enum_tuple(OssIossRegime))] | None
+    ) = Field(default=None, min_length=1, exclude_if=later_absent_when_none)
+    """One-stop-shop regimes a row must be declared under to enter this binding.
+
+    ``None`` -- the default -- does not ask. Set it where the form measures only
+    the operations declared through those schemes, as Modelo 303 box 123 does
+    ("acogidas a los regímenes especiales de ventanilla única"). A row under no
+    scheme is left out.
+    """
     fact: LedgerIvaFactValue = LedgerIvaFact.IVA_AMOUNT_SUM
 
     @field_validator("categories", mode="after")
@@ -471,6 +500,17 @@ class LedgerIvaProvider(BaseModel):
     ) -> tuple[IvaExemptionArticle, ...] | None:
         if value is not None and len(set(value)) != len(value):
             raise RegistryValidationError("exemption_articles entries must be unique")
+        return value
+
+    @field_validator("excluded_one_stop_shop_regimes", "one_stop_shop_regimes", mode="after")
+    @classmethod
+    @pydantic_validation_boundary
+    def _one_stop_shop_regimes_unique(
+        cls,
+        value: tuple[OssIossRegime, ...] | None,
+    ) -> tuple[OssIossRegime, ...] | None:
+        if value is not None and len(set(value)) != len(value):
+            raise RegistryValidationError("one-stop-shop regime entries must be unique")
         return value
 
     @field_validator("excluded_art_104_tres_exclusions", mode="after")
@@ -557,6 +597,10 @@ def _selector_membership_checks(
     if selector.excluded_art_104_tres_exclusions is not None:
         exclusions = resolve_art104_tres_exclusion_catalogue(effective_date=effective_date, authority=authority)
         checks.extend(partial(exclusions.require, token) for token in selector.excluded_art_104_tres_exclusions)
+    declared_regimes = (*(selector.excluded_one_stop_shop_regimes or ()), *(selector.one_stop_shop_regimes or ()))
+    if declared_regimes:
+        regimes = resolve_oss_ioss_regime_catalogue(effective_date=effective_date, authority=authority)
+        checks.extend(partial(regimes.require, token) for token in declared_regimes)
     return checks
 
 
@@ -691,6 +735,11 @@ class IvaSelectorAxesProtocol(Protocol):
         """Return the art. 104.Tres exclusion declared on the source row, when any."""
         ...
 
+    @property
+    def one_stop_shop_regime(self) -> OssIossRegime | None:
+        """Return the one-stop-shop scheme the source declares the operation under, when any."""
+        ...
+
 
 class _IvaReachabilityProbeObservation(NamedTuple):
     """Minimal shape carrying only the axes the IVA matcher reads.
@@ -717,6 +766,9 @@ class _IvaReachabilityProbeObservation(NamedTuple):
     # A row with no declared exclusion reaches every binding, so the probe asks
     # with none: a binding excluding declared rows is still reachable.
     art_104_tres_exclusion: Art104TresExclusion | None = None
+    # Likewise a row under no one-stop-shop scheme reaches every binding that
+    # does not ask for one; a binding that does is offered its first scheme.
+    one_stop_shop_regime: OssIossRegime | None = None
 
 
 def iva_reachability_probe(selector: LedgerIvaProvider) -> None:
@@ -775,6 +827,9 @@ def iva_reachability_probe(selector: LedgerIvaProvider) -> None:
             if (selector.deduction_fact_kinds is not None and selector.deduction_fact_kinds)
             else None
         ),
+        one_stop_shop_regime=(
+            selector.one_stop_shop_regimes[0] if selector.one_stop_shop_regimes is not None else None
+        ),
     )
     if not matcher(probe):
         raise RegistryValidationError(
@@ -815,6 +870,14 @@ def _iva_optional_selector_axes_match(
         return False
     if selector.excluded_art_104_tres_exclusions is not None and observation.art_104_tres_exclusion in set(
         selector.excluded_art_104_tres_exclusions
+    ):
+        return False
+    if selector.excluded_one_stop_shop_regimes is not None and observation.one_stop_shop_regime in set(
+        selector.excluded_one_stop_shop_regimes
+    ):
+        return False
+    if selector.one_stop_shop_regimes is not None and observation.one_stop_shop_regime not in set(
+        selector.one_stop_shop_regimes
     ):
         return False
     return selector.exemption_articles is None or observation.exemption_article in set(selector.exemption_articles)

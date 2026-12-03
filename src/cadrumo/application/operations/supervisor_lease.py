@@ -40,6 +40,12 @@ _LONGEST_WAKEUP_SECONDS = 30.0
 _log = get_logger(__name__)
 
 
+def _consume_abandoned_executor(task: asyncio.Task[object]) -> None:
+    """Retrieve what an abandoned executor eventually ends with, so nothing is reported unretrieved."""
+    if not task.cancelled():
+        task.exception()
+
+
 def declared_lease_scope_reference(registry: OperationRegistry, identity: OperationIdentity) -> Hex64Str:
     """Return the lease scope an invocation holds under its definition's declared conflict scope.
 
@@ -73,6 +79,7 @@ class OperationSupervisorLeaseMixin:
     _lease_duration: timedelta
     _leases_by_operation: dict[OperationId, OperationOwnerLease]
     _lease_locks: dict[OperationId, asyncio.Lock]
+    _stalled_operations: set[OperationId]
     _durable_change_events: dict[OperationId, asyncio.Event]
     _durable_revisions: dict[OperationId, int]
 
@@ -185,18 +192,40 @@ class OperationSupervisorLeaseMixin:
         *,
         identity: OperationIdentity,
         executor: Coroutine[None, None, ResultT],
+        stall_bound: timedelta | None = None,
     ) -> ResultT:
-        """Join one executor while renewing its exact durable lease on schedule."""
+        """Join one executor while renewing its exact durable lease on schedule.
+
+        With a ``stall_bound`` the lease is renewed for that long at most. An
+        executor still running then is abandoned, never awaited: it cannot be
+        stopped from here, so its lease is left to the settlement the caller
+        commits as unknown; the operation is recorded in ``_stalled_operations``
+        and a :class:`TimeoutError` ends the join.
+        """
         executor_task = asyncio.create_task(executor, name=f"operation-executor-{identity.operation_id}")
+        loop = asyncio.get_running_loop()
+        stalls_at = None if stall_bound is None else loop.time() + stall_bound.total_seconds()
         try:
             while not executor_task.done():
-                done, pending = await asyncio.wait(
-                    (executor_task,),
-                    timeout=self._renewal_interval_seconds(),
-                )
+                wait = self._renewal_interval_seconds()
+                if stalls_at is not None:
+                    wait = min(wait, max(stalls_at - loop.time(), 0.0))
+                done, pending = await asyncio.wait((executor_task,), timeout=wait)
                 if executor_task in done or not pending:
                     break
+                if stalls_at is not None and loop.time() >= stalls_at:
+                    executor_task.add_done_callback(_consume_abandoned_executor)
+                    self._stalled_operations.add(identity.operation_id)
+                    raise TimeoutError("operation executor stalled past its bound")
                 await self._require_owned_lease(identity, self._clock())
+        except TimeoutError:
+            if identity.operation_id in self._stalled_operations:
+                raise
+            if not executor_task.done():
+                executor_task.cancel()
+            with suppress(asyncio.CancelledError):
+                await executor_task
+            raise
         except BaseException:
             if not executor_task.done():
                 executor_task.cancel()

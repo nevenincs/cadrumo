@@ -168,6 +168,7 @@ class OperationSupervisor(
         self._resources: dict[OperationId, list[AsyncCloseable]] = {}
         self._contexts: dict[OperationId, DefinitionBoundContext] = {}
         self._executor_tasks: dict[OperationId, asyncio.Task[OperationExecutorResult]] = {}
+        self._stalled_operations: set[OperationId] = set()
         self._cleanup_tasks: dict[OperationId, asyncio.Task[None]] = {}
         self._continuation_tasks: dict[OperationId, asyncio.Task[OperationPersistedSnapshot]] = {}
         self._settlement_tasks: dict[OperationId, asyncio.Task[OperationPersistedSnapshot]] = {}

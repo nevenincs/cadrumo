@@ -246,6 +246,13 @@ export function makeWrites(register: Register, parts: SplitParts) {
     };
     const revisionId = hex64(`revision:${JSON.stringify(numbered)}`);
     element.revisions.push({ revision: numbered, revision_id: revisionId });
+    // An element moved onto another payment releases the one it named.
+    if (acquisitionMoves) {
+      const before = obj(current.revision.acquisition)?.observed_transaction_id;
+      const after = obj(revision.acquisition)?.observed_transaction_id;
+      if (typeof before === "string") taken.delete(before);
+      if (typeof after === "string") taken.add(after);
+    }
     // What the record did: a baja recorded, changed or removed, which takes
     // effect on its own day, or else a correction from the day of service.
     const bajaKind =

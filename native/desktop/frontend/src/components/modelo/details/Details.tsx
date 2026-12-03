@@ -255,6 +255,7 @@ function CardParts({
   openLink,
   onOpenSurface,
   canOpenSurface,
+  onOpenWork,
 }: {
   card: ModeloCasillaHelpCardV1;
   language: string;
@@ -262,6 +263,7 @@ function CardParts({
   openLink: (url: string) => void;
   onOpenSurface?: (surface: OpenableSurface) => void;
   canOpenSurface?: (surface: OpenableSurface) => boolean;
+  onOpenWork?: (workUnitId: string) => void;
 }) {
   const t = useStrings();
   const goTo = (box: string) =>
@@ -305,7 +307,23 @@ function CardParts({
                     className="flex flex-wrap items-center gap-x-2 text-sm"
                   >
                     <span>{figure.label}</span>
-                    {figure.surface !== "none" &&
+                    {figure.source_work_unit_id && onOpenWork ? (
+                      // The backend names the declaration the figure is kept
+                      // in; that one opens, never the list of declarations.
+                      <Button
+                        size="xs"
+                        variant="link"
+                        className="h-auto p-0"
+                        data-figure-door="open_work"
+                        onClick={() =>
+                          onOpenWork(figure.source_work_unit_id as string)
+                        }
+                      >
+                        {t("workspace.modelo.surface.open.declarations")}
+                        <Icon name="forward" size="xs" />
+                      </Button>
+                    ) : (
+                      figure.surface !== "none" &&
                       onOpenSurface &&
                       canOpenSurface?.(figure.surface) === true && (
                         <Button
@@ -319,7 +337,8 @@ function CardParts({
                           {t(`workspace.modelo.surface.open.${figure.surface}`)}
                           <Icon name="forward" size="xs" />
                         </Button>
-                      )}
+                      )
+                    )}
                   </li>
                 ))}
               </ul>
@@ -474,6 +493,7 @@ export function Details({
   openLink,
   onOpenSurface,
   canOpenSurface,
+  onOpenWork,
   onClose,
 }: {
   envelope: ModeloWorkbenchFormProjectionV1;
@@ -487,6 +507,8 @@ export function Details({
   /** Whether the desktop can open a surface; a link is drawn only to one it
    * can. None is drawn without it. */
   canOpenSurface?: (surface: OpenableSurface) => boolean;
+  /** Opens the declaration a figure outside this form is kept in. */
+  onOpenWork?: (workUnitId: string) => void;
   onClose?: () => void;
 }) {
   const t = useStrings();
@@ -544,6 +566,7 @@ export function Details({
           openLink={openLink}
           onOpenSurface={onOpenSurface}
           canOpenSurface={canOpenSurface}
+          onOpenWork={onOpenWork}
         />
       ) : (
         read && <CardState read={read} t={t} onRetry={retry} />

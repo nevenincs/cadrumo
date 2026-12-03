@@ -2196,6 +2196,16 @@ application:
           justificante.
         what_to_do: Revisa los registros de IVA de todo el año, añade el justificante
           que falte y vuelve a calcular.
+      iva_deduction_withheld_without_document:
+        what: 'Algunos apuntes se justifican con un documento que no es una factura:
+          la declaración aduanera de una importación, el recibo de una compra del
+          régimen especial de la agricultura, ganadería y pesca (REAGP) o el documento
+          que rectifica una deducción. Ninguno está registrado, así que su IVA queda
+          fuera del IVA deducible.'
+        what_to_do: Cadrumo todavía no puede registrar estos documentos, por lo que
+          esta declaración no puede superar la comprobación. Preséntala por otra vía,
+          o corrige el tipo de deducción del apunte si no es una importación, una
+          compra del REAGP ni una rectificación.
       iva_deduction_withheld_without_invoice:
         what: Algunos gastos no tienen ninguna factura adjunta ni vinculada, así que
           su IVA queda fuera del IVA deducible.
@@ -3384,6 +3394,14 @@ application:
         al menos un valor de casilla; el mapeo aportado está vacío.
       external_import_duplicate_revision: La revisión de cálculo %{calculation_revision_id}
         ya existe en el catálogo; ya se había registrado una importación idéntica.
+      external_import_fichero_other_declaration: Este fichero es de otra declaración
+        (Modelo {modelo}, {period} de {filing_year}), así que no se ha registrado
+        nada. Importa el fichero de la declaración que has elegido.
+      external_import_filed_header_requires_fichero: Una declaración presentada del
+        Modelo {modelo} ({period}) se registra desde el fichero que se presentó a
+        la AEAT, porque solo el fichero indica el tipo de declaración; una hoja de
+        casillas no lo indica. Importa el fichero presentado o indica las cifras presentadas
+        una a una con --set.
       external_import_justificante_mismatch: La evidencia de importación externa %{evidence_reference_id}
         no coincide con el modelo %{modelo}, ejercicio %{filing_year}, periodo %{period}.
       external_import_justificante_missing: La evidencia de importación externa %{evidence_reference_id}
@@ -3576,8 +3594,14 @@ application:
           efectos de IVA la contraparte
         missing_deduction_classification: tiene su factura pero no indica su tipo
           de deducción, así que su IVA no se deduce
+        missing_deduction_import_document: no tiene la declaración aduanera de la
+          importación, así que su IVA no se deduce
         missing_deduction_invoice: no tiene ninguna factura adjunta ni vinculada,
           así que su IVA no se deduce
+        missing_deduction_reagp_receipt: no tiene el recibo del REAGP, así que su
+          compensación no se deduce
+        missing_deduction_rectification_document: no tiene el documento rectificativo,
+          así que su rectificación de IVA no se deduce
         missing_eur_tax_substrate: faltan sus cifras en euros
         missing_home_office_afectacion: falta la parte de la vivienda afecta a la
           actividad
@@ -3587,6 +3611,8 @@ application:
         missing_taxable_base: falta la base imponible
         movement_invoice_double_count: 'lleva sus propias cifras de IVA y coincide
           con una factura que ya declara la operación: vincúlalos o descarta la pareja'
+        one_stop_shop_registration_unstated: no está sujeta por las reglas de localización
+          y no consta si va por la ventanilla única
         unsupported_currency: su moneda no se puede convertir a euros
         unsupported_period: este periodo no se puede comprobar con el Libro
       local_observation_actor_blank: Una corrección manual de una observación debe
@@ -3865,6 +3891,10 @@ application:
         de la revisión o del programa: nada de lo que hagas lo repara.'
       reconcile_no_active_bucket: No hay un perfil activo; ejecuta `aeat config profile
         create NAME` antes de reconciliar una declaración.
+      reconcile_no_saved_calculation: 'No se ha comparado nada: esta declaración no
+        tiene ningún cálculo guardado, así que los valores presentados no tienen con
+        qué contrastarse. Calcúlala primero con `aeat app modelo work calculate` y
+        vuelve a importar el justificante.'
       reconcile_observation_no_numeric_fields: La declaración capturada no contiene
         ninguna casilla numérica que comparar, así que no puede conciliarse. Elige
         otra prueba.
@@ -5035,8 +5065,8 @@ application:
         modelo_verification_report_list: Revisa los informes de verificación
         modelo_work_amend: Corrige la declaración presentada
         modelo_work_amend_wizard: Corrige paso a paso la declaración presentada
-        modelo_work_attest_m303_exonerado_390: Confirma que estás exonerado del modelo
-          390
+        modelo_work_attest_m303_exonerado_390: Confirma que no estás exonerado del
+          modelo 390
         modelo_work_attest_prior_carries: Indica los importes pendientes de ejercicios
           anteriores
         modelo_work_attest_prior_value: Indica el importe de la declaración anterior
@@ -5189,6 +5219,9 @@ application:
     advisory_extraction_profile_provisional: 'El diseño de este documento aún no está
       confirmado con un documento real de la AEAT: comprueba los valores leídos con
       el documento impreso.'
+    advisory_filed_figures_not_in_force: Las cifras se compararon, pero no se registraron
+      como la declaración presentada; importa el fichero presentado para que las declaraciones
+      posteriores lo usen.
     advisory_identity_anchor_unverified: No se pudo comparar un dato que identifica
       la declaración, porque el documento o tu perfil no lo indica.
     advisory_other: Parte de esta comparación no se pudo comprobar.

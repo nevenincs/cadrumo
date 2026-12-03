@@ -144,12 +144,12 @@ class ModeloAggregateExecutor:
         operation = context.authority_operation
         try:
             prepared = await asyncio.to_thread(self._prepare, payload, profile_id, operation)
-        except AggregationUnsupportedModeloError as error:
+        except AggregationUnsupportedModeloError:
             return await self._refuse(
                 payload,
                 context,
                 refusal_code=MODELO_AGGREGATE_UNSUPPORTED_MODELO_REFUSAL_CODE,
-                reason=bounded_aggregate_refusal_reason(error),
+                reason="unsupported_modelo",
             )
         except LedgerPaymentWithholdingEvidenceError as error:
             return await self._refuse(
@@ -539,10 +539,15 @@ class ModeloAggregateExecutor:
         refusal_code: str,
         reason: str,
     ) -> OperationRefusalEvidence:
-        async with context.cancellation.irreversible_section():
-            self._require_active_profile(str(payload.profile_id))
-            await context.events.effect(OperationEffect.NONE)
-            return await self._record_refusal(payload, context, refusal_code=refusal_code, reason=reason)
+        """Record a refusal reached before any write, as the read path publishes its result.
+
+        No commit section is entered: nothing is written, and a read aggregate
+        holds no commit authority, so asking for one would turn this typed
+        refusal into a profile-access refusal.
+        """
+        self._require_active_profile(str(payload.profile_id))
+        await context.events.effect(OperationEffect.NONE)
+        return await self._record_refusal(payload, context, refusal_code=refusal_code, reason=reason)
 
     async def _record_refusal(
         self,
@@ -598,6 +603,8 @@ def build_modelo_aggregate_operation_definition(
         capabilities=RECORDED_IDEMPOTENT_SECURE_INPUT_UPDATE_CAPABILITIES,
         reconciliation_policy=OperationReconciliationPolicy.INTERRUPT,
         refusal_detail_codes=MODELO_AGGREGATE_REFUSAL_CODES,
+        # A refused access check reaches the person with its own denial words, never only the generic code.
+        public_error_detail=True,
     )
 
 

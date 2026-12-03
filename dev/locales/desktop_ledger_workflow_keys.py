@@ -745,6 +745,8 @@ DESKTOP_LEDGER_WORKFLOW_KEYS: Final[frozenset[str]] = frozenset(
         "desktop.ledger.assets.split.kept_part",
         "desktop.ledger.assets.split.open",
         "desktop.ledger.assets.split.part",
+        "desktop.ledger.assets.split.pick_intro",
+        "desktop.ledger.assets.split.pick_submit",
         "desktop.ledger.assets.split.submit",
         "desktop.ledger.assets.split.taken",
         "desktop.ledger.assets.split.title",

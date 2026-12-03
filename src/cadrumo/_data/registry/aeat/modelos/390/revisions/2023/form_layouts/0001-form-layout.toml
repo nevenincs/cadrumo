@@ -7,7 +7,7 @@ revision_id = "2023"
 seed_source = "authored"
 review = { state = "generated", notes = "Partial historical authoring: identity, representatives, four-rate deduction tables, settlement, statistical information and differentiated sectors follow BOE-A-2022-19290 Annex III. The 2023 page 2 follows BOE-A-2023-26632 Annex IV. Existing field owners are preserved; three printed settlement aliases are restored. Page 5 activity geometry and duplicate summary producers still require reconciliation; printed arithmetic, full visual review and populated native verification remain outstanding. Surcharge boxes 36, 600 and 602 now use their exact rate owners; legacy aggregate calculation inputs remain auxiliary. The old annual arithmetic still requires separate repair." }
 generator_version = 1
-source_state_digest = "469057fd78819350fc21cd80e08f5d7561a3f53e6f9793af81e85849dcd49b69"
+source_state_digest = "c3b659ffdfe6bff1ac926dbcb264deb60001862cb21228f6236e7584a8a5f1af"
 design_sources = [
     { source_ref = "aeat-dr-390-2023", sha256 = "068c932483a757c9502fc2099c35c2d0cb3a54038b01269fa4a4b6ec9463f3c4" },
     { source_ref = "boe-modelo-390-2022-form-pdf", sha256 = "71caf415a830b8f8bd08edb6d239bc3e85a1c6ca0e276512f9717a5d2c19c590" },

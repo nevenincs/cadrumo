@@ -101,9 +101,25 @@ aggregation:
       missing_deduction_classification: Este gasto tiene su factura, pero no indica
         qué tipo de deducción de IVA es, así que su cuota queda fuera del IVA deducible.
         Indica su tipo de deducción para deducirla.
+      missing_deduction_import_document: Esta importación no tiene registrada la declaración
+        aduanera, así que su cuota de IVA queda fuera del IVA deducible. La deducción
+        del IVA a la importación se justifica con ese documento, no con una factura.
       missing_deduction_invoice: Este gasto no tiene ninguna factura adjunta ni vinculada,
         así que su cuota de IVA queda fuera del IVA deducible. Adjunta o vincula su
         factura para deducirla.
+      missing_deduction_reagp_receipt: Esta compra a un agricultor del régimen especial
+        de la agricultura, ganadería y pesca (REAGP) no tiene registrado el recibo,
+        así que su compensación queda fuera del IVA deducible. La deducción se justifica
+        con ese recibo, no con una factura.
+      missing_deduction_rectification_document: Esta rectificación de deducciones
+        no tiene registrado el documento rectificativo, así que su cuota de IVA queda
+        fuera del IVA deducible. La rectificación se justifica con el documento que
+        rectifica el original, no con una factura nueva.
+      one_stop_shop_registration_unstated: Esta venta no está sujeta al IVA español
+        por las reglas de localización y no tiene factura que diga si va por la ventanilla
+        única (OSS), así que no se declara ni en la casilla 120 ni en la 123. Adjunta
+        o vincula su factura, o indica en tu perfil si estás dado de alta en algún
+        régimen de ventanilla única.
       recargo_departs_from_published_rate: El recargo de equivalencia %{declared}
         repercutido sobre la base %{base} al tipo de IVA del %{rate} no coincide con
         el %{recargo_rate} que la ley asocia a ese tipo el %{date} (%{provision}),
@@ -2428,6 +2444,9 @@ desktop:
         kept_part: Parte que conserva
         open: Dividir esta compra en elementos
         part: Parte {part}
+        pick_intro: Esta compra ya está dividida en partes. Elige la parte que conserva
+          este elemento y su coste en ella.
+        pick_submit: Conservar esta parte
         submit: Dividir la compra
         taken: Es una de las {parts} partes de la compra dividida; elige otra para
           cada elemento más.
@@ -4771,7 +4790,10 @@ desktop:
       missing_counterparty_establishment_on_export: Establecimiento
       missing_counterparty_identification_state: Estado IVA
       missing_deduction_classification: Deducción
+      missing_deduction_import_document: Declaración aduanera
       missing_deduction_invoice: Factura
+      missing_deduction_reagp_receipt: Recibo del REAGP
+      missing_deduction_rectification_document: Documento rectificativo
       missing_eur_tax_substrate: Cifras EUR
       missing_home_office_afectacion: Afectación
       missing_iva_amount: Cuota IVA
@@ -4779,6 +4801,7 @@ desktop:
       missing_proportionality_reference: Ratio de uso
       missing_taxable_base: Base
       movement_invoice_double_count: Doble
+      one_stop_shop_registration_unstated: Ventanilla única
       unsupported_currency: Tipo EUR
       unsupported_period: Periodo
     reason_detail:
@@ -4816,7 +4839,13 @@ desktop:
       missing_counterparty_identification_state: Falta la identificación a efectos
         de IVA de la contraparte
       missing_deduction_classification: Sin tipo de deducción, su IVA no se deduce
+      missing_deduction_import_document: Sin declaración aduanera de la importación,
+        su IVA no se deduce
       missing_deduction_invoice: Sin factura, su IVA no se deduce
+      missing_deduction_reagp_receipt: Sin recibo del REAGP, su compensación no se
+        deduce
+      missing_deduction_rectification_document: Sin documento rectificativo, su rectificación
+        de IVA no se deduce
       missing_eur_tax_substrate: Faltan las cifras en euros
       missing_home_office_afectacion: Falta la afectación de la vivienda
       missing_iva_amount: Falta la cuota de IVA
@@ -4824,6 +4853,8 @@ desktop:
       missing_proportionality_reference: Mixto sin ratio de uso
       missing_taxable_base: Falta la base imponible
       movement_invoice_double_count: Coincide con una factura sin vincular
+      one_stop_shop_registration_unstated: Sin factura ni régimen de ventanilla única
+        indicado, no se declara
       unsupported_currency: Moneda no admitida
       unsupported_period: Periodo no admitido
     registers:
@@ -12790,8 +12821,9 @@ workspace:
         cancel: Cancelar
         description: Responde a estas preguntas antes de calcular esta declaración.
         joint_return: ¿Autoliquidación conjunta?
-        modelo_390_confirm: Confirmo que el apartado de exoneración del modelo 390
-          no se aplica a esta declaración.
+        modelo_390_confirm: Confirmo que no estoy exonerado de presentar el modelo
+          390 (resumen anual del IVA) de este ejercicio; esta declaración responde
+          «No» a la exoneración.
         modelo_390_hint: Este último periodo necesita tu confirmación sobre la exoneración
           del modelo 390. Si no puedes confirmar la afirmación, cancela y revisa tu
           situación fiscal.

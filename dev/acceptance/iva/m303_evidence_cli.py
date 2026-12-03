@@ -143,14 +143,18 @@ def _invoice_args(*, kind: str, number: str, subtotal: str, iva_amount: str, dat
 
 
 def attest(cli: _Cli, *, year: int, period: str, observed_at: str) -> tuple[str, str]:
-    """Attest the modelo 303 exoneration through the CLI, returning attachment id and digest."""
+    """Attest the modelo 303 exoneration through the CLI, returning attachment id and digest.
+
+    The attestation is identified by its content digest, so the one printed identifier is both.
+    """
     attested = cli.run(
         (
             *("app", "modelo", "work", "attest-m303-exonerado-390", "--year", str(year)),
             *("--period", period, "--observed-at", observed_at),
         )
     )
-    return text(attested.get("attachment_id"), label="attest"), text(attested.get("sha256"), label="attest")
+    attachment_id = text(attested.get("attachment_id"), label="attest")
+    return attachment_id, attachment_id
 
 
 def calculate_args(

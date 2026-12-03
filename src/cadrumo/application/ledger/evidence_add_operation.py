@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import re
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
 from typing import Annotated
@@ -70,6 +70,13 @@ _DecimalText = Annotated[str, Field(min_length=1, max_length=DECIMAL_TEXT_MAX_LE
 _IdempotencyKey = Annotated[str, Field(max_length=256)]
 _EvidenceEventId = Annotated[str, Field(min_length=1, max_length=64)]
 _EvidenceEventIds = Annotated[tuple[_EvidenceEventId, ...], Field(max_length=1)]
+
+
+#: An add reads one file and writes one record: minutes, never longer. Past this the
+#: supervisor stops renewing the lease and settles the add as interrupted with its
+#: effect unknown, so a hung add cannot hold the profile's evidence writes for good.
+#: It stays under the ten-minute owner lease.
+EVIDENCE_ADD_STALL_BOUND = timedelta(minutes=4)
 
 
 class LedgerEvidenceAddRequest(BaseModel):
@@ -418,6 +425,7 @@ def _build_definition(
         executor_type=LedgerEvidenceAddExecutor,
         build=lambda: LedgerEvidenceAddExecutor(ports_factory, execution_caller_reader=execution_caller_reader),
         capabilities=RECORDED_IDEMPOTENT_SECURE_INPUT_UPDATE_CAPABILITIES,
+        stall_bound=EVIDENCE_ADD_STALL_BOUND,
     )
 
 

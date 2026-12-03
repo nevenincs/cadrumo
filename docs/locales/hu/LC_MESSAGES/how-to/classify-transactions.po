@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: CADRUMO 0.2.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-05 18:59+0100\n"
+"POT-Creation-Date: 2026-12-03 19:30+0100\n"
 "PO-Revision-Date: 2026-07-18 13:10+0200\n"
 "Last-Translator: Cadrumo localization <docs@cadrumo>\n"
 "Language: hu\n"
@@ -694,17 +694,31 @@ msgstr ""
 #: ../../how-to/classify-transactions.md:292
 msgid ""
 "`preflight` names rows that still need category, taxable base, VAT "
-"amount, VAT rate, currency, or proportionality reference."
+"amount, VAT rate, currency, or proportionality reference. Classifying a "
+"deductible expense does not by itself make it ready: until its purchase "
+"invoice is attached or linked, `preflight` reports it as "
+"`missing_deduction_invoice` and its VAT stays out of the deductible VAT. "
+"In the example the office-supplies purchase has no invoice yet, so the "
+"quarter is not ready. Attach or link the invoice as [Supporting documents"
+" and input VAT deduction](ledger-evidence.md#evidence-and-input-iva-"
+"deduction) describes, then run `preflight` again."
 msgstr ""
 "Az előellenőrzés (`preflight`) megnevezi azokat a sorokat, amelyekhez még"
 " kategória, adóalap, IVA-összeg, IVA-kulcs, pénznem vagy arányossági "
-"hivatkozás kell."
+"hivatkozás kell. Egy levonható kiadás besorolása önmagában nem teszi "
+"késszé: amíg nem csatolod vagy kapcsolod hozzá a beszerzési számlát, a "
+"`preflight` `missing_deduction_invoice` tételként jelzi, és az IVA-ja "
+"kimarad a levonható IVA-ból. A példában az irodaszer-beszerzésnek még "
+"nincs számlája, ezért a negyedév nem kész. Csatold vagy kapcsold a "
+"számlát a [Bizonylatok és a beszerzési IVA levonása](ledger-evidence.md"
+"#evidence-and-input-iva-deduction) szerint, majd futtasd újra a "
+"`preflight` parancsot."
 
-#: ../../how-to/classify-transactions.md:295
+#: ../../how-to/classify-transactions.md:301
 msgid "Correct a classification"
 msgstr "Egy besorolás javítása"
 
-#: ../../how-to/classify-transactions.md:297
+#: ../../how-to/classify-transactions.md:303
 msgid ""
 "Re-run `classify` on the same transaction id. A manual decision replaces "
 "the previous classification. The example starts from a row classified as "
@@ -714,23 +728,23 @@ msgstr ""
 "kézi döntés felülírja a korábbi besorolást. A példa üzletiként besorolt "
 "sorból indul, majd személyesre javítja:"
 
-#: ../../how-to/classify-transactions.md:305
+#: ../../how-to/classify-transactions.md:311
 msgid "Inspect the row again with `ledger view` before calculating."
 msgstr "A számítás előtt vizsgálja meg újra a sort a `ledger view` paranccsal."
 
-#: ../../how-to/classify-transactions.md:307
+#: ../../how-to/classify-transactions.md:313
 msgid "Next steps"
 msgstr "Következő lépések"
 
-#: ../../how-to/classify-transactions.md:309
+#: ../../how-to/classify-transactions.md:315
 msgid "[Import and manage transactions](import-bank-statements.md)"
 msgstr "[Tranzakciók importálása és kezelése](import-bank-statements.md)"
 
-#: ../../how-to/classify-transactions.md:310
+#: ../../how-to/classify-transactions.md:316
 msgid "[Classify transactions with an LLM](classify-with-llm.md)"
 msgstr "[Tranzakciók besorolása LLM-mel](classify-with-llm.md)"
 
-#: ../../how-to/classify-transactions.md:311
+#: ../../how-to/classify-transactions.md:317
 msgid ""
 "[How your records become tax figures](../explanation/from-records-to-"
 "figures.md)"
@@ -738,18 +752,18 @@ msgstr ""
 "[Hogyan válnak a nyilvántartásaid adóadatokká](../explanation/from-"
 "records-to-figures.md)"
 
-#: ../../how-to/classify-transactions.md:312
+#: ../../how-to/classify-transactions.md:318
 msgid "[Review and supply calculation inputs](review-calculation-values.md)"
 msgstr ""
 "[A számítási bemenetek áttekintése és megadása](review-calculation-"
 "values.md)"
 
-#: ../../how-to/classify-transactions.md:313
+#: ../../how-to/classify-transactions.md:319
 msgid "[Review calculations with Google Sheets](review-with-google-sheets.md)"
 msgstr ""
 "[Számítások áttekintése Google Sheets segítségével](review-with-google-"
 "sheets.md)"
 
-#: ../../how-to/classify-transactions.md:314
+#: ../../how-to/classify-transactions.md:320
 msgid "[CLI reference](../cli/index.rst)"
 msgstr "[Parancssori referencia](../cli/index.rst)"

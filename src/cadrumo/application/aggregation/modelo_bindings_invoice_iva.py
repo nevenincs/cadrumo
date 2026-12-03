@@ -393,6 +393,7 @@ def _declared_category_line_observation(
         rectifies_ledger_id=(deduction_authority.rectifies_ledger_id if deduction_authority is not None else None),
         input_classification=(deduction_authority.input_classification if deduction_authority is not None else None),
         prorrata_sector_id=(deduction_authority.prorrata_sector_id if deduction_authority is not None else None),
+        one_stop_shop_regime=invoice.oss_ioss_regime,
     )
 
 

@@ -1579,6 +1579,24 @@ cli:
       readiness_help: Report whether the active profile is ready to file one modelo
         / year / period.
       reconcile:
+        advisory:
+          extraction_profile_provisional: The declaration of modelo {modelo} was read
+            with a page layout not yet confirmed against a real AEAT document; check
+            the values read against the PDF.
+          filed_figures_not_in_force_extraction_incomplete: 'The figures of the Modelo
+            {modelo} PDF were compared, but not recorded as the filed return: a PDF
+            does not carry every box or the declaration type of the filed file. For
+            later declarations to use what was filed, import the filed return''s file
+            as its filing record.'
+          filed_figures_not_in_force_extraction_provisional: 'The figures of the Modelo
+            {modelo} PDF were compared, but not recorded as the filed return: they
+            were read with a layout not yet confirmed against a real AEAT document.
+            For later declarations to use what was filed, import the filed return''s
+            file as its filing record.'
+          identity_anchor_unverified: One identifying detail of modelo {modelo} could
+            not be checked, because the receipt or your profile does not state it.
+          totals_not_reconciled: The filed totals of modelo {modelo} were not compared
+            with the calculation; this result covers the receipt's identity only.
         app_help: 'Compare a saved local calculation with AEAT evidence: aeat app
           modelo reconcile pull downloads a receipt or filed declaration; aeat app
           modelo reconcile import compares a local PDF; aeat app modelo reconcile
@@ -1630,6 +1648,13 @@ cli:
         unbucketed_binding_source: Some declared box sources do not belong to a modelo.requires
           data-inventory bucket. They are reported without a suggested repair because
           where their values come from needs review.
+      source_advisory:
+        row_amount: '%{amount}'
+        row_dated: '%{date} for %{amount}'
+        row_numbered: no. %{number}
+        row_on: '%{date}'
+        rows: '%{what} It concerns %{count} records: %{rows}.'
+        unnamed_rows: '%{count} with no date, amount or number'
       spreadsheet:
         app_help: Export spreadsheets. Google copies are outbound review documents;
           remote pull, calculate and verify are unavailable. Local XLSX export remains
@@ -1750,11 +1775,16 @@ cli:
         amendment_reason_help: Free-text reason for the correction (kept in the audit
           trail)
         app_help: Manage the lifecycle of modelo declarations
-        attest_m303_exonerado_390_help: Record in encrypted custody your confirmation
-          that the Modelo 390 exemption section does not apply to this Modelo 303
-          declaration for the last period of the year (period code 12 or 4T), and
-          print its identifier and SHA-256 for `work calculate`. Other periods do
-          not ask it.
+        attest_m303_exonerado_390_help: Record in encrypted custody your statement
+          that you are not exempt from filing the annual VAT summary (Modelo 390)
+          for that year, so the Modelo 303 for the last period of the year (period
+          code 12 or 4T) answers "No" to the exemption box. `work calculate` reads
+          it from your profile for that year and period. Other periods do not ask
+          it.
+        attest_m303_exonerado_390_recorded: 'Recorded: you are not exempt from filing
+          Modelo 390 for %{filing_year}; the Modelo 303 for period %{period} answers
+          "No" to the exemption. You can calculate now: the calculation reads this
+          statement from your profile.'
         attest_no_amount_help: State that one carry from an earlier filing holds no
           amount. Shows the check of the change; with --yes it records the carry as
           a 0 you stated, apart from a figure you typed.
@@ -1995,12 +2025,13 @@ cli:
         m210_plazo_resolved: 'Modelo 210 filing window resolved: voluntary filing
           closes on %{closes_on}.'
         m303_exonerado_390_attachment_id_help: 'Modelo 303, last period of the year
-          (12 or 4T) only: identifier of the secure Modelo 390 non-applicability attestation
-          returned by `app modelo work attest-m303-exonerado-390`. Refused in any
-          other period.'
+          (12 or 4T) only: identifier of one specific statement that you are not exempt
+          from Modelo 390, as `app modelo work attest-m303-exonerado-390` prints it.
+          Without it, the calculation uses the one you recorded for that year and
+          period. Refused in any other period.'
         m303_exonerado_390_sha256_help: 'Modelo 303, last period of the year (12 or
-          4T) only: SHA-256 of that attestation, exactly as `attest-m303-exonerado-390`
-          returned it.'
+          4T) only: SHA-256 of that statement, which is the same value as its identifier.
+          Give it together with --m303-exonerado-390-attachment-id.'
         m303_filing_evidence_help: Path to the complete typed Modelo 303 filing-evidence
           JSON document.
         m303_rectificativa_motive_help: 'Required for an applicable Modelo 303 rectificativa:

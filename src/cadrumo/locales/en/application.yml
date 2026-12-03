@@ -2090,6 +2090,14 @@ application:
           missing proof.
         what_to_do: Check the VAT records of the whole year, add the missing proof,
           then calculate again.
+      iva_deduction_withheld_without_document:
+        what: 'Some entries rest on a document other than an invoice: the customs
+          declaration of an import, the receipt of a purchase under the special agriculture,
+          livestock and fishing regime (REAGP), or the document that rectifies a deduction.
+          None is recorded, so their VAT is left out of the deductible VAT.'
+        what_to_do: Cadrumo cannot yet record these documents, so this declaration
+          cannot pass the check. File it another way, or correct the entry's deduction
+          kind if it is not an import, a REAGP purchase or a rectification.
       iva_deduction_withheld_without_invoice:
         what: Some expenses have no invoice attached or linked, so their VAT is left
           out of the deductible VAT.
@@ -3239,6 +3247,13 @@ application:
         one casilla value; the supplied mapping is empty.
       external_import_duplicate_revision: Calculation revision %{calculation_revision_id}
         already exists in the catalogue; an identical import was already recorded.
+      external_import_fichero_other_declaration: This file belongs to another declaration
+        (Modelo {modelo}, {period} {filing_year}), so nothing was recorded. Import
+        the file of the declaration you selected.
+      external_import_filed_header_requires_fichero: A filed Modelo {modelo} ({period})
+        is recorded from the file presented to the AEAT, because only that file states
+        the declaration type; a box spreadsheet does not. Import the filed file, or
+        state the filed figures one by one with --set.
       external_import_justificante_mismatch: External-filing import evidence %{evidence_reference_id}
         does not match modelo %{modelo}, filing year %{filing_year}, period %{period}.
       external_import_justificante_missing: External-filing import evidence %{evidence_reference_id}
@@ -3420,8 +3435,14 @@ application:
           for IVA is missing
         missing_deduction_classification: it holds its invoice but states no deduction
           kind, so its IVA is not deducted
+        missing_deduction_import_document: it has no customs declaration for the import,
+          so its IVA is not deducted
         missing_deduction_invoice: it has no invoice attached or linked, so its IVA
           is not deducted
+        missing_deduction_reagp_receipt: it has no REAGP receipt, so its compensation
+          is not deducted
+        missing_deduction_rectification_document: it has no rectifying document, so
+          its IVA adjustment is not deducted
         missing_eur_tax_substrate: its figures in euros are missing
         missing_home_office_afectacion: the share of the home used for the activity
           is missing
@@ -3432,6 +3453,8 @@ application:
         movement_invoice_double_count: 'it carries its own IVA figures and matches
           an invoice that already declares the operation: link them or dismiss the
           pair'
+        one_stop_shop_registration_unstated: it is not subject under the place-of-supply
+          rules and nothing states whether it goes through the one-stop shop
         unsupported_currency: its currency cannot be converted to euros
         unsupported_period: this period cannot be checked against the Ledger
       local_observation_actor_blank: A manual correction of an observation must name
@@ -3689,6 +3712,10 @@ application:
         program; nothing you can change repairs it.
       reconcile_no_active_bucket: No active profile bucket; run `aeat config profile
         create NAME` before reconciling a declaration.
+      reconcile_no_saved_calculation: 'Nothing was compared: this declaration has
+        no saved calculation, so the filed values have nothing to be checked against.
+        Calculate it first with `aeat app modelo work calculate`, then import the
+        receipt again.'
       reconcile_observation_no_numeric_fields: The captured declaration holds no numeric
         box to compare, so it cannot be reconciled. Choose other evidence.
       reconcile_observation_not_comparable: The captured declaration holds no comparable
@@ -4798,7 +4825,7 @@ application:
         modelo_verification_report_list: Review the verification reports
         modelo_work_amend: Amend the filed declaration
         modelo_work_amend_wizard: Correct the filed declaration step by step
-        modelo_work_attest_m303_exonerado_390: Confirm you are exempt from Modelo
+        modelo_work_attest_m303_exonerado_390: Confirm you are not exempt from Modelo
           390
         modelo_work_attest_prior_carries: State the amounts carried from earlier years
         modelo_work_attest_prior_value: State the earlier return's figure
@@ -4946,6 +4973,8 @@ application:
     advisory_count: Advisories
     advisory_extraction_profile_provisional: 'The document''s layout is not yet confirmed
       against a real AEAT document: check the read values against the printed document.'
+    advisory_filed_figures_not_in_force: The figures were compared, but not recorded
+      as the filed return; import the filed file for later declarations to use it.
     advisory_identity_anchor_unverified: A detail identifying the return could not
       be compared, because the document or your profile does not state it.
     advisory_other: Part of this comparison could not be checked.

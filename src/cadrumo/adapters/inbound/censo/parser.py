@@ -17,9 +17,8 @@ plaintext temporary file.
 
 from __future__ import annotations
 
+from ....core.document_shape import pdf_header_present
 from ....domain.censo.certificado import CertificadoCensalParseError, CertificadoSituacionCensal
-
-_PDF_MAGIC = b"%PDF-"
 
 
 def parse_certificado_censal_bytes(data: bytes) -> CertificadoSituacionCensal:
@@ -32,7 +31,7 @@ def parse_certificado_censal_bytes(data: bytes) -> CertificadoSituacionCensal:
             pending a real specimen. Both refusals carry a distinct locale key
             so the flow degrades honestly.
     """
-    if not data.startswith(_PDF_MAGIC):
+    if not pdf_header_present(data):
         raise CertificadoCensalParseError(
             translated_message="errors.censo.certificado_not_a_pdf",
         )

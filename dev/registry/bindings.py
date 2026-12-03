@@ -4,16 +4,22 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
+from datetime import datetime
 from pathlib import Path
+from uuid import uuid4
 
-from cadrumo.core.storage_environment import configured_storage_root
+from cadrumo.core.storage_environment import resolve_storage_path
+from dev.paths import TEMP_ROOT
 from dev.registry.binding_signal.common import required_mapping, stable_dump
 from dev.registry.binding_signal.consumer_audit import audit_consumers
 from dev.registry.binding_signal.report import blocking_findings, build_report, summary
 from dev.registry.binding_signal.revision_audit import audit_revisions
 from dev.registry.binding_signal.sources import collect_inputs
-from dev.tool_storage import storage_directory
+from dev.temporary_output import resolve_temporary_output
+
+SIGNAL_FILE_NAME = "binding-signal.json"
 
 
 def audit(root: Path) -> dict[str, object]:
@@ -26,6 +32,22 @@ def audit(root: Path) -> dict[str, object]:
     return build_report(inputs, revisions, consumers)
 
 
+def default_signal_output(*, now: datetime | None = None) -> Path:
+    """Return where the detailed artifact goes when no ``--output`` is given.
+
+    A test run names its artifact directory through ``CADRUMO_DEV_ARTIFACTS_DIR``; a direct
+    invocation writes a collision-resistant child of the owning checkout's ``.tmp/``, never
+    the application storage root.
+    """
+    artifacts = os.environ.get("CADRUMO_DEV_ARTIFACTS_DIR", "").strip()
+    if artifacts:
+        return resolve_storage_path(artifacts) / SIGNAL_FILE_NAME
+    started = now or datetime.now().astimezone()
+    run = f"{started:%H%M%S}-{os.getpid()}-{uuid4().hex[:8]}"
+    directory = TEMP_ROOT / f"{started:%Y-%m-%d}-registry-bindings" / run
+    return resolve_temporary_output(override=directory) / SIGNAL_FILE_NAME
+
+
 def main() -> int:
     """Measure bindings, persist the detailed artifact, and print one summary envelope."""
     parser = argparse.ArgumentParser(description=__doc__)
@@ -33,13 +55,11 @@ def main() -> int:
     parser.add_argument(
         "--output",
         type=Path,
-        default=storage_directory(
-            "CADRUMO_DEV_ARTIFACTS_DIR",
-            "development/artifacts",
-            root=configured_storage_root(),
-        )
-        / "binding-signal.json",
-        help="Detailed JSON destination; the just command overrides this with its run artifact path.",
+        default=None,
+        help=(
+            "Detailed JSON destination; defaults to the run's artifact directory under the just command, "
+            "otherwise to a new folder under the checkout's .tmp/."
+        ),
     )
     parser.add_argument(
         "--strict",
@@ -48,7 +68,10 @@ def main() -> int:
     )
     args = parser.parse_args()
     root = args.root.resolve()
-    output = args.output if args.output.is_absolute() else root / args.output
+    if args.output is None:
+        output = default_signal_output()
+    else:
+        output = args.output if args.output.is_absolute() else root / args.output
     try:
         payload = audit(root)
         stable_dump(output, payload)

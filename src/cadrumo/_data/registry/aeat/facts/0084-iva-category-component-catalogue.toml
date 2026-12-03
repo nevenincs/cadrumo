@@ -128,6 +128,16 @@ entries = [
   # design). The deducible boxes carry operations bearing a cuota soportada. A
   # received base of these categories therefore has no box to reach.
   { key = "category_projection.received_outside_iva_scope", value = "domestic_not_subject,operacion_no_sujeta" },
+  # Issued operations not subject by the place-of-supply rules, which the
+  # self-assessment returns split by whether they are declared through a
+  # one-stop-shop scheme: Modelo 303 box 120 holds them "excepto las incluidas en
+  # la casilla 123", and box 123 holds those "acogidas a los regimenes especiales
+  # de ventanilla unica" (aeat-modelo-303-instructions-20261106; Modelo 390 boxes
+  # 110 and 126 the same way). A taxpayer is under those schemes only by
+  # registering for them (LIVA arts. 163 noniesdecies, 163 duovicies and 163
+  # septvicies), so a row whose own record names no scheme is placed in box 120
+  # only where the profile states the taxpayer is registered in none.
+  { key = "category_projection.issued_one_stop_shop_statement_required", value = "operacion_no_sujeta" },
   # Spending categories whose payment is outside the IVA taxable event by its
   # nature, so a received row of the category reads as not subject unless it
   # states its own IVA category. LIVA art. 4.Uno: "Estarán sujetas al impuesto

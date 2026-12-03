@@ -39,6 +39,7 @@ from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
 from enum import StrEnum
+from typing import TYPE_CHECKING
 
 from pydantic import BaseModel, Field, field_serializer, field_validator
 
@@ -98,6 +99,9 @@ from .invoice_iva_source import (
     refuse_contradicting_linked_movements,
 )
 from .invoice_kind import invoice_kind_for_direction
+
+if TYPE_CHECKING:
+    from .iva_one_stop_shop_gate import OneStopShopUnregisteredOn
 
 
 class IvaLedgerAggregationIssueReason(StrEnum):
@@ -209,6 +213,13 @@ class IvaLedgerAggregationIssueReason(StrEnum):
     # is our data gap, not the operator's -- so this names only an absent,
     # malformed or ISO-unassigned code.
     MISSING_COUNTERPARTY_ESTABLISHMENT_ON_EXPORT = "missing_counterparty_establishment_on_export"
+    # An issued row not subject by the place-of-supply rules, with no invoice to
+    # name a one-stop-shop scheme, where the profile does not state the taxpayer
+    # is registered in none. Modelo 303 splits these supplies between box 120
+    # and box 123 by that registration (LIVA arts. 163 noniesdecies, 163
+    # duovicies and 163 septvicies), so the row is held rather than placed by
+    # guess (application.aggregation.iva_one_stop_shop_gate).
+    ONE_STOP_SHOP_REGISTRATION_UNSTATED = "one_stop_shop_registration_unstated"
     CASH_ACCOUNTING_EXCLUDED_CATEGORY = "cash_accounting_excluded_category"
     MISSING_DEDUCTION_CLASSIFICATION = "missing_deduction_classification"
     # The same absence on a received row that holds no purchase-invoice evidence
@@ -217,6 +228,13 @@ class IvaLedgerAggregationIssueReason(StrEnum):
     # the document that justifies the deduction. Its cuota stays out of the
     # deducible total until the invoice is attached or linked.
     MISSING_DEDUCTION_INVOICE = "missing_deduction_invoice"
+    # The same absence where fact 0085 makes another document the deduction's
+    # justification: the import's liquidation document (LIVA art. 97.Uno.3.º),
+    # the REAGP receipt (art. 97.Uno.5.º) or the rectifying document (art.
+    # 97.Dos). The row lacks that document, not a factura.
+    MISSING_DEDUCTION_IMPORT_DOCUMENT = "missing_deduction_import_document"
+    MISSING_DEDUCTION_REAGP_RECEIPT = "missing_deduction_reagp_receipt"
+    MISSING_DEDUCTION_RECTIFICATION_DOCUMENT = "missing_deduction_rectification_document"
     # The sibling of the reason above, one step further along. There the
     # deduction taxonomy is ABSENT; here it is PRESENT and the combination it
     # names has no legal authority -- an exempt purchase classified as an
@@ -569,6 +587,7 @@ def aggregate_iva_ledger_observations_from_repositories(
     invoice_reader: InvoiceCatalogueReader,
     investment_asset_register: BienesInversionIvaRegister | None = None,
     investment_asset_profile_id: str | None = None,
+    one_stop_shop_unregistered_on: OneStopShopUnregisteredOn | None = None,
     operation: PinnedAuthorityOperation,
 ) -> IvaLedgerAggregation:
     """Load the bucket's invoices and transactions and project IVA observations.
@@ -595,6 +614,9 @@ def aggregate_iva_ledger_observations_from_repositories(
         investment_asset_register: Bienes-inversion authority, mandatory
             whenever ``transaction_repository`` is injected.
         investment_asset_profile_id: Profile owning that register.
+        one_stop_shop_unregistered_on: Whether the profile states, on a date,
+            that the taxpayer is registered in no one-stop-shop scheme. Omitted,
+            nothing is stated (:func:`aggregate_iva_ledger_observations`).
         operation: Existing generation-pinned authority operation owned by the
             enclosing workflow.
     """
@@ -664,6 +686,7 @@ def aggregate_iva_ledger_observations_from_repositories(
             if period.has_date_span()
             else None
         ),
+        one_stop_shop_unregistered_on=one_stop_shop_unregistered_on,
         operation=operation,
     )
     result = result.model_copy(
@@ -882,9 +905,11 @@ def _collect_iva_transaction(
     collected: _IvaLedgerCollection,
     *,
     resolved_period: Period,
+    one_stop_shop_unregistered_on: OneStopShopUnregisteredOn,
     operation: PinnedAuthorityOperation,
 ) -> None:
     """Classify one included ledger row and add what it yields to ``collected``."""
+    from .iva_one_stop_shop_gate import one_stop_shop_registration_issue
     from .iva_transaction import classify_iva_transaction
 
     outcome = classify_iva_transaction(transaction, resolved_period=resolved_period, operation=operation)
@@ -892,6 +917,12 @@ def _collect_iva_transaction(
         collected.issues.append(outcome.gate_issue)
         if _gate_leaves_output_unclassified(transaction, outcome.gate_issue):
             collected.unclassified_output_ledger_ids.append(transaction.transaction_id)
+        return
+    registration_issue = one_stop_shop_registration_issue(
+        transaction, unregistered_on=one_stop_shop_unregistered_on, operation=operation
+    )
+    if registration_issue is not None and outcome.observations:
+        collected.issues.append(registration_issue)
         return
     if outcome.prorrata_issue is not None:
         collected.issues.append(outcome.prorrata_issue)
@@ -923,6 +954,7 @@ def aggregate_iva_ledger_observations(
     investment_asset_profile_id: str | None = None,
     prorrata_apportionment: IvaLedgerProrrataApportionment | None = None,
     investment_acquisition_rows: TransactionCatalogue | None = None,
+    one_stop_shop_unregistered_on: OneStopShopUnregisteredOn | None = None,
     operation: PinnedAuthorityOperation,
 ) -> IvaLedgerAggregation:
     """Project classified ledger transaction tax facts into an :class:`IvaLedgerAggregation`.
@@ -941,15 +973,30 @@ def aggregate_iva_ledger_observations(
             aggregated; they only prove, against the register, an acquisition
             dated outside ``period``. Omitted, ``transactions`` is taken to hold
             every row the register names.
+        one_stop_shop_unregistered_on: Whether the profile states, on a date,
+            that the taxpayer is registered in no one-stop-shop scheme. Omitted,
+            nothing is stated, so an issued row whose box turns on that
+            registration is held with a finding rather than placed.
         operation: Existing generation-pinned authority operation owned by the
             enclosing workflow.
     """
+    from .iva_one_stop_shop_gate import one_stop_shop_unregistered_on as profile_unregistered_on
+
+    unregistered_on = (
+        one_stop_shop_unregistered_on if one_stop_shop_unregistered_on is not None else profile_unregistered_on(None)
+    )
     resolved_period = period
     collected = _IvaLedgerCollection()
     for transaction in transactions.values():
         if not _is_included_transaction(transaction):
             continue
-        _collect_iva_transaction(transaction, collected, resolved_period=resolved_period, operation=operation)
+        _collect_iva_transaction(
+            transaction,
+            collected,
+            resolved_period=resolved_period,
+            one_stop_shop_unregistered_on=unregistered_on,
+            operation=operation,
+        )
     result = IvaLedgerAggregation(
         period=resolved_period,
         observations=tuple(collected.observations),

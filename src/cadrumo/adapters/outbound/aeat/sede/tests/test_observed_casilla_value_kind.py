@@ -26,7 +26,9 @@ from ......core.casilla_id import validated_casilla_id
 from ......core.casilla_value_kind import CasillaValueKind
 from ......core.directory_scan import scan_directory
 from ......domain.calculations.registry.tests.authored_editions import newest_authored_edition
-from ..declarations_observations import non_numeric_observed_casillas, observed_value_kind
+from ..declarations_observations import (
+    non_numeric_observed_casillas,
+)
 from ..errors import SedeValidationError
 from ..schema import ObservedCasillaSkip, ObservedCasillaValue
 from .declarations_support import filed_observation
@@ -78,19 +80,6 @@ def test_numeric_casilla_with_an_unreadable_token_still_raises() -> None:
     """The kind guard does not suppress a genuine parse failure."""
     with pytest.raises(InvalidOperation):
         _carrier("no-decimal", CasillaValueKind.NUMERIC).decimal_value()
-
-
-def test_kind_and_token_rules_agree_on_what_a_boolean_is() -> None:
-    """The kind and the stored spelling answer one question and must not diverge.
-
-    A value spelled with the artefact's own boolean token while labelled numeric
-    is exactly the disagreement the kind exists to prevent.
-    """
-    assert observed_value_kind(True) is CasillaValueKind.BOOLEAN
-    assert observed_value_kind(False) is CasillaValueKind.BOOLEAN
-    assert observed_value_kind(Decimal("1")) is CasillaValueKind.NUMERIC
-    assert observed_value_kind(1) is CasillaValueKind.NUMERIC
-    assert observed_value_kind("CL SANITIZADA") is CasillaValueKind.TEXT
 
 
 def _decimal_on_dot_value_sites(tree: ast.AST) -> list[int]:

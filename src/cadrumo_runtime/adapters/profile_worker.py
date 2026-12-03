@@ -10,6 +10,7 @@ from importlib.metadata import version
 from logging import WARNING
 from pathlib import Path
 from threading import Lock, RLock, Thread, Timer
+from typing import override
 from uuid import UUID
 
 from cadrumo.core.async_cleanup import AsyncResourceCleanupError
@@ -293,10 +294,11 @@ class ProfileWorkerProcess(ProfileWorkerHumanAdmission):
             if isinstance(waiter, WindowsOwnedProcess):
                 waiter.close()
 
-    def _report_ended_worker(self) -> None:
-        """Account for a worker found already ended when its start failed."""
+    @override
+    def _report_ended_worker(self, *, within: float = 0.0) -> None:
+        """Account for a worker that ended on its own, waiting at most ``within`` seconds for it to end."""
         try:
-            status = self._process.wait(timeout=0)
+            status = self._process.wait(timeout=within)
         except Exception:
             # Still running, or unobservable: neither may displace the start's own failure.
             return
@@ -413,7 +415,7 @@ class ProfileWorkerProcess(ProfileWorkerHumanAdmission):
             root=storage_root,
             process_id=worker_process_id,
             owns_process=self._owns_native_process,
-            contain=self._contain_native_process,
+            contain=self._contain_lost_worker,
             owner=authorization,
             wall_clock=wall_clock,
         )

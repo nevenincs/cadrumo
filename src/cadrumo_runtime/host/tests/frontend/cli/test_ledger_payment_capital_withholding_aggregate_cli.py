@@ -233,7 +233,11 @@ def test_ledger_capital_capture_refuses_the_wrong_modelo_and_other_123_transport
         )
 
         assert [code for code, _output in refusals] == [2, 2, 2], refusals
-        assert {json.loads(output)["error"]["code"] for _code, output in refusals} == {"REFUSED_CLI_BOUNDARY"}
+        # The capital capture under 111 reaches the operation, which refuses it under its registered code.
+        wrong_modelo = json.loads(refusals[0][1])["error"]
+        assert wrong_modelo["code"] == "REFUSED_LEDGER_PAYMENT_WITHHOLDING_EVIDENCE", refusals[0][1]
+        assert wrong_modelo["context"]["modelo"] == "111", refusals[0][1]
+        assert {json.loads(output)["error"]["code"] for _code, output in refusals[1:]} == {"REFUSED_CLI_BOUNDARY"}
         invoice_only_message = json.loads(refusals[1][1])["error"]["message"]
         assert "--ledger-payment-withholding" in invoice_only_message, invoice_only_message
         exclusive_message = json.loads(refusals[2][1])["error"]["message"]

@@ -11,6 +11,7 @@ when the worker is lost.
 from __future__ import annotations
 
 import asyncio
+import logging
 import os
 import signal
 import sys
@@ -49,6 +50,7 @@ from cadrumo.core.operations import (
 )
 from cadrumo.domain.user_profile.setup_answers import PROFILE_OUTPUT_LANGUAGE_PATH
 from cadrumo.tests.hang_guard import HANG_GUARD_SECONDS
+from cadrumo.tests.log_records import delivered_records
 from cadrumo_client.contracts.access_refusals import AccessDenialCode
 from cadrumo_client.contracts.access_vocabulary import AccessAction
 from cadrumo_client.contracts.automation_codes import AutomationCustodyCode
@@ -72,6 +74,7 @@ from cadrumo_client.transport.frontend_client import FrontendClient
 from cadrumo_client.transport.windows_owned_process import WindowsOwnedProcess
 from cadrumo_runtime.contracts.worker_authorization import WorkerAuthorityRequest, WorkerAuthorizationRequest
 
+from ...adapters import profile_worker
 from ...adapters.profile_worker import ProfileWorkerProcess
 from ...application.session_authority_core import CustodyRecoveryPolicy
 from ..profile_host import RuntimeProfileHost
@@ -746,3 +749,66 @@ def test_a_mutation_in_flight_when_the_worker_is_lost_is_unknown_and_never_run_a
         assert after.identity == before.identity and after.terminal_condition is None
         assert after.executor_entered_at is None
         assert _profile_view(_reader(runtime))[:2] == (revision, digest)
+
+
+def _worker_exits(caplog: pytest.LogCaptureFixture) -> list[dict[str, object]]:
+    return [
+        record.__dict__
+        for record in delivered_records(caplog, profile_worker.__name__)
+        if record.getMessage() == "profile_worker_exited"
+    ]
+
+
+def test_a_worker_lost_under_a_read_records_its_own_exit_before_containment_replaces_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    # Only the runtime's own handling of the closed channel may observe the loss.
+    _without_exit_watch(monkeypatch)
+    caplog.set_level(logging.DEBUG, logger=profile_worker.__name__)
+    with (
+        _runtime(tmp_path, monkeypatch) as (runtime, _clock),
+        _authority_held(monkeypatch, AccessAction.OBSERVE, PROFILE_FIELD_MUTATION_OPERATION_DEFINITION_ID) as hold,
+    ):
+        person = runtime.connect()
+        session_id = _signed_in(runtime, person).status.session_id
+        assert session_id is not None
+        revision, digest, _facts = _profile_view(_reader(runtime))
+        submitted = person.operation(
+            _field_mutation(runtime, session_id, revision=revision, digest=digest, language="ca"),
+            deadline=exchange_deadline(),
+        )
+        assert isinstance(submitted, OperationSubmitted), submitted
+
+        refused = _in_flight_when_lost(
+            runtime,
+            person,
+            OperationObserve(
+                request_id=uuid4(),
+                profile_id=runtime.profile_id,
+                session_id=session_id,
+                observation=OperationObservationRequestV1(
+                    operation_id=submitted.receipt.operation_id, after_cursor=0, page_limit=32
+                ),
+            ),
+            hold,
+        )
+        assert _recovering(refused) > 0
+
+    (exited,) = _worker_exits(caplog)
+    # The kill's own status; the job's termination would have recorded 1.
+    assert exited["exit_code"] == signal.SIGTERM
+    assert exited["phase"] == "running"
+
+
+def test_a_requested_stop_records_no_worker_exit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.DEBUG, logger=profile_worker.__name__)
+    with _runtime(tmp_path, monkeypatch) as (runtime, _clock):
+        _signed_in(runtime, runtime.connect())
+        worker = runtime.profiles._profiles[runtime.profile_id].owner._worker
+        assert worker is not None
+
+    # The runtime's own stop ended the worker: that exit is not the worker's to report.
+    assert _worker_exits(caplog) == []
+    assert worker.stopping
