@@ -82,6 +82,7 @@ from ..aggregation.iva_ledger_classification import (
     validate_iva_ledger_deduction_classification,
 )
 from ..invoices.catalogue_reads_ports import InvoiceCatalogueReader
+from ..modelo.edit_value_grammar import ModeloEditRatioUnit
 from ..modelo.value_presentation import format_casilla_value
 from ..user_profile.censo_sync import raw_afectacion_ratio_for_record
 from .linked_invoice_kind import InvoiceLookup, movement_takes_expense_category
@@ -197,6 +198,7 @@ def _served_language() -> OutputLanguage:
 PREFLIGHT_DETAIL_SENTENCES: Final[frozenset[str]] = frozenset(
     {
         "anomaly_non_declarable_iva_category_erroneous_invoice",
+        "censo_ratio_share",
         "anomaly_non_declarable_iva_category_unknown",
         "anomaly_non_declarable_recargo_equivalencia",
         "anomaly_non_declarable_recargo_equivalencia_purchase",
@@ -738,10 +740,27 @@ def _censo_ratio_mismatch_detail(
             year=year,
             operation=operation,
         )
-    except CensoRatioMismatchError:
+    except CensoRatioMismatchError as exc:
         # Without the censo's dwelling facts nothing can confirm the stored share; with them it disagrees.
-        return _words("censo_ratio_unapplied" if resolved_raw is None else "censo_ratio_mismatch")
+        if resolved_raw is None or not exc.disagreements:
+            return _words("censo_ratio_unapplied")
+        language = _served_language()
+        shares = "; ".join(
+            _words(
+                "censo_ratio_share",
+                category=tr(f"desktop.ledger.category.{disagreement.category.value}", locale=language.value),
+                stored=_share_words(disagreement.stored, language),
+                censo=_share_words(disagreement.censo, language),
+            )
+            for disagreement in exc.disagreements
+        )
+        return _words("censo_ratio_mismatch", shares=shares)
     return None
+
+
+def _share_words(share: Decimal, language: OutputLanguage) -> str:
+    """A usage share, stored as a fraction, as the percentage the person reads."""
+    return format_casilla_value(share, data_type="ratio", language=language, ratio_unit=ModeloEditRatioUnit.FRACTION)
 
 
 def _is_home_office_usage_ratio_id(value: str | None) -> bool:

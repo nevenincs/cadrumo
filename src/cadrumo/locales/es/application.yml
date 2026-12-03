@@ -1581,9 +1581,11 @@ application:
       anomaly_non_declarable_recargo_equivalencia_sale: La categoría recargo de equivalencia
         es la de quien compra con recargo. Si cobraste el recargo en una venta, indícalo
         como importe de recargo de esa venta.
-      censo_ratio_mismatch: La proporción guardada para la vivienda en la que trabajas
-        no coincide con la de tu censo. Actualiza los datos de la vivienda en tu perfil
-        o quita esa proporción antes de calcular.
+      censo_ratio_mismatch: 'La proporción guardada para la vivienda en la que trabajas
+        no coincide con la de tu censo: %{shares}. Actualiza los datos de la vivienda
+        en tu perfil o quita esa proporción antes de calcular.'
+      censo_ratio_share: '%{category}, %{stored} guardada frente a %{censo} según
+        el censo'
       censo_ratio_unapplied: Tienes una proporción guardada para la vivienda en la
         que trabajas, pero tu perfil todavía no tiene los datos de la vivienda con
         los que comprobarla. Indica en tu perfil los metros de la vivienda y del despacho,

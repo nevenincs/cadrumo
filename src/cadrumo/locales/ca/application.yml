@@ -1573,9 +1573,11 @@ application:
       anomaly_non_declarable_recargo_equivalencia_sale: La categoria recàrrec d'equivalència
         és la de qui compra amb recàrrec. Si vas cobrar el recàrrec en una venda,
         indica'l com a import de recàrrec d'aquesta venda.
-      censo_ratio_mismatch: La proporció desada per a l'habitatge on treballes no
-        coincideix amb la del teu cens. Actualitza les dades de l'habitatge al teu
-        perfil o treu aquesta proporció abans de calcular.
+      censo_ratio_mismatch: 'La proporció desada per a l''habitatge on treballes no
+        coincideix amb la del teu cens: %{shares}. Actualitza les dades de l''habitatge
+        al teu perfil o treu aquesta proporció abans de calcular.'
+      censo_ratio_share: '%{category}, %{stored} desada davant de %{censo} segons
+        el cens'
       censo_ratio_unapplied: Tens una proporció desada per a l'habitatge on treballes,
         però el teu perfil encara no té les dades de l'habitatge amb què comprovar-la.
         Indica al teu perfil els metres de l'habitatge i del despatx, o treu aquesta

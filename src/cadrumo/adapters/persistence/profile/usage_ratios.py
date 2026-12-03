@@ -29,7 +29,11 @@ from ....core.external_constants import UTF_8_ENCODING
 from ....core.logging import get_logger
 from ....core.time.clock import now
 from ....domain.categories.spending_category import home_office_categories
-from ....domain.usage_ratios.errors import CensoRatioMismatchError, UsageRatioPersistenceError
+from ....domain.usage_ratios.errors import (
+    CensoRatioDisagreement,
+    CensoRatioMismatchError,
+    UsageRatioPersistenceError,
+)
 from ....domain.usage_ratios.model import (
     ELIGIBLE_USAGE_RATIO_CATEGORIES,
     UsageRatioProfile,
@@ -290,5 +294,11 @@ def load_usage_ratios_with_censo_guard(
             f"{category.value} persisted={persisted} censo={censo}"
             for category, (persisted, censo) in sorted(mismatches.items(), key=lambda kv: kv[0].value)
         )
-        raise CensoRatioMismatchError(f"persisted HOME_OFFICE overrides disagree with the bound censo: {rendered}")
+        raise CensoRatioMismatchError(
+            f"persisted HOME_OFFICE overrides disagree with the bound censo: {rendered}",
+            disagreements=tuple(
+                CensoRatioDisagreement(category=category, stored=persisted, censo=censo)
+                for category, (persisted, censo) in sorted(mismatches.items(), key=lambda kv: kv[0].value)
+            ),
+        )
     return profile

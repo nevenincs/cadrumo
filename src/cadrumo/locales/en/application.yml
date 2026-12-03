@@ -1502,9 +1502,11 @@ application:
       anomaly_non_declarable_recargo_equivalencia_sale: The recargo de equivalencia
         category belongs to the buyer who pays the recargo. If you charged the recargo
         on a sale, state it as that sale's recargo amount.
-      censo_ratio_mismatch: The proportion stored for the home you work from differs
-        from the one in your censo. Update the home's details in your profile or remove
-        that proportion before calculating.
+      censo_ratio_mismatch: 'The proportion stored for the home you work from differs
+        from the one in your censo: %{shares}. Update the home''s details in your
+        profile or remove that proportion before calculating.'
+      censo_ratio_share: '%{category}, %{stored} stored against %{censo} from the
+        censo'
       censo_ratio_unapplied: You have a proportion stored for the home you work from,
         but your profile does not yet hold the home's details to check it against.
         State the home's and the office's floor area in your profile, or remove that

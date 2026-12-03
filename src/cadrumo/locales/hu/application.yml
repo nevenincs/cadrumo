@@ -1563,9 +1563,10 @@ application:
       anomaly_non_declarable_recargo_equivalencia_sale: A recargo de equivalencia
         kategória a pótlékot fizető vevőé. Ha egy eladáson te számítottad fel a pótlékot,
         add meg az eladás pótlékösszegeként.
-      censo_ratio_mismatch: A lakásra, ahol dolgozol, tárolt arány eltér a cenzusodban
-        szereplőtől. Frissítsd a lakás adatait a profilodban, vagy töröld ezt az arányt
-        számolás előtt.
+      censo_ratio_mismatch: 'A lakásra, ahol dolgozol, tárolt arány eltér a cenzusodban
+        szereplőtől: %{shares}. Frissítsd a lakás adatait a profilodban, vagy töröld
+        ezt az arányt számolás előtt.'
+      censo_ratio_share: '%{category}: tárolt %{stored}, a cenzus szerint %{censo}'
       censo_ratio_unapplied: Van tárolt arányod ahhoz a lakáshoz, ahol dolgozol, de
         a profilodban még nincsenek meg a lakás adatai, amelyekkel ellenőrizni lehetne.
         Add meg a profilodban a lakás és az iroda alapterületét, vagy töröld ezt az
