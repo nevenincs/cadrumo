@@ -3243,9 +3243,12 @@ application:
         ({reason}).'
       export_period_unmappable: A(z) %{work_unit_id} bevallás %{period} időszakot
         tartalmaz, amely nem képezhető le a nyomtatvány bevallási időszakára.
-      export_profile_read_drift: A(z) %{calculation_revision_id} mentett számítás
-        olyan profiladatokon alapul, amelyeket azóta módosítottál (%{changed_count}
+      export_profile_read_drift: A(z) %{modelo} · %{period_words} nyomtatványt olyan
+        profiladatokkal számoltuk, amelyeket azóta módosítottál (%{changed_count}
         módosult). Számítsd ki újra, és ellenőrizd az exportálás előtt.
+      export_profile_read_drift_named: 'A(z) %{modelo} · %{period_words} nyomtatványt
+        olyan profiladatokkal számoltuk, amelyeket azóta módosítottál: %{profile_facts}.
+        Számítsd ki újra, és ellenőrizd az exportálás előtt.'
       export_revision_state_refused: A(z) %{calculation_revision_id} mentett számítás
         nincs ellenőrzött és teljes, illetve benyújtottként rögzített állapotban,
         ezért nem exportálható.

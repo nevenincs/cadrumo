@@ -3142,9 +3142,12 @@ application:
         ({reason}).'
       export_period_unmappable: Declaration %{work_unit_id} carries period %{period},
         which cannot be mapped to a filing period of the modelo.
-      export_profile_read_drift: The saved calculation %{calculation_revision_id}
-        rests on profile facts you have changed since (%{changed_count} changed).
-        Calculate it again and verify it before exporting.
+      export_profile_read_drift: Modelo %{modelo} · %{period_words} was calculated
+        with profile facts you have changed since (%{changed_count} changed). Calculate
+        it again and verify it before exporting.
+      export_profile_read_drift_named: 'Modelo %{modelo} · %{period_words} was calculated
+        with profile facts you have changed since: %{profile_facts}. Calculate it
+        again and verify it before exporting.'
       export_revision_state_refused: The saved calculation %{calculation_revision_id}
         is not checked and complete, or recorded as filed, and cannot be exported.
       export_settlement_unknown: The export cannot state how the return is settled

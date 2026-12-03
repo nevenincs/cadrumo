@@ -3288,9 +3288,12 @@ application:
         {output_path} ({reason}).'
       export_period_unmappable: La declaració %{work_unit_id} conté el període %{period},
         que no es pot assignar a un període de presentació del model.
-      export_profile_read_drift: El càlcul desat %{calculation_revision_id} es basa
-        en dades del perfil que has canviat des d'aleshores (%{changed_count} canviades).
+      export_profile_read_drift: El Model %{modelo} · %{period_words} es va calcular
+        amb dades del perfil que has canviat des d'aleshores (%{changed_count} canviades).
         Torna a calcular-lo i verifica'l abans d'exportar-lo.
+      export_profile_read_drift_named: 'El Model %{modelo} · %{period_words} es va
+        calcular amb dades del perfil que has canviat des d''aleshores: %{profile_facts}.
+        Torna a calcular-lo i verifica''l abans d''exportar-lo.'
       export_revision_state_refused: El càlcul desat %{calculation_revision_id} no
         està comprovat i complet, ni registrat com a presentat, i no es pot exportar.
       export_settlement_unknown: L'exportació no pot indicar com es liquida la declaració

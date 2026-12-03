@@ -3285,9 +3285,12 @@ application:
         {output_path} ({reason}).'
       export_period_unmappable: La declaración %{work_unit_id} contiene el periodo
         %{period}, que no se puede asignar a un periodo de presentación del modelo.
-      export_profile_read_drift: El cálculo guardado %{calculation_revision_id} se
-        basa en datos del perfil que has cambiado desde entonces (%{changed_count}
-        cambiados). Vuelve a calcularlo y verifica el resultado antes de exportarlo.
+      export_profile_read_drift: El Modelo %{modelo} · %{period_words} se calculó
+        con datos del perfil que has cambiado desde entonces (%{changed_count} cambiados).
+        Vuelve a calcularlo y verifica el resultado antes de exportarlo.
+      export_profile_read_drift_named: 'El Modelo %{modelo} · %{period_words} se calculó
+        con datos del perfil que has cambiado desde entonces: %{profile_facts}. Vuelve
+        a calcularlo y verifica el resultado antes de exportarlo.'
       export_revision_state_refused: El cálculo guardado %{calculation_revision_id}
         no está comprobado y completo, ni registrado como presentado, y no se puede
         exportar.
