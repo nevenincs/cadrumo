@@ -6,7 +6,8 @@ those inputs. The same resolution, run again over the declaration's current
 calculation and the elections the export recorded, says whether the file the
 operator holds still states every value it would state now: the digest of the
 values the file cites, identity included, is recorded with the export and
-compared with the one these inputs give now.
+compared with the one these inputs give now. The calculation is a :class:`CalculationRevision`, the draft a
+:class:`ModeloDraft` and the profile a :class:`TaxpayerProfile`.
 """
 
 from __future__ import annotations
@@ -85,7 +86,10 @@ def resolve_export_render_inputs(
     schema_provider: RegistrySchemaAccessor,
     operation: PinnedAuthorityOperation,
 ) -> ExportRenderInputs:
-    """Resolve the accounts, the disposition, the producer snapshot and the dictionary values, or refuse."""
+    """Resolve the accounts, the disposition, the producer snapshot and the dictionary values, or refuse.
+
+    Reads the :class:`CalculationRevision`, the approved :class:`ModeloDraft` and the :class:`TaxpayerProfile`.
+    """
     m360_solicitud = require_m360_solicitud_for_export(command, work_unit=work_unit, export_ports=export_ports)
     accounts = resolve_export_accounts(
         command,
@@ -179,7 +183,7 @@ def export_cited_values_digest(inputs: ExportRenderInputs, draft: ModeloDraft) -
     """Digest every value a file of ``draft`` and ``inputs`` cites, identity included, and nothing it does not.
 
     The draft's figures and bound values, the modelo, period and taxpayer the
-    draft is for, the producer values the layout cites and the dictionary
+    draft (a :class:`ModeloDraft`) is for, the producer values the layout cites and the dictionary
     values a dictionary layout reads. The calculation's revision id, the
     figures' provenance and kind and the approval stamp are not cited, so a
     recalculation that states every cited value again gives the same digest.

@@ -7,7 +7,8 @@ production registry composes every group; the manifest-backed registry answers
 contracts from the generated manifest and composes a group only when one of
 its operations is used.
 
-Core types: :class:`~cadrumo.adapters.persistence.profile.transactions.TransactionCatalogueRepository`.
+Core types: :class:`~cadrumo.adapters.persistence.profile.transactions.TransactionCatalogueRepository`,
+:class:`CalculationRevision` and :class:`SecureObjectRepository`.
 """
 
 from __future__ import annotations
@@ -186,6 +187,7 @@ def build_export_cited_values_reader(
 ) -> ExportCitedValuesReader:
     """Resolve what the latest exported file would cite now, through the export's own ports and the active profile.
 
+    It reads a :class:`CalculationRevision` through the :class:`SecureObjectRepository` of the active profile.
     The workbench read binds it, and so does every read that states whether an exported file still matches.
     """
     from ..application.modelo.export_cited_values import current_export_cited_values_digest

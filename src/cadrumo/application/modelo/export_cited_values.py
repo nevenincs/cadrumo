@@ -7,6 +7,7 @@ them, over the declaration's current calculation, the profile as it is now and
 the elections the export recorded, and gives the digest they have now. A
 recalculation that states every cited value again leaves the file current; a
 changed figure, account or name makes it stale, whichever revision is current.
+The calculation is a :class:`CalculationRevision` and the profile a :class:`TaxpayerProfile`.
 
 When the values cannot be resolved now, because the export would refuse or a
 record it reads is gone, nothing says the file still matches, so no digest is
@@ -55,6 +56,9 @@ def current_export_cited_values_digest(
     operation: PinnedAuthorityOperation,
 ) -> str | None:
     """The digest of the values the recorded export's file would cite for ``revision`` now, or ``None``.
+
+    ``revision`` is the :class:`CalculationRevision` the declaration holds now and the profile read is the
+    active :class:`TaxpayerProfile`.
 
     ``exported`` is the export event's payload: the elections and the account it
     was made with are taken from it, so only what the file cites can differ.
