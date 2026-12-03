@@ -317,8 +317,9 @@ def _rebased_payload(
     with a base and a rate is kept; a recargo de equivalencia is charged on that
     base too, so an invoice carrying one is refused rather than left unbalanced.
     """
+    from ...core.money.rounding import round_to_cents
     from ...domain.invoices.enums import iva_rate_percentage
-    from ...domain.invoices.figures import computed_grand_total, computed_line_iva, round_to_cents
+    from ...domain.invoices.figures import computed_grand_total, computed_line_iva
     from .catalogue_read_projection import InvoiceDocumentIndex
 
     for citation in _sealed_citations(existing.invoice_id, ports):

@@ -22,7 +22,7 @@ import json
 import sys
 from collections.abc import Generator
 from contextlib import contextmanager
-from datetime import date
+from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 from pathlib import Path
 from uuid import UUID
@@ -318,6 +318,12 @@ def test_m100_calculate_reaches_its_outcome_without_a_client_decrypt(
 def test_m303_attestation_cli_admits_only_a_sanitized_secure_reference_without_a_client_decrypt(
     tmp_path: Path, authority_operation: PinnedAuthorityOperation, run_cadrumo_cli, profile_decrypts: list[str]
 ) -> None:
+    # Only the year's last return asks the Modelo 390 exemption (DP30301 Nota 4),
+    # so only its period admits the attestation.
+    year = "2025"
+    period = Period.from_year_and_code(int(year), "4T")
+    # The attestation is first admitted the day after the period closes.
+    observed_at = datetime.combine(period.end_date + timedelta(days=1), time(12), tzinfo=UTC)
     with _operator_session(tmp_path, authority_operation, run_cadrumo_cli) as session:
         profile_decrypts.clear()
         exit_code, output = _invoke(
@@ -327,14 +333,11 @@ def test_m303_attestation_cli_admits_only_a_sanitized_secure_reference_without_a
             "work",
             "attest-m303-exonerado-390",
             "--year",
-            "2025",
-            # Only the year's last return asks the Modelo 390 exemption
-            # (DP30301 Nota 4), so only its period admits the attestation.
+            year,
             "--period",
-            "4T",
-            # The attestation is first admitted the day after the period closes.
+            period.code,
             "--observed-at",
-            "2026-01-01T12:00:00+00:00",
+            observed_at.isoformat(),
         )
 
     assert exit_code == 0, output
