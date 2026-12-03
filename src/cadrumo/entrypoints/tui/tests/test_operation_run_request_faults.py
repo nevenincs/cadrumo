@@ -42,6 +42,9 @@ def test_a_busy_refusal_names_the_operation_holding_the_subject() -> None:
 
     with override_settings(cadrumo_output_language="en"):
         lines = failure_text(refused).splitlines()
-        assert lines == ["subject_busy", tr("tui.operations.run.busy_holder", operation_id=holder)]
+        assert lines == [
+            tr("errors.refused.profile_access_subject_busy"),
+            tr("tui.operations.run.busy_holder", operation_id=holder),
+        ]
 
     assert holder in lines[1]
