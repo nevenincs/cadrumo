@@ -30,8 +30,6 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
 
 _MODELOS_ROOT = Path(__file__).resolve().parents[3] / "src" / "cadrumo" / "_data" / "registry" / "aeat" / "modelos"
 _MODELO = "130"
-_REVISION = "2019-y-siguientes"
-_FRAGMENT = f"revisions/{_REVISION}/formulas/0001-declarations.toml"
 _FORMULA_ID = "modelo-130-minoracion-rendimientos-netos"
 _CARRY = "irpf.previous_year_economic_activity_net_income"
 _NOT_A_CARRY = "modelo-130-actividad-economica-ingresos-cumulative"
@@ -45,9 +43,23 @@ def _copy_modelo(tmp_path: Path) -> Path:
     return destination
 
 
+def _authoring_fragment(tree: Path) -> Path:
+    """The one formula fragment that authors box 13, whichever edition declares it."""
+    (path,) = (
+        candidate
+        for candidate in (tree / "revisions").glob("*/formulas/*.toml")
+        if f'id = "{_FORMULA_ID}"' in candidate.read_text(encoding="utf-8")
+    )
+    return path
+
+
+def _authoring_revision(tree: Path) -> str:
+    return _authoring_fragment(tree).parent.parent.name
+
+
 def _rewrite_expression(tree: Path, new_expression: str) -> None:
     """Replace the box 13 expression in the copied fragment."""
-    path = tree / _FRAGMENT
+    path = _authoring_fragment(tree)
     text = path.read_text(encoding="utf-8")
     start = text.index(f'id = "{_FORMULA_ID}"')
     begin = text.index(_EXPRESSION_START, start)
@@ -56,15 +68,17 @@ def _rewrite_expression(tree: Path, new_expression: str) -> None:
 
 
 def _failures(tree: Path) -> list[str]:
-    revision = load_modelo_directory(tree).revisions[_REVISION]
+    revision_id = _authoring_revision(tree)
+    revision = load_modelo_directory(tree).revisions[revision_id]
     formula = next(candidate for candidate in revision.formulas if candidate.id == _FORMULA_ID)
-    return validate_unless_unresolved_operands(f"{_MODELO}/{_REVISION}", formula, revision=revision)
+    return validate_unless_unresolved_operands(f"{_MODELO}/{revision_id}", formula, revision=revision)
 
 
 def test_the_bindings_under_test_really_have_the_sources_the_cases_rely_on(tmp_path: Path) -> None:
     """Without this, the refusals below could pass for the wrong reason."""
+    tree = _copy_modelo(tmp_path)
     bindings = {
-        binding.id: binding for binding in load_modelo_directory(_copy_modelo(tmp_path)).revisions[_REVISION].bindings
+        binding.id: binding for binding in load_modelo_directory(tree).revisions[_authoring_revision(tree)].bindings
     }
 
     assert bindings[_CARRY].source is BindingSourceKind.PREVIOUS_FILING
