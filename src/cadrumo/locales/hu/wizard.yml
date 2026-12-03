@@ -377,6 +377,13 @@ wizard:
           Az adózási rend a 6. naptári év végén jár le.
       iva-cash-accounting-regime-enrolled:
         help: Az IVA pénzforgalmi különös szabályozásába való bejelentkezés megadása.
+      iva-distance-sales-art-73-destination-option:
+        help: A LIVA art. 73 alapján a távértékesítés rendeltetési helyen történő
+          adózását választottad
+      iva-distance-sales-art-73-threshold-exceeded:
+        help: Uniós távértékesítéseid, valamint fogyasztóknak nyújtott távközlési,
+          műsorszolgáltatási és elektronikus szolgáltatásaid idén vagy tavaly meghaladták
+          a LIVA art. 73 szerinti határt
       iva-group-dominant-entity-enrolled:
         help: IVA-csoport domináns szervezeteként bejelentkezett
       iva-group-member-enrolled:
@@ -548,6 +555,13 @@ wizard:
     iva:
       iva-cash-accounting-regime-enrolled:
         prompt: Bejelentkeztél az IVA pénzforgalmi különleges rendszerébe?
+      iva-distance-sales-art-73-destination-option:
+        prompt: A LIVA art. 73 alapján választottad, hogy uniós távértékesítéseid
+          a rendeltetési tagállamban adózzanak?
+      iva-distance-sales-art-73-threshold-exceeded:
+        prompt: Uniós távértékesítéseid, valamint más tagállamok fogyasztóinak nyújtott
+          távközlési, műsorszolgáltatási és elektronikus szolgáltatásaid tavaly vagy
+          idén meghaladták a LIVA art. 73 szerinti határt?
       iva-group-dominant-entity-enrolled:
         prompt: IVA-csoport domináns szervezeteként bejelentkezett
       iva-group-member-enrolled:

@@ -56,6 +56,10 @@ profile:
     iva:
       cash_accounting_regime_enrolled: ¿Estás inscrito en el régimen especial del
         criterio de caja?
+      distance_sales_art_73_destination_option: Opción de tributar las ventas a distancia
+        en destino
+      distance_sales_art_73_threshold_exceeded: Ventas a distancia en la UE por encima
+        del límite del art. 73
       does_intracomunitario: Realiza operaciones intracomunitarias
       group_dominant_entity_enrolled: Alta como entidad dominante de un grupo de IVA
       group_member_enrolled: Alta como entidad miembro de un grupo de IVA
@@ -505,6 +509,10 @@ profile:
           label: Base imponible del autoconsumo (promotor)
         cash_accounting_regime_enrolled:
           label: Inscripción en el criterio de caja
+        distance_sales_art_73_destination_option:
+          label: Opción del art. 73 LIVA de tributar las ventas a distancia en destino
+        distance_sales_art_73_threshold_exceeded:
+          label: Ventas a distancia en la UE por encima del límite del art. 73 LIVA
         does_intracomunitario:
           label: Operaciones intracomunitarias
         group_dominant_entity_enrolled:

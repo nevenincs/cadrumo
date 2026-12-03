@@ -361,6 +361,13 @@ wizard:
       iva-cash-accounting-regime-enrolled:
         help: Declara la inscripción en el régimen especial del criterio de caja del
           IVA.
+      iva-distance-sales-art-73-destination-option:
+        help: Has optado, conforme al art. 73 LIVA, por tributar las ventas a distancia
+          en destino
+      iva-distance-sales-art-73-threshold-exceeded:
+        help: Tus ventas a distancia en la UE y tus servicios de telecomunicaciones,
+          radiodifusión y electrónicos a consumidores superaron el límite del art.
+          73 LIVA este año o el anterior
       iva-group-dominant-entity-enrolled:
         help: Alta como entidad dominante de un grupo de IVA
       iva-group-member-enrolled:
@@ -538,6 +545,13 @@ wizard:
     iva:
       iva-cash-accounting-regime-enrolled:
         prompt: ¿Estás inscrito en el régimen especial del criterio de caja?
+      iva-distance-sales-art-73-destination-option:
+        prompt: ¿Has optado, conforme al art. 73 LIVA, por tributar tus ventas a distancia
+          en la UE en el Estado miembro de llegada?
+      iva-distance-sales-art-73-threshold-exceeded:
+        prompt: ¿Tus ventas a distancia en la UE y tus servicios de telecomunicaciones,
+          radiodifusión y electrónicos a consumidores de otros Estados miembros superaron
+          el límite del art. 73 LIVA el año pasado o este año?
       iva-group-dominant-entity-enrolled:
         prompt: Alta como entidad dominante de un grupo de IVA
       iva-group-member-enrolled:

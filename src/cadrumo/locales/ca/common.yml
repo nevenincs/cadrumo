@@ -7441,6 +7441,17 @@ ledger:
       accessory_non_working_time: Ús privat accessori fora de l'horari laboral
       none: Sense ús privat
       shared: Ús compartit amb ús privat
+  classification:
+    distance_sale_place:
+      reason: Una venda de béns expedida des d'Espanya a un consumidor d'un altre
+        Estat membre tributa a Espanya o a l'Estat membre d'arribada segons si les
+        teves vendes a distància a la UE van superar el límit de %{threshold} EUR
+        de l'art. 73 LIVA i si vas optar per tributar en destinació (art. 68.Tres.b
+        i Quatre), i el teu perfil no indica totes dues dades en la data d'aquesta
+        venda.
+      settled_by: Indica al teu perfil d'IVA, des de la data en què s'apliquen, si
+        les teves vendes a distància a la UE van superar el límit de l'art. 73 i si
+        vas optar per tributar en destinació.
   evidence:
     reader:
       operation_failed: Ha fallat l'operació del lector de justificants

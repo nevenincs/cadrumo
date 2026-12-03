@@ -7423,6 +7423,17 @@ ledger:
       accessory_non_working_time: Járulékos magáncélú használat munkaidőn kívül
       none: Nincs magáncélú használat
       shared: Megosztott, magáncélú használattal
+  classification:
+    distance_sale_place:
+      reason: A Spanyolországból egy másik tagállam fogyasztójához feladott termékértékesítés
+        Spanyolországban vagy a rendeltetési tagállamban adózik attól függően, hogy
+        uniós távértékesítéseid meghaladták-e a LIVA art. 73 szerinti %{threshold}
+        EUR határt, és választottad-e a rendeltetési helyen történő adózást (art.
+        68.Tres.b és Cuatro), a profilod pedig ezen értékesítés dátumán nem tartalmazza
+        mindkét adatot.
+      settled_by: Add meg az IVA-profilodban, az alkalmazásuk kezdőnapjától, hogy
+        uniós távértékesítéseid meghaladták-e az art. 73 szerinti határt, és választottad-e
+        a rendeltetési helyen történő adózást.
   evidence:
     reader:
       operation_failed: A bizonylatolvasó művelete sikertelen volt

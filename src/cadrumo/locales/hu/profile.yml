@@ -57,6 +57,10 @@ profile:
     iva:
       cash_accounting_regime_enrolled: Bejelentkeztél az IVA pénzforgalmi különleges
         rendszerébe?
+      distance_sales_art_73_destination_option: Választás a távértékesítés rendeltetési
+        helyen történő adózására
+      distance_sales_art_73_threshold_exceeded: Az art. 73 szerinti határt meghaladó
+        uniós távértékesítés
       does_intracomunitario: Végez intraközösségi ügyleteket
       group_dominant_entity_enrolled: IVA-csoport domináns szervezeteként bejelentkezett
       group_member_enrolled: IVA-csoport tagjaként bejelentkezett
@@ -502,6 +506,11 @@ profile:
           label: Ingatlanfejlesztői önadóztatás adóalapja
         cash_accounting_regime_enrolled:
           label: Pénzforgalmi rendszerbeli tagság
+        distance_sales_art_73_destination_option:
+          label: LIVA art. 73 szerinti választás a távértékesítés rendeltetési helyen
+            történő adózására
+        distance_sales_art_73_threshold_exceeded:
+          label: Uniós távértékesítés a LIVA art. 73 szerinti határ felett
         does_intracomunitario:
           label: Közösségen belüli ügyletek
         group_dominant_entity_enrolled:

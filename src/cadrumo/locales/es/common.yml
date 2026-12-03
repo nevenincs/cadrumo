@@ -7452,6 +7452,16 @@ ledger:
       accessory_non_working_time: Uso privado accesorio fuera del horario laboral
       none: Sin uso privado
       shared: Uso compartido con uso privado
+  classification:
+    distance_sale_place:
+      reason: Una venta de bienes expedida desde España a un consumidor de otro Estado
+        miembro tributa en España o en el Estado miembro de llegada según si tus ventas
+        a distancia en la UE superaron el límite de %{threshold} EUR del art. 73 LIVA
+        y si optaste por tributar en destino (art. 68.Tres.b y Cuatro), y tu perfil
+        no indica ambos datos en la fecha de esta venta.
+      settled_by: Indica en tu perfil de IVA, desde la fecha en que se aplican, si
+        tus ventas a distancia en la UE superaron el límite del art. 73 y si optaste
+        por tributar en destino.
   evidence:
     reader:
       operation_failed: Falló la operación del lector de justificantes

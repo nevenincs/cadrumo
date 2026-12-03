@@ -361,6 +361,13 @@ wizard:
           al final del 6è any natural.
       iva-cash-accounting-regime-enrolled:
         help: Declara la inscripció en el règim especial del criteri de caixa de l'IVA.
+      iva-distance-sales-art-73-destination-option:
+        help: Has optat, d'acord amb l'art. 73 LIVA, per tributar les vendes a distància
+          en destinació
+      iva-distance-sales-art-73-threshold-exceeded:
+        help: Les teves vendes a distància a la UE i els teus serveis de telecomunicacions,
+          radiodifusió i electrònics a consumidors van superar el límit de l'art.
+          73 LIVA aquest any o l'anterior
       iva-group-dominant-entity-enrolled:
         help: Alta com a entitat dominant d'un grup d'IVA
       iva-group-member-enrolled:
@@ -533,6 +540,13 @@ wizard:
     iva:
       iva-cash-accounting-regime-enrolled:
         prompt: Estàs inscrit al règim especial del criteri de caixa?
+      iva-distance-sales-art-73-destination-option:
+        prompt: Has optat, d'acord amb l'art. 73 LIVA, per tributar les teves vendes
+          a distància a la UE a l'Estat membre d'arribada?
+      iva-distance-sales-art-73-threshold-exceeded:
+        prompt: Les teves vendes a distància a la UE i els teus serveis de telecomunicacions,
+          radiodifusió i electrònics a consumidors d'altres Estats membres van superar
+          el límit de l'art. 73 LIVA l'any passat o aquest any?
       iva-group-dominant-entity-enrolled:
         prompt: Alta com a entitat dominant d'un grup d'IVA
       iva-group-member-enrolled:

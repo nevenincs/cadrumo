@@ -57,6 +57,10 @@ profile:
     iva:
       cash_accounting_regime_enrolled: Are you enrolled in the special IVA cash-accounting
         regime?
+      distance_sales_art_73_destination_option: Opted to tax EU distance sales at
+        destination
+      distance_sales_art_73_threshold_exceeded: EU distance sales over the art. 73
+        limit
       does_intracomunitario: Conducts intra-community operations
       group_dominant_entity_enrolled: Enrolled as the dominant entity of an IVA group
       group_member_enrolled: Enrolled as a member entity of an IVA group
@@ -505,6 +509,10 @@ profile:
           label: Self-supply taxable base (developer)
         cash_accounting_regime_enrolled:
           label: Cash-accounting regime enrolment
+        distance_sales_art_73_destination_option:
+          label: LIVA art. 73 option to tax distance sales at destination
+        distance_sales_art_73_threshold_exceeded:
+          label: EU distance sales over the LIVA art. 73 limit
         does_intracomunitario:
           label: Intra-community operations
         group_dominant_entity_enrolled:

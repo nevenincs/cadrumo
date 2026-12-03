@@ -349,6 +349,11 @@ wizard:
           at the end of the 6th calendar year.
       iva-cash-accounting-regime-enrolled:
         help: Declare enrolment in the special IVA cash-accounting regime.
+      iva-distance-sales-art-73-destination-option:
+        help: Opted under LIVA art. 73 to tax EU distance sales at destination
+      iva-distance-sales-art-73-threshold-exceeded:
+        help: EU distance sales plus telecom, broadcasting and electronic services
+          to consumers exceeded the LIVA art. 73 limit this year or last
       iva-group-dominant-entity-enrolled:
         help: Enrolled as the dominant entity of an IVA group
       iva-group-member-enrolled:
@@ -517,6 +522,13 @@ wizard:
     iva:
       iva-cash-accounting-regime-enrolled:
         prompt: Are you enrolled in the special IVA cash-accounting regime?
+      iva-distance-sales-art-73-destination-option:
+        prompt: Have you opted, under LIVA art. 73, to tax your EU distance sales
+          in the Member State of arrival?
+      iva-distance-sales-art-73-threshold-exceeded:
+        prompt: Have your EU distance sales plus telecom, broadcasting and electronic
+          services to consumers in other Member States exceeded the LIVA art. 73 limit
+          last year or this year?
       iva-group-dominant-entity-enrolled:
         prompt: Enrolled as an IVA group dominant entity
       iva-group-member-enrolled:
