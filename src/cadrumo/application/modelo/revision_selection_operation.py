@@ -66,6 +66,7 @@ from .work_addressing import (
     ModeloWorkAddress,
     calculation_revision_work_unit_target_error,
     resolve_modelo_work_unit_for_operator_target,
+    stated_declaration_period,
 )
 from .work_lifecycle import RevisionParentOperation, require_revision_parent_active
 
@@ -156,9 +157,9 @@ def _unit_and_catalogue(
         calculations = bundle.calculation.load(operation=operation)
         revision = calculations.get(payload.calculation_revision_id)
         if revision is None:
-            # The established verify/file positional-id route also accepts an
-            # exact work-unit id and then selects its current calculation.
-            unit = catalogue.get(payload.calculation_revision_id) if payload.default_for in {"verify", "file"} else None
+            # Every positional-id route (verify, file, revision, observations)
+            # also accepts an exact work-unit id and then selects its current calculation.
+            unit = catalogue.get(payload.calculation_revision_id)
         else:
             unit = catalogue.get(revision.work_unit_id)
         if unit is None:
@@ -423,9 +424,21 @@ def build_modelo_work_revision_registration(
         def fresh_period(operation: PinnedAuthorityOperation) -> Period:
             try:
                 unit = _unit(payload, factory(str(payload.profile_id), operation=operation), operation=operation)
+            except ModeloWorkAddressNotFoundError:
+                stated = stated_declaration_period(
+                    work_unit_id=payload.work_unit_id,
+                    modelo=payload.modelo,
+                    year=payload.year,
+                    period=payload.period.to_period() if payload.period is not None else None,
+                    operation=operation,
+                )
+                if stated is None:
+                    raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_DENIED) from None
+                # A stated declaration with no work unit is refused by the read
+                # itself, naming the declaration and opening its creation.
+                return stated
             except (
                 ModeloWorkSelectorError,
-                ModeloWorkAddressNotFoundError,
                 ModeloWorkPeriodTokenError,
                 ModeloCalculationRevisionSelectorError,
             ):

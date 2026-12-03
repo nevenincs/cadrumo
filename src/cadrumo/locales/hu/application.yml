@@ -1148,6 +1148,20 @@ application:
       errors:
         ambiguous_invoice_prefix: 'A(z) %{invoice_id} számlaazonosító-előtag nem egyértelmű;
           több találat: %{candidates}.'
+        base_correction_linked_invoice: 'A(z) %{invoice_id} számla adóalapja nem javítható:
+          %{linked_transaction_count} mozgás és %{document_count} dokumentum a jelenlegi
+          azonosítójával hivatkozik rá, az adóalap javítása pedig újat ad neki. Ha
+          a számlát így állították ki, javítsd helyesbítő számlával (factura rectificativa);
+          ha rögzítési hiba volt, előbb bontsd a mozgások kapcsolatát az `aeat app
+          ledger unlink` paranccsal.'
+        base_correction_needs_one_line: 'A(z) %{invoice_id} számla adóalapja nem javítható:
+          %{line_count} tétele van, vagy a mennyiség nem egy, az adóalap pedig csak
+          egy adóalappal és egy kulccsal rögzített számlán javítható. Töröld, és hozd
+          létre újra a tételeivel.'
+        base_correction_with_recargo: 'A(z) %{invoice_id} számla adóalapja nem javítható:
+          kiegyenlítő pótadót (recargo de equivalencia) tartalmaz, amely szintén az
+          adóalapra számítódik. Töröld, és hozd létre újra a helyes adóalappal és
+          pótadóval.'
         empty_invoice_patch: A számla javításához legalább egy módosítandó mezőt meg
           kell adni.
         invoice_id_required: Számlaazonosító megadása kötelező.
@@ -1559,6 +1573,12 @@ application:
           xml_cii: CII e-számla
           xml_facturae: Facturae e-számla
           xml_ubl: UBL e-számla
+    iva_scope:
+      outside_by_spending_category: 'A kategóriája miatt kívül esik az IVA-n: %{category}.
+        A társadalombiztosítási járulék vagy egy adó nem ellenértéke semmilyen termékértékesítésnek
+        vagy szolgáltatásnak (LIVA 4.Uno cikk), ezért nem terheli IVA, és nem kerül
+        a 303-as modell egyik mezőjébe sem. Ha megadsz egy IVA-kategóriát, a tiéd
+        számít.'
     preflight_detail:
       anomaly_non_declarable_iva_category_erroneous_invoice: Az IVA-kategóriája hibás
         vagy érvénytelenített számlaként jelöli, így nem kerül bevallásra.
@@ -4100,6 +4120,10 @@ application:
         EUR összegre nőtt. A(z) %{delta_value_eur} EUR növekedés meghaladja azt a(z)
         %{redeclaration_increase_threshold_eur} EUR küszöböt, amely felett újra be
         kell vallani.'
+      household_unstated: A profilod nem rögzíti a leszármazottaidat, és azt sem jelzi,
+        hogy nincs leszármazottad, ezért a leszármazottak utáni minimum és minden
+        belőle számított mező kiszámítatlan marad, így a bevallásnak nincs eredménye.
+        Az exportálás elutasítaná, amíg ezt meg nem adod.
       inventory_register_drift: A(z) %{modelo} számítás alapjául szolgáló készlet
         a számítás óta megváltozott (%{rows_recorded} rögzített sor, most %{rows_current},
         %{rows_changed} módosult). Használat előtt számold újra.
@@ -4863,6 +4887,8 @@ application:
         shared_box_awaits_review: 'A Cadrumo ezt a mezőt még nem tudja exportálni.
           Ne ürítsd ki a továbblépéshez: ezt a bevallást más eszközzel add be, vagy
           várd meg, amíg a cellákat felülvizsgálják.'
+        state_household_in_profile: Rögzítsd a leszármazottaidat a profilodban, vagy
+          jelezd, hogy nincs leszármazottad, majd számolj újra.
       inspection_heading: Minden rovat, rovatszám szerint
       prior_value_attestation:
         refusal:

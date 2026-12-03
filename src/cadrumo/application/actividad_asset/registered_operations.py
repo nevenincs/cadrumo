@@ -51,6 +51,7 @@ from .activity_asset_contracts import (
     ACTIVITY_ASSET_LIST_OPERATION_DEFINITION_ID,
     ACTIVITY_ASSET_PLAN_OPERATION_DEFINITION_ID,
     ACTIVITY_ASSET_REFUSAL_CODES,
+    ACTIVITY_ASSET_SPLIT_ACQUISITION_OPERATION_DEFINITION_ID,
     ACTIVITY_ASSET_TIMELINE_OPERATION_DEFINITION_ID,
     ActivityAssetAcquisitionCandidatesRequest,
     ActivityAssetClaimRequest,
@@ -67,6 +68,7 @@ from .activity_asset_contracts import (
     ActivityAssetOperationPortsFactory,
     ActivityAssetPlanRequest,
     ActivityAssetRefusal,
+    ActivityAssetSplitAcquisitionRequest,
     ActivityAssetTimelineRequest,
 )
 from .activity_asset_executors import (
@@ -83,6 +85,7 @@ from .activity_asset_executors import (
     ActivityAssetInspectExecutor,
     ActivityAssetListExecutor,
     ActivityAssetPlanExecutor,
+    ActivityAssetSplitAcquisitionExecutor,
     ActivityAssetTimelineExecutor,
 )
 from .activity_asset_projections import (
@@ -99,6 +102,7 @@ from .activity_asset_projections import (
     ActivityAssetInspectProjection,
     ActivityAssetListProjection,
     ActivityAssetPlanProjection,
+    ActivityAssetSplitAcquisitionProjection,
     ActivityAssetTimelineProjection,
 )
 from .activity_asset_read_models import project_reason_facts
@@ -118,6 +122,7 @@ from .activity_asset_results import (
     ActivityAssetOperationResult,
     ActivityAssetPlanResult,
     ActivityAssetRefusalResult,
+    ActivityAssetSplitAcquisitionResult,
     ActivityAssetTimelineResult,
 )
 from .operation_dtos import (
@@ -131,6 +136,7 @@ type _ActivityAssetRequest = (
     ActivityAssetCreateRequest
     | ActivityAssetInspectRequest
     | ActivityAssetCorrectRequest
+    | ActivityAssetSplitAcquisitionRequest
     | ActivityAssetForecastRequest
     | ActivityAssetClaimRequest
     | ActivityAssetFilingHandoffRequest
@@ -167,6 +173,7 @@ def resolve_activity_asset_access(
         ACTIVITY_ASSET_CREATE_OPERATION_DEFINITION_ID: (ActivityAssetCreateRequest, True),
         ACTIVITY_ASSET_INSPECT_OPERATION_DEFINITION_ID: (ActivityAssetInspectRequest, False),
         ACTIVITY_ASSET_CORRECT_OPERATION_DEFINITION_ID: (ActivityAssetCorrectRequest, True),
+        ACTIVITY_ASSET_SPLIT_ACQUISITION_OPERATION_DEFINITION_ID: (ActivityAssetSplitAcquisitionRequest, True),
         ACTIVITY_ASSET_FORECAST_OPERATION_DEFINITION_ID: (ActivityAssetForecastRequest, False),
         ACTIVITY_ASSET_CLAIM_OPERATION_DEFINITION_ID: (ActivityAssetClaimRequest, True),
         ACTIVITY_ASSET_FILING_HANDOFF_OPERATION_DEFINITION_ID: (ActivityAssetFilingHandoffRequest, False),
@@ -372,6 +379,27 @@ def _project_correct(result: BaseModel, receipt: OperationTerminalReceipt, /) ->
         authority=private.authority,
         outcome=private.outcome,
         refusal=project_refusal(private.refusal),
+        history=ActivityAssetHistorySnapshot.from_domain(private.history) if private.history is not None else None,
+    )
+
+
+def _project_split_acquisition(
+    result: BaseModel, receipt: OperationTerminalReceipt, /
+) -> ActivityAssetSplitAcquisitionProjection:
+    private = _private_result(result, ActivityAssetSplitAcquisitionResult)
+    _verify_private_receipt(
+        private,
+        receipt,
+        definition_id=ACTIVITY_ASSET_SPLIT_ACQUISITION_OPERATION_DEFINITION_ID,
+        success_effect=OperationEffect.UPDATED,
+    )
+    return ActivityAssetSplitAcquisitionProjection(
+        profile_id=private.profile_id,
+        authority=private.authority,
+        outcome=private.outcome,
+        refusal=project_refusal(private.refusal),
+        parent_transaction_id=private.parent_transaction_id,
+        part_transaction_ids=private.part_transaction_ids,
         history=ActivityAssetHistorySnapshot.from_domain(private.history) if private.history is not None else None,
     )
 
@@ -703,6 +731,32 @@ def build_activity_asset_correct_registration(
         definition,
         projection_type=ActivityAssetCorrectProjection,
         result_projector=_project_correct,
+    )
+
+
+def build_activity_asset_split_acquisition_definition(
+    ports_factory: ActivityAssetOperationPortsFactory,
+) -> OperationDefinition:
+    """Build the guarded operation that splits one purchase into its elements."""
+    return _definition(
+        definition_id=ACTIVITY_ASSET_SPLIT_ACQUISITION_OPERATION_DEFINITION_ID,
+        request_type=ActivityAssetSplitAcquisitionRequest,
+        result_type=ActivityAssetSplitAcquisitionResult,
+        executor_type=ActivityAssetSplitAcquisitionExecutor,
+        ports_factory=ports_factory,
+        sensitive_input=True,
+        mutation=True,
+    )
+
+
+def build_activity_asset_split_acquisition_registration(
+    definition: OperationDefinition,
+) -> OperationPublicDefinitionRegistrationV1:
+    """Register the typed purchase-split request and projection schemas."""
+    return _registration(
+        definition,
+        projection_type=ActivityAssetSplitAcquisitionProjection,
+        result_projector=_project_split_acquisition,
     )
 
 

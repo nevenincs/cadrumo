@@ -549,6 +549,8 @@ DESKTOP_CHROME_FAMILIES: Final[Mapping[str, tuple[str, ...]]] = MappingProxyType
         "desktop.ledger.invoices.payment.": ("paid", "pending", "partially_paid", "overdue", "cancelled"),
         "desktop.ledger.invoices.source_document_hint.": ("issued", "received"),
         "desktop.ledger.invoices.documents.format.": ("pdf", "einvoice", "image", "other"),
+        # The public payees the registry's categories profile names.
+        "desktop.ledger.public_payee.": ("tesoreria_general_seguridad_social",),
         "desktop.ledger.inspector.linked_invoice_classification.": (
             "issued_invoice_collected",
             "received_invoice_share",

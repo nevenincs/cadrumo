@@ -861,15 +861,17 @@ def invoice_update(
     exercised_deduction_period: str | None = None,
     art_80_tres_obligations_attested: bool | None = None,
     fx_rate: str | None = None,
+    taxable_base: str | None = None,
 ) -> None:
-    """Correct one persisted invoice without re-keying it.
+    """Correct one persisted invoice.
 
-    The identity fields -- kind, number, issue date, counterparty tax id,
-    currency and the totals -- are deliberately absent. The invoice id is
-    derived from them, so changing one would mint a different record and
-    strand every transaction already linked to the old id. An identity
-    correction is a remove followed by a create, which the remove verb guards
-    by refusing to delete a linked record.
+    The identity fields -- kind, number, issue date, counterparty tax id and
+    currency -- are deliberately absent. The invoice id is derived from them
+    and the total, so changing one would mint a different record and strand
+    every transaction already linked to the old id. A stated base is the one
+    total an operator corrects here: the cuota is recomputed at the line's own
+    rate and the record is kept under its new id, which the lifecycle allows
+    only for an invoice no sealed revision read and nothing links to.
     """
     patch_values = {
         "counterparty_name": counterparty_name,
@@ -904,6 +906,7 @@ def invoice_update(
         "exercised_deduction_period": _elected_period(exercised_deduction_period, year=exercised_deduction_year),
         "art_80_tres_obligations_attested": art_80_tres_obligations_attested,
         "declared_fx_rate": None if fx_rate is None else parse_fraction(fx_rate, label="fx-rate"),
+        "taxable_base": parse_optional_decimal_amount(taxable_base, label="taxable-base"),
     }
     patch = CatalogueInvoicePatch.model_validate(
         {key: value for key, value in patch_values.items() if value is not None}

@@ -416,6 +416,8 @@ errors:
     modelo_projection: Modelo projection failed.
     modelo_work_address_not_found: No active modelo work unit matches the requested
       modelo, year, and period.
+    modelo_work_declaration_absent: You have not started the Modelo {modelo} declaration
+      for {period} {year}.
     modelo_work_selector: The modelo work selector failed.
     modelo_work_selector_unit_not_found: The selected modelo work unit was not found.
     windows_credential_api: Windows Credential Manager could not complete the credential

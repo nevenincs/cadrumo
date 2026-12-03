@@ -76,6 +76,7 @@ const ADMITTED: &[(&str, Kind)] = &[
     ("ledger.actividad-asset.inspect", Read),
     ("ledger.actividad-asset.list", Read),
     ("ledger.actividad-asset.plan", Read),
+    ("ledger.actividad-asset.split-acquisition", Write),
     ("ledger.actividad-asset.timeline", Read),
     ("ledger.add", Write),
     ("ledger.allocate", Write),

@@ -9,7 +9,6 @@ import {
   ledgerFailure,
   type LedgerFailureCode,
   type LedgerOutcome,
-  type LedgerDefinitionId,
   type LedgerPort,
   type LedgerRequest,
   type LedgerResult,
@@ -563,43 +562,9 @@ export type Readiness =
   | { kind: "not_checked" }
   | { kind: "checking"; held: ReadinessSnapshot | null }
   | { kind: "checked"; snapshot: ReadinessSnapshot }
-  | {
-      kind: "failed";
-      failure: LedgerReadFailure;
-      held: ReadinessSnapshot | null;
-    };
-
-/** How long a read refused because the profile's other read of the same
- * definition still runs waits before asking again, and how often it asks. */
-const BUSY_WAIT_MS = 150;
-const BUSY_ASKS = 40;
-
-/**
- * Submits a read whose subject is the profile. The runtime runs one such read
- * of a definition at a time and refuses another asked meanwhile with
- * `subject_busy`; a read changes nothing, so it waits for that one to settle
- * and is asked again, rather than leaving what it would read unread.
- */
-export async function submitProfileRead<D extends LedgerDefinitionId>(
-  port: LedgerPort,
-  definition: D,
-  payload: LedgerRequest<D>,
-): Promise<LedgerOutcome<LedgerResult<D>>> {
-  for (let asked = 1; ; asked += 1) {
-    try {
-      return await port.submit(definition, payload);
-    } catch (error) {
-      const failure = ledgerFailure(error);
-      if (
-        failure.code !== "refused" ||
-        failure.reason !== "subject_busy" ||
-        asked >= BUSY_ASKS
-      )
-        throw error;
-      await new Promise((done) => setTimeout(done, BUSY_WAIT_MS));
-    }
-  }
-}
+  /** A check that failed holds nothing of an earlier one: what that found
+   * is no count of the stored rows now, and is never shown as one. */
+  | { kind: "failed"; failure: LedgerReadFailure };
 
 /** Runs the status and, for one period, the preflight read. */
 export async function checkReadiness(
@@ -613,13 +578,13 @@ export async function checkReadiness(
   try {
     const wire = period ? publicPeriod(period) : null;
     const status = readAnswer(
-      await submitProfileRead(port, "ledger.status", { period: wire }),
+      await port.submit("ledger.status", { period: wire }),
     );
     if (status.kind === "failed") return status;
     let preflight: LedgerPreflightProjection | null = null;
     if (wire) {
       const answer = readAnswer(
-        await submitProfileRead(port, "ledger.preflight", { period: wire }),
+        await port.submit("ledger.preflight", { period: wire }),
       );
       if (answer.kind === "failed") return answer;
       preflight = answer.result;
@@ -644,6 +609,6 @@ export function readinessSnapshot(
   readiness: Readiness,
 ): ReadinessSnapshot | null {
   if (readiness.kind === "checked") return readiness.snapshot;
-  if (readiness.kind === "not_checked") return null;
-  return readiness.held;
+  if (readiness.kind === "checking") return readiness.held;
+  return null;
 }

@@ -2339,6 +2339,19 @@ desktop:
       refused: The register did not accept that.
       replace_claim: Replace a depreciation charge (optional)
       replace_none: Record a new depreciation charge
+      split:
+        done: Purchase split.
+        intro: 'One invoice can list several items: each part keeps the purchase''s
+          classification and invoice, with its own taxable base and VAT.'
+        kept: What this item keeps
+        kept_done: 'Purchase split: this item now uses its own part.'
+        kept_part: Part it keeps
+        open: Split this purchase into items
+        part: Part {part}
+        submit: Split the purchase
+        taken: This is one of the {parts} parts of the split purchase; pick another
+          for each further item.
+        title: Split the purchase
       submit:
         correct: Save the correction
         create: Create the asset
@@ -3839,6 +3852,10 @@ desktop:
       panel_match: Movements to match
       period_unread: The quarter of the new date couldn't be read ({code}), so any
         move between quarters isn't shown. Try again.
+      public_payee_classification:
+        apply: Classify as {classification} under “{category}”
+        offer: 'Paid to {payee}. Proposed: classify it as {classification} under “{category}”;
+          review it before you apply it.'
       ratio_missing: 'None: Mixed needs one before calculation'
       ratio_not_needed: Not needed
       read_as: Read as
@@ -4579,6 +4596,8 @@ desktop:
       title: Prorrata register
       volumes_pair: '{with_right} / {without_right}'
       whole: Whole activity
+    public_payee:
+      tesoreria_general_seguridad_social: Tesorería General de la Seguridad Social
     ratios:
       censo_mismatch: 'Withheld: the ratios don''t match the censo.'
       change: Change
@@ -6937,6 +6956,14 @@ ledger:
         systems and programs at 26% over 10 years, and DGT V0190-19 and V0741-19 apply
         that table to intangible assets; RIS arts. 5.1 and 6.1 weight the LIS art.
         12.1.a table, which this modality does not use.'
+      split_acquisition_bases_do_not_add_up: The parts' taxable bases must add up
+        to the purchase's ({stated}); they now add up to {parts}.
+      split_acquisition_iva_does_not_add_up: The parts' IVA must add up to the purchase's
+        ({stated}); it now adds up to {parts}.
+      split_acquisition_kept_part_unknown: The part the element keeps is not among
+        the parts given.
+      split_acquisition_not_its_purchase: That element does not take this purchase
+        as its acquisition, so it cannot keep one of its parts.
       spousal_community_ownership_unsupported: 'Cadrumo doesn''t support this yet:
         spousal community ownership in the allocation of activity assets.'
       sum_of_digits_period_out_of_range: The sum-of-digits period %{period} is outside

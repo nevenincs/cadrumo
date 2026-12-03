@@ -173,6 +173,7 @@ FAMILIES: dict[str, tuple[str, tuple[str, ...]]] = {
             "ledger.actividad-asset.dispose",
             "ledger.actividad-asset.forecast",
             "ledger.actividad-asset.inspect",
+            "ledger.actividad-asset.split-acquisition",
         ),
     ),
     "activityAssetRead": (

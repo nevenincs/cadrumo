@@ -12,6 +12,7 @@ import type { OutputLanguage } from "../shell/ledgerClassificationContract";
 import { ledgerLanguage } from "../shell/ledgerLanguage";
 import { type Handler, TAKES_LANGUAGE, type Tools } from "./assetsFixtureBase";
 import { makeRegister } from "./assetsFixtureRegister";
+import { makeSplit, type SplitParts } from "./assetsFixtureSplit";
 import { makeWords } from "./assetsFixtureWords";
 import { makeWrites } from "./assetsFixtureWrites";
 
@@ -29,6 +30,8 @@ export function assetOperations(tools: Tools) {
   late.words = words;
   const { wordedDetail, worded, wordedHandoff } = words;
   const { reads, describe } = register;
+  /** The parts each purchase split in the ledger became. */
+  const parts: SplitParts = new Map();
   const {
     forecast,
     inspect,
@@ -38,7 +41,8 @@ export function assetOperations(tools: Tools) {
     create,
     correct,
     claim,
-  } = makeWrites(register);
+  } = makeWrites(register, parts);
+  const { candidates, split } = makeSplit(register, parts, correct);
 
   /** A handler answered in the language of its call, its sentences said. */
   const speaking =
@@ -64,6 +68,9 @@ export function assetOperations(tools: Tools) {
   return {
     reads: spoken({
       ...reads,
+      "ledger.actividad-asset.acquisition-candidates": candidates(
+        reads["ledger.actividad-asset.acquisition-candidates"]!,
+      ),
       "ledger.actividad-asset.forecast": forecast,
       "ledger.actividad-asset.inspect": inspect,
       "ledger.actividad-asset.filing-handoff": filingHandoff,
@@ -75,6 +82,7 @@ export function assetOperations(tools: Tools) {
       "ledger.actividad-asset.create": create,
       "ledger.actividad-asset.correct": correct,
       "ledger.actividad-asset.claim": claim,
+      "ledger.actividad-asset.split-acquisition": split,
     } as Record<string, Handler>),
   };
 }

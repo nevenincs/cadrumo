@@ -234,6 +234,20 @@ class LedgerLinkedInvoiceClassificationProjection(BaseModel):
         )
 
 
+class LedgerPublicPayeeClassificationProjection(BaseModel):
+    """The classification and category a public payee named on a waiting movement offers it.
+
+    ``payee`` is the registry token of the public payee the counterparty names;
+    the offer is applied only by the person, through the classify command.
+    """
+
+    model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
+
+    payee: str
+    offered: BusinessClassification
+    category_id: str
+
+
 class LedgerTransactionReviewProjection(BaseModel):
     """A reviewed transaction with the group used by canonical list ordering.
 
@@ -267,6 +281,13 @@ class LedgerTransactionReviewProjection(BaseModel):
     withholding: tuple[LedgerMovementWithholdingProjection, ...] = ()
     gasto_capital_inmobiliario_words: str | None = None
     gasto_capital_inmobiliario_words_language: OutputLanguage | None = None
+    #: Why a row that states no IVA category is outside IVA by its spending
+    #: category, in ``iva_scope_words_language``; ``None`` for every other row.
+    iva_scope_words: str | None = None
+    iva_scope_words_language: OutputLanguage | None = None
+    #: What a public payee the counterparty names offers a movement still
+    #: waiting for its classification with no category; ``None`` otherwise.
+    public_payee_classification: LedgerPublicPayeeClassificationProjection | None = None
     #: What the linked invoice says about classifying a movement still waiting
     #: for its classification; ``None`` for a classified or unlinked movement.
     linked_invoice_classification: LedgerLinkedInvoiceClassificationProjection | None = None

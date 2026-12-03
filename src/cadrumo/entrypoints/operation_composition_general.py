@@ -234,6 +234,8 @@ def compose_actividad_asset_registered_operations(inputs: OperationCompositionIn
         build_activity_asset_inspect_registration,
         build_activity_asset_read_definitions,
         build_activity_asset_read_registration,
+        build_activity_asset_split_acquisition_definition,
+        build_activity_asset_split_acquisition_registration,
     )
     from .actividad_asset_composition import build_activity_asset_operation_ports
 
@@ -242,6 +244,7 @@ def compose_actividad_asset_registered_operations(inputs: OperationCompositionIn
     create = build_activity_asset_create_definition(ports)
     inspect = build_activity_asset_inspect_definition(ports)
     correct = build_activity_asset_correct_definition(ports)
+    split_acquisition = build_activity_asset_split_acquisition_definition(ports)
     forecast = build_activity_asset_forecast_definition(ports)
     claim = build_activity_asset_claim_definition(ports)
     handoff = build_activity_asset_filing_handoff_definition(ports)
@@ -249,11 +252,12 @@ def compose_actividad_asset_registered_operations(inputs: OperationCompositionIn
     dispose = build_activity_asset_dispose_definition(ports)
     reads = build_activity_asset_read_definitions(ports)
     return built(
-        (create, inspect, correct, forecast, claim, handoff, describe, dispose, *reads),
+        (create, inspect, correct, split_acquisition, forecast, claim, handoff, describe, dispose, *reads),
         (
             build_activity_asset_create_registration(create),
             build_activity_asset_inspect_registration(inspect),
             build_activity_asset_correct_registration(correct),
+            build_activity_asset_split_acquisition_registration(split_acquisition),
             build_activity_asset_forecast_registration(forecast),
             build_activity_asset_claim_registration(claim),
             build_activity_asset_filing_handoff_registration(handoff),

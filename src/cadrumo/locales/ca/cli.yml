@@ -55,6 +55,9 @@ cli:
         list_help: Llista els elements del registre amb base, acumulat, pendent i
           avisos.
         plan_help: Mostra el pla d'amortització d'un element, any per any.
+        split_acquisition_help: Divideix una compra en els elements que vas adquirir,
+          cadascun amb la seva base imposable i el seu IVA; amb --kept-json, l'element
+          que ja la prenia passa a la seva part (JSON).
         timeline_help: Mostra l'historial d'un element en ordre.
       bienes_inversion:
         acquisition_year_help: Any d'adquisició del bé.
@@ -633,6 +636,10 @@ cli:
           sense referència cadastral; 4 per a l''estranger. Deixa''l sense indicar
           si no consta.'
         update_help: Actualitza les dades d'una factura de negoci
+        update_taxable_base_help: Base imposable corregida. La quota es recalcula
+          al tipus de la línia i la factura queda amb un identificador nou. Només
+          per a una factura que cap declaració segellada no ha llegit i que res no
+          vincula.
         view_help: Mostra una factura del catàleg de conciliació per identificador
           o prefix no ambigu.
         wizard_help: Entrada manual guiada i no interactiva quan l'extracció no està

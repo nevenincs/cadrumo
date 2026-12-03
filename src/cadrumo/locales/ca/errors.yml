@@ -452,6 +452,8 @@ errors:
     modelo_projection: Ha fallat la projecció del model.
     modelo_work_address_not_found: No hi ha cap unitat de treball de model activa
       que coincideixi amb el model, l'exercici i el període sol·licitats.
+    modelo_work_declaration_absent: No has creat la declaració del model {modelo}
+      del període {period} de {year}.
     modelo_work_selector: El selector de treball de model ha fallat.
     modelo_work_selector_unit_not_found: No s'ha trobat la unitat de treball de model
       seleccionada.

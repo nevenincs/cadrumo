@@ -14,7 +14,7 @@ import type {
   InvoiceLineSnapshot,
 } from "../shell/ledgerInvoiceContract";
 import type { JsonObject, JsonValue } from "../shell/ledger";
-import { translator } from "../shell/strings";
+import type { Translate } from "../shell/strings";
 import {
   INVOICE_UPDATE_FIELDS,
   OPERATION_TYPES,
@@ -43,6 +43,17 @@ type Tools = {
   events: () => string[];
   hex64: (text: string) => string;
 };
+
+// The catalogue's words, loaded only where a page holds the generated
+// catalogue. A spec that runs the fixture outside a page has none, and a key
+// then stands for its words, as the shell shows a key its catalogue lacks.
+let translator: ((locale: string) => Translate) | null = null;
+import("../shell/strings").then(
+  (strings) => {
+    translator = strings.translator;
+  },
+  () => undefined,
+);
 
 const CANONICAL = /^(0|[1-9]\d*)(\.\d+)?$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -666,7 +677,7 @@ export function invoiceOperations(ledger: FixtureLedger, tools: Tools) {
         quarter: Math.ceil(Number(day.slice(5, 7)) / 3),
       };
     });
-    const t = translator(language);
+    const t: Translate = translator?.(language) ?? ((key: string) => key);
     return {
       profile_id: profileId,
       output_language: language,

@@ -1157,6 +1157,19 @@ application:
       errors:
         ambiguous_invoice_prefix: 'El prefix d''identificador de factura %{invoice_id}
           és ambigu; coincideix amb: %{candidates}.'
+        base_correction_linked_invoice: 'No es pot corregir la base de la factura
+          %{invoice_id}: l''anomenen %{linked_transaction_count} moviments i %{document_count}
+          documents pel seu identificador actual, i corregir la base li dona un de
+          nou. Si la factura es va emetre així, corregeix-la amb una factura rectificativa;
+          si va ser un error en anotar-la, desvincula abans els seus moviments amb
+          `aeat app ledger unlink`.'
+        base_correction_needs_one_line: 'No es pot corregir la base de la factura
+          %{invoice_id}: té %{line_count} línies o una quantitat diferent d''u, i
+          la base només es corregeix en una factura anotada amb una base i un tipus.
+          Elimina-la i torna-la a crear amb les seves línies.'
+        base_correction_with_recargo: 'No es pot corregir la base de la factura %{invoice_id}:
+          porta recàrrec d''equivalència, que també es calcula sobre la base. Elimina-la
+          i torna-la a crear amb la base i el recàrrec correctes.'
         empty_invoice_patch: Una correcció de factura ha d'indicar almenys un camp
           a modificar.
         invoice_id_required: Cal un identificador de factura.
@@ -1569,6 +1582,11 @@ application:
           xml_cii: Factura electrònica CII
           xml_facturae: Factura electrònica Facturae
           xml_ubl: Factura electrònica UBL
+    iva_scope:
+      outside_by_spending_category: 'Fora de l''IVA per la seva categoria: %{category}.
+        Una quota a la Seguretat Social o un tribut no és la contraprestació de cap
+        lliurament ni servei (LIVA art. 4.Un), així que no porta IVA ni arriba al
+        model 303. Si indiques una categoria d''IVA, compta la teva.'
     preflight_detail:
       anomaly_non_declarable_iva_category_erroneous_invoice: La seva categoria d'IVA
         el marca com una factura errònia o anul·lada, així que no es declara.
@@ -4142,6 +4160,10 @@ application:
         %{current_value_eur} EUR. L''augment de %{delta_value_eur} EUR supera els
         %{redeclaration_increase_threshold_eur} EUR a partir dels quals l''has de
         tornar a declarar.'
+      household_unstated: El teu perfil no registra els teus descendents ni indica
+        que no en tens cap, així que el mínim per descendents i totes les caselles
+        que se'n calculen queden sense calcular, i la declaració no té resultat. L'exportació
+        la rebutjaria fins que ho indiquis.
       inventory_register_drift: L'inventari d'aquest càlcul del model %{modelo} ha
         canviat des que es va calcular (%{rows_recorded} files registrades, %{rows_current}
         ara, %{rows_changed} canviades). Torna a calcular abans de fer-lo servir.
@@ -4914,6 +4936,8 @@ application:
         shared_box_awaits_review: 'Cadrumo encara no pot exportar aquesta casella.
           No la buidis per continuar: presenta aquesta declaració amb una altra eina
           o espera que se''n revisin les cel·les.'
+        state_household_in_profile: Registra els teus descendents al teu perfil, o
+          indica que no en tens cap, i torna a calcular.
       inspection_heading: Totes les caselles, per número de casella
       prior_value_attestation:
         refusal:

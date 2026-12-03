@@ -10,6 +10,7 @@ from cadrumo.adapters.persistence.storage.tests.secure_sql import (
     isolated_cli_backend,
 )
 from cadrumo.core.type_adapters import STR_KEYED_MAPPING_ADAPTER
+from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from cadrumo.entrypoints.cli.tests.modelo_work_scenarios import (
     create_m130_work_unit,
     create_modelo_operator_profile,
@@ -24,6 +25,7 @@ __all__ = ["isolated_cli_backend", "seed_profile"]
 pytestmark = [pytest.mark.integration, pytest.mark.hex_entrypoint, pytest.mark.usefixtures("seed_profile")]
 
 _LOCALES = ("en", "es", "ca", "hu")
+_YEAR = filing_year_envelope().horizon
 _VERBS = ("verify", "file")
 
 
@@ -119,6 +121,34 @@ def _assert_address_absent_refusal(
     return message
 
 
+def _assert_declaration_absent_refusal(document: dict[str, object]) -> str:
+    """A stated declaration with no work unit is named and opens its own creation, echoing only the caller's address."""
+    error = document["error"]
+    assert isinstance(error, dict)
+    assert error["code"] == "ERROR_MODELO_WORK_ADDRESS_NOT_FOUND", document
+    action = error["action"]
+    assert isinstance(action, dict), document
+    assert action["failed_condition_id"] == "modelo.lifecycle.work_address_absent.present"
+    assert action["conditionality"] == "immediate"
+    assert action["action"] == {
+        "action_id": "operator.modelo.work.create",
+        "target_command_key": "modelo.work.create",
+        "cli_path": ["aeat", "app", "modelo", "work", "create"],
+    }
+    assert {binding["argument_name"]: binding["value"] for binding in action["argument_bindings"]} == {
+        "modelo": "130",
+        "year": _YEAR,
+        "period": "1T",
+    }
+    assert action["missing_argument_names"] == []
+    message = error["message"]
+    assert isinstance(message, str)
+    assert "130" in message
+    assert "1T" in message
+    assert str(_YEAR) in message
+    return message
+
+
 def test_verify_and_file_mistaken_work_unit_selectors_project_canonical_localized_actions() -> None:
     """Both verbs preserve the application verdict across all supported locales and lifecycle states."""
     create_modelo_operator_profile()
@@ -148,7 +178,7 @@ def test_verify_and_file_mistaken_work_unit_selectors_project_canonical_localize
 
 
 def test_verify_and_file_absent_targets_report_declared_no_action_envelopes_in_all_locales() -> None:
-    """Natural and exact absent addresses are application verdicts, not CLI hints."""
+    """A stated declaration opens its creation; an unknown identity is refused without disclosure."""
     create_modelo_operator_profile()
 
     natural_messages: dict[tuple[str, str], str] = {}
@@ -167,25 +197,14 @@ def test_verify_and_file_absent_targets_report_declared_no_action_envelopes_in_a
                     "--modelo",
                     "130",
                     "--year",
-                    "2025",
+                    str(_YEAR),
                     "--period",
                     "1T",
                 ],
             )
             assert result.exit_code != 0, result.output
             document = json.loads(semantic_cli_output(result))
-            natural_messages[(locale, verb)] = _assert_address_absent_refusal(
-                document,
-                verb=verb,
-                condition="work_address.resolved",
-                evidence_values={
-                    "modelo": "130",
-                    "filing_year": 2025,
-                    "period": "1T",
-                    "registry_revision_id": "",
-                    "bucket_id": "",
-                },
-            )
+            natural_messages[(locale, verb)] = _assert_declaration_absent_refusal(document)
 
     missing_work_unit_id = "f" * 64
     exact_messages: dict[tuple[str, str], str] = {}
@@ -218,5 +237,5 @@ def test_verify_and_file_absent_targets_report_declared_no_action_envelopes_in_a
                 },
             )
 
-    assert set(natural_messages.values()) == {"operation_denied"}
+    assert len(set(natural_messages.values())) == len(_LOCALES)
     assert set(exact_messages.values()) == {"operation_denied"}

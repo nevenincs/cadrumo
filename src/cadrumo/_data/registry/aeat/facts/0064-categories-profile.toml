@@ -1242,6 +1242,39 @@ entries = [
 ]
 
 [[fact.variants]]
+variant_id = "categories.profile:public-payee-recognition:2022"
+selectors = [
+  { name = "scope", value = "public_payee_recognition" },
+]
+date_axis = "filing_period"
+valid_from = 2022-01-01
+# Public payees whose debit a bank statement names, so an imported movement to one
+# of them is offered a spending category and classification for the person to
+# accept or reject. It is an offer only: a classification rule the person wrote or
+# a category already on the movement always prevails, and nothing is applied
+# without the person. The Tesorería General de la Seguridad Social collects the
+# autónomo's RETA cuota, a gasto of the activity (LIRPF art. 28.1, read with the
+# Manual práctico Renta: "Las cotizaciones del titular de la actividad al Régimen
+# Especial de Trabajadores Autónomos (RETA)"). A name is matched as whole words
+# of the counterparty after folding case, accents and punctuation.
+legal_refs = ["ley-35-2006:art-28"]
+source_refs = ["lirpf-cuota-chain-authority"]
+review_status = "agent_reviewed"
+ownership = "authored"
+[[fact.variants.source_citations]]
+source_ref = "lirpf-cuota-chain-authority"
+required_text = ["El rendimiento neto de las actividades económicas se determinará según las normas del Impuesto sobre Sociedades"]
+[fact.variants.payload]
+kind = "mapping"
+entries = [
+  { key = "public_payee.order", value = "tesoreria_general_seguridad_social" },
+  { key = "public_payee.tesoreria_general_seguridad_social.names", value = "tesoreria general de la seguridad social,tgss" },
+  { key = "public_payee.tesoreria_general_seguridad_social.direction", value = "OUTGOING" },
+  { key = "public_payee.tesoreria_general_seguridad_social.category", value = "cuotas_autonomos_ss" },
+  { key = "public_payee.tesoreria_general_seguridad_social.classification", value = "BUSINESS" },
+]
+
+[[fact.variants]]
 variant_id = "categories.profile:arrendamiento_vivienda_afecto:2023"
 selectors = [
   { name = "category", value = "arrendamiento_vivienda_afecto" },

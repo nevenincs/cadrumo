@@ -124,6 +124,25 @@ class ActivityAssetCorrectResult(ActivityAssetOperationResult):
         return self
 
 
+class ActivityAssetSplitAcquisitionResult(ActivityAssetOperationResult):
+    """Private terminal result for splitting one purchase into its elements.
+
+    ``part_transaction_ids`` names each part's new ledger row in the order the parts
+    were stated; ``history`` is the register after the element that named the purchase
+    moved onto its part, or the register as it stood when no element named it.
+    """
+
+    parent_transaction_id: str | None = None
+    part_transaction_ids: tuple[str, ...] | None = None
+    history: ActivityAssetHistory | None = None
+
+    @model_validator(mode="after")
+    @pydantic_validation_boundary
+    def _validate_result(self) -> Self:
+        self._require_outcome(has_payload=self.part_transaction_ids is not None)
+        return self
+
+
 class ActivityAssetForecastResult(ActivityAssetOperationResult):
     """Private terminal result containing one pinned-authority forecast."""
 

@@ -13,7 +13,6 @@ import type { LedgerStatusProjection } from "../../../shell/ledgerReadContract";
 import {
   readAnswer,
   readFailure,
-  submitProfileRead,
   type LedgerReadFailure,
 } from "../../../shell/ledgerWindow";
 
@@ -96,7 +95,7 @@ export function useMatchingFacts(
       (result: LedgerCheckProjection) => result.link_inconsistencies,
     ).then(settle("inconsistencies"));
     void read(
-      () => submitProfileRead(port, "ledger.status", {}),
+      () => port.submit("ledger.status", {}),
       (result: LedgerStatusProjection) => result.stale_filings,
     ).then(settle("affected"));
   }, [port, reader, shown, generation, wanted]);

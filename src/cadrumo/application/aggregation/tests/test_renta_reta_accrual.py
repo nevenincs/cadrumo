@@ -164,10 +164,38 @@ def test_a_cuota_outside_the_iva_taxable_event_feeds_the_m130_expenses_box_at_it
 
 
 @pytest.mark.parametrize("year", _ENVELOPE_YEARS)
-def test_a_cuota_with_no_iva_situation_asks_for_its_base_or_its_iva_situation_in_words(year: int) -> None:
-    """With neither a base nor an IVA situation the row is held, and the words name both ways out."""
+def test_a_cuota_with_no_iva_situation_takes_the_one_of_its_category(year: int) -> None:
+    """A RETA cuota with no IVA category is outside IVA by its spending category and needs no base.
+
+    The registry relates ``cuotas_autonomos_ss`` to ``domestic_not_subject``: a
+    Seguridad Social cuota is not the consideration for a supply (LIVA art.
+    4.Uno). Hand figure: one cuota of 294,00 in the first quarter.
+    """
     result = aggregate_renta_gasto_ledger(
         TransactionCatalogue.from_transactions((_outside_iva_cuota(year, iva_category=None),)),
+        bucket_id=BUCKET,
+        period=renta_income_aggregation_period(year, "1T"),
+        modelo="130",
+        target_casilla_id=validated_casilla_id("gastos-deducibles-previos"),
+        accept_activity_marker=True,
+    )
+
+    assert result.issues == ()
+    assert _total(result) == _CUOTA
+
+
+@pytest.mark.parametrize("year", _ENVELOPE_YEARS)
+def test_an_expense_with_no_iva_situation_asks_for_its_base_or_its_iva_situation_in_words(year: int) -> None:
+    """With neither a base nor an IVA situation, a category the registry does not relate is held."""
+    row = ledger_expense_transaction(
+        f"seguro-salud-{year}",
+        amount=_CUOTA,
+        category=SpendingCategory.from_registry("seguros_salud_autonomo"),
+        booked_date=date(year, 2, 28),
+        value_date=date(year, 2, 28),
+    )
+    result = aggregate_renta_gasto_ledger(
+        TransactionCatalogue.from_transactions((row,)),
         bucket_id=BUCKET,
         period=renta_income_aggregation_period(year, "1T"),
         modelo="130",

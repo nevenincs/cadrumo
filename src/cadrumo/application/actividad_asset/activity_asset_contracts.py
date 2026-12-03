@@ -29,6 +29,7 @@ from ...domain.renta.actividad_asset.errors import (
 from ...domain.renta.actividad_asset.lifecycle import AssetKind
 from ...domain.renta.actividad_asset.register_records import ActivityAssetDescriptorFacts
 from ...domain.renta.actividad_asset.schedule import covered_until_after, last_day_covered
+from ..ledger.action_ports import LedgerActionPorts
 from ..modelo.period_admission import ModeloPeriodAdmissionOutcome, admit_modelo_period
 from ..operations.models import CredentialFreeOperationRequest
 from ..operations.public_scalar import PublicDecimal
@@ -48,6 +49,8 @@ ACTIVITY_ASSET_CREATE_OPERATION_DEFINITION_ID = "ledger.actividad-asset.create"
 ACTIVITY_ASSET_INSPECT_OPERATION_DEFINITION_ID = "ledger.actividad-asset.inspect"
 
 ACTIVITY_ASSET_CORRECT_OPERATION_DEFINITION_ID = "ledger.actividad-asset.correct"
+
+ACTIVITY_ASSET_SPLIT_ACQUISITION_OPERATION_DEFINITION_ID = "ledger.actividad-asset.split-acquisition"
 
 ACTIVITY_ASSET_FORECAST_OPERATION_DEFINITION_ID = "ledger.actividad-asset.forecast"
 
@@ -110,6 +113,8 @@ class ActivityAssetOperationPorts:
     ledger: AcquisitionLedgerReader
     profile_path_values: ProfilePathValuesReadPort
     claim_consumers: Callable[[Iterable[str]], Mapping[str, tuple[str, ...]]]
+    ledger_actions: Callable[[], LedgerActionPorts] | None = None
+    """The ledger's write ports, for the one register write that splits a purchase in the ledger."""
 
 
 class ActivityAssetOperationPortsFactory(Protocol):
@@ -266,6 +271,48 @@ class ActivityAssetSupersedingClaim(BaseModel):
 
     supersedes_claim_id: Hex64Str
     requested_free_amount: PublicDecimal | None = None
+
+
+class ActivityAssetAcquisitionPart(BaseModel):
+    """One element of a purchase: its share of the payment and its own taxable base and IVA."""
+
+    model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
+
+    amount: PublicDecimal
+    taxable_base: PublicDecimal
+    iva_amount: PublicDecimal
+    description: str = Field(min_length=1, max_length=1024)
+
+
+class ActivityAssetKeptPart(BaseModel):
+    """The element that already names the purchase, the part it keeps, and its cost for that part."""
+
+    model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
+
+    asset_id: ActivityAssetId
+    part_index: int = Field(ge=0)
+    basis_amount: PublicDecimal
+    non_deductible_iva: PublicDecimal
+
+
+class ActivityAssetSplitAcquisitionRequest(BaseModel):
+    """Split one purchase into its elements, and move the element that names it onto its own part."""
+
+    model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
+
+    profile_id: UUID
+    transaction_id: str = Field(min_length=1, max_length=128)
+    parts: tuple[ActivityAssetAcquisitionPart, ...] = Field(min_length=2, max_length=64)
+    kept: ActivityAssetKeptPart | None = None
+
+    @model_validator(mode="after")
+    @pydantic_validation_boundary
+    def _kept_part_exists(self) -> Self:
+        if self.kept is not None and self.kept.part_index >= len(self.parts):
+            raise ActividadAssetValidationError(
+                translated_message="ledger.actividad_asset.errors.split_acquisition_kept_part_unknown",
+            )
+        return self
 
 
 class ActivityAssetCorrectRequest(BaseModel):

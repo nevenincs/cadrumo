@@ -422,6 +422,8 @@ errors:
     modelo_projection: A nyomtatvány-előrejelzés sikertelen.
     modelo_work_address_not_found: Nincs aktív nyomtatvány-munkaegység a kért nyomtatványhoz,
       évhez és időszakhoz.
+    modelo_work_declaration_absent: Még nem hoztad létre a(z) {modelo} modell {year}.
+      évi {period} időszakának bevallását.
     modelo_work_selector: A bevallás kiválasztása sikertelen.
     modelo_work_selector_unit_not_found: A kiválasztott bevallás nem található.
     windows_credential_api: A Windows Hitelesítőadat-kezelő nem tudta végrehajtani

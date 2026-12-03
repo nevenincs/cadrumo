@@ -17,6 +17,7 @@ from cadrumo_client.contracts.access_refusals import AccessDenialCode
 
 from ...core.async_cleanup import await_cancellation_complete
 from ...core.bucket_pointer import require_active_bucket_id
+from ...core.errors.hierarchy import InternalInvariantError
 from ...core.external_constants import OutputLanguage
 from ...core.operations import OperationEffect, profile_operation_subject
 from ...core.time.clock import now, today_madrid
@@ -57,6 +58,7 @@ from ..operations.owner import OperationExecutorContext
 from ..operations.refusal_evidence import OperationRefusalEvidence
 from ..operator_actions.models import PreconditionVerdict
 from ..user_profile.access_errors import ProfileAccessRefusedError
+from .acquisition_split import AcquisitionPart, KeptPart, apply_acquisition_split, prepare_acquisition_split
 from .activity_asset_contracts import (
     ACTIVITY_ASSET_ACQUISITION_CANDIDATES_OPERATION_DEFINITION_ID,
     ACTIVITY_ASSET_CLAIM_OPERATION_DEFINITION_ID,
@@ -76,6 +78,7 @@ from .activity_asset_contracts import (
     ACTIVITY_ASSET_REFUSED_INCOMPLETE,
     ACTIVITY_ASSET_REFUSED_UNSUPPORTED,
     ACTIVITY_ASSET_REFUSED_VALIDATION,
+    ACTIVITY_ASSET_SPLIT_ACQUISITION_OPERATION_DEFINITION_ID,
     ACTIVITY_ASSET_TIMELINE_OPERATION_DEFINITION_ID,
     ActivityAssetAcceleratedDa18Facts,
     ActivityAssetAcquisitionCandidatesRequest,
@@ -95,6 +98,7 @@ from .activity_asset_contracts import (
     ActivityAssetOperationPortsFactory,
     ActivityAssetPlanRequest,
     ActivityAssetRefusalCode,
+    ActivityAssetSplitAcquisitionRequest,
     ActivityAssetTimelineRequest,
 )
 from .activity_asset_read_models import project_reason_facts, reason_fact_kind, reason_fact_text
@@ -114,6 +118,7 @@ from .activity_asset_results import (
     ActivityAssetOperationResult,
     ActivityAssetPlanResult,
     ActivityAssetRefusalResult,
+    ActivityAssetSplitAcquisitionResult,
     ActivityAssetTimelineResult,
 )
 from .disposal_calculation import pinned_disposal_bounds, project_disposal_calculation
@@ -622,6 +627,102 @@ class ActivityAssetCorrectExecutor:
                 return reference
 
         return await await_cancellation_complete(commit(), task_name="activity-asset-correct")
+
+
+class ActivityAssetSplitAcquisitionExecutor:
+    """Split one purchase into its elements in the ledger and move the element that named it onto its part."""
+
+    def __init__(self, ports_factory: ActivityAssetOperationPortsFactory) -> None:
+        """Bind the worker-scoped history and ledger port factory."""
+        self._ports_factory = ports_factory
+
+    async def execute(
+        self,
+        request: OperationRequest[ActivityAssetSplitAcquisitionRequest],
+        context: OperationExecutorContext,
+    ) -> str | OperationRefusalEvidence:
+        """Check the split, refuse it before any write, or write the ledger split and the correction."""
+        payload = request.payload
+        bucket_id = _worker_bucket(
+            request,
+            context,
+            definition_id=ACTIVITY_ASSET_SPLIT_ACQUISITION_OPERATION_DEFINITION_ID,
+            profile_id=payload.profile_id,
+        )
+        authority = _authority_provenance(context.authority_operation)
+        await context.events.phase(ACTIVITY_ASSET_SPLIT_ACQUISITION_OPERATION_DEFINITION_ID)
+        parts = tuple(
+            AcquisitionPart(
+                amount=Decimal(part.amount.decimal),
+                taxable_base=Decimal(part.taxable_base.decimal),
+                iva_amount=Decimal(part.iva_amount.decimal),
+                description=part.description,
+            )
+            for part in payload.parts
+        )
+        kept = (
+            None
+            if payload.kept is None
+            else KeptPart(
+                asset_id=payload.kept.asset_id,
+                part_index=payload.kept.part_index,
+                basis_amount=Decimal(payload.kept.basis_amount.decimal),
+                non_deductible_iva=Decimal(payload.kept.non_deductible_iva.decimal),
+            )
+        )
+
+        async def commit() -> str | OperationRefusalEvidence:
+            async with context.cancellation.irreversible_section():
+                ports = await asyncio.to_thread(
+                    self._ports_factory, bucket_id=bucket_id, operation=context.authority_operation
+                )
+                if not isinstance(ports, ActivityAssetOperationPorts) or ports.ledger_actions is None:
+                    raise InternalInvariantError("a purchase split needs the activity-asset and ledger write ports")
+                operations = _activity_asset_operations(
+                    bucket_id=bucket_id, ports=ports, operation=context.authority_operation
+                )
+                ledger_actions = await asyncio.to_thread(ports.ledger_actions)
+                try:
+                    prepared = await asyncio.to_thread(
+                        prepare_acquisition_split,
+                        operations=operations,
+                        ledger_actions=ledger_actions,
+                        transaction_id=payload.transaction_id,
+                        parts=parts,
+                        kept=kept,
+                    )
+                except ActividadAssetValidationError as error:
+                    return await _store_refusal(
+                        context,
+                        result_type=ActivityAssetSplitAcquisitionResult,
+                        profile_id=payload.profile_id,
+                        authority=authority,
+                        error=error,
+                    )
+                await context.events.effect(OperationEffect.UNKNOWN)
+                split, history = await asyncio.to_thread(
+                    apply_acquisition_split,
+                    prepared,
+                    operations=operations,
+                    ledger_actions=ledger_actions,
+                    bucket_id=bucket_id,
+                    actor="operator",
+                    recorded_at=now(),
+                    origin=ACTIVITY_ASSET_SPLIT_ACQUISITION_OPERATION_DEFINITION_ID,
+                )
+                result = ActivityAssetSplitAcquisitionResult(
+                    profile_id=payload.profile_id,
+                    authority=authority,
+                    outcome="succeeded",
+                    parent_transaction_id=split.parent_transaction_id,
+                    part_transaction_ids=split.child_transaction_ids,
+                    history=history,
+                )
+                reference = await context.operands.put(result, written_at=now())
+                await context.events.effect(OperationEffect.UPDATED)
+                return reference
+
+        return await await_cancellation_complete(commit(), task_name="activity-asset-split-acquisition")
 
 
 class ActivityAssetForecastExecutor:

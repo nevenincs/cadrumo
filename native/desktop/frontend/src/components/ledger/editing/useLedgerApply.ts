@@ -174,6 +174,11 @@ async function readMissing(
           read.get(id)?.gasto_capital_inmobiliario_words ?? null,
         gasto_capital_inmobiliario_words_language:
           read.get(id)?.gasto_capital_inmobiliario_words_language ?? null,
+        iva_scope_words: read.get(id)?.iva_scope_words ?? null,
+        iva_scope_words_language:
+          read.get(id)?.iva_scope_words_language ?? null,
+        public_payee_classification:
+          read.get(id)?.public_payee_classification ?? null,
         // Nor whether it reads a spending category: the plan locks no cell.
         takes_expense_category: read.get(id)?.takes_expense_category ?? true,
         linked_invoice_classification:

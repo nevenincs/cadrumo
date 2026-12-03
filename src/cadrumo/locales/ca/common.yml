@@ -2408,6 +2408,19 @@ desktop:
       refused: El registre no ho ha admès.
       replace_claim: Substituir una dotació (opcional)
       replace_none: Registrar una dotació nova
+      split:
+        done: Compra dividida.
+        intro: 'Una factura pot llistar diversos elements: cada part conserva la classificació
+          i la factura de la compra, amb la seva pròpia base imposable i IVA.'
+        kept: El que conserva aquest element
+        kept_done: 'Compra dividida: aquest element ara fa servir la seva part.'
+        kept_part: Part que conserva
+        open: Divideix aquesta compra en elements
+        part: Part {part}
+        submit: Divideix la compra
+        taken: És una de les {parts} parts de la compra dividida; tria'n una altra
+          per a cada element més.
+        title: Divideix la compra
       submit:
         correct: Desa la correcció
         create: Crea l'element
@@ -3917,6 +3930,10 @@ desktop:
       panel_match: Moviments per vincular
       period_unread: No s'ha pogut llegir el trimestre de la nova data ({code}), així
         que no es mostra si canvia de trimestre. Torna-ho a provar.
+      public_payee_classification:
+        apply: Classificar com a {classification} a «{category}»
+        offer: Pagat a {payee}. Et proposo classificar-lo com a {classification} a
+          «{category}»; revisa-ho abans d'aplicar-ho.
       ratio_missing: 'Cap: Mixt en necessita una abans de calcular'
       ratio_not_needed: No cal
       read_as: Llegit com a
@@ -4666,6 +4683,8 @@ desktop:
       title: Registre de prorrata
       volumes_pair: '{with_right} / {without_right}'
       whole: Tota l'activitat
+    public_payee:
+      tesoreria_general_seguridad_social: Tresoreria General de la Seguretat Social
     ratios:
       censo_mismatch: 'Retinguts: els percentatges no coincideixen amb el cens.'
       change: Canvia
@@ -7088,6 +7107,14 @@ ledger:
         V0190-19 i V0741-19 apliquen aquesta taula a l''immobilitzat intangible; el
         RIS arts. 5.1 i 6.1 ponderen la taula de la LIS art. 12.1.a, que aquesta modalitat
         no utilitza.'
+      split_acquisition_bases_do_not_add_up: Les bases imposables de les parts han
+        de sumar la de la compra ({stated}); ara sumen {parts}.
+      split_acquisition_iva_does_not_add_up: L'IVA de les parts ha de sumar el de
+        la compra ({stated}); ara suma {parts}.
+      split_acquisition_kept_part_unknown: La part que conserva l'element no és entre
+        les parts indicades.
+      split_acquisition_not_its_purchase: Aquest element no pren aquesta compra com
+        a adquisició, així que no pot quedar-se una de les seves parts.
       spousal_community_ownership_unsupported: 'Cadrumo encara no admet això: la titularitat
         en societat de guanys en la imputació de l''immobilitzat de l''activitat.'
       sum_of_digits_period_out_of_range: El període de nombres dígits %{period} queda

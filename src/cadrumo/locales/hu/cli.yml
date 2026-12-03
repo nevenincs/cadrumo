@@ -55,6 +55,9 @@ cli:
         list_help: Felsorolja a nyilvántartás elemeit alappal, halmozott és fennmaradó
           összeggel és megállapításokkal.
         plan_help: Megmutatja egy elem értékcsökkenési tervét évenként.
+        split_acquisition_help: Egy beszerzés felosztása a beszerzett elemekre, mindegyik
+          saját adóalappal és ÁFA-val; a --kept-json megadásával az azt már felhasználó
+          elem a saját részére kerül (JSON).
         timeline_help: Megmutatja egy elem előzményeit időrendben.
       bienes_inversion:
         acquisition_year_help: A jószág beszerzésének éve.
@@ -624,6 +627,9 @@ cli:
           Baszkföld és Navarra kivételével; 2 Baszkföldön vagy Navarrában; 3 Spanyolországban
           kataszteri azonosító nélkül; 4 külföldön. Hagyd üresen, ha nincs rögzítve.'
         update_help: Üzleti számla adatainak frissítése.
+        update_taxable_base_help: Javított adóalap. Az áfát (cuota) a tétel kulcsával
+          számolja újra, és a számla új azonosítót kap. Csak olyan számlára, amelyet
+          egyetlen lezárt bevallás sem olvasott, és amelyhez semmi sem kapcsolódik.
         view_help: Egy egyeztetési katalógusbeli számla megjelenítése azonosító vagy
           egyértelmű előtag alapján.
         wizard_help: Irányított, nem interaktív kézi bevitel, ha a kinyerés nem elérhető.

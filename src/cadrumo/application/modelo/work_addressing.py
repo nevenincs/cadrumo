@@ -846,7 +846,48 @@ def _address_absent_verdict(address: ModeloWorkAddress) -> PreconditionVerdict:
         modelo=address.modelo,
         filing_year=address.filing_year,
         unit_id_stated=address.work_unit_id is not None or address.operator_work_unit_id is not None,
+        period=address.period.code if address.period is not None else None,
     )
+
+
+def _address_absent_error(address: ModeloWorkAddress) -> ModeloWorkAddressNotFoundError:
+    """Name the stated declaration that has no work unit, or say no unit matched the address."""
+    verdict = _address_absent_verdict(address)
+    stated = address.work_unit_id is None and address.operator_work_unit_id is None
+    if stated and address.modelo is not None and address.filing_year is not None and address.period is not None:
+        return ModeloWorkAddressNotFoundError(
+            translated_message="errors.error.modelo_work_declaration_absent",
+            context={
+                "work_unit_present": False,
+                "modelo": address.modelo,
+                "year": address.filing_year,
+                "period": address.period.code,
+            },
+            precondition_verdict=verdict,
+        )
+    return ModeloWorkAddressNotFoundError(
+        translated_message="errors.error.modelo_work_address_not_found",
+        context={"work_unit_present": False},
+        precondition_verdict=verdict,
+    )
+
+
+def stated_declaration_period(
+    *,
+    work_unit_id: str | None,
+    modelo: str | None,
+    year: int | None,
+    period: Period | None,
+    operation: PinnedAuthorityOperation,
+) -> Period | None:
+    """The period a fully stated declaration names, or ``None`` when the address names a unit or is partial.
+
+    A stated declaration with no work unit is refused inside that period, so
+    the refusal can name the declaration and open its creation.
+    """
+    if work_unit_id is not None or modelo is None or year is None or period is None:
+        return None
+    return _modelo_work_period_from_core(year, period, modelo=modelo, operation=operation)
 
 
 def resolve_modelo_work_address(
@@ -858,11 +899,7 @@ def resolve_modelo_work_address(
     """Resolve an operator-facing modelo work address to a required :class:`ModeloWorkResolution`."""
     resolution = resolve_optional_modelo_work_address(address, catalogue=catalogue, bucket_id=bucket_id)
     if resolution.state is ModeloWorkSelectorState.ABSENT or resolution.work_unit is None:
-        raise ModeloWorkAddressNotFoundError(
-            translated_message="errors.error.modelo_work_address_not_found",
-            context={"work_unit_present": False},
-            precondition_verdict=_address_absent_verdict(address),
-        )
+        raise _address_absent_error(address)
     return resolution
 
 
@@ -1172,5 +1209,6 @@ __all__ = [
     "resolve_modelo_work_target",
     "resolve_modelo_work_unit_for_operator_target",
     "resolve_optional_modelo_work_address",
+    "stated_declaration_period",
     "work_address_for_modelo_target",
 ]

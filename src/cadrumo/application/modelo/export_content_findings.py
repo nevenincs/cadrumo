@@ -40,11 +40,16 @@ from ..filing.runtime import build_runtime_schema_provider
 from .export_preparation import build_revision_export_draft, compose_export_dictionary_values
 from .finding_message_text import PROFILE_FIELD_SEPARATOR
 from .preconditions import ModeloPreconditionFailure
+from .profile_derived_facts import DESCENDANT_GROUP_PATH, DESCENDANT_MINIMUM_NOT_COMPUTED_REASON
 from .profile_export_binding import resolve_export_identity, resolve_export_identity_missing_paths
 from .verification_preconditions import build_verification_precondition_failure
 
 EXPORT_IDENTITY_MISSING_KEY = "application.modelo.findings.export_identity_missing"
 """The finding that the profile does not identify the filer the export prints."""
+HOUSEHOLD_UNSTATED_KEY = "application.modelo.findings.household_unstated"
+"""The finding that the profile never stated the household whose minimum the return's result is built on."""
+_UNSTATED_HOUSEHOLD_GROUPS: dict[str, str] = {DESCENDANT_MINIMUM_NOT_COMPUTED_REASON: DESCENDANT_GROUP_PATH}
+"""Each calculation note of a minimum left unworked for an unstated household, and the profile group it waits on."""
 
 
 class _RefusalKind(StrEnum):
@@ -147,7 +152,15 @@ def append_export_content_findings(
     )
     # The export refuses an unidentified filer before it renders anything, so
     # no content of the file is judged until the profile names the filer.
-    if not identified or layout.format is not ExportLayoutFormat.XML_DICTIONARY:
+    if not identified:
+        return
+    # A minimum left unworked keeps every box above it unworked, so the file cannot be
+    # rebuilt: the household facts it waits on are named instead of a render failure.
+    if _append_unstated_household_finding(
+        target=target, layout=layout, findings=findings, failures_by_finding_id=failures_by_finding_id
+    ):
+        return
+    if layout.format is not ExportLayoutFormat.XML_DICTIONARY:
         return
     with validating_governed_facts(operation):
         refused = _refused_boxes(work_unit=work_unit, target=target, profile=profile, operation=operation)
@@ -246,4 +259,49 @@ def _append_export_identity_finding(
     return False
 
 
-__all__ = ["EXPORT_IDENTITY_MISSING_KEY", "append_export_content_findings"]
+def _append_unstated_household_finding(
+    *,
+    target: CalculationRevision,
+    layout: ExportLayoutDefinition,
+    findings: list[ModeloVerificationFinding],
+    failures_by_finding_id: dict[int, ModeloPreconditionFailure],
+) -> bool:
+    """Block, naming the household groups, when the calculation left a minimum unworked for an unstated household.
+
+    Returns whether it blocked. The profile states the household or that there is
+    nobody in it (LIRPF art. 58); until it does, the minimum and every box worked
+    out from it stay unworked, so no return can be rendered from the calculation.
+    """
+    groups = tuple(
+        dict.fromkeys(
+            _UNSTATED_HOUSEHOLD_GROUPS[issue.reason]
+            for issue in target.source_issues
+            if issue.reason in _UNSTATED_HOUSEHOLD_GROUPS
+        )
+    )
+    if not groups:
+        return False
+    fields = PROFILE_FIELD_SEPARATOR.join(groups)
+    finding = ModeloVerificationFinding(
+        kind=ModeloVerificationFindingKind.BLOCKING_RULE,
+        severity=ModeloVerificationFindingSeverity.BLOCKING,
+        casilla_id=None,
+        message_locale_key=HOUSEHOLD_UNSTATED_KEY,
+        message_facts={"profile_fields": fields},
+        legal_refs=("ley-35-2006:art-58", *layout.legal_refs),
+        source_refs=tuple(layout.source_refs),
+    )
+    findings.append(finding)
+    failures_by_finding_id[id(finding)] = build_verification_precondition_failure(
+        calculation_revision_id=target.calculation_revision_id,
+        work_unit_id=target.work_unit_id,
+        condition_id="modelo.work.verify.household.stated",
+        scenario_id="modelo.work.verify.household.unstated",
+        evidence_id="modelo.work.verify.household",
+        evidence_values={"missing_fields": fields},
+        provenance=ActionEvidenceProvenance.PERSISTED_STATE,
+    )
+    return True
+
+
+__all__ = ["EXPORT_IDENTITY_MISSING_KEY", "HOUSEHOLD_UNSTATED_KEY", "append_export_content_findings"]
