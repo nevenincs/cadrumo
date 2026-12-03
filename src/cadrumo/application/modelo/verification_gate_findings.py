@@ -67,6 +67,7 @@ from ..aggregation.invoice_iva_source import (
     issued_invoices_missing_source_document,
     rectification_evidence_grounding_invoices,
 )
+from ..aggregation.invoice_kind import invoice_kind_for_direction
 from ..aggregation.ledger_membership import (
     LedgerMembershipPorts,
     observe_renta_inmueble_rows,
@@ -187,6 +188,7 @@ def cuota_less_without_base_findings(
         if category is None or category not in registry_category_projection(
             "cuota_less_m303",
             effective_date=transaction_operation_date(transaction),
+            kind=invoice_kind_for_direction(transaction.direction),
         ):
             continue
         if transaction.taxable_base is not None:

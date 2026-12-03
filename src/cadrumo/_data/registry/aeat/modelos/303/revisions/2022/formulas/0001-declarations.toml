@@ -66,8 +66,8 @@ required_text = ["modelo 303"]
 # The diseño de registro of every supported year states box [45] as
 # [29] + [31] + [33] + [35] + [37] + [39] + [41] + [42] + [43] + [44]; the
 # total is read off those boxes so no deducible row is counted in two of
-# them. [42] stays operator input: the ledger books a REAGP purchase with a
-# cuota of zero by law and does not carry the compensación a tanto alzado.
+# them. [42] is the compensaciones REAGP the ledger books as the cuota of a
+# received reagp_compensation row (LIVA arts. 130.Cinco and 134.Uno).
 [revisions.2022.formulas.expression]
 op = "add"
 

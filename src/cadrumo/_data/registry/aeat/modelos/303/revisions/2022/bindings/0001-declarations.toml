@@ -500,6 +500,31 @@ legal_refs = ["ley-37-1992:art-104", "ley-37-1992:art-105", "ley-37-1992:art-92"
 [[revisions.2022.bindings.source_citations]]
 source_ref = "aeat-modelo-303-procedure"
 required_text = ["modelo 303"]
+
+# Casilla 42, "Compensaciones Regimen Especial A.G. y P.". The instructions fill it
+# with "el importe de las compensaciones satisfechas a sujetos pasivos acogidos al
+# Regimen especial de la agricultura, ganaderia y pesca, despues de aplicar, en su
+# caso, la regla de prorrata". The buyer pays that compensacion a tanto alzado
+# (LIVA arts. 130.Tres and 131) and deducts it like a cuota soportada (art.
+# 134.Uno). The selector reads the received reagp_compensation rows whose
+# compensation is classified with fact 0085's reagp_compensation kind, which the
+# receipt of art. 134.Tres authorises; fact 0085 pins the family's rate tier.
+[[revisions.2022.bindings]]
+id = "modelo-303-casilla-42-compensaciones-reagp-cuota"
+provider = { kind = "ledger_iva_aggregation", categories = ["reagp_compensation"], rate_kinds = ["exempt"], flow_direction = "soportado", fact = "iva_amount_sum", deduction_fact_kinds = ["reagp_compensation"], observation_roles = ["settlement"], cash_accounting_treatments = ["none", "taxpayer_regime", "supplier_regime"] }
+value = { data_type = "money", channel = "decimal" }
+source_refs = ["aeat-modelo-303-instructions-20261106", "boe-modelo-303-2008-form"]
+legal_refs = ["ley-37-1992:art-130", "ley-37-1992:art-131", "ley-37-1992:art-134", "ley-37-1992:art-99", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+
+[[revisions.2022.bindings.source_citations]]
+source_ref = "aeat-modelo-303-instructions-20261106"
+required_text = [
+    "Se hará constar el importe de las compensaciones satisfechas a sujetos pasivos acogidos al Régimen especial de la agricultura, ganadería y pesca, después de aplicar, en su caso, la regla de prorrata.",
+]
+
+[revisions.2022.bindings.aggregation]
+op = "sum"
+
 # Domestic reverse-charge (inversion del sujeto pasivo, LIVA art. 84.Uno.2).
 # The recipient self-assesses BOTH an IVA devengado entry (official box 13,
 # "IVA devengado otras ops inversion sujeto pasivo excl intracom - Cuota") and a

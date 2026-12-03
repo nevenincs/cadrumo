@@ -201,7 +201,9 @@ number = "42"
 section = ["iva", "regimen_general", "deducible"]
 semantic_role = "dr303_42"
 continuidad_id = "dr303-42"
-legal_refs = ["ley-37-1992:art-92", "ley-37-1992:art-94", "ley-37-1992:art-95", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+input_kind = "bound"
+binding = "modelo-303-casilla-42-compensaciones-reagp-cuota"
+legal_refs = ["ley-37-1992:art-130", "ley-37-1992:art-134", "ley-37-1992:art-92", "ley-37-1992:art-94", "ley-37-1992:art-95", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
 
 [[revisions.2022.casillas]]
 id = "43"

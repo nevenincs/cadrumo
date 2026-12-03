@@ -112,6 +112,10 @@ aggregation:
         hogy egyablakos (OSS) rendszerben megy-e, ezért sem a 120-as, sem a 123-as
         mezőben nem kerül bevallásra. Csatold vagy kapcsold hozzá a számláját, vagy
         add meg a profilodban, hogy be vagy-e jelentkezve valamelyik egyablakos rendszerbe.
+      reagp_compensation_rate_not_dated_percentage: A(z) %{rate} kompenzációs százalék
+        nem egyike azoknak, amelyeket a törvény %{date} napján a mezőgazdasági, állattenyésztési
+        és halászati különleges rendszerre előír (%{percentages}). Add meg a megvásárolt
+        termékekre vonatkozó százalékot.
       recargo_departs_from_published_rate: A(z) %{base} alapra %{rate} ÁFA-kulccsal
         felszámított %{declared} kiegyenlítő pótlék (recargo de equivalencia) eltér
         attól a %{recargo_rate} kulcstól, amelyet a törvény %{date} napján ehhez a

@@ -110,6 +110,10 @@ aggregation:
         the one-stop shop (OSS), so it is declared in neither box 120 nor box 123.
         Attach or link its invoice, or state in your profile whether you are registered
         in a one-stop-shop scheme.
+      reagp_compensation_rate_not_dated_percentage: The compensation percentage %{rate}
+        is none of those the law sets on %{date} for the special agriculture, livestock
+        and fishing regime (%{percentages}). Enter the percentage that applies to
+        the products bought.
       recargo_departs_from_published_rate: The recargo de equivalencia %{declared}
         charged on base %{base} at the %{rate} IVA rate departs from the %{recargo_rate}
         the law pairs with that rate on %{date} (%{provision}), which gives %{expected}.

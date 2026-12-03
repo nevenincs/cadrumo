@@ -7,7 +7,7 @@ revision_id = "2024-desde-09-y-3t"
 seed_source = "authored"
 review = { state = "generated", notes = "Partial authored layout after visual inspection of all six form pages of BOE-A-2024-16129, printed99216-99221. First applicable monthly period September2024; first quarterly period third-quarter2024. Exact historical export producer and projection owners retained. Does not include later gasoline election or box112. Outstanding: annual activity descriptions; no-activity declaration; payment/refund72/73 and non-IBAN details; additional electronic activity worksheets. No completed operator or native visual review claimed." }
 generator_version = 1
-source_state_digest = "a3e702b530a9b2a5116b2877255cbfe976e90fde9be8394c3a74cd235bf91aa3"
+source_state_digest = "21242b82435af6b71285a865d6806b06b662fd2f2ae970c2f3534986a715432d"
 design_sources = [
     { source_ref = "aeat-dr-303-2024-late", sha256 = "276e83909d9f1632b1e7051f0593845e420f67b7240ae42b272b18631b120dc2" },
     { source_ref = "boe-modelo-303-2024-form-pdf", sha256 = "6fba5a18a81ab328bfe42249a6bc236bd790959ae1a936ec4334dab6f7b14cf5" },

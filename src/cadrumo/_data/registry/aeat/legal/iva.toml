@@ -3330,6 +3330,26 @@ required_text = [
     "Se aplicará el tipo del 10 por ciento",
 ]
 
+[legal."real-decreto-ley-20-2012:art-23-cuatro"]
+evidence_tier = "legal_authority"
+authority = "boe"
+kind = "real_decreto_ley"
+corpus_ref = "corpus/normatives/html/boe-a-2012-9364-rdl-20-2012-art-23.html#a23"
+document_id = "BOE-A-2012-9364"
+article = "23.Cuatro"
+permalink = "https://www.boe.es/buscar/act.php?id=BOE-A-2012-9364"
+published_at = 2012-07-14
+effective_from = 2012-09-01
+review_status = "agent_reviewed"
+reviewed_at = 2026-12-03
+reviewed_by = "agent-prepared-pending-operator"
+notes = "RDL 20/2012 art. 23, apartado Cuatro: da nueva redacción al art. 130.Cinco LIVA y fija la compensación a tanto alzado del régimen especial de la agricultura, ganadería y pesca en el 12 por 100 para las entregas de productos naturales de explotaciones agrícolas o forestales (1.º) y en el 10,5 por 100 para las de explotaciones ganaderas o pesqueras (2.º), con efectos desde el 1 de septiembre de 2012 (párrafo inicial del artículo 23). El documento contiene varias cadenas 'Artículo 23'; la de IVA es la segunda aparición, como advierte la entrada art-23-dos. Entrada preparada por agente y fundamentada en el texto empaquetado leído directamente; no la ha revisado un operador humano."
+required_text = [
+    "Se modifica el apartado cinco del artículo 130",
+    "El 12 por 100",
+    "El 10,5 por 100",
+]
+
 [legal."ley-26-2009:art-79-uno"]
 evidence_tier = "legal_authority"
 authority = "boe"

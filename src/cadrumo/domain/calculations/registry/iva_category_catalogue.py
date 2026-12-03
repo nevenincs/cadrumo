@@ -11,7 +11,7 @@ from typing import Final
 
 from ....core.errors.hierarchy import CoreValidationError
 from ....core.modelo import Modelo
-from ...iva.schema import IvaCategory
+from ...iva.schema import InvoiceKind, IvaCategory
 from .errors import RegistryValidationError
 from .facts.resolution import required_mapping_entry, unique_mapping_tokens
 from .facts.string_mapping import (
@@ -177,6 +177,20 @@ def _category_definitions(
     return definitions, declared
 
 
+def _projection_member_category(token: str, name: str) -> IvaCategory:
+    """Return the category of one projection member, which may name one invoice side as ``category|side``.
+
+    A side-qualified member places the category in the projection on that side
+    only; this catalogue answers which categories the projection holds on some
+    side, and :func:`cadrumo.domain.iva.components.registry_category_projection`
+    answers it per side.
+    """
+    category, separator, side = token.partition("|")
+    if separator and side.strip() not in {kind.value for kind in InvoiceKind}:
+        raise RegistryValidationError(f"IVA category projection {name!r} names an unknown invoice side in {token!r}")
+    return IvaCategory(category.strip())
+
+
 def _category_projections(
     entries: Mapping[str, str],
     declared: frozenset[IvaCategory],
@@ -186,7 +200,10 @@ def _category_projections(
         if not key.startswith(_PROJECTION_PREFIX):
             continue
         name = key.removeprefix(_PROJECTION_PREFIX)
-        members = frozenset(IvaCategory(token) for token in unique_mapping_tokens(entries, key, subject=_ENTRY_SUBJECT))
+        members = frozenset(
+            _projection_member_category(token, name)
+            for token in unique_mapping_tokens(entries, key, subject=_ENTRY_SUBJECT)
+        )
         if not members.issubset(declared):
             raise RegistryValidationError(f"IVA category projection {name!r} names an undeclared category")
         projections[name] = members

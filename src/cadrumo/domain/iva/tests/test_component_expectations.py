@@ -168,27 +168,33 @@ def test_per_category_cuota_columns_agree_with_the_frozenset(category: IvaCatego
     set-level assertion above would also pass if two rows were edited in
     compensating directions, while this one names the drifted category.
     """
-    arising = [
-        row
+    arising = {
+        kind: row
         for kind in InvoiceKind
         for row in (COMPONENT_CATALOGUE[(category, kind)],)
         if row.applicability == IvaKindApplicability.from_registry("arises")
-    ]
+    }
     assert arising, f"{category.value} declares no arising kind at all"
-    # Mirrors the derivation's quantifier: a category is cuota-less only when
-    # NO arising kind of it produces a general-303 cuota. Reading a single
-    # fixed kind here would disagree with the derivation for a category whose
-    # sides differ, and DOMESTIC_REVERSE_CHARGE is exactly that category.
-    declared_cuota_less = all(
-        row.cuota == IvaComponentPresence.from_registry("zero_by_law")
-        or row.cuota_settlement == IvaCuotaSettlement("regimen_especial")
-        for row in arising
-    )
-    cuota_less = registry_category_projection("cuota_less_m303", effective_date=_ON_DATE)
-    assert declared_cuota_less is (category in cuota_less), (
-        f"{category.value}: table says cuota-less={declared_cuota_less}, "
-        f"registry projection says {category in cuota_less}"
-    )
+
+    def produces_no_general_cuota(row: IvaCategoryComponents) -> bool:
+        return row.cuota == IvaComponentPresence.from_registry(
+            "zero_by_law"
+        ) or row.cuota_settlement == IvaCuotaSettlement("regimen_especial")
+
+    # A category is cuota-less on a side only when that side's row produces no
+    # general-303 cuota, and a category none of whose arising sides produces
+    # one is cuota-less on every side. A member may name one side only (the
+    # REAGP compensation is the received row's cuota, while the issued sale
+    # carries none), so the check reads the projection per side; reading a
+    # single fixed kind would disagree for DOMESTIC_REVERSE_CHARGE, whose sides
+    # differ and which no side places in the projection.
+    for kind, row in arising.items():
+        on_side = category in registry_category_projection("cuota_less_m303", effective_date=_ON_DATE, kind=kind)
+        assert not on_side or produces_no_general_cuota(row), (
+            f"{category.value}|{kind.value}: the projection holds it, but its row settles a general-303 cuota"
+        )
+        if all(produces_no_general_cuota(other) for other in arising.values()):
+            assert on_side, f"{category.value}|{kind.value}: no side settles a cuota, but the projection omits it"
 
 
 def test_the_cuota_less_partition_is_non_trivial() -> None:

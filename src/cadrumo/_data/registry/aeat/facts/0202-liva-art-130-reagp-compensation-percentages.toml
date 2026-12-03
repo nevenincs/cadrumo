@@ -1,0 +1,34 @@
+[fact]
+fact_id = "liva-art-130-reagp-compensation-percentages"
+family = "mapping"
+
+# LIVA art. 130.Cinco: the compensacion a tanto alzado is the sale price times
+# "el porcentaje que proceda de entre los que se indican a continuacion",
+# 12 por 100 for products of agricultural or forestry holdings (1.o) and 10,5 por
+# 100 for those of livestock or fishing holdings (2.o), "el vigente en el momento
+# en que nazca el derecho a percibir la compensacion". RDL 20/2012 art. 23.Cuatro
+# gave the apartado this wording with effect from 1 September 2012. Each
+# percentage is keyed by the activity it belongs to, so a stated rate names its
+# activity and no activity is guessed.
+[[fact.variants]]
+variant_id = "liva-art-130-reagp-compensation-percentages:2012-09-01"
+date_axis = "devengo_date"
+valid_from = 2012-09-01
+legal_refs = ["ley-37-1992:art-130", "real-decreto-ley-20-2012:art-23-cuatro"]
+source_refs = ["boe-rdl-20-2012-art-23-2012-09-01"]
+review_status = "agent_reviewed"
+ownership = "authored"
+[[fact.variants.source_citations]]
+source_ref = "boe-rdl-20-2012-art-23-2012-09-01"
+required_text = [
+  "Se modifica el apartado cinco del artículo 130",
+  "El 12 por 100, en las entregas de productos naturales obtenidos en explotaciones agrícolas o forestales",
+  "El 10,5 por 100, en las entregas de productos naturales obtenidos en explotaciones ganaderas o pesqueras",
+]
+[fact.variants.payload]
+kind = "mapping"
+entries = [
+  { key = "activity.order", value = "agricola_forestal,ganadero_pesquero" },
+  { key = "rate.agricola_forestal", value_type = "decimal", value = "0.12" },
+  { key = "rate.ganadero_pesquero", value_type = "decimal", value = "0.105" },
+]

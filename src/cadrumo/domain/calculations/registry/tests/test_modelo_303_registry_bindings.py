@@ -241,6 +241,9 @@ def test_modelo_303_iva_bindings_resolve_end_to_end_with_substrate_observations(
         "modelo-303-iva-rectificacion-deducciones-importaciones-cuota": Decimal("0"),
         "modelo-303-iva-rectificacion-deducciones-inversion-sujeto-pasivo-base": Decimal("0"),
         "modelo-303-iva-rectificacion-deducciones-inversion-sujeto-pasivo-cuota": Decimal("0"),
+        # No purchase from a REAGP seller in this observation set, so the
+        # compensaciones of casilla 42 resolve to zero.
+        "modelo-303-casilla-42-compensaciones-reagp-cuota": Decimal("0"),
         # No criterio-de-caja rows in this observation set (every observation
         # carries the default NONE treatment), so the art. 163 decies
         # informational bindings for casillas 62/63/74/75 resolve to zero.

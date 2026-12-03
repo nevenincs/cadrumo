@@ -118,6 +118,10 @@ aggregation:
         per la finestreta única (OSS), de manera que no es declara ni a la casella
         120 ni a la 123. Adjunta o vincula'n la factura, o indica al teu perfil si
         estàs donat d'alta en algun règim de finestreta única.
+      reagp_compensation_rate_not_dated_percentage: El percentatge de compensació
+        %{rate} no és cap dels que la llei fixa el %{date} per al règim especial de
+        l'agricultura, ramaderia i pesca (%{percentages}). Indica el percentatge que
+        correspon als productes comprats.
       recargo_departs_from_published_rate: El recàrrec d'equivalència %{declared}
         repercutit sobre la base %{base} al tipus d'IVA del %{rate} no coincideix
         amb el %{recargo_rate} que la llei associa a aquest tipus el %{date} (%{provision}),

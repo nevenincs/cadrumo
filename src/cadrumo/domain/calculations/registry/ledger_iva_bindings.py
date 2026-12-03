@@ -41,6 +41,7 @@ from ...iva.flow import (
 from ...iva.oss import OssIossRegime, resolve_oss_ioss_regime_catalogue
 from ...iva.prorrata import InputClassification
 from ...iva.schema import (
+    InvoiceKind,
     IvaCashAccountingTreatment,
     IvaCategory,
     IvaExemptionArticle,
@@ -989,9 +990,32 @@ def unsupported_ledger_iva_observations(
         is_declarable=lambda observation: True,
         extra_exclusion=lambda observation: (
             observation.category
-            in registry_category_projection("cuota_less_m303", effective_date=observation.transaction_date)
+            in registry_category_projection(
+                "cuota_less_m303",
+                effective_date=observation.transaction_date,
+                kind=_settlement_invoice_side(observation),
+            )
         ),
     )
+
+
+def _settlement_invoice_side(observation: IvaLedgerObservation) -> InvoiceKind | None:
+    """Return the invoice side whose cuota a line settles, or ``None`` when it settles both or neither.
+
+    Fact 0084 may place a category among the cuota-less on one side only; a
+    REAGP compensation is the cuota of the purchase while the farmer's sale
+    carries none. A line settling only output IVA is the issued side and one
+    settling only input IVA the received side; an inverted line answers for
+    both, so it is screened as the category whatever the side.
+    """
+    on_date = observation.transaction_date
+    devengada = is_devengada_flow(observation.flow_direction, effective_date=on_date)
+    deducible = is_deducible_flow(observation.flow_direction, effective_date=on_date)
+    if devengada and not deducible:
+        return InvoiceKind.ISSUED
+    if deducible and not devengada:
+        return InvoiceKind.RECEIVED
+    return None
 
 
 # The IVA facts excluded from the quantity screen. There are NONE:

@@ -20,6 +20,7 @@ from ..calculations.registry.iva_deduction_catalogue import (
     resolve_iva_deduction_catalogue,
 )
 from ..calculations.registry.iva_flow_catalogue import require_iva_flow_direction
+from ..calculations.registry.iva_rate_kind_catalogue import require_iva_rate_kind
 from .errors import IvaValidationError
 from .flow import IvaFlowDirection
 from .schema import IvaCategory, IvaRateKind
@@ -287,6 +288,30 @@ def deduction_evidence_authority_for_row(
         for candidate in catalogue.projection(f"kind.{family}")
     }
     return next(iter(authorities)) if len(authorities) == 1 else None
+
+
+def compensation_rate_kind(category: IvaCategory, *, effective_date: date) -> IvaRateKind | None:
+    """Return the rate tier fact 0085 pins for a compensation family holding ``category``, else ``None``.
+
+    A family whose cuota is not an IVA tipo -- the REAGP compensation of LIVA
+    art. 130, a percentage of the sale price -- declares the one rate tier its
+    observations carry (``rate.<family>``). Families charged at an ordinary tipo
+    declare none, and their rows keep the tier their tipo resolves to.
+    """
+    declarations = _registry_iva_deduction_declarations(effective_date)
+    pinned = {
+        declarations[f"rate.{family}"]
+        for family in _DEDUCTION_SOURCE_FAMILIES
+        if f"rate.{family}" in declarations and category.value in _declared_values(declarations, f"category.{family}")
+    }
+    if not pinned:
+        return None
+    if len(pinned) > 1:
+        raise IvaValidationError(f"fact 0085 pins more than one compensation rate tier for {category.value!r}")
+    try:
+        return require_iva_rate_kind(next(iter(pinned)), effective_date=effective_date)
+    except RegistryValidationError as exc:
+        raise IvaValidationError(str(exc)) from exc
 
 
 def is_rectification_deduction_kind(kind: IvaDeductionFactKind, *, effective_date: date) -> bool:

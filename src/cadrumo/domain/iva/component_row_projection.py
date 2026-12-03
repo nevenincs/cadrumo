@@ -35,25 +35,43 @@ def category_projection_from_entries(
     entries: Mapping[str, str],
     projection: CategoryProjectionName,
     category_catalogue: IvaCategoryCatalogue,
+    *,
+    kind: InvoiceKind | None = None,
 ) -> frozenset[IvaCategory]:
-    """Project one explicit category membership mapping from fact 0084."""
+    """Project one explicit category membership mapping from fact 0084.
+
+    A member is a category, which belongs to the projection on every invoice
+    side, or ``category|kind``, which belongs to it on that side only: a
+    category whose two sides differ -- one bearing a cuota, the other none --
+    can then say so without the projection claiming the side it does not hold.
+    ``kind`` asks for the members on one side; without it the answer is every
+    category the projection holds on some side.
+    """
     if projection not in CATEGORY_PROJECTION_NAMES:
         raise IvaValidationError(f"unknown IVA category projection {projection!r}")
     members = _category_projection_members(entries, projection, category_catalogue)
-    declared_categories = _declared_component_categories(entries)
-    undeclared = sorted(member.value for member in members if member.value not in declared_categories)
+    declared_rows = _declared_component_rows(entries)
+    undeclared = sorted(
+        f"{category.value}|{side.value}" if side is not None else category.value
+        for category, side in members
+        if (
+            category.value not in {row_category for row_category, _ in declared_rows}
+            if side is None
+            else (category.value, side.value) not in declared_rows
+        )
+    )
     if undeclared:
         raise IvaValidationError(
             f"IVA category projection {projection!r} names categories without component rows: {undeclared!r}",
         )
-    return members
+    return frozenset(category for category, side in members if kind is None or side is None or side is kind)
 
 
 def _category_projection_members(
     entries: Mapping[str, str],
     projection: CategoryProjectionName,
     category_catalogue: IvaCategoryCatalogue,
-) -> frozenset[IvaCategory]:
+) -> frozenset[tuple[IvaCategory, InvoiceKind | None]]:
     raw_members = entries.get(f"category_projection.{projection}")
     if raw_members is None or not raw_members.strip():
         raise IvaValidationError(
@@ -65,22 +83,38 @@ def _category_projection_members(
     if len(set(member_values)) != len(member_values):
         raise IvaValidationError(f"IVA category projection {projection!r} contains duplicate members")
     try:
-        members = frozenset(category_catalogue.require(token) for token in member_values)
+        members = tuple(_projection_member(token, category_catalogue) for token in member_values)
     except ValueError as exc:
         raise IvaValidationError(
-            f"IVA category projection {projection!r} contains an unknown category",
+            f"IVA category projection {projection!r} contains an unknown category or invoice side",
         ) from exc
-    return members
+    categories = [category for category, _ in members]
+    if len(set(categories)) != len(categories):
+        raise IvaValidationError(
+            f"IVA category projection {projection!r} names one category both whole and by side, or twice by side",
+        )
+    return frozenset(members)
 
 
-def _declared_component_categories(entries: Mapping[str, str]) -> set[str]:
-    declared_categories: set[str] = set()
+def _projection_member(
+    token: str,
+    category_catalogue: IvaCategoryCatalogue,
+) -> tuple[IvaCategory, InvoiceKind | None]:
+    category_text, separator, kind_text = token.partition("|")
+    category = category_catalogue.require(category_text.strip())
+    if not separator:
+        return category, None
+    return category, InvoiceKind(kind_text.strip())
+
+
+def _declared_component_rows(entries: Mapping[str, str]) -> set[tuple[str, str]]:
+    declared: set[tuple[str, str]] = set()
     for row_key in ordered_component_rows(entries):
         category_text, separator, kind_text = row_key.partition("|")
         if not separator or not category_text or not kind_text:
             raise IvaValidationError(f"invalid IVA component catalogue row key {row_key!r}")
-        declared_categories.add(category_text)
-    return declared_categories
+        declared.add((category_text, kind_text))
+    return declared
 
 
 def project_component_catalogue(

@@ -37,10 +37,12 @@ from ...domain.iva.components import (
     registry_category_projection,
     registry_component_catalogue,
     registry_component_presence_token,
+    registry_cuota_settlement_token,
     registry_kind_applicability_token,
 )
 from ...domain.iva.deduction_facts import (
     admits_iva_deduction_classification,
+    compensation_rate_kind,
     deduction_evidence_authority_for_row,
     is_rectification_deduction_kind,
     rectification_settlement_flow,
@@ -52,6 +54,7 @@ from ...domain.iva.flow import (
     is_devengada_flow,
 )
 from ...domain.iva.lookup import rate_table_covers_any_positive_tier
+from ...domain.iva.reagp_compensation import reagp_compensation_activity_for_rate, reagp_compensation_percentages
 from ...domain.iva.schema import (
     InvoiceKind,
     IvaCashAccountingTreatment,
@@ -559,12 +562,14 @@ def _resolve_iva_transaction_amounts(
     transaction: Transaction,
     *,
     operation_date: date,
+    invoice_kind: InvoiceKind,
     proportionality: Decimal,
     operation: PinnedAuthorityOperation,
 ) -> _IvaTransactionAmounts | _IvaTransactionOutcome:
     return _resolved_iva_transaction_amounts(
         transaction,
         operation_date=operation_date,
+        invoice_kind=invoice_kind,
         proportionality=proportionality,
         operation=operation,
     )
@@ -574,6 +579,7 @@ def _resolved_iva_transaction_amounts(
     transaction: Transaction,
     *,
     operation_date: date,
+    invoice_kind: InvoiceKind,
     proportionality: Decimal,
     operation: PinnedAuthorityOperation,
 ) -> _IvaTransactionAmounts | _IvaTransactionOutcome:
@@ -610,11 +616,22 @@ def _resolved_iva_transaction_amounts(
                 ),
             ),
         )
-    rate_kind = _canonical_iva_rate_kind(
+    compensation_kind = _compensation_rate_kind(
         transaction,
         iva_rate=iva_rate,
+        invoice_kind=invoice_kind,
         operation_date=operation_date,
         operation=operation,
+    )
+    rate_kind = (
+        compensation_kind
+        if compensation_kind is not None
+        else _canonical_iva_rate_kind(
+            transaction,
+            iva_rate=iva_rate,
+            operation_date=operation_date,
+            operation=operation,
+        )
     )
     if isinstance(rate_kind, _IvaTransactionOutcome):
         return rate_kind
@@ -662,6 +679,60 @@ def _operation_date_source(transaction: Transaction) -> IvaLedgerRowDateSource:
     if transaction.raw.value_date is not None:
         return IvaLedgerRowDateSource.VALUE_DATE
     return IvaLedgerRowDateSource.BOOKED_DATE
+
+
+def _compensation_rate_kind(
+    transaction: Transaction,
+    *,
+    iva_rate: Decimal,
+    invoice_kind: InvoiceKind,
+    operation_date: date,
+    operation: PinnedAuthorityOperation,
+) -> IvaRateKind | _IvaTransactionOutcome | None:
+    """Judge the rate of a row whose cuota is a REAGP compensation, or answer ``None`` for any other row.
+
+    Fact 0084 names the side of a category whose cuota is the compensación a tanto
+    alzado (LIVA art. 130.Tres): the buyer's purchase from a farmer, forester or
+    fisher under the special regime. That cuota is the sale price times "el
+    porcentaje que proceda" of art. 130.Cinco, "el vigente en el momento en que
+    nazca el derecho a percibir la compensación", so the stated rate is admitted
+    only when it is one of the percentages the registry dates to the operation.
+    The percentage it matches is the activity's own, so no activity is assumed.
+    The observation then carries the single rate tier fact 0085 pins for the
+    compensation family; the percentage stays on the row as its applied rate.
+    """
+    category = transaction.iva_category
+    if category is None:
+        return None
+    components = category_components(
+        category,
+        invoice_kind,
+        effective_date=operation_date,
+        component_catalogue=registry_component_catalogue(effective_date=operation_date, authority=operation),
+    )
+    compensation = registry_cuota_settlement_token(
+        "compensacion_tanto_alzado", effective_date=operation_date, authority=operation
+    )
+    if components.cuota_settlement != compensation:
+        return None
+    matched = reagp_compensation_activity_for_rate(iva_rate, effective_date=operation_date, authority=operation)
+    rate_kind = compensation_rate_kind(category, effective_date=operation_date)
+    if matched is not None and rate_kind is not None:
+        return rate_kind
+    percentages = reagp_compensation_percentages(effective_date=operation_date, authority=operation)
+    return _IvaTransactionOutcome(
+        gate_issue=IvaLedgerAggregationIssue(
+            transaction_id=transaction.transaction_id,
+            reason=IvaLedgerAggregationIssueReason.UNSUPPORTED_IVA_RATE,
+            detail=tr(
+                "aggregation.iva_ledger.errors.reagp_compensation_rate_not_dated_percentage",
+                rate=percent_figure(iva_rate),
+                date=operation_date.isoformat(),
+                percentages=", ".join(percent_figure(percentage.rate) for percentage in percentages),
+            ),
+            operation_date_source=_operation_date_source(transaction),
+        ),
+    )
 
 
 def _canonical_iva_rate_kind(
@@ -1163,6 +1234,7 @@ def _admit_iva_transaction(
     amounts = _resolve_iva_transaction_amounts(
         transaction,
         operation_date=context.operation_date,
+        invoice_kind=context.invoice_kind,
         proportionality=context.proportionality,
         operation=operation,
     )

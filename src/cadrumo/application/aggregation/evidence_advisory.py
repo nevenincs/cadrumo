@@ -152,8 +152,9 @@ def iva_evidence_flow(
 
     ``None`` means the row bears no evidence duty at all: it is not ``ACTIVE``,
     not business-bearing, has no invoice kind (an internal transfer), or its
-    category is in the published 0084 evidence-exempt projection. An absent
-    category is an unclassified domestic row and takes the direction's flow.
+    category is in the published 0084 evidence-exempt projection on the row's
+    invoice side. An absent category is an unclassified domestic row and takes
+    the direction's flow.
     """
     if lifecycle_state is not TransactionLifecycleState.ACTIVE:
         return None
@@ -164,7 +165,9 @@ def iva_evidence_flow(
         return None
     if iva_category is None:
         return flow_direction_for_invoice_kind(invoice_kind, effective_date=effective_date)
-    if iva_category in registry_category_projection("evidence_exempt", effective_date=effective_date):
+    if iva_category in registry_category_projection(
+        "evidence_exempt", effective_date=effective_date, kind=invoice_kind
+    ):
         return None
     return derive_flow_for_classification(
         category=iva_category, invoice_direction=invoice_kind, effective_date=effective_date

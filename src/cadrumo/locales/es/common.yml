@@ -120,6 +120,10 @@ aggregation:
         única (OSS), así que no se declara ni en la casilla 120 ni en la 123. Adjunta
         o vincula su factura, o indica en tu perfil si estás dado de alta en algún
         régimen de ventanilla única.
+      reagp_compensation_rate_not_dated_percentage: El porcentaje de compensación
+        %{rate} no es ninguno de los que la ley fija el %{date} para el régimen especial
+        de la agricultura, ganadería y pesca (%{percentages}). Indica el porcentaje
+        que corresponde a los productos comprados.
       recargo_departs_from_published_rate: El recargo de equivalencia %{declared}
         repercutido sobre la base %{base} al tipo de IVA del %{rate} no coincide con
         el %{recargo_rate} que la ley asocia a ese tipo el %{date} (%{provision}),

@@ -28,6 +28,7 @@ from ..calculations.registry.iva_category_catalogue import (
 )
 from .component_fact_projection import (
     component_vocabulary_from_entries,
+    cuota_settlement_catalogue_from_entries,
     resolve_component_catalogue_entries,
 )
 from .component_row_projection import (
@@ -522,6 +523,22 @@ def registry_component_presence_token(
     ).require_component_presence(value)
 
 
+def registry_cuota_settlement_token(
+    value: str,
+    *,
+    effective_date: date,
+    authority: GovernedFactSource | None = None,
+) -> IvaCuotaSettlement:
+    """Resolve one cuota-settlement token through the governed registry."""
+    authority = authority or governed_facts_in_scope()
+    if authority is None:
+        raise IvaValidationError(
+            "IVA cuota settlement requires an explicit authority operation or scope",
+        )
+    entries = resolve_component_catalogue_entries(effective_date=effective_date, authority=authority)
+    return cuota_settlement_catalogue_from_entries(entries).require(value)
+
+
 def registry_retencion_role_token(
     value: str,
     *,
@@ -553,8 +570,14 @@ def registry_category_projection(
     *,
     effective_date: date,
     authority: GovernedFactSource | None = None,
+    kind: InvoiceKind | None = None,
 ) -> frozenset[IvaCategory]:
     """Resolve an explicit category membership projection from published 0084.
+
+    ``kind`` asks for the categories the projection holds on that invoice side.
+    Without it the answer is every category it holds on some side, which is
+    what a consumer that cannot tell the side apart -- an invoice catalogue
+    entry, the paper an extraction reads -- has to go by.
 
     There is intentionally no derived or Python-owned fallback. Missing,
     malformed, duplicate, or stale projection entries fail through
@@ -573,6 +596,7 @@ def registry_category_projection(
         entries,
         projection,
         resolve_iva_category_catalogue(effective_date=effective_date, authority=authority),
+        kind=kind,
     )
 
 
@@ -764,6 +788,7 @@ __all__ = [
     "registry_component_catalogue",
     "registry_component_presence_token",
     "registry_component_vocabulary",
+    "registry_cuota_settlement_token",
     "registry_kind_applicability_token",
     "registry_retencion_role_token",
     "retencion_role_of_kind",
