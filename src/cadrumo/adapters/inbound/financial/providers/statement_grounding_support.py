@@ -52,6 +52,12 @@ from datetime import date
 from decimal import Decimal
 from enum import StrEnum
 
+from .....application.ledger.import_ports import (
+    LedgerImportRowField,
+    LedgerImportRowFinding,
+    LedgerImportRowProblem,
+    LedgerImportStatementProblem,
+)
 from .....application.ledger.invoice_label_vocabulary import CURRENCY_CODES
 from .....application.ledger.statement_reading import (
     ProposedDirection,
@@ -73,6 +79,7 @@ __all__ = [
     "GroundedStatement",
     "ReconciliationOutcome",
     "StatementPageText",
+    "line_finding",
 ]
 
 #: A word for the description check: a run of letters or digits.
@@ -187,12 +194,19 @@ class GroundedStatement:
         warnings: One entry per dropped proposal or noteworthy inference.
         refusals: Statement-level reasons the statement cannot be imported.
         reconciliation: The outcome of the printed-balance checks.
+        row_findings: Every printed line a proposal or check could not make a
+            movement of, by page and line, with its field and problem; no value
+            is quoted. They name the lines a refused statement is refused over.
+        statement_problems: The typed form of each refusal that concerns the
+            statement as a whole rather than one line.
     """
 
     movements: tuple[GroundedMovement, ...]
     warnings: tuple[str, ...]
     refusals: tuple[str, ...]
     reconciliation: ReconciliationOutcome
+    row_findings: tuple[LedgerImportRowFinding, ...] = ()
+    statement_problems: tuple[LedgerImportStatementProblem, ...] = ()
 
     @property
     def importable(self) -> bool:
@@ -287,6 +301,16 @@ def _label(page: StatementPageText, position: int) -> str:
     return f"page {page.page_number} movement {position}"
 
 
+def line_finding(
+    page_number: int,
+    line_index: int,
+    field: LedgerImportRowField | None,
+    problem: LedgerImportRowProblem,
+) -> LedgerImportRowFinding:
+    """Name one printed line by page and one-based line, with the field and why, quoting no value."""
+    return LedgerImportRowFinding(page=page_number, row=line_index + 1, field=field, problem=problem)
+
+
 def _amount_on_line(line: str, tokens: tuple[_Token, ...], printed: str) -> _Token | None:
     """Find the printed amount a proposal names on one line.
 
@@ -330,7 +354,12 @@ def _find_unclaimed_anchor(
 
 
 def anchor_statement_page(page: StatementPageText, warnings: list[str]) -> list[_Anchored]:
-    """Anchor each proposal of one page to an unclaimed line printing its date and amount."""
+    """Anchor each proposal of one page to an unclaimed line printing its date and amount.
+
+    A proposal that anchors to no line names no printed line, so it is a warning
+    only: a movement it misread that the page prints is named by the coverage
+    check, and one that moves money is caught by the balances.
+    """
     if not page.proposal.reply_usable:
         warnings.append(f"page {page.page_number}: the reader's reply could not be used")
     lines = _page_lines(page.text)
@@ -486,17 +515,27 @@ def _draft_value_date(item: _Anchored, conventions: StatementConventions) -> tup
 
 
 def draft_anchored_movement(
-    item: _Anchored, conventions: StatementConventions, warnings: list[str]
+    item: _Anchored,
+    conventions: StatementConventions,
+    warnings: list[str],
+    findings: list[LedgerImportRowFinding],
 ) -> MovementDraft | None:
     """Parse one anchored proposal's printed forms, or report why it cannot be a movement."""
     label = _label(item.page, item.position)
     movement = item.movement
+    page_number = item.page.page_number
     amount = _parse_signed(item.amount.text, conventions.separator)
     if amount is None:
         warnings.append(f"{label}: the printed amount is not a readable amount; dropped")
+        findings.append(
+            line_finding(page_number, item.line_index, LedgerImportRowField.AMOUNT, LedgerImportRowProblem.UNREADABLE)
+        )
         return None
     if amount == 0:
         warnings.append(f"{label}: the printed amount is zero; dropped")
+        findings.append(
+            line_finding(page_number, item.line_index, LedgerImportRowField.AMOUNT, LedgerImportRowProblem.ZERO_AMOUNT)
+        )
         return None
     sign = -1 if amount < 0 else _token_sign(item.amount)
     if _direction_disagrees(movement, sign):
@@ -505,6 +544,11 @@ def draft_anchored_movement(
         booked_date = parse_date_value(movement.booked_date or "", day_first=conventions.day_first, label="booked date")
     except FinancialProviderError:
         warnings.append(f"{label}: the printed booked date is not a complete date; dropped")
+        findings.append(
+            line_finding(
+                page_number, item.line_index, LedgerImportRowField.BOOKED_DATE, LedgerImportRowProblem.UNREADABLE
+            )
+        )
         return None
     value_date, value_text = _draft_value_date(item, conventions)
     balance, balance_text = _line_balance(item, conventions.separator)
@@ -628,6 +672,7 @@ def settle_statement_drafts(
     movements: Sequence[MovementDraft],
     opening: Decimal | None,
     warnings: list[str],
+    findings: list[LedgerImportRowFinding],
 ) -> list[tuple[MovementDraft, Decimal, str]]:
     """Give every movement its signed amount: printed sign, then running balance, then reader."""
     settled: list[tuple[MovementDraft, Decimal, str]] = []
@@ -644,6 +689,14 @@ def settle_statement_drafts(
             warnings.append(
                 f"{_label(draft.item.page, draft.item.position)}: the amount prints no sign, no running balance "
                 "proves its direction and no direction was proposed; dropped",
+            )
+            findings.append(
+                line_finding(
+                    draft.item.page.page_number,
+                    draft.item.line_index,
+                    LedgerImportRowField.DIRECTION,
+                    LedgerImportRowProblem.MISSING,
+                )
             )
             continue
         settled.append((draft, draft.magnitude if proposed is ProposedDirection.IN else -draft.magnitude, "reader"))
@@ -840,14 +893,14 @@ def unaccounted_statement_lines(
     accounted: frozenset[tuple[int, int]],
     balances: frozenset[Decimal],
     conventions: StatementConventions,
-) -> list[str]:
-    """Name every line that prints a date and a non-zero amount nothing accounts for.
+) -> list[tuple[int, int]]:
+    """Name every line, by page and zero-based line, that prints a date and a non-zero amount nothing accounts for.
 
     A line is accounted for when an accepted movement or a dated balance line
     is anchored to it, or when every amount it prints is one of the
     statement's printed balances, as a ``balance on`` line prints.
     """
-    found: list[str] = []
+    found: list[tuple[int, int]] = []
     for page in pages:
         for index, line in enumerate(_page_lines(page.text)):
             if (page.page_number, index) in accounted or not _prints_date(line, day_first=conventions.day_first):
@@ -858,5 +911,5 @@ def unaccounted_statement_lines(
                 if (value := _parse_signed(token.text, conventions.separator)) is not None and value != 0
             }
             if values and not values <= balances:
-                found.append(f"page {page.page_number} line {index + 1}")
+                found.append((page.page_number, index))
     return found

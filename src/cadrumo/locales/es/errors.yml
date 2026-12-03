@@ -2359,6 +2359,12 @@ errors:
       more_than_cents: Las cifras en euros admiten como mucho dos decimales.
       pair_incomplete: 'La base y la cuota en euros van juntas: indica las dos, o
         ninguna.'
+      stated_cuota_contradicted: 'La cuota en euros que indicaste no casa con la cuota
+        de este movimiento: una es cero y la otra no. Indica de nuevo la base y la
+        cuota en euros en la misma edición.'
+      stated_recargo_contradicted: Indicaste un recargo de equivalencia en euros,
+        pero este movimiento ya no lleva recargo. Indica de nuevo la base y la cuota
+        en euros en la misma edición.
       stated_with_rate: Las cifras en euros que indicas tú no llevan tipo de cambio.
     eur_figures_derivation:
       native_figures_missing: Este movimiento aún no tiene base imponible ni tipo

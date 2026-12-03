@@ -1093,7 +1093,10 @@ export function FilingView({
       <GoogleReviewDialog document={reviewing} onDecide={decide} />
 
       <Dialog open={confirming} onOpenChange={setConfirming}>
-        <DialogContent closeLabel={t("workspace.modelo.key.close")}>
+        <DialogContent
+          windowName="modelo-file-confirm"
+          closeLabel={t("workspace.modelo.key.close")}
+        >
           <DialogHeader>
             <DialogTitle>
               {t("application.modelo.lifecycle.file_confirm_title")}
@@ -1279,7 +1282,10 @@ function GoogleReviewDialog({
         if (!open) onDecide("reject");
       }}
     >
-      <DialogContent closeLabel={t("google_review.cancel")}>
+      <DialogContent
+        windowName="google-review"
+        closeLabel={t("google_review.cancel")}
+      >
         <DialogHeader>
           <DialogTitle>{t("google_review.offer.title")}</DialogTitle>
           <DialogDescription>

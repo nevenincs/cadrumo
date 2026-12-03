@@ -18,6 +18,7 @@ from ...domain.transactions.enums import TransactionDirection
 from ...domain.transactions.own_accounts import OwnAccountId
 from ..review.filter import LedgerReviewStatus
 from .actions_common import display_decimal
+from .eur_figures import EurFiguresEffect
 from .transaction_projection import LedgerTransactionProjection
 
 LEDGER_UPDATE_OPERATION_DEFINITION_ID = "ledger.update"
@@ -240,6 +241,8 @@ class LedgerUpdateOperationResult(BaseModel):
     bucket_event_ids: Annotated[tuple[str, ...], Field(max_length=_MAX_UPDATE_EVENT_IDS)] = ()
     group_label: Annotated[str, Field(max_length=LEDGER_GROUP_LABEL_MAX)] | None = None
     own_account_id: OwnAccountId | None = None
+    eur_figures_effect: EurFiguresEffect | None = None
+    """What the write did to a euro pair it did not ask about: derived again or withdrawn."""
     validation_messages: LedgerUpdateValidationMessages = ()
 
     @model_validator(mode="after")

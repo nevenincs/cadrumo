@@ -19,6 +19,7 @@ import { formatAmount } from "../../../shared/numbers";
 import { listOf } from "../../../shared/lists";
 import { SetupOffer } from "../../setup/SetupOffer";
 import { ReaderRemedy } from "./ReaderRemedy";
+import { RefusalFindings } from "./RefusalFindings";
 import { FileRow } from "./ImportFileRow";
 import {
   readExisting,
@@ -291,16 +292,20 @@ export function ImportResultStep({
                     : item.kind === "changed"
                       ? importRefusal(t, "source_changed")
                       : item.kind === "refused"
-                        ? importRefusal(
+                        ? (item.remedy ??
+                          importRefusal(
                             t,
                             item.reason,
                             item.setup ?? null,
                             item.step ?? null,
-                          )
+                          ))
                         : item.kind === "unknown"
                           ? t("desktop.ledger.import.file_unknown")
                           : t("desktop.ledger.import.file_not_sent")}
               </span>
+              {item.kind === "refused" && (
+                <RefusalFindings findings={item.findings} className="mt-1" />
+              )}
               {item.kind === "refused" && (
                 <ReaderRemedy
                   setup={item.setup ?? null}

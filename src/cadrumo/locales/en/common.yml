@@ -3495,6 +3495,7 @@ desktop:
         source_changed: 'Changed after the preview: preview it again.'
         statement_account_missing: 'Not imported: the file names no account to register.'
         transaction_validation: Couldn't be read as a bank statement.
+      refusal_findings: Why it was not imported
       refused_rows: Rows not accepted
       remove: Remove {name}
       role:
@@ -8984,7 +8985,39 @@ transactions:
     message_082074: Duplicate transaction already in ledger.
     message_185962: The source file contains no valid transactions.
     message_829073: 'Potential gap: more than 35 days between transactions.'
+    paged_refusal_remedy: 'Not imported: a PDF cannot be corrected. Import that period
+      from the CSV, Excel or OFX file your bank exports, or add those movements by
+      hand.'
+    row_field:
+      amount: the amount
+      booked_date: the booking date
+      currency: the currency
+      description: the description
+      direction: the direction (debit or credit)
+      operation_date: the tax point date
+      value_date: the value date
+    row_finding:
+      invalid: '{where}: its values do not make a valid movement'
+      invalid_field: '{where}: the ledger does not accept {field} as it is'
+      missing: '{where}: {field} is missing'
+      more: and {count} more invalid rows
+      unaccounted: '{where}: prints a date and an amount that no movement read accounts
+        for'
+      unconfirmed: '{where}: the statement does not print {field} and no printed balance
+        confirms the one read'
+      unreadable: '{where}: {field} cannot be read'
+      zero_amount: '{where}: the amount is zero, so it is not a movement'
+    row_location:
+      page_line: page {page}, line {line}
+      row: row {row}
     some_rows_already_in_ledger: Some rows are already in the ledger and are skipped.
+    statement_problem:
+      balances_contradicted: the printed balances do not agree with the movements
+        read, so a movement is missing, extra or misread
+      date_order_conflict: the statement prints dates both day-month and month-day
+      no_movement: no movement read appears printed on the statement
+      pages_unread: a page has no text and could not be transcribed, so the statement
+        would be incomplete
     unreadable: Unreadable file or unsupported format
     verified: Import verified successfully
 tui:

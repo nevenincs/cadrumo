@@ -60,11 +60,14 @@ from .actions_import import (
     plan_ledger_import_sources,
     prepare_ledger_source_import,
 )
+from .import_finding_words import paged_refusal_remedy, refusal_finding_words
 from .import_ports import (
     LedgerImportInvalidRowsError,
     LedgerImportPorts,
     LedgerImportReaderUnavailableError,
     LedgerImportRowFinding,
+    LedgerImportStatementProblem,
+    invalid_row_count,
 )
 from .models import LedgerImportPreviewRow, LedgerSourceImportCommand, LedgerSourceImportResult
 from .own_account_operation import LEDGER_OWN_ACCOUNT_LABEL_MAX, LedgerOwnAccountRequest, apply_own_account_request
@@ -237,7 +240,8 @@ class LedgerImportFileRefusal(BaseModel):
     optional extra this installation lacks. ``statement_account_missing`` names
     a file whose statement names no valid account, when its account was to be
     registered from it. ``invalid_rows`` names a file some of whose rows are
-    not valid movements; the file is not imported while any row is invalid."""
+    not valid movements, or a statement refused as a whole for a named
+    problem; the file is not imported while any row is invalid."""
     precondition_verdict: PreconditionVerdictSnapshot | None = None
     """Present exactly for ``reader_unavailable``: the reader probe's verdict,
     naming the local AI setup when setting it up lets the file be read. One
@@ -253,6 +257,18 @@ class LedgerImportFileRefusal(BaseModel):
     file is said to be unrecognised first; the model is then a way to read it."""
     row_findings: tuple[LedgerImportRowFinding, ...] = Field(default=(), max_length=MAX_LEDGER_IMPORT_ROW_FINDINGS)
     """Only for ``invalid_rows``: the first invalid rows in file order, each with its field and problem."""
+    statement_problems: tuple[LedgerImportStatementProblem, ...] = Field(
+        default=(), max_length=len(LedgerImportStatementProblem)
+    )
+    """Only for ``invalid_rows``: what refuses the statement as a whole, apart from any one row."""
+    finding_words: tuple[str, ...] = Field(
+        default=(), max_length=MAX_LEDGER_IMPORT_ROW_FINDINGS + len(LedgerImportStatementProblem) + 1
+    )
+    """Only for ``invalid_rows``: each statement problem, each named row and how many more rows are
+    invalid, worded in the worker's language, so a window shows them as served."""
+    remedy_words: str | None = None
+    """Only for ``invalid_rows`` of a paged statement, which cannot be corrected: how to bring its
+    movements in, worded in the worker's language."""
     invalid_row_count: NonNegativeInt = 0
     """Only for ``invalid_rows``: how many rows are invalid, of which ``row_findings`` names the first."""
     valid_row_count: NonNegativeInt = 0
@@ -266,11 +282,16 @@ class LedgerImportFileRefusal(BaseModel):
             raise ValueError("a ledger import file refusal serves a step only when its reader was unavailable")
         if self.columns_unrecognised and self.reason_code != "reader_unavailable":
             raise ValueError("a ledger import file refusal names unread columns only when its reader was unavailable")
-        if (self.reason_code == "invalid_rows") != bool(self.row_findings):
-            raise ValueError("a ledger import file refusal names rows exactly when some row was invalid")
-        if self.reason_code != "invalid_rows" and (self.invalid_row_count or self.valid_row_count):
-            raise ValueError("a ledger import file refusal counts rows only when some row was invalid")
-        if self.invalid_row_count < len({finding.row for finding in self.row_findings}):
+        if (self.reason_code == "invalid_rows") != bool(self.row_findings or self.statement_problems):
+            raise ValueError(
+                "a ledger import file refusal names rows or problems exactly when its statement was invalid"
+            )
+        counted = bool(self.invalid_row_count or self.valid_row_count or self.finding_words) or (
+            self.remedy_words is not None
+        )
+        if self.reason_code != "invalid_rows" and counted:
+            raise ValueError("a ledger import file refusal counts and words rows only when some row was invalid")
+        if self.invalid_row_count < invalid_row_count(self.row_findings):
             raise ValueError("a ledger import file refusal counts at least the invalid rows it names")
         return self
 
@@ -690,13 +711,7 @@ def _prepare_import_file(
     except MissingOptionalExtraError:
         return LedgerImportFileRefusal(file_name=_safe_file_name(path), reason_code="format_not_installed")
     except LedgerImportInvalidRowsError as exc:
-        return LedgerImportFileRefusal(
-            file_name=_safe_file_name(path),
-            reason_code="invalid_rows",
-            row_findings=exc.findings[:MAX_LEDGER_IMPORT_ROW_FINDINGS],
-            invalid_row_count=len({finding.row for finding in exc.findings}),
-            valid_row_count=exc.valid_row_count,
-        )
+        return _invalid_rows_refusal(path, exc)
     except TransactionValidationError as exc:
         return LedgerImportFileRefusal(
             file_name=_safe_file_name(path),
@@ -713,6 +728,24 @@ def _prepare_import_file(
     if payload.register_statement_account is not None and prepared.source.statement_account is None:
         return LedgerImportFileRefusal(file_name=_safe_file_name(path), reason_code="statement_account_missing")
     return prepared
+
+
+def _invalid_rows_refusal(path: Path, error: LedgerImportInvalidRowsError) -> LedgerImportFileRefusal:
+    """Refuse a statement whole, naming each row the reader or the ledger did not take, in served words."""
+    named = error.findings[:MAX_LEDGER_IMPORT_ROW_FINDINGS]
+    counted = invalid_row_count(error.findings)
+    return LedgerImportFileRefusal(
+        file_name=_safe_file_name(path),
+        reason_code="invalid_rows",
+        row_findings=named,
+        statement_problems=error.statement_problems,
+        invalid_row_count=counted,
+        valid_row_count=error.valid_row_count,
+        finding_words=refusal_finding_words(
+            named, error.statement_problems, counted_invalid_rows=counted, locale=served_words_language().value
+        ),
+        remedy_words=paged_refusal_remedy(named, error.statement_problems, locale=served_words_language().value),
+    )
 
 
 def parsed_source_sha256(prepared: PreparedLedgerSourceImport) -> str | None:
@@ -902,6 +935,10 @@ def _persist_staged_imports(
                 bucket_event_repository=ports.bucket_event_repository,
                 currency_normalizer=ports.currency_normalizer,
             )
+        except LedgerImportInvalidRowsError as exc:
+            # A row read as a movement but the ledger does not hold it as one.
+            refusals.append(_invalid_rows_refusal(path, exc))
+            continue
         except TransactionValidationError:
             refusals.append(
                 LedgerImportFileRefusal(

@@ -226,6 +226,7 @@ DESKTOP_LEDGER_WORKFLOW_KEYS: Final[frozenset[str]] = frozenset(
         "desktop.ledger.import.refusal.source_changed",
         "desktop.ledger.import.refusal.statement_account_missing",
         "desktop.ledger.import.refusal.transaction_validation",
+        "desktop.ledger.import.refusal_findings",
         "desktop.ledger.import.refused_rows",
         "desktop.ledger.import.remove",
         "desktop.ledger.import.role.unmapped",

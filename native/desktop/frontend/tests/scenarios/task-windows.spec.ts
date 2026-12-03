@@ -1,0 +1,163 @@
+import { expect, test, type Page } from "@playwright/test";
+import { label } from "../support/strings";
+
+// A dialog the person works in opens as a window of its own, owned by the
+// window it was opened over: the desktop host makes it a native window, and
+// with `windows=native` the scenario host makes it a browser popup, which
+// these tests drive as a page. The main window takes no input meanwhile, and
+// a transient surface stays inside the window it opened in.
+
+const NATIVE = "latency=0&bar=off&windows=native";
+
+/** Where the screenshots of the windows go, when a run asks for them. */
+const SHOTS = process.env.CADRUMO_TASK_WINDOW_SHOTS;
+
+/** Runs `open` and returns the task window it opens, once the dialog has
+ * moved into it. */
+async function taskWindow(target: Page, open: () => Promise<void>) {
+  const [view] = await Promise.all([target.waitForEvent("popup"), open()]);
+  await view.waitForFunction(() => document.body.dataset.taskWindow);
+  return view;
+}
+
+/** A browser popup takes the test's viewport: give it the width the host
+ * opens the window at, the width its surface asks for. */
+async function sized(view: Page, token: string) {
+  const width = await view.evaluate((name) => {
+    const value = getComputedStyle(document.documentElement).getPropertyValue(
+      `--spacing-${name}`,
+    );
+    const root = Number.parseFloat(
+      getComputedStyle(document.documentElement).fontSize,
+    );
+    return Math.round(Number.parseFloat(value) * root);
+  }, token);
+  await view.setViewportSize({ width, height: 760 });
+}
+
+async function shot(view: Page, name: string) {
+  if (SHOTS) await view.screenshot({ path: `${SHOTS}/${name}.png` });
+}
+
+async function held(target: Page) {
+  return target.evaluate(() => document.body.inert);
+}
+
+async function openFiled130(target: Page) {
+  await target.goto(`/scenarios.html?scenario=ledger&modelo=receipt&${NATIVE}`);
+  await target.locator("[data-rail=declarations]").click();
+  await target
+    .locator(".declarations-page")
+    .getByRole("grid")
+    .locator("[data-kind=data]")
+    .filter({ hasText: "Modelo 130" })
+    .first()
+    .dblclick();
+  await expect(
+    target.locator(".declarations-workspace").getByRole("heading", {
+      level: 1,
+    }),
+  ).toBeVisible();
+}
+
+test("a declaration's correction opens in a window of its own and the main window waits for it", async ({
+  page: target,
+}) => {
+  await openFiled130(target);
+  const view = await taskWindow(target, () =>
+    target
+      .locator(".declarations-workspace")
+      .getByRole("button", { name: label("workspace.modelo.correction.title") })
+      .first()
+      .click(),
+  );
+  await sized(view, "palette");
+  const correction = view.getByRole("dialog", {
+    name: label("workspace.modelo.correction.title"),
+  });
+  await expect(correction).toContainText(
+    label("workspace.modelo.correction.lead"),
+  );
+  // The window is named as its dialog, and the main window holds none.
+  await expect(view).toHaveTitle(label("workspace.modelo.correction.title"));
+  await expect(target.getByRole("dialog")).toHaveCount(0);
+  expect(await held(target)).toBe(true);
+  await shot(view, "modelo-correction");
+
+  // The window goes with its dialog.
+  const closed = view.waitForEvent("close");
+  await correction
+    .getByRole("button", { name: label("workspace.modelo.editor.cancel") })
+    .click();
+  await closed;
+  await expect.poll(() => held(target)).toBe(false);
+});
+
+test("the invoice editor opens as a window, and closing the window closes the editor", async ({
+  page: target,
+}) => {
+  await target.goto(`/scenarios.html?scenario=ledger&${NATIVE}`);
+  await target.locator("[data-rail=ledger]").click();
+  await target
+    .getByRole("tab", { name: label("desktop.ledger.section.invoices") })
+    .click();
+  await expect(
+    target.locator(".ledger-invoices").getByRole("grid"),
+  ).toBeVisible();
+  const view = await taskWindow(target, () =>
+    target.locator(".pane-docs .pane-head .ledger-add").click(),
+  );
+  await sized(view, "sheet");
+  const editor = view.locator(".ledger-invoice-editor");
+  await expect(editor).toBeVisible();
+  // It is the same editor: it opens on its first field, in its own window.
+  await expect(editor.getByRole("radio").first()).toBeFocused();
+  // Arrow keys move through the group in the window as in the main one.
+  await view.keyboard.press("ArrowRight");
+  await expect(editor.getByRole("radio").nth(1)).toBeFocused();
+  await expect(target.locator(".ledger-invoice-editor")).toHaveCount(0);
+  await shot(view, "invoice-editor");
+
+  // The person closes the window: the editor closes with it.
+  await view.close({ runBeforeUnload: false });
+  await expect.poll(() => held(target)).toBe(false);
+  await expect(target.locator(".ledger-invoice-editor")).toHaveCount(0);
+});
+
+test("Escape in a task window closes its dialog and the window", async ({
+  page: target,
+}) => {
+  await target.goto(`/scenarios.html?scenario=signed-in&${NATIVE}`);
+  await target
+    .getByRole("button", { name: label("desktop.rail.settings"), exact: true })
+    .click();
+  const view = await taskWindow(target, () =>
+    target.locator(".settings [data-about-open]").click(),
+  );
+  await sized(view, "dialog-lg");
+  const about = view.getByRole("dialog", {
+    name: label("desktop.about.title"),
+  });
+  await expect(about).toBeVisible();
+  await shot(view, "about");
+  const closed = view.waitForEvent("close");
+  await view.keyboard.press("Escape");
+  await closed;
+  await expect.poll(() => held(target)).toBe(false);
+});
+
+test("a transient surface stays inside the window it opened in", async ({
+  page: target,
+}) => {
+  await target.goto(`/scenarios.html?scenario=signed-in&${NATIVE}`);
+  let opened = false;
+  target.on("popup", () => {
+    opened = true;
+  });
+  await target
+    .getByRole("button", { name: label("desktop.rail.search") })
+    .click();
+  await expect(target.locator(".palette")).toBeVisible();
+  expect(opened).toBe(false);
+  expect(await held(target)).toBe(false);
+});

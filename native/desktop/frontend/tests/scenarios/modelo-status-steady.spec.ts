@@ -120,6 +120,10 @@ for (const size of [
     await expect(boxes(target)).toBeVisible();
     await expect(recalculate(target)).toBeVisible();
     const steady = await region(target);
+    // In the default arrangement the boxes run to the window's bottom.
+    expect(
+      Math.abs(steady.top + steady.height - size.height),
+    ).toBeLessThanOrEqual(1);
     const unmoved = async (what: string) =>
       expect(await region(target), what).toEqual(steady);
 

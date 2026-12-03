@@ -763,56 +763,99 @@ def _named_boxes_finding(
     admitted = _required_parsed_predicate(predicate.expression, route=_ADVISORY_ROUTE)
     operator = admitted.parsed.operator
     ids = admitted.casilla_ids
-    facts: dict[str, str | Decimal] = {"predicate_id": predicate.predicate_id}
+    legal_refs = tuple(predicate.legal_refs)
+    advisory = ModeloVerificationFindingKind.ADVISORY
+    warning = ModeloVerificationFindingSeverity.WARNING
     if operator is VerificationPredicateOperator.IMPLIES_NONZERO:
         antecedent_id, box_id = ids
-        key = "application.modelo.findings.advisory_box_zero_while_source_positive"
-        facts |= {"box": box_id, "source_box": antecedent_id}
-    elif operator is VerificationPredicateOperator.IMPLIES_ANY_NONZERO:
-        box_id, *consequent_ids = ids
-        key = "application.modelo.findings.advisory_boxes_zero_while_source_positive"
-        facts |= {"source_box": box_id, "boxes": BOX_LIST_SEPARATOR.join(consequent_ids)}
-    elif operator is VerificationPredicateOperator.AT_MOST_ONE_POSITIVE:
+        return ModeloVerificationFinding(
+            kind=advisory,
+            severity=warning,
+            casilla_id=box_id,
+            message_locale_key="application.modelo.findings.advisory_box_zero_while_source_positive",
+            message_facts={"predicate_id": predicate.predicate_id, "box": box_id, "source_box": antecedent_id},
+            legal_refs=legal_refs,
+        )
+    if operator is VerificationPredicateOperator.IMPLIES_ANY_NONZERO:
+        source_id, *consequent_ids = ids
+        return ModeloVerificationFinding(
+            kind=advisory,
+            severity=warning,
+            casilla_id=source_id,
+            message_locale_key="application.modelo.findings.advisory_boxes_zero_while_source_positive",
+            message_facts={
+                "predicate_id": predicate.predicate_id,
+                "source_box": source_id,
+                "boxes": BOX_LIST_SEPARATOR.join(consequent_ids),
+            },
+            legal_refs=legal_refs,
+        )
+    if operator is VerificationPredicateOperator.AT_MOST_ONE_POSITIVE:
         positive = [cid for cid in ids if casilla_values.get(cid, Decimal(0)) > Decimal(0)]
-        box_id = positive[0] if positive else ids[0]
-        key = "application.modelo.findings.advisory_only_one_box_applies"
-        facts |= {"boxes": BOX_LIST_SEPARATOR.join(positive or ids)}
-    elif operator is VerificationPredicateOperator.ADVISORY_WHEN_POSITIVE:
+        named = positive or list(ids)
+        return ModeloVerificationFinding(
+            kind=advisory,
+            severity=warning,
+            casilla_id=named[0],
+            message_locale_key="application.modelo.findings.advisory_only_one_box_applies",
+            message_facts={"predicate_id": predicate.predicate_id, "boxes": BOX_LIST_SEPARATOR.join(named)},
+            legal_refs=legal_refs,
+        )
+    if operator is VerificationPredicateOperator.ADVISORY_WHEN_POSITIVE:
         (box_id,) = ids
-        key = "application.modelo.findings.advisory_box_positive_review"
-        facts |= {"box": box_id}
-    elif (
-        operator is VerificationPredicateOperator.DEDUCCION_REQUIRES_ADQUISICION_BEFORE and admitted.cutoff is not None
-    ):
+        return ModeloVerificationFinding(
+            kind=advisory,
+            severity=warning,
+            casilla_id=box_id,
+            message_locale_key="application.modelo.findings.advisory_box_positive_review",
+            message_facts={"predicate_id": predicate.predicate_id, "box": box_id},
+            legal_refs=legal_refs,
+        )
+    if operator is VerificationPredicateOperator.DEDUCCION_REQUIRES_ADQUISICION_BEFORE and admitted.cutoff is not None:
         box_id, acquisition_id, construction_id = ids
-        key = "application.modelo.findings.advisory_deduction_without_admitting_date"
-        facts |= {
-            "box": box_id,
-            "acquisition_box": acquisition_id,
-            "construction_box": construction_id,
-            "cutoff_date": admitted.cutoff.isoformat(),
-        }
-    elif operator is VerificationPredicateOperator.CASILLA_EQUALS_IMPLIES_NONZERO:
+        return ModeloVerificationFinding(
+            kind=advisory,
+            severity=warning,
+            casilla_id=box_id,
+            message_locale_key="application.modelo.findings.advisory_deduction_without_admitting_date",
+            message_facts={
+                "predicate_id": predicate.predicate_id,
+                "box": box_id,
+                "acquisition_box": acquisition_id,
+                "construction_box": construction_id,
+                "cutoff_date": admitted.cutoff.isoformat(),
+            },
+            legal_refs=legal_refs,
+        )
+    if operator is VerificationPredicateOperator.CASILLA_EQUALS_IMPLIES_NONZERO:
         option_id, box_id = ids
-        key = "application.modelo.findings.advisory_option_expects_amount"
-        facts |= {"box": box_id, "option_box": option_id}
-    elif operator is VerificationPredicateOperator.CASILLA_EQUALS_IMPLIES_ZERO:
+        return ModeloVerificationFinding(
+            kind=advisory,
+            severity=warning,
+            casilla_id=box_id,
+            message_locale_key="application.modelo.findings.advisory_option_expects_amount",
+            message_facts={"predicate_id": predicate.predicate_id, "box": box_id, "option_box": option_id},
+            legal_refs=legal_refs,
+        )
+    if operator is VerificationPredicateOperator.CASILLA_EQUALS_IMPLIES_ZERO:
         option_id, box_id = ids
-        key = "application.modelo.findings.advisory_option_expects_zero"
-        facts |= {"box": box_id, "option_box": option_id}
-    elif ids:
-        box_id = ids[0]
-        key = "application.modelo.findings.registry_advisory_boxes_flagged"
-        facts |= {"boxes": BOX_LIST_SEPARATOR.join(ids)}
-    else:
+        return ModeloVerificationFinding(
+            kind=advisory,
+            severity=warning,
+            casilla_id=box_id,
+            message_locale_key="application.modelo.findings.advisory_option_expects_zero",
+            message_facts={"predicate_id": predicate.predicate_id, "box": box_id, "option_box": option_id},
+            legal_refs=legal_refs,
+        )
+    if not ids:
         return None
     return ModeloVerificationFinding(
-        kind=ModeloVerificationFindingKind.ADVISORY,
-        severity=ModeloVerificationFindingSeverity.WARNING,
-        casilla_id=box_id,
-        message_locale_key=key,
-        message_facts=facts,
-        legal_refs=tuple(predicate.legal_refs),
+        kind=advisory,
+        severity=warning,
+        casilla_id=ids[0],
+        message_locale_key="application.modelo.findings.registry_advisory_boxes_flagged",
+        message_facts={"predicate_id": predicate.predicate_id, "boxes": BOX_LIST_SEPARATOR.join(ids)},
+        legal_refs=legal_refs,
     )
 
 

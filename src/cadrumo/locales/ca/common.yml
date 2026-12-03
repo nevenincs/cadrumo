@@ -3570,6 +3570,7 @@ desktop:
         statement_account_missing: 'No importat: el fitxer no indica cap compte per
           registrar.'
         transaction_validation: No s'ha pogut llegir com a extracte bancari.
+      refusal_findings: Per què no s'ha importat
       refused_rows: Files no acceptades
       remove: Treu {name}
       role:
@@ -9179,7 +9180,39 @@ transactions:
     message_082074: Transacció duplicada ja present al llibre major.
     message_185962: L'arxiu d'origen no conté transaccions vàlides.
     message_829073: 'Possible buit: més de 35 dies entre transaccions.'
+    paged_refusal_remedy: 'No importat: un PDF no es pot corregir. Importa aquest
+      període des del CSV, Excel o OFX que exporta el teu banc, o afegeix aquests
+      moviments a mà.'
+    row_field:
+      amount: l'import
+      booked_date: la data d'operació
+      currency: la moneda
+      description: el concepte
+      direction: el sentit del moviment (càrrec o abonament)
+      operation_date: la data de meritació
+      value_date: la data valor
+    row_finding:
+      invalid: '{where}: els seus valors no formen un moviment vàlid'
+      invalid_field: '{where}: el llibre de moviments no admet {field} tal com és'
+      missing: '{where}: hi falta {field}'
+      more: i {count} files no vàlides més
+      unaccounted: '{where}: imprimeix una data i un import que cap moviment llegit
+        no explica'
+      unconfirmed: '{where}: l''extracte no imprimeix {field} i cap saldo imprès no
+        confirma el que s''ha llegit'
+      unreadable: '{where}: {field} no es pot llegir'
+      zero_amount: '{where}: l''import és zero, així que no és cap moviment'
+    row_location:
+      page_line: pàgina {page}, línia {line}
+      row: fila {row}
     some_rows_already_in_ledger: Algunes files ja són al llibre major i s'ometen.
+    statement_problem:
+      balances_contradicted: els saldos impresos no quadren amb els moviments llegits,
+        així que falta, sobra o s'ha llegit malament algun moviment
+      date_order_conflict: l'extracte imprimeix dates en ordre dia-mes i també mes-dia
+      no_movement: cap moviment llegit no apareix imprès a l'extracte
+      pages_unread: alguna pàgina no té text i no s'ha pogut transcriure, així que
+        l'extracte quedaria incomplet
     unreadable: Arxiu il·legible o format no suportat
     verified: Importació verificada amb èxit
 tui:

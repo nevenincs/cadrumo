@@ -33,9 +33,10 @@ export const WORKSPACE_PANE_IDS = {
 
 // Width in rem at which the rail opens by default.
 const RAIL_ROOM_REM = 56;
-// Width in rem from which, until the person chooses, the details are drawn
-// beside the form rather than under it. It only picks the default: the
-// person's choice of arrangement always wins over it.
+// Width in rem from which, until the person chooses, the details start shown
+// beside the form. Narrower, they start closed and open beside the form when
+// a box is chosen or they are asked for: by default they never take height
+// from the boxes. The person's own choice always wins over it.
 const DETAILS_BESIDE_REM = 72;
 // Each pane's default, least and most in rem, and the most of the form's
 // area it takes, so the form keeps the rest at any window size.
@@ -274,13 +275,20 @@ function useRoomAtOpening(roomy: boolean | null): boolean | null {
   return kept ?? roomy;
 }
 
+/** Whether a box was chosen while the form was drawn: the box chosen when it
+ * was first drawn asks for nothing. */
+function useAskedFor(chosen: string | null): boolean {
+  const [first] = useState(chosen);
+  const [asked, setAsked] = useState(false);
+  if (!asked && chosen !== null && chosen !== first) setAsked(true);
+  return asked;
+}
+
 type Bounds = { min: number; max: number; maxShare: number; keep?: number };
 
-/** Where the details go for whoever has not chosen: beside the form on a
- * wide area, under it otherwise. */
-function automaticPlacement(width: number, rem: number): PanePlacement {
-  return width >= DETAILS_BESIDE_REM * rem ? "side" : "bottom";
-}
+/** Where the details go for whoever has not chosen: beside the form, so the
+ * boxes keep the area's whole height. Under it only as the person chose. */
+const AUTOMATIC_PLACEMENT: PanePlacement = "side";
 
 /** What is kept when the person asks for `next`: choosing the arrangement
  * the area would pick anyway hands the choice back to the area. */
@@ -368,15 +376,15 @@ function stackFits(
 }
 
 /** Whether the rail is shown and where the details go: as the person chose,
- * or as the area's width suggests, and beside the form, held there, where
- * the area is too short to stack them. */
+ * or beside the form, and held there where the area is too short to stack
+ * them. */
 function chosenOrAutomatic(
   panes: WorkspacePanes,
   width: number,
   rem: number,
   stackable: boolean,
 ) {
-  const automatic = automaticPlacement(width, rem);
+  const automatic = AUTOMATIC_PLACEMENT;
   const wanted = panes.details.preference.placement ?? automatic;
   const held = !stackable;
   return {
@@ -395,6 +403,7 @@ function useArrangement(
   room: { width: number; height: number } | null,
   formRoom: FormRoom,
   hasDetails: boolean,
+  asked: boolean,
 ) {
   // Whether and how the details go under the form is judged on the column as
   // stacking draws it, whichever arrangement is drawn now: judged beside the
@@ -414,15 +423,20 @@ function useArrangement(
     stackFits(least, room, rem),
   );
   const beside = placement === "side";
-  // Under the form, the form's toolbar, tabs and its scroller's least height
-  // come first, then the details. Opened where the details would get less
-  // than their least, they start hidden; a window made shorter later keeps
+  // Beside the form, until the person chose, the details start shown on a
+  // wide area and otherwise wait closed until a box is chosen. Under the
+  // form, as the person chose, the form's toolbar, tabs and its scroller's
+  // least height come first: opened where the details would get less than
+  // their least, they start hidden, and a window made shorter later keeps
   // them shown. Whether they start shown follows the arrangement asked for,
   // not the one a short area holds them in.
   const roomy = useRoomAtOpening(roomyUnder(least, room, rem));
   const detailsOpen =
     hasDetails &&
-    (details.preference.open ?? (wanted === "side" || roomy === true));
+    (details.preference.open ??
+      (wanted === "side"
+        ? asked || width >= DETAILS_BESIDE_REM * rem
+        : roomy === true));
   const rail = railBounds(rem, width, detailsOpen && beside);
   return {
     rem,
@@ -476,6 +490,7 @@ export function FormPanes({
   details,
   staged,
   controls,
+  chosen = null,
 }: {
   panes: WorkspacePanes;
   /** The id of the tab panel this area is. */
@@ -488,6 +503,9 @@ export function FormPanes({
   /** Where the pane controls are drawn: a place in the workspace's view
    * bar, so they stay put whatever the panes do to the form's width. */
   controls: HTMLElement | null;
+  /** The box chosen on the form; choosing one shows its details where they
+   * wait closed for the person to ask. */
+  chosen?: string | null;
 }) {
   const t = useStrings();
   const [panel, room] = useBoxSize();
@@ -495,7 +513,8 @@ export function FormPanes({
   const least = useFormLeast(column);
   const railId = useId();
   const detailsId = useId();
-  const layout = useArrangement(panes, room, least, details !== null);
+  const asked = useAskedFor(chosen);
+  const layout = useArrangement(panes, room, least, details !== null, asked);
   const { side, details: detailsPane } = panes;
   const beside = layout.placement === "side";
   const doors = {

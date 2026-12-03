@@ -14,8 +14,8 @@ import { Icon, type IconName } from "@/components/ui/icon";
 import { formatTime } from "../../../shared/dateFormats";
 import type { ModeloAmendmentCorrectionContextV1 } from "../../../shell/modeloContract/modeloWorkAmendmentContext";
 
-import type { PublicPeriod } from "../../../shell/ledgerInvoiceContract";
 import type { LedgerProfileStep } from "../../../shell/ledger";
+import type { PublicPeriod } from "../../../shell/ledgerInvoiceContract";
 import { useStrings } from "../../../shell/strings";
 import { Heading } from "./CheckView";
 import { ScopedWriteHoldNotice } from "../WriteScope";
@@ -110,7 +110,10 @@ function RenameDialog({
   };
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent closeLabel={t("workspace.modelo.key.close")}>
+      <DialogContent
+        windowName="modelo-rename"
+        closeLabel={t("workspace.modelo.key.close")}
+      >
         <form onSubmit={submit} className="contents">
           <DialogHeader>
             <DialogTitle>{t("workspace.modelo.history.rename")}</DialogTitle>
@@ -173,7 +176,10 @@ function DiscardDialog({
   };
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent closeLabel={t("workspace.modelo.key.close")}>
+      <DialogContent
+        presentation="layer"
+        closeLabel={t("workspace.modelo.key.close")}
+      >
         <DialogHeader>
           <DialogTitle>{t("workspace.modelo.history.discard")}</DialogTitle>
           <DialogDescription>

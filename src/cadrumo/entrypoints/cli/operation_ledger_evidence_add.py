@@ -67,15 +67,16 @@ def run_ledger_evidence_add(
     )
     projection = completed.projection
     expected_media_kind = media_kind_for_path(source_path) or MediaKind.PDF
-    keyed_replay = idempotency_key is not None and not projection.bucket_event_ids
+    # No event: a keyed replay, or the evidence already held for this document and invoice number.
+    replay = not projection.bucket_event_ids
     record = projection.record
     invalid = (
         invalid_evidence_add_receipt(completed, projection, record, client.profile_id, expected_media_kind)
-        or invalid_evidence_add_events(projection, record, idempotency_key, keyed_replay, source_path)
+        or invalid_evidence_add_events(projection, record, replay, source_path)
         or invalid_evidence_add_fields(
             record, supplier, invoice_number, invoice_date, taxable_base, iva_rate, iva_amount, notes
         )
-        or invalid_evidence_add_identity(record, client.profile_id, idempotency_key)
+        or invalid_evidence_add_identity(record, client.profile_id, idempotency_key, replay=replay)
     )
     if invalid:
         raise invalid_completion_error(completed)
@@ -126,17 +127,15 @@ def invalid_evidence_add_receipt(
 def invalid_evidence_add_events(
     projection: LedgerEvidenceAddProjection,
     record: LedgerEvidenceRecordProjection,
-    idempotency_key: str | None,
-    keyed_replay: bool,
+    replay: bool,
     source_path: str,
 ) -> bool:
-    """Check event cardinality, source digest, and permitted keyed replay."""
+    """Check event cardinality, source digest, and the path of a newly written record."""
     return (
-        len(projection.bucket_event_ids) not in ({0, 1} if idempotency_key is not None else {1})
-        or (not projection.bucket_event_ids and idempotency_key is None)
+        len(projection.bucket_event_ids) not in {0, 1}
         or any(not is_hex64(event_id) for event_id in projection.bucket_event_ids)
         or (record.attachment_id != record.source_sha256)
-        or (not keyed_replay and record.source_path != source_path)
+        or (not replay and record.source_path != source_path)
     )
 
 
@@ -163,9 +162,12 @@ def invalid_evidence_add_fields(
 
 
 def invalid_evidence_add_identity(
-    record: LedgerEvidenceRecordProjection, profile_id: UUID, idempotency_key: str | None
+    record: LedgerEvidenceRecordProjection, profile_id: UUID, idempotency_key: str | None, *, replay: bool
 ) -> bool:
-    """Require the keyed identity or the additive identifier's exact shape."""
-    return (idempotency_key is not None and record.evidence_id != _keyed_id(profile_id, idempotency_key)) or (
-        idempotency_key is None and (not is_hex16(record.evidence_id))
-    )
+    """Require a new record's keyed identity, and every identifier's exact shape.
+
+    Evidence already held keeps the identifier it was stored under, whatever key the re-add brought.
+    """
+    return (
+        idempotency_key is not None and not replay and record.evidence_id != _keyed_id(profile_id, idempotency_key)
+    ) or not is_hex16(record.evidence_id)

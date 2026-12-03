@@ -230,6 +230,7 @@ export function ModeloWorkspace({
   onViewChange,
   stagedCount,
   panes,
+  chosen = null,
   busy = false,
   reading = false,
   writeHeld = false,
@@ -251,6 +252,8 @@ export function ModeloWorkspace({
   stagedCount: number;
   /** The viewer's arrangement of the panes around the form. */
   panes: WorkspacePanes;
+  /** The box chosen on the form, which shows its details when asked. */
+  chosen?: string | null;
   /** An operation the header started has not answered yet. */
   busy?: boolean;
   /** The window is reading the declaration again after its own settled
@@ -716,6 +719,7 @@ export function ModeloWorkspace({
             form={slots.form}
             details={slots.details ?? null}
             controls={paneControls}
+            chosen={chosen}
             staged={
               stagedCount > 0 && (
                 <div className="flex shrink-0 flex-wrap items-center gap-3 border-t border-border bg-card px-6 py-3 shadow-raised">

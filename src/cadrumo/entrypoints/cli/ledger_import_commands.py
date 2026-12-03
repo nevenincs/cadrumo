@@ -8,6 +8,7 @@ from pathlib import Path
 import typer
 
 from ...application.ledger.actions_import import LedgerProviderID
+from ...application.ledger.import_finding_words import paged_refusal, refusal_finding_words
 from ...application.ledger.import_operation import (
     MAX_LEDGER_IMPORT_FILES,
     LedgerImportFileRefusal,
@@ -18,9 +19,6 @@ from ...application.ledger.import_operation import (
 from ...application.ledger.import_ports import (
     LedgerImportInvalidRowsError,
     LedgerImportReaderUnavailableError,
-    LedgerImportRowField,
-    LedgerImportRowFinding,
-    LedgerImportRowProblem,
 )
 from ...application.ledger.reading_model_refusal import model_run_refusal_code, reading_model_not_selected
 from ...application.operator_actions.models import PreconditionVerdict
@@ -66,6 +64,8 @@ def _refusal_message(refusal: LedgerImportFileRefusal) -> str:
         return tr("cli.ledger.import.file_refused_format_not_installed", file=refusal.file_name)
     if refusal.reason_code == "statement_account_missing":
         return tr("cli.ledger.import.file_refused_statement_account_missing", file=refusal.file_name)
+    if refusal.reason_code == "invalid_rows" and paged_refusal(refusal.row_findings, refusal.statement_problems):
+        return tr("cli.ledger.import.file_refused_invalid_lines", file=refusal.file_name)
     if refusal.reason_code == "invalid_rows":
         return tr(
             "cli.ledger.import.file_refused_invalid_rows",
@@ -109,44 +109,13 @@ def _choose_reading_model_words() -> str:
     return tr("cli.ledger.import.next_step.choose_reading_model")
 
 
-def _row_finding_words(finding: LedgerImportRowFinding) -> str:
-    """Say in words which row of the file is not a movement, which field, and why."""
-    if finding.field is None or finding.problem is LedgerImportRowProblem.INVALID:
-        return tr("cli.ledger.import.row_finding.invalid", row=finding.row)
-    field = _row_field_words(finding.field)
-    if finding.problem is LedgerImportRowProblem.MISSING:
-        return tr("cli.ledger.import.row_finding.missing", row=finding.row, field=field)
-    if finding.problem is LedgerImportRowProblem.UNREADABLE:
-        return tr("cli.ledger.import.row_finding.unreadable", row=finding.row, field=field)
-    return tr("cli.ledger.import.row_finding.zero_amount", row=finding.row, field=field)
-
-
-def _row_field_words(field: LedgerImportRowField) -> str:
-    """Name a statement field in words."""
-    match field:
-        case LedgerImportRowField.BOOKED_DATE:
-            return tr("cli.ledger.import.row_field.booked_date")
-        case LedgerImportRowField.VALUE_DATE:
-            return tr("cli.ledger.import.row_field.value_date")
-        case LedgerImportRowField.OPERATION_DATE:
-            return tr("cli.ledger.import.row_field.operation_date")
-        case LedgerImportRowField.AMOUNT:
-            return tr("cli.ledger.import.row_field.amount")
-        case LedgerImportRowField.DIRECTION:
-            return tr("cli.ledger.import.row_field.direction")
-        case LedgerImportRowField.CURRENCY:
-            return tr("cli.ledger.import.row_field.currency")
-        case LedgerImportRowField.DESCRIPTION:
-            return tr("cli.ledger.import.row_field.description")
-
-
 def _row_findings_words(refusal: LedgerImportFileRefusal) -> list[str]:
-    """Every named invalid row in words, then how many more invalid rows the refusal counts."""
-    words = [_row_finding_words(finding) for finding in refusal.row_findings]
-    named = len({finding.row for finding in refusal.row_findings})
-    if refusal.invalid_row_count > named:
-        words.append(tr("cli.ledger.import.row_finding.more", count=refusal.invalid_row_count - named))
-    return words
+    """Every statement problem and named invalid row in words, then how many more invalid rows the refusal counts."""
+    return list(
+        refusal_finding_words(
+            refusal.row_findings, refusal.statement_problems, counted_invalid_rows=refusal.invalid_row_count
+        )
+    )
 
 
 def _reader_verdict(refusal: LedgerImportFileRefusal) -> PreconditionVerdict | None:
@@ -281,10 +250,15 @@ def ledger_import(
                 precondition_verdict=verdict,
             )
         if refusal.reason_code == "invalid_rows" and not dry_run:
-            # A real import refuses the statement while any row is invalid and names every one.
+            # A real import refuses the statement while any row is invalid and names every one;
+            # a PDF cannot be corrected, so its refusal names the ways to bring the movements in.
+            paged = paged_refusal(refusal.row_findings, refusal.statement_problems)
+            message = (
+                "cli.ledger.import.statement_lines_invalid" if paged else "cli.ledger.import.statement_rows_invalid"
+            )
             raise ledger_transaction_validation_no_recovery(
                 LedgerImportInvalidRowsError(
-                    translated_message="cli.ledger.import.statement_rows_invalid",
+                    translated_message=message,
                     context={
                         "file": refusal.file_name,
                         "invalid": refusal.invalid_row_count,
@@ -292,6 +266,7 @@ def ledger_import(
                         "rows": "; ".join(_row_findings_words(refusal)),
                     },
                     findings=refusal.row_findings,
+                    statement_problems=refusal.statement_problems,
                     valid_row_count=refusal.valid_row_count,
                 )
             )

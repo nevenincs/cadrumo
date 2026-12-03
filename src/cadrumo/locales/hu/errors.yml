@@ -2241,6 +2241,12 @@ errors:
       more_than_cents: Az euróban megadott összegek legfeljebb két tizedesjegyet tartalmazhatnak.
       pair_incomplete: 'Az euróban megadott adóalap és adó összetartozik: add meg
         mindkettőt, vagy egyiket se.'
+      stated_cuota_contradicted: 'Az általad megadott euróban kifejezett adó nem egyezik
+        a tétel adójával: az egyik nulla, a másik nem. Add meg újra az euróban kifejezett
+        adóalapot és adót ugyanebben a szerkesztésben.'
+      stated_recargo_contradicted: Euróban kifejezett kiegészítő adót (recargo de
+        equivalencia) adtál meg, de ehhez a tételhez már nem tartozik ilyen. Add meg
+        újra az euróban kifejezett adóalapot és adót ugyanebben a szerkesztésben.
       stated_with_rate: Az általad megadott euróösszegekhez nem tartozik árfolyam.
     eur_figures_derivation:
       native_figures_missing: Ennek a mozgásnak még nincs saját adóalapja vagy IVA-kulcsa,

@@ -582,7 +582,13 @@ class LedgerAddResult(LedgerMutationResult):
 
 
 class LedgerUpdateResult(LedgerMutationResult):
-    """JSON envelope for ``aeat app ledger update``."""
+    """JSON envelope for ``aeat app ledger update``.
+
+    ``eur_figures_effect`` names what the write did to a euro pair it did not
+    ask about (``rederived`` or ``withdrawn``); ``None`` when it left it alone.
+    """
+
+    eur_figures_effect: str | None = None
 
 
 class LedgerClassifySingleResult(LedgerMutationResult):

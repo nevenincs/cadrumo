@@ -1,0 +1,122 @@
+"""The words that name why a statement was refused: each invalid row or line, and each statement problem.
+
+One wording serves every surface. The import operation serves these words on
+a refused file in the worker's language, so a window shows them as served; the
+command line words the same typed findings in its own language. No value from
+the statement is quoted: a row is named by its position, a PDF line by its page
+and line.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+
+from ...core.i18n.render import tr
+from .import_ports import (
+    LedgerImportRowField,
+    LedgerImportRowFinding,
+    LedgerImportRowProblem,
+    LedgerImportStatementProblem,
+    invalid_row_count,
+)
+
+_ROW_PROBLEM_KEYS: dict[LedgerImportRowProblem, str] = {
+    LedgerImportRowProblem.MISSING: "transactions.import.row_finding.missing",
+    LedgerImportRowProblem.UNREADABLE: "transactions.import.row_finding.unreadable",
+    LedgerImportRowProblem.ZERO_AMOUNT: "transactions.import.row_finding.zero_amount",
+    LedgerImportRowProblem.UNCONFIRMED: "transactions.import.row_finding.unconfirmed",
+}
+
+_FIELD_KEYS: dict[LedgerImportRowField, str] = {
+    LedgerImportRowField.BOOKED_DATE: "transactions.import.row_field.booked_date",
+    LedgerImportRowField.VALUE_DATE: "transactions.import.row_field.value_date",
+    LedgerImportRowField.OPERATION_DATE: "transactions.import.row_field.operation_date",
+    LedgerImportRowField.AMOUNT: "transactions.import.row_field.amount",
+    LedgerImportRowField.DIRECTION: "transactions.import.row_field.direction",
+    LedgerImportRowField.CURRENCY: "transactions.import.row_field.currency",
+    LedgerImportRowField.DESCRIPTION: "transactions.import.row_field.description",
+}
+
+_STATEMENT_PROBLEM_KEYS: dict[LedgerImportStatementProblem, str] = {
+    LedgerImportStatementProblem.DATE_ORDER_CONFLICT: "transactions.import.statement_problem.date_order_conflict",
+    LedgerImportStatementProblem.BALANCES_CONTRADICTED: "transactions.import.statement_problem.balances_contradicted",
+    LedgerImportStatementProblem.NO_MOVEMENT: "transactions.import.statement_problem.no_movement",
+    LedgerImportStatementProblem.PAGES_UNREAD: "transactions.import.statement_problem.pages_unread",
+}
+
+
+def row_finding_words(finding: LedgerImportRowFinding, *, locale: str | None = None) -> str:
+    """Say which row or printed line is not a movement, which field, and why."""
+    where = _row_location_words(finding, locale=locale)
+    if finding.problem is LedgerImportRowProblem.UNACCOUNTED:
+        return _tr("transactions.import.row_finding.unaccounted", locale, where=where)
+    if finding.field is None:
+        return _tr("transactions.import.row_finding.invalid", locale, where=where)
+    field = _tr(_FIELD_KEYS[finding.field], locale)
+    if finding.problem is LedgerImportRowProblem.INVALID:
+        return _tr("transactions.import.row_finding.invalid_field", locale, where=where, field=field)
+    return _tr(_ROW_PROBLEM_KEYS[finding.problem], locale, where=where, field=field)
+
+
+def statement_problem_words(problem: LedgerImportStatementProblem, *, locale: str | None = None) -> str:
+    """Say what refuses the statement as a whole."""
+    return _tr(_STATEMENT_PROBLEM_KEYS[problem], locale)
+
+
+def refusal_finding_words(
+    findings: Sequence[LedgerImportRowFinding],
+    statement_problems: Sequence[LedgerImportStatementProblem],
+    *,
+    counted_invalid_rows: int,
+    locale: str | None = None,
+) -> tuple[str, ...]:
+    """Every statement problem, every named row, then how many more invalid rows the refusal counts."""
+    words = [statement_problem_words(problem, locale=locale) for problem in statement_problems]
+    words.extend(row_finding_words(finding, locale=locale) for finding in findings)
+    more = counted_invalid_rows - invalid_row_count(tuple(findings))
+    if more > 0:
+        words.append(_tr("transactions.import.row_finding.more", locale, count=more))
+    return tuple(words)
+
+
+def paged_refusal(
+    findings: Sequence[LedgerImportRowFinding], statement_problems: Sequence[LedgerImportStatementProblem] = ()
+) -> bool:
+    """Whether the refusal concerns a paged statement, which cannot be corrected and imported again.
+
+    Only a paged statement is refused for a problem of the statement as a whole.
+    """
+    return bool(statement_problems) or any(finding.page is not None for finding in findings)
+
+
+def paged_refusal_remedy(
+    findings: Sequence[LedgerImportRowFinding],
+    statement_problems: Sequence[LedgerImportStatementProblem],
+    *,
+    locale: str | None = None,
+) -> str | None:
+    """How to bring a refused paged statement's movements in, or ``None`` for a table the person can correct."""
+    if not paged_refusal(findings, statement_problems):
+        return None
+    return _tr("transactions.import.paged_refusal_remedy", locale)
+
+
+def _row_location_words(finding: LedgerImportRowFinding, *, locale: str | None) -> str:
+    if finding.page is None:
+        return _tr("transactions.import.row_location.row", locale, row=finding.row)
+    return _tr("transactions.import.row_location.page_line", locale, page=finding.page, line=finding.row)
+
+
+def _tr(key: str, locale: str | None, **context: object) -> str:
+    if locale is None:
+        return tr(key, **context)
+    return tr(key, locale=locale, **context)
+
+
+__all__ = [
+    "paged_refusal",
+    "paged_refusal_remedy",
+    "refusal_finding_words",
+    "row_finding_words",
+    "statement_problem_words",
+]
