@@ -335,6 +335,8 @@ def invoice_add(
     referencia_catastral: str | None = None,
     line: tuple[str, ...] = (),
     notes: str = "",
+    iva_amount: str | None = None,
+    total: str | None = None,
 ) -> None:
     """Create a rich linkable invoice in the reconciliation catalogue.
 
@@ -351,7 +353,10 @@ def invoice_add(
     and ``--referencia-catastral`` locating the premises, which Modelo 347
     relates in its declarado and inmueble records (RD 1065/2007 art. 34.1.d).
     ``--fx-rate`` states the exchange rate of a foreign invoice, which wins
-    over the published rate.
+    over the published rate. ``--iva-amount`` and ``--total`` state the cuota
+    and the total the invoice prints (RD 1619/2012 art. 6.1.j); the cuota is
+    kept as printed within a cent of base x rate, and either is refused by
+    name where it does not hold.
     """
     bucket_id = active_bucket_id_or_refuse()
     # An explicitly stated treatment WINS over the one derived from the M349
@@ -406,6 +411,8 @@ def invoice_add(
             referencia_catastral=referencia_catastral,
             line=line,
             notes=notes,
+            iva_amount=iva_amount,
+            total=total,
         )
     except (InvoiceValidationError, ValidationError) as exc:
         if (refusal := ledger_invoice_validation_no_recovery(exc)) is not None:
@@ -862,16 +869,19 @@ def invoice_update(
     art_80_tres_obligations_attested: bool | None = None,
     fx_rate: str | None = None,
     taxable_base: str | None = None,
+    iva_amount: str | None = None,
+    total: str | None = None,
 ) -> None:
     """Correct one persisted invoice.
 
     The identity fields -- kind, number, issue date, counterparty tax id and
     currency -- are deliberately absent. The invoice id is derived from them
     and the total, so changing one would mint a different record and strand
-    every transaction already linked to the old id. A stated base is the one
-    total an operator corrects here: the cuota is recomputed at the line's own
-    rate and the record is kept under its new id, which the lifecycle allows
-    only for an invoice no sealed revision read and nothing links to.
+    every transaction already linked to the old id. The printed figures are
+    corrected here: a base, a cuota or a total, the cuota kept as printed within
+    a cent of base x rate and recomputed when only the base is stated. The record
+    is kept under its new id, which the lifecycle allows only for an invoice no
+    sealed revision read and nothing links to.
     """
     patch_values = {
         "counterparty_name": counterparty_name,
@@ -907,6 +917,8 @@ def invoice_update(
         "art_80_tres_obligations_attested": art_80_tres_obligations_attested,
         "declared_fx_rate": None if fx_rate is None else parse_fraction(fx_rate, label="fx-rate"),
         "taxable_base": parse_optional_decimal_amount(taxable_base, label="taxable-base"),
+        "iva_amount": parse_optional_decimal_amount(iva_amount, label="iva-amount"),
+        "total": parse_optional_decimal_amount(total, label="total"),
     }
     patch = CatalogueInvoicePatch.model_validate(
         {key: value for key, value in patch_values.items() if value is not None}
@@ -992,6 +1004,8 @@ def _invoice_add_request(
     referencia_catastral: str | None,
     line: tuple[str, ...],
     notes: str,
+    iva_amount: str | None,
+    total: str | None,
 ) -> InvoiceAddRequest:
     """Construct the exact registered request from the already resolved CLI inputs."""
 
@@ -1046,6 +1060,8 @@ def _invoice_add_request(
         ),
         lines=tuple(InvoiceAddLine.from_invoice_line(item) for item in structured_lines),
         declared_fx_rate=_declared_fx_rate(fx_rate),
+        iva_amount=public_amount(iva_amount, label="iva-amount"),
+        total=public_amount(total, label="total"),
     )
     return request
 
@@ -1077,6 +1093,7 @@ def _declared_fx_rate(raw: str | None) -> PublicDecimal | None:
 #: The invoice record fields this command states under an option of another name.
 _ADD_OPTION_FOR_FIELD: Final = {
     "base_total": "taxable_base",
+    "grand_total": "total",
     "counterparty_country": "country_code",
     "counterparty_tax_id": "counterparty_nif",
     "declared_fx_rate": "fx_rate",

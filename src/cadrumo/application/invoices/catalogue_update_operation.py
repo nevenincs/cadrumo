@@ -76,10 +76,19 @@ class InvoiceUpdateValues(BaseModel):
     payment_id: str | None = None
     declared_fx_rate: PublicDecimal | None = None
     taxable_base: PublicDecimal | None = None
+    iva_amount: PublicDecimal | None = None
+    total: PublicDecimal | None = None
 
 
 #: The correction fields that cross the wire as explicit decimals.
-_DECIMAL_FIELDS = ("retention_rate", "retention_amount", "declared_fx_rate", "taxable_base")
+_DECIMAL_FIELDS = (
+    "retention_rate",
+    "retention_amount",
+    "declared_fx_rate",
+    "taxable_base",
+    "iva_amount",
+    "total",
+)
 #: The correction fields that cross the wire as a period's display form.
 _PERIOD_FIELDS = (
     "issuer_minoracion_regularisation_period",

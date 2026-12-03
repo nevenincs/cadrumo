@@ -35,6 +35,8 @@ from .app_ledger_command_spec_support import option_from_application_contract
 from .app_ledger_invoice_common_command_parameters import (
     BUSINESS_PREMISES_LEASE_OPTIONS,
     DECLARED_FX_RATE_OPTION,
+    STATED_IVA_AMOUNT_OPTION,
+    STATED_TOTAL_OPTION,
     INVOICE_DRAFT_COUNTERPARTY_NIF_OPTION,
     INVOICE_DRAFT_LINE_OPTION,
     INVOICE_INTAKE_WIZARD_CORE_OPTIONS,
@@ -70,6 +72,8 @@ LEDGER_INVOICE_INTAKE_COMMAND_SPECS: tuple[CommandSpec, ...] = (
             INVOICE_DRAFT_LINE_OPTION,
             INVOICE_INTAKE_WIZARD_TRAILING_OPTIONS[1],
             DECLARED_FX_RATE_OPTION,
+            STATED_IVA_AMOUNT_OPTION,
+            STATED_TOTAL_OPTION,
         ),
         policy=POLICY_2,
         handler=LazyBinding.available(DeferredTarget(".ledger_business_invoice_commands", "invoice_add", __package__)),

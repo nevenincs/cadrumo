@@ -15,7 +15,7 @@ from cadrumo_client.commands.shared_contracts import (
 
 from ...application.ledger.operator_input_contracts import INVOICE_CLASS_INPUT
 from ...core.filing_year import FOUR_DIGIT_YEAR_FIRST, FOUR_DIGIT_YEAR_LAST
-from .app_ledger_command_spec_support import option_from_application_contract
+from .app_ledger_command_spec_support import option_from_application_contract, optional_text_option
 
 OPTIONAL_IVA_CATEGORY_OPTION: Final[OptionSpec] = OptionSpec(
     name="iva_category",
@@ -51,6 +51,16 @@ DECLARED_FX_RATE_OPTION: Final[OptionSpec] = OptionSpec(
     hidden=False,
 )
 """The exchange rate the operator states for a foreign invoice (LIVA art. 79.Once)."""
+
+STATED_IVA_AMOUNT_OPTION: Final[OptionSpec] = optional_text_option(
+    "iva_amount", ("--iva-amount",), "cli.app.ledger.invoice.stated_iva_amount_help"
+)
+"""The cuota the invoice prints for its base and rate (RD 1619/2012 art. 6.1.j)."""
+
+STATED_TOTAL_OPTION: Final[OptionSpec] = optional_text_option(
+    "total", ("--total",), "cli.app.ledger.invoice.stated_total_help"
+)
+"""The total the invoice prints, checked against the figures the record keeps."""
 
 BUSINESS_PREMISES_LEASE_OPTIONS: Final[tuple[OptionSpec, ...]] = (
     OptionSpec(

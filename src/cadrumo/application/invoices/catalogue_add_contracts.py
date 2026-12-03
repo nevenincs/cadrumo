@@ -226,11 +226,18 @@ class InvoiceAddRequest(BaseModel):
     #: The euro value of one unit of ``currency`` the operator states was in
     #: force at the invoice date; it wins over the published rate.
     declared_fx_rate: PublicDecimal | None = None
+    #: The cuota the invoice prints for ``taxable_base`` at ``iva_rate``
+    #: (RD 1619/2012 art. 6.1.j); kept as printed within a cent of base x rate.
+    iva_amount: PublicDecimal | None = None
+    #: The total the invoice prints, a check on the figures the record keeps.
+    total: PublicDecimal | None = None
 
     @model_validator(mode="after")
     def _line_input_shape(self) -> InvoiceAddRequest:
         if self.lines and (self.taxable_base is not None or self.iva_rate is not None):
             raise ValueError("structured invoice lines cannot be combined with taxable_base or iva_rate")
+        if self.lines and self.iva_amount is not None:
+            raise ValueError("structured invoice lines state their own cuota")
         if not self.lines and self.taxable_base is None:
             raise ValueError("taxable_base is required when structured invoice lines are not supplied")
         return self

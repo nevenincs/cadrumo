@@ -30,6 +30,8 @@ from .app_ledger_command_spec_policies import (
 from .app_ledger_command_spec_support import option_from_application_contract, optional_text_option
 from .app_ledger_invoice_common_command_parameters import (
     DECLARED_FX_RATE_OPTION,
+    STATED_IVA_AMOUNT_OPTION,
+    STATED_TOTAL_OPTION,
     INVOICE_INTAKE_WIZARD_CORE_OPTIONS,
     INVOICE_INTAKE_WIZARD_TRAILING_OPTIONS,
     INVOICE_LIFECYCLE_METADATA_OPTIONS,
@@ -290,6 +292,8 @@ LEDGER_INVOICE_LIFECYCLE_COMMAND_SPECS: tuple[CommandSpec, ...] = (
             optional_text_option(
                 "taxable_base", ("--taxable-base",), "cli.app.ledger.invoice.update_taxable_base_help"
             ),
+            STATED_IVA_AMOUNT_OPTION,
+            STATED_TOTAL_OPTION,
         ),
         policy=POLICY_4,
         handler=LazyBinding.available(

@@ -33,6 +33,7 @@ from __future__ import annotations
 
 from datetime import date, datetime
 from decimal import Decimal
+from typing import Final
 
 from pydantic import BaseModel, ValidationError, model_validator
 
@@ -181,6 +182,10 @@ def remove_catalogue_invoice(
     return CatalogueInvoiceRemoveResult(invoice=resolved[0], catalogue=new_catalogue)
 
 
+#: The printed figures a correction can state; any of them re-identifies the invoice.
+FIGURE_CORRECTION_FIELDS: Final = ("taxable_base", "iva_amount", "total")
+
+
 class CatalogueInvoicePatch(BaseModel):
     """The fields of a persisted canonical invoice an operator may correct.
 
@@ -202,10 +207,13 @@ class CatalogueInvoicePatch(BaseModel):
     and creates it again -- which the remove verb already guards, refusing to
     delete an invoice that still carries links.
 
-    The one total a patch can state is ``taxable_base``, a base entered wrongly.
-    Its cuota and totals are recomputed, so the corrected record is kept under a
-    new id; that is admitted only where nothing names the old one, and the update
-    event records both ids (:func:`_rebased_payload`).
+    The figures a patch can state are the ones the invoice prints and were
+    entered wrongly: ``taxable_base``, ``iva_amount`` (the cuota, RD 1619/2012
+    art. 6.1.j) and ``total``. A stated cuota is kept as printed within a
+    cent of base x rate; without one it is recomputed from the base. The totals
+    move, so the corrected record is kept under a new id; that is admitted only
+    where nothing names the old one, and the update event records both ids
+    (:func:`_rebased_payload`).
 
     ``declared_fx_rate`` is not a stored field: it is the exchange rate the
     operator states for a foreign invoice, which replaces the record's whole
@@ -265,14 +273,24 @@ class CatalogueInvoicePatch(BaseModel):
     #: is recomputed from it at that line's own rate, so the totals, and with
     #: them the content-addressed id, follow; see :func:`_rebased_payload`.
     taxable_base: Decimal | None = None
+    #: The cuota the invoice prints, corrected; kept within a cent of base x rate.
+    iva_amount: Decimal | None = None
+    #: The total the invoice prints, a check on the corrected figures.
+    total: Decimal | None = None
 
     @model_validator(mode="after")
     def _declared_rate_is_stated(self) -> CatalogueInvoicePatch:
         if "declared_fx_rate" in self.model_fields_set and self.declared_fx_rate is None:
             raise ValueError("declared_fx_rate must state a rate; a conversion stamp cannot be cleared")
-        if "taxable_base" in self.model_fields_set and self.taxable_base is None:
-            raise ValueError("taxable_base must state a base; a base cannot be cleared")
+        for name in FIGURE_CORRECTION_FIELDS:
+            if name in self.model_fields_set and getattr(self, name) is None:
+                raise ValueError(f"{name} must state a figure; a printed figure cannot be cleared")
         return self
+
+    @property
+    def corrects_figures(self) -> bool:
+        """Whether the patch states a printed figure, which re-identifies the invoice."""
+        return bool(self.model_fields_set & set(FIGURE_CORRECTION_FIELDS))
 
 
 class CatalogueInvoiceUpdateResult(BaseModel):
@@ -283,7 +301,7 @@ class CatalogueInvoiceUpdateResult(BaseModel):
     invoice: Invoice
     catalogue: InvoiceCatalogue
     bucket_event_ids: tuple[str, ...] = ()
-    #: The id a corrected base replaced; ``None`` when the invoice kept its id.
+    #: The id corrected figures replaced; ``None`` when the invoice kept its id.
     corrected_from_invoice_id: str | None = None
 
 
@@ -301,13 +319,19 @@ def _rebased_payload(
     existing: Invoice,
     payload: dict[str, object],
     *,
-    taxable_base: Decimal,
+    taxable_base: Decimal | None,
+    iva_amount: Decimal | None,
+    grand_total: Decimal | None,
     devengo_date: date,
     ports: CatalogueLifecyclePorts,
 ) -> dict[str, object]:
-    """Restate ``payload`` on a corrected base, its cuota recomputed at the line's own rate.
+    """Restate ``payload`` on its corrected printed figures.
 
-    The base moves the totals, and the invoice id is content-addressed over the
+    An omitted base keeps the line's own; a stated cuota is kept as printed and
+    the invoice's validation screens it within a cent of base x rate, while an
+    omitted one is recomputed at the line's own rate. A stated total must be the
+    sum the record keeps, or it is refused by name. The figures move the totals,
+    and the invoice id is content-addressed over the
     total, so the corrected record carries a new id; the update event records
     the id it replaced. That is safe only where nothing else names the old id:
     a sealed revision that read the invoice refuses first, with the
@@ -320,6 +344,7 @@ def _rebased_payload(
     from ...core.money.rounding import round_to_cents
     from ...domain.invoices.enums import iva_rate_percentage
     from ...domain.invoices.figures import computed_grand_total, computed_line_iva
+    from .catalogue_creation import stated_total_refusal
     from .catalogue_read_projection import InvoiceDocumentIndex
 
     for citation in _sealed_citations(existing.invoice_id, ports):
@@ -327,7 +352,7 @@ def _rebased_payload(
     documents = InvoiceDocumentIndex.read(ports.documents).of(existing.invoice_id)
     if existing.linked_transaction_ids or documents:
         raise InvoiceValidationError(
-            translated_message="application.invoices.lifecycle.errors.base_correction_linked_invoice",
+            translated_message="application.invoices.lifecycle.errors.figure_correction_linked_invoice",
             context={
                 "invoice_id": existing.invoice_id,
                 "linked_transaction_count": str(len(existing.linked_transaction_ids)),
@@ -336,17 +361,21 @@ def _rebased_payload(
         )
     if len(existing.lines) != 1 or existing.lines[0].quantity != Decimal(1):
         raise InvoiceValidationError(
-            translated_message="application.invoices.lifecycle.errors.base_correction_needs_one_line",
+            translated_message="application.invoices.lifecycle.errors.figure_correction_needs_one_line",
             context={"invoice_id": existing.invoice_id, "line_count": str(len(existing.lines))},
         )
     if existing.recargo_amount is not None:
         raise InvoiceValidationError(
-            translated_message="application.invoices.lifecycle.errors.base_correction_with_recargo",
+            translated_message="application.invoices.lifecycle.errors.figure_correction_with_recargo",
             context={"invoice_id": existing.invoice_id},
         )
     (line,) = existing.lines
-    base_total = round_to_cents(taxable_base)
-    iva_amount = computed_line_iva(base_total, iva_rate_percentage(line.iva_rate, devengo_date))
+    base_total = line.subtotal if taxable_base is None else round_to_cents(taxable_base)
+    if iva_amount is None:
+        iva_amount = computed_line_iva(base_total, iva_rate_percentage(line.iva_rate, devengo_date))
+    total = computed_grand_total(base_total, iva_amount, None) + (existing.suplido_amount or Decimal(0))
+    if grand_total is not None and grand_total != total:
+        raise stated_total_refusal(stated=grand_total, expected=total)
     rebased = dict(payload)
     rebased.pop("invoice_id", None)
     rebased["lines"] = [
@@ -359,9 +388,7 @@ def _rebased_payload(
     ]
     rebased["base_total"] = base_total
     rebased["iva_total"] = iva_amount
-    rebased["grand_total"] = computed_grand_total(base_total, iva_amount, None) + (
-        existing.suplido_amount or Decimal(0)
-    )
+    rebased["grand_total"] = total
     return rebased
 
 
@@ -381,13 +408,19 @@ def _admitted_correction(
         )
 
     declared_fx_rate = changes.pop("declared_fx_rate", None)
-    taxable_base = changes.pop("taxable_base", None)
+    figures = {name: changes.pop(name, None) for name in FIGURE_CORRECTION_FIELDS}
     payload = existing.model_dump()
     payload.update(changes)
-    if taxable_base is not None:
+    if patch.corrects_figures:
         devengo_date = patch.operation_date if "operation_date" in patch.model_fields_set else existing.operation_date
         payload = _rebased_payload(
-            existing, payload, taxable_base=taxable_base, devengo_date=devengo_date or existing.issued_at, ports=ports
+            existing,
+            payload,
+            taxable_base=figures["taxable_base"],
+            iva_amount=figures["iva_amount"],
+            grand_total=figures["total"],
+            devengo_date=devengo_date or existing.issued_at,
+            ports=ports,
         )
     if declared_fx_rate is not None:
         from .catalogue_creation import declared_fx_conversion_fields
@@ -521,8 +554,8 @@ def update_catalogue_invoice(
         actor=actor,
     )
     corrected_invoice_id = existing.invoice_id
-    if "taxable_base" in patch.model_fields_set:
-        # A base correction is recorded as the correction of the invoice it
+    if patch.corrects_figures:
+        # A figure correction is recorded as the correction of the invoice it
         # replaces: the update event keeps the old id as its object and names
         # the id the corrected record is kept under, so the history reads both.
         corrected_invoice_id = _admitted_correction(existing, patch, ports, updated_at=commit_time).invoice_id

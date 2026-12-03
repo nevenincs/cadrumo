@@ -192,6 +192,8 @@ export type InvoiceAddRequest = {
   business_premises_lease?: InvoiceAddBusinessPremisesLease | null;
   lines?: InvoiceAddLine[];
   declared_fx_rate?: PublicDecimal | null;
+  iva_amount?: PublicDecimal | null;
+  total?: PublicDecimal | null;
 };
 
 /**
@@ -700,6 +702,8 @@ export type InvoiceUpdateValues = {
   payment_id?: string | null;
   declared_fx_rate?: PublicDecimal | null;
   taxable_base?: PublicDecimal | null;
+  iva_amount?: PublicDecimal | null;
+  total?: PublicDecimal | null;
 };
 
 export type InvoiceViewOutcome = InvoiceViewSuccess | InvoiceViewRefusal;
@@ -1179,6 +1183,7 @@ export type LedgerTransactionProjection = {
   iva_category: string | null;
   deduction_fact_kind: string | null;
   investment_asset_id: string | null;
+  regularized_year: string | null;
   counterparty_country: string | null;
   counterparty_identification_state: string | null;
   irpf_category: string | null;

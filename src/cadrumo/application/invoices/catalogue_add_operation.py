@@ -435,6 +435,8 @@ def build_invoice_from_add_request(
         business_premises_lease=business_premises_lease,
         lines=lines or None,
         declared_fx_rate=(None if payload.declared_fx_rate is None else Decimal(payload.declared_fx_rate.decimal)),
+        stated_iva_amount=(None if payload.iva_amount is None else Decimal(payload.iva_amount.decimal)),
+        stated_grand_total=(None if payload.total is None else Decimal(payload.total.decimal)),
         rate_provider=rate_provider,
         operation=authority_operation,
     )

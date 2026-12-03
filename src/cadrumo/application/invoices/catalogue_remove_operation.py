@@ -104,6 +104,9 @@ def build_invoice_remove_definition(factory: CatalogueLifecyclePortsFactory) -> 
         executor_type=InvoiceRemoveExecutor,
         build=lambda: InvoiceRemoveExecutor(factory),
         capabilities=RECORDED_IDEMPOTENT_SECURE_INPUT_UPDATE_CAPABILITIES,
+        # A refused removal names the movements that link the invoice and the
+        # unlink door, so its words reach the person rather than a bare code.
+        public_error_detail=True,
     )
 
 

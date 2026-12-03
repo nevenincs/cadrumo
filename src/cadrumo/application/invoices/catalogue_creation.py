@@ -262,6 +262,19 @@ def require_stated_iva_rate(*, iva_rate: Decimal | None, iva_category: str | Non
         )
 
 
+def stated_total_refusal(*, stated: Decimal, expected: Decimal) -> InvoiceValidationError:
+    """Refuse a printed total that is not the base, the cuota and the charges the record keeps.
+
+    The total is the sum the invoice prints of those figures, so it is a check on
+    them, never a figure of its own: a total that differs names what the figures add up to.
+    """
+    return InvoiceValidationError(
+        "the stated total is not the sum of the invoice's base, cuota and charges",
+        translated_message="application.invoices.creation.errors.stated_total_mismatch",
+        context={"stated": format(stated, "f"), "expected": format(expected, "f"), "fields": ("grand_total",)},
+    )
+
+
 def rate_line_description(invoice_number: str | None) -> str:
     """The description of the one line an invoice stated as a base and its IVA rate is kept as."""
     return invoice_number or "Invoice"
@@ -304,11 +317,15 @@ def _resolve_invoice_line_totals(
     invoice_number: str,
     rate_slot: IvaRate,
     iva_percentage: Decimal | None,
+    stated_iva_amount: Decimal | None = None,
 ) -> tuple[Decimal, Decimal, object]:
     """Return the authoritative line payload and totals for one invoice.
 
     Supplied lines own their own amounts; otherwise this is the sole synthesis
-    of the one operator-supplied rate line.
+    of the one operator-supplied rate line. That line keeps the cuota the
+    invoice states where one is given (RD 1619/2012 art. 6.1.j), and the
+    invoice's own validation screens it against base x rate within a cent;
+    without one the cuota is the rounded product.
     """
     if lines is not None:
         return _totals_from_supplied_invoice_lines(lines)
@@ -316,7 +333,7 @@ def _resolve_invoice_line_totals(
     if taxable_base is None:
         raise InvoiceValidationError("taxable_base is required when lines are not supplied")
     base_total = round_to_cents(taxable_base)
-    iva_amount = computed_line_iva(taxable_base, iva_percentage)
+    iva_amount = computed_line_iva(taxable_base, iva_percentage) if stated_iva_amount is None else stated_iva_amount
     return (
         base_total,
         iva_amount,
@@ -544,6 +561,8 @@ def build_catalogue_invoice(
     business_premises_lease: BusinessPremisesLease | None = None,
     lines: Sequence[InvoiceLine] | None = None,
     declared_fx_rate: Decimal | None = None,
+    stated_iva_amount: Decimal | None = None,
+    stated_grand_total: Decimal | None = None,
     rate_provider: CatalogueInvoiceRateProviderPort,
     operation: PinnedAuthorityOperation | None = None,
 ) -> Invoice:
@@ -615,6 +634,12 @@ def build_catalogue_invoice(
     wins over ``rate_provider`` and is stamped with the operator-declared
     source; it is refused for a euro invoice and for a rate that is not above
     zero.
+
+    ``stated_iva_amount`` is the cuota the invoice prints for a base and a rate
+    (RD 1619/2012 art. 6.1.j). It is kept as printed where it lies within a cent
+    of base x rate and refused otherwise; without it the cuota is the rounded
+    product. ``stated_grand_total`` is the total it prints, which must be the sum
+    the record keeps of its base, cuota and charges, or it is refused by name.
     """
     if operation is None:
         with bundled_indexed_authority().operation() as indexed_operation:
@@ -654,6 +679,8 @@ def build_catalogue_invoice(
                 business_premises_lease=business_premises_lease,
                 lines=lines,
                 declared_fx_rate=declared_fx_rate,
+                stated_iva_amount=stated_iva_amount,
+                stated_grand_total=stated_grand_total,
                 rate_provider=rate_provider,
                 operation=indexed_operation,
             )
@@ -694,6 +721,8 @@ def build_catalogue_invoice(
         business_premises_lease=business_premises_lease,
         lines=lines,
         declared_fx_rate=declared_fx_rate,
+        stated_iva_amount=stated_iva_amount,
+        stated_grand_total=stated_grand_total,
         rate_provider=rate_provider,
         operation=operation,
     )
@@ -736,6 +765,8 @@ def _build_pinned_catalogue_invoice(
     business_premises_lease: BusinessPremisesLease | None = None,
     lines: Sequence[InvoiceLine] | None = None,
     declared_fx_rate: Decimal | None = None,
+    stated_iva_amount: Decimal | None = None,
+    stated_grand_total: Decimal | None = None,
     rate_provider: CatalogueInvoiceRateProviderPort,
     operation: PinnedAuthorityOperation,
 ) -> Invoice:
@@ -749,6 +780,8 @@ def _build_pinned_catalogue_invoice(
     with validating_governed_facts(operation):
         if lines is not None and (taxable_base is not None or iva_rate is not None):
             raise InvoiceValidationError("structured lines cannot be combined with taxable_base or iva_rate")
+        if lines is not None and stated_iva_amount is not None:
+            raise InvoiceValidationError("structured lines state their own cuota; a stated cuota needs a base and a rate")
         # Normalise once, before either the persisted payload or the FX lookup
         # reads it: a padded or lowercase token ("gbp", " gbp ") must resolve the
         # SAME provider rate as its canonical "GBP" form, not silently miss the
@@ -766,6 +799,7 @@ def _build_pinned_catalogue_invoice(
                 invoice_number=invoice_number,
                 rate_slot=rate_slot,
                 iva_percentage=pct,
+                stated_iva_amount=stated_iva_amount,
             )
         else:
             if not lines:
@@ -782,6 +816,8 @@ def _build_pinned_catalogue_invoice(
         # appears here. The model re-checks this identity exactly, so a caller that
         # states a recargo the lines do not support is refused rather than balanced.
         grand_total = computed_grand_total(base_total, iva_total, recargo_amount) + (suplido_amount or Decimal(0))
+        if stated_grand_total is not None and stated_grand_total != grand_total:
+            raise stated_total_refusal(stated=stated_grand_total, expected=grand_total)
         invoice_payload: dict[str, object] = {
             "bucket_id": bucket_id,
             "kind": kind.value,

@@ -12,6 +12,7 @@ from decimal import Decimal
 from typing import cast
 
 import pytest
+from pydantic import ValidationError
 
 from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalogue
 
@@ -316,7 +317,7 @@ def test_a_base_correction_on_a_linked_invoice_is_refused_and_writes_nothing() -
             ports=_lifecycle_ports(creation_ports),
         )
 
-    assert refused.value.translated_message == "application.invoices.lifecycle.errors.base_correction_linked_invoice"
+    assert refused.value.translated_message == "application.invoices.lifecycle.errors.figure_correction_linked_invoice"
     assert creation_ports.invoice_repository.load().get(original.invoice_id) == original
     assert len(creation_ports.event_repository.load().events) == event_count
 
@@ -324,3 +325,109 @@ def test_a_base_correction_on_a_linked_invoice_is_refused_and_writes_nothing() -
 def test_a_base_correction_cannot_clear_the_base() -> None:
     with pytest.raises(ValueError, match="taxable_base"):
         CatalogueInvoicePatch(taxable_base=None)
+
+
+def _build_printed(invoice_number: str, **stated: Decimal) -> Invoice:
+    """A received invoice of 11.12 at 21 %, whose rounded product is 2.34; the paper may state 2.33."""
+    return build_catalogue_invoice(
+        bucket_id=_BUCKET_ID,
+        kind=InvoiceKind.RECEIVED,
+        counterparty_name="Papeleria Sol SL",
+        counterparty_tax_id=_COUNTERPARTY_CIF,
+        counterparty_country="ES",
+        invoice_number=invoice_number,
+        issued_at=date(2026, 3, 10),
+        taxable_base=Decimal("11.12"),
+        iva_rate=Decimal("21"),
+        currency="EUR",
+        rate_provider=exchange_rate_provider(),
+        **stated,
+    )
+
+
+def test_an_invoice_keeps_the_cuota_and_total_it_prints_within_a_cent_of_base_times_rate() -> None:
+    """RD 1619/2012 art. 6.1.j: the invoice states its cuota, so 2.33 is kept where 2.34 would be computed."""
+    computed = _build_printed("F-0401")
+    printed = _build_printed("F-0402", stated_iva_amount=Decimal("2.33"), stated_grand_total=Decimal("13.45"))
+
+    assert (computed.iva_total, computed.grand_total) == (Decimal("2.34"), Decimal("13.46"))
+    assert (printed.base_total, printed.iva_total, printed.grand_total) == (
+        Decimal("11.12"),
+        Decimal("2.33"),
+        Decimal("13.45"),
+    )
+    assert printed.lines[0].iva_amount == Decimal("2.33")
+
+
+def test_a_printed_cuota_beyond_a_cent_of_base_times_rate_is_refused_by_its_rule() -> None:
+    with pytest.raises(ValidationError, match="iva_amount must equal subtotal \* iva_rate within 1 cent"):
+        _build_printed("F-0403", stated_iva_amount=Decimal("2.31"))
+
+
+def test_a_printed_total_that_is_not_the_sum_of_the_figures_is_refused_by_name() -> None:
+    with pytest.raises(InvoiceValidationError) as refused:
+        _build_printed("F-0404", stated_iva_amount=Decimal("2.33"), stated_grand_total=Decimal("13.46"))
+
+    assert refused.value.translated_message == "application.invoices.creation.errors.stated_total_mismatch"
+    assert refused.value.context is not None
+    assert (refused.value.context["stated"], refused.value.context["expected"]) == ("13.46", "13.45")
+    assert refused.value.context["fields"] == ("grand_total",)
+
+
+def test_a_corrected_cuota_and_total_keep_the_printed_figures_and_record_the_replaced_id() -> None:
+    """A record kept with the computed 2.34 is corrected to the 2.33 and 13.45 the paper prints."""
+    creation_ports = in_memory_catalogue_creation_ports()
+    original = create_catalogue_invoice(invoice=_build_printed("F-0405"), ports=creation_ports).invoice
+
+    result = update_catalogue_invoice(
+        bucket_id=_BUCKET_ID,
+        invoice_id=original.invoice_id,
+        patch=CatalogueInvoicePatch(iva_amount=Decimal("2.33"), total=Decimal("13.45")),
+        ports=_lifecycle_ports(creation_ports),
+    )
+
+    corrected = result.invoice
+    assert (corrected.base_total, corrected.iva_total, corrected.grand_total) == (
+        Decimal("11.12"),
+        Decimal("2.33"),
+        Decimal("13.45"),
+    )
+    assert corrected.invoice_id != original.invoice_id
+    assert result.corrected_from_invoice_id == original.invoice_id
+    (event_id,) = result.bucket_event_ids
+    event = creation_ports.event_repository.load().events[event_id]
+    assert event.object_id == original.invoice_id
+    assert event.payload["corrected_invoice_id"] == corrected.invoice_id
+
+
+@pytest.mark.parametrize(
+    ("patch", "refusal"),
+    [
+        (CatalogueInvoicePatch(iva_amount=Decimal("2.31")), "line_iva_mismatch"),
+        (
+            CatalogueInvoicePatch(iva_amount=Decimal("2.33"), total=Decimal("13.46")),
+            "application.invoices.creation.errors.stated_total_mismatch",
+        ),
+    ],
+)
+def test_a_corrected_figure_that_does_not_hold_is_refused_and_writes_nothing(
+    patch: CatalogueInvoicePatch, refusal: str
+) -> None:
+    creation_ports = in_memory_catalogue_creation_ports()
+    original = create_catalogue_invoice(invoice=_build_printed("F-0406"), ports=creation_ports).invoice
+    event_count = len(creation_ports.event_repository.load().events)
+
+    with pytest.raises(InvoiceValidationError) as refused:
+        update_catalogue_invoice(
+            bucket_id=_BUCKET_ID, invoice_id=original.invoice_id, patch=patch, ports=_lifecycle_ports(creation_ports)
+        )
+
+    context = refused.value.context or {}
+    assert refusal in (refused.value.translated_message, context.get("finding_code"))
+    assert creation_ports.invoice_repository.load().get(original.invoice_id) == original
+    assert len(creation_ports.event_repository.load().events) == event_count
+
+
+def test_a_printed_figure_cannot_be_cleared() -> None:
+    with pytest.raises(ValueError, match="iva_amount"):
+        CatalogueInvoicePatch(iva_amount=None)
