@@ -19,6 +19,7 @@ from ..application.modelo.activity_asset_claim_consumers import calculation_revi
 from ..domain.calculations.registry.authority import PinnedAuthorityOperation
 from ..domain.transactions.models import TransactionCatalogue
 from .adapter_composition_ports import build_modelo_history_ports, build_pinned_profile_read_ports
+from .ledger_action_composition import compose_ledger_action_ports
 
 
 class _AcquisitionLedger:
@@ -76,4 +77,5 @@ def build_activity_asset_operation_ports(
         ledger=_AcquisitionLedger(bucket_id=bucket_id),
         profile_path_values=build_pinned_profile_read_ports(bucket_id=bucket_id, operation=operation).path_values,
         claim_consumers=claim_consumers,
+        ledger_actions=lambda: compose_ledger_action_ports(bucket_id=bucket_id, operation=operation),
     )

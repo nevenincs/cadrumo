@@ -3,6 +3,7 @@ import { label } from "../support/strings";
 import {
   boxRow,
   openDeclaration,
+  openFormNotes,
   openFromDialog,
 } from "../support/scenarioModelo";
 import { stage, TYPED_06 } from "../support/scenarioModeloWrites";
@@ -148,10 +149,12 @@ test("the offers of statements are shown and take no tick or staging until the f
   page: target,
 }) => {
   await openFromDialog(target, "100", "en", "rental-carry");
+  await openFormNotes(target);
   const offer = target.locator("section[data-statements]");
   const ticks = offer.getByRole("checkbox");
   await expect(ticks.first()).toBeEnabled();
   await leaveAndReturn(target, false);
+  await openFormNotes(target);
   await expect(offer).toBeVisible({ timeout: 2000 });
   await expect(busy(target)).toBeVisible();
   const count = await ticks.count();

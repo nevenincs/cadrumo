@@ -86,6 +86,7 @@ from .. import update_contracts as contracts
 from .. import update_operation
 from ..action_ports import LedgerActionPorts, LedgerActionPortsFactory
 from ..actions_manual import transaction_from_command
+from ..eur_figures import EurFiguresEffect
 from ..evidence import MediaKind, PurchaseInvoiceEvidence
 from ..models import ManualLedgerTransactionCommand
 from ..own_account_ports import OwnAccountRepositoryProtocol
@@ -238,6 +239,7 @@ async def _update(
     transaction_id: str,
     *,
     derive: bool = False,
+    language: OutputLanguage = OutputLanguage.EN,
     **patch: str,
 ) -> contracts.LedgerUpdateExecutionResult:
     operands = RecordingOperands()
@@ -265,7 +267,7 @@ async def _update(
             patch=contracts.LedgerUpdatePatch.model_validate(patch),
             patch_fields=cast(tuple[contracts.LedgerUpdatePatchField, ...], tuple(sorted(patch))),
             derive_eur_figures=derive,
-            output_language=OutputLanguage.EN,
+            output_language=language,
         ),
     )
     await executor.execute(request, cast(OperationExecutorContext, context))
@@ -499,3 +501,241 @@ async def test_a_stated_euro_recargo_replaces_the_derived_one_and_keeps_the_held
     assert _declared(scenario.ports.transaction_repository.load(), year).get(_GENERAL_RECARGO_CUOTA) == (
         _SALE_STATED_RECARGO
     )
+
+
+# A payment for an operation outside the Spanish IVA taxable event (LIVA arts. 4 and 7; a service whose place
+# of supply art. 69 puts abroad is not subject either) bears no IVA soportado, and the 303's non-subject box
+# (casilla 120, "operaciones no sujetas por reglas de localización") declares only the operations the
+# taxpayer performs. Its base reaches no box, so it owes the 303 no base, tipo or cuota, and a
+# foreign-currency one no euro base or cuota either.
+_NON_SUBJECT_USD = Decimal("15.00")
+_NON_SUBJECT_EUR = Decimal("13.15")
+
+
+def _non_subject(
+    year: int,
+    category: str,
+    *,
+    direction: TransactionDirection = TransactionDirection.OUTGOING,
+    taxable_base: Decimal | None = None,
+    iva_rate: Decimal | None = None,
+    iva_amount: Decimal | None = None,
+) -> Transaction:
+    """A stored USD movement whose IVA category places it outside the Spanish IVA, converted at the ECB rate."""
+    command = ManualLedgerTransactionCommand(
+        bucket_id=BUCKET,
+        booked_date=_paid_on(year),
+        value_date=_paid_on(year),
+        amount=_NON_SUBJECT_USD,
+        currency="USD",
+        direction=direction,
+        counterparty="Example Hosting Inc.",
+        description="Monthly hosting billed from abroad",
+        business_classification=BusinessClassification.BUSINESS,
+        category_id=SpendingCategory.from_registry("software_suscripcion").value
+        if direction is TransactionDirection.OUTGOING
+        else None,
+        taxable_base=taxable_base,
+        iva_rate=iva_rate,
+        iva_amount=iva_amount,
+        iva_category=IvaCategory(category),
+        source_jurisdiction="ES",
+        actor="operator",
+        source_command="aeat app ledger add",
+    )
+    return transaction_from_command(
+        command,
+        occurred_at=datetime(year, 5, 13, 9, 0, tzinfo=UTC),
+        currency_normalizer=CurrencyNormalizationService(rate_provider=_FixedRate(ECB_RATE_SOURCE_ID)),
+    )
+
+
+def _iva_diagnostic_reasons(catalogue: TransactionCatalogue, year: int) -> set[str]:
+    repository = InMemoryTransactionCatalogueRepository(bucket_id=BUCKET_ID)
+    repository.save(catalogue)
+    resolution = ledger_iva_resolver(
+        transaction_repository=repository,
+        invoice_repository=empty_invoice_repository(),
+        prorrata_register_repository=empty_prorrata_repository(),
+    ).resolve(
+        CalculationSourceContext(
+            bucket_id=BUCKET_ID,
+            modelo="303",
+            filing_year=year,
+            period=Period.from_year_and_code(year, "2T"),
+            revision=published_snapshot("303", filing_year=year, period="2T").revision,
+        ),
+    )
+    return {str(diagnostic.reason) for diagnostic in resolution.diagnostics} | {
+        diagnostic.message for diagnostic in resolution.diagnostics
+    }
+
+
+@pytest.mark.parametrize("year", _YEARS)
+@pytest.mark.parametrize("category", ["domestic_not_subject", "operacion_no_sujeta"])
+@pytest.mark.parametrize(
+    "native",
+    [
+        (None, None, None),
+        (_NON_SUBJECT_USD, None, None),
+        (None, Decimal(0), None),
+        (_NON_SUBJECT_USD, Decimal(0), Decimal(0)),
+    ],
+    ids=["no-figures", "base-only", "tipo-only", "zero-tipo"],
+)
+def test_a_foreign_payment_outside_spanish_iva_needs_no_euro_figures(
+    year: int,
+    category: str,
+    native: tuple[Decimal | None, Decimal | None, Decimal | None],
+    operation: PinnedAuthorityOperation,
+) -> None:
+    base, rate, cuota = native
+    stored = _non_subject(year, category, taxable_base=base, iva_rate=rate, iva_amount=cuota)
+    assert stored.value_in_eur == _NON_SUBJECT_EUR
+    assert stored.eur_tax_substrate is None
+    scenario = _scenario(stored, operation, year)
+
+    _preflight(scenario, operation, year)
+    reasons = _iva_diagnostic_reasons(scenario.ports.transaction_repository.load(), year)
+    assert not any("missing_" in reason for reason in reasons), reasons
+
+
+@pytest.mark.parametrize("year", _YEARS)
+def test_a_foreign_non_subject_supply_the_taxpayer_makes_still_needs_its_euro_base(
+    year: int, operation: PinnedAuthorityOperation
+) -> None:
+    stored = _non_subject(
+        year,
+        "domestic_not_subject",
+        direction=TransactionDirection.INCOMING,
+        taxable_base=_NON_SUBJECT_USD,
+        iva_rate=Decimal(0),
+        iva_amount=Decimal(0),
+    )
+    scenario = _scenario(stored, operation, year)
+
+    assert _refused_reason(scenario, operation, year) == "missing_eur_tax_substrate"
+    reasons = _iva_diagnostic_reasons(scenario.ports.transaction_repository.load(), year)
+    assert any("missing_eur_tax_substrate" in reason for reason in reasons), reasons
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("language", list(OutputLanguage))
+async def test_a_euro_base_without_its_cuota_is_refused_in_the_requested_language(
+    language: OutputLanguage, operation: PinnedAuthorityOperation
+) -> None:
+    year = _YEARS[-1]
+    stored = _subscription(year, rate_source=ECB_RATE_SOURCE_ID)
+    scenario = _scenario(stored, operation, year)
+
+    detail = await _update(scenario, operation, stored.transaction_id, language=language, taxable_base_eur="13.15")
+
+    assert detail.outcome == "validation_error", detail
+    assert _stored(scenario) == stored
+    (sentence,) = detail.validation_messages
+    assert sentence == tr("errors.transaction.eur_figures.pair_incomplete", locale=language.value)
+    if language is OutputLanguage.ES:
+        assert sentence == "La base y la cuota en euros van juntas: indica las dos, o ninguna."
+
+
+# What an edit that says nothing about the euro figures does to the pair the row holds. A stated pair is
+# the person's own fact: it stays, unless the edit contradicts it, which is refused. A derived pair follows
+# the native figures it was derived from: it is derived again, or withdrawn when the stored rate can no
+# longer give it. The result names either.
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("year", _YEARS)
+async def test_a_stated_pair_survives_an_iva_edit_it_agrees_with(
+    year: int, operation: PinnedAuthorityOperation
+) -> None:
+    stored = _non_subject(year, "domestic_not_subject", taxable_base=_NON_SUBJECT_USD)
+    scenario = _scenario(stored, operation, year)
+    await _update(scenario, operation, stored.transaction_id, taxable_base_eur="13.15", iva_amount_eur="0")
+
+    detail = await _update(scenario, operation, stored.transaction_id, iva_rate="0", iva_amount="0")
+
+    assert detail.outcome == "updated", detail
+    assert detail.result is not None
+    assert detail.result.eur_figures_effect is None
+    figures = _stored(scenario).eur_tax_substrate
+    assert figures is not None
+    assert (figures.origin, figures.taxable_base_eur, figures.iva_amount_eur) == (
+        EurTaxSubstrateOrigin.STATED,
+        Decimal("13.15"),
+        Decimal("0"),
+    )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("year", _YEARS)
+async def test_an_edit_contradicting_a_stated_pair_is_refused_and_names_the_conflict(
+    year: int, operation: PinnedAuthorityOperation
+) -> None:
+    stored = _subscription(year, rate_source=ECB_RATE_SOURCE_ID)
+    scenario = _scenario(stored, operation, year)
+    await _update(
+        scenario,
+        operation,
+        stored.transaction_id,
+        taxable_base_eur=str(_STATED_BASE),
+        iva_amount_eur=str(_STATED_CUOTA),
+    )
+    held = _stored(scenario)
+
+    detail = await _update(
+        scenario, operation, stored.transaction_id, language=OutputLanguage.ES, iva_rate="0", iva_amount="0"
+    )
+
+    assert detail.outcome == "validation_error", detail
+    assert _stored(scenario) == held
+    assert detail.validation_messages == (
+        tr("errors.transaction.eur_figures.stated_cuota_contradicted", locale=OutputLanguage.ES.value),
+    )
+    assert detail.validation_messages[0].startswith("La cuota en euros que indicaste no casa")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("year", _YEARS)
+async def test_a_derived_pair_is_derived_again_when_its_base_moves_and_the_result_says_so(
+    year: int, operation: PinnedAuthorityOperation
+) -> None:
+    stored = _subscription(year, rate_source=ECB_RATE_SOURCE_ID)
+    scenario = _scenario(stored, operation, year)
+    await _update(scenario, operation, stored.transaction_id, derive=True)
+
+    # 1000.00 x 0.8765 = 876.50; 876.50 x 0.21 = 184.065, half up 184.07 (LIVA arts. 79.Once and 90.Uno).
+    detail = await _update(
+        scenario, operation, stored.transaction_id, amount="1000", taxable_base="1000", iva_amount="210"
+    )
+
+    assert detail.outcome == "updated", detail
+    assert detail.result is not None
+    assert detail.result.eur_figures_effect is EurFiguresEffect.REDERIVED
+    figures = _stored(scenario).eur_tax_substrate
+    assert figures is not None
+    assert (figures.origin, figures.taxable_base_eur, figures.iva_amount_eur) == (
+        EurTaxSubstrateOrigin.DERIVED_FROM_STORED_RATE,
+        Decimal("876.50"),
+        Decimal("184.07"),
+    )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("year", _YEARS)
+async def test_a_derived_pair_the_stored_rate_can_no_longer_give_is_withdrawn_and_the_result_says_so(
+    year: int, operation: PinnedAuthorityOperation
+) -> None:
+    stored = _subscription(year, rate_source=ECB_RATE_SOURCE_ID)
+    scenario = _scenario(stored, operation, year)
+    await _update(scenario, operation, stored.transaction_id, derive=True)
+
+    # The stored rate is the one of the old devengo; art. 79.Once takes the rate in force at the new one.
+    detail = await _update(scenario, operation, stored.transaction_id, operation_date=date(year, 5, 2).isoformat())
+
+    assert detail.outcome == "updated", detail
+    assert detail.result is not None
+    assert detail.result.eur_figures_effect is EurFiguresEffect.WITHDRAWN
+    row = _stored(scenario)
+    assert row.eur_tax_substrate is None
+    assert [pair.origin for pair in row.eur_tax_substrate_history] == [EurTaxSubstrateOrigin.DERIVED_FROM_STORED_RATE]

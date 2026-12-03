@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Mapping
+from datetime import datetime
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Final
 
@@ -39,6 +40,7 @@ from cadrumo_client.contracts.installation_requests import (
 )
 
 from ...core.errors.hierarchy import CadrumoError
+from ...core.time.clock import now
 
 if TYPE_CHECKING:
     from cadrumo_client.transport.installation_client import InstallationClient, InstallationSecretHolder
@@ -124,13 +126,14 @@ def _settle[ReplyT: InstallationCompleted](
 ) -> ReplyT:
     from cadrumo_client.transport.frontend_client_contracts import FrontendRefusedError
 
+    sent_at = now()
     try:
         try:
             settled = client.perform(request, reply_type, secret=secret, hold_secret=hold_secret, timeout=timeout)
         except FrontendRefusedError as error:
             raise CliRefusedBoundaryError(error.reason, context=error.context) from error
         except RefusalError as refusal:
-            raise _unknown_outcome(request, refusal) from refusal
+            raise _unknown_outcome(request, refusal, sent_at=sent_at) from refusal
     except BaseException as primary:
         try:
             client.close()
@@ -152,19 +155,25 @@ _OUTCOME_READERS: Final[Mapping[InstallationAct, str]] = MappingProxyType(
 """The command that runs each act that reads an outcome."""
 
 
-def _unknown_outcome(request: InstallationActRequest, refusal: RefusalError) -> CadrumoError:
+def _unknown_outcome(request: InstallationActRequest, refusal: RefusalError, *, sent_at: datetime) -> CadrumoError:
     """Report an act the client stopped waiting for as unsettled, never as failed.
 
     The runtime keeps working on an act it admitted, so an act that changes
     records may have committed. The error names the read that shows how it
-    settled. Anything else the transport refused is returned unchanged.
+    settled, and the time it was sent; an act is served under no words of its
+    own, so it is not named. Anything else the transport refused is returned
+    unchanged.
     """
     contract = INSTALLATION_ACT_CONTRACTS[installation_act_of(request)]
     reader = contract.outcome_read_by
     if reader is None or refusal.reason not in SENT_ACT_UNKNOWN_OUTCOME_REFUSALS:
         return refusal
     return CliOperationStillRunningError(
-        operation_id=str(request.request_id), effect="unknown", check_command=_OUTCOME_READERS[reader]
+        operation_id=str(request.request_id),
+        operation=None,
+        started_at=sent_at,
+        effect="unknown",
+        check_command=_OUTCOME_READERS[reader],
     )
 
 

@@ -194,10 +194,7 @@ async def test_the_code_is_shown_once_typed_back_and_only_then_installed(
             assert app.screen is enrolling
             assert _status(enrolling).tone == "success"
             result = str(enrolling.query_one("#installation-act-result", Static).content)
-            assert (
-                f"enrolled    {tr('flows.confirm.yes')}" in result
-                and f"changed     {tr('flows.confirm.yes')}" in result
-            )
+            assert tr("tui.installation.result.recovery.enrolled") in result
             assert served.enrolled()
             # The code the person copied down is the one the installed wrapper opens under.
             unlock_profile_custody_recovery(

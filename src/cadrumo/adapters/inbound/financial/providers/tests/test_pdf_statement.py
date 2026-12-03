@@ -23,6 +23,13 @@ from pydantic import TypeAdapter
 
 from ......application.ledger.document_transcription import DocumentTranscription
 from ......application.ledger.evidence_textlayer import text_layer_transcriber_identity
+from ......application.ledger.import_ports import (
+    LedgerImportInvalidRowsError,
+    LedgerImportRowField,
+    LedgerImportRowFinding,
+    LedgerImportRowProblem,
+    LedgerImportStatementProblem,
+)
 from ......application.ledger.statement_reading import (
     ProposedDirection,
     ProposedStatementPage,
@@ -209,11 +216,18 @@ def test_a_missing_movement_contradicts_the_printed_balances_and_refuses_the_sta
     source = _FIXTURES / _STATEMENTS[1][0]
 
     validation = provider.validate_source(source)
+    with pytest.raises(LedgerImportInvalidRowsError) as refused:
+        list(provider.ingest(source))
 
-    assert not validation.is_valid
+    assert validation.is_valid
     assert any(
         "the printed balances do not follow from the accepted movements" in warning for warning in validation.warnings
     )
+    assert refused.value.statement_problems == (LedgerImportStatementProblem.BALANCES_CONTRADICTED,)
+    # Each movement left out is a printed line nothing accounts for, named by page and line.
+    assert refused.value.findings
+    assert {finding.problem for finding in refused.value.findings} == {LedgerImportRowProblem.UNACCOUNTED}
+    assert all(finding.page is not None for finding in refused.value.findings)
 
 
 def test_a_statement_without_printed_balances_imports_with_a_review_warning() -> None:
@@ -341,3 +355,91 @@ def test_a_page_that_could_not_be_transcribed_refuses_the_statement(tmp_path: Pa
 
     assert not validation.is_valid
     assert any("carry no text layer and could not be transcribed" in w for w in validation.warnings)
+
+
+def _refused_statement(tmp_path: Path, bank_fee_line: str) -> Path:
+    """A one-page statement whose fourth printed line is the bank fee, with printed balances."""
+    source = tmp_path / "refused.pdf"
+    source.write_bytes(
+        multi_page_text_pdf_bytes(
+            (
+                "Opening balance 100,00 EUR",
+                "Supplier invoice 05.03.2026 -40,00 EUR",
+                "Customer payment 06.03.2026 +15,00 EUR",
+                bank_fee_line,
+                "Closing balance 72,50 EUR",
+            ),
+        ),
+    )
+    return source
+
+
+class _MissesTheBankFeeAmount:
+    """A reader that proposes the bank fee with no amount, as a model that could not read it does."""
+
+    def __init__(self) -> None:
+        self._inner = LinePatternStatementReader(opening_label="Opening balance", closing_label="Closing balance")
+        self.decided_by = self._inner.decided_by
+
+    def transcribe_scanned_pages(
+        self, pdf_bytes: bytes, *, page_numbers: tuple[int, ...], source_content_sha256: str
+    ) -> dict[int, DocumentTranscription]:
+        return dict(
+            self._inner.transcribe_scanned_pages(
+                pdf_bytes, page_numbers=page_numbers, source_content_sha256=source_content_sha256
+            )
+        )
+
+    def propose_page(self, transcription: DocumentTranscription) -> ProposedStatementPage:
+        page = self._inner.propose_page(transcription)
+        *kept, fee = page.movements
+        return replace(page, movements=(*kept, replace(fee, amount=None)))
+
+
+def test_a_refused_statement_names_the_line_whose_amount_was_not_read_and_the_balances(tmp_path: Path) -> None:
+    """A movement read without its amount leaves its printed line unaccounted, and the balances disagree."""
+    source = _refused_statement(tmp_path, "Bank fee 07.03.2026 -2,50 EUR")
+    provider = _provider(_MissesTheBankFeeAmount())
+
+    validation = provider.validate_source(source)
+    with pytest.raises(LedgerImportInvalidRowsError) as refused:
+        list(provider.ingest(source))
+
+    # The statement is one this provider reads, so detection keeps it and ingest names why it is refused.
+    assert validation.is_valid
+    assert refused.value.findings == (
+        LedgerImportRowFinding(page=1, row=4, field=None, problem=LedgerImportRowProblem.UNACCOUNTED),
+    )
+    assert refused.value.statement_problems == (LedgerImportStatementProblem.BALANCES_CONTRADICTED,)
+    assert refused.value.valid_row_count == 2
+
+
+def test_a_refused_statement_names_the_line_whose_printed_date_is_not_a_date(tmp_path: Path) -> None:
+    """A printed booking date that is no calendar date is named by page and line, field and problem."""
+    source = _refused_statement(tmp_path, "Bank fee 32.03.2026 -2,50 EUR")
+    reader = LinePatternStatementReader(opening_label="Opening balance", closing_label="Closing balance")
+
+    with pytest.raises(LedgerImportInvalidRowsError) as refused:
+        list(_provider(reader).ingest(source))
+
+    assert refused.value.findings == (
+        LedgerImportRowFinding(
+            page=1, row=4, field=LedgerImportRowField.BOOKED_DATE, problem=LedgerImportRowProblem.UNREADABLE
+        ),
+    )
+    assert refused.value.statement_problems == (LedgerImportStatementProblem.BALANCES_CONTRADICTED,)
+    assert refused.value.valid_row_count == 2
+
+
+def test_a_statement_with_its_bad_line_corrected_imports_every_movement(tmp_path: Path) -> None:
+    """The same statement with a readable fee line reconciles and imports all three movements."""
+    source = _refused_statement(tmp_path, "Bank fee 07.03.2026 -2,50 EUR")
+    reader = LinePatternStatementReader(opening_label="Opening balance", closing_label="Closing balance")
+
+    rows = list(_provider(reader).ingest(source))
+
+    assert _observed(rows) == [
+        ("2026-03-05", None, Decimal("-40.00"), "EUR"),
+        ("2026-03-06", None, Decimal("15.00"), "EUR"),
+        ("2026-03-07", None, Decimal("-2.50"), "EUR"),
+    ]

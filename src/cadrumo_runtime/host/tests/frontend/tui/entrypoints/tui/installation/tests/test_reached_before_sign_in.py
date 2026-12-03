@@ -160,7 +160,11 @@ async def test_the_sign_in_screen_opens_the_area_with_no_session_and_stays_when_
 
             check = await _act(pilot, area, InstallationAct.STORAGE_CHECK)
             await act_settled(pilot, check)
-            assert served.root.name in str(check.query_one("#installation-act-result", Static).content)
+            # The check ran against the runtime's storage and says its verdict, never its path.
+            assert check.query_one("#installation-act-status", PinnedStatusBar).message == tr(
+                "tui.installation.result.storage_check.healthy"
+            )
+            assert served.root.name not in str(check.query_one("#installation-act-result", Static).content)
 
             check.action_close()
             await settle_until(pilot, lambda: owner.screen is area, "owner.screen is area", workers=False)
@@ -265,7 +269,7 @@ async def test_the_area_opened_from_registration_is_worded_in_the_language_chose
                 "tui.installation.action.close", locale=chosen
             )
             assert check.query_one("#installation-act-status", PinnedStatusBar).message == tr(
-                "tui.installation.status.completed", locale=chosen
+                "tui.installation.result.storage_check.healthy", locale=chosen
             )
 
             # The page's choice is its own: the language around it is the one it was.

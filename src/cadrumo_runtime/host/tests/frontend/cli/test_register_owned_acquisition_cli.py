@@ -45,6 +45,7 @@ from cadrumo.entrypoints.cli.tests.ordinary_m303_scenarios import joint_return_o
 from cadrumo.tests.cli_envelope import unwrap_schema_envelope
 from cadrumo.tests.pdf_fixtures import text_pdf_bytes
 
+from .actividad_asset_acquisition_support import acquisition_lineage
 from .cli_runner import invoke_cached_cli
 from .runtime_profile_backend import runtime_cli_profile
 
@@ -272,11 +273,7 @@ def _register_machine(transaction_id: str) -> None:
         {
             "asset_id": _ASSET_ID,
             "revision_number": 1,
-            "acquisition": {
-                "observed_transaction_id": transaction_id,
-                "invoice_evidence_id": "factura-maquinaria-2025",
-                "evidence_fingerprint": "b" * 64,
-            },
+            "acquisition": acquisition_lineage(transaction_id).model_dump(mode="json"),
             "acquisition_shape": "primary_purchase",
             "asset_kind": "material",
             "basis": {
@@ -292,6 +289,7 @@ def _register_machine(transaction_id: str) -> None:
                 "regime": "normal",
                 "method": "linear",
                 "authority_class_key": "maquinaria",
+                "linear_coefficient": str(_MACHINERY_LINEAR_COEFFICIENT),
             },
         },
         separators=(",", ":"),

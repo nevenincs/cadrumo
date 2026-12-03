@@ -435,23 +435,16 @@ def upstream_source_absent(
     *,
     observation_repository: CalculationObservationRepositoryProtocol,
     filing_catalogue: ModeloRecordCatalogue,
-    work_catalogue: WorkUnitCatalogue,
 ) -> bool:
-    """Whether the application holds no source at all for ``requirement``.
+    """Whether the application holds no earlier return for ``requirement`` (:func:`upstream_return_held`).
 
-    A source is held when a work unit, a filing record or a captured observation
-    exists for its modelo, filing year and period. Edit admission and clean-state
-    evaluation both decide through here, so they cannot disagree.
+    A declaration only calculated here is no such return: no carry reads a
+    figure from it, so a figure the filer states stands in for it. Edit
+    admission, the calculation and clean-state evaluation all decide through
+    here, so they cannot disagree.
     """
-    if upstream_return_held(
+    return not upstream_return_held(
         requirement, observation_repository=observation_repository, filing_catalogue=filing_catalogue
-    ):
-        return False
-    return not any(
-        str(unit.modelo) == requirement.source_modelo
-        and unit.filing_year == requirement.filing_year
-        and unit.period == requirement.period
-        for unit in work_catalogue.work_units.values()
     )
 
 
@@ -516,7 +509,6 @@ def attestable_carry_sources(
     operation: PinnedAuthorityOperation,
     observation_repository: CalculationObservationRepositoryProtocol,
     filing_catalogue: ModeloRecordCatalogue,
-    work_catalogue: WorkUnitCatalogue,
     set_aside_binding_ids: frozenset[BindingId] = frozenset(),
 ) -> dict[BindingId, tuple[CrossPeriodDependencyRequirement, ...]]:
     """Return, per scalar carry binding, the source requirements the application holds nothing of.
@@ -541,7 +533,6 @@ def attestable_carry_sources(
                 requirement,
                 observation_repository=observation_repository,
                 filing_catalogue=filing_catalogue,
-                work_catalogue=work_catalogue,
             )
             for requirement in requirements
         )
@@ -554,7 +545,6 @@ def attestable_carry_binding_ids(
     operation: PinnedAuthorityOperation,
     observation_repository: CalculationObservationRepositoryProtocol,
     filing_catalogue: ModeloRecordCatalogue,
-    work_catalogue: WorkUnitCatalogue,
     set_aside_binding_ids: frozenset[BindingId] = frozenset(),
 ) -> frozenset[BindingId]:
     """Return the bindings an operator may state a figure for in the :class:`RegistrySnapshot`."""
@@ -564,7 +554,6 @@ def attestable_carry_binding_ids(
             operation=operation,
             observation_repository=observation_repository,
             filing_catalogue=filing_catalogue,
-            work_catalogue=work_catalogue,
             set_aside_binding_ids=set_aside_binding_ids,
         )
     )
@@ -637,7 +626,6 @@ def _operator_attested_disposition(
     *,
     observation_repository: CalculationObservationRepositoryProtocol,
     filing_catalogue: ModeloRecordCatalogue,
-    work_catalogue: WorkUnitCatalogue,
 ) -> CrossPeriodDependencyEvidence:
     """Clean on the stated figure while no source exists; otherwise the source decides.
 
@@ -649,7 +637,6 @@ def _operator_attested_disposition(
         requirement,
         observation_repository=observation_repository,
         filing_catalogue=filing_catalogue,
-        work_catalogue=work_catalogue,
     ):
         return CrossPeriodDependencyEvidence(
             requirement=requirement,
@@ -856,7 +843,6 @@ def _evaluate_in_scope_requirement(
             stated,
             observation_repository=observation_repository,
             filing_catalogue=repositories.filing_catalogue,
-            work_catalogue=work_catalogue,
         )
     evidence = relax_same_year_local_chain(evidence, target_filing_year=target_filing_year)
     drift = _operator_statement_drift(
@@ -941,7 +927,6 @@ def _evaluate_in_scope_dependencies(
             operation=operation,
             observation_repository=observation_repository,
             filing_catalogue=repositories.filing_catalogue,
-            work_catalogue=work_catalogue,
             set_aside_binding_ids=set_aside_binding_ids,
         )
 
@@ -1114,7 +1099,7 @@ def evaluate_cross_period_clean_state(
     ``operator_value_attestations`` carries, per binding id, the figure the
     operator stated for earlier filings. It satisfies a scalar previous-filing or
     relation-prefill dependency only while the application holds no source for
-    it (no work unit in ``work_catalogue``, no filing record, no observation),
+    it (no filing record and no observation; a declaration only calculated here holds none),
     whether the source year is inside the support envelope or not, and only when
     every origin binding of the requirement is attested for that very source
     period. The requirement then yields a clean row of kind

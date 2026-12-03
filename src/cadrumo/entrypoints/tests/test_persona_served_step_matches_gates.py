@@ -9,6 +9,7 @@ first: the served step and the gates read one predicate of what withholds filing
 
 from __future__ import annotations
 
+import dataclasses
 from collections.abc import Iterator
 from datetime import timedelta
 from pathlib import Path
@@ -20,6 +21,7 @@ from ...application.modelo.edit_apply_contracts import ModeloEditApplyPublicResu
 from ...application.modelo.edit_contract import ModeloEditMutationFamily
 from ...application.modelo.edit_models import ModeloEditSubmissionV1
 from ...application.modelo.edit_operator_input import ModeloEditOperatorInputV2
+from ...application.modelo.export_content_findings import HOUSEHOLD_UNSTATED_KEY
 from ...application.modelo.export_projection import ModeloExportPublicResultV3
 from ...application.modelo.operation_shared import (
     MODELO_EDIT_APPLY_OPERATION_DEFINITION_ID,
@@ -27,6 +29,7 @@ from ...application.modelo.operation_shared import (
     MODELO_WORK_CALCULATE_OPERATION_DEFINITION_ID,
     MODELO_WORK_VERIFY_OPERATION_DEFINITION_ID,
 )
+from ...application.modelo.profile_derived_facts import DESCENDANT_GROUP_PATH
 from ...application.modelo.work_calculation_contracts import (
     ModeloWorkCalculatePublicResultV3,
     ModeloWorkCalculateRequest,
@@ -50,13 +53,22 @@ from ...core.absence_attestation_family import AbsenceAttestationFamily
 from ...core.external_constants import OutputLanguage
 from ...core.modelo_export_artefact import ModeloExportArtefact
 from ...domain.calculations.registry.authority import bundled_indexed_authority
-from ...tests.persona_types import YearToken
+from ...domain.modelos.verification_report import ModeloVerificationFindingSeverity
+from ...tests.persona_types import Persona, YearEnvelope, YearToken
 from ...tests.personas import read_persona
+from . import persona_materialisation
 from .persona_materialisation import materialised_persona
 from .persona_operations import run_operation, settle_operation
 from .persona_prior_carries import attest_prior_carries
 from .persona_rental_carries import attest_pending_rental_carries
-from .persona_world import PERSONA_ACTOR, MaterialisedPersona, ReplayScope, scenario_instant, year_envelope
+from .persona_world import (
+    PERSONA_ACTOR,
+    MaterialisedPersona,
+    PersonaMaterialisationError,
+    ReplayScope,
+    scenario_instant,
+    year_envelope,
+)
 
 pytestmark = [pytest.mark.integration, pytest.mark.hex_entrypoint]
 
@@ -201,3 +213,59 @@ def test_the_served_step_does_not_ask_to_resolve_what_the_check_and_the_export_p
     assert verified.granted_verificado_completo
     assert isinstance(exported, ModeloExportPublicResultV3)
     assert served.next_step.action is ModeloFormNextAction.VERIFY, served.next_step
+
+
+def _household_unstated(persona_id: str, *, envelope: YearEnvelope, omit_below_floor: bool = False) -> Persona:
+    """The persona as a filer who never states who is in their household, nor that nobody is."""
+    persona = read_persona(persona_id, envelope=envelope, omit_below_floor=omit_below_floor)
+    return dataclasses.replace(persona, household_families=(), descendants=(), ascendants=())
+
+
+def test_an_unstated_household_is_refused_by_the_check_naming_the_descendants_with_their_door(
+    monkeypatch: pytest.MonkeyPatch, tmp_path_factory: pytest.TempPathFactory, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(persona_materialisation, "read_persona", _household_unstated)
+    with materialised_persona(_PERSONA, tmp_path_factory.mktemp("persona"), ReplayScope.FULL) as materialised:
+        world = materialised.world
+        work_unit_id, year = _stated_return(materialised)
+        served = _form(materialised, work_unit_id)
+        assert served.calculation_revision_id is not None
+
+        verified = run_operation(
+            world,
+            MODELO_WORK_VERIFY_OPERATION_DEFINITION_ID,
+            ModeloWorkVerifyRequest(calculation_revision_id=served.calculation_revision_id, actor=PERSONA_ACTOR),
+            ModeloWorkVerifyPublicResultV2,
+            subject=work_unit_id,
+        )
+        report = verified.verification.report
+        blocking = [f for f in report.findings if f.severity is ModeloVerificationFindingSeverity.BLOCKING]
+        assert not report.granted_verificado_completo
+        assert [f.message_locale_key for f in blocking] == [HOUSEHOLD_UNSTATED_KEY]
+        assert [(fact.key, fact.value) for fact in blocking[0].message_facts] == [
+            ("profile_fields", DESCENDANT_GROUP_PATH)
+        ]
+        assert "ley-35-2006:art-58" in blocking[0].legal_refs
+
+        checked = _form(materialised, work_unit_id)
+        lines = [
+            line
+            for line in checked.issue_lines
+            if line.profile_step is not None and line.profile_step.path == DESCENDANT_GROUP_PATH and line.box is None
+        ]
+        assert len(lines) == 1
+        assert HOUSEHOLD_UNSTATED_KEY not in lines[0].message
+        assert "descendientes" in lines[0].message
+
+        with pytest.raises(PersonaMaterialisationError, match="REFUSED_MODELO_REVISION_NOT_SEALED"):
+            settle_operation(
+                world,
+                MODELO_EXPORT_OPERATION_DEFINITION_ID,
+                ModeloExportRequest(
+                    calculation_revision_id=served.calculation_revision_id,
+                    output_path=str(tmp_path / f"{_PERSONA}-100-{year}-0A.xml"),
+                    artefact=ModeloExportArtefact.FICHERO_BOE,
+                    actor=PERSONA_ACTOR,
+                ),
+                subject=work_unit_id,
+            )

@@ -614,7 +614,9 @@ def test_real_saved_review_is_refused_without_recalculation(form_source):
 def test_computed_form_guards_transitive_blank_inputs(form_source):
     snapshot, plan = form_source
     rendered = add_form_workbook(plan, snapshot)
-    computed = {c.casilla_id for c in plan.formula_cells}
+    # A box that takes a declared fallback while its inputs are blank (Modelo 130 casilla 13, whose
+    # reduction is left out while the prior year's income is unknown) is never unknown itself.
+    computed = {c.casilla_id for c in plan.formula_cells if c.missing_input_condition != "FALSE"}
     cells = [c for c in rendered.formula_cells if c.address.tab is TabName.FORM and c.casilla_id in computed]
     assert cells
     support = {cell.casilla_id: cell for cell in rendered.formula_cells if cell.address.tab is TabName.CALCULOS}

@@ -218,6 +218,7 @@ _LOCAL_WRITES: Final = (
     "ledger.actividad-asset.create",
     "ledger.actividad-asset.describe",
     "ledger.actividad-asset.dispose",
+    "ledger.actividad-asset.split-acquisition",
     "ledger.allocate",
     "ledger.archive",
     "ledger.attach",

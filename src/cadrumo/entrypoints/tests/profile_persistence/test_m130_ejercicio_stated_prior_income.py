@@ -20,6 +20,7 @@ from pathlib import Path
 
 import pytest
 
+from ....application.calculations.tests.local_filing_records import presented_locally
 from ....application.modelo.edit_models import (
     ModeloBindingEditIntentV1,
     ModeloEditBindingAddressV1,
@@ -30,6 +31,7 @@ from ....core.errors.hierarchy import CadrumoError
 from ....core.period import Period
 from ....domain.calculations.registry.tests.published_authority import published_supported_filing_years
 from ....domain.modelos.calculation_revision import CalculationRevision
+from ....domain.modelos.filing_repository import upsert_filing_record
 from ...adapter_composition import profile_adapter_composition
 from ...adapter_composition_work_ports import build_work_lifecycle_ports
 from ..modelo_operator_work_storage import SEEDED_AT, SeededOperatorWork, seeded_operator_work
@@ -123,9 +125,12 @@ def test_a_quarter_whose_earlier_return_is_held_takes_no_statement_from_another_
 
 
 def _hold_previous_renta(work: SeededOperatorWork, filing_year: int) -> None:
-    """Create the previous ejercicio's Modelo 100 in the same profile, which the application then holds."""
+    """Create the previous ejercicio's Modelo 100 in the same profile and register it as presented here.
+
+    Only a presented return is held: a declaration merely worked here does not decide the carry.
+    """
     period = Period.from_year_and_code(filing_year, _ANNUAL)
-    create_work_unit(
+    unit = create_work_unit(
         bucket_id=work.work_unit.bucket_id,
         modelo="100",
         filing_year=filing_year,
@@ -135,3 +140,8 @@ def _hold_previous_renta(work: SeededOperatorWork, filing_year: int) -> None:
         clock=SEEDED_AT,
         operation=work.operation,
     )
+    filings = work.ports.filing_repository
+    catalogue = filings.load()
+    for record in presented_locally(unit).records.values():
+        catalogue = upsert_filing_record(catalogue, record)
+    filings.save(catalogue)

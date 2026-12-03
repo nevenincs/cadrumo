@@ -88,6 +88,7 @@ export const READINESS_REASONS = [
   "missing_counterparty_establishment_on_export",
   "inadmissible_deduction_classification",
   "missing_deduction_invoice",
+  "missing_deduction_classification",
   "missing_proportionality_reference",
   "unsupported_currency",
   "unsupported_period",
@@ -437,6 +438,7 @@ export const INVOICE_UPDATE_FIELDS = [
   "exercised_deduction_period",
   "payment_id",
   "declared_fx_rate",
+  "taxable_base",
 ] as const;
 export type InvoiceUpdateField = (typeof INVOICE_UPDATE_FIELDS)[number];
 

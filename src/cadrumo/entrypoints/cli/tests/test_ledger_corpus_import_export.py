@@ -58,7 +58,7 @@ def test_export_csv_is_refused_by_raw_bank_import_provider(tmp_path: Path, invok
         ["--format", "json", "app", "ledger", "import", "--file", str(out), "--provider", "csv"], invoke_cli=invoke_cli
     )
     assert reimported.exit_code != 0, reimported.output
-    assert json.loads(reimported.output)["error"]["code"] == "ERROR_TRANSACTION_VALIDATION", reimported.output
+    assert json.loads(reimported.output)["error"]["code"] == "REFUSED_LEDGER_IMPORT_ROWS_INVALID", reimported.output
     assert len(list_ledger_rows_via_cli()) == before, reimported.output
 
 

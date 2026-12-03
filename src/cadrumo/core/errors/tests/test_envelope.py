@@ -120,6 +120,18 @@ def test_internal_policy_verdict_stays_out_of_context_without_losing_the_action(
     assert error.context is not None and error.context["terminal_precondition_verdict"] is metadata
 
 
+def test_unset_and_typed_attributes_stay_out_of_the_operator_context() -> None:
+    class _Finding:
+        pass
+
+    error = LockAcquisitionError(context={"reason": "held"})
+    error.__dict__["reason"] = None
+    error.__dict__["findings"] = (_Finding(), _Finding())
+    error.__dict__["rows"] = ("a", "b")
+
+    assert public_error_context(error) == {"reason": "held", "rows": "a, b"}
+
+
 def test_error_envelope_carries_resolved_precondition_action_through_json() -> None:
     action = _resolved_recovery_action()
 

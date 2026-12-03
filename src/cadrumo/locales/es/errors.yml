@@ -450,6 +450,8 @@ errors:
     modelo_projection: Falló la proyección del modelo.
     modelo_work_address_not_found: No hay una unidad de trabajo de modelo activa que
       coincida con el modelo, ejercicio y periodo solicitados.
+    modelo_work_declaration_absent: No has creado la declaración del modelo {modelo}
+      del periodo {period} de {year}.
     modelo_work_selector: El selector de trabajo de modelo falló.
     modelo_work_selector_unit_not_found: No se encontró la unidad de trabajo de modelo
       seleccionada.
@@ -1333,9 +1335,12 @@ errors:
       debe realizarse fuera de la aplicación.
     locked_auth_acquisition: Otro proceso está adquiriendo la autenticación con la
       AEAT en este momento. Espera a que termine y vuelve a intentarlo.
-    locked_cli_operation_still_running: La operación {operation_id} sigue en curso.
-      Todavía no se conoce su resultado. Comprueba el resultado antes de volver a
-      intentarlo.
+    locked_cli_operation_still_running: La operación «{operation}», iniciada {started},
+      sigue en curso. Todavía no se conoce su resultado. Comprueba el resultado antes
+      de volver a intentarlo.
+    locked_cli_operation_still_running_unnamed: Una operación iniciada {started} sigue
+      en curso. Todavía no se conoce su resultado. Comprueba el resultado antes de
+      volver a intentarlo.
     locked_google_keychain: El llavero del sistema operativo que guarda las credenciales
       de Google está bloqueado o no es accesible. Desbloquea el llavero y vuelve a
       intentarlo.
@@ -1351,6 +1356,7 @@ errors:
     locked_storage_profile_custody_capsule_generation: La cápsula de custodia del
       perfil cambió mientras se leía. Otro proceso la está publicando o eliminando.
       Reintenta la operación.
+    operation_started_at: el {day}/{month}/{year} a las {hour}:{minute}
   prefix:
     auth: Autenticación.
     error: Error.
@@ -1548,6 +1554,13 @@ errors:
       y edítala de nuevo.
     modelo_edit_intent_unsupported: Este tipo de edición todavía no está disponible,
       por lo que no se ha cambiado nada.
+    modelo_edit_preflight_blocked: 'La comprobación ha rechazado este cambio y no
+      se ha cambiado nada: %{findings}'
+    modelo_edit_prior_value_source_held: La declaración %{source} ya consta en la
+      aplicación como presentada u obtenida de la AEAT, y es la que fija este importe;
+      no se ha cambiado nada. Si en la AEAT se presentó con otras cifras, registra
+      esa declaración presentada en su cadena de presentaciones (importa su justificante
+      o su registro) y el importe se tomará de ella.
     modelo_edit_refused: Se ha rechazado la edición y no se ha cambiado nada. Revisa
       los valores y vuelve a intentarlo.
     modelo_export_cross_bucket: La revisión apuntada pertenece a un bucket distinto
@@ -2296,6 +2309,9 @@ errors:
       base imponible o el IVA. Clasifícalo como Profesional o Mixto para registrarlos.
     transaction_iva_rate_not_fraction: 'El tipo de IVA se escribe como fracción decimal,
       no como porcentaje: has introducido {value}. Escribe el 21 % de IVA como 0.21.'
+    transaction_split_owned_by_asset: 'Este pago es la compra de {asset} en Inmovilizado,
+      así que no se divide aquí: divide la compra desde el elemento, en Inmovilizado,
+      y cada parte quedará con su propio elemento.'
     tui_modelo_lifecycle_action_unavailable: La acción seleccionada del ciclo de vida
       del modelo no está disponible.
     unsupported_currency: El código de moneda indicado no es compatible.
@@ -2353,6 +2369,19 @@ errors:
       ya no coincide con el esquema esperado - los datos en disco han divergido del
       formato actual. Ejecuta `aeat config repair` para diagnosticar y recuperar.
   transaction:
+    eur_figures:
+      derived_without_rate: Unas cifras en euros calculadas deben indicar el tipo
+        de cambio con que se calcularon, su fecha y su origen.
+      more_than_cents: Las cifras en euros admiten como mucho dos decimales.
+      pair_incomplete: 'La base y la cuota en euros van juntas: indica las dos, o
+        ninguna.'
+      stated_cuota_contradicted: 'La cuota en euros que indicaste no casa con la cuota
+        de este movimiento: una es cero y la otra no. Indica de nuevo la base y la
+        cuota en euros en la misma edición.'
+      stated_recargo_contradicted: Indicaste un recargo de equivalencia en euros,
+        pero este movimiento ya no lleva recargo. Indica de nuevo la base y la cuota
+        en euros en la misma edición.
+      stated_with_rate: Las cifras en euros que indicas tú no llevan tipo de cambio.
     eur_figures_derivation:
       native_figures_missing: Este movimiento aún no tiene base imponible ni tipo
         de IVA propios, así que no hay nada que convertir. Clasifícalo primero con

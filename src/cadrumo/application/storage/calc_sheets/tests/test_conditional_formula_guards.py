@@ -188,3 +188,20 @@ def test_a_declared_unresolved_branch_is_an_unknown_in_the_workbook_and_missing_
     assert conditional_missing_input_guard(expression, formulas={}, layout=layout) == (
         f"IF(ISBLANK({predicate}),TRUE,IF(({predicate})<>0,ISBLANK({amount}),TRUE))"
     )
+
+
+def test_a_reduction_left_out_while_its_earlier_figure_is_blank_reads_the_fallback_not_zero(form_source):
+    """Box 13 applies its reduction only on the prior year's net activity income (RIRPF art. 110.3.c).
+
+    A blank income cell is unknown, not zero: read as zero it would satisfy "at most 9.000" and
+    grant the full reduction. The workbook takes the declared fallback instead, as the calculation
+    does, and the box itself is never unknown, so the boxes worked out from it still compute.
+    """
+    snapshot, _ = form_source
+    plan = build_export_plan(snapshot)
+    layout = plan_layout(snapshot.revision)
+    income = layout.address_for_binding("irpf.previous_year_economic_activity_net_income").qualified()
+    box_13 = next(cell for cell in plan.formula_cells if cell.casilla_id == "13")
+
+    assert box_13.formula.startswith(f"ROUND(IF(OR(ISBLANK({income})),0,"), box_13.formula
+    assert box_13.missing_input_condition in (None, "FALSE")

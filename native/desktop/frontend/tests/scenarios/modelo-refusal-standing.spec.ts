@@ -336,6 +336,10 @@ test("the summary counts what needs the filer and what could not be calculated a
     },
   });
   await openDeclaration(target, "130", { shape: "edit" });
+  // On this window the details wait closed until they are asked for.
+  await target
+    .locator(".declarations-workspace [data-pane-toggle=details]")
+    .click();
   const summary = target
     .locator("dl")
     .filter({ hasText: label("workspace.modelo.summary.needs_you") });

@@ -226,6 +226,9 @@ FINDING_MESSAGE_ACTION_LOCALE_KEYS: Final[Mapping[str, str]] = MappingProxyType(
         "application.modelo.findings.export_identity_missing": (
             "application.modelo.work_form.finding_action.add_identity_to_profile"
         ),
+        "application.modelo.findings.household_unstated": (
+            "application.modelo.work_form.finding_action.state_household_in_profile"
+        ),
         "application.modelo.findings.objective_estimation_exclusion_threshold_exceeded": (
             "application.modelo.work_form.finding_action.check_profile_value"
         ),

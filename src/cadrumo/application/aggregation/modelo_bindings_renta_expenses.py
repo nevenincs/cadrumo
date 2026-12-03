@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 from enum import StrEnum
+from types import MappingProxyType
 from typing import ClassVar, Final, Protocol
 
 from ...core.aggregation import BindingSourceKind, BindingValueOutcome, CalculationSourceLineageRole
@@ -44,6 +45,7 @@ from ...domain.contribuyente.inventory.ledger_claims import InventoryPurchaseCla
 from ...domain.invoices.catalogue import InvoiceCatalogue
 from ...domain.invoices.models import Invoice
 from ...domain.iva.schema import InvoiceKind
+from ...domain.modelos.calculation_revision_sources import CalculationNoteFact, CalculationNoteSentence
 from ...domain.prorrata_register.protocols import ProrrataRegisterRepositoryProtocol
 from ...domain.renta.ledger_expenses import RentaDeductibleExpenseObservation
 from ...domain.transactions.enums import TransactionLifecycleState
@@ -665,6 +667,13 @@ class _UnclassifiedInvoice:
 
 #: The catalogue root of the sentence naming why one received invoice holds an expense box and what clears it.
 _UNCLASSIFIED_INVOICE_LOCALE_ROOT: Final[str] = "aggregation.renta_gasto_ledger.unclassified_invoice"
+#: The note sentence each cause is kept as on the calculation, so the invoice is named after the run in any language.
+_UNCLASSIFIED_INVOICE_SENTENCES: Final[Mapping[UnclassifiedInvoiceCause, CalculationNoteSentence]] = MappingProxyType(
+    {
+        UnclassifiedInvoiceCause.NO_MOVEMENT: CalculationNoteSentence.RECEIVED_INVOICE_NO_MOVEMENT,
+        UnclassifiedInvoiceCause.PART_COVERED: CalculationNoteSentence.RECEIVED_INVOICE_PART_COVERED,
+    }
+)
 
 
 def _unpaid_received_invoices(
@@ -708,6 +717,7 @@ def _unclassified_invoice_diagnostics(
             ),
             message_language=language,
             source_ref=f"invoice:{invoice.invoice_id}",
+            fact=CalculationNoteFact.of(_UNCLASSIFIED_INVOICE_SENTENCES[invoice.cause], invoice=invoice.invoice_number),
         )
         for invoice in unclassified
     )

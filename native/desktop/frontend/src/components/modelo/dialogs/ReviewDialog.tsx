@@ -471,6 +471,7 @@ export function ReviewDialog({
   return (
     <Dialog open={open} onOpenChange={close}>
       <DialogContent
+        windowName="modelo-review"
         className="w-palette"
         closeLabel={t("workspace.modelo.key.close")}
       >

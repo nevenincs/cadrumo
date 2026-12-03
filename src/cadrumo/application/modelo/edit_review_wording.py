@@ -54,6 +54,7 @@ from .edit_preflight import (
     VALUE_REFUSED_PREFIX,
 )
 from .edit_value_grammar import ModeloEditValueGrammarV1
+from .records_none_contradiction import RECORDS_CONTRADICT_ABSENCE, ContradictingRecords, contradicting_records_words
 from .value_presentation import format_casilla_value
 from .work_form_field_state import BINDING_DATA_TYPE
 from .work_form_field_vocabulary import (
@@ -69,6 +70,7 @@ WORDED_FINDING_CODES: Final[tuple[str, ...]] = (
     NOTHING_TO_RESTORE,
     CARRY_LEFT_OPEN,
     CALCULATION_WITHDRAWN,
+    RECORDS_CONTRADICT_ABSENCE,
     ModeloEditCarryWithdrawalBlock.FILED.value,
     ModeloEditCarryWithdrawalBlock.KEEPS_ENTRIES.value,
 )
@@ -147,6 +149,13 @@ def edit_finding_words(finding: ModeloEditFindingV1, language: OutputLanguage) -
             message_arguments=finding.message_arguments,
         )
         return parse_refusal_text(refusal, language)
+    if finding.code == RECORDS_CONTRADICT_ABSENCE:
+        records = ContradictingRecords.from_arguments(finding.message_arguments)
+        return tr(
+            f"{_FINDING_LOCALE_ROOT}.{finding.code}",
+            records=contradicting_records_words(records, language.value),
+            locale=language.value,
+        )
     return tr(f"{_FINDING_LOCALE_ROOT}.{finding.code}", locale=language.value)
 
 

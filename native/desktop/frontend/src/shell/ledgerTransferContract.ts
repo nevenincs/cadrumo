@@ -166,6 +166,9 @@ export type LedgerImportFileRefusal = {
   next_step: OperationNextStepV1 | null;
   columns_unrecognised: boolean;
   row_findings: LedgerImportRowFinding[];
+  statement_problems: LedgerImportStatementProblem[];
+  finding_words: string[];
+  remedy_words: string | null;
   invalid_row_count: number;
   valid_row_count: number;
 };
@@ -271,10 +274,13 @@ export type LedgerImportRowField =
  * and why.
  *
  * `row` is the row's one-based position in the file as a spreadsheet or text
- * editor numbers it, header rows included. `field` is `None` only for
- * `INVALID`. No value from the row is kept.
+ * editor numbers it, header rows included. In a paged document such as a PDF
+ * statement `page` names the page and `row` the line's one-based position
+ * among that page's printed lines. `field` is `None` only for `INVALID` and
+ * `UNACCOUNTED`. No value from the row is kept.
  */
 export type LedgerImportRowFinding = {
+  page: number | null;
   row: number;
   field: LedgerImportRowField | null;
   problem: LedgerImportRowProblem;
@@ -284,7 +290,12 @@ export type LedgerImportRowFinding = {
  * Why a statement row is not a movement the ledger can hold.
  */
 export type LedgerImportRowProblem =
-  "missing" | "unreadable" | "zero_amount" | "invalid";
+  | "missing"
+  | "unreadable"
+  | "zero_amount"
+  | "invalid"
+  | "unconfirmed"
+  | "unaccounted";
 
 /**
  * The SHA-256 of the bytes parsed from one planned file, by its position in
@@ -319,6 +330,15 @@ export type LedgerImportStatementAccount = {
   own_account_id: string | null;
   registrable: boolean;
 };
+
+/**
+ * Why a statement as a whole cannot be imported, apart from any one row.
+ */
+export type LedgerImportStatementProblem =
+  | "date_order_conflict"
+  | "balances_contradicted"
+  | "no_movement"
+  | "pages_unread";
 
 /**
  * Bounded validation facts, with provider warning prose withheld.

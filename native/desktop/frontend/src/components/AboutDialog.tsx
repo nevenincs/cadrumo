@@ -197,6 +197,7 @@ export function AboutDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
+        windowName="about"
         className="about grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden"
         closeLabel={t("desktop.about.close")}
       >

@@ -3,6 +3,7 @@ import { Popover as PopoverPrimitive } from "radix-ui";
 import { cn } from "@/components/ui/cn";
 import { useEscapeLayer } from "@/components/ui/escapeLayers";
 import { revealFocused } from "@/components/ui/reveal";
+import { useLayerContainer } from "@/components/ui/task-window";
 
 function Popover(props: React.ComponentProps<typeof PopoverPrimitive.Root>) {
   return <PopoverPrimitive.Root data-slot="popover" {...props} />;
@@ -76,14 +77,16 @@ function PopoverContent({
     };
   }, [dismiss]);
   React.useEffect(() => enclosing?.nest(self), [enclosing, self]);
+  const container = useLayerContainer();
   return (
-    <PopoverPrimitive.Portal>
+    <PopoverPrimitive.Portal container={container}>
       <PopoverPrimitive.Content
         data-slot="popover-content"
         onCloseAutoFocus={(event) => {
           onCloseAutoFocus?.(event);
-          const held = document.activeElement;
-          if (held && held !== document.body) {
+          const owner = dismiss.current?.ownerDocument ?? document;
+          const held = owner.activeElement;
+          if (held && held !== owner.body) {
             event.preventDefault();
             if (enclosing && !enclosing.holds(held)) enclosing.close();
           }

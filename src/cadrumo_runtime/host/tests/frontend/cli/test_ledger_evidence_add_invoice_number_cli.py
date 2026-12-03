@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from cadrumo.domain.invoices.payload_normalisation import canonical_invoice_number
+from cadrumo.core.type_adapters import STR_KEYED_MAPPING_ADAPTER
 from cadrumo.tests.env_scope import scoped_cwd
 from cadrumo.tests.pdf_fixtures import text_pdf_bytes
 
@@ -35,9 +35,55 @@ def test_a_lower_case_received_invoice_number_is_added_and_read_back_as_stored(t
     assert added.exit_code == 0, added.output
 
     record = json.loads(added.output)["result"]
-    assert canonical_invoice_number(record["invoice_number"]) == "FR-2026-007"
+    assert record["invoice_number"] == "FR-2026-007"
 
     with scoped_cwd(tmp_path):
         listed = invoke(["--format", "json", "app", "ledger", "evidence", "list"])
     assert listed.exit_code == 0, listed.output
     assert [row["evidence_id"] for row in json.loads(listed.output)["result"]["rows"]] == [record["evidence_id"]]
+
+
+def _add(number: str, key: str) -> dict[str, object]:
+    added = invoke(
+        [
+            "--format", "json", "app", "ledger", "evidence", "add", "factura.pdf",
+            "--supplier", "Synthetic Supplier SL", "--invoice-number", number, "--idempotency-key", key,
+        ]
+    )  # fmt: skip
+    assert added.exit_code == 0, added.output
+    envelope = STR_KEYED_MAPPING_ADAPTER.validate_json(added.output)
+    return STR_KEYED_MAPPING_ADAPTER.validate_python(envelope["result"])
+
+
+def test_the_same_document_stated_again_as_the_same_invoice_is_the_evidence_already_held(tmp_path: Path) -> None:
+    """The same bytes, supplier and number, typed in lower case under a new key, are recognised, not stored again."""
+    (tmp_path / "factura.pdf").write_bytes(text_pdf_bytes(("synthetic received invoice",)))
+
+    with scoped_cwd(tmp_path):
+        first = _add("FAC-A-0042", "case-first")
+        again = _add("fac-a-0042", "case-second")
+        listed = invoke(["--format", "json", "app", "ledger", "evidence", "list"])
+    assert listed.exit_code == 0, listed.output
+
+    assert again["evidence_id"] == first["evidence_id"]
+    assert again["invoice_number"] == "FAC-A-0042"
+    rows = json.loads(listed.output)["result"]["rows"]
+    assert [row["evidence_id"] for row in rows] == [first["evidence_id"]]
+
+
+def test_the_same_document_stated_as_another_invoice_of_its_supplier_is_refused(tmp_path: Path) -> None:
+    """The bytes already held as one invoice, re-added with a conflicting fact, are refused and stored once."""
+    (tmp_path / "factura.pdf").write_bytes(text_pdf_bytes(("synthetic received invoice",)))
+
+    with scoped_cwd(tmp_path):
+        _add("FAC-A-0042", "case-first")
+        conflicting = invoke(
+            [
+                "--format", "json", "app", "ledger", "evidence", "add", "factura.pdf",
+                "--supplier", "Another Supplier SL", "--invoice-number", "fac-a-0042",
+            ]
+        )  # fmt: skip
+        listed = invoke(["--format", "json", "app", "ledger", "evidence", "list"])
+
+    assert conflicting.exit_code != 0, conflicting.output
+    assert len(json.loads(listed.output)["result"]["rows"]) == 1

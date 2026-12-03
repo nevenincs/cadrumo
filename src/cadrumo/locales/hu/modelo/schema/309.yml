@@ -4,7 +4,7 @@ modelo:
       casilla:
         continuidad:
           a-deducir-23:
-            label: Elszámolás - Levonandó [23]
+            label: Elszámolás - Levonandó
           adjudicatario-apellidos:
             label: Odaítélés kedvezményezettje - Vezetéknév vagy cégnév
           adjudicatario-nif:
@@ -124,53 +124,53 @@ modelo:
               és nem helyettesíti a bevallás típusát.
             label: Fizetési mód
           re-base-10:
-            label: Elszámolás - Egyenértékűségi felár - Adóalap [10]
+            label: Elszámolás - Egyenértékűségi felár - adóalap
           re-base-13:
-            label: Elszámolás - Egyenértékűségi felár - Adóalap [13]
+            label: Elszámolás - Egyenértékűségi felár - adóalap
           re-base-16:
-            label: Elszámolás - Egyenértékűségi felár - Adóalap [16]
+            label: Elszámolás - Egyenértékűségi felár - adóalap
           re-base-19:
-            label: Elszámolás - Egyenértékűségi felár - Adóalap [19]
+            label: Elszámolás - Egyenértékűségi felár - adóalap
           re-cuota-12:
-            label: Elszámolás - Egyenértékűségi felár - Adóösszeg [12]
+            label: Elszámolás - Egyenértékűségi felár - adóösszeg
           re-cuota-15:
-            label: Elszámolás - Egyenértékűségi felár - Adóösszeg [15]
+            label: Elszámolás - Egyenértékűségi felár - adóösszeg
           re-cuota-18:
-            label: Elszámolás - Egyenértékűségi felár - Adóösszeg [18]
+            label: Elszámolás - Egyenértékűségi felár - adóösszeg
           re-cuota-21:
-            label: Elszámolás - Egyenértékűségi felár - Adóösszeg [21]
+            label: Elszámolás - Egyenértékűségi felár - adóösszeg
           re-tipo-11:
-            label: Elszámolás - Egyenértékűségi felár - Adókulcs % [11]
+            label: Elszámolás - Egyenértékűségi felár - Adókulcs %
           re-tipo-14:
-            label: Elszámolás - Egyenértékűségi felár - Adókulcs % [14]
+            label: Elszámolás - Egyenértékűségi felár - Adókulcs %
           re-tipo-17:
-            label: Elszámolás - Egyenértékűségi felár - Adókulcs % [17]
+            label: Elszámolás - Egyenértékűségi felár - Adókulcs %
           re-tipo-20:
-            label: Elszámolás - Egyenértékűségi felár - Adókulcs % [20]
+            label: Elszámolás - Egyenértékűségi felár - Adókulcs %
           rg-base-01:
-            label: Elszámolás - Általános szabályozás - Adóalap [01]
+            label: Elszámolás - Általános szabályozás - adóalap
           rg-base-04:
-            label: Elszámolás - Általános szabályozás - Adóalap [04]
+            label: Elszámolás - Általános szabályozás - adóalap
           rg-base-07:
-            label: Elszámolás - Általános szabályozás - Adóalap [07]
+            label: Elszámolás - Általános szabályozás - adóalap
           rg-base-25:
-            label: Elszámolás - Általános szabályozás - Adóalap [25]
+            label: Elszámolás - Általános szabályozás - adóalap
           rg-cuota-03:
-            label: Elszámolás - Általános szabályozás - Adóösszeg [03]
+            label: Elszámolás - Általános szabályozás - adóösszeg
           rg-cuota-06:
-            label: Elszámolás - Általános szabályozás - Adóösszeg [06]
+            label: Elszámolás - Általános szabályozás - adóösszeg
           rg-cuota-09:
-            label: Elszámolás - Általános szabályozás - Adóösszeg [09]
+            label: Elszámolás - Általános szabályozás - adóösszeg
           rg-cuota-27:
-            label: Elszámolás - Általános szabályozás - Adóösszeg [27]
+            label: Elszámolás - Általános szabályozás - Adóösszeg
           rg-tipo-02:
-            label: Elszámolás - Általános szabályozás - Adókulcs % [02]
+            label: Elszámolás - Általános szabályozás - Adókulcs %
           rg-tipo-05:
-            label: Elszámolás - Általános szabályozás - Adókulcs % [05]
+            label: Elszámolás - Általános szabályozás - Adókulcs %
           rg-tipo-08:
-            label: Elszámolás - Általános szabályozás - Adókulcs % [08]
+            label: Elszámolás - Általános szabályozás - Adókulcs %
           rg-tipo-26:
-            label: Elszámolás - Általános szabályozás - Adókulcs % [26]
+            label: Elszámolás - Általános szabályozás - Adókulcs %
           situacion-tributaria:
             label: 'Adójogi helyzet:'
           situacion-tributaria-agricola:

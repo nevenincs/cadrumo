@@ -24,7 +24,11 @@ from cadrumo_client.commands.output import activate_subcommand_output_language
 from cadrumo_client.commands.profile_binding import require_profile_client
 from cadrumo_client.transport.frontend_client import FrontendClient
 
-from ...application.modelo.action_errors import ModeloEditRefusedError, modelo_edit_refusal_error
+from ...application.modelo.action_errors import (
+    ModeloEditPreflightBlockedError,
+    ModeloEditRefusedError,
+    modelo_edit_refusal_error,
+)
 from ...application.modelo.edit_apply_contracts import ModeloEditApplyPublicResultV1
 from ...application.modelo.edit_contract import ModeloEditMutationFamily
 from ...application.modelo.edit_models import (
@@ -51,6 +55,7 @@ from ...core.external_constants import OutputLanguage
 from ...core.i18n.render import output_language as active_output_language
 from ...core.i18n.render import tr
 from ...core.identity.documents import SpanishTaxIdFormat
+from ...core.json_contract import Notice, NoticeSeverity
 from .common import emit_envelope
 from .modelo_cli_support import resolve_explicit_or_active_bucket_id
 from .modelo_reused_sealed_notice import applied_edit_notices
@@ -189,14 +194,25 @@ def _settle(
     findings = checked(review)
     applied: ModeloEditApplyPublicResultV1 | None = None
     if confirmed:
-        if any(finding.blocking for finding in review.findings):
-            raise ModeloEditRefusedError()
+        blocking = [finding.words for finding in review.findings if finding.blocking]
+        if blocking:
+            raise ModeloEditPreflightBlockedError(findings=blocking)
         applied = apply_modelo_edit_for_cli(client, submission, language=language).projection
     result = _result(
         submission.baseline, intent=intent, address=address, value_text=value_text, findings=findings, applied=applied
     )
     lines = _lines(result, command=command, command_words=command_words)
-    emit_envelope(ctx, command=command, result=result, lines=lines, notices=applied_edit_notices(command, applied))
+    notices = applied_edit_notices(command, applied)
+    if applied is None:
+        # Nothing was recorded; a JSON reader learns why, not only ``applied: false``.
+        notices.append(
+            Notice(
+                severity=NoticeSeverity.WARNING,
+                code=f"{command}.confirmation_required",
+                message=tr("cli.app.modelo.work.entry_not_confirmed"),
+            )
+        )
+    emit_envelope(ctx, command=command, result=result, lines=lines, notices=notices)
 
 
 def _session(ctx: typer.Context, output_language: OutputLanguage | None) -> tuple[FrontendClient, OutputLanguage]:

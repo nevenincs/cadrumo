@@ -71,6 +71,7 @@ export function CopyPropertiesDialog({
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent
+        windowName="ledger-copy-properties"
         className="ledger-copy-properties w-dialog-md"
         closeLabel={t("desktop.ledger.form.close")}
       >
@@ -215,6 +216,7 @@ export function PastePropertiesDialog({
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent
+        windowName="ledger-paste-properties"
         className="ledger-paste-properties w-dialog-lg"
         closeLabel={t("desktop.ledger.form.close")}
       >

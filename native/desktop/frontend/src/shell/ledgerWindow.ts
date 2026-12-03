@@ -562,11 +562,9 @@ export type Readiness =
   | { kind: "not_checked" }
   | { kind: "checking"; held: ReadinessSnapshot | null }
   | { kind: "checked"; snapshot: ReadinessSnapshot }
-  | {
-      kind: "failed";
-      failure: LedgerReadFailure;
-      held: ReadinessSnapshot | null;
-    };
+  /** A check that failed holds nothing of an earlier one: what that found
+   * is no count of the stored rows now, and is never shown as one. */
+  | { kind: "failed"; failure: LedgerReadFailure };
 
 /** Runs the status and, for one period, the preflight read. */
 export async function checkReadiness(
@@ -611,6 +609,6 @@ export function readinessSnapshot(
   readiness: Readiness,
 ): ReadinessSnapshot | null {
   if (readiness.kind === "checked") return readiness.snapshot;
-  if (readiness.kind === "not_checked") return null;
-  return readiness.held;
+  if (readiness.kind === "checking") return readiness.held;
+  return null;
 }

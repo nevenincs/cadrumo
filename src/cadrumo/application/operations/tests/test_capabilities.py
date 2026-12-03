@@ -80,7 +80,7 @@ def test_complete_declarations_are_strict_frozen_and_closed() -> None:
             },
             "ephemeral operations cannot promise durable replay",
         ),
-        ({"conflict_scope": OperationConflictScope.NONE}, "require a conflict scope"),
+        ({"conflict_scope": OperationConflictScope.NONE}, "may change records require a conflict scope"),
         ({"durability": OperationDurability.RESUMABLE}, "must be declared together"),
         ({"replay": OperationReplayPolicy.RESUMABLE}, "must be declared together"),
         ({"permitted_effects": frozenset()}, "at least one permitted effect"),
@@ -176,7 +176,10 @@ def _capabilities_named_by(profile_name: str) -> OperationCapabilities:
         baseline=OperationBaselinePolicy.REQUEST_BOUND if parsed["bound"] else OperationBaselinePolicy.NONE,
         request_storage=custody[0],
         sensitive_input=custody[1],
-        conflict_scope=OperationConflictScope.DEFINITION_SUBJECT,
+        # A read leaves nothing another invocation could conflict with.
+        conflict_scope=(
+            OperationConflictScope.NONE if parsed["effects"] == "READ" else OperationConflictScope.DEFINITION_SUBJECT
+        ),
         owned_resources=frozenset({OperationOwnedResource.PROCESS}) if parsed["process"] else frozenset(),
         permitted_effects=effects,
         close_policy=OperationClosePolicy.DETACH_ALLOWED,

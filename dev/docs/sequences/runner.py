@@ -83,7 +83,9 @@ from cadrumo_runtime.host.tests.frontend.cli.cli_runner import cadrumo_click_com
 from dev.temporary_output import prepare_temp_root
 
 from .errors import SequenceExecutionError
+from .export_cited_digest import modelo_export_cited_values_digest
 from .sandbox import (
+    SANDBOX_PROFILE_ID,
     SequenceSandbox,
     owned_scratch_directory,
     publish_replacement_sandbox_profile,
@@ -204,6 +206,9 @@ class FrameExecution(BaseModel):
     envelope: dict[str, JsonValue] | None = None
     envelope_source: EnvelopeSource | None = None
     captured: tuple[CapturedValue, ...] = Field(default=())
+    #: The production digest of the values a modelo export frame's file cites, read
+    #: while the sandbox was open; ``None`` for any other frame.
+    export_cited_values_digest: str | None = None
 
 
 class SequenceTranscript(BaseModel):
@@ -704,6 +709,9 @@ def _execute_frame(
         envelope=envelope,
         envelope_source=envelope_source,
         captured=captured,
+        export_cited_values_digest=modelo_export_cited_values_digest(
+            envelope, argv=argv, profile_id=SANDBOX_PROFILE_ID, workdir=str(Path.cwd())
+        ),
     )
 
 

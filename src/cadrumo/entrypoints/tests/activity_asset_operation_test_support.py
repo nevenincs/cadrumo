@@ -23,6 +23,7 @@ from ...application.actividad_asset.activity_asset_contracts import (
     ACTIVITY_ASSET_INSPECT_OPERATION_DEFINITION_ID,
     ACTIVITY_ASSET_LIST_OPERATION_DEFINITION_ID,
     ACTIVITY_ASSET_PLAN_OPERATION_DEFINITION_ID,
+    ACTIVITY_ASSET_SPLIT_ACQUISITION_OPERATION_DEFINITION_ID,
     ACTIVITY_ASSET_TIMELINE_OPERATION_DEFINITION_ID,
     ActivityAssetAuthorityProvenance,
     ActivityAssetClaimRequest,
@@ -33,6 +34,7 @@ from ...application.actividad_asset.activity_asset_contracts import (
     ActivityAssetFilingHandoffRequest,
     ActivityAssetForecastRequest,
     ActivityAssetInspectRequest,
+    ActivityAssetSplitAcquisitionRequest,
 )
 from ...application.actividad_asset.activity_asset_projections import (
     ActivityAssetAcquisitionCandidatesProjection,
@@ -48,6 +50,7 @@ from ...application.actividad_asset.activity_asset_projections import (
     ActivityAssetInspectProjection,
     ActivityAssetListProjection,
     ActivityAssetPlanProjection,
+    ActivityAssetSplitAcquisitionProjection,
     ActivityAssetTimelineProjection,
 )
 from ...application.actividad_asset.history import ActivityAssetHistory
@@ -539,6 +542,33 @@ def _assert_acquisition_candidates(
     assert projection.candidates == ()
 
 
+def _assert_split_acquisition(
+    payload: BaseModel,
+    projection: BaseModel,
+    before: ActivityAssetHistory,
+    after: ActivityAssetHistory,
+    operation: PinnedAuthorityOperation,
+) -> None:
+    """Check the kept element moved onto its own part at the cost stated for it, and nothing else changed."""
+    assert isinstance(payload, ActivityAssetSplitAcquisitionRequest)
+    assert isinstance(projection, ActivityAssetSplitAcquisitionProjection)
+    assert payload.kept is not None
+    assert projection.parent_transaction_id == payload.transaction_id
+    assert projection.part_transaction_ids is not None
+    assert len(projection.part_transaction_ids) == len(payload.parts)
+    assert projection.history is not None
+    assert projection.history.to_domain() == after
+    assert len(after.revisions) == len(before.revisions) + 1
+    moved = after.revisions[-1]
+    previous = before.revisions[-1]
+    assert moved.supersedes_revision_id == previous.revision_id
+    assert moved.acquisition.observed_transaction_id == projection.part_transaction_ids[payload.kept.part_index]
+    assert moved.acquisition.invoice_evidence_id == previous.acquisition.invoice_evidence_id
+    assert moved.basis.basis_amount == Decimal(payload.kept.basis_amount.decimal)
+    assert moved.basis.non_deductible_iva == Decimal(payload.kept.non_deductible_iva.decimal)
+    assert after.claims == before.claims
+
+
 _HISTORY_ASSERTIONS = {
     ACTIVITY_ASSET_CREATE_OPERATION_DEFINITION_ID: _assert_create,
     ACTIVITY_ASSET_INSPECT_OPERATION_DEFINITION_ID: _assert_inspect,
@@ -546,6 +576,7 @@ _HISTORY_ASSERTIONS = {
     ACTIVITY_ASSET_FORECAST_OPERATION_DEFINITION_ID: _assert_forecast,
     ACTIVITY_ASSET_CLAIM_OPERATION_DEFINITION_ID: _assert_claim,
     ACTIVITY_ASSET_FILING_HANDOFF_OPERATION_DEFINITION_ID: _assert_filing_handoff,
+    ACTIVITY_ASSET_SPLIT_ACQUISITION_OPERATION_DEFINITION_ID: _assert_split_acquisition,
 }
 
 _PROJECTION_ASSERTIONS = (
@@ -591,6 +622,7 @@ def assert_activity_asset_conformance_result(
             ActivityAssetTimelineProjection,
             ActivityAssetFormOptionsProjection,
             ActivityAssetAcquisitionCandidatesProjection,
+            ActivityAssetSplitAcquisitionProjection,
         ),
     )
     assert isinstance(projection.authority, ActivityAssetAuthorityProvenance)

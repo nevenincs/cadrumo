@@ -110,21 +110,47 @@ class LedgerImportRowProblem(StrEnum):
     """The row's amount is zero, so it moves no money."""
     INVALID = "invalid"
     """The row's values do not form a movement, for a reason no one field names."""
+    UNCONFIRMED = "unconfirmed"
+    """The row prints no value for the field, and no printed balance confirms the one read."""
+    UNACCOUNTED = "unaccounted"
+    """The row prints a date and an amount that no movement read from the statement accounts for."""
+
+
+class LedgerImportStatementProblem(StrEnum):
+    """Why a statement as a whole cannot be imported, apart from any one row."""
+
+    DATE_ORDER_CONFLICT = "date_order_conflict"
+    """The statement prints dates in both day-month and month-day order."""
+    BALANCES_CONTRADICTED = "balances_contradicted"
+    """The printed balances do not follow from the movements read."""
+    NO_MOVEMENT = "no_movement"
+    """No movement read for the statement is printed on it."""
+    PAGES_UNREAD = "pages_unread"
+    """Some page carries no text and could not be transcribed, so the statement would import incomplete."""
 
 
 class LedgerImportRowFinding(BaseModel):
     """One statement row that is not a valid movement: where it is, which field, and why.
 
     ``row`` is the row's one-based position in the file as a spreadsheet or
-    text editor numbers it, header rows included. ``field`` is ``None`` only
-    for :attr:`LedgerImportRowProblem.INVALID`. No value from the row is kept.
+    text editor numbers it, header rows included. In a paged document such as a
+    PDF statement ``page`` names the page and ``row`` the line's one-based
+    position among that page's printed lines. ``field`` is ``None`` only for
+    :attr:`LedgerImportRowProblem.INVALID` and
+    :attr:`LedgerImportRowProblem.UNACCOUNTED`. No value from the row is kept.
     """
 
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 
+    page: PositiveInt | None = None
     row: PositiveInt
     field: LedgerImportRowField | None
     problem: LedgerImportRowProblem
+
+
+def invalid_row_count(findings: tuple[LedgerImportRowFinding, ...]) -> int:
+    """How many distinct rows ``findings`` name; one row can carry several findings."""
+    return len({(finding.page, finding.row) for finding in findings})
 
 
 class LedgerImportInvalidRowsError(TransactionValidationError):
@@ -133,6 +159,8 @@ class LedgerImportInvalidRowsError(TransactionValidationError):
     The file is refused whole while any row is invalid, so nothing it holds is
     imported in part; ``findings`` lists every invalid row in file order and
     ``valid_row_count`` how many rows were read as movements.
+    ``statement_problems`` names what refuses the statement as a whole, apart
+    from any one row; a statement can be refused for those alone.
     """
 
     def __init__(
@@ -141,13 +169,15 @@ class LedgerImportInvalidRowsError(TransactionValidationError):
         *,
         findings: tuple[LedgerImportRowFinding, ...],
         valid_row_count: int,
+        statement_problems: tuple[LedgerImportStatementProblem, ...] = (),
         context: Mapping[str, object] | None = None,
         translated_message: str | None = None,
     ) -> None:
-        """Retain the findings and the count of rows that were read."""
+        """Retain the findings, the statement problems and the count of rows that were read."""
         super().__init__(message, context=context, translated_message=translated_message)
         self.findings = findings
         self.valid_row_count = valid_row_count
+        self.statement_problems = statement_problems
 
 
 @runtime_checkable
@@ -187,8 +217,10 @@ __all__ = [
     "LedgerImportRowField",
     "LedgerImportRowFinding",
     "LedgerImportRowProblem",
+    "LedgerImportStatementProblem",
     "LedgerParsedRow",
     "LedgerProviderResolverProtocol",
     "LedgerProviderValidation",
     "TransactionCatalogueLocationProtocol",
+    "invalid_row_count",
 ]

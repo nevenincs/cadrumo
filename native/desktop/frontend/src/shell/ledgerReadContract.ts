@@ -169,6 +169,19 @@ export type LedgerPreflightRequest = {
   period: PublicPeriod;
 };
 
+/**
+ * The classification and category a public payee named on a waiting movement
+ * offers it.
+ *
+ * `payee` is the registry token of the public payee the counterparty names;
+ * the offer is applied only by the person, through the classify command.
+ */
+export type LedgerPublicPayeeClassificationProjection = {
+  payee: string;
+  offered: BusinessClassification;
+  category_id: string;
+};
+
 export type LedgerReasonSource = "none" | "stated" | "command";
 
 /**
@@ -362,6 +375,9 @@ export type LedgerTransactionReviewProjection = {
   withholding: LedgerMovementWithholdingProjection[];
   gasto_capital_inmobiliario_words: string | null;
   gasto_capital_inmobiliario_words_language: OutputLanguage | null;
+  iva_scope_words: string | null;
+  iva_scope_words_language: OutputLanguage | null;
+  public_payee_classification: LedgerPublicPayeeClassificationProjection | null;
   linked_invoice_classification: LedgerLinkedInvoiceClassificationProjection | null;
 };
 

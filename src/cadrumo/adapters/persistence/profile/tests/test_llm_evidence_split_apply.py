@@ -11,6 +11,7 @@ from .....application.ledger.llm_classification_ports import LLMSplitApplyResult
 from .....application.ledger.llm_evidence_split import apply_evidence_split, suggest_evidence_split
 from .....application.ledger.models import ManualLedgerTransactionPatch, SplitChildCommand
 from .....core.config import load_settings
+from .....core.iva_deduction_fact import IvaDeductionFactKind
 from .....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from .....domain.iva.schema import IvaCategory
 from .....domain.transactions.enums import BusinessClassification, SplitRole, TransactionLifecycleState
@@ -185,6 +186,26 @@ def test_split_children_retain_lineage_and_evidence_provenance(
         assert child.purchase_invoice_evidence_id == evidence_id
         provenance_ids = {entry.evidence_id for entry in child.evidence_provenance}
         assert evidence_id in provenance_ids
+
+
+def test_split_children_keep_the_parents_deduction_kind(
+    repositories: tuple[TransactionCatalogueRepository, BucketEventHistoryRepository, SecureObjectRepository],
+    *,
+    operation: PinnedAuthorityOperation,
+) -> None:
+    """Each part is still the purchase the kind describes; without it the 303 drops the part's deduction."""
+    repository, events, objects = repositories
+    evidence_id = seed_received_invoice(objects)
+    kind = IvaDeductionFactKind.from_registry("domestic_current")
+    tx_id = seed_parent(repository, evidence_id=evidence_id, deduction_fact_kind=kind)
+
+    result = _apply_split(_suggest_two_line_split(repository, tx_id), repository, events, objects)
+
+    catalogue = repository.load()
+    for child_id in result.child_transaction_ids:
+        child = catalogue.get(child_id)
+        assert child is not None
+        assert child.deduction_fact_kind == kind
 
 
 def test_split_child_evidence_failure_leaves_everything_unchanged(

@@ -89,10 +89,18 @@ from ..aggregation.income_family_not_computed import (
     income_family_row_digests,
 )
 from ..aggregation.modelo_bindings import aggregation_period_for_modelo
-from ..calculations.cross_period_clean_state import attestable_carry_sources
+from ..calculations.cross_period_clean_state import (
+    attestable_carry_sources,
+    declared_attestable_carry_requirements,
+    upstream_return_held,
+)
 from ..calculations.cross_period_models import CrossPeriodDependencyRequirement
 from ..operator_actions.models import ActionReference
-from .action_errors import ModeloClearedCasillaSourceFedError, ModeloRequiredBindingsMissingError
+from .action_errors import (
+    PRIOR_VALUE_SOURCE_HELD_FACT,
+    ModeloClearedCasillaSourceFedError,
+    ModeloRequiredBindingsMissingError,
+)
 from .calculation_action_ports import CalculationActionPorts
 from .calculation_bucket_actions import calculate_modelo_revision_from_bucket_aggregation_with_diagnostics
 from .calculation_publication import CalculationRevisionPublication
@@ -155,7 +163,9 @@ from .work_missing_input import ModeloPriorCarryAbsenceUnstatedError, ModeloPrio
 if TYPE_CHECKING:
     from ...domain.attachments.protocols import AttachmentStoreProtocol
     from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+    from ...domain.modelos.filing_record import ModeloRecordCatalogue
     from ...domain.transactions.protocols import TransactionCatalogueRepositoryProtocol
+    from ..calculations.observations_repository import CalculationObservationRepositoryProtocol
 
 _UNSUPPORTED_RECONSIDERATION = "resubmit without this intent once its capability lands, or split the submission"
 
@@ -353,11 +363,63 @@ def _apply_scalar_intents(
     return None
 
 
+@dataclass(frozen=True, slots=True)
+class _HeldEarlierReturn:
+    """An earlier return a carry reads that the application holds, and the declaration it was filed from, if any."""
+
+    source_modelo: str
+    filing_year: int
+    period_code: str
+    work_unit_id: str | None
+
+    @property
+    def evidence(self) -> tuple[str, ...]:
+        """The refusal evidence: the return as ``modelo period year``, then its declaration when known."""
+        named = f"{self.source_modelo} {self.period_code} {self.filing_year}"
+        return (named,) if self.work_unit_id is None else (named, self.work_unit_id)
+
+
+def _held_earlier_returns(
+    submission: ModeloEditSubmissionV1,
+    *,
+    declared: Mapping[BindingId, tuple[CrossPeriodDependencyRequirement, ...]],
+    attestable: Mapping[BindingId, tuple[CrossPeriodDependencyRequirement, ...]],
+    observation_repository: CalculationObservationRepositoryProtocol,
+    filing_catalogue: ModeloRecordCatalogue,
+) -> dict[BindingId, _HeldEarlierReturn]:
+    """The first held earlier return of each figure the submission states over a carry it cannot stand in for."""
+    held: dict[BindingId, _HeldEarlierReturn] = {}
+    for intent in submission.binding_intents:
+        binding_id = intent.address.binding_id
+        if intent.kind is not ModeloEditBindingIntentKind.ATTEST_PRIOR_VALUE or binding_id in attestable:
+            continue
+        for requirement in declared.get(binding_id, ()):
+            if not upstream_return_held(
+                requirement, observation_repository=observation_repository, filing_catalogue=filing_catalogue
+            ):
+                continue
+            record = filing_catalogue.current_for(
+                bucket_id=submission.baseline.bucket_id,
+                modelo=requirement.source_modelo,
+                filing_year=requirement.filing_year,
+                period=requirement.period,
+            )
+            held[binding_id] = _HeldEarlierReturn(
+                source_modelo=requirement.source_modelo,
+                filing_year=requirement.filing_year,
+                period_code=requirement.period.code,
+                work_unit_id=None if record is None else record.work_unit_id,
+            )
+            break
+    return held
+
+
 def _attest_prior_value(
     state: _OperatorState,
     intent: ModeloBindingEditIntentV1,
     *,
     sources: tuple[CrossPeriodDependencyRequirement, ...] | None,
+    held: _HeldEarlierReturn | None,
     grammar: ModeloEditValueGrammarV1 | None,
     tax_id_format: SpanishTaxIdFormat | None,
 ) -> ModeloEditExecutionNoEffectV1 | None:
@@ -365,14 +427,16 @@ def _attest_prior_value(
 
     The value takes the same path as an override; the operator layer also names
     every earlier filing it stands in for. A binding with a held source, or a
-    row-set binding, is not attestable, however the baseline came to offer it.
+    row-set binding, is not attestable, however the baseline came to offer it;
+    over a held source the refusal names that return and its declaration.
     """
     binding_id = intent.address.binding_id
     if sources is None or len(sources) == 0 or grammar is None or grammar.channel is not ModeloEditValueChannel.DECIMAL:
         return _domain_refusal(
             ModeloEditRefusalCode.DISALLOWED_INTENT,
             address=intent.address,
-            facts=("upstream_source_held",),
+            facts=(PRIOR_VALUE_SOURCE_HELD_FACT,),
+            evidence=() if held is None else held.evidence,
             condition="state a figure only for a carry the application holds no earlier source for",
         )
     value = channel_value(intent.value, address=intent.address, grammar=grammar, tax_id_format=tax_id_format)
@@ -448,6 +512,7 @@ def _apply_binding_intents(
     *,
     tax_id_format: SpanishTaxIdFormat | None,
     attestable_sources: Mapping[BindingId, tuple[CrossPeriodDependencyRequirement, ...]],
+    held_returns: Mapping[BindingId, _HeldEarlierReturn],
     revision: ModeloRevision,
     head: CalculationRevision | None,
 ) -> ModeloEditExecutionNoEffectV1 | None:
@@ -463,6 +528,7 @@ def _apply_binding_intents(
             submission,
             tax_id_format=tax_id_format,
             attestable_sources=attestable_sources,
+            held_returns=held_returns,
             revision=revision,
             head=head,
         )
@@ -478,6 +544,7 @@ def _apply_binding_intent(
     *,
     tax_id_format: SpanishTaxIdFormat | None,
     attestable_sources: Mapping[BindingId, tuple[CrossPeriodDependencyRequirement, ...]],
+    held_returns: Mapping[BindingId, _HeldEarlierReturn],
     revision: ModeloRevision,
     head: CalculationRevision | None,
 ) -> ModeloEditExecutionNoEffectV1 | None:
@@ -518,6 +585,7 @@ def _apply_binding_intent(
             state,
             intent,
             sources=attestable_sources.get(binding_id),
+            held=held_returns.get(binding_id),
             grammar=grammar,
             tax_id_format=tax_id_format,
         )
@@ -1057,19 +1125,27 @@ def _prepare_edit(
     context = caller_context_of(head)
     state = _OperatorState.from_context(context)
     tax_id_format = runtime_tax_id_format(authority=operation)
+    filing_catalogue = ports.filing_repository.load()
+    attestable_sources = attestable_carry_sources(
+        snapshot,
+        operation=operation,
+        observation_repository=ports.observation_repository,
+        filing_catalogue=filing_catalogue,
+        set_aside_binding_ids=set_aside_binding_ids(snapshot.revision, state.decimal_casilla_inputs),
+    )
     refusal = _apply_scalar_intents(
         state, submission, head=head, tax_id_format=tax_id_format
     ) or _apply_binding_intents(
         state,
         submission,
         tax_id_format=tax_id_format,
-        attestable_sources=attestable_carry_sources(
-            snapshot,
-            operation=operation,
+        attestable_sources=attestable_sources,
+        held_returns=_held_earlier_returns(
+            submission,
+            declared=declared_attestable_carry_requirements(snapshot, support=operation.supported_filing_years()),
+            attestable=attestable_sources,
             observation_repository=ports.observation_repository,
-            filing_catalogue=ports.filing_repository.load(),
-            work_catalogue=work_catalogue,
-            set_aside_binding_ids=set_aside_binding_ids(snapshot.revision, state.decimal_casilla_inputs),
+            filing_catalogue=filing_catalogue,
         ),
         revision=snapshot.revision,
         head=head,

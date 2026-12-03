@@ -130,17 +130,21 @@ def test_readiness_reports_an_investment_deduction_without_its_asset_identity(
     assert report.issues[0].transaction_id == investment.transaction_id
 
 
-def test_readiness_stays_silent_for_a_row_holding_its_invoice_without_deduction_facts(
+def test_readiness_names_a_row_holding_its_invoice_without_a_deduction_kind(
     *, operation: PinnedAuthorityOperation
 ) -> None:
-    """With the invoice held, an absent classification is the ledger write's business, not this screen's."""
+    """The invoice is held but no kind is stated, so the calculation leaves the cuota out: readiness names it.
+
+    A part of a split purchase classified without the kind is the case that
+    passed silently: the 303 dropped its deduction and readiness said nothing.
+    """
     unclassified = preflight_transaction(
         "unclassified-purchase",
         direction=TransactionDirection.OUTGOING,
         iva_category=IvaCategory("domestic_general"),
     )
 
-    assert _reasons(unclassified, operation=operation) == []
+    assert _reasons(unclassified, operation=operation) == [LedgerPreflightIssueReason.MISSING_DEDUCTION_CLASSIFICATION]
 
 
 def test_readiness_names_the_missing_invoice_of_an_expense_whose_cuota_calculation_withholds(

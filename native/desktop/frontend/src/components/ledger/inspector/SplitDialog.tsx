@@ -228,6 +228,7 @@ export function SplitDialog({
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent
+        windowName="ledger-split"
         className="ledger-split w-dialog-lg"
         closeLabel={t("desktop.ledger.form.close")}
       >

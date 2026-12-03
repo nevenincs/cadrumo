@@ -16,14 +16,16 @@ from datetime import datetime
 from decimal import Decimal
 from pathlib import Path
 
+from ...core.errors.hierarchy import InternalInvariantError
 from ...core.hashing import sha256_hex
 from ...domain.buckets.event import BucketEvent, BucketEventType
 from ...domain.currency.service import eur_at_rate
 from ...domain.modelos.protocols import CalculationRevisionCatalogueRepositoryProtocol
 from ...domain.modelos.work_unit_repository import WorkUnitCatalogueRepositoryProtocol
+from ...domain.renta.actividad_asset.claims import current_revisions
 from ...domain.transactions.classification_effects import takes_changes
 from ...domain.transactions.enums import BusinessClassification, SplitRole, TransactionLifecycleState
-from ...domain.transactions.errors import TransactionValidationError
+from ...domain.transactions.errors import TransactionSplitOwnedByAssetError, TransactionValidationError
 from ...domain.transactions.lineage_models import (
     SplitLineage,
     TransactionLifecycleLineageEntry,
@@ -34,6 +36,7 @@ from ...domain.transactions.models import (
     TransactionCatalogue,
 )
 from ...domain.transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
+from ..actividad_asset.ports import ActivityAssetHistoryRepository
 from .action_ports import LedgerActionPorts
 from .actions_common import (
     blocking_modelo_references,
@@ -103,6 +106,7 @@ def split_transaction(
     reason: str = "",
     ports: LedgerActionPorts,
     occurred_at: datetime | None = None,
+    released_asset_id: str | None = None,
 ) -> SplitTransactionResult:
     """Redistribute one parent transaction into N child transactions.
 
@@ -110,6 +114,8 @@ def split_transaction(
 
     - Parent must be in ACTIVE lifecycle state.
     - Parent must not be referenced by a finalized modelo calculation.
+    - Parent must not be the acquisition of an activity asset, except the one
+      asset ``released_asset_id`` names, which its own form moves onto a part.
     - At least two children must be supplied.
     - Sum of child amounts equals the parent amount exactly (no rounding).
     - Child amounts are non-negative magnitudes; direction is inherited
@@ -125,7 +131,9 @@ def split_transaction(
       counterparty / booked_date / value_date from the parent.
     - Children default to ``BusinessClassification.NOT_YET_PROCESSED``
       to force conscious tax treatment per row; classification, evidence,
-      and attachment links are NOT auto-cloned.
+      and attachment links are NOT auto-cloned. The parent's IVA deduction
+      kind is: it says what the purchase was, which each part still is, and
+      a part classified later without it would leave the 303 unable to deduct.
     - A single ``LEDGER_TRANSACTION_SPLIT`` event is emitted, anchored on
       the parent transaction id so ``for_object(parent_id)`` returns the
       whole lineage chain in chronological order.
@@ -155,6 +163,8 @@ def split_transaction(
         now=now,
         work_unit_repository=ports.work_unit_repository,
         calculation_repository=ports.calculation_repository,
+        activity_asset_history=ports.activity_asset_history,
+        released_asset_id=released_asset_id,
     )
 
     updated_transactions = dict(catalogue.transactions)
@@ -342,6 +352,8 @@ def _build_split_state(
     now: datetime,
     work_unit_repository: WorkUnitCatalogueRepositoryProtocol,
     calculation_repository: CalculationRevisionCatalogueRepositoryProtocol,
+    activity_asset_history: ActivityAssetHistoryRepository | None,
+    released_asset_id: str | None,
 ) -> tuple[Transaction, tuple[Transaction, ...], BucketEvent, str, tuple[str, ...]]:
     """Build the parent transition, child rows, and split event in memory.
 
@@ -357,6 +369,11 @@ def _build_split_state(
         bucket_id=bucket_id,
         work_unit_repository=work_unit_repository,
         calculation_repository=calculation_repository,
+    )
+    _reject_split_of_asset_acquisition(
+        parent=parent,
+        activity_asset_history=activity_asset_history,
+        released_asset_id=released_asset_id,
     )
     validate_split_child_amounts(parent_amount=parent.raw.amount, children=children)
 
@@ -414,6 +431,7 @@ def split_transaction_with_classified_children(
     ports: LedgerActionPorts,
     occurred_at: datetime | None = None,
     expected_current: Transaction | None = None,
+    released_asset_id: str | None = None,
 ) -> SplitTransactionResult:
     """Split a parent and persist fully-classified children in ONE transaction.
 
@@ -470,6 +488,8 @@ def split_transaction_with_classified_children(
         now=now,
         work_unit_repository=ports.work_unit_repository,
         calculation_repository=ports.calculation_repository,
+        activity_asset_history=ports.activity_asset_history,
+        released_asset_id=released_asset_id,
     )
 
     classified_children: list[Transaction] = []
@@ -597,6 +617,42 @@ def _reject_split_with_finalized_modelo_blockers(
             transaction_ids=transaction_ids,
             blockers=blockers,
         )
+
+
+def _reject_split_of_asset_acquisition(
+    *,
+    parent: Transaction,
+    activity_asset_history: ActivityAssetHistoryRepository | None,
+    released_asset_id: str | None,
+) -> None:
+    """Refuse a split of a payment an activity asset names as its acquisition.
+
+    The asset would keep naming the split row, whose amount the ledger no longer
+    holds as one movement. Only the asset's own form splits such a payment: it names
+    the asset in ``released_asset_id`` and moves it onto its part in the same flow.
+    """
+    if activity_asset_history is None:
+        raise InternalInvariantError(
+            "a ledger split needs the activity-asset register to know which payments an asset owns"
+        )
+    history = activity_asset_history.load()
+    owners = tuple(
+        asset_id
+        for asset_id, revision in sorted(current_revisions(history.revisions).items())
+        if parent.transaction_id in revision.acquisition_transaction_ids and asset_id != released_asset_id
+    )
+    if not owners:
+        return
+    descriptors = {asset_id: history.current_descriptor(asset_id) for asset_id in owners}
+    names = [asset_id if descriptor is None else descriptor.facts.name for asset_id, descriptor in descriptors.items()]
+    raise TransactionSplitOwnedByAssetError(
+        "ledger split refused because an activity asset names the transaction as its acquisition",
+        context={
+            "transaction_id": parent.transaction_id,
+            "asset_ids": ",".join(owners),
+            "asset": ", ".join(names),
+        },
+    )
 
 
 def require_splittable_child_count(
@@ -788,6 +844,7 @@ def _build_split_child_transaction(
             "source_command": source_command,
             "lifecycle_state": TransactionLifecycleState.ACTIVE,
             "notes": "",
+            "deduction_fact_kind": parent.deduction_fact_kind,
             # D6: a split child is a freshly-created row.
             "created_at": occurred_at,
             "modified_at": occurred_at,

@@ -67,6 +67,8 @@ import {
   withRentalRows,
 } from "./modeloRentalCarryFixture";
 import { hex64 } from "./fixtures/ledger";
+import { PRIOR_SCENARIOS, withPriorValues } from "./modeloPriorValuesFixture";
+import { withWithheldStatement } from "./modeloWithheldStatementFixture";
 import { servingGooglePublications } from "./googlePublicationFixture";
 
 /** How the scenario's modelo family answers. `checked`, `filed`, `receipt`
@@ -195,6 +197,7 @@ export const MODELO_SHAPES = [
   "correction-unknown",
   "export-past-cutoff",
   "export-identity",
+  "export-profile-drift",
   "report-outdated",
   "rebase",
   "moving",
@@ -223,6 +226,10 @@ export const MODELO_SHAPES = [
    * are answered as checked and applied and whose staged intents are said
    * back as host calls. */
   "rental-carry",
+  /** Figures stated for an earlier return, or a held one (100). */
+  "prior-standing",
+  "prior-held",
+  "withheld-statement", // a no-expenses statement withheld (130 1T)
   "refused",
   /** A creation refused for a profile fact the application wants, which names
    * that fact's own row as the way on. */
@@ -284,7 +291,7 @@ const RENTA = "100-0A";
 /** The filer's form a `renta` shape reads: the salaried filer without a
  * certificate is the declaration itself. */
 const rentaForm = (shape: ModeloShape): string =>
-  shape === "rental-carry"
+  shape === "rental-carry" || shape in PRIOR_SCENARIOS
     ? `${RENTA}-pay`
     : shape.startsWith("renta-")
       ? `${RENTA}-${shape.slice("renta-".length)}`
@@ -602,6 +609,7 @@ export function modeloFixture(options: Options): ModeloPort {
       case "export-unknown":
       case "export-past-cutoff":
       case "export-identity":
+      case "export-profile-drift":
       case "report-outdated":
         return recorded ? "130-1T-filed" : "130-1T-exported";
       case "edit":
@@ -658,8 +666,12 @@ export function modeloFixture(options: Options): ModeloPort {
     if (read && admitted) admittedBy.set(admitted, read);
     if (!form) return reject("refused", { reason: "profile_mismatch" });
     if (shape === "rental-carry") withRentalRows(form);
+    const prior = PRIOR_SCENARIOS[shape];
+    if (prior && name === RENTA) withPriorValues(form, prior);
     if (shape === "read-only-boxes")
       return withReadOnlyBoxes(form, options.translate(language));
+    if (shape === "withheld-statement" && name === LATER_STATES)
+      withWithheldStatement(form);
     if (shape === "withholding-link" && name === LATER_STATES)
       return withWithholdingLine(form);
     if (shape === "income-profile-fact" && name === LATER_STATES)
@@ -903,7 +915,7 @@ export function modeloFixture(options: Options): ModeloPort {
               ? "-wallet"
               : shape === "incomplete"
                 ? "-incomplete"
-                : shape.startsWith("renta")
+                : shape.startsWith("renta") || shape in PRIOR_SCENARIOS
                   ? "-renta"
                   : ""
         }-${language}`,
@@ -978,10 +990,13 @@ export function modeloFixture(options: Options): ModeloPort {
           request.report_language,
         )) as LedgerOutcome<ModeloResult<typeof definition>>;
       }
-      if (definition === "modelo.export" && shape === "export-identity") {
+      if (
+        definition === "modelo.export" &&
+        (shape === "export-identity" || shape === "export-profile-drift")
+      ) {
         issued(request.output_path, false);
         return (await refusedWith(
-          "export-identity",
+          shape,
           request.report_language,
         )) as LedgerOutcome<ModeloResult<typeof definition>>;
       }
@@ -1257,6 +1272,10 @@ export function modeloFixture(options: Options): ModeloPort {
             return created;
           }
           case "modelo.work.calculate": {
+            // A declaration whose export was refused for edited profile facts
+            // is calculated again from that refusal's door.
+            if (shape === "export-profile-drift")
+              return written("calculate-130");
             // The quarter just created, whose id the refusal that followed
             // named.
             const drafted =

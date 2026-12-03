@@ -204,6 +204,7 @@ export function ActionDialog({
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent
+        windowName="ledger-action"
         className="ledger-action-dialog w-dialog-md"
         closeLabel={t("desktop.ledger.form.close")}
         onCloseAutoFocus={(event) => {

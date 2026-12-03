@@ -734,6 +734,20 @@ export type ModeloFormTypingEffect = {
 };
 
 /**
+ * A statement that the filer's records hold nothing, not offered because the
+ * records hold something.
+ *
+ * The records of the period hold entries the calculation cannot yet place, so
+ * saying they hold none would contradict them; `reason_words` name those
+ * entries and what places them.
+ */
+export type ModeloFormWithheldStatement = {
+  family: AbsenceAttestationFamily;
+  action_words: string;
+  reason_words: string;
+};
+
+/**
  * Whether the declaration's filing year is carried across from another
  * edition, as the registry resolves it.
  *
@@ -1183,6 +1197,7 @@ export type PublicModeloFormPriorValueAttestation = {
   refusal_words: string | null;
   refusal: PreconditionVerdictSnapshot | null;
   withdrawal: ModeloFormPriorValueWithdrawal | null;
+  standing_words: string | null;
 };
 
 /**

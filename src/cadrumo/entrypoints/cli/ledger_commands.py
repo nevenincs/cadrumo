@@ -26,6 +26,7 @@ from cadrumo_client.commands.errors import CliRefusedBoundaryError
 from ...application.ledger.classify_result_contracts import (
     LedgerClassifyOperationResult,
 )
+from ...application.ledger.eur_figures import EurFiguresEffect
 from ...application.ledger.invoice_unlink import InvoiceUnlinkCause, InvoiceUnlinkRefusedError
 from ...application.ledger.ledger_add_contracts import LedgerAddOperationResult
 from ...application.ledger.models import (
@@ -390,20 +391,21 @@ def ledger_update(
             "bucket_event_ids": list(result.bucket_event_ids),
             "review_status": review_status,
             "transaction": transaction.model_dump(mode="json"),
+            "eur_figures_effect": None if result.eur_figures_effect is None else result.eur_figures_effect.value,
         },
     )
-    emit_envelope(
-        ctx,
-        command="ledger.update",
-        result=output_result,
-        lines=[
-            f"{tr('cli.ledger.labels.id')}\t{transaction.transaction_id}",
-            f"{tr('cli.ledger.labels.date')}\t{transaction.date}",
-            f"{tr('cli.ledger.labels.amount')}\t{transaction.amount}",
-            f"{tr('cli.ledger.labels.description')}\t{transaction.description}",
-            f"{tr('cli.ledger.labels.review_status')}\t{review_status}",
-        ],
-    )
+    lines = [
+        f"{tr('cli.ledger.labels.id')}\t{transaction.transaction_id}",
+        f"{tr('cli.ledger.labels.date')}\t{transaction.date}",
+        f"{tr('cli.ledger.labels.amount')}\t{transaction.amount}",
+        f"{tr('cli.ledger.labels.description')}\t{transaction.description}",
+        f"{tr('cli.ledger.labels.review_status')}\t{review_status}",
+    ]
+    if result.eur_figures_effect is EurFiguresEffect.REDERIVED:
+        lines.append(tr("cli.ledger.eur_figures_effect.rederived"))
+    elif result.eur_figures_effect is EurFiguresEffect.WITHDRAWN:
+        lines.append(tr("cli.ledger.eur_figures_effect.withdrawn"))
+    emit_envelope(ctx, command="ledger.update", result=output_result, lines=lines)
 
 
 def _build_m210_classify_options(

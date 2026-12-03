@@ -7,6 +7,7 @@ import { usePanePreference } from "../../../shell/panePreference";
 import { useStrings } from "../../../shell/strings";
 import { rowOfStatement } from "./rowStatements";
 import type { FormSession } from "./session";
+import type { ModeloFormWithheldStatement } from "../../../shell/modeloContract/modeloWorkForm";
 
 // The statements a declaration serves, offered together: each in the words
 // the form served for it (what the filer states, what that says and what it
@@ -16,9 +17,17 @@ import type { FormSession } from "./session";
 // chooses none: it lists what the form serves and stages what was ticked,
 // each on every box the form says it covers. A statement the form serves for
 // one row of a repeating group is a row of its own, named in the words served
-// for the row, and is staged on the row it names.
+// for the row, and is staged on the row it names. A statement the filer's
+// records contradict is not offered: it is listed in the served words saying
+// which records contradict it, with nothing to tick.
 
-export function StatementsOffer({ session }: { session: FormSession }) {
+export function StatementsOffer({
+  session,
+  withheld = [],
+}: {
+  session: FormSession;
+  withheld?: readonly ModeloFormWithheldStatement[];
+}) {
   const t = useStrings();
   const { statements } = session;
   const staged = statements.map((statement) =>
@@ -33,7 +42,7 @@ export function StatementsOffer({ session }: { session: FormSession }) {
   const [unplaced, setUnplaced] = useState(false);
   const titleId = useId();
   const listId = useId();
-  if (statements.length === 0) return null;
+  if (statements.length === 0 && withheld.length === 0) return null;
   const now = ticked ?? staged;
   const changed = now.some((tick, at) => tick !== staged[at]);
   const stageTicked = () => {
@@ -54,7 +63,9 @@ export function StatementsOffer({ session }: { session: FormSession }) {
         <h2 id={titleId} className="text-sm font-medium">
           {t("desktop.modelo.statements.title")}
         </h2>
-        <Badge variant="neutral">{statements.length}</Badge>
+        {statements.length > 0 && (
+          <Badge variant="neutral">{statements.length}</Badge>
+        )}
         <span className="ml-auto" />
         <Button
           size="xs"
@@ -72,9 +83,21 @@ export function StatementsOffer({ session }: { session: FormSession }) {
       </div>
       {open && (
         <div id={listId} className="flex flex-col gap-3">
-          <p className="text-sm text-muted-foreground">
-            {t("desktop.modelo.statements.intro")}
-          </p>
+          {withheld.map((item) => (
+            <p
+              key={item.family}
+              data-statement-withheld={item.family}
+              className="flex items-start gap-1.5 text-sm text-muted-foreground"
+            >
+              <Icon name="info" size="xs" className="mt-0.5 shrink-0" />
+              {item.reason_words}
+            </p>
+          ))}
+          {statements.length > 0 && (
+            <p className="text-sm text-muted-foreground">
+              {t("desktop.modelo.statements.intro")}
+            </p>
+          )}
           <ul className="flex flex-col gap-3">
             {statements.map((statement, at) => (
               <li
@@ -125,16 +148,18 @@ export function StatementsOffer({ session }: { session: FormSession }) {
               {t("desktop.modelo.statements.not_placed")}
             </p>
           )}
-          <div className="flex justify-end">
-            <Button
-              size="sm"
-              variant="secondary"
-              disabled={!changed || session.locked}
-              onClick={stageTicked}
-            >
-              {t("desktop.modelo.statements.stage")}
-            </Button>
-          </div>
+          {statements.length > 0 && (
+            <div className="flex justify-end">
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={!changed || session.locked}
+                onClick={stageTicked}
+              >
+                {t("desktop.modelo.statements.stage")}
+              </Button>
+            </div>
+          )}
         </div>
       )}
     </section>

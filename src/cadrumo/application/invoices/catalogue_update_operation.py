@@ -75,10 +75,11 @@ class InvoiceUpdateValues(BaseModel):
     exercised_deduction_period: str | None = Field(default=None, min_length=1)
     payment_id: str | None = None
     declared_fx_rate: PublicDecimal | None = None
+    taxable_base: PublicDecimal | None = None
 
 
 #: The correction fields that cross the wire as explicit decimals.
-_DECIMAL_FIELDS = ("retention_rate", "retention_amount", "declared_fx_rate")
+_DECIMAL_FIELDS = ("retention_rate", "retention_amount", "declared_fx_rate", "taxable_base")
 #: The correction fields that cross the wire as a period's display form.
 _PERIOD_FIELDS = (
     "issuer_minoracion_regularisation_period",
@@ -147,12 +148,17 @@ class InvoiceUpdateResult(BaseModel):
     invoice_id: str
     invoice: CatalogueInvoiceSnapshot
     bucket_event_ids: tuple[str, ...] = Field(min_length=1)
+    #: The id the selected invoice had before a corrected base re-identified it;
+    #: ``None`` when the invoice kept its id. The selector names this one then.
+    corrected_from_invoice_id: str | None = None
 
     @model_validator(mode="after")
     def _identity(self) -> InvoiceUpdateResult:
+        selected = self.invoice.invoice_id if self.corrected_from_invoice_id is None else self.corrected_from_invoice_id
         if (
             not self.invoice_id.strip()
-            or not self.invoice.invoice_id.startswith(self.invoice_id.strip())
+            or not selected.startswith(self.invoice_id.strip())
+            or self.corrected_from_invoice_id == self.invoice.invoice_id
             or (self.invoice.bucket_id is not None and self.invoice.bucket_id != str(self.profile_id))
         ):
             raise ValueError("updated invoice differs from requested identity")
@@ -196,6 +202,7 @@ class InvoiceUpdateExecutor:
             return InvoiceUpdateResult(
                 profile_id=payload.profile_id,
                 invoice_id=payload.invoice_id,
+                corrected_from_invoice_id=updated.corrected_from_invoice_id,
                 invoice=CatalogueInvoiceSnapshot.from_invoice(
                     updated.invoice, documents=InvoiceDocumentIndex.read(ports.documents)
                 ),

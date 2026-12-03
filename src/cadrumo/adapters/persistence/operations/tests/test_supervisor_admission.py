@@ -18,6 +18,7 @@ from cadrumo.adapters.persistence.storage.tests.secure_sql import (
     isolated_runtime_profile,
 )
 from cadrumo.application.operations.capabilities import (
+    OperationConflictScope,
     OperationOwnedResource,
 )
 from cadrumo.application.operations.errors import (
@@ -39,6 +40,7 @@ from cadrumo.application.operations.persistence.journal import (
 )
 from cadrumo.application.operations.persistence.leases import (
     operation_conflict_scope_reference,
+    operation_lease_scope_reference,
 )
 from cadrumo.core.access_gate.errors import AeatLiveReadNotEnabledError
 from cadrumo.core.errors.error_codes import get_registered_error_code
@@ -402,6 +404,59 @@ def test_submit_excludes_only_the_exact_definition_subject_conflict_scope(tmp_pa
 
         assert asyncio.run(journal.load(first_operation)).identity.subject_ref == "subject:shared"
         assert asyncio.run(journal.load(separate_operation)).identity.subject_ref == "subject:separate"
+
+
+def test_reads_that_exclude_no_invocation_are_admitted_together_on_one_subject(tmp_path: Path) -> None:
+    """Two reads of one definition and subject both run: neither leases the shared scope."""
+    with isolated_runtime_profile(tmp_path=tmp_path) as profile:
+        journal, leases, operands = operation_repositories(
+            storage_root=tmp_path / "durable-state", profile_objects=profile.repository
+        )
+        registry = supervisor_registry(
+            executor_type=IdleExecutor,
+            build=IdleExecutor,
+            capabilities=supervisor_capabilities(conflict_scope=OperationConflictScope.NONE),
+        )
+        first = operation_supervisor(
+            registry=registry, journal=journal, leases=leases, operands=operands, owner_id="1" * 64, token="2" * 64
+        )
+        second = operation_supervisor(
+            registry=registry, journal=journal, leases=leases, operands=operands, owner_id="3" * 64, token="4" * 64
+        )
+
+        async def both() -> list[str]:
+            return [
+                *await asyncio.gather(
+                    first.submit(supervisor_request(subject_ref="profile:shared"), operation_id="5" * 64),
+                    second.submit(supervisor_request(subject_ref="profile:shared"), operation_id="6" * 64),
+                )
+            ]
+
+        admitted = asyncio.run(both())
+
+        assert admitted == ["5" * 64, "6" * 64]
+        for operation_id in admitted:
+            identity = asyncio.run(journal.load(operation_id)).identity
+            own = operation_lease_scope_reference(
+                definition_id=identity.definition_id,
+                subject_ref=identity.subject_ref,
+                operation_id=identity.operation_id,
+                exclusive=False,
+            )
+            observed = asyncio.run(leases.inspect(own, operation_id, observed_at=SUPERVISOR_NOW))
+            assert observed.current is not None and observed.current.operation_id == operation_id
+        definition_id = asyncio.run(journal.load("5" * 64)).identity.definition_id
+        shared = operation_conflict_scope_reference(definition_id=definition_id, subject_ref="profile:shared")
+        assert asyncio.run(leases.inspect(shared, "5" * 64, observed_at=SUPERVISOR_NOW)).current is None
+
+
+def test_an_operation_that_may_change_records_must_exclude_its_other_invocations() -> None:
+    """Only a read may declare no conflict scope; a write keeps its definition-subject lease."""
+    with pytest.raises(ValueError, match="may change records require a conflict scope"):
+        supervisor_capabilities(
+            conflict_scope=OperationConflictScope.NONE,
+            permitted_effects=frozenset({OperationEffect.NONE, OperationEffect.UPDATED, OperationEffect.UNKNOWN}),
+        )
 
 
 def test_submit_refuses_a_subclass_of_the_registered_request_type(tmp_path: Path) -> None:

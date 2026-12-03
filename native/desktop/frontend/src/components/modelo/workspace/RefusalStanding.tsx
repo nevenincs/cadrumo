@@ -71,8 +71,26 @@ export const opensFromReview = (wallet: boolean) => (place: WindowPlace) =>
 
 /** Brings into view, once the form is drawn, the entry for `bindingId`
  * among the earlier returns' figures, or that section when the entry is not
- * drawn, and puts the cursor in the entry where it takes one. */
+ * drawn, and puts the cursor in the entry where it takes one. The figures
+ * are among the form's notes, which open from the form's toolbar: they are
+ * opened first where they are closed. */
 function showStatement(bindingId: string | null) {
+  requestAnimationFrame(() => {
+    if (!document.querySelector("[data-prior-values]")) {
+      const door = document.querySelector<HTMLElement>(
+        '[data-form-notes-door][aria-expanded="false"]',
+      );
+      if (door) {
+        door.click();
+        requestAnimationFrame(() => focusStatement(bindingId));
+        return;
+      }
+    }
+    focusStatement(bindingId);
+  });
+}
+
+function focusStatement(bindingId: string | null) {
   requestAnimationFrame(() => {
     const entry =
       bindingId === null

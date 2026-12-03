@@ -452,6 +452,8 @@ errors:
     modelo_projection: Ha fallat la projecció del model.
     modelo_work_address_not_found: No hi ha cap unitat de treball de model activa
       que coincideixi amb el model, l'exercici i el període sol·licitats.
+    modelo_work_declaration_absent: No has creat la declaració del model {modelo}
+      del període {period} de {year}.
     modelo_work_selector: El selector de treball de model ha fallat.
     modelo_work_selector_unit_not_found: No s'ha trobat la unitat de treball de model
       seleccionada.
@@ -1352,8 +1354,12 @@ errors:
       s'ha de fer fora de l'aplicació.
     locked_auth_acquisition: Un altre procés està adquirint l'autenticació amb l'AEAT
       en aquest moment. Espera que acabi i torna-ho a provar.
-    locked_cli_operation_still_running: L'operació {operation_id} encara s'està executant.
-      Encara no se'n coneix el resultat. Comprova'l abans de tornar-ho a provar.
+    locked_cli_operation_still_running: L'operació «{operation}», iniciada {started},
+      encara s'està executant. Encara no se'n coneix el resultat. Comprova'l abans
+      de tornar-ho a provar.
+    locked_cli_operation_still_running_unnamed: Una operació iniciada {started} encara
+      s'està executant. Encara no se'n coneix el resultat. Comprova'l abans de tornar-ho
+      a provar.
     locked_google_keychain: L'anell de claus del sistema operatiu que desa les credencials
       de Google està bloquejat o no és accessible. Desbloqueja l'anell de claus i
       torna-ho a provar.
@@ -1370,6 +1376,7 @@ errors:
     locked_storage_profile_custody_capsule_generation: La càpsula de custòdia del
       perfil ha canviat mentre es llegia. Un altre procés l'està publicant o eliminant.
       Torna a provar l'operació.
+    operation_started_at: el {day}/{month}/{year} a les {hour}:{minute}
   prefix:
     auth: Autenticació.
     error: Error.
@@ -1568,6 +1575,13 @@ errors:
       i edita-la de nou.
     modelo_edit_intent_unsupported: Aquest tipus d'edició encara no està disponible,
       de manera que no s'ha canviat res.
+    modelo_edit_preflight_blocked: 'La comprovació ha rebutjat aquest canvi i no s''ha
+      canviat res: %{findings}'
+    modelo_edit_prior_value_source_held: La declaració %{source} ja consta a l'aplicació
+      com a presentada o obtinguda de l'AEAT, i és la que fixa aquest import; no s'ha
+      canviat res. Si a l'AEAT es va presentar amb altres xifres, registra aquesta
+      declaració presentada a la seva cadena de presentacions (importa'n el justificant
+      o el registre) i l'import es prendrà d'aquesta.
     modelo_edit_refused: S'ha rebutjat l'edició i no s'ha canviat res. Revisa els
       valors i torna-ho a provar.
     modelo_export_cross_bucket: La revisió apuntada pertany a un bucket diferent del
@@ -2313,6 +2327,9 @@ errors:
       base imposable o l'IVA. Classifica'l com a Professional o Mixt per registrar-les.
     transaction_iva_rate_not_fraction: 'El tipus d''IVA s''escriu com a fracció decimal,
       no com a percentatge: has introduït {value}. Escriu el 21 % d''IVA com a 0.21.'
+    transaction_split_owned_by_asset: 'Aquest pagament és la compra de {asset} a Immobilitzat,
+      així que no es divideix aquí: divideix la compra des de l''element, a Immobilitzat,
+      i cada part quedarà amb el seu propi element.'
     tui_modelo_lifecycle_action_unavailable: L'acció seleccionada del cicle de vida
       del model no està disponible.
     unsupported_currency: El codi de moneda indicat no és compatible.
@@ -2370,6 +2387,19 @@ errors:
       ja no coincideix amb l'esquema esperat - les dades al disc han divergit del
       format actual. Executa `aeat config repair` per diagnosticar i recuperar.
   transaction:
+    eur_figures:
+      derived_without_rate: Unes xifres en euros calculades han d'indicar el tipus
+        de canvi amb què es van calcular, la seva data i el seu origen.
+      more_than_cents: Les xifres en euros admeten com a molt dos decimals.
+      pair_incomplete: 'La base i la quota en euros van juntes: indica-les totes dues,
+        o cap.'
+      stated_cuota_contradicted: 'La quota en euros que vas indicar no lliga amb la
+        quota d''aquest moviment: una és zero i l''altra no. Indica de nou la base
+        i la quota en euros en la mateixa edició.'
+      stated_recargo_contradicted: Vas indicar un recàrrec d'equivalència en euros,
+        però aquest moviment ja no porta recàrrec. Indica de nou la base i la quota
+        en euros en la mateixa edició.
+      stated_with_rate: Les xifres en euros que indiques tu no porten tipus de canvi.
     eur_figures_derivation:
       native_figures_missing: Aquest moviment encara no té base imposable ni tipus
         d'IVA propis, així que no hi ha res a convertir. Classifica'l primer amb la

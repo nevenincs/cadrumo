@@ -35,6 +35,8 @@ from .app_ledger_command_spec_support import option_from_application_contract
 from .app_ledger_invoice_common_command_parameters import (
     BUSINESS_PREMISES_LEASE_OPTIONS,
     DECLARED_FX_RATE_OPTION,
+    INVOICE_DRAFT_COUNTERPARTY_NIF_OPTION,
+    INVOICE_DRAFT_LINE_OPTION,
     INVOICE_INTAKE_WIZARD_CORE_OPTIONS,
     INVOICE_INTAKE_WIZARD_TRAILING_OPTIONS,
     INVOICE_LIFECYCLE_METADATA_OPTIONS,
@@ -58,44 +60,14 @@ LEDGER_INVOICE_INTAKE_COMMAND_SPECS: tuple[CommandSpec, ...] = (
                 for option in INVOICE_INTAKE_WIZARD_CORE_OPTIONS
             ),
             *INVOICE_LIFECYCLE_METADATA_OPTIONS[:5],
-            OptionSpec(
-                name="counterparty_nif",
-                declarations=("--counterparty-nif",),
-                value=ValueContract(DeferredTarget("builtins", "str")),
-                default=ParameterDefault.value(None),
-                help_key=None,
-                metavar=None,
-                is_flag=False,
-                flag_value=None,
-                multiple=False,
-                count=False,
-                eager=False,
-                constraint=ParameterConstraint(),
-                show_default=True,
-                hidden=False,
-            ),
+            INVOICE_DRAFT_COUNTERPARTY_NIF_OPTION,
             *INVOICE_LIFECYCLE_METADATA_OPTIONS[5:],
             *INVOICE_RECTIFICATION_OPTIONS,
             *INVOICE_RECTIFICATION_PERIOD_OPTIONS,
             INVOICE_INTAKE_WIZARD_TRAILING_OPTIONS[0],
             OPTIONAL_IVA_CATEGORY_OPTION,
             *BUSINESS_PREMISES_LEASE_OPTIONS,
-            OptionSpec(
-                name="line",
-                declarations=("--line",),
-                value=ValueContract(DeferredTarget("builtins", "str")),
-                default=ParameterDefault.value(()),
-                help_key=TranslationKey("cli.app.ledger.invoice.line_help"),
-                metavar=None,
-                is_flag=False,
-                flag_value=None,
-                multiple=True,
-                count=False,
-                eager=False,
-                constraint=ParameterConstraint(),
-                show_default=True,
-                hidden=False,
-            ),
+            INVOICE_DRAFT_LINE_OPTION,
             INVOICE_INTAKE_WIZARD_TRAILING_OPTIONS[1],
             DECLARED_FX_RATE_OPTION,
         ),
@@ -166,12 +138,15 @@ LEDGER_INVOICE_INTAKE_COMMAND_SPECS: tuple[CommandSpec, ...] = (
         short_help_key=None,
         invocation=InvocationSpec(invoke_without_command=False, no_args_is_help=False, context_parameter="ctx"),
         parameters=(
+            # A preview answers a draft that may still lack what add requires, so only the currency
+            # keeps the default add submits.
             *(
-                replace(option, default=ParameterDefault.value(None))
+                option if option.name == "currency" else replace(option, default=ParameterDefault.value(None))
                 for option in INVOICE_INTAKE_WIZARD_CORE_OPTIONS
-                if option.name != "iva_rate"
             ),
-            *INVOICE_LIFECYCLE_METADATA_OPTIONS,
+            *INVOICE_LIFECYCLE_METADATA_OPTIONS[:5],
+            INVOICE_DRAFT_COUNTERPARTY_NIF_OPTION,
+            *INVOICE_LIFECYCLE_METADATA_OPTIONS[5:],
             INVOICE_INTAKE_WIZARD_TRAILING_OPTIONS[0],
             OptionSpec(
                 name="printed_total",
@@ -191,6 +166,7 @@ LEDGER_INVOICE_INTAKE_COMMAND_SPECS: tuple[CommandSpec, ...] = (
             ),
             OPTIONAL_IVA_CATEGORY_OPTION,
             *BUSINESS_PREMISES_LEASE_OPTIONS,
+            INVOICE_DRAFT_LINE_OPTION,
             INVOICE_INTAKE_WIZARD_TRAILING_OPTIONS[1],
             OptionSpec(
                 name="stored_invoice_id",

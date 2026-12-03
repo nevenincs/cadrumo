@@ -16,6 +16,12 @@
       return value;
     },
   });
+  // The host answers the shell's `window.open` with a native window owned by
+  // this one (see task_windows.rs), so dialogs may open as windows.
+  Object.defineProperty(shell, "ownedWindows", {
+    enumerable: false,
+    value: true,
+  });
   Object.defineProperty(window, "__CADRUMO_SHELL__", {
     configurable: false,
     enumerable: false,

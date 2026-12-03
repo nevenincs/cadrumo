@@ -526,9 +526,47 @@ INVOICE_INTAKE_WIZARD_TRAILING_OPTIONS: Final[tuple[OptionSpec, ...]] = (
     ),
 )
 
+#: The counterparty's tax id a draft states; ``invoice add`` and ``invoice preview`` take it alike.
+INVOICE_DRAFT_COUNTERPARTY_NIF_OPTION: Final = OptionSpec(
+    name="counterparty_nif",
+    declarations=("--counterparty-nif",),
+    value=ValueContract(DeferredTarget("builtins", "str")),
+    default=ParameterDefault.value(None),
+    help_key=None,
+    metavar=None,
+    is_flag=False,
+    flag_value=None,
+    multiple=False,
+    count=False,
+    eager=False,
+    constraint=ParameterConstraint(),
+    show_default=True,
+    hidden=False,
+)
+
+#: One draft line as a JSON object, repeatable; ``invoice add`` and ``invoice preview`` take it alike.
+INVOICE_DRAFT_LINE_OPTION: Final = OptionSpec(
+    name="line",
+    declarations=("--line",),
+    value=ValueContract(DeferredTarget("builtins", "str")),
+    default=ParameterDefault.value(()),
+    help_key=TranslationKey("cli.app.ledger.invoice.line_help"),
+    metavar=None,
+    is_flag=False,
+    flag_value=None,
+    multiple=True,
+    count=False,
+    eager=False,
+    constraint=ParameterConstraint(),
+    show_default=True,
+    hidden=False,
+)
+
 __all__ = [
     "BUSINESS_PREMISES_LEASE_OPTIONS",
     "DECLARED_FX_RATE_OPTION",
+    "INVOICE_DRAFT_COUNTERPARTY_NIF_OPTION",
+    "INVOICE_DRAFT_LINE_OPTION",
     "INVOICE_INTAKE_WIZARD_CORE_OPTIONS",
     "INVOICE_INTAKE_WIZARD_TRAILING_OPTIONS",
     "INVOICE_LIFECYCLE_METADATA_OPTIONS",

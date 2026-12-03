@@ -9,6 +9,7 @@ from datetime import UTC as _UTC
 from datetime import date, datetime
 from decimal import Decimal as _Decimal
 
+from cadrumo.adapters.persistence.profile.actividad_asset import ActividadAssetHistoryRepository
 from cadrumo.adapters.persistence.profile.buckets import (
     BucketEventHistoryRepository,
 )
@@ -150,6 +151,7 @@ def ledger_ports_for_test(
             work_unit_repository=resolved_work_unit_repository,
             calculation_repository=resolved_calculation_repository,
             purchase_invoice_evidence_records=resolved_purchase_invoice_evidence_records,
+            activity_asset_history=ActividadAssetHistoryRepository(bucket_id=bucket_id, objects=objects),
         )
 
 

@@ -54,6 +54,17 @@ export type ActivityAssetAcceleratedDa18Facts = {
 };
 
 /**
+ * One element of a purchase: its share of the payment and its own taxable base
+ * and IVA.
+ */
+export type ActivityAssetAcquisitionPart = {
+  amount: PublicDecimal;
+  taxable_base: PublicDecimal;
+  iva_amount: PublicDecimal;
+  description: string;
+};
+
+/**
  * Public election DTO with explicit decimals in every nested fact.
  */
 export type ActivityAssetAmortizationElectionSnapshot = {
@@ -387,6 +398,17 @@ export type ActivityAssetInspectionRevision = {
 };
 
 /**
+ * The element that already names the purchase, the part it keeps, and its cost
+ * for that part.
+ */
+export type ActivityAssetKeptPart = {
+  asset_id: string;
+  part_index: number;
+  basis_amount: PublicDecimal;
+  non_deductible_iva: PublicDecimal;
+};
+
+/**
  * One immutable fact used to render an activity-asset reason.
  */
 export type ActivityAssetReasonFact = {
@@ -443,6 +465,31 @@ export type ActivityAssetRevisionSnapshot = {
   amortization: ActivityAssetAmortizationElectionSnapshot;
   vehicle_affectation: VehicleAffectation | null;
   revision_number: number;
+};
+
+/**
+ * Public result of splitting a purchase: each part's ledger row and the
+ * register after it.
+ */
+export type ActivityAssetSplitAcquisitionProjection = {
+  profile_id: string;
+  authority: ActivityAssetAuthorityProvenance;
+  outcome: "succeeded" | "refused";
+  refusal: ActivityAssetRefusal | null;
+  parent_transaction_id: string | null;
+  part_transaction_ids: string[] | null;
+  history: ActivityAssetHistorySnapshot | null;
+};
+
+/**
+ * Split one purchase into its elements, and move the element that names it
+ * onto its own part.
+ */
+export type ActivityAssetSplitAcquisitionRequest = {
+  profile_id: string;
+  transaction_id: string;
+  parts: ActivityAssetAcquisitionPart[];
+  kept?: ActivityAssetKeptPart | null;
 };
 
 /**
@@ -791,6 +838,10 @@ export type LedgerActivityAssetContracts = {
     request: ActivityAssetInspectRequest;
     result: ActivityAssetInspectProjection;
   };
+  "ledger.actividad-asset.split-acquisition": {
+    request: ActivityAssetSplitAcquisitionRequest;
+    result: ActivityAssetSplitAcquisitionProjection;
+  };
 };
 
 export type ActivityAssetClaimWindowRequest = Omit<
@@ -825,5 +876,10 @@ export type ActivityAssetForecastWindowRequest = Omit<
 
 export type ActivityAssetInspectWindowRequest = Omit<
   ActivityAssetInspectRequest,
+  "profile_id"
+>;
+
+export type ActivityAssetSplitAcquisitionWindowRequest = Omit<
+  ActivityAssetSplitAcquisitionRequest,
   "profile_id"
 >;

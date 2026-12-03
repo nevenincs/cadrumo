@@ -429,7 +429,11 @@ def test_a_modelo_303_summary_verifies_with_every_check_ok(
     operation: PinnedAuthorityOperation,
     report_session: NativeApiCliSession[None],
 ) -> None:
-    """Modelo 303 declares casilla identifiers that break across the casilla column at a hyphen."""
+    """A Modelo 303 summary verifies and its page prints every box number the form prints.
+
+    A working figure the form does not print carries no printed number, so the page
+    shows the form's own numbers and never a registry key.
+    """
     evidence = general_m303_filing_evidence(
         Period.from_year_and_code(2026, "1T"),
         reference="test:calculation-summary-303",
@@ -453,10 +457,10 @@ def test_a_modelo_303_summary_verifies_with_every_check_ok(
     assert all(check["reason"] is None for check in payload["checks"])
     contents = read_calculation_summary_pdf(output.read_bytes())
     report = json.loads(contents.attachments[REPORT_ATTACHMENT_NAME])
-    hyphenated = [row["number"] for row in report["rows"] if "-" in row["number"]]
+    printed = [row["printed_number"] for row in report["rows"] if row["printed_number"]]
     page = "".join(contents.page_text.split())
-    assert hyphenated
-    assert [number for number in hyphenated if number not in page] == []
+    assert printed
+    assert [number for number in printed if number not in page] == []
 
 
 def test_a_document_only_check_is_unpinned_until_a_key_is_trusted(summary_path: Path) -> None:

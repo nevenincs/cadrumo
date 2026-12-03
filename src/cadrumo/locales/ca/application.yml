@@ -982,6 +982,9 @@ application:
           i el codi del període separats per un espai, per exemple 2026 2T.'
         iva_category_required: 'Indica la categoria d''IVA de la factura: les seves
           línies no diuen en quin territori o règim s''enquadra l''operació.'
+        iva_rate_required: 'Indica el tipus d''IVA de la factura: la seva categoria
+          d''IVA no estableix per si sola que l''operació no porti quota, i un tipus
+          que falta no la fa exempta.'
     bulk_import:
       errors:
         column_role_not_accepted: La importació del llibre de factures no té cap camp
@@ -1115,9 +1118,9 @@ application:
           caràcters.
         line_oss_rate_kind_refused: Aquest tipus d'OSS no està disponible per a aquesta
           línia.
-        m349_clave_category_mismatch: La clau d'operació del Model 349 contradiu la
-          categoria d'IVA indicada; una mateixa operació no es pot declarar alhora
-          com a interior i intracomunitària.
+        m349_clave_category_mismatch: La clau d'operació {clave} del Model 349 declara
+          una operació intracomunitària d'una altra categoria d'IVA que la indicada.
+          Indica la categoria que correspon a la clau o corregeix la clau.
         m349_clave_without_another_member_state: La clau d'operació del Model 349
           declara una operació intracomunitària amb un operador d'un altre estat membre,
           però la contrapart no està establerta ni identificada a efectes de l'IVA
@@ -1157,6 +1160,19 @@ application:
       errors:
         ambiguous_invoice_prefix: 'El prefix d''identificador de factura %{invoice_id}
           és ambigu; coincideix amb: %{candidates}.'
+        base_correction_linked_invoice: 'No es pot corregir la base de la factura
+          %{invoice_id}: l''anomenen %{linked_transaction_count} moviments i %{document_count}
+          documents pel seu identificador actual, i corregir la base li dona un de
+          nou. Si la factura es va emetre així, corregeix-la amb una factura rectificativa;
+          si va ser un error en anotar-la, desvincula abans els seus moviments amb
+          `aeat app ledger unlink`.'
+        base_correction_needs_one_line: 'No es pot corregir la base de la factura
+          %{invoice_id}: té %{line_count} línies o una quantitat diferent d''u, i
+          la base només es corregeix en una factura anotada amb una base i un tipus.
+          Elimina-la i torna-la a crear amb les seves línies.'
+        base_correction_with_recargo: 'No es pot corregir la base de la factura %{invoice_id}:
+          porta recàrrec d''equivalència, que també es calcula sobre la base. Elimina-la
+          i torna-la a crear amb la base i el recàrrec correctes.'
         empty_invoice_patch: Una correcció de factura ha d'indicar almenys un camp
           a modificar.
         invoice_id_required: Cal un identificador de factura.
@@ -1569,6 +1585,11 @@ application:
           xml_cii: Factura electrònica CII
           xml_facturae: Factura electrònica Facturae
           xml_ubl: Factura electrònica UBL
+    iva_scope:
+      outside_by_spending_category: 'Fora de l''IVA per la seva categoria: %{category}.
+        Una quota a la Seguretat Social o un tribut no és la contraprestació de cap
+        lliurament ni servei (LIVA art. 4.Un), així que no porta IVA ni arriba al
+        model 303. Si indiques una categoria d''IVA, compta la teva.'
     preflight_detail:
       anomaly_non_declarable_iva_category_erroneous_invoice: La seva categoria d'IVA
         el marca com una factura errònia o anul·lada, així que no es declara.
@@ -2273,6 +2294,12 @@ application:
         what: Vas registrar un trimestre anterior com a presentat, però la casella
           {box} no descompta el que vas pagar llavors.
         what_to_do: Escriu a la casella {box} el que vas pagar en els trimestres anteriors.
+      prior_value_not_applied:
+        what: Una reducció que depèn d'un import d'una declaració anterior no s'ha
+          aplicat, perquè aquest import no consta; el resultat s'ha calculat sense
+          ella i mai no és inferior al que es deu.
+        what_to_do: Si et correspon, indica aquest import o registra aquesta declaració
+          i torna a calcular; si no, no has de fer res.
       prorrata_especial_check_unavailable:
         what: Cadrumo no ha pogut comprovar si la prorrata especial d'IVA és obligatòria
           per a tu.
@@ -2587,6 +2614,13 @@ application:
         que els textos d''aquest exercici ho confirmin.'
       prior_filing_unrecorded: Per calcular la casella {box}, registra el teu Modelo
         {modelo} de {year}.
+      prior_value_not_applied: La reducció de la casella {box} no s'ha aplicat perquè
+        falta {figure} de {year}, tal com consta al teu Modelo {modelo} d'aquell any;
+        el resultat s'ha calculat sense ella. Indica aquest import o registra aquesta
+        declaració per aplicar-la si et correspon.
+      prior_value_unstated: Per calcular la casella {box} falta {figure} de {year},
+        tal com consta al teu Modelo {modelo} d'aquell any. Indica aquest import o
+        registra aquesta declaració.
       prize_payment_withholding_uncaptured: Un moviment del {row_date} va pagar {amount}
         com a premi i cap retenció capturada no el declara. Captura la base del premi,
         la seva retenció i qui el va guanyar amb `aeat app modelo aggregate --modelo
@@ -2596,6 +2630,14 @@ application:
         {field}.'
       profile_fact_unrecorded_for_ejercicio: 'Per calcular la casella {box}, registra
         al teu perfil: {field}, per a l''exercici {ejercicio}.'
+      received_invoice_no_movement: La factura rebuda {invoice} es merita en aquest
+        període i cap moviment no la nomena, així que no se'n sap la categoria ni
+        quina part és de la teva activitat (art. 7 RIRPF). Vincula el moviment que
+        la va pagar o, si no està pagada, afegeix-hi un moviment.
+      received_invoice_part_covered: La factura rebuda {invoice} es merita en aquest
+        període i els moviments vinculats no cobreixen tota la seva base, o no tenen
+        un valor en euros que la compari. Vincula o afegeix un moviment per a la resta,
+        o indica'n els imports en euros.
       received_invoices_unclassified: 'Factures rebudes que es meriten en aquest període
         sense un moviment que les classifiqui: {count}. Aquesta xifra queda sense
         resoldre en lloc de comptar com a zero. Obre cada factura des de la seva nota,
@@ -2800,6 +2842,10 @@ application:
         other: una altra renda
         trabajo: rendiments del treball
       named_element: «{name}»
+      prior_figure:
+        other: un import
+        previous_year_economic_activity_net_income: el teu rendiment net d'activitats
+          econòmiques
       unnamed_element: Un element sense nom
     calculation_report:
       local_calculation_notice: 'Informe de càlcul local de Cadrumo. No és evidència
@@ -2855,6 +2901,15 @@ application:
       origin_informational: Informatiu
       origin_projection_only: Només figura al model
       origin_result: Resultat de la declaració
+      origin_source_zero:
+        aeat_draft: Res a les dades de l'AEAT, queda a 0
+        earlier_filings: Res en una declaració anterior, queda a 0
+        fixed_by_design: Fixat pel model a 0
+        profile: Res al teu perfil, queda a 0
+        records: Res als teus registres, queda a 0
+        registers: Res al teu registre, queda a 0
+        unknown: Res a les teves dades, queda a 0
+        your_entries: Res escrit per tu, queda a 0
       origin_subtotal: Subtotal de la liquidació
       page_counter: Pàgina {page} de {pages}
       resolution_label: Casella {number} · {label}
@@ -3288,9 +3343,12 @@ application:
         {output_path} ({reason}).'
       export_period_unmappable: La declaració %{work_unit_id} conté el període %{period},
         que no es pot assignar a un període de presentació del model.
-      export_profile_read_drift: El càlcul desat %{calculation_revision_id} es basa
-        en dades del perfil que has canviat des d'aleshores (%{changed_count} canviades).
+      export_profile_read_drift: El Model %{modelo} · %{period_words} es va calcular
+        amb dades del perfil que has canviat des d'aleshores (%{changed_count} canviades).
         Torna a calcular-lo i verifica'l abans d'exportar-lo.
+      export_profile_read_drift_named: 'El Model %{modelo} · %{period_words} es va
+        calcular amb dades del perfil que has canviat des d''aleshores: %{profile_facts}.
+        Torna a calcular-lo i verifica''l abans d''exportar-lo.'
       export_revision_state_refused: El càlcul desat %{calculation_revision_id} no
         està comprovat i complet, ni registrat com a presentat, i no es pot exportar.
       export_settlement_unknown: L'exportació no pot indicar com es liquida la declaració
@@ -3517,6 +3575,8 @@ application:
           està establerta la contrapart
         missing_counterparty_identification_state: falta on està identificada a efectes
           d'IVA la contrapart
+        missing_deduction_classification: té la seva factura però no n'indica el tipus
+          de deducció, de manera que el seu IVA no es dedueix
         missing_deduction_invoice: no té cap factura adjunta ni vinculada, de manera
           que el seu IVA no es dedueix
         missing_eur_tax_substrate: falten les seves xifres en euros
@@ -3982,9 +4042,29 @@ application:
         afegides: %{claims_added}, substituïdes o retirades: %{claims_removed}, quadres
         d''amortització modificats: %{schedules_changed}, baixes modificades: %{disposals_changed}).
         Torna a calcular-lo.'
+      advisory_box_positive_review: La casella [%{box}] té un import. Revisa que et
+        correspongui abans de presentar.
+      advisory_box_zero_while_source_positive: La casella [%{box}] és a zero, tot
+        i que la casella [%{source_box}], de la qual depèn, té un import. Revisa si
+        a la casella [%{box}] li correspon un import.
       advisory_boxes_disagree: 'La casella [%{box}] té %{casilla_value}, però la comprovació
         amb altres caselles d''aquesta declaració dona %{computed_value}. Revisa els
         valors que has donat a les caselles de què surt: potser en falta algun.'
+      advisory_boxes_zero_while_source_positive: La casella [%{source_box}] té un
+        import, però les caselles %{boxes}, que en depenen, són totes a zero. Revisa
+        si a alguna li correspon un import.
+      advisory_deduction_without_admitting_date: La casella [%{box}] aplica una deducció
+        que només correspon si l'habitatge es va adquirir abans del %{cutoff_date}
+        o es van pagar obres abans d'aquesta data, i ni la casella [%{acquisition_box}]
+        ni la [%{construction_box}] ho indiquen. Revisa aquestes caselles.
+      advisory_only_one_box_applies: Les caselles %{boxes} tenen import, però la declaració
+        només n'admet una. Revisa quina et correspon i deixa les altres a zero.
+      advisory_option_expects_amount: L'opció indicada a la casella [%{option_box}]
+        espera un import a la casella [%{box}], que és a zero. Revisa una de les dues
+        caselles.
+      advisory_option_expects_zero: L'opció indicada a la casella [%{option_box}]
+        espera la casella [%{box}] a zero, i té un import. Revisa una de les dues
+        caselles.
       application_not_required_maximum: 'La casella [%{box}] té %{casilla_value},
         però ha de ser %{computed_value}: la llei exigeix aplicar la quantia més gran
         que permet aquest exercici, ni més ni menys.'
@@ -4102,6 +4182,10 @@ application:
         %{current_value_eur} EUR. L''augment de %{delta_value_eur} EUR supera els
         %{redeclaration_increase_threshold_eur} EUR a partir dels quals l''has de
         tornar a declarar.'
+      household_unstated: El teu perfil no registra els teus descendents ni indica
+        que no en tens cap, així que el mínim per descendents i totes les caselles
+        que se'n calculen queden sense calcular, i la declaració no té resultat. L'exportació
+        la rebutjaria fins que ho indiquis.
       inventory_register_drift: L'inventari d'aquest càlcul del model %{modelo} ha
         canviat des que es va calcular (%{rows_recorded} files registrades, %{rows_current}
         ara, %{rows_changed} canviades). Torna a calcular abans de fer-lo servir.
@@ -4290,6 +4374,8 @@ application:
       pulled_filing_casilla_mismatch: 'Casella [%{casilla_number}] del període %{period_code}
         de %{filing_year}: el càlcul dona %{computed_value}, però la declaració presentada
         a l''AEAT mostra %{filed_value}.'
+      registry_advisory_boxes_flagged: Una comprovació integrada ha marcat les caselles
+        %{boxes} perquè les revisis.
       registry_advisory_predicate_fired: Una comprovació integrada ha marcat aquesta
         declaració perquè la revisis.
       registry_authority_grade_insufficient: Les regles del model %{modelo} de %{filing_year},
@@ -4798,6 +4884,15 @@ application:
             Cada casella queda registrada com un 0 que has declarat, diferent d''una
             xifra que has escrit. Cap certificat del pagador indica aquests imports,
             així que només tu els pots declarar.'
+        withheld:
+          invoice: la factura rebuda %{number}
+          movements:
+            one: '%{count} moviment'
+            other: '%{count} moviments'
+          records_hold_entries: 'No s''ofereix «%{action}»: els teus registres d''aquest
+            període contradiuen aquesta declaració, perquè contenen %{records} que
+            la declaració encara no pot situar. Situa''ls al Llibre i la xifra en
+            sortirà.'
       credits_heading:
         mixed: Retencions
         practised: Retencions que has practicat
@@ -4863,12 +4958,23 @@ application:
         shared_box_awaits_review: 'Cadrumo encara no pot exportar aquesta casella.
           No la buidis per continuar: presenta aquesta declaració amb una altra eina
           o espera que se''n revisin les cel·les.'
+        state_household_in_profile: Registra els teus descendents al teu perfil, o
+          indica que no en tens cap, i torna a calcular.
       inspection_heading: Totes les caselles, per número de casella
       prior_value_attestation:
         refusal:
           source_held: La declaració anterior està desada aquí, de manera que aquest
             concepte en pren l'import i no en pots indicar un altre en el seu lloc.
-            Obre-la entre les teves declaracions.
+            Si l'AEAT té altres xifres, registra en aquesta declaració la que vas
+            presentar.
+        standing:
+          applies: 'S''usa la xifra que vas indicar: %{source} no està registrada
+            aquí com a presentada ni rebuda de l''AEAT. Si només l''has calculada,
+            encara no compta; quan la registris com a presentada, aquest concepte
+            en prendrà l''import.'
+          superseded: 'La xifra que vas indicar ja no s''usa: %{source} està registrada
+            aquí com a presentada o rebuda de l''AEAT, i aquest concepte en pren l''import.
+            Pots retirar la teva xifra.'
         withdrawal:
           action: Retira els imports que vas indicar per a aquestes declaracions anteriors
           effect: Es retira l'import que vas indicar; el concepte queda sense valor

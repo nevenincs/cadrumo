@@ -29,6 +29,7 @@ export function AeatFilingDialog({
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent
+        windowName="declaration-aeat-filing"
         className="declarations-aeat-filing"
         closeLabel={t("workspace.modelo.key.close")}
       >

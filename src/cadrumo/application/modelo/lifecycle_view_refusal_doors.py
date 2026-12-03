@@ -77,23 +77,25 @@ def work_list_verdict(reason: str) -> PreconditionVerdict:
     )
 
 
-def work_create_verdict(reason: str, *, modelo: str, filing_year: int | None = None) -> PreconditionVerdict:
+def work_create_verdict(
+    reason: str, *, modelo: str, filing_year: int | None = None, period: str | None = None
+) -> PreconditionVerdict:
     """The creation of a work unit, for a declaration that has none."""
     return action_door_verdict(
         f"modelo.lifecycle.{reason}.present",
         WORK_CREATE_ACTION_ID,
         facts={"reason": reason, "modelo": modelo, "present": False},
-        arguments={"modelo": modelo, "year": filing_year},
+        arguments={"modelo": modelo, "year": filing_year, "period": period},
         provenance=_STORED,
     )
 
 
 def work_address_absent_verdict(
-    *, modelo: str | None, filing_year: int | None, unit_id_stated: bool
+    *, modelo: str | None, filing_year: int | None, unit_id_stated: bool, period: str | None = None
 ) -> PreconditionVerdict:
     """Open creation for a stated declaration with no work unit, otherwise the work list."""
     if modelo is not None and not unit_id_stated:
-        return work_create_verdict("work_address_absent", modelo=modelo, filing_year=filing_year)
+        return work_create_verdict("work_address_absent", modelo=modelo, filing_year=filing_year, period=period)
     return work_list_verdict("work_address_absent")
 
 

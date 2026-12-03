@@ -422,6 +422,8 @@ errors:
     modelo_projection: A nyomtatvány-előrejelzés sikertelen.
     modelo_work_address_not_found: Nincs aktív nyomtatvány-munkaegység a kért nyomtatványhoz,
       évhez és időszakhoz.
+    modelo_work_declaration_absent: Még nem hoztad létre a(z) {modelo} modell {year}.
+      évi {period} időszakának bevallását.
     modelo_work_selector: A bevallás kiválasztása sikertelen.
     modelo_work_selector_unit_not_found: A kiválasztott bevallás nem található.
     windows_credential_api: A Windows Hitelesítőadat-kezelő nem tudta végrehajtani
@@ -1251,8 +1253,11 @@ errors:
       magát az alkalmazáson kívül kell elvégezni.
     locked_auth_acquisition: Egy másik folyamat éppen AEAT-hitelesítést szerez. Várd
       meg, amíg befejeződik, és próbáld újra.
-    locked_cli_operation_still_running: A(z) {operation_id} művelet még fut. Az eredménye
-      még nem ismert. Ellenőrizd az eredményét, mielőtt újra próbálkozol.
+    locked_cli_operation_still_running: A(z) „{operation}” művelet, amely {started}
+      indult, még fut. Az eredménye még nem ismert. Ellenőrizd az eredményét, mielőtt
+      újra próbálkozol.
+    locked_cli_operation_still_running_unnamed: Egy {started} indított művelet még
+      fut. Az eredménye még nem ismert. Ellenőrizd az eredményét, mielőtt újra próbálkozol.
     locked_google_keychain: A Google-hitelesítő adatokat tároló operációs rendszer
       kulcstára zárolt vagy elérhetetlen. Oldd fel a kulcstárat, és próbáld újra.
     locked_journal_busy: Egy naplófájlt egy másik program használatban tartott, ezért
@@ -1267,6 +1272,7 @@ errors:
     locked_storage_profile_custody_capsule_generation: A profil letéti kapszulája
       megváltozott olvasás közben. Egy másik folyamat éppen közzéteszi vagy törli.
       Próbáld meg újra a műveletet.
+    operation_started_at: '{year}. {month}. {day}. {hour}:{minute}-kor'
   prefix:
     auth: Hitelesítés.
     error: Hiba.
@@ -1457,6 +1463,13 @@ errors:
       és szerkeszd ismét.
     modelo_edit_intent_unsupported: Ez a fajta szerkesztés még nem érhető el, ezért
       semmi sem változott.
+    modelo_edit_preflight_blocked: 'Az ellenőrzés elutasította ezt a módosítást, és
+      semmi sem változott: %{findings}'
+    modelo_edit_prior_value_source_held: A(z) %{source} bevallás már szerepel az alkalmazásban
+      benyújtottként vagy az AEAT-tól kapottként, és ez határozza meg ezt az összeget,
+      ezért semmi sem változott. Ha az AEAT-nál más összegekkel nyújtották be, rögzítsd
+      a benyújtott bevallást a benyújtási láncában (importáld az igazolását vagy a
+      nyilvántartási bejegyzését), és az összeg abból származik.
     modelo_edit_refused: A szerkesztést elutasította a rendszer, és semmi sem változott.
       Ellenőrizd az értékeket, majd próbáld újra.
     modelo_export_cross_bucket: A célrevízió egy másik tárolóhoz tartozik, nem az
@@ -2176,6 +2189,9 @@ errors:
       Sorold a tételt Üzletinek vagy Vegyesnek, ha rögzíteni szeretnéd őket.
     transaction_iva_rate_not_fraction: 'Az ÁFA-kulcsot tizedes törtként kell megadni,
       nem százalékként: ezt írtad be: {value}. A 21%-os áfakulcsot így írd be: 0.21.'
+    transaction_split_owned_by_asset: 'Ez a kifizetés a(z) {asset} beszerzése a Befektetett
+      eszközök között, ezért itt nem bontható meg: a beszerzést az elemnél, a Befektetett
+      eszközök között bontsd meg, és minden rész a saját elemét kapja.'
     tui_modelo_lifecycle_action_unavailable: A kiválasztott Modelo-életciklusművelet
       nem érhető el.
     unsupported_currency: A megadott devizakód nem támogatott.
@@ -2235,6 +2251,19 @@ errors:
       nem egyezik a várt sémával; a lemezen lévő adatok eltértek a jelenlegi formátumtól.
       Diagnosztikához és helyreállításhoz futtasd az `aeat config repair` parancsot.
   transaction:
+    eur_figures:
+      derived_without_rate: A kiszámított euróösszegeknek meg kell nevezniük az árfolyamot,
+        amellyel számolták őket, annak dátumát és forrását.
+      more_than_cents: Az euróban megadott összegek legfeljebb két tizedesjegyet tartalmazhatnak.
+      pair_incomplete: 'Az euróban megadott adóalap és adó összetartozik: add meg
+        mindkettőt, vagy egyiket se.'
+      stated_cuota_contradicted: 'Az általad megadott euróban kifejezett adó nem egyezik
+        a tétel adójával: az egyik nulla, a másik nem. Add meg újra az euróban kifejezett
+        adóalapot és adót ugyanebben a szerkesztésben.'
+      stated_recargo_contradicted: Euróban kifejezett kiegészítő adót (recargo de
+        equivalencia) adtál meg, de ehhez a tételhez már nem tartozik ilyen. Add meg
+        újra az euróban kifejezett adóalapot és adót ugyanebben a szerkesztésben.
+      stated_with_rate: Az általad megadott euróösszegekhez nem tartozik árfolyam.
     eur_figures_derivation:
       native_figures_missing: Ennek a mozgásnak még nincs saját adóalapja vagy IVA-kulcsa,
         így nincs mit átváltani. Előbb sorold be az adóalappal és a kulccsal.

@@ -58,6 +58,7 @@ DESKTOP_PROFILE_INTERFACE_KEYS: Final[frozenset[str]] = frozenset(
         "desktop.profile.household.limit",
         "desktop.profile.household.cap_reached",
         "desktop.profile.household.blocked_hidden",
+        "desktop.profile.household.required_missing",
         "desktop.profile.household.hidden",
         "desktop.profile.household.state.rows",
         "desktop.profile.household.state.incomplete",

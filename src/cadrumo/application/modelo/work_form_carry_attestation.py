@@ -31,9 +31,10 @@ from .edit_models import (
     ModeloEditPermittedSurfaceEntryV1,
     ModeloEditWritableBindingOverrideSurfaceEntryV1,
 )
+from .records_none_contradiction import ContradictingRecords, contradicting_records, contradicting_records_words
 from .trabajo_income_findings import trabajo_recorded
 from .work_form_context import WorkFormContext
-from .work_form_models import ModeloFormCarryAttestation
+from .work_form_models import ModeloFormCarryAttestation, ModeloFormWithheldStatement
 from .work_form_row_carry_attestation import OpenCarryRow, open_carry_rows
 
 _ACTION_LOCALE_KEYS: Final[Mapping[AbsenceAttestationFamily, str]] = MappingProxyType(
@@ -174,6 +175,70 @@ def _records_left_without_figure(binding_id: BindingId, context: WorkFormContext
     return revision is not None and casilla_id is not None and casilla_id not in revision.casilla_values
 
 
+_WITHHELD_REASON_LOCALE_KEY: Final = "application.modelo.work_form.carry_attestation.withheld.records_hold_entries"
+
+
+def records_contradicting_absence(binding_id: BindingId, context: WorkFormContext) -> ContradictingRecords:
+    """The records of the period that contradict a statement that the figure's records hold none.
+
+    The rule the edit enforces (:mod:`.records_none_contradiction`), read here so the form offers only
+    what the edit takes.
+    """
+    binding = context.bindings.get(binding_id)
+    family = None if binding is None else binding.absence_attestation
+    source = None if binding is None or family is None or not family.records_none else binding.provider.kind
+    return contradicting_records(source, context.revision)
+
+
+def form_withheld_statements(context: WorkFormContext) -> tuple[ModeloFormWithheldStatement, ...]:
+    """The statements that the records hold nothing which records of the period contradict, each naming them.
+
+    A figure the records add up and leave without a value only because entries of the period cannot be placed
+    is not answered by saying there were none: the edit admits no such statement then, and the entries are
+    named, so the filer places them instead.
+    """
+    if context.surface is None:
+        return ()
+    contradicted: dict[AbsenceAttestationFamily, ContradictingRecords] = {}
+    revision = context.revision
+    held = frozenset(()) if revision is None else frozenset(revision.binding_overrides)
+    entered = context.overridden or frozenset(())
+    for entry in context.surface.values():
+        if (
+            not isinstance(entry, ModeloEditWritableBindingOverrideSurfaceEntryV1)
+            or entry.binding_id in held
+            or entry.binding_id in entered
+        ):
+            continue
+        binding = context.bindings.get(entry.binding_id)
+        family = None if binding is None else binding.absence_attestation
+        if (
+            family is None
+            or family not in _FORM_FAMILIES
+            or not family.records_none
+            or not _records_left_without_figure(entry.binding_id, context)
+        ):
+            continue
+        records = records_contradicting_absence(entry.binding_id, context)
+        if records:
+            contradicted.setdefault(family, records)
+    locale = context.language.value
+    return tuple(
+        ModeloFormWithheldStatement(
+            family=family,
+            action_words=tr(_ACTION_LOCALE_KEYS[family], locale=locale),
+            reason_words=tr(
+                _WITHHELD_REASON_LOCALE_KEY,
+                action=tr(_ACTION_LOCALE_KEYS[family], locale=locale),
+                records=contradicting_records_words(contradicted[family], locale),
+                locale=locale,
+            ),
+        )
+        for family in AbsenceAttestationFamily
+        if family in contradicted
+    )
+
+
 def form_carry_attestations(context: WorkFormContext) -> tuple[ModeloFormCarryAttestation, ...]:
     """One statement per declared family with a carry that holds no value; none on a form that admits no edit.
 
@@ -213,4 +278,4 @@ def _row_attestation(row: OpenCarryRow, locale: str) -> ModeloFormCarryAttestati
     )
 
 
-__all__ = ["form_carry_attestations"]
+__all__ = ["form_carry_attestations", "form_withheld_statements", "records_contradicting_absence"]

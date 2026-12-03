@@ -5,9 +5,12 @@ through a previous-filing binding or a relation; a figure the filer states can
 stand in for those returns (``attest_prior_value``). The form serves one entry
 per such carry its edit takes, in served words: the statement while the edit
 admits it, and otherwise why not and the way out: an earlier return the
-application holds decides the carry, so a statement over it is refused. The
-carries that stand in for the same earlier returns form one family, and the
-filer withdraws the figures stated for it together. A form whose edit was not
+application holds, registered as presented or received from the AEAT, decides the
+carry, so a statement over it is refused, and where the AEAT holds other figures
+the filer records the filed return on that declaration's filing chain; a declaration only calculated here is
+no such return, and a figure stated for it applies. A stated figure says which
+holds. The carries that stand in for the same earlier returns form one family,
+and the filer withdraws the figures stated for it together. A form whose edit was not
 admitted, a declaration recorded as filed included, offers none of this.
 """
 
@@ -17,13 +20,12 @@ from collections.abc import Mapping, Sequence
 from typing import Final
 
 from ...core.i18n.render import tr
-from ...core.operator_action_enums import ActionEvidenceProvenance
 from ...domain.calculations.registry.ids import BindingId
 from ..calculations.cross_period_clean_state import declared_attestable_carry_requirements
 from ..calculations.cross_period_models import CrossPeriodDependencyRequirement
 from ..operator_actions.projection import PreconditionVerdictSnapshot
+from .action_errors import prior_value_source_held_failure
 from .edit_models import ModeloEditBindingIntentKind, ModeloEditWritableBindingOverrideSurfaceEntryV1
-from .preconditions import build_modelo_precondition_failure_for_scenario
 from .work_form_context import WorkFormContext
 from .work_form_field_vocabulary import ModeloFormBindingAddressV1, ModeloFormEarlierFiling
 from .work_form_prior_value_models import (
@@ -37,6 +39,8 @@ from .work_form_source_groups import earlier_filing_text
 _WITHDRAWAL_ACTION_LOCALE_KEY: Final = "application.modelo.work_form.prior_value_attestation.withdrawal.action"
 _WITHDRAWAL_EFFECT_LOCALE_KEY: Final = "application.modelo.work_form.prior_value_attestation.withdrawal.effect"
 _SOURCE_HELD_LOCALE_KEY: Final = "application.modelo.work_form.prior_value_attestation.refusal.source_held"
+_APPLIES_LOCALE_KEY: Final = "application.modelo.work_form.prior_value_attestation.standing.applies"
+_SUPERSEDED_LOCALE_KEY: Final = "application.modelo.work_form.prior_value_attestation.standing.superseded"
 
 
 def _earlier_filings(requirements: Sequence[CrossPeriodDependencyRequirement]) -> tuple[ModeloFormEarlierFiling, ...]:
@@ -44,15 +48,8 @@ def _earlier_filings(requirements: Sequence[CrossPeriodDependencyRequirement]) -
 
 
 def _source_held_refusal(context: WorkFormContext) -> PreconditionVerdictSnapshot:
-    """The way out of a statement over an earlier return the application holds: open that return."""
-    failure = build_modelo_precondition_failure_for_scenario(
-        subject_leaf_key="modelo.work.set_value",
-        scenario_id="modelo.work.edit.prior_value.source_held",
-        evidence_id="modelo.work.edit.prior_value",
-        evidence_values={"admitted": False},
-        provenance=ActionEvidenceProvenance.APPLICATION_STATE,
-    )
-    return PreconditionVerdictSnapshot.from_verdict(failure.verdict, context.language)
+    """The way out of a statement over an earlier return the application holds: record the filed return on its chain."""
+    return PreconditionVerdictSnapshot.from_verdict(prior_value_source_held_failure(None).verdict, context.language)
 
 
 def _stated_binding_ids(context: WorkFormContext) -> frozenset[BindingId]:
@@ -105,13 +102,21 @@ def _attestation(
     context: WorkFormContext,
 ) -> ModeloFormPriorValueAttestation:
     locale = context.language.value
+    # The edit admits a statement exactly while the application holds no earlier return registered as
+    # presented or received from the AEAT, the same test that decides whether the calculation applies it.
     admitted = ModeloEditBindingIntentKind.ATTEST_PRIOR_VALUE in entry.allowed_intents
+    source_words = earlier_filing_text(filings, context.language)
+    standing = (
+        None
+        if not stated
+        else tr(_APPLIES_LOCALE_KEY if admitted else _SUPERSEDED_LOCALE_KEY, source=source_words, locale=locale)
+    )
     return ModeloFormPriorValueAttestation(
         binding_id=entry.binding_id,
         edit_address=ModeloFormBindingAddressV1(binding_id=entry.binding_id),
         family_id=prior_value_family_id(filings),
         earlier_filings=filings,
-        source_words=earlier_filing_text(filings, context.language),
+        source_words=source_words,
         action_words=tr("application.modelo.work_form.binding_statement.attest_prior_value.action", locale=locale),
         statement_words=tr(
             "application.modelo.work_form.binding_statement.attest_prior_value.statement", locale=locale
@@ -123,6 +128,7 @@ def _attestation(
         refusal_words=None if admitted else tr(_SOURCE_HELD_LOCALE_KEY, locale=locale),
         refusal=None if admitted else _source_held_refusal(context),
         withdrawal=withdrawal,
+        standing_words=standing,
     )
 
 

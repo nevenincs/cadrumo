@@ -6,7 +6,7 @@ family = "mapping"
 variant_id = "iva-category-component-catalogue:2022-01-01"
 date_axis = "filing_period"
 valid_from = 2022-01-01
-legal_refs = ["ley-35-2006:art-99", "ley-37-1992:art-122", "ley-37-1992:art-123", "ley-37-1992:art-13", "ley-37-1992:art-130", "ley-37-1992:art-131", "ley-37-1992:art-134", "ley-37-1992:art-135", "ley-37-1992:art-137", "ley-37-1992:art-138", "ley-37-1992:art-139", "ley-37-1992:art-15", "ley-37-1992:art-154", "ley-37-1992:art-158", "ley-37-1992:art-161", "ley-37-1992:art-163-duodecies", "ley-37-1992:art-17", "ley-37-1992:art-20", "ley-37-1992:art-21", "ley-37-1992:art-22", "ley-37-1992:art-25", "ley-37-1992:art-26", "ley-37-1992:art-69", "ley-37-1992:art-7", "ley-37-1992:art-70", "ley-37-1992:art-84", "ley-37-1992:art-88", "ley-37-1992:art-90", "ley-37-1992:art-91", "orden-eha-769-2010:art-1", "rd-1065-2007:art-33", "rd-1624-1992:art-79", "rd-439-2007:art-76", "rd-439-2007:art-95"]
+legal_refs = ["ley-35-2006:art-99", "ley-37-1992:art-122", "ley-37-1992:art-123", "ley-37-1992:art-13", "ley-37-1992:art-130", "ley-37-1992:art-131", "ley-37-1992:art-134", "ley-37-1992:art-135", "ley-37-1992:art-137", "ley-37-1992:art-138", "ley-37-1992:art-139", "ley-37-1992:art-15", "ley-37-1992:art-154", "ley-37-1992:art-158", "ley-37-1992:art-161", "ley-37-1992:art-163-duodecies", "ley-37-1992:art-17", "ley-37-1992:art-20", "ley-37-1992:art-21", "ley-37-1992:art-22", "ley-37-1992:art-25", "ley-37-1992:art-26", "ley-37-1992:art-4", "ley-37-1992:art-69", "ley-37-1992:art-7", "ley-37-1992:art-70", "ley-37-1992:art-84", "ley-37-1992:art-88", "ley-37-1992:art-90", "ley-37-1992:art-91", "orden-eha-769-2010:art-1", "rd-1065-2007:art-33", "rd-1624-1992:art-79", "rd-439-2007:art-76", "rd-439-2007:art-95"]
 source_refs = ["aeat-modelo-303-procedure", "boe-modelo-303-2008-form"]
 review_status = "agent_reviewed"
 ownership = "authored"
@@ -128,6 +128,23 @@ entries = [
   # design). The deducible boxes carry operations bearing a cuota soportada. A
   # received base of these categories therefore has no box to reach.
   { key = "category_projection.received_outside_iva_scope", value = "domestic_not_subject,operacion_no_sujeta" },
+  # Spending categories whose payment is outside the IVA taxable event by its
+  # nature, so a received row of the category reads as not subject unless it
+  # states its own IVA category. LIVA art. 4.Uno: "Estarán sujetas al impuesto
+  # las entregas de bienes y prestaciones de servicios realizadas [...] por
+  # empresarios o profesionales a título oneroso". A Seguridad Social cuota
+  # (RETA) and a tax (IBI or another tributo) are compulsory public levies, not
+  # the consideration for any supply, so no IVA soportado arises on them. Where
+  # a public body is said to supply something, art. 7.8.º A) keeps it outside
+  # the tax too: "Las entregas de bienes y prestaciones de servicios realizadas
+  # directamente por las Administraciones Públicas [...] sin contraprestación o
+  # mediante contraprestación de naturaleza tributaria", and art. 7.8.º B) b)
+  # counts "Las Entidades Gestoras y los Servicios Comunes de la Seguridad
+  # Social" among them.
+  { key = "category_for_spending_category.cuotas_autonomos_ss", value = "domestic_not_subject" },
+  { key = "category_for_spending_category.ibi_local_afecto", value = "domestic_not_subject" },
+  { key = "category_for_spending_category.ibi_vivienda_afecto", value = "domestic_not_subject" },
+  { key = "category_for_spending_category.tributos_fiscalmente_deducibles", value = "domestic_not_subject" },
   { key = "category_projection.evidence_exempt", value = "domestic_zero,domestic_exempt,domestic_not_subject,operacion_no_sujeta,intra_community_supply,intra_community_service_supply,export_third_country_zero_rated,export_assimilated_zero_rated,intra_community_triangulation,regimen_simplificado,reagp_compensation,recargo_equivalencia,special_regime_used_goods,erroneous_invoice,unknown" },
   { key = "category_projection.no_printed_tax", value = "domestic_zero,domestic_exempt,domestic_not_subject,operacion_no_sujeta,intra_community_supply,intra_community_service_supply,intra_community_triangulation,regimen_simplificado,reagp_compensation,special_regime_used_goods,domestic_reverse_charge,intra_community_acquisition_reverse_charge,intra_community_service_acquisition_reverse_charge" },
   { key = "category_projection.self_assessed", value = "intra_community_acquisition_reverse_charge,intra_community_service_acquisition_reverse_charge,domestic_reverse_charge,import_third_country" },

@@ -95,6 +95,9 @@ aggregation:
         no estableix res, i la seva identificació a efectes d'IVA no pot respondre-hi.
       missing_counterparty_identification_state: Una operació intracomunitària requereix
         l'Estat membre en què la contrapart està identificada a efectes de l'IVA.
+      missing_deduction_classification: Aquesta despesa té la seva factura, però no
+        indica quin tipus de deducció d'IVA és, de manera que la seva quota queda
+        fora de l'IVA deduïble. Indica'n el tipus de deducció per deduir-la.
       missing_deduction_invoice: Aquesta despesa no té cap factura adjunta ni vinculada,
         de manera que la seva quota d'IVA queda fora de l'IVA deduïble. Adjunta o
         vincula'n la factura per deduir-la.
@@ -2208,6 +2211,8 @@ desktop:
         incomplete: 'Anys que no es poden calcular, tots els anys: {count}'
         missing: 'Anys amb alguna cosa pendent de registrar, tots els anys: {count}'
         stale: 'Dotacions que ja no coincideixen amb el quadre, tots els anys: {count}'
+        stale_acquisition: 'Compres dividides al llibre després de registrar l''element:
+          {count}'
         unsupported: 'Anys que no es poden calcular aquí, tots els anys: {count}'
         without_tables: 'Anys sense taules oficials, tots els anys: {count}'
       detail:
@@ -2406,6 +2411,19 @@ desktop:
       refused: El registre no ho ha admès.
       replace_claim: Substituir una dotació (opcional)
       replace_none: Registrar una dotació nova
+      split:
+        done: Compra dividida.
+        intro: 'Una factura pot llistar diversos elements: cada part conserva la classificació
+          i la factura de la compra, amb la seva pròpia base imposable i IVA.'
+        kept: El que conserva aquest element
+        kept_done: 'Compra dividida: aquest element ara fa servir la seva part.'
+        kept_part: Part que conserva
+        open: Divideix aquesta compra en elements
+        part: Part {part}
+        submit: Divideix la compra
+        taken: És una de les {parts} parts de la compra dividida; tria'n una altra
+          per a cada element més.
+        title: Divideix la compra
       submit:
         correct: Desa la correcció
         create: Crea l'element
@@ -3570,6 +3588,7 @@ desktop:
         statement_account_missing: 'No importat: el fitxer no indica cap compte per
           registrar.'
         transaction_validation: No s'ha pogut llegir com a extracte bancari.
+      refusal_findings: Per què no s'ha importat
       refused_rows: Files no acceptades
       remove: Treu {name}
       role:
@@ -3914,6 +3933,10 @@ desktop:
       panel_match: Moviments per vincular
       period_unread: No s'ha pogut llegir el trimestre de la nova data ({code}), així
         que no es mostra si canvia de trimestre. Torna-ho a provar.
+      public_payee_classification:
+        apply: Classificar com a {classification} a «{category}»
+        offer: Pagat a {payee}. Et proposo classificar-lo com a {classification} a
+          «{category}»; revisa-ho abans d'aplicar-ho.
       ratio_missing: 'Cap: Mixt en necessita una abans de calcular'
       ratio_not_needed: No cal
       read_as: Llegit com a
@@ -4142,6 +4165,7 @@ desktop:
         retention_rate: Tipus de retenció
         series: Sèrie
         situacion: Situació de l'immoble
+        taxable_base: Base imposable
       figures_note: El llibre calcula el subtotal i l'IVA; omple'ls només per indicar
         el que imprimeix el document.
       figures_retry: Torna-ho a provar
@@ -4663,6 +4687,8 @@ desktop:
       title: Registre de prorrata
       volumes_pair: '{with_right} / {without_right}'
       whole: Tota l'activitat
+    public_payee:
+      tesoreria_general_seguridad_social: Tresoreria General de la Seguretat Social
     ratios:
       censo_mismatch: 'Retinguts: els percentatges no coincideixen amb el cens.'
       change: Canvia
@@ -4737,6 +4763,7 @@ desktop:
       missing_category: Categoria
       missing_counterparty_establishment_on_export: Establiment
       missing_counterparty_identification_state: Estat IVA
+      missing_deduction_classification: Deducció
       missing_deduction_invoice: Factura
       missing_eur_tax_substrate: Xifres EUR
       missing_home_office_afectacion: Afectació
@@ -4782,6 +4809,8 @@ desktop:
         en una exportació
       missing_counterparty_identification_state: Falta la identificació a efectes
         d'IVA de la contrapart
+      missing_deduction_classification: Sense tipus de deducció, el seu IVA no es
+        dedueix
       missing_deduction_invoice: Sense factura, el seu IVA no es dedueix
       missing_eur_tax_substrate: Falten les xifres en euros
       missing_home_office_afectacion: Falta l'afectació de l'habitatge
@@ -5317,7 +5346,6 @@ desktop:
       lead: 'El que indiques per a la declaració sencera, fora de les caselles: que
         no hi ha imports pendents i els imports de declaracions anteriors que aquí
         no consten.'
-      resize: Canvia la mida de les notes sobre el formulari
     box_notes:
       label: El que el càlcul ha anotat sobre aquesta casella
     compare:
@@ -5463,6 +5491,9 @@ desktop:
       withdraw_kept: La casella {box} d'aquesta manifestació no es pot buidar aquí,
         així que no s'ha retirat res.
       withdrawn: Manifestació retirada
+    status:
+      less: Plega el missatge
+      more: Mostra el missatge sencer
     view:
       compare: Compara
       credits: Retencions
@@ -5908,11 +5939,12 @@ desktop:
       reading: Llegint la teva família…
       remove_help: Vols treure aquesta persona de la teva família? El recompte s'actualitza
         amb ella.
+      required_missing: 'Per desar, omple: {fields}.'
       retry: Torna-ho a provar
       saved: Família desada.
       state:
         incomplete: Incomplet
-        none_declared: Cap declarada
+        none_declared: Cap declarat
         none_declared_help: Has indicat que no n'hi ha cap.
         not_served: No disponible aquí
         not_served_help: El teu perfil no ofereix aquest grup.
@@ -7116,6 +7148,14 @@ ledger:
         V0190-19 i V0741-19 apliquen aquesta taula a l''immobilitzat intangible; el
         RIS arts. 5.1 i 6.1 ponderen la taula de la LIS art. 12.1.a, que aquesta modalitat
         no utilitza.'
+      split_acquisition_bases_do_not_add_up: Les bases imposables de les parts han
+        de sumar la de la compra ({stated}); ara sumen {parts}.
+      split_acquisition_iva_does_not_add_up: L'IVA de les parts ha de sumar el de
+        la compra ({stated}); ara suma {parts}.
+      split_acquisition_kept_part_unknown: La part que conserva l'element no és entre
+        les parts indicades.
+      split_acquisition_not_its_purchase: Aquest element no pren aquesta compra com
+        a adquisició, així que no pot quedar-se una de les seves parts.
       spousal_community_ownership_unsupported: 'Cadrumo encara no admet això: la titularitat
         en societat de guanys en la imputació de l''immobilitzat de l''activitat.'
       sum_of_digits_period_out_of_range: El període de nombres dígits %{period} queda
@@ -7721,6 +7761,10 @@ operation:
         plan:
           description: Calcula el pla d'amortització d'un element.
           name: Pla d'amortització
+        split-acquisition:
+          description: Divideix una compra en els elements que vas adquirir, cadascun
+            amb la seva base imposable i el seu IVA.
+          name: Dividir una compra en elements
         timeline:
           description: Mostra en ordre el que ha passat amb un element.
           name: Història d'un element
@@ -9210,7 +9254,39 @@ transactions:
     message_082074: Transacció duplicada ja present al llibre major.
     message_185962: L'arxiu d'origen no conté transaccions vàlides.
     message_829073: 'Possible buit: més de 35 dies entre transaccions.'
+    paged_refusal_remedy: 'No importat: un PDF no es pot corregir. Importa aquest
+      període des del CSV, Excel o OFX que exporta el teu banc, o afegeix aquests
+      moviments a mà.'
+    row_field:
+      amount: l'import
+      booked_date: la data d'operació
+      currency: la moneda
+      description: el concepte
+      direction: el sentit del moviment (càrrec o abonament)
+      operation_date: la data de meritació
+      value_date: la data valor
+    row_finding:
+      invalid: '{where}: els seus valors no formen un moviment vàlid'
+      invalid_field: '{where}: el llibre de moviments no admet {field} tal com és'
+      missing: '{where}: hi falta {field}'
+      more: i {count} files no vàlides més
+      unaccounted: '{where}: imprimeix una data i un import que cap moviment llegit
+        no explica'
+      unconfirmed: '{where}: l''extracte no imprimeix {field} i cap saldo imprès no
+        confirma el que s''ha llegit'
+      unreadable: '{where}: {field} no es pot llegir'
+      zero_amount: '{where}: l''import és zero, així que no és cap moviment'
+    row_location:
+      page_line: pàgina {page}, línia {line}
+      row: fila {row}
     some_rows_already_in_ledger: Algunes files ja són al llibre major i s'ometen.
+    statement_problem:
+      balances_contradicted: els saldos impresos no quadren amb els moviments llegits,
+        així que falta, sobra o s'ha llegit malament algun moviment
+      date_order_conflict: l'extracte imprimeix dates en ordre dia-mes i també mes-dia
+      no_movement: cap moviment llegit no apareix imprès a l'extracte
+      pages_unread: alguna pàgina no té text i no s'ha pogut transcriure, així que
+        l'extracte quedaria incomplet
     unreadable: Arxiu il·legible o format no suportat
     verified: Importació verificada amb èxit
 tui:
@@ -13554,6 +13630,9 @@ workspace:
           es pot buidar. Torna-la al seu origen en lloc d'això.
         intent_not_admitted: Aquesta casella no es pot canviar d'aquesta manera.
         nothing_to_restore: Aquesta casella ja mostra el valor del seu origen.
+        records_contradict_absence: 'Els teus registres d''aquest període contradiuen
+          aquesta declaració: contenen {records}, que la declaració encara no pot
+          situar. Situa''ls al Llibre i la xifra en sortirà.'
         required_empty: La declaració necessita aquesta casella i quedarà buida.
       findings_heading: 'El que ha trobat la comprovació:'
       none: No hi ha canvis per aplicar.

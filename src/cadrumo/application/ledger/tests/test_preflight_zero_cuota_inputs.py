@@ -139,16 +139,17 @@ def test_a_payment_outside_the_iva_taxable_event_owes_no_iva_substrate(*, operat
     assert _reasons(_reta_quota(declare_substrate=False), operation=operation) == []
 
 
-def test_a_payment_outside_the_iva_taxable_event_still_reports_a_stated_partial_substrate(
+def test_a_payment_outside_the_iva_taxable_event_stating_part_of_a_substrate_owes_the_rest_none(
     *, operation: PinnedAuthorityOperation
 ) -> None:
-    """A row that states one IVA figure is read by what it states, so the rest is still asked for."""
+    """A row that states only a tipo is still outside the taxable event, so its base and cuota are not asked for.
+
+    Its category gives its base no box on Modelo 303 or 390 whatever it
+    states, so the missing base and cuota could reach no return.
+    """
     row = _reta_quota(declare_substrate=False, iva_rate=Decimal("0"))
 
-    assert _reasons(row, operation=operation) == [
-        LedgerPreflightIssueReason.MISSING_TAXABLE_BASE,
-        LedgerPreflightIssueReason.MISSING_IVA_AMOUNT,
-    ]
+    assert _reasons(row, operation=operation) == []
 
 
 @pytest.mark.parametrize("row_factory", [_reta_quota, _exempt_premium])
@@ -167,11 +168,13 @@ def test_a_deduction_claimed_on_a_cuota_less_row_is_reported(
     ) == [LedgerPreflightIssueReason.INADMISSIBLE_DEDUCTION_CLASSIFICATION]
 
 
-def test_an_ordinary_taxable_purchase_holding_its_invoice_keeps_passing_readiness_unclassified(
+def test_an_ordinary_taxable_purchase_holding_its_invoice_without_a_deduction_kind_is_named(
     *, operation: PinnedAuthorityOperation
 ) -> None:
-    """With its invoice held, an absent classification is supplied at the ledger write, not reported here."""
-    assert _reasons(preflight_transaction("taxable-purchase", booked_date=_BOOKED), operation=operation) == []
+    """Unlike a 0 % or exempt purchase, a taxable one needs its deduction kind, or its cuota is left out."""
+    assert _reasons(preflight_transaction("taxable-purchase", booked_date=_BOOKED), operation=operation) == [
+        LedgerPreflightIssueReason.MISSING_DEDUCTION_CLASSIFICATION
+    ]
 
 
 def test_an_ordinary_taxable_purchase_without_its_invoice_names_the_invoice(

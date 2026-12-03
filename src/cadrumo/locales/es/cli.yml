@@ -56,6 +56,9 @@ cli:
         list_help: Lista los elementos del registro con base, acumulado, pendiente
           y avisos.
         plan_help: Muestra el plan de amortización de un elemento, año por año.
+        split_acquisition_help: Divide una compra en los elementos que adquiriste,
+          cada uno con su base imponible y su IVA; con --kept-json, el elemento que
+          ya la tomaba pasa a su parte (JSON).
         timeline_help: Muestra el historial de un elemento en orden.
       bienes_inversion:
         acquisition_year_help: Año de adquisición del bien.
@@ -636,6 +639,9 @@ cli:
           sin referencia catastral; 4 para el extranjero. Déjalo sin indicar si no
           consta.'
         update_help: Actualiza los datos de una factura de negocio
+        update_taxable_base_help: Base imponible corregida. La cuota se recalcula
+          al tipo de la línea y la factura queda con un identificador nuevo. Solo
+          para una factura que ninguna declaración sellada ha leído y que nada vincula.
         view_help: Muestra una factura del catálogo de conciliación por identificador
           o prefijo no ambiguo.
         wizard_help: Entrada manual guiada y no interactiva cuando la extracción no
@@ -2025,6 +2031,8 @@ cli:
         entry_casilla_unknown: '%{casilla} no es un identificador de casilla.'
         entry_confirm: Todavía no se ha registrado nada. Ejecuta `%{command}` para
           registrarlo.
+        entry_not_confirmed: 'Todavía no se ha registrado nada: el cambio solo se
+          ha comprobado. Repite la orden con --yes para registrarlo.'
         entry_row_help: Fila a la que se refiere la declaración, por la identidad
           de fila de origen que muestra el cálculo (por ejemplo inmueble:1). Solo
           para datos que se declaran por fila.
@@ -4008,6 +4016,12 @@ cli:
         ver los identificadores reconocidos.
       unknown_provider: 'Proveedor de importación --provider {provider!r} desconocido.
         Proveedores reconocidos: {providers}.'
+    eur_figures_effect:
+      rederived: La base y la cuota en euros se han vuelto a calcular con el tipo
+        de cambio guardado, porque has cambiado las cifras de las que salían.
+      withdrawn: Se han retirado la base y la cuota en euros que guardaba este movimiento,
+        porque ya no corresponden a sus cifras nuevas. Si las necesita, indícalas
+        tú o vuelve a calcularlas.
     exclude:
       help: Marca un movimiento revisado de tus registros como excluido deliberadamente
         de la declaración.
@@ -4049,6 +4063,10 @@ cli:
         una cuenta propia distinta de la que elegiste.'
       file_refused_format_not_installed: 'Extracto no leído: {file} está en un formato
         cuyo lector no forma parte de esta instalación.'
+      file_refused_invalid_lines: 'Extracto no importado: {file} no se puede importar
+        tal como está, y no se importa nada de él. Un PDF no se puede corregir: importa
+        ese periodo desde el CSV, Excel u OFX que exporta tu banco, o añade esos movimientos
+        a mano en el libro de movimientos.'
       file_refused_invalid_rows: 'Extracto no importado: en {file}, {invalid} filas
         no son movimientos válidos y {valid} sí lo son. Mientras haya alguna fila
         no válida, no se importa nada de este extracto; corrige esas filas y vuelve
@@ -4077,20 +4095,10 @@ cli:
         en este periodo AEAT: 1T-4T (trimestres), 0A (anual), 01-12 (meses). Requiere
         --year.'
       provider_help: Proveedor del formato del extracto.
-      row_field:
-        amount: el importe
-        booked_date: la fecha de operación
-        currency: la moneda
-        description: el concepto
-        direction: el sentido del movimiento (cargo o abono)
-        operation_date: la fecha de devengo
-        value_date: la fecha valor
-      row_finding:
-        invalid: 'fila {row}: sus valores no forman un movimiento válido'
-        missing: 'fila {row}: falta {field}'
-        more: y {count} filas no válidas más
-        unreadable: 'fila {row}: {field} no se puede leer'
-        zero_amount: 'fila {row}: el importe es cero, así que no es un movimiento'
+      statement_lines_invalid: 'Extracto rechazado: no se ha importado nada de {file}:
+        {rows}. Un PDF no se puede corregir: importa ese periodo desde el CSV, Excel
+        u OFX que exporta tu banco, o añade esos movimientos a mano en el libro de
+        movimientos.'
       statement_refused: 'Extracto rechazado: {file} tiene un movimiento que no es
         una transacción válida, así que no se ha importado nada.'
       statement_rows_invalid: 'Extracto rechazado: en {file}, {invalid} filas no son
@@ -4274,8 +4282,9 @@ cli:
       child_amount_help: Importe de una transacción hija como magnitud no negativa;
         se puede repetir
       child_description_help: Descripción de una transacción hija; se puede repetir
-      classification_dropped: La clasificación %{classification} del movimiento padre
-        no se heredó en los hijos de la división; cada hijo permanece como NOT_YET_PROCESSED.
+      classification_dropped: 'El movimiento dividido estaba clasificado como «{classification}»
+        y sus partes no heredan esa clasificación: cada parte queda «{state}» hasta
+        que la clasifiques.'
       errors:
         child_args_mismatch: Cada importe hijo debe tener una descripción hija correspondiente
         min_two_children: Debes indicar al menos dos movimientos hijos

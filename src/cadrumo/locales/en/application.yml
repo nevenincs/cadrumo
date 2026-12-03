@@ -930,6 +930,9 @@ application:
           and the period code separated by a space, for example 2026 2T.'
         iva_category_required: 'State the invoice''s IVA category: its lines do not
           say which territory or regime the operation falls under.'
+        iva_rate_required: 'State the invoice''s IVA rate: its IVA category does not
+          by itself establish that the operation bears no cuota, and a missing rate
+          does not make it exempt.'
     bulk_import:
       errors:
         column_role_not_accepted: The invoice book import has no field for the role
@@ -1057,9 +1060,9 @@ application:
         line_description_blank: A line's description cannot be blank.
         line_description_too_long: A line's description holds up to {limit} characters.
         line_oss_rate_kind_refused: This OSS rate kind is not available for this line.
-        m349_clave_category_mismatch: The Modelo 349 clave de operación contradicts
-          the stated IVA category; one operation cannot be declared domestically and
-          intra-community at once.
+        m349_clave_category_mismatch: Modelo 349 clave de operación {clave} declares
+          an intra-community operation of another IVA category than the one stated.
+          State the category the clave declares or correct the clave.
         m349_clave_without_another_member_state: The Modelo 349 clave de operación
           declares an intra-community operation with an operator of another member
           state, but the counterparty is neither established nor identified for IVA
@@ -1098,6 +1101,19 @@ application:
       errors:
         ambiguous_invoice_prefix: 'The invoice id prefix %{invoice_id} is ambiguous;
           it matches: %{candidates}.'
+        base_correction_linked_invoice: 'The base of invoice %{invoice_id} cannot
+          be corrected: %{linked_transaction_count} movements and %{document_count}
+          documents name it by its current id, and correcting the base gives it a
+          new one. If the invoice was issued this way, correct it with a factura rectificativa;
+          if it was entered wrongly, first unlink its movements with `aeat app ledger
+          unlink`.'
+        base_correction_needs_one_line: 'The base of invoice %{invoice_id} cannot
+          be corrected: it has %{line_count} lines or a quantity other than one, and
+          a base is corrected only on an invoice entered as one base at one rate.
+          Remove it and create it again with its lines.'
+        base_correction_with_recargo: 'The base of invoice %{invoice_id} cannot be
+          corrected: it carries a recargo de equivalencia, which is charged on the
+          base too. Remove it and create it again with the right base and recargo.'
         empty_invoice_patch: An invoice correction must state at least one field to
           change.
         invoice_id_required: An invoice id is required.
@@ -1498,6 +1514,11 @@ application:
           xml_cii: CII e-invoice
           xml_facturae: Facturae e-invoice
           xml_ubl: UBL e-invoice
+    iva_scope:
+      outside_by_spending_category: 'Outside IVA because of its category: %{category}.
+        A Social Security contribution or a tax is not the consideration for any supply
+        of goods or services (LIVA art. 4.Uno), so it carries no IVA and reaches no
+        Modelo 303 box. If you state an IVA category, yours counts.'
     preflight_detail:
       anomaly_non_declarable_iva_category_erroneous_invoice: Its IVA category marks
         it as a wrong or cancelled invoice, so it is not declared.
@@ -2173,6 +2194,12 @@ application:
         what: You recorded an earlier quarter as filed, but box {box} does not deduct
           what you paid then.
         what_to_do: Enter what you paid in earlier quarters in box {box}.
+      prior_value_not_applied:
+        what: A reduction that depends on a figure of an earlier return was not applied,
+          because that figure is not on record; the result was worked out without
+          it and is never less than what is due.
+        what_to_do: If it is due to you, state that figure or record that return and
+          calculate again; otherwise there is nothing to do.
       prorrata_especial_check_unavailable:
         what: Cadrumo could not check whether the special VAT prorrata is compulsory
           for you.
@@ -2467,6 +2494,13 @@ application:
         and recording wait until this year''s texts confirm it.'
       prior_filing_unrecorded: To calculate box {box}, record your Modelo {modelo}
         for {year}.
+      prior_value_not_applied: The reduction in box {box} was not applied because
+        {figure} for {year} is missing, as your Modelo {modelo} for that year states
+        it; the result was worked out without it. State that figure, or record that
+        return, to apply it if it is due to you.
+      prior_value_unstated: To calculate box {box}, Cadrumo needs {figure} for {year},
+        as your Modelo {modelo} for that year states it. State that figure, or record
+        that return.
       prize_payment_withholding_uncaptured: A movement of {row_date} paid {amount}
         as a prize and no captured withholding declares it. Capture the prize's base,
         its withholding and the winner with `aeat app modelo aggregate --modelo 111
@@ -2475,6 +2509,14 @@ application:
       profile_fact_unrecorded: 'To calculate box {box}, record in your profile: {field}.'
       profile_fact_unrecorded_for_ejercicio: 'To calculate box {box}, record in your
         profile: {field}, for tax year {ejercicio}.'
+      received_invoice_no_movement: Received invoice {invoice} accrues in this period
+        and no movement names it, so its category and the share that belongs to your
+        activity are not known (RIRPF art. 7). Link the movement that paid it or,
+        if it is unpaid, add a movement for it.
+      received_invoice_part_covered: Received invoice {invoice} accrues in this period
+        and the movements linked to it do not cover its whole base, or have no euro
+        value to compare it with. Link or add a movement for the rest, or state their
+        euro amounts.
       received_invoices_unclassified: 'Received invoices that accrue in this period
         with no movement to classify them: {count}. This figure stays unresolved rather
         than counting as zero. Open each invoice from its note, link the movement
@@ -2674,6 +2716,10 @@ application:
         other: another income
         trabajo: employment income
       named_element: '"{name}"'
+      prior_figure:
+        other: a figure
+        previous_year_economic_activity_net_income: your net income from economic
+          activities
       unnamed_element: An asset with no name
     calculation_report:
       local_calculation_notice: 'Cadrumo local calculation report. Not official AEAT
@@ -2726,6 +2772,15 @@ application:
       origin_informational: For information
       origin_projection_only: Shown on the form only
       origin_result: Result of the return
+      origin_source_zero:
+        aeat_draft: Nothing in the AEAT data, stays at 0
+        earlier_filings: Nothing in an earlier declaration, stays at 0
+        fixed_by_design: Fixed by the form at 0
+        profile: Nothing in your profile, stays at 0
+        records: Nothing in your records, stays at 0
+        registers: Nothing in your register, stays at 0
+        unknown: Nothing in your data, stays at 0
+        your_entries: Nothing you wrote, stays at 0
       origin_subtotal: Settlement subtotal
       page_counter: Page {page} of {pages}
       resolution_label: Box {number} · {label}
@@ -3142,9 +3197,12 @@ application:
         ({reason}).'
       export_period_unmappable: Declaration %{work_unit_id} carries period %{period},
         which cannot be mapped to a filing period of the modelo.
-      export_profile_read_drift: The saved calculation %{calculation_revision_id}
-        rests on profile facts you have changed since (%{changed_count} changed).
-        Calculate it again and verify it before exporting.
+      export_profile_read_drift: Modelo %{modelo} · %{period_words} was calculated
+        with profile facts you have changed since (%{changed_count} changed). Calculate
+        it again and verify it before exporting.
+      export_profile_read_drift_named: 'Modelo %{modelo} · %{period_words} was calculated
+        with profile facts you have changed since: %{profile_facts}. Calculate it
+        again and verify it before exporting.'
       export_revision_state_refused: The saved calculation %{calculation_revision_id}
         is not checked and complete, or recorded as filed, and cannot be exported.
       export_settlement_unknown: The export cannot state how the return is settled
@@ -3360,6 +3418,8 @@ application:
           counterparty is established is missing
         missing_counterparty_identification_state: where the counterparty is identified
           for IVA is missing
+        missing_deduction_classification: it holds its invoice but states no deduction
+          kind, so its IVA is not deducted
         missing_deduction_invoice: it has no invoice attached or linked, so its IVA
           is not deducted
         missing_eur_tax_substrate: its figures in euros are missing
@@ -3796,9 +3856,28 @@ application:
         %{claims_added}, replaced or removed: %{claims_removed}, schedules changed:
         %{schedules_changed}, disposals changed: %{disposals_changed}). Calculate
         it again.'
+      advisory_box_positive_review: Box [%{box}] holds an amount. Check that it applies
+        to you before filing.
+      advisory_box_zero_while_source_positive: Box [%{box}] is zero, although box
+        [%{source_box}], which it follows from, holds an amount. Check whether box
+        [%{box}] should hold an amount.
       advisory_boxes_disagree: 'Box [%{box}] holds %{casilla_value}, but checking
         it against other boxes of this declaration gives %{computed_value}. Review
         the values you gave in the boxes it comes from: one may be missing.'
+      advisory_boxes_zero_while_source_positive: Box [%{source_box}] holds an amount,
+        but boxes %{boxes}, which follow from it, are all zero. Check whether any
+        of them should hold an amount.
+      advisory_deduction_without_admitting_date: Box [%{box}] claims a deduction that
+        applies only if the home was acquired before %{cutoff_date} or works were
+        paid before that date, and neither box [%{acquisition_box}] nor box [%{construction_box}]
+        says so. Review those boxes.
+      advisory_only_one_box_applies: Boxes %{boxes} hold amounts, but the declaration
+        admits only one of them. Check which one applies to you and leave the others
+        at zero.
+      advisory_option_expects_amount: The option stated in box [%{option_box}] expects
+        an amount in box [%{box}], which is zero. Review one of the two boxes.
+      advisory_option_expects_zero: The option stated in box [%{option_box}] expects
+        box [%{box}] to be zero, and it holds an amount. Review one of the two boxes.
       application_not_required_maximum: 'Box [%{box}] holds %{casilla_value}, but
         it must be %{computed_value}: the law requires applying the largest amount
         this year allows, no more and no less.'
@@ -3915,6 +3994,10 @@ application:
         of one of your foreign assets rose from %{prior_value_eur} EUR to %{current_value_eur}
         EUR. The increase of %{delta_value_eur} EUR is over the %{redeclaration_increase_threshold_eur}
         EUR above which you must declare it again.'
+      household_unstated: Your profile neither records your descendants nor states
+        that you have none, so the minimum for descendants and every box worked out
+        from it stay uncalculated, and the return has no result. The export would
+        refuse it until you state them.
       inventory_register_drift: The inventory behind this %{modelo} calculation changed
         since it was calculated (%{rows_recorded} rows recorded, %{rows_current} now,
         %{rows_changed} changed). Recalculate before relying on it.
@@ -4089,6 +4172,8 @@ application:
       pulled_filing_casilla_mismatch: 'Box [%{casilla_number}] for period %{period_code}
         %{filing_year}: the calculation gives %{computed_value}, but the declaration
         submitted to AEAT shows %{filed_value}.'
+      registry_advisory_boxes_flagged: A built-in check flagged boxes %{boxes} for
+        a closer look.
       registry_advisory_predicate_fired: A built-in check flagged this declaration
         for a closer look.
       registry_authority_grade_insufficient: The rules for modelo %{modelo} %{filing_year},
@@ -4568,6 +4653,14 @@ application:
             made at your decision (0024). Each box is recorded as a 0 you stated,
             apart from a figure you typed. No payer certificate states these amounts,
             so only you can.'
+        withheld:
+          invoice: received invoice %{number}
+          movements:
+            one: '%{count} movement'
+            other: '%{count} movements'
+          records_hold_entries: '“%{action}” is not offered: your records for this
+            period contradict it, because they hold %{records} that the declaration
+            cannot place yet. Place them in the Ledger and the figure comes from them.'
       credits_heading:
         mixed: Withholdings
         practised: Withholdings you have taken
@@ -4634,12 +4727,22 @@ application:
         shared_box_awaits_review: 'Cadrumo can''t export this box yet. Don''t empty
           it to get past this: file this declaration with another tool, or wait until
           its cells have been reviewed.'
+        state_household_in_profile: Record your descendants in your profile, or state
+          that you have none, then calculate again.
       inspection_heading: All boxes, in box-number order
       prior_value_attestation:
         refusal:
           source_held: The earlier return is stored here, so this carry takes its
-            figure from it and you cannot state one in its place. Open that return
-            among your declarations.
+            figure from it and you cannot state one in its place. If the AEAT holds
+            other figures, record the return you filed on that declaration.
+        standing:
+          applies: 'The figure you stated is used: %{source} is not registered here
+            as presented or received from the AEAT. A return you have only calculated
+            does not count yet; once you register it as presented, this carry takes
+            its figure from it.'
+          superseded: 'The figure you stated is no longer used: %{source} is registered
+            here as presented or received from the AEAT, and this carry takes its
+            figure from it. You can withdraw your figure.'
         withdrawal:
           action: Withdraw the figures you stated for these earlier returns
           effect: Your stated figure is withdrawn; the carry holds no value until

@@ -48,7 +48,7 @@ export function PageDialog({
         if (!open) void answer(false);
       }}
     >
-      <DialogContent>
+      <DialogContent presentation="layer">
         <DialogHeader>
           <DialogTitle>
             {leaving

@@ -4,7 +4,7 @@ A self-employed Seguridad Social cuota covers a calendar month and falls due wit
 date is its accrual (LIRPF art. 14.1.b, RIRPF art. 7), and the TGSS receipt justifies it. Any other
 expense with no invoice or stated date has nothing to place it by under devengo and stays unplaced.
 
-Worked figures: three monthly cuotas of 294,00 charged in January, February and March make 882,00 in
+Worked figures: three monthly cuotas of 250,00 charged in January, February and March make 750,00 in
 the first quarter; a cuota charged on 28 December belongs to that ejercicio and one charged on 2 January
 to the next.
 """
@@ -44,7 +44,7 @@ from .test_renta_gasto_linked_invoice import BUCKET, YEAR, criteria
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application, pytest.mark.usefixtures("operation")]
 
-_CUOTA = Decimal("294.00")
+_CUOTA = Decimal("250.00")
 _RETA = SpendingCategory.from_registry("cuotas_autonomos_ss")
 _ASESORIA = SpendingCategory.from_registry("asesoria_contable")
 _ENVELOPE_YEARS = tuple(range(filing_year_envelope().floor, filing_year_envelope().horizon + 1))
@@ -80,7 +80,7 @@ def test_monthly_cuotas_without_an_invoice_are_placed_in_their_months() -> None:
     result = _quarter(rows, "1T")
 
     assert result.issues == ()
-    assert _total(result) == Decimal("882.00")
+    assert _total(result) == Decimal("750.00")
 
 
 def test_a_cuota_charged_in_a_later_quarter_is_not_in_the_first() -> None:
@@ -138,7 +138,7 @@ def test_a_cuota_outside_the_iva_taxable_event_feeds_the_m130_expenses_box_at_it
     LIRPF art. 28.1 and the Manual práctico Renta ("Las cotizaciones del titular
     de la actividad al Régimen Especial de Trabajadores Autónomos (RETA)") make
     the whole cuota a gasto of the activity; it bears no IVA, so the payment is
-    the deductible amount. Hand figure: one cuota of 294,00 in the first quarter.
+    the deductible amount. Hand figure: one cuota of 250,00 in the first quarter.
     """
     revision = _m130_first_quarter_revision(year)
     prior_expenses = next(c for c in revision.casillas if c.id == validated_casilla_id("gastos-deducibles-previos"))
@@ -160,14 +160,42 @@ def test_a_cuota_outside_the_iva_taxable_event_feeds_the_m130_expenses_box_at_it
         resolved = resolve_ledger_renta_gastos_pago_fraccionado_aggregation_binding_values(
             revision, result.observations
         )
-        assert resolved[prior_expenses.binding] == Decimal("294.00"), iva_category
+        assert resolved[prior_expenses.binding] == Decimal("250.00"), iva_category
 
 
 @pytest.mark.parametrize("year", _ENVELOPE_YEARS)
-def test_a_cuota_with_no_iva_situation_asks_for_its_base_or_its_iva_situation_in_words(year: int) -> None:
-    """With neither a base nor an IVA situation the row is held, and the words name both ways out."""
+def test_a_cuota_with_no_iva_situation_takes_the_one_of_its_category(year: int) -> None:
+    """A RETA cuota with no IVA category is outside IVA by its spending category and needs no base.
+
+    The registry relates ``cuotas_autonomos_ss`` to ``domestic_not_subject``: a
+    Seguridad Social cuota is not the consideration for a supply (LIVA art.
+    4.Uno). Hand figure: one cuota of 250,00 in the first quarter.
+    """
     result = aggregate_renta_gasto_ledger(
         TransactionCatalogue.from_transactions((_outside_iva_cuota(year, iva_category=None),)),
+        bucket_id=BUCKET,
+        period=renta_income_aggregation_period(year, "1T"),
+        modelo="130",
+        target_casilla_id=validated_casilla_id("gastos-deducibles-previos"),
+        accept_activity_marker=True,
+    )
+
+    assert result.issues == ()
+    assert _total(result) == _CUOTA
+
+
+@pytest.mark.parametrize("year", _ENVELOPE_YEARS)
+def test_an_expense_with_no_iva_situation_asks_for_its_base_or_its_iva_situation_in_words(year: int) -> None:
+    """With neither a base nor an IVA situation, a category the registry does not relate is held."""
+    row = ledger_expense_transaction(
+        f"seguro-salud-{year}",
+        amount=_CUOTA,
+        category=SpendingCategory.from_registry("seguros_salud_autonomo"),
+        booked_date=date(year, 2, 28),
+        value_date=date(year, 2, 28),
+    )
+    result = aggregate_renta_gasto_ledger(
+        TransactionCatalogue.from_transactions((row,)),
         bucket_id=BUCKET,
         period=renta_income_aggregation_period(year, "1T"),
         modelo="130",

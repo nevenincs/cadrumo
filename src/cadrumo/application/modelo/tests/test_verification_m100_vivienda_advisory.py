@@ -90,8 +90,17 @@ def test_vivienda_advisory_fires_when_claimed_without_any_eligibility_signal() -
         assert findings[0].kind is ModeloVerificationFindingKind.ADVISORY, year
         assert findings[0].severity is ModeloVerificationFindingSeverity.WARNING, year
         assert "ley-35-2006:dt-18" in findings[0].legal_refs, year
-        assert findings[0].message_locale_key == "application.modelo.findings.registry_advisory_predicate_fired", year
-        assert dict(findings[0].message_facts) == {"predicate_id": _predicate_id(year)}, year
+        # The advisory names the deduction box, the two date boxes that would admit it, and the transitional cutoff.
+        assert (
+            findings[0].message_locale_key == "application.modelo.findings.advisory_deduction_without_admitting_date"
+        ), year
+        assert dict(findings[0].message_facts) == {
+            "predicate_id": _predicate_id(year),
+            "box": _DEDUCCION_ESTATAL,
+            "acquisition_box": _FECHA_ADQUISICION,
+            "construction_box": _FECHA_CONSTRUCCION,
+            "cutoff_date": _TRANSITIONAL_CUTOFF.isoformat(),
+        }, year
 
 
 def test_vivienda_advisory_fires_when_acquisition_date_is_after_the_transitional_timeout() -> None:

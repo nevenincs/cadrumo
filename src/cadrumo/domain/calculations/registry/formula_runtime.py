@@ -983,6 +983,7 @@ def _evaluate_formula_target(
     operand_refs: list[str] = []
     operand_casilla_refs: list[CasillaId] = []
     operand_values: list[Decimal] = []
+    not_applied_for: list[str] = []
     try:
         value = evaluate_expression(
             formula.expression,
@@ -1004,6 +1005,7 @@ def _evaluate_formula_target(
             text_values=state.resolved_text_inputs,
             text_casilla_ids=state.text_casilla_ids,
             record_row_occupancy=resolved.record_row_occupancy,
+            not_applied_for=not_applied_for,
         )
     except UnresolvedFormulaOutcomeError as exc:
         state.unresolved_casilla_ids.add(target)
@@ -1044,6 +1046,7 @@ def _evaluate_formula_target(
         operand_values=tuple(operand_values),
         legal_refs=formula.legal_refs,
         source_refs=formula.source_refs,
+        not_applied_for=tuple(not_applied_for),
     )
 
 

@@ -302,8 +302,10 @@ def test_declaration_type_and_disability_grade_serve_the_registry_codes_with_wiz
     # A field whose schema already closes the answer set keeps its own words.
     sex = fields["renta_taxpayer.sex"]
     assert [choice.value for choice in sex.choices] == ["H", "M"]
-    # A multi-select wizard question is not a pick-one answer for its string field.
-    assert not fields["taxpayer_type.irpf_income_categories"].choices
+    # A multi-select wizard question serves its answers as several-answer choices,
+    # never as a pick-one answer for its string field.
+    categories = fields["taxpayer_type.irpf_income_categories"]
+    assert categories.multiple and categories.choices
 
 
 _DESCENDANT_GROUP = "renta_family.descendiente"

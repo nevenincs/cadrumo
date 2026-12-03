@@ -35,6 +35,7 @@ from ...iva.deduction_facts import (
 from ...iva.flow import (
     IvaFlowDirection,
     is_deducible_flow,
+    is_devengada_flow,
     received_flow_direction,
 )
 from ...iva.prorrata import InputClassification
@@ -315,6 +316,16 @@ class IvaLedgerObservation(BaseModel):
         ):
             if self.deduction_fact_kind is not None or self.deduction_provenance is not None:
                 raise RegistryValidationError("an IVA row bearing no deducible cuota cannot carry deduction authority")
+            return self
+        if (
+            self.deduction_fact_kind is None
+            and self.deduction_provenance is None
+            and is_devengada_flow(self.flow_direction, effective_date=self.transaction_date)
+        ):
+            # A self-assessed cuota accrues with the operation (LIVA arts. 75 and
+            # 84.Uno.2.º) whatever the evidence on file; only its deduction waits
+            # for the factura (art. 97.Uno). Bearing no authority, the row
+            # declares the devengo and matches no deducible binding.
             return self
         if self.deduction_fact_kind is None or self.deduction_provenance is None:
             raise RegistryValidationError("input IVA facts require exact deduction authority")

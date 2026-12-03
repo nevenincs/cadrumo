@@ -121,7 +121,10 @@ def _ephemeral_capabilities() -> dict[str, object]:
         (_capabilities(), {"permitted_effects": frozenset()}),
         (_capabilities(), {"durability": OperationDurability.RESUMABLE}),
         (_capabilities(), {"replay": OperationReplayPolicy.RESUMABLE}),
-        (_capabilities(), {"conflict_scope": OperationConflictScope.NONE}),
+        (
+            {**_capabilities(), "permitted_effects": frozenset({OperationEffect.NONE, OperationEffect.UPDATED})},
+            {"conflict_scope": OperationConflictScope.NONE},
+        ),
         (
             {
                 **_capabilities(),

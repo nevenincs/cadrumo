@@ -37,7 +37,6 @@ from cadrumo.domain.renta.actividad_asset.election import (
     DirectEstimationRegime,
 )
 from cadrumo.domain.renta.actividad_asset.lifecycle import (
-    AcquisitionLineageReference,
     AcquisitionShape,
     ActivityAssetBasis,
     ActivityAssetRevision,
@@ -54,7 +53,9 @@ from cadrumo.domain.renta.actividad_asset.vehicle_affectation import (
 )
 from cadrumo.domain.user_profile.values import ProfileSetupState, UserProfileFact, create_user_profile_record
 from cadrumo.tests.cli_envelope import unwrap_schema_envelope
+from cadrumo.tests.pdf_fixtures import text_pdf_bytes
 
+from .actividad_asset_acquisition_support import acquisition_lineage
 from .cli_runner import invoke_cached_cli
 from .runtime_profile_backend import runtime_cli_profile
 
@@ -100,14 +101,42 @@ def seed_direct_normal_profile(root: Path, profile_id: str, *, residence: str = 
     )
 
 
-def van_payment(asset_id: str, in_service: date) -> str:
-    """Record the bank payment of the van, 30,000.00 base plus 6,300.00 IVA, and return its ledger id."""
+def _van_invoice(asset_id: str, in_service: date, documents: Path) -> str:
+    """Register the van's supplier invoice as purchase evidence and return its id."""
+    document = documents / f"factura-{asset_id}.pdf"
+    document.write_bytes(
+        text_pdf_bytes(
+            ("Vehiculos Sinteticos SL", f"Factura {asset_id}", "Base imponible 30.000,00", "IVA 21% 6.300,00"),
+        ),
+    )
+    invoked = invoke_cached_cli(
+        [
+            *("--format", "json", "app", "ledger", "evidence", "add", str(document)),
+            *("--supplier", "Vehiculos Sinteticos SL", "--invoice-number", asset_id),
+            *("--invoice-date", in_service.isoformat(), "--taxable-base", str(BASIS)),
+            *("--iva-rate", "0.21", "--iva-amount", "6300.00"),
+        ],
+    )
+    assert invoked.exit_code == 0, invoked.output
+    payload = unwrap_schema_envelope(invoked.output)
+    assert isinstance(payload, dict)
+    return str(payload["evidence_id"])
+
+
+def van_payment(asset_id: str, in_service: date, documents: Path) -> str:
+    """Record the bank payment of the van, 30,000.00 base plus 6,300.00 IVA, and return its ledger id.
+
+    The payment names the van's registered supplier invoice, which the asset's
+    acquisition lineage must then name with the fingerprint the ledger stores.
+    """
+    evidence_id = _van_invoice(asset_id, in_service, documents)
     invoked = invoke_cached_cli(
         [
             *("--format", "json", "app", "ledger", "add"),
             *("--date", in_service.isoformat(), "--amount", "36300.00", "--direction", "OUTGOING"),
             *("--description", f"Compra de furgoneta {asset_id}", "--classification", "BUSINESS"),
             *("--taxable-base", str(BASIS), "--iva-rate", "0.21", "--iva-amount", "6300.00"),
+            *("--purchase-invoice-evidence-id", evidence_id),
         ],
     )
     assert invoked.exit_code == 0, invoked.output
@@ -123,11 +152,7 @@ def electric_van(asset_id: str, in_service: date, transaction_id: str) -> str:
     return ActivityAssetRevision(
         asset_id=asset_id,
         revision_number=1,
-        acquisition=AcquisitionLineageReference(
-            observed_transaction_id=transaction_id,
-            invoice_evidence_id=f"factura-{asset_id}",
-            evidence_fingerprint="b" * 64,
-        ),
+        acquisition=acquisition_lineage(transaction_id),
         acquisition_shape=AcquisitionShape.PRIMARY_PURCHASE,
         asset_kind=AssetKind.MATERIAL,
         basis=ActivityAssetBasis(
@@ -170,7 +195,7 @@ def test_an_electric_vehicle_under_the_accelerated_regime_refuses_in_every_langu
     with runtime_cli_profile(tmp_path=tmp_path, label="accelerated da18") as profile:
         seed_direct_normal_profile(profile.storage_root, profile.bucket_id)
         for asset_id, in_service in (("van-2023", date(2023, 3, 1)), ("van-2024", date(2024, 3, 1))):
-            payment = van_payment(asset_id, in_service)
+            payment = van_payment(asset_id, in_service, tmp_path)
             created = invoke_cached_cli(
                 [
                     *("--format", "json", "app", "ledger", "actividad-asset", "create"),

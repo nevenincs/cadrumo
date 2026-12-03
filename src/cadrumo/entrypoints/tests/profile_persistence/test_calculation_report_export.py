@@ -737,6 +737,10 @@ def test_verified_modelo_303_reports_its_own_casillas_and_publishes_them(
     origin_by_box = {cells[1]: cells[4] for cells in rows if cells[1]}
     assert origin_by_box["109"] == "Introducida por ti"
     assert origin_by_box["150"] == "Opcional, se queda en 0"
+    # A box the ledger's IVA totals feed, holding zero because the records hold nothing for it, says so.
+    for box in ("165", "153", "170"):
+        assert origin_by_box[box] not in {"Importada", ""}, (box, origin_by_box[box])
+        assert origin_by_box[box].endswith("queda en 0"), (box, origin_by_box[box])
 
 
 def test_a_report_of_a_revision_with_no_disagreement_lists_no_acceptance_and_keeps_its_legacy_payload(

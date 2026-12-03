@@ -13,6 +13,7 @@ import typer
 from cadrumo_client.commands.errors import CliRefusedBoundaryError
 from cadrumo_client.commands.registered_operation_contracts import RegisteredOperationCompletion
 
+from ....application.ledger.eur_figures import EurFiguresEffect
 from ....application.ledger.models import ManualLedgerTransactionPatch
 from ....application.ledger.transaction_projection import LedgerTransactionProjection
 from ....application.ledger.update_contracts import (
@@ -21,9 +22,12 @@ from ....application.ledger.update_contracts import (
     LedgerUpdateRequest,
 )
 from ....application.review.filter import LedgerReviewStatus
+from ....core.i18n.render import tr
 from ....core.operations import OperationEffect, profile_operation_subject
 from ....domain.transactions.enums import TransactionDirection
+from .. import ledger_commands
 from .. import operation_ledger_update as bridge
+from ..ledger_results import LedgerUpdateResult
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_entrypoint]
 
@@ -195,3 +199,39 @@ def test_bridge_refuses_a_wrong_source_even_when_the_new_id_matches_the_requeste
         _invoke()
     assert refused.value.context is not None
     assert refused.value.context["reason"] == "runtime_invalid_frame"
+
+
+@pytest.mark.parametrize("effect", list(EurFiguresEffect))
+def test_the_update_output_names_what_the_edit_did_to_the_euro_figures(
+    monkeypatch: pytest.MonkeyPatch, effect: EurFiguresEffect
+) -> None:
+    """A euro pair the edit did not ask about is never changed unannounced: the lines and the envelope name it."""
+    projection = _projection().model_copy(update={"eur_figures_effect": effect})
+    monkeypatch.setattr(bridge, "run_ledger_update", lambda *_args, **_kwargs: projection)
+    emitted: list[tuple[LedgerUpdateResult, list[str]]] = []
+    monkeypatch.setattr(
+        ledger_commands,
+        "emit_envelope",
+        lambda _ctx, *, command, result, lines: emitted.append((result, lines)),
+    )
+
+    ledger_commands.ledger_update(cast(typer.Context, cast(object, None)), _TRANSACTION_ID[:12], amount="121")
+
+    ((result, lines),) = emitted
+    assert result.eur_figures_effect == effect.value
+    assert lines[-1] == tr(f"cli.ledger.eur_figures_effect.{effect.value}")
+
+
+def test_the_update_output_says_nothing_of_euro_figures_the_edit_left_alone(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(bridge, "run_ledger_update", lambda *_args, **_kwargs: _projection())
+    emitted: list[list[str]] = []
+    monkeypatch.setattr(
+        ledger_commands,
+        "emit_envelope",
+        lambda _ctx, *, command, result, lines: emitted.append(lines),
+    )
+
+    ledger_commands.ledger_update(cast(typer.Context, cast(object, None)), _TRANSACTION_ID[:12], amount="121")
+
+    (lines,) = emitted
+    assert len(lines) == 5

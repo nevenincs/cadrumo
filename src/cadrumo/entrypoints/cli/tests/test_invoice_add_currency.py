@@ -11,20 +11,20 @@ import pytest
 import typer
 
 from ....core.i18n.render import tr
-from ..ledger_business_invoice_commands import _invoice_currency
+from ..invoice_draft_parsing import invoice_currency
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_entrypoint]
 
 
 @pytest.mark.parametrize(("typed", "code"), [("eur", "EUR"), (" usd ", "USD"), ("GBP", "GBP")])
 def test_a_typed_currency_folds_to_its_code(typed: str, code: str) -> None:
-    assert _invoice_currency(typed) == code
+    assert invoice_currency(typed) == code
 
 
 @pytest.mark.parametrize("typed", ["EURO", "€", "EU", "E1R"])
 def test_a_currency_no_folding_makes_a_code_is_refused_naming_its_option(typed: str) -> None:
     with pytest.raises(typer.BadParameter) as refused:
-        _invoice_currency(typed)
+        invoice_currency(typed)
 
     message = str(refused.value)
     assert "--currency" in message

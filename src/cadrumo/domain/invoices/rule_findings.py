@@ -81,11 +81,19 @@ def rule_finding_words_key(code: InvoiceRuleFindingCode) -> str:
     return f"{INVOICE_RULE_FINDING_WORDS_ROOT}.{code.value}"
 
 
-def invoice_rule_refusal(finding: InvoiceRuleFinding) -> InvoiceValidationError:
-    """Return the refusal a validator raises for ``finding``, carrying its stable code and the key of its words."""
+def invoice_rule_refusal(finding: InvoiceRuleFinding, *, carried: tuple[str, ...] = ()) -> InvoiceValidationError:
+    """Return the refusal a validator raises for ``finding``, carrying its stable code and the key of its words.
+
+    ``carried`` names the public values of the finding its words are filled from; no other value
+    enters the refusal, since a finding may hold a document's own text.
+    """
     return InvoiceValidationError(
         finding.message,
-        context={"rule_finding_code": finding.code.value, "fields": finding.fields},
+        context={
+            "rule_finding_code": finding.code.value,
+            "fields": finding.fields,
+            **{name: str(finding.values[name]) for name in carried},
+        },
         translated_message=rule_finding_words_key(finding.code),
     )
 

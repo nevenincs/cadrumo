@@ -6136,7 +6136,6 @@ modelo:
           '2231':
             label: Ideiglenes intézkedések visszafordításának levonása (LIS 37.1 átmeneti
               rendelkezés) - 2020 - Keletkezett/időszak elején függőben lévő összeg
-              [2231]
           aieg-ute-balearic-goods-bonus-amount:
             label: Gazdasági érdekcsoportosulás és UTE - B) gazdasági adatok - 7.-
               kedvezmények - A Baleár-szigeteken előállított tárgyi javak értékesítéséből
@@ -16861,10 +16860,9 @@ modelo:
           is-participaciones-directas-d-valor-en-libros-en-el-activo-de-la-declarante-de-la-particip:
             help: A Modelo 200 nyomtatvány 1502. rovata.
             label: A részesedés könyv szerinti értéke (a bevalló eszközei között)
-              [1502]
           is-participaciones-directas-d-valor-nominal-total-de-la-participacion:
             help: A Modelo 200 nyomtatvány 1501. rovata.
-            label: A részesedés teljes névértéke [1501]
+            label: A részesedés teljes névértéke
           is-participe-de-agrupacion-de-interes-economico-o-de-union-temporal-de-empresas:
             label: Gazdasági érdekcsoportosulás vagy vállalkozások ideiglenes társulásának
               résztvevője [00089]
@@ -17222,7 +17220,7 @@ modelo:
             label: Eszközkezelési társaságokba történő eszköz-hozzájárulások adórendszere
               (8/2012. törvény) [00062]
           is-reg-transparencia-fiscal-internacional-total-importe:
-            label: Nemzetközi adóátláthatósági rendszer - Teljes összeg [387]
+            label: Nemzetközi adóátláthatósági rendszer - Teljes összeg
           is-regimen-entidades-navieras-en-funcion-del-tonelaje:
             help: Jelölő a hajózási társaságok tonnatartalom szerinti rendszere esetén
               [00022].

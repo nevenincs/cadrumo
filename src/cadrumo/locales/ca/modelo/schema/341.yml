@@ -4,17 +4,17 @@ modelo:
       casilla:
         continuidad:
           '02':
-            label: Import de les operacions [02]
+            label: Import de les operacions
           '03':
-            label: Import de les operacions [03]
+            label: Import de les operacions
           '05':
-            label: Percentatge de compensació [05]
+            label: Percentatge de compensació
           '06':
-            label: Percentatge de compensació [06]
+            label: Percentatge de compensació
           08:
-            label: Import de la compensació [08]
+            label: Import de la compensació
           09:
-            label: Import de la compensació [09]
+            label: Import de la compensació
           codigo-cuenta-cliente:
             label: Codi de compte de client (C.C.C.)
           filing-period:
@@ -68,13 +68,13 @@ modelo:
           observaciones-presentacion:
             label: Observacions
           reagp-importe-compensacion:
-            label: Import de la compensació [07]
+            label: Import de la compensació
           reagp-importe-compensacion-total:
-            label: Import total de les compensacions [10]
+            label: Import total de les compensacions
           reagp-importe-operaciones:
-            label: Import de les operacions [01]
+            label: Import de les operacions
           reagp-porcentaje-compensacion:
-            label: Percentatge de compensació [04]
+            label: Percentatge de compensació
       construct:
         modelo-341-autoliquidacion:
           field:

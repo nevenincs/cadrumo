@@ -78,7 +78,6 @@ id = "0011"
 continuidad_id = "irpf-rendimiento-trabajo-reduccion"
 number = "0011"
 section = ["toma_datos_ampliada", "rdto_trabajo"]
-data_type = "decimal"
 semantic_role = "irpf_rendimiento_trabajo_reduccion"
 legal_refs = ["ley-35-2006:art-18"]
 [[revisions."2020".casillas]]
@@ -88,7 +87,6 @@ number = "0012"
 section = ["toma_datos_ampliada", "rdto_trabajo"]
 input_kind = "computed"
 formula = "renta-trabajo-total-ingresos-integros-computables"
-data_type = "decimal"
 semantic_role = "irpf_rendimiento_trabajo_total_ingresos_integros"
 legal_refs = ["ley-35-2006:art-17"]
 [[revisions."2020".casillas]]
@@ -126,7 +124,6 @@ number = "0017"
 section = ["toma_datos_ampliada", "rdto_trabajo"]
 input_kind = "computed"
 formula = "renta-trabajo-rendimiento-neto-previo"
-data_type = "decimal"
 semantic_role = "irpf_rendimiento_trabajo_rendimiento_neto_previo"
 legal_refs = ["ley-35-2006:art-19"]
 [[revisions."2020".casillas]]
@@ -136,7 +133,6 @@ number = "0018"
 section = ["resultados", "rdto_trabajo_res"]
 input_kind = "computed"
 formula = "renta-trabajo-suma-rendimientos-netos-previos"
-data_type = "decimal"
 semantic_role = "irpf_rendimiento_trabajo_suma_rendimientos_netos_previos"
 legal_refs = ["ley-35-2006:art-19"]
 [[revisions."2020".casillas]]
@@ -144,7 +140,6 @@ id = "0019"
 continuidad_id = "irpf-rendimiento-trabajo-gasto-otros"
 number = "0019"
 section = ["resultados", "rdto_trabajo_res"]
-data_type = "decimal"
 semantic_role = "irpf_rendimiento_trabajo_gasto_otros"
 legal_refs = ["ley-35-2006:art-19"]
 [[revisions."2020".casillas]]
@@ -168,7 +163,6 @@ number = "0022"
 section = ["resultados", "rdto_trabajo_res"]
 input_kind = "computed"
 formula = "renta-trabajo-rendimiento-neto"
-data_type = "decimal"
 semantic_role = "irpf_rendimiento_trabajo_rendimiento_neto"
 legal_refs = ["ley-35-2006:art-19"]
 [[revisions."2020".casillas]]
@@ -185,7 +179,6 @@ number = "0025"
 section = ["resultados", "rdto_trabajo_res"]
 input_kind = "computed"
 formula = "renta-trabajo-rendimiento-neto-reducido"
-data_type = "decimal"
 semantic_role = "irpf_rendimiento_trabajo_rendimiento_neto_reducido"
 legal_refs = ["ley-35-2006:art-18", "ley-35-2006:art-19", "ley-35-2006:art-20"]
 [[revisions."2020".casillas]]
@@ -202,7 +195,6 @@ id = "0027"
 continuidad_id = "irpf-rendimiento-capital-mobiliario-ahorro-intereses-cuentas"
 number = "0027"
 section = ["toma_datos_ampliada", "rdto_capital_mobiliario", "rdto_capital_mobiliario_ahorro"]
-data_type = "decimal"
 semantic_role = "irpf_rendimiento_capital_mobiliario_ahorro_intereses_cuentas"
 legal_refs = ["ley-35-2006:art-25"]
 [[revisions."2020".casillas]]
@@ -224,7 +216,6 @@ id = "0030"
 continuidad_id = "irpf-rendimiento-capital-mobiliario-ahorro-letras-tesoro"
 number = "0030"
 section = ["toma_datos_ampliada", "rdto_capital_mobiliario", "rdto_capital_mobiliario_ahorro"]
-data_type = "decimal"
 semantic_role = "irpf_rendimiento_capital_mobiliario_ahorro_letras_tesoro"
 legal_refs = ["ley-35-2006:art-25"]
 [[revisions."2020".casillas]]
@@ -232,7 +223,6 @@ id = "0031"
 continuidad_id = "irpf-rendimiento-capital-mobiliario-ahorro-otros-activos-financieros"
 number = "0031"
 section = ["toma_datos_ampliada", "rdto_capital_mobiliario", "rdto_capital_mobiliario_ahorro"]
-data_type = "decimal"
 semantic_role = "irpf_rendimiento_capital_mobiliario_ahorro_otros_activos_financieros"
 legal_refs = ["ley-35-2006:art-25"]
 [[revisions."2020".casillas]]
@@ -240,7 +230,6 @@ id = "0032"
 continuidad_id = "irpf-rendimiento-capital-mobiliario-ahorro-seguros-capitalizacion"
 number = "0032"
 section = ["toma_datos_ampliada", "rdto_capital_mobiliario", "rdto_capital_mobiliario_ahorro"]
-data_type = "decimal"
 semantic_role = "irpf_rendimiento_capital_mobiliario_ahorro_seguros_capitalizacion"
 legal_refs = ["ley-35-2006:art-25"]
 [[revisions."2020".casillas]]
@@ -248,7 +237,6 @@ id = "0033"
 continuidad_id = "irpf-rendimiento-capital-mobiliario-ahorro-rentas-imposicion-capitales"
 number = "0033"
 section = ["toma_datos_ampliada", "rdto_capital_mobiliario", "rdto_capital_mobiliario_ahorro"]
-data_type = "decimal"
 semantic_role = "irpf_rendimiento_capital_mobiliario_ahorro_rentas_imposicion_capitales"
 legal_refs = ["ley-35-2006:art-25"]
 [[revisions."2020".casillas]]
@@ -256,7 +244,6 @@ id = "0034"
 continuidad_id = "irpf-rendimiento-capital-mobiliario-ahorro-deuda-subordinada-preferentes"
 number = "0034"
 section = ["toma_datos_ampliada", "rdto_capital_mobiliario", "rdto_capital_mobiliario_ahorro"]
-data_type = "decimal"
 semantic_role = "irpf_rendimiento_capital_mobiliario_ahorro_deuda_subordinada_preferentes"
 legal_refs = ["ley-35-2006:art-25"]
 [[revisions."2020".casillas]]
@@ -264,7 +251,6 @@ id = "0035"
 continuidad_id = "irpf-rendimiento-capital-mobiliario-ahorro-palp"
 number = "0035"
 section = ["toma_datos_ampliada", "rdto_capital_mobiliario", "rdto_capital_mobiliario_ahorro"]
-data_type = "decimal"
 semantic_role = "irpf_rendimiento_capital_mobiliario_ahorro_palp"
 legal_refs = ["ley-35-2006:art-25"]
 [[revisions."2020".casillas]]
@@ -274,7 +260,6 @@ number = "0036"
 section = ["toma_datos_ampliada", "rdto_capital_mobiliario", "rdto_capital_mobiliario_ahorro"]
 input_kind = "computed"
 formula = "renta-capital-mobiliario-ahorro-total-ingresos"
-data_type = "decimal"
 semantic_role = "irpf_rendimiento_capital_mobiliario_ahorro_total_ingresos_integros"
 legal_refs = ["ley-35-2006:art-25"]
 [[revisions."2020".casillas]]
@@ -291,7 +276,6 @@ number = "0038"
 section = ["toma_datos_ampliada", "rdto_capital_mobiliario", "rdto_capital_mobiliario_ahorro"]
 input_kind = "computed"
 formula = "renta-capital-mobiliario-ahorro-rendimiento-neto"
-data_type = "decimal"
 semantic_role = "irpf_rendimiento_capital_mobiliario_ahorro_rendimiento_neto"
 legal_refs = ["ley-35-2006:art-25", "ley-35-2006:art-26"]
 [[revisions."2020".casillas]]
@@ -308,7 +292,6 @@ number = "0040"
 section = ["toma_datos_ampliada", "rdto_capital_mobiliario", "rdto_capital_mobiliario_ahorro"]
 input_kind = "computed"
 formula = "renta-capital-mobiliario-ahorro-rendimiento-neto-reducido"
-data_type = "decimal"
 semantic_role = "irpf_rendimiento_capital_mobiliario_ahorro_rendimiento_neto_reducido"
 legal_refs = ["ley-35-2006:art-25", "ley-35-2006:art-26"]
 [[revisions."2020".casillas]]
@@ -318,7 +301,6 @@ number = "0041"
 section = ["resultados", "rdto_capital_mobiliario_res", "rdto_capital_mobiliario_ahorro_res"]
 input_kind = "computed"
 formula = "renta-capital-mobiliario-ahorro-suma-rendimientos-reducidos"
-data_type = "decimal"
 semantic_role = "irpf_rendimiento_capital_mobiliario_ahorro_suma_rendimientos_reducidos"
 legal_refs = ["ley-35-2006:art-25", "ley-35-2006:art-26"]
 [[revisions."2020".casillas]]
@@ -358,7 +340,6 @@ id = "0046"
 continuidad_id = "irpf-rendimiento-capital-mobiliario-general-arrendamiento-bienes-muebles"
 number = "0046"
 section = ["toma_datos_ampliada", "rdto_capital_mobiliario", "rdto_capital_mobiliario_general"]
-data_type = "decimal"
 semantic_role = "irpf_rendimiento_capital_mobiliario_general_arrendamiento_bienes_muebles"
 legal_refs = ["ley-35-2006:art-25"]
 [[revisions."2020".casillas]]
@@ -366,7 +347,6 @@ id = "0047"
 continuidad_id = "irpf-rendimiento-capital-mobiliario-general-asistencia-tecnica"
 number = "0047"
 section = ["toma_datos_ampliada", "rdto_capital_mobiliario", "rdto_capital_mobiliario_general"]
-data_type = "decimal"
 semantic_role = "irpf_rendimiento_capital_mobiliario_general_asistencia_tecnica"
 legal_refs = ["ley-35-2006:art-25"]
 [[revisions."2020".casillas]]
@@ -374,7 +354,6 @@ id = "0048"
 continuidad_id = "irpf-rendimiento-capital-mobiliario-general-propiedad-intelectual-no-autor"
 number = "0048"
 section = ["toma_datos_ampliada", "rdto_capital_mobiliario", "rdto_capital_mobiliario_general"]
-data_type = "decimal"
 semantic_role = "irpf_rendimiento_capital_mobiliario_general_propiedad_intelectual_no_autor"
 legal_refs = ["ley-35-2006:art-25"]
 [[revisions."2020".casillas]]
@@ -390,7 +369,6 @@ id = "0050"
 continuidad_id = "irpf-rendimiento-capital-mobiliario-general-propiedad-industrial"
 number = "0050"
 section = ["toma_datos_ampliada", "rdto_capital_mobiliario", "rdto_capital_mobiliario_general"]
-data_type = "decimal"
 semantic_role = "irpf_rendimiento_capital_mobiliario_general_propiedad_industrial"
 legal_refs = ["ley-35-2006:art-25"]
 [[revisions."2020".casillas]]
@@ -398,7 +376,6 @@ id = "0051"
 continuidad_id = "irpf-rendimiento-capital-mobiliario-general-otros"
 number = "0051"
 section = ["toma_datos_ampliada", "rdto_capital_mobiliario", "rdto_capital_mobiliario_general"]
-data_type = "decimal"
 semantic_role = "irpf_rendimiento_capital_mobiliario_general_otros"
 legal_refs = ["ley-35-2006:art-25"]
 [[revisions."2020".casillas]]
@@ -408,7 +385,6 @@ number = "0052"
 section = ["toma_datos_ampliada", "rdto_capital_mobiliario", "rdto_capital_mobiliario_general"]
 input_kind = "computed"
 formula = "renta-capital-mobiliario-general-total-ingresos"
-data_type = "decimal"
 semantic_role = "irpf_rendimiento_capital_mobiliario_general_total_ingresos_integros"
 legal_refs = ["ley-35-2006:art-25"]
 [[revisions."2020".casillas]]
@@ -425,7 +401,6 @@ number = "0054"
 section = ["toma_datos_ampliada", "rdto_capital_mobiliario", "rdto_capital_mobiliario_general"]
 input_kind = "computed"
 formula = "renta-capital-mobiliario-general-rendimiento-neto"
-data_type = "decimal"
 semantic_role = "irpf_rendimiento_capital_mobiliario_general_rendimiento_neto"
 legal_refs = ["ley-35-2006:art-25", "ley-35-2006:art-26"]
 [[revisions."2020".casillas]]
@@ -433,7 +408,6 @@ id = "0055"
 continuidad_id = "irpf-rendimiento-capital-mobiliario-general-reduccion"
 number = "0055"
 section = ["toma_datos_ampliada", "rdto_capital_mobiliario", "rdto_capital_mobiliario_general"]
-data_type = "decimal"
 semantic_role = "irpf_rendimiento_capital_mobiliario_general_reduccion"
 legal_refs = ["ley-35-2006:art-26"]
 [[revisions."2020".casillas]]
@@ -443,7 +417,6 @@ number = "0056"
 section = ["toma_datos_ampliada", "rdto_capital_mobiliario", "rdto_capital_mobiliario_general"]
 input_kind = "computed"
 formula = "renta-capital-mobiliario-general-rendimiento-neto-reducido"
-data_type = "decimal"
 semantic_role = "irpf_rendimiento_capital_mobiliario_general_rendimiento_neto_reducido"
 legal_refs = ["ley-35-2006:art-25", "ley-35-2006:art-26"]
 [[revisions."2020".casillas]]
@@ -453,7 +426,6 @@ number = "0060"
 section = ["resultados", "rdto_capital_mobiliario_res", "rdto_capital_mobiliario_general_res"]
 input_kind = "computed"
 formula = "renta-capital-mobiliario-general-suma-rendimientos-reducidos"
-data_type = "decimal"
 semantic_role = "irpf_rendimiento_capital_mobiliario_general_suma_rendimientos_reducidos"
 legal_refs = ["ley-35-2006:art-25", "ley-35-2006:art-26"]
 [[revisions."2020".casillas]]
@@ -1132,7 +1104,6 @@ legal_refs = ["ley-35-2006:art-23"]
 id = "0149"
 number = "0149"
 section = ["toma_datos_ampliada", "inmuebles", "inmueble"]
-data_type = "decimal"
 semantic_role = "irpf_rendimiento_capital_inmobiliario_rendimiento_neto"
 legal_refs = ["ley-35-2006:art-22", "ley-35-2006:art-23"]
 [[revisions."2020".casillas]]
@@ -1145,7 +1116,6 @@ legal_refs = ["ley-35-2006:art-23"]
 id = "0151"
 number = "0151"
 section = ["toma_datos_ampliada", "inmuebles", "inmueble"]
-data_type = "decimal"
 semantic_role = "irpf_rendimiento_capital_inmobiliario_reduccion_rendimientos_irregulares"
 legal_refs = ["ley-35-2006:art-23"]
 [[revisions."2020".casillas]]
@@ -1185,7 +1155,6 @@ legal_refs = [
 id = "0154"
 number = "0154"
 section = ["toma_datos_ampliada", "inmuebles", "inmueble"]
-data_type = "decimal"
 semantic_role = "irpf_rendimiento_capital_inmobiliario_rendimiento_neto_reducido"
 legal_refs = ["ley-35-2006:art-22", "ley-35-2006:art-23", "ley-35-2006:art-24"]
 [[revisions."2020".casillas]]
@@ -1200,7 +1169,6 @@ legal_refs = ["ley-35-2006:art-22", "ley-35-2006:art-85"]
 id = "0156"
 number = "0156"
 section = ["resultados", "inmuebles_res"]
-data_type = "decimal"
 semantic_role = "irpf_rendimiento_capital_inmobiliario_suma_rendimientos_netos_reducidos"
 legal_refs = ["ley-35-2006:art-22", "ley-35-2006:art-23", "ley-35-2006:art-24"]
 [[revisions."2020".casillas]]
@@ -1539,7 +1507,6 @@ number = "0221"
 section = ["toma_datos_ampliada", "reg_estima_directa", "actividad_est_directa"]
 input_kind = "computed"
 formula = "renta-estimacion-directa-diferencia-previa"
-data_type = "decimal"
 semantic_role = "irpf_ed_diferencia_ingresos_gastos_previos"
 legal_refs = ["ley-35-2006:art-27", "ley-35-2006:art-28", "ley-35-2006:art-30", "ley-35-2006:art-31", "ley-35-2006:art-32-2015"]
 [[revisions."2020".casillas]]
@@ -1572,7 +1539,6 @@ id = "0225"
 continuidad_id = "irpf-ed-reduccion-rendimientos-irregulares"
 number = "0225"
 section = ["toma_datos_ampliada", "reg_estima_directa", "actividad_est_directa"]
-data_type = "decimal"
 semantic_role = "irpf_ed_reduccion_rendimientos_irregulares"
 legal_refs = ["ley-35-2006:art-27", "ley-35-2006:art-28", "ley-35-2006:art-30", "ley-35-2006:art-31", "ley-35-2006:art-32-2015"]
 [[revisions."2020".casillas]]
@@ -1581,7 +1547,6 @@ number = "0226"
 section = ["toma_datos_ampliada", "reg_estima_directa", "actividad_est_directa"]
 input_kind = "computed"
 formula = "renta-estimacion-directa-rendimiento-neto-reducido"
-data_type = "decimal"
 semantic_role = "irpf_ed_rdto_neto_reducido"
 legal_refs = ["ley-35-2006:art-27", "ley-35-2006:art-28", "ley-35-2006:art-30", "ley-35-2006:art-31", "ley-35-2006:art-32-2015"]
 [[revisions."2020".casillas]]
@@ -1598,7 +1563,6 @@ number = "0231"
 section = ["resultados", "reg_estima_directa_res"]
 input_kind = "computed"
 formula = "renta-estimacion-directa-total-rendimiento-neto-reducido"
-data_type = "decimal"
 semantic_role = "irpf_ed_suma_rdtos_netos_reducidos"
 legal_refs = ["ley-35-2006:art-27", "ley-35-2006:art-28", "ley-35-2006:art-30", "ley-35-2006:art-31", "ley-35-2006:art-32-2015"]
 [[revisions."2020".casillas]]
@@ -1629,7 +1593,6 @@ number = "0235"
 section = ["resultados", "reg_estima_directa_res"]
 input_kind = "computed"
 formula = "renta-estimacion-directa-rendimiento-neto-reducido-total"
-data_type = "decimal"
 semantic_role = "irpf_ed_rdto_neto_reducido_total"
 legal_refs = ["ley-35-2006:art-27", "ley-35-2006:art-28", "ley-35-2006:art-30", "ley-35-2006:art-31", "ley-35-2006:art-32-2015"]
 [[revisions."2020".casillas]]
@@ -1741,7 +1704,6 @@ legal_refs = ["ley-35-2006:art-86"]
 id = "0259"
 number = "0259"
 section = ["toma_datos_ampliada", "regimenes_especiales", "re_agrup_interes_economico"]
-data_type = "decimal"
 semantic_role = "irpf_re_agrup_interes_economico_base_imponible_imputada"
 continuidad_id = "irpf-re-agrup-interes-economico-base-imponible-imputada"
 legal_refs = ["ley-35-2006:art-86"]
@@ -1787,7 +1749,6 @@ number = "0265"
 section = ["resultados", "regimenes_especiales_res", "re_agrup_interes_economico_res"]
 input_kind = "computed"
 formula = "renta-bases-imputadas-suma"
-data_type = "decimal"
 semantic_role = "irpf_re_aie_suma_bases_imponibles"
 legal_refs = ["ley-35-2006:art-86"]
 [[revisions."2020".casillas]]
@@ -2982,7 +2943,6 @@ number = "0432"
 section = ["resultados", "base_imponible_res"]
 input_kind = "computed"
 formula = "renta-saldo-neto-rendimientos-base-imponible-general"
-data_type = "decimal"
 semantic_role = "irpf_saldo_neto_rdtos_base_imponible_general"
 legal_refs = ["ley-35-2006:art-48"]
 [[revisions."2020".casillas]]
@@ -3007,7 +2967,6 @@ number = "0435"
 section = ["resultados", "base_imponible_res"]
 input_kind = "computed"
 formula = "renta-base-imponible-general"
-data_type = "decimal"
 semantic_role = "irpf_base_imponible_general"
 legal_refs = ["ley-35-2006:art-48"]
 [[revisions."2020".casillas]]
@@ -3172,7 +3131,6 @@ legal_refs = ["ley-35-2006:art-64", "ley-35-2006:art-75-2015"]
 id = "0460"
 number = "0460"
 section = ["resultados", "base_imponible_res"]
-data_type = "decimal"
 semantic_role = "irpf_base_imponible_ahorro"
 input_kind = "computed"
 formula = "renta-base-imponible-del-ahorro"
@@ -3445,7 +3403,6 @@ number = "0500"
 section = ["resultados", "base_liquidable_res"]
 input_kind = "computed"
 formula = "renta-base-liquidable-general"
-data_type = "decimal"
 semantic_role = "irpf_base_liquidable_general"
 legal_refs = ["ley-35-2006:art-50"]
 [[revisions."2020".casillas]]
@@ -3462,7 +3419,6 @@ number = "0505"
 section = ["resultados", "base_liquidable_res"]
 input_kind = "computed"
 formula = "renta-base-liquidable-general-sometida-a-gravamen"
-data_type = "decimal"
 semantic_role = "irpf_base_liquidable_general_gravamen"
 legal_refs = ["ley-35-2006:art-50"]
 [[revisions."2020".casillas]]
@@ -4166,7 +4122,6 @@ legal_refs = ["ley-35-2006:art-25", "ley-35-2006:art-26", "ley-35-2006:art-101",
 id = "0598"
 number = "0598"
 section = ["resultados", "inmuebles_res"]
-data_type = "decimal"
 semantic_role = "irpf_suma_retenciones_capital_inmobiliario_aggregate"
 legal_refs = ["ley-35-2006:art-22", "ley-35-2006:art-23", "ley-35-2006:art-24", "ley-35-2006:art-101", "ley-35-2006:art-99", "rd-439-2007:art-100"]
 # Casilla 0599 is keyed by the operator in 2020 and 2021. From the 2022 baseline,
@@ -4239,7 +4194,6 @@ id = "0610"
 continuidad_id = "irpf-cuota-diferencial"
 number = "0610"
 section = ["resultados", "calculo_impuesto_res", "cuota_diferencial_res"]
-data_type = "decimal"
 semantic_role = "irpf_cuota_diferencial"
 legal_refs = ["ley-35-2006:art-79"]
 [[revisions."2020".casillas]]
@@ -4683,7 +4637,6 @@ legal_refs = ["ley-35-2006:art-81-bis"]
 id = "0670"
 number = "0670"
 section = ["resultados", "calculo_impuesto_res"]
-data_type = "decimal"
 semantic_role = "irpf_resultado_declaracion"
 legal_refs = ["ley-35-2006:art-103"]
 [[revisions."2020".casillas]]
@@ -4729,7 +4682,6 @@ legal_refs = ["ley-35-2006:art-97"]
 id = "0680"
 number = "0680"
 section = ["resultados", "regularizacion_res"]
-data_type = "decimal"
 semantic_role = "irpf_regularizacion_complementaria_resultado"
 continuidad_id = "irpf-regularizacion-complementaria-resultado"
 legal_refs = ["ley-35-2006:art-97"]
@@ -4751,7 +4703,6 @@ legal_refs = ["ley-35-2006:art-97"]
 id = "0685"
 number = "0685"
 section = ["resultados", "regularizacion_res"]
-data_type = "decimal"
 semantic_role = "irpf_regularizacion_rectificacion_resultado"
 legal_refs = ["ley-35-2006:art-97"]
 [[revisions."2020".casillas]]
@@ -9914,7 +9865,6 @@ legal_refs = ["ley-35-2006:art-27", "ley-35-2006:art-28", "ley-35-2006:art-30", 
 id = "1468"
 number = "1468"
 section = ["toma_datos_ampliada", "reg_estima_obj", "actividad_est_obj"]
-data_type = "decimal"
 semantic_role = "irpf_eo_rdto_neto_minorado"
 continuidad_id = "irpf-eo-rdto-neto-minorado"
 legal_refs = ["ley-35-2006:art-27", "ley-35-2006:art-28", "ley-35-2006:art-30", "ley-35-2006:art-31", "ley-35-2006:art-32-2015"]
@@ -9962,7 +9912,6 @@ legal_refs = ["ley-35-2006:art-27", "ley-35-2006:art-28", "ley-35-2006:art-30", 
 id = "1474"
 number = "1474"
 section = ["toma_datos_ampliada", "reg_estima_obj", "actividad_est_obj"]
-data_type = "decimal"
 semantic_role = "irpf_eo_rdto_neto_modulos"
 continuidad_id = "irpf-eo-rdto-neto-modulos"
 legal_refs = ["ley-35-2006:art-27", "ley-35-2006:art-28", "ley-35-2006:art-30", "ley-35-2006:art-31", "ley-35-2006:art-32-2015"]
@@ -9996,7 +9945,6 @@ legal_refs = ["ley-35-2006:art-27", "ley-35-2006:art-28", "ley-35-2006:art-30", 
 id = "1479"
 number = "1479"
 section = ["toma_datos_ampliada", "reg_estima_obj", "actividad_est_obj"]
-data_type = "decimal"
 semantic_role = "irpf_eo_actividad_rdto_neto_actividad"
 legal_refs = ["ley-35-2006:art-17", "ley-35-2006:art-18", "ley-35-2006:art-19", "ley-35-2006:art-20", "ley-35-2006:art-22", "ley-35-2006:art-23", "ley-35-2006:art-24", "ley-35-2006:art-25", "ley-35-2006:art-26", "ley-35-2006:art-27", "ley-35-2006:art-28", "ley-35-2006:art-30", "ley-35-2006:art-31", "ley-35-2006:art-32-2015"]
 [[revisions."2020".casillas]]
@@ -10011,7 +9959,6 @@ id = "1481"
 continuidad_id = "irpf-eo-rdto-neto-reducido"
 number = "1481"
 section = ["toma_datos_ampliada", "reg_estima_obj", "actividad_est_obj"]
-data_type = "decimal"
 semantic_role = "irpf_eo_rdto_neto_reducido"
 legal_refs = ["ley-35-2006:art-27", "ley-35-2006:art-28", "ley-35-2006:art-30", "ley-35-2006:art-31", "ley-35-2006:art-32-2015"]
 [[revisions."2020".casillas]]
@@ -10021,7 +9968,6 @@ number = "1482"
 section = ["resultados", "reg_estima_obj_res"]
 input_kind = "computed"
 formula = "renta-estimacion-objetiva-no-agricola-suma"
-data_type = "decimal"
 semantic_role = "irpf_eo_suma_rdtos_netos_reducidos"
 legal_refs = ["ley-35-2006:art-27", "ley-35-2006:art-28", "ley-35-2006:art-30", "ley-35-2006:art-31", "ley-35-2006:art-32-2015"]
 [[revisions."2020".casillas]]
@@ -10038,7 +9984,6 @@ number = "1484"
 section = ["resultados", "reg_estima_obj_res"]
 input_kind = "computed"
 formula = "renta-estimacion-objetiva-no-agricola-rendimiento-neto-reducido-total"
-data_type = "decimal"
 semantic_role = "irpf_eo_rdto_neto_reducido_total"
 legal_refs = ["ley-35-2006:art-27", "ley-35-2006:art-28", "ley-35-2006:art-30", "ley-35-2006:art-31", "ley-35-2006:art-32-2015"]
 [[revisions."2020".casillas]]
@@ -10444,7 +10389,6 @@ id = "1539"
 continuidad_id = "irpf-eo-agr-rdto-neto-minorado"
 number = "1539"
 section = ["toma_datos_ampliada", "reg_estima_obj_agricola", "actividad_agr"]
-data_type = "decimal"
 semantic_role = "irpf_eo_agr_rdto_neto_minorado"
 legal_refs = ["ley-35-2006:art-27", "ley-35-2006:art-28", "ley-35-2006:art-30", "ley-35-2006:art-31", "ley-35-2006:art-32-2015"]
 [[revisions."2020".casillas]]
@@ -10516,7 +10460,6 @@ id = "1548"
 continuidad_id = "irpf-eo-agr-rdto-neto-modulos"
 number = "1548"
 section = ["toma_datos_ampliada", "reg_estima_obj_agricola", "actividad_agr"]
-data_type = "decimal"
 semantic_role = "irpf_eo_agr_rdto_neto_modulos"
 legal_refs = ["ley-35-2006:art-27", "ley-35-2006:art-28", "ley-35-2006:art-30", "ley-35-2006:art-31", "ley-35-2006:art-32-2015"]
 [[revisions."2020".casillas]]
@@ -10532,14 +10475,12 @@ number = "1550"
 section = ["toma_datos_ampliada", "reg_estima_obj_agricola", "actividad_agr"]
 input_kind = "computed"
 formula = "renta-estimacion-objetiva-agricola-rendimiento-neto-reducido"
-data_type = "decimal"
 semantic_role = "irpf_eo_agr_diferencia_reduccion"
 legal_refs = ["ley-35-2006:art-27", "ley-35-2006:art-28", "ley-35-2006:art-30", "ley-35-2006:art-31", "ley-35-2006:art-32-2015"]
 [[revisions."2020".casillas]]
 id = "1551"
 number = "1551"
 section = ["toma_datos_ampliada", "reg_estima_obj_agricola", "actividad_agr"]
-data_type = "decimal"
 semantic_role = "irpf_eo_agr_reduccion_jovenes"
 legal_refs = ["ley-35-2006:art-27", "ley-35-2006:art-28", "ley-35-2006:art-30", "ley-35-2006:art-31", "ley-35-2006:art-32-2015"]
 [[revisions."2020".casillas]]
@@ -10553,7 +10494,6 @@ legal_refs = ["ley-35-2006:art-27", "ley-35-2006:art-28", "ley-35-2006:art-30", 
 id = "1553"
 number = "1553"
 section = ["toma_datos_ampliada", "reg_estima_obj_agricola", "actividad_agr"]
-data_type = "decimal"
 semantic_role = "irpf_eo_agr_rdto_neto_actividad"
 legal_refs = ["ley-35-2006:art-17", "ley-35-2006:art-18", "ley-35-2006:art-19", "ley-35-2006:art-20", "ley-35-2006:art-22", "ley-35-2006:art-23", "ley-35-2006:art-24", "ley-35-2006:art-25", "ley-35-2006:art-26", "ley-35-2006:art-27", "ley-35-2006:art-28", "ley-35-2006:art-30", "ley-35-2006:art-31", "ley-35-2006:art-32-2015"]
 [[revisions."2020".casillas]]
@@ -10561,14 +10501,12 @@ id = "1554"
 continuidad_id = "irpf-eo-agr-reduccion-irregulares"
 number = "1554"
 section = ["toma_datos_ampliada", "reg_estima_obj_agricola", "actividad_agr"]
-data_type = "decimal"
 semantic_role = "irpf_eo_agr_reduccion_irregulares"
 legal_refs = ["ley-35-2006:art-27", "ley-35-2006:art-28", "ley-35-2006:art-30", "ley-35-2006:art-31", "ley-35-2006:art-32-2015"]
 [[revisions."2020".casillas]]
 id = "1555"
 number = "1555"
 section = ["toma_datos_ampliada", "reg_estima_obj_agricola", "actividad_agr"]
-data_type = "decimal"
 semantic_role = "irpf_eo_agr_rdto_neto_reducido"
 legal_refs = ["ley-35-2006:art-27", "ley-35-2006:art-28", "ley-35-2006:art-30", "ley-35-2006:art-31", "ley-35-2006:art-32-2015"]
 [[revisions."2020".casillas]]
@@ -10578,7 +10516,6 @@ number = "1558"
 section = ["resultados", "reg_estima_obj_agricola_res"]
 input_kind = "computed"
 formula = "renta-estimacion-objetiva-agricola-suma"
-data_type = "decimal"
 semantic_role = "irpf_eo_agr_suma_rdtos_netos_reducidos"
 legal_refs = ["ley-35-2006:art-27", "ley-35-2006:art-28", "ley-35-2006:art-30", "ley-35-2006:art-31", "ley-35-2006:art-32-2015"]
 [[revisions."2020".casillas]]
@@ -10595,7 +10532,6 @@ number = "1560"
 section = ["resultados", "reg_estima_obj_agricola_res"]
 input_kind = "computed"
 formula = "renta-estimacion-objetiva-agricola-rendimiento-neto-reducido-total"
-data_type = "decimal"
 semantic_role = "irpf_eo_agr_rdto_neto_reducido_total"
 legal_refs = ["ley-35-2006:art-27", "ley-35-2006:art-28", "ley-35-2006:art-30", "ley-35-2006:art-31", "ley-35-2006:art-32-2015"]
 [[revisions."2020".casillas]]
@@ -10634,7 +10570,6 @@ legal_refs = ["ley-35-2006:art-86"]
 id = "1565"
 number = "1565"
 section = ["toma_datos_ampliada", "regimenes_especiales", "re_at_rentas"]
-data_type = "decimal"
 semantic_role = "irpf_re_atrib_cap_mob_rdto_neto_entidad"
 continuidad_id = "irpf-re-atrib-cap-mob-rdto-neto-entidad"
 legal_refs = ["ley-35-2006:art-86"]
@@ -10650,7 +10585,6 @@ id = "1567"
 continuidad_id = "irpf-re-atrib-cap-mob-reducciones-26-2"
 number = "1567"
 section = ["toma_datos_ampliada", "regimenes_especiales", "re_at_rentas"]
-data_type = "decimal"
 semantic_role = "irpf_re_atrib_cap_mob_reducciones_26_2"
 legal_refs = ["ley-35-2006:art-86"]
 [[revisions."2020".casillas]]
@@ -10660,14 +10594,12 @@ number = "1568"
 section = ["toma_datos_ampliada", "regimenes_especiales", "re_at_rentas"]
 input_kind = "computed"
 formula = "renta-atribucion-capital-mobiliario-rendimiento-neto-computable"
-data_type = "decimal"
 semantic_role = "irpf_re_atrib_cap_mob_rdto_neto_computable_gral"
 legal_refs = ["ley-35-2006:art-86"]
 [[revisions."2020".casillas]]
 id = "1569"
 number = "1569"
 section = ["toma_datos_ampliada", "regimenes_especiales", "re_at_rentas"]
-data_type = "decimal"
 semantic_role = "irpf_re_atrib_cap_mob_rdto_neto_computable_ahorro"
 continuidad_id = "irpf-re-atrib-cap-mob-rdto-neto-computable-ahorro"
 legal_refs = ["ley-35-2006:art-86"]
@@ -10675,7 +10607,6 @@ legal_refs = ["ley-35-2006:art-86"]
 id = "1570"
 number = "1570"
 section = ["toma_datos_ampliada", "regimenes_especiales", "re_at_rentas"]
-data_type = "decimal"
 semantic_role = "irpf_re_atrib_deuda_subordinada"
 continuidad_id = "irpf-re-atrib-deuda-subordinada"
 legal_refs = ["ley-35-2006:art-86"]
@@ -10683,7 +10614,6 @@ legal_refs = ["ley-35-2006:art-86"]
 id = "1571"
 number = "1571"
 section = ["toma_datos_ampliada", "regimenes_especiales", "re_at_rentas"]
-data_type = "decimal"
 semantic_role = "irpf_re_atrib_rdto_neto_entidad"
 continuidad_id = "irpf-re-atrib-rdto-neto-entidad"
 legal_refs = ["ley-35-2006:art-86"]
@@ -10698,7 +10628,6 @@ legal_refs = ["ley-35-2006:art-86"]
 id = "1573"
 number = "1573"
 section = ["toma_datos_ampliada", "regimenes_especiales", "re_at_rentas"]
-data_type = "decimal"
 semantic_role = "irpf_re_atrib_cap_inmo_reduccion_23_2"
 continuidad_id = "irpf-re-atrib-cap-inmo-reduccion-23-2"
 legal_refs = ["ley-35-2006:art-86"]
@@ -10707,7 +10636,6 @@ id = "1574"
 continuidad_id = "irpf-re-atrib-cap-inmo-reducciones-23-3"
 number = "1574"
 section = ["toma_datos_ampliada", "regimenes_especiales", "re_at_rentas"]
-data_type = "decimal"
 semantic_role = "irpf_re_atrib_cap_inmo_reducciones_23_3"
 legal_refs = ["ley-35-2006:art-86"]
 [[revisions."2020".casillas]]
@@ -10717,7 +10645,6 @@ number = "1575"
 section = ["toma_datos_ampliada", "regimenes_especiales", "re_at_rentas"]
 input_kind = "computed"
 formula = "renta-atribucion-capital-inmobiliario-rendimiento-neto-computable"
-data_type = "decimal"
 semantic_role = "irpf_re_atrib_cap_inmo_rdto_neto_computable"
 legal_refs = ["ley-35-2006:art-86"]
 [[revisions."2020".casillas]]
@@ -10732,7 +10659,6 @@ legal_refs = ["ley-35-2006:art-86"]
 id = "1577"
 number = "1577"
 section = ["toma_datos_ampliada", "regimenes_especiales", "re_at_rentas"]
-data_type = "decimal"
 semantic_role = "irpf_re_at_rdto_neto_estimacion_directa_objetiva"
 legal_refs = ["ley-35-2006:art-17", "ley-35-2006:art-18", "ley-35-2006:art-19", "ley-35-2006:art-20", "ley-35-2006:art-22", "ley-35-2006:art-23", "ley-35-2006:art-24", "ley-35-2006:art-25", "ley-35-2006:art-26"]
 [[revisions."2020".casillas]]
@@ -10753,14 +10679,12 @@ id = "1580"
 continuidad_id = "irpf-re-atrib-act-eco-reduccion-32-1"
 number = "1580"
 section = ["toma_datos_ampliada", "regimenes_especiales", "re_at_rentas"]
-data_type = "decimal"
 semantic_role = "irpf_re_atrib_act_eco_reduccion_32_1"
 legal_refs = ["ley-35-2006:art-86"]
 [[revisions."2020".casillas]]
 id = "1581"
 number = "1581"
 section = ["toma_datos_ampliada", "regimenes_especiales", "re_at_rentas"]
-data_type = "decimal"
 semantic_role = "irpf_re_atrib_act_eco_reduccion_32_2_3"
 continuidad_id = "irpf-re-atrib-act-eco-reduccion-32-2-3"
 legal_refs = ["ley-35-2006:art-86"]
@@ -10768,7 +10692,6 @@ legal_refs = ["ley-35-2006:art-86"]
 id = "1582"
 number = "1582"
 section = ["toma_datos_ampliada", "regimenes_especiales", "re_at_rentas"]
-data_type = "decimal"
 semantic_role = "irpf_re_atrib_act_eco_reduccion_32_3"
 continuidad_id = "irpf-re-atrib-act-eco-reduccion-32-3"
 legal_refs = ["ley-35-2006:art-86"]
@@ -10779,7 +10702,6 @@ number = "1583"
 section = ["toma_datos_ampliada", "regimenes_especiales", "re_at_rentas"]
 input_kind = "computed"
 formula = "renta-atribucion-actividades-rendimiento-neto-computable"
-data_type = "decimal"
 semantic_role = "irpf_re_atrib_act_eco_rdto_neto_computable"
 legal_refs = ["ley-35-2006:art-86"]
 [[revisions."2020".casillas]]
@@ -10910,7 +10832,6 @@ number = "1601"
 section = ["resultados", "regimenes_especiales_res", "re_at_rentas_res"]
 input_kind = "computed"
 formula = "renta-atribucion-capital-mobiliario-general-suma"
-data_type = "decimal"
 semantic_role = "irpf_re_atrib_suma_cap_mob_gral"
 legal_refs = ["ley-35-2006:art-86"]
 [[revisions."2020".casillas]]
@@ -10920,7 +10841,6 @@ number = "1602"
 section = ["resultados", "regimenes_especiales_res", "re_at_rentas_res"]
 input_kind = "computed"
 formula = "renta-atribucion-capital-mobiliario-ahorro-suma"
-data_type = "decimal"
 semantic_role = "irpf_re_atrib_suma_cap_mob_ahorro"
 legal_refs = ["ley-35-2006:art-86"]
 [[revisions."2020".casillas]]
@@ -10930,7 +10850,6 @@ number = "1603"
 section = ["resultados", "regimenes_especiales_res", "re_at_rentas_res"]
 input_kind = "computed"
 formula = "renta-atribucion-deuda-subordinada-preferentes-suma"
-data_type = "decimal"
 semantic_role = "irpf_re_atrib_suma_deuda_subordinada"
 legal_refs = ["ley-35-2006:art-86"]
 [[revisions."2020".casillas]]
@@ -10940,7 +10859,6 @@ number = "1604"
 section = ["resultados", "regimenes_especiales_res", "re_at_rentas_res"]
 input_kind = "computed"
 formula = "renta-atribucion-capital-inmobiliario-suma"
-data_type = "decimal"
 semantic_role = "irpf_re_atrib_suma_cap_inmo"
 legal_refs = ["ley-35-2006:art-86"]
 [[revisions."2020".casillas]]
@@ -10950,7 +10868,6 @@ number = "1605"
 section = ["resultados", "regimenes_especiales_res", "re_at_rentas_res"]
 input_kind = "computed"
 formula = "renta-atribucion-actividades-economicas-suma"
-data_type = "decimal"
 semantic_role = "irpf_re_atrib_suma_act_eco"
 legal_refs = ["ley-35-2006:art-86"]
 [[revisions."2020".casillas]]

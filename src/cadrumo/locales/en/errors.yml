@@ -416,6 +416,8 @@ errors:
     modelo_projection: Modelo projection failed.
     modelo_work_address_not_found: No active modelo work unit matches the requested
       modelo, year, and period.
+    modelo_work_declaration_absent: You have not started the Modelo {modelo} declaration
+      for {period} {year}.
     modelo_work_selector: The modelo work selector failed.
     modelo_work_selector_unit_not_found: The selected modelo work unit was not found.
     windows_credential_api: Windows Credential Manager could not complete the credential
@@ -1222,8 +1224,11 @@ errors:
       itself must be done outside the application.
     locked_auth_acquisition: Another process is acquiring AEAT authentication right
       now. Wait for it to finish and try again.
-    locked_cli_operation_still_running: Operation {operation_id} is still running.
-      Its effect is not yet known. Check its result before trying again.
+    locked_cli_operation_still_running: The operation “{operation}”, started {started},
+      is still running. Its effect is not yet known. Check its result before trying
+      again.
+    locked_cli_operation_still_running_unnamed: An operation started {started} is
+      still running. Its effect is not yet known. Check its result before trying again.
     locked_google_keychain: The operating-system keychain holding the Google credentials
       is locked or unreachable. Unlock the keychain and try again.
     locked_journal_busy: A journal file stayed in use by another program, so it could
@@ -1237,6 +1242,7 @@ errors:
     locked_storage_profile_custody_capsule_generation: The profile custody capsule
       changed while it was being read. Another process is publishing or deleting it.
       Retry the operation.
+    operation_started_at: on {year}-{month}-{day} at {hour}:{minute}
   prefix:
     auth: Auth.
     error: Error.
@@ -1425,6 +1431,13 @@ errors:
       does not accept, so nothing was changed. Reopen the declaration and edit again.
     modelo_edit_intent_unsupported: This kind of edit is not available yet, so nothing
       was changed.
+    modelo_edit_preflight_blocked: 'The check refused this change and nothing was
+      changed: %{findings}'
+    modelo_edit_prior_value_source_held: The %{source} return is already held here,
+      recorded as filed or received from the AEAT, and it decides this amount, so
+      nothing was changed. If it was filed at the AEAT with other figures, record
+      that filed return on its filing chain (import its justificante or register entry),
+      and the amount is taken from it.
     modelo_edit_refused: The edit was refused and nothing was changed. Review the
       values and try again.
     modelo_export_cross_bucket: The addressed revision belongs to a bucket other than
@@ -2128,6 +2141,9 @@ errors:
       or IVA. Classify it as Business or Mixed to record them.
     transaction_iva_rate_not_fraction: 'An IVA rate is written as a decimal fraction,
       not as a percentage: you entered {value}. Write 21% IVA as 0.21.'
+    transaction_split_owned_by_asset: 'This payment is the purchase of {asset} in
+      Fixed assets, so it is not split here: split the purchase from the element,
+      in Fixed assets, and each part keeps its own element.'
     tui_modelo_lifecycle_action_unavailable: The selected Modelo lifecycle action
       is unavailable.
     unsupported_currency: The currency code provided is not supported.
@@ -2183,6 +2199,19 @@ errors:
       matches the expected schema - the data on disk has drifted from the current
       format. Run `aeat config repair` to diagnose and recover.
   transaction:
+    eur_figures:
+      derived_without_rate: Derived euro figures must name the exchange rate they
+        were worked out at, its date and its source.
+      more_than_cents: Euro figures take at most two decimals.
+      pair_incomplete: 'The euro base and the euro cuota go together: state both,
+        or neither.'
+      stated_cuota_contradicted: 'The euro cuota you stated does not match this movement''s
+        cuota: one is zero and the other is not. State the euro base and cuota again
+        in the same edit.'
+      stated_recargo_contradicted: You stated a euro recargo de equivalencia, but
+        this movement no longer carries a recargo. State the euro base and cuota again
+        in the same edit.
+      stated_with_rate: Euro figures you state carry no exchange rate.
     eur_figures_derivation:
       native_figures_missing: This movement has no tax base or IVA rate of its own
         yet, so there is nothing to convert. Classify it with its base and rate first.

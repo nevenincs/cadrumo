@@ -11,6 +11,10 @@
 - A folder of PDF statements under ``--provider pdf`` was "no importable files",
   while one PDF from it reached the reader. The folder now admits what the
   provider reads.
+- A PDF statement the grounding refused was "has a movement that is not a valid
+  transaction" too, in a dry run as well. Each printed line it is refused over
+  is now named by page and line with its field and problem, with what refuses
+  the statement as a whole, and the refusal says how to bring the movements in.
 
 Drives the real Typer CLI tree, a real encrypted bucket session, the real
 operation and the real composed statement reader; the agent service is the
@@ -29,6 +33,7 @@ import pytest
 
 from cadrumo.adapters.outbound.llm.tests.model_run_support import ON_HOST_LANE, RecordingModelRuns
 from cadrumo.core.i18n.render import tr
+from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from cadrumo.tests.pdf_fixtures import multi_page_text_pdf_bytes
 from cadrumo_client.contracts.model_runs import ModelRunRefusalCode
 
@@ -49,7 +54,8 @@ _GOOD_ROWS = (
 # File rows 5, 6 and 7 (the header is row 1).
 _INVALID_ROWS = (
     ";11/04/2026;Sin fecha de operacion;Proveedor SL;-10,00;3485,75;EUR\n"
-    "12/04/2026;12/04/2026;;Proveedor SL;-10,00;3475,75;EUR\n"
+    # Neither a concepto nor a beneficiario describes this movement.
+    "12/04/2026;12/04/2026;;;-10,00;3475,75;EUR\n"
     "13/04/2026;13/04/2026;Importe ilegible;Proveedor SL;diez;3465,75;EUR\n"
 )
 
@@ -70,25 +76,16 @@ def _import(path: Path, provider: str, *, dry_run: bool) -> tuple[int, dict[str,
 
 
 def _row_words() -> list[str]:
+    def where(row: int) -> str:
+        return tr("transactions.import.row_location.row", locale="es", row=row)
+
+    def field(name: str) -> str:
+        return tr(f"transactions.import.row_field.{name}", locale="es")
+
     return [
-        tr(
-            "cli.ledger.import.row_finding.missing",
-            locale="es",
-            row=5,
-            field=tr("cli.ledger.import.row_field.booked_date", locale="es"),
-        ),
-        tr(
-            "cli.ledger.import.row_finding.missing",
-            locale="es",
-            row=6,
-            field=tr("cli.ledger.import.row_field.description", locale="es"),
-        ),
-        tr(
-            "cli.ledger.import.row_finding.unreadable",
-            locale="es",
-            row=7,
-            field=tr("cli.ledger.import.row_field.amount", locale="es"),
-        ),
+        tr("transactions.import.row_finding.missing", locale="es", where=where(5), field=field("booked_date")),
+        tr("transactions.import.row_finding.missing", locale="es", where=where(6), field=field("description")),
+        tr("transactions.import.row_finding.unreadable", locale="es", where=where(7), field=field("amount")),
     ]
 
 
@@ -219,3 +216,116 @@ def test_a_folder_of_pdf_statements_reaches_the_reader_like_one_statement(tmp_pa
         file="a_abril.pdf",
         next_step_words=tr("cli.ledger.import.next_step.choose_reading_model", locale="es"),
     )
+
+
+_YEAR = filing_year_envelope().horizon
+"""A supported year for the refused statement's movements, read from the registry envelope."""
+
+
+def _statement_reply(*, fee_amount: str | None) -> str:
+    """The reader's reply for the refused statement: every movement, the bank fee with ``fee_amount``."""
+
+    def movement(booked: str, amount: str | None, description: str, direction: str) -> dict[str, object]:
+        return {
+            "booked_date": booked,
+            "value_date": None,
+            "description": description,
+            "counterparty": None,
+            "amount": amount,
+            "direction": direction,
+            "balance": None,
+        }
+
+    return json.dumps(
+        {
+            "movements": [
+                movement(f"05/03/{_YEAR}", "-40,00", "Factura proveedor", "out"),
+                movement(f"06/03/{_YEAR}", "15,00", "Cobro cliente", "in"),
+                movement(f"07/03/{_YEAR}", fee_amount, "Comision", "out"),
+            ],
+            "opening_balance": "100,00",
+            "closing_balance": "72,50",
+            "currency": "EUR",
+        }
+    )
+
+
+def _refused_pdf(path: Path) -> Path:
+    path.write_bytes(
+        multi_page_text_pdf_bytes(
+            (
+                "Saldo anterior 100,00 EUR",
+                f"05/03/{_YEAR} Factura proveedor -40,00",
+                f"06/03/{_YEAR} Cobro cliente 15,00",
+                f"07/03/{_YEAR} Comision -2,50",
+                "Saldo final 72,50 EUR",
+            ),
+        )
+    )
+    return path
+
+
+def _refused_pdf_words() -> list[str]:
+    """The balances, the unsigned credit no balance now confirms, and the fee line the reader left out."""
+    unsigned = tr("transactions.import.row_location.page_line", locale="es", page=1, line=3)
+    fee = tr("transactions.import.row_location.page_line", locale="es", page=1, line=4)
+    direction = tr("transactions.import.row_field.direction", locale="es")
+    return [
+        tr("transactions.import.statement_problem.balances_contradicted", locale="es"),
+        tr("transactions.import.row_finding.unconfirmed", locale="es", where=unsigned, field=direction),
+        tr("transactions.import.row_finding.unaccounted", locale="es", where=fee),
+    ]
+
+
+def test_a_pdf_statement_dry_run_names_each_line_it_is_refused_over_and_imports_nothing(tmp_path: Path) -> None:
+    """The reader missed one amount: the preview names the balances and each line they leave unproven, by page and line.
+
+    With the balances contradicted, the printed credit carries no sign of its
+    own to confirm the reader's direction, so it is named beside the fee line.
+    """
+    statement = _refused_pdf(tmp_path / "extracto.pdf")
+
+    with serving_portable_agent(RecordingModelRuns(lane=ON_HOST_LANE, replies=(_statement_reply(fee_amount=None),))):
+        exit_code, envelope = _import(statement, "pdf", dry_run=True)
+
+    assert exit_code == 0, envelope
+    (notice,) = [item for item in envelope["notices"] if item["code"] == "ledger.import.file_refused"]
+    context = notice["context"]
+    assert context["reason_code"] == "invalid_rows"
+    assert context["invalid_rows"] == "2"
+    assert context["valid_rows"] == "1"
+    assert context["rows"] == "; ".join(_refused_pdf_words())
+    assert notice["message"] == tr("cli.ledger.import.file_refused_invalid_lines", locale="es", file="extracto.pdf")
+    assert envelope["result"]["imported"] == 0
+
+
+def test_a_pdf_statement_real_import_refuses_naming_each_line_and_the_way_in(tmp_path: Path) -> None:
+    """A real import refuses the same statement whole, naming the line, the balances and how to bring it in."""
+    statement = _refused_pdf(tmp_path / "extracto.pdf")
+
+    with serving_portable_agent(RecordingModelRuns(lane=ON_HOST_LANE, replies=(_statement_reply(fee_amount=None),))):
+        exit_code, envelope = _import(statement, "pdf", dry_run=False)
+
+    assert exit_code != 0, envelope
+    error = envelope["error"]
+    assert error["code"] == "REFUSED_LEDGER_IMPORT_ROWS_INVALID"
+    assert error["message"] == tr(
+        "cli.ledger.import.statement_lines_invalid",
+        locale="es",
+        file="extracto.pdf",
+        rows="; ".join(_refused_pdf_words()),
+    )
+    listed = invoke(["--format", "json", "app", "ledger", "list"])
+    assert listed.exit_code == 0, listed.output
+    assert json.loads(listed.output)["result"]["rows"] == []
+
+
+def test_the_same_pdf_statement_read_whole_imports_every_movement(tmp_path: Path) -> None:
+    """With every amount read the balances agree and the three movements import."""
+    statement = _refused_pdf(tmp_path / "extracto.pdf")
+
+    with serving_portable_agent(RecordingModelRuns(lane=ON_HOST_LANE, replies=(_statement_reply(fee_amount="-2,50"),))):
+        exit_code, envelope = _import(statement, "pdf", dry_run=False)
+
+    assert exit_code == 0, envelope
+    assert envelope["result"]["imported"] == 3

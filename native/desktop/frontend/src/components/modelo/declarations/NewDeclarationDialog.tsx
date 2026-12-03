@@ -348,6 +348,7 @@ function Chooser({
 
   return (
     <DialogContent
+      windowName="new-declaration"
       // Choosing a modelo, the list takes the room left and scrolls.
       className={cn(
         "new-declaration w-palette",

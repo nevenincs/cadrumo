@@ -203,6 +203,8 @@ def _add_arguments(*, number: str) -> tuple[str, ...]:
         "100.00",
         "--iva-rate",
         "21",
+        "--iva-category",
+        "domestic_general",
     )
 
 

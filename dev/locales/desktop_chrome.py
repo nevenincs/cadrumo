@@ -303,6 +303,7 @@ DESKTOP_CHROME_FAMILIES: Final[Mapping[str, tuple[str, ...]]] = MappingProxyType
             "missing_counterparty_establishment_on_export",
             "inadmissible_deduction_classification",
             "missing_deduction_invoice",
+            "missing_deduction_classification",
             "missing_proportionality_reference",
             "unsupported_currency",
             "unsupported_period",
@@ -337,6 +338,7 @@ DESKTOP_CHROME_FAMILIES: Final[Mapping[str, tuple[str, ...]]] = MappingProxyType
             "missing_counterparty_establishment_on_export",
             "inadmissible_deduction_classification",
             "missing_deduction_invoice",
+            "missing_deduction_classification",
             "missing_proportionality_reference",
             "unsupported_currency",
             "unsupported_period",
@@ -519,6 +521,7 @@ DESKTOP_CHROME_FAMILIES: Final[Mapping[str, tuple[str, ...]]] = MappingProxyType
             "document_received_on",
             "payment_id",
             "fx_rate",
+            "taxable_base",
         ),
         "desktop.ledger.invoices.requirement.": (
             "kind",
@@ -549,6 +552,8 @@ DESKTOP_CHROME_FAMILIES: Final[Mapping[str, tuple[str, ...]]] = MappingProxyType
         "desktop.ledger.invoices.payment.": ("paid", "pending", "partially_paid", "overdue", "cancelled"),
         "desktop.ledger.invoices.source_document_hint.": ("issued", "received"),
         "desktop.ledger.invoices.documents.format.": ("pdf", "einvoice", "image", "other"),
+        # The public payees the registry's categories profile names.
+        "desktop.ledger.public_payee.": ("tesoreria_general_seguridad_social",),
         "desktop.ledger.inspector.linked_invoice_classification.": (
             "issued_invoice_collected",
             "received_invoice_share",

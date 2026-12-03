@@ -816,16 +816,17 @@ def test_mixed_row_with_business_pct_alone_is_not_preflight_ready(tmp_path: Path
     assert "--usage-ratio-id <category-id>" in preflight.output, preflight.output
 
 
-def test_documented_mixed_use_flow_reaches_preflight_ready(tmp_path: Path) -> None:
-    """The documented ratios-set + allocate flow makes a MIXED row preflight-ready.
+def test_documented_mixed_use_flow_leaves_only_the_invoice_owed(tmp_path: Path) -> None:
+    """The documented ratios-set + allocate flow settles a MIXED row's classification.
 
     Mirrors the corrected ``docs/how-to/classify-transactions.md`` mixed-use
     steps end to end: save a category ratio, then allocate the row naming the
     same category id for both ``--usage-ratio-id`` and ``--category-id``.
     Every ratio-eligible category is a home-office share, so preflight also
     checks the saved ratio against the declared home-office area: half the
-    home here, matching the 0.5 the flow saves. Preflight must then report
-    zero issues and ready=true.
+    home here, matching the 0.5 the flow saves. The one issue preflight then
+    reports is the purchase invoice the expense does not yet hold, since only
+    the holder of the factura deducts its IVA (LIVA art. 97.Uno).
     """
     set_active_test_profile_facts(
         (
@@ -863,8 +864,9 @@ def test_documented_mixed_use_flow_reaches_preflight_ready(tmp_path: Path) -> No
         env={"CADRUMO_OUTPUT_LANGUAGE": "en"},
     )
     assert preflight.exit_code == 0, preflight.output
-    assert "issues\t0" in preflight.output, preflight.output
-    assert "ready\ttrue" in preflight.output, preflight.output
+    assert "issues\t1" in preflight.output, preflight.output
+    assert "missing_deduction_invoice" in preflight.output, preflight.output
+    assert "ready\tfalse" in preflight.output, preflight.output
 
 
 # ---------------------------------------------------------------------------

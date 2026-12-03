@@ -24,6 +24,7 @@ from ...core.operations import (
     profile_operation_subject,
 )
 from ...core.time.clock import now
+from ...domain.invoices.payload_normalisation import canonical_invoice_number
 from ..operations.access_resolution import OperationAccessContext, ResolvedOperationAccess
 from ..operations.capabilities import RECORDED_IDEMPOTENT_SECURE_INPUT_UPDATE_CAPABILITIES
 from ..operations.execution_actor import OperationExecutionCallerReader, execution_actor_label
@@ -294,8 +295,10 @@ def _require_add_result(
         if payload.idempotency_key is not None
         else None
     )
-    _require_add_record_identity(result.record, bucket_id=bucket_id, expected_id=expected_id)
-    _require_add_event_receipt(result, payload=payload, expected_id=expected_id)
+    _require_add_record_identity(
+        result.record, bucket_id=bucket_id, expected_id=expected_id, new=bool(result.bucket_event_ids)
+    )
+    _require_add_event_receipt(result, payload=payload)
     _require_submitted_record_fields(result.record, payload=payload)
 
 
@@ -304,12 +307,14 @@ def _require_add_record_identity(
     *,
     bucket_id: str,
     expected_id: str | None,
+    new: bool,
 ) -> None:
+    """A new record carries the key's id; evidence already held (no event) keeps the id it was stored under."""
     if (
         record.bucket_id != bucket_id
         or record.attachment_id != record.source_sha256
-        or (expected_id is not None and record.evidence_id != expected_id)
-        or (expected_id is None and re.fullmatch(r"[0-9a-f]{16}", record.evidence_id) is None)
+        or (expected_id is not None and new and record.evidence_id != expected_id)
+        or re.fullmatch(r"[0-9a-f]{16}", record.evidence_id) is None
     ):
         raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_DENIED)
 
@@ -318,12 +323,10 @@ def _require_add_event_receipt(
     result: PurchaseInvoiceEvidenceResult,
     *,
     payload: LedgerEvidenceAddRequest,
-    expected_id: str | None,
 ) -> None:
+    """One event for a new record; none for a keyed replay or for evidence already held."""
     record = result.record
-    if len(result.bucket_event_ids) not in ({0, 1} if expected_id is not None else {1}):
-        raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_DENIED)
-    if not result.bucket_event_ids and expected_id is None:
+    if len(result.bucket_event_ids) > 1:
         raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_DENIED)
     if any(not event_id or len(event_id) > 64 for event_id in result.bucket_event_ids):
         raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_DENIED)
@@ -339,7 +342,8 @@ def _require_submitted_record_fields(record: PurchaseInvoiceEvidence, *, payload
 def _require_submitted_invoice_fields(record: PurchaseInvoiceEvidence, *, payload: LedgerEvidenceAddRequest) -> None:
     if (
         record.supplier != payload.supplier
-        or record.invoice_number != payload.invoice_number
+        or record.invoice_number
+        != (None if payload.invoice_number is None else canonical_invoice_number(payload.invoice_number))
         or record.invoice_date != payload.invoice_date
         or record.notes != payload.notes
     ):

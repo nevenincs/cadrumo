@@ -55,6 +55,9 @@ cli:
         list_help: Felsorolja a nyilvántartás elemeit alappal, halmozott és fennmaradó
           összeggel és megállapításokkal.
         plan_help: Megmutatja egy elem értékcsökkenési tervét évenként.
+        split_acquisition_help: Egy beszerzés felosztása a beszerzett elemekre, mindegyik
+          saját adóalappal és ÁFA-val; a --kept-json megadásával az azt már felhasználó
+          elem a saját részére kerül (JSON).
         timeline_help: Megmutatja egy elem előzményeit időrendben.
       bienes_inversion:
         acquisition_year_help: A jószág beszerzésének éve.
@@ -624,6 +627,9 @@ cli:
           Baszkföld és Navarra kivételével; 2 Baszkföldön vagy Navarrában; 3 Spanyolországban
           kataszteri azonosító nélkül; 4 külföldön. Hagyd üresen, ha nincs rögzítve.'
         update_help: Üzleti számla adatainak frissítése.
+        update_taxable_base_help: Javított adóalap. Az áfát (cuota) a tétel kulcsával
+          számolja újra, és a számla új azonosítót kap. Csak olyan számlára, amelyet
+          egyetlen lezárt bevallás sem olvasott, és amelyhez semmi sem kapcsolódik.
         view_help: Egy egyeztetési katalógusbeli számla megjelenítése azonosító vagy
           egyértelmű előtag alapján.
         wizard_help: Irányított, nem interaktív kézi bevitel, ha a kinyerés nem elérhető.
@@ -1991,6 +1997,8 @@ cli:
           (lásd: `aeat app modelo casillas`).'
         entry_casilla_unknown: '%{casilla} nem mezőazonosító.'
         entry_confirm: 'Még semmit sem rögzítettél. Futtasd: `%{command}`, hogy rögzítsd.'
+        entry_not_confirmed: 'Még semmit sem rögzítettél: a módosítást csak ellenőrizted.
+          Futtasd újra a parancsot --yes kapcsolóval, hogy rögzítsd.'
         entry_row_help: A sor, amelyre a nyilatkozat vonatkozik, a számítás által
           mutatott forrássor-azonosítóval (például `inmueble:1`). Csak soronként megadott
           adatoknál.
@@ -3959,6 +3967,12 @@ cli:
         kulcsot. A felismert azonosítókért tekintsd meg a nyilvántartásod kategóriakatalógusát.'
       unknown_provider: 'Ismeretlen importálási --provider {provider!r}. Elismert
         szolgáltatók: {providers}.'
+    eur_figures_effect:
+      rederived: Az euróban kifejezett adóalapot és adót újraszámoltuk a tárolt árfolyammal,
+        mert megváltoztattad azokat az összegeket, amelyekből származtak.
+      withdrawn: A tétel euróban kifejezett adóalapját és adóját visszavontuk, mert
+        már nem felelnek meg az új összegeinek. Ha szükség van rájuk, add meg őket
+        magad, vagy számold ki újra.
     exclude:
       help: Egy átnézett tranzakciót a nyilvántartásban szándékosan kizártként jelöl
         a bevallásból.
@@ -4001,6 +4015,10 @@ cli:
         más saját számlát nevez meg, mint amelyet választottál.'
       file_refused_format_not_installed: 'A kivonat nincs beolvasva: a(z) {file} olyan
         formátumú, amelynek olvasója nem része ennek a telepítésnek.'
+      file_refused_invalid_lines: 'A kivonat nem lett importálva: a(z) {file} fájl
+        így nem importálható, és semmi sem kerül be belőle. Egy PDF nem javítható:
+        importáld ezt az időszakot a bankod által exportált CSV, Excel vagy OFX fájlból,
+        vagy vedd fel ezeket a pénzmozgásokat kézzel a főkönyvben.'
       file_refused_invalid_rows: 'A kivonat nincs importálva: a(z) {file} fájlban
         {invalid} sor nem érvényes pénzmozgás, {valid} pedig az. Amíg van érvénytelen
         sor, ebből a kivonatból semmi sem kerül importálásra; javítsd ki ezeket a
@@ -4028,20 +4046,10 @@ cli:
         napja) ebbe az AEAT-időszakba esik: 1T-4T (negyedévek), 0A (éves), 01-12 (hónapok).
         A --year megadása kötelező.'
       provider_help: Kivonatformátum-szolgáltató.
-      row_field:
-        amount: az összeg
-        booked_date: a könyvelés dátuma
-        currency: a pénznem
-        description: a közlemény
-        direction: az irány (terhelés vagy jóváírás)
-        operation_date: a teljesítés dátuma
-        value_date: az értéknap
-      row_finding:
-        invalid: '{row}. sor: az értékei nem adnak érvényes pénzmozgást'
-        missing: '{row}. sor: hiányzik {field}'
-        more: és még {count} érvénytelen sor
-        unreadable: '{row}. sor: {field} nem olvasható'
-        zero_amount: '{row}. sor: az összeg nulla, ezért ez nem pénzmozgás'
+      statement_lines_invalid: 'Elutasított kivonat: a(z) {file} fájlból semmi sem
+        lett importálva: {rows}. Egy PDF nem javítható: importáld ezt az időszakot
+        a bankod által exportált CSV, Excel vagy OFX fájlból, vagy vedd fel ezeket
+        a pénzmozgásokat kézzel a főkönyvben.'
       statement_refused: 'Kivonat elutasítva: a(z) {file} olyan tételt tartalmaz,
         amely nem érvényes tranzakció, ezért semmi sem lett importálva.'
       statement_rows_invalid: 'Elutasított kivonat: a(z) {file} fájlban {invalid}
@@ -4228,8 +4236,9 @@ cli:
         értékekkel.
       child_description_help: Egy gyermek narratívája. Ismételd meg minden gyermek
         esetén; a darabszámnak egyeznie kell a --child-amount értékekkel.
-      classification_dropped: A szülő %{classification} besorolását a felosztás gyermekei
-        nem örökölték; minden gyermek NOT_YET_PROCESSED állapotban marad.
+      classification_dropped: 'A megbontott tétel „{classification}” besorolású volt,
+        a részei ezt a besorolást nem öröklik: minden rész „{state}” marad, amíg be
+        nem sorolod.'
       errors:
         child_args_mismatch: A `ledger split` parancshoz ugyanannyi --child-amount
           és --child-description argumentum szükséges.

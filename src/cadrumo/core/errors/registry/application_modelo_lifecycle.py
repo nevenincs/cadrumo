@@ -80,6 +80,28 @@ DECLARED_ERROR_CODES: tuple[tuple[str, ErrorCode], ...] = (
         ),
     ),
     (
+        "cadrumo.application.modelo.action_errors.ModeloEditPreflightBlockedError",
+        ErrorCode(
+            code="REFUSED_MODELO_EDIT_PREFLIGHT_BLOCKED",
+            category=ErrorCategory.REFUSED,
+            message_key="errors.refused.modelo_edit_preflight_blocked",
+            retryable=False,
+            public_message_from_registry=True,
+            runbook_id=None,
+        ),
+    ),
+    (
+        "cadrumo.application.modelo.action_errors.ModeloEditPriorValueSourceHeldError",
+        ErrorCode(
+            code="REFUSED_MODELO_EDIT_PRIOR_VALUE_SOURCE_HELD",
+            category=ErrorCategory.REFUSED,
+            message_key="errors.refused.modelo_edit_prior_value_source_held",
+            retryable=False,
+            public_message_from_registry=True,
+            runbook_id=None,
+        ),
+    ),
+    (
         "cadrumo.application.modelo.m123_count_authority_gate.Modelo123CountAuthorityUnresolvedError",
         ErrorCode(
             code="REFUSED_MODELO_123_COUNT_AUTHORITY_UNRESOLVED",

@@ -33,7 +33,6 @@ from ...core.hashing import sha256_hex
 from ...core.models import STRICT_FROZEN_CONFIG
 from ..storage.calc_sheets.number_formats import XLSX_NUMBER_LOCALE, date_format, numeric_format
 from ..storage.calc_sheets.spreadsheet_text import is_formula_like, neutralise_csv_text
-from ..storage.calc_sheets.styling import fitted_column_width
 from .errors import ExportFieldError, ExportFormatError
 
 if TYPE_CHECKING:
@@ -399,6 +398,9 @@ def _xlsx_cell(worksheet: Worksheet, *, row: int, column: int, value: TabularCel
 def _fit_columns(worksheet: Worksheet, records: tuple[list[TabularCell], ...], *, date_pattern: str) -> None:
     """Size each column to its longest heading or value."""
     from openpyxl.utils import get_column_letter
+
+    # Deferred: the styling module loads the registry, which command resolution must not.
+    from ..storage.calc_sheets.styling import fitted_column_width
 
     for column_index, values in enumerate(zip(*records, strict=True), start=1):
         longest = max(_shown_width(value, date_pattern=date_pattern) for value in values)

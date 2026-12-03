@@ -4,9 +4,10 @@ Every row here is authored through the live ``aeat app ledger`` parser and the
 quarter is calculated through ``aeat app modelo work calculate``, so the
 assertions are about what an operator can actually file.
 
-* A monthly RETA quota is a Social Security contribution: LIVA art. 7 places it
-  outside the taxable event, and LIRPF art. 30 deducts it. It bore no cuota, so
-  it declares a base and nothing else.
+* A monthly RETA quota is a Social Security contribution: no supply is made for
+  it (LIVA art. 4.Uno), and LIRPF art. 30 deducts it. It bore no cuota, so it
+  declares a base and nothing else, or nothing at all, since its spending
+  category already places it outside the tax.
 * An insurance premium is exempt under LIVA art. 20.Uno.16, so it likewise bore
   no cuota to deduct.
 * A bien de inversión above the LIVA art. 108 threshold deducts its cuota against
@@ -465,14 +466,14 @@ def test_an_investment_asset_id_without_its_register_record_is_refused(
     assert context["investment_asset_id"] == _INVESTMENT_ASSET_ID
 
 
-def test_a_reta_quota_without_its_iva_substrate_still_blocks_the_quarter(
+def test_a_reta_quota_without_its_iva_substrate_is_outside_iva_by_its_category(
     request: pytest.FixtureRequest,
 ) -> None:
-    """The substrate is asked for, never inferred from the movement.
+    """A RETA quota with no base, tipo, cuota or IVA category files the quarter and reaches no box.
 
-    A row with no base, tipo or cuota blocks readiness with the transaction id and
-    the missing fact named. Deriving the three from the gross would put an
-    undeclared base on a return, so the remedy stays the operator's declaration.
+    The registry relates ``cuotas_autonomos_ss`` to ``domestic_not_subject``: a
+    Social Security cuota is not the consideration for a supply (LIVA art. 4.Uno),
+    so the row owes the return no IVA figure and adds nothing to it.
     """
     seeded_profile = cast(ProfileSeeder, request.getfixturevalue(seed_profile.__name__))
     seeded_profile(label="operator", facts=profile_facts())
@@ -480,7 +481,7 @@ def test_a_reta_quota_without_its_iva_substrate_still_blocks_the_quarter(
     assert bucket_id is not None
     seed_zero_compensation_wallet_decision(bucket_id)
 
-    bare = added_transaction_id(
+    added_transaction_id(
         _invoke(
             [
                 "app",
@@ -498,6 +499,52 @@ def test_a_reta_quota_without_its_iva_substrate_still_blocks_the_quarter(
                 "BUSINESS",
                 "--category-id",
                 "cuotas_autonomos_ss",
+            ],
+        )
+    )
+
+    calculated = _calculate_1t()
+
+    assert calculated.exit_code == 0, calculated.output
+    values = _casilla_values(calculated)
+    assert values["iva.resultado-regimen-general"] == "0.00"
+    assert str(_RETA_QUOTA) not in values.values()
+
+
+def test_an_exempt_premium_without_its_iva_substrate_still_blocks_the_quarter(
+    request: pytest.FixtureRequest,
+) -> None:
+    """The substrate is asked for, never inferred from the movement.
+
+    An exempt premium (LIVA art. 20.Uno.16) is not outside the tax by its
+    category, so a row with no base, tipo, cuota or IVA category blocks readiness
+    with the missing fact named. Deriving the three from the gross would put an
+    undeclared base on a return, so the remedy stays the operator's declaration.
+    """
+    seeded_profile = cast(ProfileSeeder, request.getfixturevalue(seed_profile.__name__))
+    seeded_profile(label="operator", facts=profile_facts())
+    bucket_id = resolve_active_bucket_id()
+    assert bucket_id is not None
+    seed_zero_compensation_wallet_decision(bucket_id)
+
+    bare = added_transaction_id(
+        _invoke(
+            [
+                "app",
+                "ledger",
+                "add",
+                "--date",
+                _OPERATION_DATE,
+                "--amount",
+                str(_PREMIUM),
+                "--direction",
+                "OUTGOING",
+                "--description",
+                "Prima seguro responsabilidad civil",
+                "--classification",
+                "BUSINESS",
+                "--category-id",
+                "seguros_responsabilidad_civil",
             ],
         )
     )

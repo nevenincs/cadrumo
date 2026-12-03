@@ -98,6 +98,9 @@ aggregation:
       missing_counterparty_identification_state: Una operación intracomunitaria requiere
         el Estado miembro en el que la contraparte está identificada a efectos del
         IVA.
+      missing_deduction_classification: Este gasto tiene su factura, pero no indica
+        qué tipo de deducción de IVA es, así que su cuota queda fuera del IVA deducible.
+        Indica su tipo de deducción para deducirla.
       missing_deduction_invoice: Este gasto no tiene ninguna factura adjunta ni vinculada,
         así que su cuota de IVA queda fuera del IVA deducible. Adjunta o vincula su
         factura para deducirla.
@@ -2215,6 +2218,8 @@ desktop:
         incomplete: 'Años que no se pueden calcular, todos los años: {count}'
         missing: 'Años con algo pendiente de registrar, todos los años: {count}'
         stale: 'Dotaciones que ya no coinciden con el cuadro, todos los años: {count}'
+        stale_acquisition: 'Compras divididas en el libro después de registrar el
+          elemento: {count}'
         unsupported: 'Años que no se pueden calcular aquí, todos los años: {count}'
         without_tables: 'Años sin tablas oficiales, todos los años: {count}'
       detail:
@@ -2413,6 +2418,20 @@ desktop:
       refused: El registro no lo admitió.
       replace_claim: Sustituir una dotación (opcional)
       replace_none: Registrar una dotación nueva
+      split:
+        done: Compra dividida.
+        intro: 'Una factura puede listar varios elementos: cada parte conserva la
+          clasificación y la factura de la compra, con su propia base imponible e
+          IVA.'
+        kept: Lo que conserva este elemento
+        kept_done: 'Compra dividida: este elemento ahora usa su parte.'
+        kept_part: Parte que conserva
+        open: Dividir esta compra en elementos
+        part: Parte {part}
+        submit: Dividir la compra
+        taken: Es una de las {parts} partes de la compra dividida; elige otra para
+          cada elemento más.
+        title: Dividir la compra
       submit:
         correct: Guardar la corrección
         create: Crear el elemento
@@ -3574,6 +3593,7 @@ desktop:
         statement_account_missing: 'No importado: el archivo no indica ninguna cuenta
           que registrar.'
         transaction_validation: No se ha podido leer como extracto bancario.
+      refusal_findings: Por qué no se importó
       refused_rows: Filas no aceptadas
       remove: Quitar {name}
       role:
@@ -3919,6 +3939,10 @@ desktop:
       panel_match: Movimientos por vincular
       period_unread: No se pudo leer el trimestre de la nueva fecha ({code}), así
         que no se muestra si cambia de trimestre. Inténtalo de nuevo.
+      public_payee_classification:
+        apply: Clasificar como {classification} en «{category}»
+        offer: Pagado a {payee}. Te propongo clasificarlo como {classification} en
+          «{category}»; revísalo antes de aplicarlo.
       ratio_missing: 'Ninguna: Mixto necesita una antes de calcular'
       ratio_not_needed: No hace falta
       read_as: Leído como
@@ -4148,6 +4172,7 @@ desktop:
         retention_rate: Tipo de retención
         series: Serie
         situacion: Situación del inmueble
+        taxable_base: Base imponible
       figures_note: El libro calcula el subtotal y el IVA; rellénalos solo para indicar
         lo que imprime el documento.
       figures_retry: Vuelve a intentarlo
@@ -4668,6 +4693,8 @@ desktop:
       title: Registro de prorrata
       volumes_pair: '{with_right} / {without_right}'
       whole: Toda la actividad
+    public_payee:
+      tesoreria_general_seguridad_social: Tesorería General de la Seguridad Social
     ratios:
       censo_mismatch: 'Retenidos: los porcentajes no coinciden con el censo.'
       change: Cambiar
@@ -4743,6 +4770,7 @@ desktop:
       missing_category: Categoría
       missing_counterparty_establishment_on_export: Establecimiento
       missing_counterparty_identification_state: Estado IVA
+      missing_deduction_classification: Deducción
       missing_deduction_invoice: Factura
       missing_eur_tax_substrate: Cifras EUR
       missing_home_office_afectacion: Afectación
@@ -4787,6 +4815,7 @@ desktop:
         contraparte en una exportación
       missing_counterparty_identification_state: Falta la identificación a efectos
         de IVA de la contraparte
+      missing_deduction_classification: Sin tipo de deducción, su IVA no se deduce
       missing_deduction_invoice: Sin factura, su IVA no se deduce
       missing_eur_tax_substrate: Faltan las cifras en euros
       missing_home_office_afectacion: Falta la afectación de la vivienda
@@ -5325,7 +5354,6 @@ desktop:
       lead: 'Lo que indicas para la declaración entera, fuera de sus casillas: que
         no hay importes pendientes y los importes de declaraciones anteriores que
         aquí no constan.'
-      resize: Cambiar el tamaño de las notas sobre el formulario
     box_notes:
       label: Lo que el cálculo ha anotado sobre esta casilla
     compare:
@@ -5472,6 +5500,9 @@ desktop:
       withdraw_kept: La casilla {box} de esta manifestación no se puede vaciar aquí,
         así que no se ha retirado nada.
       withdrawn: Manifestación retirada
+    status:
+      less: Plegar el mensaje
+      more: Ver el mensaje entero
     view:
       compare: Comparar
       credits: Retenciones
@@ -5904,7 +5935,7 @@ desktop:
       blocked_hidden: Algunos valores de este grupo están ocultos, así que aquí no
         se pueden editar sus personas. Aún puedes añadir o quitar una persona.
       cap_reached: Este grupo está lleno, así que no se pueden añadir más personas.
-      declare_none: Indicar que no hay ninguna
+      declare_none: Indicar que no hay ninguno
       edit_person: Editar persona {number}
       hidden: Valor oculto
       lead: Las personas que figuran en tu declaración. Un grupo que no has respondido
@@ -5917,18 +5948,19 @@ desktop:
       reading: Leyendo tu familia…
       remove_help: ¿Quitar a esta persona de tu familia? El recuento se actualiza
         con ella.
+      required_missing: 'Para guardar, rellena: {fields}.'
       retry: Reintentar
       saved: Familia guardada.
       state:
         incomplete: Incompleto
-        none_declared: Ninguna declarada
-        none_declared_help: Has indicado que no hay ninguna.
+        none_declared: Ninguno declarado
+        none_declared_help: Has indicado que no hay ninguno.
         not_served: No disponible aquí
         not_served_help: Tu perfil no ofrece este grupo.
         rows: Personas registradas
         unknown: Aún sin indicar
         unknown_help: No hay nada registrado para este grupo. Eso no es lo mismo que
-          ninguna.
+          ninguno.
       title: Familia
     keys:
       actions: Abrir la paleta con las acciones del perfil
@@ -7127,6 +7159,14 @@ ledger:
         consultas DGT V0190-19 y V0741-19 aplican esa tabla al inmovilizado intangible;
         el RIS arts. 5.1 y 6.1 ponderan la tabla de la LIS art. 12.1.a, que esta modalidad
         no utiliza.'
+      split_acquisition_bases_do_not_add_up: Las bases imponibles de las partes deben
+        sumar la de la compra ({stated}); ahora suman {parts}.
+      split_acquisition_iva_does_not_add_up: El IVA de las partes debe sumar el de
+        la compra ({stated}); ahora suma {parts}.
+      split_acquisition_kept_part_unknown: La parte que conserva el elemento no está
+        entre las partes indicadas.
+      split_acquisition_not_its_purchase: Ese elemento no toma esta compra como su
+        adquisición, así que no puede quedarse con una de sus partes.
       spousal_community_ownership_unsupported: 'Cadrumo todavía no admite esto: la
         titularidad en sociedad de gananciales al imputar el inmovilizado de la actividad.'
       sum_of_digits_period_out_of_range: El periodo de números dígitos %{period} queda
@@ -7734,6 +7774,10 @@ operation:
         plan:
           description: Calcula el plan de amortización de un elemento.
           name: Plan de amortización
+        split-acquisition:
+          description: Divide una compra en los elementos que adquiriste, cada uno
+            con su base imponible y su IVA.
+          name: Dividir una compra en elementos
         timeline:
           description: Muestra en orden lo que ha pasado con un elemento.
           name: Historia de un elemento
@@ -9231,7 +9275,40 @@ transactions:
     message_082074: Transacción duplicada ya presente en el libro mayor.
     message_185962: El archivo de origen no contiene transacciones válidas.
     message_829073: 'Posible hueco en el historial: más de 35 días entre transacciones.'
+    paged_refusal_remedy: 'No importado: un PDF no se puede corregir. Importa ese
+      periodo desde el CSV, Excel u OFX que exporta tu banco, o añade esos movimientos
+      a mano.'
+    row_field:
+      amount: el importe
+      booked_date: la fecha de operación
+      currency: la moneda
+      description: el concepto
+      direction: el sentido del movimiento (cargo o abono)
+      operation_date: la fecha de devengo
+      value_date: la fecha valor
+    row_finding:
+      invalid: '{where}: sus valores no forman un movimiento válido'
+      invalid_field: '{where}: el libro de movimientos no admite {field} tal como
+        está'
+      missing: '{where}: falta {field}'
+      more: y {count} filas no válidas más
+      unaccounted: '{where}: imprime una fecha y un importe que ningún movimiento
+        leído explica'
+      unconfirmed: '{where}: el extracto no imprime {field} y ningún saldo impreso
+        confirma el que se ha leído'
+      unreadable: '{where}: {field} no se puede leer'
+      zero_amount: '{where}: el importe es cero, así que no es un movimiento'
+    row_location:
+      page_line: página {page}, línea {line}
+      row: fila {row}
     some_rows_already_in_ledger: Algunas filas ya están en el libro mayor y se omiten.
+    statement_problem:
+      balances_contradicted: los saldos impresos no cuadran con los movimientos leídos,
+        así que falta, sobra o se ha leído mal algún movimiento
+      date_order_conflict: el extracto imprime fechas en orden día-mes y también mes-día
+      no_movement: ningún movimiento leído aparece impreso en el extracto
+      pages_unread: alguna página no tiene texto y no se ha podido transcribir, así
+        que el extracto quedaría incompleto
     unreadable: Archivo ilegible o formato no soportado
     verified: Importación verificada con éxito
 tui:
@@ -13577,6 +13654,9 @@ workspace:
           puede vaciar. Devuélvela a su origen en su lugar.
         intent_not_admitted: Esta casilla no se puede cambiar de esa forma.
         nothing_to_restore: Esta casilla ya muestra el valor de su origen.
+        records_contradict_absence: 'Tus registros de este periodo contradicen esta
+          declaración: guardan {records}, que la declaración aún no puede situar.
+          Sitúalos en el Libro y la cifra saldrá de ellos.'
         required_empty: La declaración necesita esta casilla y quedará vacía.
       findings_heading: 'Lo que encontró la comprobación:'
       none: No hay cambios por aplicar.

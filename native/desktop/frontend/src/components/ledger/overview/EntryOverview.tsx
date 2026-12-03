@@ -131,6 +131,7 @@ export function EntryOverview({
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent
+        windowName="ledger-entry"
         ref={content}
         placement="top"
         className="ledger-overview w-dialog-md gap-3"

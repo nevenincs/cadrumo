@@ -170,6 +170,15 @@ modelo:
           label: 'Dominant entity: result'
       casilla:
         continuidad:
+          '05':
+            label: Result of the self-assessment (result less that of earlier self-assessments
+              for the same concept, year and period)
+          08:
+            label: Amounts to offset from earlier periods applied in this period
+          09:
+            label: Amounts to offset from earlier periods still pending for later
+              periods (those pending from earlier years less those offset in this
+              period)
           filing-period:
             label: Monthly period (01..12)
           filing-year:
@@ -209,6 +218,9 @@ modelo:
             help: Amount declared in this section. It is not inferred automatically
               from the result.
             label: Payment amount
+          m353-resultado:
+            label: Result (total result less amounts from earlier periods offset in
+              this period)
       construct:
         modelo-353-importes-papel:
           field:
@@ -318,41 +330,22 @@ modelo:
               label: Total result (sum of the entities' results)
             '02':
               label: Amounts to offset carried forward from earlier years
-            '03':
-              label: Result ([01] - [08])
             '04':
               label: 'To deduct: result of earlier self-assessments filed for the
                 same item, year and period'
-            '05':
-              label: Result of the self-assessment ([03] - [04])
-            08:
-              label: Amounts to offset from earlier periods applied in this period
-            09:
-              label: Amounts to offset from earlier periods still pending for later
-                periods ([02] - [08])
           field:
             label: Modelo 353, tax years 2021 to 2025 and January 2026 (Orden EHA/3434/2007)
         2026-desde-02:
           casilla:
             '01':
-              label: Total result (sum of the member entities' results) [01]
+              label: Total result (sum of the member entities' results)
             '02':
-              label: Amounts to offset outstanding from earlier years [02]
-            '03':
-              label: Result ([01] - [08]) [03]
+              label: Amounts to offset outstanding from earlier years
             '04':
               label: 'To deduct: result of earlier self-assessments for the same item,
-                year and period [04]'
-            '05':
-              label: Result of the self-assessment ([03] - [04]) [05]
-            08:
-              label: Amounts to offset from earlier periods applied in this period
-                [08]
-            09:
-              label: Amounts to offset from earlier periods carried to later periods
-                ([02]-[08]) [09]
+                year and period'
             '10':
               label: Payment on account for supplies of petrol, diesel and biofuels
-                attributable to the State Administration [10]
+                attributable to the State Administration
           field:
             label: Modelo 353 tax year 2026 onwards (Orden EHA/3434/2007)

@@ -162,7 +162,7 @@ export function IvaWalletDialog({
         if (!open) onClose();
       }}
     >
-      <DialogContent>
+      <DialogContent windowName="iva-wallet">
         <DialogHeader>
           <DialogTitle>{t("workspace.modelo.iva_wallet.title")}</DialogTitle>
           <DialogDescription>

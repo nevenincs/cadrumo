@@ -4,17 +4,17 @@ modelo:
       casilla:
         continuidad:
           '02':
-            label: Az ügyletek összege [02]
+            label: Az ügyletek összege
           '03':
-            label: Az ügyletek összege [03]
+            label: Az ügyletek összege
           '05':
-            label: Kompenzációs százalék [05]
+            label: Kompenzációs százalék
           '06':
-            label: Kompenzációs százalék [06]
+            label: Kompenzációs százalék
           08:
-            label: A kompenzáció összege [08]
+            label: A kompenzáció összege
           09:
-            label: A kompenzáció összege [09]
+            label: A kompenzáció összege
           codigo-cuenta-cliente:
             label: Ügyfélszámla kódja (C.C.C.)
           filing-period:
@@ -68,13 +68,13 @@ modelo:
           observaciones-presentacion:
             label: Megjegyzések
           reagp-importe-compensacion:
-            label: A kompenzáció összege [07]
+            label: A kompenzáció összege
           reagp-importe-compensacion-total:
-            label: A kompenzációk teljes összege [10]
+            label: A kompenzációk teljes összege
           reagp-importe-operaciones:
-            label: Az ügyletek összege [01]
+            label: Az ügyletek összege
           reagp-porcentaje-compensacion:
-            label: Kompenzációs százalék [04]
+            label: Kompenzációs százalék
       construct:
         modelo-341-autoliquidacion:
           field:

@@ -9,14 +9,6 @@ import {
 } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { Icon } from "@/components/ui/icon";
 import { Spinner } from "@/components/ui/spinner";
 import { ledgerFailure, type LedgerOutcome } from "../../../shell/ledger";
@@ -82,6 +74,10 @@ import { NoteRecoveries } from "./NoteRecoveries";
 import type { CounterpartyAsk } from "../../../shell/counterpartyAsk";
 import { ComparisonView, offersComparison } from "./ComparisonView";
 import { CalculationEvidenceDialog } from "./CalculationEvidenceDialog";
+import {
+  CalculationAtRiskConfirm,
+  LeaveStagedConfirm,
+} from "./WorkspaceConfirms";
 import {
   calculateWithEvidence,
   calculationEvidenceMemory,
@@ -759,7 +755,7 @@ function Ready({
   const notified = (notice || left) && (
     <>
       {notice && (
-        <div className="px-6 pt-3">
+        <div>
           <Alert
             tone={notice.tone}
             icon={<Icon name={notice.tone === "success" ? "check" : "alert"} />}
@@ -805,10 +801,7 @@ function Ready({
         </div>
       )}
       {left && (
-        <div
-          data-calculation-unresolved=""
-          className="flex flex-col gap-3 px-6 pt-3"
-        >
+        <div data-calculation-unresolved="" className="flex flex-col gap-3">
           <UnresolvedFindings
             bindings={left.bindings}
             casillas={left.casillas}
@@ -850,6 +843,7 @@ function Ready({
       onViewChange={setView}
       stagedCount={session.stagedCount}
       panes={panes}
+      chosen={session.selectedKey}
       busy={busy}
       reading={reading}
       writeHeld={held}
@@ -860,7 +854,7 @@ function Ready({
             operation.hold.key !== operation.target)) ||
         operation.reviewedFailure ? (
           <>
-            <div className="px-6 pt-3">
+            <div>
               <ScopedWriteHoldNotice />
             </div>
             {view === "history" ? null : notified}
@@ -1126,58 +1120,24 @@ function Ready({
               }}
             />
             {leaving && (
-              <Dialog
-                open
-                onOpenChange={(open) => {
-                  if (open) return;
+              <LeaveStagedConfirm
+                staged={staged}
+                onStay={() => {
                   setLeaving(null);
                   leaving.stay?.();
                 }}
-              >
-                <DialogContent
-                  className="w-dialog-md"
-                  closeLabel={t("desktop.ledger.leave.cancel")}
-                >
-                  <DialogHeader>
-                    <DialogTitle>{t("desktop.ledger.leave.title")}</DialogTitle>
-                    <DialogDescription>
-                      {t("desktop.ledger.leave.description", { count: staged })}
-                    </DialogDescription>
-                  </DialogHeader>
-                  <DialogFooter>
-                    <Button
-                      variant="ghost"
-                      onClick={() => {
-                        setLeaving(null);
-                        leaving.stay?.();
-                      }}
-                    >
-                      {t("desktop.ledger.leave.cancel")}
-                    </Button>
-                    <Button
-                      variant="outline"
-                      onClick={() => {
-                        setLeaving(null);
-                        session.discardAll();
-                        leaving.proceed();
-                      }}
-                    >
-                      {t("workspace.modelo.leave.discard")}
-                    </Button>
-                    <Button
-                      autoFocus
-                      onClick={() => {
-                        setLeaving(null);
-                        leaving.stay?.();
-                        setView("form");
-                        setReviewing(true);
-                      }}
-                    >
-                      {t("workspace.modelo.next_button.apply")}
-                    </Button>
-                  </DialogFooter>
-                </DialogContent>
-              </Dialog>
+                onDiscard={() => {
+                  setLeaving(null);
+                  session.discardAll();
+                  leaving.proceed();
+                }}
+                onReview={() => {
+                  setLeaving(null);
+                  leaving.stay?.();
+                  setView("form");
+                  setReviewing(true);
+                }}
+              />
             )}
             {evidence && (
               <CalculationEvidenceDialog
@@ -1188,36 +1148,14 @@ function Ready({
                 onConfirm={(answer) => void calculate(evidence, answer)}
               />
             )}
-            <Dialog
+            <CalculationAtRiskConfirm
               open={atRisk !== null}
-              onOpenChange={(open) => {
-                if (!open) setAtRisk(null);
+              onCancel={() => setAtRisk(null)}
+              onProceed={() => {
+                setAtRisk(null);
+                if (atRisk) beginCalculation(atRisk);
               }}
-            >
-              <DialogContent closeLabel={t("workspace.modelo.key.close")}>
-                <DialogHeader>
-                  <DialogTitle>
-                    {t("workspace.modelo.calculate.at_risk_title")}
-                  </DialogTitle>
-                  <DialogDescription>
-                    {t("workspace.modelo.calculate.operator_entries_unknown")}
-                  </DialogDescription>
-                </DialogHeader>
-                <DialogFooter>
-                  <Button variant="ghost" onClick={() => setAtRisk(null)}>
-                    {t("workspace.modelo.calculate.at_risk_cancel")}
-                  </Button>
-                  <Button
-                    onClick={() => {
-                      setAtRisk(null);
-                      if (atRisk) beginCalculation(atRisk);
-                    }}
-                  >
-                    {t("workspace.modelo.calculate.at_risk_proceed")}
-                  </Button>
-                </DialogFooter>
-              </DialogContent>
-            </Dialog>
+            />
           </>
         ),
       }}

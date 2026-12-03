@@ -154,8 +154,8 @@ modelo:
             x-e9in6tbcehgm8rpec4mmirj7e9in6obi:
               help: A korrekció alapján fizetendő teljes összeg. A rekordterv a (558-557+573-572+589-588+591-590)
                 kifejezést tünteti fel, amely nem tartalmazza az ugyanabban a rekordban
-                szereplő [574]/[575] házastársi párt; ezért ezt a rovatot az adózó
-                add meg, nem számítjuk.
+                szereplő házastársi rovatpárt (574. és 575. rovat); ezért ezt a rovatot
+                az adózó add meg, nem számítjuk.
               label: A korrekció eredményeként fizetendő összeg
           field:
             label: 122-es modelo (HFP/105/2017 rendelet), 2017. adóévtől

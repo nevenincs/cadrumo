@@ -112,6 +112,7 @@ export function DisagreementDialog({
   return (
     <Dialog open={line !== null && offered !== null} onOpenChange={close}>
       <DialogContent
+        windowName="modelo-disagreement"
         className="w-palette"
         closeLabel={t("workspace.modelo.key.close")}
         data-disagreement={offered ?? undefined}

@@ -36,6 +36,7 @@ from cadrumo.application.ledger.models import (
     SplitChildCommand,
 )
 from cadrumo.application.ledger.persistence_ports import LedgerPersistenceConflictError
+from cadrumo.core.iva_deduction_fact import IvaDeductionFactKind
 from cadrumo.core.secure_object_write import SecureObjectWrite
 from cadrumo.domain.buckets.event import BucketEventType
 from cadrumo.domain.transactions.enums import (
@@ -95,6 +96,39 @@ def test_split_transitions_parent_to_split_and_creates_children(secure_objects: 
         assert parent.transaction_id in siblings
         assert len(siblings) == 2
         assert child.business_classification is BusinessClassification.NOT_YET_PROCESSED
+
+
+@pytest.mark.parametrize("kind", [IvaDeductionFactKind.from_registry("domestic_current"), None])
+def test_split_children_inherit_the_parents_deduction_kind(
+    secure_objects: SecureObjectRepository, kind: IvaDeductionFactKind | None
+) -> None:
+    """A part is still the purchase the kind describes; without it the 303 drops the part's deduction."""
+    transaction_repository, event_repository = repositories(secure_objects)
+    parent_result = create_parent(secure_objects, transaction_repository, event_repository, deduction_fact_kind=kind)
+    assert parent_result.transaction.deduction_fact_kind == kind
+
+    with ledger_ports_for_test(
+        bucket_id=BUCKET_ID,
+        objects=secure_objects,
+        bucket_event_repository=event_repository,
+        transaction_repository=transaction_repository,
+    ) as ports:
+        result = split_transaction(
+            bucket_id=BUCKET_ID,
+            transaction_id=parent_result.ref.transaction_id,
+            children=(
+                SplitChildCommand(amount=Decimal("60.00"), description="part one"),
+                SplitChildCommand(amount=Decimal("40.00"), description="part two"),
+            ),
+            actor="operator-A",
+            ports=ports,
+        )
+
+    catalogue = transaction_repository.load()
+    for child_id in result.child_transaction_ids:
+        child = catalogue.get(child_id)
+        assert child is not None
+        assert child.deduction_fact_kind == kind
 
 
 def test_split_emits_single_event_anchored_on_parent(secure_objects: SecureObjectRepository) -> None:

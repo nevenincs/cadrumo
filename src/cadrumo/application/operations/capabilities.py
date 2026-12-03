@@ -54,7 +54,11 @@ class OperationRequestStoragePolicy(StrEnum):
 
 
 class OperationConflictScope(StrEnum):
-    """Lease scope used to exclude conflicting operation owners."""
+    """Lease scope used to exclude conflicting operation owners.
+
+    ``NONE`` excludes no other invocation: the invocation's owner lease covers
+    itself alone.
+    """
 
     NONE = "none"
     DEFINITION_SUBJECT = "definition_subject"
@@ -107,9 +111,13 @@ class OperationCapabilities(BaseModel):
                 raise ValueError("ephemeral operations cannot promise durable replay")
             if self.conflict_scope is not OperationConflictScope.NONE:
                 raise ValueError("ephemeral operations cannot declare a durable lease scope")
-        else:
-            if self.conflict_scope is OperationConflictScope.NONE:
-                raise ValueError("recorded and resumable operations require a conflict scope")
+        elif self.conflict_scope is OperationConflictScope.NONE and not self.permitted_effects <= frozenset(
+            {OperationEffect.NONE, OperationEffect.UNKNOWN}
+        ):
+            # A read leaves nothing for another invocation to conflict with, so
+            # it may hold an owner lease that excludes none; anything that may
+            # change records excludes its definition's other invocations.
+            raise ValueError("recorded and resumable operations that may change records require a conflict scope")
 
         resumable = self.durability is OperationDurability.RESUMABLE
         if resumable != (self.replay is OperationReplayPolicy.RESUMABLE):
@@ -135,8 +143,9 @@ class OperationCapabilities(BaseModel):
 
 
 # Named capability profiles shared by several registered operations. Every
-# profile here is recorded, leases the definition subject and lets its
-# frontend detach; its name spells out the remaining axes, so an operation
+# profile here is recorded and lets its frontend detach; every one that may
+# change records leases the definition subject, while a READ profile excludes
+# no other invocation. Its name spells out the remaining axes, so an operation
 # that names a profile still declares its whole policy:
 #
 # - IDEMPOTENT / NON_IDEMPOTENT: idempotent-submit replay, or none.
@@ -170,7 +179,7 @@ RECORDED_IDEMPOTENT_JOURNALED_READ_CAPABILITIES = OperationCapabilities(
     baseline=OperationBaselinePolicy.NONE,
     request_storage=OperationRequestStoragePolicy.CREDENTIAL_FREE_JOURNAL,
     sensitive_input=OperationSensitiveInputPolicy.NONE,
-    conflict_scope=OperationConflictScope.DEFINITION_SUBJECT,
+    conflict_scope=OperationConflictScope.NONE,
     owned_resources=frozenset(),
     permitted_effects=_READ_EFFECTS,
     close_policy=OperationClosePolicy.DETACH_ALLOWED,
@@ -224,7 +233,7 @@ RECORDED_IDEMPOTENT_SECURE_STORED_READ_CAPABILITIES = OperationCapabilities(
     baseline=OperationBaselinePolicy.NONE,
     request_storage=OperationRequestStoragePolicy.SECURE_REFERENCE,
     sensitive_input=OperationSensitiveInputPolicy.NONE,
-    conflict_scope=OperationConflictScope.DEFINITION_SUBJECT,
+    conflict_scope=OperationConflictScope.NONE,
     owned_resources=frozenset(),
     permitted_effects=_READ_EFFECTS,
     close_policy=OperationClosePolicy.DETACH_ALLOWED,
@@ -250,7 +259,7 @@ RECORDED_IDEMPOTENT_SECURE_INPUT_READ_CAPABILITIES = OperationCapabilities(
     baseline=OperationBaselinePolicy.NONE,
     request_storage=OperationRequestStoragePolicy.SECURE_REFERENCE,
     sensitive_input=OperationSensitiveInputPolicy.SECURE_REFERENCE,
-    conflict_scope=OperationConflictScope.DEFINITION_SUBJECT,
+    conflict_scope=OperationConflictScope.NONE,
     owned_resources=frozenset(),
     permitted_effects=_READ_EFFECTS,
     close_policy=OperationClosePolicy.DETACH_ALLOWED,
@@ -315,7 +324,7 @@ RECORDED_NON_IDEMPOTENT_REQUEST_BOUND_SECURE_INPUT_READ_CAPABILITIES = Operation
     baseline=OperationBaselinePolicy.REQUEST_BOUND,
     request_storage=OperationRequestStoragePolicy.SECURE_REFERENCE,
     sensitive_input=OperationSensitiveInputPolicy.SECURE_REFERENCE,
-    conflict_scope=OperationConflictScope.DEFINITION_SUBJECT,
+    conflict_scope=OperationConflictScope.NONE,
     owned_resources=frozenset(),
     permitted_effects=_READ_EFFECTS,
     close_policy=OperationClosePolicy.DETACH_ALLOWED,

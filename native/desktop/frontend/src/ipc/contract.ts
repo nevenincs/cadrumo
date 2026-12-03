@@ -120,6 +120,9 @@ export type ShellToken = string & { readonly [shellTokenBrand]: true };
 export interface ShellGlobal {
   /** Present until its first read; `undefined` afterwards. */
   readonly token?: string;
+  /** True when the host answers `window.open` with a native window owned by
+   * this one: the shell's dialogs then open as windows. */
+  readonly ownedWindows?: boolean;
 }
 
 declare global {

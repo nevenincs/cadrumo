@@ -46,6 +46,7 @@ from ...domain.iva.deduction_facts import IvaDeductionClassificationProvenance
 from ...domain.iva.flow import (
     derive_flow_for_classification,
     is_deducible_flow,
+    is_devengada_flow,
     is_inversion_sujeto_pasivo_flow,
 )
 from ...domain.iva.invoice_classification import classify_invoice_line_for_iva, invoice_line_to_iva_observation
@@ -364,9 +365,16 @@ def _declared_category_line_observation(
     flow_direction = derive_flow_for_classification(
         category=category, invoice_direction=invoice.kind, effective_date=devengo_date
     )
-    if is_deducible_flow(flow_direction, effective_date=devengo_date) and deduction_authority is None:
+    if (
+        is_deducible_flow(flow_direction, effective_date=devengo_date)
+        and not is_devengada_flow(flow_direction, effective_date=devengo_date)
+        and deduction_authority is None
+    ):
         # An input-side fact needs the linked ledger's deduction authority; the
-        # screen withholds the line rather than invent one.
+        # screen withholds the line rather than invent one. A self-assessed
+        # cuota is the exception: it accrues with the operation (LIVA arts. 75
+        # and 84.Uno.2.º), so it is declared bearing no authority and only its
+        # deduction waits (art. 97.Uno).
         return None
     return IvaLedgerObservation(
         ledger_id=ledger_id,
@@ -1069,7 +1077,8 @@ def _collect_screened_invoice_results(
         flagged.record(invoice, screened)
         if screened.deduction_authority_missing:
             deduction_authority_missing.append(invoice)
-            continue
+            if not screened.observations:
+                continue
         if screened.observations:
             observations.extend(screened.observations)
             invoice_ids.add(invoice.invoice_id)
@@ -1415,7 +1424,12 @@ def screened_invoice_iva_result(
         operation=operation,
     )
     observations: tuple[IvaLedgerObservation, ...] = ()
-    if not deduction_authority_missing and not category_counterparty_mismatch:
+    # A reverse-charge invoice still declares its self-assessed devengo when its
+    # deduction family is unresolved; the missing family is reported either way.
+    withholds_for_deduction = deduction_authority_missing and not _declares_reverse_charge(
+        invoice, devengo_date=devengo.devengo_date, operation=operation
+    )
+    if not withholds_for_deduction and not category_counterparty_mismatch:
         observations = screened_invoice_line_observations(
             invoice,
             devengo_date=devengo.devengo_date,

@@ -90,6 +90,9 @@ aggregation:
         állapít meg, és az IVA-azonosítás erre nem ad választ.
       missing_counterparty_identification_state: A Közösségen belüli ügylethez meg
         kell adni azt a tagállamot, amelyben a partner héa-azonosítóval rendelkezik.
+      missing_deduction_classification: Ehhez a kiadáshoz megvan a számla, de nincs
+        megadva az IVA-levonás típusa, ezért az IVA-összege kimarad a levonható IVA-ból.
+        Add meg a levonás típusát, hogy levonhasd.
       missing_deduction_invoice: Ehhez a kiadáshoz nincs csatolt vagy összekapcsolt
         számla, ezért az IVA-összege kimarad a levonható IVA-ból. Csatold vagy kapcsold
         hozzá a számláját, hogy levonhasd.
@@ -2187,6 +2190,8 @@ desktop:
         missing: 'Évek, amelyekben még van mit rögzíteni, minden évben: {count}'
         stale: 'Az ütemezéssel már nem egyező értékcsökkenési leírások, minden évben:
           {count}'
+        stale_acquisition: 'Az elem rögzítése után a könyvben megbontott beszerzések:
+          {count}'
         unsupported: 'Évek, amelyeket itt nem lehet kiszámítani, minden évben: {count}'
         without_tables: 'Hivatalos táblázatok nélküli évek, minden évben: {count}'
       detail:
@@ -2387,6 +2392,19 @@ desktop:
       refused: A nyilvántartás nem fogadta el.
       replace_claim: Értékcsökkenési leírás lecserélése (nem kötelező)
       replace_none: Új értékcsökkenési leírás rögzítése
+      split:
+        done: A vásárlás felbontva.
+        intro: 'Egy számlán több tétel is szerepelhet: minden rész megtartja a vásárlás
+          besorolását és számláját, saját adóalappal és áfával.'
+        kept: Amit ez a tétel megtart
+        kept_done: 'A vásárlás felbontva: ez a tétel most a saját részét használja.'
+        kept_part: Megtartott rész
+        open: Bontsd fel ezt a vásárlást tételekre
+        part: '{part}. rész'
+        submit: Vásárlás felbontása
+        taken: Ez a felbontott vásárlás {parts} részének egyike; minden további tételhez
+          válassz másikat.
+        title: Vásárlás felbontása
       submit:
         correct: Javítás mentése
         create: Eszköz létrehozása
@@ -3554,6 +3572,7 @@ desktop:
         statement_account_missing: 'Nincs importálva: a fájl nem nevez meg felvehető
           számlát.'
         transaction_validation: Nem olvasható be bankszámlakivonatként.
+      refusal_findings: Miért nem lett importálva
       refused_rows: Nem elfogadott sorok
       remove: '{name} eltávolítása'
       role:
@@ -3898,6 +3917,10 @@ desktop:
       panel_match: Párosítandó tételek
       period_unread: Az új dátum negyedévét nem sikerült beolvasni ({code}), ezért
         nem látszik, hogy átkerül-e másik negyedévbe. Próbáld újra.
+      public_payee_classification:
+        apply: Besorolás mint {classification}, „{category}” kategóriába
+        offer: 'Kedvezményezett: {payee}. Javaslat: sorold be mint {classification},
+          „{category}” kategóriába; alkalmazás előtt ellenőrizd.'
       ratio_missing: 'Nincs: vegyes tételhez számítás előtt kell'
       ratio_not_needed: Nem szükséges
       read_as: Beolvasva mint
@@ -4125,6 +4148,7 @@ desktop:
         retention_rate: Retención mértéke
         series: Sorozat
         situacion: Ingatlan helyzete
+        taxable_base: Adóalap
       figures_note: A részösszeget és az IVA-t a főkönyv számolja; csak akkor töltsd
         ki, ha a bizonylaton nyomtatott értéket adod meg.
       figures_retry: Próbáld újra
@@ -4643,6 +4667,8 @@ desktop:
       title: Prorrata-nyilvántartás
       volumes_pair: '{with_right} / {without_right}'
       whole: Teljes tevékenység
+    public_payee:
+      tesoreria_general_seguridad_social: Tesorería General de la Seguridad Social
     ratios:
       censo_mismatch: 'Visszatartva: az arányok nem egyeznek a cenzussal.'
       change: Módosítás
@@ -4717,6 +4743,7 @@ desktop:
       missing_category: Kategória
       missing_counterparty_establishment_on_export: Telephely
       missing_counterparty_identification_state: IVA-azonosítás
+      missing_deduction_classification: Levonás
       missing_deduction_invoice: Számla
       missing_eur_tax_substrate: EUR-adatok
       missing_home_office_afectacion: Üzleti célú használat
@@ -4759,6 +4786,8 @@ desktop:
       missing_counterparty_establishment_on_export: Hiányzik a partner telephelye
         exportügyleten
       missing_counterparty_identification_state: Hiányzik a partner IVA-azonosítása
+      missing_deduction_classification: Nincs levonási típus, ezért az IVA-ja nem
+        vonható le
       missing_deduction_invoice: Nincs számla, ezért az IVA-ja nem vonható le
       missing_eur_tax_substrate: Hiányoznak az euróadatok
       missing_home_office_afectacion: Hiányzik az otthoni iroda üzleti célú használatának
@@ -5290,10 +5319,9 @@ desktop:
     unread: '{count} olvasatlan'
   modelo:
     band:
-      label: Megjegyzések a nyomtatvány felett
+      label: Megjegyzések a nyomtatványhoz
       lead: 'Amit a teljes bevallásra, a mezőin kívül adsz meg: hogy nincs függő összeg,
         és a korábbi bevallások itt nem szereplő összegei.'
-      resize: A nyomtatvány feletti megjegyzések átméretezése
     box_notes:
       label: Amit a számítás erről a rovatról feljegyzett
     compare:
@@ -5438,6 +5466,9 @@ desktop:
       withdraw_kept: A nyilatkozat {box} mezője itt nem üríthető, ezért semmit sem
         vontál vissza.
       withdrawn: Nyilatkozat visszavonva
+    status:
+      less: Az üzenet összecsukása
+      more: A teljes üzenet megjelenítése
     view:
       compare: Összevetés
       credits: Levonások
@@ -5890,6 +5921,7 @@ desktop:
       reading: A családod beolvasása…
       remove_help: Eltávolítod ezt a személyt a családodból? A létszám vele együtt
         frissül.
+      required_missing: 'A mentéshez töltsd ki: {fields}.'
       retry: Próbáld újra
       saved: A család mentve.
       state:
@@ -7098,6 +7130,14 @@ ledger:
         DGT V0190-19 és V0741-19 állásfoglalás pedig ezt a táblázatot alkalmazza az
         immateriális eszközökre; a RIS 5.1 és 6.1 cikk a LIS 12.1.a cikk táblázatát
         súlyozza, amelyet ez a módozat nem használ.'
+      split_acquisition_bases_do_not_add_up: A részek adóalapjainak összege meg kell
+        egyezzen a beszerzésével ({stated}); most {parts}.
+      split_acquisition_iva_does_not_add_up: A részek ÁFA-jának összege meg kell egyezzen
+        a beszerzésével ({stated}); most {parts}.
+      split_acquisition_kept_part_unknown: Az elem által megtartott rész nincs a megadott
+        részek között.
+      split_acquisition_not_its_purchase: Ez az elem nem ezt a beszerzést tekinti
+        a beszerzésének, ezért nem tarthatja meg egyik részét sem.
       spousal_community_ownership_unsupported: 'A Cadrumo ezt még nem támogatja: a
         házassági közös tulajdon a tevékenységi eszközök megosztásában.'
       sum_of_digits_period_out_of_range: A számjegyösszeg-módszer %{period} éves időszaka
@@ -7700,6 +7740,10 @@ operation:
         plan:
           description: Kiszámítja egy eszköz értékcsökkenési tervét.
           name: Értékcsökkenési terv
+        split-acquisition:
+          description: Egy beszerzést feloszt a beszerzett elemekre, mindegyiket saját
+            adóalappal és ÁFA-val.
+          name: Beszerzés felosztása elemekre
         timeline:
           description: Időrendben megmutatja, mi történt egy eszközzel.
           name: Eszköz története
@@ -9173,7 +9217,40 @@ transactions:
     message_185962: A forrásfájl nem tartalmaz érvényes tranzakciót.
     message_829073: 'Lehetséges hiány: a tranzakciók között több mint 35 nap telt
       el.'
+    paged_refusal_remedy: 'Nem lett importálva: egy PDF nem javítható. Importáld ezt
+      az időszakot a bankod által exportált CSV, Excel vagy OFX fájlból, vagy vedd
+      fel ezeket a pénzmozgásokat kézzel.'
+    row_field:
+      amount: az összeg
+      booked_date: a könyvelés dátuma
+      currency: a pénznem
+      description: a közlemény
+      direction: az irány (terhelés vagy jóváírás)
+      operation_date: a teljesítés dátuma
+      value_date: az értéknap
+    row_finding:
+      invalid: '{where}: az értékei nem adnak érvényes pénzmozgást'
+      invalid_field: '{where}: a főkönyv ebben a formában nem fogadja el ezt: {field}'
+      missing: '{where}: hiányzik {field}'
+      more: és még {count} érvénytelen sor
+      unaccounted: '{where}: dátumot és összeget nyomtat, amelyet egyetlen beolvasott
+        pénzmozgás sem magyaráz'
+      unconfirmed: '{where}: a kivonat nem nyomtatja ki {field} adatot, és egyetlen
+        kinyomtatott egyenleg sem erősíti meg a beolvasottat'
+      unreadable: '{where}: {field} nem olvasható'
+      zero_amount: '{where}: az összeg nulla, ezért ez nem pénzmozgás'
+    row_location:
+      page_line: '{page}. oldal, {line}. sor'
+      row: '{row}. sor'
     some_rows_already_in_ledger: Néhány sor már szerepel a főkönyvben, ezek kimaradnak.
+    statement_problem:
+      balances_contradicted: a kinyomtatott egyenlegek nem egyeznek a beolvasott pénzmozgásokkal,
+        tehát egy pénzmozgás hiányzik, fölösleges vagy rosszul lett beolvasva
+      date_order_conflict: a kivonat a dátumokat nap-hónap és hónap-nap sorrendben
+        is nyomtatja
+      no_movement: egyetlen beolvasott pénzmozgás sincs kinyomtatva a kivonaton
+      pages_unread: egy oldalon nincs szöveg, és nem sikerült átírni, így a kivonat
+        hiányos lenne
     unreadable: Olvashatatlan fájl vagy nem támogatott formátum.
     verified: Az import sikeresen ellenőrizve.
 tui:
@@ -13503,6 +13580,9 @@ workspace:
           üríthető ki. Állítsd inkább vissza a forrására.
         intent_not_admitted: Ez a rovat így nem módosítható.
         nothing_to_restore: Ez a rovat már a forrása értékét mutatja.
+        records_contradict_absence: 'Az időszak nyilvántartásai ellentmondanak ennek
+          a nyilatkozatnak: {records} szerepel bennük, amelyet a bevallás még nem
+          tud elhelyezni. Helyezd el őket a Naplóban, és az összeg belőlük adódik.'
         required_empty: A bevallásnak szüksége van erre a rovatra, és üres marad.
       findings_heading: 'Amit az ellenőrzés talált:'
       none: Nincs alkalmazandó módosítás.

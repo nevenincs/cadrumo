@@ -174,12 +174,37 @@ def _conditional_profile_required_paths(values: Mapping[str, object]) -> tuple[s
         return (*required, COUNTRY_OF_FISCAL_RESIDENCE_PATH)
 
     required.append(COUNTRY_OF_FISCAL_RESIDENCE_PATH)
-    # Readiness holds no filing date. A country outside the EU/EEA on every date
-    # owes the representative now; one whose membership differs between editions
-    # is decided by verification, which holds the period of the filing.
-    if irnr_representante_fiscal_required_on_every_date(country) is True:
-        required.extend((REPRESENTANTE_FISCAL_NIF_PATH, REPRESENTANTE_FISCAL_NOMBRE_PATH))
+    required.extend(_representante_fiscal_required_paths(values))
     return tuple(required)
+
+
+def _representante_fiscal_required_paths(values: Mapping[str, object]) -> tuple[str, ...]:
+    """The fiscal representative facts a non-resident owes, TRLIRNR art. 10 and LGT art. 47.
+
+    Readiness holds no filing date. A country outside the EU/EEA on every date
+    owes the representative now; one whose membership differs between editions
+    is decided by verification, which holds the period of the filing.
+    """
+    residency = _token(values.get(FISCAL_RESIDENCY_PATH))
+    if residency and residency not in {str(token) for token in resolve_fiscal_residency_catalogue().all_residencies}:
+        return ()
+    if not fiscal_residency_requires_country(residency):
+        return ()
+    country = _token(values.get(COUNTRY_OF_FISCAL_RESIDENCE_PATH)).upper()
+    if country and irnr_representante_fiscal_required_on_every_date(country) is True:
+        return (REPRESENTANTE_FISCAL_NIF_PATH, REPRESENTANTE_FISCAL_NOMBRE_PATH)
+    return ()
+
+
+def representante_fiscal_missing_paths(values: Mapping[str, object]) -> tuple[str, ...]:
+    """Return the fiscal representative facts a non-EU/EEA non-resident owes and ``values`` leaves unanswered.
+
+    The taxpayer projection refuses to build without them, as it does a claimed
+    Modelo IVA block's unanswered answers, so a surface that projects the
+    taxpayer asks for them first as a readiness gap the operator can answer.
+    """
+    with pinned_registry_scope():
+        return tuple(path for path in _representante_fiscal_required_paths(values) if not _has_value(values, path))
 
 
 def conditional_profile_followup_paths(values: Mapping[str, object], asked: Collection[str]) -> tuple[str, ...]:

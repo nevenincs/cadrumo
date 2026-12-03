@@ -43,12 +43,13 @@ def admit_ordinary_m303_secure_evidence(
 ) -> OrdinaryM303SecureEvidence:
     """Admit one real last-period non-applicability attestation for the caller's ``filing_year``.
 
-    The attestation is observed at the close of that year's last settlement period, so
-    the caller names the year of the return it calculates and that period must already
-    have ended: an observation dated in the future is refused, as it is for an operator,
-    and an attestation for another year answers nothing.
+    The attestation is observed on the day after that year's last settlement period
+    closes, the first day it is admitted, so the caller names the year of the return it
+    calculates and that day must already have passed: an observation dated in the future
+    is refused, as it is for an operator, and an attestation for another year answers
+    nothing.
     """
-    observed_at = datetime(filing_year, 12, 31, 12, tzinfo=UTC).isoformat()
+    observed_at = datetime(filing_year + 1, 1, 1, 12, tzinfo=UTC).isoformat()
     result = invoke_joined_cli(
         [
             "--format",

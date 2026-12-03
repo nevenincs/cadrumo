@@ -35,6 +35,7 @@ _VALUE_PREFIX = "category."
 _PROJECTION_PREFIX = "category_projection."
 _REASON_PREFIX = "category_reason."
 _EXCLUSION_PREFIX = "category_exclusion."
+_SPENDING_CATEGORY_PREFIX = "category_for_spending_category."
 
 
 class IvaCategoryExclusion(StrEnum):
@@ -70,6 +71,8 @@ class IvaCategoryCatalogue:
     operation_type_categories: Mapping[str, str]
     untdid_categories: Mapping[str, str]
     exclusions: Mapping[tuple[Modelo, IvaCategory], IvaCategoryExclusion]
+    spending_category_categories: Mapping[str, IvaCategory]
+    """The IVA category a spending category places its payments in by nature, keyed by spending category id."""
 
     @property
     def all_categories(self) -> tuple[IvaCategory, ...]:
@@ -137,6 +140,10 @@ class IvaCategoryCatalogue:
         """Project an EN 16931/UNTDID 5305 code through registry data."""
         token = self.untdid_categories.get(code)
         return None if not (token is not None and token) else self.require(token)
+
+    def category_for_spending_category(self, spending_category: str) -> IvaCategory | None:
+        """Return the IVA category a spending category's payment takes by nature, or ``None`` when it takes none."""
+        return self.spending_category_categories.get(spending_category)
 
     def exclusion(self, modelo: Modelo, token: object) -> IvaCategoryExclusion | None:
         """Return how ``modelo`` treats operations of one category, or ``None`` when it declares them."""
@@ -225,6 +232,24 @@ def _category_operation_types(entries: Mapping[str, str]) -> tuple[dict[str, str
     return operation_types, operation_type_categories, untdid_categories
 
 
+def _spending_category_categories(
+    entries: Mapping[str, str],
+    declared: frozenset[IvaCategory],
+) -> dict[str, IvaCategory]:
+    categories: dict[str, IvaCategory] = {}
+    for key, value in entries.items():
+        if not key.startswith(_SPENDING_CATEGORY_PREFIX):
+            continue
+        spending_category = key.removeprefix(_SPENDING_CATEGORY_PREFIX)
+        token = IvaCategory(value.strip())
+        if not spending_category or token not in declared:
+            raise RegistryValidationError(
+                f"IVA category entry {key!r} names no spending category or an undeclared category"
+            )
+        categories[spending_category] = token
+    return categories
+
+
 def _exclusion_modelo(key: str, raw_modelo: str) -> Modelo:
     """Read an exclusion key's modelo segment as the canonical three-digit :class:`Modelo`."""
     if not raw_modelo:
@@ -278,6 +303,7 @@ def _catalogue_from_entries(entries: Mapping[str, str]) -> IvaCategoryCatalogue:
         operation_type_categories=MappingProxyType(operation_type_categories),
         untdid_categories=MappingProxyType(untdid_categories),
         exclusions=MappingProxyType(_category_exclusions(entries, declared)),
+        spending_category_categories=MappingProxyType(_spending_category_categories(entries, declared)),
     )
 
 

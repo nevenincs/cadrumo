@@ -88,6 +88,9 @@ aggregation:
         nothing, and its VAT identification cannot answer this.
       missing_counterparty_identification_state: An intra-community transaction requires
         the Member State in which the counterparty is VAT-identified.
+      missing_deduction_classification: This expense holds its invoice but states
+        no IVA deduction kind, so its cuota is left out of the deductible IVA. State
+        its deduction kind to deduct it.
       missing_deduction_invoice: This expense has no invoice attached or linked, so
         its IVA cuota is left out of the deductible IVA. Attach or link its invoice
         to deduct it.
@@ -2139,6 +2142,8 @@ desktop:
         missing: 'Years with something left to record, all years: {count}'
         stale: 'Depreciation charges that no longer match the schedule, all years:
           {count}'
+        stale_acquisition: 'Purchases split in the ledger after the element was recorded:
+          {count}'
         unsupported: 'Years that can''t be worked out here, all years: {count}'
         without_tables: 'Years with no official tables, all years: {count}'
       detail:
@@ -2337,6 +2342,19 @@ desktop:
       refused: The register did not accept that.
       replace_claim: Replace a depreciation charge (optional)
       replace_none: Record a new depreciation charge
+      split:
+        done: Purchase split.
+        intro: 'One invoice can list several items: each part keeps the purchase''s
+          classification and invoice, with its own taxable base and VAT.'
+        kept: What this item keeps
+        kept_done: 'Purchase split: this item now uses its own part.'
+        kept_part: Part it keeps
+        open: Split this purchase into items
+        part: Part {part}
+        submit: Split the purchase
+        taken: This is one of the {parts} parts of the split purchase; pick another
+          for each further item.
+        title: Split the purchase
       submit:
         correct: Save the correction
         create: Create the asset
@@ -3495,6 +3513,7 @@ desktop:
         source_changed: 'Changed after the preview: preview it again.'
         statement_account_missing: 'Not imported: the file names no account to register.'
         transaction_validation: Couldn't be read as a bank statement.
+      refusal_findings: Why it was not imported
       refused_rows: Rows not accepted
       remove: Remove {name}
       role:
@@ -3836,6 +3855,10 @@ desktop:
       panel_match: Movements to match
       period_unread: The quarter of the new date couldn't be read ({code}), so any
         move between quarters isn't shown. Try again.
+      public_payee_classification:
+        apply: Classify as {classification} under “{category}”
+        offer: 'Paid to {payee}. Proposed: classify it as {classification} under “{category}”;
+          review it before you apply it.'
       ratio_missing: 'None: Mixed needs one before calculation'
       ratio_not_needed: Not needed
       read_as: Read as
@@ -4061,6 +4084,7 @@ desktop:
         retention_rate: Withholding tax rate
         series: Series
         situacion: Property situation
+        taxable_base: Taxable base
       figures_note: The ledger works out subtotal and IVA; fill them in only to state
         what the document prints.
       figures_retry: Try again
@@ -4576,6 +4600,8 @@ desktop:
       title: Prorrata register
       volumes_pair: '{with_right} / {without_right}'
       whole: Whole activity
+    public_payee:
+      tesoreria_general_seguridad_social: Tesorería General de la Seguridad Social
     ratios:
       censo_mismatch: 'Withheld: the ratios don''t match the censo.'
       change: Change
@@ -4650,6 +4676,7 @@ desktop:
       missing_category: Category
       missing_counterparty_establishment_on_export: Establishment
       missing_counterparty_identification_state: VAT state
+      missing_deduction_classification: Deduction
       missing_deduction_invoice: Invoice
       missing_eur_tax_substrate: EUR figures
       missing_home_office_afectacion: Business-use allocation
@@ -4695,6 +4722,7 @@ desktop:
         on an export
       missing_counterparty_identification_state: Counterparty's VAT identification
         not stated
+      missing_deduction_classification: No deduction kind, so its IVA is not deducted
       missing_deduction_invoice: No invoice, so its IVA is not deducted
       missing_eur_tax_substrate: Euro figures missing
       missing_home_office_afectacion: Home-office business-use allocation missing
@@ -5215,10 +5243,9 @@ desktop:
     unread: '{count} unread'
   modelo:
     band:
-      label: Notes above the form
+      label: Notes on the form
       lead: 'What you state for the whole declaration, outside its boxes: that nothing
         is pending, and amounts from earlier returns not held here.'
-      resize: Resize the notes above the form
     box_notes:
       label: What the calculation noted about this box
     compare:
@@ -5358,6 +5385,9 @@ desktop:
       withdraw_kept: Box {box} of this statement cannot be taken out here, so nothing
         was withdrawn.
       withdrawn: Statement withdrawn
+    status:
+      less: Fold the message
+      more: Show the whole message
     view:
       compare: Compare
       credits: Withholdings
@@ -5798,6 +5828,7 @@ desktop:
       reading: Reading your household…
       remove_help: Remove this person from your household? The count is updated with
         it.
+      required_missing: 'To save, fill in: {fields}.'
       retry: Try again
       saved: Household saved.
       state:
@@ -6965,6 +6996,14 @@ ledger:
         systems and programs at 26% over 10 years, and DGT V0190-19 and V0741-19 apply
         that table to intangible assets; RIS arts. 5.1 and 6.1 weight the LIS art.
         12.1.a table, which this modality does not use.'
+      split_acquisition_bases_do_not_add_up: The parts' taxable bases must add up
+        to the purchase's ({stated}); they now add up to {parts}.
+      split_acquisition_iva_does_not_add_up: The parts' IVA must add up to the purchase's
+        ({stated}); it now adds up to {parts}.
+      split_acquisition_kept_part_unknown: The part the element keeps is not among
+        the parts given.
+      split_acquisition_not_its_purchase: That element does not take this purchase
+        as its acquisition, so it cannot keep one of its parts.
       spousal_community_ownership_unsupported: 'Cadrumo doesn''t support this yet:
         spousal community ownership in the allocation of activity assets.'
       sum_of_digits_period_out_of_range: The sum-of-digits period %{period} is outside
@@ -7558,6 +7597,10 @@ operation:
         plan:
           description: Work out an asset's depreciation plan.
           name: Depreciation plan
+        split-acquisition:
+          description: Split a purchase into the elements you acquired, each with
+            its own taxable base and IVA.
+          name: Split a purchase into elements
         timeline:
           description: Show what happened to an asset, in order.
           name: Asset history
@@ -9015,7 +9058,39 @@ transactions:
     message_082074: Duplicate transaction already in ledger.
     message_185962: The source file contains no valid transactions.
     message_829073: 'Potential gap: more than 35 days between transactions.'
+    paged_refusal_remedy: 'Not imported: a PDF cannot be corrected. Import that period
+      from the CSV, Excel or OFX file your bank exports, or add those movements by
+      hand.'
+    row_field:
+      amount: the amount
+      booked_date: the booking date
+      currency: the currency
+      description: the description
+      direction: the direction (debit or credit)
+      operation_date: the tax point date
+      value_date: the value date
+    row_finding:
+      invalid: '{where}: its values do not make a valid movement'
+      invalid_field: '{where}: the ledger does not accept {field} as it is'
+      missing: '{where}: {field} is missing'
+      more: and {count} more invalid rows
+      unaccounted: '{where}: prints a date and an amount that no movement read accounts
+        for'
+      unconfirmed: '{where}: the statement does not print {field} and no printed balance
+        confirms the one read'
+      unreadable: '{where}: {field} cannot be read'
+      zero_amount: '{where}: the amount is zero, so it is not a movement'
+    row_location:
+      page_line: page {page}, line {line}
+      row: row {row}
     some_rows_already_in_ledger: Some rows are already in the ledger and are skipped.
+    statement_problem:
+      balances_contradicted: the printed balances do not agree with the movements
+        read, so a movement is missing, extra or misread
+      date_order_conflict: the statement prints dates both day-month and month-day
+      no_movement: no movement read appears printed on the statement
+      pages_unread: a page has no text and could not be transcribed, so the statement
+        would be incomplete
     unreadable: Unreadable file or unsupported format
     verified: Import verified successfully
 tui:
@@ -13289,6 +13364,9 @@ workspace:
           Give it back to its source instead.
         intent_not_admitted: This box cannot be changed that way.
         nothing_to_restore: This box already shows its source's value.
+        records_contradict_absence: 'Your records for this period contradict this
+          statement: they hold {records}, which the declaration cannot place yet.
+          Place them in the Ledger and the figure comes from them.'
         required_empty: The declaration needs this box, and it will be empty.
       findings_heading: 'What the check found:'
       none: There are no changes to apply.

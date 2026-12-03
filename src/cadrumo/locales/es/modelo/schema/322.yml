@@ -5,74 +5,66 @@ modelo:
         continuidad:
           '04':
             label: Liquidación. IVA DEVENGADO. Operaciones intragrupo. Base imponible
-              [04]
           '05':
-            label: Liquidación. IVA DEVENGADO. Operaciones intragrupo. Tipo % [05]
+            label: Liquidación. IVA DEVENGADO. Operaciones intragrupo. Tipo %
           '06':
-            label: Liquidación. IVA DEVENGADO. Operaciones intragrupo. Cuota [06]
+            label: Liquidación. IVA DEVENGADO. Operaciones intragrupo. Cuota
           '07':
             label: Liquidación. IVA DEVENGADO. Operaciones intragrupo. Base imponible
-              [07]
           08:
-            label: Liquidación. IVA DEVENGADO. Operaciones intragrupo. Tipo % [08]
+            label: Liquidación. IVA DEVENGADO. Operaciones intragrupo. Tipo %
           09:
-            label: Liquidación. IVA DEVENGADO. Operaciones intragrupo. Cuota [09]
+            label: Liquidación. IVA DEVENGADO. Operaciones intragrupo. Cuota
           '11':
             label: Liquidación. IVA DEVENGADO. Modificación bases y cuotas de operaciones
-              intragrupo [11]
+              intragrupo
           '125':
-            label: Operaciones sujetas con inversión del sujeto pasivo [125]
+            label: Operaciones sujetas con inversión del sujeto pasivo
           '126':
             label: Operaciones no sujetas por reglas de localización acogidas a los
-              regímenes especiales de ventanilla única [126]
+              regímenes especiales de ventanilla única
           '127':
             label: Operaciones sujetas y acogidas a los regímenes especiales de ventanilla
-              única [127]
+              única
           '15':
             label: Liquidación. IVA DEVENGADO. Resto de operaciones en régimen general
-              [15]
           '150':
             label: Liquidación. IVA DEVENGADO. Resto de operaciones en régimen general
-              [150]
           '151':
             label: Liquidación. IVA DEVENGADO. Resto de operaciones en régimen general.
-              Tipo % [151]
+              Tipo %
           '152':
             label: Liquidación. IVA DEVENGADO. Resto de operaciones en régimen general.
-              Cuota [152]
+              Cuota
           '153':
             label: Liquidación. IVA DEVENGADO. Resto de operaciones en régimen general
-              [153]
           '154':
             label: Liquidación. IVA DEVENGADO. Resto de operaciones en régimen general.
-              Tipo % [154]
+              Tipo %
           '155':
             label: Liquidación. IVA DEVENGADO. Resto de operaciones en régimen general.
-              Cuota [155]
+              Cuota
           '156':
             label: Liquidación. IVA DEVENGADO. Recargo de Equivalencia. Base imponible
-              [156]
           '157':
-            label: Liquidación. IVA DEVENGADO. Recargo de Equivalencia. Tipo % [157]
+            label: Liquidación. IVA DEVENGADO. Recargo de Equivalencia. Tipo %
           '158':
-            label: Liquidación. IVA DEVENGADO. Recargo de Equivalencia. Cuota [158]
+            label: Liquidación. IVA DEVENGADO. Recargo de Equivalencia. Cuota
           '159':
             label: Liquidación. IVA DEVENGADO. Operaciones intragrupo. Base imponible
-              [159]
           '16':
             label: Liquidación. IVA DEVENGADO. Resto de operaciones en régimen general.
-              Tipo % [16]
+              Tipo %
           '160':
-            label: Liquidación. IVA DEVENGADO. Operaciones intragrupo. Tipo % [160]
+            label: Liquidación. IVA DEVENGADO. Operaciones intragrupo. Tipo %
           '161':
-            label: Liquidación. IVA DEVENGADO. Operaciones intragrupo. Cuota [161]
+            label: Liquidación. IVA DEVENGADO. Operaciones intragrupo. Cuota
           '162':
             label: Liquidación. IVA DEVENGADO. Operaciones intragrupo. Base imponible
-              [162]
           '163':
-            label: Liquidación. IVA DEVENGADO. Operaciones intragrupo. Tipo % [163]
+            label: Liquidación. IVA DEVENGADO. Operaciones intragrupo. Tipo %
           '164':
-            label: Liquidación. IVA DEVENGADO. Operaciones intragrupo. Cuota [164]
+            label: Liquidación. IVA DEVENGADO. Operaciones intragrupo. Cuota
           '166':
             help: Dato declarado en el modelo 322, autoliquidación mensual individual
               del grupo de entidades.
@@ -87,7 +79,7 @@ modelo:
               del grupo de entidades.
           '17':
             label: Liquidación. IVA DEVENGADO. Resto de operaciones en régimen general.
-              Cuota [17]
+              Cuota
           '170':
             help: Dato declarado en el modelo 322, autoliquidación mensual individual
               del grupo de entidades.
@@ -102,99 +94,92 @@ modelo:
               del grupo de entidades.
           '18':
             label: Liquidación. IVA DEVENGADO. Resto de operaciones en régimen general
-              [18]
           '19':
             label: Liquidación. IVA DEVENGADO. Resto de operaciones en régimen general.
-              Tipo % [19]
+              Tipo %
           '20':
             label: Liquidación. IVA DEVENGADO. Resto de operaciones en régimen general.
-              Cuota [20]
+              Cuota
           '30':
             label: Liquidación. IVA DEVENGADO. Recargo de Equivalencia. Base imponible
-              [30]
           '31':
-            label: Liquidación. IVA DEVENGADO. Recargo de Equivalencia. Tipo % [31]
+            label: Liquidación. IVA DEVENGADO. Recargo de Equivalencia. Tipo %
           '32':
-            label: Liquidación. IVA DEVENGADO. Recargo de Equivalencia. Cuota [32]
+            label: Liquidación. IVA DEVENGADO. Recargo de Equivalencia. Cuota
           '33':
             label: Liquidación. IVA DEVENGADO. Recargo de Equivalencia. Base imponible
-              [33]
           '34':
-            label: Liquidación. IVA DEVENGADO. Recargo de Equivalencia. Tipo % [34]
+            label: Liquidación. IVA DEVENGADO. Recargo de Equivalencia. Tipo %
           '35':
-            label: Liquidación. IVA DEVENGADO. Recargo de Equivalencia. Cuota [35]
+            label: Liquidación. IVA DEVENGADO. Recargo de Equivalencia. Cuota
           '701':
             label: 'Actividades con regímenes de deducción diferenciados. IVA deducible:
               Grupo 1. IVA deducible en operaciones interiores Bienes y servicios
-              corrientes.Cuota deducible [701]'
+              corrientes.Cuota deducible'
           '702':
             label: 'Actividades con regímenes de deducción diferenciados. IVA deducible:
               Grupo 1. IVA deducible en operaciones interiores. Bienes de inversión.
-              Base imponible [702]'
+              Base imponible'
           '703':
             label: 'Actividades con regímenes de deducción diferenciados. IVA deducible:
               Grupo 1. IVA deducible en operaciones interiores. Bienes de inversión.Cuota
-              deducible [703]'
+              deducible'
           '705':
             label: 'Actividades con regímenes de deducción diferenciados. IVA deducible:
-              Grupo 1. IVA deducible en importaciones. Bienes corrientes.Cuota deducible
-              [705]'
+              Grupo 1. IVA deducible en importaciones. Bienes corrientes.Cuota deducible'
           '707':
             label: 'Actividades con regímenes de deducción diferenciados. IVA deducible:
-              Grupo 1. IVA deducible en importaciones. Bienes de inversión.Cuota deducible
-              [707]'
+              Grupo 1. IVA deducible en importaciones. Bienes de inversión.Cuota deducible'
           '709':
             label: 'Actividades con regímenes de deducción diferenciados. IVA deducible:
               Grupo 1. IVA deducible en adquisiciones intracomunitarias. Bienes y
-              servicios corrientes.Cuota deducible [709]'
+              servicios corrientes.Cuota deducible'
           '710':
             label: 'Actividades con regímenes de deducción diferenciados. IVA deducible:
               Grupo 1. IVA deducible en adquisiciones intracomunitarias. Bienes de
-              inversión. Base imponible [710]'
+              inversión. Base imponible'
           '711':
             label: 'Actividades con regímenes de deducción diferenciados. IVA deducible:
               Grupo 1. IVA deducible en adquisiciones intracomunitarias. Bienes y
-              servicios corrientes.Cuota deducible [711]'
+              servicios corrientes.Cuota deducible'
           '713':
             label: 'Actividades con regímenes de deducción diferenciados. IVA deducible:
               Grupo 1. Compensaciones en régimen especial de la agricultura, ganadería
-              y pesca. Cuota deducible [713]'
+              y pesca. Cuota deducible'
           '719':
             label: 'Actividades con regímenes de deducción diferenciados. IVA deducible:
               Grupo 2.. IVA deducible en operaciones interiores Bienes y servicios
-              corrientes.Cuota deducible [719]'
+              corrientes.Cuota deducible'
           '720':
             label: 'Actividades con regímenes de deducción diferenciados. IVA deducible:
               Grupo 2. IVA deducible en operaciones interiores. Bienes de inversión.
-              Base imponible [720]'
+              Base imponible'
           '721':
             label: 'Actividades con regímenes de deducción diferenciados. IVA deducible:
               Grupo 2. IVA deducible en operaciones interiores. Bienes de inversión.Cuota
-              deducible [721]'
+              deducible'
           '723':
             label: 'Actividades con regímenes de deducción diferenciados. IVA deducible:
-              Grupo 2. IVA deducible en importaciones. Bienes corrientes.Cuota deducible
-              [723]'
+              Grupo 2. IVA deducible en importaciones. Bienes corrientes.Cuota deducible'
           '725':
             label: 'Actividades con regímenes de deducción diferenciados. IVA deducible:
-              Grupo 2. IVA deducible en importaciones. Bienes de inversión.Cuota deducible
-              [725]'
+              Grupo 2. IVA deducible en importaciones. Bienes de inversión.Cuota deducible'
           '727':
             label: 'Actividades con regímenes de deducción diferenciados. IVA deducible:
               Grupo 2. IVA deducible en adquisiciones intracomunitarias. Bienes y
-              servicios corrientes.Cuota deducible [727]'
+              servicios corrientes.Cuota deducible'
           '728':
             label: 'Actividades con regímenes de deducción diferenciados. IVA deducible:
               Grupo 2. IVA deducible en adquisiciones intracomunitarias. Bienes de
-              inversión. Base imponible [728]'
+              inversión. Base imponible'
           '729':
             label: 'Actividades con regímenes de deducción diferenciados. IVA deducible:
               Grupo 2. IVA deducible en adquisiciones intracomunitarias. Bienes y
-              servicios corrientes.Cuota deducible [729]'
+              servicios corrientes.Cuota deducible'
           '731':
             label: 'Actividades con regímenes de deducción diferenciados. IVA deducible:
               Grupo 2. Compensaciones en régimen especial de la agricultura, ganadería
-              y pesca. Cuota deducible [731]'
+              y pesca. Cuota deducible'
           filing-period:
             label: Periodo (anual, 0A)
           filing-year:
@@ -248,69 +233,65 @@ modelo:
           m322-actividades-con-regimenes-de-deduccion-diferenciados-iva-deducible-grupo-1-compensaciones-en-regimen-especial-de-la:
             label: 'Actividades con regímenes de deducción diferenciados. IVA deducible:
               Grupo 1. Compensaciones en régimen especial de la agricultura, ganadería
-              y pesca. Base imponible [712]'
+              y pesca. Base imponible'
           m322-actividades-con-regimenes-de-deduccion-diferenciados-iva-deducible-grupo-1-iva-deducible-en-adquisiciones-intracomu:
             label: 'Actividades con regímenes de deducción diferenciados. IVA deducible:
               Grupo 1. IVA deducible en adquisiciones intracomunitarias. Bienes y
-              servicios corrientes. Base imponible [708]'
+              servicios corrientes. Base imponible'
           m322-actividades-con-regimenes-de-deduccion-diferenciados-iva-deducible-grupo-1-iva-deducible-en-importaciones-bienes-co:
             label: 'Actividades con regímenes de deducción diferenciados. IVA deducible:
-              Grupo 1. IVA deducible en importaciones. Bienes corrientes. Base imponible
-              [704]'
+              Grupo 1. IVA deducible en importaciones. Bienes corrientes. Base imponible'
           m322-actividades-con-regimenes-de-deduccion-diferenciados-iva-deducible-grupo-1-iva-deducible-en-importaciones-bienes-de:
             label: 'Actividades con regímenes de deducción diferenciados. IVA deducible:
-              Grupo 1. IVA deducible en importaciones Bienes de inversión. Base imponible
-              [706]'
+              Grupo 1. IVA deducible en importaciones Bienes de inversión. Base imponible'
           m322-actividades-con-regimenes-de-deduccion-diferenciados-iva-deducible-grupo-1-iva-deducible-en-operaciones-interiores:
             label: 'Actividades con regímenes de deducción diferenciados. IVA deducible:
               Grupo 1. IVA deducible en operaciones interiores. Bienes y servicios
-              corrientes. Base imponible [700]'
+              corrientes. Base imponible'
           ? m322-actividades-con-regimenes-de-deduccion-diferenciados-iva-deducible-grupo-1-rectificacion-de-deducciones-base-imponible
           : label: 'Actividades con regímenes de deducción diferenciados. IVA deducible:
-              Grupo 1. Rectificación de deducciones. Base imponible [714]'
+              Grupo 1. Rectificación de deducciones. Base imponible'
           ? m322-actividades-con-regimenes-de-deduccion-diferenciados-iva-deducible-grupo-1-rectificacion-de-deducciones-cuota-deducible
           : label: 'Actividades con regímenes de deducción diferenciados. IVA deducible:
-              Grupo 1. Rectificación de deducciones. Cuota deducible [715]'
+              Grupo 1. Rectificación de deducciones. Cuota deducible'
           m322-actividades-con-regimenes-de-deduccion-diferenciados-iva-deducible-grupo-1-suma-de-deducciones-cuota-deducible:
             label: 'Actividades con regímenes de deducción diferenciados. IVA deducible:
               Grupo 1. Suma de deducciones (701 + 703 + 705 + 707 + 709 + 711 + 713
-              + 715 + 716). Cuota deducible [717]'
+              + 715 + 716). Cuota deducible'
           m322-actividades-con-regimenes-de-deduccion-diferenciados-iva-deducible-grupo-2-compensaciones-en-regimen-especial-de-la:
             label: 'Actividades con regímenes de deducción diferenciados. IVA deducible:
               Grupo 2. Compensaciones en régimen especial de la agricultura, ganadería
-              y pesca. Base imponible [730]'
+              y pesca. Base imponible'
           m322-actividades-con-regimenes-de-deduccion-diferenciados-iva-deducible-grupo-2-iva-deducible-en-adquisiciones-intracomu:
             label: 'Actividades con regímenes de deducción diferenciados. IVA deducible:
               Grupo 2. IVA deducible en adquisiciones intracomunitarias. Bienes y
-              servicios corrientes. Base imponible [726]'
+              servicios corrientes. Base imponible'
           m322-actividades-con-regimenes-de-deduccion-diferenciados-iva-deducible-grupo-2-iva-deducible-en-importaciones-bienes-co:
             label: 'Actividades con regímenes de deducción diferenciados. IVA deducible:
-              Grupo 2. IVA deducible en importaciones. Bienes corrientes. Base imponible
-              [722]'
+              Grupo 2. IVA deducible en importaciones. Bienes corrientes. Base imponible'
           m322-actividades-con-regimenes-de-deduccion-diferenciados-iva-deducible-grupo-2-iva-deducible-en-importaciones-bienes-de:
             label: 'Actividades con regímenes de deducción diferenciados. IVA deducible:
-              Grupo 2. IVA deducible en importaciones Bienes de inversión. Base imponible
-              [724]'
+              Grupo 2. IVA deducible en importaciones Bienes de inversión. Base imponible'
           m322-actividades-con-regimenes-de-deduccion-diferenciados-iva-deducible-grupo-2-iva-deducible-en-operaciones-interiores:
             label: 'Actividades con regímenes de deducción diferenciados. IVA deducible:
               Grupo 2. IVA deducible en operaciones interiores. Bienes y servicios
-              corrientes. Base imponible [718]'
+              corrientes. Base imponible'
           ? m322-actividades-con-regimenes-de-deduccion-diferenciados-iva-deducible-grupo-2-rectificacion-de-deducciones-base-imponible
           : label: 'Actividades con regímenes de deducción diferenciados. IVA deducible:
-              Grupo 2. Rectificación de deducciones. Base imponible [732]'
+              Grupo 2. Rectificación de deducciones. Base imponible'
           ? m322-actividades-con-regimenes-de-deduccion-diferenciados-iva-deducible-grupo-2-rectificacion-de-deducciones-cuota-deducible
           : label: 'Actividades con regímenes de deducción diferenciados. IVA deducible:
-              Grupo 2. Rectificación de deducciones. Cuota deducible [733]'
+              Grupo 2. Rectificación de deducciones. Cuota deducible'
           m322-actividades-con-regimenes-de-deduccion-diferenciados-iva-deducible-grupo-2-suma-de-deducciones-cuota-deducible:
             label: 'Actividades con regímenes de deducción diferenciados. IVA deducible:
               Grupo 2. Suma de deducciones (719 + 721 + 723 + 725 + 727 + 729 + 731
-              + 733 + 734). Cuota deducible [735]'
+              + 733 + 734). Cuota deducible'
           m322-actividades-deduccion-diferenciadas-grupo-1-regularizacion-bienes-inversion-cuota:
             label: 'Actividades con regímenes de deducción diferenciados. IVA deducible:
-              Grupo 1. Regularización de bienes de inversión. Cuota deducible [716]'
+              Grupo 1. Regularización de bienes de inversión. Cuota deducible'
           m322-actividades-deduccion-diferenciadas-grupo-2-regularizacion-bienes-inversion-cuota:
             label: 'Actividades con regímenes de deducción diferenciados. IVA deducible:
-              Grupo 2. Regularización de bienes de inversión. Cuota deducible [734]'
+              Grupo 2. Regularización de bienes de inversión. Cuota deducible'
           m322-identificacion-aplicacion-prorrata-especial-opcion-revocacion:
             help: Dato declarado en el modelo 322, autoliquidación mensual individual
               del grupo de entidades.
@@ -353,31 +334,29 @@ modelo:
               del criterio de caja. Cuota soportada
           m322-informacion-adicional-entregas-intracomunitarias-bienes-servicios:
             label: Información adicional. Entregas intracomunitarias de bienes y servicios
-              [71]
           m322-informacion-adicional-exportaciones-operaciones-asimiladas:
-            label: Información adicional. Exportaciones y operaciones asimiladas.
-              [72]
+            label: Información adicional. Exportaciones y operaciones asimiladas
           m322-informacion-tributacion-territorio-alava:
             label: Información de la tributación por territorio (sólo para sujetos
-              pasivos que tributan a varias Administraciones) - Álava [89]
+              pasivos que tributan a varias Administraciones) - Álava
           m322-informacion-tributacion-territorio-comun:
             label: Información de la tributación por territorio (sólo para sujetos
-              pasivos que tributan a varias Administraciones) -Territorio común [107]
+              pasivos que tributan a varias Administraciones) -Territorio común
           m322-informacion-tributacion-territorio-guipuzcoa:
             label: Información de la tributación por territorio (sólo para sujetos
-              pasivos que tributan a varias Administraciones)-Guipúcoa [90]
+              pasivos que tributan a varias Administraciones)-Guipúcoa
           m322-informacion-tributacion-territorio-navarra:
             label: Información de la tributación por territorio (sólo para sujetos
-              pasivos que tributan a varias Administraciones) -Navarra [92]
+              pasivos que tributan a varias Administraciones) -Navarra
           m322-informacion-tributacion-territorio-vizcaya:
             label: Información de la tributación por territorio (sólo para sujetos
-              pasivos que tributan a varias Administraciones) -Vizcaya [91]
+              pasivos que tributan a varias Administraciones) -Vizcaya
           m322-liquidacion-atribuible-administracion-del-estado-cuota:
             label: Liquidación (continuación). Atribuible a la Administración del
-              Estado. [65]
+              Estado
           m322-liquidacion-atribuible-administracion-del-estado-porcentaje:
             label: Liquidación (continuación). Atribuible a la Administración del
-              Estado (%) . [64]
+              Estado (%)
           m322-liquidacion-continuacion-a-deducir-resultado-autoliquidaciones-anteriores:
             help: Dato declarado en el modelo 322, autoliquidación mensual individual
               del grupo de entidades.
@@ -386,138 +365,137 @@ modelo:
               concepto, ejercicio y periodo'
           m322-liquidacion-continuacion-cuotas-compensar-periodos-anteriores-incorporacion-grupo:
             label: Liquidación (continuación). Cuotas a compensar de períodos anteriores
-              a la incorporación al grupo. [66]
+              a la incorporación al grupo
           m322-liquidacion-continuacion-diferencia-total-cuota-devengada-menos-total-a-deducir:
-            label: Liquidación (continuación). Diferencia ([38] - [62]) . [63]
+            label: Liquidación (continuación). Diferencia (total cuota devengada menos
+              total a deducir)
           m322-liquidacion-continuacion-resultado-regularizacion-anual-administraciones-forales:
             label: Liquidación (continuación). Exclusivamente para sujetos pasivos
               que tributan conjuntamente a la Administración del Estado y a las Haciendas
-              Forales. Resultado de la regularización anual. [67]
+              Forales. Resultado de la regularización anual
           m322-liquidacion-iva-deducible-adquisiciones-intracomunitarias-de-bienes-de-inversion-base-imponible:
             label: Liquidación. IVA DEDUCIBLE. En adquisiciones intracomunitarias
-              de bienes de inversión. Base imponible [55]
+              de bienes de inversión. Base imponible
           m322-liquidacion-iva-deducible-adquisiciones-intracomunitarias-de-bienes-de-inversion-cuota:
             label: Liquidación. IVA DEDUCIBLE. En adquisiciones intracomunitarias
-              de bienes de inversión. Cuota [56]
+              de bienes de inversión. Cuota
           m322-liquidacion-iva-deducible-adquisiciones-intracomunitarias-de-bienes-y-servicios-corrientes-base-imponible:
             label: Liquidación. IVA DEDUCIBLE. En adquisiciones intracomunitarias
-              de bienes y servicios corrientes. Base imponible [53]
+              de bienes y servicios corrientes. Base imponible
           m322-liquidacion-iva-deducible-adquisiciones-intracomunitarias-de-bienes-y-servicios-corrientes-cuota:
             label: Liquidación. IVA DEDUCIBLE. En adquisiciones intracomunitarias
-              de bienes y servicios corrientes. Cuota[54]
+              de bienes y servicios corrientes. Cuota
           m322-liquidacion-iva-deducible-compensacion-regimen-especial-agricultura-ganaderia-pesca-cuota:
             label: Liquidación. IVA DEDUCIBLE.Compensación régimen especial A.G. y
-              P. Cuota [59]
+              P. Cuota
           m322-liquidacion-iva-deducible-importaciones-bienes-corrientes-base-imponible:
             label: Liquidación. IVA DEDUCIBLE. Por cuotas soportadas en las importaciones
-              de bienes corrientes. Base imponible [49]
+              de bienes corrientes. Base imponible
           m322-liquidacion-iva-deducible-importaciones-bienes-corrientes-cuota:
             label: Liquidación. IVA DEDUCIBLE. Por cuotas soportadas en las importaciones
-              de bienes corrientes. Cuota [50]
+              de bienes corrientes. Cuota
           m322-liquidacion-iva-deducible-importaciones-bienes-de-inversion-base-imponible:
             label: Liquidación. IVA DEDUCIBLE. Por cuotas soportadas en las importaciones
-              de bienes de inversión. Base imponible [51]
+              de bienes de inversión. Base imponible
           m322-liquidacion-iva-deducible-importaciones-bienes-de-inversion-cuota:
             label: Liquidación. IVA DEDUCIBLE. Por cuotas soportadas en las importaciones
-              de bienes de inversión. Cuota [52]
+              de bienes de inversión. Cuota
           m322-liquidacion-iva-deducible-operaciones-interiores-bienes-de-inversion-base-imponible:
             label: Liquidación. IVA DEDUCIBLE. Por cuotas soportadas en otras operaciones
-              interiores con bienes de inversión. Base imponible [47]
+              interiores con bienes de inversión. Base imponible
           m322-liquidacion-iva-deducible-operaciones-interiores-bienes-de-inversion-cuota:
             label: Liquidación. IVA DEDUCIBLE. Por cuotas soportadas en otras operaciones
-              interiores con bienes de inversión. Cuota [48]
+              interiores con bienes de inversión. Cuota
           m322-liquidacion-iva-deducible-operaciones-interiores-corrientes-base-imponible:
             label: Liquidación. IVA DEDUCIBLE. Por cuotas soportadas en otras operaciones
-              interiores corrientes. Base imponible [45]
+              interiores corrientes. Base imponible
           m322-liquidacion-iva-deducible-operaciones-interiores-corrientes-cuota:
             label: Liquidación. IVA DEDUCIBLE. Por cuotas soportadas en otras operaciones
-              interiores corrientes. Cuota [46]
+              interiores corrientes. Cuota
           m322-liquidacion-iva-deducible-operaciones-intragrupo-bienes-de-inversion-base-imponible:
             label: Liquidación. IVA DEDUCIBLE. Por cuotas soportadas en operaciones
-              intragrupo con bienes de inversión. Base imponible [41]
+              intragrupo con bienes de inversión. Base imponible
           m322-liquidacion-iva-deducible-operaciones-intragrupo-bienes-de-inversion-cuota:
             label: Liquidación. IVA DEDUCIBLE. Por cuotas soportadas en operaciones
-              intragrupo con bienes de inversión. Cuota [42]
+              intragrupo con bienes de inversión. Cuota
           m322-liquidacion-iva-deducible-operaciones-intragrupo-corrientes-base-imponible:
             label: Liquidación. IVA DEDUCIBLE. Por cuotas soportadas en operaciones
-              intragrupo corrientes. Base imponible [39]
+              intragrupo corrientes. Base imponible
           m322-liquidacion-iva-deducible-operaciones-intragrupo-corrientes-cuota:
             label: Liquidación. IVA DEDUCIBLE. Por cuotas soportadas en operaciones
-              intragrupo corrientes. Cuota [40]
+              intragrupo corrientes. Cuota
           m322-liquidacion-iva-deducible-rectificacion-deducciones-operaciones-intragrupo-base-imponible:
             label: Liquidación. IVA DEDUCIBLE. Rectificación de deducciones por operaciones
-              intragrupo. Base imponible [43]
+              intragrupo. Base imponible
           m322-liquidacion-iva-deducible-rectificacion-deducciones-operaciones-intragrupo-cuota:
             label: Liquidación. IVA DEDUCIBLE. Rectificación de deducciones por operaciones
-              intragrupo. Cuota [44]
+              intragrupo. Cuota
           m322-liquidacion-iva-deducible-rectificacion-deducciones-resto-de-operaciones-no-intragrupo-base-imponible:
             label: Liquidación. IVA DEDUCIBLE. Rectificación de deducciones en resto
-              de operaciones (no intragrupo). Base imponible [57]
+              de operaciones (no intragrupo). Base imponible
           m322-liquidacion-iva-deducible-rectificacion-deducciones-resto-de-operaciones-no-intragrupo-cuota:
             label: Liquidación. IVA DEDUCIBLE. Rectificación de deducciones en resto
-              de operaciones (no intragrupo). Cuota [58]
+              de operaciones (no intragrupo). Cuota
           m322-liquidacion-iva-deducible-regularizacion-bienes-de-inversion-cuota:
             label: Liquidación. IVA DEDUCIBLE. Regularización bienes de inversión.
-              Cuota [60]
+              Cuota
           m322-liquidacion-iva-deducible-regularizacion-por-aplicacion-del-porcentaje-definitivo-de-prorrata-cuota:
             label: Liquidación. IVA DEDUCIBLE. Regularización por aplicación del porcentaje
-              definitivo de prorrata. Cuota [61]
+              definitivo de prorrata. Cuota
           m322-liquidacion-iva-deducible-total-a-deducir:
-            label: Total a deducir ([40]+[42]+[44]+[46]+[48]+[50]+[52]+[54]+[56]+[58]+[59]+[60]+[61])
-              [62]
+            label: Total a deducir
           m322-liquidacion-iva-devengado-adquisiciones-intracomunitarias-de-bienes-y-servicios-base-imponible:
             label: Liquidación. IVA DEVENGADO. Adquisiciones intracomunitarias de
-              bienes y servicios. Base imponible [21]
+              bienes y servicios. Base imponible
           m322-liquidacion-iva-devengado-adquisiciones-intracomunitarias-de-bienes-y-servicios-cuota:
             label: Liquidación. IVA DEVENGADO. Adquisiciones intracomunitarias de
-              bienes y servicios. Cuota [22]
+              bienes y servicios. Cuota
           m322-liquidacion-iva-devengado-modificacion-bases-y-cuotas-de-operaciones-intragrupo:
             label: Liquidación. IVA DEVENGADO. Modificación bases y cuotas de operaciones
-              intragrupo [10]
+              intragrupo
           m322-liquidacion-iva-devengado-modificacion-bases-y-cuotas-del-recargo-de-equivalencia-base-imponible:
             label: Liquidación. IVA DEVENGADO. Modificación bases y cuotas del recargo
-              de equivalencia. Base imponible [36]
+              de equivalencia. Base imponible
           m322-liquidacion-iva-devengado-modificacion-bases-y-cuotas-del-recargo-de-equivalencia-cuota:
             label: Liquidación. IVA DEVENGADO. Modificación bases y cuotas del recargo
-              de equivalencia. Cuota [37]
+              de equivalencia. Cuota
           m322-liquidacion-iva-devengado-modificacion-bases-y-cuotas-en-regimen-general-base-imponible:
             label: Liquidación. IVA DEVENGADO. Modificación bases y cuotas en régimen
-              general. Base imponible [25]
+              general. Base imponible
           m322-liquidacion-iva-devengado-modificacion-bases-y-cuotas-en-regimen-general-cuota:
             label: Liquidación. IVA DEVENGADO. Modificación bases y cuotas en régimen
-              general. Cuota [26]
+              general. Cuota
           m322-liquidacion-iva-devengado-operaciones-intragrupo-base-imponible:
             label: Liquidación. IVA DEVENGADO. Operaciones intragrupo. Base imponible
-              [01]
           m322-liquidacion-iva-devengado-operaciones-intragrupo-cuota:
-            label: Liquidación. IVA DEVENGADO. Operaciones intragrupo. Cuota [03]
+            label: Liquidación. IVA DEVENGADO. Operaciones intragrupo. Cuota
           m322-liquidacion-iva-devengado-operaciones-intragrupo-tipo:
-            label: Liquidación. IVA DEVENGADO. Operaciones intragrupo. Tipo % [02]
+            label: Liquidación. IVA DEVENGADO. Operaciones intragrupo. Tipo %
           m322-liquidacion-iva-devengado-otras-operaciones-con-inversion-del-sujeto-pasivo-excepto-adquisiciones-intracomunitarias:
             label: Liquidación. IVA DEVENGADO. Otras operaciones con inversión del
-              sujeto pasivo (excepto adq. intracom.) [23]
+              sujeto pasivo (excepto adq. intracom.)
           ? m322-liquidacion-iva-devengado-otras-operaciones-con-inversion-del-sujeto-pasivo-excepto-adquisiciones-intracomunitarias-cuota
           : label: Liquidación. IVA DEVENGADO. Otras operaciones con inversión del
-              sujeto pasivo (excepto adq. intracom.). Cuota [24]
+              sujeto pasivo (excepto adq. intracom.). Cuota
           m322-liquidacion-iva-devengado-recargo-de-equivalencia-base-imponible:
             label: Liquidación. IVA DEVENGADO. Recargo de Equivalencia. Base imponible
-              [27]
           m322-liquidacion-iva-devengado-recargo-de-equivalencia-cuota:
-            label: Liquidación. IVA DEVENGADO. Recargo de Equivalencia. Cuota [29]
+            label: Liquidación. IVA DEVENGADO. Recargo de Equivalencia. Cuota
           m322-liquidacion-iva-devengado-recargo-de-equivalencia-tipo:
-            label: Liquidación. IVA DEVENGADO. Recargo de Equivalencia. Tipo % [28]
+            label: Liquidación. IVA DEVENGADO. Recargo de Equivalencia. Tipo %
           m322-liquidacion-iva-devengado-resto-de-operaciones-en-regimen-general:
             label: Liquidación. IVA DEVENGADO. Resto de operaciones en régimen general
-              [12]
           m322-liquidacion-iva-devengado-resto-de-operaciones-en-regimen-general-base-imponible:
             help: Dato declarado en el modelo 322, autoliquidación mensual individual
               del grupo de entidades.
           m322-liquidacion-iva-devengado-resto-de-operaciones-en-regimen-general-cuota:
             label: Liquidación. IVA DEVENGADO. Resto de operaciones en régimen general.
-              Cuota [14]
+              Cuota
           m322-liquidacion-iva-devengado-resto-de-operaciones-en-regimen-general-tipo:
             label: Liquidación. IVA DEVENGADO. Resto de operaciones en régimen general.
-              Tipo % [13]
+              Tipo %
+          m322-liquidacion-iva-devengado-total-cuota:
+            label: Total cuota devengada
           m322-operaciones-ejercicio-criterio-caja-regla-general-art-75-liva:
             help: Dato declarado en el modelo 322, autoliquidación mensual individual
               del grupo de entidades.
@@ -525,65 +503,63 @@ modelo:
               conforme a la regla general del art. 75 LIVA
           m322-operaciones-ejercicio-entregas-bienes-inversion:
             label: Operaciones realizadas en el ejercicio. Entregas de bienes de inversión
-              [99]
           m322-operaciones-ejercicio-entregas-inmuebles-financieras-no-habituales:
             label: Operaciones realizadas en el ejercicio. Entregas de bienes inmuebles
-              y operaciones financieras no habituales [79]
+              y operaciones financieras no habituales
           m322-operaciones-ejercicio-entregas-intracomunitarias-bienes-servicios:
             label: Operaciones realizadas en el ejercicio. Entregas intracomunitarias
-              de bienes y servicios [93]
+              de bienes y servicios
           m322-operaciones-ejercicio-exentas-sin-derecho-deduccion:
             label: Operaciones realizadas en el ejercicio. Operaciones exentas sin
-              derecho a deducción [83]
+              derecho a deducción
           m322-operaciones-ejercicio-exportaciones-otras-operaciones-exentas-derecho-deduccion:
             label: Operaciones realizadas en el ejercicio.. Exportaciones y otras
-              operaciones exentas con derecho a deducción [94]
+              operaciones exentas con derecho a deducción
           m322-operaciones-ejercicio-no-sujetas-reglas-localizacion-excepto-casilla-126:
             label: Operaciones no sujetas por reglas de localización (excepto las
-              incluidas en la casilla 126) [84]
+              incluidas en la casilla 126)
           m322-operaciones-ejercicio-regimen-especial-agencias-viajes:
             label: Operaciones realizadas en el ejercicio. Operaciones en régimen
-              especial de Agencias de Viajes [98]
+              especial de Agencias de Viajes
           m322-operaciones-ejercicio-regimen-especial-agricultura-ganaderia-pesca:
             label: Operaciones realizadas en el ejercicio. Operaciones en régimen
-              especial de la agricultura, ganadería y pesca [95]
+              especial de la agricultura, ganadería y pesca
           m322-operaciones-ejercicio-regimen-especial-bienes-usados-objetos-arte-antiguedades-coleccion:
             label: Operaciones realizadas en el ejercicio. Operaciones en Régimen
               especial de bienes usados, objetos de arte, antigüedades y objetos de
-              colección [97]
+              colección
           m322-operaciones-ejercicio-regimen-especial-recargo-equivalencia:
             label: Operaciones realizadas en el ejercicio.. Operaciones realizadas
               por sujetos pasivos acogidos al régimen especial del recargo de equivalencia
-              [96]
           m322-operaciones-ejercicio-regimen-general:
             label: Operaciones realizadas en el ejercicio. Operaciones en régimen
-              general [80]
+              general
           m322-operaciones-ejercicio-regimen-simplificado:
             label: Operaciones realizadas en el ejercicio. Operaciones en régimen
-              simplificado [86]
+              simplificado
           m322-operaciones-ejercicio-total-volumen-operaciones:
             label: Operaciones realizadas en el ejercicio. Total volumen de operaciones
               (Art. 121 Ley IVA) (80 + 81 + 93 + 94 + 83 + 84 + 125 + 126 + 127 +
-              128 + 86 + 95 + 96 + 97 + 98 - 79 - 99) [88]
+              128 + 86 + 95 + 96 + 97 + 98 - 79 - 99)
           m322-operaciones-intragrupo-valoradas-arts-78-79-liva:
             label: Operaciones intragrupo valoradas conforme a lo dispuesto en los
-              arts. 78 y 79 LIVA [128]
+              arts. 78 y 79 LIVA
           m322-operaciones-no-sujetas-o-inversion-con-derecho-deduccion:
             help: Casilla 73 del modelo 322, ejercicio 2008.
             label: Información adicional. Operaciones no sujetas o con inversión del
-              sujeto pasivo que originan el derecho a deducción [73] (hasta 30 de
-              junio, resto a 0)
+              sujeto pasivo que originan el derecho a deducción (hasta 30 de junio,
+              resto a 0)
           m322-operaciones-no-sujetas-por-reglas-de-localizacion:
             label: Operaciones no sujetas por reglas de localización (excepto las
-              incluidas en la casilla 123). [120]
+              incluidas en la casilla 123)
           m322-operaciones-no-sujetas-por-reglas-de-localizacion-acogidas-a-los-regimenes-especiales-de-ventanilla-unica:
             label: Operaciones no sujetas por reglas de localización acogidas a los
-              regímenes especiales de ventanilla única [123]
+              regímenes especiales de ventanilla única
           m322-operaciones-sujetas-con-inversion-del-sujeto-pasivo:
-            label: Operaciones sujetas con inversión del sujeto pasivo [122]
+            label: Operaciones sujetas con inversión del sujeto pasivo
           m322-operaciones-sujetas-y-acogidas-a-los-regimenes-especiales-de-ventanilla-unica:
             label: Operaciones sujetas y acogidas a los regímenes especiales de ventanilla
-              única [124]
+              única
           m322-papel-actividad-otras-1-descripcion:
             label: Descripción de otra actividad 1
           m322-papel-actividad-otras-2-descripcion:
@@ -597,60 +573,57 @@ modelo:
           m322-papel-actividad-principal-descripcion:
             label: Descripción de la actividad principal
           m322-prorratas-1-codigo-cnae:
-            label: Prorratas - 1 - Código CNAE [500]
+            label: Prorratas - 1 - Código CNAE
           m322-prorratas-1-importe-operaciones:
-            label: Prorratas - 1 - Importe de operaciones [501]
+            label: Prorratas - 1 - Importe de operaciones
           m322-prorratas-1-importe-operaciones-con-derecho-a-deduccion:
             label: Prorratas - 1 - Importe de operaciones con derecho a deducción
-              [502]
           m322-prorratas-1-porcentaje-de-prorrata:
-            label: Prorratas - 1 - % de prorrata [504]
+            label: Prorratas - 1 - % de prorrata
           m322-prorratas-1-tipo-de-prorrata:
-            label: Prorratas - 1 - Tipo de prorrata [503]
+            label: Prorratas - 1 - Tipo de prorrata
           m322-prorratas-2-codigo-cnae:
-            label: Prorratas - 2 - Código CNAE [505]
+            label: Prorratas - 2 - Código CNAE
           m322-prorratas-2-importe-operaciones:
-            label: Prorratas - 2 - Importe de operaciones [506]
+            label: Prorratas - 2 - Importe de operaciones
           m322-prorratas-2-importe-operaciones-con-derecho-a-deduccion:
             label: Prorratas - 2 - Importe de operaciones con derecho a deducción
-              [507]
           m322-prorratas-2-porcentaje-de-prorrata:
-            label: Prorratas - 2 - % de prorrata [509]
+            label: Prorratas - 2 - % de prorrata
           m322-prorratas-2-tipo-de-prorrata:
-            label: Prorratas - 2 - Tipo de prorrata [508]
+            label: Prorratas - 2 - Tipo de prorrata
           m322-prorratas-3-codigo-cnae:
-            label: Prorratas - 3 - Código CNAE [510]
+            label: Prorratas - 3 - Código CNAE
           m322-prorratas-3-importe-operaciones:
-            label: Prorratas - 3 - Importe de operaciones [511]
+            label: Prorratas - 3 - Importe de operaciones
           m322-prorratas-3-importe-operaciones-con-derecho-a-deduccion:
-            label: Prorratas - 3 - Importe de operaciones con derecho a deducción[512]
+            label: Prorratas - 3 - Importe de operaciones con derecho a deducción
           m322-prorratas-3-porcentaje-de-prorrata:
-            label: Prorratas - 3 - % de prorrata [514]
+            label: Prorratas - 3 - % de prorrata
           m322-prorratas-3-tipo-de-prorrata:
-            label: Prorratas - 3 - Tipo de prorrata [513]
+            label: Prorratas - 3 - Tipo de prorrata
           m322-prorratas-4-codigo-cnae:
-            label: Prorratas - 4 - Código CNAE[515]
+            label: Prorratas - 4 - Código CNAE
           m322-prorratas-4-importe-operaciones:
-            label: Prorratas - 4 - Importe de operaciones[516]
+            label: Prorratas - 4 - Importe de operaciones
           m322-prorratas-4-importe-operaciones-con-derecho-a-deduccion:
             label: Prorratas - 4 - Importe de operaciones con derecho a deducción
-              [517]
           m322-prorratas-4-porcentaje-de-prorrata:
-            label: Prorratas - 4 - % de prorrata [519]
+            label: Prorratas - 4 - % de prorrata
           m322-prorratas-4-tipo-de-prorrata:
-            label: Prorratas - 4 - Tipo de prorrata[518]
+            label: Prorratas - 4 - Tipo de prorrata
           m322-prorratas-5-codigo-cnae:
-            label: Prorratas - 5 - Código CNAE [520]
+            label: Prorratas - 5 - Código CNAE
           m322-prorratas-5-importe-operaciones:
-            label: Prorratas - 5 - Importe de operaciones[521]
+            label: Prorratas - 5 - Importe de operaciones
           m322-prorratas-5-importe-operaciones-con-derecho-a-deduccion:
-            label: Prorratas - 5 - Importe de operaciones con derecho a deducción[522]
+            label: Prorratas - 5 - Importe de operaciones con derecho a deducción
           m322-prorratas-5-porcentaje-de-prorrata:
-            label: Prorratas - 5 - % de prorrata [524]
+            label: Prorratas - 5 - % de prorrata
           m322-prorratas-5-tipo-de-prorrata:
-            label: Prorratas - 5 - Tipo de prorrata [523]
+            label: Prorratas - 5 - Tipo de prorrata
           m322-regularizacion-cuotas-art-80-cinco-5-liva:
-            label: Regularización cuotas art. 80.Cinco.5ª LIVA [76]
+            label: Regularización cuotas art. 80.Cinco.5ª LIVA
           m322-sin-actividad:
             label: Sin actividad (X si no has devengado ni soportado IVA en el período)
       construct:
@@ -903,8 +876,6 @@ modelo:
               help: Casilla 37 del modelo 322, ejercicio 2008.
             '38':
               help: Casilla 38 del modelo 322, ejercicio 2008.
-              label: Total cuota devengada ([161]+[03]+[164]+[06]+[09]+[152]+[11]+[14]+[155]+[17]+[20]+[22]+[24]+[26]+[158]+[29]+[32]+[35]+[37]).
-                [38]
             '39':
               help: Casilla 39 del modelo 322, ejercicio 2008.
             '40':
@@ -1015,10 +986,13 @@ modelo:
               help: Casilla 67 del modelo 322, ejercicio 2008.
             '68':
               help: Casilla 68 del modelo 322, ejercicio 2008.
-              label: Liquidación (continuación). Resultado ([65] - [66] + [67]) [68]
+              label: Liquidación (continuación). Resultado (atribuible a la Administración
+                del Estado, menos las cuotas a compensar de períodos anteriores a
+                la incorporación al grupo, más el resultado de la regularización anual)
             '70':
               help: Casilla 70 del modelo 322, ejercicio 2008.
-              label: Resultado de la autoliquidación ([68] - [69]) [70]
+              label: Resultado de la autoliquidación (resultado menos el de las autoliquidaciones
+                anteriores del mismo concepto, ejercicio y periodo)
             '700':
               help: Casilla 700 del modelo 322, ejercicio 2008.
             '701':
@@ -1100,7 +1074,6 @@ modelo:
             '77':
               help: Casilla 77 del modelo 322, ejercicio 2008.
               label: IVA a la importación liquidado por la Aduana pendiente de ingreso
-                [77]
             '79':
               help: Casilla 79 del modelo 322, ejercicio 2008.
             '80':
@@ -1640,41 +1613,40 @@ modelo:
             '112':
               label: Liquidación (continuación). Pago a cuenta de entregas de gasolinas,
                 gasóleos y biocarburantes posteriores a la ultimación del régimen
-                de depósito distinto del aduanero [112]
+                de depósito distinto del aduanero
             '165':
               label: Liquidación. IVA DEVENGADO. Resto de operaciones en régimen general.
-                Base imponible [165]
+                Base imponible
             '166':
               label: Liquidación. IVA DEVENGADO. Resto de operaciones en régimen general.
-                Tipo % [166]
+                Tipo %
             '167':
               label: Liquidación. IVA DEVENGADO. Resto de operaciones en régimen general.
-                Cuota [167]
+                Cuota
             '168':
               label: Liquidación. IVA DEVENGADO. Recargo de Equivalencia. Base imponible
-                [168]
             '169':
-              label: Liquidación. IVA DEVENGADO. Recargo de Equivalencia. Tipo % [169]
+              label: Liquidación. IVA DEVENGADO. Recargo de Equivalencia. Tipo %
             '170':
-              label: Liquidación. IVA DEVENGADO. Recargo de Equivalencia. Cuota [170]
+              label: Liquidación. IVA DEVENGADO. Recargo de Equivalencia. Cuota
             '171':
               label: Liquidación. IVA DEVENGADO. Operaciones intragrupo. Base imponible
-                [171]
             '172':
-              label: Liquidación. IVA DEVENGADO. Operaciones intragrupo. Tipo % [172]
+              label: Liquidación. IVA DEVENGADO. Operaciones intragrupo. Tipo %
             '173':
-              label: Liquidación. IVA DEVENGADO. Operaciones intragrupo. Cuota [173]
-            '38':
-              label: Total cuota devengada ([161]+[173]+[03]+[164]+[06]+[09]+[152]+[167]+[11]+[14]+[155]+[17]+[20]+[22]+[24]+[26]+[158]+[29]+[170]+[32]+[35]+[37]).
-                [38]
+              label: Liquidación. IVA DEVENGADO. Operaciones intragrupo. Cuota
             '68':
-              label: Liquidación (continuación). Resultado ([65] + [77] - [66] + [67])
-                [68]
+              label: Liquidación (continuación). Resultado (atribuible a la Administración
+                del Estado más el IVA a la importación liquidado por la Aduana pendiente
+                de ingreso, menos las cuotas a compensar de períodos anteriores a
+                la incorporación al grupo, más el resultado de la regularización anual)
             '70':
-              label: Resultado de la autoliquidación ([68] - [69] - [112]) [70]
+              label: Resultado de la autoliquidación (resultado menos el de las autoliquidaciones
+                anteriores del mismo concepto, ejercicio y periodo y el pago a cuenta
+                por entregas de gasolinas, gasóleos y biocarburantes)
             '77':
               label: Liquidación (continuación). IVA a la importación liquidado por
-                la Aduana pendiente de ingreso. [77]
+                la Aduana pendiente de ingreso
             x-c5hn8qbmd5i62p1edtq74obj5koisorfchkmero:
               label: Código de actividad - Otras 1a
             x-c5hn8qbmd5i62p1edtq74obj5koispbgd5jn4ob6ckmmiob5:

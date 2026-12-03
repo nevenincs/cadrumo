@@ -6037,7 +6037,7 @@ modelo:
               anticipades 2024 - Pendent de dotar la RIC a principi de període [03629]
           '2231':
             label: Deducció per reversió de mesures temporals (DT 37a. 1 LIS) - 2020
-              - Import generat/pendent a principi de període [2231]
+              - Import generat/pendent a principi de període
           aieg-ute-balearic-goods-bonus-amount:
             label: Agrup. d'interès econòmic i UTES - B) Dades econòmiques - 7.- bonificacions
               - Bonificació de rendiments per vendes de béns corporals produïts a
@@ -16672,10 +16672,9 @@ modelo:
           is-participaciones-directas-d-valor-en-libros-en-el-activo-de-la-declarante-de-la-particip:
             help: Casella 1502 del model 200.
             label: Valor en llibres (en l'actiu de la declarant) de la participació
-              [1502]
           is-participaciones-directas-d-valor-nominal-total-de-la-participacion:
             help: Casella 1501 del model 200.
-            label: Valor nominal total de la participació [1501]
+            label: Valor nominal total de la participació
           is-participe-de-agrupacion-de-interes-economico-o-de-union-temporal-de-empresas:
             label: Partícip d'agrupació d'interès econòmic o d'unió temporal d'empreses
               [00089]
@@ -17035,7 +17034,7 @@ modelo:
             label: Règim fiscal d'operacions d'aportació d'actius a societats per
               a la gestió d'actius (Llei 8/2012) [00062]
           is-reg-transparencia-fiscal-internacional-total-importe:
-            label: Règ. transparència fiscal internacional - Total import [387]
+            label: Règ. transparència fiscal internacional - Total import
           is-regimen-entidades-navieras-en-funcion-del-tonelaje:
             help: Indicador del règim d'entitats navilieres en funció del tonatge
               [00022].

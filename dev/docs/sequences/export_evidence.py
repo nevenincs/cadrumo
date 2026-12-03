@@ -15,6 +15,7 @@ from pydantic import BaseModel, Field, JsonValue, ValidationError
 
 from cadrumo.application.export.tabular import ExportSerializationFormat
 from cadrumo.application.ledger.actions_export import derive_ledger_export_id
+from cadrumo.application.modelo.export_cited_values import EXPORT_CITED_VALUES_DIGEST_KEY
 from cadrumo.application.modelo.export_projection import (
     ModeloIvaWalletDecisionPublicProvenance,
     ModeloPriorDomiciliationPublicProvenance,
@@ -256,11 +257,15 @@ def normalise_modelo_export_evidence(
     instant: datetime,
     workdir: str,
     destination_token: str,
+    cited_values_digest: str | None,
 ) -> dict[str, JsonValue]:
     """Tokenize only a destination bound to the complete real modelo event.
 
     This preserves the real production event identity. Invalid evidence,
     outside destinations and unprojected payload branches stay unnormalized.
+    ``cited_values_digest`` is the production digest of the values the file
+    cites, read while the sandbox was open: the receipt does not carry it, yet
+    the event identity does.
     """
     result = document.get("result")
     if document.get("command") != "modelo.export" or not isinstance(result, dict):
@@ -275,8 +280,8 @@ def normalise_modelo_export_evidence(
     actor = _modelo_valid_actor(evidence, destination, argv, profile_id, document)
     if actor is None:
         return document
-    payload = _modelo_event_payload(evidence)
-    if payload is None:
+    payload = _modelo_event_payload(evidence, cited_values_digest)
+    if payload is None or cited_values_digest is None:
         return document
 
     def event_id(event_payload: dict[str, str]) -> str:
@@ -294,6 +299,34 @@ def normalise_modelo_export_evidence(
         return document
     canonical = event_id({**payload, "output_path": destination_token + "/" + relative.as_posix()})
     return {**document, "result": {**result, "bucket_event_id": canonical}}
+
+
+def modelo_export_recorded_event(
+    document: dict[str, JsonValue],
+    *,
+    argv: tuple[str, ...],
+    profile_id: str,
+    workdir: str,
+) -> tuple[ModeloExportEvidence, str, dict[str, str]] | None:
+    """The export a modelo receipt reports, its actor, and the event payload before its cited-values digest.
+
+    ``None`` when the document is not a verified export of this sandbox: the
+    same refusals as :func:`normalise_modelo_export_evidence`, short of the
+    event identity, which needs the digest this payload is read to obtain.
+    """
+    result = document.get("result")
+    authored = _option(argv, "--output")
+    if document.get("command") != "modelo.export" or not isinstance(result, dict) or authored is None:
+        return None
+    parsed = _modelo_evidence(result, workdir, authored)
+    if parsed is None:
+        return None
+    evidence, destination, _ = parsed
+    actor = _modelo_valid_actor(evidence, destination, argv, profile_id, document)
+    payload = _modelo_event_payload(evidence, None)
+    if actor is None or payload is None:
+        return None
+    return evidence, actor, payload
 
 
 def _modelo_valid_actor(
@@ -347,7 +380,7 @@ def _modelo_registry_revision(evidence: ModeloExportEvidence, argv: tuple[str, .
         )
 
 
-def _modelo_event_payload(evidence: ModeloExportEvidence) -> dict[str, str] | None:
+def _modelo_event_payload(evidence: ModeloExportEvidence, cited_values_digest: str | None) -> dict[str, str] | None:
     payload = {
         "calculation_revision_id": evidence.calculation_revision_id,
         "work_unit_id": evidence.work_unit_id,
@@ -381,6 +414,8 @@ def _modelo_event_payload(evidence: ModeloExportEvidence) -> dict[str, str] | No
             return None
         payload["refund_election"] = evidence.refund_election.value
     _add_modelo_provenance(payload, evidence)
+    if cited_values_digest is not None:
+        payload[EXPORT_CITED_VALUES_DIGEST_KEY] = cited_values_digest
     return payload
 
 
@@ -430,6 +465,7 @@ def modelo_export_evidence_problem(
     profile_id: str,
     instant: datetime,
     workdir: str,
+    cited_values_digest: str | None,
 ) -> str | None:
     """Verify live BOE and XML evidence before release-dependent fields are masked.
 
@@ -449,6 +485,7 @@ def modelo_export_evidence_problem(
         instant=instant,
         workdir=workdir,
         destination_token=_EVIDENCE_PROOF_DESTINATION,
+        cited_values_digest=cited_values_digest,
     )
     if verified is document:
         return f"{label} receipt does not prove its canonical export event and sandbox destination"

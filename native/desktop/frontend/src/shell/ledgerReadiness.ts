@@ -57,20 +57,13 @@ export function useLedgerReadiness(
     }));
     void checkReadiness(port, period, Date.now).then((answer) => {
       if (asked.current !== mine) return;
-      setState((current) => ({
+      setState({
         reader,
         readiness:
           answer.kind === "checked"
             ? answer
-            : {
-                kind: "failed",
-                failure: answer.failure,
-                held:
-                  current.reader === reader
-                    ? readinessSnapshot(current.readiness)
-                    : null,
-              },
-      }));
+            : { kind: "failed", failure: answer.failure },
+      });
     });
   }, [port, reader, read, period, again]);
 

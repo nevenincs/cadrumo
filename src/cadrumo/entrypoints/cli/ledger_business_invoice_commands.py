@@ -11,7 +11,6 @@ operations over that same catalogue identity.
 
 from __future__ import annotations
 
-import json
 from collections.abc import Mapping, Sequence
 from decimal import Decimal
 from pathlib import Path
@@ -39,7 +38,6 @@ from ...application.invoices.catalogue_intake_contracts import (
 from ...application.invoices.catalogue_lifecycle import CatalogueInvoicePatch
 from ...application.invoices.catalogue_read_projection import CatalogueInvoiceSnapshot
 from ...application.invoices.catalogue_update_operation import InvoiceUpdatePatch
-from ...application.invoices.figures_preview_contracts import INVOICE_FIGURES_PREVIEW_LABEL_PREFIX
 from ...application.invoices.simplificada_advisory import (
     SimplificadaTaxIdAdvisory,
     resolve_simplificada_tax_id_advisory,
@@ -49,11 +47,9 @@ from ...application.invoices.source_observations import iva_category_for_operati
 from ...application.operations.public_scalar import PublicDecimal
 from ...core.aggregation import IntracomOperationType
 from ...core.errors.error_codes import resolve_error_message
-from ...core.errors.hierarchy import CoreValidationError
 from ...core.external_constants import DEFAULT_CURRENCY
 from ...core.i18n.render import tr
 from ...core.json_contract import Notice, NoticeSeverity
-from ...core.parsing.codes import normalise_iso_4217_currency
 from ...core.period import Period
 from ...domain.invoices.enums import (
     InvoiceClass,
@@ -64,7 +60,6 @@ from ...domain.invoices.enums import (
 )
 from ...domain.invoices.errors import InvoiceValidationError
 from ...domain.invoices.models import Invoice, InvoiceLine
-from ...domain.invoices.rule_findings import InvoiceRuleFindingCode
 from ...domain.iva.schema import InvoiceKind, IvaCategory, IvaRateKind
 from .common import (
     active_bucket_id_or_refuse,
@@ -72,7 +67,13 @@ from .common import (
     emit_envelope,
 )
 from .date_parsing import parse_iso_date
-from .decimal_parsing import parse_decimal_amount, parse_fraction, parse_optional_decimal_amount
+from .decimal_parsing import parse_fraction, parse_optional_decimal_amount
+from .invoice_draft_parsing import (
+    invoice_currency,
+    invoice_draft_base_and_rate,
+    invoice_line_objects,
+    require_invoice_draft_base,
+)
 from .ledger_catalogue_invoice_results import (
     CatalogueInvoiceCreatePayload,
     CatalogueInvoiceDocumentAttachPayload,
@@ -169,16 +170,7 @@ def snapshot_invoice_payload(snapshot: CatalogueInvoiceSnapshot) -> CatalogueInv
 
 def _parse_invoice_lines(raw_lines: Sequence[str]) -> tuple[InvoiceLine, ...]:
     """Parse ordered ``--line`` JSON objects through the canonical line model."""
-    parsed: list[InvoiceLine] = []
-    for raw_line in raw_lines:
-        try:
-            payload = json.loads(raw_line)
-        except json.JSONDecodeError as exc:
-            raise InvoiceValidationError("line must be one JSON object") from exc
-        if not isinstance(payload, dict):
-            raise InvoiceValidationError("line must be one JSON object")
-        parsed.append(InvoiceLine.model_validate(payload))
-    return tuple(parsed)
+    return tuple(InvoiceLine.model_validate(payload) for payload in invoice_line_objects(raw_lines))
 
 
 def _euro_value_pending_notices(
@@ -869,15 +861,17 @@ def invoice_update(
     exercised_deduction_period: str | None = None,
     art_80_tres_obligations_attested: bool | None = None,
     fx_rate: str | None = None,
+    taxable_base: str | None = None,
 ) -> None:
-    """Correct one persisted invoice without re-keying it.
+    """Correct one persisted invoice.
 
-    The identity fields -- kind, number, issue date, counterparty tax id,
-    currency and the totals -- are deliberately absent. The invoice id is
-    derived from them, so changing one would mint a different record and
-    strand every transaction already linked to the old id. An identity
-    correction is a remove followed by a create, which the remove verb guards
-    by refusing to delete a linked record.
+    The identity fields -- kind, number, issue date, counterparty tax id and
+    currency -- are deliberately absent. The invoice id is derived from them
+    and the total, so changing one would mint a different record and strand
+    every transaction already linked to the old id. A stated base is the one
+    total an operator corrects here: the cuota is recomputed at the line's own
+    rate and the record is kept under its new id, which the lifecycle allows
+    only for an invoice no sealed revision read and nothing links to.
     """
     patch_values = {
         "counterparty_name": counterparty_name,
@@ -912,6 +906,7 @@ def invoice_update(
         "exercised_deduction_period": _elected_period(exercised_deduction_period, year=exercised_deduction_year),
         "art_80_tres_obligations_attested": art_80_tres_obligations_attested,
         "declared_fx_rate": None if fx_rate is None else parse_fraction(fx_rate, label="fx-rate"),
+        "taxable_base": parse_optional_decimal_amount(taxable_base, label="taxable-base"),
     }
     patch = CatalogueInvoicePatch.model_validate(
         {key: value for key, value in patch_values.items() if value is not None}
@@ -955,15 +950,6 @@ def invoice_update(
             effect=completed.effect,
             refusal_code=completed.refusal_code,
         ) from None
-
-
-def _invoice_currency(raw: str) -> str:
-    """Fold a typed currency to its upper-case ISO 4217 code, or refuse it in the served words."""
-    try:
-        return normalise_iso_4217_currency(raw)
-    except CoreValidationError as error:
-        words = tr(f"{INVOICE_FIGURES_PREVIEW_LABEL_PREFIX}rule_finding.{InvoiceRuleFindingCode.CURRENCY_INVALID}")
-        raise bad(f"--currency {raw!r}: {words}") from error
 
 
 def _invoice_add_request(
@@ -1014,7 +1000,10 @@ def _invoice_add_request(
         return None if parsed is None else PublicDecimal(decimal=str(parsed))
 
     structured_lines = _parse_invoice_lines(line)
-    parsed_taxable_base, parsed_iva_rate = _invoice_add_base_and_rate(structured_lines, taxable_base, iva_rate)
+    parsed_taxable_base, parsed_iva_rate = invoice_draft_base_and_rate(
+        has_lines=bool(structured_lines), taxable_base=taxable_base, iva_rate=iva_rate
+    )
+    require_invoice_draft_base(has_lines=bool(structured_lines), taxable_base=parsed_taxable_base)
     request = InvoiceAddRequest(
         profile_id=UUID(bucket_id),
         kind=kind,
@@ -1025,7 +1014,7 @@ def _invoice_add_request(
         issued_at=parse_iso_date(invoice_date, label="invoice-date"),
         taxable_base=None if parsed_taxable_base is None else PublicDecimal(decimal=str(parsed_taxable_base)),
         iva_rate=None if parsed_iva_rate is None else PublicDecimal(decimal=str(parsed_iva_rate)),
-        currency=_invoice_currency(currency),
+        currency=invoice_currency(currency),
         notes=notes,
         iva_category=None if resolved_iva_category is None else str(resolved_iva_category),
         operation_type=operation_type,
@@ -1083,23 +1072,6 @@ def _elected_period_text(period: str | None, *, year: int | None) -> str | None:
 def _declared_fx_rate(raw: str | None) -> PublicDecimal | None:
     """Parse a stated exchange rate in the rate grammar; the worker refuses one not above zero."""
     return None if raw is None else PublicDecimal(decimal=str(parse_fraction(raw, label="fx-rate")))
-
-
-def _invoice_add_base_and_rate(
-    structured_lines: tuple[InvoiceLine, ...], taxable_base: str | None, iva_rate: str | None
-) -> tuple[Decimal | None, Decimal | None]:
-    """Refuse mixed input routes before parsing an unstructured invoice amount."""
-    if structured_lines and (taxable_base is not None or iva_rate is not None):
-        raise InvoiceValidationError("--line cannot be combined with --taxable-base or --iva-rate")
-    if structured_lines:
-        parsed_taxable_base: Decimal | None = None
-        parsed_iva_rate: Decimal | None = None
-    else:
-        if taxable_base is None:
-            raise InvoiceValidationError("--taxable-base is required when --line is not supplied")
-        parsed_taxable_base = parse_decimal_amount(taxable_base, label="taxable-base")
-        parsed_iva_rate = parse_optional_decimal_amount(iva_rate, label="iva-rate")
-    return parsed_taxable_base, parsed_iva_rate
 
 
 #: The invoice record fields this command states under an option of another name.

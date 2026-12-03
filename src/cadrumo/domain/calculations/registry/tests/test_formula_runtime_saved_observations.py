@@ -268,28 +268,35 @@ def test_retained_text_observation_outside_the_closure_is_not_materialised(
     assert observations[M130_RESULTADO_FINAL_CASILLA] == _observations(baseline)[M130_RESULTADO_FINAL_CASILLA]
 
 
-def test_amendment_reaching_a_formula_through_an_unrecorded_binding_names_the_binding(
+def test_amendment_over_an_unrecorded_prior_year_income_leaves_the_reduction_out_and_says_so(
     committed_modelo_130_snapshot: RegistrySnapshot,
 ) -> None:
+    """Box 13 applies its reduction only on the prior year's net activity income (RIRPF art. 110.3.c).
+
+    With that income unrecorded the reduction is not applied: the box takes its declared
+    fallback, and its provenance names the income it was left out for, so no surface reads
+    the zero as a computed reduction.
+    """
     retained = _formula_observations(_calculate(committed_modelo_130_snapshot))
 
-    with pytest.raises(RegistryValidationError) as refused:
-        calculate_registry_snapshot(
-            committed_modelo_130_snapshot,
-            inputs={M130_HOME_DEDUCTION_CASILLA: Decimal("0"), M130_PRIOR_RETURN_RESULT_CASILLA: Decimal("0")},
-            date_context={"filing_period": date(committed_modelo_130_snapshot.filing_year, 3, 31)},
-            enum_binding_values=M130_NORMAL_MODALITY,
-            binding_values={PREVIOUS_PERIOD_NEGATIVE_RESULT_BINDING: Decimal("0")},
-            unresolved_binding_ids=(PREVIOUS_YEAR_NET_INCOME_BINDING, INGRESOS_CUMULATIVE_BINDING),
-            retained_formula_observations=retained,
-            recalculate_from_binding_ids=frozenset({PREVIOUS_YEAR_NET_INCOME_BINDING}),
-        )
+    result = calculate_registry_snapshot(
+        committed_modelo_130_snapshot,
+        inputs=_inputs(),
+        date_context={"filing_period": date(committed_modelo_130_snapshot.filing_year, 3, 31)},
+        enum_binding_values=M130_NORMAL_MODALITY,
+        binding_values={PREVIOUS_PERIOD_NEGATIVE_RESULT_BINDING: Decimal("0")},
+        unresolved_binding_ids=(PREVIOUS_YEAR_NET_INCOME_BINDING,),
+        retained_formula_observations=retained,
+        recalculate_from_binding_ids=frozenset({PREVIOUS_YEAR_NET_INCOME_BINDING}),
+    )
 
-    assert refused.value.translated_message == "errors.calc.formula_recalculation_binding_unrecorded"
-    context = refused.value.context
-    assert context is not None
-    assert context["binding_ids"] == PREVIOUS_YEAR_NET_INCOME_BINDING
-    assert M130_MINORACION_CASILLA in str(context["casilla_ids"]).split(", ")
+    (observation,) = (item for item in result.observations if item.casilla_id == M130_MINORACION_CASILLA)
+    assert observation.value == Decimal("0")
+    assert observation.not_applied_for == (PREVIOUS_YEAR_NET_INCOME_BINDING,)
+    assert PREVIOUS_YEAR_NET_INCOME_BINDING not in observation.operand_refs
+    assert "not_applied_for" not in next(
+        item for item in result.observations if item.casilla_id == M130_RESULTADO_PREVIO_CASILLA
+    ).model_dump(mode="json")
 
 
 def test_unrecorded_binding_read_through_a_bound_casilla_is_named(

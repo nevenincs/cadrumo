@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import sys
 from datetime import date
+from decimal import Decimal
 from pathlib import Path
 from typing import cast
 
@@ -112,6 +113,78 @@ def test_services_to_a_third_country_business_are_stored_as_not_subject(tmp_path
     assert (invoice["base_total"], invoice["iva_total"], invoice["grand_total"]) == ("1000.00", "0.00", "1000.00")
 
 
+def test_a_base_without_a_rate_is_refused_unless_its_category_bears_no_cuota(tmp_path: Path, run_cadrumo_cli) -> None:
+    """A missing rate never makes a taxed invoice exempt; a not-subject category needs none."""
+    with native_invoice_runtime_session(tmp_path, invoke_cli=run_cadrumo_cli, operation_ids=_OPERATIONS) as session:
+        refused = session.invoke_password(
+            "app", "ledger", "invoice", "add", *_SERVICES_TO_GB[:-4],
+            "--country-code", "ES", "--currency", "EUR", "--invoice-number", "ES-NO-RATE-1",
+            "--iva-category", "domestic_general", "--counterparty-nif", "B00010157",
+        )  # fmt: skip
+        not_subject = session.invoke_password(
+            "app", "ledger", "invoice", "add", *_SERVICES_TO_GB,
+            "--invoice-number", "GB-NO-RATE-1",
+            "--iva-category", "operacion_no_sujeta", "--counterparty-nif", _GB_TAX_ID,
+        )  # fmt: skip
+
+    assert refused.exit_code == 2, refused.output
+    error = require_error_document(refused.output)["error"]
+    context = cast(dict[str, object], error["context"])
+    assert (context["validation_code"], context["fields"], context["options"]) == (
+        "invalid_invoice",
+        "iva_rate",
+        "--iva-rate",
+    )
+    rule_words = tr("application.invoices.add.errors.iva_rate_required", locale="es")
+    hint = tr("cli.app.ledger.invoice.add_refused_options", locale="es", options="--iva-rate")
+    assert error["message"] == f"{rule_words} {hint}"
+    assert not_subject.exit_code == 0, not_subject.output
+    stored = unwrap_cli_result(not_subject)
+    assert stored["iva_category"] == "operacion_no_sujeta"
+    assert (Decimal(stored["iva_total"]), Decimal(stored["grand_total"])) == (Decimal("0"), Decimal("1000.00"))
+
+
+def test_a_clave_on_a_third_country_service_names_the_member_state_it_lacks(tmp_path: Path, run_cadrumo_cli) -> None:
+    """Clave S on a service to a GB business: the 349 reports operations with another Member State only.
+
+    The United Kingdom is no Member State, and the service is located there (Ley 37/1992 art. 69.Uno.1º), so
+    the operation is neither interior nor one the 349 reports (RIVA art. 79): the refusal names the missing
+    Member State, not an interior operation.
+    """
+    with native_invoice_runtime_session(tmp_path, invoke_cli=run_cadrumo_cli, operation_ids=_OPERATIONS) as session:
+        refused = session.invoke_password(
+            "app", "ledger", "invoice", "add", *_SERVICES_TO_GB,
+            "--invoice-number", "GB-CLAVE-S-1", "--iva-rate", "0",
+            "--iva-category", "operacion_no_sujeta", "--counterparty-nif", _GB_TAX_ID, "--operation-type", "S",
+        )  # fmt: skip
+
+    assert refused.exit_code == 2, refused.output
+    message = str(require_error_document(refused.output)["error"]["message"])
+    rule = tr("application.invoices.figures_preview.rule_finding.m349_clave_without_another_member_state", locale="es")
+    assert message.startswith(rule), message
+    assert "interior" not in message
+
+
+def test_a_clave_against_another_category_names_the_clave_in_served_words(tmp_path: Path, run_cadrumo_cli) -> None:
+    """Clave S declares an intra-community service; a French business's service stated as not subject disagrees.
+
+    Neither is an interior operation: the refusal names the clave whose category the stated one contradicts.
+    """
+    with native_invoice_runtime_session(tmp_path, invoke_cli=run_cadrumo_cli, operation_ids=_OPERATIONS) as session:
+        refused = session.invoke_password(
+            "app", "ledger", "invoice", "add", *_SERVICES_TO_GB[:-4],
+            "--country-code", "FR", "--currency", "EUR",
+            "--invoice-number", "FR-CLAVE-S-1", "--iva-rate", "0",
+            "--iva-category", "operacion_no_sujeta", "--counterparty-nif", "FR40303265045", "--operation-type", "S",
+        )  # fmt: skip
+
+    assert refused.exit_code == 2, refused.output
+    message = str(require_error_document(refused.output)["error"]["message"])
+    rule = tr("application.invoices.figures_preview.rule_finding.m349_clave_category_mismatch", locale="es", clave="S")
+    assert message.startswith(rule), message
+    assert "%{" not in message and "interior" not in message
+
+
 def test_a_received_invoice_number_in_lower_case_reads_back_as_the_invoice_it_stored(
     tmp_path: Path, run_cadrumo_cli
 ) -> None:
@@ -155,8 +228,10 @@ def test_the_preview_answer_through_the_command_line_is_the_preview_operations_o
     result = unwrap_cli_result(previewed)
     # The test runner masks the profile id in captured output; restore it to parse the record strictly.
     answer = InvoiceFiguresPreviewResult.model_validate_json(json.dumps({**result, "profile_id": str(profile_id)}))
-    assert answer.verdict == "incomplete"
+    # A not-subject category bears no cuota, so the base alone is the one exempt line add keeps: the
+    # draft is whole, and only the missing tax id refuses it.
+    assert answer.verdict == "would_refuse"
     assert "iva_category" in answer.required_fields
-    assert answer.missing_fields == ("lines",)
+    assert answer.missing_fields == ()
     assert answer.totals.base is not None and answer.totals.base.decimal == "1000.00"
     assert [finding.code.value for finding in answer.rule_findings] == ["counterparty_tax_id_required"]

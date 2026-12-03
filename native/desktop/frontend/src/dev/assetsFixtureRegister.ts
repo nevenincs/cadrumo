@@ -410,6 +410,7 @@ export function makeRegister(
       unsupported: absent("unsupported"),
       without_tables: absent("edition_unavailable"),
       stale,
+      stale_acquisition: 0,
     };
     element.list.default_claim_year = claimYearOf(element.rows);
   };

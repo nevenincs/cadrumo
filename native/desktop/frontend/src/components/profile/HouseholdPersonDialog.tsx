@@ -19,6 +19,7 @@ import type {
   HouseholdPersonEdit,
   HouseholdRow,
 } from "../../shell/profileHousehold";
+import { listOf } from "../../shared/lists";
 import { savedValue, seededValue, unreadDate } from "../../shell/profileInput";
 import { useStrings } from "../../shell/strings";
 import {
@@ -181,6 +182,7 @@ export function HouseholdPersonDialog({
       }}
     >
       <DialogContent
+        windowName="household-person"
         modalLayer={false}
         closeLabel={busy ? undefined : t("desktop.profile.cancel")}
         onCloseAutoFocus={(event) => {
@@ -286,6 +288,19 @@ export function HouseholdPersonDialog({
                 </Field>
               );
             })}
+          {action !== "remove" && !stale && missing.length > 0 && (
+            <p
+              className="text-sm text-muted-foreground"
+              data-household-missing=""
+            >
+              {t("desktop.profile.household.required_missing", {
+                fields: listOf(
+                  t.locale,
+                  missing.map((leaf) => leaf.label),
+                ),
+              })}
+            </p>
+          )}
           {(draftWords ?? words) && (
             <Alert
               role="alert"

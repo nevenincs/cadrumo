@@ -10,7 +10,8 @@ modelo:
           irnr-base-imponible-directa-i:
             label: Taxable base (210 I)
           irnr-base-imponible-ganancias-h:
-            label: Taxable base ([12]+[16]) (210 H)
+            label: Taxable base (gain on the acquisition plus the gain on the improvement
+              or second acquisition) (210 H)
           irnr-convenio-indicador:
             label: Tax treaty
           irnr-cuota-diferencial:
@@ -18,9 +19,11 @@ modelo:
           irnr-cuota-integra:
             label: Gross tax liability
           irnr-cuota-integra-reducida:
-            label: Reduced gross tax liability ([24]-[27])
+            label: Reduced gross tax liability (IRNR Law tax liability less the tax
+              treaty reduction)
           irnr-cuota-ley-irnr:
-            label: IRNR Law tax liability ([22]-[23])
+            label: IRNR Law tax liability (gross tax liability less the deduction
+              for donations)
           irnr-deduccion-donativos:
             label: Deduction for donations
           irnr-exencion-dividendos:
@@ -115,7 +118,8 @@ modelo:
             limite_convenio:
               label: Tax treaty limit
             reduccion_convenio:
-              label: Tax treaty reduction ([24]-[26])
+              label: Tax treaty reduction (IRNR Law tax liability less the treaty
+                limit)
           construct:
             m210-irnr-calculation:
               field:
@@ -177,7 +181,8 @@ modelo:
               help: Box 25 of modelo 210, tax year 2026.
             reduccion_convenio:
               help: Box 27 of modelo 210, tax year 2026.
-              label: Tax treaty reduction ([24]-[26])
+              label: Tax treaty reduction (IRNR Law tax liability less the treaty
+                limit)
             rendimientos_integros:
               help: Box 5 of modelo 210, tax year 2026.
             retencion_practicada:

@@ -55,6 +55,9 @@ cli:
         list_help: Llista els elements del registre amb base, acumulat, pendent i
           avisos.
         plan_help: Mostra el pla d'amortització d'un element, any per any.
+        split_acquisition_help: Divideix una compra en els elements que vas adquirir,
+          cadascun amb la seva base imposable i el seu IVA; amb --kept-json, l'element
+          que ja la prenia passa a la seva part (JSON).
         timeline_help: Mostra l'historial d'un element en ordre.
       bienes_inversion:
         acquisition_year_help: Any d'adquisició del bé.
@@ -633,6 +636,10 @@ cli:
           sense referència cadastral; 4 per a l''estranger. Deixa''l sense indicar
           si no consta.'
         update_help: Actualitza les dades d'una factura de negoci
+        update_taxable_base_help: Base imposable corregida. La quota es recalcula
+          al tipus de la línia i la factura queda amb un identificador nou. Només
+          per a una factura que cap declaració segellada no ha llegit i que res no
+          vincula.
         view_help: Mostra una factura del catàleg de conciliació per identificador
           o prefix no ambigu.
         wizard_help: Entrada manual guiada i no interactiva quan l'extracció no està
@@ -2009,6 +2016,8 @@ cli:
           (consulta `aeat app modelo casillas`).
         entry_casilla_unknown: '%{casilla} no és un identificador de casella.'
         entry_confirm: Encara no s'ha registrat res. Executa `%{command}` per registrar-ho.
+        entry_not_confirmed: 'Encara no s''ha registrat res: el canvi només s''ha
+          comprovat. Repeteix l''ordre amb --yes per registrar-ho.'
         entry_row_help: Fila a la qual es refereix la declaració, per la identitat
           de fila d'origen que mostra el càlcul (per exemple `inmueble:1`). Només
           per a dades que es declaren per fila.
@@ -3992,6 +4001,12 @@ cli:
         els identificadors reconeguts.
       unknown_provider: 'Proveïdor d''importació --provider {provider!r} desconegut.
         Proveïdors reconeguts: {providers}.'
+    eur_figures_effect:
+      rederived: La base i la quota en euros s'han tornat a calcular amb el tipus
+        de canvi desat, perquè has canviat les xifres de les quals sortien.
+      withdrawn: S'han retirat la base i la quota en euros que desava aquest moviment,
+        perquè ja no corresponen a les seves xifres noves. Si les necessita, indica-les
+        tu o torna-les a calcular.
     exclude:
       help: Marca un moviment revisat dels teus registres com a exclòs deliberadament
         de la declaració.
@@ -4033,6 +4048,10 @@ cli:
         propi diferent del que has triat.'
       file_refused_format_not_installed: 'Extracte no llegit: {file} és en un format
         el lector del qual no forma part d''aquesta instal·lació.'
+      file_refused_invalid_lines: 'Extracte no importat: {file} no es pot importar
+        tal com és, i no se n''importa res. Un PDF no es pot corregir: importa aquest
+        període des del CSV, Excel o OFX que exporta el teu banc, o afegeix aquests
+        moviments a mà al llibre de moviments.'
       file_refused_invalid_rows: 'Extracte no importat: a {file}, {invalid} files
         no són moviments vàlids i {valid} sí que ho són. Mentre hi hagi alguna fila
         no vàlida, no s''importa res d''aquest extracte; corregeix aquestes files
@@ -4062,20 +4081,10 @@ cli:
         d''aquest període AEAT: 1T-4T (trimestres), 0A (anual), 01-12 (mesos). Requereix
         --year.'
       provider_help: Proveïdor del format de l'extracte.
-      row_field:
-        amount: l'import
-        booked_date: la data d'operació
-        currency: la moneda
-        description: el concepte
-        direction: el sentit del moviment (càrrec o abonament)
-        operation_date: la data de meritació
-        value_date: la data valor
-      row_finding:
-        invalid: 'fila {row}: els seus valors no formen un moviment vàlid'
-        missing: 'fila {row}: hi falta {field}'
-        more: i {count} files no vàlides més
-        unreadable: 'fila {row}: {field} no es pot llegir'
-        zero_amount: 'fila {row}: l''import és zero, així que no és cap moviment'
+      statement_lines_invalid: 'Extracte rebutjat: no s''ha importat res de {file}:
+        {rows}. Un PDF no es pot corregir: importa aquest període des del CSV, Excel
+        o OFX que exporta el teu banc, o afegeix aquests moviments a mà al llibre
+        de moviments.'
       statement_refused: 'Extracte rebutjat: {file} té un moviment que no és una transacció
         vàlida, així que no s''ha importat res.'
       statement_rows_invalid: 'Extracte rebutjat: a {file}, {invalid} files no són
@@ -4259,8 +4268,9 @@ cli:
       child_amount_help: Import d'una transacció filla com a magnitud no negativa;
         es pot repetir
       child_description_help: Descripció d'una transacció filla; es pot repetir
-      classification_dropped: La classificació %{classification} del moviment pare
-        no es va heretar als fills de la divisió; cada fill roman com a NOT_YET_PROCESSED.
+      classification_dropped: 'El moviment dividit estava classificat com a «{classification}»
+        i les seves parts no hereten aquesta classificació: cada part queda «{state}»
+        fins que la classifiquis.'
       errors:
         child_args_mismatch: Cada import fill ha de tenir una descripció filla corresponent
         min_two_children: Has d'indicar almenys dos moviments fills

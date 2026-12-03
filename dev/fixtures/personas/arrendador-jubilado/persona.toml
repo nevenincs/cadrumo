@@ -35,6 +35,13 @@ as_of = { year = "horizon", month = 2, day = 16 }
 "taxpayer-birth-date" = { year = "horizon-71", month = 9, day = 2 }
 "third-party-transactions-above-347-threshold" = false
 
+# A widower with no descendant and no ascendant in his care: both families are
+# declared empty, so the household reads as stated rather than unknown and the
+# mínimo por descendientes (LIRPF art. 58) resolves to zero from his own statement.
+[household]
+descendants = []
+ascendants = []
+
 [[own_accounts]]
 label = "Cuenta de la pensión"
 holding = "titular"

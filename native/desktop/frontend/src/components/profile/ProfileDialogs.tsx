@@ -59,7 +59,10 @@ export function ProfileShortcuts({
         if (!value) onClose();
       }}
     >
-      <DialogContent closeLabel={t("desktop.profile.close_dialog")}>
+      <DialogContent
+        windowName="profile-keys"
+        closeLabel={t("desktop.profile.close_dialog")}
+      >
         <DialogHeader>
           <DialogTitle>{t("desktop.profile.keys.title")}</DialogTitle>
           <DialogDescription>
@@ -146,7 +149,10 @@ export function PasswordChange({
         if (!value) close();
       }}
     >
-      <DialogContent closeLabel={t("desktop.profile.cancel")}>
+      <DialogContent
+        windowName="profile-password"
+        closeLabel={t("desktop.profile.cancel")}
+      >
         <DialogHeader>
           <DialogTitle>{t("desktop.profile.password.title")}</DialogTitle>
           <DialogDescription>
@@ -270,7 +276,10 @@ export function CompleteSetupConfirm({
         if (!value) onCancel();
       }}
     >
-      <DialogContent closeLabel={t("desktop.profile.cancel")}>
+      <DialogContent
+        presentation="layer"
+        closeLabel={t("desktop.profile.cancel")}
+      >
         <DialogHeader>
           <DialogTitle>
             {t("desktop.profile.complete_confirm.title")}
@@ -320,7 +329,10 @@ export function CensoConfirm({
         if (!value) onCancel();
       }}
     >
-      <DialogContent closeLabel={t("desktop.profile.cancel")}>
+      <DialogContent
+        windowName="profile-censo"
+        closeLabel={t("desktop.profile.cancel")}
+      >
         <DialogHeader>
           <DialogTitle>{t("desktop.profile.censo.title")}</DialogTitle>
           <DialogDescription>

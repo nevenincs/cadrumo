@@ -116,6 +116,7 @@ export function RelatedFilingsDialog({
       }}
     >
       <DialogContent
+        windowName="related-filings"
         className="w-palette"
         closeLabel={t("workspace.modelo.key.close")}
       >

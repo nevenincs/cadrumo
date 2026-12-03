@@ -38,6 +38,7 @@ from ..operations.subject_reference import OperationSubjectReferenceV1
 from ..user_profile.access_errors import ProfileAccessRefusedError
 from .action_ports import LedgerActionPorts, LedgerActionPortsFactory, require_exact_ledger_action_ports
 from .actions_common import require_registered_own_account
+from .eur_figures import EurFiguresEffect, eur_figures_effect
 from .id_resolution import resolve_transaction_id
 from .manual_read import ledger_transaction_result_payload
 from .manual_update import update_manual_transaction_fields
@@ -230,7 +231,17 @@ async def _commit_update(
             )
         except _UPDATE_INPUT_REFUSALS as exc:
             return await _refuse_invalid_update(payload, exc, context=context, after_unknown_effect=True)
-        return await _finish_update(payload, result, source_transaction_id=transaction_id, context=context)
+        effect = eur_figures_effect(current, result.transaction, asked=_asks_about_eur_figures(payload))
+        return await _finish_update(
+            payload, result, source_transaction_id=transaction_id, eur_effect=effect, context=context
+        )
+
+
+def _asks_about_eur_figures(payload: LedgerUpdateRequest) -> bool:
+    return payload.derive_eur_figures or bool(_EUR_FIGURE_FIELDS.intersection(payload.patch_fields))
+
+
+_EUR_FIGURE_FIELDS = frozenset({"taxable_base_eur", "iva_amount_eur", "recargo_amount_eur"})
 
 
 def _validate_update_projection(
@@ -280,11 +291,12 @@ async def _finish_update(
     result: ManualLedgerTransactionResult,
     *,
     source_transaction_id: str,
+    eur_effect: EurFiguresEffect | None,
     context: OperationExecutorContext,
 ) -> str:
     projected = _operation_result(
         payload.profile_id, result, source_transaction_id=source_transaction_id, language=payload.output_language
-    )
+    ).model_copy(update={"eur_figures_effect": eur_effect})
     await context.events.effect(OperationEffect.UPDATED if result.bucket_event_ids else OperationEffect.NONE)
     result_ref = LedgerUpdateExecutionResult(outcome="updated", profile_id=payload.profile_id, result=projected)
     return await context.operands.put(result_ref, written_at=now())

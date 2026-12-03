@@ -55,7 +55,7 @@ def test_movements_to_fix_are_counted_in_every_year_the_ledger_holds(
         preflight_transaction(
             "no-facts", category_id=None, taxable_base=None, iva_amount=None, booked_date=date(_YEAR, 5, 9)
         ),
-        preflight_transaction("complete", booked_date=date(_YEAR, 6, 1)),
+        preflight_transaction("complete", booked_date=date(_YEAR, 6, 1), deduction_stated=True),
     )
 
     assert count == 3
@@ -82,7 +82,9 @@ def test_a_movement_still_to_classify_or_no_longer_active_is_not_counted_as_to_f
             booked_date=date(_YEAR, 4, 6),
             lifecycle_state=TransactionLifecycleState.ARCHIVED,
         ),
-        preflight_transaction("complete", booked_date=date(_YEAR, 6, 1), amount=Decimal("121.00")),
+        preflight_transaction(
+            "complete", booked_date=date(_YEAR, 6, 1), amount=Decimal("121.00"), deduction_stated=True
+        ),
     )
 
     assert count == 0

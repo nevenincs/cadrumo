@@ -53,6 +53,9 @@ cli:
         list_help: List the register's elements with basis, accumulated, pending and
           findings.
         plan_help: Show one element's amortisation plan, year by year.
+        split_acquisition_help: Split a purchase into the elements you acquired, each
+          with its own taxable base and IVA; with --kept-json, the element that already
+          took it moves onto its part (JSON).
         timeline_help: Show one element's history in order.
       bienes_inversion:
         acquisition_year_help: Year the good was acquired.
@@ -599,6 +602,9 @@ cli:
           without a cadastral reference; 4 for abroad. Leave it unset if it is not
           recorded.'
         update_help: Update business invoice details
+        update_taxable_base_help: Corrected taxable base. The cuota is recalculated
+          at the line's rate and the invoice is kept under a new id. Only for an invoice
+          no sealed return has read and nothing links to.
         view_help: Show one reconciliation catalogue invoice by id or unambiguous
           prefix.
         wizard_help: Guided, non-interactive manual entry when extraction is unavailable.
@@ -1894,6 +1900,8 @@ cli:
           `aeat app modelo casillas`).
         entry_casilla_unknown: '%{casilla} is not a box identifier.'
         entry_confirm: Nothing was recorded yet. Run `%{command}` to record it.
+        entry_not_confirmed: 'Nothing was recorded yet: the change was only checked.
+          Run the command again with --yes to record it.'
         entry_row_help: The row the statement is for, by the source row identity the
           calculation shows (for example `inmueble:1`). Only for inputs stated per
           row.
@@ -3742,6 +3750,12 @@ cli:
         category catalogue of your records for recognised ids.
       unknown_provider: 'Unknown import --provider {provider!r}. Recognised providers:
         {providers}.'
+    eur_figures_effect:
+      rederived: The euro base and cuota were worked out again at the stored exchange
+        rate, because you changed the figures they came from.
+      withdrawn: The euro base and cuota this movement held were withdrawn, because
+        they no longer match its new figures. If it needs them, state them yourself
+        or derive them again.
     exclude:
       help: Mark one reviewed transaction in your records as deliberately excluded
         from filing.
@@ -3782,6 +3796,10 @@ cli:
         a different own account than the one you chose.'
       file_refused_format_not_installed: 'Statement not read: {file} is in a format
         whose reader is not part of this installation.'
+      file_refused_invalid_lines: 'Statement not imported: {file} cannot be imported
+        as it is, and nothing from it is imported. A PDF cannot be corrected: import
+        that period from the CSV, Excel or OFX file your bank exports, or add those
+        movements by hand in the ledger.'
       file_refused_invalid_rows: 'Statement not imported: in {file}, {invalid} rows
         are not valid movements and {valid} are. While any row is invalid nothing
         from this statement is imported; correct those rows and import it again.'
@@ -3807,20 +3825,9 @@ cli:
       period_help: 'Import only rows whose value date (or booking date) falls in this
         AEAT period: 1T-4T (quarters), 0A (annual), 01-12 (months). Requires --year.'
       provider_help: Statement format provider.
-      row_field:
-        amount: the amount
-        booked_date: the booking date
-        currency: the currency
-        description: the description
-        direction: the direction (debit or credit)
-        operation_date: the tax point date
-        value_date: the value date
-      row_finding:
-        invalid: 'row {row}: its values do not make a valid movement'
-        missing: 'row {row}: {field} is missing'
-        more: and {count} more invalid rows
-        unreadable: 'row {row}: {field} cannot be read'
-        zero_amount: 'row {row}: the amount is zero, so it is not a movement'
+      statement_lines_invalid: 'Statement refused: nothing was imported from {file}:
+        {rows}. A PDF cannot be corrected: import that period from the CSV, Excel
+        or OFX file your bank exports, or add those movements by hand in the ledger.'
       statement_refused: 'Statement refused: {file} has an entry that is not a valid
         transaction, so nothing was imported.'
       statement_rows_invalid: 'Statement refused: in {file}, {invalid} rows are not
@@ -4001,8 +4008,9 @@ cli:
         currency. Repeat once per child; the count must match --child-description.
       child_description_help: One child narrative. Repeat once per child; the count
         must match --child-amount.
-      classification_dropped: The parent %{classification} classification was not
-        inherited by the split children; each child remains NOT_YET_PROCESSED.
+      classification_dropped: 'The split movement was classified as “{classification}”
+        and its parts do not inherit that classification: each part stays “{state}”
+        until you classify it.'
       errors:
         child_args_mismatch: ledger split requires the same number of --child-amount
           and --child-description arguments

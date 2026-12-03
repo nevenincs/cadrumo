@@ -307,6 +307,7 @@ export function RuleDialog({
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent
+        windowName="ledger-rule"
         className="ledger-rule-dialog w-dialog-lg"
         closeLabel={t("desktop.ledger.form.close")}
         aria-describedby={`${ids}-what`}

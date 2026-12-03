@@ -456,7 +456,8 @@ def test_every_invalid_row_is_named_with_its_field_and_the_valid_rows_are_counte
     source.write_text(
         "Fecha operación;Fecha valor;Concepto;Beneficiario;Importe;Moneda\n"
         "08/04/2026;;Pago alquiler;;-800,00;EUR\n"
-        ";09/04/2026;;Proveedor SL;-10,00;EUR\n"
+        # Neither a concepto nor a beneficiario describes this movement.
+        ";09/04/2026;;;-10,00;EUR\n"
         "10/04/2026;10/04/2026;Comision;Banco;0,00;EUR\n"
         "11/04/2026;11/04/2026;Cobro;Cliente SL;100,00;EUR\n",
         encoding="utf-8",
@@ -486,3 +487,49 @@ def test_a_blank_value_date_and_counterparty_are_read_as_absent(tmp_path: Path) 
     assert row.raw.value_date is None
     assert row.raw.counterparty is None
     assert row.raw.booked_date.isoformat() == "2026-04-08"
+
+
+_PARTNER_AND_REFERENCE_HEADER = (
+    '"Booking Date","Value Date","Partner Name","Partner Iban","Type","Payment Reference",'
+    '"Account Name","Amount (EUR)","Original Amount","Original Currency","Exchange Rate"\n'
+)
+
+
+def test_a_blank_description_takes_the_counterparty_and_provenance_says_so(tmp_path: Path) -> None:
+    """A movement with no payment reference is described by who it was with, and its record shows that."""
+    source = tmp_path / "statement.csv"
+    source.write_text(
+        _PARTNER_AND_REFERENCE_HEADER
+        + '"2026-04-15","2026-04-15","Client SL","","Income","Invoice 1","Main","121.00","","",""\n'
+        + '"2026-04-16","2026-04-16","Corner Grocery","","Debit Transfer","","Main","-12.30","","",""\n',
+        encoding="utf-8",
+    )
+
+    referenced, unreferenced = tuple(CsvProvider().ingest(source))
+
+    assert referenced.raw.description == "Invoice 1"
+    assert referenced.raw.counterparty == "Client SL"
+    assert referenced.raw.provenance.description_from_counterparty is False
+    assert "description_from_counterparty" not in referenced.raw.provenance.model_dump()
+    assert unreferenced.raw.description == "Corner Grocery"
+    assert unreferenced.raw.counterparty == "Corner Grocery"
+    assert unreferenced.raw.provenance.description_from_counterparty is True
+    assert unreferenced.raw.provenance.model_dump()["description_from_counterparty"] is True
+
+
+def test_a_row_with_neither_description_nor_counterparty_is_refused_by_row_and_field(tmp_path: Path) -> None:
+    """Nothing describes the movement, so the statement is refused naming that row's description."""
+    source = tmp_path / "statement.csv"
+    source.write_text(
+        _PARTNER_AND_REFERENCE_HEADER
+        + '"2026-04-15","2026-04-15","Client SL","","Income","Invoice 1","Main","121.00","","",""\n'
+        + '"2026-04-16","2026-04-16","","","Debit Transfer","","Main","-12.30","","",""\n',
+        encoding="utf-8",
+    )
+
+    with pytest.raises(LedgerImportInvalidRowsError) as refused:
+        tuple(CsvProvider().ingest(source))
+
+    assert refused.value.findings == (
+        LedgerImportRowFinding(row=3, field=LedgerImportRowField.DESCRIPTION, problem=LedgerImportRowProblem.MISSING),
+    )

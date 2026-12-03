@@ -19,7 +19,6 @@ continuidad_origin = "new_on_form"
 continuidad_evidence = "Manual practico Renta 2024, capitulo 18, Regularizacion de situaciones tributarias, A. En general: Orden HAC/242/2025 activa para el ejercicio 2024 el nuevo sistema de autoliquidacion rectificativa del art. 67 bis RIRPF y su ajuste excepcional por discrepancia administrativa en 0669; ejercicios 2023 y anteriores conservan el procedimiento anterior. https://sede.agenciatributaria.gob.es/Sede/ayuda/manuales-videos-folletos/manuales-practicos/irpf-2024/c18-cuota-liquida-resultante-autoliquidacion/regularizacion-situaciones-tributarias/general.html ; aeat-dr-100-2024-dictionary:99, AJUEXTRA, /DatosEconomicos/Resultados/CalculoImpuestoRes/DatosExtra/AJUEXTRA, N102; no existe campo equivalente en el diccionario 2023."
 number = "0669"
 section = ["resultados", "calculo_impuesto_res", "datos_extra"]
-data_type = "decimal"
 semantic_role = "irpf_discrepancia_criterio_administrativo"
 legal_refs = ["ley-35-2006:art-97"]
 additional_source_refs = ["aeat-dr-100-2024-input-dictionary", "aeat-dr-100-2024-xsd"]

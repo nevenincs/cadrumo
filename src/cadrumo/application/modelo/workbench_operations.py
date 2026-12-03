@@ -112,6 +112,7 @@ from .edit_review_wording import (
 )
 from .edit_transient_operand import modelo_edit_financial_operand
 from .edit_value_grammar import ModeloEditValueGrammarV1
+from .records_none_contradiction import records_none_binding_sources
 from .work_amend_correction import correction_value_grammars
 from .work_form_rebase import ModeloFormRebaseEntryV1, rebase_report
 from .work_form_scalar_values import comparable_entry
@@ -809,20 +810,20 @@ class ModeloEditPreflightExecutor:
                 raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
             ports = self._ports_factory(bucket_id, operation)
             tax_id_format = runtime_tax_id_format(authority=operation)
+            registry_revision = operation.revision_for_context(
+                str(baseline.modelo),
+                filing_year=baseline.filing_year,
+                period=baseline.period.registry_token,
+                revision_id=baseline.law_selected_revision_id,
+            )
             outcome = preflight_modelo_edit(
                 submission,
                 work_catalogue=ports.work_units.load(),
                 calculation_catalogue=ports.calculations.load(operation=operation),
                 tax_id_format=tax_id_format,
                 prior_carry_bindings=prior_carry_binding_ids(operation, submission),
-                carry_bindings=calculation_refusing_carry_bindings(
-                    operation.revision_for_context(
-                        str(baseline.modelo),
-                        filing_year=baseline.filing_year,
-                        period=baseline.period.registry_token,
-                        revision_id=baseline.law_selected_revision_id,
-                    )
-                ),
+                carry_bindings=calculation_refusing_carry_bindings(registry_revision),
+                records_none_sources=records_none_binding_sources(registry_revision.bindings),
             )
             corrections = _correction_grammars(submission, operation)
             parsed = (

@@ -44,7 +44,7 @@ from ....domain.calculations.registry.tests.authored_editions import filing_year
 from ....domain.invoices.enums import IvaRate
 from ....domain.invoices.models import Invoice
 from ....domain.iva.deduction_facts import IvaDeductionClassificationProvenance
-from ....domain.iva.flow import IvaFlowDirection
+from ....domain.iva.flow import IvaFlowDirection, is_devengada_flow
 from ....domain.iva.schema import InvoiceKind, IvaCategory, IvaLedgerObservationRole, IvaRateKind
 from ....domain.transactions.models import Transaction, TransactionCatalogue
 from ...ledger.preflight import HeldTransactionCatalogue
@@ -280,21 +280,31 @@ def test_a_domestic_invoice_below_the_escaso_valor_threshold_is_its_own_current_
     )
 
 
+def _assert_only_the_self_assessment_is_declared(observations: tuple[IvaLedgerObservation, ...]) -> None:
+    """The devengo is declared and nothing on it carries a deduction."""
+    assert observations
+    for observation in observations:
+        assert is_devengada_flow(observation.flow_direction, effective_date=observation.transaction_date)
+        assert observation.deduction_fact_kind is None
+        assert observation.deduction_provenance is None
+
+
 def test_a_domestic_invoice_at_the_threshold_is_withheld_when_nothing_classifies_it(
     operation: PinnedAuthorityOperation,
 ) -> None:
     """ "Sea inferior a" is strict: at the threshold the good may be a bien de inversión.
 
     The deduction family then differs (``domestic_investment`` and the art. 107
-    regularisation), so the invoice is withheld rather than defaulted to a
-    current expense, and the caller reports it as a blocking finding.
+    regularisation), so the deduction is withheld rather than defaulted to a
+    current expense, and the caller reports it as a blocking finding. The
+    self-assessed devengo is still declared (LIVA arts. 75 and 84.Uno.2.º).
     """
     invoice = _rated_reverse_charge(_escaso_valor())
 
     screened = screened_invoice_iva_result(invoice, linked_movements=(), period=_INVOICE_QUARTER, operation=operation)
 
     assert screened.deduction_authority_missing is True
-    assert screened.observations == ()
+    _assert_only_the_self_assessment_is_declared(screened.observations)
 
 
 def test_a_linked_movement_classification_is_copied_onto_the_projection_not_reinvented(
@@ -325,7 +335,7 @@ def test_a_linked_movement_classification_is_copied_onto_the_projection_not_rein
 def test_linked_movements_that_disagree_leave_the_invoice_withheld(
     operation: PinnedAuthorityOperation,
 ) -> None:
-    """Two payments classifying the one invoice differently ground nothing; no choice is made between them."""
+    """Two payments classifying the one invoice differently ground no deduction; no choice is made between them."""
     authority = _received_reverse_charge_deduction_authority()
     agreeing = _movement_carrying(authority)
     disagreeing = _movement_carrying(_intra_eu_ledger_authority())
@@ -338,7 +348,7 @@ def test_linked_movements_that_disagree_leave_the_invoice_withheld(
     )
 
     assert screened.deduction_authority_missing is True
-    assert screened.observations == ()
+    _assert_only_the_self_assessment_is_declared(screened.observations)
 
 
 _INVOICE_BUCKET_ID = "29292929-2929-4929-8929-292929292929"
@@ -535,8 +545,9 @@ def test_a_cuota_bearing_intra_eu_invoice_keeps_its_declared_self_assessment(
 def test_an_unlinked_intra_eu_invoice_is_withheld() -> None:
     """An intra-EU acquisition is never a domestic current deduction, so the invoice alone grounds nothing.
 
-    It stays withheld whatever its base, and the period reports it as a
-    finding instead of inventing an ``intra_eu_current`` family.
+    Its deduction stays withheld whatever its base, and the period reports it as
+    a finding instead of inventing an ``intra_eu_current`` family; the
+    self-assessed devengo is declared all the same (LIVA arts. 75 and 84.Uno.2.º).
     """
     invoice = _received_intra_eu_service()
     screened = screened_invoice_iva_result(
@@ -544,7 +555,7 @@ def test_an_unlinked_intra_eu_invoice_is_withheld() -> None:
     )
 
     assert screened.deduction_authority_missing is True
-    assert screened.observations == ()
+    _assert_only_the_self_assessment_is_declared(screened.observations)
     assert _period_side(invoice).source.findings == (
         InvoiceIvaFinding(reason=InvoiceIvaFindingReason.DEDUCTION_FAMILY_UNRESOLVED, invoice_id=invoice.invoice_id),
     )

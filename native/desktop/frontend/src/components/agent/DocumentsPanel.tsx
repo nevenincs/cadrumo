@@ -202,6 +202,7 @@ export function DocumentsPanel({
         }}
       >
         <DialogContent
+          presentation="layer"
           onCloseAutoFocus={(event) => {
             event.preventDefault();
             if (opener.current?.isConnected) opener.current.focus();

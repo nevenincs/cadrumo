@@ -988,6 +988,9 @@ application:
           y el código del periodo separados por un espacio, por ejemplo 2026 2T.'
         iva_category_required: 'Indica la categoría de IVA de la factura: sus líneas
           no dicen en qué territorio o régimen se encuadra la operación.'
+        iva_rate_required: 'Indica el tipo de IVA de la factura: su categoría de IVA
+          no establece por sí sola que la operación no lleve cuota, y un tipo que
+          falta no la hace exenta.'
     bulk_import:
       errors:
         column_role_not_accepted: La importación del libro de facturas no tiene ningún
@@ -1122,9 +1125,9 @@ application:
           caracteres.
         line_oss_rate_kind_refused: Este tipo de OSS no está disponible para esta
           línea.
-        m349_clave_category_mismatch: La clave de operación del Modelo 349 contradice
-          la categoría de IVA indicada; una misma operación no puede declararse a
-          la vez como interior e intracomunitaria.
+        m349_clave_category_mismatch: La clave de operación {clave} del Modelo 349
+          declara una operación intracomunitaria de otra categoría de IVA que la indicada.
+          Indica la categoría que corresponde a la clave o corrige la clave.
         m349_clave_without_another_member_state: La clave de operación del Modelo
           349 declara una operación intracomunitaria con un operador de otro Estado
           miembro, pero la contraparte no está establecida ni identificada a efectos
@@ -1164,6 +1167,19 @@ application:
       errors:
         ambiguous_invoice_prefix: 'El prefijo de identificador de factura %{invoice_id}
           es ambiguo; coincide con: %{candidates}.'
+        base_correction_linked_invoice: 'No se puede corregir la base de la factura
+          %{invoice_id}: la nombran %{linked_transaction_count} movimientos y %{document_count}
+          documentos por su identificador actual, y corregir la base le da uno nuevo.
+          Si la factura se emitió así, corrígela con una factura rectificativa; si
+          fue un error al anotarla, desvincula antes sus movimientos con `aeat app
+          ledger unlink`.'
+        base_correction_needs_one_line: 'No se puede corregir la base de la factura
+          %{invoice_id}: tiene %{line_count} líneas o una cantidad distinta de uno,
+          y la base solo se corrige en una factura anotada con una base y un tipo.
+          Elimínala y vuelve a crearla con sus líneas.'
+        base_correction_with_recargo: 'No se puede corregir la base de la factura
+          %{invoice_id}: lleva recargo de equivalencia, que también se calcula sobre
+          la base. Elimínala y vuelve a crearla con la base y el recargo correctos.'
         empty_invoice_patch: Una corrección de factura debe indicar al menos un campo
           a modificar.
         invoice_id_required: Se requiere un identificador de factura.
@@ -1577,6 +1593,11 @@ application:
           xml_cii: Factura electrónica CII
           xml_facturae: Factura electrónica Facturae
           xml_ubl: Factura electrónica UBL
+    iva_scope:
+      outside_by_spending_category: 'Fuera del IVA por su categoría: %{category}.
+        Una cuota a la Seguridad Social o un tributo no es la contraprestación de
+        ninguna entrega ni servicio (LIVA art. 4.Uno), así que no lleva IVA ni llega
+        al modelo 303. Si indicas una categoría de IVA, cuenta la tuya.'
     preflight_detail:
       anomaly_non_declarable_iva_category_erroneous_invoice: Su categoría de IVA lo
         marca como una factura errónea o anulada, así que no se declara.
@@ -2282,6 +2303,12 @@ application:
         what: Registraste un trimestre anterior como presentado, pero la casilla {box}
           no descuenta lo que pagaste entonces.
         what_to_do: Escribe en la casilla {box} lo que pagaste en los trimestres anteriores.
+      prior_value_not_applied:
+        what: Una reducción que depende de un importe de una declaración anterior
+          no se ha aplicado, porque ese importe no consta; el resultado se ha calculado
+          sin ella y nunca es inferior a lo debido.
+        what_to_do: Si te corresponde, indica ese importe o registra esa declaración
+          y vuelve a calcular; si no, no tienes que hacer nada.
       prorrata_especial_check_unavailable:
         what: Cadrumo no ha podido comprobar si la prorrata especial de IVA es obligatoria
           para ti.
@@ -2589,6 +2616,13 @@ application:
         esperan a que los textos de este ejercicio lo confirmen.'
       prior_filing_unrecorded: Para calcular la casilla {box}, registra tu Modelo
         {modelo} de {year}.
+      prior_value_not_applied: La reducción de la casilla {box} no se ha aplicado
+        porque falta {figure} de {year}, tal como consta en tu Modelo {modelo} de
+        ese año; el resultado se ha calculado sin ella. Indica ese importe o registra
+        esa declaración para aplicarla si te corresponde.
+      prior_value_unstated: Para calcular la casilla {box} falta {figure} de {year},
+        tal como consta en tu Modelo {modelo} de ese año. Indica ese importe o registra
+        esa declaración.
       prize_payment_withholding_uncaptured: Un movimiento del {row_date} pagó {amount}
         como premio y ninguna retención capturada lo declara. Captura la base del
         premio, su retención y quien lo ganó con `aeat app modelo aggregate --modelo
@@ -2598,6 +2632,14 @@ application:
         {field}.'
       profile_fact_unrecorded_for_ejercicio: 'Para calcular la casilla {box}, registra
         en tu perfil: {field}, para el ejercicio {ejercicio}.'
+      received_invoice_no_movement: La factura recibida {invoice} se devenga en este
+        periodo y ningún movimiento la nombra, así que no se sabe su categoría ni
+        qué parte es de tu actividad (art. 7 RIRPF). Vincula el movimiento que la
+        pagó o, si no está pagada, añade un movimiento para ella.
+      received_invoice_part_covered: La factura recibida {invoice} se devenga en este
+        periodo y los movimientos vinculados a ella no cubren toda su base, o no tienen
+        un valor en euros que la compare. Vincula o añade un movimiento para el resto,
+        o indica sus importes en euros.
       received_invoices_unclassified: 'Facturas recibidas que se devengan en este
         periodo sin un movimiento que las clasifique: {count}. Esta cifra queda sin
         resolver en lugar de contar como cero. Abre cada factura desde su nota, vincula
@@ -2800,6 +2842,10 @@ application:
         other: otra renta
         trabajo: rendimientos del trabajo
       named_element: «{name}»
+      prior_figure:
+        other: un importe
+        previous_year_economic_activity_net_income: tu rendimiento neto de actividades
+          económicas
       unnamed_element: Un elemento sin nombre
     calculation_report:
       local_calculation_notice: 'Informe de cálculo local de Cadrumo. No es evidencia
@@ -2854,6 +2900,15 @@ application:
       origin_informational: Informativo
       origin_projection_only: Solo figura en el modelo
       origin_result: Resultado de la declaración
+      origin_source_zero:
+        aeat_draft: Nada en los datos de la AEAT, queda en 0
+        earlier_filings: Nada en una declaración anterior, queda en 0
+        fixed_by_design: Fijado por el modelo en 0
+        profile: Nada en tu perfil, queda en 0
+        records: Nada en tus registros, queda en 0
+        registers: Nada en tu registro, queda en 0
+        unknown: Nada en tus datos, queda en 0
+        your_entries: Nada escrito por ti, queda en 0
       origin_subtotal: Subtotal de la liquidación
       page_counter: Página {page} de {pages}
       resolution_label: Casilla {number} · {label}
@@ -3285,9 +3340,12 @@ application:
         {output_path} ({reason}).'
       export_period_unmappable: La declaración %{work_unit_id} contiene el periodo
         %{period}, que no se puede asignar a un periodo de presentación del modelo.
-      export_profile_read_drift: El cálculo guardado %{calculation_revision_id} se
-        basa en datos del perfil que has cambiado desde entonces (%{changed_count}
-        cambiados). Vuelve a calcularlo y verifica el resultado antes de exportarlo.
+      export_profile_read_drift: El Modelo %{modelo} · %{period_words} se calculó
+        con datos del perfil que has cambiado desde entonces (%{changed_count} cambiados).
+        Vuelve a calcularlo y verifica el resultado antes de exportarlo.
+      export_profile_read_drift_named: 'El Modelo %{modelo} · %{period_words} se calculó
+        con datos del perfil que has cambiado desde entonces: %{profile_facts}. Vuelve
+        a calcularlo y verifica el resultado antes de exportarlo.'
       export_revision_state_refused: El cálculo guardado %{calculation_revision_id}
         no está comprobado y completo, ni registrado como presentado, y no se puede
         exportar.
@@ -3516,6 +3574,8 @@ application:
           está establecida la contraparte
         missing_counterparty_identification_state: falta dónde está identificada a
           efectos de IVA la contraparte
+        missing_deduction_classification: tiene su factura pero no indica su tipo
+          de deducción, así que su IVA no se deduce
         missing_deduction_invoice: no tiene ninguna factura adjunta ni vinculada,
           así que su IVA no se deduce
         missing_eur_tax_substrate: faltan sus cifras en euros
@@ -3983,10 +4043,31 @@ application:
         añadidas: %{claims_added}, sustituidas o retiradas: %{claims_removed}, cuadros
         de amortización modificados: %{schedules_changed}, bajas modificadas: %{disposals_changed}).
         Vuelve a calcularlo.'
+      advisory_box_positive_review: La casilla [%{box}] tiene un importe. Revisa que
+        te corresponda antes de presentar.
+      advisory_box_zero_while_source_positive: La casilla [%{box}] está a cero, aunque
+        la casilla [%{source_box}], de la que depende, tiene un importe. Revisa si
+        a la casilla [%{box}] le corresponde un importe.
       advisory_boxes_disagree: 'La casilla [%{box}] tiene %{casilla_value}, pero la
         comprobación con otras casillas de esta declaración da %{computed_value}.
         Revisa los valores que has dado en las casillas de las que sale: puede que
         falte alguno.'
+      advisory_boxes_zero_while_source_positive: La casilla [%{source_box}] tiene
+        un importe, pero las casillas %{boxes}, que dependen de ella, están todas
+        a cero. Revisa si a alguna le corresponde un importe.
+      advisory_deduction_without_admitting_date: La casilla [%{box}] aplica una deducción
+        que solo corresponde si la vivienda se adquirió antes del %{cutoff_date} o
+        se pagaron obras antes de esa fecha, y ni la casilla [%{acquisition_box}]
+        ni la [%{construction_box}] lo indican. Revisa esas casillas.
+      advisory_only_one_box_applies: Las casillas %{boxes} tienen importe, pero la
+        declaración solo admite una de ellas. Revisa cuál te corresponde y deja las
+        demás a cero.
+      advisory_option_expects_amount: La opción indicada en la casilla [%{option_box}]
+        espera un importe en la casilla [%{box}], que está a cero. Revisa una de las
+        dos casillas.
+      advisory_option_expects_zero: La opción indicada en la casilla [%{option_box}]
+        espera la casilla [%{box}] a cero, y tiene un importe. Revisa una de las dos
+        casillas.
       application_not_required_maximum: 'La casilla [%{box}] tiene %{casilla_value},
         pero debe ser %{computed_value}: la ley exige aplicar la mayor cuantía que
         permite este ejercicio, ni más ni menos.'
@@ -4104,6 +4185,10 @@ application:
         a %{current_value_eur} EUR. El aumento de %{delta_value_eur} EUR supera los
         %{redeclaration_increase_threshold_eur} EUR a partir de los cuales debes volver
         a declararlo.'
+      household_unstated: Tu perfil no registra tus descendientes ni indica que no
+        tienes ninguno, así que el mínimo por descendientes y todas las casillas que
+        se calculan a partir de él quedan sin calcular, y la declaración no tiene
+        resultado. La exportación la rechazaría hasta que lo indiques.
       inventory_register_drift: El inventario de este cálculo del modelo %{modelo}
         ha cambiado desde que se calculó (%{rows_recorded} filas registradas, %{rows_current}
         ahora, %{rows_changed} cambiadas). Vuelve a calcular antes de usarlo.
@@ -4289,6 +4374,8 @@ application:
       pulled_filing_casilla_mismatch: 'Casilla [%{casilla_number}] del periodo %{period_code}
         de %{filing_year}: el cálculo da %{computed_value}, pero la declaración presentada
         ante la AEAT muestra %{filed_value}.'
+      registry_advisory_boxes_flagged: Una comprobación integrada ha marcado las casillas
+        %{boxes} para que las revises.
       registry_advisory_predicate_fired: Una comprobación integrada ha marcado esta
         declaración para que la revises.
       registry_authority_grade_insufficient: Las reglas del modelo %{modelo} de %{filing_year},
@@ -4803,6 +4890,14 @@ application:
             (0024). Cada casilla queda registrada como un 0 que declaraste, distinto
             de una cifra que escribiste. Ningún certificado del pagador indica estos
             importes, así que solo tú puedes declararlos.'
+        withheld:
+          invoice: la factura recibida %{number}
+          movements:
+            one: '%{count} movimiento'
+            other: '%{count} movimientos'
+          records_hold_entries: 'No se ofrece «%{action}»: tus registros de este periodo
+            contradicen esa declaración, porque guardan %{records} que la declaración
+            aún no puede situar. Sitúalos en el Libro y la cifra saldrá de ellos.'
       credits_heading:
         mixed: Retenciones
         practised: Retenciones que has practicado
@@ -4866,12 +4961,22 @@ application:
         shared_box_awaits_review: 'Cadrumo aún no puede exportar esta casilla. No
           la vacíes para continuar: presenta esta declaración con otra herramienta
           o espera a que se revisen sus celdas.'
+        state_household_in_profile: Registra tus descendientes en tu perfil, o indica
+          que no tienes ninguno, y vuelve a calcular.
       inspection_heading: Todas las casillas, por número de casilla
       prior_value_attestation:
         refusal:
           source_held: La declaración anterior está guardada aquí, así que este concepto
-            toma su importe de ella y no puedes indicar otro en su lugar. Ábrela entre
-            tus declaraciones.
+            toma su importe de ella y no puedes indicar otro en su lugar. Si la AEAT
+            tiene otras cifras, registra en esa declaración la que presentaste.
+        standing:
+          applies: 'Se usa la cifra que indicaste: %{source} no está registrada aquí
+            como presentada ni recibida de la AEAT. Si solo la has calculado, aún
+            no cuenta; cuando la registres como presentada, este concepto tomará su
+            importe de ella.'
+          superseded: 'La cifra que indicaste ya no se usa: %{source} está registrada
+            aquí como presentada o recibida de la AEAT, y este concepto toma su importe
+            de ella. Puedes retirar tu cifra.'
         withdrawal:
           action: Retira los importes que indicaste para estas declaraciones anteriores
           effect: Se retira el importe que indicaste; el concepto queda sin valor

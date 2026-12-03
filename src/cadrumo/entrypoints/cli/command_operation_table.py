@@ -58,6 +58,7 @@ COMMAND_OPERATION_ROWS: Final[tuple[tuple[tuple[str, ...], str | None], ...]] = 
     (("app", "ledger", "actividad-asset", "inspect"), "ledger.actividad-asset.inspect"),
     (("app", "ledger", "actividad-asset", "list"), "ledger.actividad-asset.list"),
     (("app", "ledger", "actividad-asset", "plan"), "ledger.actividad-asset.plan"),
+    (("app", "ledger", "actividad-asset", "split-acquisition"), "ledger.actividad-asset.split-acquisition"),
     (("app", "ledger", "actividad-asset", "timeline"), "ledger.actividad-asset.timeline"),
     (("app", "ledger", "add"), "ledger.add"),
     (("app", "ledger", "allocate"), "ledger.allocate"),

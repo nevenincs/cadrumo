@@ -451,6 +451,9 @@ def build_ledger_split_definition(
         executor_type=LedgerSplitExecutor,
         build=lambda: LedgerSplitExecutor(ports_factory, execution_caller_reader=execution_caller_reader),
         capabilities=RECORDED_IDEMPOTENT_SECURE_INPUT_UPDATE_CAPABILITIES,
+        # A refusal names what blocks the split -- the asset whose purchase it is --
+        # so the operator's frontend serves the sentence with its facts filled in.
+        public_error_detail=True,
     )
 
 

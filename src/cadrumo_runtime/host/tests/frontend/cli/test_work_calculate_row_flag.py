@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 import subprocess
 from collections.abc import Iterator
+from datetime import date
 from decimal import Decimal
 from pathlib import Path
 
@@ -21,6 +22,7 @@ import pytest
 from cadrumo.adapters.persistence.storage.tests.secure_sql import isolated_profile_storage_root
 from cadrumo.core.config import load_settings, override_settings
 from cadrumo.core.redaction.rules import redact_for_cli_output
+from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from cadrumo.domain.modelos.row_models import (
     Modelo184MemberRow,
     Modelo184ShareSumError,
@@ -185,6 +187,13 @@ class TestRevisionViewSurfacesDetailRows:
                 "actividad_economica",
                 "--activity",
                 "consultoria intracomunitaria",
+                # The censo alta date and the IRPF estimation regime are owed by every
+                # natural person with economic activity; the activity is older than
+                # every supported filing year.
+                "--activity-start-date",
+                date(filing_year_envelope().floor, 1, 1).isoformat(),
+                "--irpf-estimation-regime",
+                "directa_normal",
                 "--tax-residence-jurisdiction-scope",
                 "common_regime",
                 "--iva-regime",

@@ -26,6 +26,14 @@ class ActivityAssetInspectionPayload(OutputSchema):
     revisions: list[dict[str, JsonValue]]
 
 
+class ActivityAssetSplitAcquisitionPayload(OutputSchema):
+    """A purchase split into its elements: each part's new ledger row, in the order stated."""
+
+    parent_transaction_id: str
+    part_transaction_ids: list[str]
+    history: dict[str, JsonValue] | None
+
+
 class ActivityAssetForecastPayload(OutputRootSchema[dict[str, JsonValue]]):
     """One non-consuming, authority-backed schedule forecast."""
 
@@ -49,4 +57,5 @@ __all__ = [
     "ActivityAssetHistoryPayload",
     "ActivityAssetInspectionPayload",
     "ActivityAssetReadPayload",
+    "ActivityAssetSplitAcquisitionPayload",
 ]

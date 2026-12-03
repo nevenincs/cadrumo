@@ -339,6 +339,7 @@ export type InvoiceFiguresPreviewRequest = {
   issued_at?: string | null;
   lines?: InvoiceFiguresPreviewLine[];
   base_total?: PublicDecimal | null;
+  iva_rate?: PublicDecimal | null;
   recargo_amount?: PublicDecimal | null;
   retention_rate?: PublicDecimal | null;
   retention_amount?: PublicDecimal | null;
@@ -667,6 +668,7 @@ export type InvoiceUpdateResult = {
   invoice_id: string;
   invoice: CatalogueInvoiceSnapshot;
   bucket_event_ids: string[];
+  corrected_from_invoice_id: string | null;
 };
 
 /**
@@ -697,6 +699,7 @@ export type InvoiceUpdateValues = {
   exercised_deduction_period?: string | null;
   payment_id?: string | null;
   declared_fx_rate?: PublicDecimal | null;
+  taxable_base?: PublicDecimal | null;
 };
 
 export type InvoiceViewOutcome = InvoiceViewSuccess | InvoiceViewRefusal;
@@ -1047,6 +1050,7 @@ export type LedgerPreflightIssueReason =
   | "missing_counterparty_establishment_on_export"
   | "inadmissible_deduction_classification"
   | "missing_deduction_invoice"
+  | "missing_deduction_classification"
   | "missing_proportionality_reference"
   | "unsupported_currency"
   | "unsupported_period"

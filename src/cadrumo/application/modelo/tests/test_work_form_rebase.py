@@ -15,12 +15,14 @@ from decimal import Decimal
 import pytest
 
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
-from ..edit_models import ModeloEditHeldChangeV1, ModeloEditHeldKind
+from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
+from ..edit_models import ModeloEditBindingIntentKind, ModeloEditHeldChangeV1, ModeloEditHeldKind
 from ..work_form_field_vocabulary import (
     ModeloFormEditability,
     ModeloFormOrigin,
 )
 from ..work_form_models import (
+    ModeloFormBindingStatement,
     ModeloFormField,
     revised_field,
 )
@@ -32,7 +34,11 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
 
 def _entered(operation: PinnedAuthorityOperation) -> ModeloFormField:
-    field = next(field for field in built_form(operation, "130", 2026, "1T").fields() if not field.bindings)
+    field = next(
+        field
+        for field in built_form(operation, "130", filing_year_envelope().horizon, "1T").fields()
+        if not field.bindings
+    )
     return revised_field(
         field,
         editability=ModeloFormEditability.EDITABLE_VALUE,
@@ -77,3 +83,28 @@ def test_a_held_change_is_kept_changed_or_dropped_by_its_box_now(operation: Pinn
     assert rebase_outcome(held_set, None) is ModeloFormRebaseOutcome.DROPPED
     # Only the filer's own entry can be cleared, so once a source fills the box the clear is dropped.
     assert rebase_outcome(held_clear, sourced) is ModeloFormRebaseOutcome.DROPPED
+
+
+def test_a_statement_held_on_a_box_that_follows_the_records_is_kept_while_the_box_still_takes_it(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    # The box adds up the records, so it takes no typed figure; a statement that the records hold
+    # nothing, staged on it, stays held while the box still serves that statement, and only then.
+    field = next(
+        field for field in built_form(operation, "130", filing_year_envelope().horizon, "1T").fields() if field.bindings
+    )
+    binding_id = field.bindings[0].binding_id
+    statement = ModeloFormBindingStatement(
+        intent=ModeloEditBindingIntentKind.ATTEST_NO_AMOUNT,
+        binding_id=binding_id,
+        action_words="No tuve gastos en este periodo",
+        statement_words="Declara que no hubo gastos.",
+        effect_words="Registrado como un 0 que declaraste.",
+    )
+    follows_records = revised_field(field, editability=ModeloFormEditability.LOCKED_SOURCE, statements=(statement,))
+    no_longer_offered = revised_field(follows_records, statements=())
+    held_statement = _held(follows_records, ModeloEditHeldKind.SET)
+
+    assert not follows_records.takes_typed_value
+    assert rebase_outcome(held_statement, follows_records) is ModeloFormRebaseOutcome.KEPT
+    assert rebase_outcome(held_statement, no_longer_offered) is ModeloFormRebaseOutcome.DROPPED

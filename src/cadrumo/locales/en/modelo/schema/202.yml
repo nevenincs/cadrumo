@@ -102,8 +102,8 @@ modelo:
           is-pf-mod-40-3-bonificaciones:
             label: Method under art. 40.3 LIS - Tax credits for the computed period
           is-pf-mod-40-3-cantidad-a-ingresar:
-            label: Method under art. 40.3 LIS - Amount payable (greater of boxes [32]
-              and [33])
+            label: Method under art. 40.3 LIS - Amount payable (the greater of the
+              result and the minimum payable)
           is-pf-mod-40-3-compensacion-bases-negativas:
             label: Method under art. 40.3 LIS - Offset of negative bases from prior
               tax years

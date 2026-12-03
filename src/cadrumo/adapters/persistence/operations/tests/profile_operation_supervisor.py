@@ -41,6 +41,7 @@ from cadrumo.application.operations.frontend_requests import (
 from cadrumo.application.operations.models import OperationRequest, OperationTerminalReceipt
 from cadrumo.application.operations.operation_definition import OperationDefinition
 from cadrumo.application.operations.registry import OperationPublicDefinitionRegistrationV1, OperationRegistry
+from cadrumo.application.user_profile.completeness import pinned_registry_scope
 from cadrumo.application.user_profile.custody_ports import profile_custody_secure_object_repository
 from cadrumo.application.user_profile.login_session import authenticate_profile_for_invocation
 from cadrumo.application.user_profile.registration import register_profile_with_credentials
@@ -148,13 +149,15 @@ def supervised_profile(
     """Register and sign in to one profile, and compose the supervisor over ``composed``."""
     create_context, decode_context = profile_authority_contexts()
     with isolated_profile_storage_root(tmp_path=tmp_path) as root:
-        enrolled = register_profile_with_credentials(
-            label="Profile operation subject",
-            passphrase=PROFILE_INPUT,
-            facts=(UserProfileFact(path="identity.tax_id", value="12345678Z"),),
-            profile_create_context=create_context,
-            profile_decode_context=decode_context,
-        )
+        # Registration judges the tax ID in a pinned generation, as the registration doors do.
+        with pinned_registry_scope():
+            enrolled = register_profile_with_credentials(
+                label="Profile operation subject",
+                passphrase=PROFILE_INPUT,
+                facts=(UserProfileFact(path="identity.tax_id", value="12345678Z"),),
+                profile_create_context=create_context,
+                profile_decode_context=decode_context,
+            )
         profile_id = UUID(enrolled.profile_id)
         authenticate_profile_for_invocation(
             name=enrolled.profile_id,

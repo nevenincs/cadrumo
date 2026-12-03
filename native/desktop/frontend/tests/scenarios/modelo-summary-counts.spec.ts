@@ -41,6 +41,10 @@ test("the summary reads the boxes that could not be calculated as part of those 
 }) => {
   await servedCounts(target, { needs_you: 5, could_not_calculate: 3 });
   await openDeclaration(target, "130", { shape: "edit" });
+  // On this window the details wait closed until they are asked for.
+  await target
+    .locator(".declarations-workspace [data-pane-toggle=details]")
+    .click();
   const needs = target.locator(
     '[data-summary-count="workspace.modelo.summary.needs_you"]',
   );

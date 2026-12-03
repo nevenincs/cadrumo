@@ -105,8 +105,10 @@ def test_the_quarter_serves_the_answers_its_open_boxes_need_as_editable_fields(t
     with _bare_quarter(tmp_path) as quarter:
         form = _form(quarter)
 
-        # Box 15 waits on box 13 through box 14, though nothing is asked for it.
-        assert {_boxed(form, box).origin for box in ("13", "15")} == {ModeloFormOrigin.CALCULATION_FAILED}
+        # Box 13 waits on its answer; a first quarter's box 15 is the zero its formula
+        # proves whatever box 14 holds, so it calculates.
+        assert _boxed(form, "13").origin is ModeloFormOrigin.CALCULATION_FAILED
+        assert _boxed(form, "15").origin is ModeloFormOrigin.CALCULATED
         assert "19" not in quarter.require_head().casilla_values
         assert all(
             field.address != ModeloFormBindingAddressV1(binding_id=_EARLIER_NEGATIVE_RESULTS) for field in form.answers

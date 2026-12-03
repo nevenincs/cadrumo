@@ -238,6 +238,7 @@ export function SkillDialog({
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent
+        windowName="agent-skill"
         closeLabel={t("desktop.agent.skill_close")}
         onCloseAutoFocus={(event) => {
           if (!opener?.isConnected) return;

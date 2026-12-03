@@ -202,14 +202,22 @@ const meta: Meta = {
 export default meta;
 type Story = StoryObj;
 
-/** The offer's section once the form draws it. */
+/** The offer's section once the form draws it, among the form's notes,
+ * which open over the pages from the form's toolbar. */
 const offer = (canvasElement: HTMLElement) =>
   waitFor(
     () => {
       const found =
-        canvasElement.querySelector<HTMLElement>("[data-statements]");
-      if (!found) throw new Error("the statements are not offered yet");
-      return found;
+        canvasElement.ownerDocument.querySelector<HTMLElement>(
+          "[data-statements]",
+        );
+      if (found) return found;
+      canvasElement
+        .querySelector<HTMLElement>(
+          '[data-form-notes-door][aria-expanded="false"]',
+        )
+        ?.click();
+      throw new Error("the statements are not offered yet");
     },
     { timeout: READ_WAIT },
   );
@@ -416,6 +424,11 @@ export const NoneServed: Story = {
       },
       { timeout: READ_WAIT },
     );
-    await expect(canvasElement.querySelector("[data-statements]")).toBeNull();
+    await expect(
+      canvasElement.querySelector("[data-form-notes-door]"),
+    ).toBeNull();
+    await expect(
+      canvasElement.ownerDocument.querySelector("[data-statements]"),
+    ).toBeNull();
   },
 };

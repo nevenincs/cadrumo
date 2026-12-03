@@ -320,6 +320,32 @@ test.describe("the household in the profile page", () => {
     await expect(save).toBeEnabled();
   });
 
+  test("a cleared birth date holds Save and says which served required detail is missing", async ({
+    page,
+  }) => {
+    const household = await open(page, "unknown");
+    await group(household, ASCENDANTS)
+      .getByRole("button", { name: addWords("unknown", 1) })
+      .click();
+    const dialog = page.getByRole("dialog");
+    const born = groupsOf("unknown", "en")[1]!.leaves!.find(
+      (leaf) => leaf.leaf === "birth_date",
+    )!.label;
+    const save = dialog.getByRole("button", {
+      name: label("desktop.profile.save"),
+    });
+    const missing = dialog.locator("[data-household-missing]");
+    await dialog.getByRole("textbox", { name: born }).fill("1950-02-03");
+    await expect(save).toBeEnabled();
+    await expect(missing).toHaveCount(0);
+    await dialog.getByRole("textbox", { name: born }).fill("");
+    await expect(save).toBeDisabled();
+    // The reason names the detail the product served as required, by its served label.
+    await expect(missing).toHaveText(
+      label("desktop.profile.household.required_missing", { fields: born }),
+    );
+  });
+
   test("a person is removed by the index the read served, through the served remove control", async ({
     page,
   }) => {

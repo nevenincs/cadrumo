@@ -257,6 +257,8 @@ def build_modelo_work_m303_attestation_definition(
             close_policy=OperationClosePolicy.DETACH_ALLOWED,
         ),
         reconciliation_policy=OperationReconciliationPolicy.INTERRUPT,
+        # Every refusal names its cause and period only, so the specific reason can reach the operator.
+        public_error_detail=True,
     )
 
 

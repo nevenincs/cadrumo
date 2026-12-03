@@ -31,7 +31,7 @@ from ...adapters.persistence.profile.modelos_verification_reports import Verific
 from ...adapters.persistence.storage.certificate_secret_backend import build_certificate_secret_backend
 from ...adapters.persistence.storage.operator_scope import build_operator_scope_ports
 from ...application.modelo.action_errors import ModeloProfileReadinessError
-from ...application.modelo.calculation_note_gate import ModeloCalculationBlockedError, blocking_calculation_issues
+from ...application.modelo.calculation_note_gate import blocking_calculation_issues
 from ...application.modelo.calculation_notes import CALCULATION_NOTES
 from ...application.modelo.edit_models import (
     ModeloBindingEditIntentV1,
@@ -53,7 +53,6 @@ from ...application.modelo.work_form import build_modelo_work_form
 from ...application.modelo.work_form_declaration_facts import ModeloFormEditClosure, ModeloFormResultDirection
 from ...application.modelo.work_form_field_vocabulary import (
     ModeloFormBindingAddressV1,
-    ModeloFormCasillaAddressV1,
     ModeloFormEditability,
     ModeloFormOrigin,
     address_key,
@@ -87,7 +86,6 @@ pytestmark = [pytest.mark.integration, pytest.mark.hex_entrypoint]
 
 _C06 = validated_casilla_id("06")
 _C02 = validated_casilla_id("02")
-_C13 = validated_casilla_id("13")
 _REFERENCE_DAY = date(2026, 4, 2)
 _FILED_AT = datetime(2026, 4, 15, 10, 0, tzinfo=UTC)
 _IMPORTED_AT = datetime(2026, 4, 2, 8, 30, tzinfo=UTC)
@@ -351,34 +349,28 @@ def test_the_form_asks_for_exactly_what_the_real_verification_finds_missing(tmp_
     assert verified.deadline.days_remaining == (verified.deadline.closes_on - _REFERENCE_DAY).days
 
 
-def test_a_form_with_unsatisfied_prior_renta_keeps_unknown_result_and_refuses_verification(tmp_path: Path) -> None:
-    """Box 13 waits on last year's Modelo 100, which is not recorded, so nothing can be verified yet.
+def test_an_unstated_prior_year_income_leaves_the_reduction_out_and_works_out_the_result(tmp_path: Path) -> None:
+    """Box 13 waits on last year's net activity income, which is neither stated nor recorded.
 
-    Verification refuses through the blocking-note gate on the prior-filing note, and the form keeps
-    the quarter's result unknown rather than presenting a figure.
+    The reduction of box 13 applies only when that income was at most 12.000 euros (RIRPF art.
+    110.3.c; Modelo 130 instructions, casilla 13), so while it is unknown the reduction is left out:
+    box 13 is zero, the result is worked out on the safe side, and nothing about it blocks the check.
     """
     with seeded_operator_work(tmp_path) as work:
         head = work.recalculate()
-        with pytest.raises(ModeloCalculationBlockedError) as refused:
-            _verify(work)
         form = _load(work, work.admit(), reference_on=_REFERENCE_DAY).form
 
-    context = refused.value.context or {}
-    assert context["reason"] == "unresolved_binding"
-    assert context["box"] == "13"
-    (note,) = (
-        issue
-        for issue in blocking_calculation_issues(head)
-        if issue.fact is not None and issue.fact.sentence is CalculationNoteSentence.PRIOR_FILING_UNRECORDED
-    )
-    assert note.casilla_id == "13"
-    assert note.fact is not None
-    assert dict(note.fact.values) == {"box": "13", "modelo": "100", "year": str(_REFERENCE_DAY.year - 1)}
+    assert head.casilla_values[validated_casilla_id("13")] == Decimal("0")
+    assert not [issue for issue in blocking_calculation_issues(head) if issue.casilla_id in ("13", "14", "17", "19")]
+    (issue,) = (issue for issue in head.source_issues if issue.reason == "prior_value_not_applied")
+    assert issue.casilla_id == "13"
+    assert issue.fact is not None
+    assert issue.fact.sentence is CalculationNoteSentence.PRIOR_VALUE_NOT_APPLIED
+    assert dict(issue.fact.values) == _prior_income_values(head.work_unit_id, box="13")
     assert form.result is not None
     assert form.result.box == "19"
-    assert _field(form, "19").origin is ModeloFormOrigin.CALCULATION_FAILED
-    assert form.result.value is None
-    assert form.result.direction is ModeloFormResultDirection.UNKNOWN
+    assert _field(form, "19").origin is ModeloFormOrigin.CALCULATED
+    assert form.result.value is not None
 
 
 def test_a_declaration_recorded_as_filed_offers_nothing_for_editing(tmp_path: Path) -> None:
@@ -477,12 +469,29 @@ def test_the_form_names_the_unrecorded_modality_with_the_door_to_fill_it_in(tmp_
     assert requirement.next_step.words == "Rellena Régimen de estimación"
 
 
-def test_an_unrecorded_prior_year_modelo_100_note_names_box_13_and_the_filing_in_served_words(tmp_path: Path) -> None:
-    """Box 13 waits on the previous year's net activity income, so the note says which filing to record.
+def _prior_income_values(work_unit_id: str, *, box: str, **more: str) -> dict[str, str]:
+    """What a note on a box waiting on last year's net activity income states, and the statement it opens."""
+    return {
+        "box": box,
+        "declaration": "130",
+        "declaration_year": str(_REFERENCE_DAY.year),
+        "figure": "irpf.previous_year_economic_activity_net_income",
+        "modelo": "100",
+        "period": "1T",
+        "work_unit_id": work_unit_id,
+        "year": str(_REFERENCE_DAY.year - 1),
+        **more,
+    }
 
-    The activity began years before the quarter and the store holds no Modelo 100, so nothing can
-    stand for the prior year's income. The note must carry its box and the filing, not a bare reason,
-    both from the held diagnostics and, once the process forgets them, from the revision itself.
+
+def test_an_unstated_prior_year_net_income_is_one_advisory_that_opens_its_statement(tmp_path: Path) -> None:
+    """The reduction of box 13 left out is disclosed once, on box 13, and never blocks.
+
+    The activity began years before the quarter and the store holds no Modelo 100, so nothing
+    stands for the prior year's net activity income (RIRPF art. 110.3.c; Modelo 130 instructions,
+    casilla 13). The form shows one note saying the reduction was not applied and opening the
+    statement of that income, both from the held diagnostics and, once the process forgets them,
+    from the revision itself; the boxes worked out from box 13 carry no note of their own.
     """
     with seeded_operator_work(tmp_path) as work:
         head = work.recalculate()
@@ -490,27 +499,29 @@ def test_an_unrecorded_prior_year_modelo_100_note_names_box_13_and_the_filing_in
         CALCULATION_NOTES.record(head.work_unit_id, "forgotten", ())
         reopened = _load(work, work.admit(), reference_on=_REFERENCE_DAY).form
 
+    prior_value = (CalculationNoteSentence.PRIOR_VALUE_UNSTATED, CalculationNoteSentence.PRIOR_VALUE_NOT_APPLIED)
     for form in (held, reopened):
         (note,) = (
-            item
-            for item in form.blocking_calculation_notes
-            if item.fact is not None and item.fact.sentence is CalculationNoteSentence.PRIOR_FILING_UNRECORDED
+            item for item in form.calculation_notes if item.fact is not None and item.fact.sentence in prior_value
         )
-        assert note.reason == "unresolved_binding"
-        assert note.casilla_id == "13"
+        assert note.reason == "prior_value_not_applied"
         assert note.box == "13"
         assert note.fact is not None
-        assert dict(note.fact.values) == {"box": "13", "modelo": "100", "year": str(_REFERENCE_DAY.year - 1)}
-        assert not [
-            item
-            for item in form.blocking_calculation_notes
-            if item.reason == "unresolved_binding" and item.casilla_id is None and item.fact is None
-        ]
-        (line,) = (
+        assert note.fact.sentence is CalculationNoteSentence.PRIOR_VALUE_NOT_APPLIED
+        assert dict(note.fact.values) == _prior_income_values(head.work_unit_id, box="13")
+        assert note.recovery is not None
+        assert note.recovery.action_id == "operator.modelo.work.attest_prior_value"
+        assert note not in form.blocking_calculation_notes
+        assert not [item for item in form.blocking_calculation_notes if item.box in ("13", "14", "15", "17", "19")]
+        lines = [
             item
             for item in form_issue_lines(form, OutputLanguage.ES)
-            if item.address == ModeloFormCasillaAddressV1(casilla_id=_C13) and item.from_calculation
+            if item.from_calculation and item.box in ("13", "14", "15", "17", "19")
+        ]
+        assert [line.box for line in lines] == ["13"]
+        assert lines[0].message == (
+            "La reducción de la casilla 13 no se ha aplicado porque falta tu rendimiento neto de actividades "
+            "económicas de 2025, tal como consta en tu Modelo 100 de ese año; el resultado se ha calculado sin "
+            "ella. Indica ese importe o registra esa declaración para aplicarla si te corresponde."
         )
-        assert line.message == "Para calcular la casilla 13, registra tu Modelo 100 de 2025."
-        assert line.box == "13"
-        assert "unresolved_binding" in line.technical
+        assert "prior_value_not_applied" in lines[0].technical

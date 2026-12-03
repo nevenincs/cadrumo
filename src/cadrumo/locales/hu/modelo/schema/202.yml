@@ -106,8 +106,8 @@ modelo:
           is-pf-mod-40-3-bonificaciones:
             label: A LIS 40.3. cikke szerinti módszer - A számított időszak adókedvezményei
           is-pf-mod-40-3-cantidad-a-ingresar:
-            label: A LIS 40.3. cikke szerinti módszer - Befizetendő összeg (a [32]
-              és [33] rovat közül a nagyobb)
+            label: A LIS 40.3. cikke szerinti módszer - Befizetendő összeg (az eredmény
+              és a minimális befizetendő összeg közül a nagyobb)
           is-pf-mod-40-3-compensacion-bases-negativas:
             label: A LIS 40.3. cikke szerinti módszer - Korábbi adóévek negatív adóalapjainak
               beszámítása

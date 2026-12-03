@@ -45,8 +45,8 @@ from ....domain.calculations.registry.tests.authored_editions import (
 )
 from ....domain.calculations.registry.tests.published_authority import published_snapshot
 from ....domain.modelos.calculation_revision import CalculationRevisionCatalogue
-from ....domain.modelos.filing_record import ModeloRecordCatalogue
 from ....domain.modelos.work_unit import WorkUnit, WorkUnitCatalogue, derive_work_unit_id
+from ...calculations.tests.local_filing_records import presented_locally
 from ...operations.financial_operand_contract import OperationTransientFinancialOperandPublicDeclarationV1
 from ...operations.registry import OperationPublicContractSetV1, OperationPublicDefinitionContractV1
 from ...operations.schema_identity import OperationSchemaIdentityV1
@@ -630,7 +630,7 @@ def test_a_revision_below_calculation_grade_is_refused_not_raised() -> None:
 
 
 def _held_source_unit(modelo: str, *, filing_year: int, code: str) -> WorkUnit:
-    """A work unit for an earlier declaration the application holds."""
+    """A work unit for an earlier declaration the application holds, once registered as presented here."""
     period = Period.from_year_and_code(filing_year, code)
     return WorkUnit(
         work_unit_id=derive_work_unit_id(
@@ -655,7 +655,10 @@ def _served_baseline(
     code: str,
     held: tuple[WorkUnit, ...] = (),
 ) -> tuple[ModeloEditBaselineV1, WorkUnitCatalogue]:
-    """Admit an edit baseline over the published revision and its published form layout."""
+    """Admit an edit baseline over the published revision and its published form layout.
+
+    Each ``held`` earlier declaration is registered as presented here, which is what makes it held.
+    """
     snapshot = form_snapshot(operation, modelo, filing_year, code)
     period = Period.from_year_and_code(filing_year, code)
     revision_id = str(snapshot.revision.id)
@@ -682,7 +685,7 @@ def _served_baseline(
         operation_contracts=_contracts(),
         issued_at=datetime.now(UTC),
         observation_repository=EmptyObservationRepository(),
-        filing_catalogue=ModeloRecordCatalogue(),
+        filing_catalogue=presented_locally(*held),
     )
     assert isinstance(outcome, ModeloEditAdmittedV1)
     return outcome.baseline, catalogue

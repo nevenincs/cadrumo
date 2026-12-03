@@ -939,6 +939,54 @@ def test_a_bare_base_stays_incomplete_and_still_answers_the_retention(operation:
     assert [finding.code for finding in answer.findings] == [FigureFindingCode.RETENTION_AMOUNT_MISMATCH]
 
 
+def test_a_base_stated_with_its_rate_is_the_one_line_an_add_keeps(operation: PinnedAuthorityOperation) -> None:
+    stated = preview_draft(base_total=public_decimal("100.00"), iva_rate=public_decimal("21"), lines=())
+    answer = _preview(stated, operation=operation)
+
+    # 100.00 at the 21 % slot in force on the issue date is 21.00 of IVA, and 121.00 in all.
+    assert answer.verdict == "would_accept"
+    assert answer.missing_fields == ()
+    assert (answer.totals.base, answer.totals.iva, answer.totals.total) == (
+        PublicDecimal(decimal="100.00"),
+        PublicDecimal(decimal="21.00"),
+        PublicDecimal(decimal="121.00"),
+    )
+    assert [line.key for line in answer.lines] == ["line-1"]
+    assert answer.input_digest == _preview(stated, operation=operation).input_digest
+
+
+def test_a_base_without_a_rate_is_exempt_only_when_its_category_bears_no_cuota(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    """Exemption is a classification: a missing rate never makes a taxed category exempt."""
+    taxed = _preview(preview_draft(base_total=public_decimal("100.00"), lines=()), operation=operation)
+    not_subject = _preview(
+        preview_draft(base_total=public_decimal("100.00"), lines=(), iva_category="operacion_no_sujeta"),
+        operation=operation,
+    )
+
+    assert taxed.verdict == "incomplete"
+    assert "lines" in taxed.missing_fields
+    assert taxed.totals.iva is None
+    assert "lines" not in not_subject.missing_fields
+    assert (not_subject.totals.base, not_subject.totals.iva) == (
+        PublicDecimal(decimal="100.00"),
+        PublicDecimal(decimal="0.00"),
+    )
+
+
+def test_a_base_stated_with_a_rate_the_date_does_not_publish_names_it_undeclared(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    answer = _preview(
+        preview_draft(base_total=public_decimal("100.00"), iva_rate=public_decimal("17"), lines=()),
+        operation=operation,
+    )
+
+    assert answer.verdict != "would_accept"
+    assert FigureFindingCode.LINE_RATE_UNDECLARED in [finding.code for finding in answer.findings]
+
+
 def test_rate_slots_follow_the_draft_date_through_the_real_authority(operation: PinnedAuthorityOperation) -> None:
     answer = _preview(preview_draft(), operation=operation)
     slots = {slot.slot: slot for slot in answer.rate_slots}

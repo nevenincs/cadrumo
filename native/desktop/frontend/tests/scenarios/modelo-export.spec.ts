@@ -221,6 +221,50 @@ test("an export refused for a filer the profile does not name opens the first de
   await expect(target.locator(".user-profile-page")).toBeVisible();
 });
 
+test("an export refused for edited profile facts names the declaration, and its door calculates it again here", async ({
+  page: target,
+}) => {
+  const served = refusal("export-profile-drift");
+  if (!served.refusal_words) throw new Error("the refusal serves no words");
+  const verdict = JSON.parse(
+    (served as { precondition_verdict_json?: string | null })
+      .precondition_verdict_json ?? "null",
+  ) as { action_words: string } | null;
+  if (!verdict) throw new Error("the refusal serves no way out");
+  await openDeclaration(target, "130", { shape: "export-profile-drift" });
+  await tab(target, "workspace.modelo.filing.title").click();
+  await target
+    .getByRole("button", {
+      name: label("workspace.modelo.filing.export_again"),
+    })
+    .click();
+  const notice = target.locator("[data-slot=refusal-notice]");
+  await expect(
+    notice.getByText(served.refusal_words, { exact: true }),
+  ).toBeVisible();
+  // The words name the declaration, never the calculation's id.
+  expect(served.refusal_words).not.toMatch(/[0-9a-f]{8}/);
+  // The served door is this declaration's calculation, offered live.
+  const door = notice.getByRole("button", {
+    name: verdict.action_words,
+    exact: true,
+  });
+  await expect(door).not.toHaveAttribute("aria-disabled", "true");
+  await expect(
+    notice.getByText(label("desktop.refusal.action_unroutable")),
+  ).toHaveCount(0);
+  await door.click();
+  // Calculating it again, which may ask first, reads the declaration again;
+  // the refusal is not said over that read.
+  const confirm = target.getByRole("dialog");
+  if (await confirm.isVisible().catch(() => false))
+    await confirm.getByRole("button").last().click();
+  await expect
+    .poll(() => calls(target, "modelo submit modelo.work.calculate"))
+    .toHaveLength(1);
+  await expect(notice).toHaveCount(0);
+});
+
 test("a refused report of an outdated calculation says why in the sentence the backend served", async ({
   page: target,
 }) => {

@@ -181,6 +181,7 @@ PROFILE_CONNECTION_KEYS = frozenset(
         "app_ledger_actividad_asset_create",
         "app_ledger_actividad_asset_inspect",
         "app_ledger_actividad_asset_correct",
+        "app_ledger_actividad_asset_split_acquisition",
         "app_ledger_actividad_asset_forecast",
         "app_ledger_actividad_asset_claim",
         "app_ledger_actividad_asset_filing_handoff",

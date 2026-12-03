@@ -9,6 +9,7 @@ import pytest
 from cadrumo.core.operations import OperationEffect, OperationTerminalCondition
 from cadrumo.tests.log_records import delivered_records
 from cadrumo_client.commands.errors import CliUnexpectedBoundaryError, log_cli_boundary_failure
+from cadrumo_client.commands.registered_operation_contracts import RegisteredOperationProgress
 from cadrumo_client.commands.registered_operation_errors import (
     registered_operation_still_running,
     submitted_operation_error,
@@ -57,7 +58,12 @@ def _refused(
             ),
             logging.WARNING,
         ),
-        (registered_operation_still_running("a" * 64, OperationEffect.UNKNOWN, None), logging.WARNING),
+        (
+            registered_operation_still_running(
+                "a" * 64, "ledger.import", RegisteredOperationProgress(effect=OperationEffect.UNKNOWN), None
+            ),
+            logging.WARNING,
+        ),
     ],
     ids=[
         "transport_refusal",

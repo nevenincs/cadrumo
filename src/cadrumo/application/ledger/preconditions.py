@@ -22,6 +22,7 @@ class LedgerPreconditionCondition(StrEnum):
     EVIDENCE_FILE_EXTENSION_SUPPORTED = "ledger.evidence.file_extension_supported"
     EVIDENCE_FILE_READABLE = "ledger.evidence.file_readable"
     EVIDENCE_IDEMPOTENCY_KEY_UNIQUE = "ledger.evidence.idempotency_key_unique"
+    EVIDENCE_NOT_ALREADY_HELD = "ledger.evidence.not_already_held"
     EVIDENCE_INVOICE_DATE_AVAILABLE = "ledger.evidence.invoice_date_available"
     EVIDENCE_REQUIRED_FIELD_AVAILABLE = "ledger.evidence.required_field_available"
     EVIDENCE_REFERENCE_RESOLVES = "ledger.evidence.reference_resolves"

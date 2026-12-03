@@ -119,7 +119,7 @@ def test_a_forecast_refusal_reaches_the_agent_with_its_reason_key_and_facts(
         runtime_cli_profile(tmp_path=tmp_path, label="mcp asset refusal") as profile,
     ):
         seed_direct_normal_profile(profile.storage_root, profile.bucket_id)
-        payment = van_payment(_ASSET_ID, _IN_SERVICE)
+        payment = van_payment(_ASSET_ID, _IN_SERVICE, tmp_path)
         created = invoke_cached_cli(
             [
                 *("--format", "json", "app", "ledger", "actividad-asset", "create"),

@@ -855,6 +855,7 @@ export function ImportDialog({
   return (
     <Dialog open onOpenChange={(open) => !open && !busy && onClose()}>
       <DialogContent
+        windowName="ledger-import"
         placement="top"
         closeLabel={t("desktop.ledger.import.close")}
         className="ledger-import w-dialog-lg overflow-y-auto"

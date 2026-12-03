@@ -30,80 +30,188 @@ modelo:
               up to EUR 600,000 and the tax year''s top rate on the excess)'
           impatriado-retenciones:
             label: Withholdings and advance payments (payments on account, art. 93.2.f)
+          m151-adquiriente-nif:
+            label: Acquirer. NIF
+          m151-cuota-de-participacion:
+            label: Participation share
           m151-datos-adicionales-de-las-rentas-derivadas-de-bienes-e-inmuebles-origen-12:
             label: Additional details of income from property and real estate. Origin
-              [12]
           m151-datos-adicionales-de-las-rentas-derivadas-de-bienes-e-inmuebles-propiedad-10:
             label: Additional details of income from property and real estate. Ownership
-              (%) [10]
+              (%)
           m151-datos-adicionales-de-las-rentas-derivadas-de-bienes-e-inmuebles-referencia-catastral-14:
             label: Additional details of income from property and real estate. Cadastral
-              reference [14]
+              reference
           m151-datos-adicionales-de-las-rentas-derivadas-de-bienes-e-inmuebles-situacion-13:
             label: Additional details of income from property and real estate. Location
-              [13]
           m151-datos-adicionales-de-las-rentas-derivadas-de-bienes-e-inmuebles-usufructo-11:
             label: Additional details of income from property and real estate. Usufruct
-              (%) [11]
+              (%)
+          m151-datos-adicionales-rendimiento-trabajo-impuesto-satisfecho-en-el-extranjero-9:
+            label: Additional employment-income data. Tax paid abroad
+          m151-datos-adicionales-rendimiento-trabajo-rendimiento-integro-obtenido-y-gravado-en-el-extranjero-8:
+            label: Additional employment-income data. Gross income obtained and taxed
+              abroad
+          m151-descripcion-de-la-ganancia-patrimonial:
+            label: Description of the capital gain
+          m151-descripcion-del-elemento-patrimonial:
+            label: Description of the asset
+          m151-diferencia-4:
+            label: Difference
+          m151-fecha-de-adquisicion:
+            label: Acquisition date
+          m151-fecha-de-transmision:
+            label: Transfer date
+          m151-ganancia-patrimonial-2:
+            label: Capital gain
+          m151-ganancia-patrimonial-3:
+            label: Capital gain
+          m151-ganancia-patrimonial-5:
+            label: Capital gain
           m151-ganancia-patrimonial-total-obtenida-10:
-            label: Total capital gain obtained [10]
+            label: Total capital gain obtained
+          m151-ingresos-a-cuenta-4:
+            label: Payments on account
+          m151-ingresos-a-cuenta-repercutidos-5:
+            label: Payments on account passed on
+          m151-naturaleza-2:
+            label: Nature
+          m151-numero-de-protocolo:
+            label: Protocol number
+          m151-p05-gastos-de-aprovisionamiento:
+            label: Costs of materials and supplies
+          m151-p05-gastos-de-personal:
+            label: Staff costs
+          m151-pagador-nif:
+            label: Payer. NIF
+          m151-rentencion-o-ingreso-a-cuenta-3:
+            label: Withholding or payment on account
+          m151-rentencion-o-ingreso-a-cuenta-7:
+            label: Withholding or payment on account
+          m151-resto-rentencion-o-ingreso-a-cuenta-7:
+            label: REMAINDER. Withholding or payment on account
           m151-retencion-o-ingreso-a-cuenta-11:
-            label: Withholding or payment on account [11]
+            label: Withholding or payment on account
+          m151-retencion-o-ingreso-a-cuenta-4:
+            label: Withholding or payment on account
+          m151-tipo-de-renta-1:
+            label: Income type
+          m151-total-retenciones-o-ingresos-a-cuenta-9:
+            label: Total withholdings or payments on account
+          m151-valor-de-adquisicion-3:
+            label: Acquisition value
+          m151-valor-de-transmision-2:
+            label: Transfer value
+          m151-valoracion-3:
+            label: Valuation
+          p01-asignacion-de-cantidades-a-fines-sociales:
+            label: Allocation of amounts to social purposes
+          p01-asignacion-tributaria-a-la-iglesia-catolica:
+            label: Tax allocation to the Catholic Church
           p01-contribuyente-57-codigo-de-municipio:
             label: Taxpayer. 57 - Municipality code.
+          p01-contribuyente-cambio-de-domicilio:
+            label: Taxpayer. Change of address
+          p01-contribuyente-datos-ad-al-referencia-catastral:
+            label: Taxpayer additional current-dwelling data. Cadastral reference
+          p01-contribuyente-datos-ad-enda-actual-titularidad:
+            label: Taxpayer additional current-dwelling data. Ownership
+          p01-contribuyente-datos-ad-orcentaje-participacion:
+            label: Taxpayer additional current-dwelling data. Participation percentage
+          p01-contribuyente-datos-ad-vienda-actual-situacion:
+            label: Taxpayer additional current-dwelling data. Location
+          p01-contribuyente-fecha-de-nacimiento:
+            label: Taxpayer. Date of birth
+          p01-contribuyente-sexo:
+            label: Taxpayer. Sex
+          p01-declaracion-complementaria:
+            label: Supplementary return
+          p01-declaracion-complementaria-2:
+            label: Supplementary return 2
           p01-devengo-periodo:
             label: Accrual - Period
+          p01-numero-de-justificante:
+            label: Receipt number
           p01-representante-57-codigo-de-municipio:
             label: Representative. 57 - Municipality code.
           p01-representante-apellidos:
             label: Representative. Surnames
+          p01-representante-nif:
+            label: Representative. NIF
           p01-representante-nombre:
             label: Representative. Given name
           p02-datos-adicionales-de-l-inmuebles-propiedad-10-01:
             label: Additional details of income from property and real estate. Ownership
-              (%) [10]
+              (%)
           p02-datos-adicionales-de-l-inmuebles-propiedad-10-03:
             label: Additional details of income from property and real estate. Ownership
-              (%) [10]
+              (%)
           p02-datos-adicionales-de-l-inmuebles-propiedad-10-04:
             label: Additional details of income from property and real estate. Ownership
-              (%) [10]
+              (%)
           p02-datos-adicionales-de-l-inmuebles-situacion-13-01:
             label: Additional details of income from property and real estate. Location
-              [13]
           p02-datos-adicionales-de-l-inmuebles-situacion-13-03:
             label: Additional details of income from property and real estate. Location
-              [13]
           p02-datos-adicionales-de-l-inmuebles-situacion-13-04:
             label: Additional details of income from property and real estate. Location
-              [13]
           p02-datos-adicionales-de-l-inmuebles-usufructo-11-01:
             label: Additional details of income from property and real estate. Usufruct
-              (%) [11]
+              (%)
           p02-datos-adicionales-de-l-inmuebles-usufructo-11-03:
             label: Additional details of income from property and real estate. Usufruct
-              (%) [11]
+              (%)
           p02-datos-adicionales-de-l-inmuebles-usufructo-11-04:
             label: Additional details of income from property and real estate. Usufruct
-              (%) [11]
+              (%)
           p02-datos-adicionales-de-l-referencia-catastral-14-01:
             label: Additional details of income from property and real estate. Cadastral
-              reference [14]
+              reference
           p02-datos-adicionales-de-l-referencia-catastral-14-03:
             label: Additional details of income from property and real estate. Cadastral
-              reference [14]
+              reference
           p02-datos-adicionales-de-l-referencia-catastral-14-04:
             label: Additional details of income from property and real estate. Cadastral
-              reference [14]
+              reference
           p02-datos-adicionales-de-l-s-e-inmuebles-origen-12-01:
             label: Additional details of income from property and real estate. Origin
-              [12]
           p02-datos-adicionales-de-l-s-e-inmuebles-origen-12-03:
             label: Additional details of income from property and real estate. Origin
-              [12]
           p02-datos-adicionales-de-l-s-e-inmuebles-origen-12-04:
             label: Additional details of income from property and real estate. Origin
-              [12]
+          p02-datos-adicionales-rend-echo-en-el-extranjero-9-01:
+            label: Additional employment-income data. Tax paid abroad
+          p02-datos-adicionales-rend-echo-en-el-extranjero-9-03:
+            label: Additional employment-income data. Tax paid abroad
+          p02-datos-adicionales-rend-echo-en-el-extranjero-9-04:
+            label: Additional employment-income data. Tax paid abroad
+          p02-datos-adicionales-rend-vado-en-el-extranjero-8-01:
+            label: Additional employment-income data. Gross income obtained and taxed
+              abroad
+          p02-datos-adicionales-rend-vado-en-el-extranjero-8-03:
+            label: Additional employment-income data. Gross income obtained and taxed
+              abroad
+          p02-datos-adicionales-rend-vado-en-el-extranjero-8-04:
+            label: Additional employment-income data. Gross income obtained and taxed
+              abroad
+          p02-ingresos-a-cuenta-4-02:
+            label: Payments on account
+          p02-ingresos-a-cuenta-4-03:
+            label: Payments on account
+          p02-ingresos-a-cuenta-4-04:
+            label: Payments on account
+          p02-ingresos-a-cuenta-repercutidos-5-02:
+            label: Payments on account passed on
+          p02-ingresos-a-cuenta-repercutidos-5-03:
+            label: Payments on account passed on
+          p02-ingresos-a-cuenta-repercutidos-5-04:
+            label: Payments on account passed on
+          p02-naturaleza-2-02:
+            label: Nature
+          p02-naturaleza-2-03:
+            label: Nature
+          p02-naturaleza-2-04:
+            label: Nature
           p02-pagador-apellidos-o-razon-social-01:
             label: Payer. Surnames or business name
           p02-pagador-apellidos-o-razon-social-02:
@@ -112,6 +220,12 @@ modelo:
             label: Payer. Surnames or business name
           p02-pagador-apellidos-o-razon-social-04:
             label: Payer. Surnames or business name
+          p02-pagador-nif-02:
+            label: Payer. NIF
+          p02-pagador-nif-03:
+            label: Payer. NIF
+          p02-pagador-nif-04:
+            label: Payer. NIF
           p02-pagador-nombre-01:
             label: Payer. Given name
           p02-pagador-nombre-02:
@@ -120,66 +234,122 @@ modelo:
             label: Payer. Given name
           p02-pagador-nombre-04:
             label: Payer. Given name
+          p02-rentencion-o-ingreso-a-cuenta-7-02:
+            label: Withholding or payment on account
+          p02-rentencion-o-ingreso-a-cuenta-7-03:
+            label: Withholding or payment on account
+          p02-rentencion-o-ingreso-a-cuenta-7-04:
+            label: Withholding or payment on account
+          p02-tipo-de-renta-1-01:
+            label: Income type
+          p02-tipo-de-renta-1-02:
+            label: Income type
+          p02-tipo-de-renta-1-03:
+            label: Income type
+          p02-tipo-de-renta-1-04:
+            label: Income type
+          p02-valoracion-3-02:
+            label: Valuation
+          p02-valoracion-3-03:
+            label: Valuation
+          p02-valoracion-3-04:
+            label: Valuation
           p03-datos-adicionales-de-l-inmuebles-propiedad-10-01:
             label: Additional details of income from property and real estate. Ownership
-              (%) [10]
+              (%)
           p03-datos-adicionales-de-l-inmuebles-propiedad-10-02:
             label: Additional details of income from property and real estate. Ownership
-              (%) [10]
+              (%)
           p03-datos-adicionales-de-l-inmuebles-propiedad-10-03:
             label: Additional details of income from property and real estate. Ownership
-              (%) [10]
+              (%)
           p03-datos-adicionales-de-l-inmuebles-propiedad-10-04:
             label: Additional details of income from property and real estate. Ownership
-              (%) [10]
+              (%)
           p03-datos-adicionales-de-l-inmuebles-situacion-13-01:
             label: Additional details of income from property and real estate. Location
-              [13]
           p03-datos-adicionales-de-l-inmuebles-situacion-13-02:
             label: Additional details of income from property and real estate. Location
-              [13]
           p03-datos-adicionales-de-l-inmuebles-situacion-13-03:
             label: Additional details of income from property and real estate. Location
-              [13]
           p03-datos-adicionales-de-l-inmuebles-situacion-13-04:
             label: Additional details of income from property and real estate. Location
-              [13]
           p03-datos-adicionales-de-l-inmuebles-usufructo-11-01:
             label: Additional details of income from property and real estate. Usufruct
-              (%) [11]
+              (%)
           p03-datos-adicionales-de-l-inmuebles-usufructo-11-02:
             label: Additional details of income from property and real estate. Usufruct
-              (%) [11]
+              (%)
           p03-datos-adicionales-de-l-inmuebles-usufructo-11-03:
             label: Additional details of income from property and real estate. Usufruct
-              (%) [11]
+              (%)
           p03-datos-adicionales-de-l-inmuebles-usufructo-11-04:
             label: Additional details of income from property and real estate. Usufruct
-              (%) [11]
+              (%)
           p03-datos-adicionales-de-l-referencia-catastral-14-01:
             label: Additional details of income from property and real estate. Cadastral
-              reference [14]
+              reference
           p03-datos-adicionales-de-l-referencia-catastral-14-02:
             label: Additional details of income from property and real estate. Cadastral
-              reference [14]
+              reference
           p03-datos-adicionales-de-l-referencia-catastral-14-03:
             label: Additional details of income from property and real estate. Cadastral
-              reference [14]
+              reference
           p03-datos-adicionales-de-l-referencia-catastral-14-04:
             label: Additional details of income from property and real estate. Cadastral
-              reference [14]
+              reference
           p03-datos-adicionales-de-l-s-e-inmuebles-origen-12-01:
             label: Additional details of income from property and real estate. Origin
-              [12]
           p03-datos-adicionales-de-l-s-e-inmuebles-origen-12-02:
             label: Additional details of income from property and real estate. Origin
-              [12]
           p03-datos-adicionales-de-l-s-e-inmuebles-origen-12-03:
             label: Additional details of income from property and real estate. Origin
-              [12]
           p03-datos-adicionales-de-l-s-e-inmuebles-origen-12-04:
             label: Additional details of income from property and real estate. Origin
-              [12]
+          p03-datos-adicionales-rend-echo-en-el-extranjero-9-01:
+            label: Additional employment-income data. Tax paid abroad
+          p03-datos-adicionales-rend-echo-en-el-extranjero-9-02:
+            label: Additional employment-income data. Tax paid abroad
+          p03-datos-adicionales-rend-echo-en-el-extranjero-9-03:
+            label: Additional employment-income data. Tax paid abroad
+          p03-datos-adicionales-rend-echo-en-el-extranjero-9-04:
+            label: Additional employment-income data. Tax paid abroad
+          p03-datos-adicionales-rend-vado-en-el-extranjero-8-01:
+            label: Additional employment-income data. Gross income obtained and taxed
+              abroad
+          p03-datos-adicionales-rend-vado-en-el-extranjero-8-02:
+            label: Additional employment-income data. Gross income obtained and taxed
+              abroad
+          p03-datos-adicionales-rend-vado-en-el-extranjero-8-03:
+            label: Additional employment-income data. Gross income obtained and taxed
+              abroad
+          p03-datos-adicionales-rend-vado-en-el-extranjero-8-04:
+            label: Additional employment-income data. Gross income obtained and taxed
+              abroad
+          p03-ingresos-a-cuenta-4-01:
+            label: Payments on account
+          p03-ingresos-a-cuenta-4-02:
+            label: Payments on account
+          p03-ingresos-a-cuenta-4-03:
+            label: Payments on account
+          p03-ingresos-a-cuenta-4-04:
+            label: Payments on account
+          p03-ingresos-a-cuenta-repercutidos-5-01:
+            label: Payments on account passed on
+          p03-ingresos-a-cuenta-repercutidos-5-02:
+            label: Payments on account passed on
+          p03-ingresos-a-cuenta-repercutidos-5-03:
+            label: Payments on account passed on
+          p03-ingresos-a-cuenta-repercutidos-5-04:
+            label: Payments on account passed on
+          p03-naturaleza-2-01:
+            label: Nature
+          p03-naturaleza-2-02:
+            label: Nature
+          p03-naturaleza-2-03:
+            label: Nature
+          p03-naturaleza-2-04:
+            label: Nature
           p03-pagador-apellidos-o-razon-social-01:
             label: Payer. Surnames or business name
           p03-pagador-apellidos-o-razon-social-02:
@@ -188,6 +358,14 @@ modelo:
             label: Payer. Surnames or business name
           p03-pagador-apellidos-o-razon-social-04:
             label: Payer. Surnames or business name
+          p03-pagador-nif-01:
+            label: Payer. NIF
+          p03-pagador-nif-02:
+            label: Payer. NIF
+          p03-pagador-nif-03:
+            label: Payer. NIF
+          p03-pagador-nif-04:
+            label: Payer. NIF
           p03-pagador-nombre-01:
             label: Payer. Given name
           p03-pagador-nombre-02:
@@ -196,85 +374,456 @@ modelo:
             label: Payer. Given name
           p03-pagador-nombre-04:
             label: Payer. Given name
+          p03-rentencion-o-ingreso-a-cuenta-7-01:
+            label: Withholding or payment on account
+          p03-rentencion-o-ingreso-a-cuenta-7-02:
+            label: Withholding or payment on account
+          p03-rentencion-o-ingreso-a-cuenta-7-03:
+            label: Withholding or payment on account
+          p03-rentencion-o-ingreso-a-cuenta-7-04:
+            label: Withholding or payment on account
+          p03-tipo-de-renta-1-01:
+            label: Income type
+          p03-tipo-de-renta-1-02:
+            label: Income type
+          p03-tipo-de-renta-1-03:
+            label: Income type
+          p03-tipo-de-renta-1-04:
+            label: Income type
           p03-total-rendimientos-int-nmobiliaria-imputada-15:
-            label: Total gross returns / imputed real-estate income [15]
+            label: Total gross returns / imputed real-estate income
           p03-total-retenciones-o-ingresos-a-cuenta-16:
-            label: Total withholdings or payments on account [16]
+            label: Total withholdings or payments on account
+          p03-valoracion-3-01:
+            label: Valuation
+          p03-valoracion-3-02:
+            label: Valuation
+          p03-valoracion-3-03:
+            label: Valuation
+          p03-valoracion-3-04:
+            label: Valuation
+          p04-ingresos-a-cuenta-4-01:
+            label: Payments on account
+          p04-ingresos-a-cuenta-4-02:
+            label: Payments on account
+          p04-ingresos-a-cuenta-4-03:
+            label: Payments on account
+          p04-ingresos-a-cuenta-4-04:
+            label: Payments on account
+          p04-ingresos-a-cuenta-4-05:
+            label: Payments on account
+          p04-ingresos-a-cuenta-4-06:
+            label: Payments on account
+          p04-ingresos-a-cuenta-4-07:
+            label: Payments on account
+          p04-ingresos-a-cuenta-4-08:
+            label: Payments on account
+          p04-ingresos-a-cuenta-4-09:
+            label: Payments on account
+          p04-ingresos-a-cuenta-repercutidos-5-01:
+            label: Payments on account passed on
+          p04-ingresos-a-cuenta-repercutidos-5-02:
+            label: Payments on account passed on
+          p04-ingresos-a-cuenta-repercutidos-5-03:
+            label: Payments on account passed on
+          p04-ingresos-a-cuenta-repercutidos-5-04:
+            label: Payments on account passed on
+          p04-ingresos-a-cuenta-repercutidos-5-05:
+            label: Payments on account passed on
+          p04-ingresos-a-cuenta-repercutidos-5-06:
+            label: Payments on account passed on
+          p04-ingresos-a-cuenta-repercutidos-5-07:
+            label: Payments on account passed on
+          p04-ingresos-a-cuenta-repercutidos-5-08:
+            label: Payments on account passed on
+          p04-ingresos-a-cuenta-repercutidos-5-09:
+            label: Payments on account passed on
+          p04-naturaleza-2-01:
+            label: Nature
+          p04-naturaleza-2-02:
+            label: Nature
+          p04-naturaleza-2-03:
+            label: Nature
+          p04-naturaleza-2-04:
+            label: Nature
+          p04-naturaleza-2-05:
+            label: Nature
+          p04-naturaleza-2-06:
+            label: Nature
+          p04-naturaleza-2-07:
+            label: Nature
+          p04-naturaleza-2-08:
+            label: Nature
+          p04-naturaleza-2-09:
+            label: Nature
+          p04-rentencion-o-ingreso-a-cuenta-7-01:
+            label: Withholding or payment on account
+          p04-rentencion-o-ingreso-a-cuenta-7-02:
+            label: Withholding or payment on account
+          p04-rentencion-o-ingreso-a-cuenta-7-03:
+            label: Withholding or payment on account
+          p04-rentencion-o-ingreso-a-cuenta-7-04:
+            label: Withholding or payment on account
+          p04-rentencion-o-ingreso-a-cuenta-7-05:
+            label: Withholding or payment on account
+          p04-rentencion-o-ingreso-a-cuenta-7-06:
+            label: Withholding or payment on account
+          p04-rentencion-o-ingreso-a-cuenta-7-07:
+            label: Withholding or payment on account
+          p04-rentencion-o-ingreso-a-cuenta-7-08:
+            label: Withholding or payment on account
+          p04-rentencion-o-ingreso-a-cuenta-7-09:
+            label: Withholding or payment on account
+          p04-resto-rentencion-o-ingreso-a-cuenta-7:
+            label: REMAINDER. Withholding or payment on account
+          p04-tipo-de-renta-1-01:
+            label: Income type
+          p04-tipo-de-renta-1-02:
+            label: Income type
+          p04-tipo-de-renta-1-03:
+            label: Income type
+          p04-tipo-de-renta-1-04:
+            label: Income type
+          p04-tipo-de-renta-1-05:
+            label: Income type
+          p04-tipo-de-renta-1-06:
+            label: Income type
+          p04-tipo-de-renta-1-07:
+            label: Income type
+          p04-tipo-de-renta-1-08:
+            label: Income type
+          p04-tipo-de-renta-1-09:
+            label: Income type
+          p04-valoracion-3-01:
+            label: Valuation
+          p04-valoracion-3-02:
+            label: Valuation
+          p04-valoracion-3-03:
+            label: Valuation
+          p04-valoracion-3-04:
+            label: Valuation
+          p04-valoracion-3-05:
+            label: Valuation
+          p04-valoracion-3-06:
+            label: Valuation
+          p04-valoracion-3-07:
+            label: Valuation
+          p04-valoracion-3-08:
+            label: Valuation
+          p04-valoracion-3-09:
+            label: Valuation
+          p05-ganancia-patrimonial-2-02:
+            label: Capital gain
+          p05-ganancia-patrimonial-2-03:
+            label: Capital gain
+          p05-ganancia-patrimonial-2-04:
+            label: Capital gain
+          p05-ganancia-patrimonial-2-05:
+            label: Capital gain
+          p05-ganancia-patrimonial-2-06:
+            label: Capital gain
+          p05-ganancia-patrimonial-2-07:
+            label: Capital gain
+          p05-ganancia-patrimonial-2-08:
+            label: Capital gain
           p05-rendimientos-negativos-rentencion-o-ingreso-a-cuenta-6:
-            label: Negative income. Withholding or payment on account [6]
+            label: Negative income. Withholding or payment on account
+          p05-rentencion-o-ingreso-a-cuenta-3-02:
+            label: Withholding or payment on account
+          p05-rentencion-o-ingreso-a-cuenta-3-03:
+            label: Withholding or payment on account
+          p05-rentencion-o-ingreso-a-cuenta-3-04:
+            label: Withholding or payment on account
+          p05-rentencion-o-ingreso-a-cuenta-3-05:
+            label: Withholding or payment on account
+          p05-rentencion-o-ingreso-a-cuenta-3-06:
+            label: Withholding or payment on account
+          p05-rentencion-o-ingreso-a-cuenta-3-07:
+            label: Withholding or payment on account
+          p05-rentencion-o-ingreso-a-cuenta-3-08:
+            label: Withholding or payment on account
+          p05-rentencion-o-ingreso-a-cuenta-6:
+            label: Withholding or payment on account
+          p05-resto-ganancia-patrimonial-2:
+            label: REMAINDER. Capital gain
+          p05-resto-rentencion-o-ingreso-a-cuenta-3:
+            label: REMAINDER. Withholding or payment on account
+          p05-tipo-de-renta-1-01:
+            label: Income type
+          p05-tipo-de-renta-1-02:
+            label: Income type
+          p05-tipo-de-renta-1-03:
+            label: Income type
+          p05-tipo-de-renta-1-04:
+            label: Income type
+          p05-tipo-de-renta-1-05:
+            label: Income type
+          p05-tipo-de-renta-1-06:
+            label: Income type
+          p05-tipo-de-renta-1-07:
+            label: Income type
+          p05-tipo-de-renta-1-08:
+            label: Income type
+          p05-tipo-de-renta-1-09:
+            label: Income type
+          p05-total-ganancias-patrimoniales-4:
+            label: Total capital gains
+          p05-total-retenciones-o-ingresos-a-cuenta-5:
+            label: Total withholdings or payments on account
+          p05-total-retenciones-o-ingresos-a-cuenta-9:
+            label: Total withholdings or payments on account
           p06-adquiriente-apellidos-o-razon-social-01:
             label: Acquirer. Surnames or business name
           p06-adquiriente-apellidos-o-razon-social-02:
             label: Acquirer. Surnames or business name
+          p06-adquiriente-nif-02:
+            label: Acquirer. NIF
           p06-adquiriente-nombre-01:
             label: Acquirer. Given name
           p06-adquiriente-nombre-02:
             label: Acquirer. Given name
+          p06-cuota-de-participacion-02:
+            label: Participation share
+          p06-fecha-de-adquisicion-01:
+            label: Acquisition date
+          p06-fecha-de-adquisicion-02:
+            label: Acquisition date
+          p06-fecha-de-transmision-01:
+            label: Transfer date
+          p06-fecha-de-transmision-02:
+            label: Transfer date
           p06-ganancia-patrimonial-total-obtenida-10-02:
-            label: Total capital gain obtained [10]
+            label: Total capital gain obtained
+          p06-numero-de-protocolo-02:
+            label: Protocol number
           p06-resto-ganancia-patrimonial-total-obtenida-10:
-            label: REMAINDER. Total capital gain obtained [10]
+            label: REMAINDER. Total capital gain obtained
           p06-resto-retencion-o-ingreso-a-cuenta-11:
-            label: REMAINDER. Withholding or payment on account [11]
+            label: REMAINDER. Withholding or payment on account
           p06-retencion-o-ingreso-a-cuenta-11-02:
-            label: Withholding or payment on account [11]
+            label: Withholding or payment on account
+          p06-tipo-de-renta-1-01:
+            label: Income type
+          p06-tipo-de-renta-1-02:
+            label: Income type
           p06-total-ganancias-patrimoniales-12:
-            label: Total capital gains [12]
+            label: Total capital gains
           p06-total-retenciones-o-ingresos-a-cuenta-13:
-            label: Total withholdings or payments on account [13]
+            label: Total withholdings or payments on account
+          p07-descripcion-de-la-ganancia-patrimonial-02:
+            label: Description of the capital gain
+          p07-descripcion-de-la-ganancia-patrimonial-03:
+            label: Description of the capital gain
+          p07-descripcion-del-elemento-patrimonial-01:
+            label: Description of the asset
+          p07-descripcion-del-elemento-patrimonial-02:
+            label: Description of the asset
+          p07-descripcion-del-elemento-patrimonial-03:
+            label: Description of the asset
+          p07-descripcion-del-elemento-patrimonial-04:
+            label: Description of the asset
+          p07-descripcion-del-elemento-patrimonial-05:
+            label: Description of the asset
+          p07-diferencia-4-01:
+            label: Difference
+          p07-diferencia-4-02:
+            label: Difference
+          p07-diferencia-4-03:
+            label: Difference
+          p07-diferencia-4-04:
+            label: Difference
+          p07-diferencia-4-05:
+            label: Difference
+          p07-fecha-de-adquisicion-01:
+            label: Acquisition date
+          p07-fecha-de-adquisicion-02:
+            label: Acquisition date
+          p07-fecha-de-adquisicion-03:
+            label: Acquisition date
+          p07-fecha-de-adquisicion-04:
+            label: Acquisition date
+          p07-fecha-de-adquisicion-05:
+            label: Acquisition date
+          p07-fecha-de-transmision-01:
+            label: Transfer date
+          p07-fecha-de-transmision-02:
+            label: Transfer date
+          p07-fecha-de-transmision-03:
+            label: Transfer date
+          p07-fecha-de-transmision-04:
+            label: Transfer date
+          p07-fecha-de-transmision-05:
+            label: Transfer date
+          p07-ganancia-patrimonial-3-02:
+            label: Capital gain
+          p07-ganancia-patrimonial-3-03:
+            label: Capital gain
+          p07-ganancia-patrimonial-5-01:
+            label: Capital gain
+          p07-ganancia-patrimonial-5-02:
+            label: Capital gain
+          p07-ganancia-patrimonial-5-03:
+            label: Capital gain
+          p07-ganancia-patrimonial-5-04:
+            label: Capital gain
+          p07-ganancia-patrimonial-5-05:
+            label: Capital gain
+          p07-naturaleza-2-01:
+            label: Nature
+          p07-naturaleza-2-02:
+            label: Nature
+          p07-naturaleza-2-03:
+            label: Nature
+          p07-resto-ganancia-patrimonial-3:
+            label: REMAINDER. Capital gain
+          p07-resto-retencion-o-ingreso-a-cuenta-4:
+            label: REMAINDER. Withholding or payment on account
+          p07-retencion-o-ingreso-a-cuenta-4-02:
+            label: Withholding or payment on account
+          p07-retencion-o-ingreso-a-cuenta-4-03:
+            label: Withholding or payment on account
+          p07-tipo-de-renta-1-01:
+            label: Income type
+          p07-tipo-de-renta-1-02:
+            label: Income type
+          p07-tipo-de-renta-1-03:
+            label: Income type
+          p07-tipo-de-renta-1-04:
+            label: Income type
+          p07-tipo-de-renta-1-05:
+            label: Income type
+          p07-tipo-de-renta-1-06:
+            label: Income type
+          p07-tipo-de-renta-1-07:
+            label: Income type
+          p07-tipo-de-renta-1-08:
+            label: Income type
+          p07-total-ganancias-patrimoniales-5:
+            label: Total capital gains
+          p07-valor-de-adquisicion-3-01:
+            label: Acquisition value
+          p07-valor-de-adquisicion-3-02:
+            label: Acquisition value
+          p07-valor-de-adquisicion-3-03:
+            label: Acquisition value
+          p07-valor-de-adquisicion-3-04:
+            label: Acquisition value
+          p07-valor-de-adquisicion-3-05:
+            label: Acquisition value
+          p07-valor-de-transmision-2-01:
+            label: Transfer value
+          p07-valor-de-transmision-2-02:
+            label: Transfer value
+          p07-valor-de-transmision-2-03:
+            label: Transfer value
+          p07-valor-de-transmision-2-04:
+            label: Transfer value
+          p07-valor-de-transmision-2-05:
+            label: Transfer value
           p08-base-liquidable-del-ahorro-18:
-            label: Savings taxable base [18]
+            label: Savings taxable base
           p08-cuota-correspondiente-e-general-del-ahorro-20:
-            label: Tax on the savings taxable base [20]
+            label: Tax on the savings taxable base
           p08-cuota-integra-total-21:
-            label: Total gross tax [21]
+            label: Total gross tax
           p08-cuota-integra-total-parte-autonomica-23:
-            label: Total gross tax. Regional portion [23]
+            label: Total gross tax. Regional portion
           p08-cuota-integra-total-parte-estatal-22:
-            label: Total gross tax. State portion [22]
+            label: Total gross tax. State portion
           p08-cuota-liquida-total-30:
-            label: Total net tax [30]
+            label: Total net tax
           p08-cuota-liquida-total-parte-autonomica-32:
-            label: Total net tax. Regional portion [32]
+            label: Total net tax. Regional portion
           p08-cuota-liquida-total-parte-estatal-31:
-            label: Total net tax. State portion [31]
+            label: Total net tax. State portion
           p08-cuotas-del-impuesto-so-as-en-la-declaracion-34:
             label: Non-Resident Income Tax amounts paid on the income included in
-              the return [34]
+              the return
           p08-deduccion-por-doble-im-anjero-parte-estatal-28:
             label: Deduction for international double taxation on employment income
-              obtained and taxed abroad. State portion [28]
+              obtained and taxed abroad. State portion
           p08-deduccion-por-doble-im-dos-en-el-extranjero-27:
             label: Deduction for international double taxation on employment income
-              obtained and taxed abroad [27]
+              obtained and taxed abroad
           p08-deduccion-por-doble-im-ero-parte-autonomica-29:
             label: Deduction for international double taxation on employment income
-              obtained and taxed abroad. Regional portion [29]
+              obtained and taxed abroad. Regional portion
           p08-deduccion-por-donativos-24:
-            label: Deduction for donations [24]
+            label: Deduction for donations
           p08-deduccion-por-donativos-parte-autonomica-26:
-            label: Deduction for donations. Regional portion [26]
+            label: Deduction for donations. Regional portion
           p08-deduccion-por-donativos-parte-estatal-25:
-            label: Deduction for donations. State portion [25]
+            label: Deduction for donations. State portion
+          p08-descripcion-del-elemento-patrimonial-02:
+            label: Description of the asset
+          p08-descripcion-del-elemento-patrimonial-03:
+            label: Description of the asset
+          p08-descripcion-del-elemento-patrimonial-04:
+            label: Description of the asset
           p08-devoluciones-acordadas-or-la-administracion-42:
-            label: Refunds agreed by the Administration [42]
+            label: Refunds agreed by the Administration
+          p08-diferencia-4-02:
+            label: Difference
+          p08-diferencia-4-03:
+            label: Difference
+          p08-diferencia-4-04:
+            label: Difference
           p08-epigrafe-a1-35:
-            label: Heading A1 [35]
+            label: Heading A1
           p08-epigrafe-a2-36:
-            label: Heading A2 [36]
+            label: Heading A2
           p08-epigrafe-b-37:
-            label: Heading B [37]
+            label: Heading B
           p08-epigrafe-c-38:
-            label: Heading C [38]
+            label: Heading C
           p08-epigrafe-d-39:
-            label: Heading D [39]
+            label: Heading D
           p08-epigrafe-e1-y-e2-40:
-            label: Headings E1 and E2 [40]
+            label: Headings E1 and E2
+          p08-fecha-de-adquisicion-02:
+            label: Acquisition date
+          p08-fecha-de-adquisicion-03:
+            label: Acquisition date
+          p08-fecha-de-adquisicion-04:
+            label: Acquisition date
+          p08-fecha-de-transmision-02:
+            label: Transfer date
+          p08-fecha-de-transmision-03:
+            label: Transfer date
+          p08-fecha-de-transmision-04:
+            label: Transfer date
+          p08-ganancia-patrimonial-5-02:
+            label: Capital gain
+          p08-ganancia-patrimonial-5-03:
+            label: Capital gain
+          p08-ganancia-patrimonial-5-04:
+            label: Capital gain
+          p08-resto-ganancia-patrimonial-5:
+            label: REMAINDER. Capital gain
           p08-resultado-de-la-declaracion-43:
-            label: Result of the return [43]
+            label: Result of the return
           p08-resultados-a-ingresar-cion-administrativas-41:
             label: Amounts payable from previous returns or administrative assessments
-              [41]
+          p08-tipo-de-renta-1-02:
+            label: Income type
+          p08-tipo-de-renta-1-03:
+            label: Income type
+          p08-tipo-de-renta-1-04:
+            label: Income type
+          p08-total-ganancias-patrimoniales-6:
+            label: Total capital gains
+          p08-valor-de-adquisicion-3-02:
+            label: Acquisition value
+          p08-valor-de-adquisicion-3-03:
+            label: Acquisition value
+          p08-valor-de-adquisicion-3-04:
+            label: Acquisition value
+          p08-valor-de-transmision-2-02:
+            label: Transfer value
+          p08-valor-de-transmision-2-03:
+            label: Transfer value
+          p08-valor-de-transmision-2-04:
+            label: Transfer value
           representante-fax:
             label: Representative. 61 - Fax number.
           tipo-de-declaracion:
@@ -371,10 +920,6 @@ modelo:
               label: Requests the refund by bank transfer
             x-d5mn0obke9km2p3f5phnarrkc4mm8qb6clp6arj3d5gmo:
               label: Net tax liability (gross general tax liability minus withholdings)
-            x-e0o32bj1edkmerj1cdkmurhdchiiqor1dpq6ip31chin6bb15lj6irj5ecmn6rr3d5gmopbj:
-              label: Allocation of amounts to social purposes
-            x-e0o32bj1edkmerj1cdkmurhdehp6iojlehgn4qb15lgiqr315lkmer35edkm2bb3c5q6ur39cdgg:
-              label: Tax allocation to the Catholic Church
             x-e0o32bj3dtmnarj9chgm8bb1elq6urjfdlgiqp355liiqpbc5limkpbicdkm6qbf5lkmsp39cdgm8ro:
               label: Autonomous community of residence during the stated tax year
             x-e0o32bj3dtn78sj9c9qnipbeehiiqd1k5lq6is3f5li6abbmd5gg:
@@ -409,16 +954,6 @@ modelo:
               label: Taxpayer. 59 - Landline telephone.
             x-e0o32bj3dtn78sj9c9qnipbeehiiqdhg5lq6ar35cpnmsrpddlnncqbc:
               label: Taxpayer. 60 - Mobile telephone.
-            x-e0o32bj3dtn78sj9c9qnipbeehiiqor1dlh6irpdchiiqp3fdlkm6qbcd5ng:
-              label: Taxpayer. Change of address
-            x-e0o32bj3dtn78sj9c9qnipbeehiiqp31ehnn6bb1cgmm2r1de9imcpbicln66qb15lhm2t31edq74obc:
-              label: Taxpayer additional current-dwelling data. Cadastral reference
-            x-e0o32bj3dtn78sj9c9qnipbeehiiqp31ehnn6bb1cgmmarj4c4mm2orkelgmobbkd5q7ar31e9km8ob4:
-              label: Taxpayer additional current-dwelling data. Ownership
-            x-e0o32bj3dtn78sj9c9qnipbeehiiqp31ehnn6bb1cgmmusj3cln78obackmn0obiehkm6qbgc5hmirre:
-              label: Taxpayer additional current-dwelling data. Participation percentage
-            x-e0o32bj3dtn78sj9c9qnipbeehiiqp31ehnn6bb1cgmncqb5dpi62bb1cdq7aobc5lpmit3lc5hmirre:
-              label: Taxpayer additional current-dwelling data. Location
             x-e0o32bj3dtn78sj9c9qnipbeehiiqp3fdlkm6qbcd4mm2rjaclp6ub9n60mn8pbcclj6urjf5lj6iqjf:
               label: Taxpayer foreign address. 70 - Landline telephone
             x-e0o32bj3dtn78sj9c9qnipbeehiiqp3fdlkm6qbcd4mmasjf5kr38bbgdth6oob3d5nmsbb3d5qm8ob4:
@@ -437,16 +972,6 @@ modelo:
               label: Taxpayer foreign address. 65 - Email
             x-e0o32bj3dtn78sj9c9qnipbeehiiqp3fdlkm6qbcd5niqpboehp62rjaclp6ub9m70mn0ob9ec:
               label: Taxpayer foreign address. 68 - Country
-            x-e0o32bj3dtn78sj9c9qnipbeehiiqpj5cdk62bb4ckmmsob3d5mmipbeehng:
-              label: Taxpayer. Date of birth
-            x-e0o32bj3dtn78sj9c9qnipbeehiiqsr5f1ng:
-              label: Taxpayer. Sex
-            x-e0o32bj4clhmoobic5hmirre5lhmurbgdhimqpbeehgn4qb1:
-              label: Supplementary return
-            x-e0o32bj4clhmoobic5hmirre5lhmurbgdhimqpbeehgn4qb15kp0:
-              label: Supplementary return 2
-            x-e0o32bjeelmmasjf5li6abbaelpn8qb6d5hm2rjkck:
-              label: Receipt number
             x-e0o32bjiclo74pbjcln78obeehiiqd1k5lq6is3f5li6abbmd5gg:
               label: Representative. 44 - Street type.
             x-e0o32bjiclo74pbjcln78obeehiiqd1l5ln6urb2e9iiqp355lm62bbmd5giqs3lc9m6ior1:
@@ -479,52 +1004,6 @@ modelo:
               label: Representative. 59 - Landline telephone.
             x-e0o32bjiclo74pbjcln78obeehiiqdhg5lq6ar35cpnmsrpddlnncqbc:
               label: Representative. 60 - Mobile telephone.
-            x-e0o32bjiclo74pbjcln78obeehiiqrj9co:
-              label: Representative. NIF
-            x-e0o34bj4c5q6uspdc5i6ior9dtn62r35ecmn4pbecgmmaor8dsmmarhdclm2qpboehp62rjaclp6ub9p5ko32:
-              label: Additional employment-income data. Tax paid abroad [9]
-            x-e0o34bj4c5q6uspdc5i6ior9dtn62r35ecmn4pbecgmmaor8dsmmarhdclm2qpboehp62rjaclp6ub9p5ko34:
-              label: Additional employment-income data. Tax paid abroad [9]
-            x-e0o34bj4c5q6uspdc5i6ior9dtn62r35ecmn4pbecgmmaor8dsmmarhdclm2qpboehp62rjaclp6ub9p5ko36:
-              label: Additional employment-income data. Tax paid abroad [9]
-            x-e0o34bj4c5q6uspdc5i6ior9dtn62r35ecmn4pbecgmmaor8dsmmarhdclm2qpboehp62rjaclp6ub9p5ko38:
-              label: Additional employment-income data. Tax paid abroad [9]
-            x-e0o34bj4c5q6uspdc5i6ior9dtn62r35ecmn4pbecgmncob4dsmmarhdclm2qpboehp62rjaclp6ub9o5ko32:
-              label: Additional employment-income data. Gross income obtained and
-                taxed abroad [8]
-            x-e0o34bj4c5q6uspdc5i6ior9dtn62r35ecmn4pbecgmncob4dsmmarhdclm2qpboehp62rjaclp6ub9o5ko34:
-              label: Additional employment-income data. Gross income obtained and
-                taxed abroad [8]
-            x-e0o34bj4c5q6uspdc5i6ior9dtn62r35ecmn4pbecgmncob4dsmmarhdclm2qpboehp62rjaclp6ub9o5ko36:
-              label: Additional employment-income data. Gross income obtained and
-                taxed abroad [8]
-            x-e0o34bj4c5q6uspdc5i6ior9dtn62r35ecmn4pbecgmncob4dsmmarhdclm2qpboehp62rjaclp6ub9o5ko38:
-              label: Additional employment-income data. Gross income obtained and
-                taxed abroad [8]
-            x-e0o34bj9dpjn4pbjdtpiqo9dcdqmarjkc4mj8b9g64:
-              label: Payments on account [4]
-            x-e0o34bj9dpjn4pbjdtpiqo9dcdqmarjkc4mj8b9g68:
-              label: Payments on account [4]
-            x-e0o34bj9dpjn4pbjdtpiqo9dcdqmarjkc4mj8b9g6c:
-              label: Payments on account [4]
-            x-e0o34bj9dpjn4pbjdtpiqo9dcdqmarjkc4mj8b9g6g:
-              label: Payments on account [4]
-            x-e0o34bj9dpjn4pbjdtpiqo9dcdqmarjkc4mn4pbgclp66tbkd5i6uspd6kmj0c8:
-              label: Payments on account passed on [5]
-            x-e0o34bj9dpjn4pbjdtpiqo9dcdqmarjkc4mn4pbgclp66tbkd5i6uspd6kmj0cg:
-              label: Payments on account passed on [5]
-            x-e0o34bj9dpjn4pbjdtpiqo9dcdqmarjkc4mn4pbgclp66tbkd5i6uspd6kmj0co:
-              label: Payments on account passed on [5]
-            x-e0o34bj9dpjn4pbjdtpiqo9dcdqmarjkc4mn4pbgclp66tbkd5i6uspd6kmj0d0:
-              label: Payments on account passed on [5]
-            x-e0o34bjec5q7asj1dhinko9d68mj0c8:
-              label: Nature [2]
-            x-e0o34bjec5q7asj1dhinko9d68mj0cg:
-              label: Nature [2]
-            x-e0o34bjec5q7asj1dhinko9d68mj0co:
-              label: Nature [2]
-            x-e0o34bjec5q7asj1dhinko9d68mj0d0:
-              label: Nature [2]
             x-e0o34bjgc5jm2p3fe8mmcbba5ko32:
               label: Payer. Natural/legal person
             x-e0o34bjgc5jm2p3fe8mmcbba5ko34:
@@ -533,90 +1012,14 @@ modelo:
               label: Payer. Natural/legal person
             x-e0o34bjgc5jm2p3fe8mmcbba5ko38:
               label: Payer. Natural/legal person
-            x-e0o34bjgc5jm2p3fe8mmsqb65ko32:
-              label: Payer. NIF
-            x-e0o34bjgc5jm2p3fe8mmsqb65ko34:
-              label: Payer. NIF
-            x-e0o34bjgc5jm2p3fe8mmsqb65ko36:
-              label: Payer. NIF
-            x-e0o34bjgc5jm2p3fe8mmsqb65ko38:
-              label: Payer. NIF
             x-e0o34bjicln68qbdd5imst3f5lkmst35ctp6ubbickmmirjddth6ir39c5p6io9dd5mn0tbkc5i62b9m5ko32:
-              label: Gross income / imputed real-estate income [6]
+              label: Gross income / imputed real-estate income
             x-e0o34bjicln68qbdd5imst3f5lkmst35ctp6ubbickmmirjddth6ir39c5p6io9dd5mn0tbkc5i62b9m5ko34:
-              label: Gross income / imputed real-estate income [6]
+              label: Gross income / imputed real-estate income
             x-e0o34bjicln68qbdd5imst3f5lkmst35ctp6ubbickmmirjddth6ir39c5p6io9dd5mn0tbkc5i62b9m5ko36:
-              label: Gross income / imputed real-estate income [6]
+              label: Gross income / imputed real-estate income
             x-e0o34bjicln68qbdd5imst3f5lkmst35ctp6ubbickmmirjddth6ir39c5p6io9dd5mn0tbkc5i62b9m5ko38:
-              label: Gross income / imputed real-estate income [6]
-            x-e0o34bjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9n5ko32:
-              label: Withholding or payment on account [7]
-            x-e0o34bjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9n5ko34:
-              label: Withholding or payment on account [7]
-            x-e0o34bjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9n5ko36:
-              label: Withholding or payment on account [7]
-            x-e0o34bjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9n5ko38:
-              label: Withholding or payment on account [7]
-            x-e0o34bjkd5o6ubb4ckmn4pbeehgiqc9d60og:
-              label: Income type [1]
-            x-e0o34bjkd5o6ubb4ckmn4pbeehgiqc9d60p0:
-              label: Income type [1]
-            x-e0o34bjkd5o6ubb4ckmn4pbeehgiqc9d60pg:
-              label: Income type [1]
-            x-e0o34bjkd5o6ubb4ckmn4pbeehgiqc9d60q0:
-              label: Income type [1]
-            x-e0o34bjmc5m6usj1cdkmurhd6cmj0c8:
-              label: Valuation [3]
-            x-e0o34bjmc5m6usj1cdkmurhd6cmj0cg:
-              label: Valuation [3]
-            x-e0o34bjmc5m6usj1cdkmurhd6cmj0co:
-              label: Valuation [3]
-            x-e0o34bjmc5m6usj1cdkmurhd6cmj0d0:
-              label: Valuation [3]
-            x-e0o36bj4c5q6uspdc5i6ior9dtn62r35ecmn4pbecgmmaor8dsmmarhdclm2qpboehp62rjaclp6ub9p5ko32:
-              label: Additional employment-income data. Tax paid abroad [9]
-            x-e0o36bj4c5q6uspdc5i6ior9dtn62r35ecmn4pbecgmmaor8dsmmarhdclm2qpboehp62rjaclp6ub9p5ko34:
-              label: Additional employment-income data. Tax paid abroad [9]
-            x-e0o36bj4c5q6uspdc5i6ior9dtn62r35ecmn4pbecgmmaor8dsmmarhdclm2qpboehp62rjaclp6ub9p5ko36:
-              label: Additional employment-income data. Tax paid abroad [9]
-            x-e0o36bj4c5q6uspdc5i6ior9dtn62r35ecmn4pbecgmmaor8dsmmarhdclm2qpboehp62rjaclp6ub9p5ko38:
-              label: Additional employment-income data. Tax paid abroad [9]
-            x-e0o36bj4c5q6uspdc5i6ior9dtn62r35ecmn4pbecgmncob4dsmmarhdclm2qpboehp62rjaclp6ub9o5ko32:
-              label: Additional employment-income data. Gross income obtained and
-                taxed abroad [8]
-            x-e0o36bj4c5q6uspdc5i6ior9dtn62r35ecmn4pbecgmncob4dsmmarhdclm2qpboehp62rjaclp6ub9o5ko34:
-              label: Additional employment-income data. Gross income obtained and
-                taxed abroad [8]
-            x-e0o36bj4c5q6uspdc5i6ior9dtn62r35ecmn4pbecgmncob4dsmmarhdclm2qpboehp62rjaclp6ub9o5ko36:
-              label: Additional employment-income data. Gross income obtained and
-                taxed abroad [8]
-            x-e0o36bj4c5q6uspdc5i6ior9dtn62r35ecmn4pbecgmncob4dsmmarhdclm2qpboehp62rjaclp6ub9o5ko38:
-              label: Additional employment-income data. Gross income obtained and
-                taxed abroad [8]
-            x-e0o36bj9dpjn4pbjdtpiqo9dcdqmarjkc4mj8b9g64:
-              label: Payments on account [4]
-            x-e0o36bj9dpjn4pbjdtpiqo9dcdqmarjkc4mj8b9g68:
-              label: Payments on account [4]
-            x-e0o36bj9dpjn4pbjdtpiqo9dcdqmarjkc4mj8b9g6c:
-              label: Payments on account [4]
-            x-e0o36bj9dpjn4pbjdtpiqo9dcdqmarjkc4mj8b9g6g:
-              label: Payments on account [4]
-            x-e0o36bj9dpjn4pbjdtpiqo9dcdqmarjkc4mn4pbgclp66tbkd5i6uspd6kmj0c8:
-              label: Payments on account passed on [5]
-            x-e0o36bj9dpjn4pbjdtpiqo9dcdqmarjkc4mn4pbgclp66tbkd5i6uspd6kmj0cg:
-              label: Payments on account passed on [5]
-            x-e0o36bj9dpjn4pbjdtpiqo9dcdqmarjkc4mn4pbgclp66tbkd5i6uspd6kmj0co:
-              label: Payments on account passed on [5]
-            x-e0o36bj9dpjn4pbjdtpiqo9dcdqmarjkc4mn4pbgclp66tbkd5i6uspd6kmj0d0:
-              label: Payments on account passed on [5]
-            x-e0o36bjec5q7asj1dhinko9d68mj0c8:
-              label: Nature [2]
-            x-e0o36bjec5q7asj1dhinko9d68mj0cg:
-              label: Nature [2]
-            x-e0o36bjec5q7asj1dhinko9d68mj0co:
-              label: Nature [2]
-            x-e0o36bjec5q7asj1dhinko9d68mj0d0:
-              label: Nature [2]
+              label: Gross income / imputed real-estate income
             x-e0o36bjgc5jm2p3fe8mmcbba5ko32:
               label: Payer. Natural/legal person
             x-e0o36bjgc5jm2p3fe8mmcbba5ko34:
@@ -625,206 +1028,40 @@ modelo:
               label: Payer. Natural/legal person
             x-e0o36bjgc5jm2p3fe8mmcbba5ko38:
               label: Payer. Natural/legal person
-            x-e0o36bjgc5jm2p3fe8mmsqb65ko32:
-              label: Payer. NIF
-            x-e0o36bjgc5jm2p3fe8mmsqb65ko34:
-              label: Payer. NIF
-            x-e0o36bjgc5jm2p3fe8mmsqb65ko36:
-              label: Payer. NIF
-            x-e0o36bjgc5jm2p3fe8mmsqb65ko38:
-              label: Payer. NIF
             x-e0o36bjicln68qbdd5imst3f5lkmst35ctp6ubbickmmirjddth6ir39c5p6io9dd5mn0tbkc5i62b9m5ko32:
-              label: Gross income / imputed real-estate income [6]
+              label: Gross income / imputed real-estate income
             x-e0o36bjicln68qbdd5imst3f5lkmst35ctp6ubbickmmirjddth6ir39c5p6io9dd5mn0tbkc5i62b9m5ko34:
-              label: Gross income / imputed real-estate income [6]
+              label: Gross income / imputed real-estate income
             x-e0o36bjicln68qbdd5imst3f5lkmst35ctp6ubbickmmirjddth6ir39c5p6io9dd5mn0tbkc5i62b9m5ko36:
-              label: Gross income / imputed real-estate income [6]
+              label: Gross income / imputed real-estate income
             x-e0o36bjicln68qbdd5imst3f5lkmst35ctp6ubbickmmirjddth6ir39c5p6io9dd5mn0tbkc5i62b9m5ko38:
-              label: Gross income / imputed real-estate income [6]
-            x-e0o36bjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9n5ko32:
-              label: Withholding or payment on account [7]
-            x-e0o36bjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9n5ko34:
-              label: Withholding or payment on account [7]
-            x-e0o36bjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9n5ko36:
-              label: Withholding or payment on account [7]
-            x-e0o36bjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9n5ko38:
-              label: Withholding or payment on account [7]
+              label: Gross income / imputed real-estate income
             x-e0o36bjiclpn8rpde9imsp39dlkmarjkdsmmirjkckmmirjddth6ir39c5p6io9dd5mn0tbkc5i62b9m:
-              label: REMAINDER. Gross income / imputed real-estate income [6]
-            x-e0o36bjiclpn8rpde9imst35dphmirre5lniqqbectp6asrf5lgiqorlcln78o9d6s:
-              label: REMAINDER. Withholding or payment on account [7]
-            x-e0o36bjkd5o6ubb4ckmn4pbeehgiqc9d60og:
-              label: Income type [1]
-            x-e0o36bjkd5o6ubb4ckmn4pbeehgiqc9d60p0:
-              label: Income type [1]
-            x-e0o36bjkd5o6ubb4ckmn4pbeehgiqc9d60pg:
-              label: Income type [1]
-            x-e0o36bjkd5o6ubb4ckmn4pbeehgiqc9d60q0:
-              label: Income type [1]
-            x-e0o36bjmc5m6usj1cdkmurhd6cmj0c8:
-              label: Valuation [3]
-            x-e0o36bjmc5m6usj1cdkmurhd6cmj0cg:
-              label: Valuation [3]
-            x-e0o36bjmc5m6usj1cdkmurhd6cmj0co:
-              label: Valuation [3]
-            x-e0o36bjmc5m6usj1cdkmurhd6cmj0d0:
-              label: Valuation [3]
-            x-e0o38bj9dpjn4pbjdtpiqo9dcdqmarjkc4mj8b9g64:
-              label: Payments on account [4]
-            x-e0o38bj9dpjn4pbjdtpiqo9dcdqmarjkc4mj8b9g68:
-              label: Payments on account [4]
-            x-e0o38bj9dpjn4pbjdtpiqo9dcdqmarjkc4mj8b9g6c:
-              label: Payments on account [4]
-            x-e0o38bj9dpjn4pbjdtpiqo9dcdqmarjkc4mj8b9g6g:
-              label: Payments on account [4]
-            x-e0o38bj9dpjn4pbjdtpiqo9dcdqmarjkc4mj8b9g6k:
-              label: Payments on account [4]
-            x-e0o38bj9dpjn4pbjdtpiqo9dcdqmarjkc4mj8b9g6o:
-              label: Payments on account [4]
-            x-e0o38bj9dpjn4pbjdtpiqo9dcdqmarjkc4mj8b9g6s:
-              label: Payments on account [4]
-            x-e0o38bj9dpjn4pbjdtpiqo9dcdqmarjkc4mj8b9g70:
-              label: Payments on account [4]
-            x-e0o38bj9dpjn4pbjdtpiqo9dcdqmarjkc4mj8b9g74:
-              label: Payments on account [4]
-            x-e0o38bj9dpjn4pbjdtpiqo9dcdqmarjkc4mn4pbgclp66tbkd5i6uspd6kmj0c8:
-              label: Payments on account passed on [5]
-            x-e0o38bj9dpjn4pbjdtpiqo9dcdqmarjkc4mn4pbgclp66tbkd5i6uspd6kmj0cg:
-              label: Payments on account passed on [5]
-            x-e0o38bj9dpjn4pbjdtpiqo9dcdqmarjkc4mn4pbgclp66tbkd5i6uspd6kmj0co:
-              label: Payments on account passed on [5]
-            x-e0o38bj9dpjn4pbjdtpiqo9dcdqmarjkc4mn4pbgclp66tbkd5i6uspd6kmj0d0:
-              label: Payments on account passed on [5]
-            x-e0o38bj9dpjn4pbjdtpiqo9dcdqmarjkc4mn4pbgclp66tbkd5i6uspd6kmj0d8:
-              label: Payments on account passed on [5]
-            x-e0o38bj9dpjn4pbjdtpiqo9dcdqmarjkc4mn4pbgclp66tbkd5i6uspd6kmj0dg:
-              label: Payments on account passed on [5]
-            x-e0o38bj9dpjn4pbjdtpiqo9dcdqmarjkc4mn4pbgclp66tbkd5i6uspd6kmj0do:
-              label: Payments on account passed on [5]
-            x-e0o38bj9dpjn4pbjdtpiqo9dcdqmarjkc4mn4pbgclp66tbkd5i6uspd6kmj0e0:
-              label: Payments on account passed on [5]
-            x-e0o38bj9dpjn4pbjdtpiqo9dcdqmarjkc4mn4pbgclp66tbkd5i6uspd6kmj0e8:
-              label: Payments on account passed on [5]
-            x-e0o38bjec5q7asj1dhinko9d68mj0c8:
-              label: Nature [2]
-            x-e0o38bjec5q7asj1dhinko9d68mj0cg:
-              label: Nature [2]
-            x-e0o38bjec5q7asj1dhinko9d68mj0co:
-              label: Nature [2]
-            x-e0o38bjec5q7asj1dhinko9d68mj0d0:
-              label: Nature [2]
-            x-e0o38bjec5q7asj1dhinko9d68mj0d8:
-              label: Nature [2]
-            x-e0o38bjec5q7asj1dhinko9d68mj0dg:
-              label: Nature [2]
-            x-e0o38bjec5q7asj1dhinko9d68mj0do:
-              label: Nature [2]
-            x-e0o38bjec5q7asj1dhinko9d68mj0e0:
-              label: Nature [2]
-            x-e0o38bjec5q7asj1dhinko9d68mj0e8:
-              label: Nature [2]
+              label: REMAINDER. Gross income / imputed real-estate income
             x-e0o38bjicln68qbdd5imst3f5lkmst35ctp6ub9m5ko32:
-              label: Gross income [6]
+              label: Gross income
             x-e0o38bjicln68qbdd5imst3f5lkmst35ctp6ub9m5ko34:
-              label: Gross income [6]
+              label: Gross income
             x-e0o38bjicln68qbdd5imst3f5lkmst35ctp6ub9m5ko36:
-              label: Gross income [6]
+              label: Gross income
             x-e0o38bjicln68qbdd5imst3f5lkmst35ctp6ub9m5ko38:
-              label: Gross income [6]
+              label: Gross income
             x-e0o38bjicln68qbdd5imst3f5lkmst35ctp6ub9m5ko3a:
-              label: Gross income [6]
+              label: Gross income
             x-e0o38bjicln68qbdd5imst3f5lkmst35ctp6ub9m5ko3c:
-              label: Gross income [6]
+              label: Gross income
             x-e0o38bjicln68qbdd5imst3f5lkmst35ctp6ub9m5ko3e:
-              label: Gross income [6]
+              label: Gross income
             x-e0o38bjicln68qbdd5imst3f5lkmst35ctp6ub9m5ko3g:
-              label: Gross income [6]
+              label: Gross income
             x-e0o38bjicln68qbdd5imst3f5lkmst35ctp6ub9m5ko3i:
-              label: Gross income [6]
-            x-e0o38bjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9n5ko32:
-              label: Withholding or payment on account [7]
-            x-e0o38bjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9n5ko34:
-              label: Withholding or payment on account [7]
-            x-e0o38bjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9n5ko36:
-              label: Withholding or payment on account [7]
-            x-e0o38bjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9n5ko38:
-              label: Withholding or payment on account [7]
-            x-e0o38bjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9n5ko3a:
-              label: Withholding or payment on account [7]
-            x-e0o38bjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9n5ko3c:
-              label: Withholding or payment on account [7]
-            x-e0o38bjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9n5ko3e:
-              label: Withholding or payment on account [7]
-            x-e0o38bjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9n5ko3g:
-              label: Withholding or payment on account [7]
-            x-e0o38bjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9n5ko3i:
-              label: Withholding or payment on account [7]
+              label: Gross income
             x-e0o38bjiclpn8rpde9imsp39dlkmarjkdtpiqqbeehimesjf5kr0:
-              label: REMAINDER. Gross income [6]
-            x-e0o38bjiclpn8rpde9imst35dphmirre5lniqqbectp6asrf5lgiqorlcln78o9d6s:
-              label: REMAINDER. Withholding or payment on account [7]
-            x-e0o38bjkd5o6ubb4ckmn4pbeehgiqc9d60og:
-              label: Income type [1]
-            x-e0o38bjkd5o6ubb4ckmn4pbeehgiqc9d60p0:
-              label: Income type [1]
-            x-e0o38bjkd5o6ubb4ckmn4pbeehgiqc9d60pg:
-              label: Income type [1]
-            x-e0o38bjkd5o6ubb4ckmn4pbeehgiqc9d60q0:
-              label: Income type [1]
-            x-e0o38bjkd5o6ubb4ckmn4pbeehgiqc9d60qg:
-              label: Income type [1]
-            x-e0o38bjkd5o6ubb4ckmn4pbeehgiqc9d60r0:
-              label: Income type [1]
-            x-e0o38bjkd5o6ubb4ckmn4pbeehgiqc9d60rg:
-              label: Income type [1]
-            x-e0o38bjkd5o6ubb4ckmn4pbeehgiqc9d60s0:
-              label: Income type [1]
-            x-e0o38bjkd5o6ubb4ckmn4pbeehgiqc9d60sg:
-              label: Income type [1]
+              label: REMAINDER. Gross income
             x-e0o38bjkdtq62r1de9imsp39dlkmarjkdtpiqqbeehimesjfecmjg:
-              label: Total gross income [8]
-            x-e0o38bjkdtq62r1de9in8pbecdkmurj5ecmmubb9dpjn4pbjdtpiqo9dcdqmarjkc4mji:
-              label: Total withholdings or payments on account [9]
-            x-e0o38bjmc5m6usj1cdkmurhd6cmj0c8:
-              label: Valuation [3]
-            x-e0o38bjmc5m6usj1cdkmurhd6cmj0cg:
-              label: Valuation [3]
-            x-e0o38bjmc5m6usj1cdkmurhd6cmj0co:
-              label: Valuation [3]
-            x-e0o38bjmc5m6usj1cdkmurhd6cmj0d0:
-              label: Valuation [3]
-            x-e0o38bjmc5m6usj1cdkmurhd6cmj0d8:
-              label: Valuation [3]
-            x-e0o38bjmc5m6usj1cdkmurhd6cmj0dg:
-              label: Valuation [3]
-            x-e0o38bjmc5m6usj1cdkmurhd6cmj0do:
-              label: Valuation [3]
-            x-e0o38bjmc5m6usj1cdkmurhd6cmj0e0:
-              label: Valuation [3]
-            x-e0o38bjmc5m6usj1cdkmurhd6cmj0e8:
-              label: Valuation [3]
-            x-e0o3abj7c5n62rj3d5giqs31ehp6irbfdpkm2r1d68mj0c8:
-              label: Capital gain [2]
-            x-e0o3abj7c5n62rj3d5giqs31ehp6irbfdpkm2r1d68mj0cg:
-              label: Capital gain [2]
-            x-e0o3abj7c5n62rj3d5giqs31ehp6irbfdpkm2r1d68mj0co:
-              label: Capital gain [2]
-            x-e0o3abj7c5n62rj3d5giqs31ehp6irbfdpkm2r1d68mj0d0:
-              label: Capital gain [2]
-            x-e0o3abj7c5n62rj3d5giqs31ehp6irbfdpkm2r1d68mj0d8:
-              label: Capital gain [2]
-            x-e0o3abj7c5n62rj3d5giqs31ehp6irbfdpkm2r1d68mj0dg:
-              label: Capital gain [2]
-            x-e0o3abj7c5n62rj3d5giqs31ehp6irbfdpkm2r1d68mj0do:
-              label: Capital gain [2]
-            x-e0o3abj7c5n62rj3d5giqs31ehp6irbfdpkm2r1d68mj0e0:
-              label: Capital gain [2]
-            x-e0o3abj7c5pn8rrj5li6abb1e1p6utj9edkmurj1dkmm2r35ecmnibb4ckmn6tbdd5n6isrke9nn6b9k:
-              label: Costs of materials and supplies [4]
-            x-e0o3abj7c5pn8rrj5li6abbgclp76rrec5m2qco:
-              label: Staff costs [3]
+              label: Total gross income
             x-e0o3abj9dpjn4pbjdtpiqqbeehimesjfecmj4:
-              label: Gross receipts [2]
+              label: Gross receipts
             x-e0o3abjed5j2qp355lm62bbjdthmipb4c5i2qrpdcpnmsp3f5li6abb9dpr6asjjd5nmsb9g64:
               label: Tax identification number of the investment company or fund
             x-e0o3abjed5j2qp355lm62bbjdthmipb4c5i2qrpdcpnmsp3f5li6abb9dpr6asjjd5nmsb9g68:
@@ -842,57 +1079,11 @@ modelo:
             x-e0o3abjed5j2qp355lm62bbjdthmipb4c5i2qrpdcpnmsp3f5li6abb9dpr6asjjd5nmsb9g70:
               label: Tax identification number of the investment company or fund
             x-e0o3abjicln68qbdd5imst3f5ln6at3f5kqg:
-              label: Net income [5]
+              label: Net income
             x-e0o3abjicln68qbdd5imst3fecmmspb7c5q6itjfecmn4pbechkmqqb5dpq6ubbeclq6ub9n:
-              label: Negative income. Net income [7]
-            x-e0o3abjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9j5ko32:
-              label: Withholding or payment on account [3]
-            x-e0o3abjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9j5ko34:
-              label: Withholding or payment on account [3]
-            x-e0o3abjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9j5ko36:
-              label: Withholding or payment on account [3]
-            x-e0o3abjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9j5ko38:
-              label: Withholding or payment on account [3]
-            x-e0o3abjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9j5ko3a:
-              label: Withholding or payment on account [3]
-            x-e0o3abjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9j5ko3c:
-              label: Withholding or payment on account [3]
-            x-e0o3abjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9j5ko3e:
-              label: Withholding or payment on account [3]
-            x-e0o3abjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9j5ko3g:
-              label: Withholding or payment on account [3]
-            x-e0o3abjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9m:
-              label: Withholding or payment on account [6]
-            x-e0o3abjiclpn8rpdctgmsobecdkm2bbgc5q74qbddtn6iobc5kp0:
-              label: REMAINDER. Capital gain [2]
-            x-e0o3abjiclpn8rpde9imst35dphmirre5lniqqbectp6asrf5lgiqorlcln78o9d6c:
-              label: REMAINDER. Withholding or payment on account [3]
-            x-e0o3abjkd5o6ubb4ckmn4pbeehgiqc9d60og:
-              label: Income type [1]
-            x-e0o3abjkd5o6ubb4ckmn4pbeehgiqc9d60p0:
-              label: Income type [1]
-            x-e0o3abjkd5o6ubb4ckmn4pbeehgiqc9d60pg:
-              label: Income type [1]
-            x-e0o3abjkd5o6ubb4ckmn4pbeehgiqc9d60q0:
-              label: Income type [1]
-            x-e0o3abjkd5o6ubb4ckmn4pbeehgiqc9d60qg:
-              label: Income type [1]
-            x-e0o3abjkd5o6ubb4ckmn4pbeehgiqc9d60r0:
-              label: Income type [1]
-            x-e0o3abjkd5o6ubb4ckmn4pbeehgiqc9d60rg:
-              label: Income type [1]
-            x-e0o3abjkd5o6ubb4ckmn4pbeehgiqc9d60s0:
-              label: Income type [1]
-            x-e0o3abjkd5o6ubb4ckmn4pbeehgiqc9d60sg:
-              label: Income type [1]
-            x-e0o3abjkdtq62r1dctgmsobecdkm2spde1gn8sj9dlnmsqb1dhin6b9k:
-              label: Total capital gains [4]
+              label: Negative income. Net income
             x-e0o3abjkdtq62r1de9imsp39dlkmarjkdtpiqrj5ehnn6b9o:
-              label: Total net income [8]
-            x-e0o3abjkdtq62r1de9in8pbecdkmurj5ecmmubb9dpjn4pbjdtpiqo9dcdqmarjkc4mja:
-              label: Total withholdings or payments on account [5]
-            x-e0o3abjkdtq62r1de9in8pbecdkmurj5ecmmubb9dpjn4pbjdtpiqo9dcdqmarjkc4mji:
-              label: Total withholdings or payments on account [9]
+              label: Total net income
             x-e0o3cbhk6gmn8qbgdsmm8p9depkm2b9g64:
               label: 44 - Street type.
             x-e0o3cbhk6gmn8qbgdsmm8p9depkm2b9g68:
@@ -961,266 +1152,58 @@ modelo:
               label: Acquirer. Natural/legal person
             x-e0o3cbj1chonaqbid5imst355lj2qqhd60p0:
               label: Acquirer. Natural/legal person
-            x-e0o3cbj1chonaqbid5imst355ln6iphd60og:
-              label: Acquirer. NIF
-            x-e0o3cbj1chonaqbid5imst355ln6iphd60p0:
-              label: Acquirer. NIF
-            x-e0o3cbj3elnn8o9dchiiqs31e9q6ior9e1gm6qbfdomj0c8:
-              label: Participation share
-            x-e0o3cbj3elnn8o9dchiiqs31e9q6ior9e1gm6qbfdomj0cg:
-              label: Participation share
             x-e0o3cbj4d5j6asj5dphmio9dc5i72tb9edkm6qbfdomj8b9g64:
-              label: Difference (acquisition) [4]
+              label: Difference (acquisition)
             x-e0o3cbj4d5j6asj5dphmio9dc5i72tb9edkm6qbfdomj8b9g68:
-              label: Difference (acquisition) [4]
+              label: Difference (acquisition)
             x-e0o3cbj4d5j6asj5dphmio9ddlimkrric4mmub9ic4mm2p3helkn6qb3d5nmsb9o5ko32:
-              label: Difference (improvement or 2nd acquisition) [8]
+              label: Difference (improvement or 2nd acquisition)
             x-e0o3cbj4d5j6asj5dphmio9ddlimkrric4mmub9ic4mm2p3helkn6qb3d5nmsb9o5ko34:
-              label: Difference (improvement or 2nd acquisition) [8]
+              label: Difference (improvement or 2nd acquisition)
             x-e0o3cbj4dthnarb5dpq6ubbgelh6oqb3dsmmubbge9kncob4dsmj0c8:
               label: Public or private deed
             x-e0o3cbj4dthnarb5dpq6ubbgelh6oqb3dsmmubbge9kncob4dsmj0cg:
               label: Public or private deed
-            x-e0o3cbj6clhmgo9dchiiqob4e5qmisr9cdkmurhd60og:
-              label: Acquisition date
-            x-e0o3cbj6clhmgo9dchiiqob4e5qmisr9cdkmurhd60p0:
-              label: Acquisition date
             x-e0o3cbj6clhmgo9dchiiqrb5d9nn4o9ddsmj4o9dc5i72tb9edkm6qbfdomj0c8:
               label: Date of the improvement or 2nd acquisition
             x-e0o3cbj6clhmgo9dchiiqrb5d9nn4o9ddsmj4o9dc5i72tb9edkm6qbfdomj0cg:
               label: Date of the improvement or 2nd acquisition
-            x-e0o3cbj6clhmgo9dchiiqt3ic5n76rb9edkmurhd60og:
-              label: Transfer date
-            x-e0o3cbj6clhmgo9dchiiqt3ic5n76rb9edkmurhd60p0:
-              label: Transfer date
             x-e0o3cbj7c5n62rj3d5giqrpde1in4p39chgiqob4e5qmisr9cdkmurhd6kmj0c8:
-              label: Gain or loss (acquisition) [5]
+              label: Gain or loss (acquisition)
             x-e0o3cbj7c5n62rj3d5giqrpde1in4p39chgiqob4e5qmisr9cdkmurhd6kmj0cg:
-              label: Gain or loss (acquisition) [5]
+              label: Gain or loss (acquisition)
             x-e0o3cbj7c5n62rj3d5giqrpde1in4p39chgiqrb5d9nn4o9ddsmj4o9dc5i72tb9edkm6qbfdomjib9g64:
-              label: Gain or loss (improvement or 2nd acquisition) [9]
+              label: Gain or loss (improvement or 2nd acquisition)
             x-e0o3cbj7c5n62rj3d5giqrpde1in4p39chgiqrb5d9nn4o9ddsmj4o9dc5i72tb9edkm6qbfdomjib9g68:
-              label: Gain or loss (improvement or 2nd acquisition) [9]
+              label: Gain or loss (improvement or 2nd acquisition)
             x-e0o3cbjedtq62sj9dsmmubb6cli6at31e9kmub9g64:
               label: Notary or authenticating officer
             x-e0o3cbjedtq62sj9dsmmubb6cli6at31e9kmub9g68:
               label: Notary or authenticating officer
-            x-e0o3cbjeelmmasjf5li6abbge9nn8rr3dtm6ub9g64:
-              label: Protocol number
-            x-e0o3cbjeelmmasjf5li6abbge9nn8rr3dtm6ub9g68:
-              label: Protocol number
             x-e0o3cbjeelmmasjf5ll7asrkd5j6ior1dpq6abb4clm2qrbfchimorpd68oj2b9g64:
               label: Receipt number of form 211
             x-e0o3cbjeelmmasjf5ll7asrkd5j6ior1dpq6abb4clm2qrbfchimorpd68oj2b9g68:
               label: Receipt number of form 211
-            x-e0o3cbjkd5o6ubb4ckmn4pbeehgiqc9d60og:
-              label: Income type [1]
-            x-e0o3cbjkd5o6ubb4ckmn4pbeehgiqc9d60p0:
-              label: Income type [1]
             x-e0o3cbjmc5m6ushdchiiqob4e5qmisr9cdkmurhdc5i72tb9edkm6qbfdomj6b9g64:
-              label: Acquisition value (acquisition) [3]
+              label: Acquisition value (acquisition)
             x-e0o3cbjmc5m6ushdchiiqob4e5qmisr9cdkmurhdc5i72tb9edkm6qbfdomj6b9g68:
-              label: Acquisition value (acquisition) [3]
+              label: Acquisition value (acquisition)
             x-e0o3cbjmc5m6ushdchiiqrb5d9nn4o9ddsmj4o9dc4mmkrric4mmub9ic4mm2p3helkn6qb3d5nmsb9n5ko32:
               label: Value of the improvement or 2nd acquisition (improvement or 2nd
-                acquisition) [7]
+                acquisition)
             x-e0o3cbjmc5m6ushdchiiqrb5d9nn4o9ddsmj4o9dc4mmkrric4mmub9ic4mm2p3helkn6qb3d5nmsb9n5ko34:
               label: Value of the improvement or 2nd acquisition (improvement or 2nd
-                acquisition) [7]
+                acquisition)
             x-e0o3cbjmc5m6ushdchiiqt3ic5n76rb9edkmurhdc5i72tb9edkm6qbfdomj4b9g64:
-              label: Transfer value (acquisition) [2]
+              label: Transfer value (acquisition)
             x-e0o3cbjmc5m6ushdchiiqt3ic5n76rb9edkmurhdc5i72tb9edkm6qbfdomj4b9g68:
-              label: Transfer value (acquisition) [2]
+              label: Transfer value (acquisition)
             x-e0o3cbjmc5m6ushdchiiqt3ic5n76rb9edkmurhddlimkrric4mmub9ic4mm2p3helkn6qb3d5nmsb9m5ko32:
-              label: Transfer value (improvement or 2nd acquisition) [6]
+              label: Transfer value (improvement or 2nd acquisition)
             x-e0o3cbjmc5m6ushdchiiqt3ic5n76rb9edkmurhddlimkrric4mmub9ic4mm2p3helkn6qb3d5nmsb9m5ko34:
-              label: Transfer value (improvement or 2nd acquisition) [6]
-            x-e0o3ebj4clpm6sj9e1hmirre5li6abbcc4mmeobec5n66qb15lo62t3id5mmurj9c5m2qc1h:
-              label: Description of the capital gain
-            x-e0o3ebj4clpm6sj9e1hmirre5li6abbcc4mmeobec5n66qb15lo62t3id5mmurj9c5m2qc1i:
-              label: Description of the capital gain
-            x-e0o3ebj4clpm6sj9e1hmirre5li6abbcc4mmeobec5n66qb15lo62t3id5mmurj9c5m2qc1j:
-              label: Description of the capital gain
-            x-e0o3ebj4clpm6sj9e1hmirre5li6ar1dclm6arb5dpq6ubbgc5q74qbddtn6iobc5ko32:
-              label: Description of the asset
-            x-e0o3ebj4clpm6sj9e1hmirre5li6ar1dclm6arb5dpq6ubbgc5q74qbddtn6iobc5ko34:
-              label: Description of the asset
-            x-e0o3ebj4clpm6sj9e1hmirre5li6ar1dclm6arb5dpq6ubbgc5q74qbddtn6iobc5ko36:
-              label: Description of the asset
-            x-e0o3ebj4clpm6sj9e1hmirre5li6ar1dclm6arb5dpq6ubbgc5q74qbddtn6iobc5ko38:
-              label: Description of the asset
-            x-e0o3ebj4clpm6sj9e1hmirre5li6ar1dclm6arb5dpq6ubbgc5q74qbddtn6iobc5ko3a:
-              label: Description of the asset
-            x-e0o3ebj4d5j6asj5dphmio9d6gmj0c8:
-              label: Difference [4]
-            x-e0o3ebj4d5j6asj5dphmio9d6gmj0cg:
-              label: Difference [4]
-            x-e0o3ebj4d5j6asj5dphmio9d6gmj0co:
-              label: Difference [4]
-            x-e0o3ebj4d5j6asj5dphmio9d6gmj0d0:
-              label: Difference [4]
-            x-e0o3ebj4d5j6asj5dphmio9d6gmj0d8:
-              label: Difference [4]
-            x-e0o3ebj6clhmgo9dchiiqob4e5qmisr9cdkmurhd60og:
-              label: Acquisition date
-            x-e0o3ebj6clhmgo9dchiiqob4e5qmisr9cdkmurhd60p0:
-              label: Acquisition date
-            x-e0o3ebj6clhmgo9dchiiqob4e5qmisr9cdkmurhd60pg:
-              label: Acquisition date
-            x-e0o3ebj6clhmgo9dchiiqob4e5qmisr9cdkmurhd60q0:
-              label: Acquisition date
-            x-e0o3ebj6clhmgo9dchiiqob4e5qmisr9cdkmurhd60qg:
-              label: Acquisition date
-            x-e0o3ebj6clhmgo9dchiiqt3ic5n76rb9edkmurhd60og:
-              label: Transfer date
-            x-e0o3ebj6clhmgo9dchiiqt3ic5n76rb9edkmurhd60p0:
-              label: Transfer date
-            x-e0o3ebj6clhmgo9dchiiqt3ic5n76rb9edkmurhd60pg:
-              label: Transfer date
-            x-e0o3ebj6clhmgo9dchiiqt3ic5n76rb9edkmurhd60q0:
-              label: Transfer date
-            x-e0o3ebj6clhmgo9dchiiqt3ic5n76rb9edkmurhd60qg:
-              label: Transfer date
-            x-e0o3ebj7c5n62rj3d5giqs31ehp6irbfdpkm2r1d6cmj0c8:
-              label: Capital gain [3]
-            x-e0o3ebj7c5n62rj3d5giqs31ehp6irbfdpkm2r1d6cmj0cg:
-              label: Capital gain [3]
-            x-e0o3ebj7c5n62rj3d5giqs31ehp6irbfdpkm2r1d6cmj0co:
-              label: Capital gain [3]
-            x-e0o3ebj7c5n62rj3d5giqs31ehp6irbfdpkm2r1d6kmj0c8:
-              label: Capital gain [5]
-            x-e0o3ebj7c5n62rj3d5giqs31ehp6irbfdpkm2r1d6kmj0cg:
-              label: Capital gain [5]
-            x-e0o3ebj7c5n62rj3d5giqs31ehp6irbfdpkm2r1d6kmj0co:
-              label: Capital gain [5]
-            x-e0o3ebj7c5n62rj3d5giqs31ehp6irbfdpkm2r1d6kmj0d0:
-              label: Capital gain [5]
-            x-e0o3ebj7c5n62rj3d5giqs31ehp6irbfdpkm2r1d6kmj0d8:
-              label: Capital gain [5]
-            x-e0o3ebjec5q7asj1dhinko9d68mj0c8:
-              label: Nature [2]
-            x-e0o3ebjec5q7asj1dhinko9d68mj0cg:
-              label: Nature [2]
-            x-e0o3ebjec5q7asj1dhinko9d68mj0co:
-              label: Nature [2]
-            x-e0o3ebjiclpn8rpdctgmsobecdkm2bbgc5q74qbddtn6iobc5kpg:
-              label: REMAINDER. Capital gain [3]
-            x-e0o3ebjiclpn8rpde9in8pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9k:
-              label: REMAINDER. Withholding or payment on account [4]
-            x-e0o3ebjiclq6arj3d5nmsbbf5lkmspriclpmubb15lhnapbeehgiqd1d60og:
-              label: Withholding or payment on account [4]
-            x-e0o3ebjiclq6arj3d5nmsbbf5lkmspriclpmubb15lhnapbeehgiqd1d60p0:
-              label: Withholding or payment on account [4]
-            x-e0o3ebjiclq6arj3d5nmsbbf5lkmspriclpmubb15lhnapbeehgiqd1d60pg:
-              label: Withholding or payment on account [4]
-            x-e0o3ebjkd5o6ubb4ckmn4pbeehgiqc9d60og:
-              label: Income type [1]
-            x-e0o3ebjkd5o6ubb4ckmn4pbeehgiqc9d60p0:
-              label: Income type [1]
-            x-e0o3ebjkd5o6ubb4ckmn4pbeehgiqc9d60pg:
-              label: Income type [1]
-            x-e0o3ebjkd5o6ubb4ckmn4pbeehgiqc9d60q0:
-              label: Income type [1]
-            x-e0o3ebjkd5o6ubb4ckmn4pbeehgiqc9d60qg:
-              label: Income type [1]
-            x-e0o3ebjkd5o6ubb4ckmn4pbeehgiqc9d60r0:
-              label: Income type [1]
-            x-e0o3ebjkd5o6ubb4ckmn4pbeehgiqc9d60rg:
-              label: Income type [1]
-            x-e0o3ebjkd5o6ubb4ckmn4pbeehgiqc9d60s0:
-              label: Income type [1]
-            x-e0o3ebjkdtq62r1dctgmsobecdkm2spde1gn8sj9dlnmsqb1dhin6b9l:
-              label: Total capital gains [5]
+              label: Transfer value (improvement or 2nd acquisition)
             x-e0o3ebjkdtq62r1de9in8pbecdkmurhddsmmirj7e9in6rrj5lgiqorlcln78o9d6o:
-              label: Total withholdings or payments on account [6]
-            x-e0o3ebjmc5m6ushdchiiqob4e5qmisr9cdkmurhd6cmj0c8:
-              label: Acquisition value [3]
-            x-e0o3ebjmc5m6ushdchiiqob4e5qmisr9cdkmurhd6cmj0cg:
-              label: Acquisition value [3]
-            x-e0o3ebjmc5m6ushdchiiqob4e5qmisr9cdkmurhd6cmj0co:
-              label: Acquisition value [3]
-            x-e0o3ebjmc5m6ushdchiiqob4e5qmisr9cdkmurhd6cmj0d0:
-              label: Acquisition value [3]
-            x-e0o3ebjmc5m6ushdchiiqob4e5qmisr9cdkmurhd6cmj0d8:
-              label: Acquisition value [3]
-            x-e0o3ebjmc5m6ushdchiiqt3ic5n76rb9edkmurhd68mj0c8:
-              label: Transfer value [2]
-            x-e0o3ebjmc5m6ushdchiiqt3ic5n76rb9edkmurhd68mj0cg:
-              label: Transfer value [2]
-            x-e0o3ebjmc5m6ushdchiiqt3ic5n76rb9edkmurhd68mj0co:
-              label: Transfer value [2]
-            x-e0o3ebjmc5m6ushdchiiqt3ic5n76rb9edkmurhd68mj0d0:
-              label: Transfer value [2]
-            x-e0o3ebjmc5m6ushdchiiqt3ic5n76rb9edkmurhd68mj0d8:
-              label: Transfer value [2]
-            x-e0o3gbj4clpm6sj9e1hmirre5li6ar1dclm6arb5dpq6ubbgc5q74qbddtn6iobc5ko32:
-              label: Description of the asset
-            x-e0o3gbj4clpm6sj9e1hmirre5li6ar1dclm6arb5dpq6ubbgc5q74qbddtn6iobc5ko34:
-              label: Description of the asset
-            x-e0o3gbj4clpm6sj9e1hmirre5li6ar1dclm6arb5dpq6ubbgc5q74qbddtn6iobc5ko36:
-              label: Description of the asset
-            x-e0o3gbj4clpm6sj9e1hmirre5li6ar1dclm6arb5dpq6ubbgc5q74qbddtn6iobc5ko38:
-              label: Description of the asset
-            x-e0o3gbj4d5j6asj5dphmio9d6gmj0c8:
-              label: Difference [4]
-            x-e0o3gbj4d5j6asj5dphmio9d6gmj0cg:
-              label: Difference [4]
-            x-e0o3gbj4d5j6asj5dphmio9d6gmj0co:
-              label: Difference [4]
-            x-e0o3gbj4d5j6asj5dphmio9d6gmj0d0:
-              label: Difference [4]
-            x-e0o3gbj6clhmgo9dchiiqob4e5qmisr9cdkmurhd60og:
-              label: Acquisition date
-            x-e0o3gbj6clhmgo9dchiiqob4e5qmisr9cdkmurhd60p0:
-              label: Acquisition date
-            x-e0o3gbj6clhmgo9dchiiqob4e5qmisr9cdkmurhd60pg:
-              label: Acquisition date
-            x-e0o3gbj6clhmgo9dchiiqob4e5qmisr9cdkmurhd60q0:
-              label: Acquisition date
-            x-e0o3gbj6clhmgo9dchiiqt3ic5n76rb9edkmurhd60og:
-              label: Transfer date
-            x-e0o3gbj6clhmgo9dchiiqt3ic5n76rb9edkmurhd60p0:
-              label: Transfer date
-            x-e0o3gbj6clhmgo9dchiiqt3ic5n76rb9edkmurhd60pg:
-              label: Transfer date
-            x-e0o3gbj6clhmgo9dchiiqt3ic5n76rb9edkmurhd60q0:
-              label: Transfer date
-            x-e0o3gbj7c5n62rj3d5giqs31ehp6irbfdpkm2r1d6kmj0c8:
-              label: Capital gain [5]
-            x-e0o3gbj7c5n62rj3d5giqs31ehp6irbfdpkm2r1d6kmj0cg:
-              label: Capital gain [5]
-            x-e0o3gbj7c5n62rj3d5giqs31ehp6irbfdpkm2r1d6kmj0co:
-              label: Capital gain [5]
-            x-e0o3gbj7c5n62rj3d5giqs31ehp6irbfdpkm2r1d6kmj0d0:
-              label: Capital gain [5]
-            x-e0o3gbjiclpn8rpdctgmsobecdkm2bbgc5q74qbddtn6iobc5kqg:
-              label: REMAINDER. Capital gain [5]
-            x-e0o3gbjkd5o6ubb4ckmn4pbeehgiqc9d60og:
-              label: Income type [1]
-            x-e0o3gbjkd5o6ubb4ckmn4pbeehgiqc9d60p0:
-              label: Income type [1]
-            x-e0o3gbjkd5o6ubb4ckmn4pbeehgiqc9d60pg:
-              label: Income type [1]
-            x-e0o3gbjkd5o6ubb4ckmn4pbeehgiqc9d60q0:
-              label: Income type [1]
-            x-e0o3gbjkdtq62r1dctgmsobecdkm2spde1gn8sj9dlnmsqb1dhin6b9m:
-              label: Total capital gains [6]
-            x-e0o3gbjmc5m6ushdchiiqob4e5qmisr9cdkmurhd6cmj0c8:
-              label: Acquisition value [3]
-            x-e0o3gbjmc5m6ushdchiiqob4e5qmisr9cdkmurhd6cmj0cg:
-              label: Acquisition value [3]
-            x-e0o3gbjmc5m6ushdchiiqob4e5qmisr9cdkmurhd6cmj0co:
-              label: Acquisition value [3]
-            x-e0o3gbjmc5m6ushdchiiqob4e5qmisr9cdkmurhd6cmj0d0:
-              label: Acquisition value [3]
-            x-e0o3gbjmc5m6ushdchiiqt3ic5n76rb9edkmurhd68mj0c8:
-              label: Transfer value [2]
-            x-e0o3gbjmc5m6ushdchiiqt3ic5n76rb9edkmurhd68mj0cg:
-              label: Transfer value [2]
-            x-e0o3gbjmc5m6ushdchiiqt3ic5n76rb9edkmurhd68mj0co:
-              label: Transfer value [2]
-            x-e0o3gbjmc5m6ushdchiiqt3ic5n76rb9edkmurhd68mj0d0:
-              label: Transfer value [2]
+              label: Total withholdings or payments on account
           field:
             label: Form 151, tax years 2015 to 2022 (inbound expatriate regime; general
               scale of art. 93.2.e).1º and savings scale of art. 93.2.e).2º in the
@@ -1282,1109 +1265,527 @@ modelo:
                 to €600,000, 47% on the excess)'
             x-d5mn0obke9km2p3f5pp6at35dphmirreclpg:
               help: Withholdings and advance payments (art. 93.2.f)
-            x-e0o32bj1edkmerj1cdkmurhdchiiqor1dpq6ip31chin6bb15lj6irj5ecmn6rr3d5gmopbj5kp34:
-              label: Allocation of amounts to social purposes [22]
-            x-e0o32bj1edkmerj1cdkmurhdehp6iojlehgn4qb15lgiqr315lkmer35edkm2bb3c5q6ur39cdgiqchh:
-              label: Tax allocation to the Catholic Church [21]
             x-e0o32bj3dtmnarj9chgm8bb1elq6urjfdlgiqp355lp6asr9chimsor9c4mm8tbic5n78p9dclm2qpbaclp66qb3d5niqqbecgmj4c0:
-              label: Autonomous Community of residence during the stated year [20]
+              label: Autonomous Community of residence during the stated year
             x-e0o32bj3dtn78sj9c9qnipbeehiiqojcdtonap9d6cog:
-              label: Taxpayer. Block [31]
+              label: Taxpayer. Block
             x-e0o32bj3dtn78sj9c9qnipbeehiiqor1dhkmcqb3c5i6ushdchiiqrjldlin4rpd6co0:
-              label: Taxpayer. Number qualifier [30]
-            x-e0o32bj3dtn78sj9c9qnipbeehiiqor1dlh6irpdchiiqp3fdlkm6qbcd5niqc9j:
-              label: Taxpayer. Change of address [13]
+              label: Taxpayer. Number qualifier
             x-e0o32bj3dtn78sj9c9qnipbeehiiqorfchkmerpdchiiqs3idtr6irj3d5giqd1g:
-              label: Taxpayer. Province code [40]
+              label: Taxpayer. Province code
             x-e0o32bj3dtn78sj9c9qnipbeehiiqorfchkmerpde1nn6t31dgmm8pbc5li6urb9cdkmoqbf5kpjg:
-              label: Taxpayer. Postcode of the address [38]
+              label: Taxpayer. Postcode of the address
             x-e0o32bj3dtn78sj9c9qnipbeehiiqorfdpi6ior9dtn2qorfdpq74qb2elsmarjkckmm2srfcdkm2p3f5lgiqrrke9niqs3id4mj0do:
-              label: Taxpayer. Status. Taxpayer linked to another principal [07]
+              label: Taxpayer. Status. Taxpayer linked to another principal
             x-e0o32bj3dtn78sj9c9qnipbeehiiqorfdpi6ior9dtn2qorfdpq74qb2elsmarjkckmn0sj9dphmis31dgmj0dg:
-              label: Taxpayer. Status. Principal taxpayer [06]
-            x-e0o32bj3dtn78sj9c9qnipbeehiiqp31ehnn6bb1chkm6qbfdpgmopbj5lr6itj9cln68o9dc5hn8tb1dgmn0rricdimst31d8mj2d8:
-              label: Taxpayer additional current-dwelling data. Participation percentage
-                [15]
-            x-e0o32bj3dtn78sj9c9qnipbeehiiqp31ehnn6bb1chkm6qbfdpgmopbj5lr6itj9cln68o9dc5hn8tb1dgmn4pb6clp6arj3d4mj2do:
-              label: Taxpayer additional current-dwelling data. Cadastral reference
-                [17]
-            x-e0o32bj3dtn78sj9c9qnipbeehiiqp31ehnn6bb1chkm6qbfdpgmopbj5lr6itj9cln68o9dc5hn8tb1dgmn6qbkelgm6qbfdomj2dg:
-              label: Taxpayer additional current-dwelling data. Location [16]
-            x-e0o32bj3dtn78sj9c9qnipbeehiiqp31ehnn6bb1chkm6qbfdpgmopbj5lr6itj9cln68o9dc5hn8tb1dgmn8qbkelm62sj9cgmj2d0:
-              label: Taxpayer additional current-dwelling data. Ownership [14]
+              label: Taxpayer. Status. Principal taxpayer
             x-e0o32bj3dtn78sj9c9qnipbeehiiqp31ehnn6bb3dtmn0r35dlimst31e9kmuspdchimobb4dtmmior9dhkmub9j6o:
-              label: Taxpayer. Additional address details [36]
+              label: Taxpayer. Further address details
             x-e0o32bj3dtn78sj9c9qnipbeehiiqp31ehnn6bb4clm2qorfdpq74qb2elsmarjkckmn0sj9dphmis31dgmm2s35dhm6ip3fecmj2cg:
               label: Taxpayer. Principal taxpayer details. Surnames and first name
-                [12]
             x-e0o32bj3dtn78sj9c9qnipbeehiiqp31ehnn6bb4clm2qorfdpq74qb2elsmarjkckmn0sj9dphmis31dgmmsqb65koj2:
-              label: Taxpayer. Principal taxpayer details. NIF [11]
+              label: Taxpayer. Principal taxpayer details. NIF
             x-e0o32bj3dtn78sj9c9qnipbeehiiqp3fdlkm6qbcd5niqpboehp62rjaclp6ubb3dti6iprf5lo6usrkc5m2quj9e0mj8do:
-              label: Taxpayer foreign address. Postcode/ZIP [47]
+              label: Taxpayer foreign address. Postal code/ZIP
             x-e0o32bj3dtn78sj9c9qnipbeehiiqp3fdlkm6qbcd5niqpboehp62rjaclp6ubb4c5q6uspdcdnmqs3cclmmarjkc5p6irrj5kq38:
-              label: Taxpayer foreign address. Additional address details [44]
+              label: Taxpayer foreign address. Additional address details
             x-e0o32bj3dtn78sj9c9qnipbeehiiqp3fdlkm6qbcd5niqpboehp62rjaclp6ubb4dtmmior9dhkmub9k6c:
-              label: Taxpayer foreign address. Address [43]
+              label: Taxpayer foreign address. Address
             x-e0o32bj3dtn78sj9c9qnipbeehiiqp3fdlkm6qbcd5niqpboehp62rjaclp6ubb5dlgmir1d6gr0:
-              label: Taxpayer foreign address. Email [46]
+              label: Taxpayer foreign address. Email
             x-e0o32bj3dtn78sj9c9qnipbeehiiqp3fdlkm6qbcd5niqpboehp62rjaclp6ubbgc5kn6b9l60:
-              label: Taxpayer foreign address. Country [50]
+              label: Taxpayer foreign address. Country
             x-e0o32bj3dtn78sj9c9qnipbeehiiqp3fdlkm6qbcd5niqpboehp62rjaclp6ubbgdth6oob3d5nmsbb3d5qm8ob45kq3a:
-              label: Taxpayer foreign address. Town/City [45]
+              label: Taxpayer foreign address. Town/city
             x-e0o32bj3dtn78sj9c9qnipbeehiiqp3fdlkm6qbcd5niqpboehp62rjaclp6ubbge9nncqbecdkm2bbicljmirre5lin6t31cgmj8e0:
-              label: Taxpayer foreign address. Province/Region/State [48]
+              label: Taxpayer foreign address. Province/region/state
             x-e0o32bj3dtn78sj9c9qnipbeehiiqp3fdlkm6qbcd5niqpboehp62rjaclp6ubbkclm6apjfdpniqpj9d9niqd9h:
-              label: Taxpayer foreign address. Landline telephone [51]
+              label: Taxpayer foreign address. Landline telephone
             x-e0o32bj3dtn78sj9c9qnipbeehiiqp3fdlkm6qbcd5niqpboehp62rjaclp6ubbkclm6apjfdpniqrbfepkmob9l68:
-              label: Taxpayer foreign address. Mobile telephone [52]
+              label: Taxpayer foreign address. Mobile telephone
             x-e0o32bj3dtn78sj9c9qnipbeehiiqpbjcdgmopbic4mj6co:
-              label: Taxpayer. Stairway [33]
-            x-e0o32bj3dtn78sj9c9qnipbeehiiqpj5cdk62bb4ckmmsob3d5mmipbeehniqc1l:
-              label: Taxpayer. Date of birth [05]
+              label: Taxpayer. Staircase
             x-e0o32bj3dtn78sj9c9qnipbeehiiqr3fcdgmoqb4c5i2qs3fc9m62or9dtn2qcpn:
-              label: Taxpayer. Locality/Town [37]
+              label: Taxpayer. Town/locality
             x-e0o32bj3dtn78sj9c9qnipbeehiiqrjfdlh74p9dchiiqr315lr6io9de1qm4r39cdgiqchn:
-              label: Taxpayer. Street name [27]
+              label: Taxpayer. Street name
             x-e0o32bj3dtn78sj9c9qnipbeehiiqrjfdlh74p9dchimobbdeln6ior9e1kmub9j74:
-              label: Taxpayer. Municipality name [39]
+              label: Taxpayer. Municipality name
             x-e0o32bj3dtn78sj9c9qnipbeehiiqrjldlin4rpdchiiqor1edgiqchp:
-              label: Taxpayer. House number [29]
+              label: Taxpayer. House number
             x-e0o32bj3dtn78sj9c9qnipbeehiiqs3cc5n78o9d6cq0:
-              label: Taxpayer. Floor [34]
+              label: Taxpayer. Floor
             x-e0o32bj3dtn78sj9c9qnipbeehiiqs3fe9q62r1d6cp0:
-              label: Taxpayer. Entrance [32]
+              label: Taxpayer. Entrance
             x-e0o32bj3dtn78sj9c9qnipbeehiiqs3lclp78o9d6cqg:
-              label: Taxpayer. Door [35]
-            x-e0o32bj3dtn78sj9c9qnipbeehiiqsr5f1niqc1k:
-              label: Taxpayer. Sex [04]
+              label: Taxpayer. Door
             x-e0o32bj3dtn78sj9c9qnipbeehiiqt35dhimcrredsmmcqbadsmj8c8:
-              label: Taxpayer. Landline telephone [41]
+              label: Taxpayer. Landline telephone
             x-e0o32bj3dtn78sj9c9qnipbeehiiqt35dhimcrredsmmqrrmd5m2qd1i:
-              label: Taxpayer. Mobile telephone [42]
+              label: Taxpayer. Mobile telephone
             x-e0o32bj3dtn78sj9c9qnipbeehiiqt39e1niqp355ln7arb5e9gm6qbfdomj4e0:
-              label: Taxpayer. Numbering type [28]
+              label: Taxpayer. Numbering type
             x-e0o32bj3dtn78sj9c9qnipbeehiiqt39e1niqp355lr6io9d68r0:
-              label: Taxpayer. Street type [26]
+              label: Taxpayer. Street type
             x-e0o32bj3dtn78sj9c9qnipbeehiiqt39e1niqp355lr6irj3elm62or9dtn2qorfdpsnapr55ko3g:
-              label: Taxpayer. Type of relationship. Spouse [08]
+              label: Taxpayer. Type of relationship. Spouse
             x-e0o32bj3dtn78sj9c9qnipbeehiiqt39e1niqp355lr6irj3elm62or9dtn2qq39d9niqo9d64o0:
-              label: Taxpayer. Type of relationship. Child [10]
+              label: Taxpayer. Type of relationship. Child
             x-e0o32bj3dtn78sj9c9qnipbeehiiqt39e1niqp355lr6irj3elm62or9dtn2qs3idtjmarj9ehnn4bbjd5n2qtj9dphnar3f5ko3i:
-              label: Taxpayer. Type of relationship. Parent without marital ties [09]
-            x-e0o32bj4clhmoobic5hmirre5lhmurbgdhimqpbeehgn4qb15kp2qchk:
-              label: Supplementary return 2 [24]
-            x-e0o32bj4clhmoobic5hmirre5lhmurbgdhimqpbeehgn4qb15kp36:
-              label: Supplementary return [23]
-            x-e0o32bjeelmmasjf5li6abbaelpn8qb6d5hm2rjkckmj4d8:
-              label: Receipt number [25]
+              label: Taxpayer. Type of relationship. Parent without marital ties
             x-e0o32bjiclo74pbjcln78obeehiiqobgclm6oqb4dtpiqu9ddpnmqojickmmubbic5t6urhdednm6qb1dgmmubb4cln6urb9domj2e8:
               label: Representative. Surnames and first name, company name or denomination
-                [19]
             x-e0o32bjiclo74pbjcln78obeehiiqojcdtonap9d6cog:
-              label: Representative. Block [31]
+              label: Representative. Block
             x-e0o32bjiclo74pbjcln78obeehiiqor1dhkmcqb3c5i6ushdchiiqrjldlin4rpd6co0:
-              label: Representative. Number qualifier [30]
+              label: Representative. Number qualifier
             x-e0o32bjiclo74pbjcln78obeehiiqorfchkmerpdchiiqs3idtr6irj3d5giqd1g:
-              label: Representative. Province code [40]
+              label: Representative. Province code
             x-e0o32bjiclo74pbjcln78obeehiiqorfchkmerpde1nn6t31dgmm8pbc5li6urb9cdkmoqbf5kpjg:
-              label: Representative. Postcode of the address [38]
+              label: Representative. Postcode of the address
             x-e0o32bjiclo74pbjcln78obeehiiqp31ehnn6bb3dtmn0r35dlimst31e9kmuspdchimobb4dtmmior9dhkmub9j6o:
-              label: Representative. Additional address details [36]
+              label: Representative. Further address details
             x-e0o32bjiclo74pbjcln78obeehiiqpbjcdgmopbic4mj6co:
-              label: Representative. Stairway [33]
+              label: Representative. Staircase
             x-e0o32bjiclo74pbjcln78obeehiiqr3fcdgmoqb4c5i2qs3fc9m62or9dtn2qsr95lin6bb4d5pn8qbeehgiqp35dgmmqtbed4mj6do:
               label: Representative. Locality/Town (if different from the municipality)
-                [37]
-            x-e0o32bjiclo74pbjcln78obeehiiqrj9comj2e0:
-              label: Representative. NIF [18]
             x-e0o32bjiclo74pbjcln78obeehiiqrjfdlh74p9dchiiqr315lr6io9de1qm4r39cdgiqchn:
-              label: Representative. Street name [27]
+              label: Representative. Street name
             x-e0o32bjiclo74pbjcln78obeehiiqrjfdlh74p9dchimobbdeln6ior9e1kmub9j74:
-              label: Representative. Municipality name [39]
+              label: Representative. Municipality name
             x-e0o32bjiclo74pbjcln78obeehiiqrjldlin4rpdchiiqor1edgiqchp:
-              label: Representative. House number [29]
+              label: Representative. House number
             x-e0o32bjiclo74pbjcln78obeehiiqs3cc5n78o9d6cq0:
-              label: Representative. Floor [34]
+              label: Representative. Floor
             x-e0o32bjiclo74pbjcln78obeehiiqs3fe9q62r1d6cp0:
-              label: Representative. Entrance [32]
+              label: Representative. Entrance
             x-e0o32bjiclo74pbjcln78obeehiiqs3lclp78o9d6cqg:
-              label: Representative. Door [35]
+              label: Representative. Door
             x-e0o32bjiclo74pbjcln78obeehiiqt35dhimcrredsmmcqbadsmj8c8:
-              label: Representative. Landline telephone [41]
+              label: Representative. Landline telephone
             x-e0o32bjiclo74pbjcln78obeehiiqt35dhimcrredsmmqrrmd5m2qd1i:
-              label: Representative. Mobile telephone [42]
+              label: Representative. Mobile telephone
             x-e0o32bjiclo74pbjcln78obeehiiqt39e1niqp355ln7arb5e9gm6qbfdomj4e0:
-              label: Representative. Numbering type [28]
+              label: Representative. Numbering type
             x-e0o32bjiclo74pbjcln78obeehiiqt39e1niqp355lr6io9d68r0:
-              label: Representative. Street type [26]
-            x-e0o34bj4c5q6uspdc5i6ior9dtn62r35ecmn4pbechkmqqb5dpq6ubbke9gm4obadsmmirbgelin6t3f5lpm2t39edj6ab9g74mj0cg:
-              label: Additional employment-income data. Tax paid abroad [09]
-            x-e0o34bj4c5q6uspdc5i6ior9dtn62r35ecmn4pbechkmqqb5dpq6ubbke9gm4obadsmmirbgelin6t3f5lpm2t39edj6ab9g74mj0co:
-              label: Additional employment-income data. Tax paid abroad [09]
-            x-e0o34bj4c5q6uspdc5i6ior9dtn62r35ecmn4pbechkmqqb5dpq6ubbke9gm4obadsmmirbgelin6t3f5lpm2t39edj6ab9g74mj0d0:
-              label: Additional employment-income data. Tax paid abroad [09]
-            x-e0o34bj4c5q6uspdc5i6ior9dtn62r35ecmn4pbechkmqqb5dpq6ubbke9gm4obadsmmirbgelin6t3f5lpm2t39edj6aor8dsmj0e8:
-              label: Additional employment-income data. Tax paid abroad [09]
-            x-e0o34bj4c5q6uspdc5i6ior9dtn62r35ecmn4pbechkmqqb5dpq6ubbke9gm4obadsmn4pbechkmqqb5dpq6ubb9dpq6ab9g70mj0cg:
-              label: Additional employment-income data. Gross return obtained and
-                taxed abroad [08]
-            x-e0o34bj4c5q6uspdc5i6ior9dtn62r35ecmn4pbechkmqqb5dpq6ubbke9gm4obadsmn4pbechkmqqb5dpq6ubb9dpq6ab9g70mj0co:
-              label: Additional employment-income data. Gross return obtained and
-                taxed abroad [08]
-            x-e0o34bj4c5q6uspdc5i6ior9dtn62r35ecmn4pbechkmqqb5dpq6ubbke9gm4obadsmn4pbechkmqqb5dpq6ubb9dpq6ab9g70mj0d0:
-              label: Additional employment-income data. Gross return obtained and
-                taxed abroad [08]
-            x-e0o34bj4c5q6uspdc5i6ior9dtn62r35ecmn4pbechkmqqb5dpq6ubbke9gm4obadsmn4pbechkmqqb5dpq6ubb9dpq6apridsmj0e0:
-              label: Additional employment-income data. Gross return obtained and
-                taxed abroad [08]
-            x-e0o34bj9dpjn4pbjdtpiqo9dcdqmarjkc4mj0d0:
-              label: Payments on account [04]
-            x-e0o34bj9dpjn4pbjdtpiqo9dcdqmarjkc4mj0d1d60p0:
-              label: Payments on account [04]
-            x-e0o34bj9dpjn4pbjdtpiqo9dcdqmarjkc4mj0d1d60pg:
-              label: Payments on account [04]
-            x-e0o34bj9dpjn4pbjdtpiqo9dcdqmarjkc4mj0d1d60q0:
-              label: Payments on account [04]
-            x-e0o34bj9dpjn4pbjdtpiqo9dcdqmarjkc4mn4pbgclp66tbkd5i6uspd60qg:
-              label: Payments on account passed on [05]
-            x-e0o34bj9dpjn4pbjdtpiqo9dcdqmarjkc4mn4pbgclp66tbkd5i6uspd60qiqc1i:
-              label: Payments on account passed on [05]
-            x-e0o34bj9dpjn4pbjdtpiqo9dcdqmarjkc4mn4pbgclp66tbkd5i6uspd60qiqc1j:
-              label: Payments on account passed on [05]
-            x-e0o34bj9dpjn4pbjdtpiqo9dcdqmarjkc4mn4pbgclp66tbkd5i6uspd60qiqc1k:
-              label: Payments on account passed on [05]
-            x-e0o34bjec5q7asj1dhinko9d60p0:
-              label: Nature [02]
-            x-e0o34bjec5q7asj1dhinko9d60p2qc1i:
-              label: Nature [02]
-            x-e0o34bjec5q7asj1dhinko9d60p2qc1j:
-              label: Nature [02]
-            x-e0o34bjec5q7asj1dhinko9d60p2qc1k:
-              label: Nature [02]
+              label: Representative. Street type
             x-e0o34bjgc5jm2p3fe8mm2s35dhm6ip3fecmnibbedtmm4sj55lniqsj1f9nmsbbjdthmiobc5kqj4:
-              label: Payer. Surnames and first name or company name [52]
+              label: Payer. Surnames and first name or company name
             x-e0o34bjgc5jm2p3fe8mm2s35dhm6ip3fecmnibbedtmm4sj55lniqsj1f9nmsbbjdthmiobc5kqj4b9g68:
-              label: Payer. Surnames and first name or company name [52]
+              label: Payer. Surnames and first name or company name
             x-e0o34bjgc5jm2p3fe8mm2s35dhm6ip3fecmnibbedtmm4sj55lniqsj1f9nmsbbjdthmiobc5kqj4b9g6c:
-              label: Payer. Surnames and first name or company name [52]
+              label: Payer. Surnames and first name or company name
             x-e0o34bjgc5jm2p3fe8mm2s35dhm6ip3fecmnibbedtmm4sj55lniqsj1f9nmsbbjdthmiobc5kqj4b9g6g:
-              label: Payer. Surnames and first name or company name [52]
+              label: Payer. Surnames and first name or company name
             x-e0o34bjgc5jm2p3fe8mmcbba5kqj2:
-              label: Payer. Individual/Legal entity [51]
+              label: Payer. Individual/Legal entity
             x-e0o34bjgc5jm2p3fe8mmcbba5kqj2b9g68:
-              label: Payer. Individual/Legal entity [51]
+              label: Payer. Individual/Legal entity
             x-e0o34bjgc5jm2p3fe8mmcbba5kqj2b9g6c:
-              label: Payer. Individual/Legal entity [51]
+              label: Payer. Individual/Legal entity
             x-e0o34bjgc5jm2p3fe8mmcbba5kqj2b9g6g:
-              label: Payer. Individual/Legal entity [51]
-            x-e0o34bjgc5jm2p3fe8mmsqb65kqj0:
-              label: Payer. NIF [50]
-            x-e0o34bjgc5jm2p3fe8mmsqb65kqj0b9g68:
-              label: Payer. NIF [50]
-            x-e0o34bjgc5jm2p3fe8mmsqb65kqj0b9g6c:
-              label: Payer. NIF [50]
-            x-e0o34bjgc5jm2p3fe8mmsqb65kqj0b9g6g:
-              label: Payer. NIF [50]
+              label: Payer. Individual/Legal entity
             x-e0o34bjicln68qbdd5imst3f5lkmst35ctp6ubbicln78o9dd5n6qrr2d5m6iobid5giqqbde1qn8ob4c4mj0dg:
-              label: Gross return / imputed real-estate income [06]
+              label: Gross return / imputed real-estate income
             x-e0o34bjicln68qbdd5imst3f5lkmst35ctp6ubbicln78o9dd5n6qrr2d5m6iobid5giqqbde1qn8ob4c4mj0dhd60p0:
-              label: Gross return / imputed real-estate income [06]
+              label: Gross return / imputed real-estate income
             x-e0o34bjicln68qbdd5imst3f5lkmst35ctp6ubbicln78o9dd5n6qrr2d5m6iobid5giqqbde1qn8ob4c4mj0dhd60pg:
-              label: Gross return / imputed real-estate income [06]
+              label: Gross return / imputed real-estate income
             x-e0o34bjicln68qbdd5imst3f5lkmst35ctp6ubbicln78o9dd5n6qrr2d5m6iobid5giqqbde1qn8ob4c4mj0dhd60q0:
-              label: Gross return / imputed real-estate income [06]
-            x-e0o34bjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9g6s:
-              label: Withholding or payment on account [07]
-            x-e0o34bjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9g6smj0cg:
-              label: Withholding or payment on account [07]
-            x-e0o34bjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9g6smj0co:
-              label: Withholding or payment on account [07]
-            x-e0o34bjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9g6smj0d0:
-              label: Withholding or payment on account [07]
-            x-e0o34bjkd5o6ubb4ckmn4pbeehgiqc1h:
-              label: Income type [01]
-            x-e0o34bjkd5o6ubb4ckmn4pbeehgiqc1h5ko34:
-              label: Income type [01]
-            x-e0o34bjkd5o6ubb4ckmn4pbeehgiqc1h5ko36:
-              label: Income type [01]
-            x-e0o34bjkd5o6ubb4ckmn4pbeehgiqc1h5ko38:
-              label: Income type [01]
-            x-e0o34bjmc5m6usj1cdkmurhd60pg:
-              label: Valuation [03]
-            x-e0o34bjmc5m6usj1cdkmurhd60piqc1i:
-              label: Valuation [03]
-            x-e0o34bjmc5m6usj1cdkmurhd60piqc1j:
-              label: Valuation [03]
-            x-e0o34bjmc5m6usj1cdkmurhd60piqc1k:
-              label: Valuation [03]
-            x-e0o36bj4c5q6uspdc5i6ior9dtn62r35ecmn4pbechkmqqb5dpq6ubbke9gm4obadsmmirbgelin6t3f5lpm2t39edj6ab9g74mj0cg:
-              label: Additional employment-income data. Tax paid abroad [09]
-            x-e0o36bj4c5q6uspdc5i6ior9dtn62r35ecmn4pbechkmqqb5dpq6ubbke9gm4obadsmmirbgelin6t3f5lpm2t39edj6ab9g74mj0co:
-              label: Additional employment-income data. Tax paid abroad [09]
-            x-e0o36bj4c5q6uspdc5i6ior9dtn62r35ecmn4pbechkmqqb5dpq6ubbke9gm4obadsmmirbgelin6t3f5lpm2t39edj6ab9g74mj0d0:
-              label: Additional employment-income data. Tax paid abroad [09]
-            x-e0o36bj4c5q6uspdc5i6ior9dtn62r35ecmn4pbechkmqqb5dpq6ubbke9gm4obadsmmirbgelin6t3f5lpm2t39edj6aor8dsmj0e8:
-              label: Additional employment-income data. Tax paid abroad [09]
-            x-e0o36bj4c5q6uspdc5i6ior9dtn62r35ecmn4pbechkmqqb5dpq6ubbke9gm4obadsmn4pbechkmqqb5dpq6ubb9dpq6ab9g70mj0cg:
-              label: Additional employment-income data. Gross return obtained and
-                taxed abroad [08]
-            x-e0o36bj4c5q6uspdc5i6ior9dtn62r35ecmn4pbechkmqqb5dpq6ubbke9gm4obadsmn4pbechkmqqb5dpq6ubb9dpq6ab9g70mj0co:
-              label: Additional employment-income data. Gross return obtained and
-                taxed abroad [08]
-            x-e0o36bj4c5q6uspdc5i6ior9dtn62r35ecmn4pbechkmqqb5dpq6ubbke9gm4obadsmn4pbechkmqqb5dpq6ubb9dpq6ab9g70mj0d0:
-              label: Additional employment-income data. Gross return obtained and
-                taxed abroad [08]
-            x-e0o36bj4c5q6uspdc5i6ior9dtn62r35ecmn4pbechkmqqb5dpq6ubbke9gm4obadsmn4pbechkmqqb5dpq6ubb9dpq6apridsmj0e0:
-              label: Additional employment-income data. Gross return obtained and
-                taxed abroad [08]
-            x-e0o36bj9dpjn4pbjdtpiqo9dcdqmarjkc4mj0d0:
-              label: Payments on account [04]
-            x-e0o36bj9dpjn4pbjdtpiqo9dcdqmarjkc4mj0d1d60p0:
-              label: Payments on account [04]
-            x-e0o36bj9dpjn4pbjdtpiqo9dcdqmarjkc4mj0d1d60pg:
-              label: Payments on account [04]
-            x-e0o36bj9dpjn4pbjdtpiqo9dcdqmarjkc4mj0d1d60q0:
-              label: Payments on account [04]
-            x-e0o36bj9dpjn4pbjdtpiqo9dcdqmarjkc4mn4pbgclp66tbkd5i6uspd60qg:
-              label: Payments on account passed on [05]
-            x-e0o36bj9dpjn4pbjdtpiqo9dcdqmarjkc4mn4pbgclp66tbkd5i6uspd60qiqc1i:
-              label: Payments on account passed on [05]
-            x-e0o36bj9dpjn4pbjdtpiqo9dcdqmarjkc4mn4pbgclp66tbkd5i6uspd60qiqc1j:
-              label: Payments on account passed on [05]
-            x-e0o36bj9dpjn4pbjdtpiqo9dcdqmarjkc4mn4pbgclp66tbkd5i6uspd60qiqc1k:
-              label: Payments on account passed on [05]
-            x-e0o36bjec5q7asj1dhinko9d60p0:
-              label: Nature [02]
-            x-e0o36bjec5q7asj1dhinko9d60p2qc1i:
-              label: Nature [02]
-            x-e0o36bjec5q7asj1dhinko9d60p2qc1j:
-              label: Nature [02]
-            x-e0o36bjec5q7asj1dhinko9d60p2qc1k:
-              label: Nature [02]
+              label: Gross return / imputed real-estate income
             x-e0o36bjgc5jm2p3fe8mm2s35dhm6ip3fecmnibbedtmm4sj55lniqsj1f9nmsbbjdthmiobc5kqj4:
-              label: Payer. Surnames and first name or company name [52]
+              label: Payer. Surnames and first name or company name
             x-e0o36bjgc5jm2p3fe8mm2s35dhm6ip3fecmnibbedtmm4sj55lniqsj1f9nmsbbjdthmiobc5kqj4b9g68:
-              label: Payer. Surnames and first name or company name [52]
+              label: Payer. Surnames and first name or company name
             x-e0o36bjgc5jm2p3fe8mm2s35dhm6ip3fecmnibbedtmm4sj55lniqsj1f9nmsbbjdthmiobc5kqj4b9g6c:
-              label: Payer. Surnames and first name or company name [52]
+              label: Payer. Surnames and first name or company name
             x-e0o36bjgc5jm2p3fe8mm2s35dhm6ip3fecmnibbedtmm4sj55lniqsj1f9nmsbbjdthmiobc5kqj4b9g6g:
-              label: Payer. Surnames and first name or company name [52]
+              label: Payer. Surnames and first name or company name
             x-e0o36bjgc5jm2p3fe8mmcbba5kqj2:
-              label: Payer. Individual/Legal entity [51]
+              label: Payer. Individual/Legal entity
             x-e0o36bjgc5jm2p3fe8mmcbba5kqj2b9g68:
-              label: Payer. Individual/Legal entity [51]
+              label: Payer. Individual/Legal entity
             x-e0o36bjgc5jm2p3fe8mmcbba5kqj2b9g6c:
-              label: Payer. Individual/Legal entity [51]
+              label: Payer. Individual/Legal entity
             x-e0o36bjgc5jm2p3fe8mmcbba5kqj2b9g6g:
-              label: Payer. Individual/Legal entity [51]
-            x-e0o36bjgc5jm2p3fe8mmsqb65kqj0:
-              label: Payer. NIF [50]
-            x-e0o36bjgc5jm2p3fe8mmsqb65kqj0b9g68:
-              label: Payer. NIF [50]
-            x-e0o36bjgc5jm2p3fe8mmsqb65kqj0b9g6c:
-              label: Payer. NIF [50]
-            x-e0o36bjgc5jm2p3fe8mmsqb65kqj0b9g6g:
-              label: Payer. NIF [50]
+              label: Payer. Individual/Legal entity
             x-e0o36bjicln68qbdd5imst3f5lkmst35ctp6ubbicln78o9dd5n6qrr2d5m6iobid5giqqbde1qn8ob4c4mj0dg:
-              label: Gross return / imputed real-estate income [06]
+              label: Gross return / imputed real-estate income
             x-e0o36bjicln68qbdd5imst3f5lkmst35ctp6ubbicln78o9dd5n6qrr2d5m6iobid5giqqbde1qn8ob4c4mj0dhd60p0:
-              label: Gross return / imputed real-estate income [06]
+              label: Gross return / imputed real-estate income
             x-e0o36bjicln68qbdd5imst3f5lkmst35ctp6ubbicln78o9dd5n6qrr2d5m6iobid5giqqbde1qn8ob4c4mj0dhd60pg:
-              label: Gross return / imputed real-estate income [06]
+              label: Gross return / imputed real-estate income
             x-e0o36bjicln68qbdd5imst3f5lkmst35ctp6ubbicln78o9dd5n6qrr2d5m6iobid5giqqbde1qn8ob4c4mj0dhd60q0:
-              label: Gross return / imputed real-estate income [06]
-            x-e0o36bjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9g6s:
-              label: Withholding or payment on account [07]
-            x-e0o36bjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9g6smj0cg:
-              label: Withholding or payment on account [07]
-            x-e0o36bjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9g6smj0co:
-              label: Withholding or payment on account [07]
-            x-e0o36bjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9g6smj0d0:
-              label: Withholding or payment on account [07]
+              label: Gross return / imputed real-estate income
             x-e0o36bjiclpn8rpde9imsp39dlkmarjkdsmmirjkcljn4rpde9imst315lkmsrbfc9kmoqb1e9km2bb9dlo7at31chgiqc1m:
-              label: REMAINDER. Gross return / imputed real-estate income [06]
-            x-e0o36bjiclpn8rpde9imst35dphmirre5lniqqbectp6asrf5lgiqorlcln78o9d60rg:
-              label: REMAINDER. Withholding or payment on account [07]
-            x-e0o36bjkd5o6ubb4ckmn4pbeehgiqc1h:
-              label: Income type [01]
-            x-e0o36bjkd5o6ubb4ckmn4pbeehgiqc1h5ko34:
-              label: Income type [01]
-            x-e0o36bjkd5o6ubb4ckmn4pbeehgiqc1h5ko36:
-              label: Income type [01]
-            x-e0o36bjkd5o6ubb4ckmn4pbeehgiqc1h5ko38:
-              label: Income type [01]
-            x-e0o36bjmc5m6usj1cdkmurhd60pg:
-              label: Valuation [03]
-            x-e0o36bjmc5m6usj1cdkmurhd60piqc1i:
-              label: Valuation [03]
-            x-e0o36bjmc5m6usj1cdkmurhd60piqc1j:
-              label: Valuation [03]
-            x-e0o36bjmc5m6usj1cdkmurhd60piqc1k:
-              label: Valuation [03]
-            x-e0o38bj9dpjn4pbjdtpiqo9dcdqmarjkc4mj0d0:
-              label: Payments on account [04]
-            x-e0o38bj9dpjn4pbjdtpiqo9dcdqmarjkc4mj0d1d60p0:
-              label: Payments on account [04]
-            x-e0o38bj9dpjn4pbjdtpiqo9dcdqmarjkc4mj0d1d60pg:
-              label: Payments on account [04]
-            x-e0o38bj9dpjn4pbjdtpiqo9dcdqmarjkc4mj0d1d60q0:
-              label: Payments on account [04]
-            x-e0o38bj9dpjn4pbjdtpiqo9dcdqmarjkc4mj0d1d60qg:
-              label: Payments on account [04]
-            x-e0o38bj9dpjn4pbjdtpiqo9dcdqmarjkc4mj0d1d60r0:
-              label: Payments on account [04]
-            x-e0o38bj9dpjn4pbjdtpiqo9dcdqmarjkc4mj0d1d60rg:
-              label: Payments on account [04]
-            x-e0o38bj9dpjn4pbjdtpiqo9dcdqmarjkc4mj0d1d60s0:
-              label: Payments on account [04]
-            x-e0o38bj9dpjn4pbjdtpiqo9dcdqmarjkc4mj0d1d60sg:
-              label: Payments on account [04]
-            x-e0o38bj9dpjn4pbjdtpiqo9dcdqmarjkc4mn4pbgclp66tbkd5i6uspd60qg:
-              label: Payments on account passed on [05]
-            x-e0o38bj9dpjn4pbjdtpiqo9dcdqmarjkc4mn4pbgclp66tbkd5i6uspd60qiqc1i:
-              label: Payments on account passed on [05]
-            x-e0o38bj9dpjn4pbjdtpiqo9dcdqmarjkc4mn4pbgclp66tbkd5i6uspd60qiqc1j:
-              label: Payments on account passed on [05]
-            x-e0o38bj9dpjn4pbjdtpiqo9dcdqmarjkc4mn4pbgclp66tbkd5i6uspd60qiqc1k:
-              label: Payments on account passed on [05]
-            x-e0o38bj9dpjn4pbjdtpiqo9dcdqmarjkc4mn4pbgclp66tbkd5i6uspd60qiqc1l:
-              label: Payments on account passed on [05]
-            x-e0o38bj9dpjn4pbjdtpiqo9dcdqmarjkc4mn4pbgclp66tbkd5i6uspd60qiqc1m:
-              label: Payments on account passed on [05]
-            x-e0o38bj9dpjn4pbjdtpiqo9dcdqmarjkc4mn4pbgclp66tbkd5i6uspd60qiqc1n:
-              label: Payments on account passed on [05]
-            x-e0o38bj9dpjn4pbjdtpiqo9dcdqmarjkc4mn4pbgclp66tbkd5i6uspd60qiqc1o:
-              label: Payments on account passed on [05]
-            x-e0o38bj9dpjn4pbjdtpiqo9dcdqmarjkc4mn4pbgclp66tbkd5i6uspd60qiqc1p:
-              label: Payments on account passed on [05]
-            x-e0o38bjec5q7asj1dhinko9d60p0:
-              label: Nature [02]
-            x-e0o38bjec5q7asj1dhinko9d60p2qc1i:
-              label: Nature [02]
-            x-e0o38bjec5q7asj1dhinko9d60p2qc1j:
-              label: Nature [02]
-            x-e0o38bjec5q7asj1dhinko9d60p2qc1k:
-              label: Nature [02]
-            x-e0o38bjec5q7asj1dhinko9d60p2qc1l:
-              label: Nature [02]
-            x-e0o38bjec5q7asj1dhinko9d60p2qc1m:
-              label: Nature [02]
-            x-e0o38bjec5q7asj1dhinko9d60p2qc1n:
-              label: Nature [02]
-            x-e0o38bjec5q7asj1dhinko9d60p2qc1o:
-              label: Nature [02]
-            x-e0o38bjec5q7asj1dhinko9d60p2qc1p:
-              label: Nature [02]
+              label: REMAINDER. Gross return / imputed real-estate income
             x-e0o38bjicln68qbdd5imst3f5lkmst35ctp6ub9g6o:
-              label: Gross return [06]
+              label: Gross return
             x-e0o38bjicln68qbdd5imst3f5lkmst35ctp6ub9g6omj0cg:
-              label: Gross return [06]
+              label: Gross return
             x-e0o38bjicln68qbdd5imst3f5lkmst35ctp6ub9g6omj0co:
-              label: Gross return [06]
+              label: Gross return
             x-e0o38bjicln68qbdd5imst3f5lkmst35ctp6ub9g6omj0d0:
-              label: Gross return [06]
+              label: Gross return
             x-e0o38bjicln68qbdd5imst3f5lkmst35ctp6ub9g6omj0d8:
-              label: Gross return [06]
+              label: Gross return
             x-e0o38bjicln68qbdd5imst3f5lkmst35ctp6ub9g6omj0dg:
-              label: Gross return [06]
+              label: Gross return
             x-e0o38bjicln68qbdd5imst3f5lkmst35ctp6ub9g6omj0do:
-              label: Gross return [06]
+              label: Gross return
             x-e0o38bjicln68qbdd5imst3f5lkmst35ctp6ub9g6omj0e0:
-              label: Gross return [06]
+              label: Gross return
             x-e0o38bjicln68qbdd5imst3f5lkmst35ctp6ub9g6omj0e8:
-              label: Gross return [06]
-            x-e0o38bjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9g6s:
-              label: Withholding or payment on account [07]
-            x-e0o38bjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9g6smj0cg:
-              label: Withholding or payment on account [07]
-            x-e0o38bjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9g6smj0co:
-              label: Withholding or payment on account [07]
-            x-e0o38bjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9g6smj0d0:
-              label: Withholding or payment on account [07]
-            x-e0o38bjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9g6smj0d8:
-              label: Withholding or payment on account [07]
-            x-e0o38bjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9g6smj0dg:
-              label: Withholding or payment on account [07]
-            x-e0o38bjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9g6smj0do:
-              label: Withholding or payment on account [07]
-            x-e0o38bjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9g6smj0e0:
-              label: Withholding or payment on account [07]
-            x-e0o38bjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9g6smj0e8:
-              label: Withholding or payment on account [07]
+              label: Gross return
             x-e0o38bjiclpn8rpde9imsp39dlkmarjkdtpiqqbeehimesjf5ko3c:
-              label: REMAINDER. Gross returns [06]
-            x-e0o38bjiclpn8rpde9imst35dphmirre5lniqqbectp6asrf5lgiqorlcln78o9d60rg:
-              label: REMAINDER. Withholding or payment on account [07]
-            x-e0o38bjkd5o6ubb4ckmn4pbeehgiqc1h:
-              label: Income type [01]
-            x-e0o38bjkd5o6ubb4ckmn4pbeehgiqc1h5ko34:
-              label: Income type [01]
-            x-e0o38bjkd5o6ubb4ckmn4pbeehgiqc1h5ko36:
-              label: Income type [01]
-            x-e0o38bjkd5o6ubb4ckmn4pbeehgiqc1h5ko38:
-              label: Income type [01]
-            x-e0o38bjkd5o6ubb4ckmn4pbeehgiqc1h5ko3a:
-              label: Income type [01]
-            x-e0o38bjkd5o6ubb4ckmn4pbeehgiqc1h5ko3c:
-              label: Income type [01]
-            x-e0o38bjkd5o6ubb4ckmn4pbeehgiqc1h5ko3e:
-              label: Income type [01]
-            x-e0o38bjkd5o6ubb4ckmn4pbeehgiqc1h5ko3g:
-              label: Income type [01]
-            x-e0o38bjkd5o6ubb4ckmn4pbeehgiqc1h5ko3i:
-              label: Income type [01]
+              label: REMAINDER. Gross returns
             x-e0o38bjkdtq62r1de9imsp39dlkmarjkdtpiqqbeehimesjfecmj0e0:
-              label: Total gross returns [08]
-            x-e0o38bjkdtq62r1de9in8pbecdkmurj5ecmmubb9dpjn4pbjdtpiqo9dcdqmarjkc4mj0e8:
-              label: Total withholdings or payments on account [09]
-            x-e0o38bjmc5m6usj1cdkmurhd60pg:
-              label: Valuation [03]
-            x-e0o38bjmc5m6usj1cdkmurhd60piqc1i:
-              label: Valuation [03]
-            x-e0o38bjmc5m6usj1cdkmurhd60piqc1j:
-              label: Valuation [03]
-            x-e0o38bjmc5m6usj1cdkmurhd60piqc1k:
-              label: Valuation [03]
-            x-e0o38bjmc5m6usj1cdkmurhd60piqc1l:
-              label: Valuation [03]
-            x-e0o38bjmc5m6usj1cdkmurhd60piqc1m:
-              label: Valuation [03]
-            x-e0o38bjmc5m6usj1cdkmurhd60piqc1n:
-              label: Valuation [03]
-            x-e0o38bjmc5m6usj1cdkmurhd60piqc1o:
-              label: Valuation [03]
-            x-e0o38bjmc5m6usj1cdkmurhd60piqc1p:
-              label: Valuation [03]
+              label: Total gross returns
             x-e0o3abj1cdq6itj9chgm8bb3dti6iprf5lsiqt39e1niqp355lgm6t39epkm8ob45koj0:
-              label: 'Activity: activity code and type [10]'
+              label: 'Activity: activity code and type'
             x-e0o3abj1cdq6itj9chgm8bb3dti6iprf5lsiqt39e1niqp355lgm6t39epkm8ob45koj0b9g68:
-              label: 'Activity: activity code and type [10]'
+              label: 'Activity: activity code and type'
             x-e0o3abj1cdq6itj9chgm8bb3dti6iprf5lsiqt39e1niqp355lgm6t39epkm8ob45koj0b9g6c:
-              label: 'Activity: activity code and type [10]'
+              label: 'Activity: activity code and type'
             x-e0o3abj1cdq6itj9chgm8bb3dti6iprf5lsiqt39e1niqp355lgm6t39epkm8ob45koj0b9g6g:
-              label: 'Activity: activity code and type [10]'
+              label: 'Activity: activity code and type'
             x-e0o3abj1cdq6itj9chgm8bb3dti6iprf5lsiqt39e1niqp355lgm6t39epkm8ob45koj0b9g6k:
-              label: 'Activity: activity code and type [10]'
+              label: 'Activity: activity code and type'
             x-e0o3abj1cdq6itj9chgm8bb7e9qn0rpddsmmas39ctp62pj55lkm2p9d64og:
-              label: 'Activity: IAE group or heading [11]'
+              label: 'Activity: IAE group or heading'
             x-e0o3abj1cdq6itj9chgm8bb7e9qn0rpddsmmas39ctp62pj55lkm2p9d64oiqc1i:
-              label: 'Activity: IAE group or heading [11]'
+              label: 'Activity: IAE group or heading'
             x-e0o3abj1cdq6itj9chgm8bb7e9qn0rpddsmmas39ctp62pj55lkm2p9d64oiqc1j:
-              label: 'Activity: IAE group or heading [11]'
+              label: 'Activity: IAE group or heading'
             x-e0o3abj1cdq6itj9chgm8bb7e9qn0rpddsmmas39ctp62pj55lkm2p9d64oiqc1k:
-              label: 'Activity: IAE group or heading [11]'
+              label: 'Activity: IAE group or heading'
             x-e0o3abj1cdq6itj9chgm8bb7e9qn0rpddsmmas39ctp62pj55lkm2p9d64oiqc1l:
-              label: 'Activity: IAE group or heading [11]'
+              label: 'Activity: IAE group or heading'
             x-e0o3abj4c5q6uspdc5i6ior9dtn62r35ecmm2orkd5r6ip31cgmmarbge9imsp35chnn4o9dd5mn0tb5edq6ubbjc5q6ib9h6cmj0cg:
               label: Additional details (entrepreneurial activity. Tax paid abroad
-                [13]
             x-e0o3abj4c5q6uspdc5i6ior9dtn62r35ecmm2orkd5r6ip31cgmmarbge9imsp35chnn4o9dd5mn0tb5edq6ubbjc5q6ib9h6cmj0co:
               label: Additional details (entrepreneurial activity. Tax paid abroad
-                [13]
             x-e0o3abj4c5q6uspdc5i6ior9dtn62r35ecmm2orkd5r6ip31cgmmarbge9imsp35chnn4o9dd5mn0tb5edq6ubbjc5q6ib9h6cmj0d0:
               label: Additional details (entrepreneurial activity. Tax paid abroad
-                [13]
             x-e0o3abj4c5q6uspdc5i6ior9dtn62r35ecmm2orkd5r6ip31cgmmarbge9imsp35chnn4o9dd5mn0tb5edq6ubbjc5q6ib9h6cmj0d8:
               label: Additional details (entrepreneurial activity. Tax paid abroad
-                [13]
             x-e0o3abj4c5q6uspdc5i6ior9dtn62r35ecmm2orkd5r6ip31cgmmarbge9imsp35chnn4o9dd5mn0tb5edq6ubbjc5q6isr6ckmj2co:
               label: Additional details (entrepreneurial activity. Tax paid abroad
-                [13]
             x-e0o3abj4c5q6uspdc5i6ior9dtn62r35ecmm2orkd5r6ip31cgmmarbge9imsp35chnn4o9de9imsp39dlkmarjkdsmmib9h68mj0cg:
-              label: Additional details (entrepreneurial activity. Gross return obtained
-                and taxed abroad [12]
+              label: Additional details (entrepreneurial activity. Gross income obtained
+                and taxed abroad
             x-e0o3abj4c5q6uspdc5i6ior9dtn62r35ecmm2orkd5r6ip31cgmmarbge9imsp35chnn4o9de9imsp39dlkmarjkdsmmib9h68mj0co:
-              label: Additional details (entrepreneurial activity. Gross return obtained
-                and taxed abroad [12]
+              label: Additional details (entrepreneurial activity. Gross income obtained
+                and taxed abroad
             x-e0o3abj4c5q6uspdc5i6ior9dtn62r35ecmm2orkd5r6ip31cgmmarbge9imsp35chnn4o9de9imsp39dlkmarjkdsmmib9h68mj0d0:
-              label: Additional details (entrepreneurial activity. Gross return obtained
-                and taxed abroad [12]
+              label: Additional details (entrepreneurial activity. Gross income obtained
+                and taxed abroad
             x-e0o3abj4c5q6uspdc5i6ior9dtn62r35ecmm2orkd5r6ip31cgmmarbge9imsp35chnn4o9de9imsp39dlkmarjkdsmmib9h68mj0d8:
-              label: Additional details (entrepreneurial activity. Gross return obtained
-                and taxed abroad [12]
+              label: Additional details (entrepreneurial activity. Gross income obtained
+                and taxed abroad
             x-e0o3abj4c5q6uspdc5i6ior9dtn62r35ecmm2orkd5r6ip31cgmmarbge9imsp35chnn4o9de9imsp39dlkmarjkdsmmirjkckmj2cg:
-              label: Additional details (entrepreneurial activity. Gross return obtained
-                and taxed abroad [12]
+              label: Additional details (entrepreneurial activity. Gross income obtained
+                and taxed abroad
             x-e0o3abj7c5pn8rrj5li6abb1e1p6utj9edkmurj1dlkmarjkdsmm8p9ddlgn8pbid5gmopbj5lsiqp355lpnarb9dpkn6b9g6gmj0cg:
-              label: Costs of materials and supplies [04]
+              label: Costs of materials and supplies
             x-e0o3abj7c5pn8rrj5li6abb1e1p6utj9edkmurj1dlkmarjkdsmm8p9ddlgn8pbid5gmopbj5lsiqp355lpnarb9dpkn6b9g6gmj0co:
-              label: Costs of materials and supplies [04]
+              label: Costs of materials and supplies
             x-e0o3abj7c5pn8rrj5li6abb1e1p6utj9edkmurj1dlkmarjkdsmm8p9ddlgn8pbid5gmopbj5lsiqp355lpnarb9dpkn6b9g6gmj0d0:
-              label: Costs of materials and supplies [04]
+              label: Costs of materials and supplies
             x-e0o3abj7c5pn8rrj5li6abb1e1p6utj9edkmurj1dlkmarjkdsmm8p9ddlgn8pbid5gmopbj5lsiqp355lpnarb9dpkn6b9g6gmj0d8:
-              label: Costs of materials and supplies [04]
-            x-e0o3abj7c5pn8rrj5li6abb1e1p6utj9edkmurj1dlkmarjkdsmm8p9ddlgn8pbid5gmopbj5lsiqp355lpnarb9dpkn6t3idsmj0d0:
-              label: Costs of materials and supplies [04]
-            x-e0o3abj7c5pn8rrj5li6abbgclp76rrec5m2qc1j:
-              label: Staff costs [03]
+              label: Costs of materials and supplies
             x-e0o3abj7c5pn8rrj5li6abbgclp76rrec5m2qc1j5ko34:
-              label: Staff costs [03]
+              label: Staff costs
             x-e0o3abj7c5pn8rrj5li6abbgclp76rrec5m2qc1j5ko36:
-              label: Staff costs [03]
+              label: Staff costs
             x-e0o3abj7c5pn8rrj5li6abbgclp76rrec5m2qc1j5ko38:
-              label: Staff costs [03]
+              label: Staff costs
             x-e0o3abj7c5pn8rrj5li6abbgclp76rrec5m2qc1j5ko3a:
-              label: Staff costs [03]
+              label: Staff costs
             x-e0o3abj9dpjn4pbjdtpiqqbeehimesjfecmj0cg:
-              label: Gross income [02]
+              label: Gross income
             x-e0o3abj9dpjn4pbjdtpiqqbeehimesjfecmj0chd60p0:
-              label: Gross income [02]
+              label: Gross income
             x-e0o3abj9dpjn4pbjdtpiqqbeehimesjfecmj0chd60pg:
-              label: Gross income [02]
+              label: Gross income
             x-e0o3abj9dpjn4pbjdtpiqqbeehimesjfecmj0chd60q0:
-              label: Gross income [02]
+              label: Gross income
             x-e0o3abj9dpjn4pbjdtpiqqbeehimesjfecmj0chd60qg:
-              label: Gross income [02]
+              label: Gross income
             x-e0o3abjicln68qbdd5imst3f5ln6at3f5ln6apr1ehkncrpd60rg:
-              label: 'Net return: negative [07]'
+              label: 'Net return: negative'
             x-e0o3abjicln68qbdd5imst3f5ln6at3f5ln6apr1ehkncrpd60riqc1i:
-              label: 'Net return: negative [07]'
+              label: 'Net return: negative'
             x-e0o3abjicln68qbdd5imst3f5ln6at3f5ln6apr1ehkncrpd60riqc1j:
-              label: 'Net return: negative [07]'
+              label: 'Net return: negative'
             x-e0o3abjicln68qbdd5imst3f5ln6at3f5ln6apr1ehkncrpd60riqc1k:
-              label: 'Net return: negative [07]'
+              label: 'Net return: negative'
             x-e0o3abjicln68qbdd5imst3f5ln6at3f5ln6apr1ehkncrpd60riqc1l:
-              label: 'Net return: negative [07]'
+              label: 'Net return: negative'
             x-e0o3abjicln68qbdd5imst3f5ln6at3f5lo6usr9ehkncrpd60qg:
-              label: 'Net return: positive [05]'
+              label: 'Net return: positive'
             x-e0o3abjicln68qbdd5imst3f5ln6at3f5lo6usr9ehkncrpd60qiqc1i:
-              label: 'Net return: positive [05]'
+              label: 'Net return: positive'
             x-e0o3abjicln68qbdd5imst3f5ln6at3f5lo6usr9ehkncrpd60qiqc1j:
-              label: 'Net return: positive [05]'
+              label: 'Net return: positive'
             x-e0o3abjicln68qbdd5imst3f5ln6at3f5lo6usr9ehkncrpd60qiqc1k:
-              label: 'Net return: positive [05]'
+              label: 'Net return: positive'
             x-e0o3abjicln68qbdd5imst3f5ln6at3f5lo6usr9ehkncrpd60qiqc1l:
-              label: 'Net return: positive [05]'
-            x-e0o3abjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9g6o:
-              label: Withholding or payment on account [06]
+              label: 'Net return: positive'
             x-e0o3abjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9g6omj0cg:
-              label: Withholding or payment on account [06]
+              label: Withholding or payment on account
             x-e0o3abjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9g6omj0co:
-              label: Withholding or payment on account [06]
+              label: Withholding or payment on account
             x-e0o3abjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9g6omj0d0:
-              label: Withholding or payment on account [06]
+              label: Withholding or payment on account
             x-e0o3abjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9g6omj0d8:
-              label: Withholding or payment on account [06]
-            x-e0o3abjkd5o6ubb4ckmn4pbeehgiqc1h:
-              label: Income type [01]
+              label: Withholding or payment on account
             x-e0o3abjkd5o6ubb4ckmn4pbeehgiqc1h5ko34:
-              label: Income type [01]
+              label: Income type
             x-e0o3abjkd5o6ubb4ckmn4pbeehgiqc1h5ko36:
-              label: Income type [01]
+              label: Income type
             x-e0o3abjkd5o6ubb4ckmn4pbeehgiqc1h5ko38:
-              label: Income type [01]
+              label: Income type
             x-e0o3abjkd5o6ubb4ckmn4pbeehgiqc1h5ko3a:
-              label: Income type [01]
+              label: Income type
             x-e0o3cbj1cdq6itj9chgm8bb3dti6iprf5lsiqt39e1niqp355lgm6t39epkm8ob45koj0:
-              label: 'Activity: activity code and type [10]'
+              label: 'Activity: activity code and type'
             x-e0o3cbj1cdq6itj9chgm8bb3dti6iprf5lsiqt39e1niqp355lgm6t39epkm8ob45koj0b9g68:
-              label: 'Activity: activity code and type [10]'
+              label: 'Activity: activity code and type'
             x-e0o3cbj1cdq6itj9chgm8bb3dti6iprf5lsiqt39e1niqp355lgm6t39epkm8ob45koj0b9g6c:
-              label: 'Activity: activity code and type [10]'
+              label: 'Activity: activity code and type'
             x-e0o3cbj1cdq6itj9chgm8bb3dti6iprf5lsiqt39e1niqp355lgm6t39epkm8ob45koj0b9g6g:
-              label: 'Activity: activity code and type [10]'
+              label: 'Activity: activity code and type'
             x-e0o3cbj1cdq6itj9chgm8bb7e9qn0rpddsmmas39ctp62pj55lkm2p9d64og:
-              label: 'Activity: IAE group or heading [11]'
+              label: 'Activity: IAE group or heading'
             x-e0o3cbj1cdq6itj9chgm8bb7e9qn0rpddsmmas39ctp62pj55lkm2p9d64oiqc1i:
-              label: 'Activity: IAE group or heading [11]'
+              label: 'Activity: IAE group or heading'
             x-e0o3cbj1cdq6itj9chgm8bb7e9qn0rpddsmmas39ctp62pj55lkm2p9d64oiqc1j:
-              label: 'Activity: IAE group or heading [11]'
+              label: 'Activity: IAE group or heading'
             x-e0o3cbj1cdq6itj9chgm8bb7e9qn0rpddsmmas39ctp62pj55lkm2p9d64oiqc1k:
-              label: 'Activity: IAE group or heading [11]'
+              label: 'Activity: IAE group or heading'
             x-e0o3cbj4c5q6uspdc5i6ior9dtn62r35ecmm2orkd5r6ip31cgmmarbge9imsp35chnn4o9dd5mn0tb5edq6ubbjc5q6ib9h6cmj0cg:
               label: Additional details (entrepreneurial activity. Tax paid abroad
-                [13]
             x-e0o3cbj4c5q6uspdc5i6ior9dtn62r35ecmm2orkd5r6ip31cgmmarbge9imsp35chnn4o9dd5mn0tb5edq6ubbjc5q6ib9h6cmj0co:
               label: Additional details (entrepreneurial activity. Tax paid abroad
-                [13]
             x-e0o3cbj4c5q6uspdc5i6ior9dtn62r35ecmm2orkd5r6ip31cgmmarbge9imsp35chnn4o9dd5mn0tb5edq6ubbjc5q6ib9h6cmj0d0:
               label: Additional details (entrepreneurial activity. Tax paid abroad
-                [13]
             x-e0o3cbj4c5q6uspdc5i6ior9dtn62r35ecmm2orkd5r6ip31cgmmarbge9imsp35chnn4o9dd5mn0tb5edq6ubbjc5q6isr6ckmj2co:
               label: Additional details (entrepreneurial activity. Tax paid abroad
-                [13]
             x-e0o3cbj4c5q6uspdc5i6ior9dtn62r35ecmm2orkd5r6ip31cgmmarbge9imsp35chnn4o9de9imsp39dlkmarjkdsmmib9h68mj0cg:
-              label: Additional details (entrepreneurial activity. Gross return obtained
-                and taxed abroad [12]
+              label: Additional details (entrepreneurial activity. Gross income obtained
+                and taxed abroad
             x-e0o3cbj4c5q6uspdc5i6ior9dtn62r35ecmm2orkd5r6ip31cgmmarbge9imsp35chnn4o9de9imsp39dlkmarjkdsmmib9h68mj0co:
-              label: Additional details (entrepreneurial activity. Gross return obtained
-                and taxed abroad [12]
+              label: Additional details (entrepreneurial activity. Gross income obtained
+                and taxed abroad
             x-e0o3cbj4c5q6uspdc5i6ior9dtn62r35ecmm2orkd5r6ip31cgmmarbge9imsp35chnn4o9de9imsp39dlkmarjkdsmmib9h68mj0d0:
-              label: Additional details (entrepreneurial activity. Gross return obtained
-                and taxed abroad [12]
+              label: Additional details (entrepreneurial activity. Gross income obtained
+                and taxed abroad
             x-e0o3cbj4c5q6uspdc5i6ior9dtn62r35ecmm2orkd5r6ip31cgmmarbge9imsp35chnn4o9de9imsp39dlkmarjkdsmmirjkckmj2cg:
-              label: Additional details (entrepreneurial activity. Gross return obtained
-                and taxed abroad [12]
+              label: Additional details (entrepreneurial activity. Gross income obtained
+                and taxed abroad
             x-e0o3cbj7c5pn8rrj5li6abb1e1p6utj9edkmurj1dlkmarjkdsmm8p9ddlgn8pbid5gmopbj5lsiqp355lpnarb9dpkn6b9g6gmj0cg:
-              label: Costs of materials and supplies [04]
+              label: Costs of materials and supplies
             x-e0o3cbj7c5pn8rrj5li6abb1e1p6utj9edkmurj1dlkmarjkdsmm8p9ddlgn8pbid5gmopbj5lsiqp355lpnarb9dpkn6b9g6gmj0co:
-              label: Costs of materials and supplies [04]
+              label: Costs of materials and supplies
             x-e0o3cbj7c5pn8rrj5li6abb1e1p6utj9edkmurj1dlkmarjkdsmm8p9ddlgn8pbid5gmopbj5lsiqp355lpnarb9dpkn6b9g6gmj0d0:
-              label: Costs of materials and supplies [04]
+              label: Costs of materials and supplies
             x-e0o3cbj7c5pn8rrj5li6abb1e1p6utj9edkmurj1dlkmarjkdsmm8p9ddlgn8pbid5gmopbj5lsiqp355lpnarb9dpkn6t3idsmj0d0:
-              label: Costs of materials and supplies [04]
+              label: Costs of materials and supplies
             x-e0o3cbj7c5pn8rrj5li6abbgclp76rrec5m2qc1j:
-              label: Staff costs [03]
+              label: Staff costs
             x-e0o3cbj7c5pn8rrj5li6abbgclp76rrec5m2qc1j5ko34:
-              label: Staff costs [03]
+              label: Staff costs
             x-e0o3cbj7c5pn8rrj5li6abbgclp76rrec5m2qc1j5ko36:
-              label: Staff costs [03]
+              label: Staff costs
             x-e0o3cbj7c5pn8rrj5li6abbgclp76rrec5m2qc1j5ko38:
-              label: Staff costs [03]
+              label: Staff costs
             x-e0o3cbj9dpjn4pbjdtpiqqbeehimesjfecmj0cg:
-              label: Gross income [02]
+              label: Gross income
             x-e0o3cbj9dpjn4pbjdtpiqqbeehimesjfecmj0chd60p0:
-              label: Gross income [02]
+              label: Gross income
             x-e0o3cbj9dpjn4pbjdtpiqqbeehimesjfecmj0chd60pg:
-              label: Gross income [02]
+              label: Gross income
             x-e0o3cbj9dpjn4pbjdtpiqqbeehimesjfecmj0chd60q0:
-              label: Gross income [02]
+              label: Gross income
             x-e0o3cbjicln68qbdd5imst3f5ln6at3f5ln6apr1ehkncrpd60rg:
-              label: 'Net return: negative [07]'
+              label: 'Net return: negative'
             x-e0o3cbjicln68qbdd5imst3f5ln6at3f5ln6apr1ehkncrpd60riqc1i:
-              label: 'Net return: negative [07]'
+              label: 'Net return: negative'
             x-e0o3cbjicln68qbdd5imst3f5ln6at3f5ln6apr1ehkncrpd60riqc1j:
-              label: 'Net return: negative [07]'
+              label: 'Net return: negative'
             x-e0o3cbjicln68qbdd5imst3f5ln6at3f5ln6apr1ehkncrpd60riqc1k:
-              label: 'Net return: negative [07]'
+              label: 'Net return: negative'
             x-e0o3cbjicln68qbdd5imst3f5ln6at3f5lo6usr9ehkncrpd60qg:
-              label: 'Net return: positive [05]'
+              label: 'Net return: positive'
             x-e0o3cbjicln68qbdd5imst3f5ln6at3f5lo6usr9ehkncrpd60qiqc1i:
-              label: 'Net return: positive [05]'
+              label: 'Net return: positive'
             x-e0o3cbjicln68qbdd5imst3f5ln6at3f5lo6usr9ehkncrpd60qiqc1j:
-              label: 'Net return: positive [05]'
+              label: 'Net return: positive'
             x-e0o3cbjicln68qbdd5imst3f5ln6at3f5lo6usr9ehkncrpd60qiqc1k:
-              label: 'Net return: positive [05]'
+              label: 'Net return: positive'
             x-e0o3cbjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9g6o:
-              label: Withholding or payment on account [06]
+              label: Withholding or payment on account
             x-e0o3cbjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9g6omj0cg:
-              label: Withholding or payment on account [06]
+              label: Withholding or payment on account
             x-e0o3cbjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9g6omj0co:
-              label: Withholding or payment on account [06]
+              label: Withholding or payment on account
             x-e0o3cbjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9g6omj0d0:
-              label: Withholding or payment on account [06]
+              label: Withholding or payment on account
             x-e0o3cbjiclpn8rpde9imsp39dlkmarjkdsmmspbkdsmmspb7c5q6itjf5ko3e:
-              label: 'REMAINDER. Net return: negative [07]'
+              label: 'REMAINDER. Net return: negative'
             x-e0o3cbjiclpn8rpde9imsp39dlkmarjkdsmmspbkdsmn0rrjd5q6itjf5ko3a:
-              label: 'REMAINDER. Net return: positive [05]'
+              label: 'REMAINDER. Net return: positive'
             x-e0o3cbjiclpn8rpde9imst35dphmirre5lniqqbectp6asrf5lgiqorlcln78o9d60r0:
-              label: REMAINDER. Withholding or payment on account [06]
+              label: REMAINDER. Withholding or payment on account
             x-e0o3cbjkd5o6ubb4ckmn4pbeehgiqc1h:
-              label: Income type [01]
+              label: Income type
             x-e0o3cbjkd5o6ubb4ckmn4pbeehgiqc1h5ko34:
-              label: Income type [01]
+              label: Income type
             x-e0o3cbjkd5o6ubb4ckmn4pbeehgiqc1h5ko36:
-              label: Income type [01]
+              label: Income type
             x-e0o3cbjkd5o6ubb4ckmn4pbeehgiqc1h5ko38:
-              label: Income type [01]
+              label: Income type
             x-e0o3cbjkdtq62r1de9imsp39dlkmarjkdtpiqrj5ehnn6bbgdtpmit39epnn6b9g70:
-              label: Total positive net returns [08]
-            x-e0o3cbjkdtq62r1de9in8pbecdkmurj5ecmmubb9dpjn4pbjdtpiqo9dcdqmarjkc4mj0e8:
-              label: Total withholdings or payments on account [09]
-            x-e0o3ebj7c5n62rj3d5giqs31ehp6irbfdpkm2r1d60p0:
-              label: Capital gain [02]
-            x-e0o3ebj7c5n62rj3d5giqs31ehp6irbfdpkm2r1d60p2qc1i:
-              label: Capital gain [02]
-            x-e0o3ebj7c5n62rj3d5giqs31ehp6irbfdpkm2r1d60p2qc1j:
-              label: Capital gain [02]
-            x-e0o3ebj7c5n62rj3d5giqs31ehp6irbfdpkm2r1d60p2qc1k:
-              label: Capital gain [02]
-            x-e0o3ebj7c5n62rj3d5giqs31ehp6irbfdpkm2r1d60p2qc1l:
-              label: Capital gain [02]
-            x-e0o3ebj7c5n62rj3d5giqs31ehp6irbfdpkm2r1d60p2qc1m:
-              label: Capital gain [02]
-            x-e0o3ebj7c5n62rj3d5giqs31ehp6irbfdpkm2r1d60p2qc1n:
-              label: Capital gain [02]
-            x-e0o3ebj7c5n62rj3d5giqs31ehp6irbfdpkm2r1d60p2qc1o:
-              label: Capital gain [02]
+              label: Total positive net returns
             x-e0o3ebjed5j2qp355lm62bbjdthmipb4c5i2qrpdcpnmsp3f5li6abb9dpr6asjjd5nmsb9l6c:
-              label: NIF of the company or investment fund [53]
+              label: NIF of the company or investment fund
             x-e0o3ebjed5j2qp355lm62bbjdthmipb4c5i2qrpdcpnmsp3f5li6abb9dpr6asjjd5nmsb9l6cmj0cg:
-              label: NIF of the company or investment fund [53]
+              label: NIF of the company or investment fund
             x-e0o3ebjed5j2qp355lm62bbjdthmipb4c5i2qrpdcpnmsp3f5li6abb9dpr6asjjd5nmsb9l6cmj0co:
-              label: NIF of the company or investment fund [53]
+              label: NIF of the company or investment fund
             x-e0o3ebjed5j2qp355lm62bbjdthmipb4c5i2qrpdcpnmsp3f5li6abb9dpr6asjjd5nmsb9l6cmj0d0:
-              label: NIF of the company or investment fund [53]
+              label: NIF of the company or investment fund
             x-e0o3ebjed5j2qp355lm62bbjdthmipb4c5i2qrpdcpnmsp3f5li6abb9dpr6asjjd5nmsb9l6cmj0d8:
-              label: NIF of the company or investment fund [53]
+              label: NIF of the company or investment fund
             x-e0o3ebjed5j2qp355lm62bbjdthmipb4c5i2qrpdcpnmsp3f5li6abb9dpr6asjjd5nmsb9l6cmj0dg:
-              label: NIF of the company or investment fund [53]
+              label: NIF of the company or investment fund
             x-e0o3ebjed5j2qp355lm62bbjdthmipb4c5i2qrpdcpnmsp3f5li6abb9dpr6asjjd5nmsb9l6cmj0do:
-              label: NIF of the company or investment fund [53]
+              label: NIF of the company or investment fund
             x-e0o3ebjed5j2qp355lm62bbjdthmipb4c5i2qrpdcpnmsp3f5li6abb9dpr6asjjd5nmsb9l6cmj0e0:
-              label: NIF of the company or investment fund [53]
-            x-e0o3ebjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9g6c:
-              label: Withholding or payment on account [03]
-            x-e0o3ebjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9g6cmj0cg:
-              label: Withholding or payment on account [03]
-            x-e0o3ebjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9g6cmj0co:
-              label: Withholding or payment on account [03]
-            x-e0o3ebjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9g6cmj0d0:
-              label: Withholding or payment on account [03]
-            x-e0o3ebjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9g6cmj0d8:
-              label: Withholding or payment on account [03]
-            x-e0o3ebjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9g6cmj0dg:
-              label: Withholding or payment on account [03]
-            x-e0o3ebjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9g6cmj0do:
-              label: Withholding or payment on account [03]
-            x-e0o3ebjicln78pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9g6cmj0e0:
-              label: Withholding or payment on account [03]
-            x-e0o3ebjiclpn8rpdctgmsobecdkm2bbgc5q74qbddtn6iobc5ko34:
-              label: REMAINDER. Capital gain [02]
-            x-e0o3ebjiclpn8rpde9imst35dphmirre5lniqqbectp6asrf5lgiqorlcln78o9d60pg:
-              label: REMAINDER. Withholding or payment on account [03]
-            x-e0o3ebjkd5o6ubb4ckmn4pbeehgiqc1h:
-              label: Income type [01]
-            x-e0o3ebjkd5o6ubb4ckmn4pbeehgiqc1h5ko34:
-              label: Income type [01]
-            x-e0o3ebjkd5o6ubb4ckmn4pbeehgiqc1h5ko36:
-              label: Income type [01]
-            x-e0o3ebjkd5o6ubb4ckmn4pbeehgiqc1h5ko38:
-              label: Income type [01]
-            x-e0o3ebjkd5o6ubb4ckmn4pbeehgiqc1h5ko3a:
-              label: Income type [01]
-            x-e0o3ebjkd5o6ubb4ckmn4pbeehgiqc1h5ko3c:
-              label: Income type [01]
-            x-e0o3ebjkd5o6ubb4ckmn4pbeehgiqc1h5ko3e:
-              label: Income type [01]
-            x-e0o3ebjkd5o6ubb4ckmn4pbeehgiqc1h5ko3g:
-              label: Income type [01]
-            x-e0o3ebjkdtq62r1dctgmsobecdkm2spde1gn8sj9dlnmsqb1dhin6b9g6g:
-              label: Total capital gains [04]
-            x-e0o3ebjkdtq62r1de9in8pbecdkmurj5ecmmubb9dpjn4pbjdtpiqo9dcdqmarjkc4mj0d8:
-              label: Total withholdings or payments on account [05]
+              label: NIF of the company or investment fund
             x-e0o3gbj1chonaqbid5imst355lgn0pbcdhkm8rrj5lsiqrjfdlh74p9ddsmn4obqdtn2qsrfcdkm2r1d6oog:
-              label: Acquirer. Surnames and first name or company name [61]
+              label: Acquirer. Surnames and first name or company name
             x-e0o3gbj1chonaqbid5imst355lgn0pbcdhkm8rrj5lsiqrjfdlh74p9ddsmn4obqdtn2qsrfcdkm2r1d6ooiqc1i:
-              label: Acquirer. Surnames and first name or company name [61]
+              label: Acquirer. Surnames and first name or company name
             x-e0o3gbj1chonaqbid5imst355lj2qqhd6oo0:
-              label: Acquirer. Individual/Legal entity [60]
+              label: Acquirer. Individual/Legal entity
             x-e0o3gbj1chonaqbid5imst355lj2qqhd6oo2qc1i:
-              label: Acquirer. Individual/Legal entity [60]
-            x-e0o3gbj1chonaqbid5imst355ln6iphd6ksg:
-              label: Acquirer. NIF [59]
-            x-e0o3gbj1chonaqbid5imst355ln6iphd6ksiqc1i:
-              label: Acquirer. NIF [59]
+              label: Acquirer. Individual/Legal entity
             x-e0o3gbj2dhnn2tb55kpj2:
-              label: Block [31]
+              label: Block
             x-e0o3gbj2dhnn2tb55kpj2b9g68:
-              label: Block [31]
+              label: Block
             x-e0o3gbj3c5m6ipj9cdgm8rri5li6abbeelmmasjf5kpj0:
-              label: Number qualifier [30]
+              label: Number qualifier
             x-e0o3gbj3c5m6ipj9cdgm8rri5li6abbeelmmasjf5kpj0b9g68:
-              label: Number qualifier [30]
+              label: Number qualifier
             x-e0o3gbj3dti6iprf5lo6usrkc5m2qcpo:
-              label: Postcode [38]
+              label: Postcode
             x-e0o3gbj3dti6iprf5lo6usrkc5m2qcpo5ko34:
-              label: Postcode [38]
-            x-e0o3gbj3elnn8o9dchiiqs31e9q6ior9e1gm6qbfdomjae0:
-              label: Participation share [58]
-            x-e0o3gbj3elnn8o9dchiiqs31e9q6ior9e1gm6qbfdomjae1d60p0:
-              label: Participation share [58]
+              label: Postcode
             x-e0o3gbj4c5q6uspdcdnmqs3cclmmarjkc5p6irrj5li6abb4dtmmior9dhkmub9j6o:
-              label: Additional address details [36]
+              label: Additional address details
             x-e0o3gbj4c5q6uspdcdnmqs3cclmmarjkc5p6irrj5li6abb4dtmmior9dhkmub9j6omj0cg:
-              label: Additional address details [36]
+              label: Additional address details
             x-e0o3gbj4d5j6asj5dphmio9dc5i72tb9edkm6qbfdomj0d0:
-              label: Difference (Acquisition) [04]
+              label: Difference (Acquisition)
             x-e0o3gbj4d5j6asj5dphmio9dc5i72tb9edkm6qbfdomj0d1d60p0:
-              label: Difference (Acquisition) [04]
+              label: Difference (Acquisition)
             x-e0o3gbj4d5j6asj5dphmio9ddlimkrric4mmub9ic4mm2p3helkn6qb3d5nmsb9g70:
-              label: Difference (Improvement or 2nd acquisition) [08]
+              label: Difference (Improvement or 2nd acquisition)
             x-e0o3gbj4d5j6asj5dphmio9ddlimkrric4mmub9ic4mm2p3helkn6qb3d5nmsb9g70mj0cg:
-              label: Difference (Improvement or 2nd acquisition) [08]
+              label: Difference (Improvement or 2nd acquisition)
             x-e0o3gbj4dthnarb5dpq6ubbgelh6oqb3dsmmubbge9kncob4dsmjccg:
-              label: Public or private document [62] [63]
+              label: Public or private document
             x-e0o3gbj4dthnarb5dpq6ubbgelh6oqb3dsmmubbge9kncob4dsmjcchd60p0:
-              label: Public or private document [62] [63]
+              label: Public or private document
             x-e0o3gbj5edhm2r35e9giqcpj:
-              label: Stairway [33]
+              label: Stairway
             x-e0o3gbj5edhm2r35e9giqcpj5ko34:
-              label: Stairway [33]
-            x-e0o3gbj6clhmgo9dchiiqob4e5qmisr9cdkmurhd6kqg:
-              label: Acquisition date [55]
-            x-e0o3gbj6clhmgo9dchiiqob4e5qmisr9cdkmurhd6kqiqc1i:
-              label: Acquisition date [55]
+              label: Stairway
             x-e0o3gbj6clhmgo9dchiiqrb5d9nn4o9ddsmj4o9dc5i72tb9edkm6qbfdomjadg:
-              label: Improvement or 2nd acquisition date [56]
+              label: Improvement or 2nd acquisition date
             x-e0o3gbj6clhmgo9dchiiqrb5d9nn4o9ddsmj4o9dc5i72tb9edkm6qbfdomjadhd60p0:
-              label: Improvement or 2nd acquisition date [56]
-            x-e0o3gbj6clhmgo9dchiiqt3ic5n76rb9edkmurhd6krg:
-              label: Transfer date [57]
-            x-e0o3gbj6clhmgo9dchiiqt3ic5n76rb9edkmurhd6kriqc1i:
-              label: Transfer date [57]
+              label: Improvement or 2nd acquisition date
             x-e0o3gbj7c5n62rj3d5giqrpde1in4p39chgiqob4e5qmisr9cdkmurhd60qg:
-              label: Gain or loss (Acquisition) [05]
+              label: Gain or loss (Acquisition)
             x-e0o3gbj7c5n62rj3d5giqrpde1in4p39chgiqob4e5qmisr9cdkmurhd60qiqc1i:
-              label: Gain or loss (Acquisition) [05]
+              label: Gain or loss (Acquisition)
             x-e0o3gbj7c5n62rj3d5giqrpde1in4p39chgiqrb5d9nn4o9ddsmj4o9dc5i72tb9edkm6qbfdomj0e8:
-              label: Gain or loss (Improvement or 2nd acquisition) [09]
+              label: Gain or loss (Improvement or 2nd acquisition)
             x-e0o3gbj7c5n62rj3d5giqrpde1in4p39chgiqrb5d9nn4o9ddsmj4o9dc5i72tb9edkm6qbfdomj0e9d60p0:
-              label: Gain or loss (Improvement or 2nd acquisition) [09]
+              label: Gain or loss (Improvement or 2nd acquisition)
             x-e0o3gbjcdthm2r39chgm8bbgdth6oob3d5nmsb9j6s:
-              label: Locality/Town [37]
+              label: Locality/Town
             x-e0o3gbjcdthm2r39chgm8bbgdth6oob3d5nmsb9j6smj0cg:
-              label: Locality/Town [37]
+              label: Locality/Town
             x-e0o3gbjdeln6ior9e1kmub9k60:
-              label: Municipality [40]
+              label: Municipality
             x-e0o3gbjdeln6ior9e1kmub9k60mj0cg:
-              label: Municipality [40]
+              label: Municipality
             x-e0o3gbjedtmm4sj55li6abbcc4mncqb15lo7aojcd5hm2b9i6s:
-              label: Street name [27]
+              label: Street name
             x-e0o3gbjedtmm4sj55li6abbcc4mncqb15lo7aojcd5hm2b9i6smj0cg:
-              label: Street name [27]
+              label: Street name
             x-e0o3gbjedtq62sj9dsmmubb6cli6at31e9kmub9m6g:
-              label: Notary or attesting officer [64]
+              label: Notary or attesting officer
             x-e0o3gbjedtq62sj9dsmmubb6cli6at31e9kmub9m6gmj0cg:
-              label: Notary or attesting officer [64]
+              label: Notary or attesting officer
             x-e0o3gbjeelmmasjf5li6abb3c5pm2b9i74:
-              label: House number [29]
+              label: House number
             x-e0o3gbjeelmmasjf5li6abb3c5pm2b9i74mj0cg:
-              label: House number [29]
-            x-e0o3gbjeelmmasjf5li6abbge9nn8rr3dtm6ub9m6k:
-              label: Protocol number [65]
-            x-e0o3gbjeelmmasjf5li6abbge9nn8rr3dtm6ub9m6kmj0cg:
-              label: Protocol number [65]
+              label: House number
             x-e0o3gbjeelmmasjf5ll7asrkd5j6ior1dpq6abb4clm2qrbfchimorpd68oj2b9l6g:
-              label: Receipt number of modelo 211 [54]
+              label: Receipt number of modelo 211
             x-e0o3gbjeelmmasjf5ll7asrkd5j6ior1dpq6abb4clm2qrbfchimorpd68oj2b9l6gmj0cg:
-              label: Receipt number of modelo 211 [54]
+              label: Receipt number of modelo 211
             x-e0o3gbjgdhgmst315kpj8:
-              label: Floor [34]
+              label: Floor
             x-e0o3gbjgdhgmst315kpj8b9g68:
-              label: Floor [34]
+              label: Floor
             x-e0o3gbjgdtp78obc5kpj4:
-              label: Entrance [32]
+              label: Entrance
             x-e0o3gbjgdtp78obc5kpj4b9g68:
-              label: Entrance [32]
+              label: Entrance
             x-e0o3gbjge9nncqbecdkm2b9j74:
-              label: Province [39]
+              label: Province
             x-e0o3gbjge9nncqbecdkm2b9j74mj0cg:
-              label: Province [39]
+              label: Province
             x-e0o3gbjgelin4t315kpja:
-              label: Door [35]
+              label: Door
             x-e0o3gbjgelin4t315kpjab9g68:
-              label: Door [35]
+              label: Door
             x-e0o3gbjiclj6asj5dphmio9dcdgn8objehp62r1d6kpg:
-              label: Cadastral reference [53]
+              label: Cadastral reference
             x-e0o3gbjiclj6asj5dphmio9dcdgn8objehp62r1d6kpiqc1i:
-              label: Cadastral reference [53]
+              label: Cadastral reference
             x-e0o3gbjkd5o6ubb4ckmmstbdclp62or9dtn2qcho:
-              label: Numbering type [28]
+              label: Numbering type
             x-e0o3gbjkd5o6ubb4ckmmstbdclp62or9dtn2qcho5ko34:
-              label: Numbering type [28]
-            x-e0o3gbjkd5o6ubb4ckmn4pbeehgiqc1h:
-              label: Income type [01]
-            x-e0o3gbjkd5o6ubb4ckmn4pbeehgiqc1h5ko34:
-              label: Income type [01]
+              label: Numbering type
             x-e0o3gbjkd5o6ubb4ckmncqb15kp3c:
-              label: Street type [26]
+              label: Street type
             x-e0o3gbjkd5o6ubb4ckmncqb15kp3cb9g68:
-              label: Street type [26]
+              label: Street type
             x-e0o3gbjmc5m6ushdchiiqob4e5qmisr9cdkmurhdc5i72tb9edkm6qbfdomj0co:
-              label: Acquisition value (Acquisition) [03]
+              label: Acquisition value (Acquisition)
             x-e0o3gbjmc5m6ushdchiiqob4e5qmisr9cdkmurhdc5i72tb9edkm6qbfdomj0cpd60p0:
-              label: Acquisition value (Acquisition) [03]
+              label: Acquisition value (Acquisition)
             x-e0o3gbjmc5m6ushdchiiqrb5d9nn4o9ddsmj4o9dc5i72tb9edkm6qbfdommqpbadtp62bbf5kp62bb1chonaqbjd5hmib9g6smj0cg:
               label: Improvement or 2nd acquisition value (Improvement or 2nd acquisition)
-                [07]
             x-e0o3gbjmc5m6ushdchiiqrb5d9nn4o9ddsmj4o9dc5i72tb9edkm6qbfdommqpbadtp62bbf5kp62bb1chonaqbjd5hmirre5ko3e:
               label: Improvement or 2nd acquisition value (Improvement or 2nd acquisition)
-                [07]
             x-e0o3gbjmc5m6ushdchiiqt3ic5n76rb9edkmurhdc5i72tb9edkm6qbfdomj0cg:
-              label: Transfer value (Acquisition) [02]
+              label: Transfer value (Acquisition)
             x-e0o3gbjmc5m6ushdchiiqt3ic5n76rb9edkmurhdc5i72tb9edkm6qbfdomj0chd60p0:
-              label: Transfer value (Acquisition) [02]
+              label: Transfer value (Acquisition)
             x-e0o3gbjmc5m6ushdchiiqt3ic5n76rb9edkmurhddlimkrric4mmub9ic4mm2p3helkn6qb3d5nmsb9g6o:
-              label: Transfer value (Improvement or 2nd acquisition) [06]
+              label: Transfer value (Improvement or 2nd acquisition)
             x-e0o3gbjmc5m6ushdchiiqt3ic5n76rb9edkmurhddlimkrric4mmub9ic4mm2p3helkn6qb3d5nmsb9g6omj0cg:
-              label: Transfer value (Improvement or 2nd acquisition) [06]
-            x-e0o3ibj4clpm6sj9e1hmirre5li6abbcc4mmeobec5n66qb15lo62t3id5mmurj9c5m2qdhm:
-              label: Description of the capital gain [66]
-            x-e0o3ibj4clpm6sj9e1hmirre5li6abbcc4mmeobec5n66qb15lo62t3id5mmurj9c5m2qdhm5ko34:
-              label: Description of the capital gain [66]
-            x-e0o3ibj4clpm6sj9e1hmirre5li6abbcc4mmeobec5n66qb15lo62t3id5mmurj9c5m2qdhm5ko36:
-              label: Description of the capital gain [66]
-            x-e0o3ibj4clpm6sj9e1hmirre5li6ar1dclm6arb5dpq6ubbgc5q74qbddtn6iobc5kr3e:
-              label: Description of the asset [67]
-            x-e0o3ibj4clpm6sj9e1hmirre5li6ar1dclm6arb5dpq6ubbgc5q74qbddtn6iobc5kr3eb9g68:
-              label: Description of the asset [67]
-            x-e0o3ibj4clpm6sj9e1hmirre5li6ar1dclm6arb5dpq6ubbgc5q74qbddtn6iobc5kr3eb9g6c:
-              label: Description of the asset [67]
-            x-e0o3ibj4clpm6sj9e1hmirre5li6ar1dclm6arb5dpq6ubbgc5q74qbddtn6iobc5kr3eb9g6g:
-              label: Description of the asset [67]
-            x-e0o3ibj4clpm6sj9e1hmirre5li6ar1dclm6arb5dpq6ubbgc5q74qbddtn6iobc5kr3eb9g6k:
-              label: Description of the asset [67]
-            x-e0o3ibj4d5j6asj5dphmio9d60q0:
-              label: Difference [04]
-            x-e0o3ibj4d5j6asj5dphmio9d60q2qc1i:
-              label: Difference [04]
-            x-e0o3ibj4d5j6asj5dphmio9d60q2qc1j:
-              label: Difference [04]
-            x-e0o3ibj4d5j6asj5dphmio9d60q2qc1k:
-              label: Difference [04]
-            x-e0o3ibj4d5j6asj5dphmio9d60q2qc1l:
-              label: Difference [04]
-            x-e0o3ibj6clhmgo9dchiiqob4e5qmisr9cdkmurhd6osg:
-              label: Acquisition date [69]
-            x-e0o3ibj6clhmgo9dchiiqob4e5qmisr9cdkmurhd6osiqc1i:
-              label: Acquisition date [69]
-            x-e0o3ibj6clhmgo9dchiiqob4e5qmisr9cdkmurhd6osiqc1j:
-              label: Acquisition date [69]
-            x-e0o3ibj6clhmgo9dchiiqob4e5qmisr9cdkmurhd6osiqc1k:
-              label: Acquisition date [69]
-            x-e0o3ibj6clhmgo9dchiiqob4e5qmisr9cdkmurhd6osiqc1l:
-              label: Acquisition date [69]
-            x-e0o3ibj6clhmgo9dchiiqt3ic5n76rb9edkmurhd6os0:
-              label: Transfer date [68]
-            x-e0o3ibj6clhmgo9dchiiqt3ic5n76rb9edkmurhd6os2qc1i:
-              label: Transfer date [68]
-            x-e0o3ibj6clhmgo9dchiiqt3ic5n76rb9edkmurhd6os2qc1j:
-              label: Transfer date [68]
-            x-e0o3ibj6clhmgo9dchiiqt3ic5n76rb9edkmurhd6os2qc1k:
-              label: Transfer date [68]
-            x-e0o3ibj6clhmgo9dchiiqt3ic5n76rb9edkmurhd6os2qc1l:
-              label: Transfer date [68]
-            x-e0o3ibj7c5n62rj3d5giqs31ehp6irbfdpkm2r1d60pg:
-              label: Capital gain [03]
-            x-e0o3ibj7c5n62rj3d5giqs31ehp6irbfdpkm2r1d60piqc1i:
-              label: Capital gain [03]
-            x-e0o3ibj7c5n62rj3d5giqs31ehp6irbfdpkm2r1d60piqc1j:
-              label: Capital gain [03]
-            x-e0o3ibj7c5n62rj3d5giqs31ehp6irbfdpkm2r1d60qiqc1k:
-              label: Capital gain [05]
-            x-e0o3ibj7c5n62rj3d5giqs31ehp6irbfdpkm2r1d60qiqc1l:
-              label: Capital gain [05]
-            x-e0o3ibj7c5n62rj3d5giqs31ehp6irbfdpkm2r1d60qiqc1m:
-              label: Capital gain [05]
-            x-e0o3ibj7c5n62rj3d5giqs31ehp6irbfdpkm2r1d60qiqc1n:
-              label: Capital gain [05]
-            x-e0o3ibj7c5n62rj3d5giqs31ehp6irbfdpkm2r1d60qiqc1o:
-              label: Capital gain [05]
-            x-e0o3ibjec5q7asj1dhinko9d60p0:
-              label: Nature [02]
-            x-e0o3ibjec5q7asj1dhinko9d60p2qc1i:
-              label: Nature [02]
-            x-e0o3ibjec5q7asj1dhinko9d60p2qc1j:
-              label: Nature [02]
-            x-e0o3ibjiclpn8rpdctgmsobecdkm2bbgc5q74qbddtn6iobc5ko36:
-              label: REMAINDER. Capital gain [03]
-            x-e0o3ibjiclpn8rpde9in8pbecdkmurhddsmmirj7e9in6rpdc4mm6tb5dpq62b9g6g:
-              label: REMAINDER. Withholding or payment on account [04]
-            x-e0o3ibjiclq6arj3d5nmsbbf5lkmspriclpmubb15lhnapbeehgiqc1k:
-              label: Withholding or payment on account [04]
-            x-e0o3ibjiclq6arj3d5nmsbbf5lkmspriclpmubb15lhnapbeehgiqc1k5ko34:
-              label: Withholding or payment on account [04]
-            x-e0o3ibjiclq6arj3d5nmsbbf5lkmspriclpmubb15lhnapbeehgiqc1k5ko36:
-              label: Withholding or payment on account [04]
-            x-e0o3ibjkd5o6ubb4ckmn4pbeehgiqc1h:
-              label: Income type [01]
-            x-e0o3ibjkd5o6ubb4ckmn4pbeehgiqc1h5ko34:
-              label: Income type [01]
-            x-e0o3ibjkd5o6ubb4ckmn4pbeehgiqc1h5ko36:
-              label: Income type [01]
-            x-e0o3ibjkd5o6ubb4ckmn4pbeehgiqc1h5ko38:
-              label: Income type [01]
-            x-e0o3ibjkd5o6ubb4ckmn4pbeehgiqc1h5ko3a:
-              label: Income type [01]
-            x-e0o3ibjkd5o6ubb4ckmn4pbeehgiqc1h5ko3c:
-              label: Income type [01]
-            x-e0o3ibjkd5o6ubb4ckmn4pbeehgiqc1h5ko3e:
-              label: Income type [01]
-            x-e0o3ibjkd5o6ubb4ckmn4pbeehgiqc1h5ko3g:
-              label: Income type [01]
-            x-e0o3ibjkdtq62r1dctgmsobecdkm2spde1gn8sj9dlnmsqb1dhin6b9g6k:
-              label: Total capital gains [05]
+              label: Transfer value (Improvement or 2nd acquisition)
             x-e0o3ibjkdtq62r1de9in8pbecdkmurhddsmmirj7e9in6rrj5lgiqorlcln78o9d60r0:
-              label: Total withholding or payments on account [06]
-            x-e0o3ibjmc5m6ushdchiiqob4e5qmisr9cdkmurhd60pg:
-              label: Acquisition value [03]
-            x-e0o3ibjmc5m6ushdchiiqob4e5qmisr9cdkmurhd60piqc1i:
-              label: Acquisition value [03]
-            x-e0o3ibjmc5m6ushdchiiqob4e5qmisr9cdkmurhd60piqc1j:
-              label: Acquisition value [03]
-            x-e0o3ibjmc5m6ushdchiiqob4e5qmisr9cdkmurhd60piqc1k:
-              label: Acquisition value [03]
-            x-e0o3ibjmc5m6ushdchiiqob4e5qmisr9cdkmurhd60piqc1l:
-              label: Acquisition value [03]
-            x-e0o3ibjmc5m6ushdchiiqt3ic5n76rb9edkmurhd60p0:
-              label: Transfer value [02]
-            x-e0o3ibjmc5m6ushdchiiqt3ic5n76rb9edkmurhd60p2qc1i:
-              label: Transfer value [02]
-            x-e0o3ibjmc5m6ushdchiiqt3ic5n76rb9edkmurhd60p2qc1j:
-              label: Transfer value [02]
-            x-e0o3ibjmc5m6ushdchiiqt3ic5n76rb9edkmurhd60p2qc1k:
-              label: Transfer value [02]
-            x-e0o3ibjmc5m6ushdchiiqt3ic5n76rb9edkmurhd60p2qc1l:
-              label: Transfer value [02]
-            x-e0oj0bj4clpm6sj9e1hmirre5li6ar1dclm6arb5dpq6ubbgc5q74qbddtn6iobc5kr3e:
-              label: Description of the asset [67]
-            x-e0oj0bj4clpm6sj9e1hmirre5li6ar1dclm6arb5dpq6ubbgc5q74qbddtn6iobc5kr3eb9g68:
-              label: Description of the asset [67]
-            x-e0oj0bj4clpm6sj9e1hmirre5li6ar1dclm6arb5dpq6ubbgc5q74qbddtn6iobc5kr3eb9g6c:
-              label: Description of the asset [67]
-            x-e0oj0bj4clpm6sj9e1hmirre5li6ar1dclm6arb5dpq6ubbgc5q74qbddtn6iobc5kr3eb9g6g:
-              label: Description of the asset [67]
-            x-e0oj0bj4d5j6asj5dphmio9d60q0:
-              label: Difference [04]
-            x-e0oj0bj4d5j6asj5dphmio9d60q2qc1i:
-              label: Difference [04]
-            x-e0oj0bj4d5j6asj5dphmio9d60q2qc1j:
-              label: Difference [04]
-            x-e0oj0bj4d5j6asj5dphmio9d60q2qc1k:
-              label: Difference [04]
-            x-e0oj0bj6clhmgo9dchiiqob4e5qmisr9cdkmurhd6osg:
-              label: Acquisition date [69]
-            x-e0oj0bj6clhmgo9dchiiqob4e5qmisr9cdkmurhd6osiqc1i:
-              label: Acquisition date [69]
-            x-e0oj0bj6clhmgo9dchiiqob4e5qmisr9cdkmurhd6osiqc1j:
-              label: Acquisition date [69]
-            x-e0oj0bj6clhmgo9dchiiqob4e5qmisr9cdkmurhd6osiqc1k:
-              label: Acquisition date [69]
-            x-e0oj0bj6clhmgo9dchiiqt3ic5n76rb9edkmurhd6os0:
-              label: Transfer date [68]
-            x-e0oj0bj6clhmgo9dchiiqt3ic5n76rb9edkmurhd6os2qc1i:
-              label: Transfer date [68]
-            x-e0oj0bj6clhmgo9dchiiqt3ic5n76rb9edkmurhd6os2qc1j:
-              label: Transfer date [68]
-            x-e0oj0bj6clhmgo9dchiiqt3ic5n76rb9edkmurhd6os2qc1k:
-              label: Transfer date [68]
-            x-e0oj0bj7c5n62rj3d5giqs31ehp6irbfdpkm2r1d60qg:
-              label: Capital gain [05]
-            x-e0oj0bj7c5n62rj3d5giqs31ehp6irbfdpkm2r1d60qiqc1i:
-              label: Capital gain [05]
-            x-e0oj0bj7c5n62rj3d5giqs31ehp6irbfdpkm2r1d60qiqc1j:
-              label: Capital gain [05]
-            x-e0oj0bj7c5n62rj3d5giqs31ehp6irbfdpkm2r1d60qiqc1k:
-              label: Capital gain [05]
-            x-e0oj0bjiclpn8rpdctgmsobecdkm2bbgc5q74qbddtn6iobc5ko3a:
-              label: REMAINDER. Capital gain [05]
-            x-e0oj0bjkd5o6ubb4ckmn4pbeehgiqc1h:
-              label: Income type [01]
-            x-e0oj0bjkd5o6ubb4ckmn4pbeehgiqc1h5ko34:
-              label: Income type [01]
-            x-e0oj0bjkd5o6ubb4ckmn4pbeehgiqc1h5ko36:
-              label: Income type [01]
-            x-e0oj0bjkd5o6ubb4ckmn4pbeehgiqc1h5ko38:
-              label: Income type [01]
-            x-e0oj0bjkdtq62r1dctgmsobecdkm2spde1gn8sj9dlnmsqb1dhin6b9g6o:
-              label: Total capital gains [06]
-            x-e0oj0bjmc5m6ushdchiiqob4e5qmisr9cdkmurhd60pg:
-              label: Acquisition value [03]
-            x-e0oj0bjmc5m6ushdchiiqob4e5qmisr9cdkmurhd60piqc1i:
-              label: Acquisition value [03]
-            x-e0oj0bjmc5m6ushdchiiqob4e5qmisr9cdkmurhd60piqc1j:
-              label: Acquisition value [03]
-            x-e0oj0bjmc5m6ushdchiiqob4e5qmisr9cdkmurhd60piqc1k:
-              label: Acquisition value [03]
-            x-e0oj0bjmc5m6ushdchiiqt3ic5n76rb9edkmurhd60p0:
-              label: Transfer value [02]
-            x-e0oj0bjmc5m6ushdchiiqt3ic5n76rb9edkmurhd60p2qc1i:
-              label: Transfer value [02]
-            x-e0oj0bjmc5m6ushdchiiqt3ic5n76rb9edkmurhd60p2qc1j:
-              label: Transfer value [02]
-            x-e0oj0bjmc5m6ushdchiiqt3ic5n76rb9edkmurhd60p2qc1k:
-              label: Transfer value [02]
+              label: Total withholding or payments on account
           field:
             label: Modelo 151, tax years 2025 onwards (inbound expatriate regime;
               flat general scale 24/47 art. 93.2.e.1 plus savings scale art. 93.2.e.2,

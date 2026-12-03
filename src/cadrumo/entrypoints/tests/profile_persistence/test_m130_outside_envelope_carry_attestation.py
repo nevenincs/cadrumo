@@ -22,12 +22,11 @@ import pytest
 from ....adapters.persistence.profile.calculation_observations import CalculationObservationRepository
 from ....adapters.persistence.storage.operator_scope import build_operator_scope_ports
 from ....application.calculations.cross_period_clean_state import cross_period_dependency_requirements
+from ....application.modelo.action_errors import ModeloEditPriorValueSourceHeldError
 from ....application.modelo.edit_models import (
     ModeloBindingEditIntentV1,
     ModeloEditBindingAddressV1,
     ModeloEditBindingIntentKind,
-    ModeloEditDomainRefusalV1,
-    ModeloEditRefusalCode,
     ModeloEditWritableBindingOverrideSurfaceEntryV1,
 )
 from ....application.modelo.edit_services import validate_binding_intent
@@ -162,10 +161,10 @@ def test_the_statement_is_refused_once_a_source_is_held(tmp_path: Path) -> None:
 
     assert ModeloEditBindingIntentKind.ATTEST_PRIOR_VALUE not in offered
     assert ModeloEditBindingIntentKind.SET_OVERRIDE_VALUE in offered
-    assert isinstance(refusal, ModeloEditDomainRefusalV1)
-    assert refusal.code is ModeloEditRefusalCode.DISALLOWED_INTENT
-    # The executor refuses it too, and nothing is recorded.
-    assert applied.refusal is not None
+    # The surface leaves a requested statement to the executor, which refuses it naming the held
+    # return that decides the figure, so the refusal says what to record instead; nothing is recorded.
+    assert refusal is None
+    assert isinstance(applied.refusal, ModeloEditPriorValueSourceHeldError)
     assert applied.calculation_revision_id is None
 
 

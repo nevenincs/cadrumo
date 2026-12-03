@@ -76,7 +76,7 @@ from ..aggregation.iva_ledger_classification import (
     IVA_LEDGER_COUNTERPARTY_GATE_REASONS,
     IVA_LEDGER_DEDUCTION_GATE_REASONS,
     IVA_LEDGER_MISSING_FACT_REASONS,
-    is_payment_outside_iva_scope,
+    is_received_outside_iva_scope,
     iva_ledger_missing_fact_reasons,
     validate_iva_ledger_counterparty_category,
     validate_iva_ledger_deduction_classification,
@@ -137,6 +137,12 @@ class LedgerPreflightIssueReason(StrEnum):
     # linked invoice (LIVA art. 97.Uno). It does not hold the period's calculation;
     # the row is not done until its invoice is attached or linked.
     MISSING_DEDUCTION_INVOICE = "missing_deduction_invoice"
+    # A received row that holds its purchase invoice but states no IVA
+    # deduction kind, so the IVA aggregation leaves its cuota out of the
+    # deducible total although the invoice justifies it. A part of a split
+    # purchase classified without the kind was the case found. It holds the
+    # period's calculation: the deduction is due, and only the kind is missing.
+    MISSING_DEDUCTION_CLASSIFICATION = "missing_deduction_classification"
     MISSING_PROPORTIONALITY_REFERENCE = "missing_proportionality_reference"
     UNSUPPORTED_CURRENCY = "unsupported_currency"
     UNSUPPORTED_PERIOD = "unsupported_period"
@@ -873,9 +879,10 @@ def _currency_preflight_issues(transaction: Transaction) -> tuple[LedgerPrefligh
                 _words(LedgerPreflightIssueReason.UNSUPPORTED_CURRENCY.value, currency=transaction.raw.currency),
             ),
         )
-    # A payment outside the IVA taxable event has no base or cuota to convert (LIVA art. 79.Once converts
-    # the base imponible), so its euro value alone is all it declares, as the IVA ledger reads it.
-    if not lacks_eur_tax_substrate(transaction) or is_payment_outside_iva_scope(transaction):
+    # A payment for an operation outside the IVA taxable event reaches no Modelo 303 or 390 box, whatever
+    # figures it states (LIVA art. 79.Once converts a base imponible a return declares), so its euro value
+    # alone is all it carries, as the IVA ledger reads it.
+    if not lacks_eur_tax_substrate(transaction) or is_received_outside_iva_scope(transaction):
         return ()
     return (
         _preflight_issue(
@@ -1105,6 +1112,9 @@ PREFLIGHT_REASON_BY_IVA_ISSUE: Final[Mapping[IvaLedgerAggregationIssueReason, Le
         LedgerPreflightIssueReason.INADMISSIBLE_DEDUCTION_CLASSIFICATION
     ),
     IvaLedgerAggregationIssueReason.MISSING_DEDUCTION_INVOICE: LedgerPreflightIssueReason.MISSING_DEDUCTION_INVOICE,
+    IvaLedgerAggregationIssueReason.MISSING_DEDUCTION_CLASSIFICATION: (
+        LedgerPreflightIssueReason.MISSING_DEDUCTION_CLASSIFICATION
+    ),
 }
 
 #: The catalogue sentence preflight serves for each missing-fact reason.
@@ -1181,11 +1191,6 @@ _IVA_ISSUE_REASONS_NOT_REACHING_PREFLIGHT: Final[Mapping[IvaLedgerAggregationIss
     ),
     IvaLedgerAggregationIssueReason.INVALID_PRORRATA_REFERENCE: (
         "projection-path prorrata attachment; preflight screens the usage-ratio reference instead"
-    ),
-    IvaLedgerAggregationIssueReason.MISSING_DEDUCTION_CLASSIFICATION: (
-        "classification-path deduction taxonomy gate; the deduction screen reaches it and deliberately does not "
-        "report it, because an absent classification beside held purchase-invoice evidence is supplied at the "
-        "ledger write; a row with no such evidence is MISSING_DEDUCTION_INVOICE, which it does report"
     ),
     IvaLedgerAggregationIssueReason.UNSUPPORTED_IVA_CATEGORY: (
         "projection-path category resolution; preflight screens non-declarable categories itself"

@@ -77,19 +77,33 @@ def preflight_transaction(
     currency: str = "EUR",
     lifecycle_state: TransactionLifecycleState = TransactionLifecycleState.ACTIVE,
     purchase_invoice_evidence_id: str | None = HELD_INVOICE,
+    deduction_stated: bool = False,
 ) -> Transaction:
     """One ledger row; money out holds its purchase invoice unless ``purchase_invoice_evidence_id`` is ``None``.
 
     Without it the aggregation withholds an expense's deductible cuota and readiness
-    names the missing invoice, so a row meant to be complete carries one.
+    names the missing invoice, so a row meant to be complete carries one. A taxable
+    expense also needs its deduction kind, with the provenance its invoice mints:
+    ``deduction_stated`` gives it the ordinary current one.
     """
     evidence = (
         None
         if purchase_invoice_evidence_id is None or direction is not TransactionDirection.OUTGOING
         else f"{purchase_invoice_evidence_id}-{provider_id}"
     )
+    deduction: dict[str, object] = {}
+    if deduction_stated and evidence is not None:
+        deduction = {
+            "deduction_fact_kind": "domestic_current",
+            "deduction_provenance": {
+                "authority": "invoice_evidence",
+                "source_locator": evidence,
+                "evidence_digest": "d" * 64,
+            },
+        }
     return Transaction.model_validate(
         {
+            **deduction,
             "raw": raw_transaction(provider_id, booked_date=booked_date, amount=amount, currency=currency),
             "direction": direction,
             "group_label": None,

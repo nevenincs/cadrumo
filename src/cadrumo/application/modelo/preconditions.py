@@ -1029,6 +1029,12 @@ MODELO_PRECONDITION_PROFILES: tuple[ManifestActionProfile, ...] = (
         "modelo.work.verify.export_identity.declared",
         "modelo.work.verify.export_identity.missing",
     ),
+    # A household the profile never stated leaves the boxes above its minimum unworked, so no file renders.
+    _profile(
+        "modelo.work.verify",
+        "modelo.work.verify.household.stated",
+        "modelo.work.verify.household.unstated",
+    ),
     _profile(
         "modelo.work.verify",
         "modelo.work.verify.m210.agrupacion.valid",

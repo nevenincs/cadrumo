@@ -9,9 +9,10 @@ from ...core.operations import OperationLifecycle, OperationTerminalCondition
 from .models import OperationId, OperationReconciliationOutcome, OperationTerminalReceipt
 from .persistence.events import OperationReconciliationEvent, OperationTerminalEvent
 from .persistence.journal import OperationJournal, OperationLeaseRepository
-from .persistence.leases import OperationLeaseObservationDisposition, operation_conflict_scope_reference
+from .persistence.leases import OperationLeaseObservationDisposition
 from .registry import OperationRegistry
 from .settlement_snapshot import log_settlement, settlement_successor
+from .supervisor_lease import declared_lease_scope_reference
 
 
 async def settle_terminated_operation(
@@ -32,9 +33,7 @@ async def settle_terminated_operation(
     """
     snapshot = await journal.load(operation_id)
     observation = await leases.inspect(
-        operation_conflict_scope_reference(
-            definition_id=snapshot.identity.definition_id, subject_ref=snapshot.identity.subject_ref
-        ),
+        declared_lease_scope_reference(registry, snapshot.identity),
         operation_id,
         observed_at=observed_at,
     )
