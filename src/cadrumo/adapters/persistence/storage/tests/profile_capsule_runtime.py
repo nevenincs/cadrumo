@@ -18,6 +18,7 @@ from typing import TYPE_CHECKING
 from uuid import UUID
 
 from .....application.user_profile.capsule_record import ProfileRecordSession
+from .....application.user_profile.completeness import pinned_registry_scope
 from .....application.user_profile.lifecycle import ProfileCapsuleLifecycle
 from .....application.user_profile.profile_record_repository import (
     ProfileRecordRepository,
@@ -353,12 +354,16 @@ def replace_test_profile_record(
             if applied.setup_state is not ProfileSetupState.COMPLETE:
                 # A fixture asking for COMPLETE gets it only by passing the
                 # production completion door; one that cannot complete fails here.
-                repository.complete_setup(
-                    identity,
-                    expected_revision=applied.record_revision,
-                    expected_content_digest=applied.content_digest,
-                    now=replacement.updated_at,
-                )
+                # The door judges governed facts, such as the tax-ID format, in
+                # the generation the caller pinned, as a registered operation
+                # does; a seed outside any lease pins the published one.
+                with pinned_registry_scope():
+                    repository.complete_setup(
+                        identity,
+                        expected_revision=applied.record_revision,
+                        expected_content_digest=applied.content_digest,
+                        now=replacement.updated_at,
+                    )
         return repository.load(identity)
 
 
