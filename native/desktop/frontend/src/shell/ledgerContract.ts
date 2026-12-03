@@ -296,6 +296,7 @@ export const FIELDS_LOCKED_BY_DIRECTION: Readonly<
     "iva_category",
     "iva_rate",
     "operation_date",
+    "regularized_year",
     "taxable_base",
     "usage_ratio_id",
   ],
@@ -346,6 +347,7 @@ export const FIELDS_DROPPED_BY_PERSONAL = [
   "m210_income_classification",
   "prorrata_reference",
   "recargo_amount",
+  "regularized_year",
   "taxable_base",
   "usage_ratio_id",
 ] as const;

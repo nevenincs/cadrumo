@@ -56,12 +56,14 @@ from ...domain.contribuyente.tax_residence import ResidenceTerritory, classify_t
 from ...domain.invoices.catalogue import InvoiceCatalogue
 from ...domain.prorrata_register.protocols import ProrrataRegisterRepositoryProtocol
 from ...domain.prorrata_register.register import ProrrataRegister
+from ...domain.renta.errors import RentaRegularizationUnroutedError
 from ...domain.renta.ledger_expenses import (
     RentaDeductibilityContext,
     RentaDeductibleExpenseObservation,
     RentaExpenseDirection,
     StatutoryCapClaim,
     resolve_region_category_profiles,
+    split_regularization_refund,
     statutory_cap_trims,
 )
 from ...domain.transactions.enums import BusinessClassification, TransactionLifecycleState
@@ -862,8 +864,8 @@ def aggregate_renta_ledger_expenses(
         )
         observations = _net_received_corrections(observations, corrected.fractions)
     observations = _apply_statutory_cap_trims(observations, rules=rules, transactions=transactions, invoices=invoices)
-    observations, held_refunds = hold_excess_regularization_refunds(observations)
-    issues = [*issues, *held_refunds]
+    observations, unplaced_refunds = place_excess_regularization_refunds(observations)
+    issues = [*issues, *unplaced_refunds]
     casilla_aggregation = renta_ledger_casilla_aggregation(resolved_period, observations, modelo=modelo)
     return RentaLedgerExpenseAggregation(
         modelo=modelo,
@@ -876,47 +878,50 @@ def aggregate_renta_ledger_expenses(
     )
 
 
-def hold_excess_regularization_refunds(
+def place_excess_regularization_refunds(
     observations: Sequence[RentaDeductibleExpenseObservation],
 ) -> tuple[list[RentaDeductibleExpenseObservation], list[RentaLedgerAggregationIssue]]:
-    """Hold a category's regularisation refunds when together they exceed its charges of the year.
+    """Place the part of a category's regularisation refunds above its charges of the year as a further yield.
 
     The manual lowers the year's charges by the refund only down to nothing and
-    places the excess among the activity's other income (Manual Renta 2023-2025,
-    ch. 7, "regularización de las cuotas del RETA"). No ledger route places that
-    excess yet, so a refund that would cross zero is held with its cause rather
-    than declared as a negative expense.
+    reflects the excess as a larger yield of the activity in the box its edition
+    names for it (Manual Renta, ch. 7, "regularización de las cuotas del RETA").
+    The year's refunds absorb the charges in the order they were refunded, so
+    the refund that crosses nothing is the one split. An edition that names no
+    box for the excess holds those refunds with their cause.
     """
     refunds: dict[SpendingCategory, list[RentaDeductibleExpenseObservation]] = {}
     charges: dict[SpendingCategory, Decimal] = {}
     for observation in observations:
+        category = observation.category
         if observation.direction is RentaExpenseDirection.REGULARIZATION_REFUND:
-            refunds.setdefault(observation.category, []).append(observation)
+            refunds.setdefault(category, []).append(observation)
         elif observation.deductible_amount > 0:
-            charges[observation.category] = (
-                charges.get(observation.category, Decimal(0)) + observation.deductible_amount
-            )
-    held_ids: set[str] = set()
+            charges[category] = charges.get(category, Decimal(0)) + observation.deductible_amount
+    replaced: dict[str, tuple[RentaDeductibleExpenseObservation, ...]] = {}
     issues: list[RentaLedgerAggregationIssue] = []
     for category, rows in refunds.items():
-        refunded = -sum((row.deductible_amount for row in rows), Decimal(0))
-        charged = charges.get(category, Decimal(0))
-        if refunded <= charged:
-            continue
-        for row in rows:
-            held_ids.add(row.observation_id)
-            issues.append(
-                RentaLedgerAggregationIssue(
-                    transaction_id=row.transaction_id,
-                    category_id=category.value,
-                    reason=RentaLedgerAggregationIssueReason.REGULARIZATION_REFUND_EXCEEDS_CHARGES,
-                    detail=(
-                        f"the year's regularisation refunds of {category.value!r} total {refunded} "
-                        f"against {charged} of its charges; the excess is further income of the activity"
-                    ),
+        absorbable = charges.get(category, Decimal(0))
+        for row in sorted(rows, key=lambda refund: (refund.filing_date, refund.observation_id)):
+            refunded = -row.deductible_amount
+            lowered = min(refunded, absorbable)
+            absorbable -= lowered
+            if lowered == refunded:
+                continue
+            try:
+                replaced[row.observation_id] = split_regularization_refund(row, excess=refunded - lowered)
+            except RentaRegularizationUnroutedError as exc:
+                replaced[row.observation_id] = ()
+                issues.append(
+                    RentaLedgerAggregationIssue(
+                        transaction_id=row.transaction_id,
+                        category_id=category.value,
+                        reason=RentaLedgerAggregationIssueReason.REGULARIZATION_UNROUTED,
+                        detail=str(exc),
+                    )
                 )
-            )
-    return [row for row in observations if row.observation_id not in held_ids], issues
+    placed = [part for row in observations for part in replaced.get(row.observation_id, (row,))]
+    return placed, issues
 
 
 def _classified_renta_rows(

@@ -67,6 +67,12 @@ class RentaExpenseDirection(StrEnum):
     It carries no invoice: the regularising body's resolution states it, and it
     lowers the expense of the year it is refunded in.
     """
+    REGULARIZATION_REFUND_EXCESS = "regularization_refund_excess"
+    """The part of the year's regularisation refunds above its charges of the category.
+
+    The charges are lowered only down to nothing; the rest is a further yield of
+    the activity in the year it is refunded, in the box the edition names for it.
+    """
 
 
 class RentaDeductibilityStatus(StrEnum):
@@ -245,7 +251,7 @@ class RentaDeductibleExpenseFact(_RentaStrictFrozenModel):
             raise RentaValidationError("linked invoice facts require invoice_issue_date")
         if self.direction in {RentaExpenseDirection.REFUND, RentaExpenseDirection.REVERSAL} and self.invoice_id is None:
             raise RentaValidationError("refund and reversal facts must be linked to an invoice")
-        if self.direction is RentaExpenseDirection.REGULARIZATION_REFUND and self.regularized_year is None:
+        if self.direction in _REGULARIZATION_REFUND_DIRECTIONS and self.regularized_year is None:
             raise RentaValidationError("a regularisation refund must name the ejercicio it regularises")
         return self
 
@@ -254,9 +260,7 @@ class RentaDeductibleExpenseFact(_RentaStrictFrozenModel):
         """Return whether this fact pays or refunds a regularisation, or ``None`` for an ordinary charge."""
         if self.regularized_year is None:
             return None
-        if self.direction is RentaExpenseDirection.OUTGOING_EXPENSE:
-            return RegularizationFlow.PAYMENT
-        return RegularizationFlow.REFUND
+        return _regularization_flow(self.direction)
 
     @property
     def filing_date(self) -> date:
@@ -468,16 +472,77 @@ def _validate_expense_period_and_category(observation: RentaDeductibleExpenseObs
             observation.category,
         )
     else:
-        flow = (
-            RegularizationFlow.PAYMENT
-            if observation.direction is RentaExpenseDirection.OUTGOING_EXPENSE
-            else RegularizationFlow.REFUND
-        )
+        flow = _regularization_flow(observation.direction)
         target_casilla_id = renta_first_slice_regularization_routing(effective_date=observation.filing_date).get(
             (observation.category, flow),
         )
     if target_casilla_id is None or observation.target_casilla_id != target_casilla_id:
         raise RentaValidationError("target_casilla_id must match the first-slice category mapping")
+
+
+def _regularization_flow(direction: RentaExpenseDirection) -> RegularizationFlow:
+    if direction is RentaExpenseDirection.OUTGOING_EXPENSE:
+        return RegularizationFlow.PAYMENT
+    if direction is RentaExpenseDirection.REGULARIZATION_REFUND_EXCESS:
+        return RegularizationFlow.REFUND_EXCESS
+    return RegularizationFlow.REFUND
+
+
+def split_regularization_refund(
+    observation: RentaDeductibleExpenseObservation,
+    *,
+    excess: Decimal,
+) -> tuple[RentaDeductibleExpenseObservation, ...]:
+    """Split a regularisation refund into the part that lowers the year's charges and its ``excess``.
+
+    The excess is the part of the refund the year's charges of its category
+    cannot absorb; the edition places it as a further yield of the activity
+    (Manual Renta, "regularización de las cuotas del RETA"). The parts keep the
+    refund's figures between them: the lowering part keeps what the excess does
+    not take, and is dropped when the excess takes the whole refund.
+
+    Raises:
+        RentaValidationError: ``observation`` is no regularisation refund, or
+            ``excess`` is not between nothing and the whole refund.
+        RentaRegularizationUnroutedError: The edition gives the excess no box.
+    """
+    if observation.direction is not RentaExpenseDirection.REGULARIZATION_REFUND:
+        raise RentaValidationError("only a regularisation refund has an excess over the year's charges")
+    refunded = -observation.deductible_amount
+    if not Decimal(0) < excess <= refunded:
+        raise RentaValidationError(f"a refund of {refunded} cannot leave an excess of {excess}")
+    target_casilla_id = renta_first_slice_regularization_routing(effective_date=observation.filing_date).get(
+        (observation.category, RegularizationFlow.REFUND_EXCESS)
+    )
+    if target_casilla_id is None:
+        raise RentaRegularizationUnroutedError(
+            f"the {observation.tax_year} edition gives no box to a regularisation refund above the year's "
+            f"{observation.category.value!r} charges"
+        )
+    payload = observation.model_dump()
+    excess_part = RentaDeductibleExpenseObservation.model_validate(
+        payload
+        | {
+            "observation_id": f"{observation.observation_id}:regularization-excess",
+            "target_casilla_id": target_casilla_id,
+            "direction": RentaExpenseDirection.REGULARIZATION_REFUND_EXCESS,
+            "gross_amount": -excess,
+            "taxable_base": None,
+            "iva_amount": None,
+            "deductible_amount": -excess,
+            "non_deductible_amount": Decimal("0.00"),
+        }
+    )
+    if excess == refunded:
+        return (excess_part,)
+    lowering_part = RentaDeductibleExpenseObservation.model_validate(
+        payload
+        | {
+            "gross_amount": observation.gross_amount + excess,
+            "deductible_amount": observation.deductible_amount + excess,
+        }
+    )
+    return (lowering_part, excess_part)
 
 
 def _validate_expense_invoice_state(observation: RentaDeductibleExpenseObservation) -> None:
@@ -1081,6 +1146,11 @@ def _observation_id(fact: RentaDeductibleExpenseFact) -> str:
     return f"renta-expense:{fact.catalogue_id}:{fact.transaction_id}:{fact.invoice_id}"
 
 
+_REGULARIZATION_REFUND_DIRECTIONS = frozenset(
+    {RentaExpenseDirection.REGULARIZATION_REFUND, RentaExpenseDirection.REGULARIZATION_REFUND_EXCESS}
+)
+
+
 def _require_decimal(value: object, field_name: str) -> None:
     if isinstance(value, bool) or not isinstance(value, Decimal) or not value.is_finite():
         raise RentaValidationError(f"{field_name} must be a finite Decimal")
@@ -1103,5 +1173,6 @@ __all__ = [
     "renta_first_slice_expense_routing",
     "resolve_region_category_profiles",
     "select_deductibility_profile",
+    "split_regularization_refund",
     "statutory_cap_trims",
 ]

@@ -45,6 +45,7 @@ StageFieldName = Literal[
     "notes",
     "deduction_fact_kind",
     "investment_asset_id",
+    "regularized_year",
     "counterparty_country",
     "counterparty_identification_state",
 ]

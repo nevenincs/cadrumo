@@ -424,6 +424,7 @@ export function entryOperations(
       iva_category: text(request.iva_category),
       deduction_fact_kind: text(request.deduction_fact_kind),
       investment_asset_id: text(request.investment_asset_id),
+      regularized_year: text(request.regularized_year),
       counterparty_country: text(request.counterparty_country),
       counterparty_identification_state: text(
         request.counterparty_identification_state,

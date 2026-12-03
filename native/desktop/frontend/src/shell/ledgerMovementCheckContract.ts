@@ -561,6 +561,7 @@ export type LedgerStagedCell = {
     | "notes"
     | "deduction_fact_kind"
     | "investment_asset_id"
+    | "regularized_year"
     | "counterparty_country"
     | "counterparty_identification_state";
   value?: string | null;
@@ -682,6 +683,7 @@ export type LedgerStagedRoute = {
     | "notes"
     | "deduction_fact_kind"
     | "investment_asset_id"
+    | "regularized_year"
     | "counterparty_country"
     | "counterparty_identification_state";
   route: "bulk" | "classify" | "update" | null;
@@ -743,6 +745,7 @@ export type LedgerStagedRowAnswer = {
     | "notes"
     | "deduction_fact_kind"
     | "investment_asset_id"
+    | "regularized_year"
     | "counterparty_country"
     | "counterparty_identification_state"
   )[];
@@ -773,6 +776,7 @@ export type LedgerStagedRowAnswer = {
     | "notes"
     | "deduction_fact_kind"
     | "investment_asset_id"
+    | "regularized_year"
     | "counterparty_country"
     | "counterparty_identification_state"
   )[];
@@ -803,6 +807,7 @@ export type LedgerStagedRowAnswer = {
     | "notes"
     | "deduction_fact_kind"
     | "investment_asset_id"
+    | "regularized_year"
     | "counterparty_country"
     | "counterparty_identification_state"
   )[];
@@ -833,6 +838,7 @@ export type LedgerStagedRowAnswer = {
     | "notes"
     | "deduction_fact_kind"
     | "investment_asset_id"
+    | "regularized_year"
     | "counterparty_country"
     | "counterparty_identification_state"
   )[];

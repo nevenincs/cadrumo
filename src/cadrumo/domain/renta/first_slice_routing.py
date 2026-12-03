@@ -28,10 +28,14 @@ class RegularizationFlow(StrEnum):
     Attributes:
         PAYMENT: The taxpayer pays the additional amount the regularisation states.
         REFUND: The taxpayer is refunded the excess the regularisation states.
+        REFUND_EXCESS: The part of the year's refunds above its charges of the
+            category, which is a further yield of the activity rather than a
+            lower expense.
     """
 
     PAYMENT = "payment"
     REFUND = "refund"
+    REFUND_EXCESS = "refund_excess"
 
 
 def _category_name(member: object) -> str:

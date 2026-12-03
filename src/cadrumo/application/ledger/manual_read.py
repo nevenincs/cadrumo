@@ -211,6 +211,7 @@ def ledger_transaction_payload(transaction: Transaction) -> LedgerTransactionPay
             transaction.deduction_fact_kind.value if transaction.deduction_fact_kind is not None else None
         ),
         investment_asset_id=transaction.investment_asset_id,
+        regularized_year=None if transaction.regularized_year is None else str(transaction.regularized_year),
         counterparty_country=transaction.counterparty_country,
         counterparty_identification_state=_optional_ledger_enum_value(
             transaction.counterparty_identification_state,

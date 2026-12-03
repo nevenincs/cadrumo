@@ -1009,6 +1009,7 @@ export function draftRow(draft: Draft): LedgerTransactionReviewProjection {
       iva_category: fields.iva_category ?? null,
       deduction_fact_kind: null,
       investment_asset_id: null,
+      regularized_year: null,
       counterparty_country: null,
       counterparty_identification_state: null,
       irpf_category: fields.irpf_category ?? null,

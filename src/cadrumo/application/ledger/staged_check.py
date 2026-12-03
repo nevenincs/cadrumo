@@ -262,6 +262,7 @@ def _stored_facts(transaction: Transaction) -> dict[str, str | None]:
         if transaction.deduction_fact_kind is None
         else str(transaction.deduction_fact_kind),
         "investment_asset_id": transaction.investment_asset_id,
+        "regularized_year": None if transaction.regularized_year is None else str(transaction.regularized_year),
         "counterparty_country": transaction.counterparty_country,
         "counterparty_identification_state": (
             None

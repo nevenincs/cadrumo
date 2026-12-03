@@ -84,15 +84,17 @@ required_text = ["Modelo 100"]
 # The 2023 dictionary numbers every routed target exactly as the 2025 edition does.
 [[fact.variants.source_citations]]
 source_ref = "aeat-dr-100-2023-dictionary"
-required_text = ["[0183][Otros consumos de explotaci", "[0217][Otros conceptos fiscalmente deducibles"]
+required_text = ["[0183][Otros consumos de explotaci", "[0217][Otros conceptos fiscalmente deducibles", "[0178][Otros ingresos]"]
 [[fact.variants.source_citations]]
 source_ref = "boe-lirpf-statutory-facts"
 required_text = ["reducción"]
 # The manual places a later-year regularisation of RETA cuotas (TRLGSS art. 308) as a
 # deductible expense of the year it is paid or refunded, not of the year it regularises.
+# A refund above the year's cuotas is a larger yield of that year; the edition's
+# rubric for the activity's further yield is "otros ingresos", box 0178 in its dictionary.
 [[fact.variants.source_citations]]
 source_ref = "aeat-renta-2023-manual-parte1"
-required_text = ["regularizacion de las cuotas del reta", "mayor gasto deducible por cotizaciones a la seguridad social en ese ejercicio siguiente"]
+required_text = ["regularizacion de las cuotas del reta", "mayor gasto deducible por cotizaciones a la seguridad social en ese ejercicio siguiente", "el exceso debera reflejarse como un mayor rendimiento en ese ejercicio", "otros ingresos dentro de esta rubrica deben computarse, entre otros"]
 
 [fact.variants.payload]
 kind = "mapping"
@@ -140,6 +142,7 @@ entries = [
   { key = "selector.COMUNIDAD_VIVIENDA_AFECTO", value = "0217" },
   { key = "regularization.CUOTAS_AUTONOMOS_SS.payment", value = "0186" },
   { key = "regularization.CUOTAS_AUTONOMOS_SS.refund", value = "0186" },
+  { key = "regularization.CUOTAS_AUTONOMOS_SS.refund_excess", value = "0178" },
   { key = "applicability.source", value = "selected_modelo_100_revision" },
   { key = "source_kind", value = "first_slice_expense_routing" },
 ]
@@ -159,15 +162,17 @@ required_text = ["Modelo 100"]
 # The 2024 dictionary numbers every routed target exactly as the 2025 edition does.
 [[fact.variants.source_citations]]
 source_ref = "aeat-dr-100-2024-dictionary"
-required_text = ["[0183][Otros consumos de explotaci", "[0217][Otros conceptos fiscalmente deducibles"]
+required_text = ["[0183][Otros consumos de explotaci", "[0217][Otros conceptos fiscalmente deducibles", "[0178][Otros ingresos]"]
 [[fact.variants.source_citations]]
 source_ref = "boe-lirpf-statutory-facts"
 required_text = ["reducción"]
 # The manual places a later-year regularisation of RETA cuotas (TRLGSS art. 308) as a
 # deductible expense of the year it is paid or refunded, not of the year it regularises.
+# A refund above the year's cuotas is a larger yield of that year; the edition's
+# rubric for the activity's further yield is "otros ingresos", box 0178 in its dictionary.
 [[fact.variants.source_citations]]
 source_ref = "aeat-renta-2024-manual-parte1"
-required_text = ["regularizacion de las cuotas del reta", "mayor gasto deducible por cotizaciones a la seguridad social en ese ejercicio siguiente"]
+required_text = ["regularizacion de las cuotas del reta", "mayor gasto deducible por cotizaciones a la seguridad social en ese ejercicio siguiente", "el exceso debera reflejarse como un mayor rendimiento en ese ejercicio", "otros ingresos dentro de esta rubrica deben computarse, entre otros"]
 
 [fact.variants.payload]
 kind = "mapping"
@@ -215,6 +220,7 @@ entries = [
   { key = "selector.COMUNIDAD_VIVIENDA_AFECTO", value = "0217" },
   { key = "regularization.CUOTAS_AUTONOMOS_SS.payment", value = "0186" },
   { key = "regularization.CUOTAS_AUTONOMOS_SS.refund", value = "0186" },
+  { key = "regularization.CUOTAS_AUTONOMOS_SS.refund_excess", value = "0178" },
   { key = "applicability.source", value = "selected_modelo_100_revision" },
   { key = "source_kind", value = "first_slice_expense_routing" },
 ]
@@ -237,7 +243,7 @@ required_text = ["reducción"]
 # deductible expense of the year it is paid or refunded, not of the year it regularises.
 [[fact.variants.source_citations]]
 source_ref = "aeat-renta-2025-manual-parte1"
-required_text = ["regularizacion de las cuotas del reta", "se consignara en la casilla [0196]"]
+required_text = ["regularizacion de las cuotas del reta", "se consignara en la casilla [0196]", "el exceso debera reflejarse como un mayor rendimiento en ese ejercicio en la casilla [0178]"]
 
 [fact.variants.payload]
 kind = "mapping"
@@ -285,6 +291,7 @@ entries = [
   { key = "selector.COMUNIDAD_VIVIENDA_AFECTO", value = "0217" },
   { key = "regularization.CUOTAS_AUTONOMOS_SS.payment", value = "0196" },
   { key = "regularization.CUOTAS_AUTONOMOS_SS.refund", value = "0197" },
+  { key = "regularization.CUOTAS_AUTONOMOS_SS.refund_excess", value = "0178" },
   { key = "applicability.source", value = "selected_modelo_100_revision" },
   { key = "source_kind", value = "first_slice_expense_routing" },
 ]

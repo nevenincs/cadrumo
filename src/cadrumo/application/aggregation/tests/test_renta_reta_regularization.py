@@ -10,7 +10,10 @@ registry, never restated here.
 Worked figures, invented: four ordinary cuotas of 250,00 make 1.000,00; a regularisation
 of the year before is paid at 100,00 and another refunded at 40,00. With one shared box
 the year's cotizaciones are 1.060,00; with boxes of their own they are 1.000,00, 100,00
-and 40,00. A refund of 1.200,00 exceeds the year's 1.000,00 of cuotas and is held.
+and 40,00. A refund of 1.200,00 exceeds the year's 1.000,00 of cuotas: they fall to nothing
+and the 200,00 left over is a larger yield of the activity, in the box the edition names for
+it ("otros ingresos"). Two refunds of 600,00 and 700,00 against the same cuotas lower them by
+the first in full and 400,00 of the second, leaving 300,00 of yield.
 """
 
 from __future__ import annotations
@@ -64,14 +67,16 @@ def _cuota(name: str, year: int, month: int, amount: Decimal = _CUOTA) -> Transa
     )
 
 
-def _regularization(name: str, year: int, amount: Decimal, direction: TransactionDirection) -> Transaction:
+def _regularization(
+    name: str, year: int, amount: Decimal, direction: TransactionDirection, *, month: int = 6
+) -> Transaction:
     row = ledger_expense_transaction(
         name,
         amount=amount,
         category=_RETA,
         direction=direction,
-        booked_date=date(year, 6, 15),
-        value_date=date(year, 6, 15),
+        booked_date=date(year, month, 15),
+        value_date=date(year, month, 15),
     )
     return Transaction.model_validate(row.model_dump() | {"regularized_year": year - 1})
 
@@ -155,22 +160,44 @@ def test_the_envelope_holds_a_year_of_every_kind_of_route() -> None:
     assert kinds == {"refused", "shared", "own"}
 
 
+def _ordinary(year: int) -> tuple[Transaction, ...]:
+    return tuple(_cuota(f"reta-{year}-{month}", year, month) for month in (1, 2, 3, 4))
+
+
+def _refund(name: str, year: int, amount: Decimal, month: int) -> Transaction:
+    return _regularization(name, year, amount, TransactionDirection.INCOMING, month=month)
+
+
+@pytest.mark.parametrize(
+    ("refunds", "lowered", "yielded"),
+    [
+        ((Decimal("1200.00"),), Decimal("1000.00"), Decimal("200.00")),
+        ((Decimal("600.00"), Decimal("700.00")), Decimal("1000.00"), Decimal("300.00")),
+    ],
+)
 @pytest.mark.parametrize("year", _ENVELOPE_YEARS)
-def test_a_refund_larger_than_the_years_cuotas_is_held(year: int) -> None:
-    routed = bool(renta_first_slice_regularization_routing(effective_date=date(year, 12, 31)))
-    ordinary = tuple(_cuota(f"reta-{year}-{month}", year, month) for month in (1, 2, 3, 4))
-    refunded = _regularization(f"reta-reg-exceso-{year}", year, Decimal("1200.00"), TransactionDirection.INCOMING)
+def test_a_refund_above_the_years_cuotas_is_a_further_yield_in_its_editions_box(
+    year: int, refunds: tuple[Decimal, ...], lowered: Decimal, yielded: Decimal
+) -> None:
+    year_end = date(year, 12, 31)
+    routes = renta_first_slice_regularization_routing(effective_date=year_end)
+    rows = tuple(_refund(f"reta-reg-exceso-{year}-{n}", year, amount, 6 + n) for n, amount in enumerate(refunds))
 
-    result = _annual((*ordinary, refunded), year)
+    result = _annual((*_ordinary(year), *rows), year)
 
-    (issue,) = result.issues
-    assert issue.reason is (
-        RentaLedgerAggregationIssueReason.REGULARIZATION_REFUND_EXCEEDS_CHARGES
-        if routed
-        else RentaLedgerAggregationIssueReason.REGULARIZATION_UNROUTED
-    )
-    assert issue.transaction_id == refunded.transaction_id
-    assert sum((o.deductible_amount for o in result.observations), Decimal(0)) == Decimal("1000.00")
+    if not routes:
+        assert {issue.reason for issue in result.issues} == {RentaLedgerAggregationIssueReason.REGULARIZATION_UNROUTED}
+        return
+    assert result.issues == ()
+    ordinary_box = renta_first_slice_expense_routing(effective_date=year_end)[_RETA]
+    refund_box = routes[(_RETA, RegularizationFlow.REFUND)]
+    excess_box = routes[(_RETA, RegularizationFlow.REFUND_EXCESS)]
+    assert excess_box not in {ordinary_box, refund_box}
+    boxes = _box_values(_revision(year), result)
+    if refund_box == ordinary_box:
+        assert boxes == {excess_box: yielded}
+    else:
+        assert boxes == {ordinary_box: Decimal("1000.00"), refund_box: lowered, excess_box: yielded}
 
 
 @pytest.mark.parametrize("year", _ENVELOPE_YEARS)

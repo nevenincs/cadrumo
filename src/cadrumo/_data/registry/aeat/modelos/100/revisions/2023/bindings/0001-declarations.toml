@@ -58,3 +58,20 @@ source_refs = ["aeat-renta-2023-manual-parte1"]
 [[revisions."2023".bindings.source_citations]]
 source_ref = "aeat-renta-2023-manual-parte1"
 required_text = ["el importe de la misma se prorrateará por partes iguales en la"]
+
+# Modelo 100 first-slice placement of the part of the year's RETA regularisation
+# refunds above its cotizaciones (TRLGSS art. 308): the manual lowers the expense only
+# down to nothing and reflects the excess as a larger yield of the activity, in the
+# "otros ingresos" box. The refund observations state it with their lowering sign,
+# so the binding negates it into the income it is.
+[[revisions."2023".bindings]]
+id = "renta-ledger-expense-0178-reta-regularization-excess"
+provider = { kind = "ledger_renta_gastos_estimacion_directa_aggregation", modelo = "100", period = "0A", target_casilla_id = "0178", fact = "reduction_amount_sum" }
+value = { data_type = "money", channel = "decimal" }
+aggregation = { op = "sum" }
+legal_refs = ["ley-35-2006:art-28", "ley-35-2006:art-30"]
+source_refs = ["aeat-renta-2023-manual-parte1"]
+
+[[revisions."2023".bindings.source_citations]]
+source_ref = "aeat-renta-2023-manual-parte1"
+required_text = ["regularizacion de las cuotas del reta", "el exceso debera reflejarse como un mayor rendimiento en ese ejercicio"]

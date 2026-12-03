@@ -24,6 +24,7 @@ TRANSFER_TAX_FIELDS: Final[tuple[StageFieldName, ...]] = (
     "irpf_category",
     "deduction_fact_kind",
     "investment_asset_id",
+    "regularized_year",
     "operation_date",
     "accrual_date",
 )

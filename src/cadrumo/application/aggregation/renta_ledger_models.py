@@ -72,13 +72,6 @@ class RentaLedgerAggregationIssueReason(StrEnum):
 
     It is not placed as an ordinary charge: no text of that edition places it.
     """
-    REGULARIZATION_REFUND_EXCEEDS_CHARGES = "regularization_refund_exceeds_charges"
-    """A regularisation refund larger than the year's own charges of its category.
-
-    The refund lowers those charges only down to nothing; the excess is a further
-    rendimiento of the activity (Manual Renta 2023-2025, ch. 7, "regularización de
-    las cuotas del RETA"), which no ledger route places yet, so the refund is held.
-    """
 
 
 class RentaLedgerAggregationIssue(BaseModel):

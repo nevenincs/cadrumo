@@ -114,6 +114,7 @@ export type LedgerAddRequest = {
   deduction_fact_kind?: string | null;
   investment_asset_id?: string | null;
   iva_vehicle_use?: string | null;
+  regularized_year?: string | null;
   counterparty_country?: string | null;
   counterparty_identification_state?: string | null;
   arrendamiento_ref?: string | null;
@@ -321,6 +322,7 @@ export type LedgerClassifyOperationResult = {
   deduction_fact_kind: string | null;
   investment_asset_id: string | null;
   iva_vehicle_use: string | null;
+  regularized_year: string | null;
   exemption_article: string | null;
   arrendamiento_ref: string | null;
   inmueble_ref: string | null;
@@ -358,6 +360,7 @@ export type LedgerClassifyPatch = {
   deduction_fact_kind?: string | null;
   investment_asset_id?: string | null;
   iva_vehicle_use?: string | null;
+  regularized_year?: string | null;
   counterparty_country?: string | null;
   counterparty_identification_state?: string | null;
   arrendamiento_ref?: string | null;
@@ -396,6 +399,7 @@ export type LedgerClassifyRequest = {
     | "deduction_fact_kind"
     | "investment_asset_id"
     | "iva_vehicle_use"
+    | "regularized_year"
     | "counterparty_country"
     | "counterparty_identification_state"
     | "arrendamiento_ref"

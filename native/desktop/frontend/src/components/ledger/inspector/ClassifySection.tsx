@@ -656,6 +656,7 @@ export function ClassifySection({
             {...servedChoiceField(scope, "deduction_fact_kind", deductionKinds)}
           />
           {field("investment_asset_id", "token")}
+          {field("regularized_year", "token")}
         </dl>
         {/* Each movement's forms start from its own facts. */}
         <M210Form
