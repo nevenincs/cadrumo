@@ -22,6 +22,7 @@ import pytest
 from cadrumo.domain.user_profile.values import create_user_profile_record
 
 from ....core.config import override_settings
+from ....core.identity.documents import IdentityDocument
 from ....domain.calculations.registry.tests.published_authority import (
     leased_profile_create_context,
     published_profile_schema,
@@ -186,5 +187,14 @@ def test_schema_field_coverage_is_complete_in_the_projection() -> None:
         if schema.entity_types_of(section.key, field.key)
     }
     assert restricted, "no field is restricted to an entity type, which would make the carve-out vacuous"
+    # The record's tax identifier is a DNI, so a detail printed only on another
+    # document (a NIE's support number) is not offered; that rule has its own test.
+    other_document = {
+        f"{section.key}.{field.key}"
+        for section in schema.sections
+        for field in section.fields
+        if field.identity_documents and IdentityDocument.NIF not in field.identity_documents
+    }
+    assert other_document, "no field is limited to a document's holder, which would make the carve-out vacuous"
 
-    assert projected == (set(schema.field_paths) - namespaces - restricted) | {instance_path}
+    assert projected == (set(schema.field_paths) - namespaces - restricted - other_document) | {instance_path}

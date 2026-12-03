@@ -40,6 +40,7 @@ import type {
 import type {
   DeadlineHolidayCoverage,
   ModeloFormExportHold,
+  ModeloFormExportMatch,
   ModeloFormFileView,
   ModeloFormNextStep,
   ModeloFormReceipt,
@@ -368,17 +369,19 @@ export type ModeloFormEditability =
   | "no_admission";
 
 /**
- * The latest file exported for this declaration, and whether it was made from
- * the current calculation.
+ * The latest file exported for this declaration, and whether it still matches
+ * it.
  *
- * A file made from an earlier calculation no longer matches the declaration:
- * changes applied or a recalculation since then created a newer one, so that
- * file must not be uploaded.
+ * A file whose cited values changed no longer matches the declaration and must
+ * not be uploaded. A file that cannot be compared is neither: it is said so,
+ * without holding anything back, and exporting again replaces it. `current` is
+ * true exactly when `match` is `CURRENT`.
  */
 export type ModeloFormExport = {
   exported_at: string;
   calculation_revision_id: string;
   current: boolean;
+  match: ModeloFormExportMatch;
 };
 
 /**

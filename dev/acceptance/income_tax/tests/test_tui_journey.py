@@ -397,7 +397,7 @@ def test_a_verified_declaration_with_a_current_file_records_the_filing_with_f8()
     """
     from datetime import UTC, datetime
 
-    from cadrumo.application.modelo.work_form_declaration_facts import ModeloFormExport
+    from cadrumo.application.modelo.work_form_declaration_facts import ModeloFormExport, ModeloFormExportMatch
     from cadrumo.core.config import override_settings
     from cadrumo.entrypoints.tui.components.host import ScreenHostApp
     from cadrumo.entrypoints.tui.modelo.workbench.screen import ModeloWorkbenchScreen
@@ -416,6 +416,7 @@ def test_a_verified_declaration_with_a_current_file_records_the_filing_with_f8()
         exported_at=datetime(filing_year_envelope().horizon, 4, 2, 9, 0, tzinfo=UTC),
         calculation_revision_id=form.calculation_revision_id,
         current=True,
+        match=ModeloFormExportMatch.CURRENT,
     )
     reader = FakeReader(form=form.model_copy(update={"last_export": current_file}), verified=True)
 

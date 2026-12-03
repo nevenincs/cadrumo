@@ -70,6 +70,18 @@ modelo:
           y sistemas alternativos. Declaración anual partícipes, aportaciones y contribuciones.
         title: Declaración informativa anual de planes y fondos de pensiones, partícipes,
           aportaciones y contribuciones
+      form:
+        page:
+          modelo-345-declarado:
+            heading: Registro de declarados
+            section:
+              general:
+                heading: Datos de cada declarado
+          modelo-345-declarante:
+            heading: Registro del declarante
+            section:
+              general:
+                heading: Datos del declarante
       revision:
         '2022':
           field:

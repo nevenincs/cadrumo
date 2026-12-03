@@ -73,7 +73,7 @@ def _create_catalogue_invoice(session: NativeApiCliSession[None], *, invoice_num
         "--invoice-number", invoice_number,
         "--invoice-date", date(_YEAR, 3, 10).isoformat(),
         "--country-code", "ES",
-        "--taxable-base", "100.00", "--iva-rate", "21",
+        "--taxable-base", "100.00", "--iva-rate", "21", "--iva-category", "domestic_general",
         output_format="text",
     )  # fmt: skip
     assert result.exit_code == 0, result.output
@@ -109,7 +109,7 @@ def test_catalogue_create_records_a_retention_amount(
             "--invoice-number", "2026-RETENCION-001",
             "--invoice-date", date(_YEAR, 3, 10).isoformat(),
             "--country-code", "ES",
-            "--taxable-base", "1000.00", "--iva-rate", "21",
+            "--taxable-base", "1000.00", "--iva-rate", "21", "--iva-category", "domestic_general",
             "--retention-rate", "0.15", "--retention-amount", "150.00",
             output_format="text",
         )  # fmt: skip
@@ -140,7 +140,7 @@ def test_catalogue_create_refuses_a_retention_rate_without_an_amount(
             "--invoice-number", "2026-RETENCION-002",
             "--invoice-date", date(_YEAR, 3, 10).isoformat(),
             "--country-code", "ES",
-            "--taxable-base", "1000.00", "--iva-rate", "21",
+            "--taxable-base", "1000.00", "--iva-rate", "21", "--iva-category", "domestic_general",
             "--retention-rate", "0.15",
         )  # fmt: skip
         assert result.exit_code == 2, result.output
@@ -329,7 +329,7 @@ def test_catalogue_create_still_accepts_an_explicit_domestic_country_code(tmp_pa
             "--invoice-number", "2026-WITHCOUNTRY-001",
             "--invoice-date", date(_YEAR, 3, 10).isoformat(),
             "--country-code", "ES",
-            "--taxable-base", "100.00", "--iva-rate", "21",
+            "--taxable-base", "100.00", "--iva-rate", "21", "--iva-category", "domestic_general",
             output_format="text",
         )  # fmt: skip
 
@@ -406,7 +406,7 @@ def test_catalogue_create_refuses_an_unknown_invoice_class_naming_the_accepted_s
             "--invoice-number", "2026-REG-002",
             "--invoice-date", date(_YEAR, 5, 4).isoformat(),
             "--country-code", "ES",
-            "--taxable-base", "1000.00", "--iva-rate", "21",
+            "--taxable-base", "1000.00", "--iva-rate", "21", "--iva-category", "domestic_general",
             "--invoice-class", "no-such-class",
             output_format="text",
         )  # fmt: skip
@@ -432,7 +432,7 @@ def test_catalogue_create_records_a_business_premises_lease(
             "--invoice-number", "2026-ALQ-001",
             "--invoice-date", date(_YEAR, 3, 1).isoformat(),
             "--country-code", "ES",
-            "--taxable-base", "1000.00", "--iva-rate", "21",
+            "--taxable-base", "1000.00", "--iva-rate", "21", "--iva-category", "domestic_general",
             "--arrendamiento-local-negocio",
             "--situacion-inmueble", "1",
             "--referencia-catastral", "9872023VH5797S0001WX",
@@ -466,7 +466,7 @@ def test_catalogue_create_refuses_a_situacion_outside_the_record_design(
             "--invoice-number", "2026-ALQ-002",
             "--invoice-date", date(_YEAR, 3, 1).isoformat(),
             "--country-code", "ES",
-            "--taxable-base", "1000.00", "--iva-rate", "21",
+            "--taxable-base", "1000.00", "--iva-rate", "21", "--iva-category", "domestic_general",
             "--arrendamiento-local-negocio",
             "--situacion-inmueble", "7",
         )  # fmt: skip
@@ -498,7 +498,7 @@ def test_catalogue_create_records_the_recipient_period_election_from_its_year_an
             "--invoice-number", "2026-ELECCION-001",
             "--invoice-date", date(_YEAR, 3, 10).isoformat(),
             "--country-code", "ES",
-            "--taxable-base", "1000.00", "--iva-rate", "21",
+            "--taxable-base", "1000.00", "--iva-rate", "21", "--iva-category", "domestic_general",
             "--invoice-class", "RECTIFICATIVA",
             "--series", "R",
             "--rectifies-invoice-number", "2026-0100",
@@ -536,7 +536,7 @@ def test_catalogue_create_refuses_an_elected_year_with_no_period_token(tmp_path:
             "--invoice-number", "2026-ELECCION-002",
             "--invoice-date", date(_YEAR, 3, 10).isoformat(),
             "--country-code", "ES",
-            "--taxable-base", "1000.00", "--iva-rate", "21",
+            "--taxable-base", "1000.00", "--iva-rate", "21", "--iva-category", "domestic_general",
             "--invoice-class", "RECTIFICATIVA",
             "--series", "R",
             "--rectifies-invoice-number", "2026-0101",

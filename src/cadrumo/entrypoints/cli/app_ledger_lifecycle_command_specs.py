@@ -267,6 +267,16 @@ LEDGER_LIFECYCLE_COMMAND_SPECS: tuple[CommandSpec, ...] = (
             optional_text_option("taxable_base", ("--taxable-base",), "cli.ledger.update.taxable_base_help"),
             optional_text_option("iva_rate", ("--iva-rate",), "cli.ledger.update.iva_rate_help"),
             optional_text_option("iva_amount", ("--iva-amount",), "cli.ledger.update.iva_amount_help"),
+            optional_text_option(
+                "taxable_base_eur", ("--taxable-base-eur",), "cli.ledger.update.taxable_base_eur_help"
+            ),
+            optional_text_option("iva_amount_eur", ("--iva-amount-eur",), "cli.ledger.update.iva_amount_eur_help"),
+            optional_text_option(
+                "recargo_amount_eur", ("--recargo-amount-eur",), "cli.ledger.update.recargo_amount_eur_help"
+            ),
+            boolean_flag_option(
+                "derive_eur_figures", ("--derive-eur-figures",), "cli.ledger.update.derive_eur_figures_help"
+            ),
             irpf_category_option("cli.ledger.update.irpf_category_help"),
             optional_text_option("notes", ("--notes",), "cli.ledger.update.notes_help"),
             optional_text_option("group", ("--group",), "cli.ledger.update.group_help"),

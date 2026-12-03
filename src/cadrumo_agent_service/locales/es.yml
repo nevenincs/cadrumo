@@ -535,11 +535,20 @@ desktop:
       del agente. Vuelve a intentarlo.
     local_models_refused_committed_readback_failed: Tu cambio se ha guardado, pero
       no se ha podido volver a leer. Abre esto de nuevo para comprobarlo.
+    local_models_refused_effort_not_offered: El agente no ofrece ese esfuerzo con
+      este modelo. Elige otro esfuerzo o deja el predeterminado del proveedor.
     local_models_refused_full: La lista está llena. Quita antes un modelo.
     local_models_refused_invalid_name: Ese no es un nombre de modelo que la IA local
       pueda usar.
+    local_models_refused_lane_not_served: Ese proveedor no está disponible en este
+      perfil. Si funciona en este ordenador, revisa qué motor de IA local está configurado
+      en Proveedores de IA.
+    local_models_refused_model_not_listed: Ese modelo no está en la lista de modelos
+      del proveedor. Añádelo antes a la lista en Proveedores de IA.
     local_models_refused_revision_conflict: Tu lista ha cambiado en otro sitio. Se
       ha vuelto a leer, así que inténtalo otra vez.
+    local_models_refused_task_kind_not_served: El agente ya no ofrece este tipo de
+      tarea.
     local_models_refused_unknown: No se ha podido cambiar tu lista. Vuelve a intentarlo.
     local_models_reset: Restablecer la lista
     local_models_title: Modelos en este ordenador
@@ -741,7 +750,9 @@ desktop:
     task_model_reading_chosen: 'Modelo de lectura: {model}'
     task_model_reading_default: 'Modelo de lectura: {model}, el predeterminado hasta
       que elijas uno'
-    task_model_reading_none: Modelo de lectura, cuando configures uno
+    task_model_reading_pick: Elegir el modelo de lectura
+    task_model_reading_unpicked: 'Modelo de lectura: todavía no has elegido ninguno.
+      Elígelo en el selector de modelos del agente.'
     task_model_refused: No se ha podido cambiar con qué se ejecuta esta tarea. Vuelve
       a intentarlo.
     task_model_saved: Guardado.

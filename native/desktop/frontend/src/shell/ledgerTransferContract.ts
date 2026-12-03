@@ -160,10 +160,14 @@ export type LedgerImportFileRefusal = {
     | "file_limit"
     | "reader_unavailable"
     | "format_not_installed"
-    | "statement_account_missing";
+    | "statement_account_missing"
+    | "invalid_rows";
   precondition_verdict: PreconditionVerdictSnapshot | null;
   next_step: OperationNextStepV1 | null;
   columns_unrecognised: boolean;
+  row_findings: LedgerImportRowFinding[];
+  invalid_row_count: number;
+  valid_row_count: number;
 };
 
 /**
@@ -249,6 +253,38 @@ export type LedgerImportResultProjection = {
   registered_own_account_id: string | null;
   preview_files: LedgerImportPreviewFile[];
 };
+
+/**
+ * The statement field a refused row could not supply.
+ */
+export type LedgerImportRowField =
+  | "booked_date"
+  | "value_date"
+  | "operation_date"
+  | "amount"
+  | "direction"
+  | "currency"
+  | "description";
+
+/**
+ * One statement row that is not a valid movement: where it is, which field,
+ * and why.
+ *
+ * `row` is the row's one-based position in the file as a spreadsheet or text
+ * editor numbers it, header rows included. `field` is `None` only for
+ * `INVALID`. No value from the row is kept.
+ */
+export type LedgerImportRowFinding = {
+  row: number;
+  field: LedgerImportRowField | null;
+  problem: LedgerImportRowProblem;
+};
+
+/**
+ * Why a statement row is not a movement the ledger can hold.
+ */
+export type LedgerImportRowProblem =
+  "missing" | "unreadable" | "zero_amount" | "invalid";
 
 /**
  * The SHA-256 of the bytes parsed from one planned file, by its position in

@@ -15,9 +15,13 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date
+from enum import StrEnum
 from pathlib import Path
 from typing import Protocol, runtime_checkable
 
+from pydantic import BaseModel, PositiveInt
+
+from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 from ...domain.transactions.enums import TransactionDirection
 from ...domain.transactions.errors import TransactionValidationError
 from ...domain.transactions.raw_transaction import RawTransaction
@@ -83,6 +87,69 @@ class LedgerImportReaderUnavailableError(LedgerPreconditionErrorMixin, Transacti
         self.columns_unrecognised = columns_unrecognised
 
 
+class LedgerImportRowField(StrEnum):
+    """The statement field a refused row could not supply."""
+
+    BOOKED_DATE = "booked_date"
+    VALUE_DATE = "value_date"
+    OPERATION_DATE = "operation_date"
+    AMOUNT = "amount"
+    DIRECTION = "direction"
+    CURRENCY = "currency"
+    DESCRIPTION = "description"
+
+
+class LedgerImportRowProblem(StrEnum):
+    """Why a statement row is not a movement the ledger can hold."""
+
+    MISSING = "missing"
+    """The row leaves a field blank that every movement needs."""
+    UNREADABLE = "unreadable"
+    """The row prints a value the field's format does not read."""
+    ZERO_AMOUNT = "zero_amount"
+    """The row's amount is zero, so it moves no money."""
+    INVALID = "invalid"
+    """The row's values do not form a movement, for a reason no one field names."""
+
+
+class LedgerImportRowFinding(BaseModel):
+    """One statement row that is not a valid movement: where it is, which field, and why.
+
+    ``row`` is the row's one-based position in the file as a spreadsheet or
+    text editor numbers it, header rows included. ``field`` is ``None`` only
+    for :attr:`LedgerImportRowProblem.INVALID`. No value from the row is kept.
+    """
+
+    model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
+
+    row: PositiveInt
+    field: LedgerImportRowField | None
+    problem: LedgerImportRowProblem
+
+
+class LedgerImportInvalidRowsError(TransactionValidationError):
+    """Refuse a statement some of whose rows are not valid movements, naming every one.
+
+    The file is refused whole while any row is invalid, so nothing it holds is
+    imported in part; ``findings`` lists every invalid row in file order and
+    ``valid_row_count`` how many rows were read as movements.
+    """
+
+    def __init__(
+        self,
+        message: str | None = None,
+        *,
+        findings: tuple[LedgerImportRowFinding, ...],
+        valid_row_count: int,
+        context: Mapping[str, object] | None = None,
+        translated_message: str | None = None,
+    ) -> None:
+        """Retain the findings and the count of rows that were read."""
+        super().__init__(message, context=context, translated_message=translated_message)
+        self.findings = findings
+        self.valid_row_count = valid_row_count
+
+
 @runtime_checkable
 class LedgerProviderResolverProtocol(Protocol):
     """Resolve one canonical provider ID to an application source port."""
@@ -114,8 +181,12 @@ class LedgerImportPorts:
 
 
 __all__ = [
+    "LedgerImportInvalidRowsError",
     "LedgerImportPorts",
     "LedgerImportReaderUnavailableError",
+    "LedgerImportRowField",
+    "LedgerImportRowFinding",
+    "LedgerImportRowProblem",
     "LedgerParsedRow",
     "LedgerProviderResolverProtocol",
     "LedgerProviderValidation",

@@ -11,7 +11,7 @@ offered the same way, naming the unanswered facts its applicability reads.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from datetime import date
 from typing import TYPE_CHECKING
 
@@ -29,6 +29,7 @@ from ...domain.deadlines.errors import DeadlineValidationError, ProfileError
 from ...domain.user_profile.errors import UserProfileValidationError
 from ..overview.calendar_warnings import calendar_applicability_profile_keys_for_modelo
 from ..user_profile.projections import fact_value, projection_for_taxpayer
+from .work_create_policy import taxpayer_work_create_applicability_refusal
 
 if TYPE_CHECKING:
     from ...domain.calculations.registry.authority import PinnedAuthorityOperation
@@ -52,6 +53,9 @@ class DeclarationTarget:
     modelo: str
     period: Period
     profile_requirements: tuple[str, ...] = ()
+    #: Why the profile positively rules this modelo out for the year, the creation gate's own reason; the
+    #: address stays offered so the filer reads it, and is not created. ``None`` when it may be created.
+    not_applicable_reason: str | None = field(default=None, compare=False)
 
 
 def declaration_targets(
@@ -88,10 +92,18 @@ def declaration_targets(
                     modelo, year, profile=profile, taxpayer=taxpayer, schema=schema, operation=operation
                 )
             )
+            refusal = (
+                None
+                if taxpayer is None
+                else taxpayer_work_create_applicability_refusal(
+                    modelo, filing_year=year, taxpayer=taxpayer, operation=operation
+                )
+            )
             for code in codes:
                 target = _target_for(modelo, directory, year, code, support=support, taxpayer=taxpayer, schema=schema)
                 if target is not None:
-                    targets.append(_with_requirements(target, undecided))
+                    target = _with_requirements(target, undecided)
+                    targets.append(target if refusal is None else replace(target, not_applicable_reason=refusal.reason))
     return tuple(targets)
 
 
@@ -114,7 +126,7 @@ def _with_requirements(target: DeclarationTarget, paths: tuple[str, ...]) -> Dec
     if not paths:
         return target
     merged = tuple(dict.fromkeys((*target.profile_requirements, *paths)))
-    return DeclarationTarget(target.modelo, target.period, merged)
+    return replace(target, profile_requirements=merged)
 
 
 def _unanswered_applicability_facts(

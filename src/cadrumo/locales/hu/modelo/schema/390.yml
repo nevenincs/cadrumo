@@ -1864,6 +1864,8 @@ modelo:
             heading: Egyszerűsített rendszer · 2. tevékenység
           9-resultado-de-las-liquidaciones:
             heading: Elszámolások eredménye
+          general:
+            heading: Kiegészítő oldal
       revision:
         '2021':
           casilla:

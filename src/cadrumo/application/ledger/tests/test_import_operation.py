@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import AsyncGenerator, Callable
 from contextlib import asynccontextmanager
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 from uuid import UUID
@@ -13,6 +13,9 @@ from uuid import UUID
 import pytest
 from pydantic import ValidationError
 
+from cadrumo_client.contracts.projection_pages import PROJECTION_RESULT_MAX_BYTES
+
+from ....core.errors.severity import BaseSeverity
 from ....core.operations import (
     OperationEffect,
     OperationFrontendProjection,
@@ -20,27 +23,36 @@ from ....core.operations import (
     profile_operation_subject,
 )
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.tests.published_authority import published_supported_filing_years
 from ....domain.currency.service import CurrencyNormalizationService
-from ....domain.transactions.models import TransactionCatalogue
+from ....domain.transactions.enums import TransactionDirection
+from ....domain.transactions.models import BucketTransactionRef, TransactionCatalogue
 from ....domain.transactions.own_accounts import OwnAccountRegister
 from ...operations.execution_actor import OperationExecutionCaller
 from ...operations.models import OperationIdentity, OperationRequest, OperationTerminalReceipt
 from ...tests.operation_host_fakes import RecordingEvents, executor_context
+from ...transactions.diagnostics import LedgerImportDiagnosticKind
 from ...user_profile.access_contracts import SessionKind
 from ..actions_import import LedgerProviderID
 from ..import_operation import (
     LEDGER_IMPORT_OPERATION_DEFINITION_ID,
+    MAX_LEDGER_IMPORT_DIAGNOSTICS,
+    MAX_LEDGER_IMPORT_EVENTS,
     MAX_LEDGER_IMPORT_FILES,
     MAX_LEDGER_IMPORT_ROWS,
+    LedgerImportDiagnosticProjection,
     LedgerImportExecutionResult,
     LedgerImportExecutor,
     LedgerImportOperationPorts,
+    LedgerImportPreviewFile,
     LedgerImportRequest,
+    LedgerImportResultProjection,
     project_ledger_import_result,
 )
 from ..import_ports import LedgerImportPorts
 from ..models import (
     LedgerImportDiagnosticReport,
+    LedgerImportPreviewRow,
     LedgerSourceImportResult,
     LedgerSourceValidationReport,
     LedgerSourceVerificationReport,
@@ -458,3 +470,60 @@ def test_a_preview_with_no_row_stored_names_none(
     projected = _imported_once(operation, monkeypatch, rows=39, stored=0)
 
     assert projected.diagnostics == ()
+
+
+def test_an_import_at_the_row_bound_fits_the_public_result_document() -> None:
+    """The row bound exists for the public result: at the bound, every per-row list full, it still fits.
+
+    A SEPA remittance line is at most 140 characters, so the preview rows carry that.
+    """
+    ref = BucketTransactionRef(bucket_id=str(_PROFILE), transaction_id="f" * 64)
+    diagnostic = LedgerImportDiagnosticProjection(
+        kind=LedgerImportDiagnosticKind.DUPLICATE,
+        severity=BaseSeverity.WARNING,
+        message="transactions.import.message_185962",
+        affected_transaction_ids=("f" * 64,),
+    )
+    common = {
+        "profile_id": _PROFILE,
+        "rows": MAX_LEDGER_IMPORT_ROWS,
+        "imported": MAX_LEDGER_IMPORT_ROWS,
+        "skipped": 0,
+        "likely_duplicates": MAX_LEDGER_IMPORT_ROWS,
+        "verify": True,
+        "bucket_id": str(_PROFILE),
+        "likely_duplicate_transaction_refs": (ref,) * MAX_LEDGER_IMPORT_ROWS,
+        "diagnostics": (diagnostic,) * MAX_LEDGER_IMPORT_DIAGNOSTICS,
+    }
+    written = LedgerImportResultProjection.model_validate(
+        {
+            **common,
+            "dry_run": False,
+            "import_batch_id": "a" * 64,
+            "bucket_event_ids": ("e" * 64,) * MAX_LEDGER_IMPORT_EVENTS,
+            "imported_transaction_refs": (ref,) * MAX_LEDGER_IMPORT_ROWS,
+        }
+    )
+    support = published_supported_filing_years()
+    assert support is not None
+    booked = date(min(support.years), 1, 1)
+    row = LedgerImportPreviewRow(
+        booked_date=booked,
+        value_date=booked + timedelta(days=1),
+        amount="123456.78",
+        currency="EUR",
+        direction=next(iter(TransactionDirection)),
+        description="d" * 140,
+        counterparty="c" * 70,
+        outcome="likely_duplicate",
+    )
+    previewed = LedgerImportResultProjection.model_validate(
+        {
+            **common,
+            "dry_run": True,
+            "preview_files": (LedgerImportPreviewFile(file_index=0, rows=(row,) * MAX_LEDGER_IMPORT_ROWS),),
+        }
+    )
+
+    for result in (written, previewed):
+        assert len(result.model_dump_json().encode()) < PROJECTION_RESULT_MAX_BYTES

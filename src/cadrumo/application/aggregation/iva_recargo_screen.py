@@ -89,7 +89,7 @@ def charged_recargo_finding(
     if declared == Decimal("0"):
         return None
     record = recargo_rate_record_for_applied_rate(applied_rate, devengo_date, operation=operation)
-    if record is not None and _within_rounding(declared, base, record):
+    if record is not None and within_published_recargo(declared=declared, base=base, record=record):
         return None
     tobacco = recargo_rate_record_for_applied_rate(
         applied_rate,
@@ -97,7 +97,7 @@ def charged_recargo_finding(
         operation=operation,
         fact_id=IVA_RECARGO_TOBACCO_FACT_ID,
     )
-    if tobacco is not None and _within_rounding(declared, base, tobacco):
+    if tobacco is not None and within_published_recargo(declared=declared, base=base, record=tobacco):
         return _finding(
             ChargedRecargoVerdict.TOBACCO_RUNG_UNSUPPORTED, tobacco, base, applied_rate, declared, devengo_date
         )
@@ -117,7 +117,8 @@ def charged_recargo_finding(
     )
 
 
-def _within_rounding(declared: Decimal, base: Decimal, record: RecargoRateRecord) -> bool:
+def within_published_recargo(*, declared: Decimal, base: Decimal, record: RecargoRateRecord) -> bool:
+    """Report whether ``declared`` is ``base`` times the published rate, within the one-cent rounding."""
     return abs(declared - (base * record.recargo_rate).quantize(_COMPARISON_QUANTUM)) <= CENT
 
 
@@ -224,4 +225,5 @@ __all__ = [
     "charged_recargo_finding",
     "charged_recargo_issue",
     "charged_recargo_words",
+    "within_published_recargo",
 ]

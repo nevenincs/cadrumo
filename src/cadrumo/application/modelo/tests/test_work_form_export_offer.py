@@ -29,6 +29,7 @@ from ....core.period import Period
 from ....core.prior_domiciliation_election import PriorDomiciliationElection
 from ....core.refund_election import RefundElection
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.deadlines.festivos import DeadlineHolidayCoverage
 from ....domain.modelos.calculation_revision import CalculationRevisionState
 from ....domain.modelos.filing_record import (
@@ -60,7 +61,12 @@ from ..calculation_notes import CALCULATION_NOTE_ATTENTION, CHECK_REFUSED_REASON
 from ..operation_shared import MODELO_EXPORT_OPERATION_DEFINITION_ID
 from ..settlement_casilla import declaration_settlement_casilla_id, declaration_settlement_remainder_casilla_ids
 from ..work_export_contracts import ModeloExportRequest
-from ..work_form_declaration_facts import ModeloFormCalculationNote, ModeloFormDeadline, ModeloFormExport
+from ..work_form_declaration_facts import (
+    ModeloFormCalculationNote,
+    ModeloFormDeadline,
+    ModeloFormExport,
+    ModeloFormExportMatch,
+)
 from ..work_form_export_offer import (
     EXPORT_ARTEFACT_LOCALE_KEYS,
     EXPORT_ARTEFACT_OPERATIONS,
@@ -104,6 +110,9 @@ from .work_form_fixture import built_form, form_snapshot, read_before_calculatio
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
 _EN = OutputLanguage.EN
+_ES = OutputLanguage.ES
+#: The newest filing year the registry supports, for the annual non-resident return.
+_ANNUAL_YEAR = filing_year_envelope().horizon
 _FILED_AT = datetime(2026, 4, 18, 9, 0, tzinfo=UTC)
 _VERIFIED_AT = datetime(2026, 4, 20, 10, 0, tzinfo=UTC)
 
@@ -704,21 +713,21 @@ _HELD_210: dict[str, Decimal | str] = {"rendimientos_integros": Decimal("1200.00
 
 def _availability(form: ModeloWorkForm, operation: PinnedAuthorityOperation, *, verified: bool, filed: bool = False):
     offer = form_export_offer(
-        "210", form_snapshot(operation, "210", 2025, "0A"), _EN, form=form, verified=verified, filed=filed
+        "210", form_snapshot(operation, "210", _ANNUAL_YEAR, "0A"), _EN, form=form, verified=verified, filed=filed
     )
     return {option.artefact: option.availability for option in offer.artefacts}, offer.record
 
 
 def _archive(form: ModeloWorkForm, operation: PinnedAuthorityOperation, *, verified: bool):
     offer = form_export_offer(
-        "210", form_snapshot(operation, "210", 2025, "0A"), _EN, form=form, verified=verified, filed=False
+        "210", form_snapshot(operation, "210", _ANNUAL_YEAR, "0A"), _EN, form=form, verified=verified, filed=False
     )
     assert offer.export_archive.words
     return offer.export_archive.availability
 
 
 def _entered_210(operation: PinnedAuthorityOperation, **update: object) -> ModeloWorkForm:
-    form = built_form(operation, "210", 2025, "0A", held=_HELD_210, entered=frozenset(_HELD_210))
+    form = built_form(operation, "210", _ANNUAL_YEAR, "0A", held=_HELD_210, entered=frozenset(_HELD_210))
     return form.model_copy(update=update)
 
 
@@ -788,7 +797,14 @@ def test_a_file_from_an_earlier_calculation_withholds_the_recording_and_a_record
         operation, calculation_revision_id="c" * 64, verification=VerificationCompletenessStatus.COMPLETE
     )
     stale = clean.model_copy(
-        update={"last_export": ModeloFormExport(exported_at=_FILED_AT, calculation_revision_id="d" * 64, current=False)}
+        update={
+            "last_export": ModeloFormExport(
+                exported_at=_FILED_AT,
+                calculation_revision_id="d" * 64,
+                current=False,
+                match=ModeloFormExportMatch.EARLIER,
+            )
+        }
     )
 
     artefacts, record = _availability(stale, operation, verified=True)
@@ -799,13 +815,35 @@ def test_a_file_from_an_earlier_calculation_withholds_the_recording_and_a_record
     assert recorded.reason is ModeloFormUnavailable.RECORDED
 
 
+def test_a_recorded_declaration_warns_about_exporting_again_exactly_when_its_file_is_offered_again(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    clean = _entered_210(
+        operation, calculation_revision_id="c" * 64, verification=VerificationCompletenessStatus.COMPLETE
+    )
+    held = _entered_210(operation, calculation_revision_id=None, verification=VerificationCompletenessStatus.COMPLETE)
+    snapshot = form_snapshot(operation, "210", _ANNUAL_YEAR, "0A")
+
+    recorded = form_export_offer("210", snapshot, _ES, form=clean, verified=True, filed=True)
+    open_offer = form_export_offer("210", snapshot, _ES, form=clean, verified=True, filed=False)
+    withheld = form_export_offer("210", snapshot, _ES, form=held, verified=True, filed=True)
+
+    fichero = {option.artefact: option for option in recorded.artefacts}[ModeloExportArtefact.FICHERO_BOE]
+    assert fichero.availability.available
+    assert recorded.export_again_words == "Exportar de nuevo genera otro fichero; hazlo solo para una corrección."
+    assert open_offer.export_again_words is None
+    withheld_fichero = {option.artefact: option for option in withheld.artefacts}[ModeloExportArtefact.FICHERO_BOE]
+    assert not withheld_fichero.availability.available
+    assert withheld.export_again_words is None
+
+
 def test_each_artefact_is_offered_with_the_kind_of_file_it_is_saved_as(operation: PinnedAuthorityOperation) -> None:
     form = _entered_210(
         operation, calculation_revision_id="c" * 64, verification=VerificationCompletenessStatus.COMPLETE
     )
 
     offer = form_export_offer(
-        "210", form_snapshot(operation, "210", 2025, "0A"), _EN, form=form, verified=True, filed=False
+        "210", form_snapshot(operation, "210", _ANNUAL_YEAR, "0A"), _EN, form=form, verified=True, filed=False
     )
 
     saved = {option.artefact: option.save_format for option in offer.artefacts}

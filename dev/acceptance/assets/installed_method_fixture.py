@@ -3,39 +3,33 @@
 from __future__ import annotations
 
 import json
-import re
 from decimal import Decimal
 from pathlib import Path
 from typing import cast
 
 from dev.acceptance.assets.oracles import first_year_machinery_constant_percentage
+from dev.acceptance.assets.seeded_acquisition import SeededAcquisition
 
 METHOD_ASSET_ID = "assets-tui-constant-percentage-machine"
 
 #: Basis of the machine the ledger payment records and the register first names.
 METHOD_ACQUISITION_BASIS = "2000.00"
 
-#: File beside a child receipt that names the seeded acquisition payment for that child.
-ACQUISITION_SIDECAR_NAME = "acquisition-transaction-id.txt"
-
-_TRANSACTION_ID = re.compile(r"[0-9a-f]{64}")
+#: File beside a child receipt that names the seeded acquisition payment and its invoice for that child.
+ACQUISITION_SIDECAR_NAME = "acquisition.json"
 
 
 # The corrected EUR 1,800 machinery basis at a 30% constant percentage.
 METHOD_CORRECTED_FORECAST_AMOUNT = str(first_year_machinery_constant_percentage(Decimal("1800.00")))
 
 
-def method_revision_json(*, acquisition_transaction_id: str, in_service_year: int) -> str:
+def method_revision_json(*, acquisition: SeededAcquisition, in_service_year: int) -> str:
     """Build the machine's first revision, in service from 1 January of ``in_service_year``."""
     return json.dumps(
         {
             "asset_id": METHOD_ASSET_ID,
             "revision_number": 1,
-            "acquisition": {
-                "observed_transaction_id": acquisition_transaction_id,
-                "invoice_evidence_id": "synthetic-installed-tui-material-invoice",
-                "evidence_fingerprint": "b" * 64,
-            },
+            "acquisition": acquisition.lineage(),
             "acquisition_shape": "primary_purchase",
             "asset_kind": "material",
             "basis": {
@@ -57,13 +51,9 @@ def method_revision_json(*, acquisition_transaction_id: str, in_service_year: in
     )
 
 
-def method_correction_json(
-    *, supersedes_revision_id: str, acquisition_transaction_id: str, in_service_year: int
-) -> str:
+def method_correction_json(*, supersedes_revision_id: str, acquisition: SeededAcquisition, in_service_year: int) -> str:
     """Build a synthetic correction only after public inspection supplied its ID."""
-    raw_document: object = json.loads(
-        method_revision_json(acquisition_transaction_id=acquisition_transaction_id, in_service_year=in_service_year)
-    )
+    raw_document: object = json.loads(method_revision_json(acquisition=acquisition, in_service_year=in_service_year))
     if not isinstance(raw_document, dict):  # pragma: no cover - static fixture invariant
         raise RuntimeError("method installed-TUI fixture is not a JSON object")
     document = cast("dict[str, object]", raw_document)
@@ -79,17 +69,25 @@ def method_correction_json(
     return json.dumps(document, separators=(",", ":"))
 
 
-def write_acquisition_sidecar(directory: Path, transaction_id: str) -> None:
-    """Hand the seeded acquisition payment to a child process that cannot reach the CLI."""
-    if _TRANSACTION_ID.fullmatch(transaction_id) is None:
-        raise ValueError("the acquisition payment is not a ledger transaction identity")
+def write_acquisition_sidecar(directory: Path, acquisition: SeededAcquisition) -> None:
+    """Hand the seeded acquisition payment and its invoice to a child process that cannot reach the CLI."""
     directory.mkdir(parents=True, exist_ok=True)
-    (directory / ACQUISITION_SIDECAR_NAME).write_text(f"{transaction_id}\n", encoding="ascii", newline="\n")
+    (directory / ACQUISITION_SIDECAR_NAME).write_text(
+        json.dumps(acquisition.lineage(), separators=(",", ":")) + "\n", encoding="ascii", newline="\n"
+    )
 
 
-def read_acquisition_sidecar(directory: Path) -> str:
-    """Read the acquisition payment the parent seeded for this child."""
-    transaction_id = (directory / ACQUISITION_SIDECAR_NAME).read_text(encoding="ascii").strip()
-    if _TRANSACTION_ID.fullmatch(transaction_id) is None:
-        raise ValueError("the acquisition sidecar does not hold a ledger transaction identity")
-    return transaction_id
+def read_acquisition_sidecar(directory: Path) -> SeededAcquisition:
+    """Read the acquisition payment and invoice the parent seeded for this child."""
+    raw: object = json.loads((directory / ACQUISITION_SIDECAR_NAME).read_text(encoding="ascii"))
+    if not isinstance(raw, dict):
+        raise ValueError("the acquisition sidecar does not hold an acquisition lineage")
+    lineage = cast("dict[str, object]", raw)
+    transaction_id, evidence_id, fingerprint = (
+        lineage.get("observed_transaction_id"),
+        lineage.get("invoice_evidence_id"),
+        lineage.get("evidence_fingerprint"),
+    )
+    if not isinstance(transaction_id, str) or not isinstance(evidence_id, str) or not isinstance(fingerprint, str):
+        raise ValueError("the acquisition sidecar does not hold an acquisition lineage")
+    return SeededAcquisition(transaction_id=transaction_id, evidence_id=evidence_id, evidence_fingerprint=fingerprint)

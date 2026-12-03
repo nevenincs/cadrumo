@@ -473,6 +473,7 @@ cli:
         year_help: Ejercicio fiscal
       invoice:
         add_help: Crea una factura de conciliación vinculable en el catálogo.
+        add_refused_options: Indícalo o corrígelo con {options}.
         arrendamiento_local_negocio_help: Marca que la factura emitida por el arrendador
           corresponde al alquiler de un local de negocio. Usa las opciones de situación
           y referencia catastral para registrar los datos del inmueble.
@@ -3675,6 +3676,7 @@ cli:
         por lo que el IVA soportado se deduce al porcentaje general. La clasificación
         solo es operativa mientras se aplica una elección de prorrata especial.'
       irpf_category_help: Categoría de IRPF para cálculos de modelos
+      iva_amount_eur_help: Cuota de IVA en euros, para un movimiento en otra divisa
       iva_amount_help: Importe de IVA de la transacción
       iva_rate_help: Tipo de IVA como decimal, por ejemplo 0.21
       notes_help: Tus notas, guardadas con el movimiento
@@ -3686,6 +3688,8 @@ cli:
         LIVA) al que corresponde este IVA soportado; debe coincidir con un sector
         ya declarado.
       purchase_invoice_evidence_help: Id de justificante de factura de compra
+      recargo_amount_eur_help: Recargo de equivalencia en euros, para un movimiento
+        en otra divisa
       recargo_amount_help: Cuota del recargo de equivalencia repercutida en esta venta
         a un minorista en recargo (art. 161 LIVA); se agrega a la cuota de recargo
         del Modelo 303 por tipo de IVA
@@ -3709,6 +3713,7 @@ cli:
       system_state_not_assignable: 'La clasificación ''%{value}'' la asigna Cadrumo
         automáticamente y no puede establecerse a mano. Elige una de: BUSINESS, PERSONAL,
         MIXED, u omite --classification para dejar la fila sin clasificar.'
+      taxable_base_eur_help: Base imponible en euros, para un movimiento en otra divisa
       taxable_base_help: Importe de base imponible
       usage_ratio_help: Identificador de una proporción de uso configurada, no texto
         libre. Consulta las proporciones y categorías admitidas antes de crearla o
@@ -3849,6 +3854,7 @@ cli:
         LIRPF cuando el contribuyente no es el autor, y rendimientos de actividades
         económicas según el art. 27 LIRPF cuando sí lo es y ejerce la actividad. Consulta
         el catálogo de categorías de tus registros para ver todos los identificadores.
+      iva_amount_eur_help: Cuota de IVA en euros, para un movimiento en otra divisa
       iva_amount_help: Importe de IVA
       iva_category_help: Categoría de IVA explícita para esta transacción (p. ej.
         intra_community_supply, export_third_country_zero_rated, export_assimilated_zero_rated,
@@ -3908,6 +3914,8 @@ cli:
       reason_help: Motivo en texto libre que se registra como notas del movimiento
         y como motivo de la decisión de clasificación (visible en `aeat app ledger
         view`), o con una decisión `--reject`.
+      recargo_amount_eur_help: Recargo de equivalencia en euros, para un movimiento
+        en otra divisa
       recargo_amount_help: Recargo de equivalencia repercutido en este movimiento
         (art. 161 LIVA). En una compra solo se admite si el régimen de IVA del perfil
         es el recargo de equivalencia; con la base y la cuota de IVA debe sumar el
@@ -3927,6 +3935,7 @@ cli:
       system_state_not_assignable: 'La clasificación ''%{value}'' la asigna Cadrumo
         automáticamente y no puede establecerse a mano. Elige una de: BUSINESS, PERSONAL,
         MIXED.'
+      taxable_base_eur_help: Base imponible en euros, para un movimiento en otra divisa
       taxable_base_help: Importe de base imponible
     counterparty:
       errors:
@@ -4032,12 +4041,18 @@ cli:
       file_help: Ruta al archivo del extracto bancario o directorio
       file_reader_unavailable: 'Extracto no leído: el modelo que elegiste no está
         disponible ahora mismo para leer {file}. Vuelve a intentarlo cuando esté disponible.'
+      file_reading_model_not_chosen: 'Extracto no leído: aún no has elegido ningún
+        modelo para leer extractos en PDF, así que {file} no se ha leído. {next_step_words}'
       file_refused: 'Extracto rechazado y omitido: {file}. El resto de la carpeta
         se ha importado.'
       file_refused_account_mismatch: 'Extracto rechazado y omitido: {file} indica
         una cuenta propia distinta de la que elegiste.'
       file_refused_format_not_installed: 'Extracto no leído: {file} está en un formato
         cuyo lector no forma parte de esta instalación.'
+      file_refused_invalid_rows: 'Extracto no importado: en {file}, {invalid} filas
+        no son movimientos válidos y {valid} sí lo son. Mientras haya alguna fila
+        no válida, no se importa nada de este extracto; corrige esas filas y vuelve
+        a importarlo.'
       file_refused_statement_account_missing: 'Extracto rechazado y omitido: {file}
         no indica ninguna cuenta válida que registrar como tuya.'
       help: Importar extractos bancarios u otros ficheros contables a tus registros
@@ -4048,6 +4063,10 @@ cli:
         other: '{count} filas importadas coinciden en fecha e importe con otro movimiento
           ya presente en tus registros o anterior en este fichero, así que pueden
           ser el mismo movimiento registrado dos veces. Estas filas requieren revisión.'
+      next_step:
+        choose_reading_model: Elige el modelo de lectura en la aplicación de escritorio,
+          en Agente > Ajustes del agente > Modelos por tarea > Extracción, y vuelve
+          a importar el extracto.
       no_rows_imported: 'No se importó ninguna entrada: el archivo se analizó pero
         no contenía filas de datos. Un CSV bancario debe tener una fila de cabecera
         con una columna de fecha, importe y descripción seguida de al menos una fila
@@ -4058,8 +4077,25 @@ cli:
         en este periodo AEAT: 1T-4T (trimestres), 0A (anual), 01-12 (meses). Requiere
         --year.'
       provider_help: Proveedor del formato del extracto.
+      row_field:
+        amount: el importe
+        booked_date: la fecha de operación
+        currency: la moneda
+        description: el concepto
+        direction: el sentido del movimiento (cargo o abono)
+        operation_date: la fecha de devengo
+        value_date: la fecha valor
+      row_finding:
+        invalid: 'fila {row}: sus valores no forman un movimiento válido'
+        missing: 'fila {row}: falta {field}'
+        more: y {count} filas no válidas más
+        unreadable: 'fila {row}: {field} no se puede leer'
+        zero_amount: 'fila {row}: el importe es cero, así que no es un movimiento'
       statement_refused: 'Extracto rechazado: {file} tiene un movimiento que no es
         una transacción válida, así que no se ha importado nada.'
+      statement_rows_invalid: 'Extracto rechazado: en {file}, {invalid} filas no son
+        movimientos válidos, así que no se ha importado nada. Corrige estas filas
+        y vuelve a importarlo: {rows}'
       verbose_help: Mostrar información detallada durante la importación
       verify_help: Comprobar los apuntes después de la importación
       verify_source_help: Fichero original usado para comprobar las filas importadas.
@@ -4304,6 +4340,8 @@ cli:
       counterparty_help: Nueva descripción de la contraparte
       currency_help: Nuevo código de moneda ISO 4217
       date_help: Nueva fecha contable (AAAA-MM-DD)
+      derive_eur_figures_help: Calcula la base y la cuota en euros con el tipo de
+        cambio guardado en el devengo (art. 79.Once de la Ley del IVA)
       description_help: Nueva descripción de la transacción
       direction_help: Nuevo sentido de la transacción
       group_help: Asignar una etiqueta de grupo organizativa (cadena vacía para borrarla).
@@ -4311,11 +4349,15 @@ cli:
         por completo el valor guardado
       id_help: Id (o prefijo hexadecimal no ambiguo) del movimiento que quieres actualizar
       irpf_category_help: Nueva categoría de IRPF para cálculos de modelos
+      iva_amount_eur_help: Cuota de IVA en euros, para un movimiento en otra divisa
       iva_amount_help: Nuevo importe de IVA
       iva_rate_help: Nuevo tipo de IVA como decimal
       notes_help: Tus notas nuevas
       operation_date_help: Nueva fecha del devengo del IVA según el art. 75 LIVA (AAAA-MM-DD).
         En un anticipo, la fecha del cobro.
+      recargo_amount_eur_help: Recargo de equivalencia en euros, para un movimiento
+        en otra divisa
+      taxable_base_eur_help: Base imponible en euros, para un movimiento en otra divisa
       taxable_base_help: Nuevo importe de base imponible
       value_date_help: Nueva fecha valor (AAAA-MM-DD)
     view:
@@ -4371,13 +4413,6 @@ cli:
           guardadas en local.
         live_filed_pull_all: Descarga el historial completo de declaraciones de la
           AEAT en una sola pasada.
-        modelo_bindings: Mostrar de dónde sale el valor de cada casilla de un modelo.
-        modelo_describe: Describir la estructura de un modelo fiscal.
-        modelo_list: Listar los modelos fiscales disponibles.
-        modelo_m036: Registrar una declaración Modelo 036 presentada en la AEAT.
-        modelo_verification_report: Listar y ver informes de comprobación de modelos.
-        modelo_work: 'Trabajar con un modelo fiscal: introducir datos, calcular y
-          exportar.'
         overview_status: Mostrar el estado general de la declaración activa.
         paragraph_operational_workflow: 'Flujo operativo: configura el perfil -> importa
           transacciones -> trabaja el modelo -> revisa -> exporta.'

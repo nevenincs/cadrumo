@@ -72,7 +72,7 @@ from ..ledger_action_composition import compose_ledger_action_ports
 from . import modelo_operation_test_support
 from .activity_asset_operation_test_support import (
     activity_asset_revision,
-    seed_acquisition_transaction,
+    seed_acquisition,
     seed_activity_asset,
 )
 from .prorrata_bienes_operation_test_support import prepare_bienes_inversion_operation_conformance_case
@@ -719,7 +719,9 @@ def _ledger_actividad_asset_create(ctx: PayloadContext) -> PayloadResult:
             "revision": ActivityAssetRevisionSnapshot.from_domain(
                 activity_asset_revision(
                     "conformance-create",
-                    acquisition_transaction_id=seed_acquisition_transaction(ctx.profile_id, operation=ctx.operation),
+                    acquisition=seed_acquisition(
+                        ctx.profile_id, operation=ctx.operation, source_directory=ctx.tmp_path, label="create"
+                    ),
                 )
             ),
             "descriptor": ActivityAssetDescriptorFacts(name="Conformance element", serial_number="SN-1"),
@@ -733,6 +735,7 @@ def _ledger_actividad_asset(ctx: PayloadContext) -> PayloadResult:
         ctx.profile_id,
         operation=ctx.operation,
         asset_id=f"conformance-{action}",
+        source_directory=ctx.tmp_path,
         include_claim=action in {"filing-handoff", "timeline"},
     )
     values: dict[str, object] = {"profile_id": ctx.profile_id}
@@ -761,7 +764,7 @@ def _ledger_actividad_asset(ctx: PayloadContext) -> PayloadResult:
         values["revision"] = ActivityAssetCorrectionRevisionSnapshot.from_domain(
             activity_asset_revision(
                 asset_seed.revision.asset_id,
-                acquisition_transaction_id=asset_seed.acquisition_transaction_id,
+                acquisition=asset_seed.acquisition,
                 revision_number=2,
                 supersedes_revision_id=asset_seed.revision.revision_id,
             )

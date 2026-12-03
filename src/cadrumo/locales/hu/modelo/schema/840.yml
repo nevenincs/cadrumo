@@ -10,6 +10,18 @@ modelo:
         official_name: Modelo 840. A gazdasági tevékenységek adójának bevallása (bejelentkezés,
           adatmódosítás, kijelentkezés).
         title: Gazdasági tevékenységek adója (nyilvántartásba-vételi bevallás)
+      form:
+        page:
+          m840-pagina01:
+            heading: Iparűzési adó (IAE) · 1. oldal
+            section:
+              general:
+                heading: Adóalany, bevallás, képviselő és tevékenység
+          m840-pagina02:
+            heading: Iparűzési adó (IAE) · 2. oldal
+            section:
+              general:
+                heading: Adózási elemek és adóösszeg
       revision:
         2003-y-siguientes:
           casilla:

@@ -1897,6 +1897,11 @@ position = 49
 family = "constructs"
 selector = {revision = "2022", id = "modelo-303-printed-disclosure-arithmetic-2022"}
 
+# The 2022 Tipo % rate formulas retire in this edition, and their owner with them.
+[[revisions."2023".family_removals]]
+family = "constructs"
+selector = {revision = "2022", id = "modelo-303-tipo-rates-2022"}
+
 [[revisions."2023".casilla_overrides]]
 selector = { revision = "2022", id = "17" }
 fields = { constraints = { source_refs = ["aeat-dr-303-2022"] } }

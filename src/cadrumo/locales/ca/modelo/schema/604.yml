@@ -97,6 +97,15 @@ modelo:
       field:
         official_name: Modelo 604. Impost sobre les Transaccions Financeres. Autoliquidació.
         title: Impost sobre les Transaccions Financeres - autoliquidació
+      form:
+        page:
+          pag-1:
+            heading: Impost sobre les Transaccions Financeres
+            section:
+              general:
+                heading: Tipus d'autoliquidació
+          pag-2:
+            heading: Informació de la tributació per raó de territori
       revision:
         2021-2023:
           casilla:

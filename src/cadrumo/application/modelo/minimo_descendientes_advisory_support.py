@@ -14,7 +14,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from datetime import date
 from decimal import Decimal
-from typing import TYPE_CHECKING, NamedTuple
+from typing import TYPE_CHECKING, Final, NamedTuple
 
 from ...core.casilla_id import CasillaId
 from ...core.casilla_value_absence import AbsentCasillaReading
@@ -30,15 +30,25 @@ from ...domain.contribuyente.descendant import DescendantInfo
 from ...domain.contribuyente.descendant_facts import descendant_list_from_facts
 from ...domain.contribuyente.family_fact_context import FamilyFactResolutionContext
 from ...domain.contribuyente.family_profile import RentaFamilyProfile
+from ...domain.modelos.verification_report import (
+    ModeloVerificationFinding,
+    ModeloVerificationFindingKind,
+    ModeloVerificationFindingSeverity,
+)
 from ...domain.user_profile.errors import ProfileNotFoundError
 from ..aggregation.source_mesh import CalculationSourceDiagnostic
 from ..user_profile.profile_read_recorder import profile_values_under, recorded_profile_view
-from .profile_derived_facts import renta_family_profile_from_facts, second_entitled_filer_indicated
+from .profile_derived_facts import (
+    DESCENDANT_MINIMUM_NOT_COMPUTED_REASON,
+    renta_family_profile_from_facts,
+    second_entitled_filer_indicated,
+)
 from .registry_input_refusals import registry_integrity_verdict, request_verdict
 from .semantic_role_resolution import casilla_id_for_unambiguous_revision_semantic_role
 
 if TYPE_CHECKING:
     from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+    from ...domain.modelos.calculation_revision import CalculationRevision
     from .work_profile import ModeloWorkProfile
 
 __all__ = [
@@ -48,7 +58,7 @@ __all__ = [
     "collect_minimo_descendientes_entry_date_missing_diagnostics",
     "collect_minimo_descendientes_prorrata_inferred_diagnostics",
     "collect_minimo_descendientes_rentas_undeclared_diagnostics",
-    "collect_minimo_descendientes_undeclared_diagnostics",
+    "descendant_minimum_not_computed_findings",
 ]
 
 _GUARDERIA_SHAPE_SOURCE_KIND = "guarderia_spend_needs_monthly_detail"
@@ -56,8 +66,6 @@ _SEGUNDO_CICLO_SOURCE_KIND = "guarderia_segundo_ciclo_month_undeclared"
 _GUARDERIA_MADRE_MESES_SOURCE_KIND = "guarderia_madre_meses_undeclared"
 _MINIMO_ESTATAL_SEMANTIC_ROLE = "irpf_minimo_descendientes_estatal"
 _DESCENDANT_FACT_PREFIX = "renta_family.descendiente."
-_DESCENDANTS_COUNT_PATH = "renta_family.descendientes_count"
-_UNDECLARED_SOURCE_KIND = "minimo_descendientes_undeclared"
 _PRORRATA_INFERRED_SOURCE_KIND = "minimo_descendientes_prorrata_inferred"
 _RENTAS_UNDECLARED_SOURCE_KIND = "minimo_descendientes_rentas_undeclared"
 _ENTRY_DATE_MISSING_SOURCE_KIND = "minimo_descendientes_entry_date_missing"
@@ -238,47 +246,6 @@ def _family_profile(facts: Mapping[str, str]) -> RentaFamilyProfile:
     while the computed mínimo still grants them.
     """
     return renta_family_profile_from_facts(facts)
-
-
-def collect_minimo_descendientes_undeclared_diagnostics(
-    revision: ModeloRevision,
-    casilla_values: Mapping[CasillaId, Decimal],
-    *,
-    modelo: str,
-    filing_year: int,
-    period_token: str,
-    bucket_id: str,
-    operation: PinnedAuthorityOperation,
-    profile: ModeloWorkProfile | None = None,
-) -> tuple[CalculationSourceDiagnostic, ...]:
-    """Disclose the ambiguous zero for the selected :class:`ModeloRevision`.
-
-    A genuinely childless profile and one that never declared its descendants
-    both resolve the mínimo to zero. A per-descendant fact or an explicit
-    ``renta_family.descendientes_count`` (even ``0``) is a declaration and is
-    silent.
-    """
-    scope = _minimo_scope(revision, modelo=modelo, filing_year=filing_year, period_token=period_token)
-    if scope is None or AbsentCasillaReading.ADVISORY_GAP_OPERAND.read(casilla_values, scope.casilla_id) != 0:
-        return ()
-    facts = _profile_fact_strings(bucket_id, operation=operation, profile=profile)
-    if facts is None:
-        return ()
-    if any(key.startswith(_DESCENDANT_FACT_PREFIX) or key == _DESCENDANTS_COUNT_PATH for key in facts):
-        return ()
-    return (
-        CalculationSourceDiagnostic(
-            reason="source_issue",
-            source_kind=_UNDECLARED_SOURCE_KIND,
-            message=(
-                f"casilla {scope.casilla_id!r} (mínimo por descendientes, parte estatal) resolved to zero and "
-                "the active profile declares no descendant facts"
-            ),
-            remedy="Declare the family situation with `descendiente add --descendiente NACIMIENTO=YYYY-MM-DD`.",
-            casilla_id=scope.casilla_id,
-            legal_refs=_casilla_legal_refs(revision, scope.casilla_id),
-        ),
-    )
 
 
 def _profile_fact_strings(
@@ -846,3 +813,36 @@ def collect_minimo_descendientes_dependencia_diagnostics(
             ),
         )
     return tuple(diagnostics)
+
+
+_DESCENDANT_MINIMUM_NOT_COMPUTED_KEY: Final[str] = "application.modelo.findings.descendant_minimum_not_computed"
+
+
+def descendant_minimum_not_computed_findings(target: CalculationRevision) -> tuple[ModeloVerificationFinding, ...]:
+    """The served limitation of a result that leaves out the mínimo por descendientes, once per box it names.
+
+    ``target`` is the :class:`CalculationRevision` whose result is checked.
+
+    A profile that neither records a descendant nor states that there are none
+    leaves the minimum unworked (LIRPF art. 58). Leaving a minimum out cannot
+    lower the tax, so the check warns and discloses it rather than refusing; a
+    stored descendant short of the facts the minimum needs is refused elsewhere.
+    """
+    boxes = tuple(
+        dict.fromkeys(
+            issue.casilla_id
+            for issue in target.source_issues
+            if issue.reason == DESCENDANT_MINIMUM_NOT_COMPUTED_REASON and issue.casilla_id is not None
+        )
+    )
+    return tuple(
+        ModeloVerificationFinding(
+            kind=ModeloVerificationFindingKind.ADVISORY,
+            severity=ModeloVerificationFindingSeverity.WARNING,
+            casilla_id=box,
+            message_locale_key=_DESCENDANT_MINIMUM_NOT_COMPUTED_KEY,
+            legal_refs=("ley-35-2006:art-58",),
+            disclosed_limitation=True,
+        )
+        for box in boxes
+    )

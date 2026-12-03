@@ -66,6 +66,7 @@ from .classification_origin import ClassificationOrigin
 from .dates import transaction_operation_date
 from .enums import BusinessClassification, TransactionDirection, TransactionLifecycleState
 from .errors import TransactionValidationError
+from .eur_tax_substrate import EurTaxSubstrate
 from .gross_validation import validate_gross_reconstitution
 from .ledger_links import validate_ledger_links
 from .lineage_models import (
@@ -673,6 +674,13 @@ class Transaction(BaseModel):
     # strict-frozen JSON persistence boundary.
     rate_source: str | None = None
     rate_date: str | None = None
+    # The euro base and cuota a foreign-currency row declares for IVA, stated by
+    # the person or derived from the stored rate (LIVA art. 79.Once). The
+    # history holds every pair the row has carried, oldest first; while a pair
+    # is current it is the last one there, and a pair a later write replaced or
+    # left stale stays in it.
+    eur_tax_substrate: EurTaxSubstrate | None = None
+    eur_tax_substrate_history: tuple[EurTaxSubstrate, ...] = ()
     source_jurisdiction: str | None
     m210_income_classification: M210IncomeClassification | None = None
     # Operator-assigned free-text grouping label (e.g. "Proyecto Acme",
@@ -891,6 +899,7 @@ class Transaction(BaseModel):
         self._enforce_art_104_tres_exclusion_is_operator_declared()
         self._enforce_cash_accounting_axis()
         self._enforce_fx_coupling()
+        self._enforce_eur_tax_substrate()
         self._enforce_gross_equals_base_plus_iva_plus_recargo()
         self._enforce_ledger_links()
         return self
@@ -1002,6 +1011,16 @@ class Transaction(BaseModel):
             raise TransactionValidationError("fx_rate and value_in_eur must be absent for EUR-native transactions")
         if (self.rate_source is not None or self.rate_date is not None) and not fx_set:
             raise TransactionValidationError("rate_source/rate_date require an fx_rate (rate provenance needs a rate)")
+        return self
+
+    def _enforce_eur_tax_substrate(self) -> Self:
+        """Hold euro figures only on a foreign-currency row, and keep the current pair in the history."""
+        if self.eur_tax_substrate is None:
+            return self
+        if self.raw.currency == DEFAULT_CURRENCY:
+            raise TransactionValidationError("euro figures are declared only on a foreign-currency row")
+        if not self.eur_tax_substrate_history or self.eur_tax_substrate_history[-1] != self.eur_tax_substrate:
+            raise TransactionValidationError("the current euro figures must be the last entry of their history")
         return self
 
     def _enforce_gross_equals_base_plus_iva_plus_recargo(self) -> Self:

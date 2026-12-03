@@ -223,3 +223,30 @@ def test_a_logger_without_any_handler_reaches_the_fallback_sink_once(tmp_path: P
 
     assert report["delivered"] == []
     assert stderr.count("first record") == 1
+
+
+# A process that already writes to stderr gives the terminal to a full-screen
+# interface; the records after that reach the file alone.
+_TERMINAL_PROBE = """
+import json, sys
+from cadrumo.core import logging as project_logging
+from cadrumo.tests.hang_guard import HANG_GUARD_SECONDS as HANG
+
+logger = project_logging.get_logger("cadrumo.tests.terminal")
+logger.error("before the screen is taken")
+assert project_logging.flush_logging(timeout=HANG), project_logging.diagnostic_delivery_status()
+project_logging.keep_diagnostics_off_terminal()
+logger.error("while the screen is drawn")
+assert project_logging.flush_logging(timeout=HANG), project_logging.diagnostic_delivery_status()
+project_logging.shutdown_logging()
+print(json.dumps({"configured": project_logging.configured}))
+"""
+
+
+def test_a_configured_process_stops_writing_stderr_once_an_interface_takes_the_terminal(tmp_path: Path) -> None:
+    report, stderr, log_file = _run_probe(tmp_path, "terminal", probe=_TERMINAL_PROBE)
+
+    assert report["configured"] is True
+    assert "before the screen is taken" in stderr
+    assert "while the screen is drawn" not in stderr
+    assert _logged_messages(log_file) == ["before the screen is taken", "while the screen is drawn"]

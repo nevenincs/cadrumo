@@ -228,6 +228,12 @@ errors:
     error_categories: An error occurred in the expense categories.
     error_categories_validation: A category record failed validation.
     error_certificado_censal: Certificado de Situación Censal operation failed.
+    error_cli_operation_reply_unreadable: 'Operation {operation_id} finished and saved
+      its changes, but its reply could not be read. Do not repeat it: check what was
+      saved first.'
+    error_cli_operation_reply_unreadable_effect_unknown: 'Operation {operation_id}
+      may have saved changes, but its reply could not be read. Do not repeat it: check
+      what was saved first.'
     error_config_boundary: The config command encountered an unexpected internal error.
     error_corpus_search: The on-host corpus search could not be completed.
     error_deadlines_deadline: An error occurred in the deadline calculation.
@@ -1631,6 +1637,8 @@ errors:
       contract for this operation than this command expects, so nothing was sent.
       Update or reinstall Cadrumo so the command and the background service come from
       the same version.
+    refused_cli_operation_reply_unreadable: The reply of operation {operation_id}
+      could not be read, so the command does not accept it.
     refused_cli_validation_boundary: The command input failed validation. Check the
       command's arguments or run `aeat --help`.
     refused_config_reset_unconfirmed: The configuration reset was not confirmed. Re-run
@@ -1787,6 +1795,8 @@ errors:
       in a form this command could not read, so nothing was taken from the document.
       Nothing was saved; run the command again, and if it keeps happening the reader
       model is the thing to change.
+    refused_ledger_import_rows_invalid: The statement has rows that are not valid
+      movements, so it was not imported.
     refused_ledger_own_account_register_validation: An own bank account or its designation
       failed validation.
     refused_live_borrador_snapshot_not_found: No Modelo 100 borrador snapshot exists
@@ -2130,6 +2140,9 @@ errors:
     filing_year_outside_support_envelope: 'Filing year %{filing_year} period %{period}
       for modelo %{modelo_id} lies outside the supported filing years (floor %{floor},
       horizon %{horizon}); revisions covering that coordinate: %{covering_revision_ids}.'
+    filing_year_outside_support_envelope_uncovered: Filing year %{filing_year} period
+      %{period} for modelo %{modelo_id} lies outside the supported filing years (floor
+      %{floor}, horizon %{horizon}).
     filing_year_projected: Modelo %{modelo_id} has no %{filing_year} edition yet.
       Period %{period} is worked out with the rules of %{authored_filing_year}, which
       can be calculated and previewed but not checked for filing or exported as a
@@ -2170,6 +2183,24 @@ errors:
       matches the expected schema - the data on disk has drifted from the current
       format. Run `aeat config repair` to diagnose and recover.
   transaction:
+    eur_figures_derivation:
+      native_figures_missing: This movement has no tax base or IVA rate of its own
+        yet, so there is nothing to convert. Classify it with its base and rate first.
+      not_foreign_currency: This movement is already in euros, so there are no euro
+        figures to work out.
+      rate_missing: This {currency} movement stores no exchange rate, so its euro
+        base and cuota cannot be worked out. State them yourself.
+      rate_not_at_devengo: The stored exchange rate is from {rate_date}, but the operation
+        accrued on {devengo_date}; article 79.Once of the IVA law takes the rate in
+        force at accrual. State the euro base and cuota yourself, or correct the rate.
+      rate_source_not_official: The stored exchange rate comes from {rate_source},
+        not from the European Central Bank reference rate or a rate you declared,
+        so it is not the rate article 79.Once of the IVA law names. State the euro
+        base and cuota yourself.
+      recargo_rate_not_published: This movement carries a recargo de equivalencia
+        that is not the rate the law publishes for its IVA tipo on the devengo date,
+        so its euro recargo cannot be worked out. State the euro base, cuota and recargo
+        yourself.
     import_source_invalid: the source is not a valid ledger document
     ledger_import_failed: 'The ledger file cannot be imported: {reason}'
     ledger_import_own_account_mismatch: The statement names a different account than

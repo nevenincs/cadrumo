@@ -2283,6 +2283,59 @@ modelo:
       field:
         official_name: Wealth Tax. Return
         title: Wealth Tax
+      form:
+        page:
+          714-01-patrimonio:
+            heading: Taxpayer and return details
+            section:
+              general:
+                heading: Return type and tax year
+              general-2:
+                heading: Marital property regime and residence
+              general-3:
+                heading: Option for regional rules
+          714-02-patrimonio:
+            heading: Urban and rural real estate
+            section:
+              general:
+                heading: Supplementary page
+          714-03-patrimonio:
+            heading: Assets and rights used in business and professional activities
+            section:
+              general:
+                heading: Supplementary page
+          714-04-patrimonio:
+            heading: Account deposits and securities representing capital lent to
+              third parties
+            section:
+              general:
+                heading: Supplementary page
+          714-05-patrimonio:
+            heading: Non-exempt securities representing equity holdings
+            section:
+              general:
+                heading: Supplementary page
+          714-06-patrimonio:
+            heading: Exempt securities, life insurance and temporary and life annuities
+            section:
+              general:
+                heading: Supplementary page
+          714-07-patrimonio:
+            heading: Vehicles, jewellery, art, rights in rem and administrative concessions
+            section:
+              general:
+                heading: Supplementary page
+          714-08-patrimonio:
+            heading: Other assets and rights · Deductible debts
+            section:
+              general:
+                heading: Supplementary page
+          714-09-patrimonio:
+            heading: 'Net wealth summary: taxable base'
+          714-10-patrimonio:
+            heading: Tax assessment
+          714-ingreso-o-devolucion:
+            heading: Payment form
       revision:
         '2021':
           casilla:

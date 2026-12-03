@@ -150,15 +150,31 @@ def test_estatal_and_autonomico_casillas_are_computed() -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_no_descendientes_facts_injects_legally_correct_zero() -> None:
+def test_a_stated_empty_household_injects_the_legally_correct_zero() -> None:
     with bundled_indexed_authority().operation() as _authority_operation_for_test:
         snapshot = _snapshot(2024)
-        fact_index: dict[str, object] = {}
+        fact_index: dict[str, object] = {"renta_family.descendientes_count": "0"}
         fact_index_narrowed: Any = fact_index
-        inject_derived_minimo_descendientes_facts(
+        withheld = inject_derived_minimo_descendientes_facts(
             fact_index_narrowed, snapshot, operation=_authority_operation_for_test
         )
+        assert withheld == frozenset()
         assert fact_index[_aggregate_key(2024)] == Decimal("0")
+
+
+@pytest.mark.parametrize("facts", [{}, {"renta_family.descendientes_count": "2"}])
+def test_an_unstated_household_withholds_both_aggregates(facts: dict[str, object]) -> None:
+    """No row and no stated zero is an unanswered household, never a childless filer's zero."""
+    with bundled_indexed_authority().operation() as _authority_operation_for_test:
+        snapshot = _snapshot(2024)
+        fact_index: dict[str, object] = {**facts, _aggregate_key(2024): Decimal("2400")}
+        fact_index_narrowed: Any = fact_index
+        withheld = inject_derived_minimo_descendientes_facts(
+            fact_index_narrowed, snapshot, operation=_authority_operation_for_test
+        )
+        assert _aggregate_key(2024) in withheld
+        assert len(withheld) == 2
+        assert not withheld & set(fact_index)
 
 
 def test_one_eligible_descendant_uses_first_tranche_plus_menor_tres() -> None:
@@ -256,12 +272,15 @@ def test_stored_fact_at_the_derived_path_is_overwritten_by_the_computation() -> 
     ``999`` remains the anti-tautology sentinel it was chosen to be -- the
     registry tranches and the menor-3 supplement are whole hundreds and every
     eligibility split is a halving, so no real Art. 58 arithmetic lands on it.
-    The profile declares no descendants, so the computed answer is the
+    The profile states it has no descendants, so the computed answer is the
     legally-correct zero, and the assertion discriminates between the two.
     """
     with bundled_indexed_authority().operation() as _authority_operation_for_test:
         snapshot = _snapshot(2024)
-        fact_index: dict[str, object] = {_aggregate_key(2024): Decimal("999")}
+        fact_index: dict[str, object] = {
+            "renta_family.descendientes_count": "0",
+            _aggregate_key(2024): Decimal("999"),
+        }
         fact_index_narrowed: Any = fact_index
         inject_derived_minimo_descendientes_facts(
             fact_index_narrowed, snapshot, operation=_authority_operation_for_test

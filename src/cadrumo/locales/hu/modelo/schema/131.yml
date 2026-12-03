@@ -241,6 +241,13 @@ modelo:
           nif: Adóazonosító szám (NIF)
           nombre: Utónév
           periodo: Időszak
+        page:
+          did:
+            heading: Csoportos beszedés
+          dpa:
+            heading: A tevékenység kiegészítő adatai
+          pag-1:
+            heading: Előlegfizetés · Önbevallás
         section:
           devengo:
             heading: Adómegállapítási időszak

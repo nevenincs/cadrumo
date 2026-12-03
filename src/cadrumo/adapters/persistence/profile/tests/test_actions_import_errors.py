@@ -9,6 +9,12 @@ import pytest
 
 from cadrumo.adapters.inbound.financial.ledger_import import build_ledger_import_ports
 from cadrumo.adapters.persistence.storage.sql.secure_objects import SecureObjectRepository
+from cadrumo.application.ledger.import_ports import (
+    LedgerImportInvalidRowsError,
+    LedgerImportRowField,
+    LedgerImportRowFinding,
+    LedgerImportRowProblem,
+)
 from cadrumo.application.ledger.models import LedgerSourceImportCommand
 from cadrumo.domain.transactions.enums import TransactionDirection
 from cadrumo.domain.transactions.errors import TransactionValidationError
@@ -24,20 +30,26 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
 
 def test_import_rejects_zero_amount_row_at_parse_boundary(tmp_path: Path) -> None:
-    """A zero-amount source row is refused at the parse boundary, like the manual path."""
+    """A zero-amount row is refused at the parse boundary, like the manual path, and named as its own finding.
+
+    The statement's other rows are still read and counted; none is imported while one row is invalid.
+    """
     statement = tmp_path / "bank-zero.csv"
     statement.write_text(
         "Date,Payee,Payment reference,Amount (EUR),Currency,Transaction ID\n"
+        "2026-04-14,Client SL,Invoice 0,121.00,EUR,n26-paid\n"
         "2026-04-15,Client SL,Invoice 1,0.00,EUR,n26-zero\n",
         encoding="utf-8",
     )
-    with pytest.raises(TransactionValidationError) as exc_info:
+    with pytest.raises(LedgerImportInvalidRowsError) as exc_info:
         import_ledger_source(
             LedgerSourceImportCommand(path=statement, provider="csv", dry_run=True),
             ports=build_ledger_import_ports(),
         )
-    assert exc_info.value.translated_message == "errors.transaction.ledger_import_failed"
-    assert "zero amount" in str((exc_info.value.context or {}).get("reason", ""))
+    assert exc_info.value.findings == (
+        LedgerImportRowFinding(row=3, field=LedgerImportRowField.AMOUNT, problem=LedgerImportRowProblem.ZERO_AMOUNT),
+    )
+    assert exc_info.value.valid_row_count == 1
 
 
 def test_import_ledger_source_missing_file_raises_localised_error(tmp_path: Path) -> None:

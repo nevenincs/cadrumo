@@ -257,7 +257,13 @@ function Chooser({
         }
       } else {
         holds.notWritten(lease);
-        if (current()) setAttempt({ kind: "refused", words: null, steps: [] });
+        // The backend served why it did not apply, in the filer's language.
+        if (current())
+          setAttempt({
+            kind: "refused",
+            words: result.refusal_words,
+            steps: [],
+          });
       }
     } else if (outcome.kind === "unknown") {
       holds.unknown(lease, outcome.operationId);
@@ -486,6 +492,11 @@ function Chooser({
                   type="button"
                   role="radio"
                   aria-checked={pick}
+                  // A period the profile rules out stays offered, dimmed, so
+                  // choosing it shows why it is not created.
+                  data-not-applicable={
+                    target.not_applicable_words ? "true" : undefined
+                  }
                   disabled={busy}
                   onClick={() => {
                     setChosen({
@@ -495,7 +506,7 @@ function Chooser({
                     setYear(target.filing_year);
                     setAttempt({ kind: "idle" });
                   }}
-                  className="new-declaration-period flex flex-col items-start gap-0.5 rounded-lg border border-border px-3 py-2 text-left hover:bg-accent aria-checked:border-foreground aria-checked:bg-selected"
+                  className="new-declaration-period flex flex-col items-start gap-0.5 rounded-lg border border-border px-3 py-2 text-left hover:bg-accent aria-checked:border-foreground aria-checked:bg-selected data-[not-applicable=true]:opacity-60"
                 >
                   <span className="text-base font-medium">
                     {target.period_words}
@@ -514,6 +525,17 @@ function Chooser({
               );
             })}
           </div>
+          {picked !== null && picked.not_applicable_words && (
+            // The backend says the profile rules this modelo out for the
+            // year, as its creation gate would; the address stays shown so
+            // the filer reads why, and it is not created.
+            <p
+              role="note"
+              className="new-declaration-not-applicable text-sm text-muted-foreground"
+            >
+              {picked.not_applicable_words}
+            </p>
+          )}
           {picked !== null && picked.profile_requirements.length > 0 && (
             // The unanswered profile facts the read model says decide whether
             // this period is filed at all, in its own words.
@@ -579,7 +601,12 @@ function Chooser({
             </Button>
             <Button
               className="new-declaration-submit"
-              disabled={picked === null || busy || held}
+              disabled={
+                picked === null ||
+                busy ||
+                held ||
+                (!picked.existing && picked.not_applicable_words != null)
+              }
               onClick={() => {
                 if (picked === null) return;
                 if (picked.existing) {

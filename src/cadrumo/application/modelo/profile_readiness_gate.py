@@ -27,13 +27,15 @@ from contextlib import AbstractContextManager, nullcontext
 from datetime import date
 from typing import TYPE_CHECKING, TypedDict
 
+from pydantic import ValidationError
+
 from ...core.errors.severity import BaseSeverity
 from ...core.external_constants import OutputLanguage
 from ...core.i18n.render import tr
 from ...core.parsing.dates import parse_iso8601_date
 from ...core.period import Period
 from ...domain.calculations.registry.applicability import derive_modelo_applicability
-from ...domain.calculations.registry.applicability_models import ApplicabilityVerdict
+from ...domain.calculations.registry.applicability_models import ApplicabilityVerdict, TaxpayerModelFact
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.errors import RegistrySnapshotError
 from ...domain.calculations.registry.form_codes import form_for_role, forms_for_role
@@ -46,10 +48,11 @@ from ...domain.calculations.registry.profile_grounding import (
 from ...domain.calculations.registry.schema import ModeloRevision
 from ...domain.contribuyente.entity_type import entity_type_natural_person_token
 from ...domain.modelos.work_unit import WorkUnit
-from ...domain.user_profile.errors import ProfileNotFoundError
+from ...domain.user_profile.errors import ProfileFactUnreadableError, ProfileNotFoundError
 from ...domain.user_profile.labels import profile_field_label_key
 from ...domain.user_profile.schema import ProfileSchemaDefinition
 from ...domain.user_profile.values import ProfileSetupState, UserProfileRecord, section_field_key
+from ..filing.producer_profile_facts import IDENTITY_NAME_PATH, IDENTITY_SURNAMES_PATH
 from ..operations.error_detail import served_words_language
 from ..operations.next_step import (
     OperationCompleteProfileSetupStepV1,
@@ -62,6 +65,7 @@ from ..operator_actions.preconditions import profile_required_facts_missing_verd
 from ..user_profile.commands import ProfilePreflightReport, ProfilePreflightRequirement, ProfileValidationIssue
 from ..user_profile.completeness import (
     MODELO_SCOPED_PROFILE_PATHS,
+    conditional_profile_followup_paths,
     modelo_iva_block_missing_paths,
     profile_completeness_gaps,
 )
@@ -813,6 +817,170 @@ def _require_profile_filing_ready(
     )
 
 
+def outstanding_profile_requirements(
+    *,
+    record: UserProfileRecord,
+    modelo: str,
+    period: Period,
+    revision_id: RevisionId | None,
+    filing_year: int,
+    operation: PinnedAuthorityOperation,
+    profile_decode_context: ProfileDecodeContext,
+) -> tuple[ProfilePreflightRequirement, ...]:
+    """Every profile fact the readiness gates for this target still owe, all in one answer.
+
+    The gates below refuse one layer at a time: the unfinished setup, the IVA
+    questions the taxpayer projection needs, the filing baseline, the schema's
+    own rules, and the facts the target revision reads. Each is independent of
+    the others' answers, so the filer is owed every one of them at once rather
+    than the next layer after filling in the last. ``revision_id`` adds the
+    revision's own facts; without it only the revision-free layers are asked.
+
+    Core type: :class:`~cadrumo.domain.user_profile.values.UserProfileRecord`.
+    """
+    grounding_index = deferred_profile_grounding_index(operation)
+    schema = profile_decode_context.schema
+    with _governed_facts_scope(operation):
+        values = record_to_path_values(record)
+        paths = (
+            *modelo_work_profile_baseline_missing_paths(record, modelo=modelo),
+            *(
+                profile_completeness_gaps(schema, values).paths
+                if record.setup_state is ProfileSetupState.INCOMPLETE
+                else ()
+            ),
+            *modelo_iva_block_missing_paths(values),
+        )
+        requirements = (
+            *(
+                _requirement_for_profile_path(
+                    path, grounding_index=grounding_index, profile_decode_context=profile_decode_context
+                )
+                for path in dict.fromkeys(paths)
+            ),
+            *_validation_missing_requirements(
+                record, grounding_index=grounding_index, profile_decode_context=profile_decode_context
+            ),
+        )
+        if revision_id is not None:
+            report = _report_for_target(
+                record=record,
+                modelo=modelo,
+                revision_id=revision_id,
+                filing_year=filing_year,
+                period=period,
+                profile_decode_context=profile_decode_context,
+                operation=operation,
+            )
+            requirements = (*requirements, *report.missing)
+    return _dedupe_requirements(requirements)
+
+
+def _applicability_decided_against(
+    *, record: UserProfileRecord, bucket_id: str, modelo: str, filing_year: int, operation: PinnedAuthorityOperation
+) -> bool:
+    """Whether the stated facts already rule the modelo out, which that refusal says rather than asking for more."""
+    if taxpayer_projection_missing_paths(record, operation=operation):
+        return False
+    try:
+        refusal = modelo_applicability_refusal(
+            record=record, bucket_id=bucket_id, modelo=modelo, filing_year=filing_year, operation=operation
+        )
+    except (ProfileFactUnreadableError, ValidationError):
+        return False
+    return refusal is not None
+
+
+def require_every_profile_fact_stated(
+    *,
+    record: UserProfileRecord,
+    bucket_id: str,
+    modelo: str,
+    filing_year: int,
+    period: Period,
+    revision_id: RevisionId | None,
+    enforce_applicability: bool,
+    operation: PinnedAuthorityOperation,
+    profile_decode_context: ProfileDecodeContext,
+) -> None:
+    """Refuse once, naming every profile fact the target still owes and those that may follow from them.
+
+    The layered gates after this one each refuse for their own facts only;
+    run first, this refusal names all of them, with a door to each, and names
+    apart the facts a conditional rule may owe once the asked ones are answered
+    (:func:`application.user_profile.completeness.conditional_profile_followup_paths`).
+    A modelo the stated facts already rule out is left to the applicability
+    refusal, which needs no further fact. An unfinished setup also serves its
+    declare-complete door last, as the setup gate would ask for it next.
+
+    Core type: :class:`~cadrumo.domain.user_profile.values.UserProfileRecord`.
+    """
+    missing = outstanding_profile_requirements(
+        record=record,
+        modelo=modelo,
+        period=period,
+        revision_id=revision_id,
+        filing_year=filing_year,
+        operation=operation,
+        profile_decode_context=profile_decode_context,
+    )
+    if not missing:
+        return
+    if enforce_applicability and _applicability_decided_against(
+        record=record, bucket_id=bucket_id, modelo=modelo, filing_year=filing_year, operation=operation
+    ):
+        return
+    refuse_overlong_profile_text(record, schema=profile_decode_context.schema)
+    asked = tuple(f"{item.section_key}.{item.field_key}" for item in missing)
+    with _governed_facts_scope(operation):
+        followup_paths = conditional_profile_followup_paths(record_to_path_values(record), asked)
+    # The filer's name holds back verification and export rather than this
+    # work, so it is not asked here; it is named so it is not a surprise later.
+    identity_paths = filer_identity_missing_paths(record, schema=profile_decode_context.schema)
+    if TaxpayerModelFact.ENTITY_TYPE.value in identity_paths:
+        # The entity type selects which name is owed; a natural person's comes from these.
+        identity_paths = (*identity_paths, IDENTITY_SURNAMES_PATH, IDENTITY_NAME_PATH)
+    followup_paths = tuple(dict.fromkeys((*followup_paths, *(path for path in identity_paths if path not in asked))))
+    followups = tuple(
+        build_profile_preflight_requirement(path, schema=profile_decode_context.schema).label for path in followup_paths
+    )
+    context: dict[str, str | int] = {
+        "modelo": modelo,
+        "filing_year": filing_year,
+        "period": period.registry_token,
+        "period_words": filing_period_words(period, locale=served_words_language().value),
+        **_requirements_context(missing),
+    }
+    if followups:
+        context["profile_followups"] = ", ".join(followups)
+    steps = _missing_field_steps(missing)
+    if record.setup_state is ProfileSetupState.INCOMPLETE:
+        # Filling the facts in does not itself end the setup; its own door does.
+        doors = (*(() if steps["next_step"] is None else (steps["next_step"],)), *steps["further_steps"])
+        doors = (*doors, complete_profile_setup_step())
+        raise ModeloProfileReadinessError(
+            translated_message=(_SETUP_INCOMPLETE_FOLLOWUPS_KEY if followups else _SETUP_INCOMPLETE_MISSING_KEY),
+            context={"bucket_id": bucket_id, **context},
+            profile_precondition_verdict=profile_setup_incomplete_verdict(
+                modelo=modelo, missing_required_field_count=len(missing)
+            ),
+            next_step=doors[0],
+            further_steps=doors[1:],
+        )
+    raise ModeloProfileReadinessError(
+        translated_message=_MISSING_FOLLOWUPS_KEY if followups else _MISSING_KEY,
+        context=context,
+        profile_precondition_verdict=_missing_facts_verdict(modelo, missing),
+        **steps,
+    )
+
+
+_MISSING_KEY = "application.modelo.errors.profile_readiness_missing"
+_MISSING_FOLLOWUPS_KEY = "application.modelo.errors.profile_readiness_missing_followups"
+_SETUP_INCOMPLETE_MISSING_KEY = "application.modelo.errors.profile_readiness_setup_incomplete_missing"
+_SETUP_INCOMPLETE_FOLLOWUPS_KEY = "application.modelo.errors.profile_readiness_setup_incomplete_missing_followups"
+
+
 def load_modelo_work_profile(
     *,
     bucket_id: str,
@@ -951,6 +1119,17 @@ def require_profile_ready_for_modelo_work(
         profile=profile,
     )
     record, resolved_profile_decode_context = loaded.record, loaded.profile_decode_context
+    require_every_profile_fact_stated(
+        record=record,
+        bucket_id=bucket_id,
+        modelo=modelo,
+        filing_year=filing_year,
+        period=period,
+        revision_id=revision_id,
+        enforce_applicability=enforce_applicability,
+        operation=operation,
+        profile_decode_context=resolved_profile_decode_context,
+    )
     grounding_index = deferred_profile_grounding_index(operation)
     _require_profile_setup_complete(
         record=record,
@@ -1017,6 +1196,7 @@ def require_existing_profile_baseline_ready_for_modelo_work(
     profile_decode_context: ProfileDecodeContext,
     operation: PinnedAuthorityOperation,
     profile: ModeloWorkProfile | None = None,
+    revision_id: RevisionId | None = None,
 ) -> None:
     """Refuse plainly incomplete existing profiles before registry work.
 
@@ -1026,12 +1206,24 @@ def require_existing_profile_baseline_ready_for_modelo_work(
     lifecycle periods without requiring a resolvable :class:`ModeloRevision`.
     Missing profiles still pass through so the later full readiness gate can
     raise the canonical missing-profile error. ``profile`` is the record the
-    calling command already loaded; when omitted the gate loads it.
+    calling command already loaded; when omitted the gate loads it. A known
+    ``revision_id`` lets its first refusal name the revision's own facts too.
     """
     loaded = profile or load_modelo_work_profile(bucket_id=bucket_id, profile_decode_context=profile_decode_context)
     if loaded is None:
         return
     record = loaded.record
+    require_every_profile_fact_stated(
+        record=record,
+        bucket_id=bucket_id,
+        modelo=modelo,
+        filing_year=filing_year,
+        period=period,
+        revision_id=revision_id,
+        enforce_applicability=enforce_applicability,
+        operation=operation,
+        profile_decode_context=loaded.profile_decode_context,
+    )
     applicability_first = enforce_applicability and modelo.strip() in forms_for_role(_PRE_ACTIVITY_LIFECYCLE_ROLE)
     if applicability_first:
         _require_modelo_applicable_for_local_work(
@@ -1108,9 +1300,11 @@ __all__ = [
     "modelo_work_profile_preflight_report",
     "open_profile_field_step",
     "open_profile_path_step",
+    "outstanding_profile_requirements",
     "pre_activity_period_refusal",
     "profile_activity_start_date",
     "profile_paths_missing_refusal",
+    "require_every_profile_fact_stated",
     "require_existing_profile_baseline_ready_for_modelo_work",
     "require_profile_ready_for_modelo_work",
     "require_profile_ready_for_work_unit",

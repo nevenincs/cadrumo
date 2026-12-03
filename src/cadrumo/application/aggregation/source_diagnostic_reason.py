@@ -390,6 +390,10 @@ CalculationSourceDiagnosticReason = Literal[
     # the threshold, and the disability minimum for that ascendant is not computed. The
     # declaration cannot be checked, exported or filed while it would leave that minimum out.
     "ascendant_disability_minimum_not_computed",
+    # A profile that records no descendant and does not state that there are none. The
+    # mínimo por descendientes is left unworked, never read as zero, and the result does not
+    # include it; the declaration is not stopped, since leaving a minimum out cannot lower the tax.
+    "descendant_minimum_not_computed",
     # An income family the taxpayer has (ledger rows classified to it, or a profile
     # that declares it) and the application has no calculator for yet. Distinct from
     # "unrouted_observation", whose remedy is to reclassify the row so a binding takes

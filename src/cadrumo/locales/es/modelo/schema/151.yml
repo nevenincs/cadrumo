@@ -287,6 +287,85 @@ modelo:
         official_name: Modelo 151. Declaración del IRPF para contribuyentes del Régimen
           especial aplicable a los trabajadores desplazados a territorio español.
         title: IRPF régimen especial de trabajadores desplazados (impatriados, Beckham)
+      form:
+        page:
+          m151-page-02:
+            heading: Rendimientos y rentas imputadas a integrar en la base liquidable
+              general
+            section:
+              general:
+                heading: Rendimientos, pagador y datos adicionales
+          m151-page-03:
+            heading: Rendimientos y rentas imputadas a integrar en la base liquidable
+              general
+            section:
+              general:
+                heading: Rendimientos, resto y totales
+          m151-page-04:
+            heading: Rendimientos a integrar en la base liquidable del ahorro
+            section:
+              general:
+                heading: Rendimientos del ahorro, resto y totales
+          m151-page-05:
+            heading: Rendimientos de actividades económicas · Ganancias de sociedades
+              y fondos de inversión
+            section:
+              general:
+                heading: Actividades económicas y fondos de inversión
+          m151-page-06:
+            heading: Ganancias derivadas de transmisiones de bienes inmuebles
+            section:
+              general:
+                heading: Inmueble transmitido, adquirente y ganancia
+          m151-page-07:
+            heading: Ganancias patrimoniales que no derivan de transmisiones · Resto
+              de ganancias
+            section:
+              general:
+                heading: Ganancias patrimoniales y elementos transmitidos
+          m151-page-08:
+            heading: Resto de ganancias patrimoniales, base liquidable y cálculo del
+              impuesto
+            section:
+              general:
+                heading: Elementos transmitidos, base liquidable y resultado
+          m151-page-09:
+            heading: Ganancias patrimoniales que no derivan de transmisiones · Resto
+              de ganancias
+            section:
+              general:
+                heading: Ganancias patrimoniales y elementos transmitidos
+          m151-page-10:
+            heading: Resto de ganancias patrimoniales, base liquidable y cálculo del
+              impuesto
+            section:
+              general:
+                heading: Elementos transmitidos, base liquidable y resultado
+          m15101000:
+            heading: Contribuyente y datos de la declaración
+            section:
+              general:
+                heading: Tipo de declaración
+              general-2:
+                heading: Contribuyente
+              general-3:
+                heading: Vivienda actual y representante
+              general-4:
+                heading: Residencia, asignaciones y declaración complementaria
+          m151did00:
+            heading: Documento de ingreso o devolución
+            section:
+              general:
+                heading: Ingreso, devolución o cuota cero
+              general-2:
+                heading: Cuenta bancaria abierta en el extranjero
+              general-3:
+                heading: Sin ingreso ni devolución
+          numbered-boxes:
+            heading: Transmisiones de acciones o participaciones de IIC
+        section:
+          anexo:
+            heading: Sociedad o fondo de inversión
       revision:
         2015-2022:
           casilla:
@@ -2334,3 +2413,34 @@ modelo:
             label: Modelo 151 ejercicios 2025 y siguientes (régimen impatriados; escala
               general plana 24/47 art. 93.2.e.1º + escala del ahorro art. 93.2.e.2º
               redacción vigente Ley 7/2024)
+          form:
+            page:
+              m151-page-05:
+                heading: Rendimientos de actividades económicas
+                section:
+                  general:
+                    heading: Ingresos, gastos y rendimiento neto
+              m151-page-06:
+                heading: Rendimientos de actividades económicas
+                section:
+                  general:
+                    heading: Rendimientos de actividades, resto y totales
+              m151-page-07:
+                heading: Ganancias derivadas de transmisiones o reembolsos de acciones
+                  o participaciones en sociedades y fondos de inversión
+                section:
+                  general:
+                    heading: Ganancias y retenciones por fondo de inversión
+              m151-page-08:
+                heading: Ganancias derivadas de transmisiones de bienes inmuebles
+                section:
+                  general:
+                    heading: Inmueble transmitido, adquirente y ganancia
+              m15101000:
+                section:
+                  general:
+                    heading: Datos del contribuyente y de la declaración
+              m151did00:
+                section:
+                  general:
+                    heading: Solicitud o renuncia a la devolución

@@ -252,3 +252,31 @@ test("a refusal naming no door leaves the refusal's words standing alone", async
   );
   await expect(alert.locator(".new-declaration-refusal-step")).toHaveCount(0);
 });
+
+test("a fresh profile's creation names every fact at once, those that may follow, and the setup last", async ({
+  page: target,
+}) => {
+  // The backend's gate on a profile that states nothing: one refusal names
+  // every fact owed, a door to each, and the setup declaration as the last.
+  const detail = recorded("profile-fresh");
+  const steps = [servedNextStep(detail), ...servedFurtherSteps(detail)];
+  expect(steps.length).toBeGreaterThan(2);
+  expect(steps.at(-1)?.kind).toBe("complete_profile_setup");
+  const followups = String(
+    detail.context.find((entry) => entry.key === "profile_followups")?.value ??
+      "",
+  );
+  expect(followups).not.toBe("");
+
+  const alert = await refuseCreation(target, "profile-fresh");
+  // The sentence names the facts that may follow beside those asked.
+  await expect(alert).toContainText(servedRefusalWords(detail)!);
+  await expect(alert).toContainText(followups);
+  for (const step of steps)
+    await expect(
+      alert.getByRole("button", { name: step!.words, exact: true }),
+    ).toBeVisible();
+  await expect(alert.locator(".new-declaration-refusal-step")).toHaveCount(
+    steps.length,
+  );
+});

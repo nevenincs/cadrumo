@@ -166,6 +166,15 @@ def profile_field_label_key(section_key: str, field_key: str) -> str:
     return f"{_KEY_ROOT}.{_FIELD_INFIX}.{section_key}.{field_key}.label"
 
 
+def profile_field_format_key(section_key: str, field_key: str) -> str:
+    """Return the locale key wording the printed format a field's value takes.
+
+    Declared only for a field with a ``value_format``; it is the field's help
+    and the reason a value outside the format is refused.
+    """
+    return f"{_KEY_ROOT}.{_FIELD_INFIX}.{section_key}.{field_key}.format"
+
+
 def profile_section_title(section: ProfileSectionDefinition, *, locale: str | None = None) -> str:
     """Return one section's title in ``locale``, falling back to the schema.
 
@@ -230,8 +239,8 @@ def profile_schema_locale_keys(schema: ProfileSchemaDefinition) -> set[str]:
         schema: The loaded schema to enumerate.
 
     Returns:
-        Every section-title, section-summary, field-label and worded
-        enumeration-choice key declared by ``schema``.
+        Every section-title, section-summary, field-label, field-format and
+        worded enumeration-choice key declared by ``schema``.
     """
     keys: set[str] = set()
     for section in schema.sections:
@@ -239,6 +248,8 @@ def profile_schema_locale_keys(schema: ProfileSchemaDefinition) -> set[str]:
         keys.add(profile_section_summary_key(section.key))
         for field in section.fields:
             keys.add(profile_field_label_key(section.key, field.key))
+            if field.value_format is not None:
+                keys.add(profile_field_format_key(section.key, field.key))
             if field.enum_values and profile_choice_is_worded(section.key, field.key):
                 keys.update(profile_choice_label_key(section.key, field.key, token) for token in field.enum_values)
     return keys
@@ -250,6 +261,7 @@ __all__ = [
     "profile_choice_is_worded",
     "profile_choice_label",
     "profile_choice_label_key",
+    "profile_field_format_key",
     "profile_field_label",
     "profile_field_label_key",
     "profile_schema_locale_keys",

@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable, Generator, Sequence
 from contextlib import ExitStack, contextmanager
 from contextvars import ContextVar
+from copy import copy
 from functools import cache
 from typing import Protocol, Unpack, cast
 
@@ -12,7 +13,9 @@ import click
 from click.testing import CliRunner, Result
 from typer import Typer
 from typer.main import get_command
+from typer.testing import Result as TyperResult
 
+from cadrumo.core.click_context import argv_requests_json
 from cadrumo.tests.cli_fixture_ports import ClickInvokeKwargs
 
 _RUNNER = CliRunner()
@@ -41,6 +44,24 @@ def click_command_for_typer_app(typer_app: Typer) -> click.Command:
     return cast(click.Command, get_command(typer_app))
 
 
+def structured_result_channel[R: (Result, TyperResult)](result: R, args: Sequence[str]) -> R:
+    """Return a successful JSON result with ``output`` narrowed to its stdout.
+
+    Click's ``Result.output`` interleaves stdout and stderr. A JSON command that
+    succeeds writes its envelope to stdout, and every diagnostic belongs on
+    stderr, so a test that parses ``output`` must see stdout alone. Otherwise a
+    stderr line written during the invocation corrupts the parsed document. A
+    refused JSON command writes its error envelope to stderr, so its result,
+    like every text-mode result, keeps the combined terminal view. ``stdout``
+    and ``stderr`` stay available unchanged.
+    """
+    if result.exit_code != 0 or not argv_requests_json(args):
+        return result
+    narrowed = copy(result)
+    narrowed.output_bytes = result.stdout_bytes
+    return narrowed
+
+
 def invoke_typer_app(
     typer_app: Typer,
     args: Sequence[str],
@@ -48,7 +69,8 @@ def invoke_typer_app(
 ) -> Result:
     """Invoke a Typer app through the shared cached Click runner."""
 
-    return _RUNNER.invoke(click_command_for_typer_app(typer_app), list(args), **kwargs)
+    result = _RUNNER.invoke(click_command_for_typer_app(typer_app), list(args), **kwargs)
+    return structured_result_channel(result, args)
 
 
 def invoke_uncached_typer_app(
@@ -58,7 +80,8 @@ def invoke_uncached_typer_app(
 ) -> Result:
     """Invoke a Typer app without reusing a cached command tree."""
 
-    return _RUNNER.invoke(cast(click.Command, get_command(typer_app)), list(args), **kwargs)
+    result = _RUNNER.invoke(cast(click.Command, get_command(typer_app)), list(args), **kwargs)
+    return structured_result_channel(result, args)
 
 
 class ProfileCliInvoker(Protocol):

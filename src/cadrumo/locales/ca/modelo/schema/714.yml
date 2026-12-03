@@ -2283,6 +2283,59 @@ modelo:
       field:
         official_name: Impost sobre el Patrimoni. Declaració
         title: Impost sobre el Patrimoni
+      form:
+        page:
+          714-01-patrimonio:
+            heading: Subjecte passiu i dades de la declaració
+            section:
+              general:
+                heading: Tipus de declaració i exercici
+              general-2:
+                heading: Règim econòmic del matrimoni i residència
+              general-3:
+                heading: Opció per la normativa autonòmica
+          714-02-patrimonio:
+            heading: Béns immobles de naturalesa urbana i rústica
+            section:
+              general:
+                heading: Pàgina complementària
+          714-03-patrimonio:
+            heading: Béns i drets afectes a activitats empresarials i professionals
+            section:
+              general:
+                heading: Pàgina complementària
+          714-04-patrimonio:
+            heading: Dipòsits en compte i valors representatius de la cessió a tercers
+              de capitals propis
+            section:
+              general:
+                heading: Pàgina complementària
+          714-05-patrimonio:
+            heading: Valors no exempts representatius de la participació en fons propis
+            section:
+              general:
+                heading: Pàgina complementària
+          714-06-patrimonio:
+            heading: Valors exempts, assegurances de vida i rendes temporals i vitalícies
+            section:
+              general:
+                heading: Pàgina complementària
+          714-07-patrimonio:
+            heading: Vehicles, joies, objectes d'art, drets reals i concessions administratives
+            section:
+              general:
+                heading: Pàgina complementària
+          714-08-patrimonio:
+            heading: Altres béns i drets · Deutes deduïbles
+            section:
+              general:
+                heading: Pàgina complementària
+          714-09-patrimonio:
+            heading: 'Resum del patrimoni net: base liquidable'
+          714-10-patrimonio:
+            heading: Liquidació
+          714-ingreso-o-devolucion:
+            heading: Document d'ingrés
       revision:
         '2021':
           casilla:

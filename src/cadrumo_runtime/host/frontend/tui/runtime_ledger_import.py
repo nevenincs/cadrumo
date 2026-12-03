@@ -11,7 +11,7 @@ from __future__ import annotations
 import asyncio
 from pathlib import Path
 
-from cadrumo.application.ledger.actions_import import plan_ledger_import_sources
+from cadrumo.application.ledger.actions_import import LedgerProviderID, plan_ledger_import_sources
 from cadrumo.application.ledger.import_operation import (
     LEDGER_IMPORT_OPERATION_DEFINITION_ID,
     LedgerImportFileRefusal,
@@ -101,7 +101,7 @@ class RuntimeLedgerImportTuiDoorV1:
         """Read the planned files without writing and report what applying them would do."""
         _require_bank_statement(request)
         # Planning lists the named folder on disk; it never runs on the event loop.
-        files = await asyncio.to_thread(_planned_files, request.path)
+        files = await asyncio.to_thread(_planned_files, request.path, request.provider)
         return await self._run(request, files=files, expected=None, dry_run=True)
 
     async def apply(self, request: LedgerImportRequestV1) -> LedgerImportOutcomeV1:
@@ -151,9 +151,9 @@ class RuntimeLedgerImportTuiDoorV1:
         return _outcome(result, files)
 
 
-def _planned_files(path: Path) -> tuple[Path, ...]:
-    """The files an import of ``path`` reads, each named absolutely."""
-    return tuple(planned.absolute() for planned in plan_ledger_import_sources(path))
+def _planned_files(path: Path, provider: LedgerProviderID) -> tuple[Path, ...]:
+    """The files an import of ``path`` with ``provider`` reads, each named absolutely."""
+    return tuple(planned.absolute() for planned in plan_ledger_import_sources(path, provider))
 
 
 def _require_bank_statement(request: LedgerImportRequestV1) -> None:

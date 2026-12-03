@@ -113,13 +113,13 @@ for (const { name, width } of WIDTHS) {
       .last()
       .click();
     await expect(
-      header(target).getByText(label("desktop.navigation.busy")),
+      header(target).getByText(label("desktop.navigation.in_progress")),
     ).toBeVisible();
     const reading = await geometry(target, amount);
 
     await releaseRead(target);
     await expect(
-      header(target).getByText(label("desktop.navigation.busy")),
+      header(target).getByText(label("desktop.navigation.in_progress")),
     ).toHaveCount(0);
     const settled = await geometry(target, null);
     // The result's sentence starts on the step's line: its first line and

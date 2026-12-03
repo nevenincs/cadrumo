@@ -25,7 +25,7 @@ const card = (target: Page) =>
   target.getByRole("region", { name: label("google_review.offer.title") });
 
 const busy = (target: Page) =>
-  target.getByText(label("desktop.navigation.busy"), { exact: true });
+  target.getByText(label("desktop.navigation.in_progress"), { exact: true });
 
 test("a confirmed Google publication is sent and its outcome ends the wait", async ({
   page: target,
@@ -140,7 +140,12 @@ test("a running Google publication shows it is running and cannot be pressed aga
   await expect(publish).toBeDisabled();
   await expect(publish).toHaveAttribute("aria-busy", "true");
   await expect(card(target).getByRole("status")).toContainText(
-    label("desktop.navigation.busy"),
+    label("desktop.navigation.in_progress"),
+  );
+  // Its own running publication is progress; the sentence that turns the
+  // filer away is kept for another operation's hold.
+  await expect(target.getByText(label("desktop.navigation.busy"))).toHaveCount(
+    0,
   );
   await target.evaluate(() => window.__releasePublication!());
   await expect(

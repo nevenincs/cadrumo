@@ -684,6 +684,43 @@ modelo:
         official_name: Modelo 490. Impuesto sobre Determinados Servicios Digitales.
           Autoliquidación.
         title: Impuesto sobre Determinados Servicios Digitales - autoliquidación
+      form:
+        page:
+          dr49001:
+            heading: Autoliquidación
+            section:
+              general:
+                heading: Tipo de declaración
+              general-2:
+                heading: Identificación del grupo y liquidación
+              general-3:
+                heading: Resultado e ingreso o devolución
+          dr49002:
+            heading: Regularización (art. 10.3 Ley 4/2020) · Página 2
+            section:
+              general:
+                heading: Regularización (art. 10.3 Ley 4/2020)
+              general-2:
+                heading: Total ajuste en la cuota íntegra atribuible al Estado
+              general-3:
+                heading: Regularización (art. 10.3 Ley 4/2020) · Siguiente ejercicio
+              general-4:
+                heading: Total ajuste en la cuota íntegra atribuible al Estado · Siguiente
+                  ejercicio
+          dr49003:
+            heading: Regularización (art. 10.3 Ley 4/2020) · Página 3
+            section:
+              general:
+                heading: Regularización (art. 10.3 Ley 4/2020)
+              general-2:
+                heading: Total ajuste en la cuota íntegra atribuible al Estado
+              general-3:
+                heading: Regularización (art. 10.3 Ley 4/2020) · Siguiente ejercicio
+              general-4:
+                heading: Total ajuste en la cuota íntegra atribuible al Estado · Siguiente
+                  ejercicio
+              general-5:
+                heading: Total de la regularización
       revision:
         '2021':
           casilla:

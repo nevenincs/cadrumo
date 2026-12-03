@@ -452,6 +452,13 @@ export function entryOperations(
       statement_reference: null,
       value_in_eur: null,
       fx_rate: null,
+      taxable_base_eur: null,
+      iva_amount_eur: null,
+      recargo_amount_eur: null,
+      eur_figures_origin: null,
+      eur_figures_rate: null,
+      eur_figures_rate_date: null,
+      eur_figures_rate_source: null,
       created_at: "",
       modified_at: "",
     };

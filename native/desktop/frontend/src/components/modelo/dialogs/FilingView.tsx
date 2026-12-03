@@ -679,21 +679,25 @@ export function FilingView({
   const recordHeld = !recorded && mayRecord && quiet;
   const recordHeldWords = !recordHeld
     ? null
-    : working !== null || reading || writeHold?.phase === "running"
-      ? t("desktop.navigation.busy")
-      : writeHold?.phase === "refresh"
-        ? t(
-            writeHold.savedUnread
-              ? "workspace.modelo.write_hold.saved_unread"
-              : "workspace.modelo.write_hold.reload_needed",
-          )
-        : writeHold
+    : working !== null || reading
+      ? // This view's own write or read is still running: it is progress,
+        // not a refusal.
+        t("desktop.navigation.in_progress")
+      : writeHold?.phase === "running"
+        ? t("desktop.navigation.busy")
+        : writeHold?.phase === "refresh"
           ? t(
-              writeHold.operationId === null
-                ? "workspace.modelo.write_hold.unresolved"
-                : "workspace.modelo.write_hold.unknown",
+              writeHold.savedUnread
+                ? "workspace.modelo.write_hold.saved_unread"
+                : "workspace.modelo.write_hold.reload_needed",
             )
-          : t("workspace.modelo.next.apply", { count: session.stagedCount });
+          : writeHold
+            ? t(
+                writeHold.operationId === null
+                  ? "workspace.modelo.write_hold.unresolved"
+                  : "workspace.modelo.write_hold.unknown",
+              )
+            : t("workspace.modelo.next.apply", { count: session.stagedCount });
   const copyOptions = [
     ...copies,
     ...(offer
@@ -713,11 +717,7 @@ export function FilingView({
     {
       word: t("workspace.modelo.filing.file_exported"),
       when: file ? formatTime(language, file.exported_at) : notYet,
-      detail: file
-        ? file.current
-          ? t("workspace.modelo.filing.file_current")
-          : t("workspace.modelo.filing.file_earlier")
-        : t("workspace.modelo.filing.file_local"),
+      detail: file ? file.stage_words : t("workspace.modelo.filing.file_local"),
       state: file ? (file.current ? "done" : "stale") : "open",
     },
     {
@@ -775,7 +775,7 @@ export function FilingView({
 
       {(working !== null || reading) && (
         <Alert tone="neutral" icon={<Spinner />}>
-          {t("desktop.navigation.busy")}
+          {t("desktop.navigation.in_progress")}
         </Alert>
       )}
       {notice && notice.kind !== "busy" && (
@@ -836,11 +836,7 @@ export function FilingView({
           />
         )}
         <div className="flex flex-wrap items-center gap-2">
-          {recorded ? (
-            <span className="text-sm text-muted-foreground">
-              {t("workspace.modelo.filing.export_again_warning")}
-            </span>
-          ) : (
+          {recorded && !offer?.export_again_words ? null : (
             <Button
               disabled={!mayExport || quiet}
               aria-describedby={fileSharesHold ? holdId : undefined}
@@ -858,6 +854,11 @@ export function FilingView({
                 ? t("workspace.modelo.filing.export_again")
                 : t("workspace.modelo.filing.export_file")}
             </Button>
+          )}
+          {recorded && offer?.export_again_words && (
+            <span className="text-sm text-muted-foreground">
+              {offer.export_again_words}
+            </span>
           )}
           {reveal("export")}
           {!recorded &&
@@ -1055,7 +1056,7 @@ export function FilingView({
               data-google-review="running"
             >
               <Spinner />
-              {t("desktop.navigation.busy")}
+              {t("desktop.navigation.in_progress")}
             </span>
           )}
           {!calculation && (

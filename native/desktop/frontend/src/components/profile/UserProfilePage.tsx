@@ -166,6 +166,8 @@ export const UserProfilePage = memo(function UserProfilePage({
   // Whether the profile actions menu this page opened is shown.
   const [actionsOpen, setActionsOpen] = useState(false);
   const [active, setActive] = useState<string | null>(null);
+  // The household group a step names, until the household has focused it.
+  const [householdFocus, setHouseholdFocus] = useState<string | null>(null);
   const [current, setCurrent] = useState("");
   const [draft, setDraft] = useState<ProfileDraft | null>(null);
   // The profile the AEAT access editor opened on.
@@ -303,12 +305,13 @@ export const UserProfilePage = memo(function UserProfilePage({
     return () => observer.disconnect();
   }, [group, visible, collapsed, maximized, data]);
 
-  const focusNav = (id: string) => {
+  const focusNav = (id: string): boolean => {
     const element = page.current?.querySelector<HTMLElement>(
       `[data-nav="${CSS.escape(id)}"]`,
     );
     element?.focus();
     element?.scrollIntoView({ block: "nearest" });
+    return element != null;
   };
   // Each change of view is drawn before focus moves into it.
   const afterDraw = (then: () => void) =>
@@ -345,7 +348,16 @@ export const UserProfilePage = memo(function UserProfilePage({
       show: "all",
       collapsed: now.collapsed.filter((held) => held !== section),
     }));
-    afterDraw(() => focusNav(id));
+    afterDraw(() => {
+      if (focusNav(id)) return;
+      // No detail goes by that path: it names a group of the household, which
+      // is opened and focuses that group once its own read is in.
+      onViewChange((now) => ({
+        ...now,
+        collapsed: now.collapsed.filter((held) => held !== HOUSEHOLD_KEY),
+      }));
+      setHouseholdFocus(id);
+    });
   };
 
   const openEditor = (
@@ -1160,6 +1172,8 @@ export const UserProfilePage = memo(function UserProfilePage({
                   sessionEnded={sessionEnded}
                   collapsed={collapsed.has(HOUSEHOLD_KEY)}
                   onToggle={() => toggle(HOUSEHOLD_KEY)}
+                  focusGroup={householdFocus}
+                  onGroupFocused={() => setHouseholdFocus(null)}
                   active={active}
                   onActive={setActive}
                 />

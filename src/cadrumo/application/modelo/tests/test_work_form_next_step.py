@@ -30,7 +30,7 @@ from ..calculation_notes import (
 )
 from ..edit_admission import RESPONSIBLE_OWNER
 from ..edit_models import ModeloEditDomainRefusalV1, ModeloEditRefusalCode, ModeloEditRefusedV1
-from ..work_form_declaration_facts import ModeloFormCalculationNote, ModeloFormExport
+from ..work_form_declaration_facts import ModeloFormCalculationNote, ModeloFormExport, ModeloFormExportMatch
 from ..work_form_findings import ModeloFormAttention
 from ..work_form_models import ModeloWorkForm
 from ..work_form_next_step import (
@@ -82,7 +82,22 @@ def _calculated(form: ModeloWorkForm, **update: object) -> ModeloWorkForm:
 
 
 def _export(*, current: bool) -> ModeloFormExport:
-    return ModeloFormExport(exported_at=_EXPORTED_AT, calculation_revision_id=_CALCULATION, current=current)
+    return ModeloFormExport(
+        exported_at=_EXPORTED_AT,
+        calculation_revision_id=_CALCULATION,
+        current=current,
+        match=ModeloFormExportMatch.CURRENT if current else ModeloFormExportMatch.EARLIER,
+    )
+
+
+def _unknown_export() -> ModeloFormExport:
+    """A file whose export recorded nothing to compare with the declaration now."""
+    return ModeloFormExport(
+        exported_at=_EXPORTED_AT,
+        calculation_revision_id=_CALCULATION,
+        current=False,
+        match=ModeloFormExportMatch.UNKNOWN,
+    )
 
 
 def _note(reason: str) -> ModeloFormCalculationNote:
@@ -125,6 +140,14 @@ def test_each_state_offers_the_one_action_its_facts_call_for(operation: PinnedAu
         ),
         (
             verified.model_copy(update={"last_export": _export(current=True)}),
+            True,
+            False,
+            ModeloFormNextAction.RECORD_AFTER_FILE,
+            0,
+        ),
+        # A file that cannot be compared is not stale: it does not send the filer back to export.
+        (
+            verified.model_copy(update={"last_export": _unknown_export()}),
             True,
             False,
             ModeloFormNextAction.RECORD_AFTER_FILE,

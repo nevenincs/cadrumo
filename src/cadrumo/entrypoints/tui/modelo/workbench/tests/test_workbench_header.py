@@ -21,7 +21,11 @@ import pytest
 from rich.cells import cell_len
 from textual.widgets import Static
 
-from ......application.modelo.work_form_declaration_facts import ModeloFormExport, ModeloFormResultDirection
+from ......application.modelo.work_form_declaration_facts import (
+    ModeloFormExport,
+    ModeloFormExportMatch,
+    ModeloFormResultDirection,
+)
 from ......application.modelo.work_form_field_vocabulary import ModeloFormOrigin
 from ......application.modelo.work_form_findings import ModeloFormAttention
 from ......application.modelo.work_form_header import ModeloFormAttentionCount, ModeloFormDeadlineTone
@@ -217,7 +221,10 @@ def test_the_header_renders_the_served_result_deadline_and_file_whole(current: b
     revision = form.calculation_revision_id
     assert revision is not None
     export = ModeloFormExport(
-        exported_at=datetime.now(UTC), calculation_revision_id=revision if current else "c" * 64, current=current
+        exported_at=datetime.now(UTC),
+        calculation_revision_id=revision if current else "c" * 64,
+        current=current,
+        match=ModeloFormExportMatch.CURRENT if current else ModeloFormExportMatch.EARLIER,
     )
     form = form.model_copy(update={"last_export": export})
     undated = synthetic_form()

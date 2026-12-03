@@ -999,6 +999,256 @@ modelo:
       field:
         official_name: Modelo 220. Társasági adó. Adókonszolidációs rendszer. Bevallás.
         title: IS éves önbevallás adókonszolidációs rendszerben (cégcsoportok)
+      form:
+        page:
+          numbered-boxes:
+            heading: Egyéb mezők
+          t22001000:
+            heading: A csoport azonosítása és jellemzői
+            section:
+              general:
+                heading: Csoporttípus és egyéb jellemzők
+          t22003a00:
+            heading: 'Általános csoport. Konszolidált mérleg: eszközök'
+            section:
+              general:
+                heading: Eszközök
+          t22003a01:
+            heading: 'Hitelintézeti csoport. Konszolidált mérleg: eszközök'
+            section:
+              general:
+                heading: Eszközök
+              general-2:
+                heading: Közös vállalkozásokba történt befektetések és tárgyi eszközök
+          t22003a02:
+            heading: 'Biztosítói csoport. Konszolidált mérleg: eszközök (I)'
+            section:
+              general:
+                heading: Eszközök
+          t22003a11:
+            heading: 'Hitelintézeti csoport. Konszolidált mérleg: eszközök'
+            section:
+              general:
+                heading: Eszközök (folytatás)
+          t22003b00:
+            heading: 'Általános csoport. Konszolidált mérleg: saját tőke és kötelezettségek'
+            section:
+              general:
+                heading: Saját tőke és kötelezettségek
+          t22003b01:
+            heading: 'Hitelintézeti csoport. Konszolidált mérleg: kötelezettségek
+              és saját tőke (I)'
+            section:
+              general:
+                heading: Kötelezettségek
+              general-2:
+                heading: Céltartalékok és adókötelezettségek
+          t22003b02:
+            heading: 'Biztosítói csoport. Konszolidált mérleg: eszközök (II)'
+            section:
+              general:
+                heading: Eszközök (folytatás)
+          t22003c01:
+            heading: 'Hitelintézeti csoport. Konszolidált mérleg: kötelezettségek
+              és saját tőke (II)'
+            section:
+              general:
+                heading: Saját tőke
+          t22003c02:
+            heading: 'Biztosítói csoport. Konszolidált mérleg: kötelezettségek és
+              saját tőke (I)'
+            section:
+              general:
+                heading: Kötelezettségek
+          t22003d02:
+            heading: 'Biztosítói csoport. Konszolidált mérleg: kötelezettségek és
+              saját tőke (II)'
+            section:
+              general:
+                heading: Saját tőke
+          t22004b00:
+            heading: Általános csoport. Konszolidált eredménykimutatás (II)
+            section:
+              general:
+                heading: Folytatódó tevékenységek (folytatás)
+          t22004b02:
+            heading: Biztosítói csoport. Konszolidált eredménykimutatás (II)
+            section:
+              general:
+                heading: Nem-életbiztosítási műszaki számla (folytatás)
+          t22004d02:
+            heading: Biztosítói csoport. Konszolidált eredménykimutatás (IV)
+            section:
+              general:
+                heading: Életbiztosítási műszaki számla (folytatás)
+          t22005a00:
+            heading: 'Általános csoport. A saját tőke változásainak kimutatása: a
+              megjelenített bevételek és ráfordítások konszolidált kimutatása'
+            section:
+              general:
+                heading: A megjelenített konszolidált bevételek és ráfordítások kimutatása
+          t22005a01:
+            heading: 'Hitelintézeti csoport. A saját tőke változásainak kimutatása:
+              a megjelenített bevételek és ráfordítások konszolidált kimutatása'
+            section:
+              general:
+                heading: A tárgyévben megjelenített bevételek és ráfordítások konszolidált
+                  kimutatása
+          t22005a02:
+            heading: 'Biztosítói csoport. A saját tőke változásainak kimutatása: a
+              megjelenített bevételek és ráfordítások konszolidált kimutatása'
+            section:
+              general:
+                heading: A tárgyévben megjelenített bevételek és ráfordítások konszolidált
+                  kimutatása
+          t22007000:
+            heading: Adómegállapítás (I)
+            section:
+              general:
+                heading: Adóalapok összege és korrekciói
+              general-2:
+                heading: A csoport adóalapja és adókulcsa
+          t22007a01:
+            heading: Az adócsoport társaságainak egyedi adóalapjai (folytatás)
+            section:
+              general:
+                heading: Egyedi negatív adóalapok (LIS 19. kiegészítő rendelkezés)
+          t22007d00:
+            heading: 'Az adóalapok összegének egyéb korrekciói: az adócsoporton belüli
+              osztalékok kiszűrése'
+            section:
+              general:
+                heading: Kiszűrt osztalék összesen
+          t22007e00:
+            heading: 'Az adóalapok összegének egyéb korrekciói: az adócsoport vállalkozásaiban
+              fennálló részesedések korábbi években kiszűrt értékvesztésének visszavezetése'
+            section:
+              general:
+                heading: Visszavezetett értékvesztés összesen
+          t22007g00:
+            heading: 'Szövetkezeti csoportok: a "csoporton belüli visszatérítések",
+              a "csoporton belüli gazdasági támogatások" és a "csoportvezető jogalany
+              által felosztott eredmények" kiszűrése (RD 1345/1992)'
+            section:
+              general:
+                heading: Csoporton belüli kiszűrések összesen
+          t22007h00:
+            heading: 'Az adóalapok összegének egyéb korrekciói: az egyedi adóalapok
+              összegének a fenti pontokba nem tartozó egyéb korrekciói'
+            section:
+              general:
+                heading: Adóalap-korrekció összesen
+          t22007m00:
+            heading: A pénzügyi ráfordítások levonhatóságának korlátozása a csoportban
+              (LIS 16. cikk)
+            section:
+              general:
+                heading: A LIS 16.5., 16.1. és 16.2. cikk szerinti korlátok
+          t22008a00:
+            heading: A csoport eredményei és adóalapjai konszolidációjának egyeztetése
+            section:
+              general:
+                heading: A számviteli eredmények konszolidációja
+              general-2:
+                heading: Az adóalapok konszolidációja
+              general-3:
+                heading: Belső eredményekből és egyéb tételekből eredő különbözetek
+          t22008b00:
+            heading: Az időszak nettó bevételeinek és ráfordításainak egyeztetése
+              a nyereségadó alapjával
+            section:
+              general:
+                heading: A bevételek és ráfordítások egyenlege és korrekciói
+          t22009000:
+            heading: Adómegállapítás (II)
+            section:
+              general:
+                heading: A teljes adótól az önadózás eredményéig
+          t22009001:
+            heading: Adómegállapítás (III)
+            section:
+              general:
+                heading: Fizetendő vagy visszajáró nettó összeg
+          t22010000:
+            heading: A csoport későbbi időszakokra át nem vihető kettős adóztatási
+              levonásai
+            section:
+              general:
+                heading: 'Részletezés jogalanyonként: nemzetközi adóátláthatóság és
+                  belföldi kettős adóztatás'
+          t22011000:
+            heading: A csoport adókedvezményei
+            section:
+              general:
+                heading: 'Részletezés jogalanyonként: adókedvezmények'
+          t22012000:
+            heading: Későbbi időszakokra átvihető összes levonás
+            section:
+              general:
+                heading: Kettős adóztatás miatti levonások
+          t22012a01:
+            heading: A csoport levonásai
+            section:
+              general:
+                heading: Nemzetközi kettős adóztatás miatti levonások (LIS)
+          t22012a11:
+            heading: 'A csoport levonásai: az adóév levonásai és a fennálló levonások
+              arányos felosztása'
+            section:
+              general:
+                heading: Nemzetközi kettős adóztatás miatti levonások (LIS)
+          t22012b00:
+            heading: A csoporthoz csatlakozáskor még igénybe nem vett levonások
+            section:
+              general:
+                heading: Kettős adóztatás miatti levonások
+          t22012b10:
+            heading: A csoporthoz vagy adott esetben az előző csoporthoz csatlakozáskor
+              még igénybe nem vett egyedi levonások (71. cikk)
+            section:
+              general:
+                heading: Kettős adóztatás miatti levonások
+          t22012b20:
+            heading: Egy korábbi csoport által keletkeztetett, igénybe nem vett levonások,
+              amelyeket annak tagja a csoporthoz csatlakozáskor átvett (LIS 74.3.
+              cikk g) pont)
+            section:
+              general:
+                heading: Kettős adóztatás miatti levonások
+          t22015a00:
+            heading: Levonások a LIS 24.7. átmeneti rendelkezése és az RDLeg. 4/2004
+              42. cikke alapján
+            section:
+              general:
+                heading: Újrabefektetési levonások összesen
+          t22015b00:
+            heading: Nyereség befektetése utáni levonás (LIS 24.5. átmeneti rendelkezés
+              és RDLeg. 4/2004 37. cikk)
+            section:
+              general:
+                heading: A levonás összesen (37. cikk)
+          t22016000:
+            heading: Közös adózás az állam, valamint Baszkföld és Navarra külön adójogú
+              (foral) közigazgatásai felé
+            section:
+              general:
+                heading: Megosztás a külön adójogú (foral) közigazgatások között
+          t22016001:
+            heading: Közös adózás az állam, valamint Baszkföld és Navarra külön adójogú
+              (foral) közigazgatásai felé (folytatás)
+            section:
+              general:
+                heading: Megosztás a külön adójogú (foral) közigazgatások között (folytatás)
+          t220did00:
+            heading: Befizetési vagy visszatérítési bizonylat
+            section:
+              general:
+                heading: Kifizetés/beszámítás
+        section:
+          declarante:
+            heading: Csoporttípus és egyéb jellemzők
+          liquidacion:
+            heading: Pénzügyi jellegű támogatások és adókulcs
       revision:
         '2022':
           casilla:

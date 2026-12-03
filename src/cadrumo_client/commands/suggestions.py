@@ -361,6 +361,10 @@ class CadrumoTyperGroup(TyperGroup):
         merged = [*eager, *(name for name in lazy if name not in eager)]
         return sorted(merged)
 
+    def visible_command_summaries(self, ctx: TyContext, *, limit: int) -> tuple[tuple[str, str], ...]:
+        """Each visible child's name and short help as this group's ``--help`` lists them, lazy ones unloaded."""
+        return tuple((name, entry.get_short_help_str(limit)) for name, entry in _visible_command_entries(self, ctx))
+
     @override
     def format_commands(self, ctx: TyContext, formatter: TyHelpFormatter) -> None:
         """Render lazy command rows from registration metadata only.

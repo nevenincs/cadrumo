@@ -323,6 +323,7 @@ def _unplaced_payment_issue(
         transaction,
         RentaLedgerAggregationIssueReason.IMPUTATION_UNRESOLVED,
         f"{unresolved.value}: payment of {fact.operation_date.isoformat()} cannot be placed in an ejercicio",
+        unplaced_by=unresolved,
     )
 
 
@@ -385,6 +386,8 @@ def _renta_transaction_issue(
     transaction: Transaction,
     reason: RentaLedgerAggregationIssueReason,
     detail: str,
+    *,
+    unplaced_by: ImputationUnresolved | None = None,
 ) -> RentaLedgerAggregationIssue:
     return RentaLedgerAggregationIssue(
         transaction_id=transaction.transaction_id,
@@ -392,6 +395,7 @@ def _renta_transaction_issue(
         category_id=transaction.category_id,
         reason=reason,
         detail=detail,
+        unplaced_by=unplaced_by,
     )
 
 

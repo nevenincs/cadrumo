@@ -253,6 +253,9 @@ class InvoiceAddResult(BaseModel):
     #: operation error detail's rules, and the language it is in.
     refusal_words: str | None = Field(default=None, min_length=1, max_length=MAX_OPERATION_ERROR_WORDS_LENGTH)
     refusal_words_language: OutputLanguage | None = None
+    #: The draft fields the refusing rule concerns, by record field name, so a
+    #: frontend can point at the input to correct; empty when no rule names one.
+    refusal_fields: tuple[str, ...] = Field(default=(), max_length=16)
 
     @model_validator(mode="after")
     def _complete_outcome(self) -> InvoiceAddResult:
@@ -270,6 +273,7 @@ class InvoiceAddResult(BaseModel):
         code: Literal["invalid_invoice", "duplicate_invoice"],
         invoice_id: str | None = None,
         words: tuple[str, OutputLanguage] | None = None,
+        fields: tuple[str, ...] = (),
     ) -> InvoiceAddResult:
         """Build a safe detail for a deterministic refusal before invoice creation, with its served sentence."""
         return cls(
@@ -279,6 +283,7 @@ class InvoiceAddResult(BaseModel):
             validation_code=code,
             refusal_words=None if words is None else words[0],
             refusal_words_language=None if words is None else words[1],
+            refusal_fields=fields,
         )
 
     @classmethod
@@ -338,6 +343,7 @@ def _require_created_invoice_result(result: InvoiceAddResult) -> None:
         or result.validation_code is not None
         or result.refusal_words is not None
         or result.refusal_words_language is not None
+        or result.refusal_fields
     ):
         raise ValueError("created invoice result is incomplete or belongs to another profile")
 

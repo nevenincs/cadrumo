@@ -464,7 +464,7 @@ export function ModeloWorkspace({
       className="row-span-2 flex max-w-full items-center self-start pt-1.5 text-sm leading-5 text-muted-foreground"
     >
       <ClippedText
-        text={t("desktop.navigation.busy")}
+        text={t("desktop.navigation.in_progress")}
         lines={2}
         icon={<Spinner />}
         className="max-w-full"

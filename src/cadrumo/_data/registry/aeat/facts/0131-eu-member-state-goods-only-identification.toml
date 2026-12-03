@@ -1,0 +1,34 @@
+# Member-state identifications that reach the intra-community rules for goods only.
+#
+# The Protocolo sobre Irlanda/Irlanda del Norte of the Acuerdo de Retirada (as
+# amended by the Marco de Windsor), art. 8, keeps the Union IVA rules applying to
+# goods in Northern Ireland and not to services. The AEAT Modelo 349 instructions
+# carry that reading into the declaración recapitulativa: an XI number reports
+# entregas and adquisiciones of goods, and the service claves S and I do not admit
+# it. The member-state token comes from fact 0131.
+[fact]
+fact_id = "eu-member-state-goods-only-identification"
+family = "mapping"
+
+[[fact.variants]]
+variant_id = "eu-member-state-goods-only-identification:2021-01-01"
+date_axis = "filing_period"
+valid_from = 2021-01-01
+legal_refs = ["rd-1624-1992:art-79"]
+source_refs = ["aeat-modelo-349-instructions"]
+review_status = "agent_reviewed"
+ownership = "authored"
+
+[[fact.variants.source_citations]]
+source_ref = "aeat-modelo-349-instructions"
+required_text = [
+    "exclusivamente para los bienes (no para servicios)",
+    "las claves de operación “S” o “I” que no admitirán el prefijo XI",
+]
+
+[fact.variants.payload]
+kind = "mapping"
+entries = [
+    { key = "member_state.goods_only", value = "xi" },
+    { key = "modelo.349.service_claves", value = "S,I" },
+]

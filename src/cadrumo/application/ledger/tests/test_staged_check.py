@@ -94,6 +94,10 @@ def _route_of(field: str, *, clear: bool = False, classified: bool = True) -> st
         ("accrual_date", False, True, "update"),
         ("accrual_date", True, True, "update"),
         ("accrual_date", False, False, "update"),
+        # A foreign movement's euro figures go through the update that also derives them.
+        ("taxable_base_eur", False, True, "update"),
+        ("iva_amount_eur", True, True, "update"),
+        ("recargo_amount_eur", False, False, "update"),
         # The bulk takes a set on a classified row and never carries a clear.
         ("category_id", False, True, "bulk"),
         ("category_id", True, True, "classify"),

@@ -288,6 +288,78 @@ modelo:
           the special regime applicable to workers posted to Spanish territory.
         title: IRPF special regime for posted workers (inbound expatriates, "Beckham
           law")
+      form:
+        page:
+          m151-page-02:
+            heading: Income and imputed income in the general taxable base
+            section:
+              general:
+                heading: Income, payer and additional details
+          m151-page-03:
+            heading: Income and imputed income in the general taxable base
+            section:
+              general:
+                heading: Income, remainder and totals
+          m151-page-04:
+            heading: Income in the savings taxable base
+            section:
+              general:
+                heading: Savings income, remainder and totals
+          m151-page-05:
+            heading: Business income · Gains from investment companies and funds
+            section:
+              general:
+                heading: Business activities and investment funds
+          m151-page-06:
+            heading: Gains from transfers of real estate
+            section:
+              general:
+                heading: Transferred property, acquirer and gain
+          m151-page-07:
+            heading: Capital gains not from transfers · Other gains
+            section:
+              general:
+                heading: Capital gains and transferred assets
+          m151-page-08:
+            heading: Other capital gains, taxable base and tax calculation
+            section:
+              general:
+                heading: Transferred assets, taxable base and result
+          m151-page-09:
+            heading: Capital gains not from transfers · Other gains
+            section:
+              general:
+                heading: Capital gains and transferred assets
+          m151-page-10:
+            heading: Other capital gains, taxable base and tax calculation
+            section:
+              general:
+                heading: Transferred assets, taxable base and result
+          m15101000:
+            heading: Taxpayer and return details
+            section:
+              general:
+                heading: Return type
+              general-2:
+                heading: Taxpayer
+              general-3:
+                heading: Current home and representative
+              general-4:
+                heading: Residence, allocations and supplementary return
+          m151did00:
+            heading: Payment or refund form
+            section:
+              general:
+                heading: Payment, refund or zero tax
+              general-2:
+                heading: Bank account abroad
+              general-3:
+                heading: No payment or refund
+          numbered-boxes:
+            heading: Transfers of shares or units in collective investment schemes
+        section:
+          anexo:
+            heading: Investment company or fund
       revision:
         2015-2022:
           casilla:
@@ -2317,3 +2389,34 @@ modelo:
             label: Modelo 151, tax years 2025 onwards (inbound expatriate regime;
               flat general scale 24/47 art. 93.2.e.1 plus savings scale art. 93.2.e.2,
               wording in force under Ley 7/2024)
+          form:
+            page:
+              m151-page-05:
+                heading: Business income
+                section:
+                  general:
+                    heading: Revenue, expenses and net income
+              m151-page-06:
+                heading: Business income
+                section:
+                  general:
+                    heading: Business income, remainder and totals
+              m151-page-07:
+                heading: Gains from transfers or redemptions of shares or units in
+                  investment companies and funds
+                section:
+                  general:
+                    heading: Gains and withholding per investment fund
+              m151-page-08:
+                heading: Gains from transfers of real estate
+                section:
+                  general:
+                    heading: Transferred property, acquirer and gain
+              m15101000:
+                section:
+                  general:
+                    heading: Taxpayer and return information
+              m151did00:
+                section:
+                  general:
+                    heading: Refund request or waiver

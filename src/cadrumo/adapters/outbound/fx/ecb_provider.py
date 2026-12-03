@@ -55,6 +55,7 @@ from ....core.parsing.codes import normalise_iso_4217_currency
 from ....core.parsing.dates import parse_iso8601_date
 from ....domain.currency.errors import ExchangeRateProviderError
 from ....domain.currency.models import EurRateLookup, EurRateLookupStatus
+from ....domain.currency.service import ECB_RATE_SOURCE_ID
 
 ECB_DATA_API_HOST = "data-api.ecb.europa.eu"
 ECB_EXR_ENDPOINT = f"https://{ECB_DATA_API_HOST}/service/data/EXR"
@@ -68,12 +69,6 @@ LOOKBACK_DAYS = 14
 #: Transport contract: given a URL, return the response body as text, or ``None``
 #: when the Data Portal publishes no series for the requested currency.
 RateFetch = Callable[[str], str | None]
-
-#: Identifier stamped on every record this provider converts. Names the ECB euro
-#: reference-rate series specifically, not merely "an exchange-rate provider",
-#: because the stamp's job is to let a later reader re-fetch the same published
-#: observation and re-derive the stored euro figure (Ley 46/1998 art. 36).
-ECB_RATE_SOURCE_ID = "ecb_reference"
 
 
 class EcbReferenceRateProvider:

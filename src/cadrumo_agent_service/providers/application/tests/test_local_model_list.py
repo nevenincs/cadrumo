@@ -108,8 +108,8 @@ def test_the_local_lanes_are_the_keyless_ones_and_list_the_recommended_models_be
     (local,) = local_lanes(catalog, lambda: LocalEngine.LLAMACPP)
 
     assert local.id == KEYLESS_LANE
-    assert listed_models(local, ()) == (KEYLESS_TEXT_MODEL, KEYLESS_VISION_MODEL)
-    assert listed_models(local, (_ADDED, KEYLESS_VISION_MODEL, _ADDED)) == (
+    assert listed_models(local.recommended, ()) == (KEYLESS_TEXT_MODEL, KEYLESS_VISION_MODEL)
+    assert listed_models(local.recommended, (_ADDED, KEYLESS_VISION_MODEL, _ADDED)) == (
         KEYLESS_TEXT_MODEL,
         KEYLESS_VISION_MODEL,
         _ADDED,
@@ -159,26 +159,28 @@ def test_a_recommended_model_cannot_be_removed_from_the_list() -> None:
 
     refused = service.remove(KEYLESS_LANE, model=KEYLESS_TEXT_MODEL, expected_revision=ABSENT_SECURE_OBJECT_REVISION_ID)
 
-    assert refused == _refused(ProviderSettingsRefusalCode.UNKNOWN)
+    assert refused == _refused(ProviderSettingsRefusalCode.MODEL_NOT_LISTED)
 
 
 @pytest.mark.parametrize(
-    ("lane", "model"),
+    ("lane", "model", "code"),
     [
-        (KEY_LANE, _ADDED),
-        (MISSING_LANE, _ADDED),
-        (KEYLESS_LANE, "has" + chr(9) + "tab"),
-        (KEYLESS_LANE, "m" * 513),
-        (KEYLESS_LANE, ""),
+        (KEY_LANE, _ADDED, ProviderSettingsRefusalCode.LANE_NOT_SERVED),
+        (MISSING_LANE, _ADDED, ProviderSettingsRefusalCode.LANE_NOT_SERVED),
+        (KEYLESS_LANE, "has" + chr(9) + "tab", ProviderSettingsRefusalCode.MODEL_NAME_INVALID),
+        (KEYLESS_LANE, "m" * 513, ProviderSettingsRefusalCode.MODEL_NAME_INVALID),
+        (KEYLESS_LANE, "", ProviderSettingsRefusalCode.MODEL_NAME_INVALID),
     ],
     ids=["keyed-lane", "unreported-lane", "model-with-control-character", "model-past-the-id-bound", "empty-model"],
 )
-def test_adding_to_a_lane_that_is_not_local_or_a_malformed_name_is_refused(lane: str, model: str) -> None:
+def test_adding_to_a_lane_that_is_not_local_or_a_malformed_name_is_refused(
+    lane: str, model: str, code: ProviderSettingsRefusalCode
+) -> None:
     store = MemoryLocalModelListStore()
 
     refused = _service(store).add(lane, model=model, expected_revision=ABSENT_SECURE_OBJECT_REVISION_ID)
 
-    assert refused == _refused(ProviderSettingsRefusalCode.UNKNOWN)
+    assert refused == _refused(code)
     assert store.stored is None
 
 
@@ -242,10 +244,10 @@ def test_an_unreadable_record_lists_no_model_refuses_changes_and_only_a_guarded_
         local_lanes=(KEYLESS_LANE,),
         revision="d" * 64,
     )
-    unknown = _refused(ProviderSettingsRefusalCode.UNKNOWN)
-    assert service.add(KEYLESS_LANE, model=_ADDED, expected_revision="d" * 64) == unknown
-    assert service.remove(KEYLESS_LANE, model=_ADDED, expected_revision="d" * 64) == unknown
-    assert service.choose_reading(KEYLESS_LANE, model=_ADDED, expected_revision="d" * 64) == unknown
+    unreadable = _refused(ProviderSettingsRefusalCode.LIST_UNREADABLE)
+    assert service.add(KEYLESS_LANE, model=_ADDED, expected_revision="d" * 64) == unreadable
+    assert service.remove(KEYLESS_LANE, model=_ADDED, expected_revision="d" * 64) == unreadable
+    assert service.choose_reading(KEYLESS_LANE, model=_ADDED, expected_revision="d" * 64) == unreadable
 
     reset = _status(service.reset(expected_revision="d" * 64))
 
@@ -314,18 +316,22 @@ def test_selecting_the_selected_reading_model_again_writes_nothing() -> None:
 
 
 @pytest.mark.parametrize(
-    ("lane", "model"),
-    [(MISSING_LANE, _ADDED), (KEYLESS_LANE, "has" + chr(9) + "tab"), (KEYLESS_LANE, "")],
+    ("lane", "model", "code"),
+    [
+        (MISSING_LANE, _ADDED, ProviderSettingsRefusalCode.LANE_NOT_SERVED),
+        (KEYLESS_LANE, "has" + chr(9) + "tab", ProviderSettingsRefusalCode.MODEL_NAME_INVALID),
+        (KEYLESS_LANE, "", ProviderSettingsRefusalCode.MODEL_NAME_INVALID),
+    ],
     ids=["unreported-lane", "model-with-control-character", "empty-model"],
 )
 def test_selecting_a_reading_model_on_an_unreported_lane_or_with_a_malformed_name_is_refused(
-    lane: str, model: str
+    lane: str, model: str, code: ProviderSettingsRefusalCode
 ) -> None:
     store = MemoryLocalModelListStore()
 
     refused = _service(store).choose_reading(lane, model=model, expected_revision=ABSENT_SECURE_OBJECT_REVISION_ID)
 
-    assert refused == _refused(ProviderSettingsRefusalCode.UNKNOWN)
+    assert refused == _refused(code)
     assert store.stored is None
 
 
@@ -632,7 +638,7 @@ def test_an_unreadable_record_names_no_engine_and_refuses_choosing_one() -> None
         unreadable=True, chosen=False, engine=None, placement=None, revision="d" * 64
     )
     refused = service.choose_engine(LocalEngine.LLAMACPP, LocalPlacement.AUTO, expected_revision="d" * 64)
-    assert refused == _refused(ProviderSettingsRefusalCode.UNKNOWN)
+    assert refused == _refused(ProviderSettingsRefusalCode.LIST_UNREADABLE)
     assert store.unreadable == "d" * 64
 
 

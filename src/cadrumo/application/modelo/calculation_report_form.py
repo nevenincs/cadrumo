@@ -151,7 +151,7 @@ def report_form_reading(
                 modelo, layout, sections[address], fallback=unnamed_heading, language=language
             )
         placements[casilla_id] = ReportFormPlacement(position=position, section_heading=headings[address])
-    decimals = export_decimal_index(snapshot)
+    decimals = export_decimal_index(snapshot.revision)
     design_values: dict[CasillaId, Decimal] = {}
     for casilla_id, (literal, literal_decimals) in _design_literals(layout).items():
         value = read_design_value(

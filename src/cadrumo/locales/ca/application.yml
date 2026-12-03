@@ -1118,6 +1118,15 @@ application:
         m349_clave_category_mismatch: La clau d'operació del Model 349 contradiu la
           categoria d'IVA indicada; una mateixa operació no es pot declarar alhora
           com a interior i intracomunitària.
+        m349_clave_without_another_member_state: La clau d'operació del Model 349
+          declara una operació intracomunitària amb un operador d'un altre estat membre,
+          però la contrapart no està establerta ni identificada a efectes de l'IVA
+          en un altre estat membre de la UE. Indica el seu NIF-IVA d'un altre estat
+          membre o corregeix la clau.
+        m349_service_clave_goods_only_identification: Aquesta clau d'operació del
+          Model 349 declara un servei, però el NIF-IVA de la contrapart només la identifica
+          per a operacions intracomunitàries amb béns (com el prefix XI d'Irlanda
+          del Nord). Corregeix la clau o el NIF-IVA.
         operation_date_role_mismatch: 'La data d''operació va unida a la seva funció
           desada: en una factura desada pots moure-la, però no afegir-la ni treure-la.'
         operation_type_required: Aquesta categoria d'IVA necessita una clau d'operació
@@ -1264,6 +1273,7 @@ application:
         investment_asset_id: Identificador del bé d'inversió
         irpf_category: Categoria d'IRPF
         iva_amount: Quota d'IVA
+        iva_amount_eur: Quota d'IVA en euros
         iva_category: Categoria d'IVA
         iva_rate: Tipus d'IVA (per exemple 0.21)
         notes: Notes
@@ -1273,8 +1283,10 @@ application:
         prorrata_sector: Sector de prorrata
         purchase_invoice_evidence_id: Identificador del justificant de compra
         recargo_amount: Import del recàrrec d'equivalència
+        recargo_amount_eur: Recàrrec d'equivalència en euros
         source_jurisdiction: Jurisdicció d'origen (codi de país)
         taxable_base: Base imposable
+        taxable_base_eur: Base imposable en euros
         usage_ratio_id: Identificador del percentatge d'ús
         value_date: Data valor (AAAA-MM-DD)
     confirmation_block:
@@ -1557,6 +1569,109 @@ application:
           xml_cii: Factura electrònica CII
           xml_facturae: Factura electrònica Facturae
           xml_ubl: Factura electrònica UBL
+    preflight_detail:
+      anomaly_non_declarable_iva_category_erroneous_invoice: La seva categoria d'IVA
+        el marca com una factura errònia o anul·lada, així que no es declara.
+      anomaly_non_declarable_iva_category_unknown: La seva categoria d'IVA és desconeguda,
+        així que no es declara en cap model. Classifica el moviment.
+      anomaly_non_declarable_recargo_equivalencia: La seva categoria recàrrec d'equivalència
+        no es declara al model 303.
+      anomaly_non_declarable_recargo_equivalencia_purchase: 'És una compra amb recàrrec
+        d''equivalència: l''IVA i el recàrrec formen part del seu cost i no són IVA
+        suportat deduïble al model 303.'
+      anomaly_non_declarable_recargo_equivalencia_sale: La categoria recàrrec d'equivalència
+        és la de qui compra amb recàrrec. Si vas cobrar el recàrrec en una venda,
+        indica'l com a import de recàrrec d'aquesta venda.
+      censo_ratio_mismatch: 'La proporció desada per a l''habitatge on treballes no
+        coincideix amb la del teu cens: %{shares}. Actualitza les dades de l''habitatge
+        al teu perfil o treu aquesta proporció abans de calcular.'
+      censo_ratio_share: '%{category}, %{stored} desada davant de %{censo} segons
+        el cens'
+      censo_ratio_unapplied: Tens una proporció desada per a l'habitatge on treballes,
+        però el teu perfil encara no té les dades de l'habitatge amb què comprovar-la.
+        Indica al teu perfil els metres de l'habitatge i del despatx, o treu aquesta
+        proporció abans de calcular.
+      invoice_cash_accounting_regime_unmodelled: El teu perfil declara el règim especial
+        del criteri de caixa, en què l'IVA es merita en cobrar o pagar, i les factures
+        no tenen un calendari de pagaments amb què situar-lo.
+      invoice_category_contradicted: La factura %{number} indica una categoria d'IVA
+        que no encaixa amb el país de la seva contrapart. Corregeix-ne una de les
+        dues.
+      invoice_deduction_family_unresolved: Cap prova indica quin tipus de deducció
+        té la factura rebuda %{number}. Classifica el moviment que la paga, per exemple
+        com a despesa corrent o com a bé d'inversió.
+      invoice_iva_category_unresolved: La factura %{number} no indica la seva categoria
+        d'IVA, així que no es compta en cap règim. Obre la factura i indica la seva
+        categoria d'IVA.
+      invoice_recargo_not_declarable: La factura emesa %{number} indica un recàrrec
+        d'equivalència que no és la seva base pel tipus de l'art. 161 LIVA per al
+        seu tipus d'IVA i la seva data. Corregeix la factura o emet una rectificativa.
+      invoice_recargo_split_unresolved: La factura emesa %{number} indica un únic
+        recàrrec d'equivalència per a diversos tipus d'IVA, diferent de la suma del
+        recàrrec de cada tipus (art. 161 LIVA). Corregeix el recàrrec a la factura.
+      invoice_rectificativa_deduction_row_undeclarable: 'La factura rebuda %{number}
+        és una rectificativa que es declara en aquest període, i les caselles 40 i
+        41 no la poden recollir: la factura que corregeix no correspon a una sola
+        de les teves factures, o una fila porta base sense quota deduïble.'
+      invoice_rectificativa_issued_row_undeclarable: 'La factura emesa %{number} és
+        una rectificativa que es declara en aquest període, i les caselles 14 i 15
+        no la poden recollir: una fila porta un tipus que no existeix en aquella data,
+        o la modificació mou un recàrrec d''equivalència, que va a les caselles 25
+        i 26.'
+      invoice_rectificativa_modification_unmodelled: 'La factura %{number} és rectificativa
+        i el seu registre no indica la modificació: les seves xifres es llegeixen
+        segons el mètode que registra (art. 15.5 RD 1619/2012), i una substitució
+        també necessita la factura que substitueix.'
+      invoice_rectificativa_period_needs_fact: La factura %{number} és rectificativa,
+        i el període de la seva modificació depèn del seu costat, de la seva causa
+        i de l'opció que donen els arts. 89.Cinco i 114.Dos LIVA, que el registre
+        encara no indica.
+      invoice_used_goods_margin_unmodelled: La factura emesa %{number} està en el
+        règim especial dels béns usats, la base del qual és el marge de benefici (art.
+        137 LIVA), que no es calcula. Anota la base del marge i la seva quota a les
+        caselles d'IVA meritat del model 303 per al seu tipus.
+      linked_movement_contradicts_invoice: Els moviments que paguen la factura %{number}
+        indiquen una base o una quota diferent de la de la factura.
+      missing_business_classification: Aquest moviment no indica si és de l'activitat,
+        personal o mixt, així que encara no compta en cap model.
+      missing_category: Aquesta despesa de l'activitat no té categoria. Tria'n una
+        perquè es pugui deduir.
+      missing_eur_tax_substrate: Està en moneda estrangera i li falten la base i la
+        quota en euros. Indica-les, o calcula-les amb el tipus de canvi desat.
+      missing_home_office_afectacion: Tens moviments de l'habitatge on treballes,
+        però no hi ha cap proporció d'afectació amb què deduir-los. Indica al teu
+        perfil els metres de l'habitatge i del despatx, o fixa una proporció per a
+        la seva categoria. Fins aleshores no dedueixen res; el que és deduïble és
+        el 30 % d'aquesta proporció (art. 30.2.5.b LIRPF).
+      missing_iva_amount: Aquest moviment no indica la seva quota d'IVA.
+      missing_iva_rate: Aquest moviment no indica el seu tipus d'IVA.
+      missing_proportionality_reference: Aquest moviment mixt no indica quina proporció
+        d'ús el reparteix. Tria'n una de les proporcions que tens configurades, o
+        crea'n una per a la seva categoria.
+      missing_taxable_base: Aquest moviment no indica la seva base imposable.
+      movement_invoice_double_count: Aquest moviment porta les seves pròpies xifres
+        d'IVA i fa parella amb la factura %{number}, que ja declara l'operació. Vincula'ls
+        o descarta la parella.
+      refusal:
+        rectification_art_80_tres_obligations_not_attested: indiques que no es van
+          complir les obligacions per client en concurs (art. 24 RIVA), així que no
+          es pot modificar
+        rectification_direction_contradicts_difference: la diferència amb la factura
+          original va en sentit contrari al que indica
+        rectification_facts_not_stated: no indica totes les dades de la rectificació
+        rectification_not_a_rectificativa: no és una factura rectificativa
+        rectification_original_ambiguous: la factura original que indica coincideix
+          amb més d'una de les teves factures
+        rectification_original_currency_differs: està en una moneda diferent de la
+          de la seva factura original
+        rectification_original_not_found: la factura original que indica no és entre
+          les teves factures
+        rectification_original_not_stated: és una substitució i no indica el número
+          de la factura original
+      unsupported_currency: La seva moneda, %{currency}, no es pot convertir a euros
+        per als models.
+      unsupported_period: Aquest període no té dates d'inici i de fi, així que els
+        teus moviments no es poden comprovar per a ell.
     reason:
       served:
         command: Registrat per una ordre, sense cap motiu indicat
@@ -1938,6 +2053,11 @@ application:
         what: Cadrumo encara no emplena automàticament una xifra d'aquesta declaració.
         what_to_do: No has de fer res, tret que aquesta xifra t'afecti. Si t'afecta,
           escriu-la tu.
+      descendant_minimum_not_computed:
+        what: El teu perfil no registra cap descendent ni indica que no en tens cap,
+          així que el mínim per descendents no es calcula i el resultat no l'inclou.
+        what_to_do: Registra els teus descendents al teu perfil, o indica que no en
+          tens cap, i torna a calcular.
       devengo_date_proxy_attribution:
         what: Algunes factures no tenen la data en què es va fer l'operació, així
           que s'ha fet servir la d'emissió per triar el període.
@@ -2409,6 +2529,10 @@ application:
       disposal_zero_result: '{element}: la seva venda el {date}, amb {transmission_value}
         de valor de transmissió i {net_value} de valor net, no dona ni guany ni pèrdua,
         així que cap casella no la recull.'
+      expense_items_unplaced: 'Factures rebudes sense un moviment que les classifiqui:
+        {invoices}. Moviments que no es poden imputar a cap exercici: {movements}.
+        Aquesta xifra queda sense resoldre en lloc de comptar com a zero. Obre cadascun
+        des de la seva nota, resol el que li falta i torna a calcular.'
       household_row_fact_unstated: '{group}: {recorded} registrades, {omitting} sense
         {leaf}.'
       household_rows_incomplete: '{group}: {stated} indicades, {recorded} registrades.'
@@ -2442,6 +2566,9 @@ application:
         o corregeix-ne les existències.
       ledger_rows_outside_period: 'Moviments amb data fora d''aquest període: {count},
         del {start} al {end}. No compten en aquesta declaració.'
+      ledger_rows_unplaced: 'Moviments que no es poden imputar a cap exercici: {count}.
+        Aquesta xifra queda sense resoldre en lloc de comptar com a zero. Obre cada
+        moviment des de la seva nota, indica el que li falta i torna a calcular.'
       m347_provincia_unrecorded: 'Declarats sense codi de província: {parties}.'
       m347_provincia_unstated: Falta la província del domicili fiscal de {party}.
       m349_operation_unclassified: La factura {invoice} amb {party} no indica quina
@@ -2469,6 +2596,10 @@ application:
         {field}.'
       profile_fact_unrecorded_for_ejercicio: 'Per calcular la casella {box}, registra
         al teu perfil: {field}, per a l''exercici {ejercicio}.'
+      received_invoices_unclassified: 'Factures rebudes que es meriten en aquest període
+        sense un moviment que les classifiqui: {count}. Aquesta xifra queda sense
+        resoldre en lloc de comptar com a zero. Obre cada factura des de la seva nota,
+        vincula el moviment que la va pagar o afegeix-ne un, i torna a calcular.'
       register_cost_exceeds_paid: '{elements}: aquests elements indiquen un cost de
         {cost}, i els moviments que anomenen van pagar {paid}.'
       register_owned_acquisition: '{element}: el moviment del {row_date} per {row_amount}
@@ -3136,9 +3267,17 @@ application:
         de càlcul %{calculation_revision_id}.
       export_draft_write_failed: No s'ha pogut escriure el fitxer d'exportació per
         a la revisió de càlcul %{calculation_revision_id}.
-      export_ledger_evidence_missing: El càlcul desat %{calculation_revision_id} construït
-        a partir dels teus registres no inclou els seus justificants ni una referència
-        resoluble a ells; torna a comprovar el càlcul abans d'exportar.
+      export_iva_annual_source_evidence_missing: 'No s''ha creat res: al càlcul li
+        falten dades de les declaracions del model 303 de l''any que resumeix (%{source_issue_count}).
+        Calcula i comprova aquestes declaracions del 303, torna a calcular aquesta
+        i comprova-la abans d''exportar-la.'
+      export_iva_selected_scope_evidence_missing: 'No s''ha creat res: hi ha moviments
+        amb IVA als teus registres sense la factura o el justificant que demana el
+        càlcul (%{source_issue_count}). Vincula''n la factura als teus registres,
+        torna a calcular la declaració i comprova-la abans d''exportar-la.'
+      export_ledger_evidence_missing: 'No s''ha creat res: el càlcul desat no conserva
+        els justificants dels moviments dels teus registres que va fer servir. Torna
+        a calcular la declaració i comprova-la abans d''exportar-la.'
       export_m210_tipo_renta_code_missing: 'No s''ha escrit res: el càlcul %{calculation_revision_id}
         no desa el codi oficial de tipus de renda que demana el Model 210, i diversos
         codis comparteixen el mateix concepte. Torna a calcular indicant el codi amb
@@ -3281,6 +3420,12 @@ application:
         o recalcula perquè la decisió es reconstrueixi amb import.'
       iva_wallet_selected_amount_missing: La decisió de la cartera de compensació
         d'IVA no té cap import seleccionat.
+      iva_wallet_stated_carry_differs_from_override: El saldo a compensar de períodes
+        anteriors del període %{period} de %{filing_year} ja té una altra xifra fixada
+        amb una anul·lació expressa, i no se substitueix sense avisar. Pots veure
+        aquesta xifra amb `aeat app modelo iva-wallet balance`. Per canviar-la, registra
+        la nova amb `aeat app modelo iva-wallet override --filing-year %{filing_year}
+        --period %{period}`; les dues xifres queden a l'historial.
       iva_wallet_supplied_decision_mismatch: La decisió de conciliació de la cartera
         de compensació d'IVA aportada no coincideix amb la decisió persistida.
       iva_wallet_target_mismatch: El destí %{target_period} %{target_year} de la decisió
@@ -3504,6 +3649,10 @@ application:
         el càlcul.'
       m303_filing_evidence_invalid: L'evidència de la instància de declaració del
         model 303 no ha superat la validació.
+      m303_filing_evidence_joint_return_unanswered: 'Falta la teva resposta sobre
+        si aquesta és una autoliquidació conjunta del model 303, i mai no es pressuposa.
+        Dona-la en calcular la declaració: --joint-return-elected si ho és, --no-joint-return-elected
+        si no ho és.'
       m349_operator_rows_required: El llibre d'aquest període té operacions intracomunitàries
         sense les seves files d'operador del Model 349; afegeix-les abans de calcular.
       m390_attestation_attachment_digest_differs: El document adjunt a l'atestació
@@ -3611,6 +3760,9 @@ application:
         de nou.
       profile_readiness_missing: 'El perfil és incomplet per al model %{modelo} ·
         %{period_words}; completa abans aquestes dades de perfil: %{profile_requirements}.'
+      profile_readiness_missing_followups: 'El perfil és incomplet per al model %{modelo}
+        · %{period_words}; completa abans aquestes dades de perfil: %{profile_requirements}.
+        Més endavant, segons el que responguis, també poden caldre: %{profile_followups}.'
       profile_readiness_not_applicable: 'El model %{modelo} no és aplicable al perfil
         actiu (%{applicability_verdict}); referències legals: %{legal_refs}.'
       profile_readiness_pre_activity: El model %{modelo} · %{period_words} és anterior
@@ -3626,6 +3778,10 @@ application:
       profile_readiness_setup_incomplete_missing: 'La configuració del perfil està
         incompleta; acaba l''assistent de configuració abans de treballar amb models.
         Camps pendents: %{profile_requirements}.'
+      profile_readiness_setup_incomplete_missing_followups: 'La configuració del perfil
+        està incompleta; acaba l''assistent de configuració abans de treballar amb
+        models. Camps pendents: %{profile_requirements}. Més endavant, segons el que
+        responguis, també poden caldre: %{profile_followups}.'
       profile_signing_key_generic: S'ha produït un error amb la clau de signatura
         del teu perfil.
       readiness_registry_revision_mismatch: Les definicions del model %{modelo}, exercici
@@ -3885,6 +4041,10 @@ application:
         de %{source_filing_year}, període %{source_period}, així que la xifra %{value}
         que pren per a %{stated_binding} és la que vas indicar tu. Conserva el justificant
         d'aquesta xifra.
+      cross_period_dependency_source_applicability_undecided: 'Aquesta declaració
+        fa servir xifres del model %{source_modelo} de %{source_filing_year}, període
+        %{source_period}, i encara no se sap si aquest model et correspon perquè el
+        teu perfil no indica: %{profile_fields}. Completa-ho al teu perfil.'
       cross_period_dependency_statement_drift: Aquesta declaració (model %{target_modelo}
         de %{target_filing_year}, període %{target_period}) porta %{value} per a %{stated_binding}
         a partir del model %{source_modelo} de %{source_filing_year}, període %{source_period},
@@ -3919,6 +4079,10 @@ application:
         que el zero és correcte.
       cuota_less_ledger_row_base_missing: Un apunt dels teus registres no té base
         imposable per declarar.
+      descendant_minimum_not_computed: 'El resultat no inclou el mínim per descendents,
+        perquè el teu perfil no registra cap descendent ni indica que no en tens cap.
+        Si tens descendents, la declaració exagera la teva quota: registra''ls al
+        teu perfil, o indica que no en tens cap, i torna a calcular.'
       dt12a_reduccion_antiquity_possible: La casella [%{reduccion_id}] recull %{reduccion_value}
         EUR de reducció de la DT 12a. Comprova que compleixes la condició d'antiguitat
         que exigeix.
@@ -5284,6 +5448,9 @@ application:
       profile_already_exists: El perfil '%{profile}' ja existeix; executa aeat config
         login NAME per activar-lo o aeat config profile delete NAME primer.
       profile_authentication_refused: No s'ha acceptat la contrasenya del perfil.
+      profile_field_identity_document: '%{field} només figura en un document d''identitat
+        diferent del que indica el teu NIF/NIE, així que no s''ha desat. Revisa la
+        teva identificació fiscal o deixa aquest camp buit.'
       profile_field_needs_ejercicio: El camp %{field} es declara per exercici; indica
         a quin exercici correspon aquesta resposta.
       profile_password_contains_surrogate: La contrasenya del perfil conté un valor
@@ -5298,6 +5465,7 @@ application:
         perfil abans d'acabar.
       profile_text_too_long: El camp %{field} admet com a màxim %{limit} caràcters;
         escurça'l.
+      profile_value_format: No s'ha desat %{field}. %{format}
       recovery_already_enrolled: Aquest perfil ja té un codi de recuperació. Desactiva'l
         primer per emetre'n un de nou.
       recovery_code_rejected: El codi de recuperació no és correcte; la contrasenya

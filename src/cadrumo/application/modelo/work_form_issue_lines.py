@@ -70,7 +70,7 @@ from .calculation_notes import (
 from .calculation_preparation import open_movement_step
 from .disagreement_words import credit_resolution_lead_words
 from .export_content_findings import EXPORT_IDENTITY_MISSING_KEY
-from .finding_message_text import finding_message_text
+from .finding_message_text import PROFILE_FIELD_SEPARATOR, finding_message_text
 from .profile_readiness_gate import open_profile_path_step
 from .projection_next_steps import open_work_unit_step
 from .source_policy import SourceSurface, source_surface
@@ -393,6 +393,10 @@ wrong, so the line offers both.
 """
 _PROFILE_FINDINGS: Final[frozenset[str]] = frozenset({EXPORT_IDENTITY_MISSING_KEY})
 """Findings about a fact the profile states rather than a box, so the line leads to the profile."""
+_PROFILE_FIELD_FINDINGS: Final[frozenset[str]] = frozenset(
+    {"application.modelo.findings.cross_period_dependency_source_applicability_undecided"}
+)
+"""Findings that name, in their ``profile_fields`` fact, the profile detail that settles them, so the line opens it."""
 
 
 def _finding_surface(
@@ -531,6 +535,7 @@ def _finding_line(issue: ModeloFormIssue, context: _Context) -> ModeloFormIssueL
         invoice_id=issue.open_invoice_id,
         door=_issue_door(issue, context),
         work=_finding_work(finding, context),
+        profile_step=_finding_profile_step(finding, context),
     )
 
 
@@ -538,6 +543,19 @@ _EARLIER_DECLARATION_FINDINGS: Final[frozenset[str]] = frozenset(
     {"application.iva_wallet.decision_reason.local_calculation_only"}
 )
 """Findings about a carry read from an earlier Modelo 303 not yet recorded as presented, which that one settles."""
+
+
+def _finding_profile_step(
+    finding: ModeloVerificationFinding, context: _Context
+) -> OperationOpenProfileFieldStepV1 | None:
+    """The door to the first profile detail a finding names as the one that settles it."""
+    if finding.message_locale_key not in _PROFILE_FIELD_FINDINGS:
+        return None
+    paths = str(finding.message_facts.get("profile_fields", "")).split(PROFILE_FIELD_SEPARATOR)
+    path = next((path for path in paths if re.fullmatch(PROFILE_FIELD_PATH_PATTERN, path) is not None), None)
+    if path is None:
+        return None
+    return open_profile_path_step(path)(context.language)
 
 
 def _finding_work(finding: ModeloVerificationFinding, context: _Context) -> OperationOpenWorkStepV1 | None:

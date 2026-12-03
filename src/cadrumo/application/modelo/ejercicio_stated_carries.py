@@ -29,10 +29,16 @@ from dataclasses import dataclass
 from decimal import Decimal
 
 from ...core.authority_grade import RegistryAuthorityGrade
+from ...core.casilla_id import CasillaId
+from ...domain.calculations.registry.binding_prior_value_rules import set_aside_binding_ids
 from ...domain.calculations.registry.ids import BindingId
 from ...domain.modelos.calculation_revision_operator_layer import ValueAttestation
 from ...domain.modelos.work_unit import WorkUnit, WorkUnitState
-from ..calculations.cross_period_clean_state import attestable_carry_sources
+from ..calculations.cross_period_clean_state import (
+    attestable_carry_sources,
+    declared_attestable_carry_requirements,
+    upstream_return_held,
+)
 from ..calculations.cross_period_models import CrossPeriodDependencyRequirement
 from .calculation_action_ports import CalculationActionPorts
 
@@ -148,4 +154,56 @@ def ejercicio_stated_carries(
     return taken
 
 
-__all__ = ["EjercicioStatedCarry", "ejercicio_stated_carries"]
+def statements_over_held_returns(
+    work_unit: WorkUnit,
+    *,
+    ports: CalculationActionPorts,
+    stated_binding_ids: frozenset[BindingId],
+    casilla_inputs: Mapping[CasillaId, Decimal],
+) -> frozenset[BindingId]:
+    """The carries holding a figure the filer stated whose earlier returns the application now holds.
+
+    A figure is stated for an earlier return the application does not hold; once
+    it holds every return the carry reads, observed or recorded as filed, those
+    returns decide the carry. A work unit not yet filed is no return: the
+    statement still decides until it is filed. The statement stays the filer's,
+    recorded and withdrawable, and verification names it while it differs from the
+    return; it no longer stands in for the return. A carry whose held return the
+    declaration's own marks set aside is still decided by the statement.
+    ``casilla_inputs`` are the run's casilla inputs, which carry those marks.
+    """
+    if not stated_binding_ids:
+        return frozenset[BindingId]()
+    operation = ports.operation
+    snapshot = operation.snapshot(
+        str(work_unit.modelo),
+        filing_year=work_unit.filing_year,
+        period=work_unit.period.registry_token,
+        grade=RegistryAuthorityGrade.CALCULATION,
+    )
+    declared = {
+        binding_id: requirements
+        for binding_id, requirements in declared_attestable_carry_requirements(
+            snapshot, support=operation.supported_filing_years()
+        ).items()
+        if binding_id in stated_binding_ids
+    }
+    if not declared:
+        return frozenset[BindingId]()
+    set_aside = set_aside_binding_ids(snapshot.revision, casilla_inputs)
+    filing_catalogue = ports.filing_repository.load()
+    return frozenset(
+        binding_id
+        for binding_id, requirements in declared.items()
+        if binding_id not in set_aside
+        and requirements
+        and all(
+            upstream_return_held(
+                requirement, observation_repository=ports.observation_repository, filing_catalogue=filing_catalogue
+            )
+            for requirement in requirements
+        )
+    )
+
+
+__all__ = ["EjercicioStatedCarry", "ejercicio_stated_carries", "statements_over_held_returns"]

@@ -28,6 +28,8 @@ from decimal import Decimal
 
 import pytest
 
+from ....core.external_constants import OutputLanguage
+from ....core.i18n.render import normalise_supported_language, output_language, tr
 from ....core.period import Period
 from ....domain.calculations.registry.authority import bundled_indexed_authority
 from ....domain.calculations.registry.invoice_legal_classification import (
@@ -40,6 +42,7 @@ from ....domain.invoices.rectification_modification import RectificationModifica
 from ....domain.iva.schema import InvoiceKind
 from ....domain.transactions.models import TransactionCatalogue
 from ...aggregation.invoice_iva_source import period_invoice_iva_side
+from ...modelo.value_presentation import format_casilla_value
 from ..preflight import (
     HeldTransactionCatalogue,
     LedgerPreflightIssue,
@@ -54,6 +57,19 @@ _YEAR = filing_year_envelope().horizon
 _ISSUED_AT = date(_YEAR, 5, 12)
 _BASE = Decimal("1000.00")
 _CUOTA = Decimal("210.00")
+
+
+def _language() -> OutputLanguage:
+    return OutputLanguage(normalise_supported_language(output_language()) or OutputLanguage.EN.value)
+
+
+def _fact_words(fact: str) -> str:
+    """The served words that ask the person for one rectification fact."""
+    return tr(f"application.modelo.errors.ledger_preflight_missing_fact.{fact}", locale=_language().value)
+
+
+def _amount_words(amount: Decimal) -> str:
+    return format_casilla_value(amount, data_type="money", language=_language())
 
 
 @pytest.fixture(autouse=True)
@@ -127,7 +143,8 @@ def test_a_received_rectificativa_is_asked_for_four_facts() -> None:
         RectificationFact.DOCUMENT_RECEIVED_ON.value,
     )
     for fact in issue.missing_facts:
-        assert fact in issue.detail
+        assert _fact_words(fact) in issue.detail
+        assert fact not in issue.detail
 
 
 def test_an_issued_rectificativa_is_asked_for_three_and_never_the_reception_date() -> None:
@@ -139,7 +156,7 @@ def test_an_issued_rectificativa_is_asked_for_three_and_never_the_reception_date
         RectificationFact.RECTIFICATION_CAUSE.value,
         RectificationFact.RECTIFICATION_DIRECTION.value,
     )
-    assert RectificationFact.DOCUMENT_RECEIVED_ON.value not in issue.detail
+    assert _fact_words(RectificationFact.DOCUMENT_RECEIVED_ON.value) not in issue.detail
 
 
 def test_a_fact_the_record_already_states_is_not_asked_for_again() -> None:
@@ -180,14 +197,14 @@ def test_a_complete_rectificativa_still_blocks_and_shows_the_derived_figures() -
 
     assert issue.reason is LedgerPreflightIssueReason.INVOICE_RECTIFICATIVA_PERIOD_NEEDS_FACT
     assert issue.missing_facts == (RectificationFact.ART_80_TRES_OBLIGATIONS_ATTESTED.value,)
-    assert "art_80_tres_obligations_attested" in issue.detail
+    assert _fact_words(RectificationFact.ART_80_TRES_OBLIGATIONS_ATTESTED.value) in issue.detail
     # A minoración of the whole invoice: the magnitudes the record holds,
     # negated once by the direction it records.
     assert issue.derived_modification_base == -_BASE
     assert issue.derived_modification_cuota == -_CUOTA
     assert issue.derived_modification_recargo is None
-    assert f"-{_BASE:f}" in issue.detail
-    assert f"-{_CUOTA:f}" in issue.detail
+    assert _amount_words(-_BASE) in issue.detail
+    assert _amount_words(-_CUOTA) in issue.detail
 
 
 def test_a_substitution_with_no_original_says_so_in_its_own_sentence() -> None:
@@ -204,5 +221,9 @@ def test_a_substitution_with_no_original_says_so_in_its_own_sentence() -> None:
 
     assert issue.reason is LedgerPreflightIssueReason.INVOICE_RECTIFICATIVA_MODIFICATION_UNMODELLED
     assert issue.missing_facts == ()
-    assert RectificationModificationRefusal.ORIGINAL_NOT_FOUND.value in issue.detail
+    refusal = RectificationModificationRefusal.ORIGINAL_NOT_FOUND.value
+    # The refusal is the first clause after the sentence, so it opens with a capital.
+    clause = tr(f"application.ledger.preflight_detail.refusal.{refusal}", locale=_language().value)
+    assert clause[1:] in issue.detail
+    assert refusal not in issue.detail
     assert issue.derived_modification_base is None

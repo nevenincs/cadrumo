@@ -75,6 +75,7 @@ from cadrumo.domain.modelos.verification_report import (
 )
 from cadrumo.domain.modelos.work_unit import WorkUnitState
 
+from ..core.identity.transaction_ids import LedgerIssueAnchor
 from ..core.models import STRICT_FROZEN_CONFIG
 from .operations.public_mirror import (
     PublicFactEntryV1,
@@ -297,7 +298,7 @@ class PublicLedgerPreflightIssue(BaseModel):
 
     model_config = STRICT_FROZEN_CONFIG
 
-    transaction_id: str | Literal["__period__"]
+    transaction_id: LedgerIssueAnchor
     reason: LedgerPreflightIssueReason
     detail: str
     invoice_id: str | None = None

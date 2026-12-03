@@ -157,8 +157,10 @@ def record_stated_prior_compensation(
     existing = repository.load_decision(taxpayer_nif, work_unit.period)
     if _fresh_wallet_decides(existing, evaluated_at):
         return None
-    if existing is not None and decision_rests_on_stated_carry(existing) and existing.selected_amount == amount:
-        return existing
+    if existing is not None and existing.selected_authority == "taxpayer_override":
+        if existing.selected_amount == amount:
+            return existing
+        _require_no_other_stated_carry(existing, work_unit=work_unit, snapshot=snapshot)
     override = IvaCompensationOverride(
         amount=amount,
         operator_explanation=_STATED_CARRY_EXPLANATION,
@@ -175,6 +177,34 @@ def record_stated_prior_compensation(
             history_repository=history_repository,
             operation=operation,
         )
+
+
+def _require_no_other_stated_carry(
+    existing: IvaCompensationReconciliationDecision, *, work_unit: WorkUnit, snapshot: RegistrySnapshot
+) -> None:
+    """Refuse a statement that would silently replace a different figure already stated for the period's carry.
+
+    A period's carry holds one stated figure. Only this declaration's own earlier
+    statement is replaced by stating again on it; an override recorded through the
+    wallet, or stated on another declaration, is replaced only through the
+    override entry, where both stay in the history.
+    """
+    own_locator = _stated_carry_locator(work_unit)
+    if any(
+        source.source_kind == "taxpayer_override" and source.source_locator == own_locator
+        for source in existing.authority_sources
+    ):
+        return
+    period = work_unit.period
+    raise_iva_wallet_precondition(
+        subject_leaf_key="modelo.work.calculate",
+        reason_code="stated_carry_differs_from_override",
+        translated_message="application.modelo.errors.iva_wallet_stated_carry_differs_from_override",
+        evidence_values={"binding_id": M303_PRIOR_COMPENSATION_BINDING_ID, "override_recorded": True},
+        context={"filing_year": period.filing_year, "period": period.registry_token},
+        carry_period=period,
+        carry_revision=snapshot.revision,
+    )
 
 
 def _resolve_caller_supplied_prior_compensation(

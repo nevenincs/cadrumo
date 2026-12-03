@@ -238,9 +238,25 @@ def ledger_transaction_payload(transaction: Transaction) -> LedgerTransactionPay
         source_jurisdiction=transaction.source_jurisdiction,
         value_in_eur=_display_optional_decimal(transaction.value_in_eur),
         fx_rate=_display_optional_decimal(transaction.fx_rate),
+        **_eur_figures_payload(transaction),
         created_at=transaction.created_at.isoformat(),
         modified_at=transaction.modified_at.isoformat(),
     )
+
+
+def _eur_figures_payload(transaction: Transaction) -> dict[str, str | None]:
+    figures = transaction.eur_tax_substrate
+    if figures is None:
+        return {}
+    return {
+        "taxable_base_eur": _display_optional_decimal(figures.taxable_base_eur),
+        "iva_amount_eur": _display_optional_decimal(figures.iva_amount_eur),
+        "recargo_amount_eur": _display_optional_decimal(figures.recargo_amount_eur),
+        "eur_figures_origin": figures.origin.value,
+        "eur_figures_rate": _display_optional_decimal(figures.rate),
+        "eur_figures_rate_date": None if figures.rate_date is None else figures.rate_date.isoformat(),
+        "eur_figures_rate_source": figures.rate_source,
+    }
 
 
 def ledger_transaction_review_payload(transaction: Transaction) -> LedgerTransactionReviewPayload:

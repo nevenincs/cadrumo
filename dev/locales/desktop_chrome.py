@@ -410,6 +410,7 @@ DESKTOP_CHROME_FAMILIES: Final[Mapping[str, tuple[str, ...]]] = MappingProxyType
             "format_not_installed",
             "statement_account_missing",
             "columns_unrecognised",
+            "invalid_rows",
         ),
         "desktop.ledger.import.diagnostic.": (
             "no_rows",
@@ -734,6 +735,9 @@ DESKTOP_CHROME_FAMILIES: Final[Mapping[str, tuple[str, ...]]] = MappingProxyType
             "prorrata_reference",
             "prorrata_sector_id",
             "purchase_invoice_evidence_id",
+            "taxable_base_eur",
+            "iva_amount_eur",
+            "recargo_amount_eur",
         ),
         "desktop.ledger.paste.refused_": ("unclosed_quote", "empty"),
         "desktop.ledger.paused.found_": ("saved", "not_saved", "undetermined"),
@@ -766,6 +770,7 @@ DESKTOP_CHROME_FAMILIES: Final[Mapping[str, tuple[str, ...]]] = MappingProxyType
             "remove",
             "suggestion",
             "m210",
+            "eur_derive",
         ),
         "desktop.ledger.apply.outcome.not_sent_": (
             "paused",

@@ -383,7 +383,7 @@ test("a file made before a conflicting edit stays out of date until its export h
   page: target,
 }, info) => {
   const read = form("130-1T-stale");
-  if (!read.header.file || read.header.file.current)
+  if (read.header.file?.match !== "earlier")
     throw new Error("the stale 130 has no out-of-date file");
   await openDeclaration(target, "130", { shape: "stale" });
   await expect(target.getByText(read.header.file.words)).toBeVisible();
@@ -392,9 +392,7 @@ test("a file made before a conflicting edit stays out of date until its export h
     "aria-selected",
     "true",
   );
-  await expect(
-    target.getByText(label("workspace.modelo.filing.file_earlier")),
-  ).toBeVisible();
+  await expect(target.getByText(read.header.file.stage_words)).toBeVisible();
   await expect(
     target.getByRole("button", {
       name: label("workspace.modelo.filing.export_again"),

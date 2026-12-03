@@ -195,6 +195,8 @@ modelo:
             heading: Datos de la declaración
           firma:
             heading: Fecha y firma
+          general:
+            heading: Registros de detalle
           identificacion:
             heading: Identificación del declarante
           resumen:

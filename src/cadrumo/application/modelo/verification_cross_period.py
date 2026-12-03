@@ -75,6 +75,7 @@ from ..overview.modelo202_instalment_evidence import (
 )
 from ..user_profile.projections import profile_path_values_for_bucket
 from .action_errors import ModeloCrossPeriodCleanStateError
+from .finding_message_text import PROFILE_FIELD_SEPARATOR
 from .iva_wallet_prior_period import declared_opening_balance_carried
 from .precondition_action_bindings import AlternativeActionArguments
 from .preconditions import (
@@ -204,19 +205,22 @@ def cross_period_clean_state_verdict_for_work_unit(
         )
     except (FileNotFoundError, RegistrySnapshotError):
         return None
+    undecided_source_profile_fields: Mapping[str, tuple[str, ...]] = dict[str, tuple[str, ...]]()
     if not_applicable_source_modelos is None and workflow_profile is not None:
-        not_applicable_source_modelos = _not_applicable_conditional_source_modelos(
+        conditional_sources = _conditional_source_applicability(
             snapshot,
             workflow_profile,
             operation=operation,
         )
+        not_applicable_source_modelos = conditional_sources.not_applicable
+        undecided_source_profile_fields = conditional_sources.undecided_profile_fields
     if m111_no_retenciones_periods is None:
         # Only the taxpayer's explicit attestation scopes a Modelo 111 period
         # out; a missing profile attests nothing.
         m111_no_retenciones_periods = m111_no_retenciones_periods_from_profile_values(
             profile_path_values_for_bucket(work_unit.bucket_id),
         )
-    return evaluate_cross_period_clean_state(
+    verdict = evaluate_cross_period_clean_state(
         snapshot,
         operation=operation,
         bucket_id=work_unit.bucket_id,
@@ -259,6 +263,9 @@ def cross_period_clean_state_verdict_for_work_unit(
             operation=operation,
         ),
     )
+    if not undecided_source_profile_fields:
+        return verdict
+    return verdict.model_copy(update={"undecided_source_profile_fields": undecided_source_profile_fields})
 
 
 class Modelo202ResolverStores(NamedTuple):
@@ -308,17 +315,28 @@ def modelo_202_instalment_resolver_for_snapshot(
     )
 
 
-def _not_applicable_conditional_source_modelos(
+class _ConditionalSourceApplicability(NamedTuple):
+    """What the profile decides about the revision's economic-activity-conditional sources."""
+
+    not_applicable: frozenset[str] | None
+    """The sources the profile positively excludes; ``None`` when a derivation failed."""
+    undecided_profile_fields: Mapping[str, tuple[str, ...]]
+    """The undecided sources whose verdict names the profile fields it waits on."""
+
+
+def _conditional_source_applicability(
     snapshot: RegistrySnapshot,
     profile: TaxpayerProfile,
     *,
     operation: PinnedAuthorityOperation,
-) -> frozenset[str] | None:
-    """Return the conditional sources the profile positively excludes, or ``None``.
+) -> _ConditionalSourceApplicability:
+    """Decide each conditional source (Modelo 130 or 131, RIRPF art. 110) on its own verdict.
 
-    Fail-closed: an applicability derivation that raises, or that is not a
-    positive applies / does-not-apply verdict for any candidate, suppresses
-    nothing.
+    Only a positive does-not-apply verdict scopes a source out, and it does so
+    whatever another source's verdict is: a directa filer's Modelo 131 is out
+    even while the Modelo 130 still waits on an answer. An undecided source
+    stays in scope and keeps blocking. Fail-closed: a derivation that raises
+    suppresses nothing.
     """
     candidates = sorted(
         {
@@ -328,6 +346,7 @@ def _not_applicable_conditional_source_modelos(
         },
     )
     not_applicable: set[str] = set()
+    undecided: dict[str, tuple[str, ...]] = {}
     for modelo in candidates:
         try:
             applicability = derive_modelo_applicability(
@@ -337,15 +356,28 @@ def _not_applicable_conditional_source_modelos(
                 operation=operation,
             )
         except (TypeError, ValueError, RegistryValidationError):
-            return None
+            return _ConditionalSourceApplicability(not_applicable=None, undecided_profile_fields={})
         if applicability.verdict is ApplicabilityVerdict.NOT_APPLICABLE:
             not_applicable.add(modelo)
-        elif applicability.verdict not in {
-            ApplicabilityVerdict.APPLICABLE,
-            ApplicabilityVerdict.ATTRIBUTION_PASS_THROUGH,
-        }:
-            return None
-    return frozenset(not_applicable)
+        elif applicability.verdict is ApplicabilityVerdict.INCOMPLETE:
+            paths = _profile_paths_for_selectors(applicability.undetermined_profile_selectors, operation=operation)
+            if paths:
+                undecided[modelo] = paths
+    return _ConditionalSourceApplicability(not_applicable=frozenset(not_applicable), undecided_profile_fields=undecided)
+
+
+def _profile_paths_for_selectors(
+    selectors: tuple[str, ...],
+    *,
+    operation: PinnedAuthorityOperation,
+) -> tuple[str, ...]:
+    """The profile fields the schema declares for ``selectors``; a token no one field declares names nothing."""
+    if not selectors:
+        return ()
+    schema = operation.profile_schema()
+    return tuple(
+        dict.fromkeys(path for path in map(schema.path_for_model_selector, selectors) if path is not None),
+    )
 
 
 def zero_value_previous_filing_binding_ids(target: CalculationRevision | None) -> frozenset[str]:
@@ -499,7 +531,12 @@ def _cross_period_evidence_findings(
         iva_compensation_decision,
     ):
         blocks_first_filer = bool(set(evidence.blockers) & _FIRST_FILER_CANDIDATE_BLOCKERS)
-        finding = _cross_period_unclean_finding(evidence)
+        finding = _cross_period_unclean_finding(
+            evidence,
+            undecided_profile_fields=verdict.undecided_source_profile_fields.get(
+                evidence.requirement.source_modelo, ()
+            ),
+        )
         findings.append(finding)
         if blocking_finding_observer is not None:
             blocking_finding_observer(finding, evidence)
@@ -514,8 +551,30 @@ def _cross_period_evidence_findings(
     return tuple(findings), blocks_first_filer
 
 
-def _cross_period_unclean_finding(evidence: CrossPeriodDependencyEvidence) -> ModeloVerificationFinding:
+def _cross_period_unclean_finding(
+    evidence: CrossPeriodDependencyEvidence,
+    *,
+    undecided_profile_fields: tuple[str, ...] = (),
+) -> ModeloVerificationFinding:
+    """Block on an unclean source; a source the profile leaves undecided names the fields that decide it."""
     requirement = evidence.requirement
+    if undecided_profile_fields:
+        return ModeloVerificationFinding(
+            kind=ModeloVerificationFindingKind.CROSS_PERIOD_DEPENDENCY_UNCLEAN,
+            severity=ModeloVerificationFindingSeverity.BLOCKING,
+            message_locale_key="application.modelo.findings.cross_period_dependency_source_applicability_undecided",
+            message_facts={
+                "source_modelo": requirement.source_modelo,
+                "source_filing_year": requirement.filing_year,
+                "source_period": requirement.period.registry_token,
+                "profile_fields": PROFILE_FIELD_SEPARATOR.join(undecided_profile_fields),
+                "origin_code": requirement.origin.value,
+                "origin_ids": _join_cross_period_ids(requirement.origin_ids),
+                "blocker_codes": _join_cross_period_ids(blocker.value for blocker in evidence.blockers),
+            },
+            legal_refs=_cross_period_requirement_legal_refs(requirement),
+            source_refs=_cross_period_requirement_source_refs(requirement),
+        )
     return ModeloVerificationFinding(
         kind=ModeloVerificationFindingKind.CROSS_PERIOD_DEPENDENCY_UNCLEAN,
         severity=ModeloVerificationFindingSeverity.BLOCKING,

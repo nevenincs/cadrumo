@@ -36,6 +36,7 @@ from .dt12_advisory import dt12_reduccion_advisory_finding
 from .dt12_antiquity_advisory import dt12_antiquity_advisory_finding
 from .export_content_findings import append_export_content_findings
 from .m210_convenio_lob_advisory import m210_convenio_lob_advisory_finding
+from .minimo_descendientes_advisory_support import descendant_minimum_not_computed_findings
 from .objective_estimation_advisory import objective_estimation_exclusion_advisory_findings
 from .preconditions import ModeloPreconditionFailure
 from .shared_casilla_cells_findings import append_shared_casilla_cells_findings
@@ -138,6 +139,7 @@ def append_revision_advisory_findings(
             profile_record=work_profile.record if work_profile is not None else None,
         )
     )
+    findings.extend(descendant_minimum_not_computed_findings(target))
     for finding, failure in trabajo_income_findings(
         str(work_unit.modelo),
         snapshot.revision,

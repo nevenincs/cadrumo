@@ -12,6 +12,7 @@ stands beside the persona's undated one.
 from __future__ import annotations
 
 from collections.abc import Collection, Iterable, Mapping
+from decimal import Decimal
 from functools import cache
 from typing import Final
 
@@ -88,6 +89,9 @@ def persona_profile_facts(persona_id: str) -> tuple[UserProfileFact, ...]:
             index = next_section_row_index(section.key, (fact.path for fact in facts))
             values = {key: _submitted(persona, value, envelope) for key, value in row.values}
             facts.extend(section_row_facts(section, row_index=index, values=values))
+        # A persona that declares it has no descendants says so, as the profile's own statement of none does.
+        if "descendants" in persona.household_families and not persona.descendants:
+            facts.append(UserProfileFact(path="renta_family.descendientes_count", value=Decimal("0")))
         return tuple(facts)
 
 

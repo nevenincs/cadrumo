@@ -83,6 +83,8 @@ _VALUES = {
     "year": str(_YEAR - 1),
     "ejercicio": str(_YEAR),
     "count": "2",
+    "invoices": "1",
+    "movements": "3",
     "group": "renta_family.descendiente",
     "field": "irpf.estimation_regime",
     "stated": "3",

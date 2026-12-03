@@ -224,6 +224,30 @@ def _replay_element(
             raise ValueError(f"{asset_id}: a step creates, claims or corrects")
 
 
+def _held_evidence(element: dict[str, Any]) -> dict[str, Any]:
+    """The element's purchase, holding the evidence its creation names, as attaching its invoice leaves it."""
+    acquisition = next(step["revision"]["acquisition"] for step in element["steps"] if "revision" in step)
+    return {**element["purchase"], "purchase_invoice_evidence_id": acquisition["invoice_evidence_id"]}
+
+
+def _stored_evidence(elements: tuple[dict[str, Any], ...], loose: dict[str, Transaction]) -> dict[str, str]:
+    """The stored digest of every evidence the scenario's payments hold.
+
+    An element's purchase holds the registered document its creation fingerprints; a loose
+    payment's evidence is a received catalogue invoice, whose fingerprint is its own id.
+    """
+    stored = {
+        row.purchase_invoice_evidence_id: row.purchase_invoice_evidence_id
+        for row in loose.values()
+        if row.purchase_invoice_evidence_id is not None
+    }
+    for element in elements:
+        acquisition = next(step["revision"]["acquisition"] for step in element["steps"] if "revision" in step)
+        if acquisition["evidence_fingerprint"] is not None:
+            stored[acquisition["invoice_evidence_id"]] = acquisition["evidence_fingerprint"]
+    return stored
+
+
 def replayed_register(
     frame: dict[str, Any], elements: tuple[dict[str, Any], ...]
 ) -> tuple[ActivityAssetOperations, date, tuple[dict[str, Any], ...]]:
@@ -234,12 +258,12 @@ def replayed_register(
         under the name the scenario calls it by, owned or loose.
     """
     today = date.fromisoformat(frame["today"])
-    owned = {element["asset_id"]: _payment(element["asset_id"], element["purchase"]) for element in elements}
+    owned = {element["asset_id"]: _payment(element["asset_id"], _held_evidence(element)) for element in elements}
     loose = {payment["provider_id"]: _payment(payment["provider_id"], payment) for payment in frame["payments"]}
     repository = MemoryRepository()
     operations = ActivityAssetOperations(
         repository=repository,
-        ledger=MemoryLedger(*owned.values(), *loose.values()),
+        ledger=MemoryLedger(*owned.values(), *loose.values(), evidence=_stored_evidence(elements, loose)),
         forecast_operation=_published_forecast,
         taxpayer_modality=lambda: DirectEstimationRegime(frame["modality"]),
         register_authority=memory_register_authority(

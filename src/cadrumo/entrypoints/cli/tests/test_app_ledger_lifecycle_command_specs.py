@@ -308,6 +308,18 @@ _EXPECTED_LIFECYCLE_COMMANDS: Final[tuple[ExpectedCommand, ...]] = (
             expected_option("taxable_base", "--taxable-base", "cli.ledger.update.taxable_base_help"),
             expected_option("iva_rate", "--iva-rate", "cli.ledger.update.iva_rate_help"),
             expected_option("iva_amount", "--iva-amount", "cli.ledger.update.iva_amount_help"),
+            expected_option("taxable_base_eur", "--taxable-base-eur", "cli.ledger.update.taxable_base_eur_help"),
+            expected_option("iva_amount_eur", "--iva-amount-eur", "cli.ledger.update.iva_amount_eur_help"),
+            expected_option("recargo_amount_eur", "--recargo-amount-eur", "cli.ledger.update.recargo_amount_eur_help"),
+            expected_option(
+                "derive_eur_figures",
+                "--derive-eur-figures",
+                "cli.ledger.update.derive_eur_figures_help",
+                annotation="builtins:bool",
+                default=FALSE_DEFAULT,
+                is_flag=True,
+                flag_value=True,
+            ),
             expected_option(
                 "irpf_category",
                 "--irpf-category",

@@ -11,6 +11,13 @@ modelo:
           i resum anual de retencions i ingressos a compte de l'IRPF, l'IS i l'IRNR
           en relació amb les rendes o guanys patrimonials obtinguts.
         title: Accions i participacions d'IIC - resum anual
+      form:
+        page:
+          numbered-boxes:
+            heading: Accions i participacions d'institucions d'inversió col·lectiva
+        section:
+          resumen:
+            heading: Resum de la declaració
       revision:
         2022-y-siguientes:
           casilla:

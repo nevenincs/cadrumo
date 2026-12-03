@@ -1,6 +1,7 @@
 import fixtures from "@fixtures/desktop-profile/userProfile.json" with { type: "json" };
 import type { CensoMode } from "./censoFixture";
 import { aeatAccessScenario } from "./aeatAccessFixture";
+import { parseIsoDate } from "../shell/ledgerGrammar";
 import type { CensoReadiness } from "../shell/profileCenso";
 import type {
   ProfileChange,
@@ -12,7 +13,9 @@ declare global {
   interface Window {
     __scenarioProfile?: {
       update(value: string): void;
-      refuse(): void;
+      /** The next save is refused, with the sentence the application
+       * served for it where `words` is given. */
+      refuse(words?: string): void;
       uncertain(): void;
       conflict(): void;
       deferRead(): void;
@@ -99,6 +102,7 @@ export function userProfileFixture(
   let reads = 0,
     writes = 0;
   let refuse: "refused" | "unknown" | "conflict" | null = null;
+  let refusalWords: string | null = null;
   let deferred = false;
   let release: (() => void) | undefined;
   let reject: ((code: string) => void) | undefined;
@@ -123,7 +127,25 @@ export function userProfileFixture(
       .join(" ") ||
     fieldOf("identity.legal_name")?.value ||
     created;
+  // The host words a stated date after every change, as it reads every other
+  // date; a date it cannot read keeps no words.
+  const reword = () => {
+    for (const field of data.sections.flatMap((section) => section.fields)) {
+      if (field.field_type !== "date") continue;
+      const day = field.masked ? null : parseIsoDate(field.value ?? "");
+      field.value_words =
+        day?.kind === "value"
+          ? new Date(`${day.value}T00:00:00Z`).toLocaleDateString("en-US", {
+              day: "numeric",
+              month: "short",
+              timeZone: "UTC",
+              year: "numeric",
+            })
+          : null;
+    }
+  };
   const changed = () => {
+    reword();
     data.name = served();
     data.record_revision++;
     data.content_digest = String(data.record_revision).padStart(64, "0");
@@ -190,8 +212,9 @@ export function userProfileFixture(
         .find((field) => field.path === "identity.name")!.value = value;
       changed();
     },
-    refuse() {
+    refuse(words?: string) {
       refuse = "refused";
+      refusalWords = words ?? null;
     },
     uncertain() {
       refuse = "unknown";
@@ -279,8 +302,10 @@ export function userProfileFixture(
       writes++;
       if (refuse) {
         const code = refuse;
+        const words = refusalWords;
         refuse = null;
-        throw { code };
+        refusalWords = null;
+        throw words === null ? { code } : { code, refusal_words: words };
       }
       if (
         change.expected_revision !== data.record_revision ||

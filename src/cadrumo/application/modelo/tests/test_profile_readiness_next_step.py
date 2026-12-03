@@ -105,8 +105,10 @@ def test_a_refusal_naming_several_details_serves_a_door_for_each() -> None:
         detail = build_operation_error_detail(refused.value)
 
     assert detail is not None
-    steps = (detail.next_step, *detail.further_steps)
+    *steps, last = (detail.next_step, *detail.further_steps)
     assert all(isinstance(step, OperationOpenProfileFieldStepV1) for step in steps)
+    # Filling them in does not end the setup: its own door comes last.
+    assert isinstance(last, OperationCompleteProfileSetupStepV1)
     paths = [step.path for step in steps if isinstance(step, OperationOpenProfileFieldStepV1)]
     assert len(paths) > 1
     assert len(set(paths)) == len(paths)

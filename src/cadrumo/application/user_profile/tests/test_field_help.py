@@ -15,6 +15,8 @@ from ....core.external_constants import SUPPORTED_OUTPUT_LANGUAGES
 from ....core.i18n.render import tr
 from ....domain.calculations.registry.authority import bundled_indexed_authority
 from ....domain.deadlines.profiles import MODELO_IVA_BLOCK_REQUIRED_PATHS
+from ....domain.user_profile.labels import profile_field_format_key
+from ....domain.user_profile.schema import ProfileSchemaDefinition
 from ....domain.user_profile.values import ProfileSetupState, create_user_profile_record, section_field_key
 from ...wizard.catalogue import build_setup_flow
 from ..field_help import profile_field_help
@@ -121,6 +123,16 @@ def test_every_question_setup_can_ask_has_wizard_help() -> None:
         assert setup_paths <= helped, sorted(setup_paths - helped)
 
 
+def _format_help(schema: ProfileSchemaDefinition) -> dict[str, tuple[str, ...]]:
+    """The help a field declaring a printed format carries, in the active language."""
+    return {
+        f"{section.key}.{field.key}": (tr(profile_field_format_key(section.key, field.key)),)
+        for section in schema.sections
+        for field in section.fields
+        if field.value_format is not None
+    }
+
+
 def test_the_overview_serves_wizard_help_and_keeps_the_schema_description_for_other_fields() -> None:
     with bundled_indexed_authority().operation() as authority:
         flow = build_setup_flow(authority)
@@ -139,8 +151,14 @@ def test_the_overview_serves_wizard_help_and_keeps_the_schema_description_for_ot
         assert helped["identity.tax_id"].help == profile_field_help(flow)["identity.tax_id"]
         assert helped["contact.fiscal_address"].help is None
         assert helped["contact.fiscal_address"].about
+        # Without the wizard only a field declaring a printed format says what it takes.
         unhelped = build_profile_overview(record, schema=schema)
-        assert all(field.help is None for section in unhelped.sections for field in section.fields)
+        assert {
+            field.path: field.help
+            for section in unhelped.sections
+            for field in section.fields
+            if field.help is not None
+        } == (_format_help(schema))
 
 
 def test_the_overview_help_is_the_producer_output_for_the_active_language() -> None:
@@ -156,12 +174,16 @@ def test_the_overview_help_is_the_producer_output_for_the_active_language() -> N
         for locale in SUPPORTED_OUTPUT_LANGUAGES:
             with override_settings(cadrumo_output_language=locale):
                 overview = build_profile_overview(record, schema=schema, flow=flow)
-            # The record states no taxpayer entity type, so a field that concerns only one type is not offered.
-            expected = {
-                path: lines
-                for path, lines in profile_field_help(flow, locale=locale).items()
-                if not schema.entity_types_of(*section_field_key(path).split("."))
-            }
+                # The record states no taxpayer entity type, so a field that concerns only one type is not offered;
+                # a field the wizard does not ask that declares a printed format says that format.
+                expected = {
+                    **_format_help(schema),
+                    **{
+                        path: lines
+                        for path, lines in profile_field_help(flow, locale=locale).items()
+                        if not schema.entity_types_of(*section_field_key(path).split("."))
+                    },
+                }
             served = {
                 field.path: field.help
                 for section in overview.sections

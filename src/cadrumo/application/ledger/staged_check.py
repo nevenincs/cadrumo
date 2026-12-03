@@ -186,6 +186,9 @@ def route_for_cell(*, field: str, clear: bool, classified: bool) -> tuple[WriteR
     classification all go through the update's field mask. The bulk never carries
     a clear: a blank cell there means unchanged.
     """
+    if field in _EUR_FIGURE_FIELDS:
+        # The euro figures are stated through the same update that derives them.
+        return "update", None
     bulk = _BULK_COLUMN_OF_FIELD.get(field, field) in BULK_CLASSIFY_ALLOWED_COLUMNS
     classify = _classify_takes(field, clear)
     update = _update_takes(field, clear)
@@ -200,6 +203,9 @@ def route_for_cell(*, field: str, clear: bool, classified: bool) -> tuple[WriteR
     if classify or bulk_takes:
         return None, "needs_classification"
     return None, "cannot_clear"
+
+
+_EUR_FIGURE_FIELDS: Final[frozenset[str]] = frozenset({"taxable_base_eur", "iva_amount_eur", "recargo_amount_eur"})
 
 
 def _classify_takes(field: str, clear: bool) -> bool:
@@ -248,6 +254,7 @@ def _stored_facts(transaction: Transaction) -> dict[str, str | None]:
         "taxable_base": _decimal_text(transaction.taxable_base),
         "iva_rate": _decimal_text(transaction.iva_rate),
         "iva_amount": _decimal_text(transaction.iva_amount),
+        **_stored_eur_figures(transaction),
         "iva_category": None if transaction.iva_category is None else str(transaction.iva_category),
         "irpf_category": transaction.irpf_category,
         "notes": transaction.notes or None,
@@ -261,6 +268,15 @@ def _stored_facts(transaction: Transaction) -> dict[str, str | None]:
             if transaction.counterparty_identification_state is None
             else str(transaction.counterparty_identification_state)
         ),
+    }
+
+
+def _stored_eur_figures(transaction: Transaction) -> dict[str, str | None]:
+    figures = transaction.eur_tax_substrate
+    return {
+        "taxable_base_eur": None if figures is None else _decimal_text(figures.taxable_base_eur),
+        "iva_amount_eur": None if figures is None else _decimal_text(figures.iva_amount_eur),
+        "recargo_amount_eur": None if figures is None else _decimal_text(figures.recargo_amount_eur),
     }
 
 

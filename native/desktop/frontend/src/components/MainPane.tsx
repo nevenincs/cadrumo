@@ -754,10 +754,13 @@ export function MainPane({
               onSignIn={askSignIn}
             />
           }
+          filter={operations.filter}
+          onFilter={operations.choose}
           onRefresh={operations.refresh}
           onMore={operations.more}
           // A run's page is a view of the window and opens as a link does.
           onOpen={(destination) => openView(destination)}
+          onCopy={(text) => host.writeClipboard(text)}
         />
       )}
       {calendarOn &&

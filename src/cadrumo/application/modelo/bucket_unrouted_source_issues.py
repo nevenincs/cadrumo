@@ -84,6 +84,8 @@ def _durable_household_note_reason(diagnostic: CalculationSourceDiagnostic) -> _
         return "household_row_fact_unstated"
     if diagnostic.reason == "ascendant_disability_minimum_not_computed":
         return "ascendant_disability_minimum_not_computed"
+    if diagnostic.reason == "descendant_minimum_not_computed":
+        return "descendant_minimum_not_computed"
     if diagnostic.reason == "income_family_not_computed":
         return "income_family_not_computed"
     return None
@@ -223,6 +225,7 @@ _DurableSourceIssueReason = Literal[
     "household_rows_incomplete",
     "household_row_fact_unstated",
     "ascendant_disability_minimum_not_computed",
+    "descendant_minimum_not_computed",
     "income_family_not_computed",
     "advisory_binding_value",
     "credit_source_disagreement",

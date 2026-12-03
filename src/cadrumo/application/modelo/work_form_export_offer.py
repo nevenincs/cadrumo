@@ -68,7 +68,7 @@ from ...domain.transactions.own_accounts import OwnAccountRegister, OwnAccountRo
 from .export_settlement import SettlementRefusal, declared_settlement
 from .settlement_casilla import declaration_settlement_casilla_id
 from .value_presentation import format_casilla_value
-from .work_form_declaration_facts import ModeloFormResult, ModeloFormResultDirection
+from .work_form_declaration_facts import ModeloFormExportMatch, ModeloFormResult, ModeloFormResultDirection
 from .work_form_facts import ModeloFormFacts
 from .work_form_field_vocabulary import (
     ModeloFormCasillaAddressV1,
@@ -437,6 +437,10 @@ class ModeloFormExportOffer(BaseModel):
     elections: tuple[ModeloFormElectionQuestion, ...]
     file_format: ExportLayoutFormat | None
     file_format_words: str | None
+    #: For a declaration recorded as filed, the warning that exporting its file
+    #: again makes another file; served exactly when that file is offered again,
+    #: so the door and its warning show together. ``None`` otherwise.
+    export_again_words: str | None = None
 
     @model_validator(mode="after")
     def _elections_follow_the_offer(self) -> ModeloFormExportOffer:
@@ -898,6 +902,7 @@ _NOT_VERIFIED_LOCALE_KEY: Final = "workspace.modelo.export.verify_first"
 _RECORDED_LOCALE_KEY: Final = "workspace.modelo.filed.read_only"
 _FILE_OUT_OF_DATE_LOCALE_KEY: Final = "workspace.modelo.record.refused_file_out_of_date"
 _EXPORT_ARCHIVE_LOCALE_KEY: Final = "workspace.modelo.filing.copy.export_archive.title"
+_EXPORT_AGAIN_LOCALE_KEY: Final = "workspace.modelo.filing.export_again_warning"
 
 
 def _unavailable(reason: ModeloFormUnavailable, words: str) -> ModeloFormAvailability:
@@ -958,7 +963,8 @@ def record_availability(
     if held is not None:
         return held
     export = form.last_export
-    if export is not None and not export.current:
+    # A file that cannot be compared holds nothing back: only one known to be stale does.
+    if export is not None and export.match is ModeloFormExportMatch.EARLIER:
         words = tr(_FILE_OUT_OF_DATE_LOCALE_KEY, date=day_text(export.exported_at, language), locale=locale)
         return _unavailable(ModeloFormUnavailable.FILE_OUT_OF_DATE, words)
     return _AVAILABLE
@@ -990,17 +996,18 @@ def form_export_offer(
     locale = language.value
     asks = asks_export_elections(modelo, form.period)
     file_format = revision_file_format(snapshot)
+    artefacts = tuple(
+        ModeloFormArtefactOption(
+            artefact=artefact,
+            operation=EXPORT_ARTEFACT_OPERATIONS[artefact],
+            words=tr(EXPORT_ARTEFACT_LOCALE_KEYS[artefact], locale=locale),
+            save_format=artefact_save_format(artefact, file_format),
+            availability=artefact_availability(artefact, form, language, verified=verified),
+        )
+        for artefact in EXPORT_ARTEFACT_LOCALE_KEYS
+    )
     return ModeloFormExportOffer(
-        artefacts=tuple(
-            ModeloFormArtefactOption(
-                artefact=artefact,
-                operation=EXPORT_ARTEFACT_OPERATIONS[artefact],
-                words=tr(EXPORT_ARTEFACT_LOCALE_KEYS[artefact], locale=locale),
-                save_format=artefact_save_format(artefact, file_format),
-                availability=artefact_availability(artefact, form, language, verified=verified),
-            )
-            for artefact in EXPORT_ARTEFACT_LOCALE_KEYS
-        ),
+        artefacts=artefacts,
         record=record_availability(form, language, verified=verified, filed=filed),
         export_archive=ModeloFormExportArchiveOffer(
             words=tr(_EXPORT_ARCHIVE_LOCALE_KEY, locale=locale),
@@ -1010,7 +1017,25 @@ def form_export_offer(
         elections=_election_questions(modelo, snapshot, form, language, own_accounts=own_accounts, amended=amended),
         file_format=file_format,
         file_format_words=None if file_format is None else tr(_FILE_FORMAT_LOCALE_KEYS[file_format], locale=locale),
+        export_again_words=_export_again_words(artefacts, file_format, form, locale, filed=filed),
     )
+
+
+def _export_again_words(
+    artefacts: tuple[ModeloFormArtefactOption, ...],
+    file_format: ExportLayoutFormat | None,
+    form: ModeloFormFacts,
+    locale: str,
+    *,
+    filed: bool,
+) -> str | None:
+    """The warning a recorded declaration's file is offered again with, exactly when it is offered again."""
+    if file_format is None or not form_recorded(form, filed=filed):
+        return None
+    offered = any(
+        option.artefact is ModeloExportArtefact.FICHERO_BOE and option.availability.available for option in artefacts
+    )
+    return tr(_EXPORT_AGAIN_LOCALE_KEY, locale=locale) if offered else None
 
 
 def form_receipt(

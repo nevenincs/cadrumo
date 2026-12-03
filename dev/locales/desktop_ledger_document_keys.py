@@ -124,6 +124,8 @@ DESKTOP_LEDGER_DOCUMENT_KEYS: Final[frozenset[str]] = frozenset(
         "desktop.ledger.inspector.file_row",
         "desktop.ledger.inspector.fix.derive_already",
         "desktop.ledger.inspector.fix.derive_from_category",
+        "desktop.ledger.inspector.fix.derive_eur",
+        "desktop.ledger.inspector.fix.derive_eur_staged",
         "desktop.ledger.inspector.fix.derive_needs_category",
         "desktop.ledger.inspector.fix.go",
         "desktop.ledger.inspector.fix.locked",

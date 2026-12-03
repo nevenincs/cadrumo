@@ -78,6 +78,7 @@ from cadrumo.domain.modelos.filing_record import (
     FilingOrigin,
     ModeloRecordStatus,
 )
+from cadrumo.domain.modelos.ledger_filing_snapshot import FiledRegisterState
 from cadrumo.domain.modelos.work_unit import WorkUnitState
 
 from ..core.models import STRICT_FROZEN_CONFIG
@@ -250,6 +251,7 @@ class PublicDeclarationTarget(BaseModel):
     modelo: str
     period: PublicPeriod
     profile_requirements: tuple[str, ...]
+    not_applicable_reason: str | None = None
 
 
 class PublicDeclarationsWorkspaceCalculationRevisionRefV1(BaseModel):
@@ -629,9 +631,9 @@ class PublicLedgerAffectedDeclarationRefV1(BaseModel):
     calculation_revision_id: str
     changed_count: int
     removed_count: int
-    register_state: str = "current"
+    register_state: FiledRegisterState = FiledRegisterState.CURRENT
     register_change_count: int = 0
-    invoice_state: str = "current"
+    invoice_state: FiledRegisterState = FiledRegisterState.CURRENT
     invoice_change_count: int = 0
 
 

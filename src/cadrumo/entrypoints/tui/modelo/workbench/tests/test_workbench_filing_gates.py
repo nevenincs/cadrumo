@@ -23,7 +23,11 @@ from textual.color import Color
 from textual.widgets import Static
 
 from ......application.modelo.calculation_notes import CALCULATION_NOTE_ATTENTION
-from ......application.modelo.work_form_declaration_facts import ModeloFormCalculationNote, ModeloFormExport
+from ......application.modelo.work_form_declaration_facts import (
+    ModeloFormCalculationNote,
+    ModeloFormExport,
+    ModeloFormExportMatch,
+)
 from ......application.modelo.work_form_field_vocabulary import (
     ModeloFormCasillaAddressV1,
     ModeloFormOrigin,
@@ -141,7 +145,10 @@ def _with_current_file(form: ModeloWorkForm) -> ModeloWorkForm:
     revision = form.calculation_revision_id
     assert revision is not None
     export = ModeloFormExport(
-        exported_at=datetime(2026, 4, 2, tzinfo=UTC), calculation_revision_id=revision, current=True
+        exported_at=datetime(2026, 4, 2, tzinfo=UTC),
+        calculation_revision_id=revision,
+        current=True,
+        match=ModeloFormExportMatch.CURRENT,
     )
     return form.model_copy(update={"last_export": export})
 

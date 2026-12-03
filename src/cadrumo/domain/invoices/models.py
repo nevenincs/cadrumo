@@ -37,12 +37,12 @@ from ...core.identity.bucket import BucketId
 from ...core.identity.hex_ids import InvoiceId
 from ...core.identity.tax_id import TaxIdIdentityToken
 from ...core.models import STRICT_FROZEN_CONFIG
-from ...core.money.rounding import round_to_cents
 from ...core.period import Period
 from ...core.time.utc import UtcInstant, parse_iso_datetime
 from ...core.type_adapters import OBJECT_TUPLE_ADAPTER, STR_KEYED_MAPPING_ADAPTER
 from ..calculations.registry.errors import RegistryValidationError
 from ..calculations.registry.eu_member_state_catalogue import require_eu_member_state
+from ..calculations.registry.eu_member_state_goods_only import resolve_goods_only_identification
 from ..calculations.registry.facts.resolution import MappingFactQuery, ResolvedMappingFact
 from ..calculations.registry.governed_fact_scope import GovernedFactSource, governed_facts_in_scope
 from ..calculations.registry.invoice_legal_classification import (
@@ -53,6 +53,7 @@ from ..calculations.registry.iva_category_catalogue import require_iva_category,
 from ..calculations.registry.iva_rate_kind_catalogue import require_iva_rate_kind
 from ..calculations.registry.rectification_windows import resolve_rectification_period_windows
 from ..calculations.registry.schema_base import DateAxis
+from ..currency.service import eur_at_rate
 from ..identifiers import canonical_decimal_string
 from ..iva.classification import TransactionKind, resolve_transaction_kind_catalogue
 from ..iva.errors import IvaRateNotFoundError, IvaValidationError
@@ -707,7 +708,7 @@ class Invoice(BaseModel):
             return amount
         if self.fx_rate is None:
             return None
-        return round_to_cents(amount * self.fx_rate)
+        return eur_at_rate(amount, self.fx_rate)
 
     def line_amount_eur(self, amount: Decimal) -> Decimal | None:
         """Convert a LINE-level native-currency amount to euro, or ``None`` if unconverted.
@@ -1367,6 +1368,89 @@ class Invoice(BaseModel):
                 f"Modelo 303 and intra-community in Modelo 349 (RIVA art. 79)",
                 ("operation_type", "iva_category"),
                 {"operation_type": operation_type.value, "clave_category": declared.value},
+            )
+        )
+
+    @model_validator(mode="after")
+    @pydantic_validation_boundary
+    def _validate_m349_clave_names_another_member_state(self, info: ValidationInfo) -> Self:
+        """Refuse a Modelo 349 clave de operación unless the counterparty belongs to another Member State.
+
+        Every clave this record carries is a letter of the declaración
+        recapitulativa, which RIVA art. 79 confines to intra-community
+        operations with operators of another Member State, and every operator
+        row it produces carries the "NIF OPERADOR COMUNITARIO" -- the IVA
+        number another Member State attributed to the counterparty. The
+        exemptions and place-of-supply rules those letters report key on the
+        same fact: an entrega intracomunitaria is exempt when the acquirer is
+        identified in another Member State (LIVA art. 25), and a service reaches
+        the 349 because art. 69 locates it where a business recipient
+        established in another Member State is, against the art. 72 reading for
+        a supply made inside Spain.
+
+        Two typed facts can place the counterparty in another Member State: the
+        Member State its printed IVA number identifies it in, and the country it
+        is established in, both read against fact 0131 on the supply's date. An
+        identification in another Member State answers the question whatever the
+        address says -- a British-addressed acquirer holding a French number is
+        still the acquirer the 349 reports. A Spanish identification never does,
+        whatever the address: it names a domestic operator. With no
+        identification, the establishment answers, and Spain is not another
+        Member State. When neither fact places the party in another Member State
+        the clave is refused rather than the missing identification being
+        assumed, because the record would report to VIES an operation no other
+        Member State can match.
+
+        Scoped to write admission for the reason
+        :meth:`_validate_m349_clave_agrees_with_the_iva_category` gives: a
+        contradicting record may already be stored, and it must stay readable to
+        be corrected.
+        """
+        operation_type = self.operation_type
+        if operation_type is None or not _admits_written_record(info):
+            return self
+        spain = answer_once(spanish_eu_member_state)
+        identification = self.counterparty_identification_state
+        if identification is not None:
+            if identification != spain:
+                return self._m349_clave_reaches_the_identification(operation_type, identification)
+        elif (established := self.counterparty_eu_member_state) is not None and established != spain:
+            return self
+        raise invoice_rule_refusal(
+            InvoiceRuleFinding(
+                InvoiceRuleFindingCode.M349_CLAVE_WITHOUT_ANOTHER_MEMBER_STATE,
+                f"modelo 349 clave de operación {operation_type.value!r} reports an intra-community "
+                f"operation, but the counterparty is neither established in nor identified for IVA by "
+                f"another Member State (country {self.counterparty_country!r}); RIVA art. 79 lists only "
+                f"operators of another Member State, LIVA arts. 25 and 69 key the operations on that",
+                ("operation_type", "counterparty_tax_id", "counterparty_country"),
+                {"operation_type": operation_type.value, "counterparty_country": self.counterparty_country},
+            )
+        )
+
+    def _m349_clave_reaches_the_identification(
+        self, operation_type: IntracomOperationType, identification: EUMemberState
+    ) -> Self:
+        """Refuse a service clave for an identification the intra-community rules reach for goods only.
+
+        The Protocolo sobre Irlanda/Irlanda del Norte, art. 8, keeps the Union
+        IVA rules applying in Northern Ireland to goods and not to services, and
+        the Modelo 349 instructions follow it: an ``XI`` number reports entregas
+        and adquisiciones of goods, while the service claves ``S`` and ``I`` do
+        not admit it. Which identifications and claves those are is the
+        registry's dated fact, read on the supply's date.
+        """
+        goods_only = resolve_goods_only_identification(effective_date=self.operation_date or self.issued_at)
+        if goods_only.admits(identification, operation_type.value):
+            return self
+        raise invoice_rule_refusal(
+            InvoiceRuleFinding(
+                InvoiceRuleFindingCode.M349_SERVICE_CLAVE_GOODS_ONLY_IDENTIFICATION,
+                f"modelo 349 clave de operación {operation_type.value!r} reports a service, but the "
+                f"counterparty's IVA identification {str(identification).upper()!r} reaches the "
+                f"intra-community rules for goods only (Protocolo sobre Irlanda/Irlanda del Norte art. 8)",
+                ("operation_type", "counterparty_tax_id"),
+                {"operation_type": operation_type.value, "identification_state": str(identification)},
             )
         )
 

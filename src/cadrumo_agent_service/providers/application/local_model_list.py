@@ -32,7 +32,7 @@ server holds it.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
@@ -130,9 +130,21 @@ def local_lanes(catalog: ProviderCatalog, engine: Callable[[], LocalEngine | Non
     return tuple(entry for entry in engine_lanes(catalog, engine) if entry.auth_kind is ProviderAuthKind.NONE)
 
 
-def listed_models(entry: ProviderCatalogEntry, added: Iterable[str]) -> tuple[str, ...]:
-    """Return ``entry``'s model list: its recommended models in the catalogue's order, then ``added``, each once."""
-    return tuple(dict.fromkeys((*entry.recommended.values(), *added)))
+def lane_recommended(entry: ProviderCatalogEntry, live_models: LiveCatalogModels) -> Mapping[str, str]:
+    """Return the models cadrumo-agent recommends on ``entry``'s lane, by capability.
+
+    While the agent runs, its live catalogue's recommendation is the one the
+    picker offers, and so the lane's: a local engine's lane declares none,
+    since its server presents the models at run time. Without a live
+    catalogue that states it, the declared recommendation stands.
+    """
+    live = live_models.lane_recommended(entry.provider, entry.transport.value)
+    return entry.recommended if live is None else live
+
+
+def listed_models(recommended: Mapping[str, str], added: Iterable[str]) -> tuple[str, ...]:
+    """Return a lane's model list: the ``recommended`` models in the catalogue's order, then ``added``, each once."""
+    return tuple(dict.fromkeys((*recommended.values(), *added)))
 
 
 @dataclass(frozen=True, slots=True)
@@ -205,7 +217,7 @@ def task_model_usability(
         return TaskModelUsability.LANE_NOT_SERVED
     if entry.auth_kind is not ProviderAuthKind.NONE:
         return TaskModelUsability.USABLE
-    if not _model_is_listed(entry, task.model, added):
+    if not _model_is_listed(entry, task.model, added, live_models):
         return TaskModelUsability.NOT_LISTED
     if _installed(entry, task.model, live_models) is False:
         return TaskModelUsability.NOT_INSTALLED
@@ -241,7 +253,7 @@ def _choice_is_usable(
         return False
     if entry.auth_kind is not ProviderAuthKind.NONE:
         return True
-    if not _model_is_listed(entry, chosen.model, added):
+    if not _model_is_listed(entry, chosen.model, added, live_models):
         return False
     return _installed(entry, chosen.model, live_models) is not False
 
@@ -277,12 +289,13 @@ def _first_installed(
         return None
     live = {held.id: held for held in _live_entries(entry, live_models)}
     reads_images = BackgroundInput.IMAGE in entry.background.inputs
+    recommended = lane_recommended(entry, live_models)
     eligible = [
         model
-        for model in listed_models(entry, (held.model for held in added if held.lane == entry.id))
+        for model in listed_models(recommended, (held.model for held in added if held.lane == entry.id))
         if _reads_for(live.get(model), capability, reads_images=reads_images)
     ]
-    preferred = entry.recommended.get(capability.value)
+    preferred = recommended.get(capability.value)
     if preferred in eligible:
         return preferred
     return eligible[0] if eligible else None
@@ -328,19 +341,19 @@ class LocalModelListService:
         where it is and the list is answered unchanged.
         """
         if not _is_model_id(model):
-            return _refused(ProviderSettingsRefusalCode.UNKNOWN)
+            return _refused(ProviderSettingsRefusalCode.MODEL_NAME_INVALID)
         catalog = self._catalog()
         if isinstance(catalog, ProviderSettingsRefusal):
             return catalog
         entry = next((held for held in local_lanes(catalog, self.selected_engine) if held.id == lane), None)
         if entry is None:
-            return _refused(ProviderSettingsRefusalCode.UNKNOWN)
+            return _refused(ProviderSettingsRefusalCode.LANE_NOT_SERVED)
         current = self._current(expected_revision)
         if isinstance(current, ProviderSettingsRefusal):
             return current
         record, read = current
         added = () if record is None else record.models
-        if _model_is_listed(entry, model, added):
+        if _model_is_listed(entry, model, added, self._live_models.snapshot()):
             return self._list_status(read)
         kept = _kept(added, catalog)
         if len(kept) >= LOCAL_MODEL_LIST_MAX_MODELS:
@@ -361,7 +374,7 @@ class LocalModelListService:
         record, _read = current
         added = () if record is None else record.models
         if not any(held.lane == lane and held.model == model for held in added):
-            return _refused(ProviderSettingsRefusalCode.UNKNOWN)
+            return _refused(ProviderSettingsRefusalCode.MODEL_NOT_LISTED)
         kept = tuple(held for held in _kept(added, catalog) if (held.lane, held.model) != (lane, model))
         return self._list_answer(
             self._commit(kept, _reading_of(record), _setting_of(record), _tasks_of(record), expected_revision)
@@ -375,12 +388,12 @@ class LocalModelListService:
         already stored answers the record unchanged.
         """
         if not _is_model_id(model):
-            return _refused(ProviderSettingsRefusalCode.UNKNOWN)
+            return _refused(ProviderSettingsRefusalCode.MODEL_NAME_INVALID)
         catalog = self._catalog()
         if isinstance(catalog, ProviderSettingsRefusal):
             return catalog
         if not any(entry.id == lane for entry in engine_lanes(catalog, self.selected_engine)):
-            return _refused(ProviderSettingsRefusalCode.UNKNOWN)
+            return _refused(ProviderSettingsRefusalCode.LANE_NOT_SERVED)
         current = self._current(expected_revision)
         if isinstance(current, ProviderSettingsRefusal):
             return current
@@ -411,26 +424,27 @@ class LocalModelListService:
         agent may have changed by then; ``None`` is the provider's default
         and needs no statement. A kind with no setting runs on the
         model documents are read with. Storing the setting already stored
-        answers the record unchanged.
+        answers the record unchanged. Each refusal names its reason.
         """
-        if not _is_task_kind(task_kind) or (model is None and effort is not None):
-            return _refused(ProviderSettingsRefusalCode.UNKNOWN)
-        if effort is not None and not _is_effort(effort):
-            return _refused(ProviderSettingsRefusalCode.UNKNOWN)
+        if not _is_task_kind(task_kind):
+            return _refused(ProviderSettingsRefusalCode.TASK_KIND_NOT_SERVED)
+        # An effort without a model, or one no agent spells, is one no lane offers.
+        if effort is not None and (model is None or not _is_effort(effort)):
+            return _refused(ProviderSettingsRefusalCode.EFFORT_NOT_OFFERED)
         catalog = self._catalog()
         if isinstance(catalog, ProviderSettingsRefusal):
             return catalog
         if not any(kind.id == task_kind for kind in catalog.task_kinds):
-            return _refused(ProviderSettingsRefusalCode.UNKNOWN)
+            return _refused(ProviderSettingsRefusalCode.TASK_KIND_NOT_SERVED)
         current = self._current(expected_revision)
         if isinstance(current, ProviderSettingsRefusal):
             return current
         record, read = current
         added = () if record is None else record.models
-        if model is not None and not self._task_model_is_offered(catalog, model, added):
-            return _refused(ProviderSettingsRefusalCode.UNKNOWN)
-        if model is not None and effort is not None and not self._task_effort_is_offered(catalog, model, effort):
-            return _refused(ProviderSettingsRefusalCode.UNKNOWN)
+        if model is not None:
+            refusal = self._task_model_refusal(catalog, model, effort, added)
+            if refusal is not None:
+                return _refused(refusal)
         setting = (
             None if model is None else TaskModel(task_kind=task_kind, lane=model.lane, model=model.model, effort=effort)
         )
@@ -442,23 +456,27 @@ class LocalModelListService:
             self._commit(_kept(added, catalog), _reading_of(record), _setting_of(record), tasks, expected_revision)
         )
 
-    def _task_model_is_offered(
-        self, catalog: ProviderCatalog, model: ListedModel, added: tuple[ListedModel, ...]
-    ) -> bool:
-        if not _is_model_id(model.model):
-            return False
-        entry = next((held for held in engine_lanes(catalog, self.selected_engine) if held.id == model.lane), None)
-        if entry is None:
-            return False
-        return entry.auth_kind is not ProviderAuthKind.NONE or _model_is_listed(entry, model.model, added)
+    def _task_model_refusal(
+        self, catalog: ProviderCatalog, model: ListedModel, effort: str | None, added: tuple[ListedModel, ...]
+    ) -> ProviderSettingsRefusalCode | None:
+        """Return why the picker would not offer ``model`` with ``effort`` for a task, or ``None`` when it would.
 
-    def _task_effort_is_offered(self, catalog: ProviderCatalog, model: ListedModel, effort: str) -> bool:
+        One live snapshot answers both the lane's list and the effort, as the
+        picker reads them from one served document.
+        """
+        if not _is_model_id(model.model):
+            return ProviderSettingsRefusalCode.MODEL_NAME_INVALID
         entry = next((held for held in engine_lanes(catalog, self.selected_engine) if held.id == model.lane), None)
         if entry is None:
-            return False
-        return model_offers_effort(
-            self._live_models.snapshot(), entry.provider, entry.transport.value, model.model, effort
-        )
+            return ProviderSettingsRefusalCode.LANE_NOT_SERVED
+        live = self._live_models.snapshot()
+        if entry.auth_kind is ProviderAuthKind.NONE and not _model_is_listed(entry, model.model, added, live):
+            return ProviderSettingsRefusalCode.MODEL_NOT_LISTED
+        if effort is not None and not model_offers_effort(
+            live, entry.provider, entry.transport.value, model.model, effort
+        ):
+            return ProviderSettingsRefusalCode.EFFORT_NOT_OFFERED
+        return None
 
     def engine_status(self) -> LocalEngineResult:
         """Return the local engine setting, or a typed refusal."""
@@ -549,7 +567,7 @@ class LocalModelListService:
             return _refused(ProviderSettingsRefusalCode(read.code.value))
         if isinstance(read, UnreadableLocalModelList):
             # Only a guarded reset may replace a record nobody can read.
-            return _refused(ProviderSettingsRefusalCode.UNKNOWN)
+            return _refused(ProviderSettingsRefusalCode.LIST_UNREADABLE)
         if _list_revision(read) != expected_revision:
             return _refused(ProviderSettingsRefusalCode.REVISION_CONFLICT)
         return (read.record if isinstance(read, StoredLocalModelList) else None), read
@@ -587,8 +605,11 @@ class LocalModelListService:
         return self._list_status(committed)
 
 
-def _model_is_listed(entry: ProviderCatalogEntry, model: str, added: tuple[ListedModel, ...]) -> bool:
-    return model in listed_models(entry, (held.model for held in added if held.lane == entry.id))
+def _model_is_listed(
+    entry: ProviderCatalogEntry, model: str, added: tuple[ListedModel, ...], live_models: LiveCatalogModels
+) -> bool:
+    recommended = lane_recommended(entry, live_models)
+    return model in listed_models(recommended, (held.model for held in added if held.lane == entry.id))
 
 
 def _kept(added: Iterable[ListedModel], catalog: ProviderCatalog) -> tuple[ListedModel, ...]:
@@ -718,6 +739,7 @@ __all__ = [
     "TaskModelUsability",
     "effective_reading",
     "engine_lanes",
+    "lane_recommended",
     "listed_models",
     "local_lanes",
     "model_offers_effort",

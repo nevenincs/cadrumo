@@ -34,8 +34,12 @@ from ....application.modelo.edit_models import (
     ModeloEditBindingAddressV1,
     ModeloEditBindingIntentKind,
 )
-from ....application.modelo.work_form_field_vocabulary import ModeloFormCasillaAddressV1, ModeloFormOrigin
-from ....application.modelo.work_form_models import ModeloWorkForm
+from ....application.modelo.work_form_field_vocabulary import (
+    ModeloFormBindingAddressV1,
+    ModeloFormCasillaAddressV1,
+    ModeloFormOrigin,
+)
+from ....application.modelo.work_form_models import ModeloFormField, ModeloWorkForm
 from ....application.modelo.work_form_service import load_modelo_work_form
 from ....core.absence_attestation_family import AbsenceAttestationFamily
 from ....core.external_constants import OutputLanguage
@@ -76,6 +80,14 @@ def _form(work: SeededOperatorWork) -> ModeloWorkForm:
         admission=admission,
         language=OutputLanguage.ES,
     ).form
+
+
+def _expenses_field(form: ModeloWorkForm) -> ModeloFormField:
+    return next(
+        field
+        for field in form.fields()
+        if isinstance(field.address, ModeloFormCasillaAddressV1) and field.address.casilla_id == _EXPENSES_BOX
+    )
 
 
 def _rate(work: SeededOperatorWork, parameter_id: str) -> Decimal:
@@ -131,6 +143,11 @@ def test_the_statement_resolves_the_expenses_as_a_stated_zero_and_withdrawing_it
     assert _EXPENSES_BOX not in unknown.casilla_values
     assert "02" not in unknown.casilla_values
     assert _offered(unknown_form)
+    # The box the statement stands on is served at the binding the statement is submitted to, so a
+    # frontend stages the served statement on the box the form draws.
+    unknown_expenses = _expenses_field(unknown_form)
+    assert unknown_expenses.edit_address == ModeloFormBindingAddressV1(binding_id=EXPENSES_BINDING)
+    assert not unknown_expenses.takes_typed_value
 
     assert typed.refusal is not None
 
@@ -150,13 +167,12 @@ def test_the_statement_resolves_the_expenses_as_a_stated_zero_and_withdrawing_it
     for result_box in ("07", "12", "14", "17", "19"):
         assert values[result_box] == payment
     assert not _offered(stated_form)
-    expenses = next(
-        field
-        for field in stated_form.fields()
-        if isinstance(field.address, ModeloFormCasillaAddressV1) and field.address.casilla_id == _EXPENSES_BOX
-    )
+    expenses = _expenses_field(stated_form)
     assert expenses.stated_absent is _FAMILY
     assert expenses.origin is ModeloFormOrigin.OVERRIDES_SOURCE
+    # The stated zero is given back to the records at the same binding: the form offers it as a restore.
+    assert expenses.restorable
+    assert expenses.edit_address == ModeloFormBindingAddressV1(binding_id=EXPENSES_BINDING)
 
     assert withdrawn.refusal is None
     assert _EXPENSES_BOX not in unknown_again.casilla_values

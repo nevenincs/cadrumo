@@ -71,6 +71,18 @@ modelo:
           éves bevallása.
         title: Nyugdíjprogramok és -pénztárak, résztvevők, befizetések és munkáltatói
           hozzájárulások éves adatszolgáltatási bevallása
+      form:
+        page:
+          modelo-345-declarado:
+            heading: Bejelentettek rekordja
+            section:
+              general:
+                heading: Az egyes bejelentettek adatai
+          modelo-345-declarante:
+            heading: Bejelentő rekordja
+            section:
+              general:
+                heading: A bejelentő adatai
       revision:
         '2022':
           field:

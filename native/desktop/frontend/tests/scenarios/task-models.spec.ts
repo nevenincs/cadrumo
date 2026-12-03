@@ -34,6 +34,10 @@ const row = (target: Page, kind: string) =>
 const runsWith = (target: Page, kind: string) =>
   row(target, kind).locator("[data-slot=task-model-runs-with]");
 
+/** The words alone, without the door to the reading-model picker. */
+const runsWithWords = (target: Page, kind: string) =>
+  runsWith(target, kind).locator("[data-slot=task-model-runs-with-words]");
+
 const effortOf = (target: Page, kind: string) =>
   row(target, kind).locator("[data-slot=task-model-effort]");
 
@@ -78,7 +82,7 @@ const readingWords = new RegExp(
   [
     "desktop.providers.task_model_reading_chosen",
     "desktop.providers.task_model_reading_default",
-    "desktop.providers.task_model_reading_none",
+    "desktop.providers.task_model_reading_unpicked",
   ]
     .map((key) => worded(key).source)
     .join("|"),
@@ -107,7 +111,7 @@ test("each served task kind uses the reading model until a model and effort are 
     kinds.length,
   );
   for (const kind of kinds) {
-    await expect(runsWith(target, kind.id)).toHaveText(readingWords);
+    await expect(runsWithWords(target, kind.id)).toHaveText(readingWords);
     await expect(effortOf(target, kind.id)).toHaveText(
       label("desktop.agent.effort_provider_default"),
     );
@@ -393,3 +397,35 @@ declare global {
     __taskListsRefused?: boolean;
   }
 }
+
+test("a task on a reading model not picked yet says where it is picked and opens the picker there", async ({
+  page: target,
+}) => {
+  await target.addInitScript(() => {
+    window.__fixtureLocalModelsRead = async () => ({
+      unreadable: false,
+      models: [],
+      reading: null,
+      reading_source: "none",
+      tasks: [],
+      local_lanes: [],
+      revision: "0".repeat(64),
+    });
+  });
+  await open(target);
+  await openSettings(target);
+  const [first] = kinds;
+  if (!first) throw new Error("The made-up catalogue serves no task kind.");
+  await expect(runsWith(target, first.id)).toContainText(
+    label("desktop.providers.task_model_reading_unpicked"),
+  );
+  await runsWith(target, first.id)
+    .getByRole("button", {
+      name: label("desktop.providers.task_model_reading_pick"),
+    })
+    .click();
+  await expect(section(target)).toHaveCount(0);
+  await expect(
+    target.getByRole("dialog", { name: label("desktop.agent.settings_title") }),
+  ).toBeVisible();
+});

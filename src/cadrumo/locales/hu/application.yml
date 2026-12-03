@@ -1109,6 +1109,15 @@ application:
         m349_clave_category_mismatch: A Modelo 349 művelet kódja ellentmond a megadott
           IVA-kategóriának; ugyanaz a művelet nem jelenthető egyszerre belföldiként
           és Közösségen belüliként.
+        m349_clave_without_another_member_state: A Modelo 349 művelet kódja egy másik
+          tagállam gazdasági szereplőjével végzett Közösségen belüli műveletet jelent,
+          de a partner sem letelepedve, sem IVA-azonosítóval nincs egy másik uniós
+          tagállamban. Add meg a másik tagállamban kiadott IVA-számát, vagy javítsd
+          a kódot.
+        m349_service_clave_goods_only_identification: Ez a Modelo 349 művelet kódja
+          szolgáltatást jelent, de a partner IVA-száma csak az áruval végzett Közösségen
+          belüli műveletekhez azonosítja (mint az észak-írországi XI előtag). Javítsd
+          a kódot vagy az IVA-számot.
         operation_date_role_mismatch: 'A teljesítési dátum a tárolt szerepéhez tartozik:
           tárolt számlán áthelyezheted, de nem adhatod hozzá és nem veheted el.'
         operation_type_required: Ehhez az IVA-kategóriához kell a Modelo 349 műveleti
@@ -1253,6 +1262,7 @@ application:
         investment_asset_id: Beruházási javak azonosítója
         irpf_category: IRPF-kategória
         iva_amount: IVA összege
+        iva_amount_eur: IVA összege euróban
         iva_category: IVA-kategória
         iva_rate: IVA-kulcs (például 0.21)
         notes: Megjegyzések
@@ -1262,8 +1272,10 @@ application:
         prorrata_sector: Prorrata ágazat
         purchase_invoice_evidence_id: Beszerzési számla bizonylatazonosítója
         recargo_amount: Recargo de equivalencia összege
+        recargo_amount_eur: Egyenértékűségi pótdíj euróban
         source_jurisdiction: Forrás joghatóság (országkód)
         taxable_base: Adóalap
+        taxable_base_eur: Adóalap euróban
         usage_ratio_id: Használati arány azonosítója
         value_date: Értéknap (ÉÉÉÉ-HH-NN)
     confirmation_block:
@@ -1547,6 +1559,108 @@ application:
           xml_cii: CII e-számla
           xml_facturae: Facturae e-számla
           xml_ubl: UBL e-számla
+    preflight_detail:
+      anomaly_non_declarable_iva_category_erroneous_invoice: Az IVA-kategóriája hibás
+        vagy érvénytelenített számlaként jelöli, így nem kerül bevallásra.
+      anomaly_non_declarable_iva_category_unknown: Az IVA-kategóriája ismeretlen,
+        így egyetlen nyomtatványon sem vallható be. Sorold be a tételt.
+      anomaly_non_declarable_recargo_equivalencia: A recargo de equivalencia kategóriája
+        a 303-as nyomtatványon nem vallható be.
+      anomaly_non_declarable_recargo_equivalencia_purchase: 'Ez recargo de equivalencia
+        terhelte beszerzés: az IVA és a pótlék a beszerzési ár része, és nem levonható
+        előzetesen felszámított IVA a 303-as nyomtatványon.'
+      anomaly_non_declarable_recargo_equivalencia_sale: A recargo de equivalencia
+        kategória a pótlékot fizető vevőé. Ha egy eladáson te számítottad fel a pótlékot,
+        add meg az eladás pótlékösszegeként.
+      censo_ratio_mismatch: 'A lakásra, ahol dolgozol, tárolt arány eltér a cenzusodban
+        szereplőtől: %{shares}. Frissítsd a lakás adatait a profilodban, vagy töröld
+        ezt az arányt számolás előtt.'
+      censo_ratio_share: '%{category}: tárolt %{stored}, a cenzus szerint %{censo}'
+      censo_ratio_unapplied: Van tárolt arányod ahhoz a lakáshoz, ahol dolgozol, de
+        a profilodban még nincsenek meg a lakás adatai, amelyekkel ellenőrizni lehetne.
+        Add meg a profilodban a lakás és az iroda alapterületét, vagy töröld ezt az
+        arányt számolás előtt.
+      invoice_cash_accounting_regime_unmodelled: A profilod a pénzforgalmi különleges
+        rendszert (régimen especial del criterio de caja) adja meg, amelyben az IVA
+        a fizetéskor keletkezik, a számlákhoz pedig nincs fizetési ütemezés, amely
+        alapján elhelyezhető lenne.
+      invoice_category_contradicted: A(z) %{number} számla olyan IVA-kategóriát ad
+        meg, amely nem illik a partnere országához. Javítsd ki valamelyiket.
+      invoice_deduction_family_unresolved: Semmilyen bizonyíték nem mutatja, milyen
+        levonás tartozik a(z) %{number} kapott számlához. Sorold be az azt kifizető
+        tételt, például folyó költségként vagy beruházási javakként (bien de inversión).
+      invoice_iva_category_unresolved: A(z) %{number} számla nem adja meg az IVA-kategóriáját,
+        így egyetlen rendszerben sem számít. Nyisd meg a számlát, és add meg az IVA-kategóriáját.
+      invoice_recargo_not_declarable: A(z) %{number} kiállított számla olyan recargo
+        de equivalencia összeget ad meg, amely nem az adóalapja szorozva az IVA-kulcsához
+        és dátumához tartozó LIVA 161. cikk szerinti kulccsal. Javítsd a számlát,
+        vagy állíts ki helyesbítő számlát.
+      invoice_recargo_split_unresolved: A(z) %{number} kiállított számla több IVA-kulcsra
+        egyetlen recargo de equivalencia összeget ad meg, amely eltér az egyes kulcsok
+        pótlékának összegétől (LIVA 161. cikk). Javítsd a pótlékot a számlán.
+      invoice_rectificativa_deduction_row_undeclarable: 'A(z) %{number} kapott számla
+        ebben az időszakban bevallandó helyesbítő számla, de a 40-es és 41-es mező
+        nem tudja befogadni: az általa helyesbített számla nem egyetlen számládnak
+        felel meg, vagy egy sorában adóalap van levonható adó nélkül.'
+      invoice_rectificativa_issued_row_undeclarable: 'A(z) %{number} kiállított számla
+        ebben az időszakban bevallandó helyesbítő számla, de a 14-es és 15-ös mező
+        nem tudja befogadni: egy sorában olyan kulcs van, amely azon a napon nem létezik,
+        vagy a módosítás recargo de equivalencia összeget mozgat, amely a 25-ös és
+        26-os mezőbe tartozik.'
+      invoice_rectificativa_modification_unmodelled: 'A(z) %{number} számla helyesbítő
+        számla, de a nyilvántartása nem adja meg a módosítást: az összegei a rögzített
+        módszer szerint értelmezendők (RD 1619/2012 15.5. cikk), és a cseréhez a lecserélt
+        számla is kell.'
+      invoice_rectificativa_period_needs_fact: A(z) %{number} számla helyesbítő számla,
+        és a módosítás időszaka az oldalától, az okától és a LIVA 89.Cinco. és 114.Dos.
+        cikke szerinti választástól függ, amelyet a nyilvántartás még nem ad meg.
+      invoice_used_goods_margin_unmodelled: A(z) %{number} kiállított számla a használt
+        cikkek különleges rendszerébe (régimen especial de los bienes usados) tartozik,
+        amelynek adóalapja az árrés (LIVA 137. cikk), és ez nem kerül kiszámításra.
+        Írd be az árrés adóalapját és adóját a 303-as nyomtatvány fizetendő IVA mezőibe
+        a kulcsához.
+      linked_movement_contradicts_invoice: A(z) %{number} számlát kifizető tételek
+        a számlán szereplőtől eltérő adóalapot vagy adót adnak meg.
+      missing_business_classification: Ez a tétel nem adja meg, hogy tevékenységi,
+        magán- vagy vegyes, így még egyetlen nyomtatványba sem számít bele.
+      missing_category: Ennek a tevékenységi költségnek nincs kategóriája. Válassz
+        egyet, hogy levonható legyen.
+      missing_eur_tax_substrate: Külföldi pénznemben szól, és hiányzik az euróban
+        kifejezett adóalapja és adója. Add meg őket, vagy számold ki őket a tárolt
+        árfolyammal.
+      missing_home_office_afectacion: Vannak tételeid ahhoz a lakáshoz, ahol dolgozol,
+        de nincs olyan használati arány (afectación), amellyel levonhatók lennének.
+        Add meg a profilodban a lakás és az iroda alapterületét, vagy állíts be arányt
+        a kategóriájukhoz. Addig semmit sem vonnak le; a levonható rész ennek az aránynak
+        a 30 százaléka (LIRPF 30.2.5.b cikk).
+      missing_iva_amount: Ez a tétel nem adja meg az IVA összegét.
+      missing_iva_rate: Ez a tétel nem adja meg az IVA-kulcsát.
+      missing_proportionality_reference: Ez a vegyes tétel nem adja meg, melyik használati
+        arány osztja meg. Válassz a beállított arányaid közül, vagy hozz létre egyet
+        a kategóriájához.
+      missing_taxable_base: Ez a tétel nem adja meg az adóalapját.
+      movement_invoice_double_count: Ennek a tételnek saját IVA-adatai vannak, és
+        párt alkot a(z) %{number} számlával, amely már bevallja az ügyletet. Kapcsold
+        össze őket, vagy vesd el a párt.
+      refusal:
+        rectification_art_80_tres_obligations_not_attested: azt adod meg, hogy a fizetésképtelen
+          ügyféllel kapcsolatos kötelezettségek nem teljesültek (RIVA 24. cikk), így
+          nem módosítható
+        rectification_direction_contradicts_difference: az eredeti számlához képesti
+          eltérése ellentétes irányú, mint amit megad
+        rectification_facts_not_stated: nem adja meg a helyesbítés összes adatát
+        rectification_not_a_rectificativa: nem helyesbítő számla
+        rectification_original_ambiguous: a megadott eredeti számla több számládra
+          is illik
+        rectification_original_currency_differs: más pénznemben szól, mint az eredeti
+          számlája
+        rectification_original_not_found: a megadott eredeti számla nincs a számláid
+          között
+        rectification_original_not_stated: csereszámla, de nem adja meg az eredeti
+          számla számát
+      unsupported_currency: A pénzneme (%{currency}) nem váltható át euróra a nyomtatványokhoz.
+      unsupported_period: Ennek az időszaknak nincs kezdő és záró dátuma, így a tételeid
+        nem ellenőrizhetők rá.
     reason:
       served:
         command: Paranccsal rögzítve, indoklás nélkül
@@ -1910,6 +2024,12 @@ application:
         what: A Cadrumo a nyilatkozat egy értékét még nem tölti ki automatikusan.
         what_to_do: Nincs teendőd, hacsak az az érték nem vonatkozik rád. Ha igen,
           írd be te magad.
+      descendant_minimum_not_computed:
+        what: A profilod nem rögzít leszármazottat, és azt sem jelzi, hogy nincs leszármazottad,
+          ezért a leszármazottak utáni minimum nincs kiszámítva, és az eredmény nem
+          tartalmazza.
+        what_to_do: Rögzítsd a leszármazottaidat a profilodban, vagy jelezd, hogy
+          nincs leszármazottad, majd számolj újra.
       devengo_date_proxy_attribution:
         what: Egyes számlákon nincs megadva a művelet teljesítésének napja, ezért
           a kiállítás napja döntötte el az időszakot.
@@ -2375,6 +2495,10 @@ application:
       disposal_zero_result: '{element}: a(z) {date} napi eladás {transmission_value}
         átruházási értékkel és {net_value} nettó értékkel sem nyereséget, sem veszteséget
         nem eredményez, ezért egyik mezőbe sem kerül.'
+      expense_items_unplaced: 'Kapott számlák, amelyeket egyetlen tétel sem sorol
+        be: {invoices}. Egyetlen adóévhez sem rendelhető tételek: {movements}. Ez
+        az összeg nyitva marad, nem számít nullának. Nyisd meg mindegyiket a megjegyzéséből,
+        pótold, ami hiányzik, és számolj újra.'
       household_row_fact_unstated: '{group}: {recorded} rögzítve, ebből {omitting}
         {leaf} nélkül.'
       household_rows_incomplete: '{group}: {stated} megadva, {recorded} rögzítve.'
@@ -2407,6 +2531,9 @@ application:
         javítsd a készletét.
       ledger_rows_outside_period: 'Az időszakon kívüli dátumú tételek: {count}, {start}
         és {end} között. Nem számítanak bele ebbe a bevallásba.'
+      ledger_rows_unplaced: 'Egyetlen adóévhez sem rendelhető tételek: {count}. Ez
+        az összeg nyitva marad, nem számít nullának. Nyisd meg az egyes tételeket
+        a megjegyzésükből, add meg, ami hiányzik, és számolj újra.'
       m347_provincia_unrecorded: 'Tartománykód nélküli partnerek: {parties}.'
       m347_provincia_unstated: Hiányzik {party} adóügyi lakcímének tartománya.
       m349_operation_unclassified: A(z) {invoice} számla ({party}) nem tünteti fel,
@@ -2431,6 +2558,10 @@ application:
         {field}.'
       profile_fact_unrecorded_for_ejercicio: 'A(z) {box} mező kiszámításához rögzítsd
         a profilodban: {field}, a(z) {ejercicio} adóévre.'
+      received_invoices_unclassified: 'Ebben az időszakban felmerülő kapott számlák,
+        amelyeket egyetlen tétel sem sorol be: {count}. Ez az összeg nyitva marad,
+        nem számít nullának. Nyisd meg az egyes számlákat a megjegyzésükből, kapcsold
+        hozzájuk a kifizető tételt, vagy adj hozzá egyet, és számolj újra.'
       register_cost_exceeds_paid: '{elements}: ezek az eszközök {cost} költséget adnak
         meg, a megnevezett tételek pedig {paid} összeget fizettek.'
       register_owned_acquisition: '{element}: a(z) {row_date} napi, {row_amount} összegű
@@ -3091,9 +3222,17 @@ application:
         számítási revízió tervezetét.
       export_draft_write_failed: Nem sikerült kiírni a(z) %{calculation_revision_id}
         számítási revízió exportfájlját.
-      export_ledger_evidence_missing: A nyilvántartásaidból készült %{calculation_revision_id}
-        mentett számítás nem tartalmazza a hozzá tartozó bizonylatokat vagy azok feloldható
-        hivatkozását; exportálás előtt ellenőrizd újra a számítást.
+      export_iva_annual_source_evidence_missing: 'Semmi sem jött létre: a számításból
+        hiányoznak az általa összegzett év Modelo 303 bevallásainak adatai (%{source_issue_count}).
+        Számold ki és ellenőrizd azokat a 303-as bevallásokat, majd számold újra ezt,
+        és ellenőrizd, mielőtt exportálod.'
+      export_iva_selected_scope_evidence_missing: 'Semmi sem jött létre: a nyilvántartásaidban
+        vannak olyan IVA-t tartalmazó tételek, amelyekhez hiányzik a számítás által
+        kért számla vagy bizonylat (%{source_issue_count}). Kapcsold hozzájuk a számlát
+        a nyilvántartásaidban, számold újra a bevallást, és ellenőrizd, mielőtt exportálod.'
+      export_ledger_evidence_missing: 'Semmi sem jött létre: a mentett számítás nem
+        őrzi meg a nyilvántartásaid általa használt tételeinek bizonylatait. Számold
+        újra a bevallást, és ellenőrizd, mielőtt exportálod.'
       export_m210_tipo_renta_code_missing: 'Semmi sem íródott ki: a(z) %{calculation_revision_id}
         számítás nem őrzi meg a Modelo 210 által kért hivatalos jövedelemtípus-kódot,
         és több kód ugyanarra a fogalomra vonatkozik. Számolj újra, és add meg a kódot
@@ -3235,6 +3374,13 @@ application:
         összeggel épüljön fel.'
       iva_wallet_selected_amount_missing: Az IVA-tárca egyeztetési döntéshez nincs
         kiválasztott összeg.
+      iva_wallet_stated_carry_differs_from_override: A korábbi időszakokból áthozott,
+        beszámítandó összeg a(z) %{filing_year}. év %{period} időszakára már egy másik,
+        kifejezett felülírással rögzített összeget tartalmaz, és ezt nem cseréljük
+        le figyelmeztetés nélkül. Ezt az összeget az `aeat app modelo iva-wallet balance`
+        paranccsal nézheted meg. A módosításhoz rögzítsd az újat az `aeat app modelo
+        iva-wallet override --filing-year %{filing_year} --period %{period}` paranccsal;
+        mindkét összeg megmarad az előzményekben.
       iva_wallet_supplied_decision_mismatch: A megadott IVA-tárca egyeztetési döntés
         nem egyezik a tárolt döntéssel.
       iva_wallet_target_mismatch: Az IVA-tárca döntés célja (%{target_period} %{target_year})
@@ -3460,6 +3606,10 @@ application:
         IDOBELYEG`, majd próbáld újra a számítást.'
       m303_filing_evidence_invalid: A Modelo 303 bevallási példányának bizonyítéka
         nem felelt meg az ellenőrzésnek.
+      m303_filing_evidence_joint_return_unanswered: 'Hiányzik a válaszod arra, hogy
+        ez közös Modelo 303 önbevallás-e, és ezt sosem feltételezzük. Add meg a bevallás
+        kiszámításakor: --joint-return-elected, ha igen, --no-joint-return-elected,
+        ha nem.'
       m349_operator_rows_required: Ennek az időszaknak a főkönyvében Közösségen belüli
         ügyletek vannak a Modelo 349 partnersorai nélkül; add hozzá őket a számítás
         előtt.
@@ -3565,6 +3715,9 @@ application:
         az adózási területet a profilodban, és számolj újra.
       profile_readiness_missing: 'A profil hiányos a Modelo %{modelo} · %{period_words}
         bevalláshoz; előbb töltsd ki ezeket a profiladatokat: %{profile_requirements}.'
+      profile_readiness_missing_followups: 'A profil hiányos a Modelo %{modelo} ·
+        %{period_words} bevalláshoz; előbb töltsd ki ezeket a profiladatokat: %{profile_requirements}.
+        A válaszaidtól függően később ezekre is szükség lehet: %{profile_followups}.'
       profile_readiness_not_applicable: 'A Modelo %{modelo} nem alkalmazható az aktív
         profilra (%{applicability_verdict}); jogszabályi hivatkozások: %{legal_refs}.'
       profile_readiness_pre_activity: A Modelo %{modelo} · %{period_words} a profil
@@ -3579,6 +3732,10 @@ application:
       profile_readiness_setup_incomplete_missing: 'A profil beállítása nincs befejezve;
         fejezd be a beállítási folyamatot, mielőtt bevallásokkal dolgoznál. Hiányzó
         mezők: %{profile_requirements}.'
+      profile_readiness_setup_incomplete_missing_followups: 'A profil beállítása nincs
+        befejezve; fejezd be a beállítási folyamatot, mielőtt bevallásokkal dolgoznál.
+        Hiányzó mezők: %{profile_requirements}. A válaszaidtól függően később ezekre
+        is szükség lehet: %{profile_followups}.'
       profile_signing_key_generic: A profilod aláírókulcsával hiba történt.
       readiness_registry_revision_mismatch: A Modelo %{modelo} nyomtatvány, %{filing_year}
         adóév, %{period} időszak nyomtatványdefiníciói a(z) %{resolved_revision} változatot
@@ -3837,6 +3994,10 @@ application:
         %{source_period} időszak) bevallását, ezért ez a bevallás ehhez az általad
         megadott %{value} összeget veszi át: %{stated_binding}. Őrizd meg az összeg
         bizonyítékát.'
+      cross_period_dependency_source_applicability_undecided: 'Ez a nyilatkozat a(z)
+        %{source_modelo} modell %{source_filing_year} évi, %{source_period} időszakának
+        adataiból dolgozik, de még nem tudni, hogy az a modell vonatkozik-e rád, mert
+        a profilod nem adja meg: %{profile_fields}. Pótold a profilodban.'
       cross_period_dependency_statement_drift: 'Ez a bevallás (Modelo %{target_modelo},
         %{target_filing_year}, %{target_period} időszak) %{value} összeget visz ehhez:
         %{stated_binding}, a Modelo %{source_modelo} (%{source_filing_year}, %{source_period}
@@ -3874,6 +4035,11 @@ application:
         hogy a nulla helyes-e.
       cuota_less_ledger_row_base_missing: A nyilvántartásaidban egy tétel nem tartalmaz
         bevallható adóalapot (base imponible).
+      descendant_minimum_not_computed: 'Az eredmény nem tartalmazza a leszármazottak
+        utáni minimumot, mert a profilod nem rögzít leszármazottat, és azt sem jelzi,
+        hogy nincs leszármazottad. Ha van leszármazottad, a bevallás túlzott adót
+        mutat: rögzítsd őket a profilodban, vagy jelezd, hogy nincs leszármazottad,
+        majd számolj újra.'
       dt12a_reduccion_antiquity_possible: A(z) [%{reduccion_id}] rovat %{reduccion_value}
         EUR összegű, a DT 12.ª szerinti csökkentést tartalmaz. Ellenőrizd, hogy teljesül-e
         az ehhez szükséges időtartamra vonatkozó feltétel.
@@ -5228,6 +5394,9 @@ application:
         config login NÉV parancsot az aktiváláshoz, vagy az aeat config profile delete
         NÉV parancsot a törléshez.
       profile_authentication_refused: A profiljelszó hitelesítése sikertelen.
+      profile_field_identity_document: A(z) %{field} csak más személyazonosító okmányon
+        szerepel, mint amelyet az adóazonosítód jelöl, ezért nem lett mentve. Ellenőrizd
+        az adóazonosítódat, vagy hagyd üresen ezt a mezőt.
       profile_field_needs_ejercicio: A(z) %{field} mezőt adóévenként kell megadni;
         add meg, melyik adóévre vonatkozik ez a válasz.
       profile_password_contains_surrogate: A profiljelszó olyan értéket tartalmaz,
@@ -5242,6 +5411,7 @@ application:
         volna.
       profile_text_too_long: A(z) %{field} mező legfeljebb %{limit} karaktert enged
         meg; rövidítsd le.
+      profile_value_format: A(z) %{field} nem lett mentve. %{format}
       recovery_already_enrolled: Ehhez a profilhoz már tartozik helyreállítási kód.
         Új kiadásához először kapcsold ki.
       recovery_code_rejected: A helyreállítási kód nem helyes; a jelszó változatlan.

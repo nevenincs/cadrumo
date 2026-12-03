@@ -86,8 +86,11 @@ def _store_profile_with_nif(nif: str, *, bucket_id: str = _SEED_BUCKET_ID) -> No
     )
 
 
-def seed_full_autonomo_profile_for_guidance(bucket_id: str) -> None:
-    """Persist a minimal autonomo profile sufficient for M303 work-unit applicability."""
+def seed_full_autonomo_profile_for_guidance(bucket_id: str, *, activity_start: date | None = None) -> None:
+    """Persist a minimal autonomo profile sufficient for M303 work-unit applicability.
+
+    The activity starts on the first day of the support floor unless the caller names an earlier start.
+    """
     from cadrumo.adapters.persistence.storage.tests.profile_capsule_runtime import seed_test_profile_record
 
     created_at = datetime(1980, 1, 1, 12, 0, tzinfo=UTC)
@@ -104,7 +107,10 @@ def seed_full_autonomo_profile_for_guidance(bucket_id: str) -> None:
                         path="taxpayer_type.irpf_income_categories",
                         value="actividad_economica",
                     ),
-                    UserProfileFact(path="censo.activity_start_date", value=_ACTIVITY_START),
+                    UserProfileFact(
+                        path="censo.activity_start_date",
+                        value=_ACTIVITY_START if activity_start is None else activity_start.isoformat(),
+                    ),
                     UserProfileFact(path="activities.description", value="economic activity"),
                     UserProfileFact(path="provenance.source", value="manual_cli"),
                 )

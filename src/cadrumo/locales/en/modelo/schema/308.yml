@@ -166,6 +166,10 @@ modelo:
             heading: Applicant tax ID
           nombre:
             heading: Surnames or legal name
+        page:
+          m30801:
+            heading: 'Refund request: equivalence surcharge and occasional taxable
+              persons'
         row:
           adquisicion:
             heading: Purchase

@@ -139,6 +139,7 @@ export type CalculationSourceDiagnosticSnapshot = {
     | "household_rows_incomplete"
     | "household_row_fact_unstated"
     | "ascendant_disability_minimum_not_computed"
+    | "descendant_minimum_not_computed"
     | "income_family_not_computed";
   source_kind: string;
   binding_source: BindingSourceKind | null;
@@ -644,17 +645,26 @@ export type ModeloFormExportHold = {
 export type ModeloFormExportHoldReason = "blocks" | "confirm" | "verify";
 
 /**
- * The latest file for the AEAT, and whether it no longer matches the
- * declaration.
+ * Whether the latest exported file states what the declaration would state
+ * now.
+ */
+export type ModeloFormExportMatch = "current" | "earlier" | "unknown";
+
+/**
+ * The latest file for the AEAT, and whether it still matches the declaration.
  *
  * `words` say when it was created or, for a file made from an earlier
- * calculation, that it is out of date and is to be created again.
+ * calculation, that it is out of date and is to be created again, or, for a
+ * file that cannot be compared, that it cannot be told and creating it again
+ * makes sure. `stage_words` say the same as the file's step in the filing.
  */
 export type ModeloFormFileView = {
   exported_at: string;
   created_on: string;
   current: boolean;
+  match: ModeloFormExportMatch;
   words: string;
+  stage_words: string;
 };
 
 /**
@@ -1297,6 +1307,7 @@ export type PublicModeloFormExportOffer = {
   elections: PublicModeloFormElectionQuestion[];
   file_format: ExportLayoutFormat | null;
   file_format_words: string | null;
+  export_again_words: string | null;
 };
 
 export type RelationId = string;

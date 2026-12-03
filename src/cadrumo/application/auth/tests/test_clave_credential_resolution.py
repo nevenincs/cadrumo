@@ -26,6 +26,7 @@ from cadrumo.application.tests.operator_scope_fakes import build_inward_operator
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from cadrumo.domain.calculations.registry.governed_fact_scope import validating_governed_facts
 from cadrumo.domain.calculations.registry.tests.published_authority import published_profile_schema
+from cadrumo.domain.user_profile.errors import ProfileSchemaValidationError
 from cadrumo.domain.user_profile.values import ProfileSetupState
 
 from ....core.auth_provider import AuthProviderKind, ClaveMovilRoute
@@ -587,3 +588,79 @@ def test_the_profile_tax_id_wins_over_a_differing_setting(provider: AuthProvider
     bound_identity = getattr(bound, setting)
     assert isinstance(bound_identity, SecretStr)
     assert bound_identity.get_secret_value() == _TAX_ID
+
+
+@pytest.mark.parametrize("support_number", ["E235566", "IXESPE00235566", "e00235566"])
+def test_an_environment_support_number_outside_the_printed_format_is_refused_as_a_profile_one_is(
+    support_number: str,
+) -> None:
+    """The settings fallback passes the same format check a profile write does, with the same reason.
+
+    The profile holds the NIE but no support number, so the environment value
+    is the one the non-QR form would type; it is refused before a browser
+    opens, naming the field and the format, and never repeating the value.
+    """
+    from ....core.i18n.render import tr
+
+    _register_profile(
+        **{"identity.tax_id": _NIE, "auth.clave_movil_route": ClaveMovilRoute.APP_REQUEST.value},
+    )
+    with (
+        override_settings(
+            cadrumo_clave_movil_dni_nie=SecretStr(_NIE),
+            cadrumo_clave_movil_nie_soporte=SecretStr(support_number),
+        ) as settings,
+        pytest.raises(ProfileSchemaValidationError) as raised,
+    ):
+        prepare_clave_auth(
+            settings,
+            AuthProviderKind.CLAVE_MOVIL,
+            operator_scope_ports=_OPERATOR_SCOPE_PORTS,
+            profile_decode_context=leased_profile_decode_context(),
+        )
+
+    assert raised.value.translated_message == "application.user_profile.errors.profile_value_format"
+    context = raised.value.context
+    assert context is not None
+    assert context["format"] == tr("profile.schema.field.auth.numero_soporte.format")
+    assert support_number not in str(raised.value)
+    assert support_number not in repr(context)
+
+
+def test_an_environment_support_number_in_the_printed_format_reaches_the_form() -> None:
+    """A well-formed fallback passes the check and is the value the provider reads."""
+    _register_profile(
+        **{"identity.tax_id": _NIE, "auth.clave_movil_route": ClaveMovilRoute.APP_REQUEST.value},
+    )
+    with override_settings(
+        cadrumo_clave_movil_dni_nie=SecretStr(_NIE),
+        cadrumo_clave_movil_nie_soporte=SecretStr(_SOPORTE),
+    ) as settings:
+        bound, expected_identity = prepare_clave_auth(
+            settings,
+            AuthProviderKind.CLAVE_MOVIL,
+            operator_scope_ports=_OPERATOR_SCOPE_PORTS,
+            profile_decode_context=leased_profile_decode_context(),
+        )
+
+    assert expected_identity == _NIE
+    assert bound.cadrumo_clave_movil_nie_soporte is not None
+    assert bound.cadrumo_clave_movil_nie_soporte.get_secret_value() == _SOPORTE
+
+
+def test_a_dni_holder_is_not_refused_for_a_support_number_the_form_never_types() -> None:
+    """The check covers the value the form types; a DNI holder's form asks for the validity date only."""
+    _register_profile(**{"auth.clave_movil_route": ClaveMovilRoute.APP_REQUEST.value})
+    with override_settings(
+        cadrumo_clave_movil_dni_nie=SecretStr(_TAX_ID),
+        cadrumo_clave_movil_nie_soporte=SecretStr("E235566"),
+        cadrumo_clave_movil_dni_fecha=_FECHA_VALIDEZ,
+    ) as settings:
+        _bound, expected_identity = prepare_clave_auth(
+            settings,
+            AuthProviderKind.CLAVE_MOVIL,
+            operator_scope_ports=_OPERATOR_SCOPE_PORTS,
+            profile_decode_context=leased_profile_decode_context(),
+        )
+
+    assert expected_identity == _TAX_ID

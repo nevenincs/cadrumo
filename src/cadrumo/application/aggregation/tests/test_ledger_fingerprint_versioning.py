@@ -50,6 +50,8 @@ from ..ledger_filing_snapshot import (
     FINGERPRINT_FIELDS_V7,
     FINGERPRINT_FIELDS_V8,
     FINGERPRINT_FIELDS_V9,
+    FINGERPRINT_FIELDS_V10,
+    FINGERPRINT_FIELDS_V11,
     compute_ledger_filing_evidence,
     compute_ledger_filing_snapshot,
     evaluate_ledger_filing_staleness,
@@ -187,13 +189,28 @@ def test_v8_appends_exactly_the_stated_exemption_article_to_v7() -> None:
     assert FINGERPRINT_FIELDS_V8[len(FINGERPRINT_FIELDS_V7) :] == (("exemption_article", "exemption_article"),)
 
 
-def test_v9_appends_exactly_the_savings_link_to_v8_and_is_current() -> None:
+def test_v9_appends_exactly_the_savings_link_to_v8() -> None:
     assert FINGERPRINT_FIELDS_V9[: len(FINGERPRINT_FIELDS_V8)] == FINGERPRINT_FIELDS_V8
     assert FINGERPRINT_FIELDS_V9[len(FINGERPRINT_FIELDS_V8) :] == (
         ("posicion_ref", "posicion_ref"),
         ("concepto_capital_mobiliario", "concepto_capital_mobiliario"),
     )
-    assert CURRENT_FINGERPRINT_FIELD_SET_VERSION == 9
+
+
+def test_v10_appends_exactly_the_declared_euro_figures_to_v9() -> None:
+    assert FINGERPRINT_FIELDS_V10[: len(FINGERPRINT_FIELDS_V9)] == FINGERPRINT_FIELDS_V9
+    assert FINGERPRINT_FIELDS_V10[len(FINGERPRINT_FIELDS_V9) :] == (
+        ("taxable_base_eur", "eur_tax_substrate.taxable_base_eur"),
+        ("iva_amount_eur", "eur_tax_substrate.iva_amount_eur"),
+    )
+
+
+def test_v11_appends_exactly_the_declared_euro_recargo_to_v10_and_is_current() -> None:
+    assert FINGERPRINT_FIELDS_V11[: len(FINGERPRINT_FIELDS_V10)] == FINGERPRINT_FIELDS_V10
+    assert FINGERPRINT_FIELDS_V11[len(FINGERPRINT_FIELDS_V10) :] == (
+        ("recargo_amount_eur", "eur_tax_substrate.recargo_amount_eur"),
+    )
+    assert CURRENT_FINGERPRINT_FIELD_SET_VERSION == 11
 
 
 @pytest.mark.parametrize("version", [1, 2, 3, 5, 6, 7, 8])
@@ -444,13 +461,13 @@ def test_a_version_this_build_does_not_know_is_refused_not_approximated() -> Non
     with pytest.raises(ModeloValidationError, match="unknown to this build"):
         row_fingerprint(_purchase(), field_set_version=99)
     with pytest.raises(ModeloValidationError, match="unknown to this build"):
-        row_fingerprint(_purchase(), field_set_version=10)
+        row_fingerprint(_purchase(), field_set_version=12)
 
 
 def test_a_stored_snapshot_stamped_with_an_unknown_version_is_refused_at_comparison() -> None:
     purchase = _purchase()
-    unknown = _snapshot_of(purchase).model_copy(update={"fingerprint_field_set_version": 10})
-    with pytest.raises(ModeloValidationError, match=r"known versions are \[1, 2, 3, 5, 6, 7, 8, 9\]"):
+    unknown = _snapshot_of(purchase).model_copy(update={"fingerprint_field_set_version": 12})
+    with pytest.raises(ModeloValidationError, match=r"known versions are \[1, 2, 3, 5, 6, 7, 8, 9, 10, 11\]"):
         evaluate_ledger_filing_staleness(unknown, _catalogue(purchase))
 
 

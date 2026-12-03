@@ -61,13 +61,24 @@ const unrecordedHook = () =>
 /** What the answer about a movement rests on: all it stores of what can be
  * staged, its lifecycle and evidence, and what was asked. The id is left out
  * since no answer rests on it. */
+const EUR_FIGURE_FIELDS: ReadonlySet<string> = new Set([
+  "taxable_base_eur",
+  "iva_amount_eur",
+  "recargo_amount_eur",
+]);
+
 export function rowQuestion(
   row: LedgerTransactionReviewProjection,
   asked: LedgerStagedRow,
 ): string {
   const stored: Record<string, string | null> = {};
-  for (const field of STAGE_FIELDS)
-    stored[field] = storedFieldValue(row, field) ?? null;
+  for (const field of STAGE_FIELDS) {
+    const value = storedFieldValue(row, field) ?? null;
+    // A movement's own euro figures are left out where it holds none, so the
+    // questions recorded before they existed are still the ones asked.
+    if (value === null && EUR_FIGURE_FIELDS.has(field)) continue;
+    stored[field] = value;
+  }
   return JSON.stringify({
     stored,
     lifecycle: row.transaction.lifecycle_state,

@@ -234,7 +234,7 @@ async def _drive_asset_path(
             await exercise_method_asset_lifecycle(
                 pilot=pilot,
                 progress=record_asset_stage,
-                acquisition_transaction_id=read_acquisition_sidecar(receipt_path.parent),
+                acquisition=read_acquisition_sidecar(receipt_path.parent),
             )
         )
         publish("asset_claim_replay", diagnostic=public_surface_diagnostic(pilot), receipt_assertions=assertions)

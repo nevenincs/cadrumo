@@ -458,6 +458,7 @@ def create_work_unit(
         profile_decode_context=profile_decode_context,
         operation=operation,
         profile=profile,
+        revision_id=revision_id,
     )
     reject_unknown_revision(modelo=modelo, revision_id=revision_id, operation=operation)
     reject_unknown_period_for_revision(modelo=modelo, revision_id=revision_id, period=period, operation=operation)

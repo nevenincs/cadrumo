@@ -696,10 +696,10 @@ export function scenarioHost(
         throw failure("timed_out", "cli");
       return referenceFixture(query);
     },
-    async operations(limit, after, language) {
-      say(
-        `operations ${limit} ${after === null ? "-" : after.operation_id} ${language}`,
-      );
+    async operations(limit, after, filter, language) {
+      const from = after === null ? "-" : after.operation_id;
+      say(`operations ${limit} ${from} ${language}`);
+      if (filter !== null) say(`operations filter ${JSON.stringify(filter)}`);
       await wait(options.latencyMs);
       while (window.__scenarioOperationsHeld) await wait(20);
       if (
@@ -712,6 +712,7 @@ export function scenarioHost(
         empty: scenario.views === "empty",
         damaged: window.__scenarioOperationsDamaged,
         unrecognised: window.__scenarioOperationsUnrecognised,
+        filter,
       });
     },
   };

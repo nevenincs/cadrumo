@@ -320,3 +320,25 @@ def test_a_sleeping_server_holds_what_the_managers_files_hold_once_its_facts_are
         ("synthetic-held:1", True),
         ("synthetic-absent:1", None),
     ]
+
+
+def test_the_lanes_recommendation_is_read_kept_to_its_own_entries() -> None:
+    document = _document(_entry("synthetic-vision:1"), _entry("synthetic-text:1"))
+    document["providers"][1]["catalog"]["recommended"] = {
+        "vision": "synthetic-vision:1",
+        "text": "synthetic-text:1",
+        "other": "synthetic-absent:1",
+    }
+
+    models = ServedCatalogModels(lambda: document)
+
+    assert models.lane_recommended("llamacpp", "api") == {"vision": "synthetic-vision:1", "text": "synthetic-text:1"}
+
+
+def test_a_recommendation_is_unstated_without_a_document_a_lane_or_a_map() -> None:
+    document = _document(_entry("synthetic-text:1"))
+    del document["providers"][1]["catalog"]["recommended"]
+
+    assert ServedCatalogModels(lambda: None).lane_recommended("llamacpp", "api") is None
+    assert ServedCatalogModels(lambda: _document()).lane_recommended("ollama", "api") is None
+    assert ServedCatalogModels(lambda: document).lane_recommended("llamacpp", "api") is None

@@ -146,6 +146,18 @@ modelo:
           Gravamen especial sobre los premios de determinadas loterías y apuestas.
         title: Resumen anual de retenciones del gravamen especial sobre premios de
           loterías
+      form:
+        page:
+          modelo-270-declarante:
+            heading: Registro del declarante
+            section:
+              general:
+                heading: Datos identificativos y resumen de la declaración
+          modelo-270-perceptor:
+            heading: Registro de perceptor
+            section:
+              general:
+                heading: Datos del perceptor y del premio
       revision:
         2013-2022:
           casilla:

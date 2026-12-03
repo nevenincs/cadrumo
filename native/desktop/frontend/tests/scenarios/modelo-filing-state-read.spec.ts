@@ -8,7 +8,7 @@ import { list, openList, rowsOf, views } from "../support/scenarioModelo";
 // state read renews it, and only a filing state read that failed falls back to
 // the whole form read. Opening a declaration still reads the form.
 
-const BUSY = () => label("desktop.navigation.busy");
+const BUSY = () => label("desktop.navigation.in_progress");
 const AVAILABLE = () => label("workspace.modelo.filing.also_other_way");
 const exportButton = (target: Page) =>
   target.getByRole("button", {

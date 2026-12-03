@@ -81,6 +81,17 @@ modelo:
         official_name: Modelo 210. Impost sobre la Renda de no Residents. No residents
           sense establiment permanent. Autoliquidació.
         title: IRNR autoliquidació de no residents sense establiment permanent
+      form:
+        page:
+          pagina-01:
+            heading: No residents sense establiment permanent
+            section:
+              general:
+                heading: Determinació de la base imposable i liquidació
+              general-2:
+                heading: Límit segons conveni
+              general-3:
+                heading: Retencions i ingrés o devolució anterior
       revision:
         '2023':
           construct:

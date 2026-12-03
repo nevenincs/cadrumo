@@ -9,6 +9,7 @@ import {
 import { failureCode } from "../errors";
 import type {
   OperationHistoryCursorV1,
+  OperationHistoryFilterV1,
   OperationHistoryRowV1,
   OperationsServed,
 } from "./operationsContract";
@@ -19,12 +20,24 @@ import type { ProfileViews } from "./views";
  * outside the product's bounds as well. */
 export const OPERATIONS_PAGE_SIZE = 25;
 
+/** Which runs the person asked to see. The product applies it; the window
+ * only passes it on. An empty filter lists every run. */
+export type OperationsFilter = OperationHistoryFilterV1;
+
+/** Whether `filter` narrows the history at all. */
+export function filtering(filter: OperationsFilter): boolean {
+  return Object.values(filter).some((bound) => bound != null);
+}
+
 /** What the pages read so far hold: the runs newest first, as served, and
  * what the last page read says of the journal. `next` is the continuation
- * the last page served, or null when it was the last. */
+ * the last page served, or null when it was the last. `total` counts the
+ * runs the filter keeps; `pages` are the pages any run shows on, as the
+ * product served them, to filter by. */
 export type OperationsListing = {
   runs: OperationHistoryRowV1[];
   total: number;
+  pages: string[];
   unreadable: number;
   unverifiable: number;
   observedAt: string;
@@ -79,6 +92,7 @@ function listing(
   return {
     runs,
     total: served.run_count,
+    pages: served.register_pages,
     unreadable: served.unreadable_records,
     unverifiable: served.unverifiable_records,
     observedAt: served.observed_at,
@@ -88,7 +102,8 @@ function listing(
 
 /**
  * The operation history of a profile, read when its page is shown and again
- * only when the person asks: nothing polls. More runs are read only when asked
+ * only when the person asks: nothing polls. A chosen filter is read anew,
+ * from the first page, and goes with every later page. More runs are read only when asked
  * for, after the continuation the last page served. `reader` names whose
  * history it is, and is null while the account withholds the read: what was
  * read is dropped whenever it changes, because a history belongs to its
@@ -114,6 +129,8 @@ export function useOperations(
   }>({ identity, read: { kind: "loading" } });
   const [refreshing, setRefreshing] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const [filter, setFilter] = useState<OperationsFilter>({});
+  const chosen = useRef<OperationsFilter>({});
   const request = useRef(0);
   // When the history on screen was read; zero while there is none.
   const readAt = useRef(0);
@@ -125,8 +142,14 @@ export function useOperations(
     const mine = ++request.current;
     // What is on screen stays up while the newer read is in flight.
     setRefreshing(true);
+    const asked = chosen.current;
     views
-      .operations(OPERATIONS_PAGE_SIZE, null, locale)
+      .operations(
+        OPERATIONS_PAGE_SIZE,
+        null,
+        filtering(asked) ? asked : null,
+        locale,
+      )
       .then(
         (served): Read =>
           recognised(served)
@@ -164,8 +187,14 @@ export function useOperations(
       identity,
       read: { kind: "ready", listing: before, more: { kind: "loading" } },
     });
+    const asked = chosen.current;
     views
-      .operations(OPERATIONS_PAGE_SIZE, after, locale)
+      .operations(
+        OPERATIONS_PAGE_SIZE,
+        after,
+        filtering(asked) ? asked : null,
+        locale,
+      )
       .then(
         (served): Read =>
           recognised(served)
@@ -205,9 +234,21 @@ export function useOperations(
   useEffect(() => {
     ++request.current;
     readAt.current = 0;
+    chosen.current = {};
+    setFilter({});
     setStored({ identity, read: { kind: "loading" } });
     setRefreshing(false);
   }, [identity]);
+
+  /** Lists the runs `next` keeps, read anew from the first page. */
+  const choose = useCallback(
+    (next: OperationsFilter) => {
+      chosen.current = next;
+      setFilter(next);
+      refresh();
+    },
+    [refresh],
+  );
 
   useEffect(() => {
     if (reader !== null && shown && Date.now() - readAt.current >= FRESH_MS) {
@@ -235,5 +276,8 @@ export function useOperations(
     attempt,
     refresh,
     more,
+    /** The filter the runs on screen were asked for. */
+    filter,
+    choose,
   };
 }

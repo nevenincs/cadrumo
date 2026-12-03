@@ -533,11 +533,20 @@ desktop:
       de l'agent. Torna-ho a provar.
     local_models_refused_committed_readback_failed: El canvi s'ha desat, però no s'ha
       pogut tornar a llegir. Torna a obrir això per comprovar-ho.
+    local_models_refused_effort_not_offered: L'agent no ofereix aquest esforç amb
+      aquest model. Tria un altre esforç o deixa el predeterminat del proveïdor.
     local_models_refused_full: La llista és plena. Treu-ne abans un model.
     local_models_refused_invalid_name: Aquest no és un nom de model que la IA local
       pugui fer servir.
+    local_models_refused_lane_not_served: Aquest proveïdor no està disponible en aquest
+      perfil. Si funciona en aquest ordinador, revisa quin motor d'IA local està configurat
+      a Proveïdors d'IA.
+    local_models_refused_model_not_listed: Aquest model no és a la llista de models
+      del proveïdor. Afegeix-lo abans a la llista a Proveïdors d'IA.
     local_models_refused_revision_conflict: La teva llista ha canviat en un altre
       lloc. S'ha tornat a llegir, així que torna-ho a provar.
+    local_models_refused_task_kind_not_served: L'agent ja no ofereix aquest tipus
+      de tasca.
     local_models_refused_unknown: No s'ha pogut canviar la teva llista. Torna-ho a
       provar.
     local_models_reset: Restableix la llista
@@ -745,7 +754,9 @@ desktop:
     task_model_reading_chosen: 'Model de lectura: {model}'
     task_model_reading_default: 'Model de lectura: {model}, el predeterminat fins
       que en triïs un'
-    task_model_reading_none: Model de lectura, quan en configuris un
+    task_model_reading_pick: Triar el model de lectura
+    task_model_reading_unpicked: 'Model de lectura: encara no n''has triat cap. Tria''l
+      al selector de models de l''agent.'
     task_model_refused: No s'ha pogut canviar amb què s'executa aquesta tasca. Torna-ho
       a provar.
     task_model_saved: Desat.

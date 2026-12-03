@@ -194,6 +194,18 @@ def test_exists_many_reports_exactly_the_stored_subset(tmp_path: Path) -> None:
         assert repo.exists_many(_NAMESPACE, ()) == frozenset()
 
 
+def test_peek_many_revision_ids_reads_more_keys_than_sqlite_binds_in_one_statement(tmp_path: Path) -> None:
+    """A whole-catalogue revision read names every row; a catalogue past SQLite's variable limit still reads."""
+    with ephemeral_secure_repo(tmp_path, "peek-many.db") as (_db_path, engine, repo):
+        repo.save_many((_write("present-a", b"a"), _write("present-b", b"b")))
+        with engine.connect() as connection:
+            variable_limit = connection.connection.driver_connection.getlimit(sqlite3.SQLITE_LIMIT_VARIABLE_NUMBER)
+        absent = tuple(f"absent-{index}" for index in range(variable_limit + 1))
+        revisions = repo.peek_many_revision_ids(_NAMESPACE, ("present-a", *absent, "present-b"))
+        assert set(revisions) == {"present-a", "present-b"}
+        assert all(revision is not None for revision in revisions.values())
+
+
 def test_batch_written_row_refuses_tampered_ciphertext(tmp_path: Path) -> None:
     """Anti-tautology proof: corrupt the stored wire bytes, and the load fails closed."""
     with ephemeral_secure_repo(tmp_path, "tampered-batch-row.db") as (db_path, _engine, repo):

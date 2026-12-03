@@ -103,9 +103,10 @@ def app_root(ctx: typer.Context, help_: bool = False) -> None:
         from ...application.operator_surface.help import build_help_document, render_help_text
         from ...core.json_contract import strict_round_trip
         from .common import emit_envelope
+        from .root_app_modelo_help import app_modelo_help_entries
         from .root_results import AppRootResult
 
-        document = build_help_document("app")
+        document = build_help_document("app", modelo_commands=app_modelo_help_entries(ctx))
         typed_app = strict_round_trip(AppRootResult, document)
         emit_envelope(ctx, command="root.app", result=typed_app, lines=render_help_text(document).splitlines())
         raise typer.Exit()

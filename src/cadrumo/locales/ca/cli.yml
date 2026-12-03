@@ -470,6 +470,7 @@ cli:
         year_help: Exercici fiscal
       invoice:
         add_help: Crea una factura de conciliació vinculable al catàleg.
+        add_refused_options: Indica-ho o corregeix-ho amb {options}.
         arrendamiento_local_negocio_help: Marca que la factura emesa per l'arrendador
           correspon al lloguer d'un local de negoci. Fes servir les opcions de situació
           i referència cadastral per registrar les dades de l'immoble.
@@ -3658,6 +3659,7 @@ cli:
         l''input es dedueix al percentatge general. La classificació només és operativa
         mentre s''aplica una elecció de prorrata especial.'
       irpf_category_help: Categoria d'IRPF per a càlculs de models
+      iva_amount_eur_help: Quota d'IVA en euros, per a un moviment en una altra divisa
       iva_amount_help: Import d'IVA de la transacció
       iva_rate_help: Tipus d'IVA com a decimal, per exemple 0.21
       notes_help: Les teves notes, desades amb el moviment
@@ -3668,6 +3670,8 @@ cli:
       prorrata_sector_help: Identificador del sector diferenciat (arts. 9.1.c i 101
         LIVA) al qual pertany aquest input; ha de coincidir amb un sector ja declarat.
       purchase_invoice_evidence_help: Id de justificant de factura de compra
+      recargo_amount_eur_help: Recàrrec d'equivalència en euros, per a un moviment
+        en una altra divisa
       recargo_amount_help: Quota del recàrrec d'equivalència repercutida en aquesta
         venda a un minorista en recàrrec (art. 161 LIVA); s'agrega a la quota de recàrrec
         del Model 303 per tipus d'IVA
@@ -3689,6 +3693,8 @@ cli:
       system_state_not_assignable: 'La classificació ''%{value}'' l''assigna Cadrumo
         automàticament i no es pot establir a mà. Tria''n una: BUSINESS, PERSONAL,
         MIXED, o omet --classification per deixar la fila sense classificar.'
+      taxable_base_eur_help: Base imposable en euros, per a un moviment en una altra
+        divisa
       taxable_base_help: Import de base imposable
       usage_ratio_help: Identificador d'una proporció d'ús configurada, no text lliure.
         Consulta les proporcions i categories admeses abans de crear-la o assignar-la;
@@ -3830,6 +3836,7 @@ cli:
         25.4 LIRPF quan el contribuent no és l'autor, i activitat econòmica segons
         l'art. 27 LIRPF quan sí que ho és i exerceix l'activitat. Consulta el catàleg
         de categories dels teus registres per veure tots els identificadors.
+      iva_amount_eur_help: Quota d'IVA en euros, per a un moviment en una altra divisa
       iva_amount_help: Import d'IVA
       iva_category_help: Categoria d'IVA explícita per a aquesta transacció (p. ex.
         intra_community_supply, export_third_country_zero_rated, export_assimilated_zero_rated,
@@ -3890,6 +3897,8 @@ cli:
       reason_help: Motiu en text lliure que es registra com a notes del moviment i
         com a motiu de la decisió de classificació (visible a `aeat app ledger view`),
         o amb una decisió `--reject`.
+      recargo_amount_eur_help: Recàrrec d'equivalència en euros, per a un moviment
+        en una altra divisa
       recargo_amount_help: Recàrrec d'equivalència repercutit en aquest moviment (art.
         161 LIVA). En una compra només s'admet si el règim d'IVA del perfil és el
         recàrrec d'equivalència; amb la base i la quota d'IVA ha de sumar l'import
@@ -3909,6 +3918,8 @@ cli:
       system_state_not_assignable: 'La classificació ''%{value}'' l''assigna Cadrumo
         automàticament i no es pot establir a mà. Tria''n una: BUSINESS, PERSONAL,
         MIXED.'
+      taxable_base_eur_help: Base imposable en euros, per a un moviment en una altra
+        divisa
       taxable_base_help: Import de base imposable
     counterparty:
       errors:
@@ -4014,12 +4025,18 @@ cli:
       file_help: Ruta a l'arxiu de l'extracte bancari o directori
       file_reader_unavailable: 'Extracte no llegit: el model que has triat no està
         disponible ara mateix per llegir {file}. Torna-ho a provar quan estigui disponible.'
+      file_reading_model_not_chosen: 'Extracte no llegit: encara no has triat cap
+        model per llegir extractes en PDF, així que {file} no s''ha llegit. {next_step_words}'
       file_refused: 'Extracte rebutjat i omès: {file}. La resta de la carpeta s''ha
         importat.'
       file_refused_account_mismatch: 'Extracte rebutjat i omès: {file} indica un compte
         propi diferent del que has triat.'
       file_refused_format_not_installed: 'Extracte no llegit: {file} és en un format
         el lector del qual no forma part d''aquesta instal·lació.'
+      file_refused_invalid_rows: 'Extracte no importat: a {file}, {invalid} files
+        no són moviments vàlids i {valid} sí que ho són. Mentre hi hagi alguna fila
+        no vàlida, no s''importa res d''aquest extracte; corregeix aquestes files
+        i torna''l a importar.'
       file_refused_statement_account_missing: 'Extracte rebutjat i omès: {file} no
         indica cap compte vàlid per registrar com a teu.'
       help: Importar extractes bancaris o altres fitxers comptables als teus registres
@@ -4031,6 +4048,10 @@ cli:
           moviment ja present als teus registres o anterior en aquest fitxer, així
           que poden ser el mateix moviment registrat dues vegades. Aquestes files
           requereixen revisió.'
+      next_step:
+        choose_reading_model: Tria el model de lectura a l'aplicació d'escriptori,
+          a Agent > Configuració de l'agent > Models per tasca > Extracció, i torna
+          a importar l'extracte.
       no_rows_imported: 'No s''ha importat cap entrada: l''arxiu s''ha analitzat però
         no contenia files de dades. Un CSV bancari ha de tenir una fila de capçalera
         amb una columna de data, import i descripció seguida d''almenys una fila de
@@ -4041,8 +4062,25 @@ cli:
         d''aquest període AEAT: 1T-4T (trimestres), 0A (anual), 01-12 (mesos). Requereix
         --year.'
       provider_help: Proveïdor del format de l'extracte.
+      row_field:
+        amount: l'import
+        booked_date: la data d'operació
+        currency: la moneda
+        description: el concepte
+        direction: el sentit del moviment (càrrec o abonament)
+        operation_date: la data de meritació
+        value_date: la data valor
+      row_finding:
+        invalid: 'fila {row}: els seus valors no formen un moviment vàlid'
+        missing: 'fila {row}: hi falta {field}'
+        more: i {count} files no vàlides més
+        unreadable: 'fila {row}: {field} no es pot llegir'
+        zero_amount: 'fila {row}: l''import és zero, així que no és cap moviment'
       statement_refused: 'Extracte rebutjat: {file} té un moviment que no és una transacció
         vàlida, així que no s''ha importat res.'
+      statement_rows_invalid: 'Extracte rebutjat: a {file}, {invalid} files no són
+        moviments vàlids, així que no s''ha importat res. Corregeix aquestes files
+        i torna''l a importar: {rows}'
       verbose_help: Mostrar informació detallada durant la importació
       verify_help: Comprovar els apunts després de la importació
       verify_source_help: Fitxer original usat per comprovar les files importades.
@@ -4287,6 +4325,8 @@ cli:
       counterparty_help: Nova descripció de la contrapart
       currency_help: Nou codi de moneda ISO 4217
       date_help: Nova data comptable (AAAA-MM-DD)
+      derive_eur_figures_help: Calcula la base i la quota en euros amb el tipus de
+        canvi desat en la meritació (art. 79.Once de la Llei de l'IVA)
       description_help: Nova descripció de la transacció
       direction_help: Nou sentit de la transacció
       group_help: Assigna una etiqueta de grup organitzativa (cadena buida per esborrar-la).
@@ -4294,11 +4334,16 @@ cli:
         completament el valor desat
       id_help: Id (o prefix hexadecimal no ambigu) del moviment que vols actualitzar
       irpf_category_help: Nova categoria d'IRPF per a càlculs de models
+      iva_amount_eur_help: Quota d'IVA en euros, per a un moviment en una altra divisa
       iva_amount_help: Nou import d'IVA
       iva_rate_help: Nou tipus d'IVA com a decimal
       notes_help: Les teves notes noves
       operation_date_help: Nova data de la meritació de l'IVA segons l'art. 75 LIVA
         (AAAA-MM-DD). En una bestreta, la data del cobrament.
+      recargo_amount_eur_help: Recàrrec d'equivalència en euros, per a un moviment
+        en una altra divisa
+      taxable_base_eur_help: Base imposable en euros, per a un moviment en una altra
+        divisa
       taxable_base_help: Nou import de base imposable
       value_date_help: Nova data valor (AAAA-MM-DD)
     view:
@@ -4354,12 +4399,6 @@ cli:
           desades en local.
         live_filed_pull_all: Baixa l'historial complet de declaracions de l'AEAT en
           una sola passada.
-        modelo_bindings: Mostrar d'on surt el valor de cada casella d'un model.
-        modelo_describe: Descriure l'estructura d'un model fiscal.
-        modelo_list: Llistar els models fiscals disponibles.
-        modelo_m036: Registrar una declaració Modelo 036 presentada a l'AEAT.
-        modelo_verification_report: Llistar i veure informes de comprovació de models.
-        modelo_work: 'Treballar amb un model fiscal: introduir dades, calcular i exportar.'
         overview_status: Mostrar l'estat general de la declaració activa.
         paragraph_operational_workflow: 'Flux operatiu: configura el perfil -> importa
           transaccions -> treballa el model -> revisa -> exporta.'

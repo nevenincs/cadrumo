@@ -38,6 +38,7 @@
         "dev.acceptance.assets.installed_tui_controls",
         "dev.acceptance.assets.installed_tui_lifecycle",
         "dev.acceptance.assets.oracles",
+        "dev.acceptance.assets.seeded_acquisition",
         "dev.acceptance.calculation_summary_pdf",
         "dev.acceptance.calculation_summary_pdf.verapdf_conformance",
         "dev.acceptance.calendar",

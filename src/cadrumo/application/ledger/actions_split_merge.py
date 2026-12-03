@@ -17,8 +17,8 @@ from decimal import Decimal
 from pathlib import Path
 
 from ...core.hashing import sha256_hex
-from ...core.money.rounding import round_to_cents
 from ...domain.buckets.event import BucketEvent, BucketEventType
+from ...domain.currency.service import eur_at_rate
 from ...domain.modelos.protocols import CalculationRevisionCatalogueRepositoryProtocol
 from ...domain.modelos.work_unit_repository import WorkUnitCatalogueRepositoryProtocol
 from ...domain.transactions.classification_effects import takes_changes
@@ -656,7 +656,7 @@ def split_child_eur_values(
     """
     if parent.fx_rate is None or parent.value_in_eur is None:
         return None
-    rounded = [round_to_cents(amount * parent.fx_rate) for amount in child_amounts]
+    rounded = [eur_at_rate(amount, parent.fx_rate) for amount in child_amounts]
     rounded[-1] = parent.value_in_eur - sum(rounded[:-1], start=Decimal("0"))
     return tuple(rounded)
 

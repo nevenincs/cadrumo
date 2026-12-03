@@ -2,13 +2,21 @@
 
 from __future__ import annotations
 
+import json
+import os
+import sys
 from pathlib import Path
 
 import pytest
 
+from cadrumo.core.log_file_handler import AnnouncingRotatingFileHandler
+from cadrumo.core.storage_taxonomy import StorageCategory
+from cadrumo.core.storage_taxonomy_locations import storage_location
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.calculations.registry.authority_store import AuthorityStoreError
 from cadrumo.domain.calculations.registry.tests.shared_authority_isolation import isolated_shared_authority
+from cadrumo.tests.audited_process import run_audited_process
+from cadrumo.tests.hang_guard import PROCESS_HANG_GUARD_SECONDS
 
 from ....frontend.tui.launcher import main, run_module
 
@@ -75,3 +83,50 @@ def test_a_session_that_fails_leaves_the_shared_registry_authority_to_its_error(
 
         with opened.operation() as operation:
             assert operation.pin().logical_generation
+
+
+# The session is replaced by one that logs an error while it would own the
+# screen; the launcher's own logging set-up is what runs for real.
+_TERMINAL_PROBE = """
+import json, logging, sys
+from cadrumo.core import logging as project_logging
+from cadrumo.tests.hang_guard import HANG_GUARD_SECONDS as HANG
+from cadrumo_runtime.host.frontend.tui import installed_session, launcher
+
+sinks = []
+
+def session(*, headless, auto_pilot):
+    project_logging.get_logger("cadrumo.tests.tui_screen").error("record while the screen is drawn")
+    assert project_logging.flush_logging(timeout=HANG), project_logging.diagnostic_delivery_status()
+    sinks.extend(
+        type(handler.sink).__name__
+        for handler in logging.getLogger().handlers
+        if isinstance(handler, project_logging.AsyncDiagnosticHandler)
+    )
+    return 0
+
+installed_session.run_installed_workbench_session = session
+status = launcher.main(headless=True)
+assert project_logging.flush_logging(timeout=HANG), project_logging.diagnostic_delivery_status()
+print(json.dumps({"status": status, "sinks": sinks}))
+"""
+
+
+def test_the_full_screen_session_logs_to_the_file_and_never_to_the_terminal(tmp_path: Path) -> None:
+    """An error while the session draws the terminal reaches the log file, and nothing writes it over the screen."""
+    storage_root = tmp_path / "root"
+    log_file = storage_root / storage_location(StorageCategory.LOGS).relative_path() / "cadrumo.log"
+    completed = run_audited_process(
+        [sys.executable, "-c", _TERMINAL_PROBE],
+        env={**os.environ, "CADRUMO_STORAGE_ROOT": str(storage_root), "CADRUMO_LOG_STDERR_LEVEL": "DEBUG"},
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=PROCESS_HANG_GUARD_SECONDS,
+    )
+
+    assert completed.returncode == 0, completed.stderr
+    report = json.loads(str(completed.stdout))
+    assert report == {"status": 0, "sinks": [AnnouncingRotatingFileHandler.__name__]}
+    assert "record while the screen is drawn" not in str(completed.stderr)
+    assert "record while the screen is drawn" in log_file.read_text(encoding="utf-8")

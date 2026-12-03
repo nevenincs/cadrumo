@@ -20,9 +20,11 @@ from ...core.operations import (
     OperationEffect,
 )
 from ...core.period import Period
+from ...domain.calculations.registry.errors import FilingYearOutsideSupportEnvelopeError
 from ...domain.calculations.registry.form_codes import form_for_role
 from ...domain.iva_compensation.carry_forward import IvaCompensationPeriodState
 from ...domain.iva_compensation.errors import IvaCompensationSeedConflictError
+from ..calculations.iva_compensation_history import is_stated_boundary_period
 from ..operations.access_resolution import OperationAccessContext, ResolvedOperationAccess
 from ..operations.error_detail import served_words_language
 from ..operations.models import OperationRequest, OperationTerminalReceipt
@@ -173,9 +175,14 @@ def _require_seed_authority(
         or state.available_end_amount != expected_amount
         or state.available_end_amount < 0
         or state.status is not None
-        or reference.modelo != form_for_role("iva.periodic")
-        or reference.modelo_year != period.filing_year
-        or reference.period != period.registry_token
+        or (
+            reference is not None
+            and (
+                reference.modelo != form_for_role("iva.periodic")
+                or reference.modelo_year != period.filing_year
+                or reference.period != period.registry_token
+            )
+        )
     ):
         raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
 
@@ -201,7 +208,12 @@ class ModeloIvaWalletSeedExecutor:
 
         period = payload.period.to_period()
         operation = context.authority_operation
-        operation.snapshot("303", filing_year=period.filing_year, period=period.registry_token)
+        try:
+            operation.snapshot("303", filing_year=period.filing_year, period=period.registry_token)
+        except FilingYearOutsideSupportEnvelopeError:
+            # The period just before the floor selects no design, yet its stated balance is admitted.
+            if not is_stated_boundary_period(period, operation=operation):
+                raise
         ports = bind_iva_wallet_profile_ports(self._factory, profile_id=profile_id, operation=operation)
 
         async def commit_and_publish() -> str:

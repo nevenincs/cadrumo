@@ -82,7 +82,15 @@ class IvaCompensationPeriodState(BaseModel):
     )
     filing_year: FilingYear
     period: Period
-    registry_snapshot_ref: RegistrySnapshotRef
+    registry_snapshot_ref: RegistrySnapshotRef | None = Field(
+        description=(
+            "The registry design of the period. None only on an opening balance "
+            "the person stated for a period the support envelope does not admit: "
+            "no edition is selected for it and nothing of that period is "
+            "calculated, so only its carried figure exists, as the person's own "
+            "statement."
+        ),
+    )
     provenance: IvaCompensationStateProvenance = Field(
         description=(
             "Which of the five supplying paths built this row. Required with no "
@@ -166,10 +174,15 @@ class IvaCompensationPeriodState(BaseModel):
     def _period_year_matches(self) -> IvaCompensationPeriodState:
         if self.period.filing_year != self.filing_year:
             raise ValueError("period.filing_year must match filing_year")
+        reference = self.registry_snapshot_ref
+        if reference is None:
+            if self.provenance not in OPERATOR_DECLARED_PROVENANCES:
+                raise ValueError("only an opening balance the person stated may carry no registry design")
+            return self
         if (
-            differs_from_role(self.registry_snapshot_ref.modelo, "iva.periodic")
-            or self.registry_snapshot_ref.modelo_year != self.filing_year
-            or self.registry_snapshot_ref.period != self.period.registry_token
+            differs_from_role(reference.modelo, "iva.periodic")
+            or reference.modelo_year != self.filing_year
+            or reference.period != self.period.registry_token
         ):
             raise ValueError("registry_snapshot_ref must match the Modelo 303 period state coordinate")
         return self

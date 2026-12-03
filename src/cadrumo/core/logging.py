@@ -458,10 +458,12 @@ def _configure_logging() -> None:
     log_directory_failure = prepare_log_directory(log_file)
     file_logging_enabled = log_directory_failure is None
 
-    stderr = _DiagnosticStreamHandler(sys.stderr)
-    stderr.setLevel(settings.cadrumo_log_stderr_level)
-    stderr.addFilter(DropOperatorDocumentEchoFilter())
-    sinks: list[logging.Handler] = [stderr]
+    sinks: list[logging.Handler] = []
+    if not (_terminal_owned and file_logging_enabled):
+        stderr = _DiagnosticStreamHandler(sys.stderr)
+        stderr.setLevel(settings.cadrumo_log_stderr_level)
+        stderr.addFilter(DropOperatorDocumentEchoFilter())
+        sinks.append(stderr)
     if file_logging_enabled:
         file = parts.file_handler(
             str(log_file),
@@ -539,6 +541,33 @@ def set_log_level(level: int, *, file_level: int = logging.DEBUG) -> None:
             if isinstance(handler, AsyncDiagnosticHandler):
                 sink = handler.sink
                 sink.setLevel(file_level if isinstance(sink, logging.FileHandler) else level)
+
+    _submit_work(apply)
+
+
+_terminal_owned = False
+
+
+def keep_diagnostics_off_terminal() -> None:
+    """Write this process's diagnostics to the log file only, for an interface that draws the whole terminal.
+
+    A full-screen interface owns the screen: a record written to stderr lands
+    among its widgets. The stderr sink is left out of a later configuration and
+    taken out of an earlier one. When the log file cannot be written, stderr
+    stays, since it is then the only place a diagnostic reaches.
+    """
+    global _terminal_owned
+    _terminal_owned = True
+
+    def apply() -> None:
+        root_logger = logging.getLogger()
+        installed = [handler for handler in root_logger.handlers if isinstance(handler, AsyncDiagnosticHandler)]
+        if not any(isinstance(handler.sink, logging.FileHandler) for handler in installed):
+            return
+        for handler in installed:
+            if isinstance(handler.sink, _DiagnosticStreamHandler):
+                root_logger.removeHandler(handler)
+                handler.close()
 
     _submit_work(apply)
 

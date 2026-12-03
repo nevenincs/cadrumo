@@ -1863,6 +1863,8 @@ modelo:
             heading: Simplified regime · Activity 2
           9-resultado-de-las-liquidaciones:
             heading: Results of the returns
+          general:
+            heading: Supplementary page
       revision:
         '2021':
           casilla:

@@ -291,6 +291,10 @@ profile:
         fecha_validez:
           label: Data de validesa
         numero_soporte:
+          format: 'A la targeta d''identitat d''estranger (TIE) o el permís de residència:
+            E seguida de 8 xifres; si la teva targeta en mostra menys, afegeix zeros
+            després de la E (E00235566). Al certificat de registre de ciutadà de la
+            Unió: C seguida de fins a 8 xifres (C01234567 o C1234567).'
           label: Número de suport
         provider:
           label: Mètode d'autenticació
@@ -1181,10 +1185,12 @@ profile:
     derived_field_not_editable: El camp derivat no es pot editar
     effective_window_end_not_enforced: El final de la finestra de vigència no s'aplica
     effective_window_unused: La finestra de vigència no s'utilitza
+    identity_document_forbidden_field: Camp d'un altre document d'identitat
     indexed_instance_invalid: La instància indexada no és vàlida
     invalid_date_value: Valor de data no vàlid
     invalid_email_value: Valor de correu electrònic no vàlid
     invalid_enum_value: Valor d'enumeració no vàlid
+    invalid_format_value: Valor que no segueix el format del seu document
     modelo_work_profile_baseline_missing: Falta el camp base del perfil per al treball
       del model
     numeric_field_invalid: El camp numèric no és vàlid

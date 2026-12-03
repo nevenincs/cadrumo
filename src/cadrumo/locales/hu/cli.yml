@@ -464,6 +464,7 @@ cli:
         year_help: Adóév.
       invoice:
         add_help: Kapcsolható egyeztetési számla létrehozása a katalógusban.
+        add_refused_options: 'Add meg vagy javítsd ezzel: {options}.'
         arrendamiento_local_negocio_help: Jelöld, ha az ingatlan bérbeadója által
           kibocsátott számla üzleti célú helyiség bérbeadásához kapcsolódik. A fekvés
           és a kataszteri azonosító mezővel rögzítheted az ingatlan adatait.
@@ -3629,6 +3630,7 @@ cli:
         a bemenet az általános százalékkal vonható le. A besorolás csak érvényes prorrata
         especial választás mellett alkalmazható.'
       irpf_category_help: IRPF-specifikus kategóriakulcs.
+      iva_amount_eur_help: IVA-összeg euróban, más pénznemű mozgáshoz.
       iva_amount_help: Opcionális IVA-összeg a soron.
       iva_rate_help: Opcionális IVA-kulcs tizedes törtként.
       notes_help: A megjegyzéseid, a tranzakcióval együtt tárolva.
@@ -3641,6 +3643,7 @@ cli:
         deklarált szektorral.
       purchase_invoice_evidence_help: A beszerzési számlához tartozó bizonyíték kanonikus
         azonosítója.
+      recargo_amount_eur_help: Egyenértékűségi pótdíj euróban, más pénznemű mozgáshoz.
       recargo_amount_help: A recargo de equivalencia rendszerű kiskereskedőnek történő
         értékesítésre felszámított recargo-tétel (LIVA 161. cikk); a Modelo 303 recargo-tételébe
         IVA-kulcs szerint összesítve
@@ -3660,6 +3663,7 @@ cli:
       system_state_not_assignable: 'A(z) ''%{value}'' besorolást a Cadrumo automatikusan
         állítja be, kézzel nem adható meg. Válassz egyet: BUSINESS, PERSONAL, MIXED,
         vagy hagyd ki a --classification kapcsolót, hogy a sor besorolatlan maradjon.'
+      taxable_base_eur_help: Adóalap euróban, más pénznemű mozgáshoz.
       taxable_base_help: ÁFA-mentes alapösszeg.
       usage_ratio_help: A beállított használati arány azonosítója, nem tetszőleges
         szöveg. Új arány létrehozása vagy hozzárendelése előtt ellenőrizd a beállított
@@ -3804,6 +3808,7 @@ cli:
         jövedelem, ha az adózó nem a szerző, és gazdasági tevékenységből származó
         jövedelem a LIRPF 27. cikke szerint, ha az, és folytatja a tevékenységet.
         Az összes azonosítóért tekintsd meg a nyilvántartásod kategóriakatalógusát.
+      iva_amount_eur_help: IVA-összeg euróban, más pénznemű mozgáshoz.
       iva_amount_help: IVA-összeg.
       iva_category_help: Explicit IVA-kategória felülbírálat erre a tranzakcióra (pl.
         intra_community_supply, export_third_country_zero_rated, export_assimilated_zero_rated,
@@ -3860,6 +3865,7 @@ cli:
       reason_help: Szabadszöveges indok, amelyet kézi besoroláskor a tranzakció jegyzeteibe
         és a besorolási döntés indokaként (az `aeat app ledger view` parancsban látható)
         is rögzít, vagy egy `--reject` döntéssel együtt rögzít.
+      recargo_amount_eur_help: Egyenértékűségi pótdíj euróban, más pénznemű mozgáshoz.
       recargo_amount_help: Az ezen a mozgáson felszámított recargo de equivalencia
         (LIVA 161. cikk). Vásárlásnál csak akkor fogadható el, ha a profil IVA-rendszere
         a recargo de equivalencia; az alappal és az IVA-összeggel együtt ki kell adnia
@@ -3880,6 +3886,7 @@ cli:
         sort tartalmazhat.
       system_state_not_assignable: 'A(z) ''%{value}'' besorolást a Cadrumo automatikusan
         állítja be, kézzel nem adható meg. Válassz egyet: BUSINESS, PERSONAL, MIXED.'
+      taxable_base_eur_help: Adóalap euróban, más pénznemű mozgáshoz.
       taxable_base_help: Adóköteles alapösszeg.
     counterparty:
       errors:
@@ -3985,12 +3992,19 @@ cli:
       file_help: A banki kivonatfájl vagy -könyvtár elérési útja.
       file_reader_unavailable: 'A kivonat nem lett beolvasva: a kiválasztott modell
         jelenleg nem érhető el a(z) {file} fájl olvasásához. Próbáld újra, amint elérhető.'
+      file_reading_model_not_chosen: 'A kivonat nem lett beolvasva: még nem választottál
+        modellt a PDF-kivonatok olvasásához, ezért a(z) {file} fájl nem lett beolvasva.
+        {next_step_words}'
       file_refused: 'Elutasított és kihagyott kivonat: {file}. A mappa többi része
         importálva lett.'
       file_refused_account_mismatch: 'Elutasított és kihagyott kivonat: a(z) {file}
         más saját számlát nevez meg, mint amelyet választottál.'
       file_refused_format_not_installed: 'A kivonat nincs beolvasva: a(z) {file} olyan
         formátumú, amelynek olvasója nem része ennek a telepítésnek.'
+      file_refused_invalid_rows: 'A kivonat nincs importálva: a(z) {file} fájlban
+        {invalid} sor nem érvényes pénzmozgás, {valid} pedig az. Amíg van érvénytelen
+        sor, ebből a kivonatból semmi sem kerül importálásra; javítsd ki ezeket a
+        sorokat, majd importáld újra.'
       file_refused_statement_account_missing: 'Elutasított és kihagyott kivonat: a(z)
         {file} nem nevez meg érvényes számlát, amelyet a sajátodként regisztrálhatnál.'
       help: Bankszámlakivonatok vagy könyvelési fájlok importálása a nyilvántartásba.
@@ -4001,6 +4015,10 @@ cli:
         other: '{count} importált sor dátuma és összege megegyezik egy, a nyilvántartásban
           már szereplő vagy ebben a fájlban korábbi tranzakcióéval, ezért ugyanaz
           a mozgás kétszer rögzítve lehet. Ezeket a sorokat át kell nézni.'
+      next_step:
+        choose_reading_model: 'Válaszd ki az olvasómodellt az asztali alkalmazásban:
+          Ügynök > Ügynök beállításai > Modellek feladatonként > Kinyerés, majd importáld
+          újra a kivonatot.'
       no_rows_imported: 'Nem importáltak bejegyzéseket: a fájl sikeresen elemzett,
         de nem tartalmazott adatsorokat. A banki CSV-nek fejlécsorral kell rendelkeznie
         (dátum, összeg, leírás oszlopokkal), amelyet legalább egy adatsor követ.'
@@ -4010,8 +4028,25 @@ cli:
         napja) ebbe az AEAT-időszakba esik: 1T-4T (negyedévek), 0A (éves), 01-12 (hónapok).
         A --year megadása kötelező.'
       provider_help: Kivonatformátum-szolgáltató.
+      row_field:
+        amount: az összeg
+        booked_date: a könyvelés dátuma
+        currency: a pénznem
+        description: a közlemény
+        direction: az irány (terhelés vagy jóváírás)
+        operation_date: a teljesítés dátuma
+        value_date: az értéknap
+      row_finding:
+        invalid: '{row}. sor: az értékei nem adnak érvényes pénzmozgást'
+        missing: '{row}. sor: hiányzik {field}'
+        more: és még {count} érvénytelen sor
+        unreadable: '{row}. sor: {field} nem olvasható'
+        zero_amount: '{row}. sor: az összeg nulla, ezért ez nem pénzmozgás'
       statement_refused: 'Kivonat elutasítva: a(z) {file} olyan tételt tartalmaz,
         amely nem érvényes tranzakció, ezért semmi sem lett importálva.'
+      statement_rows_invalid: 'Elutasított kivonat: a(z) {file} fájlban {invalid}
+        sor nem érvényes pénzmozgás, ezért semmi sem lett importálva. Javítsd ki ezeket
+        a sorokat, majd importáld újra: {rows}'
       verbose_help: Részletes információ megjelenítése importálás közben.
       verify_help: Tételek ellenőrzése importálás után.
       verify_source_help: Az importált sorok ellenőrzésére használt eredeti fájl.
@@ -4263,6 +4298,8 @@ cli:
       counterparty_help: Új szerződő fél leírása.
       currency_help: Új háromjegyű ISO 4217 pénznemkód.
       date_help: Új könyvelési dátum (ÉÉÉÉ-HH-NN).
+      derive_eur_figures_help: Az euróban vett adóalap és adó kiszámítása a tárolt,
+        teljesítéskori árfolyammal (IVA-törvény 79.Once cikk).
       description_help: Új narratíva.
       direction_help: Új tranzakciós irány.
       group_help: Szervezeti csoportcímke hozzárendelése (üres szöveg törli).
@@ -4271,11 +4308,14 @@ cli:
       id_help: A frissítendő tranzakció azonosítója (vagy egyértelmű hexadecimális
         előtag).
       irpf_category_help: Új IRPF-specifikus kategóriakulcs.
+      iva_amount_eur_help: IVA-összeg euróban, más pénznemű mozgáshoz.
       iva_amount_help: Új IVA-összeg.
       iva_rate_help: Új IVA-kulcs tizedes törtként.
       notes_help: Az új megjegyzéseid.
       operation_date_help: Az áfa új esedékessége a LIVA 75. cikke szerint (ÉÉÉÉ-HH-NN).
         Előlegnél a beérkezés napja.
+      recargo_amount_eur_help: Egyenértékűségi pótdíj euróban, más pénznemű mozgáshoz.
+      taxable_base_eur_help: Adóalap euróban, más pénznemű mozgáshoz.
       taxable_base_help: Új ÁFA-mentes alapösszeg.
       value_date_help: Új értékdátum (ÉÉÉÉ-HH-NN).
     view:
@@ -4328,14 +4368,6 @@ cli:
         live_filed_list: Az AEAT-nél benyújtott, onnan beolvasott bevallások listázása.
         live_filed_pull_all: Egyetlen menetben letölti a teljes AEAT-nál benyújtott
           bevallási előzményt.
-        modelo_bindings: Megmutatja, honnan származik egy nyomtatvány egyes rovatainak
-          értéke.
-        modelo_describe: Egy nyomtatvány-revízió leírása.
-        modelo_list: Támogatott nyomtatványok listázása.
-        modelo_m036: Az AEAT-nál benyújtott Modelo 036 bevallás rögzítése.
-        modelo_verification_report: Nyomtatvány-ellenőrzési jelentések listázása és
-          megtekintése.
-        modelo_work: Nyomtatvány-bevallások létrehozása és kezelése.
         overview_status: Az aktuális profil és munkaállapot összefoglalása.
         paragraph_operational_workflow: Az app-parancsok az aktív profilon működnek.
         review_queue: A felülvizsgálatodra váró elemek listázása.

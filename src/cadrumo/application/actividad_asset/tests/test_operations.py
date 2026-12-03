@@ -477,6 +477,63 @@ def test_a_correction_is_checked_against_the_ledger_like_a_creation() -> None:
     assert operations.correct(corrected).revisions == (first, corrected)
 
 
+def _with_evidence(revision: ActivityAssetRevision, evidence_id: str, fingerprint: str) -> ActivityAssetRevision:
+    acquisition = revision.acquisition.model_copy(
+        update={"invoice_evidence_id": evidence_id, "evidence_fingerprint": fingerprint}
+    )
+    return revision.model_copy(update={"acquisition": acquisition})
+
+
+@pytest.mark.parametrize(
+    ("evidence_id", "fingerprint"),
+    [
+        ("invoice-1", "c" * 64),
+        ("invoice-9", "b" * 64),
+    ],
+    ids=["wrong_fingerprint", "evidence_the_row_does_not_hold"],
+)
+def test_creation_refuses_evidence_other_than_the_one_the_row_holds(evidence_id: str, fingerprint: str) -> None:
+    operations = _operations(_acquisition())
+
+    with pytest.raises(ActividadAssetValidationError) as refused:
+        operations.create(_with_evidence(operations_revision(), evidence_id, fingerprint), describing())
+
+    assert refused.value.translated_message == "ledger.actividad_asset.errors.acquisition_evidence_not_current"
+    assert refused.value.context == {"transaction_id": _acquisition().transaction_id}
+
+
+def test_creation_refuses_a_fingerprint_for_a_row_that_holds_no_invoice() -> None:
+    bare = acquisition_transaction(provider_id="bare-1", purchase_invoice_evidence_id=None)
+
+    with pytest.raises(ActividadAssetValidationError, match="acquisition_evidence_not_current"):
+        _operations(bare).create(operations_revision(acquisition_id=bare.transaction_id), describing())
+
+
+def test_a_correction_refuses_evidence_the_row_no_longer_holds_and_keeps_an_unchanged_lineage() -> None:
+    held = ledger()
+    operations = ActivityAssetOperations(
+        repository=MemoryRepository(),
+        ledger=held,
+        forecast_operation=linear_forecast,
+        taxpayer_modality=simplified,
+        register_authority=memory_register_authority(),
+    )
+    first = operations_revision()
+    operations.create(first, describing(first))
+    held.attach(_acquisition().transaction_id, "invoice-2", "c" * 64)
+
+    restated = operations_revision(number=2, supersedes=first.revision_id, non_deductible_iva=Decimal("100.00"))
+    with pytest.raises(ActividadAssetValidationError, match="acquisition_evidence_not_current"):
+        operations.correct(_with_evidence(restated, "invoice-1", "c" * 64))
+    assert operations.correct(restated).revisions == (first, restated)
+    reattached = _with_evidence(
+        operations_revision(number=3, supersedes=restated.revision_id, non_deductible_iva=Decimal("100.00")),
+        "invoice-2",
+        "c" * 64,
+    )
+    assert operations.correct(reattached).revisions[-1] == reattached
+
+
 def test_a_refused_cost_names_the_exact_figures_in_its_context() -> None:
     with pytest.raises(ActividadAssetValidationError) as refused:
         _operations(_acquisition()).create(operations_revision(non_deductible_iva=Decimal("500.00")), describing())

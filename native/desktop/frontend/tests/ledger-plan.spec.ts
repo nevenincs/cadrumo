@@ -1181,6 +1181,39 @@ test("a classification edit and the IVA derivation on one row compose in order, 
   expect(refused.held.rows).toEqual([A]);
 });
 
+test("the euro figures worked out from the stored rate go through the one ledger update after the row's edits, and never meet typed euro figures", () => {
+  const A = hexId("a");
+  const derive: StagedAction = {
+    id: "eur",
+    kind: "eur_derive",
+    transactionId: A,
+  };
+  const edits = { [A]: { description: set("NUEVA") } };
+  const context = contextOf(business(A));
+  const plan = planApply(staged(edits, [derive]), {
+    ...context,
+    check: recordedCheck(staged(edits), context.rows),
+  });
+  expect(blockersOf(plan, A)).toEqual([]);
+  expect(stepKinds(plan)).toEqual(["update", "action:eur_derive"]);
+  const step = plan.steps[1]!;
+  expect(step.kind === "action" && step.definition).toBe("ledger.update");
+  expect(step.kind === "action" && step.request).toEqual({
+    transaction_id: A,
+    patch: {},
+    patch_fields: [],
+    derive_eur_figures: true,
+  });
+
+  // The page holds the pair itself, whatever the ledger says of the edits.
+  const typed = { [A]: { recargo_amount_eur: set("45.59") } };
+  const refused = planApply(staged(typed, [derive]), {
+    ...context,
+    check: recordedCheck(staged(edits), context.rows),
+  });
+  expect(blockersOf(refused, A)).toContain("action_and_edits");
+});
+
 test("an allocation still cannot meet classifying edits on its row", () => {
   const A = hexId("a");
   const edits = { [A]: { category_id: set("telefono") } };

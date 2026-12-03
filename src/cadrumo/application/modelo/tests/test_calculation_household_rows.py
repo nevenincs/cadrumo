@@ -4,7 +4,7 @@ The registry revision, the profile resolver and the precedence overlay are the
 published ones. The rows the profile states join the rows of the source mesh as
 one exclusive set, so a row two sources both state is refused. A household
 declared empty carries its source trace and no rows; one never answered carries
-neither, so it stays unknown.
+neither, so it stays unknown and the calculation leaves the mínimo por descendientes unworked and says so.
 """
 
 from __future__ import annotations
@@ -28,6 +28,7 @@ from ..calculation_resolution import (
     calculation_row_binding_values,
     resolve_calculation_binding_channels,
 )
+from ..profile_derived_facts import DESCENDANT_MINIMUM_NOT_COMPUTED_REASON
 from ..work_profile import ModeloWorkProfile
 
 pytestmark = [pytest.mark.integration, pytest.mark.hex_application]
@@ -63,7 +64,10 @@ def _work_unit(snapshot: RegistrySnapshot) -> WorkUnit:
     )
 
 
-def _channels(operation: PinnedAuthorityOperation, *household: UserProfileFact) -> ResolvedCalculationChannels:
+def _channels(
+    operation: PinnedAuthorityOperation, *household: UserProfileFact, unstated: tuple[str, ...] = ()
+) -> ResolvedCalculationChannels:
+    """Resolve the channels of a profile; ``unstated`` names base facts the profile leaves unanswered."""
     snapshot = _snapshot(operation)
     profile = ModeloWorkProfile(
         record=create_user_profile_record(
@@ -73,7 +77,7 @@ def _channels(operation: PinnedAuthorityOperation, *household: UserProfileFact) 
                 UserProfileFact(path="identity.tax_id", value="12345678Z"),
                 UserProfileFact(path="tax_residence.jurisdiction_scope", value="common_regime"),
                 UserProfileFact(path="tax_residence.ccaa", value="madrid"),
-                *RENTA_UNMARRIED_TAXPAYER_FACTS,
+                *(fact for fact in RENTA_UNMARRIED_TAXPAYER_FACTS if fact.path not in unstated),
                 *household,
             ),
             created_at=_CLOCK,
@@ -138,10 +142,16 @@ def test_a_household_declared_empty_has_its_traces_and_no_rows(authority_operati
 
 
 def test_an_unanswered_household_has_neither_rows_nor_traces(authority_operation: PinnedAuthorityOperation) -> None:
-    channels = _channels(authority_operation)
+    channels = _channels(authority_operation, unstated=("renta_family.descendientes_count",))
 
     assert calculation_row_binding_values({}, channels) == {}
     assert not _row_traces(channels) & {_CHILD_NAME, _PARENT_NAME}
+    assert channels.withheld_binding_ids
+    assert {
+        diagnostic.binding_id
+        for diagnostic in channels.profile_diagnostics
+        if diagnostic.reason == DESCENDANT_MINIMUM_NOT_COMPUTED_REASON
+    } == set(channels.withheld_binding_ids)
 
 
 def test_the_mesh_rows_and_the_profile_rows_join_and_a_row_both_state_is_refused(

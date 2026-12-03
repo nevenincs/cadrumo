@@ -208,6 +208,10 @@ class CalculationNoteSentence(StrEnum):
     BOOK_CLAIMED_PURCHASE_UNDATED = "book_claimed_purchase_undated"
     POSSIBLY_DURABLE_EXPENSE = "possibly_durable_expense"
     LEDGER_ROWS_OUTSIDE_PERIOD = "ledger_rows_outside_period"
+    LEDGER_ROWS_UNPLACED = "ledger_rows_unplaced"
+    RECEIVED_INVOICES_UNCLASSIFIED = "received_invoices_unclassified"
+    EXPENSE_ITEMS_UNPLACED = "expense_items_unplaced"
+    """Ledger movements that RIRPF art. 7 places in no ejercicio hold the box they would reach."""
     REGISTER_ROW_MISSING = "register_row_missing"
     REGISTER_COST_EXCEEDS_PAID = "register_cost_exceeds_paid"
     REGISTER_PRICE_EXCEEDS_BASE = "register_price_exceeds_base"
@@ -538,6 +542,10 @@ class CalculationSourceIssue(BaseModel):
     ascendientes reaches whose grade reaches the disability threshold: the
     disability minimum for that ascendant is not computed, so it withholds checking,
     exporting and filing rather than leave the minimum silently out.
+    ``descendant_minimum_not_computed`` is a profile that neither records a
+    descendant nor states that there are none: the mínimo por descendientes is
+    left unworked rather than read as zero, the result does not include it, and
+    it withholds nothing.
     ``income_family_not_computed`` is an income family the taxpayer has, by
     classified ledger rows or a profile declaration, and the application has no
     calculator for: it withholds checking, exporting and filing until the
@@ -584,6 +592,7 @@ class CalculationSourceIssue(BaseModel):
         "household_rows_incomplete",
         "household_row_fact_unstated",
         "ascendant_disability_minimum_not_computed",
+        "descendant_minimum_not_computed",
         "income_family_not_computed",
         "advisory_binding_value",
         "credit_source_disagreement",

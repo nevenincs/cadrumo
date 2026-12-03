@@ -18,20 +18,25 @@ from ...core.i18n.render import tr
 from .help_models import HelpDocument, HelpEntry, HelpSection, HelpSurface, RootLandingReport
 
 
-def build_help_document(surface: HelpSurface | str) -> HelpDocument:
+def build_help_document(surface: HelpSurface | str, *, modelo_commands: tuple[HelpEntry, ...] = ()) -> HelpDocument:
     """Return the curated help document for ``surface``.
 
     Accepts a :class:`HelpSurface` member or its string token and returns a
     :class:`HelpDocument` with workflow-ordered :class:`HelpSection` and
     :class:`HelpEntry` records for the requested surface.  The returned document
     is consumed by :func:`render_help_text` and by the root/app envelope paths.
+
+    The app surface's modelo section lists ``modelo_commands``: the CLI reads
+    them from the mounted ``app modelo`` command tree, so the overview names
+    every command that tree mounts and no list here can fall behind it. Without
+    them the section is left out.
     """
     resolved = HelpSurface(surface)
     if resolved is HelpSurface.ROOT:
         return _root_help()
     if resolved is HelpSurface.CONFIG:
         return _config_help()
-    return _app_help()
+    return _app_help(modelo_commands)
 
 
 def build_root_landing_report(
@@ -420,7 +425,7 @@ def _config_help() -> HelpDocument:
     )
 
 
-def _app_help() -> HelpDocument:
+def _app_help(modelo_commands: tuple[HelpEntry, ...]) -> HelpDocument:
     return HelpDocument(
         surface=HelpSurface.APP,
         heading=tr(
@@ -442,34 +447,10 @@ def _app_help() -> HelpDocument:
                 ),
             ),
             _app_ledger_section(),
-            HelpSection(
-                title=tr("cli.operator_surface.help.app.section_modelo"),
-                entries=(
-                    HelpEntry(
-                        command="aeat app modelo list",
-                        description=tr("cli.operator_surface.help.app.modelo_list"),
-                    ),
-                    HelpEntry(
-                        command="aeat app modelo describe",
-                        description=tr("cli.operator_surface.help.app.modelo_describe"),
-                    ),
-                    HelpEntry(
-                        command="aeat app modelo bindings",
-                        description=tr("cli.operator_surface.help.app.modelo_bindings"),
-                    ),
-                    HelpEntry(
-                        command="aeat app modelo work",
-                        description=tr("cli.operator_surface.help.app.modelo_work"),
-                    ),
-                    HelpEntry(
-                        command="aeat app modelo verification-report list",
-                        description=tr("cli.operator_surface.help.app.modelo_verification_report"),
-                    ),
-                    HelpEntry(
-                        command="aeat app modelo m036",
-                        description=tr("cli.operator_surface.help.app.modelo_m036"),
-                    ),
-                ),
+            *(
+                (HelpSection(title=tr("cli.operator_surface.help.app.section_modelo"), entries=modelo_commands),)
+                if modelo_commands
+                else ()
             ),
             HelpSection(
                 title=tr("cli.operator_surface.help.app.section_review_and_registry"),

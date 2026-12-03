@@ -61,6 +61,18 @@ modelo:
         official_name: Modelo 280. Declaració informativa anual de Plans d'Estalvi
           a Llarg Termini.
         title: Declaració informativa anual de Plans d'Estalvi a Llarg Termini
+      form:
+        page:
+          modelo-280-declarado:
+            heading: Registre de declarat
+            section:
+              general:
+                heading: Dades del declarat i del Pla d'Estalvi a Llarg Termini
+          modelo-280-declarante:
+            heading: Registre del declarant
+            section:
+              general:
+                heading: Dades identificatives i resum de la declaració
       revision:
         2022-2024:
           field:

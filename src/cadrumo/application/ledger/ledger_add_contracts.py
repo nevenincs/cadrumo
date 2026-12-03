@@ -155,6 +155,18 @@ class LedgerAddRequest(BaseModel):
         _AddOptionalDecimalText,
         Field(json_schema_extra=form_field_schema(label_key="application.ledger.add.field.iva_amount")),
     ] = None
+    taxable_base_eur: Annotated[
+        _AddOptionalDecimalText,
+        Field(json_schema_extra=form_field_schema(label_key="application.ledger.add.field.taxable_base_eur")),
+    ] = None
+    iva_amount_eur: Annotated[
+        _AddOptionalDecimalText,
+        Field(json_schema_extra=form_field_schema(label_key="application.ledger.add.field.iva_amount_eur")),
+    ] = None
+    recargo_amount_eur: Annotated[
+        _AddOptionalDecimalText,
+        Field(json_schema_extra=form_field_schema(label_key="application.ledger.add.field.recargo_amount_eur")),
+    ] = None
     iva_category: Annotated[
         _AddIvaCategory,
         Field(json_schema_extra=form_field_schema(label_key="application.ledger.add.field.iva_category")),
@@ -270,7 +282,17 @@ class LedgerAddRequest(BaseModel):
             raise ValueError("ledger add dates must use YYYY-MM-DD")
         return value
 
-    @field_validator("amount", "business_pct", "taxable_base", "iva_rate", "iva_amount", "recargo_amount")
+    @field_validator(
+        "amount",
+        "business_pct",
+        "taxable_base",
+        "iva_rate",
+        "iva_amount",
+        "recargo_amount",
+        "taxable_base_eur",
+        "iva_amount_eur",
+        "recargo_amount_eur",
+    )
     @classmethod
     def _canonical_decimal_inputs(cls, value: str | None, info: object) -> str | None:
         if value is None:

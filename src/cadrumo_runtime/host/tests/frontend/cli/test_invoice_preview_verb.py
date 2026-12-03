@@ -48,6 +48,8 @@ _COMPLETE_DRAFT = (
     date(_YEAR, 4, 15).isoformat(),
     "--currency",
     "EUR",
+    "--iva-category",
+    "domestic_general",
 )
 
 
@@ -109,16 +111,16 @@ def test_a_hundred_at_twenty_one_percent_previews_twenty_one_of_iva_and_stores_n
         assert answer["missing_fields"] == []
         assert answer["findings"] == []
         assert (answer["totals"]["base"], answer["totals"]["iva"], answer["totals"]["total"]) == (
-            "100.00",
-            "21.00",
-            "121.00",
+            {"decimal": "100.00"},
+            {"decimal": "21.00"},
+            {"decimal": "121.00"},
         )
-        assert answer["lines"][0]["subtotal"]["computed"] == "100.00"
-        assert answer["lines"][0]["iva_amount"]["computed"] == "21.00"
+        assert answer["lines"][0]["subtotal"]["computed"] == {"decimal": "100.00"}
+        assert answer["lines"][0]["iva_amount"]["computed"] == {"decimal": "21.00"}
         assert answer["on_date"] == date(_YEAR, 4, 15).isoformat()
         assert answer["on_date_source"] == "issued_at"
         slots = {slot["slot"]: slot for slot in answer["rate_slots"]}
-        assert slots["RATE_21"]["fraction"] == "0.21"
+        assert slots["RATE_21"]["fraction"] == {"decimal": "0.21"}
         assert all(tr(slot["label_key"]) != slot["label_key"] for slot in slots.values())
 
         listed = _invoke(profile, "app", "ledger", "invoice", "list")
@@ -146,7 +148,7 @@ def test_a_stated_cuota_that_disagrees_is_refused_with_the_backends_figure(tmp_p
         assert answer["refusal_code"] == "line_iva_mismatch"
         assert answer["invoice_id"] is None
         figure = answer["lines"][0]["iva_amount"]
-        assert (figure["computed"], figure["stated"]) == ("21.00", "20.00")
+        assert (figure["computed"], figure["stated"]) == ({"decimal": "21.00"}, {"decimal": "20.00"})
         assert [(item["code"], item["severity"]) for item in answer["findings"]] == [("line_iva_mismatch", "refusal")]
 
         worded = _invoke(
@@ -236,7 +238,7 @@ def test_a_rule_refusal_names_itself_and_a_correction_serves_what_is_left_to_pay
         answer = unwrap_cli_result(corrected)
         assert (answer["verdict"], answer["verdict_scope"]) == ("would_accept", "correction_facts")
         assert answer["invoice_id"] == "f" * 64
-        assert answer["totals"]["net_of_retention"] == "1140.00"
+        assert answer["totals"]["net_of_retention"] == {"decimal": "1140.00"}
 
 
 def test_a_counterparty_tax_id_or_line_on_the_command_line_is_refused_as_an_unknown_option(tmp_path: Path) -> None:

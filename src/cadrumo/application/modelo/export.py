@@ -45,7 +45,6 @@ from datetime import date, datetime
 from pathlib import Path
 
 from ...core.atomic_write import StagedPublication
-from ...core.export_layout_format import ExportLayoutFormat
 from ...core.identity.hex_ids import CalculationRevisionId
 from ...core.operator_action_enums import ActionEvidenceProvenance
 from ...core.period import Period
@@ -57,11 +56,8 @@ from ...domain.buckets.protocols import BucketEventHistoryRepositoryProtocol
 from ...domain.calculations.registry.applicability import derive_taxpayer_files_economic_activity
 from ...domain.calculations.registry.applicability_modelo202 import derive_modelo_202_modality
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
-from ...domain.calculations.registry.export_semantics import ExportDraftAttribute
-from ...domain.calculations.registry.payment_instalment_split import first_instalment_share
 from ...domain.calculations.registry.schema_base import CasillaDataType
-from ...domain.calculations.registry.schema_exports import ExportLayoutDefinition
-from ...domain.deadlines.models import ChargeAccount, RefundAccount, TaxpayerProfile
+from ...domain.deadlines.models import TaxpayerProfile
 from ...domain.filing.errors import (
     FilingExportDeclaredPartyNameError,
     FilingExportError,
@@ -76,7 +72,6 @@ from ...domain.iva_compensation.reconciliation import IvaCompensationReconciliat
 from ...domain.modelos.calculation_revision import (
     FILED_REVISION_STATES,
     CalculationRevision,
-    derive_export_input_digest_from_revision,
 )
 from ...domain.modelos.errors import (
     ModeloError,
@@ -87,7 +82,6 @@ from ...domain.modelos.errors import (
     ModeloExportValueOverflowError,
 )
 from ...domain.modelos.work_unit import WorkUnit
-from ...domain.period import calculation_filing_date
 from ..actividad_asset.ports import ActivityAssetHistoryRepository
 from ..calculations.cross_period_models import CrossPeriodExpectedMemberSet
 from ..calculations.m303_regimen_simplificado_annual_summary import (
@@ -107,7 +101,7 @@ from ..filing.producer_snapshot import (
     AmendmentEvidence,
     FilingProducerSnapshot,
 )
-from ..filing.runtime import RegistryModeloSubview, RegistrySchemaAccessor, build_runtime_schema_provider
+from ..filing.runtime import RegistrySchemaAccessor, build_runtime_schema_provider
 from .action_errors import (
     CalculationRevisionNotFoundError,
     WorkUnitNotFoundError,
@@ -123,19 +117,11 @@ from .calculation_revision_gate import require_calculation_revision_coordinates_
 from .credit_resolution import applied_resolution_notes, credit_resolutions_for_work, load_credit_resolutions
 from .credit_resolution_repository import CreditResolutionReader
 from .export_accounts import (
-    build_export_producer_snapshot,
-    export_charge_account,
     export_completeness_unverified,
-    export_refund_account,
     m303_nota_three_requires_refund_account,
-    refund_account_country,
-    require_domiciliation_before_cutoff,
-    require_instalment_election_admissible,
-    require_m360_solicitud_for_export,
-    resolve_export_accounts,
-    selected_account_reference,
 )
 from .export_amendment_evidence import resolve_persisted_amendment_export_evidence
+from .export_cited_values import EXPORT_CITED_VALUES_DIGEST_KEY
 from .export_contracts import (
     ModeloExportAccountReference,
     ModeloExportCommand,
@@ -147,13 +133,10 @@ from .export_contracts import (
     PreparedModeloExport,
 )
 from .export_field_refusal import export_field_level_refusal
-from .export_input_scope import cited_producer_keys, export_layout_fields
 from .export_ports import ModeloExportPorts
 from .export_preparation import (
     approve_export_draft,
-    compose_export_dictionary_values,
     envelope_requires_product_identity,
-    envelope_stamped_software_identity,
     export_sink,
     iva_wallet_decision_export_provenance,
     raise_if_export_layout_unsupported,
@@ -162,7 +145,7 @@ from .export_preparation import (
     requireprior_domiciliation_marker_layout,
     resolve_work_unit_period,
 )
-from .export_settlement import DeclaredSettlement, declared_settlement, settlement_dictionary_values
+from .export_render_inputs import export_cited_values_digest, resolve_export_render_inputs
 from .filing_revision_persistence import require_filing_instance_evidence_for_work_unit
 from .iva_wallet_gate import require_persisted_iva_compensation_decision_matches_revision
 from .ledger_evidence_gate import deductible_iva_evidence_gap_transaction_ids
@@ -183,7 +166,6 @@ from .preconditions import (
 )
 from .prior_domiciliation import resolveprior_domiciliation_election
 from .profile_drift_gate import require_profile_reads_current_for_export
-from .refund_account_authority import refund_account_legal_refs
 from .refusal_door_verdicts import (
     operator_choice_verdict,
     safety_stop_verdict,
@@ -192,7 +174,6 @@ from .refusal_door_verdicts import (
 from .required_binding_gate import (
     require_persisted_revision_required_bindings_resolved,
 )
-from .result_disposition_resolution import resolve_modelo_result_disposition
 from .selectors import require_work_unit_holds_a_calculation
 from .trabajo_income_findings import trabajo_recorded
 from .verification_cross_period import cross_period_expected_member_sets_from_profile, require_cross_period_clean_state
@@ -216,90 +197,32 @@ def _persist_exported_draft(
     mutation_writer: Callable[[Callable[[], None]], None] | None = None,
     payload_consumer: FilingExportPayloadConsumer | None = None,
 ) -> ModeloExportResult:
-    m360_solicitud = require_m360_solicitud_for_export(command, work_unit=work_unit, export_ports=export_ports)
-    accounts = resolve_export_accounts(
-        command,
-        work_unit=work_unit,
-        export_ports=export_ports,
-        exported_at=exported_at,
-        m360_solicitud=m360_solicitud,
-    )
-    resolved_result_disposition = resolve_modelo_result_disposition(
+    inputs = resolve_export_render_inputs(
+        command=command,
         work_unit=work_unit,
         revision=revision,
         workflow_profile=workflow_profile,
         period=period,
-        refund_election=command.refund_election,
-        payment_election=command.payment_election,
-        refund_account_country=refund_account_country(accounts.refund),
-    )
-    domiciliation_cutoff_unverified = require_domiciliation_before_cutoff(
-        command,
-        work_unit=work_unit,
-        resolved_result_disposition=resolved_result_disposition,
+        approved=approved,
         exported_at=exported_at,
-        operation=operation,
-    )
-    settlement = declared_settlement(
-        str(work_unit.modelo),
-        schema_provider.get_snapshot(str(work_unit.modelo)).revision,
-        {value.casilla_id: value.value for value in approved.values},
-        disposition=resolved_result_disposition,
-    )
-    require_instalment_election_admissible(
-        command,
-        work_unit=work_unit,
-        revision=revision,
-        resolved_result_disposition=resolved_result_disposition,
-        settled_amount=settlement.amount,
-        accounts=accounts,
-        exported_at=exported_at,
-        operation=operation,
-    )
-    export_subview = schema_provider.get_subview(str(work_unit.modelo))
-    export_layout = export_subview.export_layouts[0] if export_subview.export_layouts else None
-    producer_snapshot = build_export_producer_snapshot(
-        command=command,
-        work_unit=work_unit,
-        revision=revision,
-        workflow_profile=workflow_profile,
-        resolved_result_disposition=resolved_result_disposition,
         prior_domiciliation_election=prior_domiciliation_election,
         amendment_evidence=amendment_evidence,
-        accounts=accounts,
-        m360_solicitud=m360_solicitud,
         export_ports=export_ports,
+        schema_provider=schema_provider,
         operation=operation,
-        export_layout=export_layout,
-        cited_producer_keys=cited_producer_keys(export_subview),
-        cites_period_start=any(
-            field.draft_attribute is ExportDraftAttribute.PERIOD_START_DATE
-            for field in export_layout_fields(export_subview)
-        ),
     )
-    selected_account = selected_account_reference(producer_snapshot, accounts=accounts)
-    software_identity = envelope_stamped_software_identity(
-        export_layout,
-        product_software_identity=export_ports.product_software_identity,
-    )
-    dictionary_values = _dictionary_values_with_settlement(
-        command,
-        approved=approved,
-        producer_snapshot=producer_snapshot,
-        work_unit=work_unit,
-        operation=operation,
-        export_subview=export_subview,
-        export_layout=export_layout,
-        settlement=settlement,
-        disposition=resolved_result_disposition,
-        charge_account=export_charge_account(accounts),
-        refund_account=export_refund_account(accounts),
-    )
+    resolved_result_disposition = inputs.resolved_result_disposition
+    producer_snapshot = inputs.producer_snapshot
+    selected_account = inputs.selected_account
+    software_identity = inputs.software_identity
+    dictionary_values = inputs.dictionary_values
+    domiciliation_cutoff_unverified = inputs.domiciliation_cutoff_unverified
+    export_layout = inputs.export_layout
     emit_event = functools.partial(
         _emit_export_event,
         command=command,
         work_unit=work_unit,
-        export_input_digest=derive_export_input_digest_from_revision(revision),
+        export_cited_values_digest=export_cited_values_digest(inputs, approved),
         iva_wallet_provenance=iva_wallet_provenance,
         resolved_result_disposition=resolved_result_disposition,
         prior_domiciliation_election=prior_domiciliation_election,
@@ -352,44 +275,6 @@ def _persist_exported_draft(
         schema_provider=schema_provider,
         credit_resolution=export_ports.credit_resolution,
     )
-
-
-def _dictionary_values_with_settlement(
-    command: ModeloExportCommand,
-    *,
-    approved: ModeloDraft,
-    producer_snapshot: FilingProducerSnapshot,
-    work_unit: WorkUnit,
-    operation: PinnedAuthorityOperation,
-    export_subview: RegistryModeloSubview,
-    export_layout: ExportLayoutDefinition | None,
-    settlement: DeclaredSettlement,
-    disposition: ResultDisposition | None,
-    charge_account: ChargeAccount | None,
-    refund_account: RefundAccount | None,
-) -> dict[str, object] | None:
-    """Return the export dictionary values with the declared settlement values merged in."""
-    dictionary_values = _dictionary_values_for_export(
-        approved,
-        producer_snapshot,
-        work_unit,
-        operation,
-        export_subview,
-        export_layout,
-    )
-    if dictionary_values is not None:
-        dictionary_values.update(
-            _settlement_values_for_export(
-                command,
-                settlement=settlement,
-                work_unit=work_unit,
-                disposition=disposition,
-                charge_account=charge_account,
-                refund_account=refund_account,
-                operation=operation,
-            )
-        )
-    return dictionary_values
 
 
 def _stage_publish_and_record_export(
@@ -468,53 +353,6 @@ def _withdraw_unrecorded_export(
         # The event failure being raised is the outcome the caller acts on, and
         # the operation already settles its effect as unknown after a write began.
         return
-
-
-def _settlement_values_for_export(
-    command: ModeloExportCommand,
-    *,
-    settlement: DeclaredSettlement,
-    work_unit: WorkUnit,
-    disposition: ResultDisposition | None,
-    charge_account: ChargeAccount | None,
-    refund_account: RefundAccount | None,
-    operation: PinnedAuthorityOperation,
-) -> dict[str, object]:
-    """Derive the settlement, instalment and account values an XML dictionary export carries."""
-    return settlement_dictionary_values(
-        disposition=disposition,
-        settlement=settlement,
-        instalment=command.instalment_election,
-        first_instalment_share=first_instalment_share(
-            str(work_unit.modelo),
-            period_day=calculation_filing_date(work_unit.period, authority=operation),
-            authority=operation,
-        ),
-        charge_account=charge_account,
-        refund_account=refund_account,
-        refund_legal_refs=lambda: refund_account_legal_refs(work_unit, operation=operation),
-    )
-
-
-def _dictionary_values_for_export(
-    approved: ModeloDraft,
-    producer_snapshot: FilingProducerSnapshot,
-    work_unit: WorkUnit,
-    operation: PinnedAuthorityOperation,
-    export_subview: RegistryModeloSubview,
-    export_layout: ExportLayoutDefinition | None,
-) -> dict[str, object] | None:
-    return (
-        compose_export_dictionary_values(
-            draft=approved,
-            taxpayer_identity=producer_snapshot.taxpayer_identity,
-            bucket_id=work_unit.bucket_id,
-            operation=operation,
-            profile_export_bindings=export_subview.profile_export_bindings,
-        )
-        if export_layout is not None and export_layout.format is ExportLayoutFormat.XML_DICTIONARY
-        else None
-    )
 
 
 def _export_result(
@@ -750,7 +588,7 @@ def _emit_export_event(
     *,
     command: ModeloExportCommand,
     work_unit: WorkUnit,
-    export_input_digest: str,
+    export_cited_values_digest: str,
     receipt: DeclaracionExportResult | FilingExportConsumedResult,
     iva_wallet_provenance: ModeloIvaWalletDecisionProvenance | None,
     resolved_result_disposition: ResultDisposition | None,
@@ -775,7 +613,7 @@ def _emit_export_event(
         "output_path": str(command.output_path),
         "byte_size": str(receipt.byte_size),
         "file_sha256": receipt.file_sha256,
-        "export_input_digest": export_input_digest,
+        EXPORT_CITED_VALUES_DIGEST_KEY: export_cited_values_digest,
         "format": receipt.format.value,
         "modelo": work_unit.modelo,
         "filing_year": str(work_unit.filing_year),

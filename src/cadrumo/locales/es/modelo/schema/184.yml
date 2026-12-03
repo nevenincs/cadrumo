@@ -290,6 +290,8 @@ modelo:
             heading: Rentas obtenidas por la entidad
           m184-socio:
             heading: Socios, herederos, comuneros y partícipes
+          numbered-boxes:
+            heading: Entidades en régimen de atribución de rentas · Declaración anual
         section:
           actividad:
             heading: Actividad económica
@@ -297,6 +299,10 @@ modelo:
             heading: Cesionario
           declaracion:
             heading: Datos de la declaración
+          declarado:
+            heading: Registro de declarado
+          declarante:
+            heading: Registro del declarante
           entidad-espanola:
             heading: Entidad constituida en España
           entidad-extranjera:

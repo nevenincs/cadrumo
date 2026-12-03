@@ -18,7 +18,7 @@ from ...domain.calculations.registry.export_field_casilla import (
     layout_fields_in_emission_order,
 )
 from ...domain.calculations.registry.ids import BindingId
-from ...domain.calculations.registry.schema import BindingDefinition, RegistrySnapshot
+from ...domain.calculations.registry.schema import BindingDefinition, ModeloRevision, RegistrySnapshot
 from ...domain.calculations.registry.schema_surfaces import CasillaDefinition
 from ...domain.iva.refund_eligibility import RedemeEnrolmentState
 from ...domain.modelos.calculation_revision import FILED_REVISION_STATES, CalculationRevision
@@ -100,9 +100,9 @@ def _export_position_index(
     return casillas_by_export_position
 
 
-def _export_decimal_index(snapshot: RegistrySnapshot, bindings: dict[str, BindingDefinition]) -> dict[str, int]:
+def _export_decimal_index(revision: ModeloRevision, bindings: dict[str, BindingDefinition]) -> dict[str, int]:
     decimals: dict[str, int] = {}
-    for layout in snapshot.revision.export_layouts:
+    for layout in revision.export_layouts:
         for record, field in layout_fields_in_emission_order(layout):
             target = export_field_casilla_id(record, field, bindings=bindings)
             if target is not None and field.decimals is not None:
@@ -110,12 +110,12 @@ def _export_decimal_index(snapshot: RegistrySnapshot, bindings: dict[str, Bindin
     return decimals
 
 
-def export_decimal_index(snapshot: RegistrySnapshot) -> dict[str, int]:
-    """The implied decimals of the export field that emits each casilla of ``snapshot``, by casilla.
+def export_decimal_index(revision: ModeloRevision) -> dict[str, int]:
+    """The implied decimals of the export field that emits each casilla of ``revision``, by casilla.
 
-    ``snapshot`` is a :class:`~cadrumo.domain.calculations.registry.schema.RegistrySnapshot`.
+    ``revision`` is a :class:`~cadrumo.domain.calculations.registry.schema.ModeloRevision`.
     """
-    return _export_decimal_index(snapshot, {item.id: item for item in snapshot.revision.bindings})
+    return _export_decimal_index(revision, {item.id: item for item in revision.bindings})
 
 
 class WorkFormContext:
@@ -124,7 +124,7 @@ class WorkFormContext:
     def export_decimals(self, casilla_id: str) -> int | None:
         """The implied decimals of the export field that emits one casilla, read once per form."""
         if self._export_decimals is None:
-            self._export_decimals = _export_decimal_index(self.snapshot, self.bindings)
+            self._export_decimals = _export_decimal_index(self.snapshot.revision, self.bindings)
         return self._export_decimals.get(casilla_id)
 
     @property

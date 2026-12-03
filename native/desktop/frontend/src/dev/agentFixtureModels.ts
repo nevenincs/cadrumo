@@ -248,7 +248,7 @@ export function fixtureModelHost({
       await guarded(expectedRevision);
       // Only a keyless lane on this computer keeps a list.
       if (!FIXTURE_LISTED_LANES.includes(lane) || !laneModels(lane))
-        throw coded("agent_local_models_unknown");
+        throw coded("agent_local_models_lane_not_served");
       const listed =
         recommendedOn(lane).includes(model) ||
         added.some((entry) => entry.lane === lane && entry.model === model);
@@ -265,7 +265,7 @@ export function fixtureModelHost({
       const index = added.findIndex(
         (entry) => entry.lane === lane && entry.model === model,
       );
-      if (index < 0) throw coded("agent_local_models_unknown");
+      if (index < 0) throw coded("agent_local_models_model_not_listed");
       added.splice(index, 1);
       committed += 1;
       return listSnapshot();
@@ -303,7 +303,7 @@ export function fixtureModelHost({
       const reported = (FIXTURE_CATALOG.providers ?? []).some(
         (held) => `${held.provider_id}_${held.transport}` === lane,
       );
-      if (!reported) throw coded("agent_local_models_unknown");
+      if (!reported) throw coded("agent_local_models_lane_not_served");
       if (reading?.lane === lane && reading.model === model)
         return listSnapshot();
       reading = { lane, model };
@@ -313,8 +313,8 @@ export function fixtureModelHost({
     async chooseTaskModel(taskKind, choice, expectedRevision) {
       say(`agentTaskModelChoose ${taskKind} ${choice?.model ?? "-"}`);
       await guarded(expectedRevision);
-      if (!tasks.served(taskKind, choice))
-        throw coded("agent_local_models_unknown");
+      const refused = tasks.refusal(taskKind, choice);
+      if (refused) throw coded(refused);
       if (tasks.choose(taskKind, choice)) committed += 1;
       return listSnapshot();
     },

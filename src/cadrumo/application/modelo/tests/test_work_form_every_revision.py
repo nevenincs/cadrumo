@@ -222,3 +222,29 @@ def test_every_reachable_revision_shows_only_unpositioned_casillas_among_its_oth
         if modelo == "100":
             assert set(kept) <= {"AJ"}, f"100/{revision_id}: {kept}"
     assert misplaced == {}
+
+
+def test_every_reachable_revision_heads_its_pages_and_sections_in_words(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    """Every page and section of every revision the support envelope reaches is headed in words, never by a layout id.
+
+    The words come from each modelo's official record design or form; a form whose
+    edition cannot be filled in yet still names its parts. The population is
+    enumerated from the registry, so a modelo or edition added later is held to
+    the same rule.
+    """
+    contexts = _reachable_contexts(operation)
+    assert contexts, "the support envelope reaches no revision, so this proves nothing"
+
+    technical: list[str] = []
+    for (modelo, revision_id), (year, code) in sorted(contexts.items()):
+        form, _ = _form(operation, modelo, year, code)
+        for page in form.pages:
+            headings = [(page.id, page.heading), *((section.id, section.heading) for section in page.sections)]
+            technical.extend(
+                f"{modelo}/{revision_id}: {part} -> {heading.text}"
+                for part, heading in headings
+                if heading.disclosure is ModeloFormTextDisclosure.TECHNICAL
+            )
+    assert not technical, f"{len(technical)} headings show a layout id:\n" + "\n".join(technical)

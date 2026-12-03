@@ -12,13 +12,23 @@ export function fixtureTaskModels(catalog: ServedProviderCatalog) {
   return {
     entries: () => tasks.map((entry) => ({ ...entry })),
     clear: () => void tasks.splice(0, tasks.length),
-    /** Whether `taskKind` and `choice` are ones the catalogue serves. */
-    served: (taskKind: string, choice: TaskModelChoice | null) =>
-      catalog.task_kinds.some((kind) => kind.id === taskKind) &&
-      (!choice ||
-        (catalog.providers ?? []).some(
+    /** Why the service refuses `taskKind` and `choice`, as the service
+     * names it, or null for a kind and lane the catalogue serves. */
+    refusal: (
+      taskKind: string,
+      choice: TaskModelChoice | null,
+    ): string | null => {
+      if (!catalog.task_kinds.some((kind) => kind.id === taskKind))
+        return "agent_local_models_task_kind_not_served";
+      if (
+        choice &&
+        !(catalog.providers ?? []).some(
           (held) => laneIdOf(held.provider_id, held.transport) === choice.lane,
-        )),
+        )
+      )
+        return "agent_local_models_lane_not_served";
+      return null;
+    },
     /** Stores `choice` for `taskKind`, or clears it; false when nothing
      * changed. */
     choose: (taskKind: string, choice: TaskModelChoice | null): boolean => {

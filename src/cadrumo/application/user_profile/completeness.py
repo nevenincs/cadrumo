@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Generator, Iterable, Mapping
+from collections.abc import Collection, Generator, Iterable, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
@@ -28,9 +28,15 @@ from ...domain.contribuyente.entity_type import (
 from ...domain.contribuyente.renta_codes import RentaDeclaracionType
 from ...domain.deadlines.models import irnr_representante_fiscal_required_on_every_date
 from ...domain.deadlines.profiles import (
+    FILING_CADENCE_LARGE_COMPANY_PATH,
+    HYDROCARBON_DEPOSIT_ENTITLEMENT_PATH,
+    MODELO_IVA_BLOCK_CLAIMING_PATHS,
+    MODELO_IVA_BLOCK_REQUIRED_PATHS,
     filing_cadence_profile_required_paths,
     modelo_iva_profile_required_paths,
     modelo_iva_unanswered_paths,
+    owes_hydrocarbon_deposit_entitlement,
+    profile_claims_modelo_iva_block,
 )
 
 if TYPE_CHECKING:
@@ -174,6 +180,56 @@ def _conditional_profile_required_paths(values: Mapping[str, object]) -> tuple[s
     if irnr_representante_fiscal_required_on_every_date(country) is True:
         required.extend((REPRESENTANTE_FISCAL_NIF_PATH, REPRESENTANTE_FISCAL_NOMBRE_PATH))
     return tuple(required)
+
+
+def conditional_profile_followup_paths(values: Mapping[str, object], asked: Collection[str]) -> tuple[str, ...]:
+    """Return the facts the conditional rules may owe once the ``asked`` facts are answered.
+
+    ``asked`` are the facts a refusal asks for now. A conditional rule reading
+    one of them cannot yet say whether its own fact is owed: an unstated entity
+    type may be a natural person with an activity (who owes its alta date and
+    estimation method) or a legal entity (which owes its legal form and name);
+    an unstated IVA regime, once stated, claims the Modelo IVA block and the
+    large-company answer it brings. Naming them beside the asked facts tells
+    the filer what may come next instead of revealing it one refusal later.
+    Facts already stated or already asked are not repeated.
+    """
+    with pinned_registry_scope():
+        return _conditional_profile_followup_paths(values, frozenset(asked))
+
+
+def _conditional_profile_followup_paths(values: Mapping[str, object], asked: frozenset[str]) -> tuple[str, ...]:
+    entity_type = _token(values.get(TaxpayerModelFact.ENTITY_TYPE.value))
+    entity_asked = TaxpayerModelFact.ENTITY_TYPE.value in asked
+    categories_asked = TaxpayerModelFact.IRPF_INCOME_CATEGORIES.value in asked
+    natural_person = entity_type == entity_type_natural_person_token().value
+    followups: list[str] = []
+    if entity_asked:
+        followups.extend((LEGAL_ENTITY_FORM_PATH, LEGAL_NAME_PATH))
+    if entity_asked or (categories_asked and natural_person):
+        # Economic-activity income declared by a natural person, or a legal entity.
+        followups.extend((ACTIVITY_START_DATE_PATH, ESTIMATION_REGIME_PATH, IVA_REGIME_PATH))
+    iva_regime_may_be_stated = IVA_REGIME_PATH in asked or IVA_REGIME_PATH in followups
+    claimed = profile_claims_modelo_iva_block(values)
+    if iva_regime_may_be_stated or claimed or asked & MODELO_IVA_BLOCK_CLAIMING_PATHS:
+        if not claimed:
+            followups.extend(MODELO_IVA_BLOCK_REQUIRED_PATHS)
+            followups.append(FILING_CADENCE_LARGE_COMPANY_PATH)
+        elif IVA_REGIME_PATH in asked:
+            # The stated regime decides whether the composition is owed.
+            followups.append("iva.m303_regime_composition")
+        if not owes_hydrocarbon_deposit_entitlement(values) and (
+            not claimed or asked & {"iva.redeme_enrolled", FILING_CADENCE_LARGE_COMPANY_PATH}
+        ):
+            # Owed by a monthly filer only: REDEME or a large company stated yes.
+            followups.append(HYDROCARBON_DEPOSIT_ENTITLEMENT_PATH)
+    if FISCAL_RESIDENCY_PATH in asked:
+        followups.extend(
+            (COUNTRY_OF_FISCAL_RESIDENCE_PATH, REPRESENTANTE_FISCAL_NIF_PATH, REPRESENTANTE_FISCAL_NOMBRE_PATH)
+        )
+    if DECLARATION_TYPE_PATH in asked or SITUACION_FAMILIAR_PATH in asked:
+        followups.append(SPOUSE_TAX_ID_PATH)
+    return tuple(path for path in dict.fromkeys(followups) if path not in asked and not _has_value(values, path))
 
 
 def _declares_activity(values: Mapping[str, object]) -> bool:
@@ -490,6 +546,7 @@ __all__ = [
     "ProfileCompletenessGaps",
     "atribucion_socio_forbidden_country_paths",
     "atribucion_socio_missing_country_paths",
+    "conditional_profile_followup_paths",
     "conditional_profile_missing_required",
     "conditional_profile_required_paths",
     "iva_regime_required",

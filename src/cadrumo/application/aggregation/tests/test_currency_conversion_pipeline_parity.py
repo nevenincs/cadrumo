@@ -254,7 +254,8 @@ def test_renta_ledger_m100_expense_taxable_base_fallback_is_converted(
     )
     assert isinstance(result, RentaDeductibleExpenseObservation), result
     # CUOTAS_AUTONOMOS_SS is FULL_DEDUCTIBLE, so deductible_amount == the basis exactly.
-    assert result.deductible_amount == Decimal("826.45") * _FX_RATE
+    # 826.45 * 0.90 = 743.805, converted to the cent half up (money-2): 743.81.
+    assert result.deductible_amount == Decimal("743.81")
     assert result.deductible_amount != Decimal("826.45")
 
 
@@ -404,8 +405,9 @@ def test_renta_gasto_ledger_reads_converted_eur_substrate(operation: PinnedAutho
     )
     assert not isinstance(result, RentaGastoLedgerAggregationIssue), result
     assert result is not None
-    # 826.45 * 0.90 == 743.8050; the un-fixed native sum (826.45+173.55=1000.00) is refused.
-    assert result.deductible_amount == Decimal("826.45") * _FX_RATE
+    # 826.45 * 0.90 == 743.805, half up to the cent 743.81; the un-fixed native sum
+    # (826.45+173.55=1000.00) is refused.
+    assert result.deductible_amount == Decimal("743.81")
     assert result.deductible_amount != Decimal("1000.00")
 
 

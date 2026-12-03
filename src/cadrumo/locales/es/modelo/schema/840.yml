@@ -9,6 +9,18 @@ modelo:
         official_name: Modelo 840. Declaración del Impuesto sobre Actividades Económicas
           (alta, variación, baja).
         title: Impuesto sobre Actividades Económicas (declaración censal)
+      form:
+        page:
+          m840-pagina01:
+            heading: Impuesto sobre Actividades Económicas · Página 1
+            section:
+              general:
+                heading: Sujeto pasivo, declaración, representante y actividad
+          m840-pagina02:
+            heading: Impuesto sobre Actividades Económicas · Página 2
+            section:
+              general:
+                heading: Elementos tributarios y cuota
       revision:
         2003-y-siguientes:
           casilla:

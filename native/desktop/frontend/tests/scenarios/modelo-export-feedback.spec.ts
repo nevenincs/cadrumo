@@ -22,7 +22,7 @@ declare global {
 // that offers nothing to save each say so, and a wait shows that it is waiting.
 
 const EXPORT = () => label("workspace.modelo.filing.export_again", {}, "en");
-const BUSY = () => label("desktop.navigation.busy");
+const BUSY = () => label("desktop.navigation.in_progress");
 const NOT_DONE = () => label("workspace.modelo.outcome.not_done");
 /** Why a save dialog's answer led to nothing being sent. */
 const CHOICE = (cause: string) =>

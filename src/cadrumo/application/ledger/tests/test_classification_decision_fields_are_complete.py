@@ -25,6 +25,7 @@ from pydantic import BaseModel
 
 from ....domain.transactions.classification_origin import CLASSIFICATION_DECISION_FIELDS, classification_facts
 from ....domain.transactions.enums import BusinessClassification, TransactionDirection
+from ....domain.transactions.eur_tax_substrate import EurTaxSubstrate, EurTaxSubstrateOrigin
 from ....domain.transactions.models import Transaction
 from ....domain.transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
 from ...aggregation.ledger_filing_snapshot import row_fingerprint
@@ -50,12 +51,17 @@ _BEARS_ON_NO_TAX: dict[str, str] = {
     "group_label": "a personal grouping label",
     "own_account_id": "which of the person's accounts the movement belongs to",
     "attachment_ids": "supplementary documents no calculation reads, protected by who linked them",
+    "eur_tax_substrate_history": "the euro figures the row carried; the current pair is the decision field",
 }
 """Row facts a write can set that decide nothing about how the row is taxed."""
 
 _REQUEST_ONLY_NAMES: dict[str, str] = {
     "transaction_id": "the row's identity in a bulk table",
     "classification": "the bulk table's column for business_classification",
+    "taxable_base_eur": "the euro base of eur_tax_substrate, as a request states it",
+    "iva_amount_eur": "the euro cuota of eur_tax_substrate, as a request states it",
+    "recargo_amount_eur": "the euro recargo of eur_tax_substrate, as a request states it",
+    "derive_eur_figures": "asks for eur_tax_substrate to be derived from the stored rate",
 }
 """Members of a request model that name the row or carry a decision field under another name."""
 
@@ -83,7 +89,9 @@ def test_every_field_a_classification_update_or_bulk_request_can_set_is_placed(
 
 def test_what_classification_sets_beyond_a_note_is_a_decision_field() -> None:
     """Single and bulk classify may carry a note; the remaining patch fields decide tax."""
-    classified = (set(LedgerClassifyPatch.model_fields) | {"m210_income_classification"}) - {"notes"}
+    classified = (
+        (set(LedgerClassifyPatch.model_fields) | {"m210_income_classification"}) - {"notes"} - set(_REQUEST_ONLY_NAMES)
+    )
     bulk_classified = set(BulkClassifyRow.model_fields) - set(_REQUEST_ONLY_NAMES) - {"notes"}
 
     assert classified <= CLASSIFICATION_DECISION_FIELDS
@@ -137,6 +145,11 @@ _ANOTHER_VALUE: dict[str, object] = {
     "group_label": "another label",
     "own_account_id": "synthetic-account",
     "attachment_ids": ("d" * 64,),
+    "eur_tax_substrate_history": (
+        EurTaxSubstrate(
+            taxable_base_eur=Decimal("12.34"), iva_amount_eur=Decimal("2.59"), origin=EurTaxSubstrateOrigin.STATED
+        ),
+    ),
 }
 
 

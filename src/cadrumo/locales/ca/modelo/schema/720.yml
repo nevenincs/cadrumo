@@ -35,6 +35,18 @@ modelo:
         official_name: Modelo 720. Declaració informativa sobre béns i drets situats
           a l'estranger.
         title: Béns i drets situats a l'estranger (informativa anual)
+      form:
+        page:
+          modelo-720-type-1:
+            heading: Registre del declarant
+            section:
+              general:
+                heading: Dades identificatives i resum de la declaració
+          modelo-720-type-2:
+            heading: Registre de detall
+            section:
+              general:
+                heading: Béns i drets declarats
       revision:
         2013-y-siguientes:
           casilla:

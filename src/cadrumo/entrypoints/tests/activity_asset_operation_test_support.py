@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
+from pathlib import Path
 from uuid import UUID
 
 from pydantic import BaseModel
@@ -52,6 +53,8 @@ from ...application.actividad_asset.activity_asset_projections import (
 from ...application.actividad_asset.history import ActivityAssetHistory
 from ...application.actividad_asset.ports import ActivityAssetHistoryRepository as ActivityAssetHistoryPort
 from ...application.calculations.actividad_asset_schedule import forecast_activity_asset_charge
+from ...application.ledger.evidence import PurchaseInvoiceEvidenceService
+from ...application.ledger.manual_update import attach_manual_transaction_evidence
 from ...application.ledger.models import ManualLedgerTransactionCommand
 from ...application.ledger.tests.manual_transaction_support import create_manual_transaction
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
@@ -80,8 +83,19 @@ from ...domain.renta.actividad_asset.lifecycle import (
 from ...domain.renta.actividad_asset.schedule import ScheduledAmortizationCharge
 from ...domain.transactions.enums import BusinessClassification, TransactionDirection
 from ...domain.user_profile.values import UserProfileFact
+from ...tests.pdf_fixtures import multi_page_text_pdf_bytes
 from ..actividad_asset_composition import build_activity_asset_operation_ports
+from ..adapter_composition_work_ports import build_ledger_evidence_ports
 from ..ledger_action_composition import compose_ledger_action_ports
+
+
+@dataclass(frozen=True, slots=True)
+class SeededAcquisition:
+    """A ledger payment holding its purchase invoice, and the digest stored for that invoice."""
+
+    transaction_id: str
+    evidence_id: str
+    evidence_fingerprint: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -92,11 +106,41 @@ class ActivityAssetSeed:
     revision: ActivityAssetRevision
     forecast: ScheduledAmortizationCharge
     claim: AmortizationClaim | None
-    acquisition_transaction_id: str
+    acquisition: SeededAcquisition
 
 
-def seed_acquisition_transaction(profile_id: UUID, *, operation: PinnedAuthorityOperation) -> str:
-    """Persist the EUR 300.00 payment an asset revision names as its acquisition; return its ledger id."""
+def seed_acquisition(
+    profile_id: UUID, *, operation: PinnedAuthorityOperation, source_directory: Path, label: str
+) -> SeededAcquisition:
+    """Persist the EUR 300.00 payment an asset names as its acquisition, with its invoice registered and attached.
+
+    The invoice goes through ``ledger evidence add`` and ``ledger attach``, so the
+    fingerprint is the digest the store holds for it.
+    """
+    bucket_id = str(profile_id)
+    source = source_directory / f"activity-asset-invoice-{label}.pdf"
+    source.write_bytes(multi_page_text_pdf_bytes((f"Synthetic purchase invoice {label}",)))
+    record = (
+        PurchaseInvoiceEvidenceService(ports=build_ledger_evidence_ports(bucket_id=bucket_id))
+        .add(bucket_id=bucket_id, source_path=source, actor="activity-asset-conformance")
+        .record
+    )
+    transaction_id = _seed_payment(profile_id, operation=operation)
+    attach_manual_transaction_evidence(
+        bucket_id=bucket_id,
+        transaction_id=transaction_id,
+        actor="activity-asset-conformance",
+        purchase_invoice_evidence_id=record.evidence_id,
+        ports=compose_ledger_action_ports(bucket_id=bucket_id, operation=operation),
+    )
+    return SeededAcquisition(
+        transaction_id=transaction_id,
+        evidence_id=record.evidence_id,
+        evidence_fingerprint=record.source_sha256,
+    )
+
+
+def _seed_payment(profile_id: UUID, *, operation: PinnedAuthorityOperation) -> str:
     created = create_manual_transaction(
         ManualLedgerTransactionCommand(
             bucket_id=str(profile_id),
@@ -115,19 +159,22 @@ def seed_acquisition_transaction(profile_id: UUID, *, operation: PinnedAuthority
 def activity_asset_revision(
     asset_id: str,
     *,
-    acquisition_transaction_id: str,
+    acquisition: SeededAcquisition,
     revision_number: int = 1,
     supersedes_revision_id: str | None = None,
 ) -> ActivityAssetRevision:
-    """Build a valid normal-estimation asset revision for the 2025 published table."""
+    """Build a valid normal-estimation asset revision for the 2025 published table.
+
+    The linear coefficient is the class's 25 % maximum in the LIS art. 12.1.a table.
+    """
     return ActivityAssetRevision(
         asset_id=asset_id,
         revision_number=revision_number,
         supersedes_revision_id=supersedes_revision_id,
         acquisition=AcquisitionLineageReference(
-            observed_transaction_id=acquisition_transaction_id,
-            invoice_evidence_id=f"conformance-invoice-{asset_id}",
-            evidence_fingerprint="b" * 64,
+            observed_transaction_id=acquisition.transaction_id,
+            invoice_evidence_id=acquisition.evidence_id,
+            evidence_fingerprint=acquisition.evidence_fingerprint,
         ),
         acquisition_shape=AcquisitionShape.PRIMARY_PURCHASE,
         asset_kind=AssetKind.MATERIAL,
@@ -147,6 +194,7 @@ def activity_asset_revision(
             regime=DirectEstimationRegime.NORMAL,
             method=AmortizationMethod.LINEAR,
             authority_class_key="equipo-proceso-informacion",
+            linear_coefficient=Decimal("0.25"),
         ),
     )
 
@@ -156,6 +204,7 @@ def seed_activity_asset(
     *,
     operation: PinnedAuthorityOperation,
     asset_id: str,
+    source_directory: Path,
     include_claim: bool = False,
 ) -> ActivityAssetSeed:
     """Persist one real revision and optionally its forecast-derived claim."""
@@ -170,8 +219,8 @@ def seed_activity_asset(
     )
     ports = build_activity_asset_operation_ports(bucket_id=str(profile_id), operation=operation)
     repository = ports.history_repository
-    acquisition_transaction_id = seed_acquisition_transaction(profile_id, operation=operation)
-    revision = activity_asset_revision(asset_id, acquisition_transaction_id=acquisition_transaction_id)
+    acquisition = seed_acquisition(profile_id, operation=operation, source_directory=source_directory, label=asset_id)
+    revision = activity_asset_revision(asset_id, acquisition=acquisition)
     history = repository.append_revision(revision)
     forecast = forecast_activity_asset_charge(
         revision,
@@ -201,7 +250,7 @@ def seed_activity_asset(
         revision=revision,
         forecast=forecast,
         claim=claim,
-        acquisition_transaction_id=acquisition_transaction_id,
+        acquisition=acquisition,
     )
 
 
@@ -566,8 +615,9 @@ def assert_activity_asset_conformance_result(
 
 __all__ = [
     "ActivityAssetSeed",
+    "SeededAcquisition",
     "activity_asset_revision",
     "assert_activity_asset_conformance_result",
-    "seed_acquisition_transaction",
+    "seed_acquisition",
     "seed_activity_asset",
 ]

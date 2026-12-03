@@ -347,3 +347,18 @@ def test_declaring_accrual_places_the_late_collected_sale_in_its_quarter(
     assert _INCOME not in quarter.flagged
     assert quarter.box("01") == Decimal("2000.00")
     assert quarter.box("04") == Decimal("361.00")
+
+
+def test_a_criterion_stated_for_the_previous_ejercicio_only_still_asks_for_this_one_by_its_year(
+    secure_objects: SecureObjectRepository, *, operation: PinnedAuthorityOperation
+) -> None:
+    year = _year()
+    previous = UserProfileFact.model_validate(
+        {"path": _CRITERION, "value": "devengo", "valid_from": date(year - 1, 1, 1), "valid_to": date(year - 1, 12, 31)}
+    )
+    quarter = _calculate(
+        secure_objects, operation, sale_paid=date(year, 10, 2), purchase_paid=date(year, 9, 20), facts=(previous,)
+    )
+
+    assert quarter.flagged[_INCOME] == "01"
+    _criterion_named(quarter.line("01"), "01")

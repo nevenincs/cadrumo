@@ -427,6 +427,8 @@ class _Worker(ProfileWorkerHumanAdmission):
                         )
                     )
                 except BaseException as error:
+                    # The process's own stderr: the worker's diagnostic is not the
+                    # output of whichever CLI invocation has bound sys.stderr now.
                     print(
                         "portable worker diagnostic",
                         type(error).__name__,
@@ -434,7 +436,7 @@ class _Worker(ProfileWorkerHumanAdmission):
                             (Path(frame.filename).name, frame.lineno, frame.name)
                             for frame in traceback.extract_tb(error.__traceback__)
                         ],
-                        file=sys.stderr,
+                        file=sys.__stderr__ or sys.stderr,
                     )
                     raise
                 finally:

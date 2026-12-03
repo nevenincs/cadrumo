@@ -240,6 +240,12 @@ errors:
     error_categories: A kiadáskategóriákban hiba történt.
     error_categories_validation: Egy kategória-rekord nem ment át az érvényesítésen.
     error_certificado_censal: A Certificado de Situación Censal művelet meghiúsult.
+    error_cli_operation_reply_unreadable: 'A(z) {operation_id} művelet befejeződött
+      és mentette a változásokat, de a válaszát nem sikerült beolvasni. Ne ismételd
+      meg: előbb ellenőrizd, mi lett mentve.'
+    error_cli_operation_reply_unreadable_effect_unknown: 'A(z) {operation_id} művelet
+      menthetett változásokat, de a válaszát nem sikerült beolvasni. Ne ismételd meg:
+      előbb ellenőrizd, mi lett mentve.'
     error_config_boundary: A konfigurációs parancs váratlan belső hibát észlelt.
     error_corpus_search: A helyi korpuszkeresés nem fejeződött be.
     error_deadlines_deadline: A határidő-számítás során hiba történt.
@@ -1670,6 +1676,8 @@ errors:
       ehhez a művelethez, mint amit ez a parancs vár, ezért semmi sem lett elküldve.
       Frissítsd vagy telepítsd újra a Cadrumót, hogy a parancs és a háttérszolgáltatás
       ugyanabból a verzióból származzon.
+    refused_cli_operation_reply_unreadable: A(z) {operation_id} művelet válaszát nem
+      sikerült beolvasni, ezért a parancs nem fogadja el.
     refused_cli_validation_boundary: A parancs bemenete nem ment át az érvényesítésen.
       Ellenőrizd az argumentumokat, vagy futtasd a `aeat --help` parancsot.
     refused_config_reset_unconfirmed: A konfigurációs visszaállítást nem erősítette
@@ -1830,6 +1838,8 @@ errors:
       válaszolt, amelyet ez a parancs nem tudott értelmezni, ezért semmi sem került
       átvételre a dokumentumból. Semmi sem lett mentve; futtasd újra a parancsot,
       és ha továbbra is előfordul, az olvasómodellt kell megváltoztatni.
+    refused_ledger_import_rows_invalid: A kivonatban vannak olyan sorok, amelyek nem
+      érvényes pénzmozgások, ezért nem lett importálva.
     refused_ledger_own_account_register_validation: Egy saját bankszámla vagy annak
       kijelölése nem ment át az ellenőrzésen.
     refused_live_borrador_snapshot_not_found: Nem létezik Modelo 100 tervezet-pillanatkép
@@ -2178,6 +2188,9 @@ errors:
     filing_year_outside_support_envelope: 'A Modelo %{modelo_id} %{filing_year} adóéve
       és %{period} időszaka a támogatott bevallási éveken kívül esik (alsó határ:
       %{floor}, horizont: %{horizon}); az adott koordinátát lefedő revíziók: %{covering_revision_ids}.'
+    filing_year_outside_support_envelope_uncovered: 'A Modelo %{modelo_id} %{filing_year}
+      adóéve és %{period} időszaka a támogatott bevallási éveken kívül esik (alsó
+      határ: %{floor}, horizont: %{horizon}).'
     filing_year_projected: A Modelo %{modelo_id} bevallásnak még nincs %{filing_year}.
       évi kiadása. A(z) %{period} időszakot a(z) %{authored_filing_year}. évi szabályokkal
       számoljuk, amelyekkel kiszámolható és megtekinthető, de benyújtásra nem ellenőrizhető,
@@ -2222,6 +2235,24 @@ errors:
       nem egyezik a várt sémával; a lemezen lévő adatok eltértek a jelenlegi formátumtól.
       Diagnosztikához és helyreállításhoz futtasd az `aeat config repair` parancsot.
   transaction:
+    eur_figures_derivation:
+      native_figures_missing: Ennek a mozgásnak még nincs saját adóalapja vagy IVA-kulcsa,
+        így nincs mit átváltani. Előbb sorold be az adóalappal és a kulccsal.
+      not_foreign_currency: Ez a mozgás már euróban van, így nincs kiszámítandó euróösszeg.
+      rate_missing: Ez a(z) {currency} pénznemű mozgás nem tárol árfolyamot, így az
+        euróban vett adóalap és adó nem számítható ki. Add meg őket te.
+      rate_not_at_devengo: A tárolt árfolyam {rate_date} napi, de a művelet {devengo_date}
+        napján teljesült; az IVA-törvény 79.Once cikke a teljesítéskor érvényes árfolyamot
+        veszi. Add meg te az euróban vett adóalapot és adót, vagy javítsd az árfolyamot.
+      rate_source_not_official: A tárolt árfolyam forrása {rate_source}, nem az Európai
+        Központi Bank referencia-árfolyama és nem általad megadott árfolyam, ezért
+        nem az IVA-törvény 79.Once cikke szerinti árfolyam. Add meg te az euróban
+        vett adóalapot és adót.
+      recargo_rate_not_published: Ez a mozgás olyan egyenértékűségi pótdíjat (recargo
+        de equivalencia) tartalmaz, amely nem a jogszabály által az IVA-kulcsához
+        az adókötelezettség keletkezésének napján közzétett kulcs szerinti, így az
+        euróban vett pótdíj nem számítható ki. Add meg te az euróban vett adóalapot,
+        adót és pótdíjat.
     import_source_invalid: A forrás nem érvényes főkönyvi dokumentum
     ledger_import_failed: 'A főkönyvi fájl nem importálható: {reason}'
     ledger_import_own_account_mismatch: A kivonat más számlát nevez meg, mint a(z)

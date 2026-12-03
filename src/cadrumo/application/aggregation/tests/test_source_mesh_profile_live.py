@@ -81,6 +81,22 @@ def bucket_id() -> str:
     return _BUCKET_ID
 
 
+# The hijo row bindings, counted by ``renta_family.descendientes_count``: a stated
+# count of zero resolves each as an empty row set with profile provenance.
+_STATED_EMPTY_HOUSEHOLD_ROW_BINDINGS = frozenset(
+    {
+        "renta-family-descendant-tax-id",
+        "renta-family-descendant-display-name",
+        "renta-family-descendant-birth-date",
+        "renta-family-descendant-disability-grade",
+        "renta-family-descendant-death-date",
+    },
+)
+_STATED_EMPTY_HOUSEHOLD_ROW_REFS = frozenset(
+    f"profile:{_BUCKET_ID}:rows:{binding_id}" for binding_id in _STATED_EMPTY_HOUSEHOLD_ROW_BINDINGS
+)
+
+
 @cache
 def _modelo_100_snapshot() -> RegistrySnapshot:
     return published_snapshot("100", filing_year=2025, period="0A")
@@ -93,6 +109,9 @@ def _profile_with_ccaa(ccaa: str) -> UserProfileRecord:
         facts=(
             UserProfileFact(path="identity.tax_id", value="12345678Ñ"),
             UserProfileFact(path="tax_residence.ccaa", value=ccaa),
+            # The filer states no descendants: the minimo bindings resolve zero and the
+            # hijo rows resolve as a stated empty set.
+            UserProfileFact(path="renta_family.descendientes_count", value=Decimal("0")),
         ),
         created_at=_CLOCK,
         updated_at=_CLOCK,
@@ -115,6 +134,8 @@ def _registered_modelo_profile() -> UserProfileRecord:
             UserProfileFact(path="taxpayer_type.tributacion_estado_porcentaje", value=Decimal("100")),
             UserProfileFact(path="taxpayer_type.country_of_fiscal_residence", value="FR"),
             UserProfileFact(path="iva.autoconsumo_promotor_base", value=Decimal("123")),
+            # The mínimo por descendientes surface: the filer states they have none.
+            UserProfileFact(path="renta_family.descendientes_count", value=Decimal("0")),
         ),
         created_at=_CLOCK,
         updated_at=_CLOCK,
@@ -178,7 +199,7 @@ def test_profile_source_resolver_matches_direct_profile_binding_resolution(
     assert {item.source_ref for item in resolution.provenance if item.contributor_source_kind == "profile"} == {
         f"profile:{_BUCKET_ID}:binding:{binding_id}"
         for binding_id in ({_CCAA_BINDING} | _DERIVED_FACT_PROFILE_BINDINGS)
-    }
+    } | _STATED_EMPTY_HOUSEHOLD_ROW_REFS
     assert {item.fingerprint for item in resolution.provenance if item.contributor_source_kind == "profile"} == {
         item.fingerprint for item in direct_resolution.provenance
     }
@@ -212,7 +233,7 @@ def test_profile_source_resolver_respects_caller_owned_precedence(
     # anualidades sin minimo) still resolve their grounded zero/false values.
     assert {item.source_ref for item in resolution.provenance if item.contributor_source_kind == "profile"} == {
         f"profile:{_BUCKET_ID}:binding:{binding_id}" for binding_id in _DERIVED_FACT_PROFILE_BINDINGS
-    }
+    } | _STATED_EMPTY_HOUSEHOLD_ROW_REFS
 
 
 def test_profile_source_snapshot_below_the_supported_floor_is_refused() -> None:

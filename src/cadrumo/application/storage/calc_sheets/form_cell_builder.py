@@ -19,14 +19,19 @@ from ....domain.calculations.registry.schema_form_layouts import (
     FormLayoutDefinition,
     FormRepeatingGroupBlock,
 )
+from ....domain.calculations.registry.schema_surfaces import CasillaDefinition
 from ...export.review_form_data import ReviewSavedForm
+from ...modelo.edit_value_grammar import ratio_unit
 from ...modelo.settlement_casilla import declaration_result_casillas
+from ...modelo.value_presentation import ValuePresentationKind, percentage_figure, value_presentation_kind
+from ...modelo.work_form_context import export_decimal_index
 from ...modelo.work_form_field_vocabulary import ModeloFormScalar
 from ...modelo.work_form_models import ModeloFormRepeatingRow
+from ...modelo.work_form_rates import read_design_value
 from .errors import CalcSheetsEngineError
 from .form_geometry import form_column_widths, form_sources
 from .form_value_presentation import compact_date_casillas, compact_date_expression
-from .number_formats import numeric_format
+from .number_formats import NumericFormatKind, numeric_format, percent_format
 from .records import (
     SheetAdministrativeFrame,
     SheetCellAddress,
@@ -44,6 +49,34 @@ from .records import (
     TabName,
 )
 from .theme import StyleRole
+
+type CellFormat = tuple[NumericFormatKind, str]
+
+_PLAIN_DECIMAL: CellFormat = ("decimal", "#,##0.############")
+
+
+def casilla_cell(
+    definition: CasillaDefinition | None, value: Decimal, *, currency: str | None = "EUR"
+) -> tuple[Decimal, CellFormat]:
+    """A box's saved figure as the number its cell holds, and the format the box's own declared type gives it.
+
+    The format follows the box itself, never the cell beside it. A rate whose
+    unit the registry declares holds its fraction and shows the percentage the
+    report writes, with the same decimals: a tipo saved as ``21`` is the number
+    0.21 shown as ``21 %``, so the spreadsheet's ``%`` never multiplies a figure
+    that is already a percentage. Money shows its currency, a count no decimals,
+    and a box the registry does not describe a plain decimal.
+    """
+    if definition is None:
+        return value, _PLAIN_DECIMAL
+    if value_presentation_kind(definition.data_type) is ValuePresentationKind.RATIO:
+        maximum = None if definition.constraints is None else definition.constraints.max_value
+        figure = percentage_figure(value, ratio_unit(definition.data_type, maximum))
+        if figure is not None:
+            exponent = figure.as_tuple().exponent
+            places = -exponent if isinstance(exponent, int) and exponent < 0 else 0
+            return figure.scaleb(-2), ("percentage", percent_format(places))
+    return value, numeric_format(definition.data_type, currency=currency) or _PLAIN_DECIMAL
 
 
 def saved_cell_value(value: ModeloFormScalar) -> str | Decimal | bool | None:
@@ -85,6 +118,7 @@ class FormCellBuilder[M: (SheetExportMetadata, SheetReviewMetadata, SheetTemplat
         result = declaration_result_casillas(modelo_id, registry_revision)
         self.result_ids: frozenset[str] = frozenset(result.casilla_ids) if result is not None else frozenset()
         self.placements = {p.casilla_id: p for p in layout.placements}
+        self.export_decimals = export_decimal_index(registry_revision)
         self.sources = form_sources(plan, self.casillas, saved_form, saved_cell_value)
         self.address_sources = {c.address.qualified(): c for c in (*plan.value_cells, *plan.formula_cells)}
         self.values: list[SheetValueCell] = []
@@ -173,13 +207,7 @@ class FormCellBuilder[M: (SheetExportMetadata, SheetReviewMetadata, SheetTemplat
         )
 
     def _value_style(
-        self,
-        source: SheetValueCell | SheetFormulaCell | None,
-        casilla_id: str,
-        address: SheetCellAddress,
-        column: int,
-        end: int,
-        constant: str | None,
+        self, source: SheetValueCell | SheetFormulaCell | None, casilla_id: str, column: int, end: int
     ) -> None:
         role = StyleRole.FORM_COMPUTED
         if isinstance(source, SheetValueCell) and source.role == "operator_input":
@@ -187,30 +215,58 @@ class FormCellBuilder[M: (SheetExportMetadata, SheetReviewMetadata, SheetTemplat
         if casilla_id in self.result_ids:
             role = StyleRole.FORM_RESULT
         self.span(column, end, role, boxed=True)
-        if source is not None:
-            for directive in self.plan.number_formats:
-                if directive.address == source.address:
-                    self.formats.append(directive.model_copy(update={"address": address}))
-        elif constant is not None:
-            pattern = numeric_format(self.casillas[casilla_id].data_type)
-            if pattern is not None:
-                self.formats.append(SheetNumberFormat(address=address, data_type=pattern[0], pattern=pattern[1]))
+
+    def _figure(self, casilla_id: str, value: str | Decimal | bool | None, column: int) -> None:
+        """Write a box's own figure, formatted by that box's declared type."""
+        if not isinstance(value, Decimal):
+            self.text(value, column)
+            return
+        address = SheetCellAddress.at(TabName.FORM, self.row, column)
+        definition = self.casillas.get(casilla_id)
+        if self.saved_form is not None:
+            # A saved form shows the figure as the review's Cálculos sheet does.
+            value, (data_type, pattern) = casilla_cell(definition, value)
+        else:
+            # A scenario form links its other boxes to the input sheets, whose
+            # cells keep each figure on its own scale; a literal box matches them.
+            data_type, pattern = (
+                numeric_format(definition.data_type) if definition is not None else None
+            ) or _PLAIN_DECIMAL
+        self.values.append(SheetValueCell(address=address, value=value, role="label"))
+        self.formats.append(SheetNumberFormat(address=address, data_type=data_type, pattern=pattern))
+
+    def _design_figure(self, casilla_id: str, literal: str, decimals: int | None) -> Decimal | None:
+        """The figure the official design prints in a box, read with the fichero's implied decimals.
+
+        ``None`` when the design states no figure, as the editor form reads it:
+        a file constant such as the 303's ``00000`` in boxes 151 and 17 is a
+        placeholder the file always carries, not a rate, so its cell stays empty.
+        """
+        return read_design_value(literal, decimals if decimals is not None else self.export_decimals.get(casilla_id))
 
     def value(
         self, casilla_id: str, column: int, end: int, *, constant: str | None = None, decimals: int | None = None
     ) -> None:
-        """Render or initialize this form component."""
+        """Write one box's figure: the design's literal, the saved value, or a link to its source cell.
+
+        Each figure takes the number format of its own box. A link copies the
+        format of the source cell it reads; a saved form has no source sheet,
+        so its figures are formatted from the box's declared type alone.
+        """
         source = self.sources.get(casilla_id)
         address = SheetCellAddress.at(TabName.FORM, self.row, column)
         if constant is not None:
-            self.text(Decimal(constant).scaleb(-decimals) if decimals is not None else constant, column)
+            self._figure(casilla_id, self._design_figure(casilla_id, constant, decimals), column)
         elif source is None:
             self.text("Sin dato", column)
         elif self.saved_form is not None and isinstance(source, SheetValueCell):
-            self.text(source.value, column)
+            self._figure(casilla_id, source.value, column)
         else:
             self._value_formula(source, casilla_id, address)
-        self._value_style(source, casilla_id, address, column, end, constant)
+            for directive in self.plan.number_formats:
+                if directive.address == source.address:
+                    self.formats.append(directive.model_copy(update={"address": address}))
+        self._value_style(source, casilla_id, column, end)
 
     def guarded_calculations(self) -> tuple[SheetFormulaCell, ...]:
         """Keep supporting calculations unknown when their scalar inputs are blank.

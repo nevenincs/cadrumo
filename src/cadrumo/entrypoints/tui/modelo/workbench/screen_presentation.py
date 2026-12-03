@@ -129,7 +129,7 @@ class WorkbenchPresentationMixin:
         file_widget = self.query_one("#wb-file", Static)
         file_widget.update(line.file or "")
         file_widget.display = line.file is not None
-        # A file made from an earlier calculation must not be uploaded: it reads as a warning.
+        # A file not known to match the declaration, stale or impossible to compare, reads as a warning.
         file_widget.set_class(file is not None and not file.current, "-out-of-date")
         chips_widget = self.query_one("#wb-chips", Static)
         chips_widget.update(line.chips_content())

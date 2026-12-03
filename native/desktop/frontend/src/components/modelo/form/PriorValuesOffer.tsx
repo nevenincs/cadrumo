@@ -262,7 +262,11 @@ function PriorEntry({
             </span>
           </span>
         ) : (
-          entry.stated && (
+          // A figure stated before the earlier return was held stays the
+          // filer's to withdraw, but the box shows the return's figure, so it
+          // is marked only while the box holds the stated figure.
+          entry.stated &&
+          field?.stated_prior_value != null && (
             <span className="inline-flex items-center gap-1.5 text-sm">
               <Badge variant="neutral">
                 <Icon name="bookmark" size="xs" />

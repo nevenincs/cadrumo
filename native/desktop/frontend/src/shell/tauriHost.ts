@@ -352,8 +352,8 @@ export function tauriHost(): Host {
       home: (language) => bound("profile_views_home", { language }),
       reference: (query, limit, language) =>
         bound("profile_views_reference", { query, limit, language }),
-      operations: (limit, after, language) =>
-        bound("profile_views_operations", { limit, after, language }),
+      operations: (limit, after, filter, language) =>
+        bound("profile_views_operations", { limit, after, filter, language }),
     },
     ledger: tauriLedger(token, call),
     backgroundTasks: {

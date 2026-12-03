@@ -28,6 +28,7 @@ from ...core.modelo import Modelo
 from ...core.period import Period
 from ...core.time.clock import now
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+from ...domain.calculations.registry.errors import FilingYearOutsideSupportEnvelopeError, NoRevisionForPeriodError
 from ...domain.calculations.registry.iva_compensation_annual_partition_bindings import (
     M303_COMPENSATION_APLICADA_CASILLA,
     M303_COMPENSATION_AVAILABLE_CASILLA,
@@ -45,6 +46,7 @@ from ...domain.iva_compensation.errors import (
     IvaCompensationSeedConflictError,
     IvaCompensationYearRangeError,
 )
+from ...domain.iva_compensation.reconciliation import IvaCompensationReconciliationDecision
 from .errors import IvaCompensationModeloError
 from .iva_compensation_history_ports import IvaCompensationHistoryRepositoryProtocol
 from .observations_repository import CalculationObservationRepositoryProtocol, ObservationEnvelopePayload
@@ -67,13 +69,73 @@ def require_iva_compensation_period_coordinates_current(
     *,
     operation: PinnedAuthorityOperation,
 ) -> None:
-    """Refuse persisted compensation state whose registry coordinate is stale."""
-    outcome = revision_carry_outcome(state.registry_snapshot_ref, operation=operation)
+    """Refuse persisted compensation state whose registry coordinate is stale.
+
+    A stated balance without a design is current while its year stays outside
+    the support envelope; a year the envelope admits always has its design.
+    """
+    reference = state.registry_snapshot_ref
+    if reference is None:
+        if _m303_support_admits(state.period.filing_year, operation=operation):
+            raise IvaCompensationModeloError(
+                "persisted IVA compensation period state carries no registry design for a supported year"
+            )
+        return
+    outcome = revision_carry_outcome(reference, operation=operation)
     if outcome.refused:
         raise IvaCompensationModeloError(
             "persisted IVA compensation period state registry coordinate cannot be re-confirmed: "
-            f"{state.registry_snapshot_ref.revision_id}: {outcome.detail}"
+            f"{reference.revision_id}: {outcome.detail}"
         )
+
+
+def require_decision_boundary_sources_current(
+    decision: IvaCompensationReconciliationDecision,
+    *,
+    operation: PinnedAuthorityOperation,
+) -> None:
+    """Refuse a persisted IVA decision whose stated boundary balance now lies inside the support envelope.
+
+    A source read as outside the support envelope carries no registry design;
+    once the envelope admits its year, that period has a design and the source
+    no longer stands, the same way a stated balance's own state does not.
+    """
+    for source in decision.authority_sources:
+        if not source.source_period_outside_support:
+            continue
+        for period in source.source_periods:
+            if _m303_support_admits(period.filing_year, operation=operation):
+                raise IvaCompensationModeloError(
+                    "persisted IVA compensation decision carries no registry design for a supported year"
+                )
+
+
+def _m303_support_admits(filing_year: int, *, operation: PinnedAuthorityOperation) -> bool:
+    support = operation.modelo_directory(Modelo("303").value).supported_filing_years
+    return support is None or support.admits_filing_year(filing_year)
+
+
+def is_stated_boundary_period(period: Period, *, operation: PinnedAuthorityOperation) -> bool:
+    """Whether ``period`` is the Modelo 303 period just before the support floor.
+
+    The first supported period carries the closing balance of the period before
+    it. That period lies outside the support envelope, so no edition is selected
+    for it and nothing of it is calculated; only the balance the person states
+    for it is admitted, so the first supported period has an opening carry.
+    """
+    if _m303_support_admits(period.filing_year, operation=operation) or not period.has_date_span():
+        return False
+    following = period.shifted(1)
+    if following is None:
+        return False
+    try:
+        operation.revision_for_context(
+            Modelo("303").value, filing_year=following.filing_year, period=following.registry_token
+        )
+    except (FilingYearOutsideSupportEnvelopeError, NoRevisionForPeriodError):
+        # Only a period whose successor is a supported Modelo 303 period carries into it.
+        return False
+    return True
 
 
 _SEED_SOURCE_OBS_PREFIX = "303:seed"
@@ -84,7 +146,13 @@ def _registry_snapshot_ref_for_m303_period(
     period: Period,
     *,
     operation: PinnedAuthorityOperation,
-) -> RegistrySnapshotRef:
+) -> RegistrySnapshotRef | None:
+    """The design a stated balance is recorded under; none for the period just before the floor.
+
+    Any other period outside the support envelope is refused by the selection.
+    """
+    if is_stated_boundary_period(period, operation=operation):
+        return None
     revision = operation.revision_for_context(
         Modelo("303").value,
         filing_year=period.filing_year,
@@ -329,9 +397,11 @@ def _resolve_casilla_value(values: dict[CasillaId, Decimal], semantic_id: Casill
 
 __all__ = [
     "correct_iva_compensation_period",
+    "is_stated_boundary_period",
     "iva_compensation_period_key",
     "iva_compensation_state_from_observation_envelope",
     "persist_observation_envelope_and_iva_history",
+    "require_decision_boundary_sources_current",
     "require_iva_compensation_period_coordinates_current",
     "seed_iva_compensation_period",
 ]

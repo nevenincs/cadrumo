@@ -32,6 +32,7 @@ from ...domain.iva_compensation.reconciliation import (
 from ...domain.modelos.calculation_revision import CalculationRevision, CalculationRevisionState
 from ...domain.modelos.work_unit import WorkUnit, WorkUnitCatalogue, WorkUnitState
 from ..calculations.binding_prefill import LocalIvaCompensationRecurrence
+from ..calculations.iva_compensation_history import is_stated_boundary_period
 from ..calculations.iva_compensation_history_ports import IvaCompensationHistoryRepositoryProtocol
 from ..calculations.m303_carry_ingress import M303CarryIngressError, validate_normalized_m303_carry_observation_envelope
 from ..calculations.observations_repository import CalculationObservationRepositoryProtocol, ObservationEnvelopePayload
@@ -238,17 +239,23 @@ def _operator_declared_carry_evidence(
     *,
     requirement: RegistryFoldRequirement,
     source_period: Period,
+    operation: PinnedAuthorityOperation,
 ) -> _PriorPeriodCarryEvidence:
     """Project an operator-declared opening balance into prior-period evidence.
 
     A seeded or corrected balance predates the local filed history, so no
     observation envelope exists for its period. It is local authority, never an
     AEAT observation; any other stored history state without its envelope is
-    not usable and still proves the period existed.
+    not usable and still proves the period existed. A balance stated with no
+    registry design is usable only for the period the support envelope places
+    just before its floor.
     """
     if state is None:
         return _NO_PRIOR_PERIOD_OBSERVATION
     if state.provenance not in OPERATOR_DECLARED_PROVENANCES:
+        return _PriorPeriodCarryEvidence(recurrence=None, prior_period_observation_found=True)
+    outside_support = state.registry_snapshot_ref is None
+    if outside_support and not is_stated_boundary_period(source_period, operation=operation):
         return _PriorPeriodCarryEvidence(recurrence=None, prior_period_observation_found=True)
     return _PriorPeriodCarryEvidence(
         recurrence=LocalIvaCompensationRecurrence(
@@ -258,7 +265,10 @@ def _operator_declared_carry_evidence(
             source_modelo=Modelo("303").value,
             source_filing_year=requirement.filing_year,
             source_periods=(source_period,),
-            source_registry_snapshot_refs=(state.registry_snapshot_ref,),
+            source_registry_snapshot_refs=(
+                () if state.registry_snapshot_ref is None else (state.registry_snapshot_ref,)
+            ),
+            source_period_outside_support=outside_support,
             resolved_at=state.presented_at,
             source_locator=(
                 f"{_DECLARED_OPENING_BALANCE_LOCATOR_PREFIX}{source_period.filing_year}:{source_period.registry_token}"
@@ -402,6 +412,7 @@ def prior_period_carry_evidence(
             history_repository.load_period(source_period),
             requirement=requirement,
             source_period=source_period,
+            operation=operation,
         )
         if declared.prior_period_observation_found:
             return declared

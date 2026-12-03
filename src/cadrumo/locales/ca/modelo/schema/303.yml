@@ -723,6 +723,9 @@ modelo:
           field:
             title: 'Model 303: volum anual d’operacions, formulari aplicable des del
               febrer i el segon trimestre de 2026'
+        modelo-303-tipo-rates-2022:
+          field:
+            title: 'Model 303: règim general, tipus %, exercici 2022'
       field:
         official_name: Modelo 303. Impost sobre el Valor Afegit. Autoliquidació.
         title: IVA. Autoliquidació (trimestral)

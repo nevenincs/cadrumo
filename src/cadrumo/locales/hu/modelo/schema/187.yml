@@ -12,6 +12,14 @@ modelo:
           IRPF-, IS- és IRNR-adóelőleg-levonások és -befizetések éves összesítője.
         title: Kollektív befektetési formák részvényei és befektetési jegyei - éves
           összesítő
+      form:
+        page:
+          numbered-boxes:
+            heading: Kollektív befektetési vállalkozások részvényei és befektetési
+              jegyei
+        section:
+          resumen:
+            heading: A bevallás összesítése
       revision:
         2022-y-siguientes:
           casilla:

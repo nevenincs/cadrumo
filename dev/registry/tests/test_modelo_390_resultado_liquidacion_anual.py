@@ -245,7 +245,15 @@ def test_a_blank_apartado_9_total_that_contradicts_the_result_is_reported(filing
     findings = _identity_findings(filing_year, filing.annual)
     assert len(findings) == 1
     assert findings[0].kind is ModeloVerificationFindingKind.ADVISORY
-    assert findings[0].message_facts == {"predicate_id": _IDENTITY_PREDICATE_ID}
+    # The advisory names the box and both figures it compared: [86] as worked, -840, against the -1155
+    # the apartado 9 lines add up to.
+    assert findings[0].casilla_id == _M390_RESULTADO_LIQUIDACION
+    assert findings[0].message_facts == {
+        "predicate_id": _IDENTITY_PREDICATE_ID,
+        "box": _M390_RESULTADO_LIQUIDACION,
+        "casilla_value": Decimal("-840.00"),
+        "computed_value": Decimal("-1155.00"),
+    }
 
 
 @pytest.mark.parametrize("filing_year", _SUPPORTED_YEARS)

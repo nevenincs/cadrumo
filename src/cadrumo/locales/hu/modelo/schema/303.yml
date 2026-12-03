@@ -734,6 +734,9 @@ modelo:
           field:
             title: 'Modelo 303: éves forgalom, 2026. februártól és a második negyedévtől
               alkalmazandó nyomtatvány'
+        modelo-303-tipo-rates-2022:
+          field:
+            title: 'Modelo 303: általános rendszer, adókulcs %, 2022'
       field:
         official_name: Modelo 303. Hozzáadottérték-adó. Önbevallás.
         title: IVA. Önbevallás (negyedéves)

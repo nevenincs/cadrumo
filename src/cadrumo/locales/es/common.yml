@@ -406,6 +406,65 @@ aggregation:
         operador.
       validation: 'Un valor del registro no es válido: comprueba los NIF del emisor
         y del plan, y que el importe no sea negativo y tenga como máximo dos decimales.'
+  renta_gasto_ledger:
+    missing_taxable_base: Este gasto de la actividad no indica su base imponible.
+      Si lleva IVA, anota su base imponible; si no está sujeto al IVA, como la cuota
+      de autónomos a la Seguridad Social, indica en su categoría de IVA que no está
+      sujeto y el pago entero contará como gasto.
+    unclassified_invoice:
+      no_movement: La factura recibida %{number} se devenga en este periodo y ningún
+        movimiento la nombra, así que no se sabe su categoría ni qué parte es de tu
+        actividad (art. 7 RIRPF). Vincula el movimiento que la pagó o, si no está
+        pagada, añade un movimiento para ella.
+      part_covered: La factura recibida %{number} se devenga en este periodo y los
+        movimientos vinculados a ella no cubren toda su base, o no tienen un valor
+        en euros que la compare. Vincula o añade un movimiento para el resto, o indica
+        sus importes en euros.
+    unplaced:
+      accrual_conflict: La fecha de devengo indicada en el movimiento no coincide
+        con la de su factura. Corrige la que esté mal.
+      accrual_unknown: Este gasto se imputa por devengo, y ni el movimiento ni una
+        factura vinculada indican cuándo se devengó (art. 7 RIRPF). Vincula la factura
+        recibida o indica la fecha de devengo del movimiento.
+      capital_subsidy_schedule_unknown: Una subvención de capital se imputa al ritmo
+        de la amortización del elemento que financia, y no está vinculada a ningún
+        elemento de tu registro. Vincúlala a ese elemento.
+      election_not_open: El criterio de imputación declarado para este ejercicio no
+        se puede aplicar según el art. 7.2 RIRPF. Revisa el criterio de imputación
+        de tu perfil.
+      eur_value_unknown: Su factura está en moneda extranjera y no tiene tipo de cambio,
+        así que no se sabe cuánto suma en euros. Indica el tipo de cambio o las cifras
+        en euros de la factura.
+      overpaid_invoice: Los pagos vinculados a su factura superan lo que queda por
+        pagar, así que no se sabe qué parte corresponde a este pago. Revisa los vínculos
+        entre la factura y sus pagos.
+      rectificativa_above_invoice: Las rectificativas superan la base de la factura
+        que corrigen, así que indican un resultado o una sustitución en lugar de una
+        reducción. Comprueba las cifras de las rectificativas y su método de rectificación.
+      rectificativa_across_years: Una factura rectificativa se devenga en otro año
+        que la factura que corrige, y ningún dato indica qué año reduce. Indica el
+        periodo de la rectificación.
+      rectificativa_of_retencion: Esta rectificativa reduce una factura con retención,
+        y las fuentes incluidas no indican qué queda de esa retención. Revisa la rectificación
+        e indica tú la cifra de la casilla.
+      rectificativa_refund_under_cash: 'Imputas por cobros y pagos, y se devolvió
+        dinero por esta rectificativa: el art. 7.2 RIRPF imputa cobros y pagos, pero
+        no indica en qué año se descuenta una devolución. Revisa la devolución e indica
+        tú la cifra de la casilla.'
+      rectificativa_retencion_stated: Esta rectificativa indica una retención, y no
+        está establecido qué hace con la retención ya aplicada. Revisa la rectificación
+        e indica tú la cifra de la casilla.
+      rectificativa_target_ambiguous: Más de una factura lleva el número que indica
+        esta rectificativa, y no consta nada más que el número, así que no se sabe
+        qué año corrige. Vincula la rectificativa a la factura que corrige.
+      rectificativa_target_unknown: La factura que corrige su rectificativa no está
+        registrada, así que no se sabe qué año corrige. Registra la factura original.
+      rectificativa_with_receipt: Hay un cobro o pago vinculado a esta rectificativa,
+        lo que contradice leerla como una reducción de lo devengado. Revisa qué movimiento
+        está vinculado a la rectificativa.
+      uncomputed_across_change: Con el cambio de criterio de imputación este gasto
+        no se computaría en ningún ejercicio, y el art. 7.4 RIRPF no lo permite. Revisa
+        el criterio declarado o la fecha del movimiento.
   renta_ledger:
     errors:
       annual_period_required: Se requiere un periodo anual para los totales de Renta
@@ -1932,6 +1991,7 @@ desktop:
         attach_other: Adjuntar como otro documento
         attach_purchase: Adjuntar como factura de compra
         detach: Separar
+        eur_derive: Calcular los importes en euros con el tipo de cambio guardado
         exclude: Excluir
         iva_derive: Calcular el IVA · {category}
         link: Vincular
@@ -3183,6 +3243,7 @@ desktop:
       deduction_fact_kind: Hecho deducible
       input_classification: Uso de la adquisición
       investment_asset_id: Bien de inversión
+      iva_amount_eur: Cuota de IVA en euros
       m210_income_classification: Renta del modelo 210
       operation_date: Fecha de la operación
       own_account_id: Cuenta
@@ -3190,6 +3251,8 @@ desktop:
       prorrata_sector_id: Sector de prorrata
       purchase_invoice_evidence_id: Documento de compra
       recargo_amount: Recargo
+      recargo_amount_eur: Recargo de equivalencia en euros
+      taxable_base_eur: Base imponible en euros
       usage_ratio_id: Ratio de uso
       value_date: Fecha valor
     fill:
@@ -3498,6 +3561,8 @@ desktop:
         file_limit: Más de 128 archivos a la vez.
         format_not_installed: 'No se ha leído: esta instalación no puede leer este
           formato.'
+        invalid_rows: 'No importado: algunas filas no son movimientos válidos. Corrígelas
+          y vuelve a importarlo.'
         other: No importado. Revisa el archivo y vuelve a intentarlo.
         own_account_mismatch: Sus filas indican otra cuenta.
         reader_unavailable: 'No se ha leído: la IA local, que lee este archivo, no
@@ -3707,6 +3772,8 @@ desktop:
       file_row: '{file}, fila {row}'
       fix:
         derive_already: El cálculo ya está entre tus cambios sin guardar.
+        derive_eur: Calcular los importes en euros con el tipo de cambio guardado
+        derive_eur_staged: Importes en euros aún sin guardar
         derive_from_category: Calcular con la categoría de IVA
         derive_needs_category: 'Elige primero la categoría de IVA: los importes se
           calculan a partir de ella.'
@@ -5420,6 +5487,7 @@ desktop:
         cómo terminó.
       stay: Mantener abierta
       title: ¿Cerrar con trabajo en curso?
+    in_progress: En curso. Aquí verás el resultado en cuanto termine.
     leave:
       description: Si te vas, se pierde lo que no hayas guardado aquí.
       discard: Descartar y salir
@@ -5451,6 +5519,8 @@ desktop:
     sign_in: Inicia sesión para abrir {view}.
   operations:
     cancellation_requested: Cancelación solicitada
+    copy_failed: No se ha podido copiar la referencia. Vuelve a intentarlo.
+    copy_reference: Copiar la referencia
     count: Mostrando {shown} de {total} ejecuciones
     effect:
       none: Ninguno
@@ -5462,6 +5532,14 @@ desktop:
     failed: El historial no está disponible ({code}).
     field_effect: Efecto
     field_outcome: Resultado
+    filter:
+      clear: Quitar los filtros
+      empty: Ninguna ejecución coincide con estos filtros. Quítalos para ver todas.
+      from: Iniciadas desde
+      label: Filtrar las ejecuciones
+      outcome_any: Cualquier resultado
+      page_any: Todas las páginas
+      to: Iniciadas hasta
     lifecycle:
       cancellation_requested: Cancelación solicitada
       created: Creada
@@ -5486,6 +5564,7 @@ desktop:
       timed_out: Tiempo agotado
     page_retired: una página que ya no existe
     read_again: Leer de nuevo
+    reference_copied: Referencia copiada
     refresh: Actualizar
     refusal_ref: Referencia del rechazo {ref}
     result_not_stored: Sin resultado guardado
@@ -6675,6 +6754,9 @@ ledger:
         la transacción de adquisición.
       acquisition_currency_unconverted: La transacción de adquisición está en %{currency}
         y no tiene conversión a EUR.
+      acquisition_evidence_not_current: La factura de compra que indicaste no es la
+        que tiene adjunta ahora el pago de adquisición, o su huella no coincide con
+        la guardada. Vuelve a elegir el pago para tomar su factura actual.
       acquisition_evidence_reference_required: Indica el documento que acredita esta
         adquisición.
       acquisition_iva_exceeds_transaction_iva: El IVA no deducible indicado %{non_deductible_iva}
@@ -10857,6 +10939,8 @@ tui:
           importación, así que no se leyó ninguno; importa menos a la vez
         format_not_installed: esta instalación no puede leer el formato del archivo,
           así que no se importó nada
+        invalid_rows: algunas filas no son movimientos válidos, así que no se importó
+          nada
         own_account_mismatch: el extracto indica otra cuenta distinta de la que elegiste
         reader_unavailable: el modelo que elegiste no está disponible ahora mismo,
           así que no se leyó el fichero; vuelve a intentarlo cuando esté disponible
@@ -12391,6 +12475,8 @@ workspace:
         failed: No se ha podido crear la declaración.
         no_match: Ningún modelo coincide con «{query}».
         none: No hay ninguna declaración que puedas empezar aquí.
+        not_applicable: 'Según tu perfil, este modelo no te corresponde y no se puede
+          crear: %{reason}'
         open_count: 'abiertas: {count}'
         open_it: Abrirla
         other: Otros modelos
@@ -12846,6 +12932,8 @@ workspace:
         el justificante de la AEAT, sí.
       file_local: Generado solo en este ordenador
       file_title: El fichero que presentas en la AEAT
+      file_unverifiable: No se puede comprobar si este fichero coincide con el cálculo
+        actual; vuelve a generarlo para estar seguro
       filter:
         boe: Fichero de presentación AEAT
         csv: Fichero CSV
@@ -12933,6 +13021,8 @@ workspace:
       deadline_today: El plazo termina hoy, {date}
       file_created: Fichero generado el {date}
       file_out_of_date: El fichero del {date} está desactualizado. Vuelve a generarlo.
+      file_unverifiable: No se puede comprobar si el fichero del {date} coincide con
+        el cálculo actual. Vuelve a generarlo para estar seguro.
       no_deadline: No consta ningún plazo para este periodo
       no_deadline_short: No consta el plazo
       own_calculation: Cálculo de Cadrumo. La AEAT no lo ha visto.

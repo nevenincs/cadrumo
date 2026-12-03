@@ -235,6 +235,7 @@ export const READINESS_REASON_FIELD: Readonly<Record<string, string>> = {
   missing_taxable_base: "taxable_base",
   missing_iva_amount: "iva_amount",
   missing_iva_rate: "iva_rate",
+  missing_eur_tax_substrate: "taxable_base_eur",
   missing_counterparty_identification_state:
     "counterparty_identification_state",
   missing_proportionality_reference: "business_pct",
@@ -400,6 +401,9 @@ export const LEDGER_UPDATE_FIELDS = [
   "taxable_base",
   "iva_rate",
   "iva_amount",
+  "taxable_base_eur",
+  "iva_amount_eur",
+  "recargo_amount_eur",
   "irpf_category",
   "notes",
   "group_label",

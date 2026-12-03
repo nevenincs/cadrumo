@@ -15,6 +15,7 @@ READINESS_REASON_FIELDS: Final[Mapping[Reason, StageFieldName]] = MappingProxyTy
         Reason.MISSING_TAXABLE_BASE: "taxable_base",
         Reason.MISSING_IVA_AMOUNT: "iva_amount",
         Reason.MISSING_IVA_RATE: "iva_rate",
+        Reason.MISSING_EUR_TAX_SUBSTRATE: "taxable_base_eur",
         Reason.MISSING_COUNTERPARTY_IDENTIFICATION_STATE: "counterparty_identification_state",
         Reason.MISSING_PROPORTIONALITY_REFERENCE: "business_pct",
         Reason.INADMISSIBLE_DEDUCTION_CLASSIFICATION: "business_classification",

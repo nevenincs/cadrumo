@@ -549,3 +549,35 @@ test("a check line waiting on a profile detail opens that detail in its served w
   await door.click();
   await expect(profileRow(target, line.profile_step!.path)).toBeFocused();
 });
+
+test("a check line waiting on a household group opens the household at that group, unfolded", async ({
+  page: target,
+}) => {
+  await openDeclaration(target, "130", "household-profile-fact");
+  const line = await target.evaluate(async () => {
+    const port = window.__fixtureModelo!;
+    const list = await port.declarations("en");
+    const row = list.rows.find(
+      (entry) => entry.modelo === "130" && entry.work_unit_id,
+    )!;
+    return (await port.form(row.work_unit_id!, "en")).issue_lines.find(
+      (entry) => entry.profile_step,
+    )!;
+  });
+  const path = line.profile_step!.path;
+  await tab(target, "workspace.modelo.step.review").click();
+  await workspace(target)
+    .getByRole("button", { name: line.profile_step!.words, exact: true })
+    .click();
+  const profile = target.locator(".user-profile-page");
+  // The group is no detail of the profile: the household is unfolded and the
+  // group itself takes focus, where its people, or that there are none, are stated.
+  await expect(profile.locator(`[data-nav="${path}"]`)).toHaveCount(0);
+  await expect(profile.locator('[data-nav="head:household"]')).toHaveAttribute(
+    "aria-expanded",
+    "true",
+  );
+  const group = profile.locator(`[data-household-group="${path}"]`);
+  await expect(group).toBeFocused();
+  await expect(group).toBeInViewport();
+});

@@ -39,6 +39,7 @@ from typing import Literal
 
 from pydantic import NonNegativeInt, field_validator, model_validator
 
+from ...application.invoices.figures_preview_contracts import InvoiceFiguresPreviewResult
 from ...application.ledger.models import IsoDateText
 from ...core.decimal.grammar import is_non_negative_canonical_decimal, try_parse_canonical_decimal
 from ...core.errors.hierarchy import pydantic_validation_boundary
@@ -346,86 +347,8 @@ class LedgerStagedCheckEnvelope(OutputSchema):
     share_refusal_words_language: str
 
 
-class LedgerInvoicePreviewRateSlotPayload(OutputSchema):
-    """One IVA rate slot's standing on the draft's date; no fraction means no rate applies."""
-
-    slot: str
-    fraction: str | None
-    in_force: bool
-    coverage_gap: bool
-    label_key: str
-
-
-class LedgerInvoicePreviewFigurePayload(OutputSchema):
-    """The backend's figure, the stated one with its verdict, and what add would store."""
-
-    computed: str | None
-    stated: str | None
-    verdict: str | None
-    submitted: str | None
-
-
-class LedgerInvoicePreviewLinePayload(OutputSchema):
-    """One draft line's figures, correlated to the request by its key."""
-
-    key: str
-    subtotal: LedgerInvoicePreviewFigurePayload
-    iva_amount: LedgerInvoicePreviewFigurePayload
-
-
-class LedgerInvoicePreviewTotalsPayload(OutputSchema):
-    """The totals known so far; an unknown one is null, never zero."""
-
-    base: str | None
-    iva: str | None
-    recargo: str | None
-    total: str | None
-    net_of_retention: str | None
-
-
-class LedgerInvoicePreviewRetentionPayload(OutputSchema):
-    """The stated retención and the amount its rate implies on the known base."""
-
-    rate: str | None
-    amount: str | None
-    implied: str | None
-
-
-class LedgerInvoicePreviewFactPayload(OutputSchema):
-    """One value a finding compared."""
-
-    key: str
-    value: str | int | bool
-
-
-class LedgerInvoicePreviewFindingPayload(OutputSchema):
-    """One closed finding, located by field and, on a line, by the line's key."""
-
-    code: str
-    severity: str
-    fields: list[str]
-    line_key: str | None
-    values: list[LedgerInvoicePreviewFactPayload]
-    label_key: str
-
-
-class LedgerInvoicePreviewResult(OutputSchema):
-    """JSON envelope for ``aeat app ledger invoice preview``."""
-
-    input_digest: str
-    on_date: str
-    on_date_source: str
-    rate_slots: list[LedgerInvoicePreviewRateSlotPayload]
-    lines: list[LedgerInvoicePreviewLinePayload]
-    totals: LedgerInvoicePreviewTotalsPayload
-    retention: LedgerInvoicePreviewRetentionPayload
-    findings: list[LedgerInvoicePreviewFindingPayload]
-    missing_fields: list[str]
-    verdict: str
-    refusal_code: str | None
-    invoice_id: str | None
-    rule_findings: list[LedgerInvoicePreviewFindingPayload]
-    verdict_scope: str
+class LedgerInvoicePreviewResult(OutputRootSchema[InvoiceFiguresPreviewResult]):
+    """JSON envelope for ``aeat app ledger invoice preview``: the preview operation's own answer, unchanged."""
 
 
 class M210IncomeClassificationPayload(OutputSchema):
@@ -534,6 +457,15 @@ class TransactionPayload(OutputSchema):
     # rather than rejecting them as extra_forbidden. None for EUR-native rows.
     value_in_eur: str | None = None
     fx_rate: str | None = None
+    # The euro base and cuota a foreign-currency row declares for IVA, how they
+    # came to be, and the conversion a derived pair names. None while it holds none.
+    taxable_base_eur: str | None = None
+    iva_amount_eur: str | None = None
+    recargo_amount_eur: str | None = None
+    eur_figures_origin: str | None = None
+    eur_figures_rate: str | None = None
+    eur_figures_rate_date: str | None = None
+    eur_figures_rate_source: str | None = None
     # Persistence-record lifecycle timestamps, rendered as ISO-8601 strings.
     created_at: str
     modified_at: str
@@ -892,6 +824,13 @@ class LedgerListRowPayload(OutputSchema):
     source_jurisdiction: str | None = None
     value_in_eur: str | None = None
     fx_rate: str | None = None
+    taxable_base_eur: str | None = None
+    iva_amount_eur: str | None = None
+    recargo_amount_eur: str | None = None
+    eur_figures_origin: str | None = None
+    eur_figures_rate: str | None = None
+    eur_figures_rate_date: str | None = None
+    eur_figures_rate_source: str | None = None
     created_at: str
     modified_at: str
     # List-builder extras
@@ -1218,14 +1157,7 @@ __all__ = [
     "LedgerInvoiceMatchMovementChoicePayload",
     "LedgerInvoiceMatchPairPayload",
     "LedgerInvoiceMatchSuggestionPayload",
-    "LedgerInvoicePreviewFactPayload",
-    "LedgerInvoicePreviewFigurePayload",
-    "LedgerInvoicePreviewFindingPayload",
-    "LedgerInvoicePreviewLinePayload",
-    "LedgerInvoicePreviewRateSlotPayload",
     "LedgerInvoicePreviewResult",
-    "LedgerInvoicePreviewRetentionPayload",
-    "LedgerInvoicePreviewTotalsPayload",
     "LedgerLinkFieldPayload",
     "LedgerLinkResult",
     "LedgerListResult",

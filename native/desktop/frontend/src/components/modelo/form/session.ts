@@ -706,11 +706,12 @@ export function restaged(
 ): StagedIntent | null {
   const { intent } = edit;
   // A statement stands only while the carry still holds no value: one an
-  // earlier return now supplies is dropped, never staged over it.
+  // earlier return now supplies is dropped, never staged over it. A records
+  // box takes it too, though it takes no typed value.
+  const stands =
+    field.takes_typed_value || field.editability === "locked_source";
   if (intent.kind === "attest_no_amount")
-    return field.takes_typed_value && field.origin !== "imported"
-      ? intent
-      : null;
+    return stands && field.origin !== "imported" ? intent : null;
   // A withdrawal stands only while the box still holds its statement.
   if (intent.kind === "remove_override" && intent.withdraws !== undefined)
     return field.stated_absent === intent.withdraws

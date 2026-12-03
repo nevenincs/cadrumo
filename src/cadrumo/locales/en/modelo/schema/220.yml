@@ -973,6 +973,259 @@ modelo:
         official_name: Modelo 220. Corporate Income Tax. Tax consolidation regime.
           Return.
         title: IS annual self-assessment under the tax consolidation regime (groups)
+      form:
+        page:
+          numbered-boxes:
+            heading: Other boxes
+          t22001000:
+            heading: Group identification and characteristics
+            section:
+              general:
+                heading: Group type and other characteristics
+          t22003a00:
+            heading: 'General group. Consolidated balance sheet: assets'
+            section:
+              general:
+                heading: Assets
+          t22003a01:
+            heading: 'Credit institutions group. Consolidated balance sheet: assets'
+            section:
+              general:
+                heading: Assets
+              general-2:
+                heading: Investments in joint ventures and tangible assets
+          t22003a02:
+            heading: 'Insurance undertakings group. Consolidated balance sheet: assets
+              (I)'
+            section:
+              general:
+                heading: Assets
+          t22003a11:
+            heading: 'Credit institutions group. Consolidated balance sheet: assets'
+            section:
+              general:
+                heading: Assets (continued)
+          t22003b00:
+            heading: 'General group. Consolidated balance sheet: equity and liabilities'
+            section:
+              general:
+                heading: Equity and liabilities
+          t22003b01:
+            heading: 'Credit institutions group. Consolidated balance sheet: liabilities
+              and equity (I)'
+            section:
+              general:
+                heading: Liabilities
+              general-2:
+                heading: Provisions and tax liabilities
+          t22003b02:
+            heading: 'Insurance undertakings group. Consolidated balance sheet: assets
+              (II)'
+            section:
+              general:
+                heading: Assets (continued)
+          t22003c01:
+            heading: 'Credit institutions group. Consolidated balance sheet: liabilities
+              and equity (II)'
+            section:
+              general:
+                heading: Equity
+          t22003c02:
+            heading: 'Insurance undertakings group. Consolidated balance sheet: liabilities
+              and equity (I)'
+            section:
+              general:
+                heading: Liabilities
+          t22003d02:
+            heading: 'Insurance undertakings group. Consolidated balance sheet: liabilities
+              and equity (II)'
+            section:
+              general:
+                heading: Equity
+          t22004b00:
+            heading: General group. Consolidated profit and loss account (II)
+            section:
+              general:
+                heading: Continuing operations (continued)
+          t22004b02:
+            heading: Insurance undertakings group. Consolidated profit and loss account
+              (II)
+            section:
+              general:
+                heading: Non-life insurance technical account (continued)
+          t22004d02:
+            heading: Insurance undertakings group. Consolidated profit and loss account
+              (IV)
+            section:
+              general:
+                heading: Life insurance technical account (continued)
+          t22005a00:
+            heading: 'General group. Statement of changes in equity: consolidated
+              statement of recognised income and expense'
+            section:
+              general:
+                heading: Statement of recognised consolidated income and expense
+          t22005a01:
+            heading: 'Credit institutions group. Statement of changes in equity: consolidated
+              statement of recognised income and expense'
+            section:
+              general:
+                heading: Consolidated statement of recognised income and expense for
+                  the year
+          t22005a02:
+            heading: 'Insurance undertakings group. Statement of changes in equity:
+              consolidated statement of recognised income and expense'
+            section:
+              general:
+                heading: Consolidated statement of recognised income and expense for
+                  the year
+          t22007000:
+            heading: Tax assessment (I)
+            section:
+              general:
+                heading: Sum of tax bases and adjustments
+              general-2:
+                heading: Group tax base and tax rate
+          t22007a01:
+            heading: Individual tax bases of the companies in the tax group (continued)
+            section:
+              general:
+                heading: Individual negative tax bases (DA 19ª LIS)
+          t22007d00:
+            heading: 'Other adjustments to the sum of tax bases: elimination of internal
+              dividends of the tax group'
+            section:
+              general:
+                heading: Total dividend eliminated
+          t22007e00:
+            heading: 'Other adjustments to the sum of tax bases: inclusion of impairments
+              of equity holdings in tax group companies eliminated in earlier years'
+            section:
+              general:
+                heading: Total impairment included
+          t22007g00:
+            heading: 'Cooperative groups: elimination of "intragroup refunds", "intragroup
+              financial aid" and "results distributed by the head entity of the group"
+              (RD 1345/1992)'
+            section:
+              general:
+                heading: Intragroup elimination totals
+          t22007h00:
+            heading: 'Other adjustments to the sum of tax bases: other adjustments
+              to the sum of individual tax bases not covered above'
+            section:
+              general:
+                heading: Total tax base adjustment
+          t22007m00:
+            heading: Limit on the deductibility of finance costs in the group (art.
+              16 LIS)
+            section:
+              general:
+                heading: Limits under arts. 16.5, 16.1 and 16.2 LIS
+          t22008a00:
+            heading: Reconciliation of the consolidation of the group's results and
+              tax bases
+            section:
+              general:
+                heading: Consolidation of accounting results
+              general-2:
+                heading: Consolidation of tax bases
+              general-3:
+                heading: Differences from internal results and other items
+          t22008b00:
+            heading: Reconciliation of the period's net income and expense with the
+              corporate income tax base
+            section:
+              general:
+                heading: Income and expense balance and its adjustments
+          t22009000:
+            heading: Tax assessment (II)
+            section:
+              general:
+                heading: From gross tax liability to the self-assessment result
+          t22009001:
+            heading: Tax assessment (III)
+            section:
+              general:
+                heading: Net amount payable or refundable
+          t22010000:
+            heading: Group double taxation deductions not carried forward to later
+              periods
+            section:
+              general:
+                heading: 'Detail by entity: international tax transparency and domestic
+                  double taxation'
+          t22011000:
+            heading: Group tax credits
+            section:
+              general:
+                heading: 'Detail by entity: tax credits'
+          t22012000:
+            heading: Total deductions carried forward to later periods
+            section:
+              general:
+                heading: Double taxation deductions
+          t22012a01:
+            heading: Group deductions
+            section:
+              general:
+                heading: International double taxation deductions (LIS)
+          t22012a11:
+            heading: 'Group deductions: deductions for the tax period and proportional
+              allocation of pending deductions'
+            section:
+              general:
+                heading: International double taxation deductions (LIS)
+          t22012b00:
+            heading: Deductions pending on joining the group
+            section:
+              general:
+                heading: Double taxation deductions
+          t22012b10:
+            heading: Individual deductions pending on joining the group or, where
+              applicable, the previous group (art. 71)
+            section:
+              general:
+                heading: Double taxation deductions
+          t22012b20:
+            heading: Pending deductions generated by a previous group and assumed
+              by its member entity on joining the group (art. 74.3 g) LIS)
+            section:
+              general:
+                heading: Double taxation deductions
+          t22015a00:
+            heading: Deductions under DT 24ª.7 LIS and art. 42 RDLeg. 4/2004
+            section:
+              general:
+                heading: Reinvestment deduction totals
+          t22015b00:
+            heading: Deduction for investment of profits (DT 24ª.5 LIS and art. 37
+              RDLeg. 4/2004)
+            section:
+              general:
+                heading: Deduction totals (art. 37)
+          t22016000:
+            heading: Joint taxation by the State and the foral administrations of
+              the Basque Country and Navarre
+            section:
+              general:
+                heading: Allocation among the foral administrations
+          t22016001:
+            heading: Joint taxation by the State and the foral administrations of
+              the Basque Country and Navarre (continued)
+            section:
+              general:
+                heading: Allocation among the foral administrations (continued)
+          t220did00:
+            heading: Payment or refund document
+            section:
+              general:
+                heading: Payment/offset
+        section:
+          declarante:
+            heading: Group type and other characteristics
+          liquidacion:
+            heading: Financial grants and tax rate
       revision:
         '2022':
           casilla:

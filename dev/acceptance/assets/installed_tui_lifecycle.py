@@ -24,6 +24,8 @@ from .installed_tui_controls import (
 if TYPE_CHECKING:
     from textual.pilot import Pilot
 
+    from .seeded_acquisition import SeededAcquisition
+
 
 def _method_filing_year() -> int:
     """The newest filing year the installed authority authors for the Modelo 130 and 100 the handoff names."""
@@ -50,12 +52,12 @@ def _assert_method_forecast_result(forecast: str) -> None:
 
 
 async def exercise_method_asset_lifecycle(
-    *, pilot: Any, progress: Callable[[str], None], acquisition_transaction_id: str
+    *, pilot: Any, progress: Callable[[str], None], acquisition: SeededAcquisition
 ) -> dict[str, object]:
     """Create, correct, forecast, claim, and hand off one public asset lifecycle."""
-    first_revision_id = await _create_method_asset(pilot, progress, acquisition_transaction_id)
+    first_revision_id = await _create_method_asset(pilot, progress, acquisition)
     await _inspect_method_asset(pilot, progress, first_revision_id)
-    await _correct_method_asset(pilot, progress, acquisition_transaction_id, first_revision_id)
+    await _correct_method_asset(pilot, progress, acquisition, first_revision_id)
 
     await set_public_input(
         pilot=pilot,
@@ -125,7 +127,7 @@ async def exercise_method_asset_lifecycle(
 
 
 async def _create_method_asset[T](
-    pilot: Pilot[T], progress: Callable[[str], None], acquisition_transaction_id: str
+    pilot: Pilot[T], progress: Callable[[str], None], acquisition: SeededAcquisition
 ) -> str:
     """Create the asset through the rendered public controls; return its first public revision identity."""
     await set_public_input(
@@ -137,9 +139,7 @@ async def _create_method_asset[T](
     await set_public_input(
         pilot=pilot,
         selector="#asset-revision-json",
-        value=method_revision_json(
-            acquisition_transaction_id=acquisition_transaction_id, in_service_year=_method_filing_year()
-        ),
+        value=method_revision_json(acquisition=acquisition, in_service_year=_method_filing_year()),
         stage="asset_creation",
     )
     await set_public_input(
@@ -188,7 +188,7 @@ async def _inspect_method_asset[T](pilot: Pilot[T], progress: Callable[[str], No
 
 
 async def _correct_method_asset[T](
-    pilot: Pilot[T], progress: Callable[[str], None], acquisition_transaction_id: str, first_revision_id: str
+    pilot: Pilot[T], progress: Callable[[str], None], acquisition: SeededAcquisition, first_revision_id: str
 ) -> None:
     """Correct the asset and require the correction to advance the public revision identity."""
     await set_public_input(
@@ -196,7 +196,7 @@ async def _correct_method_asset[T](
         selector="#asset-revision-json",
         value=method_correction_json(
             supersedes_revision_id=first_revision_id,
-            acquisition_transaction_id=acquisition_transaction_id,
+            acquisition=acquisition,
             in_service_year=_method_filing_year(),
         ),
         stage="asset_correction",

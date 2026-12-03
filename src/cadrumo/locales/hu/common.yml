@@ -402,6 +402,69 @@ aggregation:
       validation: 'A rekord egyik értéke érvénytelen: ellenőrizd a kibocsátó és a
         terv adóazonosító számát (NIF), valamint hogy az összeg ne legyen negatív,
         és legfeljebb két tizedesjegyet tartalmazzon.'
+  renta_gasto_ledger:
+    missing_taxable_base: Ennél a tevékenységi költségnél nincs megadva az adóalap
+      (base imponible). Ha IVA terheli, add meg az adóalapját; ha nem tartozik az
+      IVA hatálya alá, mint az önálló vállalkozói társadalombiztosítási járulék (cuota
+      de autónomos), állítsd az IVA-kategóriáját nem adókötelesre, és a teljes kifizetés
+      költségként számít.
+    unclassified_invoice:
+      no_movement: A(z) %{number} kapott számla ebben az időszakban merül fel, és
+        egyetlen tétel sem hivatkozik rá, így nem tudható a kategóriája, sem az, hogy
+        mekkora része tartozik a tevékenységedhez (RIRPF 7. cikk). Kapcsold hozzá
+        a kifizető tételt, vagy ha még nincs kifizetve, adj hozzá egy tételt.
+      part_covered: A(z) %{number} kapott számla ebben az időszakban merül fel, és
+        a hozzá kapcsolt tételek nem fedik le a teljes adóalapját, vagy nincs olyan
+        euróértékük, amellyel összevethetők. Kapcsolj vagy adj hozzá tételt a maradékhoz,
+        vagy add meg az euróösszegeiket.
+    unplaced:
+      accrual_conflict: A tételen megadott felmerülési dátum eltér a számláján szereplőtől.
+        Javítsd ki, amelyik hibás.
+      accrual_unknown: Ez a költség az eredményszemléletű elszámolás (devengo) szerint
+        kerül adóévhez, de sem a tétel, sem a hozzá kapcsolt számla nem adja meg,
+        mikor merült fel (RIRPF 7. cikk). Kapcsold hozzá a kapott számlát, vagy add
+        meg a tétel felmerülési dátumát.
+      capital_subsidy_schedule_unknown: A tőkejellegű támogatás az általa finanszírozott
+        eszköz értékcsökkenésével együtt kerül adóévhez, de nincs a nyilvántartásod
+        egyetlen eszközéhez sem kapcsolva. Kapcsold ahhoz az eszközhöz.
+      election_not_open: Az erre az adóévre megadott elszámolási elv a RIRPF 7.2.
+        cikke szerint nem alkalmazható. Ellenőrizd a profilodban az elszámolási elvet.
+      eur_value_unknown: A számlája külföldi pénznemben szól, és nincs árfolyama,
+        így nem tudható, mennyit tesz ki euróban. Add meg a számla árfolyamát vagy
+        euróban kifejezett összegeit.
+      overpaid_invoice: A számlájához kapcsolt kifizetések meghaladják a még fizetendő
+        összeget, így nem tudható, mekkora részt rendez ez a kifizetés. Ellenőrizd
+        a számla és a kifizetései közötti kapcsolatokat.
+      rectificativa_above_invoice: A helyesbítő számlák meghaladják az általuk helyesbített
+        számla adóalapját, így nem csökkentést, hanem eredményt vagy cserét adnak
+        meg. Ellenőrizd a helyesbítő számlák összegeit és a helyesbítés módját.
+      rectificativa_across_years: A helyesbítő számla más évben merül fel, mint az
+        általa helyesbített számla, és semmi sem jelzi, melyik évet csökkenti. Add
+        meg a helyesbítés időszakát.
+      rectificativa_of_retencion: Ez a helyesbítő számla egy visszatartást (retención)
+        tartalmazó számlát csökkent, és a mellékelt források nem adják meg, mi marad
+        a visszatartásból. Nézd át a helyesbítést, és add meg te a mező összegét.
+      rectificativa_refund_under_cash: 'Pénzforgalmi alapon (cobros y pagos) számolsz
+        el, és erre a helyesbítő számlára pénz került visszafizetésre: a RIRPF 7.2.
+        cikke a befizetéseket és kifizetéseket rendeli adóévhez, de azt nem, melyik
+        évben számít be egy visszatérítés. Nézd át a visszatérítést, és add meg te
+        a mező összegét.'
+      rectificativa_retencion_stated: Ez a helyesbítő számla visszatartást (retención)
+        ad meg, és nem tisztázott, mit jelent ez a már levont visszatartásra. Nézd
+        át a helyesbítést, és add meg te a mező összegét.
+      rectificativa_target_ambiguous: Több számla is viseli azt a számot, amelyet
+        ez a helyesbítő számla megnevez, és a számon kívül semmi más nincs rögzítve,
+        így nem tudható, melyik évet helyesbíti. Kapcsold a helyesbítő számlát az
+        általa helyesbített számlához.
+      rectificativa_target_unknown: A helyesbítő számla által helyesbített számla
+        nincs rögzítve, így nem tudható, melyik évet helyesbíti. Rögzítsd az eredeti
+        számlát.
+      rectificativa_with_receipt: Pénzmozgás kapcsolódik ehhez a helyesbítő számlához,
+        ami ellentmond annak, hogy a felmerült összeg csökkentéseként értelmezzük.
+        Ellenőrizd, melyik tétel kapcsolódik a helyesbítő számlához.
+      uncomputed_across_change: Az elszámolási elv váltása miatt ez a költség egyetlen
+        adóévben sem számítana, amit a RIRPF 7.4. cikke nem enged. Ellenőrizd a megadott
+        elvet vagy a tétel dátumát.
   renta_ledger:
     errors:
       annual_period_required: A Renta összesítéséhez a nyilvántartásaidból éves időszak
@@ -1897,6 +1960,7 @@ desktop:
         attach_other: Csatolás egyéb dokumentumként
         attach_purchase: Csatolás beszerzési számlaként
         detach: Leválasztás
+        eur_derive: Euróösszegek kiszámítása a tárolt árfolyammal
         exclude: Kizárás
         iva_derive: IVA kiszámítása · {category}
         link: Összekapcsolás
@@ -3157,6 +3221,7 @@ desktop:
       deduction_fact_kind: Levonási tény
       input_classification: Beszerzés felhasználása
       investment_asset_id: Beruházási javak
+      iva_amount_eur: IVA összege euróban
       m210_income_classification: 210-es modell jövedelme
       operation_date: Ügylet dátuma
       own_account_id: Számla
@@ -3164,6 +3229,8 @@ desktop:
       prorrata_sector_id: Arányosítási ágazat
       purchase_invoice_evidence_id: Beszerzési bizonylat
       recargo_amount: Egyenértékűségi pótdíj
+      recargo_amount_eur: Egyenértékűségi pótdíj euróban
+      taxable_base_eur: Adóalap euróban
       usage_ratio_id: Használati arány
       value_date: Értéknap
     fill:
@@ -3474,6 +3541,8 @@ desktop:
         file_limit: Egyszerre több mint 128 fájl.
         format_not_installed: 'Nincs beolvasva: ez a telepítés nem tudja beolvasni
           ezt a formátumot.'
+        invalid_rows: 'Nincs importálva: néhány sor nem érvényes pénzmozgás. Javítsd
+          ki őket, majd importáld újra.'
         other: Nincs importálva. Ellenőrizd a fájlt, és próbáld újra.
         own_account_mismatch: A sorai másik számlát neveznek meg.
         reader_unavailable: 'Nincs beolvasva: a helyi MI, amely ezt a fájlt olvassa,
@@ -3683,6 +3752,8 @@ desktop:
       file_row: '{file}, {row}. sor'
       fix:
         derive_already: A számítás már ott van a még nem mentett változásaid között.
+        derive_eur: Euróösszegek kiszámítása a tárolt árfolyammal
+        derive_eur_staged: Az euróösszegek még nincsenek mentve
         derive_from_category: Számítás az ÁFA-kategóriából
         derive_needs_category: 'Előbb válassz ÁFA-kategóriát: az összegeket abból
           számítjuk ki.'
@@ -5382,6 +5453,7 @@ desktop:
         ért véget.
       stay: Nyitva hagyom
       title: Bezárod, miközben még fut valami?
+    in_progress: Folyamatban. Az eredményt itt látod, amint befejeződik.
     leave:
       description: Ha továbblépsz, elvész, amit itt nem mentettél.
       discard: Elvetés és továbblépés
@@ -5416,6 +5488,8 @@ desktop:
     sign_in: 'Jelentkezz be a megnyitáshoz: {view}.'
   operations:
     cancellation_requested: Megszakítás kérve
+    copy_failed: Nem sikerült a hivatkozást másolni. Próbáld újra.
+    copy_reference: Hivatkozás másolása
     count: '{shown} / {total} futtatás látható'
     effect:
       none: Nincs
@@ -5427,6 +5501,15 @@ desktop:
     failed: Az előzmények nem érhetők el ({code}).
     field_effect: Hatás
     field_outcome: Eredmény
+    filter:
+      clear: Szűrők törlése
+      empty: Egy futtatás sem felel meg ezeknek a szűrőknek. Töröld őket, hogy mindet
+        lásd.
+      from: Indítva ettől
+      label: Futtatások szűrése
+      outcome_any: Bármilyen eredmény
+      page_any: Minden oldal
+      to: Indítva eddig
     lifecycle:
       cancellation_requested: Megszakítás kérve
       created: Létrehozva
@@ -5451,6 +5534,7 @@ desktop:
       timed_out: Időtúllépés
     page_retired: egy már nem létező oldal
     read_again: Olvasd be újra
+    reference_copied: Hivatkozás másolva
     refresh: Frissítés
     refusal_ref: 'Az elutasítás hivatkozása: {ref}'
     result_not_stored: Nincs mentett eredmény
@@ -6640,6 +6724,9 @@ ledger:
         által kifizetett %{paid} EUR-t.'
       acquisition_currency_unconverted: A beszerzési tranzakció %{currency} pénznemű,
         és nincs EUR-átváltása.
+      acquisition_evidence_not_current: A megadott beszerzési számla nem az, amely
+        most a beszerzési kifizetéshez van csatolva, vagy az ujjlenyomata nem egyezik
+        a tárolttal. Válaszd ki újra a kifizetést, hogy az aktuális számláját használd.
       acquisition_evidence_reference_required: Add meg a beszerzést igazoló bizonylatot.
       acquisition_iva_exceeds_transaction_iva: A megadott le nem vonható áfa (%{non_deductible_iva})
         meghaladja a beszerzési tranzakció %{iva_amount} összegű áfáját.
@@ -10781,6 +10868,7 @@ tui:
           elfogad, ezért egyiket sem olvastuk be; importálj egyszerre kevesebbet
         format_not_installed: ez a telepítés nem tudja beolvasni a fájl formátumát,
           ezért semmi nem lett importálva
+        invalid_rows: néhány sor nem érvényes pénzmozgás, ezért semmi nem lett importálva
         own_account_mismatch: a kivonat más számlát nevez meg, mint amit választottál
         reader_unavailable: a kiválasztott modell jelenleg nem érhető el, ezért a
           fájl nem lett beolvasva; próbáld újra, amint elérhető
@@ -12310,6 +12398,8 @@ workspace:
         failed: A bevallást nem sikerült létrehozni.
         no_match: 'Egy modelo sem felel meg ennek: „{query}”.'
         none: Itt nem tudsz új bevallást kezdeni.
+        not_applicable: 'A profilod szerint ez a modelo nem vonatkozik rád, ezért
+          nem hozható létre: %{reason}'
         open_count: 'megnyitva: {count}'
         open_it: Megnyitás
         other: Egyéb modelók
@@ -12761,6 +12851,8 @@ workspace:
         az AEAT igazolása igen.
       file_local: Csak ezen a számítógépen készült
       file_title: Az AEAT-nál feltöltendő fájl
+      file_unverifiable: Nem ellenőrizhető, hogy ez a fájl egyezik-e az aktuális számítással;
+        a biztonság kedvéért hozd létre újra
       filter:
         boe: AEAT benyújtási fájl
         csv: CSV-fájl
@@ -12848,6 +12940,8 @@ workspace:
       deadline_today: 'A határidő ma jár le: {date}'
       file_created: 'A fájl létrehozva: {date}'
       file_out_of_date: A(z) {date} napi fájl elavult. Hozd létre újra.
+      file_unverifiable: Nem ellenőrizhető, hogy a(z) {date} napi fájl egyezik-e az
+        aktuális számítással. A biztonság kedvéért hozd létre újra.
       no_deadline: Ehhez az időszakhoz nincs nyilvántartott határidő
       no_deadline_short: Nincs nyilvántartott határidő
       own_calculation: A Cadrumo számítása; az AEAT még nem látta.

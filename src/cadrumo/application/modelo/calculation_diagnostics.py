@@ -58,7 +58,6 @@ from .minimo_descendientes_advisory_support import (
     collect_minimo_descendientes_entry_date_missing_diagnostics,
     collect_minimo_descendientes_prorrata_inferred_diagnostics,
     collect_minimo_descendientes_rentas_undeclared_diagnostics,
-    collect_minimo_descendientes_undeclared_diagnostics,
 )
 from .official_box_advisory import collect_official_box_unpopulated_diagnostics
 from .prior_payment_advisory import (
@@ -83,16 +82,6 @@ def _profile_advisories(
     authority: PinnedAuthorityOperation,
     profile: ModeloWorkProfile | None,
 ) -> tuple[CalculationSourceDiagnostic, ...]:
-    minimo_descendientes_undeclared_diagnostics = collect_minimo_descendientes_undeclared_diagnostics(
-        revision,
-        casilla_values,
-        modelo=modelo,
-        period_token=period_token,
-        filing_year=filing_year,
-        bucket_id=bucket_id,
-        operation=authority,
-        profile=profile,
-    )
     minimo_descendientes_prorrata_inferred_diagnostics = collect_minimo_descendientes_prorrata_inferred_diagnostics(
         revision,
         casilla_values,
@@ -155,8 +144,7 @@ def _profile_advisories(
     )
 
     return (
-        minimo_descendientes_undeclared_diagnostics
-        + minimo_descendientes_prorrata_inferred_diagnostics
+        minimo_descendientes_prorrata_inferred_diagnostics
         + minimo_descendientes_rentas_undeclared_diagnostics
         + minimo_descendientes_entry_date_missing_diagnostics
         + minimo_descendientes_dependencia_diagnostics
@@ -186,7 +174,7 @@ def collect_bucket_aggregation_advisory_diagnostics(
     Runs the calculate-path advisory collectors in tuple order:
     official-box transcription, Modelo 130 prior-payment under-deduction, Modelo
     130 prior-payment minoracion capture, settlement-not-computed structure, the
-    Modelo 100 mínimo-por-descendientes undeclared-facts advisory, the Modelo
+    Modelo 100 family advisories, the Modelo
     303 capital-goods IVA regularización (LIVA arts. 107-110) proposed-casilla-43
     advisory, the Modelo 303 annual prorrata-general regularización (LIVA
     arts. 104-105) proposed-casilla-44 advisory, and the Modelo 347 advisory for
@@ -203,12 +191,10 @@ def collect_bucket_aggregation_advisory_diagnostics(
     (:func:`~application.modelo.profile_derived_facts.inject_derived_minimo_descendientes_facts`)
     that derives the Art. 58/61 LIRPF aggregate — including the custodia-compartida
     halving — directly from the active profile, so those two checks are structurally
-    unreachable and were retired. A new, narrower advisory
-    (:func:`~application.modelo.minimo_descendientes_advisory_support.collect_minimo_descendientes_undeclared_diagnostics`)
-    replaces them: because a genuinely childless profile and a profile that simply
-    never declared its descendientes both resolve 0513 to the same zero, this
-    collector flags the ambiguous case (0513 = 0 and no descendiente facts declared
-    at all) and points the operator at ``aeat config profile descendiente add``.
+    unreachable and were retired. A profile that never stated its descendants no
+    longer reads as a childless filer's zero: the injector withholds both casillas
+    and the profile resolver names the descendants as the fact they wait on, so
+    no advisory here covers that case.
 
     Args:
         revision: The :class:`ModeloRevision` whose predicates, casillas, and

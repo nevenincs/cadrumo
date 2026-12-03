@@ -12,7 +12,11 @@ from functools import cache
 import pytest
 from pydantic import ValidationError
 
-from cadrumo.application.actividad_asset.tests.ledger_support import acquisition_transaction
+from cadrumo.application.actividad_asset.tests.ledger_support import (
+    HELD_EVIDENCE,
+    HELD_EVIDENCE_ID,
+    acquisition_transaction,
+)
 from cadrumo.application.calculations.actividad_asset_schedule import forecast_activity_asset_charge
 from cadrumo.core.errors.error_codes import resolve_error_message
 from cadrumo.core.resources.bundled_data import bundled_path
@@ -139,8 +143,8 @@ def activity_asset_schedule_asset(
         revision_number=1,
         acquisition=AcquisitionLineageReference(
             observed_transaction_id=acquisition().transaction_id,
-            invoice_evidence_id=f"invoice-{asset_id}",
-            evidence_fingerprint="b" * 64,
+            invoice_evidence_id=HELD_EVIDENCE_ID,
+            evidence_fingerprint=HELD_EVIDENCE[HELD_EVIDENCE_ID],
         ),
         acquisition_shape=AcquisitionShape.PRIMARY_PURCHASE,
         asset_kind=kind,

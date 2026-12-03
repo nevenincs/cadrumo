@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Final
 
+from ...core.identity.transaction_ids import PERIOD_ISSUE_ANCHOR
 from ...core.period import Period
 from ...domain.transactions.dates import transaction_filing_date
 from ...domain.transactions.models import TransactionLifecycleState
@@ -22,8 +23,6 @@ if TYPE_CHECKING:
     from .action_ports import LedgerActionPorts
 
 _ANNUAL_CODE: Final = "0A"
-_PERIOD_ISSUE_ID: Final = "__period__"
-"""The id a period-level issue names in place of a movement."""
 
 
 def ledger_movements_to_fix(
@@ -62,7 +61,7 @@ def ledger_movements_to_fix(
             issue.transaction_id
             for issue in report.issues
             if issue.reason is not LedgerPreflightIssueReason.MISSING_BUSINESS_CLASSIFICATION
-            and issue.transaction_id != _PERIOD_ISSUE_ID
+            and issue.transaction_id != PERIOD_ISSUE_ANCHOR
         )
     return len(to_fix)
 

@@ -8,9 +8,10 @@ from __future__ import annotations
 from collections.abc import Mapping
 from datetime import date
 from decimal import Decimal
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Final
 
 from ...core.decimal.coercion import coerce_decimal
+from ...core.decimal.grammar import try_parse_canonical_decimal
 from ...core.parsing.dates import parse_iso8601_date
 from ...core.retencion_soportada import RetencionSoportadaClase
 from ...core.tipos_actividad import TipoActividad
@@ -135,6 +136,12 @@ _MINIMO_DESCENDIENTES_RENTAS_LIMITE_SUFFIX = "rentas-anuales-limite"
 _MINIMO_DESCENDIENTES_DECLARACION_PROPIA_SUFFIX = "declaracion-propia-rentas-limite"
 
 _ANUALIDADES_ALIMENTOS_KEY = "renta_family.anualidades_alimentos_euros"
+#: The descendant rows the mínimo reads, and the count that states how many the profile holds.
+DESCENDANT_GROUP_PATH = "renta_family.descendiente"
+_DESCENDANTS_COUNT_PATH = "renta_family.descendientes_count"
+_NOTHING_WITHHELD: frozenset[str] = frozenset[str]()
+DESCENDANT_MINIMUM_NOT_COMPUTED_REASON: Final = "descendant_minimum_not_computed"
+"""The note of a mínimo por descendientes left unworked because the profile never stated the household."""
 
 _GUARDERIA_CAP_PARAMETER_SUFFIX = "guarderia-incremento-cap-anual"
 
@@ -702,13 +709,42 @@ def second_entitled_filer_indicated(fact_index: Mapping[str, UserProfileFactValu
     )
 
 
+_DESCENDANT_MINIMUM_DERIVED_STEM: Final = "renta_family.descendientes_minimos_aggregate"
+
+
+def derived_household_group(path: str) -> str | None:
+    """The household group a derived household figure at ``path`` is stated through, or ``None``.
+
+    The mínimo por descendientes is derived from the descendants the profile
+    records, so the place to state it is the descendants group, not the figure.
+    """
+    return DESCENDANT_GROUP_PATH if path.startswith(_DESCENDANT_MINIMUM_DERIVED_STEM) else None
+
+
+def descendant_household_stated(fact_index: Mapping[str, UserProfileFactValue]) -> bool:
+    """Whether the profile states who the filer's descendants are, even as nobody.
+
+    A stored descendant row states them; so does a count stated as exactly zero,
+    which is the filer saying they have none. A profile that stores neither has
+    not answered, and a count above zero with no row describes descendants it
+    never records: neither is an empty household.
+    """
+    if fact_items_under(fact_index, f"{DESCENDANT_GROUP_PATH}."):
+        return True
+    count = fact_index.get(_DESCENDANTS_COUNT_PATH)
+    if count is None or isinstance(count, bool):
+        return False
+    stated = try_parse_canonical_decimal(str(count))
+    return stated is not None and stated == 0
+
+
 def inject_derived_minimo_descendientes_facts(
     fact_index: dict[str, UserProfileFactValue],
     snapshot: RegistrySnapshot,
     *,
     context: FamilyFactResolutionContext | None = None,
     operation: PinnedAuthorityOperation,
-) -> None:
+) -> frozenset[str]:
     """Inject the Art. 58/61 LIRPF mínimo por descendientes aggregates (casillas 0513/0514).
 
     Reads the existing ``renta_family.descendiente.{n}.*`` facts, ranks every
@@ -736,13 +772,17 @@ def inject_derived_minimo_descendientes_facts(
       default, matching the 0511/0512 mínimo-del-contribuyente
       precedent).
 
-    Always injects both keys (``Decimal("0")`` for a profile with no eligible
-    descendant) so a genuinely childless filer's casillas resolve to the
-    legally correct zero rather than an unresolved binding failing the
-    calculation outright. Computes ALWAYS: both keys are declared derived, so
-    a value present at either can only be stale or hand-planted and is never
-    used in place of the Art. 58/61 computation. The write is to the ephemeral
-    per-calculation index and never persists.
+    Injects both keys whenever the profile states its descendants
+    (:func:`descendant_household_stated`): ``Decimal("0")`` when none is
+    eligible, which includes a filer who stated they have none. A profile that
+    has not stated its descendants leaves both keys absent and returns them as
+    withheld, so the casillas stay unworked rather than reading the absence of
+    rows as a childless filer's zero. Computes ALWAYS: both keys are declared
+    derived, so a value present at either can only be stale or hand-planted and
+    is never used in place of the Art. 58/61 computation. The write is to the
+    ephemeral per-calculation index and never persists.
+
+    Returns the derived keys withheld for an unstated household, empty otherwise.
 
     No filing-year gate: the parameter-presence checks below already refuse a
     revision that does not declare the full tranche and threshold tables,
@@ -761,7 +801,7 @@ def inject_derived_minimo_descendientes_facts(
         # The revision does not declare the full mínimo-por-descendientes
         # parameter set; leave both aggregates unresolved rather than compute
         # against a partial tranche table.
-        return
+        return _NOTHING_WITHHELD
 
     thresholds = resolved_minimo_descendientes_thresholds(snapshot)
     if thresholds is None:
@@ -770,7 +810,12 @@ def inject_derived_minimo_descendientes_facts(
         # than compute an over-granting mínimo that skips both income
         # conditions — a silently inflated figure is the defect this predicate
         # exists to close, so refusing is the safe direction.
-        return
+        return _NOTHING_WITHHELD
+
+    if not descendant_household_stated(fact_index):
+        fact_index.pop(estatal_key, None)
+        fact_index.pop(autonomico_key, None)
+        return frozenset({estatal_key, autonomico_key})
 
     profile = renta_family_profile_from_facts(fact_index)
     second_filer_indicated = second_entitled_filer_indicated(fact_index)
@@ -809,6 +854,7 @@ def inject_derived_minimo_descendientes_facts(
         context=context,
         second_filer_indicated=second_filer_indicated,
     )
+    return _NOTHING_WITHHELD
 
 
 def _declared_anualidades_alimentos(

@@ -1,6 +1,7 @@
 """Compose worker-bound activity-asset history and retained authority reads.
 
 The worker profile supplies the :class:`TransactionCatalogueRepository` used by register operations.
+The repository loads each :class:`TransactionCatalogue` the registers read.
 """
 
 from __future__ import annotations
@@ -8,11 +9,44 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping
 
 from ..adapters.persistence.profile.actividad_asset import ActividadAssetHistoryRepository
+from ..adapters.persistence.profile.invoices import InvoiceCatalogueRepository
+from ..adapters.persistence.profile.purchase_invoice_evidence import LedgerEvidenceRepositoryAdapter
 from ..adapters.persistence.profile.transactions import TransactionCatalogueRepository
+from ..adapters.persistence.storage.runtime_repository import secure_object_repository_for_bucket
+from ..application.actividad_asset.acquisition_evidence import stored_evidence_fingerprints
 from ..application.actividad_asset.activity_asset_contracts import ActivityAssetOperationPorts
 from ..application.modelo.activity_asset_claim_consumers import calculation_revisions_consuming_claim
 from ..domain.calculations.registry.authority import PinnedAuthorityOperation
+from ..domain.transactions.models import TransactionCatalogue
 from .adapter_composition_ports import build_modelo_history_ports, build_pinned_profile_read_ports
+
+
+class _AcquisitionLedger:
+    """The profile ledger, with the stored digest of the purchase evidence its rows hold."""
+
+    def __init__(self, *, bucket_id: str) -> None:
+        self._bucket_id = bucket_id
+        self._transactions = TransactionCatalogueRepository(bucket_id=bucket_id)
+
+    def load(self) -> TransactionCatalogue:
+        return self._transactions.load()
+
+    def load_by_ids(self, transaction_ids: Iterable[str]) -> TransactionCatalogue:
+        return self._transactions.load_by_ids(transaction_ids)
+
+    def purchase_evidence_fingerprints(self, evidence_ids: Iterable[str]) -> Mapping[str, str]:
+        """Resolve each id through the profile's evidence records and invoice catalogue."""
+        wanted = tuple(evidence_ids)
+        if not wanted:
+            return dict[str, str]()
+        return stored_evidence_fingerprints(
+            wanted,
+            bucket_id=self._bucket_id,
+            evidence_records=LedgerEvidenceRepositoryAdapter(
+                objects=secure_object_repository_for_bucket(self._bucket_id)
+            ).load(bucket_id=self._bucket_id),
+            invoices=InvoiceCatalogueRepository(bucket_id=self._bucket_id).load(),
+        )
 
 
 def build_activity_asset_operation_ports(
@@ -39,7 +73,7 @@ def build_activity_asset_operation_ports(
 
     return ActivityAssetOperationPorts(
         history_repository=ActividadAssetHistoryRepository(bucket_id=bucket_id),
-        ledger=TransactionCatalogueRepository(bucket_id=bucket_id),
+        ledger=_AcquisitionLedger(bucket_id=bucket_id),
         profile_path_values=build_pinned_profile_read_ports(bucket_id=bucket_id, operation=operation).path_values,
         claim_consumers=claim_consumers,
     )

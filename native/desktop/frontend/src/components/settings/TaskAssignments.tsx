@@ -16,7 +16,10 @@ import {
   type OfferedTask,
 } from "../../shell/agentOffer";
 import { useAgentOffer } from "../../shell/agentOfferContext";
-import type { TaskModelChoice } from "../../shell/agentSession";
+import type {
+  AgentServiceStatus,
+  TaskModelChoice,
+} from "../../shell/agentSession";
 import { described, noted } from "../../shell/compose";
 import { listRefusalWords } from "../../shell/localModelLanes";
 import { useLocalModels, type LocalModelHost } from "../../shell/localModels";
@@ -67,7 +70,7 @@ function runsWith(t: Translate, offer: AgentOffer, task: OfferedTask): string {
     return described(t, model.name, lane.name, connectionWords(t, lane));
   }
   const { reading } = offer;
-  if (!reading) return t("desktop.providers.task_model_reading_none");
+  if (!reading) return t("desktop.providers.task_model_reading_unpicked");
   const name =
     modelOf(offer, reading.lane, reading.model)?.name ?? reading.model;
   return reading.source === "chosen"
@@ -97,6 +100,29 @@ function effortOf(t: Translate, offer: AgentOffer, task: OfferedTask): string {
     : t("desktop.agent.effort_provider_default");
 }
 
+/** The way to the agent's model picker, where the model documents are read
+ * with is picked, beside a task that runs on it while none is. */
+function ReadingDoor({
+  onChoose,
+  className = "mt-1 block",
+}: {
+  onChoose: () => void;
+  className?: string;
+}) {
+  const t = useStrings();
+  return (
+    <Button
+      variant="outline"
+      size="xs"
+      data-slot="task-model-reading-door"
+      className={className}
+      onClick={onChoose}
+    >
+      {t("desktop.providers.task_model_reading_pick")}
+    </Button>
+  );
+}
+
 /**
  * What each kind of background task the agent serves runs with, one compact
  * row per kind: the model and its lane, or the model documents are read with
@@ -112,6 +138,8 @@ export function TaskAssignments({
   catalogFailure = null,
   onRetryCatalog,
   onShowProvider,
+  onChooseReadingModel,
+  service = null,
 }: {
   host: LocalModelHost;
   catalogStatus: "ready" | "loading" | "failed";
@@ -121,10 +149,25 @@ export function TaskAssignments({
   /** Opens a provider's own settings, where it is signed in to, set up,
    * turned on or has its models downloaded. */
   onShowProvider?: (provider: string) => void;
+  /** Opens the agent's model picker, where the reading model is picked. */
+  onChooseReadingModel?: () => void;
+  /** Where the agent service is, as it last published: a list read that
+   * answered where setup stands is read again on the next publication. */
+  service?: AgentServiceStatus | null;
 }) {
   const t = useStrings();
   const offer = useAgentOffer();
-  const { snapshot, retry, busy, outcomes, change } = useLocalModels(host);
+  const [cue, setCue] = useState({ service, reads: 0 });
+  const { snapshot, retry, busy, outcomes, change } = useLocalModels(
+    host,
+    cue.reads,
+  );
+  // A read refused while the agent starts or its session returns moves on
+  // with the service, which says so by publishing its status again.
+  const waiting =
+    snapshot.kind === "failed" && modelListState(snapshot.code) !== null;
+  if (cue.service !== service)
+    setCue({ service, reads: waiting ? cue.reads + 1 : cue.reads });
   const [editing, setEditing] = useState<string | null>(null);
   // The Change button the matrix was opened from, which it stands by.
   const anchor = useRef<HTMLElement | null>(null);
@@ -261,7 +304,12 @@ export function TaskAssignments({
                   data-slot="task-model-runs-with"
                   className="py-2 pr-3 @max-md/tasks:basis-full @max-md/tasks:p-0 @max-md/tasks:pt-1"
                 >
-                  {runsWith(t, offer, row)}
+                  <span data-slot="task-model-runs-with-words">
+                    {runsWith(t, offer, row)}
+                  </span>
+                  {!row.setting && !offer.reading && onChooseReadingModel && (
+                    <ReadingDoor onChoose={onChooseReadingModel} />
+                  )}
                 </td>
                 <td
                   data-slot="task-model-effort"
@@ -319,16 +367,30 @@ export function TaskAssignments({
             <p id={headingId} className="font-medium">
               {t("desktop.providers.task_model_model", { task: task.name })}
             </p>
-            <Button
-              variant="outline"
-              size="sm"
-              className="justify-self-start"
-              aria-pressed={task.setting === null}
-              disabled={locked}
-              onClick={() => choose(task.id, null)}
-            >
-              {t("desktop.providers.task_model_use_reading")}
-            </Button>
+            {/* The way to the reading model's picker shares the row of the
+                choice that runs on it, so the list keeps its share of a
+                narrow window. */}
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                aria-pressed={task.setting === null}
+                disabled={locked}
+                onClick={() => choose(task.id, null)}
+              >
+                {t("desktop.providers.task_model_use_reading")}
+              </Button>
+              {!offer.reading && onChooseReadingModel && (
+                <ReadingDoor
+                  className=""
+                  onChoose={() => {
+                    ledAway.current = true;
+                    setEditing(null);
+                    onChooseReadingModel();
+                  }}
+                />
+              )}
+            </div>
             <p className="text-sm text-muted-foreground">
               {runsWith(t, offer, { ...task, setting: null })}
             </p>

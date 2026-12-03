@@ -786,6 +786,7 @@ def mutation_signature(transaction: Transaction) -> tuple[object, ...]:
         transaction.posicion_ref,
         transaction.concepto_capital_mobiliario,
         transaction.recargo_amount,
+        transaction.eur_tax_substrate,
         transaction.counterparty_country,
         transaction.counterparty_identification_state,
         transaction.irpf_category,
@@ -863,6 +864,8 @@ def command_idempotency_fields(command: ManualLedgerTransactionCommand) -> dict[
     - ``idempotency_key`` is the match key itself: the guard has already resolved the
       stored row by the clock-free provider id derived from it, so both sides are equal
       by construction.
+    - ``eur_tax_substrate_history`` follows from the current euro figures, which are
+      compared: a write that changes the history changes the pair it ends in.
 
     ``classified_by_override`` is NOT excluded: it is persisted content
     (``Transaction.classified_by``) and is projected through
@@ -895,6 +898,7 @@ def command_idempotency_fields(command: ManualLedgerTransactionCommand) -> dict[
         "posicion_ref": command.posicion_ref,
         "concepto_capital_mobiliario": command.concepto_capital_mobiliario,
         "recargo_amount": command.recargo_amount,
+        "eur_tax_substrate": command.eur_tax_substrate,
         "source_jurisdiction": command.source_jurisdiction,
         "counterparty_country": command.counterparty_country,
         "counterparty_identification_state": command.counterparty_identification_state,
@@ -957,6 +961,7 @@ def transaction_idempotency_fields(current: Transaction) -> dict[str, object]:
         "posicion_ref": current.posicion_ref,
         "concepto_capital_mobiliario": current.concepto_capital_mobiliario,
         "recargo_amount": current.recargo_amount,
+        "eur_tax_substrate": current.eur_tax_substrate,
         "source_jurisdiction": current.source_jurisdiction,
         "counterparty_country": current.counterparty_country,
         "counterparty_identification_state": current.counterparty_identification_state,

@@ -94,6 +94,15 @@ modelo:
       field:
         official_name: Modelo 604. Financial Transactions Tax. Self-assessment.
         title: Financial Transactions Tax - self-assessment
+      form:
+        page:
+          pag-1:
+            heading: Financial Transactions Tax
+            section:
+              general:
+                heading: Self-assessment type
+          pag-2:
+            heading: Taxation by territory
       revision:
         2021-2023:
           casilla:

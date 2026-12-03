@@ -115,6 +115,9 @@ def test_common_ledger_parameters_keep_their_full_command_order_and_identity() -
             "taxable_base",
             "iva_rate",
             "iva_amount",
+            "taxable_base_eur",
+            "iva_amount_eur",
+            "recargo_amount_eur",
             "iva_category",
             "deduction_fact_kind",
             "investment_asset_id",
@@ -169,11 +172,11 @@ def test_common_ledger_parameters_keep_their_full_command_order_and_identity() -
     )
     restore, stash, status = (specs[key] for key in ("app_ledger_restore", "app_ledger_stash", "app_ledger_status"))
     assert add.parameters[11] is allocate.parameters[2] is LEDGER_ADD_CATEGORY_ID_OPTION
-    assert add.parameters[28] is allocate.parameters[3] is LEDGER_USAGE_RATIO_ID_OPTION
+    assert add.parameters[31] is allocate.parameters[3] is LEDGER_USAGE_RATIO_ID_OPTION
     assert all(
         parameter is LEDGER_ACTOR_OPTION
         for parameter in (
-            add.parameters[36],
+            add.parameters[39],
             allocate.parameters[5],
             archive.parameters[3],
             attach.parameters[3],

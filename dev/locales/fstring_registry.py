@@ -321,8 +321,14 @@ def _automation_inventory_registration() -> FStringKeyRegistration:
 
 def _ledger_finding_registrations() -> tuple[FStringKeyRegistration, ...]:
     """Enumerate the words served for an invoice reading's blockers and findings."""
+    from cadrumo.application.aggregation.modelo_bindings_renta_expenses import UnclassifiedInvoiceCause
+    from cadrumo.application.aggregation.renta_imputation import ImputationUnresolved
+    from cadrumo.application.ledger.preflight import PREFLIGHT_DETAIL_SENTENCES
     from cadrumo.core.confirmation_gate import ConfirmationBlockReason
     from cadrumo.core.draft_discrepancy import DraftFindingWording
+    from cadrumo.domain.invoices.rectification_modification import RectificationModificationRefusal
+    from cadrumo.domain.invoices.rectification_period import RectificationPeriodRefusal
+    from cadrumo.domain.transactions.eur_tax_substrate import EurTaxSubstrateDerivationRefusal
 
     return (
         FStringKeyRegistration(
@@ -334,6 +340,35 @@ def _ledger_finding_registrations() -> tuple[FStringKeyRegistration, ...]:
             description="application.ledger.draft_finding.* (DraftFindingWording)",
             key_factory=lambda value: f"application.ledger.draft_finding.{value}",
             values=_enum_values(DraftFindingWording),
+        ),
+        FStringKeyRegistration(
+            description="errors.transaction.eur_figures_derivation.* (EurTaxSubstrateDerivationRefusal)",
+            key_factory=lambda value: f"errors.transaction.eur_figures_derivation.{value}",
+            values=_enum_values(EurTaxSubstrateDerivationRefusal),
+        ),
+        FStringKeyRegistration(
+            description="application.ledger.preflight_detail.* (PREFLIGHT_DETAIL_SENTENCES)",
+            key_factory=lambda value: f"application.ledger.preflight_detail.{value}",
+            values=tuple(sorted(PREFLIGHT_DETAIL_SENTENCES)),
+        ),
+        FStringKeyRegistration(
+            description="application.ledger.preflight_detail.refusal.* (rectificativa refusals)",
+            key_factory=lambda value: f"application.ledger.preflight_detail.refusal.{value}",
+            values=(*_enum_values(RectificationModificationRefusal), *_enum_values(RectificationPeriodRefusal)),
+        ),
+        FStringKeyRegistration(
+            description="aggregation.renta_gasto_ledger.unplaced.* (ImputationUnresolved, criterion_undeclared aside)",
+            key_factory=lambda value: f"aggregation.renta_gasto_ledger.unplaced.{value}",
+            values=tuple(
+                value
+                for value in _enum_values(ImputationUnresolved)
+                if value != ImputationUnresolved.CRITERION_UNDECLARED.value
+            ),
+        ),
+        FStringKeyRegistration(
+            description="aggregation.renta_gasto_ledger.unclassified_invoice.* (UnclassifiedInvoiceCause)",
+            key_factory=lambda value: f"aggregation.renta_gasto_ledger.unclassified_invoice.{value}",
+            values=_enum_values(UnclassifiedInvoiceCause),
         ),
     )
 

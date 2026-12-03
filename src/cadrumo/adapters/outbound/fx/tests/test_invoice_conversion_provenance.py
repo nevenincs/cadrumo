@@ -7,8 +7,9 @@ from decimal import Decimal
 
 import pytest
 
-from cadrumo.adapters.outbound.fx.ecb_provider import ECB_RATE_SOURCE_ID, EcbReferenceRateProvider
+from cadrumo.adapters.outbound.fx.ecb_provider import EcbReferenceRateProvider
 from cadrumo.application.invoices.catalogue_creation import build_catalogue_invoice
+from cadrumo.domain.currency.service import ECB_RATE_SOURCE_ID
 from cadrumo.tests.ecb_stub import ecb_csv_fetch
 
 from .....domain.calculations.registry.tests.authored_editions import filing_year_envelope

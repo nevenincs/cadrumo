@@ -42,6 +42,7 @@ from .iva_wallet_refusal_profiles import (
     IVA_WALLET_OPENING_BALANCE_SCENARIOS,
     IVA_WALLET_OVERRIDE_ACTION_ID,
     IVA_WALLET_OVERRIDE_SCENARIOS,
+    IVA_WALLET_STATED_CARRY_CONFLICT_SCENARIOS,
 )
 from .preconditions import ModeloPreconditionFailure, build_modelo_precondition_failure
 from .projection_next_steps import open_work_step
@@ -273,6 +274,14 @@ def _wallet_action(
             {"filing_year": balance_period.filing_year, "period": balance_period.registry_token},
             ("amount",),
             open_iva_wallet_opening_balance_step(modelo=form_for_role("iva.periodic"), period=balance_period),
+        )
+    if reason_code in IVA_WALLET_STATED_CARRY_CONFLICT_SCENARIOS and carry_period is not None:
+        # The new figure is the taxpayer's to give: the override names only the period it replaces the carry of.
+        return (
+            IVA_WALLET_OVERRIDE_ACTION_ID,
+            {"filing_year": carry_period.filing_year, "period": carry_period.registry_token},
+            ("amount", "evidence_locator", "reason"),
+            None,
         )
     if reason_code in IVA_WALLET_OVERRIDE_SCENARIOS or reason_code in IVA_WALLET_DECLARED_CARRY_SCENARIOS:
         if carry_period is None:

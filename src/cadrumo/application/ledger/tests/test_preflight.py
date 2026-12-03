@@ -10,7 +10,7 @@ import pytest
 from cadrumo.domain.categories.spending_category import SpendingCategory
 
 from ....core.config import override_settings
-from ....core.i18n.render import clear_output_language_cache
+from ....core.i18n.render import clear_output_language_cache, tr
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.eu_member_state_catalogue import require_eu_member_state
 from ....domain.iva.schema import IvaCategory
@@ -50,7 +50,7 @@ def test_preflight_refuses_non_span_period_even_with_empty_catalogue(operation: 
     assert report.ready is False
     assert report.checked_transaction_count == 0
     assert [issue.reason for issue in report.issues] == [LedgerPreflightIssueReason.UNSUPPORTED_PERIOD]
-    assert "no date span" in report.issues[0].detail
+    assert report.issues[0].detail == tr("application.ledger.preflight_detail.unsupported_period")
 
 
 def test_preflight_refuses_non_span_period_before_touching_transactions(operation: PinnedAuthorityOperation) -> None:

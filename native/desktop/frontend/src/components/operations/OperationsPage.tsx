@@ -1,19 +1,166 @@
-import { useRef, useState, type ReactNode, type RefObject } from "react";
+import { useId, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/components/ui/cn";
 import { EmptyState } from "@/components/ui/empty";
 import { Icon } from "@/components/ui/icon";
+import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
 import { Spinner } from "@/components/ui/spinner";
 import { useScrolls } from "@/components/ui/useScrolls";
-import type {
-  OperationsListing,
-  OperationsMore,
-  OperationsState,
+import {
+  filtering,
+  type OperationsFilter,
+  type OperationsListing,
+  type OperationsMore,
+  type OperationsState,
 } from "../../shell/operations";
-import { useStrings } from "../../shell/strings";
+import type { OperationTerminalCondition } from "../../shell/operationsContract";
+import { tokensOf, useStrings } from "../../shell/strings";
 import { PaneHeader, type PaneControl } from "../PaneHeader";
-import { OperationRun } from "./OperationRun";
+import { OperationRun, pageLabel } from "./OperationRun";
+
+/** The calendar day an instant falls on in the window's own time, as a date
+ * field writes it; empty when there is none. */
+function dayOf(instant: string | null | undefined): string {
+  if (!instant) return "";
+  const date = new Date(instant);
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+/** The instant a calendar day begins in the window's own time, `days` after
+ * the one a date field holds; null when the field is empty. */
+function startOf(day: string, days = 0): string | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
+  if (!match) return null;
+  const [, year, month, date] = match.map(Number);
+  return new Date(
+    year ?? 0,
+    (month ?? 1) - 1,
+    (date ?? 1) + days,
+  ).toISOString();
+}
+
+/** The runs the person asks to see: by the page they show on, by how they
+ * settled and by when they started, each passed to the product as chosen.
+ * The pages to choose from are the ones the product served; the outcomes are
+ * the product's own vocabulary. */
+function FilterBar({
+  filter,
+  pages,
+  onFilter,
+}: {
+  filter: OperationsFilter;
+  pages: string[];
+  onFilter: (filter: OperationsFilter) => void;
+}) {
+  const t = useStrings();
+  const id = useId();
+  const outcomes = tokensOf("desktop.operations.outcome.");
+  const from = dayOf(filter.started_from);
+  // The end bound is the start of the day after the last one asked for.
+  const to = filter.started_before
+    ? dayOf(new Date(Date.parse(filter.started_before) - 1).toISOString())
+    : "";
+  const shown = filter.page ? [...new Set([...pages, filter.page])] : pages;
+  return (
+    <div
+      role="group"
+      aria-label={t("desktop.operations.filter.label")}
+      data-operations-filter=""
+      className="flex flex-wrap items-end gap-3"
+    >
+      <label className="flex flex-col gap-1 text-xs text-muted-foreground">
+        {t("desktop.operations.shown_on")}
+        <NativeSelect
+          controlSize="sm"
+          data-operations-filter-page=""
+          value={filter.page ?? ""}
+          onChange={(event) =>
+            onFilter({ ...filter, page: event.target.value || null })
+          }
+        >
+          <option value="">{t("desktop.operations.filter.page_any")}</option>
+          {shown.map((page) => (
+            <option key={page} value={page}>
+              {pageLabel(t, page)}
+            </option>
+          ))}
+        </NativeSelect>
+      </label>
+      <label className="flex flex-col gap-1 text-xs text-muted-foreground">
+        {t("desktop.operations.field_outcome")}
+        <NativeSelect
+          controlSize="sm"
+          data-operations-filter-outcome=""
+          value={filter.outcome ?? ""}
+          onChange={(event) =>
+            onFilter({
+              ...filter,
+              outcome:
+                (event.target.value as OperationTerminalCondition) || null,
+            })
+          }
+        >
+          <option value="">{t("desktop.operations.filter.outcome_any")}</option>
+          {outcomes.map((outcome) => (
+            <option key={outcome} value={outcome}>
+              {t(`desktop.operations.outcome.${outcome}`)}
+            </option>
+          ))}
+        </NativeSelect>
+      </label>
+      <label
+        htmlFor={`${id}-from`}
+        className="flex flex-col gap-1 text-xs text-muted-foreground"
+      >
+        {t("desktop.operations.filter.from")}
+        <Input
+          id={`${id}-from`}
+          type="date"
+          controlSize="sm"
+          data-operations-filter-from=""
+          value={from}
+          max={to || undefined}
+          onChange={(event) =>
+            onFilter({ ...filter, started_from: startOf(event.target.value) })
+          }
+        />
+      </label>
+      <label
+        htmlFor={`${id}-to`}
+        className="flex flex-col gap-1 text-xs text-muted-foreground"
+      >
+        {t("desktop.operations.filter.to")}
+        <Input
+          id={`${id}-to`}
+          type="date"
+          controlSize="sm"
+          data-operations-filter-to=""
+          value={to}
+          min={from || undefined}
+          onChange={(event) =>
+            onFilter({
+              ...filter,
+              started_before: startOf(event.target.value, 1),
+            })
+          }
+        />
+      </label>
+      {filtering(filter) && (
+        <Button
+          variant="ghost"
+          size="sm"
+          data-operations-filter-clear=""
+          onClick={() => onFilter({})}
+        >
+          {t("desktop.operations.filter.clear")}
+        </Button>
+      )}
+    </div>
+  );
+}
 
 /** What the journal could not account for, told whenever it is not zero and
  * never folded into the list: a damaged journal does not read as a shorter
@@ -93,15 +240,21 @@ function Listed({
   more,
   attempt,
   locale,
+  filter,
+  onFilter,
   onMore,
   onOpen,
+  onCopy,
 }: {
   listing: OperationsListing;
   more: OperationsMore;
   attempt: number;
   locale: string;
+  filter: OperationsFilter;
+  onFilter: (filter: OperationsFilter) => void;
   onMore: () => void;
   onOpen: (destination: string) => void;
+  onCopy?: (text: string) => Promise<void>;
 }) {
   const t = useStrings();
   return (
@@ -113,10 +266,24 @@ function Listed({
         {t("desktop.operations.orientation")}
       </p>
       <Unaccounted listing={listing} />
+      {(listing.pages.length > 0 ||
+        listing.runs.length > 0 ||
+        filtering(filter)) && (
+        <FilterBar filter={filter} pages={listing.pages} onFilter={onFilter} />
+      )}
       {listing.runs.length === 0 ? (
-        <p data-operations-empty="" className="text-sm text-muted-foreground">
-          {t("desktop.operations.empty")}
-        </p>
+        filtering(filter) ? (
+          <p
+            data-operations-filter-empty=""
+            className="text-sm text-muted-foreground"
+          >
+            {t("desktop.operations.filter.empty")}
+          </p>
+        ) : (
+          <p data-operations-empty="" className="text-sm text-muted-foreground">
+            {t("desktop.operations.empty")}
+          </p>
+        )
       ) : (
         <>
           <p data-operations-count="" className="text-xs text-muted-foreground">
@@ -135,6 +302,7 @@ function Listed({
                 run={run}
                 locale={locale}
                 onOpen={onOpen}
+                onCopy={onCopy}
               />
             ))}
           </ul>
@@ -153,18 +321,24 @@ function Body({
   locale,
   refreshing,
   withheld,
+  filter,
+  onFilter,
   onRefresh,
   onMore,
   onOpen,
+  onCopy,
 }: {
   state: OperationsState;
   attempt: number;
   locale: string;
   refreshing: boolean;
   withheld?: ReactNode;
+  filter: OperationsFilter;
+  onFilter: (filter: OperationsFilter) => void;
   onRefresh: () => void;
   onMore: () => void;
   onOpen: (destination: string) => void;
+  onCopy?: (text: string) => Promise<void>;
 }) {
   const t = useStrings();
   switch (state.kind) {
@@ -203,6 +377,15 @@ function Body({
           <Button variant="outline" pending={refreshing} onClick={onRefresh}>
             {t("desktop.operations.read_again")}
           </Button>
+          {filtering(filter) && (
+            <Button
+              variant="ghost"
+              data-operations-filter-clear=""
+              onClick={() => onFilter({})}
+            >
+              {t("desktop.operations.filter.clear")}
+            </Button>
+          )}
         </EmptyState>
       );
     case "ready":
@@ -212,8 +395,11 @@ function Body({
           more={state.more}
           attempt={attempt}
           locale={locale}
+          filter={filter}
+          onFilter={onFilter}
           onMore={onMore}
           onOpen={onOpen}
+          onCopy={onCopy}
         />
       );
   }
@@ -226,7 +412,10 @@ function Body({
  * apart: reading, unavailable with its code (read again only when the person
  * asks), no runs and a list, which says how many records the journal could
  * not read or attribute whenever there are any. A settling run and an unknown
- * effect are said as themselves.
+ * effect are said as themselves. The runs can be narrowed by the page they
+ * show on, their outcome and when they started: the product applies the
+ * filter, and a filter that keeps nothing is not said to be an empty history.
+ * No run's identity is drawn; it can only be copied.
  */
 export function OperationsPage({
   state,
@@ -236,9 +425,12 @@ export function OperationsPage({
   page,
   pane,
   withheld,
+  filter = {},
+  onFilter = () => undefined,
   onRefresh,
   onMore,
   onOpen,
+  onCopy,
 }: {
   state: OperationsState;
   /** Which read this is. A failure is announced again when a new read fails
@@ -255,10 +447,16 @@ export function OperationsPage({
   /** What stands in the page while the account withholds it: the account's
    * own account of why, and the ways on. */
   withheld?: ReactNode;
+  /** The filter the runs shown were asked for. */
+  filter?: OperationsFilter;
+  /** Asks for the runs another filter keeps. */
+  onFilter?: (filter: OperationsFilter) => void;
   onRefresh: () => void;
   onMore: () => void;
   /** Opens the view of the register that a run names. */
   onOpen: (destination: string) => void;
+  /** Puts a run's reference on the clipboard. */
+  onCopy?: (text: string) => Promise<void>;
 }) {
   const t = useStrings();
   const own = useRef<HTMLElement>(null);
@@ -307,9 +505,12 @@ export function OperationsPage({
           locale={locale}
           refreshing={refreshing}
           withheld={withheld}
+          filter={filter}
+          onFilter={onFilter}
           onRefresh={onRefresh}
           onMore={onMore}
           onOpen={onOpen}
+          onCopy={onCopy}
         />
       </div>
     </section>

@@ -259,28 +259,3 @@ def test_a_large_household_still_raises_a_valid_advisory() -> None:
     message = diagnostics[0].message
     assert len(message) <= 512
     assert "and 9 more" in message, "the remainder must be counted, not dropped"
-
-
-# ---------------------------------------------------------------------------
-# The two guards do not overlap.
-# ---------------------------------------------------------------------------
-
-
-def test_this_covers_the_state_the_sibling_undeclared_advisory_returns_early_on() -> None:
-    """The finding this test exists to close, pinned as a relation between the two.
-
-    The sibling fires only on a ZERO aggregate with no descendiente facts, and
-    returns empty once any descendiente fact exists. That early return reasons
-    about a declared zero -- a filer with no children is not a silent gap -- and
-    does not hold for a declared descendant whose figure is merely absent. This
-    asserts the sibling is indeed silent on that state and that this collector
-    is not, so a future edit cannot quietly make both silent.
-    """
-    _write(_contributing_child())
-    sibling = tuple(
-        diagnostic
-        for diagnostic in _coordinator_diagnostics()
-        if diagnostic.source_kind == "minimo_descendientes_undeclared"
-    )
-    assert sibling == (), "sibling unexpectedly covers this state; the overlap claim needs re-checking"
-    assert len(_collect()) == 1

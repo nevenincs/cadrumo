@@ -88,6 +88,7 @@ from .binding_resolution import (
     resolve_profile_source_tier,
 )
 from .profile_binding import profile_resolved_binding_ids
+from .profile_derived_facts import DESCENDANT_MINIMUM_NOT_COMPUTED_REASON
 
 if TYPE_CHECKING:
     from ...domain.calculations.registry.authority import PinnedAuthorityOperation
@@ -130,6 +131,10 @@ class ResolvedCalculationChannels:
     """The row sets the precedence tiers answered, such as the household rows a profile states."""
     profile_read_fingerprint: ProfileReadFingerprint | None = None
     """The profile facts the profile tier read, which the revision keeps so a later edit to one is detected."""
+    withheld_binding_ids: tuple[BindingId, ...] = ()
+    """The bindings the profile leaves unworked rather than zero, which no higher tier answered: the
+    mínimo por descendientes of a household the profile never stated. Each stays absent from the
+    engine, so nothing above it is worked out from a zero the filer never gave."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -288,6 +293,18 @@ def resolve_calculation_binding_channels(
         ),
         row_binding_values=dict(merged.row_binding_values),
         profile_read_fingerprint=profile_resolution.profile_read_fingerprint,
+        withheld_binding_ids=tuple(
+            sorted(
+                {
+                    diagnostic.binding_id
+                    for diagnostic in profile_resolution.diagnostics
+                    if diagnostic.reason == DESCENDANT_MINIMUM_NOT_COMPUTED_REASON
+                    and diagnostic.binding_id is not None
+                    and diagnostic.binding_id in profile_resolution.unresolved_binding_ids
+                    and diagnostic.binding_id not in answered_binding_ids
+                }
+            )
+        ),
     )
 
 
@@ -401,10 +418,11 @@ _PROFILE_NOTE_REASONS: Final[frozenset[str]] = frozenset(
         "household_rows_incomplete",
         "household_row_fact_unstated",
         "ascendant_disability_minimum_not_computed",
+        DESCENDANT_MINIMUM_NOT_COMPUTED_REASON,
     }
 )
-"""The profile diagnostics a calculation carries onward: an unanswered fact, the household rows still owed
-and an ascendant disability minimum not computed."""
+"""The profile diagnostics a calculation carries onward: an unanswered fact, the household rows still owed,
+an ascendant disability minimum not computed and a descendant minimum left out of an unstated household."""
 _PRECEDENCE_TIERS_RESOLVER_ID: Final[str] = "calculate_precedence_tiers"
 _BACKEND_ROWS_RESOLVER_ID: Final[str] = "calculate_backend_rows"
 PRECEDENCE_TIER_DIVERGENCE_REASON: Final = "precedence_tier_divergence"

@@ -29,15 +29,16 @@ from collections.abc import Iterable, Mapping, Sequence
 from decimal import Decimal
 from enum import StrEnum
 from types import MappingProxyType
-from typing import TYPE_CHECKING, Final, Literal
+from typing import TYPE_CHECKING, Final
 
 from pydantic import BaseModel, Field, NonNegativeInt, computed_field, field_serializer, field_validator
 
 from ...core.errors.hierarchy import InternalInvariantError, pydantic_validation_boundary
-from ...core.external_constants import DEFAULT_CURRENCY
+from ...core.external_constants import DEFAULT_CURRENCY, OutputLanguage
+from ...core.i18n.render import normalise_supported_language, output_language, tr
 from ...core.identity.bucket import BucketId
 from ...core.identity.hex_ids import InvoiceId
-from ...core.identity.transaction_ids import TransactionId
+from ...core.identity.transaction_ids import PERIOD_ISSUE_ANCHOR, LedgerIssueAnchor
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.operator_action_enums import OperatorActionAxis
 from ...core.period import Period
@@ -62,6 +63,7 @@ from ...domain.transactions.irpf_categories import has_employment_irpf_category
 from ...domain.transactions.models import Transaction, TransactionCatalogue
 from ...domain.transactions.protocols import TransactionCatalogueRepositoryProtocol
 from ...domain.usage_ratios.errors import CensoRatioMismatchError
+from ..aggregation.currency_predicates import lacks_eur_tax_substrate
 from ..aggregation.invoice_iva_source import (
     InvoiceIvaFinding,
     PeriodInvoiceIvaSide,
@@ -74,11 +76,14 @@ from ..aggregation.iva_ledger_classification import (
     IVA_LEDGER_COUNTERPARTY_GATE_REASONS,
     IVA_LEDGER_DEDUCTION_GATE_REASONS,
     IVA_LEDGER_MISSING_FACT_REASONS,
+    is_payment_outside_iva_scope,
     iva_ledger_missing_fact_reasons,
     validate_iva_ledger_counterparty_category,
     validate_iva_ledger_deduction_classification,
 )
 from ..invoices.catalogue_reads_ports import InvoiceCatalogueReader
+from ..modelo.edit_value_grammar import ModeloEditRatioUnit
+from ..modelo.value_presentation import format_casilla_value
 from ..user_profile.censo_sync import raw_afectacion_ratio_for_record
 from .linked_invoice_kind import InvoiceLookup, movement_takes_expense_category
 from .transaction_repository import transaction_catalogue_repository
@@ -175,12 +180,82 @@ CALCULATION_NON_HOLDING_PREFLIGHT_REASONS: Final[frozenset[LedgerPreflightIssueR
 )
 
 
+#: The catalogue root of the sentence each preflight issue is served in.
+_DETAIL_LOCALE_ROOT: Final[str] = "application.ledger.preflight_detail"
+#: The clause that lists the fields an invoice-side issue says the record does not state yet.
+_MISSING_FACTS_LOCALE_KEY: Final[str] = "application.modelo.errors.ledger_preflight_missing_facts"
+_MISSING_FACT_LOCALE_ROOT: Final[str] = "application.modelo.errors.ledger_preflight_missing_fact"
+_DERIVED_MODIFICATION_LOCALE_KEY: Final[str] = "application.modelo.errors.ledger_preflight_derived_modification"
+_DERIVED_RECARGO_LOCALE_KEY: Final[str] = "application.modelo.errors.ledger_preflight_derived_recargo"
+
+
+def _served_language() -> OutputLanguage:
+    """The language the person reads the preflight in."""
+    return OutputLanguage(normalise_supported_language(output_language()) or OutputLanguage.EN.value)
+
+
+#: Every sentence a preflight issue is served in: the closed vocabulary of ``_DETAIL_LOCALE_ROOT``.
+PREFLIGHT_DETAIL_SENTENCES: Final[frozenset[str]] = frozenset(
+    {
+        "anomaly_non_declarable_iva_category_erroneous_invoice",
+        "censo_ratio_share",
+        "anomaly_non_declarable_iva_category_unknown",
+        "anomaly_non_declarable_recargo_equivalencia",
+        "anomaly_non_declarable_recargo_equivalencia_purchase",
+        "anomaly_non_declarable_recargo_equivalencia_sale",
+        "censo_ratio_mismatch",
+        "censo_ratio_unapplied",
+        "invoice_cash_accounting_regime_unmodelled",
+        "invoice_category_contradicted",
+        "invoice_deduction_family_unresolved",
+        "invoice_iva_category_unresolved",
+        "invoice_recargo_not_declarable",
+        "invoice_recargo_split_unresolved",
+        "invoice_rectificativa_deduction_row_undeclarable",
+        "invoice_rectificativa_issued_row_undeclarable",
+        "invoice_rectificativa_modification_unmodelled",
+        "invoice_rectificativa_period_needs_fact",
+        "invoice_used_goods_margin_unmodelled",
+        "linked_movement_contradicts_invoice",
+        "missing_business_classification",
+        "missing_category",
+        "missing_eur_tax_substrate",
+        "missing_home_office_afectacion",
+        "missing_iva_amount",
+        "missing_iva_rate",
+        "missing_proportionality_reference",
+        "missing_taxable_base",
+        "movement_invoice_double_count",
+        "unsupported_currency",
+        "unsupported_period",
+    }
+)
+
+
+def _words(sentence: str, **values: object) -> str:
+    """One preflight sentence from the catalogue, in the person's language; the reason stays a stable token."""
+    if sentence not in PREFLIGHT_DETAIL_SENTENCES:
+        raise InternalInvariantError(
+            "ledger preflight serves a sentence outside its vocabulary", context={"sentence": sentence}
+        )
+    return tr(f"{_DETAIL_LOCALE_ROOT}.{sentence}", locale=_served_language().value, **values)
+
+
+def _refusal_words(refusal: str) -> str:
+    """The clause naming why a rectificativa's modification or period cannot be placed."""
+    return tr(f"{_DETAIL_LOCALE_ROOT}.refusal.{refusal}", locale=_served_language().value)
+
+
 class LedgerPreflightIssue(BaseModel):
-    """One model-readiness issue attached to a bucket-local transaction."""
+    """One model-readiness issue attached to a bucket-local transaction.
+
+    ``detail`` is served words in the person's language, without field names
+    or flags; ``reason`` is the stable token a surface keys on.
+    """
 
     model_config = STRICT_FROZEN_CONFIG
 
-    transaction_id: TransactionId | Literal["__period__"]
+    transaction_id: LedgerIssueAnchor
     reason: LedgerPreflightIssueReason
     detail: IssueDetail
     #: The invoice an invoice-side issue is about, so a hold can name it and
@@ -444,67 +519,6 @@ def _cash_accounting_enrolled(record: UserProfileRecord | None, *, period: Perio
     return as_of is not None and cash_accounting_enrolled(record, as_of=as_of)
 
 
-_INVOICE_FINDING_DETAIL: Final[Mapping[str, str]] = MappingProxyType(
-    {
-        LedgerPreflightIssueReason.INVOICE_DEDUCTION_FAMILY_UNRESOLVED.value: (
-            "received invoice {number} has no deduction family the evidence grounds: classify the movement "
-            "that pays it, for example as a current expense or a bien de inversión"
-        ),
-        LedgerPreflightIssueReason.INVOICE_CATEGORY_CONTRADICTED.value: (
-            "invoice {number} declares an IVA category its counterparty country cannot bear; correct either"
-        ),
-        LedgerPreflightIssueReason.MOVEMENT_INVOICE_DOUBLE_COUNT.value: (
-            "this movement carries its own IVA figures and pairs with invoice {number}, which already declares "
-            "the operation; link the two or dismiss the pair"
-        ),
-        LedgerPreflightIssueReason.INVOICE_CASH_ACCOUNTING_REGIME_UNMODELLED.value: (
-            "the profile declares the régimen especial del criterio de caja, whose accrual follows payment; "
-            "invoices carry no payment schedule to place their IVA"
-        ),
-        LedgerPreflightIssueReason.LINKED_MOVEMENT_CONTRADICTS_INVOICE.value: (
-            "the movements paying invoice {number} state a base or cuota that differs from the invoice"
-        ),
-        LedgerPreflightIssueReason.INVOICE_RECARGO_SPLIT_UNRESOLVED.value: (
-            "issued invoice {number} records one recargo de equivalencia over several IVA rates that differs "
-            "from the sum of each rate's art. 161 recargo; correct the recargo on the invoice"
-        ),
-        LedgerPreflightIssueReason.INVOICE_RECARGO_NOT_DECLARABLE.value: (
-            "issued invoice {number} records a recargo de equivalencia that is not its base times the "
-            "art. 161 rate for its IVA rate and date; correct the invoice or issue a rectificativa"
-        ),
-        LedgerPreflightIssueReason.INVOICE_RECTIFICATIVA_MODIFICATION_UNMODELLED.value: (
-            "invoice {number} is a factura rectificativa whose record states no modification: RD 1619/2012 "
-            "art. 15.5 reads its figures through the method it records, and a substitution also needs the one "
-            "invoice it replaces{refusal}{missing}"
-        ),
-        LedgerPreflightIssueReason.INVOICE_RECTIFICATIVA_PERIOD_NEEDS_FACT.value: (
-            "invoice {number} is a factura rectificativa whose modification is {derived}; the period it belongs "
-            "to comes from its side, its cause and the election LIVA art. 89.Cinco and art. 114.Dos give, and "
-            "the record does not state it yet{refusal}{missing}"
-        ),
-        LedgerPreflightIssueReason.INVOICE_RECTIFICATIVA_DEDUCTION_ROW_UNDECLARABLE.value: (
-            "invoice {number} is a received factura rectificativa this period declares, whose modification is "
-            "{derived}, and casillas 40 and 41 cannot hold it: the invoice it corrects resolves to no single "
-            "record of the catalogue, or a row carries a base with no deducible cuota"
-        ),
-        LedgerPreflightIssueReason.INVOICE_RECTIFICATIVA_ISSUED_ROW_UNDECLARABLE.value: (
-            "invoice {number} is an issued factura rectificativa this period declares, whose modification is "
-            "{derived}, and casillas 14 and 15 cannot hold it: a row carries a rate no tier of that date holds, "
-            "or the modification moves a recargo de equivalencia, which casillas 25 and 26 hold"
-        ),
-        LedgerPreflightIssueReason.INVOICE_USED_GOODS_MARGIN_UNMODELLED.value: (
-            "issued invoice {number} is under the régimen especial de los bienes usados, whose taxable base is "
-            "the margin de beneficio (art. 137), which is not computed; enter the margin base and its cuota in "
-            "the Modelo 303 devengado casillas for its rate"
-        ),
-        LedgerPreflightIssueReason.INVOICE_IVA_CATEGORY_UNRESOLVED.value: (
-            "invoice {number} records no IVA category, so it is counted under no regime; open the invoice and "
-            "record its IVA category"
-        ),
-    }
-)
-
-
 def _invoice_issue(
     reason: LedgerPreflightIssueReason,
     *,
@@ -519,14 +533,15 @@ def _invoice_issue(
     if anchor is None and invoice is not None and invoice.linked_transaction_ids:
         anchor = sorted(invoice.linked_transaction_ids)[0]
     return LedgerPreflightIssue(
-        transaction_id=anchor if anchor is not None else "__period__",
+        transaction_id=anchor if anchor is not None else PERIOD_ISSUE_ANCHOR,
         reason=reason,
         invoice_id=None if invoice is None else invoice.invoice_id,
-        detail=_INVOICE_FINDING_DETAIL[reason.value].format(
-            number=repr(invoice.invoice_number) if invoice is not None else "",
-            missing=("" if not missing_facts else f"; the invoice does not state {', '.join(missing_facts)}"),
-            refusal="" if rectification_refusal is None else f"; {rectification_refusal}",
-            derived=_derived_modification_words(modification),
+        detail=_invoice_issue_words(
+            reason,
+            invoice=invoice,
+            missing_facts=missing_facts,
+            refusal=rectification_refusal,
+            modification=modification,
         ),
         missing_facts=missing_facts,
         derived_modification_base=None if modification is None else modification.base,
@@ -535,16 +550,41 @@ def _invoice_issue(
     )
 
 
-def _derived_modification_words(modification: RectificationModification | None) -> str:
-    """The signed figures a derived modification carries, for the diagnostic sentence.
+def _invoice_issue_words(
+    reason: LedgerPreflightIssueReason,
+    *,
+    invoice: Invoice | None,
+    missing_facts: tuple[str, ...],
+    refusal: str | None,
+    modification: RectificationModification | None,
+) -> str:
+    """The served sentence of an invoice-side issue, with the fields it lacks and the modification it derives."""
+    language = _served_language()
+    sentence = _words(reason.value, number=invoice.invoice_number if invoice is not None else "")
+    clauses: list[str] = []
+    if modification is not None:
+        derived = tr(
+            _DERIVED_MODIFICATION_LOCALE_KEY,
+            locale=language.value,
+            base=format_casilla_value(modification.base, data_type="money", language=language),
+            cuota=format_casilla_value(modification.cuota, data_type="money", language=language),
+        )
+        if modification.recargo is not None:
+            recargo = format_casilla_value(modification.recargo, data_type="money", language=language)
+            derived = f"{derived} {tr(_DERIVED_RECARGO_LOCALE_KEY, locale=language.value, recargo=recargo)}"
+        clauses.append(derived)
+    if refusal is not None:
+        clauses.append(_refusal_words(refusal))
+    if missing_facts:
+        facts = ", ".join(tr(f"{_MISSING_FACT_LOCALE_ROOT}.{fact}", locale=language.value) for fact in missing_facts)
+        clauses.append(tr(_MISSING_FACTS_LOCALE_KEY, locale=language.value, facts=facts))
+    if not clauses:
+        return sentence
+    return f"{sentence} {_capitalised('; '.join(clauses))}."
 
-    The person's own sentence is served translated from the typed amounts on
-    the issue; this is the untranslated diagnostic beside it.
-    """
-    if modification is None:
-        return ""
-    recargo = "" if modification.recargo is None else f" and a recargo of {modification.recargo:f}"
-    return f"a base of {modification.base:f} and a cuota of {modification.cuota:f}{recargo} {modification.currency}"
+
+def _capitalised(text: str) -> str:
+    return text[:1].upper() + text[1:]
 
 
 def _missing_facts_of(finding: InvoiceIvaFinding) -> tuple[str, ...]:
@@ -607,12 +647,9 @@ def invoice_side_preflight_issues(
 
 def _unsupported_period_issue(period: Period) -> LedgerPreflightIssue:
     return LedgerPreflightIssue(
-        transaction_id="__period__",
+        transaction_id=PERIOD_ISSUE_ANCHOR,
         reason=LedgerPreflightIssueReason.UNSUPPORTED_PERIOD,
-        detail=(
-            f"ledger preflight requires a calendar date-span period; {period.registry_token!r} has no date span "
-            "and cannot be checked through ledger aggregation"
-        ),
+        detail=_words(LedgerPreflightIssueReason.UNSUPPORTED_PERIOD.value),
     )
 
 
@@ -685,14 +722,7 @@ def _missing_home_office_afectacion_detail(
     )
     if any(category in ratios for category in home_office_categories()):
         return None
-    return (
-        "this period has home-office rows but no afectacion proportion to deduct them on: "
-        "declare the dwelling m2 with 'aeat config profile edit' (vivienda_office.office_m2 "
-        "and vivienda_office.total_m2), or set a ratio with 'aeat app ledger ratios set "
-        "<category-id> <ratio>'. Until then these rows deduct nothing, which LIRPF "
-        "art. 30.2.5.b does not require: the deductible share is 30 per cent of your "
-        "declared proportion"
-    )
+    return _words(LedgerPreflightIssueReason.MISSING_HOME_OFFICE_AFECTACION.value)
 
 
 def _censo_ratio_mismatch_detail(
@@ -711,8 +741,26 @@ def _censo_ratio_mismatch_detail(
             operation=operation,
         )
     except CensoRatioMismatchError as exc:
-        return str(exc)
+        # Without the censo's dwelling facts nothing can confirm the stored share; with them it disagrees.
+        if resolved_raw is None or not exc.disagreements:
+            return _words("censo_ratio_unapplied")
+        language = _served_language()
+        shares = "; ".join(
+            _words(
+                "censo_ratio_share",
+                category=tr(f"desktop.ledger.category.{disagreement.category.value}", locale=language.value),
+                stored=_share_words(disagreement.stored, language),
+                censo=_share_words(disagreement.censo, language),
+            )
+            for disagreement in exc.disagreements
+        )
+        return _words("censo_ratio_mismatch", shares=shares)
     return None
+
+
+def _share_words(share: Decimal, language: OutputLanguage) -> str:
+    """A usage share, stored as a fraction, as the percentage the person reads."""
+    return format_casilla_value(share, data_type="ratio", language=language, ratio_unit=ModeloEditRatioUnit.FRACTION)
 
 
 def _is_home_office_usage_ratio_id(value: str | None) -> bool:
@@ -785,7 +833,7 @@ def _missing_business_classification_issue(transaction: Transaction) -> LedgerPr
     return _preflight_issue(
         transaction,
         LedgerPreflightIssueReason.MISSING_BUSINESS_CLASSIFICATION,
-        (f"business classification {transaction.business_classification.value!r} is not ready for modelo calculation"),
+        _words(LedgerPreflightIssueReason.MISSING_BUSINESS_CLASSIFICATION.value),
     )
 
 
@@ -797,13 +845,13 @@ def _non_declarable_iva_issue(transaction: Transaction) -> LedgerPreflightIssue 
             return _preflight_issue(
                 transaction,
                 LedgerPreflightIssueReason.ANOMALY_NON_DECLARABLE_IVA_CATEGORY,
-                "iva_category 'unknown' is not declarable; classify the row or query the source",
+                _words("anomaly_non_declarable_iva_category_unknown"),
             )
         if iva_category == require_iva_category("erroneous_invoice", effective_date=effective_date):
             return _preflight_issue(
                 transaction,
                 LedgerPreflightIssueReason.ANOMALY_NON_DECLARABLE_IVA_CATEGORY,
-                "iva_category 'erroneous_invoice' marks a rectified/void row; not declarable",
+                _words("anomaly_non_declarable_iva_category_erroneous_invoice"),
             )
     if iva_category == require_iva_category("recargo_equivalencia", effective_date=effective_date):
         return _preflight_issue(
@@ -822,18 +870,18 @@ def _currency_preflight_issues(transaction: Transaction) -> tuple[LedgerPrefligh
             _preflight_issue(
                 transaction,
                 LedgerPreflightIssueReason.UNSUPPORTED_CURRENCY,
-                f"transaction currency {transaction.raw.currency!r} is not supported for modelo aggregation",
+                _words(LedgerPreflightIssueReason.UNSUPPORTED_CURRENCY.value, currency=transaction.raw.currency),
             ),
         )
+    # A payment outside the IVA taxable event has no base or cuota to convert (LIVA art. 79.Once converts
+    # the base imponible), so its euro value alone is all it declares, as the IVA ledger reads it.
+    if not lacks_eur_tax_substrate(transaction) or is_payment_outside_iva_scope(transaction):
+        return ()
     return (
         _preflight_issue(
             transaction,
             LedgerPreflightIssueReason.MISSING_EUR_TAX_SUBSTRATE,
-            (
-                f"transaction currency {transaction.raw.currency!r} has value_in_eur but taxable_base and "
-                "iva_amount remain native-currency facts; supply explicit EUR tax substrate or exclude the "
-                "row before modelo calculation"
-            ),
+            _words(LedgerPreflightIssueReason.MISSING_EUR_TAX_SUBSTRATE.value),
         ),
     )
 
@@ -847,7 +895,7 @@ def _ordinary_preflight_issues(
             _preflight_issue(
                 transaction,
                 LedgerPreflightIssueReason.MISSING_CATEGORY,
-                "deductible-expense ledger transaction has no category_id",
+                _words(LedgerPreflightIssueReason.MISSING_CATEGORY.value),
             ),
         )
     if transaction.business_classification is BusinessClassification.MIXED and transaction.usage_ratio_id is None:
@@ -855,12 +903,7 @@ def _ordinary_preflight_issues(
             _preflight_issue(
                 transaction,
                 LedgerPreflightIssueReason.MISSING_PROPORTIONALITY_REFERENCE,
-                (
-                    "mixed ledger transaction has no usage_ratio_id; use an existing configured "
-                    "eligible category id from 'aeat app ledger ratios list' or 'aeat app ledger "
-                    "ratios eligible', create one with 'aeat app ledger ratios set <category-id> "
-                    "<ratio>', then allocate with --usage-ratio-id <category-id>"
-                ),
+                _words(LedgerPreflightIssueReason.MISSING_PROPORTIONALITY_REFERENCE.value),
             ),
         )
     return tuple(issues)
@@ -883,11 +926,7 @@ def _home_office_preflight_issues(
             _preflight_issue(
                 transaction,
                 LedgerPreflightIssueReason.CENSO_RATIO_MISMATCH,
-                (
-                    f"{censo_ratio_mismatch_detail}; update your censo vivienda_office data with "
-                    "'aeat config profile edit', or unset the HOME_OFFICE ratio before using it in modelo "
-                    "calculations"
-                ),
+                censo_ratio_mismatch_detail,
             ),
         )
     if missing_home_office_afectacion_detail is not None:
@@ -1001,16 +1040,10 @@ def issues_for_transaction(
 
 def _recargo_equivalencia_preflight_detail(transaction: Transaction) -> str:
     if transaction.direction is TransactionDirection.OUTGOING:
-        return (
-            "iva_category 'recargo_equivalencia' is the retailer purchase-side surcharge; "
-            "IVA+RE is non-deductible acquisition cost and is not declared as M303 input IVA"
-        )
+        return _words("anomaly_non_declarable_recargo_equivalencia_purchase")
     if transaction.direction is TransactionDirection.INCOMING:
-        return (
-            "iva_category 'recargo_equivalencia' is not the supplier-side recargo sales channel; "
-            "record supplier recargo on a taxable output sale through recargo_amount"
-        )
-    return "iva_category 'recargo_equivalencia' is not declarable through IVA ledger aggregation"
+        return _words("anomaly_non_declarable_recargo_equivalencia_sale")
+    return _words(LedgerPreflightIssueReason.ANOMALY_NON_DECLARABLE_RECARGO_EQUIVALENCIA.value)
 
 
 def _transaction_is_trabajo_income(
@@ -1074,18 +1107,18 @@ PREFLIGHT_REASON_BY_IVA_ISSUE: Final[Mapping[IvaLedgerAggregationIssueReason, Le
     IvaLedgerAggregationIssueReason.MISSING_DEDUCTION_INVOICE: LedgerPreflightIssueReason.MISSING_DEDUCTION_INVOICE,
 }
 
-#: The detail sentence preflight writes for each missing-fact reason.
+#: The catalogue sentence preflight serves for each missing-fact reason.
 #:
 #: A narrower domain than the mapping above, deliberately: the counterparty and
 #: deduction-admissibility gates already compose their own localised detail,
 #: which preflight carries through verbatim rather than re-authoring. Only the
 #: missing-fact screen arrives here with no sentence of its own.
 PREFLIGHT_DETAIL_BY_IVA_ISSUE: Final[Mapping[IvaLedgerAggregationIssueReason, str]] = {
-    IvaLedgerAggregationIssueReason.MISSING_TAXABLE_BASE: "transaction has no taxable_base fact",
-    IvaLedgerAggregationIssueReason.MISSING_IVA_AMOUNT: "transaction has no iva_amount fact",
-    IvaLedgerAggregationIssueReason.MISSING_IVA_RATE: "transaction has no iva_rate fact",
+    IvaLedgerAggregationIssueReason.MISSING_TAXABLE_BASE: LedgerPreflightIssueReason.MISSING_TAXABLE_BASE.value,
+    IvaLedgerAggregationIssueReason.MISSING_IVA_AMOUNT: LedgerPreflightIssueReason.MISSING_IVA_AMOUNT.value,
+    IvaLedgerAggregationIssueReason.MISSING_IVA_RATE: LedgerPreflightIssueReason.MISSING_IVA_RATE.value,
     IvaLedgerAggregationIssueReason.MISSING_EUR_TAX_SUBSTRATE: (
-        "converted non-EUR transaction requires explicit EUR tax substrate"
+        LedgerPreflightIssueReason.MISSING_EUR_TAX_SUBSTRATE.value
     ),
 }
 
@@ -1312,8 +1345,8 @@ def preflight_reason_for_iva_issue(reason: IvaLedgerAggregationIssueReason) -> L
 
 
 def preflight_detail_for_iva_issue(reason: IvaLedgerAggregationIssueReason) -> str:
-    """Return the preflight detail text for an IVA aggregation issue reason."""
-    return PREFLIGHT_DETAIL_BY_IVA_ISSUE[reason]
+    """Return the served preflight sentence for an IVA aggregation issue reason."""
+    return _words(PREFLIGHT_DETAIL_BY_IVA_ISSUE[reason])
 
 
 __all__ = [

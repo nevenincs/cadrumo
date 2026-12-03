@@ -59,6 +59,9 @@ from typing import TYPE_CHECKING, NamedTuple
 from pydantic import BaseModel, Field
 
 from ...core.casilla_id import CasillaId
+from ...core.external_constants import OutputLanguage
+from ...core.i18n.render import normalise_supported_language, output_language
+from ...core.i18n.render import tr as render_tr
 from ...core.i18n.translatable import Translatable as tr
 from ...core.identity.transaction_ids import TransactionId
 from ...core.models import STRICT_FROZEN_CONFIG
@@ -100,6 +103,7 @@ from .currency_predicates import (
 )
 from .errors import AggregationValidationError
 from .grouping import CumulativeWindow, cumulative_year_to_date_window, fold_casilla_observations
+from .iva_ledger_classification import is_payment_outside_iva_scope
 from .models import CasillaAggregation, LedgerAggregationResultBase
 from .renta_business_eligibility import (
     RentaExpenseAdvisory,
@@ -200,6 +204,10 @@ class RentaGastoLedgerAggregationIssue(BaseModel):
     detail: IssueDetail
     category_id: str | None = Field(default=None, min_length=1, max_length=128)
     """The row's ledger category, so a refused row can still be recognised by what it declares."""
+    detail_language: OutputLanguage | None = None
+    """The language ``detail`` is worded in for the filer, when it is; ``None`` for a technical account."""
+    unplaced_by: ImputationUnresolved | None = None
+    """Why RIRPF art. 7 places the row in no ejercicio, on an ``imputation_unresolved`` issue only."""
 
 
 class RentaGastoObservation(BaseModel):
@@ -612,19 +620,30 @@ def classify_gasto_transaction(
     )
     if isinstance(linked_base, RentaGastoLedgerAggregationIssue):
         return linked_base
+    # A RETA cuota is the plain case: the whole payment is the gasto of the
+    # activity (LIRPF art. 28.1; Manual práctico Renta, "Gastos del titular de
+    # la actividad": "Las cotizaciones del titular de la actividad al Régimen
+    # Especial de Trabajadores Autónomos (RETA)"), with no base imponible.
+    outside_iva = refund is None and linked_base is None and is_payment_outside_iva_scope(transaction)
     gate_issue = _gasto_gate_issue(
         transaction,
         transaction_id=transaction_id,
         cumulative_start=cumulative_start,
         cumulative_end=cumulative_end,
         filing_date=filing_date,
-        base_known=refund is not None or linked_base is not None,
+        base_known=refund is not None or linked_base is not None or outside_iva,
     )
     if gate_issue is not None:
         return gate_issue
 
     evaluated = _evaluated_gasto_deduction(
-        transaction, refund=refund, proportion=proportion, rules=rules, invoices=invoices, linked_base=linked_base
+        transaction,
+        refund=refund,
+        proportion=proportion,
+        rules=rules,
+        invoices=invoices,
+        linked_base=linked_base,
+        outside_iva=outside_iva,
     )
     if isinstance(evaluated, RentaGastoLedgerAggregationIssue):
         return evaluated
@@ -668,12 +687,21 @@ def _evaluated_gasto_deduction(
     rules: RentaCategoryDeductionRules,
     invoices: InvoiceCatalogue | None,
     linked_base: Decimal | None = None,
+    outside_iva: bool = False,
 ) -> Decimal | RentaGastoLedgerAggregationIssue:
-    """Run the row through its category rule on the figures its refund, the invoice it pays, or the row states."""
+    """Run the row through its category rule on the figures its refund, the invoice it pays, or the row states.
+
+    A payment outside the IVA taxable event has no base imponible: the rule
+    reads the payment itself, as the expense fact does for any row whose
+    amount no IVA split.
+    """
+    eur_base: Decimal | None
     if refund is not None:
         eur_base = refund.taxable_base
     elif linked_base is not None:
         eur_base = linked_base
+    elif outside_iva:
+        eur_base = None
     else:
         eur_base = _eur_taxable_base_after_gate(transaction)
     return _category_rule_deductible_amount(
@@ -775,6 +803,7 @@ def _unplaced_gasto_issue(
         transaction_id=transaction_id,
         reason=RentaGastoLedgerAggregationIssueReason.IMPUTATION_UNRESOLVED,
         detail=f"{unresolved.value}: payment of {cash} cannot be placed in an ejercicio",
+        unplaced_by=unresolved,
     )
 
 
@@ -823,7 +852,7 @@ def _category_refusal(
 def _category_rule_deductible_amount(
     transaction: Transaction,
     *,
-    eur_base: Decimal,
+    eur_base: Decimal | None,
     eur_iva_amount: Decimal | None,
     proportion: Decimal,
     rules: RentaCategoryDeductionRules,
@@ -888,7 +917,7 @@ def _deductible_expense_fact(
     *,
     category: SpendingCategory,
     scaling: Decimal,
-    eur_base: Decimal,
+    eur_base: Decimal | None,
     eur_iva_amount: Decimal | None,
     eur_recargo: Decimal | None,
     refund: _RefundFigures | None,
@@ -902,7 +931,7 @@ def _deductible_expense_fact(
         invoice_issue_date=None if refund is None else refund.invoice_issue_date,
         posting_date=transaction.raw.booked_date,
         gross_amount=effective_eur_amount(transaction) * scaling,
-        taxable_base=eur_base * scaling,
+        taxable_base=None if eur_base is None else eur_base * scaling,
         iva_amount=eur_iva_amount * scaling if eur_iva_amount is not None else None,
         recargo_amount=(None if eur_recargo is None else eur_recargo * scaling),
         direction=RentaExpenseDirection.OUTGOING_EXPENSE if refund is None else RentaExpenseDirection.REFUND,
@@ -1006,14 +1035,14 @@ def _gasto_gate_issue(
     # so surface it (the operator tags it via classify) rather than gross-folding
     # and silently OVER-declaring gastos (which would under-state the pago
     # fraccionado). Preflight already requires taxable_base, so this is a backstop.
+    # A payment outside the IVA taxable event arrives here with base_known set:
+    # it has no base imponible, and the words say how to record that.
     if transaction.taxable_base is None and not base_known:
         return RentaGastoLedgerAggregationIssue(
             transaction_id=transaction_id,
             reason=RentaGastoLedgerAggregationIssueReason.MISSING_TAXABLE_BASE,
-            detail=(
-                "OUTGOING business expense carries no taxable_base (IVA-exclusive base imponible); "
-                "classify it with --taxable-base so its deductible gasto is aggregated into the selected target"
-            ),
+            detail=render_tr("aggregation.renta_gasto_ledger.missing_taxable_base"),
+            detail_language=OutputLanguage(normalise_supported_language(output_language()) or OutputLanguage.EN.value),
         )
     return None
 

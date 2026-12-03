@@ -208,6 +208,7 @@ export type InvoiceAddResult = {
   validation_code: "invalid_invoice" | "duplicate_invoice" | null;
   refusal_words: string | null;
   refusal_words_language: OutputLanguage | null;
+  refusal_fields: string[];
 };
 
 /**
@@ -549,7 +550,8 @@ export type InvoicePresentedDeclaration = {
  * dates.
  *
  * A correction asks with the dates as stored and as corrected: a move out of a
- * presented period changes that declaration as much as a move into one.
+ * presented period changes that declaration as much as a move into one. The
+ * answer is the union over every date given, so the count carries no meaning.
  */
 export type InvoicePresentedDeclarationsRequest = {
   profile_id: string;
@@ -626,6 +628,8 @@ export type InvoiceRuleFindingCode =
   | "intra_community_spanish_identification"
   | "operation_type_required"
   | "m349_clave_category_mismatch"
+  | "m349_clave_without_another_member_state"
+  | "m349_service_clave_goods_only_identification"
   | "operation_date_role_mismatch"
   | "advance_payment_not_fully_collected"
   | "lease_only_on_issued"
@@ -1191,6 +1195,13 @@ export type LedgerTransactionProjection = {
   source_jurisdiction: string | null;
   value_in_eur: string | null;
   fx_rate: string | null;
+  taxable_base_eur: string | null;
+  iva_amount_eur: string | null;
+  recargo_amount_eur: string | null;
+  eur_figures_origin: string | null;
+  eur_figures_rate: string | null;
+  eur_figures_rate_date: string | null;
+  eur_figures_rate_source: string | null;
   created_at: string;
   modified_at: string;
 };

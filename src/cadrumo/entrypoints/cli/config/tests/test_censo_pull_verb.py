@@ -505,3 +505,39 @@ def test_the_module_docstring_does_not_declare_the_pull_retired() -> None:
     source = Path(inspect.getfile(censo_commands)).read_text(encoding="utf-8")
     docstring = ast.get_docstring(ast.parse(source)) or ""
     assert "retired" not in docstring.lower()
+
+
+@pytest.mark.parametrize("output_format", ["json", "text"])
+def test_the_censal_review_prompt_keeps_a_json_stdout_to_the_envelope(output_format: str) -> None:
+    """In JSON mode the review lines and the approval prompt go to stderr; text mode keeps them on stdout."""
+    projection = CensalReviewProjectionV1(
+        projection_version=1,
+        reviewed_proposal_digest="e" * 64,
+        fields=(
+            CensalReviewFieldProjectionV1(
+                path="contact.postcode",
+                intent=CensalFieldIntent.ADOPT,
+                observed_value="28013",
+            ),
+        ),
+    )
+    decisions: list[bool] = []
+    probe = typer.Typer()
+
+    @probe.command()
+    def review(format_: str = typer.Option("text", "--format")) -> None:
+        del format_
+        decisions.append(confirm_censal_review(projection))
+
+    result = CliRunner().invoke(probe, ["--format", output_format], input="y\n")
+
+    assert result.exit_code == 0, result.output
+    assert decisions == [True]
+    review_channel, other_channel = (
+        (result.stderr, result.stdout) if output_format == "json" else (result.stdout, result.stderr)
+    )
+    assert "contact.postcode: 28013 [adopt]" in review_channel
+    assert "contact.postcode" not in other_channel
+    # The test runner echoes typed input to stdout as a terminal would; the prompt itself is what moves.
+    assert "[y/N]" in review_channel
+    assert "[y/N]" not in other_channel

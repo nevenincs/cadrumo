@@ -273,6 +273,16 @@ modelo:
         official_name: Modelo 184. A jövedelem-hozzárendelési rendszerbe tartozó szervezetek
           éves adatszolgáltatási bevallása.
         title: Jövedelem-hozzárendelési rendszerbe tartozó szervezetek (éves adatszolgáltatás)
+      form:
+        page:
+          numbered-boxes:
+            heading: Jövedelem-hozzárendelési rendszer alá tartozó jogalanyok · Éves
+              bevallás
+        section:
+          declarado:
+            heading: A bejelentett személy rekordja
+          declarante:
+            heading: Bejelentő rekordja
       revision:
         '2015':
           casilla:

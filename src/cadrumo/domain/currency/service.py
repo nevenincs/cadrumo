@@ -29,6 +29,26 @@ from .models import (
 # without a publication); the bound adds margin so the walk cannot run unbounded.
 _MAX_DAYS_TO_NEXT_PUBLICATION = 7
 
+
+def eur_at_rate(amount: Decimal, rate: Decimal) -> Decimal:
+    """Return ``amount`` in euros at ``rate`` (euros per unit), rounded to the cent half up.
+
+    The one conversion of a native-currency figure at a stored rate. The cent
+    and the half-up rule are the registry's ``money-2`` rounding, the one every
+    Modelo formula declares, so a converted figure is a figure a declaration
+    can carry without a second rounding.
+    """
+    return round_to_cents(amount * rate)
+
+
+ECB_RATE_SOURCE_ID = "ecb_reference"
+"""The rate source stamped on a conversion read from the ECB euro reference series.
+
+Names the series specifically, not merely "an exchange-rate provider", because
+the stamp's job is to let a later reader re-fetch the same published
+observation and re-derive the stored euro figure (Ley 46/1998 art. 36).
+"""
+
 OPERATOR_DECLARED_RATE_SOURCE = "operator_declared"
 """The rate source stamped on a conversion whose rate the operator stated.
 
@@ -108,11 +128,10 @@ class CurrencyNormalizationService:
                 status=CurrencyNormalizationStatus.MISSING_RATE,
             )
         rate = lookup.rate
-        eur_amount = amount.amount * rate
 
         return NormalizedAmount(
             original=amount,
-            eur_amount=round_to_cents(eur_amount),
+            eur_amount=eur_at_rate(amount.amount, rate),
             status=CurrencyNormalizationStatus.NORMALIZED,
             rate=rate,
             # The authority that quoted this rate, not the bare fact that some

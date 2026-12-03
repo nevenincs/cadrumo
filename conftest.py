@@ -215,16 +215,21 @@ pytest_plugins = (
 
 @pytest.fixture(scope="session")
 def run_cadrumo_cli() -> Callable[..., Any]:
-    """Invoke the public AEAT app through a session-owned Typer runner."""
+    """Invoke the public AEAT app through a session-owned Typer runner.
+
+    A successful JSON-mode result's ``output`` is its stdout alone; see
+    :func:`~cadrumo_runtime.host.tests.frontend.cli.cli_runner.structured_result_channel`.
+    """
     from typer.testing import CliRunner
 
     from cadrumo_runtime.host.frontend.cli.app import aeat_cli_app
+    from cadrumo_runtime.host.tests.frontend.cli.cli_runner import structured_result_channel
 
     runner = CliRunner()
     app = aeat_cli_app()
 
     def invoke(args: Sequence[str], **kwargs: Any) -> Any:
-        return runner.invoke(app, list(args), **kwargs)
+        return structured_result_channel(runner.invoke(app, list(args), **kwargs), args)
 
     return invoke
 

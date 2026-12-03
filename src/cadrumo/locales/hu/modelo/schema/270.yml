@@ -141,6 +141,18 @@ modelo:
           Egyes lottó- és fogadási nyeremények különadója.
         title: A lottónyeremények különadójára vonatkozó adóelőleg-levonások éves
           összesítője
+      form:
+        page:
+          modelo-270-declarante:
+            heading: Bejelentő rekordja
+            section:
+              general:
+                heading: Azonosító adatok és a bevallás összesítése
+          modelo-270-perceptor:
+            heading: A kedvezményezett rekordja
+            section:
+              general:
+                heading: A kedvezményezett és a nyeremény adatai
       revision:
         2013-2022:
           casilla:

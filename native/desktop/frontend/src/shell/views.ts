@@ -13,6 +13,7 @@ import type { FilingCalendarServed } from "./calendarContract";
 import type { HomeServed } from "./homeContract";
 import type {
   OperationHistoryCursorV1,
+  OperationHistoryFilterV1,
   OperationsServed,
 } from "./operationsContract";
 import type { ReferenceServed } from "./referenceContract";
@@ -56,12 +57,14 @@ export interface ProfileViews {
     language: string,
   ): Promise<ReferenceServed>;
   /** One page of the signed-in profile's operation history, newest first, at
-   * most `limit` runs, after the continuation a previous page served, each
-   * run named in `language`. It runs, retries and cancels nothing; the host
-   * keeps nothing of it. Refused when nobody is signed in. */
+   * most `limit` runs, after the continuation a previous page served, as
+   * the product narrows them by `filter`, each run named in `language`. It
+   * runs, retries and cancels nothing; the host keeps nothing of it. Refused
+   * when nobody is signed in. */
   operations(
     limit: number,
     after: OperationHistoryCursorV1 | null,
+    filter: OperationHistoryFilterV1 | null,
     language: string,
   ): Promise<OperationsServed>;
 }

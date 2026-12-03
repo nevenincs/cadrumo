@@ -1125,6 +1125,15 @@ application:
         m349_clave_category_mismatch: La clave de operación del Modelo 349 contradice
           la categoría de IVA indicada; una misma operación no puede declararse a
           la vez como interior e intracomunitaria.
+        m349_clave_without_another_member_state: La clave de operación del Modelo
+          349 declara una operación intracomunitaria con un operador de otro Estado
+          miembro, pero la contraparte no está establecida ni identificada a efectos
+          del IVA en otro Estado miembro de la UE. Indica su NIF-IVA de otro Estado
+          miembro o corrige la clave.
+        m349_service_clave_goods_only_identification: Esta clave de operación del
+          Modelo 349 declara un servicio, pero el NIF-IVA de la contraparte solo la
+          identifica para operaciones intracomunitarias con bienes (como el prefijo
+          XI de Irlanda del Norte). Corrige la clave o el NIF-IVA.
         operation_date_role_mismatch: 'La fecha de operación va unida a su función
           guardada: en una factura guardada puedes moverla, pero no añadirla ni quitarla.'
         operation_type_required: Esta categoría de IVA necesita una clave de operación
@@ -1269,6 +1278,7 @@ application:
         investment_asset_id: Identificador del bien de inversión
         irpf_category: Categoría de IRPF
         iva_amount: Cuota de IVA
+        iva_amount_eur: Cuota de IVA en euros
         iva_category: Categoría de IVA
         iva_rate: Tipo de IVA (por ejemplo 0.21)
         notes: Notas
@@ -1278,8 +1288,10 @@ application:
         prorrata_sector: Sector de prorrata
         purchase_invoice_evidence_id: Identificador del justificante de compra
         recargo_amount: Importe del recargo de equivalencia
+        recargo_amount_eur: Recargo de equivalencia en euros
         source_jurisdiction: Jurisdicción de origen (código de país)
         taxable_base: Base imponible
+        taxable_base_eur: Base imponible en euros
         usage_ratio_id: Identificador del porcentaje de uso
         value_date: Fecha valor (AAAA-MM-DD)
     confirmation_block:
@@ -1565,6 +1577,107 @@ application:
           xml_cii: Factura electrónica CII
           xml_facturae: Factura electrónica Facturae
           xml_ubl: Factura electrónica UBL
+    preflight_detail:
+      anomaly_non_declarable_iva_category_erroneous_invoice: Su categoría de IVA lo
+        marca como una factura errónea o anulada, así que no se declara.
+      anomaly_non_declarable_iva_category_unknown: Su categoría de IVA es desconocida,
+        así que no se declara en ningún modelo. Clasifica el movimiento.
+      anomaly_non_declarable_recargo_equivalencia: Su categoría recargo de equivalencia
+        no se declara en el modelo 303.
+      anomaly_non_declarable_recargo_equivalencia_purchase: 'Es una compra con recargo
+        de equivalencia: el IVA y el recargo forman parte de su coste y no son IVA
+        soportado deducible en el modelo 303.'
+      anomaly_non_declarable_recargo_equivalencia_sale: La categoría recargo de equivalencia
+        es la de quien compra con recargo. Si cobraste el recargo en una venta, indícalo
+        como importe de recargo de esa venta.
+      censo_ratio_mismatch: 'La proporción guardada para la vivienda en la que trabajas
+        no coincide con la de tu censo: %{shares}. Actualiza los datos de la vivienda
+        en tu perfil o quita esa proporción antes de calcular.'
+      censo_ratio_share: '%{category}, %{stored} guardada frente a %{censo} según
+        el censo'
+      censo_ratio_unapplied: Tienes una proporción guardada para la vivienda en la
+        que trabajas, pero tu perfil todavía no tiene los datos de la vivienda con
+        los que comprobarla. Indica en tu perfil los metros de la vivienda y del despacho,
+        o quita esa proporción antes de calcular.
+      invoice_cash_accounting_regime_unmodelled: Tu perfil declara el régimen especial
+        del criterio de caja, en el que el IVA se devenga al cobrar o pagar, y las
+        facturas no tienen un calendario de pagos con el que situarlo.
+      invoice_category_contradicted: La factura %{number} indica una categoría de
+        IVA que no encaja con el país de su contraparte. Corrige una de las dos.
+      invoice_deduction_family_unresolved: Ninguna prueba indica qué tipo de deducción
+        tiene la factura recibida %{number}. Clasifica el movimiento que la paga,
+        por ejemplo como gasto corriente o como bien de inversión.
+      invoice_iva_category_unresolved: La factura %{number} no indica su categoría
+        de IVA, así que no se cuenta en ningún régimen. Abre la factura e indica su
+        categoría de IVA.
+      invoice_recargo_not_declarable: La factura emitida %{number} indica un recargo
+        de equivalencia que no es su base por el tipo del art. 161 LIVA para su tipo
+        de IVA y su fecha. Corrige la factura o emite una rectificativa.
+      invoice_recargo_split_unresolved: La factura emitida %{number} indica un único
+        recargo de equivalencia para varios tipos de IVA, distinto de la suma del
+        recargo de cada tipo (art. 161 LIVA). Corrige el recargo en la factura.
+      invoice_rectificativa_deduction_row_undeclarable: 'La factura recibida %{number}
+        es una rectificativa que se declara en este periodo, y las casillas 40 y 41
+        no pueden recogerla: la factura que corrige no corresponde a una sola de tus
+        facturas, o una fila lleva base sin cuota deducible.'
+      invoice_rectificativa_issued_row_undeclarable: 'La factura emitida %{number}
+        es una rectificativa que se declara en este periodo, y las casillas 14 y 15
+        no pueden recogerla: una fila lleva un tipo que no existe en esa fecha, o
+        la modificación mueve un recargo de equivalencia, que va en las casillas 25
+        y 26.'
+      invoice_rectificativa_modification_unmodelled: 'La factura %{number} es rectificativa
+        y su registro no indica la modificación: sus cifras se leen según el método
+        que registra (art. 15.5 RD 1619/2012), y una sustitución también necesita
+        la factura que sustituye.'
+      invoice_rectificativa_period_needs_fact: La factura %{number} es rectificativa,
+        y el periodo de su modificación depende de su lado, de su causa y de la opción
+        que dan los arts. 89.Cinco y 114.Dos LIVA, que el registro todavía no indica.
+      invoice_used_goods_margin_unmodelled: La factura emitida %{number} está en el
+        régimen especial de los bienes usados, cuya base es el margen de beneficio
+        (art. 137 LIVA), que no se calcula. Anota la base del margen y su cuota en
+        las casillas de IVA devengado del modelo 303 para su tipo.
+      linked_movement_contradicts_invoice: Los movimientos que pagan la factura %{number}
+        indican una base o una cuota distinta de la de la factura.
+      missing_business_classification: Este movimiento no indica si es de la actividad,
+        personal o mixto, así que todavía no cuenta en ningún modelo.
+      missing_category: Este gasto de la actividad no tiene categoría. Elige una para
+        que se pueda deducir.
+      missing_eur_tax_substrate: Está en moneda extranjera y le faltan su base y su
+        cuota en euros. Indícalas, o calcúlalas con el tipo de cambio guardado.
+      missing_home_office_afectacion: Tienes movimientos de la vivienda en la que
+        trabajas, pero no hay una proporción de afectación con la que deducirlos.
+        Indica en tu perfil los metros de la vivienda y del despacho, o fija una proporción
+        para su categoría. Hasta entonces no deducen nada; lo deducible es el 30 %
+        de esa proporción (art. 30.2.5.b LIRPF).
+      missing_iva_amount: Este movimiento no indica su cuota de IVA.
+      missing_iva_rate: Este movimiento no indica su tipo de IVA.
+      missing_proportionality_reference: Este movimiento mixto no indica qué proporción
+        de uso lo reparte. Elige una de las proporciones que tienes configuradas,
+        o crea una para su categoría.
+      missing_taxable_base: Este movimiento no indica su base imponible.
+      movement_invoice_double_count: Este movimiento lleva sus propias cifras de IVA
+        y forma pareja con la factura %{number}, que ya declara la operación. Vincúlalos
+        o descarta la pareja.
+      refusal:
+        rectification_art_80_tres_obligations_not_attested: indicas que no se cumplieron
+          las obligaciones por cliente en concurso (art. 24 RIVA), así que no se puede
+          modificar
+        rectification_direction_contradicts_difference: la diferencia con la factura
+          original va en sentido contrario al que indica
+        rectification_facts_not_stated: no indica todos los datos de la rectificación
+        rectification_not_a_rectificativa: no es una factura rectificativa
+        rectification_original_ambiguous: la factura original que indica coincide
+          con más de una de tus facturas
+        rectification_original_currency_differs: está en una moneda distinta de la
+          de su factura original
+        rectification_original_not_found: la factura original que indica no está entre
+          tus facturas
+        rectification_original_not_stated: es una sustitución y no indica el número
+          de la factura original
+      unsupported_currency: Su moneda, %{currency}, no se puede convertir a euros
+        para los modelos.
+      unsupported_period: Este periodo no tiene fechas de inicio y fin, así que tus
+        movimientos no se pueden comprobar para él.
     reason:
       served:
         command: Registrado por un comando, sin motivo indicado
@@ -1949,6 +2062,11 @@ application:
         what: Cadrumo todavía no rellena automáticamente una cifra de esta declaración.
         what_to_do: No tienes que hacer nada, salvo que esa cifra te afecte. Si te
           afecta, escríbela tú.
+      descendant_minimum_not_computed:
+        what: Tu perfil no registra ningún descendiente ni indica que no tienes ninguno,
+          así que el mínimo por descendientes no se calcula y el resultado no lo incluye.
+        what_to_do: Registra tus descendientes en tu perfil, o indica que no tienes
+          ninguno, y vuelve a calcular.
       devengo_date_proxy_attribution:
         what: Algunas facturas no tienen la fecha en que se hizo la operación, así
           que se ha usado la de emisión para elegir el periodo.
@@ -2414,6 +2532,10 @@ application:
       disposal_zero_result: '{element}: su venta el {date}, con {transmission_value}
         de valor de transmisión y {net_value} de valor neto, no da ganancia ni pérdida,
         así que ninguna casilla la recoge.'
+      expense_items_unplaced: 'Facturas recibidas sin un movimiento que las clasifique:
+        {invoices}. Movimientos que no se pueden imputar a ningún ejercicio: {movements}.
+        Esta cifra queda sin resolver en lugar de contar como cero. Abre cada una
+        desde su nota, resuelve lo que le falta y vuelve a calcular.'
       household_row_fact_unstated: '{group}: {recorded} registradas, {omitting} sin
         {leaf}.'
       household_rows_incomplete: '{group}: {stated} indicadas, {recorded} registradas.'
@@ -2446,6 +2568,9 @@ application:
         o corrige sus existencias.
       ledger_rows_outside_period: 'Movimientos con fecha fuera de este periodo: {count},
         del {start} al {end}. No cuentan en esta declaración.'
+      ledger_rows_unplaced: 'Movimientos que no se pueden imputar a ningún ejercicio:
+        {count}. Esta cifra queda sin resolver en lugar de contar como cero. Abre
+        cada movimiento desde su nota, indica lo que le falta y vuelve a calcular.'
       m347_provincia_unrecorded: 'Declarados sin código de provincia: {parties}.'
       m347_provincia_unstated: Falta la provincia del domicilio fiscal de {party}.
       m349_operation_unclassified: La factura {invoice} con {party} no indica qué
@@ -2473,6 +2598,10 @@ application:
         {field}.'
       profile_fact_unrecorded_for_ejercicio: 'Para calcular la casilla {box}, registra
         en tu perfil: {field}, para el ejercicio {ejercicio}.'
+      received_invoices_unclassified: 'Facturas recibidas que se devengan en este
+        periodo sin un movimiento que las clasifique: {count}. Esta cifra queda sin
+        resolver en lugar de contar como cero. Abre cada factura desde su nota, vincula
+        el movimiento que la pagó o añade uno, y vuelve a calcular.'
       register_cost_exceeds_paid: '{elements}: estos elementos indican un coste de
         {cost}, y los movimientos que nombran pagaron {paid}.'
       register_owned_acquisition: '{element}: el movimiento del {row_date} por {row_amount}
@@ -3135,9 +3264,17 @@ application:
         de cálculo %{calculation_revision_id}.
       export_draft_write_failed: No se pudo escribir el fichero de exportación para
         la revisión de cálculo %{calculation_revision_id}.
-      export_ledger_evidence_missing: El cálculo guardado %{calculation_revision_id}
-        construido a partir de tus registros no incluye sus justificantes ni una referencia
-        resoluble a ellos; vuelve a comprobar el cálculo antes de exportar.
+      export_iva_annual_source_evidence_missing: 'No se ha creado nada: al cálculo
+        le faltan datos de las declaraciones del modelo 303 del año que resume (%{source_issue_count}).
+        Calcula y comprueba esas declaraciones del 303, vuelve a calcular esta y compruébala
+        antes de exportarla.'
+      export_iva_selected_scope_evidence_missing: 'No se ha creado nada: hay movimientos
+        con IVA en tus registros sin la factura o el justificante que pide el cálculo
+        (%{source_issue_count}). Vincula su factura en tus registros, vuelve a calcular
+        la declaración y compruébala antes de exportarla.'
+      export_ledger_evidence_missing: 'No se ha creado nada: el cálculo guardado no
+        conserva los justificantes de los movimientos de tus registros que usó. Vuelve
+        a calcular la declaración y compruébala antes de exportarla.'
       export_m210_tipo_renta_code_missing: 'No se ha escrito nada: el cálculo %{calculation_revision_id}
         no guarda el código oficial de tipo de renta que pide el Modelo 210, y varios
         códigos comparten el mismo concepto. Vuelve a calcular indicando el código
@@ -3284,6 +3421,12 @@ application:
         para reconstruir la decisión con importe.'
       iva_wallet_selected_amount_missing: La decisión de conciliación de la cartera
         de IVA no tiene un importe seleccionado.
+      iva_wallet_stated_carry_differs_from_override: El saldo a compensar de periodos
+        anteriores del periodo %{period} de %{filing_year} ya tiene otra cifra fijada
+        con una anulación expresa, y no se sustituye sin avisar. Puedes ver esa cifra
+        con `aeat app modelo iva-wallet balance`. Para cambiarla, registra la nueva
+        con `aeat app modelo iva-wallet override --filing-year %{filing_year} --period
+        %{period}`; las dos cifras quedan en el historial.
       iva_wallet_supplied_decision_mismatch: La decisión de conciliación de la cartera
         de IVA aportada no coincide con la decisión persistida.
       iva_wallet_target_mismatch: El objetivo de la decisión de cartera de IVA %{target_period}
@@ -3506,6 +3649,10 @@ application:
         MARCA_DE_TIEMPO` para registrarla y luego reintenta el cálculo.'
       m303_filing_evidence_invalid: La evidencia de la instancia de declaración del
         modelo 303 no superó la validación.
+      m303_filing_evidence_joint_return_unanswered: 'Falta tu respuesta a si esta
+        es una autoliquidación conjunta del modelo 303, y nunca se presupone. Dala
+        al calcular la declaración: --joint-return-elected si lo es, --no-joint-return-elected
+        si no lo es.'
       m349_operator_rows_required: El libro de este periodo tiene operaciones intracomunitarias
         sin sus filas de operador del Modelo 349; añádelas antes de calcular.
       m390_attestation_attachment_digest_differs: El documento adjunto a la atestación
@@ -3615,6 +3762,9 @@ application:
         de nuevo.
       profile_readiness_missing: 'El perfil está incompleto para el Modelo %{modelo}
         · %{period_words}; completa antes estos datos de perfil: %{profile_requirements}.'
+      profile_readiness_missing_followups: 'El perfil está incompleto para el Modelo
+        %{modelo} · %{period_words}; completa antes estos datos de perfil: %{profile_requirements}.
+        Más adelante, según lo que respondas, también pueden hacer falta: %{profile_followups}.'
       profile_readiness_not_applicable: 'El Modelo %{modelo} no es aplicable al perfil
         activo (%{applicability_verdict}); referencias legales: %{legal_refs}.'
       profile_readiness_pre_activity: El Modelo %{modelo} · %{period_words} es anterior
@@ -3630,6 +3780,10 @@ application:
       profile_readiness_setup_incomplete_missing: 'La configuración del perfil está
         incompleta; termina el asistente de configuración antes de trabajar con modelos.
         Campos pendientes: %{profile_requirements}.'
+      profile_readiness_setup_incomplete_missing_followups: 'La configuración del
+        perfil está incompleta; termina el asistente de configuración antes de trabajar
+        con modelos. Campos pendientes: %{profile_requirements}. Más adelante, según
+        lo que respondas, también pueden hacer falta: %{profile_followups}.'
       profile_signing_key_generic: Se produjo un error con la clave de firma de tu
         perfil.
       readiness_registry_revision_mismatch: Las definiciones del modelo %{modelo},
@@ -3889,6 +4043,10 @@ application:
         de %{source_filing_year}, periodo %{source_period}, así que la cifra %{value}
         que toma para %{stated_binding} es la que indicaste tú. Conserva el justificante
         de esa cifra.
+      cross_period_dependency_source_applicability_undecided: 'Esta declaración usa
+        cifras del modelo %{source_modelo} de %{source_filing_year}, periodo %{source_period},
+        y aún no se sabe si ese modelo te corresponde porque tu perfil no indica:
+        %{profile_fields}. Complétalo en tu perfil.'
       cross_period_dependency_statement_drift: Esta declaración (modelo %{target_modelo}
         de %{target_filing_year}, periodo %{target_period}) lleva %{value} para %{stated_binding}
         a partir del modelo %{source_modelo} de %{source_filing_year}, periodo %{source_period},
@@ -3923,6 +4081,10 @@ application:
         es correcto.
       cuota_less_ledger_row_base_missing: Un apunte de tus registros no tiene base
         imponible que declarar.
+      descendant_minimum_not_computed: 'El resultado no incluye el mínimo por descendientes,
+        porque tu perfil no registra ningún descendiente ni indica que no tienes ninguno.
+        Si tienes descendientes, la declaración exagera tu cuota: regístralos en tu
+        perfil, o indica que no tienes ninguno, y vuelve a calcular.'
       dt12a_reduccion_antiquity_possible: La casilla [%{reduccion_id}] recoge %{reduccion_value}
         EUR de reducción de la DT 12ª. Comprueba que cumples la condición de antigüedad
         que exige.
@@ -5293,6 +5455,9 @@ application:
       profile_already_exists: El perfil '%{profile}' ya existe; ejecuta aeat config
         login NAME para activarlo o aeat config profile delete NAME primero.
       profile_authentication_refused: No se aceptó la contraseña del perfil.
+      profile_field_identity_document: '%{field} solo figura en un documento de identidad
+        distinto del que indica tu NIF/NIE, así que no se ha guardado. Revisa tu identificación
+        fiscal o deja este campo vacío.'
       profile_field_needs_ejercicio: El campo %{field} se declara por ejercicio; indica
         a qué ejercicio corresponde esta respuesta.
       profile_password_contains_surrogate: La contraseña del perfil contiene un valor
@@ -5307,6 +5472,7 @@ application:
         antes de terminar.
       profile_text_too_long: El campo %{field} admite como máximo %{limit} caracteres;
         acórtalo.
+      profile_value_format: No se ha guardado %{field}. %{format}
       recovery_already_enrolled: Este perfil ya tiene un código de recuperación. Desactívalo
         primero para emitir uno nuevo.
       recovery_code_rejected: El código de recuperación no es correcto; la contraseña

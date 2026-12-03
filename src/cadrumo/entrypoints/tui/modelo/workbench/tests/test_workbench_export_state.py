@@ -35,7 +35,7 @@ from ......adapters.persistence.profile.tests.modelo_export_support import (
 from ......application.modelo.export import export_modelo_revision
 from ......application.modelo.export_contracts import ModeloExportCommand
 from ......application.modelo.filing_revision_persistence import filed_calculation_revision
-from ......application.modelo.work_form_declaration_facts import ModeloFormExport
+from ......application.modelo.work_form_declaration_facts import ModeloFormExport, ModeloFormExportMatch
 from ......application.modelo.work_form_models import ModeloWorkForm
 from ......application.modelo.work_form_wording import day_text
 from ......core.casilla_id import validated_casilla_id
@@ -67,7 +67,10 @@ def _exported(*, current: bool) -> ModeloWorkForm:
     revision = form.calculation_revision_id
     assert revision is not None
     export = ModeloFormExport(
-        exported_at=_EXPORTED_AT, calculation_revision_id=revision if current else "c" * 64, current=current
+        exported_at=_EXPORTED_AT,
+        calculation_revision_id=revision if current else "c" * 64,
+        current=current,
+        match=ModeloFormExportMatch.CURRENT if current else ModeloFormExportMatch.EARLIER,
     )
     return form.model_copy(update={"last_export": export})
 

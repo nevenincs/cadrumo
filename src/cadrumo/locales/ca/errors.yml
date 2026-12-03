@@ -244,6 +244,12 @@ errors:
     error_categories_validation: Un registre de categoria no ha superat la validació.
     error_certificado_censal: L'operació amb el Certificado de Situación Censal ha
       fallat.
+    error_cli_operation_reply_unreadable: 'L''operació {operation_id} ha acabat i
+      ha desat els canvis, però no se n''ha pogut llegir la resposta. No la repeteixis:
+      comprova primer què s''ha desat.'
+    error_cli_operation_reply_unreadable_effect_unknown: 'L''operació {operation_id}
+      pot haver desat canvis, però no se n''ha pogut llegir la resposta. No la repeteixis:
+      comprova primer què s''ha desat.'
     error_config_boundary: L'ordre de configuració ha trobat un error intern inesperat.
     error_corpus_search: No s'ha pogut completar la cerca local al corpus.
     error_deadlines_deadline: S'ha produït un error en el càlcul de terminis.
@@ -1791,6 +1797,8 @@ errors:
       operació un contracte diferent del que espera aquesta ordre, així que no s'ha
       enviat res. Actualitza o reinstal·la Cadrumo perquè l'ordre i el servei en segon
       pla siguin de la mateixa versió.
+    refused_cli_operation_reply_unreadable: No s'ha pogut llegir la resposta de l'operació
+      {operation_id}, així que l'ordre no l'accepta.
     refused_cli_validation_boundary: L'entrada de l'ordre no ha superat la validació.
       Comprova els arguments o executa `aeat --help`.
     refused_config_reset_unconfirmed: El restabliment de la configuració no s'ha confirmat.
@@ -1957,6 +1965,8 @@ errors:
       en un format que aquesta ordre no ha pogut llegir, així que no s'ha pres res
       del document. No s'ha desat res; torna a executar l'ordre i, si continua passant,
       el que cal canviar és el model lector.
+    refused_ledger_import_rows_invalid: L'extracte té files que no són moviments vàlids,
+      així que no s'ha importat.
     refused_ledger_own_account_register_validation: Un compte bancari propi o la seva
       designació no ha superat la validació.
     refused_live_borrador_snapshot_not_found: No existeix cap instantània de l'esborrany
@@ -2315,6 +2325,9 @@ errors:
     filing_year_outside_support_envelope: 'L''exercici %{filing_year} i el període
       %{period} del model %{modelo_id} queden fora dels exercicis admesos (mínim %{floor},
       horitzó %{horizon}); revisions que cobreixen aquesta coordenada: %{covering_revision_ids}.'
+    filing_year_outside_support_envelope_uncovered: L'exercici %{filing_year} i el
+      període %{period} del model %{modelo_id} queden fora dels exercicis admesos
+      (mínim %{floor}, horitzó %{horizon}).
     filing_year_projected: El model %{modelo_id} encara no té edició de %{filing_year}.
       El període %{period} es calcula amb les regles de %{authored_filing_year}, que
       serveixen per calcular i previsualitzar el model, però no per comprovar-lo per
@@ -2357,6 +2370,26 @@ errors:
       ja no coincideix amb l'esquema esperat - les dades al disc han divergit del
       format actual. Executa `aeat config repair` per diagnosticar i recuperar.
   transaction:
+    eur_figures_derivation:
+      native_figures_missing: Aquest moviment encara no té base imposable ni tipus
+        d'IVA propis, així que no hi ha res a convertir. Classifica'l primer amb la
+        base i el tipus.
+      not_foreign_currency: Aquest moviment ja és en euros, així que no hi ha imports
+        en euros per calcular.
+      rate_missing: Aquest moviment en {currency} no desa cap tipus de canvi, així
+        que no se'n poden calcular la base i la quota en euros. Indica-les tu.
+      rate_not_at_devengo: El tipus de canvi desat és del {rate_date}, però l'operació
+        es va meritar el {devengo_date}; l'article 79.Once de la Llei de l'IVA pren
+        el tipus vigent en la meritació. Indica tu la base i la quota en euros, o
+        corregeix el tipus.
+      rate_source_not_official: El tipus de canvi desat prové de {rate_source}, no
+        del tipus de referència del Banc Central Europeu ni d'un tipus que hagis declarat,
+        així que no és el tipus que fixa l'article 79.Once de la Llei de l'IVA. Indica
+        tu la base i la quota en euros.
+      recargo_rate_not_published: Aquest moviment porta un recàrrec d'equivalència
+        que no correspon al tipus que la llei publica per al seu tipus d'IVA en la
+        data de meritació, així que no se'n pot calcular el recàrrec en euros. Indica
+        tu la base, la quota i el recàrrec en euros.
     import_source_invalid: l'origen no és un extracte bancari vàlid
     ledger_import_failed: 'No es pot importar l''extracte bancari: {reason}'
     ledger_import_own_account_mismatch: L'extracte indica un compte diferent del compte

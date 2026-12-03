@@ -585,14 +585,16 @@ export interface HostCommands extends AeatAccessCommands, InstallationCommands {
     result: import("../shell/referenceContract").ReferenceServed;
   };
   /** Operations: one page of the signed-in profile's operation history, at
-   * most `limit` runs, after the continuation the previous page served, each
-   * run named in `language`. The host runs, retries and cancels nothing and
-   * keeps nothing. */
+   * most `limit` runs, after the continuation the previous page served, as
+   * the product narrows them by `filter`, each run named in `language`. The
+   * host runs, retries and cancels nothing and keeps nothing. */
   profile_views_operations: {
     args: Authorized<{
       limit: number;
       after:
         import("../shell/operationsContract").OperationHistoryCursorV1 | null;
+      filter:
+        import("../shell/operationsContract").OperationHistoryFilterV1 | null;
       language: string;
     }>;
     result: import("../shell/operationsContract").OperationsServed;

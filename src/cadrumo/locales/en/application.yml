@@ -1060,6 +1060,15 @@ application:
         m349_clave_category_mismatch: The Modelo 349 clave de operación contradicts
           the stated IVA category; one operation cannot be declared domestically and
           intra-community at once.
+        m349_clave_without_another_member_state: The Modelo 349 clave de operación
+          declares an intra-community operation with an operator of another member
+          state, but the counterparty is neither established nor identified for IVA
+          in another EU member state. State its IVA number from another member state
+          or correct the clave.
+        m349_service_clave_goods_only_identification: This Modelo 349 clave de operación
+          declares a service, but the counterparty's IVA number identifies it for
+          intra-community operations with goods only (as the Northern Ireland prefix
+          XI does). Correct the clave or the IVA number.
         operation_date_role_mismatch: The operation date travels with its stored role,
           so on a stored invoice it can be moved but not added or removed.
         operation_type_required: This IVA category needs a Modelo 349 operation key.
@@ -1201,6 +1210,7 @@ application:
         investment_asset_id: Capital good id
         irpf_category: IRPF category
         iva_amount: IVA amount
+        iva_amount_eur: IVA amount in euros
         iva_category: IVA category
         iva_rate: IVA rate (for example 0.21)
         notes: Notes
@@ -1210,8 +1220,10 @@ application:
         prorrata_sector: Prorrata sector
         purchase_invoice_evidence_id: Purchase invoice evidence id
         recargo_amount: Equivalence surcharge amount
+        recargo_amount_eur: Recargo de equivalencia in euros
         source_jurisdiction: Source jurisdiction (country code)
         taxable_base: Taxable base
+        taxable_base_eur: Tax base in euros
         usage_ratio_id: Usage ratio id
         value_date: Value date (YYYY-MM-DD)
     confirmation_block:
@@ -1486,6 +1498,106 @@ application:
           xml_cii: CII e-invoice
           xml_facturae: Facturae e-invoice
           xml_ubl: UBL e-invoice
+    preflight_detail:
+      anomaly_non_declarable_iva_category_erroneous_invoice: Its IVA category marks
+        it as a wrong or cancelled invoice, so it is not declared.
+      anomaly_non_declarable_iva_category_unknown: Its IVA category is unknown, so
+        it is declared in no modelo. Classify the movement.
+      anomaly_non_declarable_recargo_equivalencia: Its recargo de equivalencia category
+        is not declared in Modelo 303.
+      anomaly_non_declarable_recargo_equivalencia_purchase: 'It is a purchase with
+        recargo de equivalencia: the IVA and the recargo are part of its cost and
+        are not deductible input IVA in Modelo 303.'
+      anomaly_non_declarable_recargo_equivalencia_sale: The recargo de equivalencia
+        category belongs to the buyer who pays the recargo. If you charged the recargo
+        on a sale, state it as that sale's recargo amount.
+      censo_ratio_mismatch: 'The proportion stored for the home you work from differs
+        from the one in your censo: %{shares}. Update the home''s details in your
+        profile or remove that proportion before calculating.'
+      censo_ratio_share: '%{category}, %{stored} stored against %{censo} from the
+        censo'
+      censo_ratio_unapplied: You have a proportion stored for the home you work from,
+        but your profile does not yet hold the home's details to check it against.
+        State the home's and the office's floor area in your profile, or remove that
+        proportion before calculating.
+      invoice_cash_accounting_regime_unmodelled: Your profile declares the régimen
+        especial del criterio de caja, where IVA accrues on payment, and the invoices
+        carry no payment schedule to place it by.
+      invoice_category_contradicted: Invoice %{number} states an IVA category its
+        counterparty's country cannot have. Correct one of the two.
+      invoice_deduction_family_unresolved: No evidence shows which kind of deduction
+        received invoice %{number} has. Classify the movement that pays it, for example
+        as a current expense or a bien de inversión.
+      invoice_iva_category_unresolved: Invoice %{number} states no IVA category, so
+        it is counted under no regime. Open the invoice and state its IVA category.
+      invoice_recargo_not_declarable: Issued invoice %{number} states a recargo de
+        equivalencia that is not its base times the LIVA art. 161 rate for its IVA
+        rate and date. Correct the invoice or issue a corrective invoice.
+      invoice_recargo_split_unresolved: Issued invoice %{number} states one recargo
+        de equivalencia over several IVA rates that differs from the sum of each rate's
+        recargo (LIVA art. 161). Correct the recargo on the invoice.
+      invoice_rectificativa_deduction_row_undeclarable: 'Received invoice %{number}
+        is a corrective invoice this period declares, and boxes 40 and 41 cannot hold
+        it: the invoice it corrects matches no single invoice of yours, or a row carries
+        a base with no deductible cuota.'
+      invoice_rectificativa_issued_row_undeclarable: 'Issued invoice %{number} is
+        a corrective invoice this period declares, and boxes 14 and 15 cannot hold
+        it: a row carries a rate that does not exist on that date, or the modification
+        moves a recargo de equivalencia, which goes in boxes 25 and 26.'
+      invoice_rectificativa_modification_unmodelled: 'Invoice %{number} is a corrective
+        invoice whose record states no modification: its figures read through the
+        method it records (RD 1619/2012 art. 15.5), and a substitution also needs
+        the invoice it replaces.'
+      invoice_rectificativa_period_needs_fact: Invoice %{number} is a corrective invoice,
+        and the period of its modification depends on its side, its cause and the
+        election LIVA arts. 89.Cinco and 114.Dos give, which the record does not state
+        yet.
+      invoice_used_goods_margin_unmodelled: Issued invoice %{number} is under the
+        régimen especial de los bienes usados, whose base is the profit margin (LIVA
+        art. 137), which is not calculated. Enter the margin base and its cuota in
+        the Modelo 303 output IVA boxes for its rate.
+      linked_movement_contradicts_invoice: The movements paying invoice %{number}
+        state a base or cuota that differs from the invoice's.
+      missing_business_classification: This movement does not state whether it is
+        business, personal or mixed, so it counts in no modelo yet.
+      missing_category: This business expense has no category. Choose one so it can
+        be deducted.
+      missing_eur_tax_substrate: It is in a foreign currency and lacks its base and
+        cuota in euros. State them, or work them out from the stored exchange rate.
+      missing_home_office_afectacion: You have movements for the home you work from,
+        but no afectación proportion to deduct them by. State the home's and the office's
+        floor area in your profile, or set a proportion for their category. Until
+        then they deduct nothing; the deductible share is 30 per cent of that proportion
+        (LIRPF art. 30.2.5.b).
+      missing_iva_amount: This movement does not state its IVA cuota.
+      missing_iva_rate: This movement does not state its IVA rate.
+      missing_proportionality_reference: This mixed movement does not state which
+        usage proportion splits it. Choose one of the proportions you have set up,
+        or create one for its category.
+      missing_taxable_base: This movement does not state its taxable base.
+      movement_invoice_double_count: This movement carries its own IVA figures and
+        pairs with invoice %{number}, which already declares the operation. Link the
+        two or dismiss the pair.
+      refusal:
+        rectification_art_80_tres_obligations_not_attested: you state that the obligations
+          for a customer in insolvency were not met (RIVA art. 24), so it cannot be
+          modified
+        rectification_direction_contradicts_difference: its difference from the original
+          invoice runs the opposite way to the one it states
+        rectification_facts_not_stated: it does not state every fact of the correction
+        rectification_not_a_rectificativa: it is not a corrective invoice
+        rectification_original_ambiguous: the original invoice it names matches more
+          than one of your invoices
+        rectification_original_currency_differs: it is in a different currency from
+          its original invoice
+        rectification_original_not_found: the original invoice it names is not among
+          your invoices
+        rectification_original_not_stated: it is a substitution and does not state
+          the original invoice's number
+      unsupported_currency: Its currency, %{currency}, cannot be converted to euros
+        for the modelos.
+      unsupported_period: This period has no start and end dates, so your movements
+        cannot be checked for it.
     reason:
       served:
         command: Recorded by a command, with no reason stated
@@ -1843,6 +1955,12 @@ application:
           yet.
         what_to_do: No action is needed unless that figure applies to you. If it does,
           enter it yourself.
+      descendant_minimum_not_computed:
+        what: Your profile neither records a descendant nor states that you have none,
+          so the minimum for descendants is not calculated and the result does not
+          include it.
+        what_to_do: Record your descendants in your profile, or state that you have
+          none, then calculate again.
       devengo_date_proxy_attribution:
         what: Some invoices have no date for when the operation took place, so their
           issue date chose the period.
@@ -2298,6 +2416,10 @@ application:
       disposal_zero_result: '{element}: its sale on {date}, at {transmission_value}
         of transmission value against {net_value} of net value, neither gains nor
         loses, so no box carries it.'
+      expense_items_unplaced: 'Received invoices with no movement to classify them:
+        {invoices}. Movements that cannot be placed in any tax year: {movements}.
+        This figure stays unresolved rather than counting as zero. Open each from
+        its note, settle what it lacks and calculate again.'
       household_row_fact_unstated: '{group}: {recorded} recorded, {omitting} without
         {leaf}.'
       household_rows_incomplete: '{group}: {stated} stated, {recorded} recorded.'
@@ -2326,6 +2448,9 @@ application:
         stock. In Ledger › Assets › Stock, restore it or correct its stock.
       ledger_rows_outside_period: 'Movements dated outside this period: {count}, from
         {start} to {end}. They do not count in this declaration.'
+      ledger_rows_unplaced: 'Movements that cannot be placed in any tax year: {count}.
+        This figure stays unresolved rather than counting as zero. Open each movement
+        from its note, state what it lacks and calculate again.'
       m347_provincia_unrecorded: 'Declared parties without a province code: {parties}.'
       m347_provincia_unstated: The province of {party}'s tax domicile is missing.
       m349_operation_unclassified: Invoice {invoice} with {party} does not say which
@@ -2350,6 +2475,10 @@ application:
       profile_fact_unrecorded: 'To calculate box {box}, record in your profile: {field}.'
       profile_fact_unrecorded_for_ejercicio: 'To calculate box {box}, record in your
         profile: {field}, for tax year {ejercicio}.'
+      received_invoices_unclassified: 'Received invoices that accrue in this period
+        with no movement to classify them: {count}. This figure stays unresolved rather
+        than counting as zero. Open each invoice from its note, link the movement
+        that paid it or add one, and calculate again.'
       register_cost_exceeds_paid: '{elements}: these assets state a cost of {cost},
         and the ledger entries they name paid {paid}.'
       register_owned_acquisition: '{element}: the ledger entry of {row_date} for {row_amount}
@@ -2992,9 +3121,17 @@ application:
         %{calculation_revision_id}.
       export_draft_write_failed: Could not write the export file for calculation revision
         %{calculation_revision_id}.
-      export_ledger_evidence_missing: The saved calculation %{calculation_revision_id}
-        built from your records lacks its supporting records or a resolvable reference
-        to them; check the calculation again before exporting.
+      export_iva_annual_source_evidence_missing: 'Nothing was created: the calculation
+        lacks figures from the Modelo 303 returns of the year it summarises (%{source_issue_count}).
+        Calculate and check those 303 returns, then calculate this one again and check
+        it before exporting it.'
+      export_iva_selected_scope_evidence_missing: 'Nothing was created: movements
+        with IVA in your records lack the invoice or supporting document the calculation
+        asks for (%{source_issue_count}). Link their invoice in your records, calculate
+        the declaration again and check it before exporting it.'
+      export_ledger_evidence_missing: 'Nothing was created: the saved calculation
+        does not keep the supporting records of the movements from your records it
+        used. Calculate the declaration again and check it before exporting it.'
       export_m210_tipo_renta_code_missing: 'Nothing was written: calculation %{calculation_revision_id}
         does not keep the official tipo de renta code that Modelo 210 asks for, and
         several codes share the same concept. Calculate again stating the code with
@@ -3129,6 +3266,12 @@ application:
         with an amount.'
       iva_wallet_selected_amount_missing: IVA wallet reconciliation decision has no
         selected amount.
+      iva_wallet_stated_carry_differs_from_override: The carry pending from earlier
+        periods for period %{period} of %{filing_year} already holds a different figure
+        set by an explicit override, and it is not replaced without notice. You can
+        see that figure with `aeat app modelo iva-wallet balance`. To change it, record
+        the new figure with `aeat app modelo iva-wallet override --filing-year %{filing_year}
+        --period %{period}`; both figures stay in the history.
       iva_wallet_supplied_decision_mismatch: Supplied IVA wallet reconciliation decision
         does not match the persisted decision.
       iva_wallet_target_mismatch: IVA wallet decision target %{target_period} %{target_year}
@@ -3346,6 +3489,10 @@ application:
         Run `aeat app modelo work attest-m303-exonerado-390 --year %{filing_year}
         --period %{period} --observed-at TIMESTAMP` to record it, then retry the calculation.'
       m303_filing_evidence_invalid: Modelo 303 filing-instance evidence failed validation.
+      m303_filing_evidence_joint_return_unanswered: 'Your answer to whether this is
+        a joint Modelo 303 return is missing, and it is never assumed. Give it when
+        you calculate the return: --joint-return-elected if it is, --no-joint-return-elected
+        if it is not.'
       m349_operator_rows_required: This period's ledger has intra-community operations
         without their Modelo 349 operator rows; add them before calculating.
       m390_attestation_attachment_digest_differs: The document attached to the Modelo
@@ -3445,6 +3592,9 @@ application:
         out. Correct the tax territory in your profile and calculate again.
       profile_readiness_missing: 'Profile is incomplete for Modelo %{modelo} · %{period_words};
         complete these profile facts first: %{profile_requirements}.'
+      profile_readiness_missing_followups: 'Profile is incomplete for Modelo %{modelo}
+        · %{period_words}; complete these profile facts first: %{profile_requirements}.
+        Depending on your answers, these may also be needed later: %{profile_followups}.'
       profile_readiness_not_applicable: 'Modelo %{modelo} is not applicable to the
         active profile (%{applicability_verdict}); legal references: %{legal_refs}.'
       profile_readiness_pre_activity: Modelo %{modelo} · %{period_words} is before
@@ -3457,6 +3607,9 @@ application:
         complete; declare the profile setup complete before working on modelos.
       profile_readiness_setup_incomplete_missing: 'Profile setup is incomplete; finish
         the setup flow before working on modelos. Outstanding fields: %{profile_requirements}.'
+      profile_readiness_setup_incomplete_missing_followups: 'Profile setup is incomplete;
+        finish the setup flow before working on modelos. Outstanding fields: %{profile_requirements}.
+        Depending on your answers, these may also be needed later: %{profile_followups}.'
       profile_signing_key_generic: An error occurred with your profile's signing key.
       readiness_registry_revision_mismatch: The modelo definitions for modelo %{modelo},
         filing year %{filing_year}, period %{period} apply revision %{resolved_revision},
@@ -3701,6 +3854,10 @@ application:
         %{source_filing_year}, period %{source_period}, so the figure %{value} it
         takes for %{stated_binding} is the one you stated. Keep the evidence for that
         figure.
+      cross_period_dependency_source_applicability_undecided: 'This declaration uses
+        figures from modelo %{source_modelo} for %{source_filing_year}, period %{source_period},
+        and whether that modelo applies to you is not yet known because your profile
+        does not state: %{profile_fields}. Complete it in your profile.'
       cross_period_dependency_statement_drift: This declaration (modelo %{target_modelo}
         for %{target_filing_year}, period %{target_period}) carries %{value} for %{stated_binding}
         from modelo %{source_modelo} of %{source_filing_year}, period %{source_period},
@@ -3736,6 +3893,10 @@ application:
         right.
       cuota_less_ledger_row_base_missing: An entry in your records has no taxable
         amount (base imponible) to declare.
+      descendant_minimum_not_computed: 'The result does not include the minimum for
+        descendants, because your profile neither records a descendant nor states
+        that you have none. If you have descendants, the return overstates your tax:
+        record them in your profile, or state that you have none, and calculate again.'
       dt12a_reduccion_antiquity_possible: Box [%{reduccion_id}] shows a DT 12ª reduction
         of %{reduccion_value} EUR. Check that you meet the seniority condition it
         requires.
@@ -5044,6 +5205,9 @@ application:
       profile_already_exists: Profile '%{profile}' already exists; run aeat config
         login NAME to activate it or aeat config profile delete NAME first.
       profile_authentication_refused: The profile password was not accepted.
+      profile_field_identity_document: '%{field} appears only on a different identity
+        document from the one your tax ID names, so it was not saved. Check your tax
+        ID or leave this field empty.'
       profile_field_needs_ejercicio: The field %{field} is stated per ejercicio; say
         which ejercicio this answer is for.
       profile_password_contains_surrogate: The profile password contains a value that
@@ -5058,6 +5222,7 @@ application:
         finished.
       profile_text_too_long: The field %{field} holds at most %{limit} characters;
         shorten it.
+      profile_value_format: '%{field} was not saved. %{format}'
       recovery_already_enrolled: This profile already has a recovery code. Disable
         it first to issue a new one.
       recovery_code_rejected: The recovery code is not correct; the passphrase is

@@ -15,6 +15,9 @@ from decimal import Decimal
 from enum import StrEnum
 from typing import Final
 
+from pydantic import ValidationError
+
+from ...core.type_adapters import OBJECT_TUPLE_ADAPTER
 from .errors import InvoiceValidationError
 
 #: The catalogue root under which each document rule's finding is worded, one key per finding code.
@@ -49,6 +52,8 @@ class InvoiceRuleFindingCode(StrEnum):
     INTRA_COMMUNITY_SPANISH_IDENTIFICATION = "intra_community_spanish_identification"
     OPERATION_TYPE_REQUIRED = "operation_type_required"
     M349_CLAVE_CATEGORY_MISMATCH = "m349_clave_category_mismatch"
+    M349_CLAVE_WITHOUT_ANOTHER_MEMBER_STATE = "m349_clave_without_another_member_state"
+    M349_SERVICE_CLAVE_GOODS_ONLY_IDENTIFICATION = "m349_service_clave_goods_only_identification"
     OPERATION_DATE_ROLE_MISMATCH = "operation_date_role_mismatch"
     ADVANCE_PAYMENT_NOT_FULLY_COLLECTED = "advance_payment_not_fully_collected"
     LEASE_ONLY_ON_ISSUED = "lease_only_on_issued"
@@ -90,6 +95,39 @@ def raise_first_rule_finding(findings: Iterable[InvoiceRuleFinding | None]) -> N
     for finding in findings:
         if finding is not None:
             raise invoice_rule_refusal(finding)
+
+
+def refusal_causes(error: ValidationError | InvoiceValidationError) -> tuple[tuple[object, ...], tuple[str, ...]]:
+    """The refusals behind ``error`` in the order validation met them, and the fields it located them at.
+
+    A validator's refusal crosses the record's validation as the cause of the
+    rule that failed, located at that rule's field; a refusal raised outside a
+    record is its own cause and is located nowhere.
+    """
+    if isinstance(error, ValidationError):
+        details = error.errors()
+        return (
+            tuple(getattr(detail.get("ctx", {}).get("error"), "__cause__", None) for detail in details),
+            tuple(str(detail["loc"][-1]) for detail in details if detail["loc"]),
+        )
+    return (error,), ()
+
+
+def stated_refusal_fields(cause: object) -> tuple[str, ...]:
+    """The fields an invoice refusal states it concerns; none for any other cause."""
+    if not isinstance(cause, InvoiceValidationError) or cause.context is None:
+        return ()
+    return tuple(str(name) for name in OBJECT_TUPLE_ADAPTER.validate_python(cause.context.get("fields", ())))
+
+
+def refusal_fields(error: ValidationError | InvoiceValidationError) -> tuple[str, ...]:
+    """The fields a refusal concerns: those the first refusal behind it states, else where validation located it."""
+    causes, located = refusal_causes(error)
+    for cause in causes:
+        stated = stated_refusal_fields(cause)
+        if stated:
+            return stated
+    return located
 
 
 def invoice_class_rule_findings(
@@ -444,5 +482,8 @@ __all__ = [
     "raise_first_rule_finding",
     "rectification_election_rule_findings",
     "rectification_fact_rule_findings",
+    "refusal_causes",
+    "refusal_fields",
     "rule_finding_words_key",
+    "stated_refusal_fields",
 ]

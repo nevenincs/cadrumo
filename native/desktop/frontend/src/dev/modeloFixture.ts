@@ -56,6 +56,7 @@ import { ASSET_NOTES } from "./modeloAssetNotes";
 import {
   withAssetNotes,
   withProfileFactLine,
+  HOUSEHOLD_GROUP_PATH,
   withWithholdingLine,
 } from "./modeloIssueLineShapes";
 import { EXPORT_DISCLOSURE } from "./modeloExportDisclosure";
@@ -173,6 +174,9 @@ export const MODELO_SHAPES = [
   /** The income quarter, with its first noted box waiting on the profile's
    * imputation criterion, the profile detail the line serves a step to. */
   "income-profile-fact",
+  /** The same quarter, its noted box waiting instead on a group of the
+   * household, which the profile draws apart from its details. */
+  "household-profile-fact",
   "incomplete",
   "edit",
   "renewal",
@@ -229,6 +233,10 @@ export const MODELO_SHAPES = [
   /** The same refusal, which the host reports by rejecting the submission
    * with the settled operation's identity rather than settling it. */
   "profile-setup-rejected",
+  /** A creation refused for a profile that states nothing, which names every
+   * fact owed with a door to each, the setup declaration last, and the facts
+   * their answers may still bring. */
+  "profile-fresh",
   /** The declarations read refused for a stored profile value the
    * application cannot read, which names that field as the way on. */
   "profile-unreadable",
@@ -238,6 +246,9 @@ export const MODELO_SHAPES = [
   /** The served list, with no period suggested for the first modelo it
    * offers. */
   "unsuggested",
+  /** The served list, with the second quarter of the Modelo 130 of each
+   * year ruled out by the profile and the reason the read model words. */
+  "ruled-out",
 ] as const;
 /** The shapes a scenario names, and `renta-y<year>`: the couple of a filing
  * year the registry supports, whose own edition decides what its Modelo 100
@@ -331,6 +342,30 @@ function withStoredDefaults(
         Partial<Pick<Row, "calculation_notes">> = row;
       return { ...stored, calculation_notes: stored.calculation_notes ?? [] };
     }),
+  };
+}
+
+/** The words the `ruled-out` shape serves for a period the profile rules out. */
+const RULED_OUT_WORDS =
+  "According to your profile, this modelo does not apply to you and cannot be created: the profile states objective estimation.";
+
+/** The list with every second quarter of the Modelo 130 not yet started
+ * ruled out, as the read model marks a modelo the profile does not owe. */
+function withRuledOut(
+  list: ModeloDeclarationsListProjectionV1,
+): ModeloDeclarationsListProjectionV1 {
+  return {
+    ...list,
+    creation_targets: list.creation_targets.map((target) =>
+      target.modelo === "130" && target.period_code === "2T"
+        ? {
+            ...target,
+            existing: null,
+            suggested: false,
+            not_applicable_words: RULED_OUT_WORDS,
+          }
+        : target,
+    ),
   };
 }
 
@@ -549,6 +584,7 @@ export function modeloFixture(options: Options): ModeloPort {
       case "income":
         return `130-1T-${shape}`;
       case "income-profile-fact":
+      case "household-profile-fact":
         return "130-1T-income";
       case "receipt":
         return corrected ? "130-1T-correction-1-pending" : "130-1T-receipt";
@@ -628,6 +664,8 @@ export function modeloFixture(options: Options): ModeloPort {
       return withWithholdingLine(form);
     if (shape === "income-profile-fact" && name === LATER_STATES)
       return withProfileFactLine(form);
+    if (shape === "household-profile-fact" && name === LATER_STATES)
+      return withProfileFactLine(form, HOUSEHOLD_GROUP_PATH);
     return shape === "check-notes" && name === LATER_STATES
       ? withAssetNotes(form, options.translate(language))
       : form;
@@ -876,7 +914,9 @@ export function modeloFixture(options: Options): ModeloPort {
         ? withListNotes(read)
         : shape === "unsuggested"
           ? withoutSuggestion(read)
-          : read;
+          : shape === "ruled-out"
+            ? withRuledOut(read)
+            : read;
     },
     async search(query, language, limit) {
       say(`modelo search ${language}`);
@@ -1031,7 +1071,9 @@ export function modeloFixture(options: Options): ModeloPort {
       // refusal is worded in the one the window last read in.
       if (
         definition === "modelo.work.create" &&
-        (shape === "profile-field" || shape === "profile-setup")
+        (shape === "profile-field" ||
+          shape === "profile-setup" ||
+          shape === "profile-fresh")
       )
         return (await refusedWith(shape, spoken)) as LedgerOutcome<
           ModeloResult<typeof definition>

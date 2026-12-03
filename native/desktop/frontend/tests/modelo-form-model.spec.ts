@@ -203,6 +203,74 @@ test("a carry stated to hold nothing is sent as the statement, with no value", (
   expect(restaged(edit, { ...open, origin: "imported" })).toBeNull();
 });
 
+// The 130's expenses follow the filer's records: the box takes no typed
+// value, but the statement that the records hold nothing for the quarter is
+// served for its binding, and the box is served at that binding.
+test("a statement that the records hold nothing is staged on the box that follows them, and withdrawn there", () => {
+  const read = placedFields(m130.form.form).find(
+    (placed) =>
+      placed.field.address.kind === "casilla" &&
+      placed.field.address.casilla_id === "gastos-deducibles-previos",
+  )!.field;
+  const binding = read.bindings[0]!.binding_id;
+  expect(read.editability).toBe("locked_source");
+  expect(read.takes_typed_value).toBe(false);
+  // As the application serves the box while the records leave it empty.
+  const open: PublicModeloFormField = {
+    ...read,
+    edit_address: { kind: "binding", binding_id: binding },
+    origin: "calculation_failed",
+    value: { kind: "null", text: "" },
+  };
+  const statement: ModeloFormCarryAttestation = {
+    family: "renta_activity_expenses_none",
+    binding_ids: [binding],
+    action_words: "served action",
+    statement_words: "served statement",
+    effect_words: "served effect",
+  };
+  const swap = (field: PublicModeloFormField) =>
+    placedFields(m130.form.form).map((placed) =>
+      placed.field === read ? { ...placed, field } : placed,
+    );
+  const edits = statementEdits(swap(open), statement);
+  expect(edits?.map((edit) => editKey(edit.field))).toEqual([`b:${binding}`]);
+  const edit = staged(open, edits![0]!.intent);
+  expect(
+    editSubmission(m130.admitted_baseline!, [edit], "en").submission
+      .binding_intents,
+  ).toEqual([
+    {
+      address: { kind: "binding", binding_id: binding, row_identity: null },
+      kind: "attest_no_amount",
+    },
+  ]);
+  // The statement stays staged on the box as the form reads it again.
+  expect(restaged(edit, open)).toEqual(edit.intent);
+  // Stated, the box gives the zero back to the records at the same binding.
+  const stated: PublicModeloFormField = {
+    ...open,
+    origin: "overrides_source",
+    stated_absent: "renta_activity_expenses_none",
+    restorable: true,
+    filers_own: true,
+  };
+  const offer = withdrawal(swap(stated), stated, () => true);
+  expect(offer).toEqual({
+    kind: "offered",
+    edits: [
+      {
+        field: stated,
+        intent: {
+          kind: "remove_override",
+          change: "restore",
+          withdraws: "renta_activity_expenses_none",
+        },
+      },
+    ],
+  });
+});
+
 // The Renta read places the four carries of earlier negative bases at their
 // bindings; the statement over them is shaped as the form serves one.
 const m100 = envelope("modelo-100-0A-en");

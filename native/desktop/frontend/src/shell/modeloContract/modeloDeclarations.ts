@@ -119,6 +119,7 @@ export type ModeloDeclarationCreationTargetV1 = {
   existing: ModeloDeclarationExistingV1 | null;
   profile_requirements: ModeloDeclarationProfileQuestionV1[];
   profile_requirements_words: string | null;
+  not_applicable_words: string | null;
 };
 
 /**

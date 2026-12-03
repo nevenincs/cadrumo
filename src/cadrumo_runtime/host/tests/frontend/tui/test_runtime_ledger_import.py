@@ -405,9 +405,9 @@ def test_preview_plans_its_files_off_the_event_loop_thread(monkeypatch: pytest.M
     planning_threads: list[int] = []
     plan = door_module.plan_ledger_import_sources
 
-    def recorded_plan(path: Path) -> tuple[Path, ...]:
+    def recorded_plan(path: Path, provider: LedgerProviderID) -> tuple[Path, ...]:
         planning_threads.append(threading.get_ident())
-        return plan(path)
+        return plan(path, provider)
 
     monkeypatch.setattr(door_module, "plan_ledger_import_sources", recorded_plan)
     request = LedgerImportRequestV1(

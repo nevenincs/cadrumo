@@ -7,7 +7,6 @@ from datetime import date
 from decimal import Decimal
 from typing import Final
 
-from ...core.external_constants import DEFAULT_CURRENCY
 from ...core.i18n.render import tr as render_tr
 from ...core.period import Period
 from ...domain.bienes_inversion.register import (
@@ -21,7 +20,7 @@ from ...domain.calculations.registry.facts.resolution import (
     ResolvedScalarFact,
     ScalarFactQuery,
 )
-from ...domain.calculations.registry.iva_category_catalogue import require_iva_category
+from ...domain.calculations.registry.iva_category_catalogue import registry_category_projection, require_iva_category
 from ...domain.calculations.registry.ledger_iva_bindings import (
     IvaLedgerObservation,
 )
@@ -54,6 +53,7 @@ from ...domain.iva.schema import (
 )
 from ...domain.iva.vehicle_use import IvaVehicleUse
 from ...domain.prorrata_register.protocols import ProrrataRegisterRepositoryProtocol
+from ...domain.transactions.dates import transaction_operation_date
 from ...domain.transactions.enums import BusinessClassification, TransactionDirection
 from ...domain.transactions.models import Transaction
 from ...domain.transactions.protocols import TransactionCatalogueRepositoryProtocol
@@ -604,11 +604,6 @@ def bien_inversion_threshold(*, operation_date: date, operation: PinnedAuthority
     return resolved.payload.value
 
 
-def has_converted_non_eur_amount(transaction: Transaction) -> bool:
-    """Report whether a foreign-currency amount has a EUR conversion."""
-    return transaction.raw.currency != DEFAULT_CURRENCY and transaction.value_in_eur is not None
-
-
 def missing_tax_fact_reason(transaction: Transaction) -> IvaLedgerAggregationIssueReason | None:
     """Return the first missing tax fact, if any."""
     reasons = iva_ledger_missing_fact_reasons(transaction)
@@ -664,12 +659,39 @@ IVA_LEDGER_DEDUCTION_GATE_REASONS: Final[frozenset[IvaLedgerAggregationIssueReas
 )
 
 
+def is_payment_outside_iva_scope(transaction: Transaction) -> bool:
+    """Whether the row pays for an operation outside the IVA taxable event and states no IVA figure.
+
+    A RETA cuota is the plain case: the Seguridad Social contribution of an
+    autónomo is no supply of goods or services, so no IVA soportado arises and
+    no base imponible exists. The row says so through its IVA category, read
+    against the registry's ``received_outside_iva_scope`` projection on the
+    row's own date; that projection records that such a received base has no
+    box to reach on Modelo 303 or 390. A row that states a base, a tipo, a
+    cuota or a recargo is read by what it states, so this never overrides a
+    figure the operator entered.
+    """
+    if transaction.direction is not TransactionDirection.OUTGOING or transaction.iva_category is None:
+        return False
+    stated = (transaction.taxable_base, transaction.iva_rate, transaction.iva_amount, transaction.recargo_amount)
+    if any(figure is not None for figure in stated):
+        return False
+    outside = registry_category_projection(
+        "received_outside_iva_scope", effective_date=transaction_operation_date(transaction)
+    )
+    return transaction.iva_category in outside
+
+
 def iva_ledger_missing_fact_reasons(transaction: Transaction) -> tuple[IvaLedgerAggregationIssueReason, ...]:
     """Return missing IVA fact reasons for a transaction without projecting it.
 
     Each element is an :class:`IvaLedgerAggregationIssueReason` describing
-    one absent required tax fact.
+    one absent required tax fact. A payment outside the IVA taxable event
+    (:func:`is_payment_outside_iva_scope`) owes none: there is no base,
+    tipo or cuota to state.
     """
+    if is_payment_outside_iva_scope(transaction):
+        return ()
     return tuple(
         reason for field, reason in _MISSING_FACT_REASON_BY_FIELD.items() if getattr(transaction, field) is None
     )

@@ -37,6 +37,18 @@ modelo:
         official_name: Modelo 720. Adatszolgáltatási bevallás a külföldön található
           vagyonról és jogokról.
         title: Külföldön található vagyon és jogok (éves adatszolgáltatás)
+      form:
+        page:
+          modelo-720-type-1:
+            heading: Bejelentő rekordja
+            section:
+              general:
+                heading: Azonosító adatok és a bevallás összesítése
+          modelo-720-type-2:
+            heading: Részletező rekord
+            section:
+              general:
+                heading: Bejelentett vagyontárgyak és jogok
       revision:
         2013-y-siguientes:
           casilla:

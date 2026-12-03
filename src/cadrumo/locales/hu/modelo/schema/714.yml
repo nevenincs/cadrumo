@@ -2296,6 +2296,60 @@ modelo:
       field:
         official_name: Vagyonadó. Bevallás
         title: Vagyonadó
+      form:
+        page:
+          714-01-patrimonio:
+            heading: Adóalany és a bevallás adatai
+            section:
+              general:
+                heading: Bevallás típusa és adóév
+              general-2:
+                heading: Házassági vagyonjogi rendszer és lakóhely
+              general-3:
+                heading: A regionális szabályozás választása
+          714-02-patrimonio:
+            heading: Városi és vidéki ingatlanok
+            section:
+              general:
+                heading: Kiegészítő oldal
+          714-03-patrimonio:
+            heading: Vállalkozói és szakmai tevékenységhez rendelt javak és jogok
+            section:
+              general:
+                heading: Kiegészítő oldal
+          714-04-patrimonio:
+            heading: Számlabetétek és harmadik feleknek átengedett saját tőkét megtestesítő
+              értékpapírok
+            section:
+              general:
+                heading: Kiegészítő oldal
+          714-05-patrimonio:
+            heading: Saját tőkében való részesedést megtestesítő nem mentes értékpapírok
+            section:
+              general:
+                heading: Kiegészítő oldal
+          714-06-patrimonio:
+            heading: Mentes értékpapírok, életbiztosítások, határozott idejű és életjáradékok
+            section:
+              general:
+                heading: Kiegészítő oldal
+          714-07-patrimonio:
+            heading: Járművek, ékszerek, műtárgyak, dologi jogok és közigazgatási
+              koncessziók
+            section:
+              general:
+                heading: Kiegészítő oldal
+          714-08-patrimonio:
+            heading: Egyéb javak és jogok · Levonható tartozások
+            section:
+              general:
+                heading: Kiegészítő oldal
+          714-09-patrimonio:
+            heading: 'A nettó vagyon összesítése: adóalap'
+          714-10-patrimonio:
+            heading: Adómegállapítás
+          714-ingreso-o-devolucion:
+            heading: Befizetési bizonylat
       revision:
         '2021':
           casilla:

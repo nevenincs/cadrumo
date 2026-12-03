@@ -63,8 +63,8 @@ def _status(result: LocalModelListStatus | ProviderSettingsRefusal) -> LocalMode
     return result
 
 
-def _unknown() -> ProviderSettingsRefusal:
-    return ProviderSettingsRefusal(code=ProviderSettingsRefusalCode.UNKNOWN)
+def _refused(code: ProviderSettingsRefusalCode) -> ProviderSettingsRefusal:
+    return ProviderSettingsRefusal(code=code)
 
 
 def test_a_fresh_profile_sets_no_task_kind() -> None:
@@ -129,23 +129,40 @@ def test_storing_the_setting_already_stored_answers_unchanged() -> None:
     assert store.stored is stored
 
 
+_CODE = ProviderSettingsRefusalCode
+
+
 @pytest.mark.parametrize(
-    ("task_kind", "model", "effort"),
+    ("task_kind", "model", "effort", "code"),
     [
-        pytest.param("summary", _HOSTED, None, id="kind-the-catalogue-does-not-serve"),
-        pytest.param("Classification", _HOSTED, None, id="malformed-kind"),
-        pytest.param(_CLASSIFICATION, ListedModel(lane=MISSING_LANE, model="m"), None, id="lane-not-reported"),
-        pytest.param(_CLASSIFICATION, ListedModel(lane=KEYLESS_LANE, model="not-listed:1"), None, id="local-unlisted"),
-        pytest.param(_CLASSIFICATION, _HOSTED, "High", id="malformed-effort"),
-        pytest.param(_CLASSIFICATION, None, "high", id="effort-without-a-model"),
+        pytest.param("summary", _HOSTED, None, _CODE.TASK_KIND_NOT_SERVED, id="kind-the-catalogue-does-not-serve"),
+        pytest.param("Classification", _HOSTED, None, _CODE.TASK_KIND_NOT_SERVED, id="malformed-kind"),
+        pytest.param(
+            _CLASSIFICATION,
+            ListedModel(lane=MISSING_LANE, model="m"),
+            None,
+            _CODE.LANE_NOT_SERVED,
+            id="lane-not-reported",
+        ),
+        pytest.param(
+            _CLASSIFICATION,
+            ListedModel(lane=KEYLESS_LANE, model="not-listed:1"),
+            None,
+            _CODE.MODEL_NOT_LISTED,
+            id="local-unlisted",
+        ),
+        pytest.param(_CLASSIFICATION, _HOSTED, "High", _CODE.EFFORT_NOT_OFFERED, id="malformed-effort"),
+        pytest.param(_CLASSIFICATION, None, "high", _CODE.EFFORT_NOT_OFFERED, id="effort-without-a-model"),
     ],
 )
-def test_a_task_setting_outside_the_served_vocabulary_is_refused_and_nothing_is_written(
-    task_kind: str, model: ListedModel | None, effort: str | None
+def test_a_task_setting_outside_the_served_vocabulary_is_refused_with_its_reason_and_nothing_is_written(
+    task_kind: str, model: ListedModel | None, effort: str | None, code: ProviderSettingsRefusalCode
 ) -> None:
     store = MemoryLocalModelListStore()
 
-    assert _service(store).choose_task(task_kind, model=model, effort=effort, expected_revision=_ABSENT) == _unknown()
+    refused = _service(store).choose_task(task_kind, model=model, effort=effort, expected_revision=_ABSENT)
+
+    assert refused == _refused(code)
     assert store.stored is None
 
 
@@ -196,7 +213,7 @@ def test_an_effort_the_lane_does_not_offer_for_the_model_is_refused_and_nothing_
         _CLASSIFICATION, model=_HOSTED, effort="medium", expected_revision=_ABSENT
     )
 
-    assert refused == _unknown()
+    assert refused == _refused(ProviderSettingsRefusalCode.EFFORT_NOT_OFFERED)
     assert store.stored is None
 
 
@@ -208,7 +225,7 @@ def test_a_task_setting_on_the_lane_of_an_engine_the_profile_does_not_run_is_ref
         _CLASSIFICATION, model=other, effort=None, expected_revision=_ABSENT
     )
 
-    assert refused == _unknown()
+    assert refused == _refused(ProviderSettingsRefusalCode.LANE_NOT_SERVED)
     assert store.stored is None
 
 
@@ -243,4 +260,5 @@ def test_an_unreadable_record_serves_no_task_setting_and_refuses_one() -> None:
     service = _service(store)
 
     assert _status(service.status()).tasks == ()
-    assert service.choose_task(_CLASSIFICATION, model=_HOSTED, effort=None, expected_revision="d" * 64) == _unknown()
+    refused = service.choose_task(_CLASSIFICATION, model=_HOSTED, effort=None, expected_revision="d" * 64)
+    assert refused == _refused(ProviderSettingsRefusalCode.LIST_UNREADABLE)

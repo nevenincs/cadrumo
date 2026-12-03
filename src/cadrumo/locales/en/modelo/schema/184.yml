@@ -272,6 +272,15 @@ modelo:
         official_name: Modelo 184. Annual informative return of income-attribution
           entities.
         title: Income-attribution entities (annual informative return)
+      form:
+        page:
+          numbered-boxes:
+            heading: Entities under the income attribution regime · Annual return
+        section:
+          declarado:
+            heading: Declared party record
+          declarante:
+            heading: Declarant record
       revision:
         '2015':
           casilla:

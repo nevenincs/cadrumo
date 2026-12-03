@@ -84,6 +84,8 @@ from .autonomic_deduccion_dispatch import inject_autonomic_deduccion_facts
 from .printed_boxes import first_printed_dependent, printed_boxes
 from .profile_binding_refusal_doors import binding_contract_defect_verdict, profile_fact_value_refused_verdict
 from .profile_derived_facts import (
+    DESCENDANT_GROUP_PATH,
+    DESCENDANT_MINIMUM_NOT_COMPUTED_REASON,
     INCOME_FAMILY_EXCLUDED_BINDING_PREFIX,
     ProfileBindingResolutionError,
     declared_profile_selectors,
@@ -494,7 +496,7 @@ def _load_profile_facts(
         context=family_context,
         operation=operation,
     )
-    inject_derived_minimo_descendientes_facts(
+    descendientes_withheld = inject_derived_minimo_descendientes_facts(
         fact_index,
         snapshot,
         context=family_context,
@@ -539,14 +541,66 @@ def _load_profile_facts(
     return _ProfileFacts(
         fact_index=fact_index,
         fingerprint=profile_record_fingerprint,
-        decided_derived_paths=decided_derived_paths | ascendientes.withheld_paths | autonomicas.decided_paths,
-        withheld_derived_paths=ascendientes.withheld_paths | autonomicas.withheld_paths,
+        decided_derived_paths=(
+            decided_derived_paths | descendientes_withheld | ascendientes.withheld_paths | autonomicas.decided_paths
+        ),
+        withheld_derived_paths=descendientes_withheld | ascendientes.withheld_paths | autonomicas.withheld_paths,
         # A deducción resting on the mínimo owes the facts the mínimo owes, so one note serves both.
         diagnostics=(
+            *_unstated_household_diagnostics(
+                snapshot, selected_bindings, descendientes_withheld, group=DESCENDANT_GROUP_PATH, bucket_id=bucket_id
+            ),
             *ascendientes.diagnostics,
             *(note for note in autonomicas.diagnostics if note not in ascendientes.diagnostics),
         ),
     )
+
+
+def _unstated_household_diagnostics(
+    snapshot: RegistrySnapshot,
+    bindings: tuple[BindingDefinition, ...],
+    withheld: frozenset[str],
+    *,
+    group: str,
+    bucket_id: str,
+) -> tuple[CalculationSourceDiagnostic, ...]:
+    """Name the household group a withheld derived fact waits on, once per binding it leaves without a value.
+
+    The note names the group, not the derived path, so the filer is sent to the
+    place in the profile where the group's people, or that there are none, are stated.
+    It withholds nothing: the calculation goes ahead without the minimum and says so.
+    """
+    if not withheld:
+        return ()
+    diagnostics: list[CalculationSourceDiagnostic] = []
+    for binding in bindings:
+        if not withheld.intersection(profile_binding_selectors(binding.provider)):
+            continue
+        box = first_printed_dependent(snapshot, binding.id)
+        diagnostics.append(
+            CalculationSourceDiagnostic(
+                reason=DESCENDANT_MINIMUM_NOT_COMPUTED_REASON,
+                source_kind=BindingSourceKind.PROFILE.value,
+                resolver_id=_PROFILE_RESOLVER_ID,
+                binding_id=binding.id,
+                casilla_id=box,
+                source_ref=f"profile:{bucket_id}:rows:{group}",
+                message=(
+                    f"the profile states neither a row of {group!r} nor that there is none; the minimum "
+                    "is left out of the result until the filer states them, or that there are none"
+                ),
+                fact=(
+                    CalculationNoteFact.of(
+                        CalculationNoteSentence.PROFILE_FACT_UNRECORDED,
+                        field=group,
+                        box=printed_boxes(snapshot.revision, None).number(box),
+                    )
+                    if box is not None
+                    else None
+                ),
+            )
+        )
+    return tuple(diagnostics)
 
 
 def resolve_profile_binding_channels(

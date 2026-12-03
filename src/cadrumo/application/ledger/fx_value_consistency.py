@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from ...core.money.rounding import CENT, round_to_cents
+from ...core.money.rounding import CENT
+from ...domain.currency.service import eur_at_rate
 from ...domain.transactions.errors import TransactionValidationError
 from ...domain.transactions.models import Transaction
 
@@ -22,7 +23,7 @@ def require_consistent_fx_value(transaction: Transaction) -> None:
     """
     if transaction.fx_rate is None or transaction.value_in_eur is None:
         return
-    expected = round_to_cents(transaction.raw.amount * transaction.fx_rate)
+    expected = eur_at_rate(transaction.raw.amount, transaction.fx_rate)
     gap = abs(expected - transaction.value_in_eur)
     if gap <= FX_VALUE_TOLERANCE:
         return

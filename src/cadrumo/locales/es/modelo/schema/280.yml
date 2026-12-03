@@ -61,6 +61,18 @@ modelo:
         official_name: Modelo 280. Declaración informativa anual de Planes de Ahorro
           a Largo Plazo.
         title: Declaración informativa anual de Planes de Ahorro a Largo Plazo
+      form:
+        page:
+          modelo-280-declarado:
+            heading: Registro de declarado
+            section:
+              general:
+                heading: Datos del declarado y del Plan de Ahorro a Largo Plazo
+          modelo-280-declarante:
+            heading: Registro del declarante
+            section:
+              general:
+                heading: Datos identificativos y resumen de la declaración
       revision:
         2022-2024:
           field:

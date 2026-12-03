@@ -268,11 +268,13 @@ def _provisioned_sandbox_profile(*, published: bool = False) -> Generator[None]:
     with open_test_profile_session(SANDBOX_PROFILE_ID):
         from cadrumo.application.evidence.profile_legal_hold import LegalHoldCaseAuthority
         from cadrumo.application.filing.retention import try_record_filing_retention_snapshot
+        from cadrumo.application.user_profile.completeness import pinned_registry_scope
 
         # The facts are the catalogue persona's, judged by the wizard patch rules; the sandbox
         # states none of its own.
         record = upsert_test_profile_facts(SANDBOX_PROFILE_ID, sandbox_profile_facts())
-        with bound_test_profile_record(SANDBOX_PROFILE_ID) as repository:
+        # Completion judges governed facts, such as the tax-ID format, in one pinned generation.
+        with bound_test_profile_record(SANDBOX_PROFILE_ID) as repository, pinned_registry_scope():
             repository.complete_setup(
                 SANDBOX_PROFILE_ID,
                 expected_revision=record.record_revision,

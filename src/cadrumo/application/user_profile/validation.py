@@ -20,6 +20,7 @@ from ...domain.user_profile.schema import (
     ProfileValueRefusalKind,
     derived_selector_for_path,
     profile_value_refusal,
+    value_format_refusal,
 )
 from ...domain.user_profile.values import (
     UserProfileFact,
@@ -37,6 +38,7 @@ from .completeness import (
     atribucion_socio_missing_country_paths,
     profile_completeness_gaps,
 )
+from .identity_document import PROFILE_TAX_ID_PATH, field_concerns_document, profile_identity_document
 from .projections import in_window_order
 
 REQUIRED_FIELD_MISSING_CODE: Final[str] = "required_field_missing"
@@ -97,6 +99,21 @@ checked, so ``banana`` stored and stayed.
 TEXT_LENGTH_ISSUE_CODE: Final[str] = "text_too_long"
 """Issue code for a text past what the record carrying its field holds."""
 
+FORMAT_VALUE_ISSUE_CODE: Final[str] = "invalid_format_value"
+"""Issue code for a text field not taking the printed-document format it declares.
+
+A bad answer rather than a missing one, so it refuses at every write.
+"""
+
+IDENTITY_DOCUMENT_FIELD_CODE: Final[str] = "identity_document_forbidden_field"
+"""Issue code for a value at a field that concerns the holder of another identity document.
+
+The document is the one the profile's own tax identifier names: a NIE's
+número de soporte held beside a DNI is a value no document of this taxpayer
+prints. A profile that already held one before the rule is not locked by it:
+the issue refuses only a change that writes the field or the tax identifier.
+"""
+
 _IDENTITY_NAME_PATH: Final[str] = "identity.name"
 _IDENTITY_SURNAMES_PATH: Final[str] = "identity.surnames"
 _IDENTITY_LEGAL_NAME_PATH: Final[str] = "identity.legal_name"
@@ -148,6 +165,8 @@ PROFILE_VALIDATION_ISSUE_CODES: Final[tuple[str, ...]] = (
     DATE_VALUE_ISSUE_CODE,
     EMAIL_VALUE_ISSUE_CODE,
     TEXT_LENGTH_ISSUE_CODE,
+    FORMAT_VALUE_ISSUE_CODE,
+    IDENTITY_DOCUMENT_FIELD_CODE,
     DERIVED_FIELD_ISSUE_CODE,
     UNKNOWN_FIELD_ISSUE_CODE,
     EFFECTIVE_WINDOW_UNUSED_CODE,
@@ -170,6 +189,7 @@ ISSUE_CODE_BY_REFUSAL_KIND: Final[dict[ProfileValueRefusalKind, str]] = {
     ProfileValueRefusalKind.BOOLEAN: BOOLEAN_VALUE_ISSUE_CODE,
     ProfileValueRefusalKind.EMAIL: EMAIL_VALUE_ISSUE_CODE,
     ProfileValueRefusalKind.TEXT_LENGTH: TEXT_LENGTH_ISSUE_CODE,
+    ProfileValueRefusalKind.FORMAT: FORMAT_VALUE_ISSUE_CODE,
 }
 """How a refusal kind is reported as an issue.
 
@@ -251,6 +271,7 @@ class ProfileValidationService:
         issues.extend(self._plantilla_media_issues(facts))
         issues.extend(self._composed_legal_name_issues(facts))
         issues.extend(self._unenforced_expiry_issues(facts))
+        issues.extend(self._identity_document_issues(facts))
         return ProfileValidationReport(
             profile_id=profile_id,
             schema_version=self._schema.version,
@@ -451,6 +472,36 @@ class ProfileValidationService:
             for path, fact in effective.items()
             if fact.valid_to is not None
         )
+
+    def _identity_document_issues(self, facts: tuple[UserProfileFact, ...]) -> tuple[ProfileValidationIssue, ...]:
+        """Refuse a value at a field whose document the profile's tax identifier does not name.
+
+        Judged on each path's effective value, the one every reader resolves to.
+        """
+        effective: dict[str, object] = {}
+        for fact in in_window_order(facts):
+            effective[fact.path] = fact.value
+        values = {path: self._render_fact_value(value) for path, value in effective.items() if value is not None}
+        document = profile_identity_document(values)
+        if document is None:
+            return ()
+        issues: list[ProfileValidationIssue] = []
+        for path in values:
+            binding = self._field_index.get(section_field_key(path))
+            if binding is None or field_concerns_document(binding[1], document):
+                continue
+            named = ", ".join(kind.value for kind in binding[1].identity_documents)
+            issues.append(
+                ProfileValidationIssue(
+                    severity=BaseSeverity.ERROR,
+                    code=IDENTITY_DOCUMENT_FIELD_CODE,
+                    path=path,
+                    message=(
+                        f"field {path} concerns a {named} holder and the profile's tax identifier is a {document.value}"
+                    ),
+                )
+            )
+        return tuple(issues)
 
     def _composed_legal_name_issues(self, facts: tuple[UserProfileFact, ...]) -> tuple[ProfileValidationIssue, ...]:
         """Refuse a name and surnames that each fit and together overrun the legal name's bound.
@@ -656,13 +707,18 @@ def reject_invalid_profile_facts(
         standing = {
             (issue.code, issue.path)
             for issue in service.validate_facts(profile_id, tuple(current_facts)).issues
-            if issue.code in COMPLETENESS_ISSUE_CODES
+            if issue.code in COMPLETENESS_ISSUE_CODES or issue.code == IDENTITY_DOCUMENT_FIELD_CODE
         }
-        blocking = tuple(issue for issue in blocking if (issue.code, issue.path) not in standing)
+        blocking = tuple(
+            issue
+            for issue in blocking
+            if (issue.code, issue.path) not in standing or _rewrites_identity_document_field(issue, changed_paths)
+        )
     if not blocking:
         return
     detail = _blocking_profile_detail(blocking)
     _refuse_first_text_length_issue(blocking, schema=schema)
+    _refuse_first_field_issue(blocking, schema=schema)
     raise ProfileSchemaValidationError(
         f"{_PROFILE_SCHEMA_VALIDATION_MESSAGE}: {detail}",
         context={
@@ -700,6 +756,75 @@ def _refuse_first_text_length_issue(
     for issue in issues:
         if issue.code == TEXT_LENGTH_ISSUE_CODE and issue.path is not None:
             raise profile_text_too_long_error(issue.path, limit=limits[issue.path], schema=schema)
+
+
+def _rewrites_identity_document_field(issue: ProfileValidationIssue, changed_paths: frozenset[str] | None) -> bool:
+    """Whether a standing document mismatch is one the change itself writes.
+
+    A profile holding the value from before the rule stays editable; writing
+    the field again, or the tax identifier that decides it, is judged anew.
+    """
+    if issue.code != IDENTITY_DOCUMENT_FIELD_CODE or changed_paths is None:
+        return False
+    return issue.path in changed_paths or PROFILE_TAX_ID_PATH in changed_paths
+
+
+def profile_value_format_error(path: str, *, schema: ProfileSchemaDefinition) -> ProfileSchemaValidationError:
+    """Return the refusal of a value outside ``path``'s printed format, naming the field and the format.
+
+    One reason serves every source of the value, a profile write or a setting
+    read at sign-in, so the operator is told the same thing either way. The
+    words say what the field takes rather than repeating the value, which is
+    identity material.
+    """
+    from ...core.i18n.render import tr
+    from ...domain.user_profile.labels import profile_field_format_key
+    from .preflight import build_profile_preflight_requirement
+
+    section_key, _, field_key = section_field_key(path).partition(".")
+    return ProfileSchemaValidationError(
+        f"profile field {path} does not take its printed format",
+        context={
+            "field": build_profile_preflight_requirement(path, schema=schema).label,
+            "format": tr(profile_field_format_key(section_key, field_key)),
+        },
+        translated_message="application.user_profile.errors.profile_value_format",
+    )
+
+
+def refuse_value_outside_format(path: str, value: object, *, schema: ProfileSchemaDefinition) -> None:
+    """Refuse ``value`` for ``path`` when it does not take the field's declared printed format.
+
+    The same check a profile write runs, for a value that reaches a flow from
+    elsewhere, such as an environment setting.
+    """
+    if value_format_refusal(schema.field(path), value) is not None:
+        raise profile_value_format_error(path, schema=schema)
+
+
+def _refuse_first_field_issue(
+    issues: tuple[ProfileValidationIssue, ...],
+    *,
+    schema: ProfileSchemaDefinition,
+) -> None:
+    """Refuse a value outside its printed format, or one another document's holder states, naming the field.
+
+    The words say what the field takes rather than repeating the value, which
+    is identity material.
+    """
+    from .preflight import build_profile_preflight_requirement
+
+    for issue in issues:
+        if issue.path is None:
+            continue
+        if issue.code == FORMAT_VALUE_ISSUE_CODE:
+            raise profile_value_format_error(issue.path, schema=schema)
+        if issue.code == IDENTITY_DOCUMENT_FIELD_CODE:
+            raise ProfileSchemaValidationError(
+                f"profile field {issue.path} concerns another identity document's holder",
+                context={"field": build_profile_preflight_requirement(issue.path, schema=schema).label},
+                translated_message="application.user_profile.errors.profile_field_identity_document",
+            )
 
 
 def refuse_overlong_profile_text(record: UserProfileRecord, *, schema: ProfileSchemaDefinition) -> None:
@@ -757,6 +882,8 @@ __all__ = [
     "EFFECTIVE_WINDOW_UNUSED_CODE",
     "EMAIL_VALUE_ISSUE_CODE",
     "ENUM_VALUE_ISSUE_CODE",
+    "FORMAT_VALUE_ISSUE_CODE",
+    "IDENTITY_DOCUMENT_FIELD_CODE",
     "INDEXED_INSTANCE_INVALID_CODE",
     "MODELO_WORK_PROFILE_BASELINE_MISSING_CODE",
     "NUMERIC_VALUE_ISSUE_CODE",
@@ -766,6 +893,8 @@ __all__ = [
     "UNKNOWN_FIELD_ISSUE_CODE",
     "ProfileValidationService",
     "profile_text_too_long_error",
+    "profile_value_format_error",
     "refuse_overlong_profile_text",
+    "refuse_value_outside_format",
     "reject_invalid_profile_facts",
 ]

@@ -24,7 +24,7 @@ from ...core.errors.hierarchy import CadrumoError, pydantic_validation_boundary
 from ...core.filing_year import FilingYear
 from ...core.identifier_grammar import NamespacedId
 from ...core.identity.hex_ids import CalculationRevisionId, InvoiceId
-from ...core.identity.transaction_ids import TransactionId
+from ...core.identity.transaction_ids import PERIOD_ISSUE_ANCHOR, TransactionId
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.period import Period
 from ...domain.invoices.catalogue import InvoiceCatalogue
@@ -699,7 +699,7 @@ def _assert_preflight_issue_ids_are_known(
 ) -> None:
     """Refuse preflight issues that name no supplied transaction."""
     if preflight is not None and any(
-        issue.transaction_id != "__period__" and issue.transaction_id not in transaction_by_id
+        issue.transaction_id != PERIOD_ISSUE_ANCHOR and issue.transaction_id not in transaction_by_id
         for issue in preflight.issues
     ):
         raise LedgerWorkspaceProjectionError("Ledger preflight facts name an absent transaction")

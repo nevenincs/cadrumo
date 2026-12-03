@@ -42,6 +42,10 @@ pub struct Field {
     about: String,
     #[serde(default)]
     ejercicio_answer: Option<EjercicioAnswer>,
+    /// The value as the product words it: a stated date, or a detail stated
+    /// per ejercicio with the years each value covers; absent shows as stored.
+    #[serde(default)]
+    value_words: Option<String>,
     row_index: Option<String>,
 }
 #[derive(Serialize)]
@@ -433,7 +437,7 @@ mod tests {
         assert!(Pages::new("p".into()).accept(late).is_err());
     }
     #[test]
-    fn a_field_keeps_the_country_codes_and_the_ejercicio_answer_it_is_served_with() {
+    fn a_field_keeps_the_country_codes_the_ejercicio_answer_and_the_value_words_it_is_served_with() {
         let served = json!({
             "path": "irpf.activity_income_imputation_criterion",
             "label": "Criterion",
@@ -451,6 +455,7 @@ mod tests {
                 "year_question_id": "y",
                 "statements": [{"ejercicio": 2025, "value": "devengo"}]
             },
+            "value_words": "Devengo (2025); los demás ejercicios, sin indicar",
             "row_index": null
         });
         let field: Field = serde_json::from_value(served.clone()).unwrap();
@@ -459,11 +464,13 @@ mod tests {
         bare.as_object_mut().unwrap().remove("country_options");
         bare.as_object_mut().unwrap().remove("ejercicio_answer");
         bare.as_object_mut().unwrap().remove("multiple");
+        bare.as_object_mut().unwrap().remove("value_words");
         let field: Field = serde_json::from_value(bare).unwrap();
         let held = serde_json::to_value(&field).unwrap();
         assert_eq!(held["country_options"], json!([]));
         assert_eq!(held["ejercicio_answer"], Value::Null);
         assert_eq!(held["multiple"], false);
+        assert_eq!(held["value_words"], Value::Null);
     }
     #[test]
     fn only_complete_pinned_streams_are_released() {

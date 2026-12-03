@@ -146,12 +146,22 @@ export function WriteHoldNotice({
       // A running/review operation, or a failed observation, stays unknown.
     } catch (error) {
       const failure = ledgerFailure(error);
+      const stopped = failure.terminal_failure;
       if (
         holds.get(target) === hold &&
-        failure.terminal_failure?.operation_id === hold.operationId
-      )
-        holds.unknown(hold, hold.operationId, failure.terminal_failure);
-      // Terminal failure words explain the stop; unresolved effects stay held.
+        stopped?.operation_id === hold.operationId
+      ) {
+        // The journal says the operation stopped: nothing of it still runs,
+        // and what it may have changed is read from the declaration itself.
+        // A stopped calculation keeps its own review; any other stopped write
+        // asks for that read, which is what releases the declaration.
+        if (reviewableFailedCalculation({ ...hold, terminalFailure: stopped }))
+          holds.unknown(hold, hold.operationId, stopped);
+        else {
+          holds.needsRead(hold, false, stopped.refusal_words);
+          onCompleted?.();
+        }
+      }
     } finally {
       pending.current.delete(target);
       setChecking((current) => (current === target ? null : current));

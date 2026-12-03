@@ -39,6 +39,7 @@ from dev.acceptance.assets.installed_method_fixture import (
 )
 from dev.acceptance.assets.installed_profile_setup import run_installed_cli_profile_setup
 from dev.acceptance.assets.oracles import first_year_machinery_constant_percentage
+from dev.acceptance.assets.seeded_acquisition import SeededAcquisition
 from dev.acceptance.income_tax.cli_journey import command_result
 from dev.acceptance.installed_cli import InstalledCli
 from dev.packaging.command_execution import run_command
@@ -129,10 +130,17 @@ def _require(condition: bool, message: str) -> None:
         raise InstalledMethodProofError(message)
 
 
-def _seed_acquisition(cli: InstalledCli, *, label: str) -> str:
-    """Record the payment the method machine is registered against and return its identity."""
+def _seed_acquisition(cli: InstalledCli, *, label: str, invoice_directory: Path) -> SeededAcquisition:
+    """Record the payment the method machine is registered against, with its invoice attached."""
     year = _method_year(cli.authority_root)
-    return seed_machine_acquisition(cli, basis=METHOD_ACQUISITION_BASIS, booked=f"{year}-01-01", label=label)
+    invoice_directory.mkdir(parents=True, exist_ok=True)
+    return seed_machine_acquisition(
+        cli,
+        basis=METHOD_ACQUISITION_BASIS,
+        booked=f"{year}-01-01",
+        label=label,
+        invoice_directory=invoice_directory,
+    )
 
 
 def _tui_first(
@@ -156,8 +164,8 @@ def _tui_first(
         passphrase=passphrase,
     )
     cli = InstalledCli(aeat, storage_root=storage_root, authority_root=authority_root, passphrase=passphrase)
-    acquisition_id = _seed_acquisition(cli, label="tui-first-machine")
-    write_acquisition_sidecar(run_root / "tui-first-lifecycle", acquisition_id)
+    acquisition = _seed_acquisition(cli, label="tui-first-machine", invoice_directory=run_root / "invoices")
+    write_acquisition_sidecar(run_root / "tui-first-lifecycle", acquisition)
     lifecycle = run_installed_tui_probe(
         python_executable=python,
         workspace_root=workspace_root,
@@ -238,7 +246,7 @@ def _cli_first(
         passphrase=passphrase,
     )
     cli = InstalledCli(aeat, storage_root=storage_root, authority_root=authority_root, passphrase=passphrase)
-    acquisition_id = _seed_acquisition(cli, label="cli-first-machine")
+    acquisition = _seed_acquisition(cli, label="cli-first-machine", invoice_directory=run_root / "invoices")
     command_result(
         cli.run(
             (
@@ -246,9 +254,7 @@ def _cli_first(
                 "ledger",
                 "actividad-asset",
                 "create",
-                method_revision_json(
-                    acquisition_transaction_id=acquisition_id, in_service_year=_method_year(cli.authority_root)
-                ),
+                method_revision_json(acquisition=acquisition, in_service_year=_method_year(cli.authority_root)),
                 "--name",
                 "Acceptance element",
             )
@@ -303,7 +309,7 @@ def _cli_first(
     superseding = _supersede_after_correction(
         cli,
         first_claim_id=str(cast("dict[str, object]", claim["claim"])["claim_id"]),
-        acquisition_id=acquisition_id,
+        acquisition=acquisition,
     )
     return {
         "cli_forecast": _money(forecast["amount"]),
@@ -315,7 +321,9 @@ def _cli_first(
     }
 
 
-def _supersede_after_correction(cli: InstalledCli, *, first_claim_id: str, acquisition_id: str) -> dict[str, object]:
+def _supersede_after_correction(
+    cli: InstalledCli, *, first_claim_id: str, acquisition: SeededAcquisition
+) -> dict[str, object]:
     """Correct the claimed asset's basis and replace its claim through the public CLI."""
     inspected = command_result(cli.run(("app", "ledger", "actividad-asset", "inspect", METHOD_ASSET_ID)))
     revisions = cast("list[dict[str, object]]", inspected["revisions"])
@@ -328,7 +336,7 @@ def _supersede_after_correction(cli: InstalledCli, *, first_claim_id: str, acqui
                 "correct",
                 method_correction_json(
                     supersedes_revision_id=str(revisions[-1]["revision_id"]),
-                    acquisition_transaction_id=acquisition_id,
+                    acquisition=acquisition,
                     in_service_year=_method_year(cli.authority_root),
                 ),
             )

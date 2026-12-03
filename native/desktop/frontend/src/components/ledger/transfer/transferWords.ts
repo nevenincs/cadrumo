@@ -20,6 +20,7 @@ const IMPORT_REFUSALS = new Set([
   "reader_unavailable",
   "format_not_installed",
   "statement_account_missing",
+  "invalid_rows",
   "columns_unrecognised",
 ]);
 

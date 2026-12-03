@@ -292,6 +292,10 @@ profile:
         fecha_validez:
           label: Validity date
         numero_soporte:
+          format: 'On a foreigner identity card (TIE) or residence permit: E followed
+            by 8 digits; if your card shows fewer, add zeros after the E (E00235566).
+            On an EU citizen registration certificate: C followed by up to 8 digits
+            (C01234567 or C1234567).'
           label: Support number
         provider:
           label: Authentication method
@@ -1176,10 +1180,12 @@ profile:
     derived_field_not_editable: Derived field is not editable
     effective_window_end_not_enforced: Effective-window end is not enforced
     effective_window_unused: Effective window is unused
+    identity_document_forbidden_field: Field of another identity document
     indexed_instance_invalid: Indexed instance is invalid
     invalid_date_value: Invalid date value
     invalid_email_value: Invalid email value
     invalid_enum_value: Invalid enum value
+    invalid_format_value: Value not in its document's format
     modelo_work_profile_baseline_missing: Modelo work profile baseline is missing
     numeric_field_invalid: Numeric field is invalid
     required_field_missing: Required profile field missing.

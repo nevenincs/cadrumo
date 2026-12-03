@@ -8,9 +8,15 @@ upcoming domain-level failure modes.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+from dataclasses import dataclass
+from decimal import Decimal
+
 from ...core.errors.hierarchy import CadrumoError
+from ..categories.spending_category import SpendingCategory
 
 __all__ = [
+    "CensoRatioDisagreement",
     "CensoRatioMismatchError",
     "UsageRatioError",
     "UsageRatioPersistenceError",
@@ -60,4 +66,28 @@ class CensoRatioMismatchError(UsageRatioError):
     data via ``aeat config profile edit``, or unset the
     diverging override via ``aeat app ledger ratios unset``. No
     automatic migration; no shim.
+
+    ``disagreements`` holds each stored share beside the one the censo gives,
+    so a reader can show both; it is empty when no censo is applied yet.
     """
+
+    def __init__(
+        self,
+        message: str | None = None,
+        *,
+        disagreements: tuple[CensoRatioDisagreement, ...] = (),
+        context: Mapping[str, object] | None = None,
+        translated_message: str | None = None,
+    ) -> None:
+        """Keep the typed disagreements alongside the developer message."""
+        super().__init__(message, context=context, translated_message=translated_message)
+        self.disagreements = disagreements
+
+
+@dataclass(frozen=True, slots=True)
+class CensoRatioDisagreement:
+    """One HOME_OFFICE category whose stored usage share differs from the one the censo gives, both fractions."""
+
+    category: SpendingCategory
+    stored: Decimal
+    censo: Decimal

@@ -70,9 +70,13 @@ _NEUTRAL_OUTSIDE_THE_LEDGER: dict[str, _Changes] = {
     "declared_activity": lambda first: {"declared_activity": tuple(TipoActividad)[1]},
 }
 
+_REATTACHED = ("invoice-2", "c" * 64)
+"""Another invoice attached to the acquisition row: its evidence id and stored digest."""
+
 _NEUTRAL_ON_THE_LEDGER: dict[str, _Changes] = {
-    "invoice_evidence_id": lambda first: {"acquisition": _lineage(first, invoice_evidence_id="invoice-2")},
-    "evidence_fingerprint": lambda first: {"acquisition": _lineage(first, evidence_fingerprint="c" * 64)},
+    "reattached_invoice": lambda first: {
+        "acquisition": _lineage(first, invoice_evidence_id=_REATTACHED[0], evidence_fingerprint=_REATTACHED[1])
+    },
 }
 
 _SENSITIVE: dict[str, _Changes] = {
@@ -94,9 +98,10 @@ def _stale_reasons(
 
 
 def _claimed_then_corrected(first: ActivityAssetRevision, changes: _Changes) -> tuple[ActivityAssetOperations, str]:
+    ledger = MemoryLedger(ACQUISITION)
     operations = ActivityAssetOperations(
         repository=MemoryRepository(),
-        ledger=MemoryLedger(ACQUISITION),
+        ledger=ledger,
         forecast_operation=build_forecast,
         taxpayer_modality=lambda: DirectEstimationRegime.SIMPLIFIED,
         register_authority=memory_register_authority(),
@@ -106,6 +111,7 @@ def _claimed_then_corrected(first: ActivityAssetRevision, changes: _Changes) -> 
         operations.forecast(asset_id=_ASSET, covered_from=date(_FIRST, 1, 1), covered_until=date(_FIRST + 1, 1, 1)),
         creating_operation="test.claim",
     ).claim.claim_id
+    ledger.attach(ACQUISITION.transaction_id, *_REATTACHED)
     operations.correct(_restated(first, **changes(first)), origin="test.correct")
     return operations, claim_id
 
@@ -135,7 +141,7 @@ def test_a_correction_of_a_fact_a_charge_rests_on_marks_the_claim_stale_on_both_
 
 
 def test_the_next_figure_is_unchanged_by_a_neutral_correction() -> None:
-    operations, _ = _claimed_then_corrected(build_revision(), _NEUTRAL_ON_THE_LEDGER["invoice_evidence_id"])
+    operations, _ = _claimed_then_corrected(build_revision(), _NEUTRAL_ON_THE_LEDGER["reattached_invoice"])
 
     charge = operations.forecast(
         asset_id=_ASSET, covered_from=date(_FIRST + 1, 1, 1), covered_until=date(_FIRST + 2, 1, 1)

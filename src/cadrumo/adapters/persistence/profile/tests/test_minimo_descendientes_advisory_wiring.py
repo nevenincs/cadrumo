@@ -8,9 +8,8 @@ Nothing here calls a collector, which is the whole point -- a test that would
 still pass with the wiring line removed is testing the collector twice and the
 wiring never.
 
-All four mínimo-family collectors are covered, plus ``settlement_not_computed``
-as the first of the non-mínimo wirings. The coordinator's call block wires
-TEN collectors.
+The three mínimo-family collectors are covered, plus ``settlement_not_computed``
+as the first of the non-mínimo wirings.
 
 ``prorrata_regularizacion`` is covered by
 ``test_prorrata_especial_mandatory_live_emit``, which drives this coordinator
@@ -59,7 +58,6 @@ _ESTATAL_CASILLA: CasillaId = "0513"
 _ANNUAL_PERIOD = "0A"
 
 _RENTAS_UNDECLARED = "minimo_descendientes_rentas_undeclared"
-_UNDECLARED = "minimo_descendientes_undeclared"
 _PRORRATA_INFERRED = "minimo_descendientes_prorrata_inferred"
 _SETTLEMENT = "settlement_casilla"
 
@@ -126,16 +124,6 @@ def test_the_rentas_undeclared_advisory_reaches_the_coordinator() -> None:
     """
     _write(DescendantInfo(birth_date=date(_newest_authored_year() - 10, 5, 1)))
     assert _RENTAS_UNDECLARED in _source_kinds({_ESTATAL_CASILLA: Decimal("2400")})
-
-
-def test_the_undeclared_advisory_reaches_the_coordinator() -> None:
-    """Wiring of the zero-aggregate collector.
-
-    A profile with no descendiente facts against a zero aggregate is the state
-    that collector owns, and it is reached through the coordinator here rather
-    than by calling it.
-    """
-    assert _UNDECLARED in _source_kinds({_ESTATAL_CASILLA: Decimal("0")})
 
 
 def test_the_prorrata_inferred_advisory_reaches_the_coordinator() -> None:
@@ -243,11 +231,11 @@ def test_the_settlement_advisory_is_absent_where_the_revision_computes_it() -> N
 def test_the_coordinator_stays_quiet_when_no_collector_has_anything_to_say() -> None:
     """Control: every kind above is ABSENT when its own conditions do not hold.
 
-    Without this the four tests above could all pass against a coordinator
+    Without this the tests above could all pass against a coordinator
     that raised every advisory unconditionally, which would satisfy the wiring
     claim while telling an operator nothing. A declared zero rentas figure, a
-    declared prorrata answer, an unpartnered filer and a count that matches
-    the rows: nothing for any of the four to say.
+    declared prorrata answer and an unpartnered filer: nothing for any of the
+    three to say.
     """
     _write(
         DescendantInfo(
@@ -260,21 +248,4 @@ def test_the_coordinator_stays_quiet_when_no_collector_has_anything_to_say() -> 
     )
     kinds = _source_kinds({_ESTATAL_CASILLA: Decimal("2400")})
     assert _RENTAS_UNDECLARED not in kinds
-    assert _UNDECLARED not in kinds
     assert _PRORRATA_INFERRED not in kinds
-
-
-def test_the_undeclared_advisory_grounds_from_the_casilla_it_addresses() -> None:
-    """Casilla-derived: this advisory's subject IS casilla 0513's own zero.
-
-    The casilla already carries the exact provision the message names (plain
-    "Art. 58"), so the message is derived from the casilla, not asserted separately.
-    """
-    diagnostics = tuple(
-        diagnostic
-        for diagnostic in _source_diagnostics({_ESTATAL_CASILLA: Decimal("0")})
-        if diagnostic.source_kind == _UNDECLARED
-    )
-    assert len(diagnostics) == 1
-    assert diagnostics[0].legal_refs == ("ley-35-2006:art-56", "ley-35-2006:art-58", "ley-35-2006:art-61")
-    assert diagnostics[0].asserted_legal_refs == ()

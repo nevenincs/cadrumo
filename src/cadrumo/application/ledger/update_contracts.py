@@ -39,6 +39,9 @@ LEDGER_UPDATE_FIELD_NAMES = frozenset(
         "taxable_base",
         "iva_rate",
         "iva_amount",
+        "taxable_base_eur",
+        "iva_amount_eur",
+        "recargo_amount_eur",
         "irpf_category",
         "notes",
         "group_label",
@@ -62,14 +65,15 @@ LedgerUpdatePatchField = Literal[
     "taxable_base",
     "iva_rate",
     "iva_amount",
+    "taxable_base_eur",
+    "iva_amount_eur",
+    "recargo_amount_eur",
     "irpf_category",
     "notes",
     "group_label",
     "own_account_id",
 ]
-_UpdateFields = Annotated[
-    tuple[LedgerUpdatePatchField, ...], Field(min_length=1, max_length=len(LEDGER_UPDATE_FIELD_NAMES))
-]
+_UpdateFields = Annotated[tuple[LedgerUpdatePatchField, ...], Field(max_length=len(LEDGER_UPDATE_FIELD_NAMES))]
 LEDGER_UPDATE_TEXT_MAX = 4096
 """The longest description, counterparty or notes a ledger correction takes."""
 LEDGER_GROUP_LABEL_MAX = 64
@@ -101,6 +105,9 @@ class LedgerUpdatePatch(BaseModel):
     taxable_base: _DecimalText | None = None
     iva_rate: _DecimalText | None = None
     iva_amount: _DecimalText | None = None
+    taxable_base_eur: _DecimalText | None = None
+    iva_amount_eur: _DecimalText | None = None
+    recargo_amount_eur: _DecimalText | None = None
     irpf_category: _UpdateText | None = None
     notes: _UpdateText | None = None
     group_label: Annotated[str, Field(max_length=LEDGER_GROUP_LABEL_MAX)] | None = None
@@ -119,13 +126,15 @@ class LedgerUpdatePatch(BaseModel):
             raise ValueError("ledger update dates must use YYYY-MM-DD")
         return value
 
-    @field_validator("amount", "taxable_base", "iva_rate", "iva_amount")
+    @field_validator(
+        "amount", "taxable_base", "iva_rate", "iva_amount", "taxable_base_eur", "iva_amount_eur", "recargo_amount_eur"
+    )
     @classmethod
     def _canonical_decimal_text(cls, value: str | None, info: ValidationInfo) -> str | None:
         if value is None:
             return None
         field_name = info.field_name or ""
-        is_amount = field_name == "amount"
+        is_amount = field_name in {"amount", "taxable_base_eur", "iva_amount_eur", "recargo_amount_eur"}
         # Only euro amounts are held to cents; a rate keeps the fraction digits it has (0.052).
         parsed = try_parse_canonical_decimal(
             value, signed=not is_amount, max_fraction_digits=None if field_name == "iva_rate" else CENT_FRACTION_DIGITS
@@ -180,6 +189,9 @@ class LedgerUpdateRequest(BaseModel):
     transaction_id: _TransactionPrefix
     patch: LedgerUpdatePatch
     patch_fields: _UpdateFields
+    #: Work the row's euro base and cuota out from its stored rate at the devengo
+    #: (LIVA art. 79.Once), alone or beside the patched fields.
+    derive_eur_figures: bool = False
     actor: Annotated[str, Field(min_length=1, max_length=64)] | None = None
     output_language: OutputLanguage = DEFAULT_OUTPUT_LANGUAGE
 
@@ -192,6 +204,12 @@ class LedgerUpdateRequest(BaseModel):
         if len(set(value)) != len(value) or not set(value) <= LEDGER_UPDATE_FIELD_NAMES:
             raise ValueError("ledger update patch fields must be unique supported fields")
         return value
+
+    @model_validator(mode="after")
+    def _asks_for_a_change(self) -> LedgerUpdateRequest:
+        if not self.patch_fields and not self.derive_eur_figures:
+            raise ValueError("ledger update must patch at least one field or derive the euro figures")
+        return self
 
     @model_validator(mode="after")
     def _reject_unselected_patch_values(self) -> LedgerUpdateRequest:

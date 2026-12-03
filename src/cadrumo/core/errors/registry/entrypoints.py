@@ -68,6 +68,16 @@ DECLARED_ERROR_CODES: tuple[tuple[str, ErrorCode], ...] = (
         ),
     ),
     (
+        "cadrumo_client.commands.errors.CliOperationReplyUnreadableError",
+        ErrorCode(
+            code="ERROR_CLI_OPERATION_REPLY_UNREADABLE",
+            category=ErrorCategory.ERROR,
+            message_key="errors.error.error_cli_operation_reply_unreadable",
+            retryable=False,
+            runbook_id=None,
+        ),
+    ),
+    (
         "cadrumo_client.commands.errors.CliOperationStillRunningError",
         ErrorCode(
             code="LOCKED_CLI_OPERATION_STILL_RUNNING",

@@ -19,8 +19,12 @@ from cadrumo.adapters.persistence.profile.usage_ratios import (
 from cadrumo.adapters.persistence.storage.tests.profile_capsule_runtime import seed_test_profile_record
 from cadrumo.adapters.persistence.storage.tests.secure_sql import isolated_runtime_profile
 from cadrumo.application.ledger.preflight import LedgerPreflightIssueReason, preflight_ledger_tax_readiness
+from cadrumo.application.modelo.edit_value_grammar import ModeloEditRatioUnit
+from cadrumo.application.modelo.value_presentation import format_casilla_value
 from cadrumo.application.user_profile.capsule_record import ProfileRecordStore
 from cadrumo.application.user_profile.censo_sync import bound_raw_afectacion_ratio
+from cadrumo.core.external_constants import OutputLanguage
+from cadrumo.core.i18n.render import output_language, tr
 from cadrumo.core.period import Period
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from cadrumo.domain.categories.spending_category import SpendingCategory
@@ -31,6 +35,9 @@ from cadrumo.domain.usage_ratios.service import derive_home_office_ratios_from_c
 from cadrumo.domain.user_profile.values import ProfileSetupState, UserProfileFact, create_user_profile_record
 
 from .preflight_transaction_support import preflight_transaction
+
+_UNAPPLIED_CENSO = "application.ledger.preflight_detail.censo_ratio_unapplied"
+_DISAGREEING_CENSO = "application.ledger.preflight_detail.censo_ratio_mismatch"
 
 _BUCKET_ID = "22222222-2222-4222-8222-222222222222"
 _HOME_OFFICE_PROFILE_ID = "11111111-1111-4111-8111-111111111111"
@@ -126,7 +133,7 @@ def test_declaring_vivienda_office_facts_clears_the_missing_censo_refusal(
         )
         assert before.ready is False
         assert [issue.reason for issue in before.issues] == [LedgerPreflightIssueReason.CENSO_RATIO_MISMATCH]
-        assert "aeat config profile edit" in before.issues[0].detail
+        assert before.issues[0].detail == tr(_UNAPPLIED_CENSO)
 
         _declare_home_office_m2(profile.bucket_id, operation=operation)
 
@@ -180,8 +187,8 @@ def test_preflight_flags_home_office_ratio_without_applied_censo(
     assert report.ready is False
     assert report.checked_transaction_count == 1
     assert [issue.reason for issue in report.issues] == [LedgerPreflightIssueReason.CENSO_RATIO_MISMATCH]
-    assert "persisted HOME_OFFICE overrides require an applied censo" in report.issues[0].detail
-    assert "aeat config profile edit" in report.issues[0].detail
+    assert report.issues[0].detail == tr(_UNAPPLIED_CENSO)
+    assert "aeat " not in report.issues[0].detail
 
 
 def test_preflight_accepts_home_office_ratio_after_matching_censo_apply(
@@ -259,9 +266,21 @@ def test_preflight_flags_home_office_ratio_that_disagrees_with_applied_censo(
     assert report.ready is False
     assert report.checked_transaction_count == 1
     assert [issue.reason for issue in report.issues] == [LedgerPreflightIssueReason.CENSO_RATIO_MISMATCH]
-    assert "persisted HOME_OFFICE overrides disagree with the bound censo" in report.issues[0].detail
-    assert "persisted=0.30" in report.issues[0].detail
-    assert "censo=0.060" in report.issues[0].detail
+    # 20 of 100 m2 afectos, and an internet supply takes 30 % of that (LIRPF art. 30.2.5a.b): 6 % from the censo.
+    language = OutputLanguage(output_language())
+    share = tr(
+        "application.ledger.preflight_detail.censo_ratio_share",
+        category=tr(f"desktop.ledger.category.{category.value}"),
+        stored=_percentage(Decimal("0.30"), language),
+        censo=_percentage(Decimal("0.06"), language),
+    )
+    assert report.issues[0].detail == tr(_DISAGREEING_CENSO, shares=share)
+    assert "0.30" not in report.issues[0].detail
+    assert "0.06" not in report.issues[0].detail
+
+
+def _percentage(share: Decimal, language: OutputLanguage) -> str:
+    return format_casilla_value(share, data_type="ratio", language=language, ratio_unit=ModeloEditRatioUnit.FRACTION)
 
 
 def test_preflight_flags_a_home_office_category_with_no_usage_ratio_id(
@@ -324,7 +343,7 @@ def test_preflight_flags_a_home_office_category_with_no_usage_ratio_id(
     assert report.checked_transaction_count == 1
     mismatch = next(issue for issue in report.issues if issue.reason is LedgerPreflightIssueReason.CENSO_RATIO_MISMATCH)
     assert mismatch.transaction_id
-    assert "persisted HOME_OFFICE overrides require an applied censo" in mismatch.detail
+    assert mismatch.detail == tr(_UNAPPLIED_CENSO)
 
 
 def test_preflight_stays_silent_for_a_non_home_office_category(

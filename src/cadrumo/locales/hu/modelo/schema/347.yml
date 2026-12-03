@@ -191,6 +191,8 @@ modelo:
             heading: Bevallás adatai
           firma:
             heading: Dátum és aláírás
+          general:
+            heading: Részletező rekordok
           identificacion:
             heading: Bevalló azonosítása
           resumen:

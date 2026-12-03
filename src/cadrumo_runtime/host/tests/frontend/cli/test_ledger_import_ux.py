@@ -197,7 +197,13 @@ def test_short_csv_currency_preserves_typed_import_refusal(tmp_path: Path) -> No
     result = invoke(["--format", "json", "app", "ledger", "import", "--file", str(statement), "--provider", "csv"])
 
     assert result.exit_code != 0
-    _assert_transaction_validation_error(result.output)
+    error = require_json_object(_json_document(result.output)["error"])
+    assert error["code"] == "REFUSED_LEDGER_IMPORT_ROWS_INVALID"
+    action = require_json_object(error["action"])
+    assert action["failed_condition_id"] == "cli.ledger.transaction.valid"
+    assert action["evidence"][0]["values"] == {"error_type": "LedgerImportInvalidRowsError"}
+    assert action["action"] is None
+    assert "EU," not in str(error["message"])
 
 
 @pytest.mark.parametrize(
