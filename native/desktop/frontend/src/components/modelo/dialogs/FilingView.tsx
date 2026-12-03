@@ -836,11 +836,7 @@ export function FilingView({
           />
         )}
         <div className="flex flex-wrap items-center gap-2">
-          {recorded ? (
-            <span className="text-sm text-muted-foreground">
-              {t("workspace.modelo.filing.export_again_warning")}
-            </span>
-          ) : (
+          {recorded && !offer?.export_again_words ? null : (
             <Button
               disabled={!mayExport || quiet}
               aria-describedby={fileSharesHold ? holdId : undefined}
@@ -858,6 +854,11 @@ export function FilingView({
                 ? t("workspace.modelo.filing.export_again")
                 : t("workspace.modelo.filing.export_file")}
             </Button>
+          )}
+          {recorded && offer?.export_again_words && (
+            <span className="text-sm text-muted-foreground">
+              {offer.export_again_words}
+            </span>
           )}
           {reveal("export")}
           {!recorded &&

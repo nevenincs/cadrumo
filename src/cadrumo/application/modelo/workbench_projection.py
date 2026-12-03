@@ -547,6 +547,7 @@ class PublicModeloFormExportOffer(BaseModel):
     elections: tuple[PublicModeloFormElectionQuestion, ...]
     file_format: ExportLayoutFormat | None
     file_format_words: str | None
+    export_again_words: str | None = None
 
 
 class ModeloWorkbenchFormProjectionV1(BaseModel):

@@ -1298,6 +1298,7 @@ export type PublicModeloFormExportOffer = {
   elections: PublicModeloFormElectionQuestion[];
   file_format: ExportLayoutFormat | null;
   file_format_words: string | null;
+  export_again_words: string | null;
 };
 
 export type RelationId = string;

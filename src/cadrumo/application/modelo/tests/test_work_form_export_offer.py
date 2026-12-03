@@ -104,6 +104,7 @@ from .work_form_fixture import built_form, form_snapshot, read_before_calculatio
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
 _EN = OutputLanguage.EN
+_ES = OutputLanguage.ES
 _FILED_AT = datetime(2026, 4, 18, 9, 0, tzinfo=UTC)
 _VERIFIED_AT = datetime(2026, 4, 20, 10, 0, tzinfo=UTC)
 
@@ -797,6 +798,28 @@ def test_a_file_from_an_earlier_calculation_withholds_the_recording_and_a_record
     assert artefacts[ModeloExportArtefact.FICHERO_BOE].available
     assert record.reason is ModeloFormUnavailable.FILE_OUT_OF_DATE
     assert recorded.reason is ModeloFormUnavailable.RECORDED
+
+
+def test_a_recorded_declaration_warns_about_exporting_again_exactly_when_its_file_is_offered_again(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    clean = _entered_210(
+        operation, calculation_revision_id="c" * 64, verification=VerificationCompletenessStatus.COMPLETE
+    )
+    held = _entered_210(operation, calculation_revision_id=None, verification=VerificationCompletenessStatus.COMPLETE)
+    snapshot = form_snapshot(operation, "210", 2025, "0A")
+
+    recorded = form_export_offer("210", snapshot, _ES, form=clean, verified=True, filed=True)
+    open_offer = form_export_offer("210", snapshot, _ES, form=clean, verified=True, filed=False)
+    withheld = form_export_offer("210", snapshot, _ES, form=held, verified=True, filed=True)
+
+    fichero = {option.artefact: option for option in recorded.artefacts}[ModeloExportArtefact.FICHERO_BOE]
+    assert fichero.availability.available
+    assert recorded.export_again_words == "Exportar de nuevo genera otro fichero; hazlo solo para una corrección."
+    assert open_offer.export_again_words is None
+    withheld_fichero = {option.artefact: option for option in withheld.artefacts}[ModeloExportArtefact.FICHERO_BOE]
+    assert not withheld_fichero.availability.available
+    assert withheld.export_again_words is None
 
 
 def test_each_artefact_is_offered_with_the_kind_of_file_it_is_saved_as(operation: PinnedAuthorityOperation) -> None:
