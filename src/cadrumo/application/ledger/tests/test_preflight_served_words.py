@@ -17,7 +17,7 @@ from ....core.external_constants import OutputLanguage
 from ....core.i18n.render import clear_output_language_cache, tr
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.transactions.enums import BusinessClassification
-from ....domain.transactions.models import TransactionCatalogue
+from ....domain.transactions.models import Transaction, TransactionCatalogue
 from ..preflight import (
     HeldTransactionCatalogue,
     LedgerPreflightIssueReason,
@@ -51,6 +51,17 @@ def _preflight(
             clear_output_language_cache()
 
 
+def _deduction_stated(row: Transaction) -> Transaction:
+    """The row as an expense whose deduction kind is stated, so only the fact a test removes is named."""
+    stated = preflight_transaction("stated", deduction_stated=True)
+    return row.model_copy(
+        update={
+            "deduction_fact_kind": stated.deduction_fact_kind,
+            "deduction_provenance": stated.deduction_provenance,
+        }
+    )
+
+
 @pytest.mark.parametrize("language", tuple(OutputLanguage))
 def test_movement_issues_are_served_words_in_the_persons_language(
     language: OutputLanguage, operation: PinnedAuthorityOperation
@@ -66,7 +77,7 @@ def test_movement_issues_are_served_words_in_the_persons_language(
         ),
     )
 
-    report = _preflight(language, operation, *rows)
+    report = _preflight(language, operation, *(_deduction_stated(row) for row in rows))
 
     reasons = {issue.reason for issue in report.issues}
     assert {

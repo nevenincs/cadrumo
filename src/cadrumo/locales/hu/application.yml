@@ -3517,6 +3517,8 @@ application:
           telepedett le a partner
         missing_counterparty_identification_state: hiányzik, hol azonosították a partnert
           IVA-célból
+        missing_deduction_classification: megvan a számlája, de nincs megadva a levonás
+          típusa, ezért az IVA-ja nem vonható le
         missing_deduction_invoice: nincs hozzá csatolt vagy összekapcsolt számla,
           ezért az IVA-ja nem vonható le
         missing_eur_tax_substrate: hiányoznak az euróban kifejezett összegei

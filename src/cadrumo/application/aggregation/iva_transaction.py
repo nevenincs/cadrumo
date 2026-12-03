@@ -1020,7 +1020,7 @@ def _missing_deduction_classification_issue(
     return IvaLedgerAggregationIssue(
         transaction_id=transaction_id,
         reason=IvaLedgerAggregationIssueReason.MISSING_DEDUCTION_CLASSIFICATION,
-        detail="IVA deduction facts require an exact kind and immutable evidence provenance before calculation",
+        detail=tr("aggregation.iva_ledger.errors.missing_deduction_classification"),
     )
 
 

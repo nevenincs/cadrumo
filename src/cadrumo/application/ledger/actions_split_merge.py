@@ -131,7 +131,9 @@ def split_transaction(
       counterparty / booked_date / value_date from the parent.
     - Children default to ``BusinessClassification.NOT_YET_PROCESSED``
       to force conscious tax treatment per row; classification, evidence,
-      and attachment links are NOT auto-cloned.
+      and attachment links are NOT auto-cloned. The parent's IVA deduction
+      kind is: it says what the purchase was, which each part still is, and
+      a part classified later without it would leave the 303 unable to deduct.
     - A single ``LEDGER_TRANSACTION_SPLIT`` event is emitted, anchored on
       the parent transaction id so ``for_object(parent_id)`` returns the
       whole lineage chain in chronological order.
@@ -842,6 +844,7 @@ def _build_split_child_transaction(
             "source_command": source_command,
             "lifecycle_state": TransactionLifecycleState.ACTIVE,
             "notes": "",
+            "deduction_fact_kind": parent.deduction_fact_kind,
             # D6: a split child is a freshly-created row.
             "created_at": occurred_at,
             "modified_at": occurred_at,

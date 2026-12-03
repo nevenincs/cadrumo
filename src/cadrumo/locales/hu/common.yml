@@ -90,6 +90,9 @@ aggregation:
         állapít meg, és az IVA-azonosítás erre nem ad választ.
       missing_counterparty_identification_state: A Közösségen belüli ügylethez meg
         kell adni azt a tagállamot, amelyben a partner héa-azonosítóval rendelkezik.
+      missing_deduction_classification: Ehhez a kiadáshoz megvan a számla, de nincs
+        megadva az IVA-levonás típusa, ezért az IVA-összege kimarad a levonható IVA-ból.
+        Add meg a levonás típusát, hogy levonhasd.
       missing_deduction_invoice: Ehhez a kiadáshoz nincs csatolt vagy összekapcsolt
         számla, ezért az IVA-összege kimarad a levonható IVA-ból. Csatold vagy kapcsold
         hozzá a számláját, hogy levonhasd.
@@ -4739,6 +4742,7 @@ desktop:
       missing_category: Kategória
       missing_counterparty_establishment_on_export: Telephely
       missing_counterparty_identification_state: IVA-azonosítás
+      missing_deduction_classification: Levonás
       missing_deduction_invoice: Számla
       missing_eur_tax_substrate: EUR-adatok
       missing_home_office_afectacion: Üzleti célú használat
@@ -4781,6 +4785,8 @@ desktop:
       missing_counterparty_establishment_on_export: Hiányzik a partner telephelye
         exportügyleten
       missing_counterparty_identification_state: Hiányzik a partner IVA-azonosítása
+      missing_deduction_classification: Nincs levonási típus, ezért az IVA-ja nem
+        vonható le
       missing_deduction_invoice: Nincs számla, ezért az IVA-ja nem vonható le
       missing_eur_tax_substrate: Hiányoznak az euróadatok
       missing_home_office_afectacion: Hiányzik az otthoni iroda üzleti célú használatának

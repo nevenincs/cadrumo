@@ -3557,6 +3557,8 @@ application:
           está establecida la contraparte
         missing_counterparty_identification_state: falta dónde está identificada a
           efectos de IVA la contraparte
+        missing_deduction_classification: tiene su factura pero no indica su tipo
+          de deducción, así que su IVA no se deduce
         missing_deduction_invoice: no tiene ninguna factura adjunta ni vinculada,
           así que su IVA no se deduce
         missing_eur_tax_substrate: faltan sus cifras en euros

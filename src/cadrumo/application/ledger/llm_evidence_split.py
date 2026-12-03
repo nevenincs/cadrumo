@@ -233,12 +233,15 @@ def suggest_evidence_split(
     )
 
 
-def _split_child_patch_fields(child: LLMSplitChildSuggestion, *, evidence_link: dict[str, object]) -> dict[str, object]:
+def _split_child_patch_fields(
+    child: LLMSplitChildSuggestion, *, evidence_link: dict[str, object], parent: Transaction
+) -> dict[str, object]:
     """Build the classification patch fields for one evidence-split child.
 
     Assembles the ``BUSINESS`` classification, the inherited evidence link, and
     the model-selected category / IVA substrate (the euro figures only when the
-    category was registry-derivable). Shared by the atomic split writer's
+    category was registry-derivable). The parent's IVA deduction kind is
+    inherited, as the model does not choose it. Shared by the atomic split writer's
     per-child classification so the split and no-split paths stamp identical
     fields.
     """
@@ -246,6 +249,8 @@ def _split_child_patch_fields(child: LLMSplitChildSuggestion, *, evidence_link: 
         "business_classification": BusinessClassification.BUSINESS,
         **evidence_link,
     }
+    if parent.deduction_fact_kind is not None:
+        patch_fields["deduction_fact_kind"] = parent.deduction_fact_kind
     if child.category is not None:
         patch_fields["category_id"] = child.category.value
     if child.iva_category is not None:
@@ -332,7 +337,9 @@ def apply_evidence_split(
         evidence_link["attachment_ids"] = parent.attachment_ids
 
     child_classifications = tuple(
-        ManualLedgerTransactionPatch.model_validate(_split_child_patch_fields(child, evidence_link=evidence_link))
+        ManualLedgerTransactionPatch.model_validate(
+            _split_child_patch_fields(child, evidence_link=evidence_link, parent=parent)
+        )
         for child in suggestion.children
     )
 

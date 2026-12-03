@@ -95,6 +95,9 @@ aggregation:
         no estableix res, i la seva identificació a efectes d'IVA no pot respondre-hi.
       missing_counterparty_identification_state: Una operació intracomunitària requereix
         l'Estat membre en què la contrapart està identificada a efectes de l'IVA.
+      missing_deduction_classification: Aquesta despesa té la seva factura, però no
+        indica quin tipus de deducció d'IVA és, de manera que la seva quota queda
+        fora de l'IVA deduïble. Indica'n el tipus de deducció per deduir-la.
       missing_deduction_invoice: Aquesta despesa no té cap factura adjunta ni vinculada,
         de manera que la seva quota d'IVA queda fora de l'IVA deduïble. Adjunta o
         vincula'n la factura per deduir-la.
@@ -4759,6 +4762,7 @@ desktop:
       missing_category: Categoria
       missing_counterparty_establishment_on_export: Establiment
       missing_counterparty_identification_state: Estat IVA
+      missing_deduction_classification: Deducció
       missing_deduction_invoice: Factura
       missing_eur_tax_substrate: Xifres EUR
       missing_home_office_afectacion: Afectació
@@ -4804,6 +4808,8 @@ desktop:
         en una exportació
       missing_counterparty_identification_state: Falta la identificació a efectes
         d'IVA de la contrapart
+      missing_deduction_classification: Sense tipus de deducció, el seu IVA no es
+        dedueix
       missing_deduction_invoice: Sense factura, el seu IVA no es dedueix
       missing_eur_tax_substrate: Falten les xifres en euros
       missing_home_office_afectacion: Falta l'afectació de l'habitatge

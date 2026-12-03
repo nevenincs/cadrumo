@@ -16,6 +16,7 @@ from cadrumo.adapters.persistence.profile.invoices import InvoiceCatalogueReposi
 from cadrumo.adapters.persistence.profile.transactions import TransactionCatalogueRepository
 from cadrumo.adapters.persistence.storage.sql.secure_objects import SecureObjectRepository
 from cadrumo.adapters.persistence.storage.tests.secure_sql import isolated_runtime_profile
+from cadrumo.core.iva_deduction_fact import IvaDeductionFactKind
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.domain.categories.spending_category import SpendingCategory
 from cadrumo.domain.invoices.enums import IvaRate, PaymentStatus
@@ -136,6 +137,7 @@ def seed_parent(
     *,
     amount: Decimal = Decimal("121.00"),
     evidence_id: str | None = None,
+    deduction_fact_kind: IvaDeductionFactKind | None = None,
 ) -> str:
     """Persist one ACTIVE parent transaction and return its id."""
     raw = RawTransaction(
@@ -164,6 +166,8 @@ def seed_parent(
     }
     if evidence_id is not None:
         fields["purchase_invoice_evidence_id"] = evidence_id
+    if deduction_fact_kind is not None:
+        fields["deduction_fact_kind"] = deduction_fact_kind
     tx = Transaction.model_validate(fields)
     repository.save(TransactionCatalogue.from_transactions([tx]))
     return tx.transaction_id
