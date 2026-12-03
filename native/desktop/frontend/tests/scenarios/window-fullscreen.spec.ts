@@ -15,7 +15,9 @@ const titlebar = (target: Page) =>
   });
 
 async function openDeclaration(target: Page) {
-  await target.goto("/scenarios.html?scenario=ledger&latency=0&bar=off");
+  await target.goto(
+    "/scenarios.html?scenario=ledger&latency=0&bar=off&window=port",
+  );
   await target.locator("[data-rail=declarations]").click();
   await target
     .locator(".declarations-page")
