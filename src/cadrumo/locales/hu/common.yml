@@ -3271,6 +3271,7 @@ desktop:
       purchase_invoice_evidence_id: Beszerzési bizonylat
       recargo_amount: Egyenértékűségi pótdíj
       recargo_amount_eur: Egyenértékűségi pótdíj euróban
+      regularized_year: Rendezett adóév
       taxable_base_eur: Adóalap euróban
       usage_ratio_id: Használati arány
       value_date: Értéknap

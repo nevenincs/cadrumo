@@ -578,6 +578,7 @@ DESKTOP_LEDGER_CATALOGUE_KEYS: Final[frozenset[str]] = frozenset(
         "desktop.ledger.field.prorrata_sector_id",
         "desktop.ledger.field.purchase_invoice_evidence_id",
         "desktop.ledger.field.recargo_amount",
+        "desktop.ledger.field.regularized_year",
         "desktop.ledger.field.usage_ratio_id",
         "desktop.ledger.field.taxable_base_eur",
         "desktop.ledger.field.iva_amount_eur",

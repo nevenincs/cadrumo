@@ -3294,6 +3294,7 @@ desktop:
       purchase_invoice_evidence_id: Documento de compra
       recargo_amount: Recargo
       recargo_amount_eur: Recargo de equivalencia en euros
+      regularized_year: Ejercicio regularizado
       taxable_base_eur: Base imponible en euros
       usage_ratio_id: Ratio de uso
       value_date: Fecha valor

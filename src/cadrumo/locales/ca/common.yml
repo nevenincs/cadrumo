@@ -3290,6 +3290,7 @@ desktop:
       purchase_invoice_evidence_id: Document de compra
       recargo_amount: Recàrrec
       recargo_amount_eur: Recàrrec d'equivalència en euros
+      regularized_year: Exercici regularitzat
       taxable_base_eur: Base imposable en euros
       usage_ratio_id: Ràtio d'ús
       value_date: Data valor

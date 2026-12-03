@@ -739,6 +739,7 @@ DESKTOP_CHROME_FAMILIES: Final[Mapping[str, tuple[str, ...]]] = MappingProxyType
             "counterparty_identification_state",
             "deduction_fact_kind",
             "investment_asset_id",
+            "regularized_year",
             "own_account_id",
             "recargo_amount",
             "m210_income_classification",

@@ -3217,6 +3217,7 @@ desktop:
       purchase_invoice_evidence_id: Purchase document
       recargo_amount: Equivalence surcharge
       recargo_amount_eur: Recargo de equivalencia in euros
+      regularized_year: Regularised year
       taxable_base_eur: Taxable base in euros
       usage_ratio_id: Usage ratio
       value_date: Value date
