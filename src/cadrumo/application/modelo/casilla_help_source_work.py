@@ -70,7 +70,9 @@ def with_source_declarations(
     figures: list[ModeloHelpOutsideFigureV1] = []
     for figure in card.outside_figures:
         binding_id = _figure_binding_id(figure, casilla_bindings)
-        returns = earlier.get(binding_id, set()) if binding_id is not None else set()
+        returns = (
+            earlier.get(binding_id, set[tuple[str, Period]]()) if binding_id is not None else set[tuple[str, Period]]()
+        )
         source = None
         if len(returns) == 1:
             ((modelo, period),) = returns

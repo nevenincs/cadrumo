@@ -43,7 +43,8 @@ from cadrumo.core.prior_domiciliation_election import PriorDomiciliationElection
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from cadrumo.domain.modelos.filing_record import ExternalEvidenceKind
 from cadrumo.domain.modelos.work_unit import WorkUnit
-from cadrumo.domain.transactions.models import TransactionCatalogue, TransactionDirection
+from cadrumo.domain.transactions.enums import TransactionDirection
+from cadrumo.domain.transactions.models import TransactionCatalogue
 from cadrumo.tests.env_scope import ready_clave_settings
 
 from .m303_annual_ledger_support import (

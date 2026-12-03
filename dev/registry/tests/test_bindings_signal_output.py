@@ -23,7 +23,7 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
 
 def test_default_output_resolves_inside_the_worktree_scratch(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("CADRUMO_DEV_ARTIFACTS_DIR", raising=False)
-    started = datetime(2001, 2, 3, 4, 5, 6).astimezone()
+    started = datetime.now().astimezone()
 
     first = default_signal_output(now=started)
     second = default_signal_output(now=started)
@@ -31,7 +31,7 @@ def test_default_output_resolves_inside_the_worktree_scratch(monkeypatch: pytest
     assert first.name == SIGNAL_FILE_NAME
     assert first.is_relative_to(TEMP_ROOT)
     assert first.resolve().is_relative_to(REPO_ROOT.resolve())
-    assert first.parent.parent.name == "2001-02-03-registry-bindings"
+    assert first.parent.parent.name == f"{started:%Y-%m-%d}-registry-bindings"
     assert first != second
     assert not first.parent.exists()
 
