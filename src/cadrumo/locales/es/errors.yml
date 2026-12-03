@@ -2353,6 +2353,13 @@ errors:
       ya no coincide con el esquema esperado - los datos en disco han divergido del
       formato actual. Ejecuta `aeat config repair` para diagnosticar y recuperar.
   transaction:
+    eur_figures:
+      derived_without_rate: Unas cifras en euros calculadas deben indicar el tipo
+        de cambio con que se calcularon, su fecha y su origen.
+      more_than_cents: Las cifras en euros admiten como mucho dos decimales.
+      pair_incomplete: 'La base y la cuota en euros van juntas: indica las dos, o
+        ninguna.'
+      stated_with_rate: Las cifras en euros que indicas tú no llevan tipo de cambio.
     eur_figures_derivation:
       native_figures_missing: Este movimiento aún no tiene base imponible ni tipo
         de IVA propios, así que no hay nada que convertir. Clasifícalo primero con

@@ -2370,6 +2370,13 @@ errors:
       ja no coincideix amb l'esquema esperat - les dades al disc han divergit del
       format actual. Executa `aeat config repair` per diagnosticar i recuperar.
   transaction:
+    eur_figures:
+      derived_without_rate: Unes xifres en euros calculades han d'indicar el tipus
+        de canvi amb què es van calcular, la seva data i el seu origen.
+      more_than_cents: Les xifres en euros admeten com a molt dos decimals.
+      pair_incomplete: 'La base i la quota en euros van juntes: indica-les totes dues,
+        o cap.'
+      stated_with_rate: Les xifres en euros que indiques tu no porten tipus de canvi.
     eur_figures_derivation:
       native_figures_missing: Aquest moviment encara no té base imposable ni tipus
         d'IVA propis, així que no hi ha res a convertir. Classifica'l primer amb la

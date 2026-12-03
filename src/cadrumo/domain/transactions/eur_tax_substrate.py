@@ -41,6 +41,7 @@ __all__ = [
     "EurTaxSubstrateDerivationRefusal",
     "EurTaxSubstrateOrigin",
     "derive_eur_tax_substrate",
+    "stated_eur_figures",
     "stated_eur_tax_substrate",
 ]
 
@@ -88,13 +89,23 @@ class EurTaxSubstrate(BaseModel):
             ("recargo_amount_eur", self.recargo_amount_eur),
         ):
             if value is not None and round_to_cents(value) != value:
-                raise TransactionValidationError(f"{name} is a euro amount and takes at most two decimals")
+                raise TransactionValidationError(
+                    f"{name} is a euro amount and takes at most two decimals",
+                    context={"field": name},
+                    translated_message="errors.transaction.eur_figures.more_than_cents",
+                )
         conversion = (self.rate, self.rate_date, self.rate_source)
         if self.origin is EurTaxSubstrateOrigin.DERIVED_FROM_STORED_RATE:
             if any(part is None for part in conversion):
-                raise TransactionValidationError("derived euro figures must name their rate, its date and its source")
+                raise TransactionValidationError(
+                    "derived euro figures must name their rate, its date and its source",
+                    translated_message="errors.transaction.eur_figures.derived_without_rate",
+                )
         elif any(part is not None for part in conversion):
-            raise TransactionValidationError("stated euro figures carry no conversion rate")
+            raise TransactionValidationError(
+                "stated euro figures carry no conversion rate",
+                translated_message="errors.transaction.eur_figures.stated_with_rate",
+            )
         return self
 
 
@@ -107,6 +118,27 @@ def stated_eur_tax_substrate(
         iva_amount_eur=iva_amount_eur,
         recargo_amount_eur=recargo_amount_eur,
         origin=EurTaxSubstrateOrigin.STATED,
+    )
+
+
+def stated_eur_figures(
+    *, taxable_base_eur: Decimal | None, iva_amount_eur: Decimal | None, recargo_amount_eur: Decimal | None
+) -> EurTaxSubstrate | None:
+    """Return the euro figures one write states, or ``None`` when it states none.
+
+    Raises:
+        TransactionValidationError: A euro base or cuota is stated without the
+            other; a base and its cuota are one pair.
+    """
+    if taxable_base_eur is None and iva_amount_eur is None and recargo_amount_eur is None:
+        return None
+    if taxable_base_eur is None or iva_amount_eur is None:
+        raise TransactionValidationError(
+            "the euro base and the euro cuota are stated together",
+            translated_message="errors.transaction.eur_figures.pair_incomplete",
+        )
+    return stated_eur_tax_substrate(
+        taxable_base_eur=taxable_base_eur, iva_amount_eur=iva_amount_eur, recargo_amount_eur=recargo_amount_eur
     )
 
 

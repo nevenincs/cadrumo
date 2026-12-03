@@ -20,11 +20,10 @@ from ...core.external_constants import DEFAULT_CURRENCY
 from ...core.parsing.codes import IsoCurrencyCode
 from ...domain.iva.recargo_equivalencia import recargo_rate_record_for_applied_rate
 from ...domain.transactions.dates import transaction_operation_date
-from ...domain.transactions.errors import TransactionValidationError
 from ...domain.transactions.eur_tax_substrate import (
     EurTaxSubstrate,
     derive_eur_tax_substrate,
-    stated_eur_tax_substrate,
+    stated_eur_figures,
 )
 from ...domain.transactions.models import Transaction
 from ..aggregation.iva_recargo_screen import within_published_recargo
@@ -120,11 +119,7 @@ def _requested_figures(
     if request.stated is None:
         return _UNCHANGED
     base, cuota, recargo = request.stated
-    if base is None and cuota is None and recargo is None:
-        return None
-    if base is None or cuota is None:
-        raise TransactionValidationError("the euro base and the euro cuota are stated together")
-    return stated_eur_tax_substrate(taxable_base_eur=base, iva_amount_eur=cuota, recargo_amount_eur=recargo)
+    return stated_eur_figures(taxable_base_eur=base, iva_amount_eur=cuota, recargo_amount_eur=recargo)
 
 
 def _published_recargo_rate(written: EurFiguresWrite, operation: PinnedAuthorityOperation | None) -> Decimal | None:

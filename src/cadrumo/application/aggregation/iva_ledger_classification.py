@@ -59,7 +59,7 @@ from ...domain.transactions.models import Transaction
 from ...domain.transactions.protocols import TransactionCatalogueRepositoryProtocol
 from ..invoices.catalogue_reads_ports import InvoiceCatalogueReader
 from .business_proportion import business_proportion
-from .currency_predicates import effective_eur_taxable_base
+from .currency_predicates import effective_eur_taxable_base, lacks_eur_tax_substrate
 from .iva_ledger import (
     AnnualDeducibleTotalsByRegime,
     IvaLedgerAggregationIssue,
@@ -659,6 +659,24 @@ IVA_LEDGER_DEDUCTION_GATE_REASONS: Final[frozenset[IvaLedgerAggregationIssueReas
 )
 
 
+def is_received_outside_iva_scope(transaction: Transaction) -> bool:
+    """Whether the row pays for an operation its IVA category places outside the IVA taxable event.
+
+    Read against the registry's ``received_outside_iva_scope`` projection on the
+    row's own date, whatever figures the row states. Such a received base reaches
+    no box of Modelo 303 or 390: the returns' non-subject boxes declare only the
+    operations the taxpayer performs, and no IVA soportado arises to deduct
+    (:func:`~cadrumo.domain.calculations.registry.ledger_iva_bindings.declarable_ledger_iva_observations`
+    drops it), so the row owes the return no euro base or cuota.
+    """
+    if transaction.direction is not TransactionDirection.OUTGOING or transaction.iva_category is None:
+        return False
+    outside = registry_category_projection(
+        "received_outside_iva_scope", effective_date=transaction_operation_date(transaction)
+    )
+    return transaction.iva_category in outside
+
+
 def is_payment_outside_iva_scope(transaction: Transaction) -> bool:
     """Whether the row pays for an operation outside the IVA taxable event and states no IVA figure.
 
@@ -671,15 +689,10 @@ def is_payment_outside_iva_scope(transaction: Transaction) -> bool:
     cuota or a recargo is read by what it states, so this never overrides a
     figure the operator entered.
     """
-    if transaction.direction is not TransactionDirection.OUTGOING or transaction.iva_category is None:
-        return False
     stated = (transaction.taxable_base, transaction.iva_rate, transaction.iva_amount, transaction.recargo_amount)
     if any(figure is not None for figure in stated):
         return False
-    outside = registry_category_projection(
-        "received_outside_iva_scope", effective_date=transaction_operation_date(transaction)
-    )
-    return transaction.iva_category in outside
+    return is_received_outside_iva_scope(transaction)
 
 
 def iva_ledger_missing_fact_reasons(transaction: Transaction) -> tuple[IvaLedgerAggregationIssueReason, ...]:
@@ -687,14 +700,30 @@ def iva_ledger_missing_fact_reasons(transaction: Transaction) -> tuple[IvaLedger
 
     Each element is an :class:`IvaLedgerAggregationIssueReason` describing
     one absent required tax fact. A payment outside the IVA taxable event
-    (:func:`is_payment_outside_iva_scope`) owes none: there is no base,
-    tipo or cuota to state.
+    (:func:`is_received_outside_iva_scope`) owes none: its base reaches no
+    box of Modelo 303 or 390, whatever it states.
     """
-    if is_payment_outside_iva_scope(transaction):
+    if is_received_outside_iva_scope(transaction):
         return ()
+    return _absent_tax_fact_reasons(transaction)
+
+
+def _absent_tax_fact_reasons(transaction: Transaction) -> tuple[IvaLedgerAggregationIssueReason, ...]:
     return tuple(
         reason for field, reason in _MISSING_FACT_REASON_BY_FIELD.items() if getattr(transaction, field) is None
     )
+
+
+def received_outside_iva_scope_without_declarable_figures(transaction: Transaction) -> bool:
+    """Whether a received row outside the IVA taxable event lacks a figure an observation would be measured by.
+
+    Such a row reaches no box (:func:`is_received_outside_iva_scope`), so it is
+    asked for no base, tipo, cuota or euro figure, and with one of them absent
+    there is nothing to observe.
+    """
+    if not is_received_outside_iva_scope(transaction):
+        return False
+    return bool(_absent_tax_fact_reasons(transaction)) or lacks_eur_tax_substrate(transaction)
 
 
 def missing_tax_fact_detail(reason: IvaLedgerAggregationIssueReason) -> str:
