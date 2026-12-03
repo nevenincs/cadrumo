@@ -403,9 +403,9 @@ test("a draft whose read profile facts were edited says so and calculates again 
     .toBe(1);
 });
 
-test("a filed declaration whose profile facts were edited since says so and opens its amendment", async ({
-  page: target,
-}) => {
+/** Serves a filed 130 whose profile facts were edited since, and opens its
+ * review at the line, which takes no calculation. */
+async function reviewSupersededFiling(target: Page, shape: string) {
   const message =
     "Fixture: profile facts this filed declaration read were edited since.";
   const action = "Fixture: correct the filed declaration.";
@@ -425,7 +425,7 @@ test("a filed declaration whose profile facts were edited since says so and open
       }),
     ],
   });
-  await openDeclaration(target, "130", { shape: "filed" });
+  await openDeclaration(target, "130", { shape });
   await tab(target, "workspace.modelo.step.review").click();
   const level = target.getByRole("region", {
     name: label("workspace.modelo.level.check"),
@@ -442,10 +442,37 @@ test("a filed declaration whose profile facts were edited since says so and open
     .getByRole("button", { name: label("workspace.modelo.correction.title") });
   await expect(amend).toBeEnabled();
   await amend.click();
+}
+
+const correctionDialog = (target: Page) =>
+  target.getByRole("dialog", {
+    name: label("workspace.modelo.correction.title"),
+  });
+
+test("a filed declaration whose profile facts were edited since says so and opens its amendment", async ({
+  page: target,
+}) => {
+  // Its AEAT receipt is held, so nothing the correction waits on is missing.
+  await reviewSupersededFiling(target, "receipt");
+  await expect(correctionDialog(target)).toBeVisible();
+  // The correction read has answered and the dialog stays open.
   await expect(
-    target.getByRole("dialog", {
-      name: label("workspace.modelo.correction.title"),
-    }),
-  ).toBeVisible();
+    correctionDialog(target).getByText(
+      label("workspace.modelo.correction.loading"),
+    ),
+  ).toHaveCount(0);
+  await expect(correctionDialog(target)).toBeVisible();
+  expect(await target.evaluate(() => window.__calculateCalls ?? 0)).toBe(0);
+});
+
+test("a filed declaration still without its AEAT receipt says what the correction its door offers waits on", async ({
+  page: target,
+}) => {
+  await reviewSupersededFiling(target, "filed");
+  // A correction that waits on official evidence is not opened: the reason
+  // and the step that lifts it stand in its place.
+  const waits = target.locator("[data-correction-waits]");
+  await expect(waits).toBeVisible();
+  await expect(correctionDialog(target)).toHaveCount(0);
   expect(await target.evaluate(() => window.__calculateCalls ?? 0)).toBe(0);
 });
