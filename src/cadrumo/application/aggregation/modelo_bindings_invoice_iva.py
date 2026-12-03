@@ -25,11 +25,15 @@ from ...domain.calculations.registry.facts.resolution import MappingFactQuery, R
 from ...domain.calculations.registry.invoice_legal_classification import (
     resolve_invoice_legal_classification_catalogue,
 )
+from ...domain.calculations.registry.iva_category_catalogue import (
+    registry_category_projection as one_stop_shop_statement_categories,
+)
 from ...domain.calculations.registry.iva_category_catalogue import resolve_iva_category_catalogue
 from ...domain.calculations.registry.iva_deduction_catalogue import resolve_iva_deduction_catalogue
+from ...domain.calculations.registry.iva_rate_kind_catalogue import resolve_iva_rate_kind_catalogue
 from ...domain.calculations.registry.ledger_iva_bindings import IvaLedgerObservation, LedgerIvaProvider
 from ...domain.calculations.registry.schema_base import DateAxis
-from ...domain.invoices.enums import IvaRate, iva_rate_percentage
+from ...domain.invoices.enums import IvaRate, iva_rate_kind, iva_rate_percentage
 from ...domain.invoices.models import Invoice, InvoiceLine
 from ...domain.invoices.rectification_modification import (
     DerivedRectificationModification,
@@ -272,6 +276,16 @@ def invoice_line_iva_observation(
     if iva_category_unresolved(invoice.iva_category, effective_date=devengo_date, operation=operation):
         return None
     ledger_id = f"invoice:{invoice.invoice_id}:{line_index}"
+    if _declared_through_a_one_stop_shop(invoice, devengo_date=devengo_date, operation=operation):
+        return _one_stop_shop_line_observation(
+            ledger_id=ledger_id,
+            invoice=invoice,
+            line=line,
+            devengo_date=devengo_date,
+            recargo_amount=recargo_amount,
+            base_amount_eur=base_amount_eur,
+            operation=operation,
+        )
     if iva_amount_eur > Decimal("0") and not _declares_reverse_charge(
         invoice, devengo_date=devengo_date, operation=operation
     ):
@@ -295,6 +309,73 @@ def invoice_line_iva_observation(
         iva_amount_eur=iva_amount_eur,
         deduction_authority=deduction_authority,
         operation=operation,
+    )
+
+
+def _declared_through_a_one_stop_shop(
+    invoice: Invoice, *, devengo_date: date, operation: PinnedAuthorityOperation
+) -> bool:
+    """Whether an issued invoice declares a not-subject supply made through a one-stop-shop scheme."""
+    if invoice.kind is not InvoiceKind.ISSUED or invoice.oss_ioss_regime is None:
+        return False
+    category = _declared_invoice_category(invoice, devengo_date=devengo_date, operation=operation)
+    return category is not None and category in one_stop_shop_statement_categories(
+        "issued_one_stop_shop_statement_required", effective_date=devengo_date, authority=operation
+    )
+
+
+def _one_stop_shop_line_observation(
+    *,
+    ledger_id: str,
+    invoice: Invoice,
+    line: InvoiceLine,
+    devengo_date: date,
+    recargo_amount: Decimal,
+    base_amount_eur: Decimal,
+    operation: PinnedAuthorityOperation,
+) -> IvaLedgerObservation | None:
+    """Project a one-stop-shop line by its regime, never by the Spanish rate it is printed at.
+
+    The supply is not subject to Spanish IVA by the place-of-supply rules (LIVA
+    arts. 68 and 70) and is taxed in the Member State of consumption at that
+    state's rate (art. 163 octiesdecies), so its base is declared in the
+    one-stop-shop box and the VAT it charges is never a Spanish cuota: the
+    observation carries the base alone. A destination rate such as 19 % has no
+    Spanish slot, so the line names its tier in ``oss_rate_kind``; without one,
+    the slot's own tier stands, and a slot with no tier (the not-subject slot)
+    takes the catalogue's no-percentage tier. Each is the same base in the same
+    box, which selects every tier.
+    """
+    category = _declared_invoice_category(invoice, devengo_date=devengo_date, operation=operation)
+    if category is None or _invoice_category_counterparty_contradicted(
+        invoice,
+        category=category,
+        devengo_date=devengo_date,
+        operation=operation,
+    ):
+        return None
+    rate_kind = (
+        line.oss_rate_kind
+        or iva_rate_kind(line.iva_rate, devengo_date)
+        or resolve_iva_rate_kind_catalogue(effective_date=devengo_date, authority=operation).exempt_token
+    )
+    return IvaLedgerObservation(
+        ledger_id=ledger_id,
+        transaction_date=devengo_date,
+        category=category,
+        rate_kind=rate_kind,
+        flow_direction=derive_flow_for_classification(
+            category=category, invoice_direction=invoice.kind, effective_date=devengo_date
+        ),
+        base_amount=base_amount_eur,
+        iva_amount=Decimal("0"),
+        recargo_amount=recargo_amount,
+        applied_rate=None,
+        observation_role=IvaLedgerObservationRole.SETTLEMENT,
+        # An issued supply bears no deduction.
+        deduction_fact_kind=None,
+        deduction_provenance=None,
+        one_stop_shop_regime=invoice.oss_ioss_regime,
     )
 
 
