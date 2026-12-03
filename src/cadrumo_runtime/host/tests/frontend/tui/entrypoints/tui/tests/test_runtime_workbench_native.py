@@ -458,36 +458,35 @@ def _assert_submission_refusals(clients: _WorkbenchClients, profile_id: UUID) ->
     assert api_denied.code is AccessDenialCode.HUMAN_AUTHORITY_REQUIRED
 
 
-def _assert_generation_waits_out_a_busy_profile(clients: _WorkbenchClients, profile_id: UUID) -> None:
-    """A generation asked for while another session's holds the profile waits for it, then reads its own.
+def _assert_generations_of_one_profile_run_together(clients: _WorkbenchClients, profile_id: UUID) -> None:
+    """A generation asked for while another session's is still open is admitted beside it.
 
-    The window and the terminal beside it are two sessions of one person; the
-    one that asks second is not refused because the first is still generating.
+    The window and the terminal beside it are two sessions of one person, and a
+    generation only reads: the one that asks second is neither refused as busy
+    nor kept waiting for the first.
     """
     deadline = time.monotonic() + 60
     held = clients.human_raw.operation(_submit_request(clients.human.session_id, profile_id), deadline=deadline)
     assert isinstance(held, OperationSubmitted)
-    busy = clients.second_raw.operation(_submit_request(clients.second.session_id, profile_id), deadline=deadline)
-    assert isinstance(busy, AccessRefusal)
-    assert busy.code is AccessDenialCode.SUBJECT_BUSY
-    assert busy.holder_operation_id == held.receipt.operation_id
-    with ThreadPoolExecutor(max_workers=1) as reader:
-        waiting = reader.submit(read_workbench_generation, clients.second, output_language=OutputLanguage.ES)
-        # A refusal would have ended the read by now; it waits on the holder instead.
-        time.sleep(2)
-        assert not waiting.done()
-        started = clients.human_raw.operation(
+    alongside = clients.second_raw.operation(_submit_request(clients.second.session_id, profile_id), deadline=deadline)
+    assert isinstance(alongside, OperationSubmitted)
+    assert alongside.receipt.operation_id != held.receipt.operation_id
+    for raw, session_id, submitted in (
+        (clients.human_raw, clients.human.session_id, held),
+        (clients.second_raw, clients.second.session_id, alongside),
+    ):
+        started = raw.operation(
             OperationControl(
                 action="operation_start",
                 request_id=uuid4(),
                 profile_id=profile_id,
-                session_id=clients.human.session_id,
-                operation_id=held.receipt.operation_id,
+                session_id=session_id,
+                operation_id=submitted.receipt.operation_id,
             ),
             deadline=deadline,
         )
         assert isinstance(started, OperationAcknowledged)
-        generation = waiting.result(timeout=90)
+    generation = read_workbench_generation(clients.second, output_language=OutputLanguage.ES)
     assert isinstance(generation, WorkbenchGenerationV1)
     assert generation.home.projection is not None
     assert generation.home.projection.account.profile_label == "Enrollment tests"
@@ -767,7 +766,7 @@ def _assert_workbench_flow(
     """Run the ordered phases that read, verify and finally lock the workbench."""
     _assert_submission_refusals(clients, profile_id)
     owner_page, schema, digest = _assert_result_access(clients, profile_id)
-    _assert_generation_waits_out_a_busy_profile(clients, profile_id)
+    _assert_generations_of_one_profile_run_together(clients, profile_id)
     _assert_native_generation(clients.human, profile_id, work_unit_id, schema, digest)
 
     root = _workbench_root(clients.human)
