@@ -763,7 +763,6 @@ def _foreign_request(*, currency: str, declared_fx_rate: str | None) -> InvoiceA
         counterparty_country="DE",
         issued_at=issued_at,
         taxable_base=PublicDecimal(decimal="1000.00"),
-        iva_rate=None,
         currency=currency,
         declared_fx_rate=None if declared_fx_rate is None else PublicDecimal(decimal=declared_fx_rate),
     )

@@ -982,6 +982,9 @@ application:
           i el codi del període separats per un espai, per exemple 2026 2T.'
         iva_category_required: 'Indica la categoria d''IVA de la factura: les seves
           línies no diuen en quin territori o règim s''enquadra l''operació.'
+        iva_rate_required: 'Indica el tipus d''IVA de la factura: la seva categoria
+          d''IVA no estableix per si sola que l''operació no porti quota, i un tipus
+          que falta no la fa exempta.'
     bulk_import:
       errors:
         column_role_not_accepted: La importació del llibre de factures no té cap camp

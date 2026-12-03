@@ -955,6 +955,26 @@ def test_a_base_stated_with_its_rate_is_the_one_line_an_add_keeps(operation: Pin
     assert answer.input_digest == _preview(stated, operation=operation).input_digest
 
 
+def test_a_base_without_a_rate_is_exempt_only_when_its_category_bears_no_cuota(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    """Exemption is a classification: a missing rate never makes a taxed category exempt."""
+    taxed = _preview(preview_draft(base_total=public_decimal("100.00"), lines=()), operation=operation)
+    not_subject = _preview(
+        preview_draft(base_total=public_decimal("100.00"), lines=(), iva_category="operacion_no_sujeta"),
+        operation=operation,
+    )
+
+    assert taxed.verdict == "incomplete"
+    assert "lines" in taxed.missing_fields
+    assert taxed.totals.iva is None
+    assert "lines" not in not_subject.missing_fields
+    assert (not_subject.totals.base, not_subject.totals.iva) == (
+        PublicDecimal(decimal="100.00"),
+        PublicDecimal(decimal="0.00"),
+    )
+
+
 def test_a_base_stated_with_a_rate_the_date_does_not_publish_names_it_undeclared(
     operation: PinnedAuthorityOperation,
 ) -> None:

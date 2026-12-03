@@ -976,6 +976,9 @@ application:
           időszak kódját szóközzel elválasztva, például 2026 2T.
         iva_category_required: 'Add meg a számla IVA-kategóriáját: a tételsorai nem
           mondják meg, melyik területre vagy rendszerbe tartozik a művelet.'
+        iva_rate_required: 'Add meg a számla IVA-kulcsát: az IVA-kategóriája önmagában
+          nem állapítja meg, hogy a műveletet nem terheli adó, és a hiányzó kulcs
+          nem teszi adómentessé.'
     bulk_import:
       errors:
         column_role_not_accepted: A számlakönyv importálásában nincs mező a(z) {role}

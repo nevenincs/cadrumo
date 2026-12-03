@@ -65,6 +65,7 @@ from .catalogue_creation import (
     CatalogueInvoiceCreateResult,
     build_catalogue_invoice,
     create_catalogue_invoice,
+    require_stated_iva_rate,
 )
 from .catalogue_creation_ports import (
     CatalogueCreationPorts,
@@ -464,6 +465,13 @@ def prepare_invoice_add(
     # An invoice older than the filing years is still a dated record: its facts
     # are read as a projection, and filing never reaches this scope.
     with reading_dated_facts_below_support():
+        if not payload.lines:
+            with validating_governed_facts(authority_operation):
+                require_stated_iva_rate(
+                    iva_rate=None if payload.iva_rate is None else Decimal(payload.iva_rate.decimal),
+                    iva_category=payload.iva_category,
+                    on_date=payload.operation_date or payload.issued_at,
+                )
         invoice, advisory_required = build_invoice_from_add_request(
             payload=payload,
             business_premises_lease=business_premises_lease,
