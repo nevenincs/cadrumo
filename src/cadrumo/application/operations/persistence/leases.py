@@ -32,6 +32,29 @@ def operation_conflict_scope_reference(*, definition_id: str, subject_ref: str) 
     )
 
 
+def operation_lease_scope_reference(
+    *, definition_id: str, subject_ref: str, operation_id: OperationId, exclusive: bool
+) -> OperationConflictScopeReference:
+    """Derive the scope one invocation's owner lease is held in.
+
+    An exclusive invocation holds its definition-and-subject scope, so no other
+    invocation of that definition owns the subject while it runs. A
+    non-exclusive one holds a scope of its own: its lease still proves who owns
+    it, and excludes nothing.
+    """
+    if exclusive:
+        return operation_conflict_scope_reference(definition_id=definition_id, subject_ref=subject_ref)
+    return content_hash_hex(
+        {
+            "schema_version": 1,
+            "authority": "cadrumo.operation.own_scope",
+            "definition_id": definition_id,
+            "subject_ref": subject_ref,
+            "operation_id": operation_id,
+        }
+    )
+
+
 type OperationLeaseToken = Hex64Str
 
 _EVIDENCE_REF_PENDING = "0" * 64
@@ -384,4 +407,5 @@ __all__ = [
     "OperationLeaseToken",
     "OperationOwnerLease",
     "operation_conflict_scope_reference",
+    "operation_lease_scope_reference",
 ]

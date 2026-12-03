@@ -33,13 +33,13 @@ from .persistence.leases import (
     OperationLeaseObservationDisposition,
     OperationLeaseResult,
     OperationOwnerLease,
-    operation_conflict_scope_reference,
 )
 from .registry import OperationReconciliationPolicy
 from .secret_submission import BoundEphemeralSecretAccess
 from .settlement_snapshot import log_settlement, settlement_successor
 from .supervisor_execution import fixed_clock_application_work
 from .supervisor_host import SupervisorHost
+from .supervisor_lease import declared_lease_scope_reference
 from .supervisor_snapshot import SnapshotAdvance
 
 if TYPE_CHECKING:
@@ -180,10 +180,7 @@ class SupervisorReconciliationMixin(SupervisorHost):
         snapshot: OperationPersistedSnapshot,
     ) -> tuple[OperationLeaseObservation, datetime]:
         """Observe the operation's conflict lease at one reconciliation instant."""
-        scope_ref = operation_conflict_scope_reference(
-            definition_id=snapshot.identity.definition_id,
-            subject_ref=snapshot.identity.subject_ref,
-        )
+        scope_ref = declared_lease_scope_reference(self.registry, snapshot.identity)
         now = self._clock()
         observed = await self._leases.inspect(scope_ref, operation_id, observed_at=now)
         return observed, now

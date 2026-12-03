@@ -42,7 +42,11 @@ from cadrumo.application.operations.access_resolution import (
     bind_replayed_period_independent_access,
     require_declared_action,
 )
-from cadrumo.application.operations.capabilities import RECORDED_IDEMPOTENT_SECURE_STORED_READ_CAPABILITIES
+from cadrumo.application.operations.capabilities import (
+    RECORDED_IDEMPOTENT_SECURE_STORED_READ_CAPABILITIES,
+    OperationCapabilities,
+    OperationConflictScope,
+)
 from cadrumo.application.operations.composition import OperationComposedServices, compose_operation_services
 from cadrumo.application.operations.error_detail import operation_error_detail_schema
 from cadrumo.application.operations.frontend_projection import (
@@ -172,7 +176,14 @@ def _resolve_access(
     return bind_replayed_period_independent_access(context, access, definition_id=request.definition_id)
 
 
-def _registry() -> OperationRegistry:
+# The cases about a held subject need an operation that excludes its other
+# invocations; a plain read excludes none.
+_EXCLUSIVE_READ_CAPABILITIES = RECORDED_IDEMPOTENT_SECURE_STORED_READ_CAPABILITIES.model_copy(
+    update={"conflict_scope": OperationConflictScope.DEFINITION_SUBJECT}
+)
+
+
+def _registry(capabilities: OperationCapabilities) -> OperationRegistry:
     definition = build_single_phase_definition(
         definition_id=_DEFINITION,
         request_type=_DocumentRequest,
@@ -180,7 +191,7 @@ def _registry() -> OperationRegistry:
         result_type=_DocumentResult,
         executor_type=_DocumentExecutor,
         build=_DocumentExecutor,
-        capabilities=RECORDED_IDEMPOTENT_SECURE_STORED_READ_CAPABILITIES,
+        capabilities=capabilities,
         public_error_detail=True,
     )
     registration = OperationPublicDefinitionRegistrationV1.compose(
@@ -254,9 +265,11 @@ class _SealedDocumentHost(ProfileWorkerOperationHost):
         *,
         authorization: _ScopeCeilingPermit,
         operands: OperationSecureReferenceStore,
+        capabilities: OperationCapabilities,
     ) -> None:
         super().__init__(custody, authorization=authorization)
         self._operands = operands
+        self._capabilities = capabilities
         self.elapsed = timedelta()
 
     def clock(self) -> datetime:
@@ -266,7 +279,7 @@ class _SealedDocumentHost(ProfileWorkerOperationHost):
     @override
     def composed(self) -> OperationComposedServices:
         if self.services is None:
-            registry = _registry()
+            registry = _registry(self._capabilities)
             journal = OperationJournalRepository(storage_root=self.custody.root)
             self.services = compose_operation_services(
                 registry=registry,
@@ -459,7 +472,7 @@ def _location(document: dict[str, JsonValue]) -> JsonValue:
 
 
 @contextmanager
-def _worker(tmp_path: Path) -> Generator[_Worker]:
+def _worker(tmp_path: Path, capabilities: OperationCapabilities) -> Generator[_Worker]:
     with isolated_runtime_profile(tmp_path=tmp_path) as profile:
         identity = ProfileWorkerIdentity(
             worker_id=uuid4(),
@@ -478,11 +491,16 @@ def _worker(tmp_path: Path) -> Generator[_Worker]:
             custody,
             authorization=_ScopeCeilingPermit(custody),
             operands=operation_secure_reference_repository(objects=profile.repository),
+            capabilities=capabilities,
         )
         yield _Worker(host, person, key, identity.binding.profile_id)
 
 
-def _exercise(tmp_path: Path, scenario: Callable[[_Worker], Awaitable[None]]) -> None:
+def _exercise(
+    tmp_path: Path,
+    scenario: Callable[[_Worker], Awaitable[None]],
+    capabilities: OperationCapabilities = _EXCLUSIVE_READ_CAPABILITIES,
+) -> None:
     """Run ``scenario`` on one event loop and drain the host on that loop."""
 
     async def body(worker: _Worker) -> None:
@@ -491,7 +509,7 @@ def _exercise(tmp_path: Path, scenario: Callable[[_Worker], Awaitable[None]]) ->
         finally:
             await worker.host.close()
 
-    with _worker(tmp_path) as worker:
+    with _worker(tmp_path, capabilities) as worker:
         asyncio.run(body(worker))
 
 
@@ -919,6 +937,21 @@ def test_failed_abandonment_preserves_response_authority_until_settlement_retry(
         assert await worker.run(worker.person, _CLI) != held
 
     _exercise(tmp_path, scenario)
+
+
+def test_a_read_that_excludes_no_other_is_admitted_while_another_holds_the_same_subject(tmp_path: Path) -> None:
+    """Two reads of one profile run together: the second is admitted, not refused as busy."""
+
+    async def scenario(worker: _Worker) -> None:
+        held = await worker.submit(worker.person, _CLI, worker.request())
+        alongside = await worker.submit(worker.key, _EXTERNAL_CLIENT, worker.request())
+
+        assert alongside != held
+        for session, operation_id in ((worker.person, held), (worker.key, alongside)):
+            await worker.host.start(operation_id, session.session_id)
+            await worker.settled(operation_id)
+
+    _exercise(tmp_path, scenario, RECORDED_IDEMPOTENT_SECURE_STORED_READ_CAPABILITIES)
 
 
 def test_an_admission_nobody_starts_settles_once_its_owner_has_lapsed(
