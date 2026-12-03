@@ -21,6 +21,19 @@ import type {
 export const INSTALLATION_MODES = ["ready", "invalid", "unavailable"] as const;
 export type InstallationMode = (typeof INSTALLATION_MODES)[number];
 
+/** Delay a synthetic act answer while the real controller protects running. */
+type InstallationFixtureControls = {
+  holdRun(): void;
+  releaseRun(): void;
+};
+
+declare global {
+  interface Window {
+    /** Delay only synthetic answers; never grants native installation authority. */
+    __scenarioInstallation?: InstallationFixtureControls;
+  }
+}
+
 type Served = {
   catalogue: InstallationCatalogue;
   outcomes: Record<
@@ -55,6 +68,21 @@ export function installationFixture({
   say: (call: string) => void;
 }): InstallationPort {
   let language = "en";
+  let gate: Promise<void> | null = null;
+  let release: (() => void) | null = null;
+  window.__scenarioInstallation = {
+    holdRun() {
+      if (!gate)
+        gate = new Promise<void>((done) => {
+          release = done;
+        });
+    },
+    releaseRun() {
+      release?.();
+      gate = null;
+      release = null;
+    },
+  };
   const settled = (outcome: InstallationOutcome): InstallationActAnswer => ({
     kind: "settled",
     outcome,
@@ -67,8 +95,9 @@ export function installationFixture({
         ? Promise.reject({ code: "cli_unavailable" })
         : Promise.resolve(servedInstallation(asked).catalogue);
     },
-    run({ act, confirmed, handsOver, language: asked }) {
+    async run({ act, confirmed, handsOver, language: asked }) {
       say(`installation.act:${act}${confirmed ? ":confirmed" : ""}`);
+      if (gate) await gate;
       language = asked;
       const served = servedInstallation(asked);
       const offer = served.catalogue.families

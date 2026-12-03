@@ -1,5 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, type ComponentProps } from "react";
 import { createPortal } from "react-dom";
+import { LayerContainer } from "@/components/ui/task-window";
 import { useAgentOffer } from "../../shell/agentOfferContext";
 import {
   agentOffer,
@@ -438,10 +439,10 @@ export function AgentSettingsDestination({
   }, [navigation, sources]);
   const mount = state.mounts.agent;
   if (!active || reader === null || !mount) return null;
-  // Current supported primitives portal nested layers to this document's body.
-  // The delivered native LayerContainer will wrap this portal after landing.
   return createPortal(
-    <AgentSettingsPanel {...props} navigation={navigation} />,
+    <LayerContainer.Provider value={mount.node.ownerDocument.body}>
+      <AgentSettingsPanel {...props} navigation={navigation} />
+    </LayerContainer.Provider>,
     mount.node,
   );
 }

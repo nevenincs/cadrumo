@@ -1,4 +1,5 @@
 import {
+  useCallback,
   useId,
   useLayoutEffect,
   useRef,
@@ -41,10 +42,24 @@ export function Settings({
   const state = useSettingsSnapshot(navigation);
   const [slot, setSlot] = useState<HTMLDivElement | null>(null);
   const [surface, setSurface] = useState<HTMLDivElement | null>(null);
+  const taskView = useRef<Window | null>(null);
+  const holdSurface = useCallback((node: HTMLDivElement | null) => {
+    if (node) taskView.current = node.ownerDocument.defaultView;
+    setSurface(node);
+  }, []);
   const escapeMark = useRef<HTMLButtonElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const search = useRef<HTMLInputElement>(null);
   const previousVisit = useRef(0);
+  // System Close can destroy the child document before its focus-scope cleanup
+  // fires. Complete the same idempotent contract for a destroyed document;
+  // ordinary closes/handoffs keep the primitive's existing cleanup ordering.
+  useLayoutEffect(
+    () => () => {
+      if (taskView.current?.closed) navigation.finishClose();
+    },
+    [navigation],
+  );
   const { ref: registerEscape } = useEscapeLayer((event) => {
     if (!navigation.getSnapshot().query) return;
     event.preventDefault();
@@ -121,7 +136,8 @@ export function Settings({
       }}
     >
       <DialogContent
-        ref={setSurface}
+        windowName="settings"
+        ref={holdSurface}
         aria-describedby={undefined}
         closeLabel={t("desktop.settings.close")}
         className="settings @container/settings flex min-h-0 w-dialog-xl min-w-0 flex-col gap-5 overflow-hidden"

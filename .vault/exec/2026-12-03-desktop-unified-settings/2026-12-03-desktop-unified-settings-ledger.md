@@ -5,7 +5,7 @@ tags:
 date: '2026-12-03'
 modified: '2026-12-03'
 body_schema: 'body-v2'
-body_hash: 'sha256:4cf78a92be5165a16868c22edaea73be0686f8985737b464c54f35282c86bdb3'
+body_hash: 'sha256:92eebd4760ee762db6f3db62a02a76b21a4e95e93dd7eb72d6db36d127bccf63'
 related:
   - "[[2026-12-03-desktop-unified-settings-plan]]"
 ---
@@ -197,6 +197,18 @@ related:
 - `S05` `verify:` `canonical chrome generation and four-locale focused Settings spelling` -> `pass`
 - `S05` `verify:` `live real-App Storybook visual matrix and corrected advertised states with preference story switching` -> `pass`
 - `S05` `by:` `gpt-6.1-sol-medium`
+- `S06` `M` `native/desktop/frontend/src/components/Settings.tsx`
+- `S06` `M` `native/desktop/frontend/src/components/agent/AgentSettingsDestination.tsx`
+- `S06` `M` `native/desktop/frontend/src/dev/installationFixture.ts`
+- `S06` `M` `native/desktop/frontend/tests/scenarios/task-windows.spec.ts`
+- `S06` `A` `native/desktop/frontend/tests/scenarios/unified-settings-native.spec.ts`
+- `S06` `M` `native/desktop/tests/packaged.test.mjs`
+- `S06` `M` `native/desktop/tests/packaged/session.mjs`
+- `S06` `A` `native/desktop/tests/packaged/settings-window.mjs`
+- `S06` `verify:` `scoped frontend lint format import-graph types and native harness syntax` -> `pass`
+- `S06` `verify:` `native-popup scenarios11 cases run20261203T211828Z-41980` -> `pass`
+- `S06` `verify:` `applicable existing in-place Settings Agent Advanced24 cases run20261203T211519Z-97340` -> `pass`
+- `S06` `by:` `gpt-6.1-sol-high`
 
 ## Notes
 
@@ -206,3 +218,4 @@ related:
 - `S05` Permanent scenario evidence: desktop/test-results/runs/20261203T183248Z-98396 initially 25 of31, corrected selectors and zoom 20261203T183932Z-39152 six pass; owner batch 20261203T184022Z-59088 initially108 of119, all11 placement corrections plus query Escape guards passed affected21-case run20261203T185232Z-26784; sole new popup setup correction passed20261203T185440Z-101244. No observed unresolved focused failure. Full frontend gate and native integration remain S06.
 - `S05` Storybook build log and visual captures under build/windows-x64/desktop/testing/settings-inspection. Visual matrix covers common Agent Advanced four locales all fonts at150 percent 320px short layout reduced motion plus actual manager story-switch preference restoration. CSS zoom probe is CSS200 percent of open Settings, not native browser zoom. Corrected fixture plays await actual persistent failure/wait and language/installation outcomes.
 - `S05` Preliminary npm run check progressed through typecheck and ESLint into ledger-operation contract, then coordinator interrupted it before completion to fix story fixtures and integrate pushed dev. No full check pass claimed. Broad locale backlog and native ownership acceptance remain S06.
+- `S06` Operator explicitly stopped all gates and ordered immediate merge to dev then filing-smoke with identical tips containing all work. Checkpoint source with S06 acceptance still open. No full frontend gate or actual packaged Windows acceptance pass claimed. Authority refresh stopped; merged15b418d954 changes fixture inputs and requires future regeneration before applicable checks. Independent review asked to stop with partial findings. Existing native installation running-handover fixture gap and obsolete broad packaged wrapper consumers remain documented. No further gates authorized in this merge train.
