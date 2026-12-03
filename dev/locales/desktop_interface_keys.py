@@ -1453,6 +1453,7 @@ DESKTOP_INTERFACE_KEYS: Final[frozenset[str]] = _PROFILE_AND_ENGINE_KEYS | froze
         "desktop.settings.dark",
         "desktop.settings.follow_system",
         "desktop.settings.language",
+        "desktop.settings.language_failed",
         "desktop.settings.layout_reset",
         "desktop.settings.light",
         "desktop.settings.match_appearance",

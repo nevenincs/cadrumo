@@ -22,8 +22,7 @@ const STEP = (
   ) as { reading_model: { step: Record<string, string> } }
 ).reading_model.step.en!;
 
-const setupDialog = (target: Page) =>
-  target.getByRole("dialog", { name: label("desktop.setup.title") });
+const setupDialog = (target: Page) => target.locator("[data-setup-content]");
 const picker = (target: Page) =>
   target.getByRole("dialog", { name: label("desktop.agent.settings_title") });
 

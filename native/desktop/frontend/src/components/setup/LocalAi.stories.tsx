@@ -2,9 +2,9 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useMemo } from "react";
 import {
   ProvisioningStage,
-  stageListHost,
   type StagedStart,
 } from "../../dev/ProvisioningStage";
+import { stageListHost } from "../../dev/provisioningStoryFixtures";
 import { FIXTURE_CATALOG } from "../../dev/fixtures/agentCatalog";
 import type { SetupShape } from "../../dev/setupFixture";
 import { catalogLanes } from "../../shell/agentOffer";

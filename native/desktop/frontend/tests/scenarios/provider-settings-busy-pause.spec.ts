@@ -10,7 +10,7 @@ import { label } from "../support/strings";
 
 const DRAWN_AFTER_RELEASE_MS = 600;
 
-const pane = (target: Page) => target.locator(".pane-agent");
+const pane = (target: Page) => target.locator(".settings");
 
 const providers = (target: Page) =>
   pane(target).getByRole("region", { name: label("desktop.providers.title") });
@@ -24,7 +24,7 @@ test("provider settings answered busy wait without a timer and are drawn within 
   page: target,
 }) => {
   await target.goto("/scenarios.html?scenario=signed-in&latency=0&bar=off");
-  const door = pane(target).getByRole("button", {
+  const door = target.locator(".pane-agent").getByRole("button", {
     name: label("desktop.agent.settings"),
   });
   await expect(door).toBeVisible();

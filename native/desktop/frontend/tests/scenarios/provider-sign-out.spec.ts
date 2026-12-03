@@ -25,7 +25,7 @@ const SIGNED_IN = {
 } as const;
 
 const settings = (target: Page, language = "en") =>
-  target.locator(".pane-agent").getByRole("region", {
+  target.locator(".settings").getByRole("region", {
     name: label("desktop.providers.title", {}, language),
   });
 
@@ -49,7 +49,7 @@ async function openSignedIn(target: Page, language = "en") {
     { ids: [SIGNED_OUT_BY_AGENT, NO_LOGOUT], state: SIGNED_IN },
   );
   await target
-    .locator(".pane-agent")
+    .locator(".settings")
     .getByRole("button", {
       name: label("desktop.agent.settings", {}, language),
     })

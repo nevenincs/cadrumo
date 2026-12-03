@@ -15,7 +15,7 @@ const open = (target: Page) =>
   target.goto("/scenarios.html?scenario=signed-in&latency=0&bar=off&lang=en");
 
 const settings = (target: Page) =>
-  target.locator(".pane-agent").getByRole("region", {
+  target.locator(".settings").getByRole("region", {
     name: label("desktop.providers.title"),
   });
 
@@ -73,7 +73,7 @@ test("a failed sign-in says why and what to do, with the console command to run 
   await lane(target, signInCapableLane.id)
     .getByRole("button", { name: label("desktop.providers.sign_in_action") })
     .click();
-  const dialog = target.getByRole("dialog");
+  const dialog = target.locator('[role="dialog"]:not(.settings)');
   await expect(dialog).toContainText(
     label("desktop.providers.sign_in_provider_error", {
       provider: nameOf(signInCapableLane.id),
@@ -109,7 +109,7 @@ test("a next step that is not a console sign-in offers no command", async ({
   await lane(target, signInCapableLane.id)
     .getByRole("button", { name: label("desktop.providers.sign_in_action") })
     .click();
-  const dialog = target.getByRole("dialog");
+  const dialog = target.locator('[role="dialog"]:not(.settings)');
   await expect(dialog).toContainText(
     label("desktop.providers.sign_in_cause.login_already_running"),
   );
@@ -136,7 +136,7 @@ test("a word the window does not know is dropped, not shown", async ({
   await lane(target, signInCapableLane.id)
     .getByRole("button", { name: label("desktop.providers.sign_in_action") })
     .click();
-  const dialog = target.getByRole("dialog");
+  const dialog = target.locator('[role="dialog"]:not(.settings)');
   await expect(dialog).toContainText(
     label("desktop.providers.sign_in_provider_error", {
       provider: nameOf(signInCapableLane.id),

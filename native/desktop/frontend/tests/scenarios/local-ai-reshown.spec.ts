@@ -12,7 +12,7 @@ test.beforeEach(() => {
 });
 
 const settings = (target: Page) =>
-  target.locator(".pane-agent").getByRole("region", {
+  target.locator(".settings").getByRole("region", {
     name: label("desktop.providers.title"),
   });
 
@@ -29,12 +29,13 @@ test("the agent settings show the local AI after the agent became ready while th
   ).toBeVisible();
   await target.locator("[data-rail=settings]").click();
   await target
-    .locator(".settings [data-settings-provisioning]")
-    .getByRole("button", { name: label("desktop.setup.open"), exact: true })
+    .locator(".settings nav")
+    .getByRole("button", {
+      name: label("desktop.settings.section_component_setup"),
+      exact: true,
+    })
     .click();
-  const panel = target.getByRole("dialog", {
-    name: label("desktop.setup.title"),
-  });
+  const panel = target.locator("[data-setup-content]");
   await expect(panel).toBeVisible();
   // The panel reads the status while its local AI is open; the agent then
   // becomes ready.
@@ -46,7 +47,10 @@ test("the agent settings show the local AI after the agent became ready while th
   // watching the status.
   await expect(panel.locator('[data-setup-row="local_ai"]')).toBeVisible();
   await target.evaluate(() => window.__scenarioAgentPublishStatus?.());
-  await panel.getByLabel(label("desktop.setup.close"), { exact: true }).click();
+  await target
+    .locator(".settings")
+    .getByRole("button", { name: label("desktop.settings.close"), exact: true })
+    .click();
   await expect(panel).toBeHidden();
 
   await target

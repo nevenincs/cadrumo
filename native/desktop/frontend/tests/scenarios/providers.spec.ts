@@ -28,7 +28,7 @@ const open = (target: Page, scenario = "signed-in", language = "en") =>
   );
 
 const settings = (target: Page, language = "en") =>
-  target.locator(".pane-agent").getByRole("region", {
+  target.locator(".settings").getByRole("region", {
     name: label("desktop.providers.title", {}, language),
   });
 
@@ -338,67 +338,49 @@ test("each lane states one served status in words, with the reason and next step
   );
 });
 
-test("settings search finds providers and agent keys", async ({
+test("settings search finds public provider actions without indexing key references or hiding the current pane", async ({
   page: target,
 }) => {
   await open(target);
   await openSettings(target, false);
-  const pane = target.locator(".pane-agent");
-  const search = pane.getByLabel(label("desktop.settings.agent_search"));
+  const pane = target.locator(".settings");
+  const search = pane.getByRole("combobox", {
+    name: label("desktop.settings.search"),
+  });
   const access = pane.getByRole("region", {
     name: label("desktop.automation_access.title"),
   });
-
+  await expect(access).toBeVisible();
   const keyName = await access.locator(".agent-key h4").first().innerText();
-  await expect(search).toBeVisible();
-  await expect(pane.locator('input[type="search"]')).toHaveCount(1);
+  await search.fill("Codex");
+  await expect(
+    pane
+      .getByRole("listbox")
+      .getByRole("option")
+      .filter({ hasText: "Codex" })
+      .first(),
+  ).toBeVisible();
+  await expect(settings(target)).toBeVisible();
+  for (const row of await providerGroup(target, "kimi").all())
+    await expect(row).toBeVisible();
+  await search.fill(label("desktop.providers.connection_api"));
+  await expect(
+    pane.getByRole("listbox").getByRole("option").first(),
+  ).toBeVisible();
+  await search.fill(label("desktop.providers.connection_local"));
+  await expect(
+    pane.getByRole("listbox").getByRole("option").first(),
+  ).toBeVisible();
+  await search.fill(keyName);
+  await expect(pane.getByRole("listbox").getByRole("option")).toHaveCount(0);
+  await expect(access).toBeVisible();
+  await search.fill("no matching setting 918273");
+  await expect(
+    pane.getByText(label("desktop.settings.no_results"), { exact: true }),
+  ).toBeVisible();
   await expect(settings(target)).toBeVisible();
   await expect(access).toBeVisible();
-
-  await search.fill("Codex");
-  await expect(providerGroup(target, "codex").first()).toBeVisible();
-  for (const row of await providerGroup(target, "kimi").all())
-    await expect(row).toBeHidden();
-
-  await search.fill(label("desktop.providers.connection_api"));
-  for (const declared of SERVED_LANES) {
-    const connection = lane(target, declared.id);
-    await expect(connection).toHaveCount(1);
-    // The search matches the words a connection is shown with.
-    if (connectionLabel(declared) === label("desktop.providers.connection_api"))
-      await expect(connection).toBeVisible();
-    else await expect(connection).toBeHidden();
-  }
-  // A lane that takes no key is found by the words it is shown with.
-  const keyless = SERVED_LANES.filter(
-    (declared) => declared.auth_kind === "none",
-  );
-  expect(keyless.length).toBeGreaterThan(0);
-  await search.fill(label("desktop.providers.connection_local"));
-  for (const declared of keyless)
-    await expect(lane(target, declared.id)).toBeVisible();
-
-  await search.fill(keyName);
-  await expect(access).toBeVisible();
-  await expect(
-    access.getByRole("heading", { name: keyName, exact: true }),
-  ).toBeVisible();
-
-  await search.fill(label("desktop.automation_access.standing_suspended"));
-  await expect(access).toBeVisible();
-  await expect(
-    access.getByText(label("desktop.automation_access.standing_suspended")),
-  ).toBeVisible();
-  await expect(settings(target)).toBeHidden();
-
-  await search.fill("no matching setting 918273");
-  await expect(pane.getByRole("status")).toHaveText(
-    label("desktop.settings.agent_search_empty"),
-  );
-  await expect(settings(target)).toBeHidden();
-  await expect(access).toBeHidden();
 });
-
 test("the settings load once, and reopen at once while they are read again", async ({
   page: target,
 }) => {
@@ -416,7 +398,10 @@ test("the settings load once, and reopen at once while they are read again", asy
   await expect(spinners).toHaveCount(0);
   expect(await resolved()).toBe(1);
 
-  await settingsButton(target).click();
+  await target
+    .locator(".settings")
+    .getByRole("button", { name: label("desktop.settings.close") })
+    .click();
   await expect(settings(target)).toHaveCount(0);
   await settingsButton(target).click();
   // What was read stays on screen, with no loader, while it is read again.
@@ -434,7 +419,7 @@ test("provider settings read errors give a refresh action without exposing a cod
   );
   await settingsButton(target).click();
 
-  const pane = target.locator(".pane-agent");
+  const pane = target.locator(".settings");
   await expect(
     pane.getByText(label("desktop.providers.load_failed"), { exact: true }),
   ).toBeVisible();
@@ -720,7 +705,10 @@ test("every connection has one switch, apart from its setup, and one turned off 
   await expect(alpha.getByRole("button")).toHaveCount(1);
   await expect(alpha.locator("[data-slot=lane-expander]")).toHaveCount(1);
 
-  await settingsButton(target).click();
+  await target
+    .locator(".settings")
+    .getByRole("button", { name: label("desktop.settings.close") })
+    .click();
   expect(await pickerWays(target)).not.toContain("kimi/api");
 
   await openSettings(target);
@@ -730,7 +718,10 @@ test("every connection has one switch, apart from its setup, and one turned off 
   await expect(
     alpha.getByRole("button", { name: label("desktop.providers.replace_key") }),
   ).toBeVisible();
-  await settingsButton(target).click();
+  await target
+    .locator(".settings")
+    .getByRole("button", { name: label("desktop.settings.close") })
+    .click();
   expect(await pickerWays(target)).toContain("kimi/api");
   expect(await traces(target, FAKE_KEY)).toEqual(NO_TRACE);
 });
@@ -795,7 +786,7 @@ test("the dialog offers only sign-in methods declared by the agent", async ({
       name: label("desktop.providers.sign_in_action"),
     })
     .click();
-  const dialog = target.getByRole("dialog");
+  const dialog = target.locator('[role="dialog"]:not(.settings)');
   await expect
     .poll(async () => hostCalls(target))
     .toContain(`providerSignInStart ${signInCapableLane.id} browser`);
@@ -836,7 +827,7 @@ test("provider sign-in errors explain the issue and retry with a fresh revision"
       name: label("desktop.providers.sign_in_action"),
     })
     .click();
-  const dialog = target.getByRole("dialog");
+  const dialog = target.locator('[role="dialog"]:not(.settings)');
   await expect
     .poll(async () => hostCalls(target))
     .toContain("providerSignInFailureReturned provider_unavailable");
@@ -906,7 +897,7 @@ test("generic provider sign-in errors use a plain message and allow retry", asyn
       name: label("desktop.providers.sign_in_action"),
     })
     .click();
-  const dialog = target.getByRole("dialog");
+  const dialog = target.locator('[role="dialog"]:not(.settings)');
   await expect(dialog).toContainText(
     label("desktop.providers.sign_in_provider_error", {
       provider: nameOf(signInCapableLane.id),
@@ -926,7 +917,7 @@ test("successful provider sign-in shows completion and returns to settings", asy
       name: label("desktop.providers.sign_in_action"),
     })
     .click();
-  const dialog = target.getByRole("dialog");
+  const dialog = target.locator('[role="dialog"]:not(.settings)');
   await expect(dialog).toContainText(
     label("desktop.providers.sign_in_waiting"),
   );
@@ -969,7 +960,7 @@ test("a late cancel reply cannot replace a retry attempt after polling fails", a
       name: label("desktop.providers.sign_in_action"),
     })
     .click();
-  const dialog = target.getByRole("dialog");
+  const dialog = target.locator('[role="dialog"]:not(.settings)');
   await expect(dialog).toContainText(
     label("desktop.providers.sign_in_waiting"),
   );
@@ -1026,7 +1017,7 @@ test("a late browser handoff failure cannot clear a retry attempt", async ({
       name: label("desktop.providers.sign_in_action"),
     })
     .click();
-  const dialog = target.getByRole("dialog");
+  const dialog = target.locator('[role="dialog"]:not(.settings)');
   await expect
     .poll(async () => hostCalls(target))
     .toContain("providerSignInOpenExternal");
@@ -1068,7 +1059,7 @@ test("browser sign-in opens once after explicit start and status reads retry", a
     })
     .click();
 
-  const dialog = target.getByRole("dialog");
+  const dialog = target.locator('[role="dialog"]:not(.settings)');
   await expect(dialog).toBeVisible();
   await expect(dialog).toContainText(
     label("desktop.providers.sign_in_waiting"),
@@ -1135,7 +1126,7 @@ test("closing during active sign-in refreshes the committed provider revision", 
       name: label("desktop.providers.sign_in_action"),
     })
     .click();
-  const dialog = target.getByRole("dialog");
+  const dialog = target.locator('[role="dialog"]:not(.settings)');
   await expect(dialog).toContainText(
     label("desktop.providers.sign_in_waiting"),
   );
@@ -1172,7 +1163,7 @@ test("closing during active sign-in refreshes the committed provider revision", 
       name: label("desktop.providers.sign_in_action"),
     })
     .click();
-  const nextDialog = target.getByRole("dialog");
+  const nextDialog = target.locator('[role="dialog"]:not(.settings)');
   await expect(nextDialog).toContainText(
     label("desktop.providers.sign_in_waiting"),
   );
@@ -1197,7 +1188,7 @@ test("a late active start is cancelled after the signed-in profile changes", asy
       name: label("desktop.providers.sign_in_action"),
     })
     .click();
-  const dialog = target.getByRole("dialog");
+  const dialog = target.locator('[role="dialog"]:not(.settings)');
   await expect(dialog).toBeVisible();
   await expect
     .poll(async () =>
@@ -1215,7 +1206,10 @@ test("a late active start is cancelled after the signed-in profile changes", asy
   );
   await expect(dialog).toHaveCount(0);
   await expect(
-    target.getByRole("button", { name: /Other profile\W+Signed in/ }),
+    target.getByRole("button", {
+      name: /Other profile\W+Signed in/,
+      includeHidden: true,
+    }),
   ).toBeVisible();
   await target.evaluate(() => window.__scenarioProviderSignIn!.completeStart());
   await expect
@@ -1265,7 +1259,7 @@ test("browser-code sign-in opens the coalesced URL and submits a transient code 
   await lane(target, signInCapableLane.id)
     .getByRole("button", { name: label("desktop.providers.sign_in_action") })
     .click();
-  const dialog = target.getByRole("dialog");
+  const dialog = target.locator('[role="dialog"]:not(.settings)');
   const input = dialog.getByLabel(
     label("desktop.providers.sign_in_code_label"),
   );
@@ -1330,7 +1324,7 @@ test("a provider failure after accepting a code replaces checking with an error 
   await lane(target, signInCapableLane.id)
     .getByRole("button", { name: label("desktop.providers.sign_in_action") })
     .click();
-  const dialog = target.getByRole("dialog");
+  const dialog = target.locator('[role="dialog"]:not(.settings)');
   await dialog
     .getByLabel(label("desktop.providers.sign_in_code_label"))
     .fill("FAKE-rejected-code-123");
@@ -1371,7 +1365,7 @@ test("cancelling browser-code sign-in clears an unsubmitted code", async ({
   await lane(target, signInCapableLane.id)
     .getByRole("button", { name: label("desktop.providers.sign_in_action") })
     .click();
-  const dialog = target.getByRole("dialog");
+  const dialog = target.locator('[role="dialog"]:not(.settings)');
   const input = dialog.getByLabel(
     label("desktop.providers.sign_in_code_label"),
   );
@@ -1409,7 +1403,7 @@ test("a refused code submission settles the attempt and offers an explicit retry
   await lane(target, signInCapableLane.id)
     .getByRole("button", { name: label("desktop.providers.sign_in_action") })
     .click();
-  const dialog = target.getByRole("dialog");
+  const dialog = target.locator('[role="dialog"]:not(.settings)');
   const input = dialog.getByLabel(
     label("desktop.providers.sign_in_code_label"),
   );

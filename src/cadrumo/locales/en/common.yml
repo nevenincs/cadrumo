@@ -5982,6 +5982,7 @@ desktop:
     font_serif: Newsreader
     font_system: System font
     language: Cadrumo language
+    language_failed: The language could not be changed.
     language_help: This also changes the language of Cadrumo output.
     layout_reset: Layout reset
     light: Light

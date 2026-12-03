@@ -6075,6 +6075,7 @@ desktop:
     font_serif: Newsreader
     font_system: Rendszerbetűtípus
     language: A Cadrumo nyelve
+    language_failed: Nem sikerült módosítani a nyelvet.
     language_help: Ez a Cadrumo kimenetének nyelvét is módosítja.
     layout_reset: Elrendezés visszaállítva
     light: Világos

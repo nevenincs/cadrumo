@@ -161,7 +161,8 @@ test("a task's Change is reached by scrolling, and its matrix fits the window an
   await column(target)
     .getByRole("button", { name: label("desktop.agent.settings"), exact: true })
     .tap();
-  const section = column(target)
+  const section = target
+    .locator(".settings")
     .locator("details")
     .filter({ hasText: label("desktop.providers.task_models_title") });
   await section.scrollIntoViewIfNeeded();

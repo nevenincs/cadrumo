@@ -5,8 +5,8 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { useEscapeLayer } from "@/components/ui/escapeLayers";
 import type { SettingsNavigation as Navigation } from "../shell/settingsNavigation";
 import {
   useSettingsSnapshot,
@@ -29,22 +29,35 @@ export function Settings({
   sections = [],
   confirmation,
   close,
-  installation,
   ...preferences
 }: PreferenceSectionProps & {
   close: () => void;
   navigation: Navigation;
   sections?: readonly SettingsSection[];
   confirmation?: ReactNode;
-  installation?: { onOpen: () => void };
 }) {
   const t = useStrings();
   const headingId = useId();
   const state = useSettingsSnapshot(navigation);
   const [slot, setSlot] = useState<HTMLDivElement | null>(null);
+  const [surface, setSurface] = useState<HTMLDivElement | null>(null);
+  const escapeMark = useRef<HTMLButtonElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const search = useRef<HTMLInputElement>(null);
   const previousVisit = useRef(0);
+  const { ref: registerEscape } = useEscapeLayer((event) => {
+    if (!navigation.getSnapshot().query) return;
+    event.preventDefault();
+    event.stopPropagation();
+    navigation.setQuery("");
+    search.current?.focus();
+  });
+  // Enrol once after the dialog's own mark. Later child layers retain priority;
+  // selecting a different pane does not change this layer's position.
+  useLayoutEffect(() => {
+    if (!surface || !state.isOpen || !escapeMark.current) return;
+    return registerEscape(escapeMark.current);
+  }, [surface, state.isOpen, registerEscape]);
   const common = preferenceSections(t);
   const offered = [
     ...common,
@@ -52,23 +65,6 @@ export function Settings({
       (section) => !common.some((value) => value.id === section.id),
     ),
   ];
-  // Retain the host's existing entry until composition supplies its embedded body.
-  if (installation && !offered.some((section) => section.id === "installation"))
-    offered.push({
-      id: "installation",
-      label: t("navigation.view.installation.label"),
-      group: "advanced",
-      content: (
-        <Button
-          data-settings-installation
-          variant="outline"
-          className="justify-self-start"
-          onClick={installation.onOpen}
-        >
-          {t("navigation.view.installation.label")}
-        </Button>
-      ),
-    });
   const selected = offered.find(
     (section) => section.id === state.location.section,
   );
@@ -125,6 +121,7 @@ export function Settings({
       }}
     >
       <DialogContent
+        ref={setSurface}
         aria-describedby={undefined}
         closeLabel={t("desktop.settings.close")}
         className="settings @container/settings flex min-h-0 w-dialog-xl min-w-0 flex-col gap-5 overflow-hidden"
@@ -167,6 +164,13 @@ export function Settings({
         }}
       >
         <DialogTitle>{t("desktop.settings.title")}</DialogTitle>
+        <button
+          ref={escapeMark}
+          type="button"
+          hidden
+          tabIndex={-1}
+          onClick={close}
+        />
         <div className="grid min-h-0 min-w-0 grid-cols-[var(--spacing-field)_minmax(0,1fr)] gap-5 overflow-hidden settings-narrow:grid-cols-1 settings-narrow:overflow-y-auto settings-short:overflow-y-auto">
           <SettingsNavigation
             navigation={navigation}

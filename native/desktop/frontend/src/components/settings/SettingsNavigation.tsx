@@ -254,7 +254,11 @@ export function SettingsNavigation({
                 const section = sections.find(
                   (section) => section.id === event.target.value,
                 );
-                if (section) navigation.select({ section: section.id });
+                if (section)
+                  navigation.select(
+                    { section: section.id },
+                    { takeFocus: false },
+                  );
               }}
             >
               {groups.map(

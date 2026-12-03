@@ -81,8 +81,7 @@ async function openPanel(target: Page, setup: string, scenario = "signed-in") {
   await expect(panel(target)).toBeVisible();
 }
 
-const panel = (target: Page) =>
-  target.getByRole("dialog", { name: label("desktop.setup.title") });
+const panel = (target: Page) => target.locator("[data-setup-content]");
 const browserRow = (target: Page) =>
   panel(target).locator('[data-setup-row="browser"]');
 /** The local AI's dropdown element. */
@@ -434,8 +433,9 @@ test("closing the panel leaves a setup running, and the panel shows it again", a
 }) => {
   await openPanel(target, "fresh");
   await startBrowser(target);
-  await panel(target)
-    .getByRole("button", { name: label("desktop.setup.close") })
+  await target
+    .locator(".settings")
+    .getByRole("button", { name: label("desktop.settings.close") })
     .first()
     .click();
   await expect(panel(target)).toBeHidden();
@@ -910,14 +910,18 @@ test("signed out, Settings keeps its setup section and shows no Google account",
   const rail = target.locator("[data-rail=settings]");
   await expect(rail.locator("[data-pin=attention]")).toHaveCount(1);
   await rail.click();
-  const section = target.locator(".settings [data-settings-provisioning]");
+  await target
+    .locator(".settings nav")
+    .getByRole("button", {
+      name: label("desktop.settings.section_component_setup"),
+      exact: true,
+    })
+    .click();
+  const section = panel(target);
   await expect(section).toContainText(label("desktop.setup.rail_incomplete"));
   await expect(target.locator(".settings [data-google-account]")).toHaveCount(
     0,
   );
-  await section
-    .getByRole("button", { name: label("desktop.setup.open") })
-    .click();
   await expect(panel(target)).toBeVisible();
   await expect(browserRow(target)).toContainText(BROWSER);
 });
@@ -1455,7 +1459,10 @@ test("signed in, a runtime that stops answering keeps setup shown and its run go
   await expect(rail.locator("[data-pin=busy]")).toHaveCount(1);
   await rail.click();
   await expect(
-    target.locator(".settings [data-settings-provisioning]"),
+    target.locator(".settings nav").getByRole("button", {
+      name: label("desktop.settings.section_component_setup"),
+      exact: true,
+    }),
   ).toHaveCount(1);
   await target.keyboard.press("Escape");
   await (await palette(target, label("desktop.setup.palette_open"))).click();

@@ -91,13 +91,7 @@ const preview: Preview = {
     a11y: { test: "error" },
     options: {
       storySort: {
-        order: [
-          "Settings",
-          ["AI settings (whole section)"],
-          "Foundations",
-          "Primitives",
-          "Shell",
-        ],
+        order: ["Foundations", "Primitives", "Shell", ["Settings"]],
       },
     },
   },

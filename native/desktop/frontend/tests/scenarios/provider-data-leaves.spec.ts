@@ -12,7 +12,7 @@ test.beforeEach(() => {
 });
 
 const settings = (target: Page, language: string) =>
-  target.locator(".pane-agent").getByRole("region", {
+  target.locator(".settings").getByRole("region", {
     name: label("desktop.providers.title", {}, language),
   });
 
@@ -21,7 +21,7 @@ async function openSettings(target: Page, language: string) {
     `/scenarios.html?scenario=signed-in&latency=0&bar=off&lang=${language}`,
   );
   await target
-    .locator(".pane-agent")
+    .locator(".settings")
     .getByRole("button", {
       name: label("desktop.agent.settings", {}, language),
     })

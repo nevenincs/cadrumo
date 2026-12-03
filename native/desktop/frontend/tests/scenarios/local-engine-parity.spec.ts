@@ -78,7 +78,7 @@ const open = (target: Page, engine: Engine, extra = "") =>
   );
 
 const settings = (target: Page) =>
-  target.locator(".pane-agent").getByRole("region", {
+  target.locator(".settings").getByRole("region", {
     name: label("desktop.providers.title"),
   });
 
@@ -184,9 +184,7 @@ for (const engine of ENGINES) {
       await target.goto(
         `/scenarios.html?scenario=signed-in&latency=0&bar=off&setup=fresh&engine=${engine}`,
       );
-      const panel = target.getByRole("dialog", {
-        name: label("desktop.setup.title"),
-      });
+      const panel = target.locator("[data-setup-content]");
       const localAi = panel.locator('[data-setup-element="local_ai"]');
       await localAi
         .getByRole("button", { name: label("desktop.setup.item.local_ai") })
@@ -306,9 +304,7 @@ for (const engine of ENGINES) {
           `/scenarios.html?scenario=signed-in&latency=0&bar=off&setup=${refusal.shape}&engine=${engine}`,
         );
         // Setup not complete opens nothing on its own.
-        await expect(
-          target.getByRole("dialog", { name: label("desktop.setup.title") }),
-        ).toHaveCount(0);
+        await expect(target.locator("[data-setup-content]")).toHaveCount(0);
         if (refusal.shape !== "busy")
           await target.evaluate(() =>
             window.__scenarioSetup?.refuseStarts("not_in_this_build"),

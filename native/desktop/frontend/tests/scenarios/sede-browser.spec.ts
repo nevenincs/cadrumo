@@ -1235,9 +1235,7 @@ test("a view refused for want of the browser says so and offers the browser's se
     "/scenarios.html?scenario=sede-browser-missing&latency=0&bar=off",
   );
   // Setup not complete opens nothing on its own.
-  await expect(
-    target.getByRole("dialog", { name: label("desktop.setup.title") }),
-  ).toHaveCount(0);
+  await expect(target.locator("[data-setup-content]")).toHaveCount(0);
   await browserButton(target).click();
   const ended = browserPage(target)
     .getByRole("status")
@@ -1256,9 +1254,7 @@ test("a view refused for want of the browser says so and offers the browser's se
   await expect(offer).toBeVisible();
   await offer.getByRole("button").click();
   // The offer opens the one provisioning panel on the browser's own row.
-  const panel = target.getByRole("dialog", {
-    name: label("desktop.setup.title"),
-  });
+  const panel = target.locator("[data-setup-content]");
   await expect(panel).toBeVisible();
   await expect(
     panel.getByRole("listitem", { name: label("desktop.setup.item.browser") }),

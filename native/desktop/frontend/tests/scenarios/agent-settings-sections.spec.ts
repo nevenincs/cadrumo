@@ -10,12 +10,12 @@ const open = (target: Page) =>
 
 const providers = (target: Page) =>
   target
-    .locator(".pane-agent")
+    .locator(".settings")
     .getByRole("region", { name: label("desktop.providers.title") });
 
 const accessSection = (target: Page) =>
   target
-    .locator(".pane-agent details")
+    .locator(".settings details")
     .filter({ hasText: label("desktop.automation_access.title") });
 
 test("the provider settings are drawn while the agent access read is still pending", async ({
@@ -37,19 +37,19 @@ test("the provider settings are drawn while the agent access read is still pendi
   // A search while it is pending cannot say nothing matched: that section has
   // not answered yet.
   await page
-    .locator(".pane-agent")
-    .getByRole("searchbox", { name: label("desktop.settings.agent_search") })
+    .locator(".settings")
+    .getByRole("combobox", { name: label("desktop.settings.search") })
     .fill("zz-no-such-setting");
   await expect(
-    page.getByText(label("desktop.settings.agent_search_empty")),
-  ).toHaveCount(0);
+    page.getByText(label("desktop.settings.search_loading")),
+  ).toBeVisible();
   await page.evaluate(() => window.__scenarioAgentAccessHold?.release());
   await expect(
-    page.getByText(label("desktop.settings.agent_search_empty")),
-  ).toBeVisible();
+    page.getByText(label("desktop.settings.search_loading")),
+  ).toHaveCount(0);
   await page
-    .locator(".pane-agent")
-    .getByRole("searchbox", { name: label("desktop.settings.agent_search") })
+    .locator(".settings")
+    .getByRole("combobox", { name: label("desktop.settings.search") })
     .fill("");
   await expect(accessSection(page).locator("[aria-busy=true]")).toHaveCount(0);
   await expect(providers(page)).toBeVisible();
@@ -69,14 +69,12 @@ test("provider settings answered busy while the agent starts say so, and appear 
   // Not a failure to retry: the agent is starting, and the settings come.
   await expect(
     page
-      .locator(".pane-agent")
+      .locator(".settings")
       .getByRole("status")
       .filter({ hasText: label("desktop.providers.agent_starting") }),
   ).toBeVisible();
   await expect(
-    page
-      .locator(".pane-agent")
-      .getByText(label("desktop.providers.load_failed")),
+    page.locator(".settings").getByText(label("desktop.providers.load_failed")),
   ).toHaveCount(0);
   await page.evaluate(() =>
     window.__scenarioAgentPublishStatus?.({ state: "starting" }),

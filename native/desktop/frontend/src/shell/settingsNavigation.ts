@@ -126,14 +126,17 @@ export function createSettingsNavigation(initialReader: string | null) {
       return;
     focus(target?.isConnected ? target : mount.heading);
   };
-  const select = (location: SettingsLocation) => {
+  const select = (
+    location: SettingsLocation,
+    { takeFocus = true }: { takeFocus?: boolean } = {},
+  ) => {
     if (!permitted({ kind: "select", location })) return false;
     ++pendingReveal;
     update({
       location,
       query: "",
       request: snapshot.request + 1,
-      takeFocus: true,
+      takeFocus,
     });
     void revealPending();
     return true;

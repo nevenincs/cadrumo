@@ -6096,6 +6096,7 @@ desktop:
     font_serif: Newsreader
     font_system: Lletra del sistema
     language: Idioma del Cadrumo
+    language_failed: No s'ha pogut canviar l'idioma.
     language_help: També canvia l’idioma dels resultats de Cadrumo.
     layout_reset: Disposició restablerta
     light: Clar

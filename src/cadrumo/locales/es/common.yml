@@ -6104,6 +6104,7 @@ desktop:
     font_serif: Newsreader
     font_system: Fuente del sistema
     language: Idioma de Cadrumo
+    language_failed: No se ha podido cambiar el idioma.
     language_help: También cambia el idioma de los resultados de Cadrumo.
     layout_reset: Disposición restablecida
     light: Claro

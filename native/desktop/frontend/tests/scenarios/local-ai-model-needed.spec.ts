@@ -20,8 +20,7 @@ const open = (target: Page) =>
     "/scenarios.html?scenario=signed-in&latency=0&bar=off&setup=model_needed",
   );
 
-const panel = (target: Page) =>
-  target.getByRole("dialog", { name: label("desktop.setup.title") });
+const panel = (target: Page) => target.locator("[data-setup-content]");
 const localAi = (target: Page) =>
   panel(target).locator('[data-setup-element="local_ai"]');
 

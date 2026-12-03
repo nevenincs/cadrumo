@@ -164,7 +164,7 @@ then Enter to restart it. Hiding the panel keeps its sessions.
 
 The window never starts the TUI. The TUI is a console interface: run it from
 a terminal with `aeat app tui`. The installation acts it offers without a
-sign-in are in the window's Settings, under the Instalación dialog.
+sign-in are in Settings, in the Installation section under Advanced.
 
 The documentation pane shows a stand-in documentation site. The development
 server starts it beside itself, on the same address and fixed port 15372; the
@@ -640,18 +640,26 @@ they were taken on: compare runs, not hosts.
 The packaged acceptance run (`native/desktop/tests/`) drives the real window by
 these, so a redesign keeps them. They are contracts, not styling.
 
-| Hook                                                     | Contract                                                                                                                   |
-| -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `.rail-group`                                            | The first starts with search, then docs home, and goes on with the shortcuts and the panel toggle; the last holds settings |
-| `.palette`, its `combobox`                               | The palette and its one input                                                                                              |
-| `.palette-results > section`                             | The first section is the documentation's while a query searches it                                                         |
-| `.palette-title`, `.palette-chord`                       | A row's title; a chord is on action rows only                                                                              |
-| `.settings`                                              | Its first `radiogroup` is appearance: follow, light, dark; Escape closes it                                                |
-| `#profile-password`, `.sign-in button[type=submit]`      | The sign-in form                                                                                                           |
-| `#tab-<kind>`, `[data-terminal="<kind>"]`                | A panel tab and its terminal, `hidden` while not shown                                                                     |
-| `.xterm-screen`, `.xterm-rows`, `.xterm-helper-textarea` | xterm's own elements                                                                                                       |
-| `.docs-frame`, `.pane-docs .pane-title`                  | The documentation frame and its pane's title                                                                               |
-| `.panel-separator`, `.logview-list`                      | The bottom panel's handle and the log's list                                                                               |
+| Hook                                                     | Contract                                                                                                                                    |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `.rail-group`                                            | The first starts with search, then docs home, and goes on with the shortcuts and the panel toggle; the last holds settings                  |
+| `.palette`, its `combobox`                               | The palette and its one input                                                                                                               |
+| `.palette-results > section`                             | The first section is the documentation's while a query searches it                                                                          |
+| `.palette-title`, `.palette-chord`                       | A row's title; a chord is on action rows only                                                                                               |
+| `.settings`                                              | Opens at Appearance; Theme keeps follow, light, dark order. Escape dismisses a child first, then clears search, then requests guarded close |
+| `#profile-password`, `.sign-in button[type=submit]`      | The sign-in form                                                                                                                            |
+| `#tab-<kind>`, `[data-terminal="<kind>"]`                | A panel tab and its terminal, `hidden` while not shown                                                                                      |
+| `.xterm-screen`, `.xterm-rows`, `.xterm-helper-textarea` | xterm's own elements                                                                                                                        |
+| `.docs-frame`, `.pane-docs .pane-title`                  | The documentation frame and its pane's title                                                                                                |
+| `.panel-separator`, `.logview-list`                      | The bottom panel's handle and the log's list                                                                                                |
+
+Settings has Preferences and capability-dependent Advanced sections. Search matches
+individual public controls and actions; choosing a result reveals its real row
+without running the action. Narrow layouts use a native section selector whose
+arrow keys retain focus. App font and text size are local shell preferences,
+separate from terminal metrics and the shared output language. Restoring typography
+changes only app font and size; resetting workspace layout requires confirmation
+and preserves those choices.
 
 The browser tests also select `.pane-head`, `section.panel`,
 `.main-area`, `.tabstrip`, `.split` with `split-row` or `split-column`,

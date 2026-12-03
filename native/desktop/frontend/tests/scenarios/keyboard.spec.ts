@@ -235,10 +235,10 @@ test("settings opened from the palette inside a terminal stays open", async ({
   const palette = target.locator(".palette");
   await palette
     .getByRole("combobox", { name: label("desktop.palette.label") })
-    .fill(label("desktop.settings.title"));
+    .fill(label("desktop.settings.show"));
   await expect(
     palette.getByRole("listbox").getByRole("option").first(),
-  ).toContainText(label("desktop.settings.title"));
+  ).toContainText(label("desktop.settings.show"));
   await target.keyboard.press("Enter");
   const settings = target.locator(".settings");
   await expect(settings).toBeVisible();
@@ -274,7 +274,7 @@ test("no chord reaches the shell from under the sign-in dialog", async ({
 test("in settings taller than the window, the keyboard is never on something out of sight", async ({
   page: target,
 }) => {
-  // A window at 200 percent, in the language with the longest words:
+  // A short viewport, in the language with the longest words:
   // settings scrolls inside itself.
   await target.setViewportSize({ width: 640, height: 360 });
   await target.goto(
@@ -285,8 +285,10 @@ test("in settings taller than the window, the keyboard is never on something out
   const settings = target.locator(".settings");
   await expect(settings).toBeVisible();
   expect(
-    await settings.evaluate(
-      (element) => element.scrollHeight > element.clientHeight,
+    await settings.evaluate((element) =>
+      [...element.querySelectorAll("*")].some(
+        (node) => node.scrollHeight > node.clientHeight,
+      ),
     ),
   ).toBe(true);
   await expect(focusedWithin(settings)).toHaveCount(1);
@@ -329,6 +331,7 @@ test("F6 reaches the calendar where the documentation would be", async ({
   await target.setViewportSize({ width: 1280, height: 520 });
   await open(target);
   await paneWidth(target);
+  await openPanelTab(target, "console");
   await rail(target)
     .getByRole("button", { name: label("desktop.calendar.title") })
     .click();
@@ -524,13 +527,14 @@ test("settings opens on the current choice, moves by arrows and returns focus", 
   await opener.focus();
   await target.keyboard.press("Enter");
   const appearance = target.getByRole("radiogroup", {
-    name: label("desktop.settings.appearance"),
+    name: label("desktop.settings.theme"),
   });
   await expect(
-    appearance.getByRole("radio", {
-      name: label("desktop.settings.follow_docs"),
-    }),
+    target.getByRole("combobox", { name: label("desktop.settings.search") }),
   ).toBeFocused();
+  await appearance
+    .getByRole("radio", { name: label("desktop.settings.follow_system") })
+    .focus();
   await target.keyboard.press("ArrowRight");
   await expect(
     appearance.getByRole("radio", { name: label("desktop.settings.light") }),
@@ -562,7 +566,7 @@ test("settings opened straight after the palette closes keeps the keyboard", asy
   }
 });
 
-test("one Escape closes settings while a tooltip is showing elsewhere", async ({
+test("one Escape closes settings while its Close tooltip is showing", async ({
   page: target,
 }) => {
   await open(target);
@@ -575,7 +579,9 @@ test("one Escape closes settings while a tooltip is showing elsewhere", async ({
   await expect(settings.locator(":focus")).toHaveCount(1);
   // A tooltip opened by the pointer is a layer above settings, with the
   // keyboard still inside settings.
-  await rail(target).getByRole("button").nth(1).hover();
+  await settings
+    .getByRole("button", { name: label("desktop.settings.close"), exact: true })
+    .hover();
   await expect(target.getByRole("tooltip")).toBeVisible();
   await expect(settings.locator(":focus")).toHaveCount(1);
   await target.keyboard.press("Escape");

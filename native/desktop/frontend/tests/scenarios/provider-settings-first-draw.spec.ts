@@ -18,13 +18,15 @@ test.beforeEach(() => {
 
 const FIRST_DRAW_MS = 4_000;
 
-const pane = (target: Page) => target.locator(".pane-agent");
+const pane = (target: Page) => target.locator(".settings");
 
 const providers = (target: Page) =>
   pane(target).getByRole("region", { name: label("desktop.providers.title") });
 
 const settingsDoor = (target: Page) =>
-  pane(target).getByRole("button", { name: label("desktop.agent.settings") });
+  target
+    .locator(".pane-agent")
+    .getByRole("button", { name: label("desktop.agent.settings") });
 
 const statusReads = (target: Page) =>
   target.evaluate(
@@ -91,7 +93,10 @@ test("provider settings answered busy are drawn within 4 s while every other age
 
   // Each later opening reads the status again; one answered busy keeps the
   // answer drawn before it on screen, within the same bound.
-  await settingsDoor(target).click();
+  await target
+    .locator(".settings")
+    .getByRole("button", { name: label("desktop.settings.close") })
+    .click();
   await expect(providers(target)).toHaveCount(0);
   await target.evaluate(() =>
     window.__scenarioProviderSignIn!.failNextSettingsRead({ code: "busy" }),
@@ -115,7 +120,10 @@ test("provider settings answered at once are drawn within 4 s while every other 
   await expect(settingsDoor(target)).toBeVisible();
 
   expect(await openAndTime(target)).toBeLessThanOrEqual(FIRST_DRAW_MS);
-  await settingsDoor(target).click();
+  await target
+    .locator(".settings")
+    .getByRole("button", { name: label("desktop.settings.close") })
+    .click();
   await expect(providers(target)).toHaveCount(0);
   expect(await openAndTime(target)).toBeLessThanOrEqual(FIRST_DRAW_MS);
 
