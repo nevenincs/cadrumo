@@ -753,6 +753,7 @@ export type LedgerPreconditionCondition =
   | "ledger.evidence.file_extension_supported"
   | "ledger.evidence.file_readable"
   | "ledger.evidence.idempotency_key_unique"
+  | "ledger.evidence.not_already_held"
   | "ledger.evidence.invoice_date_available"
   | "ledger.evidence.required_field_available"
   | "ledger.evidence.reference_resolves"
