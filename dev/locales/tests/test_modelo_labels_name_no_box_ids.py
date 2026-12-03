@@ -30,7 +30,7 @@ _BOX_ID = re.compile(r"\[\s*\d{1,4}\s*\]")
 #: The strings a filer reads for a box.
 _WORDED_FIELDS = frozenset({"label", "help"})
 #: Modelos whose labels still cite boxes by bracketed number, pending their rewrite in words.
-_NOT_YET_WORDED: frozenset[str] = frozenset()
+_NOT_YET_WORDED = frozenset[str]()
 
 
 def _catalogues(locale: str) -> list[Path]:
