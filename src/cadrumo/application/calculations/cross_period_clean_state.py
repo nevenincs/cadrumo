@@ -413,6 +413,23 @@ def _filing_record_held(requirement: CrossPeriodDependencyRequirement, filing_ca
     )
 
 
+def upstream_return_held(
+    requirement: CrossPeriodDependencyRequirement,
+    *,
+    observation_repository: CalculationObservationRepositoryProtocol,
+    filing_catalogue: ModeloRecordCatalogue,
+) -> bool:
+    """Whether the application holds the earlier return ``requirement`` reads, observed or recorded as filed.
+
+    A work unit alone is no return: until it is filed the carry has no figure
+    to read from it.
+    """
+    layers = observation_repository.load_observation_layers(requirement.source_modelo, requirement.period)
+    if layers.official is not None or layers.pending_local is not None:
+        return True
+    return _filing_record_held(requirement, filing_catalogue)
+
+
 def upstream_source_absent(
     requirement: CrossPeriodDependencyRequirement,
     *,
@@ -426,10 +443,9 @@ def upstream_source_absent(
     exists for its modelo, filing year and period. Edit admission and clean-state
     evaluation both decide through here, so they cannot disagree.
     """
-    layers = observation_repository.load_observation_layers(requirement.source_modelo, requirement.period)
-    if layers.official is not None or layers.pending_local is not None:
-        return False
-    if _filing_record_held(requirement, filing_catalogue):
+    if upstream_return_held(
+        requirement, observation_repository=observation_repository, filing_catalogue=filing_catalogue
+    ):
         return False
     return not any(
         str(unit.modelo) == requirement.source_modelo
@@ -1240,5 +1256,6 @@ __all__ = [
     "declared_attestable_carry_requirements",
     "evaluate_cross_period_clean_state",
     "partition_cross_period_requirements_by_activity_start",
+    "upstream_return_held",
     "upstream_source_absent",
 ]

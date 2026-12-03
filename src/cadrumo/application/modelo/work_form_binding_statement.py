@@ -18,6 +18,7 @@ reads as a figure typed or one read from a stored return.
 from __future__ import annotations
 
 from collections.abc import Mapping
+from decimal import Decimal
 from types import MappingProxyType
 from typing import Final
 
@@ -95,6 +96,23 @@ def _value_attestation(binding_id: BindingId, context: WorkFormContext) -> Value
     return None if layer is None else layer.value_attestations.get(binding_id)
 
 
+def _held_return_decides(binding_id: BindingId, context: WorkFormContext) -> bool:
+    """Whether the calculation took the carry from the earlier returns, so a figure stated for them stands aside.
+
+    Once the application holds every earlier return the carry reads, those
+    returns decide it; the figure stated before is still the filer's, withdrawn
+    from the form's earlier returns, but the box shows the figure the
+    calculation applied and is not marked as stated.
+    """
+    revision = context.revision
+    layer = None if revision is None else revision.operator_layer
+    if revision is None or layer is None:
+        return False
+    stated = layer.binding_overrides.get(binding_id)
+    applied = revision.binding_overrides.get(binding_id)
+    return stated is not None and (applied is None or Decimal(applied) != Decimal(stated))
+
+
 def _attested_filings(attestation: ValueAttestation) -> tuple[ModeloFormEarlierFiling, ...]:
     """The earlier returns a stated figure stands in for, first the one the statement names first."""
     sources = (
@@ -147,7 +165,7 @@ def with_binding_statements(field: ModeloFormField, context: WorkFormContext) ->
     if binding_id is None:
         return field
     attestation = _value_attestation(binding_id, context)
-    if attestation is not None:
+    if attestation is not None and not _held_return_decides(binding_id, context):
         filings = _attested_filings(attestation)
         source_words = earlier_filing_text(filings, context.language)
         stated = ModeloFormStatedPriorValue(

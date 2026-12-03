@@ -75,6 +75,7 @@ from .calculation_publication import CalculationRevisionPublication
 from .calculation_resolution import calculation_source_provenance_refs
 from .calculation_source_policy import BUCKET_AGGREGATION_LOCK_SOURCES, CALLER_OVERRIDABLE_CARRY_SOURCES
 from .calculation_source_staging import settled_binding_ids
+from .ejercicio_stated_carries import statements_over_held_returns
 from .iva_wallet_gate import record_stated_prior_compensation
 from .m349_ledger_guard import (
     raise_if_m349_intracom_ledger_rows_need_operator_rows,
@@ -735,6 +736,7 @@ def _caller_operator_layer(
     value_attestations: Mapping[BindingId, ValueAttestation],
     income_family_entry_digests: Mapping[str, str],
     row_attestations: tuple[RowCarryAttestation, ...],
+    held_return_statements: Mapping[BindingId, Decimal],
 ) -> CalculationOperatorLayer:
     """Project the validated caller tier of one run onto the persisted operator layer.
 
@@ -742,6 +744,8 @@ def _caller_operator_layer(
     tiers merged into the revision's replay maps never reach the layer, so a
     later replay cannot promote a source value into an operator override. The
     overrides the operator stated hold nothing stay marked as that statement.
+    A figure stated for an earlier return the application now holds stays the
+    filer's statement here, withdrawable, though the return decided the carry.
     """
     return CalculationOperatorLayer(
         decimal_casilla_inputs={
@@ -749,6 +753,7 @@ def _caller_operator_layer(
         },
         text_casilla_inputs=dict(text_casilla_inputs or {}),
         binding_overrides={
+            **{binding_id: canonical_decimal_string(value) for binding_id, value in held_return_statements.items()},
             **{binding_id: canonical_decimal_string(value) for binding_id, value in preparation.binding_values.items()},
             **dict(enum_binding_values or {}),
         },
@@ -915,6 +920,32 @@ def _stated_prior_compensation_decision(
     )
 
 
+def _statements_over_held_returns(
+    work_unit_id: str,
+    *,
+    ports: CalculationActionPorts,
+    binding_values: Mapping[BindingId, Decimal],
+    value_attestations: Mapping[BindingId, ValueAttestation],
+    casilla_inputs: Mapping[CasillaId, Decimal],
+) -> dict[BindingId, Decimal]:
+    """The figures stated for earlier returns the application now holds, which the run does not apply.
+
+    The held return decides each such carry, as the form says; the figure is
+    kept to be recorded as the filer's statement. See
+    :func:`~cadrumo.application.modelo.ejercicio_stated_carries.statements_over_held_returns`.
+    """
+    stated = frozenset(binding_id for binding_id in value_attestations if binding_id in binding_values)
+    if not stated:
+        return {}
+    work_unit = ports.work_unit_repository.load().get(work_unit_id)
+    if work_unit is None:
+        return {}
+    held = statements_over_held_returns(
+        work_unit, ports=ports, stated_binding_ids=stated, casilla_inputs=casilla_inputs
+    )
+    return {binding_id: binding_values[binding_id] for binding_id in sorted(held)}
+
+
 def _calculate_recorded_bucket_aggregation(
     work_unit_id: str,
     *,
@@ -945,6 +976,13 @@ def _calculate_recorded_bucket_aggregation(
     profile: ModeloWorkProfile | None,
     before_commit: Callable[[BucketAggregationCalculationResult], None] | None,
 ) -> BucketAggregationCalculationResult:
+    held_return_statements = _statements_over_held_returns(
+        work_unit_id,
+        ports=ports,
+        binding_values=binding_values or {},
+        value_attestations=value_attestations or {},
+        casilla_inputs=casilla_inputs or {},
+    )
     run = _resolve_bucket_aggregation_run(
         work_unit_id,
         ports=ports,
@@ -952,7 +990,11 @@ def _calculate_recorded_bucket_aggregation(
         text_casilla_inputs=text_casilla_inputs,
         m210_official_tipo_renta_code=m210_official_tipo_renta_code,
         m210_gross_income_source_mode=m210_gross_income_source_mode,
-        binding_values=binding_values,
+        binding_values=(
+            {key: value for key, value in binding_values.items() if key not in held_return_statements}
+            if binding_values is not None
+            else None
+        ),
         enum_binding_values=enum_binding_values,
         relation_values=relation_values,
         filing_period_date=filing_period_date,
@@ -1004,6 +1046,7 @@ def _calculate_recorded_bucket_aggregation(
                 value_attestations=value_attestations or {},
                 income_family_entry_digests=income_family_entry_digests or {},
                 row_attestations=row_attestations,
+                held_return_statements=held_return_statements,
             )
             if record_operator_layer
             else None
