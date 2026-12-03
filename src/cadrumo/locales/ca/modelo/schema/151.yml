@@ -287,6 +287,83 @@ modelo:
         official_name: Modelo 151. Declaració de l'IRPF per a contribuents del règim
           especial aplicable als treballadors desplaçats a territori espanyol.
         title: IRPF règim especial de treballadors desplaçats (impatriats, llei Beckham)
+      form:
+        page:
+          m151-page-02:
+            heading: Rendiments i rendes imputades a integrar en la base liquidable
+              general
+            section:
+              general:
+                heading: Rendiments, pagador i dades addicionals
+          m151-page-03:
+            heading: Rendiments i rendes imputades a integrar en la base liquidable
+              general
+            section:
+              general:
+                heading: Rendiments, resta i totals
+          m151-page-04:
+            heading: Rendiments a integrar en la base liquidable de l'estalvi
+            section:
+              general:
+                heading: Rendiments de l'estalvi, resta i totals
+          m151-page-05:
+            heading: Rendiments d'activitats econòmiques · Guanys de societats i fons
+              d'inversió
+            section:
+              general:
+                heading: Activitats econòmiques i fons d'inversió
+          m151-page-06:
+            heading: Guanys derivats de transmissions de béns immobles
+            section:
+              general:
+                heading: Immoble transmès, adquirent i guany
+          m151-page-07:
+            heading: Guanys patrimonials que no deriven de transmissions · Resta de
+              guanys
+            section:
+              general:
+                heading: Guanys patrimonials i elements transmesos
+          m151-page-08:
+            heading: Resta de guanys patrimonials, base liquidable i càlcul de l'impost
+            section:
+              general:
+                heading: Elements transmesos, base liquidable i resultat
+          m151-page-09:
+            heading: Guanys patrimonials que no deriven de transmissions · Resta de
+              guanys
+            section:
+              general:
+                heading: Guanys patrimonials i elements transmesos
+          m151-page-10:
+            heading: Resta de guanys patrimonials, base liquidable i càlcul de l'impost
+            section:
+              general:
+                heading: Elements transmesos, base liquidable i resultat
+          m15101000:
+            heading: Contribuent i dades de la declaració
+            section:
+              general:
+                heading: Tipus de declaració
+              general-2:
+                heading: Contribuent
+              general-3:
+                heading: Habitatge actual i representant
+              general-4:
+                heading: Residència, assignacions i declaració complementària
+          m151did00:
+            heading: Document d'ingrés o devolució
+            section:
+              general:
+                heading: Ingrés, devolució o quota zero
+              general-2:
+                heading: Compte bancari obert a l'estranger
+              general-3:
+                heading: Sense ingrés ni devolució
+          numbered-boxes:
+            heading: Transmissions d'accions o participacions d'IIC
+        section:
+          anexo:
+            heading: Societat o fons d'inversió
       revision:
         2015-2022:
           casilla:
@@ -2290,3 +2367,34 @@ modelo:
             label: Model 151, exercicis 2025 i següents (règim d'impatriats; escala
               general plana 24/47 art. 93.2.e.1 més escala de l'estalvi art. 93.2.e.2,
               redacció vigent segons la Llei 7/2024)
+          form:
+            page:
+              m151-page-05:
+                heading: Rendiments d'activitats econòmiques
+                section:
+                  general:
+                    heading: Ingressos, despeses i rendiment net
+              m151-page-06:
+                heading: Rendiments d'activitats econòmiques
+                section:
+                  general:
+                    heading: Rendiments d'activitats, resta i totals
+              m151-page-07:
+                heading: Guanys derivats de transmissions o reemborsaments d'accions
+                  o participacions en societats i fons d'inversió
+                section:
+                  general:
+                    heading: Guanys i retencions per fons d'inversió
+              m151-page-08:
+                heading: Guanys derivats de transmissions de béns immobles
+                section:
+                  general:
+                    heading: Immoble transmès, adquirent i guany
+              m15101000:
+                section:
+                  general:
+                    heading: Dades del contribuent i de la declaració
+              m151did00:
+                section:
+                  general:
+                    heading: Sol·licitud o renúncia a la devolució

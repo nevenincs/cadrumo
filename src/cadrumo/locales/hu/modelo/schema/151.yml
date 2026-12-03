@@ -291,6 +291,79 @@ modelo:
           munkavállalókra alkalmazandó különleges szabályozás alá tartozó adózók számára.
         title: IRPF a kiküldött munkavállalókra vonatkozó különleges szabályozás (bevándorló
           szakemberek, Beckham-törvény)
+      form:
+        page:
+          m151-page-02:
+            heading: Az általános adóalapba tartozó jövedelmek és betudott jövedelmek
+            section:
+              general:
+                heading: Jövedelmek, kifizető és kiegészítő adatok
+          m151-page-03:
+            heading: Az általános adóalapba tartozó jövedelmek és betudott jövedelmek
+            section:
+              general:
+                heading: Jövedelmek, egyéb tételek és összesítők
+          m151-page-04:
+            heading: A megtakarítási adóalapba tartozó jövedelmek
+            section:
+              general:
+                heading: Megtakarítási jövedelmek, egyéb tételek és összesítők
+          m151-page-05:
+            heading: Gazdasági tevékenységből származó jövedelmek · Befektetési társaságok
+              és alapok nyereségei
+            section:
+              general:
+                heading: Gazdasági tevékenységek és befektetési alapok
+          m151-page-06:
+            heading: Ingatlanok átruházásából származó nyereségek
+            section:
+              general:
+                heading: Átruházott ingatlan, szerző fél és nyereség
+          m151-page-07:
+            heading: Nem átruházásból származó vagyoni nyereségek · Egyéb nyereségek
+            section:
+              general:
+                heading: Vagyoni nyereségek és átruházott vagyonelemek
+          m151-page-08:
+            heading: Egyéb vagyoni nyereségek, adóalap és adószámítás
+            section:
+              general:
+                heading: Átruházott vagyonelemek, adóalap és eredmény
+          m151-page-09:
+            heading: Nem átruházásból származó vagyoni nyereségek · Egyéb nyereségek
+            section:
+              general:
+                heading: Vagyoni nyereségek és átruházott vagyonelemek
+          m151-page-10:
+            heading: Egyéb vagyoni nyereségek, adóalap és adószámítás
+            section:
+              general:
+                heading: Átruházott vagyonelemek, adóalap és eredmény
+          m15101000:
+            heading: Adózó és a bevallás adatai
+            section:
+              general:
+                heading: Bevallás típusa
+              general-2:
+                heading: Adózó
+              general-3:
+                heading: Jelenlegi lakás és képviselő
+              general-4:
+                heading: Lakóhely, felajánlások és kiegészítő bevallás
+          m151did00:
+            heading: Befizetési vagy visszatérítési bizonylat
+            section:
+              general:
+                heading: Befizetés, visszatérítés vagy nulla adó
+              general-2:
+                heading: Külföldön vezetett bankszámla
+              general-3:
+                heading: Sem befizetés, sem visszatérítés
+          numbered-boxes:
+            heading: Kollektív befektetési formák részvényeinek vagy jegyeinek átruházása
+        section:
+          anexo:
+            heading: Befektetési társaság vagy alap
       revision:
         2015-2022:
           casilla:
@@ -2322,3 +2395,34 @@ modelo:
               24/47 általános egykulcsos sáv a 93.2.e.1. cikk szerint, valamint a
               megtakarítási sáv a 93.2.e.2. cikk szerint, a 7/2024. törvény hatályos
               szövegezése szerint)
+          form:
+            page:
+              m151-page-05:
+                heading: Gazdasági tevékenységből származó jövedelmek
+                section:
+                  general:
+                    heading: Bevételek, költségek és nettó jövedelem
+              m151-page-06:
+                heading: Gazdasági tevékenységből származó jövedelmek
+                section:
+                  general:
+                    heading: Tevékenységi jövedelmek, egyéb tételek és összesítők
+              m151-page-07:
+                heading: Befektetési társaságok és alapok részvényeinek vagy jegyeinek
+                  átruházásából vagy visszaváltásából származó nyereségek
+                section:
+                  general:
+                    heading: Nyereségek és levonások befektetési alaponként
+              m151-page-08:
+                heading: Ingatlanok átruházásából származó nyereségek
+                section:
+                  general:
+                    heading: Átruházott ingatlan, szerző fél és nyereség
+              m15101000:
+                section:
+                  general:
+                    heading: Az adózó és a bevallás adatai
+              m151did00:
+                section:
+                  general:
+                    heading: Visszatérítés kérése vagy lemondás róla

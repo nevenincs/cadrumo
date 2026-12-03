@@ -2284,6 +2284,61 @@ modelo:
       field:
         official_name: Impuesto sobre el Patrimonio. Declaración
         title: Impuesto sobre el Patrimonio
+      form:
+        page:
+          714-01-patrimonio:
+            heading: Sujeto pasivo y datos de la declaración
+            section:
+              general:
+                heading: Tipo de declaración y ejercicio
+              general-2:
+                heading: Régimen económico del matrimonio y residencia
+              general-3:
+                heading: Opción por la normativa autonómica
+          714-02-patrimonio:
+            heading: Bienes inmuebles de naturaleza urbana y rústica
+            section:
+              general:
+                heading: Página complementaria
+          714-03-patrimonio:
+            heading: Bienes y derechos afectos a actividades empresariales y profesionales
+            section:
+              general:
+                heading: Página complementaria
+          714-04-patrimonio:
+            heading: Depósitos en cuenta y valores representativos de la cesión a
+              terceros de capitales propios
+            section:
+              general:
+                heading: Página complementaria
+          714-05-patrimonio:
+            heading: Valores no exentos representativos de la participación en fondos
+              propios
+            section:
+              general:
+                heading: Página complementaria
+          714-06-patrimonio:
+            heading: Valores exentos, seguros de vida y rentas temporales y vitalicias
+            section:
+              general:
+                heading: Página complementaria
+          714-07-patrimonio:
+            heading: Vehículos, joyas, objetos de arte, derechos reales y concesiones
+              administrativas
+            section:
+              general:
+                heading: Página complementaria
+          714-08-patrimonio:
+            heading: Otros bienes y derechos · Deudas deducibles
+            section:
+              general:
+                heading: Página complementaria
+          714-09-patrimonio:
+            heading: 'Resumen del patrimonio neto: base liquidable'
+          714-10-patrimonio:
+            heading: Liquidación
+          714-ingreso-o-devolucion:
+            heading: Documento de ingreso
       revision:
         '2021':
           casilla:
