@@ -40,7 +40,7 @@ from ...ledger.models import ManualLedgerTransactionCommand
 from ...ledger.preflight import HeldTransactionCatalogue, LedgerPreflightIssueReason, preflight_transaction_catalogue
 from ...modelo.projection_words import unresolved_binding_words
 from ...modelo.work_profile import ModeloWorkProfile
-from .ledger_source_mesh_support import BUCKET_ID, cash_criterion_profile, resolve_m130
+from .ledger_source_mesh_support import BUCKET_ID, cash_criterion_profile, resolve_m100, resolve_m130
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application, pytest.mark.usefixtures("authority_operation")]
 
@@ -73,6 +73,7 @@ def _expense(
     iva_rate: Decimal | None = None,
     iva_amount: Decimal | None = None,
     accrual_date: date | None = None,
+    iva_category: IvaCategory | None = None,
 ) -> Transaction:
     paid = date(year, 2, 12)
     command = ManualLedgerTransactionCommand(
@@ -93,6 +94,7 @@ def _expense(
         iva_rate=iva_rate,
         iva_amount=iva_amount,
         accrual_date=accrual_date,
+        iva_category=iva_category,
     )
     return transaction_from_command(
         command,
@@ -228,3 +230,44 @@ def test_a_foreign_payment_outside_iva_counts_at_its_euro_value_and_preflight_as
         operation=operation,
     )
     assert LedgerPreflightIssueReason.MISSING_EUR_TAX_SUBSTRATE not in {issue.reason for issue in report.issues}
+
+
+@pytest.mark.parametrize("year", tuple(filing_year_envelope().years))
+def test_the_annual_expense_boxes_name_the_unplaced_movements_too(year: int) -> None:
+    rows = (
+        _expense(year, "licencia", Decimal("50.00"), "USD"),
+        _expense(
+            year,
+            "hosting",
+            Decimal("121.00"),
+            "EUR",
+            taxable_base=Decimal("100.00"),
+            iva_rate=Decimal("0.21"),
+            iva_amount=Decimal("21.00"),
+        ),
+    )
+
+    with override_settings(cadrumo_output_language=OutputLanguage.ES.value):
+        clear_output_language_cache()
+        try:
+            resolution = resolve_m100(ActivityAssetHistory(), rows=rows, year=year, profile=_accrual_profile(year))
+        finally:
+            clear_output_language_cache()
+
+    box_notes = [diagnostic for diagnostic in resolution.diagnostics if diagnostic.reason == "unresolved_binding"]
+    assert box_notes
+    for note in box_notes:
+        assert note.fact is not None
+        assert note.fact.sentence is CalculationNoteSentence.LEDGER_ROWS_UNPLACED
+        assert set(note.fact.row_refs) == {row.transaction_id for row in rows}
+        assert dict(note.fact.values)["count"] == "2"
+
+    cause = tr("aggregation.renta_gasto_ledger.unplaced.accrual_unknown", locale=OutputLanguage.ES.value)
+    movement_notes = {
+        diagnostic.source_ref: diagnostic.message
+        for diagnostic in resolution.diagnostics
+        if diagnostic.reason == "source_domain_not_ready"
+        and diagnostic.source_ref is not None
+        and diagnostic.source_ref.startswith("transaction:")
+    }
+    assert movement_notes == {f"transaction:{row.transaction_id}": cause for row in rows}

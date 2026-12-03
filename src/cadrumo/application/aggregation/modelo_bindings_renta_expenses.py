@@ -369,11 +369,17 @@ class LedgerRentaGastosEstimacionDirectaAggregationSourceResolver:
                     for issue in split.issues
                     if issue.reason is RentaLedgerAggregationIssueReason.IMPUTATION_UNRESOLVED
                 ),
+                unplaced_rows=tuple(issue.transaction_id for issue in _unplaced_rows(split.issues)),
                 rows_present=bool(split.ledger_observations),
                 period=aggregation.period,
                 invoices=self._ports.invoice_reader.load(),
                 transactions=self._ports.transaction_reader.load(),
                 filings=self._imputation_filings(context) if self._imputation_filings is not None else None,
+            )
+            + _unplaced_row_diagnostics(
+                split.issues,
+                source_kind="ledger_renta_gastos_estimacion_directa_aggregation",
+                resolver_id=self.resolver_id,
             )
             + source_issue_diagnostics(
                 aggregation.advisories,
@@ -727,23 +733,32 @@ def _expense_imputation_diagnostics(
 _UNPLACED_ROW_LOCALE_ROOT: Final[str] = "aggregation.renta_gasto_ledger.unplaced"
 
 
-def _unplaced_rows(issues: Iterable[RentaGastoLedgerAggregationIssue]) -> tuple[RentaGastoLedgerAggregationIssue, ...]:
+class _UnplacedRowIssue(Protocol):
+    """A ledger expense issue that says, when RIRPF art. 7 places its row in no ejercicio, why."""
+
+    @property
+    def transaction_id(self) -> str: ...
+
+    @property
+    def unplaced_by(self) -> ImputationUnresolved | None: ...
+
+
+def _unplaced_rows[IssueT: _UnplacedRowIssue](issues: Iterable[IssueT]) -> tuple[IssueT, ...]:
     """The movements RIRPF art. 7 places in no ejercicio for a reason of their own.
 
-    A movement unplaced only because the year declares no criterion is not among
-    them: the box's note names the profile fact that places every such movement at once.
+    Only an unplaced row carries ``unplaced_by``. A movement unplaced only because
+    the year declares no criterion is not among them: the box's note names the
+    profile fact that places every such movement at once.
     """
     return tuple(
         issue
         for issue in issues
-        if issue.reason is RentaGastoLedgerAggregationIssueReason.IMPUTATION_UNRESOLVED
-        and issue.unplaced_by is not None
-        and issue.unplaced_by is not ImputationUnresolved.CRITERION_UNDECLARED
+        if issue.unplaced_by is not None and issue.unplaced_by is not ImputationUnresolved.CRITERION_UNDECLARED
     )
 
 
 def _unplaced_row_diagnostics(
-    issues: Iterable[RentaGastoLedgerAggregationIssue], *, resolver_id: str
+    issues: Iterable[_UnplacedRowIssue], *, source_kind: str, resolver_id: str
 ) -> tuple[CalculationSourceDiagnostic, ...]:
     """Name each movement an expense box waits on, why it cannot be placed and what places it, in served words.
 
@@ -754,7 +769,7 @@ def _unplaced_row_diagnostics(
     return tuple(
         CalculationSourceDiagnostic(
             reason="source_domain_not_ready",
-            source_kind="ledger_renta_gastos_pago_fraccionado_aggregation",
+            source_kind=source_kind,
             resolver_id=resolver_id,
             message=tr(f"{_UNPLACED_ROW_LOCALE_ROOT}.{issue.unplaced_by.value}", locale=language.value),
             message_language=language,
@@ -947,7 +962,11 @@ class LedgerRentaGastosPagoFraccionadoAggregationSourceResolver:
                 transactions=self._transaction_repository.load(),
                 filings=self._imputation_filings(context) if self._imputation_filings is not None else None,
             )
-            + _unplaced_row_diagnostics(split.issues, resolver_id=self.resolver_id)
+            + _unplaced_row_diagnostics(
+                split.issues,
+                source_kind="ledger_renta_gastos_pago_fraccionado_aggregation",
+                resolver_id=self.resolver_id,
+            )
             + source_issue_diagnostics(
                 aggregation.advisories,
                 source_kind="ledger_renta_gastos_pago_fraccionado_aggregation",
