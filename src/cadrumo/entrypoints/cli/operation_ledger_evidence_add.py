@@ -130,9 +130,9 @@ def invalid_evidence_add_events(
     replay: bool,
     source_path: str,
 ) -> bool:
-    """Check event cardinality, source digest, and the path of a newly written record."""
+    """Check event cardinality (at most one), source digest, and the path of a newly written record."""
     return (
-        len(projection.bucket_event_ids) not in {0, 1}
+        len(projection.bucket_event_ids) > 1
         or any(not is_hex64(event_id) for event_id in projection.bucket_event_ids)
         or (record.attachment_id != record.source_sha256)
         or (not replay and record.source_path != source_path)

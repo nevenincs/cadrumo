@@ -295,6 +295,12 @@ class ActivityAssetKeptPart(BaseModel):
     non_deductible_iva: PublicDecimal
 
 
+_SPLIT_PARTS_LOWER_LIMIT: Final = 2
+"""A split leaves the purchase in at least two elements: one element alone is the purchase itself."""
+_SPLIT_PARTS_UPPER_LIMIT: Final = 64
+"""The most elements one split request carries, a bound on its payload rather than on the register."""
+
+
 class ActivityAssetSplitAcquisitionRequest(BaseModel):
     """Split one purchase into its elements, and move the element that names it onto its own part."""
 
@@ -302,7 +308,9 @@ class ActivityAssetSplitAcquisitionRequest(BaseModel):
 
     profile_id: UUID
     transaction_id: str = Field(min_length=1, max_length=128)
-    parts: tuple[ActivityAssetAcquisitionPart, ...] = Field(min_length=2, max_length=64)
+    parts: tuple[ActivityAssetAcquisitionPart, ...] = Field(
+        min_length=_SPLIT_PARTS_LOWER_LIMIT, max_length=_SPLIT_PARTS_UPPER_LIMIT
+    )
     kept: ActivityAssetKeptPart | None = None
 
     @model_validator(mode="after")
