@@ -128,6 +128,12 @@ test("UX-05 the rail and the details each have a separator, and both are hidden 
   await target.setViewportSize({ width: 1440, height: 1050 });
   await openDeclaration(target);
   await expect(separator(target, "desktop.modelo.side.resize")).toBeVisible();
+  // The details wait closed beside a form this narrow until a box is chosen.
+  await expect(details(target)).toHaveCount(0);
+  await workspace(target)
+    .locator("[data-modelo-form] [role=row][data-key]")
+    .first()
+    .click();
   await expect(
     separator(target, "desktop.modelo.details.resize"),
   ).toBeVisible();
@@ -214,6 +220,10 @@ test("UX-05 the details under the form are resized by height and never crowd the
 }) => {
   await target.setViewportSize({ width: 1024, height: 900 });
   await openDeclaration(target);
+  // Under the form only as the viewer chose: the arrangement is set, then the
+  // details are shown.
+  await workspace(target).locator("[data-pane-toggle=placement]").click();
+  await toggle(target, "details").click();
   await expect(workspace(target).locator("[data-details=bottom]")).toHaveCount(
     1,
   );
@@ -309,7 +319,12 @@ test("an unreadable store opens the panes at their defaults", async ({
   await target.setViewportSize({ width: 1440, height: 1050 });
   await openDeclaration(target);
   await expect(rail(target)).toBeVisible();
-  await expect(details(target)).toBeVisible();
+  // At their default the details wait closed beside a form this narrow.
+  await expect(details(target)).toHaveCount(0);
+  await expect(toggle(target, "details")).toHaveAttribute(
+    "aria-pressed",
+    "false",
+  );
   await toggle(target, "side").click();
   await expect(rail(target)).toHaveCount(0);
 });
@@ -335,5 +350,7 @@ test("a stored size outside a pane's bounds is drawn inside them", async ({
     .locator("[role=tabpanel][data-details]")
     .evaluate((element) => element.clientWidth);
   expect(await width(rail(target))).toBeLessThanOrEqual(area * 0.4 + 1);
+  await toggle(target, "details").click();
   await expect(details(target)).toBeVisible();
+  expect(await width(details(target))).toBeGreaterThanOrEqual(8 * 16 - 1);
 });

@@ -847,6 +847,7 @@ function Ready({
       onViewChange={setView}
       stagedCount={session.stagedCount}
       panes={panes}
+      chosen={session.selectedKey}
       busy={busy}
       reading={reading}
       writeHeld={held}
