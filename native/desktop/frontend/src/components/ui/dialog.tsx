@@ -207,8 +207,11 @@ function DialogContent({
   );
   if (presentation === "layer" || !taskWindowsOffered())
     return (
+      // Overlay and surface stay separate children: the portal fades each
+      // through its own presence, which a fragment would hide them from.
       <DialogPrimitive.Portal container={container}>
-        {inline}
+        <DialogOverlay />
+        {content(false)}
       </DialogPrimitive.Portal>
     );
   const width = widthToken(className, "dialog");
