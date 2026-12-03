@@ -1352,8 +1352,12 @@ errors:
       s'ha de fer fora de l'aplicació.
     locked_auth_acquisition: Un altre procés està adquirint l'autenticació amb l'AEAT
       en aquest moment. Espera que acabi i torna-ho a provar.
-    locked_cli_operation_still_running: L'operació {operation_id} encara s'està executant.
-      Encara no se'n coneix el resultat. Comprova'l abans de tornar-ho a provar.
+    locked_cli_operation_still_running: L'operació «{operation}», iniciada {started},
+      encara s'està executant. Encara no se'n coneix el resultat. Comprova'l abans
+      de tornar-ho a provar.
+    locked_cli_operation_still_running_unnamed: Una operació iniciada {started} encara
+      s'està executant. Encara no se'n coneix el resultat. Comprova'l abans de tornar-ho
+      a provar.
     locked_google_keychain: L'anell de claus del sistema operatiu que desa les credencials
       de Google està bloquejat o no és accessible. Desbloqueja l'anell de claus i
       torna-ho a provar.
@@ -1370,6 +1374,7 @@ errors:
     locked_storage_profile_custody_capsule_generation: La càpsula de custòdia del
       perfil ha canviat mentre es llegia. Un altre procés l'està publicant o eliminant.
       Torna a provar l'operació.
+    operation_started_at: el {day}/{month}/{year} a les {hour}:{minute}
   prefix:
     auth: Autenticació.
     error: Error.

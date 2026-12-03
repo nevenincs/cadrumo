@@ -9,6 +9,7 @@ from pydantic import BaseModel
 
 from cadrumo.application.operations.frontend_requests import OperationPublicEventPageV1
 from cadrumo.application.operations.schema_identity import OperationSchemaIdentityV1
+from cadrumo.core.time.clock import now
 from cadrumo_client.commands.errors import (
     CliOperationStillRunningError,
     CliRefusedBoundaryError,
@@ -164,6 +165,7 @@ def run_registered_operation[ResultT: BaseModel, ReviewT: BaseModel](
         if not isinstance(submitted, OperationSubmitted):
             raise RefusalError(RefusalCode.INVALID_FRAME)
         operation_id = submitted.receipt.operation_id
+        progress.started_at = now()
         try:
             submit_registered_secret(client, submitted, operation_id, definition_id, subject_ref, secret, call_deadline)
             start_registered_operation(operation_id, profile_id, session_id, exchange)

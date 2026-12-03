@@ -6,9 +6,11 @@ from collections.abc import Mapping
 
 from pydantic import BaseModel
 
+from cadrumo.application.operations.definition_wording import served_operation_words
 from cadrumo.application.operations.error_detail import (
     OperationErrorDetailKind,
     OperationErrorDetailV1,
+    served_words_language,
 )
 from cadrumo.application.operations.models import OperationId
 from cadrumo.core.async_cleanup import AsyncResourceCleanupError
@@ -16,6 +18,7 @@ from cadrumo.core.errors.error_codes import get_registered_error_code, get_regis
 from cadrumo.core.errors.hierarchy import CadrumoError, InternalInvariantError
 from cadrumo.core.operations import OperationEffect, OperationTerminalCondition
 from cadrumo.core.request_faults import request_faults_text
+from cadrumo.core.time.clock import now
 from cadrumo_client.commands.errors import (
     CliOperationReplyUnreadableError,
     CliOperationStillRunningError,
@@ -171,20 +174,28 @@ def detailed_registered_operation_error(
 
 
 def registered_operation_still_running(
-    operation_id: OperationId, effect: OperationEffect | None, check_command: str | None
+    operation_id: OperationId,
+    definition_id: str,
+    progress: RegisteredOperationProgress,
+    check_command: str | None,
 ) -> CliOperationStillRunningError:
     """Report an admitted operation the command stopped waiting for, without claiming its outcome.
 
     A running operation may still commit, so its effect is unknown unless a
-    committed effect was already observed.
+    committed effect was already observed. It is named by the words it is
+    served under and the time it started, never by its identity.
     """
+    effect = progress.effect
     observed = (
         effect
         if effect is not None and effect in {OperationEffect.UPDATED, OperationEffect.PARTIAL}
         else OperationEffect.UNKNOWN
     )
+    words = served_operation_words(definition_id, language=served_words_language())
     return CliOperationStillRunningError(
         operation_id=str(operation_id),
+        operation=None if words is None else words[0],
+        started_at=progress.started_at or now(),
         effect=observed.value,
         check_command=check_command,
     )

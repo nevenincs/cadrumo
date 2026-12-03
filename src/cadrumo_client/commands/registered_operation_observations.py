@@ -65,7 +65,7 @@ def observe_registered_operation(
     A timeout still reads as still-running, never as a refusal.
     """
     if time.monotonic() >= deadline:
-        raise registered_operation_still_running(operation_id, progress.effect, pending_check_command)
+        raise registered_operation_still_running(operation_id, definition_id, progress, pending_check_command)
     if client.session_id != session_id:
         raise RefusalError(RefusalCode.CONNECTION_CLOSED)
     try:
@@ -83,7 +83,9 @@ def observe_registered_operation(
         )
     except RefusalError as error:
         if error.reason is RefusalCode.TIMEOUT and time.monotonic() >= deadline:
-            raise registered_operation_still_running(operation_id, progress.effect, pending_check_command) from None
+            raise registered_operation_still_running(
+                operation_id, definition_id, progress, pending_check_command
+            ) from None
         raise
     return decode_registered_observation(observed, operation_id, definition_id, subject_ref, contract)
 
@@ -198,6 +200,8 @@ def _observe_until_settled[ReviewT: BaseModel](
         if on_events is not None:
             on_events(observation.event_page)
         state = observation.projection
+        if state.started_at is not None:
+            progress.started_at = state.started_at
         if state.lifecycle is OperationLifecycle.TERMINAL:
             progress.condition, progress.effect = state.terminal_condition, state.effect
             progress.refusal_code = state.refusal_ref

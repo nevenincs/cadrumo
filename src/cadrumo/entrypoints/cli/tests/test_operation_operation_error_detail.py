@@ -11,7 +11,7 @@ as a refusal of work that may yet commit.
 from __future__ import annotations
 
 import json
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from datetime import UTC, datetime
 from typing import Any, cast, override
 from uuid import UUID
@@ -120,6 +120,14 @@ _WORK_UNIT = "b" * 64
 _NOW = datetime(2026, 10, 2, tzinfo=UTC)
 _REFUSAL_CODE = "REFUSED_FINANCIAL_AGGREGATION_UNSUPPORTED_MODELO"
 _DIAGNOSTIC = "sha256:" + "d" * 64
+
+
+def _assert_still_running_context(context: Mapping[str, object] | None, *, effect: str) -> None:
+    """The run is kept by identity for a reader that checks it, and its message names its start, not its id."""
+    assert context is not None
+    assert context["operation_id"] == _OPERATION
+    assert context["effect"] == effect
+    assert "started" in context
 
 
 @pytest.mark.parametrize(
@@ -372,11 +380,9 @@ def test_an_operation_still_running_when_the_wait_ends_is_reported_unsettled_not
         _calculate(wire, settlement_timeout=1.0)
 
     context = raised.value.context
-    assert context == {
-        "operation_id": _OPERATION,
-        "effect": OperationEffect.UNKNOWN.value,
-        "check_command": f"aeat app modelo work revisions {_WORK_UNIT}",
-    }
+    _assert_still_running_context(context, effect=OperationEffect.UNKNOWN.value)
+    assert context is not None
+    assert context["check_command"] == f"aeat app modelo work revisions {_WORK_UNIT}"
     assert get_registered_error_code(raised.value).code == "LOCKED_CLI_OPERATION_STILL_RUNNING"
 
 
@@ -594,7 +600,7 @@ def test_verification_wait_expiry_preserves_identity_without_reading_or_replayin
             )
 
     assert get_registered_error_code(raised.value).code == "LOCKED_CLI_OPERATION_STILL_RUNNING"
-    assert raised.value.context == {"operation_id": _OPERATION, "effect": OperationEffect.UNKNOWN.value}
+    _assert_still_running_context(raised.value.context, effect=OperationEffect.UNKNOWN.value)
     assert wire.wire.detail_reads == []
     # Running, then running once subscribed; the cued wake finds the wait expired.
     _assert_verification_admission(wire, observations=2)
@@ -654,7 +660,7 @@ def _assert_filing_refusal_recorded(
 
 def _assert_filing_still_running(raised: CliOperationStillRunningError, wire: _VerificationWire) -> None:
     assert get_registered_error_code(raised).code == "LOCKED_CLI_OPERATION_STILL_RUNNING"
-    assert raised.context == {"operation_id": _OPERATION, "effect": OperationEffect.UNKNOWN.value}
+    _assert_still_running_context(raised.context, effect=OperationEffect.UNKNOWN.value)
     assert wire.wire.detail_reads == []
 
 
