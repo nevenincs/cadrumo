@@ -19,6 +19,8 @@ from typing import Any
 
 import pytest
 
+from cadrumo.core.i18n.render import tr
+
 from .cli_fixture_worlds import invoke_joined_cli as invoke_cached_cli
 from .profile_world_fixtures import recorded_fx_isolated_backend
 
@@ -71,6 +73,8 @@ def _split_json(parent: str) -> dict[str, Any]:
         [
             "--format",
             "json",
+            "--language",
+            "es",
             "app",
             "ledger",
             "split",
@@ -90,6 +94,16 @@ def _split_json(parent: str) -> dict[str, Any]:
     return json.loads(result.output)
 
 
+def _dropped_sentence() -> str:
+    """The Spanish notice for a BUSINESS parent whose parts start unclassified."""
+    return tr(
+        "cli.ledger.split.classification_dropped",
+        classification=tr("application.ledger.add.choice.business_classification.business", locale="es"),
+        state=tr("application.ledger.add.choice.business_classification.not_yet_processed", locale="es"),
+        locale="es",
+    )
+
+
 def test_split_of_classified_parent_emits_dropped_classification_advisory() -> None:
     """A classified parent yields a notice naming the dropped classification."""
     parent = _add_row(amount="100.00", description="Subcontratacion", idempotency_key="row-1")
@@ -101,7 +115,9 @@ def test_split_of_classified_parent_emits_dropped_classification_advisory() -> N
     notices = envelope["notices"]
     (notice,) = [n for n in notices if n["code"] == "ledger.split.classification_dropped"]
     assert notice["severity"] == "info"
-    assert "BUSINESS" in notice["message"]
+    assert notice["message"] == _dropped_sentence()
+    assert "BUSINESS" not in notice["message"]
+    assert "NOT_YET_PROCESSED" not in notice["message"]
     assert notice["action"] is None
     assert notice["context"] == {
         "parent_classification": "BUSINESS",
@@ -126,6 +142,8 @@ def test_split_classification_advisory_folds_into_text_lines() -> None:
 
     result = invoke_cached_cli(
         [
+            "--language",
+            "es",
             "app",
             "ledger",
             "split",
@@ -143,7 +161,9 @@ def test_split_classification_advisory_folds_into_text_lines() -> None:
     )
     assert result.exit_code == 0, result.output
     assert "ADVISORY" in result.output
-    assert "BUSINESS" in result.output
+    assert _dropped_sentence() in result.output
+    assert "BUSINESS" not in result.output
+    assert "NOT_YET_PROCESSED" not in result.output
 
 
 def _merge_json(child_ids: list[str]) -> dict[str, Any]:

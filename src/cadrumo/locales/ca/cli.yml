@@ -4259,8 +4259,9 @@ cli:
       child_amount_help: Import d'una transacció filla com a magnitud no negativa;
         es pot repetir
       child_description_help: Descripció d'una transacció filla; es pot repetir
-      classification_dropped: La classificació %{classification} del moviment pare
-        no es va heretar als fills de la divisió; cada fill roman com a NOT_YET_PROCESSED.
+      classification_dropped: 'El moviment dividit estava classificat com a «{classification}»
+        i les seves parts no hereten aquesta classificació: cada part queda «{state}»
+        fins que la classifiquis.'
       errors:
         child_args_mismatch: Cada import fill ha de tenir una descripció filla corresponent
         min_two_children: Has d'indicar almenys dos moviments fills
