@@ -49,7 +49,7 @@ pytestmark = [pytest.mark.integration, pytest.mark.hex_entrypoint]
 _PRIOR_NET_INCOME = "irpf.previous_year_economic_activity_net_income"
 _STATED = Decimal("30000")
 _STORED_NET = Decimal("1092.50")
-_CAPTURED_AT = datetime(2026, 1, 10, 10, 0, tzinfo=UTC)
+_CAPTURED_AT = datetime(filing_year_envelope().horizon, 1, 10, 10, 0, tzinfo=UTC)
 
 
 def _years() -> tuple[int, ...]:

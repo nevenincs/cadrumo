@@ -67,12 +67,13 @@ from cadrumo.domain.user_profile.values import (
 )
 from cadrumo.entrypoints.tests.dependency_operation_gating_support import supervisor_with_projections
 
+from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.calculations.registry.tests.published_authority import published_supported_filing_years
 
 pytestmark = [pytest.mark.integration, pytest.mark.hex_entrypoint]
 
 _BUCKET = "44444444-4444-4444-8444-444444440268"
-_T0 = datetime(2026, 4, 2, 9, 0, tzinfo=UTC)
+_T0 = datetime(filing_year_envelope().horizon, 4, 2, 9, 0, tzinfo=UTC)
 #: A natural person carrying on a business under the general IVA regime: a filer the 390 is for.
 _PERSONA = "autonomo-fontanero"
 
