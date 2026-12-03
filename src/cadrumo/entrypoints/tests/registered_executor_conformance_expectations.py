@@ -891,7 +891,7 @@ EXPECTATIONS: Mapping[str, RegisteredExecutorConformanceCase] = expectations_own
                 f"ledger.actividad-asset.{action}",
                 OperationTerminalCondition.SUCCEEDED,
                 OperationEffect.UPDATED
-                if action in {"create", "correct", "claim", "describe", "dispose"}
+                if action in {"create", "correct", "claim", "describe", "dispose", "split-acquisition"}
                 else OperationEffect.NONE,
                 (f"ledger.actividad-asset.{action}",),
             )
@@ -910,6 +910,7 @@ EXPECTATIONS: Mapping[str, RegisteredExecutorConformanceCase] = expectations_own
                 "timeline",
                 "form-options",
                 "acquisition-candidates",
+                "split-acquisition",
             )
         ),
         RegisteredExecutorConformanceCase(

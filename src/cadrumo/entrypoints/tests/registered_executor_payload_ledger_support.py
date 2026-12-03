@@ -8,6 +8,10 @@ from decimal import Decimal
 from pydantic import BaseModel
 
 from ...adapters.persistence.profile.invoices import InvoiceCatalogueRepository
+from ...application.actividad_asset.activity_asset_contracts import (
+    ActivityAssetAcquisitionPart,
+    ActivityAssetKeptPart,
+)
 from ...application.actividad_asset.operation_dtos import (
     ActivityAssetCorrectionRevisionSnapshot,
     ActivityAssetDisposalSnapshot,
@@ -760,6 +764,26 @@ def _ledger_actividad_asset(ctx: PayloadContext) -> PayloadResult:
         values.update(asset_kind=AssetKind.MATERIAL, tax_year=2025)
     elif action in {"list", "acquisition-candidates"}:
         pass
+    elif action == "split-acquisition":
+        # The seeded 300.00 payment bought two elements; the seeded element keeps the first.
+        values.update(
+            transaction_id=asset_seed.acquisition.transaction_id,
+            parts=tuple(
+                ActivityAssetAcquisitionPart(
+                    amount=PublicDecimal(decimal=amount),
+                    taxable_base=PublicDecimal(decimal=amount),
+                    iva_amount=PublicDecimal(decimal="0.00"),
+                    description=description,
+                )
+                for amount, description in (("200.00", "Conformance element"), ("100.00", "Second element"))
+            ),
+            kept=ActivityAssetKeptPart(
+                asset_id=asset_seed.revision.asset_id,
+                part_index=0,
+                basis_amount=PublicDecimal(decimal="200.00"),
+                non_deductible_iva=PublicDecimal(decimal="0.00"),
+            ),
+        )
     elif action == "correct":
         values["revision"] = ActivityAssetCorrectionRevisionSnapshot.from_domain(
             activity_asset_revision(
@@ -942,6 +966,7 @@ LEDGER_BUILDERS: dict[str, PayloadBuilder] = {
     "ledger.actividad-asset.timeline": _ledger_actividad_asset,
     "ledger.actividad-asset.form-options": _ledger_actividad_asset,
     "ledger.actividad-asset.acquisition-candidates": _ledger_actividad_asset,
+    "ledger.actividad-asset.split-acquisition": _ledger_actividad_asset,
     "ledger.invoice.add": _ledger_invoice_add,
     "ledger.invoice.preview": _ledger_invoice_preview,
     "ledger.invoice.presented-declarations": _ledger_invoice_presented_declarations,

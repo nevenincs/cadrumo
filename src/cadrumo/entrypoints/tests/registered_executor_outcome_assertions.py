@@ -32,6 +32,7 @@ from ...application.actividad_asset.activity_asset_projections import (
     ActivityAssetInspectProjection,
     ActivityAssetListProjection,
     ActivityAssetPlanProjection,
+    ActivityAssetSplitAcquisitionProjection,
     ActivityAssetTimelineProjection,
 )
 from ...application.auth.auth_read_contracts import (
@@ -312,6 +313,7 @@ def assert_asset_effects(ctx: ExecutorOutcome) -> None:
         "ledger.actividad-asset.timeline": ActivityAssetTimelineProjection,
         "ledger.actividad-asset.form-options": ActivityAssetFormOptionsProjection,
         "ledger.actividad-asset.acquisition-candidates": ActivityAssetAcquisitionCandidatesProjection,
+        "ledger.actividad-asset.split-acquisition": ActivityAssetSplitAcquisitionProjection,
     }[ctx.case.definition_id]
     asset_projection = ctx.resolve(asset_projection_type)
     assert_activity_asset_conformance_result(
