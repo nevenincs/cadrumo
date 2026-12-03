@@ -6,7 +6,11 @@ import typer
 from pydantic import BaseModel, TypeAdapter, ValidationError
 from pydantic_core import InitErrorDetails
 
-from ...application.actividad_asset.activity_asset_contracts import ActivityAssetSupersedingClaim
+from ...application.actividad_asset.activity_asset_contracts import (
+    ActivityAssetAcquisitionPart,
+    ActivityAssetKeptPart,
+    ActivityAssetSupersedingClaim,
+)
 from ...application.actividad_asset.activity_asset_read_models import ActivityAssetPlanRow
 from ...application.actividad_asset.operation_dtos import ActivityAssetDisposalSnapshot
 from ...application.operations.public_scalar import PublicDecimal
@@ -21,6 +25,7 @@ from .actividad_asset_payloads import (
     ActivityAssetForecastPayload,
     ActivityAssetHistoryPayload,
     ActivityAssetReadPayload,
+    ActivityAssetSplitAcquisitionPayload,
 )
 from .actividad_asset_receipts import claim_receipt, inspection_receipt
 from .common import emit_envelope
@@ -40,10 +45,12 @@ from .operation_ledger_actividad_asset import (
     inspect_activity_asset,
     list_activity_assets,
     plan_activity_asset,
+    split_activity_asset_acquisition,
     timeline_activity_asset,
 )
 
 _SUPERSEDING_CLAIMS = TypeAdapter(tuple[ActivityAssetSupersedingClaim, ...])
+_ACQUISITION_PARTS = TypeAdapter(tuple[ActivityAssetAcquisitionPart, ...])
 
 
 def _descriptor(
@@ -148,6 +155,35 @@ def actividad_asset_correct(
         command="ledger.actividad_asset.correct",
         result=payload,
         lines=(f"revisions\t{len(history.revisions)}",),
+    )
+
+
+def actividad_asset_split_acquisition(
+    ctx: typer.Context,
+    transaction_id: str,
+    parts_json: str,
+    kept_json: str | None = None,
+) -> None:
+    """Split one purchase into the elements it bought, each with its own taxable base and IVA."""
+    result = split_activity_asset_acquisition(
+        ctx,
+        transaction_id=transaction_id,
+        parts=_ACQUISITION_PARTS.validate_json(parts_json),
+        kept=None if kept_json is None else ActivityAssetKeptPart.model_validate_json(kept_json),
+    )
+    if result.parent_transaction_id is None or result.part_transaction_ids is None:
+        raise InternalInvariantError("successful purchase split omitted its parts")
+    history = None if result.history is None else result.history.to_domain().model_dump(mode="json")
+    payload = ActivityAssetSplitAcquisitionPayload(
+        parent_transaction_id=result.parent_transaction_id,
+        part_transaction_ids=list(result.part_transaction_ids),
+        history=history,
+    )
+    emit_envelope(
+        ctx,
+        command="ledger.actividad_asset.split_acquisition",
+        result=payload,
+        lines=tuple(f"part\t{transaction_id}" for transaction_id in result.part_transaction_ids),
     )
 
 
@@ -484,5 +520,6 @@ __all__ = [
     "actividad_asset_list",
     "actividad_asset_plan",
     "actividad_asset_record_claim",
+    "actividad_asset_split_acquisition",
     "actividad_asset_timeline",
 ]

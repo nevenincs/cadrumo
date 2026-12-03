@@ -40,6 +40,7 @@ import {
   type RevisionBase,
 } from "./assetRevision";
 import { usePurchasePrefill, useAssetSuggestions } from "./assetSuggestions";
+import { SplitDoor } from "./SplitPurchase";
 import {
   currentDescriptor,
   disposalOf,
@@ -83,6 +84,17 @@ const familyTokens = (family: AssetFamily) => tokensOf(ASSET_FAMILY[family]);
 /** The year of an ISO date, or null while the text is not one. */
 const yearOfDate = (text: string): number | null =>
   /^\d{4}-\d{2}-\d{2}$/.test(text) ? Number(text.slice(0, 4)) : null;
+
+/** The figures a purchase fills in the add form; what it does not know stays
+ * as it is, and is never read as zero. */
+const purchaseDraft = (
+  purchase: ActivityAssetAcquisitionCandidate | undefined,
+): Record<string, string> =>
+  Object.fromEntries(
+    Object.entries(purchaseValues(purchase)).filter(
+      (entry): entry is [string, string] => entry[1] !== null,
+    ),
+  );
 
 /** What a form asks the person to confirm before it sends, if it does. */
 type Confirming = "save" | "remove" | null;
@@ -239,6 +251,19 @@ export function AssetForm({
   const picked = candidates.find(
     (candidate) => candidate.transaction_id === form.draft.acquisition,
   );
+  // A purchase split into its elements: the parts it became, the first of
+  // which the form takes once the purchases are read again.
+  const [splitParts, setSplitParts] = useState<readonly string[]>([]);
+  const [awaited, setAwaited] = useState<string | null>(null);
+  useEffect(() => {
+    if (awaited === null) return;
+    const part = candidates.find(
+      (candidate) => candidate.transaction_id === awaited,
+    );
+    if (part === undefined) return;
+    setDraft({ acquisition: awaited, ...purchaseDraft(part) });
+    setAwaited(null);
+  }, [awaited, candidates, setDraft]);
   const further = candidates.find(
     (candidate) => candidate.transaction_id === form.draft[FURTHER_PURCHASE],
   );
@@ -320,17 +345,10 @@ export function AssetForm({
       setTyped((current) => ({ ...current, [field.key]: value }));
     form.set({
       [field.key]: value,
-      // A purchase fills the figures it knows; what it does not know stays
-      // as it is, and is never read as zero.
+      // A purchase fills the figures it knows.
       ...(field.control === "candidate" && field.key === "acquisition"
-        ? Object.fromEntries(
-            Object.entries(
-              purchaseValues(
-                candidates.find(
-                  (candidate) => candidate.transaction_id === value,
-                ),
-              ),
-            ).filter((entry): entry is [string, string] => entry[1] !== null),
+        ? purchaseDraft(
+            candidates.find((candidate) => candidate.transaction_id === value),
           )
         : {}),
     });
@@ -452,16 +470,40 @@ export function AssetForm({
                 ? null
                 : keyedText(t, picked.non_deductible_iva_state_key, "") || null,
             acquisition:
-              picked !== undefined &&
-              (picked.invoice_evidence_id === null ||
-                picked.evidence_fingerprint === null)
-                ? t("desktop.ledger.assets.field.acquisition_no_evidence", {
-                    documents: t("desktop.ledger.section.documents"),
-                  })
-                : null,
+              [
+                picked !== undefined &&
+                (picked.invoice_evidence_id === null ||
+                  picked.evidence_fingerprint === null)
+                  ? t("desktop.ledger.assets.field.acquisition_no_evidence", {
+                      documents: t("desktop.ledger.section.documents"),
+                    })
+                  : null,
+                picked !== undefined &&
+                splitParts.includes(picked.transaction_id)
+                  ? t("desktop.ledger.assets.split.taken", {
+                      parts: splitParts.length,
+                    })
+                  : null,
+              ]
+                .filter(Boolean)
+                .join(" ") || null,
           }}
           locale={locale}
         />
+        {kind === "element" && picked !== undefined && (
+          <SplitDoor
+            key={picked.transaction_id}
+            port={port}
+            locale={locale}
+            transactionId={picked.transaction_id}
+            keeping={null}
+            onSplit={(parts) => {
+              setSplitParts(parts);
+              setAwaited(parts[0] ?? null);
+              purchases.reload();
+            }}
+          />
+        )}
         {options.read !== null && options.read.kind !== "done" && (
           <OptionsRead call={options.read} />
         )}

@@ -12,7 +12,7 @@ import type {
   ActivityAssetPlanClaim,
 } from "@/shell/ledgerActivityAssetReadContract";
 import type { JsonObject } from "../shell/ledger";
-import { SCENARIO_PAYMENTS, SCENARIO_TODAY } from "./assetsRegister";
+import { SCENARIO_TODAY } from "./assetsRegister";
 import {
   recordsEditionFor,
   servedBeyondLastAdmitted,
@@ -47,8 +47,9 @@ import {
   withThrough,
 } from "./assetsFixtureBase";
 import type { Register } from "./assetsFixtureRegister";
+import { purchaseNamed, type SplitParts } from "./assetsFixtureSplit";
 
-export function makeWrites(register: Register) {
+export function makeWrites(register: Register, parts: SplitParts) {
   const {
     ok,
     hex64,
@@ -110,8 +111,9 @@ export function makeWrites(register: Register) {
     if (existing) return json({ ...ok, history: history(existing) });
     const acquisition = obj(revision.acquisition)!;
     if (acquisition.observed_transaction_id !== null) {
-      const purchase = SCENARIO_PAYMENTS.find(
-        (found) => found.transaction_id === acquisition.observed_transaction_id,
+      const purchase = purchaseNamed(
+        parts,
+        acquisition.observed_transaction_id,
       );
       if (!purchase)
         return refuse(

@@ -165,6 +165,20 @@ LEDGER_ACTIVIDAD_ASSET_COMMAND_SPECS: tuple[CommandSpec, ...] = (
         policy=POLICY_4,
     ),
     _leaf(
+        "app_ledger_actividad_asset_split_acquisition",
+        "split-acquisition",
+        "actividad_asset_split_acquisition",
+        (
+            _argument("transaction_id"),
+            _option("parts_json", "--parts-json"),
+            _option("kept_json", "--kept-json", optional=True),
+        ),
+        help_key=TranslationKey("cli.app.ledger.actividad_asset.split_acquisition_help"),
+        schema_module=".actividad_asset_payloads",
+        schema_name="ActivityAssetSplitAcquisitionPayload",
+        policy=POLICY_4,
+    ),
+    _leaf(
         "app_ledger_actividad_asset_forecast",
         "forecast",
         "actividad_asset_forecast",

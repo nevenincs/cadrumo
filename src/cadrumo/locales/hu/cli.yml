@@ -55,6 +55,9 @@ cli:
         list_help: Felsorolja a nyilvántartás elemeit alappal, halmozott és fennmaradó
           összeggel és megállapításokkal.
         plan_help: Megmutatja egy elem értékcsökkenési tervét évenként.
+        split_acquisition_help: Egy beszerzés felosztása a beszerzett elemekre, mindegyik
+          saját adóalappal és ÁFA-val; a --kept-json megadásával az azt már felhasználó
+          elem a saját részére kerül (JSON).
         timeline_help: Megmutatja egy elem előzményeit időrendben.
       bienes_inversion:
         acquisition_year_help: A jószág beszerzésének éve.

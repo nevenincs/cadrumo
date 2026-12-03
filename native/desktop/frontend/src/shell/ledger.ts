@@ -165,6 +165,8 @@ import type {
   ActivityAssetForecastProjection,
   ActivityAssetInspectWindowRequest,
   ActivityAssetInspectProjection,
+  ActivityAssetSplitAcquisitionWindowRequest,
+  ActivityAssetSplitAcquisitionProjection,
 } from "./ledgerActivityAssetContract";
 import type {
   ActivityAssetAcquisitionCandidatesProjection,
@@ -225,6 +227,7 @@ export const LEDGER_DEFINITIONS = [
   "ledger.actividad-asset.inspect",
   "ledger.actividad-asset.list",
   "ledger.actividad-asset.plan",
+  "ledger.actividad-asset.split-acquisition",
   "ledger.actividad-asset.timeline",
   "ledger.add",
   "ledger.allocate",
@@ -938,6 +941,7 @@ export interface LedgerRequests extends LedgerClassifyJobRequests {
   "ledger.actividad-asset.create": ActivityAssetCreateWindowRequest;
   "ledger.actividad-asset.inspect": ActivityAssetInspectWindowRequest;
   "ledger.actividad-asset.correct": ActivityAssetCorrectWindowRequest;
+  "ledger.actividad-asset.split-acquisition": ActivityAssetSplitAcquisitionWindowRequest;
   "ledger.actividad-asset.list": ActivityAssetListWindowRequest;
   "ledger.actividad-asset.plan": ActivityAssetPlanWindowRequest;
   "ledger.actividad-asset.timeline": ActivityAssetTimelineWindowRequest;
@@ -1065,6 +1069,7 @@ export interface LedgerResults extends LedgerClassifyJobResults {
   "ledger.actividad-asset.create": ActivityAssetCreateProjection;
   "ledger.actividad-asset.inspect": ActivityAssetInspectProjection;
   "ledger.actividad-asset.correct": ActivityAssetCreateProjection;
+  "ledger.actividad-asset.split-acquisition": ActivityAssetSplitAcquisitionProjection;
   "ledger.actividad-asset.list": ActivityAssetListProjection;
   "ledger.actividad-asset.plan": ActivityAssetPlanProjection;
   "ledger.actividad-asset.timeline": ActivityAssetTimelineProjection;

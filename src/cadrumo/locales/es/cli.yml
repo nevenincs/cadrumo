@@ -56,6 +56,9 @@ cli:
         list_help: Lista los elementos del registro con base, acumulado, pendiente
           y avisos.
         plan_help: Muestra el plan de amortización de un elemento, año por año.
+        split_acquisition_help: Divide una compra en los elementos que adquiriste,
+          cada uno con su base imponible y su IVA; con --kept-json, el elemento que
+          ya la tomaba pasa a su parte (JSON).
         timeline_help: Muestra el historial de un elemento en orden.
       bienes_inversion:
         acquisition_year_help: Año de adquisición del bien.

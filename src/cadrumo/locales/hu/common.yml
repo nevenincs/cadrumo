@@ -2389,6 +2389,19 @@ desktop:
       refused: A nyilvántartás nem fogadta el.
       replace_claim: Értékcsökkenési leírás lecserélése (nem kötelező)
       replace_none: Új értékcsökkenési leírás rögzítése
+      split:
+        done: A vásárlás felbontva.
+        intro: 'Egy számlán több tétel is szerepelhet: minden rész megtartja a vásárlás
+          besorolását és számláját, saját adóalappal és áfával.'
+        kept: Amit ez a tétel megtart
+        kept_done: 'A vásárlás felbontva: ez a tétel most a saját részét használja.'
+        kept_part: Megtartott rész
+        open: Bontsd fel ezt a vásárlást tételekre
+        part: '{part}. rész'
+        submit: Vásárlás felbontása
+        taken: Ez a felbontott vásárlás {parts} részének egyike; minden további tételhez
+          válassz másikat.
+        title: Vásárlás felbontása
       submit:
         correct: Javítás mentése
         create: Eszköz létrehozása
@@ -7076,6 +7089,14 @@ ledger:
         DGT V0190-19 és V0741-19 állásfoglalás pedig ezt a táblázatot alkalmazza az
         immateriális eszközökre; a RIS 5.1 és 6.1 cikk a LIS 12.1.a cikk táblázatát
         súlyozza, amelyet ez a módozat nem használ.'
+      split_acquisition_bases_do_not_add_up: A részek adóalapjainak összege meg kell
+        egyezzen a beszerzésével ({stated}); most {parts}.
+      split_acquisition_iva_does_not_add_up: A részek ÁFA-jának összege meg kell egyezzen
+        a beszerzésével ({stated}); most {parts}.
+      split_acquisition_kept_part_unknown: Az elem által megtartott rész nincs a megadott
+        részek között.
+      split_acquisition_not_its_purchase: Ez az elem nem ezt a beszerzést tekinti
+        a beszerzésének, ezért nem tarthatja meg egyik részét sem.
       spousal_community_ownership_unsupported: 'A Cadrumo ezt még nem támogatja: a
         házassági közös tulajdon a tevékenységi eszközök megosztásában.'
       sum_of_digits_period_out_of_range: A számjegyösszeg-módszer %{period} éves időszaka

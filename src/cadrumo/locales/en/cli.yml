@@ -53,6 +53,9 @@ cli:
         list_help: List the register's elements with basis, accumulated, pending and
           findings.
         plan_help: Show one element's amortisation plan, year by year.
+        split_acquisition_help: Split a purchase into the elements you acquired, each
+          with its own taxable base and IVA; with --kept-json, the element that already
+          took it moves onto its part (JSON).
         timeline_help: Show one element's history in order.
       bienes_inversion:
         acquisition_year_help: Year the good was acquired.

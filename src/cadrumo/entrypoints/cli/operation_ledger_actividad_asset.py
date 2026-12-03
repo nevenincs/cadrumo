@@ -30,8 +30,10 @@ from ...application.actividad_asset.activity_asset_contracts import (
     ACTIVITY_ASSET_INSPECT_OPERATION_DEFINITION_ID,
     ACTIVITY_ASSET_LIST_OPERATION_DEFINITION_ID,
     ACTIVITY_ASSET_PLAN_OPERATION_DEFINITION_ID,
+    ACTIVITY_ASSET_SPLIT_ACQUISITION_OPERATION_DEFINITION_ID,
     ACTIVITY_ASSET_TIMELINE_OPERATION_DEFINITION_ID,
     ActivityAssetAcquisitionCandidatesRequest,
+    ActivityAssetAcquisitionPart,
     ActivityAssetClaimRequest,
     ActivityAssetCorrectRequest,
     ActivityAssetCreateRequest,
@@ -42,8 +44,10 @@ from ...application.actividad_asset.activity_asset_contracts import (
     ActivityAssetForecastRequest,
     ActivityAssetFormOptionsRequest,
     ActivityAssetInspectRequest,
+    ActivityAssetKeptPart,
     ActivityAssetListRequest,
     ActivityAssetPlanRequest,
+    ActivityAssetSplitAcquisitionRequest,
     ActivityAssetSupersedingClaim,
     ActivityAssetTimelineRequest,
 )
@@ -61,6 +65,7 @@ from ...application.actividad_asset.activity_asset_projections import (
     ActivityAssetInspectProjection,
     ActivityAssetListProjection,
     ActivityAssetPlanProjection,
+    ActivityAssetSplitAcquisitionProjection,
     ActivityAssetTimelineProjection,
 )
 from ...application.actividad_asset.operation_dtos import (
@@ -84,6 +89,7 @@ type _ActivityAssetProjection = (
     ActivityAssetCreateProjection
     | ActivityAssetInspectProjection
     | ActivityAssetCorrectProjection
+    | ActivityAssetSplitAcquisitionProjection
     | ActivityAssetForecastProjection
     | ActivityAssetClaimProjection
     | ActivityAssetFilingHandoffProjection
@@ -134,6 +140,7 @@ def _validate_terminal(
             ActivityAssetCreateProjection,
             ActivityAssetInspectProjection,
             ActivityAssetCorrectProjection,
+            ActivityAssetSplitAcquisitionProjection,
             ActivityAssetForecastProjection,
             ActivityAssetClaimProjection,
             ActivityAssetFilingHandoffProjection,
@@ -252,6 +259,35 @@ def correct_activity_asset(
     if result.history is None or not any(
         item.to_domain().revision_id == revision.revision_id for item in result.history.revisions
     ):
+        raise invalid_completion_error(completed)
+    return result
+
+
+def split_activity_asset_acquisition(
+    ctx: typer.Context,
+    *,
+    transaction_id: str,
+    parts: tuple[ActivityAssetAcquisitionPart, ...],
+    kept: ActivityAssetKeptPart | None,
+) -> ActivityAssetSplitAcquisitionProjection:
+    """Split one purchase into its elements, moving the element that names it onto its part."""
+    client = active_profile_client(ctx)
+    request = ActivityAssetSplitAcquisitionRequest(
+        profile_id=client.profile_id,
+        transaction_id=transaction_id,
+        parts=parts,
+        kept=kept,
+    )
+    completed = _submit(
+        client,
+        request,
+        definition_id=ACTIVITY_ASSET_SPLIT_ACQUISITION_OPERATION_DEFINITION_ID,
+        result_type=ActivityAssetSplitAcquisitionProjection,
+    )
+    result = _finish(completed, success_effect=OperationEffect.UPDATED)
+    if result.part_transaction_ids is None or len(result.part_transaction_ids) != len(parts):
+        raise invalid_completion_error(completed)
+    if kept is not None and result.history is None:
         raise invalid_completion_error(completed)
     return result
 

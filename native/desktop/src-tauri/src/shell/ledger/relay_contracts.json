@@ -104,6 +104,14 @@
         "path": []
       }
     },
+    "ledger.actividad-asset.split-acquisition": {
+      "may_write": true,
+      "review": false,
+      "subject": {
+        "kind": "profile",
+        "path": []
+      }
+    },
     "ledger.actividad-asset.timeline": {
       "may_write": false,
       "review": false,

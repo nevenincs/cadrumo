@@ -97,6 +97,20 @@ class ActivityAssetCorrectProjection(_ActivityAssetOperationProjection):
         return self
 
 
+class ActivityAssetSplitAcquisitionProjection(_ActivityAssetOperationProjection):
+    """Public result of splitting a purchase: each part's ledger row and the register after it."""
+
+    parent_transaction_id: str | None = None
+    part_transaction_ids: tuple[str, ...] | None = None
+    history: ActivityAssetHistorySnapshot | None = None
+
+    @model_validator(mode="after")
+    @pydantic_validation_boundary
+    def _validate_result(self) -> Self:
+        self._require_outcome(has_payload=self.part_transaction_ids is not None)
+        return self
+
+
 class ActivityAssetForecastProjection(_ActivityAssetOperationProjection):
     """Public typed forecast retaining the generation embedded in its schedule."""
 
