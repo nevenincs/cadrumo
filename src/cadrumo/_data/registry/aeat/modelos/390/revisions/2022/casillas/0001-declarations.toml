@@ -2554,6 +2554,8 @@ continuidad_origin = "predecessor_edition_silent"
 continuidad_evidence = "corpus/aeat_official/disenos_registro/modelo_390/files/13-390-ejercicio-2021-actualizado-25-11-2021-486-kb-xlsx.xlsx.extracted.md:481 (sha256 0164fbea6f50) prints box [110] (35 446 17 N 10. Volumen de operaciones - Operaciones no sujetas por...); edition 2021 declares no row for it"
 semantic_role_cardinality = "intentional_singleton"
 semantic_role_cardinality_reason = "Distinct official AEAT box of pagina 6 on the bundled Diseno de Registros."
+input_kind = "bound"
+binding = "modelo-390-volumen-no-sujetas-reglas-localizacion-base"
 legal_refs = ["ley-37-1992:art-121", "ley-37-1992:art-68", "ley-37-1992:art-69", "ley-37-1992:art-70", "orden-eha-3111-2009:art-1", "rd-1624-1992:art-71"]
 
 # Box [125] - "10. Volumen de operaciones - Operaciones sujetas con inversion del sujeto pasivo [125]" (offset 463, length 17).

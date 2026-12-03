@@ -185,6 +185,31 @@ required_text = [
 [revisions.2022.bindings.aggregation]
 op = "sum"
 
+# Casilla 120, "Operaciones no sujetas por reglas de localizacion (excepto las
+# incluidas en la casilla 123)". The instructions put there the supplies the
+# place-of-supply rules locate outside the territory (LIVA arts. 68 to 70), save
+# the intra-community services of box 59 and the operations declared through the
+# one-stop-shop schemes, which box 123 takes. The selector reads the taxpayer's
+# own operacion_no_sujeta supplies and leaves out every row declared under a
+# one-stop-shop regime. Not subject in Spain, the line carries no Spanish tier,
+# so the rate kinds are zero and exempt as for box 59.
+[[revisions.2022.bindings]]
+id = "modelo-303-casilla-120-no-sujetas-reglas-localizacion-base"
+provider = { kind = "ledger_iva_aggregation", categories = ["operacion_no_sujeta"], rate_kinds = ["zero", "exempt"], flow_direction = "repercutido", fact = "base_amount_sum", observation_roles = ["settlement"], cash_accounting_treatments = ["none", "taxpayer_regime", "supplier_regime"], excluded_one_stop_shop_regimes = ["external_scheme", "union_scheme", "import_scheme"] }
+value = { data_type = "money", channel = "decimal" }
+source_refs = ["aeat-dr-303-2022", "aeat-modelo-303-instructions-20261106", "boe-modelo-303-2008-form"]
+legal_refs = ["ley-37-1992:art-68", "ley-37-1992:art-69", "ley-37-1992:art-70", "rd-1624-1992:art-71", "orden-eha-3786-2008:art-1"]
+
+[[revisions.2022.bindings.source_citations]]
+source_ref = "aeat-modelo-303-instructions-20261106"
+required_text = [
+    "(excepto las incluidas en la casilla 123)",
+    "Las prestaciones de servicios no sujetas, excepto las prestaciones de servicios intracomunitarias, incluidas en la casilla 59",
+]
+
+[revisions.2022.bindings.aggregation]
+op = "sum"
+
 [[revisions.2022.bindings]]
 id = "modelo-303-casilla-60-exportaciones-base"
 provider = { kind = "ledger_iva_aggregation", categories = ["export_third_country_zero_rated", "export_assimilated_zero_rated"], rate_kinds = ["zero", "exempt"], flow_direction = "repercutido", fact = "base_amount_sum", observation_roles = ["settlement"], cash_accounting_treatments = ["none", "taxpayer_regime", "supplier_regime"] }
