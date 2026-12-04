@@ -20,7 +20,7 @@ See Also:
 from __future__ import annotations
 
 import zipfile
-from collections.abc import Generator
+from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from datetime import date, datetime
 from decimal import Decimal
@@ -32,7 +32,9 @@ from openpyxl import Workbook
 from pydantic import ValidationError
 
 from ....core.hashing import sha256_hex
+from ....domain.buckets.event import BucketEvent
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
+from ....domain.invoices.catalogue import InvoiceCatalogue
 from ....domain.invoices.errors import InvoiceValidationError
 from ....domain.iva.schema import InvoiceKind
 from ....domain.transactions.raw_transaction import SourceFormat
@@ -44,6 +46,7 @@ from ..bulk_import import (
     read_bulk_invoice_import_source,
     read_protected_invoice_workbook,
 )
+from ..catalogue_creation import create_catalogue_invoice
 from ..catalogue_creation_ports import CatalogueCreationPorts
 from .catalogue_creation_fakes import in_memory_catalogue_creation_ports
 
@@ -432,6 +435,59 @@ def test_protected_workbook_applies_same_dates_amounts_and_duplicate_identity(tm
         )
         assert file_result.created == 0
         assert file_result.skipped_duplicate == 1
+
+
+@pytest.mark.usefixtures("authority_operation")
+def test_protected_workbook_continues_after_a_concurrent_duplicate(monkeypatch: pytest.MonkeyPatch) -> None:
+    issued_on = date(filing_year_envelope().horizon, 5, 1)
+    raced_row: list[object] = [_CIF, "Synthetic supplier", "RACE-DUPLICATE", issued_on, 50, 21]
+    data = _protected_workbook_bytes(
+        [_CIF, "Synthetic supplier", "RACE-FIRST", issued_on, 100, 21],
+        raced_row,
+        [_CIF, "Synthetic supplier", "RACE-INVALID", "bad date", 50, 21],
+        raced_row,
+        [_CIF, "Synthetic supplier", "RACE-LAST", issued_on, 200, 21],
+    )
+    source = read_protected_invoice_workbook(
+        bytearray(data), expected_sha256=sha256_hex(data), operator_roles={}, preview=False
+    )
+    ports = in_memory_catalogue_creation_ports()
+    commit = ports.audit_commit.mutate_with_event
+    raced = False
+
+    def interleave_commit(
+        mutation: Callable[[InvoiceCatalogue], InvoiceCatalogue], event: BucketEvent, *, attempts: int = 4
+    ) -> InvoiceCatalogue:
+        nonlocal raced
+        if not raced:
+            prepared = mutation(ports.invoice_repository.load())
+            candidate = prepared.invoices[event.object_id]
+            if candidate.invoice_number == "RACE-DUPLICATE":
+                raced = True
+                create_catalogue_invoice(invoice=candidate, ports=ports, actor="concurrent-import")
+                # The prepared revision is now stale. Reapply the mutation to the winning catalogue.
+        return commit(mutation, event, attempts=attempts)
+
+    monkeypatch.setattr(ports.audit_commit, "mutate_with_event", interleave_commit)
+
+    result = import_invoices_from_rows(
+        source, bucket_id=_BUCKET_ID, kind=InvoiceKind.RECEIVED, declared_country="ES", ports=ports, protected=True
+    )
+    invoices = {
+        invoice.invoice_number: invoice.invoice_id for invoice in ports.invoice_repository.load().invoices.values()
+    }
+    assert (result.rows, result.created, result.skipped_duplicate) == (5, 2, 2)
+    assert [(row.row_number, row.field) for row in result.refused] == [(4, "invoice_date")]
+    assert result.created_invoice_ids == (invoices["RACE-FIRST"], invoices["RACE-LAST"])
+
+    repeated = import_invoices_from_rows(
+        source, bucket_id=_BUCKET_ID, kind=InvoiceKind.RECEIVED, declared_country="ES", ports=ports, protected=True
+    )
+    assert (repeated.rows, repeated.created, repeated.skipped_duplicate) == (5, 0, 4)
+    assert repeated.created_invoice_ids == () and repeated.refused == result.refused
+    events = tuple(ports.event_repository.load().events.values())
+    assert len(events) == 3 and {event.object_id for event in events} == set(invoices.values())
+    assert [event.actor for event in events if event.object_id == invoices["RACE-DUPLICATE"]] == ["concurrent-import"]
 
 
 def test_protected_workbook_refuses_wrong_digest_and_malformed_bytes_without_payload() -> None:

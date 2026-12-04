@@ -1514,13 +1514,21 @@ def import_invoices_from_rows(
         if source_row.provenance is not None:
             candidate = candidate.model_copy(update={"provenance": source_row.provenance})
 
-        result = create_catalogue_invoice(
-            invoice=candidate,
-            ports=ports,
-        )
-        existing_ids.add(result.invoice.invoice_id)
-        created_ids.append(result.invoice.invoice_id)
-        created += 1
+        try:
+            result = create_catalogue_invoice(invoice=candidate, ports=ports)
+        except InvoiceValidationError as exc:
+            # A competing writer can commit this identity after our snapshot.
+            # The guarded mutation sees the winner before preparing another write.
+            if (
+                exc.translated_message != "application.invoices.creation.errors.duplicate_invoice"
+                or (exc.context or {}).get("invoice_id") != candidate.invoice_id
+            ):
+                raise
+            skipped_duplicate += 1
+        else:
+            created_ids.append(result.invoice.invoice_id)
+            created += 1
+        existing_ids.add(candidate.invoice_id)
 
     return BulkInvoiceImportResult(
         rows=len(source.rows),
