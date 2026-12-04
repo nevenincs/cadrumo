@@ -552,6 +552,7 @@ export function catalogueInvoice(
     operation_date: facts.issued,
     operation_date_role: "OPERATION_PERFORMED",
     iva_category: "domestic_general",
+    dispatch_member_state: null,
     rectifies_invoice_number: null,
     rectification_method: null,
     rectification_cause: null,

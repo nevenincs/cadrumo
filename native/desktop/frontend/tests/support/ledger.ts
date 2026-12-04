@@ -140,6 +140,7 @@ export function catalogueInvoice(
     operation_date: null,
     operation_date_role: null,
     iva_category: null,
+    dispatch_member_state: null,
     rectifies_invoice_number: null,
     rectification_method: null,
     rectification_cause: null,

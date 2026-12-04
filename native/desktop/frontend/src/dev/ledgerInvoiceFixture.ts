@@ -474,6 +474,7 @@ export function invoiceOperations(ledger: FixtureLedger, tools: Tools) {
       operation_date: operationDate,
       operation_date_role: operationDate ? "OPERATION_PERFORMED" : null,
       iva_category: text(request.iva_category),
+      dispatch_member_state: null,
       rectifies_invoice_number: text(request.rectifies_invoice_number),
       rectification_method: null,
       rectification_cause: null,

@@ -221,6 +221,7 @@ export function exampleInvoices(
       operation_date: example.operated ?? null,
       operation_date_role: example.operated ? "OPERATION_PERFORMED" : null,
       iva_category: example.currency === "EUR" ? "domestic_general" : null,
+      dispatch_member_state: null,
       rectifies_invoice_number: example.rectifies ?? null,
       rectification_method: null,
       rectification_cause: null,
