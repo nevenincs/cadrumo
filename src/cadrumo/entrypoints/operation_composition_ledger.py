@@ -117,18 +117,19 @@ def compose_invoices_catalogue_intake_operation(inputs: OperationCompositionInpu
     """Compose invoices catalogue intake operation."""
     from ..application.invoices.catalogue_intake_operation import (
         build_invoice_import_definition,
+        build_invoice_import_stream_definition,
         build_invoice_intake_registration,
         build_invoice_wizard_definition,
     )
     from .invoice_intake_operation_composition import build_invoice_intake_ports
 
     imported = build_invoice_import_definition(build_invoice_intake_ports)
+    streamed = build_invoice_import_stream_definition(build_invoice_intake_ports)
     wizard = build_invoice_wizard_definition(
         build_invoice_intake_ports, execution_caller_reader=inputs.execution_caller_reader
     )
-    return built(
-        (imported, wizard), (build_invoice_intake_registration(imported), build_invoice_intake_registration(wizard))
-    )
+    definitions = (imported, streamed, wizard)
+    return built(definitions, tuple(build_invoice_intake_registration(definition) for definition in definitions))
 
 
 def compose_ledger_invoice_duplicate_operation(inputs: OperationCompositionInputs) -> OperationGroupBuild:

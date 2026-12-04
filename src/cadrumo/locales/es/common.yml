@@ -8061,6 +8061,10 @@ operation:
         import:
           description: Importa facturas desde un archivo de factura electrónica.
           name: Importar facturas
+        import-stream:
+          description: Previsualiza un libro XLSX protegido para el perfil autenticado
+            o aplícalo con el SHA-256 de la vista previa.
+          name: Importar un libro de facturas desde una tubería
         list:
           description: Lista las facturas de tus registros.
           name: Facturas

@@ -7876,6 +7876,10 @@ operation:
         import:
           description: Import invoices from an electronic invoice file.
           name: Import invoices
+        import-stream:
+          description: Preview a protected XLSX workbook for the authenticated profile
+            or apply it using the preview SHA-256.
+          name: Import invoice workbook from a pipe
         list:
           description: List the invoices in your records.
           name: Invoices

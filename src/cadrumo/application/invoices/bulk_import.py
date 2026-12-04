@@ -36,11 +36,13 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, time
 from decimal import Decimal
 from io import BytesIO
 from pathlib import Path
 from typing import Any
+from warnings import catch_warnings, filterwarnings
+from zipfile import ZipFile
 
 from pydantic import BaseModel, Field, NonNegativeInt, ValidationError
 
@@ -73,6 +75,7 @@ from ...domain.invoices.errors import InvoiceValidationError
 from ...domain.iva.schema import InvoiceKind, IvaCategory
 from ...domain.transactions.raw_transaction import RawProvenance, SourceFormat
 from ..ledger.import_ports import LedgerImportReaderUnavailableError
+from ..operations.secret_submission import PROTECTED_DOCUMENT_MAX_BYTES
 from ..reader_refusal_wording import column_reader_refusal_reason
 from .bulk_import_columns import (
     BulkImportColumnResolution,
@@ -94,10 +97,18 @@ __all__ = [
     "BulkInvoiceImportSource",
     "import_invoices_from_rows",
     "read_bulk_invoice_import_source",
+    "read_protected_invoice_workbook",
 ]
 
 #: The invoice-book file kinds the importer reads, in every frontend.
 BULK_INVOICE_IMPORT_EXTENSIONS: frozenset[str] = frozenset({".csv", ".tsv", ".xlsx", ".xlsm", XLS_EXTENSION})
+
+_PROTECTED_WORKBOOK_SOURCE = Path("invoice-import.xlsx")
+_PROTECTED_WORKBOOK_EXPANDED_MAX_BYTES = 64 * 1024 * 1024
+_PROTECTED_WORKBOOK_MAX_MEMBERS = 1024
+_PROTECTED_WORKBOOK_MAX_ROWS = 10_001  # Header and data rows, including gaps.
+_PROTECTED_WORKBOOK_MAX_COLUMNS = 512
+_PROTECTED_WORKBOOK_MAX_CELLS = 500_000
 
 BULK_INVOICE_IMPORT_REQUIRED_COLUMNS: frozenset[str] = frozenset(
     {
@@ -864,7 +875,7 @@ def _parse_bulk_invoice_row(
     )
 
 
-def _assert_required_fields_present(resolution: BulkImportColumnResolution) -> None:
+def _assert_required_fields_present(resolution: BulkImportColumnResolution, *, protected: bool = False) -> None:
     """Refuse a file that cannot supply a required field under any column.
 
     This is the one refusal the header can still cause, and it is not the
@@ -897,7 +908,9 @@ def _assert_required_fields_present(resolution: BulkImportColumnResolution) -> N
         translated_message="application.invoices.bulk_import.errors.missing_columns",
         context={
             "missing_columns": ", ".join(sorted(missing)),
-            "unmapped_columns": ", ".join(column.header for column in resolution.unmapped_columns) or "none",
+            "unmapped_columns": (
+                "none" if protected else ", ".join(column.header for column in resolution.unmapped_columns) or "none"
+            ),
         },
     )
 
@@ -906,6 +919,7 @@ def _assert_country_is_answerable(
     resolution: BulkImportColumnResolution,
     *,
     declared_country: str | None,
+    protected: bool = False,
 ) -> None:
     """Refuse a file that can state no counterparty country, before any row is read.
 
@@ -924,7 +938,9 @@ def _assert_country_is_answerable(
         "for the import; add a country_code column or declare one country for the whole file",
         translated_message="application.invoices.bulk_import.errors.country_unanswerable",
         context={
-            "unmapped_columns": ", ".join(column.header for column in resolution.unmapped_columns) or "none",
+            "unmapped_columns": (
+                "none" if protected else ", ".join(column.header for column in resolution.unmapped_columns) or "none"
+            ),
         },
     )
 
@@ -1037,10 +1053,10 @@ def _workbook_source_rows(
         row = [cell.value for cell in row_cells]
         if not any(cell is not None and str(cell).strip() for cell in row):
             continue
-        values: dict[str, object] = {}
-        for index, field in field_by_index.items():
-            cell_value = row[index] if index < len(row) else None
-            values[field] = cell_value.isoformat() if isinstance(cell_value, date) else cell_value
+        values = {
+            field: _workbook_cell_value(row[index]) if index < len(row) else None
+            for index, field in field_by_index.items()
+        }
         rows.append(
             BulkImportSourceRow(
                 row_number=row_number,
@@ -1055,6 +1071,14 @@ def _workbook_source_rows(
             ),
         )
     return tuple(rows)
+
+
+def _workbook_cell_value(value: object) -> object:
+    # Excel represents a date-formatted calendar date as a midnight datetime.
+    # Preserve a stated time so the date validator can refuse its loss.
+    if isinstance(value, datetime) and value.time() == time.min:
+        value = value.date()
+    return value.isoformat() if isinstance(value, date) else value
 
 
 def _workbook_source_from_rows(
@@ -1184,6 +1208,102 @@ def _read_xls_workbook_source(
     )
 
 
+def _bounded_protected_rows(rows: Iterable[tuple[Any, ...]]) -> Iterator[tuple[Any, ...]]:
+    cells = 0
+    for row_number, row in enumerate(rows, start=1):
+        cells += len(row)
+        if (
+            row_number > _PROTECTED_WORKBOOK_MAX_ROWS
+            or len(row) > _PROTECTED_WORKBOOK_MAX_COLUMNS
+            or cells > _PROTECTED_WORKBOOK_MAX_CELLS
+        ):
+            raise _protected_workbook_refusal()
+        yield row
+
+
+def _protected_workbook_refusal() -> InvoiceValidationError:
+    return InvoiceValidationError(
+        "protected invoice workbook is unreadable or exceeds the supported bounds",
+        translated_message="application.invoices.bulk_import.errors.unreadable_table",
+        context={"path_name": _PROTECTED_WORKBOOK_SOURCE.name, "detail": "invalid or oversized XLSX"},
+    )
+
+
+def _validate_protected_workbook_archive(stream: BytesIO) -> None:
+    from defusedxml.ElementTree import fromstring
+
+    with ZipFile(stream) as archive:
+        entries = archive.infolist()
+        if (
+            len(entries) > _PROTECTED_WORKBOOK_MAX_MEMBERS
+            or sum(entry.file_size for entry in entries) > _PROTECTED_WORKBOOK_EXPANDED_MAX_BYTES
+            or len({entry.filename for entry in entries}) != len(entries)
+        ):
+            raise _protected_workbook_refusal()
+        manifest_entry = archive.getinfo("[Content_Types].xml")
+        if manifest_entry.file_size > 256 * 1024:
+            raise _protected_workbook_refusal()
+        manifest = fromstring(archive.read(manifest_entry), forbid_dtd=True)
+        workbook_type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"
+        if not any(node.get("ContentType") == workbook_type for node in manifest):
+            raise _protected_workbook_refusal()
+
+
+def read_protected_invoice_workbook(
+    data: bytearray,
+    *,
+    expected_sha256: str | None,
+    operator_roles: Mapping[int, FieldRole],
+    preview: bool,
+) -> BulkInvoiceImportSource:
+    """Resolve one bounded XLSX in memory using exact or operator-assigned roles."""
+    from openpyxl import load_workbook
+
+    if not 0 < len(data) <= PROTECTED_DOCUMENT_MAX_BYTES:
+        raise _protected_workbook_refusal()
+    source_sha256 = sha256_hex(data)
+    if expected_sha256 is not None and source_sha256 != expected_sha256:
+        raise InvoiceValidationError(
+            "bulk invoice import source differs from its submitted digest",
+            translated_message="application.invoices.bulk_import.errors.unreadable_table",
+            context={"path_name": _PROTECTED_WORKBOOK_SOURCE.name, "detail": "submitted SHA-256 digest differs"},
+        )
+    with BytesIO(data) as stream:
+        try:
+            _validate_protected_workbook_archive(stream)
+            # openpyxl warnings may interpolate malformed cell values. Their
+            # validation still runs and invalid values cannot become invoices.
+            with catch_warnings():
+                filterwarnings("ignore", category=UserWarning, module=r"openpyxl\..*")
+                workbook = load_workbook(stream, read_only=True, data_only=False, keep_links=False)
+                try:
+                    sheet = workbook.worksheets[0]
+                    sheet.reset_dimensions()
+                    source = _workbook_source_from_rows(
+                        _bounded_protected_rows(sheet.iter_rows()),
+                        path=_PROTECTED_WORKBOOK_SOURCE,
+                        mapper=None,
+                        operator_roles=operator_roles,
+                        preview=True,
+                        source_sha256=source_sha256,
+                        source_format=SourceFormat.XLSX,
+                        ingested_at=now(),
+                    )
+                finally:
+                    workbook.close()
+        except InvoiceValidationError:
+            raise
+        except Exception:
+            # XML/ZIP/Excel parser exceptions can contain raw workbook values.
+            raise _protected_workbook_refusal() from None
+        finally:
+            with stream.getbuffer() as buffer:
+                buffer[:] = bytes(len(buffer))
+    if not preview:
+        _assert_required_fields_present(source.resolution, protected=True)
+    return source
+
+
 def read_bulk_invoice_import_source(
     path: Path,
     *,
@@ -1276,6 +1396,7 @@ def import_invoices_from_rows(
     declared_country: str | None = None,
     ports: CatalogueCreationPorts,
     operation: PinnedAuthorityOperation | None = None,
+    protected: bool = False,
 ) -> BulkInvoiceImportResult:
     """Create one catalogue :class:`Invoice` per valid row in *rows*.
 
@@ -1315,8 +1436,9 @@ def import_invoices_from_rows(
                 declared_country=declared_country,
                 ports=ports,
                 operation=indexed_operation,
+                protected=protected,
             )
-    _assert_country_is_answerable(source.resolution, declared_country=declared_country)
+    _assert_country_is_answerable(source.resolution, declared_country=declared_country, protected=protected)
     catalogue = ports.invoice_repository.load()
     existing_ids = set(catalogue.invoices)
 
@@ -1336,7 +1458,8 @@ def import_invoices_from_rows(
                 declared_country=declared_country,
             )
         except RowParseError as exc:
-            refused.append(BulkInvoiceImportRowFailure(row_number=exc.row_number, field=exc.field, reason=exc.reason))
+            reason = "invalid value in this field" if protected else exc.reason
+            refused.append(BulkInvoiceImportRowFailure(row_number=exc.row_number, field=exc.field, reason=reason))
             continue
 
         try:
@@ -1375,7 +1498,9 @@ def import_invoices_from_rows(
                 operation=operation,
             )
         except (InvoiceValidationError, ValidationError) as exc:
-            reason = exc.errors()[0].get("msg", str(exc)) if isinstance(exc, ValidationError) else str(exc)
+            reason = "invoice failed validation"
+            if not protected:
+                reason = exc.errors()[0].get("msg", str(exc)) if isinstance(exc, ValidationError) else str(exc)
             refused.append(BulkInvoiceImportRowFailure(row_number=row_number, field="invoice", reason=reason))
             continue
 
@@ -1389,13 +1514,21 @@ def import_invoices_from_rows(
         if source_row.provenance is not None:
             candidate = candidate.model_copy(update={"provenance": source_row.provenance})
 
-        result = create_catalogue_invoice(
-            invoice=candidate,
-            ports=ports,
-        )
-        existing_ids.add(result.invoice.invoice_id)
-        created_ids.append(result.invoice.invoice_id)
-        created += 1
+        try:
+            result = create_catalogue_invoice(invoice=candidate, ports=ports)
+        except InvoiceValidationError as exc:
+            # A competing writer can commit this identity after our snapshot.
+            # The guarded mutation sees the winner before preparing another write.
+            if (
+                exc.translated_message != "application.invoices.creation.errors.duplicate_invoice"
+                or (exc.context or {}).get("invoice_id") != candidate.invoice_id
+            ):
+                raise
+            skipped_duplicate += 1
+        else:
+            created_ids.append(result.invoice.invoice_id)
+            created += 1
+        existing_ids.add(candidate.invoice_id)
 
     return BulkInvoiceImportResult(
         rows=len(source.rows),

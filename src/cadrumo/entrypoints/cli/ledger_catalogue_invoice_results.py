@@ -24,6 +24,7 @@ from typing import Self
 
 from pydantic import Field, NonNegativeInt, model_validator
 
+from ...application.invoices.catalogue_intake_contracts import InvoiceImportProjection
 from ...core.aggregation import IntracomOperationType
 from ...core.country_code import CountryCodeAlpha2
 from ...core.errors.hierarchy import pydantic_validation_boundary
@@ -246,11 +247,16 @@ class CatalogueInvoiceImportResult(OutputSchema):
     created_invoice_ids: list[InvoiceId] = Field(default_factory=list)
 
 
+class CatalogueInvoiceImportStreamResult(InvoiceImportProjection, OutputSchema):
+    """The correlated protected preview or explicit apply receipt."""
+
+
 __all__ = [
     "BulkInvoiceImportRowFailurePayload",
     "CatalogueInvoiceCreatePayload",
     "CatalogueInvoiceDocumentAttachPayload",
     "CatalogueInvoiceImportResult",
+    "CatalogueInvoiceImportStreamResult",
     "CatalogueInvoiceListResult",
     "CatalogueInvoiceRecordPayload",
     "CatalogueInvoiceRemovePayload",

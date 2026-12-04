@@ -35,6 +35,7 @@ from .bulk_import import (
     BulkInvoiceImportSource,
     import_invoices_from_rows,
     read_bulk_invoice_import_source,
+    read_protected_invoice_workbook,
 )
 from .bulk_import_columns import BULK_IMPORT_FIELD_BY_ROLE
 from .catalogue_intake_contracts import (
@@ -46,6 +47,7 @@ from .catalogue_intake_contracts import (
     InvoiceImportProjection,
     InvoiceImportRequest,
     InvoiceImportRowFailure,
+    InvoiceImportStreamRequest,
     InvoiceIntakeExecutionResult,
     InvoiceWizardOutcome,
     InvoiceWizardProjection,
@@ -69,9 +71,11 @@ _PERSON_FRONTEND_ACTOR = "cli"
 """The audit label of an invoice a person's frontend enters; an automation's is derived from its session."""
 
 
-def _require_profile(
-    request: OperationRequest[BaseModel], context: OperationExecutorContext
-) -> InvoiceImportRequest | InvoiceWizardRequest:
+type _InvoiceImportPayload = InvoiceImportRequest | InvoiceImportStreamRequest
+type _InvoiceIntakePayload = _InvoiceImportPayload | InvoiceWizardRequest
+
+
+def _require_profile(request: OperationRequest[BaseModel], context: OperationExecutorContext) -> _InvoiceIntakePayload:
     request_type = INVOICE_INTAKE_REQUEST_TYPES.get(request.definition_id)
     if request_type is None:
         raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_UNAVAILABLE)
@@ -120,7 +124,7 @@ class _InvoiceIntakeRun:
         *,
         factory: InvoiceIntakePortsFactory,
         request: OperationRequest[BaseModel],
-        payload: InvoiceImportRequest | InvoiceWizardRequest,
+        payload: _InvoiceIntakePayload,
         context: OperationExecutorContext,
         wizard_actor: str,
     ) -> None:
@@ -135,7 +139,7 @@ class _InvoiceIntakeRun:
         self.completed_effect: OperationEffect | None = None
 
     async def authorize_provider(self) -> None:
-        if isinstance(self.payload, InvoiceImportRequest) and self.payload.preview:
+        if isinstance(self.payload, (InvoiceImportRequest, InvoiceImportStreamRequest)) and self.payload.preview:
             # A preview is admitted as a read and holds no COMMIT door: it asks the
             # column reader as a statement import's dry run does, and writes nothing.
             _require_profile(self.request, self.context)
@@ -164,7 +168,23 @@ class _InvoiceIntakeRun:
     def commit(self, save: Callable[[], None]) -> None:
         asyncio.run_coroutine_threadsafe(self.commit_prepared(save), self.loop).result()
 
-    def run_canonical(self) -> InvoiceImportProjection | InvoiceWizardProjection:
+    async def read_stream(self) -> BulkInvoiceImportSource | None:
+        payload = self.payload
+        if not isinstance(payload, InvoiceImportStreamRequest):
+            return None
+        _require_profile(self.request, self.context)
+        async with self.context.ephemeral_secret.consume_document() as content:
+            return await asyncio.to_thread(
+                read_protected_invoice_workbook,
+                content,
+                expected_sha256=payload.source_sha256,
+                operator_roles=payload.operator_roles,
+                preview=payload.preview,
+            )
+
+    def run_canonical(
+        self, source: BulkInvoiceImportSource | None
+    ) -> InvoiceImportProjection | InvoiceWizardProjection:
         _require_profile(self.request, self.context)
         operation = self.context.authority_operation
         ports = self.factory(
@@ -176,38 +196,43 @@ class _InvoiceIntakeRun:
         if ports.profile_id != self.payload.profile_id or ports.operation is not operation:
             raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
         with validating_governed_facts(operation):
-            if isinstance(self.payload, InvoiceImportRequest):
-                return self._capture_import(ports, operation)
+            if isinstance(self.payload, (InvoiceImportRequest, InvoiceImportStreamRequest)):
+                return self._capture_import(self.payload, ports, operation, source)
             return self._capture_wizard(ports, operation)
 
     def _capture_import(
         self,
+        payload: _InvoiceImportPayload,
         ports: InvoiceIntakePorts,
         operation: PinnedAuthorityOperation,
+        source: BulkInvoiceImportSource | None,
     ) -> InvoiceImportProjection:
-        if not isinstance(self.payload, InvoiceImportRequest):
+        if isinstance(payload, InvoiceImportRequest):
+            source = read_bulk_invoice_import_source(
+                Path(payload.source_path),
+                mapper=ports.mapper,
+                expected_sha256=payload.source_sha256,
+                operator_roles=payload.operator_roles,
+                preview=payload.preview,
+            )
+        if source is None:
             raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_UNAVAILABLE)
-        source = read_bulk_invoice_import_source(
-            Path(self.payload.source_path),
-            mapper=ports.mapper,
-            expected_sha256=self.payload.source_sha256,
-            operator_roles=self.payload.operator_roles,
-            preview=self.payload.preview,
-        )
-        if self.payload.preview:
-            return _import_preview(self.payload.profile_id, source, mapping_reasons=ports.mapping_reasons())
+        protected = isinstance(payload, InvoiceImportStreamRequest)
+        if payload.preview:
+            return _import_preview(
+                payload.profile_id, source, mapping_reasons=ports.mapping_reasons(), protected=protected
+            )
         outcome = import_invoices_from_rows(
             source,
-            bucket_id=str(self.payload.profile_id),
-            kind=self.payload.kind,
-            declared_country=self.payload.country.strip().upper()
-            if (self.payload.country is not None and self.payload.country)
-            else None,
+            bucket_id=str(payload.profile_id),
+            kind=payload.kind,
+            declared_country=payload.country.strip().upper() if payload.country is not None else None,
             ports=ports.creation(),
             operation=operation,
+            protected=protected,
         )
         return InvoiceImportProjection(
-            profile_id=self.payload.profile_id,
+            profile_id=payload.profile_id,
             source_sha256=source.source_sha256,
             rows=outcome.rows,
             created=outcome.created,
@@ -217,7 +242,9 @@ class _InvoiceIntakeRun:
                 for row in outcome.refused
             ),
             created_invoice_ids=outcome.created_invoice_ids,
-            unmapped_column_headers=tuple(column.header for column in source.resolution.unmapped_columns),
+            unmapped_column_headers=()
+            if protected
+            else tuple(column.header for column in source.resolution.unmapped_columns),
             mapping_reasons=ports.mapping_reasons(),
         )
 
@@ -280,7 +307,7 @@ class _InvoiceIntakeRun:
 
 
 def _import_preview(
-    profile_id: UUID, source: BulkInvoiceImportSource, *, mapping_reasons: tuple[str, ...]
+    profile_id: UUID, source: BulkInvoiceImportSource, *, mapping_reasons: tuple[str, ...], protected: bool = False
 ) -> InvoiceImportProjection:
     """Report how the book's columns resolved, with nothing counted as imported."""
     resolution = source.resolution
@@ -293,13 +320,14 @@ def _import_preview(
         skipped_duplicate=0,
         refused=(),
         created_invoice_ids=(),
-        unmapped_column_headers=tuple(column.header for column in resolution.unmapped_columns),
+        unmapped_column_headers=() if protected else tuple(column.header for column in resolution.unmapped_columns),
         mapping_reasons=mapping_reasons,
         preview=True,
         columns=tuple(
             InvoiceImportColumn(
                 column_index=column.column_index,
-                header=column.header[:INVOICE_IMPORT_HEADER_MAX_CHARS],
+                # The XLSX header may itself be private or even be a row of data.
+                header=(column.field or "") if protected else column.header[:INVOICE_IMPORT_HEADER_MAX_CHARS],
                 role=column.role,
                 source=column.source,
             )
@@ -344,7 +372,8 @@ def _resolve_wizard_category(
 async def _run_invoice_intake(run: _InvoiceIntakeRun) -> OperationExecutorResult:
     try:
         try:
-            projection = await asyncio.to_thread(run.run_canonical)
+            source = await run.read_stream()
+            projection = await asyncio.to_thread(run.run_canonical, source)
         except InvoiceWizardFieldsValidationError as error:
             if type(error) is not InvoiceWizardFieldsValidationError or not isinstance(
                 run.payload,

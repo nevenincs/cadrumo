@@ -516,6 +516,8 @@ cli:
           apply to a rectificativa row only, which also needs its own series and the
           number it corrects.
         import_help: Bulk-create catalogue invoices from a CSV or XLSX file.
+        import_stream_help: Preview a protected XLSX workbook from standard input.
+          Applying requires the preview SHA-256.
         import_unmapped_columns: 'columns not imported because no invoice field matched
           them: {columns}'
         invoice_class_help: Invoice class. A rectificativa also requires --rectifies-invoice-number
@@ -616,6 +618,20 @@ cli:
           leave it out and it is computed.
         stated_total_help: The total the invoice prints. It must be the sum of the
           base, the cuota and the charges the record keeps, or it is refused.
+        stream_apply_digest_required: Run the preview first, then supply its SHA-256
+          with --source-sha256 to apply the workbook.
+        stream_apply_help: Apply the workbook using the SHA-256 from the preview.
+        stream_column_role_help: Assign a column role as INDEX=ROLE using the zero-based
+          index from the preview. Repeat for more columns.
+        stream_input_refused: Supply a nonempty binary XLSX workbook of at most 16
+          MiB through standard input.
+        stream_metadata_refused: Supply a 64-digit lowercase hexadecimal SHA-256 and
+          valid, distinct column roles.
+        stream_missing_fields: Required columns missing {fields}
+        stream_preview_rows: Workbook rows previewed {count}
+        stream_source_sha256: Workbook SHA-256 {sha256}
+        stream_source_sha256_help: SHA-256 of the workbook bytes as reported by the
+          preview.
         update_help: Update business invoice details
         update_taxable_base_help: Corrected taxable base. The cuota is recalculated
           at the line's rate and the invoice is kept under a new id. Only for an invoice

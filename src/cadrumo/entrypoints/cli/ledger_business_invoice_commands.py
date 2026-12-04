@@ -78,6 +78,7 @@ from .ledger_catalogue_invoice_results import (
     CatalogueInvoiceCreatePayload,
     CatalogueInvoiceDocumentAttachPayload,
     CatalogueInvoiceImportResult,
+    CatalogueInvoiceImportStreamResult,
     CatalogueInvoiceLinePayload,
     CatalogueInvoiceListResult,
     CatalogueInvoiceRecordPayload,
@@ -95,7 +96,7 @@ from .operation_invoice_catalogue import (
     update_invoice_catalogue,
     view_invoice_catalogue,
 )
-from .operation_invoice_intake import submit_invoice_import, submit_invoice_wizard
+from .operation_invoice_intake import submit_invoice_import, submit_invoice_import_stream, submit_invoice_wizard
 from .period_parsing import optional_canonical_period
 
 
@@ -710,6 +711,45 @@ def invoice_import(
     # would turn every book carrying an extra column into a failure -- exactly
     # the refuse-whole behaviour this path exists to remove.
     if all_refused_report:
+        raise typer.Exit(code=1)
+
+
+def invoice_import_stream(
+    ctx: typer.Context,
+    kind: InvoiceKind,
+    country: str | None = None,
+    apply: bool = False,
+    source_sha256: str | None = None,
+    column_role: tuple[str, ...] = (),
+) -> None:
+    """Preview the protected workbook, or apply a resubmitted copy bound to its fingerprint."""
+    result = submit_invoice_import_stream(
+        ctx, kind=kind, country=country, apply=apply, source_sha256=source_sha256, column_roles=column_role
+    )
+    lines = [tr("cli.app.ledger.invoice.stream_source_sha256", sha256=result.source_sha256)]
+    notices: list[Notice] = []
+    all_refused = False
+    if result.preview:
+        lines.append(tr("cli.app.ledger.invoice.stream_preview_rows", count=result.row_count))
+        lines.extend(f"{column.column_index}\t{column.role.value}\t{column.source}" for column in result.columns)
+        if result.missing_fields:
+            lines.append(tr("cli.app.ledger.invoice.stream_missing_fields", fields=", ".join(result.missing_fields)))
+    else:
+        lines.extend(invoice_import_summary_lines(str(result.profile_id), result))
+        lines.extend(invoice_import_refusal_lines(result))
+        if report := invoice_import_all_refused_report(result):
+            message, notice = report
+            lines.append(message)
+            notices.append(notice)
+            all_refused = True
+    emit_envelope(
+        ctx,
+        command="ledger.invoice.import-stream",
+        result=CatalogueInvoiceImportStreamResult.model_validate(result.model_dump(mode="python")),
+        lines=lines,
+        notices=notices,
+    )
+    if all_refused:
         raise typer.Exit(code=1)
 
 

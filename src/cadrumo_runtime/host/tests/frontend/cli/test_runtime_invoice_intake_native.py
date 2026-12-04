@@ -3,17 +3,28 @@
 from __future__ import annotations
 
 import hashlib
+import json
+import os
 import sys
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import suppress
+from datetime import date
+from io import BytesIO
 from pathlib import Path
 from typing import cast
+from zipfile import ZipFile
 
 import pytest
-from click.testing import Result
+from click.testing import CliRunner, Result
+from openpyxl import Workbook
 
+from cadrumo.adapters.persistence.storage.master_key.active_session import close_active_bucket_session
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.tests.cli_envelope import require_error_document, unwrap_cli_result, unwrap_envelope_notices
 
 from ...native_commands.runtime_profile_cli_fixture import NativeCliProfileFixture, native_cli_profile_scope
 from ...native_profile_facts import native_general_iva_facts
+from .cli_runner import cadrumo_click_command, structured_result_channel
 from .profile_cli_support import invoke_native_profile
 
 pytestmark = [
@@ -237,3 +248,107 @@ def test_native_import_and_wizard_preserve_worker_results_and_noop_effects(tmp_p
         _assert_wizard_creates_once(profile, profile_id)
         _assert_refused_wizard_is_a_noop(profile)
         _assert_listed_invoices(profile, partial_book, profile_id)
+
+
+def _synthetic_stream_book(issued_on: date) -> bytes:
+    workbook = Workbook()
+    sheet = workbook.active
+    assert sheet is not None
+    sheet.append(
+        ["counterparty_nif", "counterparty_name", "invoice_number", "invoice_date", "taxable_base", "country_code"]
+    )
+    sheet.append([_SUPPLIER_CIF, "Synthetic supplier", "SYNTHETIC-PRIVATE-STREAM-INVOICE", issued_on, 123.45, "ES"])
+    with BytesIO() as data:
+        workbook.save(data)
+        # Cross the small-secret ceiling while retaining one invoice row.
+        with ZipFile(data, "a") as archive:
+            archive.writestr("synthetic/padding", bytes(65536))
+        return data.getvalue()
+
+
+def _pipe_workbook(profile: NativeCliProfileFixture, raw: bytes, *options: str) -> Result:
+    assert profile.label is not None
+    close_active_bucket_session()
+    credentials, credential_writer = os.pipe()
+    reader, writer = os.pipe()
+
+    def write_workbook() -> None:
+        with os.fdopen(writer, "wb") as destination, suppress(BrokenPipeError):
+            destination.write(raw)
+            destination.flush()
+
+    try:
+        with os.fdopen(credential_writer, "wb") as destination:
+            destination.write(json.dumps({"profile_passphrase": profile.passphrase}).encode("utf-8"))
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            with os.fdopen(reader, "rb") as source:
+                written = pool.submit(write_workbook)
+                args = (
+                    "--language",
+                    "en",
+                    "--format",
+                    "json",
+                    "--profile",
+                    profile.label,
+                    "--profile-secrets-fd",
+                    str(credentials),
+                    "app",
+                    "ledger",
+                    "invoice",
+                    "import-stream",
+                    "--kind",
+                    "received",
+                    *options,
+                )
+                result = structured_result_channel(
+                    CliRunner().invoke(cadrumo_click_command(), args, input=source), args
+                )
+            written.result(timeout=5)
+        return result
+    finally:
+        with suppress(OSError):
+            os.close(credentials)
+
+
+def test_native_protected_invoice_workbook_previews_then_applies_exact_bytes(
+    tmp_path: Path, authority_operation: PinnedAuthorityOperation
+) -> None:
+    issued_on = date(authority_operation.supported_filing_years().horizon, 3, 10)
+    raw = _synthetic_stream_book(issued_on)
+    digest = hashlib.sha256(raw).hexdigest()
+    assert len(raw) > 65536
+    with native_cli_profile_scope(tmp_path) as profile:
+        profile.register(label="native-protected-workbook", facts=_PROFILE_FACTS)
+        before = _list_received(profile)
+        assert before.exit_code == 0, before.output
+
+        preview = _pipe_workbook(profile, raw)
+        assert preview.exit_code == 0, preview.output
+        preview_payload = unwrap_cli_result(preview)
+        assert preview_payload["preview"] is True and preview_payload["row_count"] == 1
+        assert preview_payload["source_sha256"] == digest and preview_payload["created"] == 0
+        assert "SYNTHETIC-PRIVATE" not in preview.output
+        assert unwrap_cli_result(_list_received(profile))["rows"] == unwrap_cli_result(before)["rows"]
+
+        changed = _pipe_workbook(profile, raw + b"changed", "--apply", "--source-sha256", digest)
+        assert changed.exit_code != 0, changed.output
+        assert "SYNTHETIC-PRIVATE" not in changed.output
+        assert unwrap_cli_result(_list_received(profile))["rows"] == unwrap_cli_result(before)["rows"]
+
+        apply = _pipe_workbook(profile, raw, "--apply", "--source-sha256", digest)
+        assert apply.exit_code == 0, apply.output
+        applied = unwrap_cli_result(apply)
+        assert applied["preview"] is False and applied["created"] == 1 and applied["source_sha256"] == digest
+        assert applied["profile_id"] == preview_payload["profile_id"]
+        assert "SYNTHETIC-PRIVATE" not in apply.output
+
+        repeated = _pipe_workbook(profile, raw, "--apply", "--source-sha256", digest)
+        assert repeated.exit_code == 0, repeated.output
+        assert unwrap_cli_result(repeated)["skipped_duplicate"] == 1
+        assert not tuple(profile.storage_root.rglob("*.xlsx"))
+
+        path_input = tmp_path / "same-book.xlsx"
+        path_input.write_bytes(raw)
+        ordinary = _import_book(profile, path_input)
+        assert ordinary.exit_code == 0, ordinary.output
+        assert unwrap_cli_result(ordinary)["skipped_duplicate"] == 1

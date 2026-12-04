@@ -6,14 +6,16 @@ import asyncio
 from collections.abc import Callable
 from contextlib import asynccontextmanager
 from dataclasses import replace
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
+from io import BytesIO
 from pathlib import Path
 from types import SimpleNamespace
 from typing import cast
 from uuid import UUID, uuid4
 
 import pytest
+from openpyxl import Workbook
 from pydantic import BaseModel
 
 from cadrumo_client.contracts.access_vocabulary import AccessAction, Availability
@@ -43,6 +45,12 @@ from ...operations.models import OperationIdentity, OperationRequest, OperationT
 from ...operations.owner import OperationExecutorContext
 from ...operations.refusal_evidence import OperationRefusalEvidence
 from ...operations.registry import OperationRegistry
+from ...operations.secret_submission import (
+    BoundEphemeralSecretAccess,
+    EphemeralSecretBroker,
+    OperationEphemeralSecretAccess,
+    OperationSecretRequirement,
+)
 from ...tests.agent_refusal_support import model_not_installed_verdict
 from ...tests.operation_host_fakes import RecordingEvents
 from ...user_profile.access_contracts import SessionKind
@@ -132,7 +140,12 @@ def _wire(payload: BaseModel, definition_id: str) -> OperationRequest[BaseModel]
     )
 
 
-def _context(request: OperationRequest[BaseModel], operation: PinnedAuthorityOperation):
+def _context(
+    request: OperationRequest[BaseModel],
+    operation: PinnedAuthorityOperation,
+    *,
+    ephemeral_secret: OperationEphemeralSecretAccess | None = None,
+):
     events, operands, fence = RecordingEvents(), _Operands(), _Fence()
     context = cast(
         OperationExecutorContext,
@@ -146,6 +159,7 @@ def _context(request: OperationRequest[BaseModel], operation: PinnedAuthorityOpe
                 events=events,
                 operands=operands,
                 cancellation=fence,
+                ephemeral_secret=ephemeral_secret,
             ),
         ),
     )
@@ -490,6 +504,132 @@ def test_source_substitution_refuses_before_mapping_provider_or_write(
     with pytest.raises(InvoiceValidationError):
         asyncio.run(InvoiceIntakeExecutor(factory).execute(request, context))
     assert events.effects[-1] is OperationEffect.NONE and operands.value is None
+
+
+def test_stream_preview_needs_no_commit_under_exact_profile_access(
+    authority_operation: PinnedAuthorityOperation,
+) -> None:
+    definition_id = intake_contracts.INVOICE_IMPORT_STREAM_OPERATION_DEFINITION_ID
+
+    def unused(**_kwargs: object) -> InvoiceIntakePorts:
+        pytest.fail("access resolution constructed an invoice intake port")
+
+    definition = intake_operation.build_invoice_import_stream_definition(unused)
+    registration = intake_operation.build_invoice_intake_registration(definition)
+    registry = OperationRegistry(definitions=(definition,), public_registrations=(registration,))
+    context = OperationAccessContext(
+        profile_id=_PROFILE,
+        destination_id=uuid4(),
+        action=AccessAction.SUBMIT,
+        frontend=OperationFrontendProjection.CLI,
+        contract=registration.contract,
+        published_authority=Availability.AVAILABLE,
+        authority_operation=authority_operation,
+    )
+    assert definition.ephemeral_secret is not None
+    assert definition.ephemeral_secret.secret_kind == intake_contracts.INVOICE_IMPORT_WORKBOOK_INPUT_KIND
+    with pytest.raises(ValueError, match="requires its preview digest"):
+        intake_contracts.InvoiceImportStreamRequest(profile_id=_PROFILE, kind=InvoiceKind.RECEIVED, preview=False)
+    for preview in (True, False):
+        payload = intake_contracts.InvoiceImportStreamRequest(
+            profile_id=_PROFILE, kind=InvoiceKind.RECEIVED, preview=preview, source_sha256="e" * 64
+        )
+        request = _wire(payload, definition_id)
+        access = resolve_operation_access(registry=registry, request=request, context=context)
+        assert access.policy.requires_all_periods
+        assert (AccessAction.COMMIT in access.policy.actions) is not preview
+        with pytest.raises(ProfileAccessRefusedError):
+            resolve_operation_access(registry=registry, request=request, context=replace(context, profile_id=uuid4()))
+
+
+def test_protected_workbook_preview_and_apply_use_exact_bytes_and_canonical_writer(
+    authority_operation: PinnedAuthorityOperation, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(profile_guard, "require_active_bucket_id", lambda: str(_PROFILE))
+    workbook = Workbook()
+    sheet = workbook.active
+    assert sheet is not None
+    sheet.append(
+        ["counterparty_nif", "counterparty_name", "invoice_number", "SYNTHETIC-PRIVATE-HEADER", "taxable_base"]
+    )
+    issued_on = date(authority_operation.supported_filing_years().horizon, 5, 1)
+    sheet.append(["B00010157", "SYNTHETIC-PRIVATE-NAME", "SYNTHETIC-PRIVATE-ID", issued_on, 100.25])
+    with BytesIO() as data:
+        workbook.save(data)
+        raw = data.getvalue()
+    source_sha256 = sha256_hex(raw)
+    creation = in_memory_catalogue_creation_ports()
+    definition_id = intake_contracts.INVOICE_IMPORT_STREAM_OPERATION_DEFINITION_ID
+
+    for phase in ("preview", "substitution", "apply", "duplicate"):
+        preview = phase == "preview"
+        payload = intake_contracts.InvoiceImportStreamRequest(
+            profile_id=_PROFILE,
+            kind=InvoiceKind.RECEIVED,
+            country="ES",
+            preview=preview,
+            source_sha256=None if preview else source_sha256,
+            column_roles=(intake_contracts.InvoiceBookColumnRole(column_index=3, role=FieldRole.INVOICE_DATE),),
+        )
+        request = _wire(payload, definition_id)
+        broker = EphemeralSecretBroker()
+        observed_at = datetime.now(UTC)
+        identity = OperationIdentity(
+            operation_id="a" * 64, definition_id=definition_id, subject_ref=request.subject_ref
+        )
+        requirement = OperationSecretRequirement(
+            identity=identity,
+            interaction_id="b" * 64,
+            revision=1,
+            secret_kind=intake_contracts.INVOICE_IMPORT_WORKBOOK_INPUT_KIND,
+            expires_at=observed_at + timedelta(minutes=1),
+        )
+        broker.submit(
+            requirement, bytearray(raw if phase != "substitution" else raw + b"changed"), observed_at=observed_at
+        )
+        protected = BoundEphemeralSecretAccess(
+            requirement=requirement, broker=broker, clock=lambda observed_at=observed_at: observed_at
+        )
+        context, _events, operands, fence = _context(request, authority_operation, ephemeral_secret=protected)
+
+        def factory(
+            *,
+            profile_id: UUID,
+            operation: PinnedAuthorityOperation,
+            commit: InvoiceIntakeCommit,
+            admit_provider: InvoiceIntakeProviderAdmission,
+            fence: _Fence = fence,
+            preview: bool = preview,
+        ) -> InvoiceIntakePorts:
+            def writer() -> CatalogueCreationPorts:
+                assert not preview
+                return replace(creation, audit_commit=_PreparedFakeCommit(creation.audit_commit, commit, fence))
+
+            def mapper(_headers):
+                pytest.fail("protected workbook reached the semantic reader")
+
+            return InvoiceIntakePorts(profile_id, operation, writer, mapper, lambda: ())
+
+        execution = InvoiceIntakeExecutor(factory).execute(request, context)
+        if phase == "substitution":
+            with pytest.raises(InvoiceValidationError, match="submitted digest"):
+                asyncio.run(execution)
+            assert operands.value is None
+            assert not creation.invoice_repository.load().invoices and not creation.event_repository.load().events
+            continue
+        assert asyncio.run(execution) == "d" * 64
+        assert isinstance(operands.value, intake_contracts.InvoiceIntakeExecutionResult)
+        projection = operands.value.projection
+        assert isinstance(projection, intake_contracts.InvoiceImportProjection)
+        assert projection.source_sha256 == source_sha256 and projection.preview is preview
+        assert "SYNTHETIC-PRIVATE" not in projection.model_dump_json()
+        if preview:
+            assert projection.row_count == 1 and not projection.created and projection.columns[3].source == "operator"
+            assert not creation.invoice_repository.load().invoices and not creation.event_repository.load().events
+        else:
+            assert projection.created == int(phase == "apply")
+            assert projection.skipped_duplicate == int(phase == "duplicate")
+            assert len(creation.invoice_repository.load().invoices) == len(creation.event_repository.load().events) == 1
 
 
 def _unreadable_book_import(tmp_path: Path) -> OperationRequest[BaseModel]:
