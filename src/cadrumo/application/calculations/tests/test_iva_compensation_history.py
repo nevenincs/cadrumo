@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import UTC, date, datetime
 from decimal import Decimal
+from typing import cast
 
 import pytest
 from pydantic import ValidationError
@@ -20,11 +21,21 @@ from ....domain.iva_compensation.carry_forward import (
     iva_compensation_year_opening_balance,
 )
 from ....domain.iva_compensation.reconciliation import IvaCompensationAuthoritySource, reconcile_iva_compensation_wallet
+from ..iva_compensation_history_ports import IvaCompensationHistoryRepositoryProtocol
+from ..iva_wallet_balance import query_iva_wallet_balance
 from .iva_compensation_history_support import TAXPAYER_REF, m303_registry_snapshot_ref, state, wallet
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application, pytest.mark.usefixtures("operation")]
 
 _HISTORY_BUCKET_ID = "30330300-0000-4000-8000-000000000305"
+
+
+def _wallet_history(*states: IvaCompensationPeriodState) -> IvaCompensationHistoryRepositoryProtocol:
+    class ReadOnlyHistory:
+        def list_periods(self) -> tuple[IvaCompensationPeriodState, ...]:
+            return states
+
+    return cast(IvaCompensationHistoryRepositoryProtocol, ReadOnlyHistory())
 
 
 def _local_recurrence_source_for_test(
@@ -98,6 +109,71 @@ def test_iva_compensation_carry_forward_report_preserves_unallocated_application
 
     assert report.lots == ()
     assert report.unallocated_applied_amount == Decimal("25.00")
+
+
+def test_wallet_reports_filed_closing_carry_when_opening_lots_are_missing(operation: PinnedAuthorityOperation) -> None:
+    filing = state(
+        filing_year=2025,
+        period="1T",
+        prior_pending=Decimal("1000.00"),
+        applied=Decimal("105.00"),
+        pending_for_later=Decimal("895.00"),
+        available=Decimal("895.00"),
+    )
+    report = query_iva_wallet_balance(as_of_year=2025, repository=_wallet_history(filing), operation=operation)
+
+    observed = report.observed_carry
+    assert observed is not None
+    assert (observed.amount, observed.period, observed.provenance) == (
+        Decimal("895.00"),
+        filing.period,
+        filing.provenance,
+    )
+    assert report.total_balance == report.active_balance == report.expired_balance == 0
+    assert report.unallocated_applied_amount == 0
+    assert report.lot_count == 0
+    assert report.next_expiry_year is None
+
+    # With the dated source present the same closing amount is fully reconstructed.
+    source = state(filing_year=2024, period="4T", generated=Decimal("1000.00"))
+    future = state(filing_year=2026, period="1T", generated=Decimal("200.00"))
+    reconstructed = query_iva_wallet_balance(
+        as_of_year=2025, repository=_wallet_history(source, filing, future), operation=operation
+    )
+    assert reconstructed.observed_carry is None
+    assert reconstructed.total_balance == reconstructed.active_balance == observed.amount
+    assert reconstructed.unallocated_applied_amount == 0
+    assert reconstructed.lot_count == 1
+    assert reconstructed.next_expiry_year is not None
+
+
+def test_wallet_keeps_a_reported_closing_total_separate_from_dated_credit(operation: PinnedAuthorityOperation) -> None:
+    opening = state(
+        filing_year=2025,
+        period="1T",
+        prior_pending=Decimal("1000.00"),
+        applied=Decimal("105.00"),
+        pending_for_later=Decimal("895.00"),
+        available=Decimal("895.00"),
+    )
+    later = state(
+        filing_year=2025,
+        period="2T",
+        prior_pending=Decimal("895.00"),
+        applied=Decimal("0"),
+        pending_for_later=Decimal("895.00"),
+        generated=Decimal("200.00"),
+        available=Decimal("1095.00"),
+    )
+
+    report = balance.build_iva_wallet_balance_from_history((opening, later), as_of_year=2025, operation=operation)
+
+    assert report.observed_carry is not None
+    assert report.observed_carry.amount == Decimal("1095.00")
+    assert report.observed_carry.period == later.period
+    assert report.total_balance == report.active_balance == Decimal("200.00")
+    assert report.lot_count == 1
+    assert report.unallocated_applied_amount == 0
 
 
 def _year_with_opening_credit() -> tuple[IvaCompensationPeriodState, ...]:

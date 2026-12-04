@@ -12,7 +12,7 @@ to that pure projection.
 See Also:
     :func:`~domain.iva_compensation.carry_forward.build_iva_compensation_carry_forward_report`
         Builds the FIFO lot projection from stored period states.
-    :func:`~domain.iva_compensation.balance.build_iva_wallet_balance_report`
+    :func:`~domain.iva_compensation.balance.build_iva_wallet_balance_from_history`
         Collapses the carry-forward lots into the operator-facing balance
         snapshot.
 """
@@ -20,8 +20,7 @@ See Also:
 from __future__ import annotations
 
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
-from ...domain.iva_compensation.balance import IvaWalletBalanceReport, build_iva_wallet_balance_report
-from ...domain.iva_compensation.carry_forward import build_iva_compensation_carry_forward_report
+from ...domain.iva_compensation.balance import IvaWalletBalanceReport, build_iva_wallet_balance_from_history
 from .iva_compensation_history_ports import IvaCompensationHistoryRepositoryProtocol
 
 
@@ -41,15 +40,13 @@ def query_iva_wallet_balance(
     :class:`~domain.iva_compensation.carry_forward.IvaCompensationCarryForwardReport`,
     and returns an
     :class:`~domain.iva_compensation.balance.IvaWalletBalanceReport`
-    summarising available compensation as of ``as_of_year``.
+    summarising reconstructed lots and the observed closing carry as of ``as_of_year``.
     """
-    states = repository.list_periods()
-    carry_forward = build_iva_compensation_carry_forward_report(
-        states,
+    return build_iva_wallet_balance_from_history(
+        repository.list_periods(),
         as_of_year=as_of_year,
         operation=operation,
     )
-    return build_iva_wallet_balance_report(carry_forward, operation=operation)
 
 
 __all__ = [

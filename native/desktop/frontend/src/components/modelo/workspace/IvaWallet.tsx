@@ -90,6 +90,7 @@ function WalletBalance({
       setManaging(true);
     }
   }, [openingBalanceAsk, hold]);
+  const observed = read.phase === "ready" ? read.result.observed_carry : null;
   const values =
     read.phase === "ready"
       ? [
@@ -182,10 +183,24 @@ function WalletBalance({
           </Alert>
         ) : (
           <dl className="grid grid-cols-1 gap-4 rounded-lg border border-border bg-card p-4 @xl:grid-cols-2">
+            {observed && (
+              <div>
+                <dt className="text-sm text-muted-foreground">
+                  {t("workspace.modelo.iva_wallet.observed_carry", {
+                    period: observed.period_words,
+                  })}
+                </dt>
+                <dd className="font-mono tabular-nums">
+                  {observed.amount_words}
+                </dd>
+              </div>
+            )}
             {values.map(([key, value]) => (
               <div key={key}>
                 <dt className="text-sm text-muted-foreground">
-                  {t(`workspace.modelo.iva_wallet.${key}`)}
+                  {key === "total_balance" && observed
+                    ? t("workspace.modelo.iva_wallet.dated_lot_balance")
+                    : t(`workspace.modelo.iva_wallet.${key}`)}
                 </dt>
                 <dd className="font-mono tabular-nums">{value}</dd>
               </div>

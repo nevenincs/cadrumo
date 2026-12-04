@@ -57,6 +57,7 @@ def iva_wallet_balance_cmd(ctx: typer.Context, as_of_year: int) -> None:
         lot_count=projection.lot_count,
         next_expiry_year=projection.next_expiry_year,
         unallocated_applied_amount=projection.unallocated_applied_amount,
+        observed_carry=projection.observed_carry,
     )
     lines = [
         "operation\tmodelo.iva-wallet.balance",
@@ -68,6 +69,15 @@ def iva_wallet_balance_cmd(ctx: typer.Context, as_of_year: int) -> None:
         f"next_expiry_year\t{projection.next_expiry_year}",
         f"unallocated_applied_amount\t{projection.unallocated_applied_amount}",
     ]
+    observed = projection.observed_carry
+    if observed is not None:
+        lines.extend(
+            (
+                f"observed_carry_amount\t{observed.amount}",
+                f"observed_carry_period\t{observed.period.filing_year} {observed.period.code}",
+                f"observed_carry_provenance\t{observed.provenance.value}",
+            )
+        )
     emit_envelope(ctx, command="modelo.iva_wallet.balance", result=balance_result, lines=lines)
 
 

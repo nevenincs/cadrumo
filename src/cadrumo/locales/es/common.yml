@@ -13320,6 +13320,7 @@ workspace:
       active_balance: Saldo vigente
       amount: Importe (EUR)
       as_of_year: Año de referencia
+      dated_lot_balance: Total de los lotes con fecha
       evidence_locator: Referencia de la evidencia
       expired_balance: Saldo caducado
       expiry_not_reported: No se indica un año de caducidad
@@ -13341,6 +13342,7 @@ workspace:
         override: Registrar importe declarado por el contribuyente
         seed: Registrar saldo inicial
       next_expiry_year: Próximo año de caducidad
+      observed_carry: Saldo pendiente declarado al cierre ({period})
       previous_amount: Importe anterior
       read_failed: No se ha podido leer el saldo de IVA. Vuelve a cargarlo para intentarlo
         de nuevo.

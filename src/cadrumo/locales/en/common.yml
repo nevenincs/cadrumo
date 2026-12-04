@@ -13031,6 +13031,7 @@ workspace:
       active_balance: Active balance
       amount: Amount (EUR)
       as_of_year: Reference year
+      dated_lot_balance: Total in dated lots
       evidence_locator: Evidence reference
       expired_balance: Expired balance
       expiry_not_reported: No expiry year reported
@@ -13051,6 +13052,7 @@ workspace:
         override: Record taxpayer override
         seed: Record opening balance
       next_expiry_year: Next expiry year
+      observed_carry: Closing carry reported on the return ({period})
       previous_amount: Previous amount
       read_failed: The IVA balance could not be read. Reload it to try again.
       reason: Reason

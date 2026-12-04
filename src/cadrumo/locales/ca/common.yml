@@ -13294,6 +13294,7 @@ workspace:
       active_balance: Saldo vigent
       amount: Import (EUR)
       as_of_year: Any de referència
+      dated_lot_balance: Total dels lots amb data
       evidence_locator: Referència de l'evidència
       expired_balance: Saldo caducat
       expiry_not_reported: No s'indica cap any de caducitat
@@ -13315,6 +13316,7 @@ workspace:
         override: Registra un import declarat pel contribuent
         seed: Registra el saldo inicial
       next_expiry_year: Pròxim any de caducitat
+      observed_carry: Saldo pendent declarat al tancament ({period})
       previous_amount: Import anterior
       read_failed: No s'ha pogut llegir el saldo d'IVA. Torna'l a carregar per provar-ho
         de nou.

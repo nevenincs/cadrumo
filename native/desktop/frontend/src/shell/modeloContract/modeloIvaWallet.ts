@@ -11,6 +11,8 @@
 
 import type { OutputLanguage, PublicPeriod } from "./modelo";
 
+export type FiledIvaCarryProvenance = "aeat_capture" | "app_filing";
+
 export type IvaCompensationAuthority =
   | "aeat_wallet"
   | "taxpayer_override"
@@ -49,6 +51,18 @@ export type IvaCompensationStateProvenance =
   | "operator_correction";
 
 /**
+ * The full reported closing carry for the named filing, including any dated
+ * portion.
+ */
+export type IvaWalletObservedCarryProjection = {
+  amount: string;
+  amount_words: string;
+  period: PublicPeriod;
+  period_words: string;
+  provenance: FiledIvaCarryProvenance;
+};
+
+/**
  * Closed, bounded balance facts released for one profile and year.
  */
 export type ModeloIvaWalletBalanceProjection = {
@@ -66,6 +80,7 @@ export type ModeloIvaWalletBalanceProjection = {
   active_balance_words: string;
   expired_balance_words: string;
   unallocated_applied_amount_words: string;
+  observed_carry?: IvaWalletObservedCarryProjection | null;
 };
 
 /**

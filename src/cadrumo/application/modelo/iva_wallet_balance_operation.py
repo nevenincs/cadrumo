@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from decimal import Decimal
 from typing import Annotated, Final, Literal
 from uuid import UUID
 
@@ -21,7 +22,7 @@ from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 from ...core.operations import OperationEffect, profile_operation_subject
 from ...core.time.clock import now
 from ...domain.calculations.registry.governed_fact_scope import validating_governed_facts
-from ...domain.iva_compensation.balance import IvaWalletBalanceReport
+from ...domain.iva_compensation.balance import FiledIvaCarryProvenance, IvaWalletBalanceReport, IvaWalletObservedCarry
 from ..calculations.iva_wallet_balance import query_iva_wallet_balance
 from ..ledger.read_access import resolve_ledger_request_read_access
 from ..operations.access_resolution import OperationAccessContext, ResolvedOperationAccess
@@ -35,6 +36,7 @@ from ..operations.models import (
 from ..operations.operation_definition import OperationDefinition, OperationExecutorFactory
 from ..operations.owner import OperationExecutorContext
 from ..operations.profile_guard import require_operation_profile
+from ..operations.public_period import PublicPeriod
 from ..operations.registry import (
     OperationPublicDefinitionRegistrationV1,
     OperationReconciliationPolicy,
@@ -44,6 +46,7 @@ from ..user_profile.access_errors import ProfileAccessRefusedError
 from .iva_wallet_mutation import bind_iva_wallet_profile_ports
 from .iva_wallet_seed_ports import ModeloIvaWalletSeedPortsFactory
 from .value_presentation import money_words
+from .work_form_wording import period_words
 
 MODELO_IVA_WALLET_BALANCE_OPERATION_DEFINITION_ID = "modelo.iva-wallet.balance"
 _READ_PHASE = f"{MODELO_IVA_WALLET_BALANCE_OPERATION_DEFINITION_ID}.read"
@@ -67,6 +70,24 @@ class ModeloIvaWalletBalanceRequest(CredentialFreeOperationRequest):
     as_of_year: FilingYear
 
 
+class IvaWalletObservedCarryProjection(BaseModel):
+    """The full reported closing carry for the named filing, including any dated portion."""
+
+    model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
+    amount: _BalanceAmount
+    amount_words: _BalanceAmount
+    period: PublicPeriod
+    period_words: _BalanceAmount
+    provenance: FiledIvaCarryProvenance
+
+    @field_validator("amount")
+    @classmethod
+    def _canonical_positive_amount(cls, value: str) -> str:
+        if not is_non_negative_canonical_decimal(value) or Decimal(value) <= 0:
+            raise ValueError("observed carry must be positive canonical decimal text")
+        return value
+
+
 class ModeloIvaWalletBalanceProjection(BaseModel):
     """Closed, bounded balance facts released for one profile and year."""
 
@@ -88,6 +109,9 @@ class ModeloIvaWalletBalanceProjection(BaseModel):
     active_balance_words: _BalanceAmount
     expired_balance_words: _BalanceAmount
     unallocated_applied_amount_words: _BalanceAmount
+    observed_carry: IvaWalletObservedCarryProjection | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
 
     @field_validator("total_balance", "active_balance", "expired_balance", "unallocated_applied_amount")
     @classmethod
@@ -101,6 +125,14 @@ class ModeloIvaWalletBalanceProjection(BaseModel):
         for name in _WORDED_AMOUNTS:
             if getattr(self, f"{name}_words") != money_words(getattr(self, name), self.words_language):
                 raise ValueError(f"wallet balance {name}_words does not say {name}")
+        observed = self.observed_carry
+        if observed is not None:
+            if observed.amount_words != money_words(observed.amount, self.words_language):
+                raise ValueError("observed carry amount_words does not say the closing amount")
+            if observed.period_words != period_words(observed.period.to_period(), self.words_language):
+                raise ValueError("observed carry period_words does not say the filing period")
+            if observed.period.filing_year > self.as_of_year or Decimal(observed.amount) <= Decimal(self.total_balance):
+                raise ValueError("observed carry must be within the reference year and exceed the dated lot balance")
         return self
 
     @classmethod
@@ -124,6 +156,7 @@ class ModeloIvaWalletBalanceProjection(BaseModel):
             next_expiry_year=report.next_expiry_year,
             unallocated_applied_amount=str(report.unallocated_applied_amount),
             language=OutputLanguage(output_language()),
+            observed_carry=report.observed_carry,
         )
 
     @classmethod
@@ -139,8 +172,19 @@ class ModeloIvaWalletBalanceProjection(BaseModel):
         next_expiry_year: int | None,
         unallocated_applied_amount: str,
         language: OutputLanguage,
+        observed_carry: IvaWalletObservedCarry | None = None,
     ) -> ModeloIvaWalletBalanceProjection:
         """The balance facts with each amount worded in ``language``."""
+        observed = None
+        if observed_carry is not None:
+            amount = str(observed_carry.amount)
+            observed = IvaWalletObservedCarryProjection(
+                amount=amount,
+                amount_words=money_words(amount, language),
+                period=PublicPeriod.from_period(observed_carry.period),
+                period_words=period_words(observed_carry.period, language),
+                provenance=observed_carry.provenance,
+            )
         return cls(
             profile_id=profile_id,
             as_of_year=as_of_year,
@@ -155,6 +199,7 @@ class ModeloIvaWalletBalanceProjection(BaseModel):
             active_balance_words=money_words(active_balance, language),
             expired_balance_words=money_words(expired_balance, language),
             unallocated_applied_amount_words=money_words(unallocated_applied_amount, language),
+            observed_carry=observed,
         )
 
 

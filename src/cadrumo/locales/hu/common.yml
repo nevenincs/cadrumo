@@ -13242,6 +13242,7 @@ workspace:
       active_balance: Érvényes egyenleg
       amount: Összeg (EUR)
       as_of_year: Referenciaév
+      dated_lot_balance: Dátummal rendelkező tételek egyenlege
       evidence_locator: Bizonyíték hivatkozása
       expired_balance: Lejárt egyenleg
       expiry_not_reported: Nincs megadva lejárati év
@@ -13263,6 +13264,7 @@ workspace:
         override: Adózói felülbírálat rögzítése
         seed: Nyitóegyenleg rögzítése
       next_expiry_year: A következő lejárat éve
+      observed_carry: A bevallásban szereplő továbbvihető záróegyenleg ({period})
       previous_amount: Korábbi összeg
       read_failed: Nem sikerült beolvasni az IVA-egyenleget. Az újrapróbálkozáshoz
         töltsd be újra.

@@ -113,8 +113,18 @@ def balance_lines(balance: ModeloIvaWalletBalanceProjection) -> tuple[str, ...]:
         return f"{tr(f'{_PREFIX}.{name}')}: {value}"
 
     expiry = tr(EXPIRY_NOT_REPORTED_LOCALE_KEY) if balance.next_expiry_year is None else str(balance.next_expiry_year)
+    observed = balance.observed_carry
+    observation = (
+        (
+            f"{tr('workspace.modelo.iva_wallet.observed_carry', period=observed.period_words)}: "
+            f"{observed.amount_words}",
+            f"{tr('workspace.modelo.iva_wallet.dated_lot_balance')}: {balance.total_balance_words}",
+        )
+        if observed is not None
+        else (line("total_balance", balance.total_balance_words),)
+    )
     return (
-        line("total_balance", balance.total_balance_words),
+        *observation,
         line("active_balance", balance.active_balance_words),
         line("expired_balance", balance.expired_balance_words),
         line("lot_count", str(balance.lot_count)),

@@ -26,8 +26,9 @@ See Also:
 
 from __future__ import annotations
 
-from pydantic import NonNegativeInt, field_validator
+from pydantic import Field, NonNegativeInt, field_validator
 
+from ...application.modelo.iva_wallet_balance_operation import IvaWalletObservedCarryProjection
 from ...core.decimal.grammar import is_non_negative_canonical_decimal
 from ...core.errors.hierarchy import pydantic_validation_boundary
 from ...core.filing_year import FilingYear, FourDigitYear
@@ -60,6 +61,9 @@ class IvaWalletBalanceResult(OutputSchema):
     lot_count: NonNegativeInt
     next_expiry_year: FourDigitYear | None = None
     unallocated_applied_amount: str
+    observed_carry: IvaWalletObservedCarryProjection | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
 
     @field_validator("total_balance", "active_balance", "expired_balance", "unallocated_applied_amount")
     @classmethod

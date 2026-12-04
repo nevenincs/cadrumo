@@ -112,6 +112,7 @@ def test_operation_has_credential_free_request_and_closed_result() -> None:
         "active_balance_words",
         "expired_balance_words",
         "unallocated_applied_amount_words",
+        "observed_carry",
     }
     with pytest.raises(ValidationError):
         ModeloIvaWalletBalanceProjection.worded(
