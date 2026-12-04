@@ -223,6 +223,7 @@ function focusOnOpen(own?: (event: Event) => void): (event: Event) => void {
 }
 
 type Opened = { view: Window; body: HTMLElement; hasNativeClose: boolean };
+const OPEN_TIMEOUT_MS = 2_000;
 
 /** Windows a surface let go of in this task, closed at the next one unless
  * the surface takes them back: one that mounts again at once, as a
@@ -277,7 +278,9 @@ function TaskWindow({
       setRefused(true);
       return;
     }
-    const release = holdOwner();
+    setRefused(false);
+    const deadline = window.performance.now() + OPEN_TIMEOUT_MS;
+    let release: (() => void) | undefined;
     let mounted: Document | null = null;
     let undo: (() => void)[] = [];
     let ended = false;
@@ -290,34 +293,49 @@ function TaskWindow({
     // The window's document can be replaced once as it settles on its blank
     // page; the dialog moves to whichever document the window holds.
     const settle = () => {
-      if (view.closed || view.document === mounted || !view.document.body)
+      let next: Document;
+      try {
+        next = view.document;
+      } catch {
+        // A pending WindowProxy may not expose its document yet.
         return;
+      }
+      if (!next?.body || next === mounted) return;
       leave();
-      mounted = view.document;
+      release ??= holdOwner();
+      mounted = next;
       documents.push(mounted);
       mounted.body.dataset.taskWindow = name;
       undo = [mirror(mounted), followTitle(mounted), escapeWithin(view)];
       setOpened({ view, body: mounted.body, hasNativeClose });
     };
-    settle();
     const watch = window.setInterval(() => {
-      if (!view.closed) return settle();
+      if (!view.closed) {
+        settle();
+        if (mounted || window.performance.now() < deadline) return;
+      }
       window.clearInterval(watch);
       if (ended) return;
       ended = true;
       leave();
-      release();
+      release?.();
       setOpened(null);
+      if (!mounted) {
+        if (!view.closed) view.close();
+        setRefused(true);
+        return;
+      }
       close.current();
       // Still mounted after its close: the surface may not close yet.
       window.setTimeout(() => setAttempt((count) => count + 1), 0);
     }, 150);
+    if (!view.closed) settle();
     return () => {
       window.clearInterval(watch);
       if (!ended) {
         ended = true;
         leave();
-        release();
+        release?.();
       }
       if (view.closed) return;
       const timer = window.setTimeout(() => {

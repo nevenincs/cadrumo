@@ -95,7 +95,7 @@ pub fn open<R: Runtime>(
     let Some(owner) = app.get_webview_window(&windows.owner()) else {
         return NewWindowResponse::Deny;
     };
-    match build(app, &label, url, features, &owner) {
+    match build(app, &label, features, &owner) {
         Ok(window) => {
             windows.enter(&label);
             // A modal task: the owner takes no input until the window goes.
@@ -117,11 +117,13 @@ pub fn open<R: Runtime>(
 fn build<R: Runtime>(
     app: &AppHandle<R>,
     label: &str,
-    url: Url,
     features: NewWindowFeatures,
     owner: &WebviewWindow<R>,
 ) -> tauri::Result<WebviewWindow<R>> {
-    WebviewWindowBuilder::new(app, label, WebviewUrl::External(url))
+    // Tauri skips initial navigation for this exact URL. WebView2 requires
+    // an unnavigated target and applies the requested fragment itself.
+    let blank = "about:blank".parse().expect("valid blank URL");
+    WebviewWindowBuilder::new(app, label, WebviewUrl::External(blank))
         .window_features(features)
         .title(owner.title().unwrap_or_default())
         .devtools(false)

@@ -8,6 +8,12 @@ The local change in `src/wkwebview/navigation.rs` applies the navigation callbac
 
 Cadrumo retains its strict top-level shell-origin allowlist and its exact documentation-origin `frame-src` policy. Remove this override when the pinned upstream dependency implements the same frame boundary, after native macOS documentation navigation is verified.
 
+On Windows, `WindowCloseRequested` posts `WM_CLOSE` to the toolkit window for
+a standalone WebView. Destroying only the embedded WebView container left the
+captioned task window visible and its modal owner disabled. Posting the close
+lets the toolkit retire the window after the WebView2 callback returns.
+Embedded child WebViews still close their own container.
+
 The standalone crate lock updates `time` from 0.3.45 to 0.3.55, with its required
 companion packages, to clear RUSTSEC-2026-0009. The desktop dependency graph
 already pins 0.3.55 in its own lock; this change covers the vendored crate's

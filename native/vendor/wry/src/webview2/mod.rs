@@ -484,7 +484,7 @@ impl InnerWebView {
     unsafe { Self::set_webview_settings(&webview, &attributes, &pl_attrs)? };
 
     // Webview handlers
-    unsafe { Self::attach_handlers(hwnd, &webview, &mut attributes, &mut token, env)? };
+    unsafe { Self::attach_handlers(hwnd, is_child, &webview, &mut attributes, &mut token, env)? };
 
     // IPC handler
     if let Some(ipc_handler) = attributes.ipc_handler.take() {
@@ -685,15 +685,23 @@ impl InnerWebView {
   #[inline]
   unsafe fn attach_handlers(
     hwnd: HWND,
+    is_child: bool,
     webview: &ICoreWebView2,
     attributes: &mut WebViewAttributes,
     token: &mut EventRegistrationToken,
     env: &ICoreWebView2Environment,
   ) -> Result<()> {
     unsafe {
-      // Close container HWND when `window.close` is called in JS
+      // A standalone WebView fills a toolkit window. Route JS close through
+      // that window's normal close lifecycle after the COM callback returns.
       webview.add_WindowCloseRequested(
-        &WindowCloseRequestedEventHandler::create(Box::new(move |_, _| DestroyWindow(hwnd))),
+        &WindowCloseRequestedEventHandler::create(Box::new(move |_, _| {
+          if is_child {
+            DestroyWindow(hwnd)
+          } else {
+            PostMessageW(Some(GetParent(hwnd)?), WM_CLOSE, WPARAM(0), LPARAM(0))
+          }
+        })),
         token,
       )?;
 

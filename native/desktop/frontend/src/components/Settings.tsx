@@ -172,7 +172,20 @@ export function Settings({
         }}
         onCloseAutoFocus={(event) => {
           event.preventDefault();
-          navigation.finishClose();
+          if (navigation.getSnapshot().isOpen) return;
+          const view = taskView.current;
+          if (!view || view === window || view.closed) {
+            navigation.finishClose();
+            return;
+          }
+          // About can open as soon as the focus scope is gone. Wait for the
+          // Settings window to retire so it cannot become About's owner.
+          const deadline = window.performance.now() + 2_000;
+          const wait = window.setInterval(() => {
+            if (!view.closed && window.performance.now() < deadline) return;
+            window.clearInterval(wait);
+            navigation.finishClose();
+          }, 50);
         }}
         onEscapeKeyDown={(event) => {
           if (event.defaultPrevented) return;

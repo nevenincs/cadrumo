@@ -222,6 +222,42 @@ test("a refused native task window keeps the inline close and returns focus", as
   await expect(opener).toBeFocused();
 });
 
+test("an unpublished task document closes its popup and falls back inline", async ({
+  page: target,
+}) => {
+  await target.addInitScript(() => {
+    const open = window.open.bind(window);
+    window.open = (...args) => {
+      const view = open(...args);
+      if (!view) return null;
+      return new Proxy(view, {
+        get(window, property) {
+          if (property === "document")
+            throw new DOMException("Document unavailable", "SecurityError");
+          if (property === "close") return () => window.close();
+          return Reflect.get(window, property);
+        },
+      });
+    };
+  });
+  await target.goto(`/scenarios.html?scenario=signed-in&${NATIVE}`);
+  const opener = target.locator(SETTINGS_OPEN);
+  const [view] = await Promise.all([
+    target.waitForEvent("popup"),
+    opener.click(),
+  ]);
+  const settings = target.getByRole("dialog", {
+    name: label("desktop.settings.title"),
+  });
+  const close = settings.locator(CORNER_CLOSE);
+  await expect(close).toBeVisible();
+  await expect.poll(() => view.isClosed()).toBe(true);
+  expect(await held(target)).toBe(false);
+  await close.click();
+  await expect(settings).toHaveCount(0);
+  await expect(opener).toBeFocused();
+});
+
 test("a browser popup keeps the corner close and returns focus", async ({
   page: target,
 }) => {

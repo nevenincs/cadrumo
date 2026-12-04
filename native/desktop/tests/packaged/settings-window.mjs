@@ -299,7 +299,23 @@ export async function settingsWindowChecks({
         await view.keyboard.press("Escape").catch((error) => {
           if (!view.isClosed()) throw error;
         });
-        await waitFor(() => view.isClosed(), { what: "Settings Escape" });
+        await waitFor(
+          async () => {
+            if (!view.isClosed()) return false;
+            const [observed] = await input.request(
+              "window-metadata",
+              { pids: [hostPid], hwnds: [child] },
+              1_000,
+            );
+            return observed?.diagnosticError?.includes(
+              "window no longer belongs to supplied process scope",
+            );
+          },
+          {
+            timeout: 3_500,
+            what: "Settings Escape destroys the WebView and captioned HWND",
+          },
+        );
         await ownerReleased(owner);
         closed = true;
         return {
@@ -311,10 +327,12 @@ export async function settingsWindowChecks({
     );
   } finally {
     // Close only the task child this check observed, never an arbitrary window.
-    if (!closed && view && !view.isClosed()) {
-      if (owned && child)
+    if (!closed) {
+      if (owned && child) {
         await input.post(hostPid, "close", child).catch(() => {});
-      else await view.close().catch(() => {});
+      } else if (view && !view.isClosed()) {
+        await view.close().catch(() => {});
+      }
     }
   }
 }
