@@ -51,6 +51,11 @@ export function Settings({
   const heading = useRef<HTMLHeadingElement>(null);
   const search = useRef<HTMLInputElement>(null);
   const previousVisit = useRef(0);
+  const clearSearch = () => {
+    navigation.setQuery("");
+    search.current?.scrollIntoView({ block: "nearest" });
+    search.current?.focus();
+  };
   // System Close can destroy the child document before its focus-scope cleanup
   // fires. Complete the same idempotent contract for a destroyed document;
   // ordinary closes/handoffs keep the primitive's existing cleanup ordering.
@@ -64,8 +69,7 @@ export function Settings({
     if (!navigation.getSnapshot().query) return;
     event.preventDefault();
     event.stopPropagation();
-    navigation.setQuery("");
-    search.current?.focus();
+    clearSearch();
   });
   // Enrol once after the dialog's own mark. Later child layers retain priority;
   // selecting a different pane does not change this layer's position.
@@ -140,7 +144,7 @@ export function Settings({
         ref={holdSurface}
         aria-describedby={undefined}
         closeLabel={t("desktop.settings.close")}
-        className="settings @container/settings flex min-h-0 w-dialog-xl min-w-0 flex-col gap-5 overflow-hidden"
+        className="settings @container/settings flex min-h-0 w-dialog-xl min-w-0 flex-col gap-5 overflow-clip!"
         onInteractOutside={(event) => {
           const target = event.detail.originalEvent.target;
           const element =
@@ -174,8 +178,7 @@ export function Settings({
           if (event.defaultPrevented) return;
           if (state.query) {
             event.preventDefault();
-            navigation.setQuery("");
-            search.current?.focus();
+            clearSearch();
           }
         }}
       >
@@ -187,10 +190,16 @@ export function Settings({
           tabIndex={-1}
           onClick={close}
         />
-        <div className="grid min-h-0 min-w-0 grid-cols-[var(--spacing-field)_minmax(0,1fr)] gap-5 overflow-hidden settings-narrow:grid-cols-1 settings-narrow:overflow-y-auto settings-short:overflow-y-auto">
+        {/* Owned and inline Settings share this scrollport. Child layers
+            mount outside it and manage the overflow of their own content. */}
+        <div
+          data-slot="settings-scrollport"
+          className="grid min-h-0 min-w-0 grid-cols-[var(--spacing-field)_minmax(0,1fr)] gap-5 overflow-y-auto p-1 settings-narrow:grid-cols-1"
+        >
           <SettingsNavigation
             navigation={navigation}
             state={state}
+            clearSearch={clearSearch}
             sections={offered}
             items={preferenceSearchItems(
               t,
@@ -200,7 +209,7 @@ export function Settings({
             searchRef={search}
           />
           <section
-            className="grid min-h-0 min-w-0 content-start gap-5 overflow-y-auto border-l border-border pl-5 settings-narrow:overflow-visible settings-narrow:border-t settings-narrow:border-l-0 settings-narrow:pt-5 settings-narrow:pl-0 settings-short:overflow-visible"
+            className="grid min-w-0 grid-cols-1 content-start gap-5 border-l border-border pl-5 settings-narrow:border-t settings-narrow:border-l-0 settings-narrow:pt-5 settings-narrow:pl-0"
             aria-labelledby={headingId}
           >
             <h2
@@ -220,7 +229,7 @@ export function Settings({
               key={selectedId}
               ref={setSlot}
               data-settings-section={selectedId}
-              className="grid min-w-0 gap-5"
+              className="grid min-w-0 grid-cols-1 gap-5"
             >
               {isCommon ? (
                 <PreferenceSections section={selectedId} {...preferences} />

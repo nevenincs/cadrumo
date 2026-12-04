@@ -79,11 +79,11 @@ function LocalAiElement({
       data-expanded={expanded || undefined}
       className="grid gap-2 rounded-lg bg-accent p-3"
     >
-      <button
-        type="button"
+      <Button
+        variant="ghost"
         aria-expanded={expanded}
         aria-controls={contentId}
-        className="group/toggle flex min-w-0 items-center gap-1.5 rounded-md text-left font-medium text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="group/toggle h-auto min-h-control-md min-w-0 justify-start px-2 py-1 text-left text-foreground whitespace-normal"
         onClick={() => setExpanded((open) => !open)}
       >
         <Icon
@@ -91,7 +91,7 @@ function LocalAiElement({
           className="shrink-0 text-muted-foreground transition-transform group-aria-expanded/toggle:rotate-90"
         />
         <span className="min-w-0 wrap-anywhere">{itemName(t, row.item)}</span>
-      </button>
+      </Button>
       {/* The element's status is the program's: the models and whether the
           engine answers are other facts, said where they are listed. */}
       {!expanded && (

@@ -253,7 +253,7 @@ export function InstallationContent({
       {words?.intro && (
         <p className="text-sm text-muted-foreground">{words.intro}</p>
       )}
-      <div className="grid min-h-0 gap-4 overflow-y-auto pr-1">
+      <div className="grid min-w-0 gap-4">
         {(catalogue.kind === "loading" || catalogue.kind === "idle") && (
           <p role="status" aria-busy="true">
             <Spinner />
@@ -279,7 +279,7 @@ export function InstallationContent({
                     data-installation-act={offer.act}
                     variant="ghost"
                     size="sm"
-                    className="justify-start"
+                    className="h-auto min-h-control-sm min-w-0 justify-start py-1 text-left whitespace-normal wrap-anywhere"
                     onClick={() => choose(offer)}
                   >
                     {offer.label}
@@ -361,7 +361,7 @@ export function InstallationContent({
               <div data-installation-confirm className="grid gap-2">
                 <p className="text-sm font-medium">{chosen.confirm_title}</p>
                 <p className="text-sm">{words.confirm_question}</p>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   <Button
                     size="sm"
                     variant="destructive"
@@ -401,7 +401,7 @@ export function InstallationContent({
                     onChange={(event) => setCopy(event.target.value)}
                   />
                 </Field>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   <Button
                     size="sm"
                     disabled={copy === ""}

@@ -1,5 +1,6 @@
 import { useId, useRef, useState, type RefObject } from "react";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/components/ui/cn";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Field, FieldLabel } from "@/components/ui/field";
@@ -19,12 +20,14 @@ export function SettingsNavigation({
   sections,
   items,
   searchRef,
+  clearSearch,
 }: {
   navigation: Navigation;
   state: SettingsSnapshot;
   sections: readonly SettingsSection[];
   items: readonly SettingsSearchItem[];
   searchRef: RefObject<HTMLInputElement | null>;
+  clearSearch: () => void;
 }) {
   const t = useStrings();
   const id = useId();
@@ -49,13 +52,18 @@ export function SettingsNavigation({
   ] as const;
   const clear = () => {
     setDraft(null);
-    navigation.setQuery("");
-    searchRef.current?.focus();
+    clearSearch();
   };
   const optionId = (index: number) => `${id}-result-${index}`;
   const statuses = new Set(state.sources.map((source) => source.state));
   return (
-    <aside className="flex min-h-0 min-w-0 flex-col gap-3 settings-short:overflow-visible">
+    <aside
+      className={cn(
+        "flex min-w-0 flex-col gap-3 self-start",
+        !state.query &&
+          "sticky top-1 settings-narrow:static settings-short:static",
+      )}
+    >
       <Field>
         <FieldLabel htmlFor={`${id}-search`}>
           {t("desktop.settings.search")}
@@ -162,16 +170,17 @@ export function SettingsNavigation({
             id={`${id}-results`}
             role="listbox"
             aria-label={t("desktop.settings.search")}
-            className="grid min-h-0 gap-1 overflow-y-auto settings-short:overflow-visible"
+            className="grid gap-1"
           >
             {results.map((item, index) => (
-              <button
+              <Button
                 key={`${item.section}:${item.id}:${index}`}
                 id={optionId(index)}
-                type="button"
+                variant="ghost"
+                size="sm"
                 role="option"
                 aria-selected={index === activeIndex}
-                className="grid min-w-0 gap-1 rounded-md border border-transparent px-2 py-2 text-left text-sm break-words outline-none hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring aria-selected:border-primary aria-selected:bg-secondary"
+                className="grid h-auto min-h-control-sm min-w-0 justify-start gap-1 border border-transparent py-2 text-left text-sm text-foreground whitespace-normal wrap-anywhere aria-selected:border-ring aria-selected:bg-selected"
                 onClick={() =>
                   navigation.select({ section: item.section, item: item.id })
                 }
@@ -203,7 +212,7 @@ export function SettingsNavigation({
                     )
                     .join(" · ")}
                 </span>
-              </button>
+              </Button>
             ))}
           </div>
         </>
@@ -211,7 +220,7 @@ export function SettingsNavigation({
         <>
           <nav
             aria-label={t("desktop.settings.section")}
-            className="grid min-h-0 content-start gap-5 overflow-y-auto settings-narrow:hidden settings-short:overflow-visible"
+            className="grid content-start gap-5 settings-narrow:hidden"
           >
             {groups.map(
               (group) =>
@@ -223,21 +232,21 @@ export function SettingsNavigation({
                     {sections
                       .filter((section) => section.group === group.id)
                       .map((section) => (
-                        <button
+                        <Button
                           key={section.id}
-                          type="button"
+                          variant="ghost"
                           aria-current={
                             section.id === state.location.section
                               ? "page"
                               : undefined
                           }
-                          className="min-h-control-md rounded-md border-l-2 border-transparent px-2 py-2 text-left text-sm break-words outline-none hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring aria-[current=page]:border-primary aria-[current=page]:bg-secondary aria-[current=page]:font-semibold aria-[current=page]:text-foreground"
+                          className="h-auto min-h-control-md min-w-0 justify-start border-l-(length:--selection-edge) border-transparent py-2 text-left text-foreground whitespace-normal wrap-anywhere aria-[current=page]:border-ring aria-[current=page]:bg-selected aria-[current=page]:font-semibold"
                           onClick={() =>
                             navigation.select({ section: section.id })
                           }
                         >
                           {section.label}
-                        </button>
+                        </Button>
                       ))}
                   </div>
                 ),

@@ -53,7 +53,7 @@ function Choice<T extends string>({
             data-settings-item={`${item}:${key}`}
             key={key}
             value={key}
-            className="h-auto min-h-control-sm whitespace-normal py-1"
+            className="h-auto min-h-control-sm py-1 whitespace-normal wrap-anywhere"
           >
             {text}
           </SegmentedControlItem>
@@ -129,14 +129,14 @@ function FontChoice({
           ))}
         </NativeSelect>
       </Field>
-      <div className="grid gap-2 rounded-md border border-border bg-muted p-3">
+      <div className="grid gap-2 rounded-md border border-border bg-muted p-3 wrap-anywhere">
         <h3 className="text-lg font-medium">{t("desktop.settings.preview")}</h3>
         <p>{t("desktop.settings.preview_text")}</p>
       </div>
       <Button
         data-settings-item="reset-typography"
         variant="outline"
-        className="h-auto min-h-control-md justify-self-start whitespace-normal text-left"
+        className="h-auto min-h-control-md max-w-full justify-self-start text-left whitespace-normal wrap-anywhere"
         onClick={() => setPrefs(resetTypography(prefs))}
       >
         {t("desktop.settings.reset_typography")}
@@ -224,21 +224,22 @@ export function PreferenceSections({
       <Button
         data-settings-item="reset-layout"
         variant="outline"
-        className="h-auto min-h-control-md justify-self-start whitespace-normal text-left"
+        className="h-auto min-h-control-md max-w-full justify-self-start text-left whitespace-normal wrap-anywhere"
         onClick={onReset}
       >
         {t("desktop.settings.reset_layout")}
       </Button>
       {about && (
-        <button
-          type="button"
+        <Button
+          variant="ghost"
+          size="sm"
           data-about-open
           data-settings-item="about"
-          className="flex min-w-0 items-center justify-between gap-2 rounded-md px-1 py-1 text-left text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+          className="h-auto min-h-control-sm min-w-0 justify-between gap-2 py-1 text-left whitespace-normal"
           title={t("desktop.about.settings_hint")}
           onClick={about.onOpen}
         >
-          <span className="min-w-0 break-words">
+          <span className="min-w-0 wrap-anywhere">
             {t("desktop.about.version_row", {
               version:
                 (about.state?.status === "ready"
@@ -250,7 +251,7 @@ export function PreferenceSections({
             about.state.info.build_type === "debug" && (
               <Badge variant="warning">{t("desktop.about.debug_badge")}</Badge>
             )}
-        </button>
+        </Button>
       )}
     </>
   );

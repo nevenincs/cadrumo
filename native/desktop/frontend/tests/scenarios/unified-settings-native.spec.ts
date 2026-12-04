@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { label } from "../support/strings";
+import { selectSettingsSection } from "../support/settings";
 import { FIXTURE_CATALOG } from "../../src/dev/fixtures/agentCatalog";
 import {
   FIXTURE_RECOVERY_CODE,
@@ -194,6 +195,149 @@ test("native-select and radio arrow focus survive portalling, with child then qu
   await view.keyboard.press("Escape");
   await expect(search(view)).toHaveValue("");
   await expect(search(view)).toBeFocused();
+  await closed(page, view, () => view.keyboard.press("Escape"));
+  await expect(gear(page)).toBeFocused();
+});
+
+test("Agent and Installation share one Settings scroll owner across window sizes", async ({
+  page,
+}) => {
+  await page.goto(`${URL}&installation=ready&setup=fresh`);
+  const view = await opened(page, () => gear(page).click());
+  const checkScrollLayout = async (viewport: {
+    width: number;
+    height: number;
+  }) => {
+    await view.setViewportSize(viewport);
+    const scrollLayout = await surface(view).evaluate((dialog) => {
+      const owner = dialog.ownerDocument;
+      const windowLayers = [owner.documentElement, owner.body, dialog];
+      const nodes = [
+        ...windowLayers,
+        ...dialog.querySelectorAll<HTMLElement>("*"),
+      ];
+      const scrolls = (node: Element) =>
+        /^(auto|scroll)$/.test(getComputedStyle(node).overflowY) &&
+        node.scrollHeight > node.clientHeight + 1;
+      return {
+        windowOverflow: windowLayers.map(
+          (node) => getComputedStyle(node).overflowY,
+        ),
+        scrollable: nodes.filter(scrolls).map((node) => ({
+          slot: node.getAttribute("data-slot"),
+          tag: node.tagName,
+          classes: node.getAttribute("class"),
+        })),
+      };
+    });
+    expect(scrollLayout, JSON.stringify(viewport)).toMatchObject({
+      windowOverflow: ["clip", "clip", "clip"],
+      scrollable: [{ slot: "settings-scrollport" }],
+    });
+  };
+  await nav(view, "desktop.pane.agent").click();
+  await expect(view.locator(".provider-settings")).toBeVisible();
+  await checkScrollLayout({ width: 966, height: 493 });
+  await checkScrollLayout({ width: 966, height: 413 });
+
+  await nav(view, "navigation.view.installation.label").click();
+  const acts = view.locator("[data-installation-act]");
+  await expect(acts.first()).toBeVisible();
+  const title = surface(view).locator('[data-slot="dialog-title"]');
+  const scrollport = surface(view).locator('[data-slot="settings-scrollport"]');
+  const back = view.locator("[data-installation-back]");
+
+  for (const viewport of [
+    { width: 1100, height: 900 },
+    { width: 930, height: 500 },
+    { width: 360, height: 420 },
+  ]) {
+    await checkScrollLayout(viewport);
+    expect(
+      await scrollport.evaluate((node) => node.scrollWidth - node.clientWidth),
+    ).toBeLessThanOrEqual(1);
+    await view.locator("section h2").focus();
+    await back.focus();
+    await expect(back).toBeFocused();
+    await expect(back).toBeInViewport({ ratio: 1 });
+    await expect(title).toBeInViewport({ ratio: 1 });
+    if (viewport.width === 1100) {
+      const current = nav(view, "navigation.view.installation.label");
+      await expect(current).toHaveAttribute("data-variant", "ghost");
+      await expect(current).toHaveAttribute("aria-current", "page");
+      await expect(current).toBeInViewport({ ratio: 1 });
+    }
+    expect(await scrollport.evaluate((node) => node.scrollTop)).toBeGreaterThan(
+      0,
+    );
+    expect(await surface(view).evaluate((node) => node.scrollTop)).toBe(0);
+  }
+  await closed(page, view, () => view.keyboard.press("Escape"));
+  await expect(gear(page)).toBeFocused();
+});
+
+test("narrow Settings keeps sections and scrolled search results reachable by keyboard", async ({
+  page,
+}) => {
+  await page.goto(`${URL}&installation=ready&setup=fresh`);
+  const view = await opened(page, () => gear(page).click());
+  await view.setViewportSize({ width: 360, height: 420 });
+  const scrollport = surface(view).locator('[data-slot="settings-scrollport"]');
+  for (const [id, key] of [
+    ["appearance", "desktop.settings.section_appearance"],
+    ["language", "desktop.settings.section_language"],
+    ["terminals", "desktop.settings.section_terminals"],
+    ["workspace", "desktop.settings.section_workspace"],
+    ["agent", "desktop.pane.agent"],
+    ["component-setup", "desktop.settings.section_component_setup"],
+    ["installation", "navigation.view.installation.label"],
+  ] as const) {
+    await selectSettingsSection(view, id, key);
+    await expect
+      .poll(
+        () =>
+          scrollport.evaluate((node) => node.scrollWidth - node.clientWidth),
+        id,
+      )
+      .toBeLessThanOrEqual(1);
+  }
+  await selectSettingsSection(
+    view,
+    "workspace",
+    "desktop.settings.section_workspace",
+  );
+  await expect(view.locator("[data-about-open]")).toHaveAttribute(
+    "data-variant",
+    "ghost",
+  );
+  await selectSettingsSection(
+    view,
+    "component-setup",
+    "desktop.settings.section_component_setup",
+  );
+  await expect(
+    view
+      .locator('[data-setup-element="local_ai"] button[aria-expanded]')
+      .first(),
+  ).toHaveAttribute("data-variant", "ghost");
+  await selectSettingsSection(
+    view,
+    "installation",
+    "navigation.view.installation.label",
+  );
+  const input = search(view);
+  await input.fill("a");
+  const options = surface(view).getByRole("option");
+  await expect.poll(() => options.count()).toBeGreaterThan(6);
+  await input.press("ArrowUp");
+  const active = surface(view).getByRole("option", { selected: true });
+  await expect(active).toHaveAttribute("data-variant", "ghost");
+  await expect(active).toBeInViewport({ ratio: 1 });
+  await expect(input).toBeFocused();
+  await input.press("Escape");
+  await expect(input).toHaveValue("");
+  await expect(input).toBeFocused();
+  await expect(input).toBeInViewport({ ratio: 1 });
   await closed(page, view, () => view.keyboard.press("Escape"));
   await expect(gear(page)).toBeFocused();
 });
