@@ -7320,14 +7320,14 @@ ledger:
       shared: Shared with private use
   classification:
     distance_sale_place:
-      reason: A sale of goods dispatched from Spain to a consumer in another Member
-        State is taxed in Spain or in the Member State of arrival depending on whether
-        your EU distance sales exceeded the %{threshold} EUR limit of LIVA art. 73
-        and whether you opted to tax at destination (art. 68.Tres.b and Cuatro), and
-        your profile does not state both on this sale's date.
-      settled_by: State in your IVA profile, from the date they apply, whether your
-        EU distance sales exceeded the art. 73 limit and whether you opted to tax
-        them at destination.
+      reason: The place of this intra-EU distance sale depends on the Member State
+        of dispatch. For dispatch from the Spanish IVA territory, it may also depend
+        on whether the LIVA art. 73 limit of %{threshold} EUR was exceeded or the
+        option to tax at destination was exercised on the sale date.
+      settled_by: State the Member State of dispatch with --dispatch-member-state.
+        For dispatch from the Spanish IVA territory, record in your IVA profile whether
+        you exceeded the art. 73 limit and whether you opted to tax at destination,
+        with the dates each answer applies.
   evidence:
     reader:
       operation_failed: Evidence reader operation failed

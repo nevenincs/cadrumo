@@ -7460,15 +7460,16 @@ ledger:
       shared: Megosztott, magáncélú használattal
   classification:
     distance_sale_place:
-      reason: A Spanyolországból egy másik tagállam fogyasztójához feladott termékértékesítés
-        Spanyolországban vagy a rendeltetési tagállamban adózik attól függően, hogy
-        uniós távértékesítéseid meghaladták-e a LIVA art. 73 szerinti %{threshold}
-        EUR határt, és választottad-e a rendeltetési helyen történő adózást (art.
-        68.Tres.b és Cuatro), a profilod pedig ezen értékesítés dátumán nem tartalmazza
-        mindkét adatot.
-      settled_by: Add meg az IVA-profilodban, az alkalmazásuk kezdőnapjától, hogy
-        uniós távértékesítéseid meghaladták-e az art. 73 szerinti határt, és választottad-e
-        a rendeltetési helyen történő adózást.
+      reason: Az Unión belüli távértékesítés teljesítési helye a feladás helye szerinti
+        tagállamtól függ. A spanyol IVA területi hatálya alá tartozó helyről történő
+        feladásnál az is számíthat, hogy az értékesítés napján túllépted-e a LIVA
+        73. cikke szerinti %{threshold} EUR értékhatárt, vagy választottad-e a rendeltetési
+        hely szerinti adózást.
+      settled_by: Add meg a feladás helye szerinti tagállamot a --dispatch-member-state
+        kapcsolóval. A spanyol IVA területi hatálya alá tartozó helyről történő feladásnál
+        rögzítsd az IVA-profilodban, hogy túllépted-e a 73. cikk szerinti értékhatárt,
+        és választottad-e a rendeltetési hely szerinti adózást. Mindkét válaszhoz
+        add meg, mely időszakra érvényes.
   evidence:
     reader:
       operation_failed: A bizonylatolvasó művelete sikertelen volt

@@ -7489,14 +7489,15 @@ ledger:
       shared: Uso compartido con uso privado
   classification:
     distance_sale_place:
-      reason: Una venta de bienes expedida desde España a un consumidor de otro Estado
-        miembro tributa en España o en el Estado miembro de llegada según si tus ventas
-        a distancia en la UE superaron el límite de %{threshold} EUR del art. 73 LIVA
-        y si optaste por tributar en destino (art. 68.Tres.b y Cuatro), y tu perfil
-        no indica ambos datos en la fecha de esta venta.
-      settled_by: Indica en tu perfil de IVA, desde la fecha en que se aplican, si
-        tus ventas a distancia en la UE superaron el límite del art. 73 y si optaste
-        por tributar en destino.
+      reason: El lugar de esta venta a distancia intracomunitaria depende del Estado
+        miembro de expedición. Si la expedición partió del territorio de aplicación
+        del IVA español, también puede depender de si en la fecha de la venta se había
+        superado el límite de %{threshold} EUR del art. 73 de la LIVA o se había ejercitado
+        la opción de tributar en destino.
+      settled_by: Indica el Estado miembro de expedición con --dispatch-member-state.
+        Si la expedición partió del territorio de aplicación del IVA español, indica
+        en tu perfil de IVA si superaste el límite del art. 73 y si optaste por tributar
+        en destino, con las fechas de aplicación de cada respuesta.
   evidence:
     reader:
       operation_failed: Falló la operación del lector de justificantes

@@ -182,6 +182,8 @@ cli:
           segítő heurisztika; általában kötelező).
         confirm_counterparty_nif_help: Írd felül a kinyert szállítói adóazonosítót.
         confirm_currency_help: ISO-4217 pénznemkód.
+        confirm_dispatch_member_state_help: Az áruk feladási helye szerinti tagállam
+          kétbetűs kódja.
         confirm_expected_draft_review_sha256_help: Az áttekintett pontos tervezet
           ellenőrzési lenyomata, amelyet az `aeat app ledger evidence extract` parancs
           adott vissza.
