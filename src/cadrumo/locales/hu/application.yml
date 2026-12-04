@@ -3794,9 +3794,10 @@ application:
           vagy jelezd a bevallásban, hogy nincs függőben lévő összeg. Semmi sem lett
           mentve.'
       prior_period_unfiled: 'A(z) %{modelo} · %{period_words} nyomtatvány még nem
-        számolható ki: összegeket visz át a(z) %{unfiled_period_words} bevallásából,
-        amely még nincs benyújtva. Előbb nyújtsd be azt a bevallást, majd számolj
-        újra. Semmi nem lett mentve.'
+        számítható ki: hiányoznak a(z) %{unfiled_period_words} bevallásának összegei.
+        Ha már máshol benyújtottad, importáld a benyújtott fájlt a bevallási nyilvántartásba.
+        Ha elérhető a korábbi összeg tanúsítása, add meg az éppen számolt bevalláson.
+        Ezután számolj újra. Semmi nem lett mentve.'
       profile_activity_tipo_not_censal: A profilodban szereplő %{tipo} tevékenységtípus
         nem érvényes nyilvántartási (censo) tevékenységtípus. Javítsd a tevékenység
         típusát a profilodban, és számolj újra.

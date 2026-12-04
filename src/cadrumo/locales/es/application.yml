@@ -3840,9 +3840,11 @@ application:
           anterior o indica en la declaración que no queda ninguno pendiente. No se
           ha guardado nada.'
       prior_period_unfiled: 'Todavía no se puede calcular el Modelo %{modelo} · %{period_words}:
-        arrastra importes de la declaración de %{unfiled_period_words}, que no está
-        presentada. Presenta primero esa declaración y vuelve a calcular. No se ha
-        guardado nada.'
+        faltan los importes de la declaración de %{unfiled_period_words}. Si ya la
+        presentaste por otra vía, importa el fichero presentado en el Registro de
+        declaraciones. Si se ofrece la opción de atestiguar el importe anterior, puedes
+        declararlo en el periodo que estás calculando. Vuelve a calcular después.
+        No se ha guardado nada.'
       profile_activity_tipo_not_censal: El tipo de actividad %{tipo} de tu perfil
         no es un tipo de actividad censal. Corrige el tipo de la actividad en tu perfil
         y calcula de nuevo.

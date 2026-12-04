@@ -3667,9 +3667,11 @@ application:
           offset (boxes %{boxes}). Store the previous year''s return, or state in
           the declaration that none is pending. Nothing was saved.'
       prior_period_unfiled: 'Modelo %{modelo} · %{period_words} cannot be calculated
-        yet: it carries figures from the return for %{unfiled_period_words}, which
-        has not been filed. File that return first, then calculate again. Nothing
-        was saved.'
+        yet: the figures from the return for %{unfiled_period_words} are missing.
+        If you already filed that return elsewhere, use Filing Record Import with
+        the file you submitted. If the option to attest the prior figure is offered,
+        you can state it on the return you are calculating. Then calculate again.
+        Nothing was saved.'
       profile_activity_tipo_not_censal: The activity type %{tipo} in your profile
         is not a census activity type. Correct the activity type of the activity in
         your profile and calculate again.

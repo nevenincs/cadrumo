@@ -3839,9 +3839,10 @@ application:
           o indica a la declaració que no en queda cap de pendent. No s''ha desat
           res.'
       prior_period_unfiled: 'Encara no es pot calcular el Model %{modelo} · %{period_words}:
-        arrossega imports de la declaració de %{unfiled_period_words}, que no està
-        presentada. Presenta primer aquesta declaració i torna a calcular. No s''ha
-        desat res.'
+        falten els imports de la declaració de %{unfiled_period_words}. Si ja la vas
+        presentar per una altra via, importa el fitxer presentat al registre de declaracions.
+        Si tens l''opció d''atestar l''import anterior, el pots indicar a la declaració
+        que estàs calculant. Després, torna a calcular. No s''ha desat res.'
       profile_activity_tipo_not_censal: El tipus d'activitat %{tipo} del teu perfil
         no és un tipus d'activitat censal. Corregeix el tipus de l'activitat al teu
         perfil i calcula de nou.
