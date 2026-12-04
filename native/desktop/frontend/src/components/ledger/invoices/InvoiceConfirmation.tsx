@@ -6,7 +6,6 @@ import { formatAmount, formatPercent } from "../../../shared/numbers";
 import { facts, labelGap } from "../../../shell/compose";
 import type { InvoiceAddWindowRequest } from "../../../shell/ledgerInvoiceContract";
 import type { CatalogueInvoiceSnapshot } from "../../../shell/ledgerInvoiceContract";
-import type { InvoiceUpdateField } from "../../../shell/ledgerContract";
 import { useStrings } from "../../../shell/strings";
 import { ivaCategoryLabel } from "../movements/movementWords";
 import { useVocabulary } from "../suggestions/SuggestionsProvider";
@@ -14,6 +13,7 @@ import {
   correctionOf,
   retentionRate,
   type CorrectionDraft,
+  type CorrectionField,
 } from "./invoiceModel";
 import {
   classLabel,
@@ -24,7 +24,7 @@ import {
 
 // ---- Confirmations ----------------------------------------------------------------
 
-const FIELD_LABELS: Record<InvoiceUpdateField, string> = {
+const FIELD_LABELS: Record<CorrectionField, string> = {
   counterparty_name: "counterparty_name",
   counterparty_country: "counterparty_country",
   notes: "notes",
@@ -37,20 +37,7 @@ const FIELD_LABELS: Record<InvoiceUpdateField, string> = {
   series: "series",
   invoice_class: "invoice_class",
   rectifies_invoice_number: "rectifies_invoice_number",
-  rectification_method: "rectification_method",
-  rectification_cause: "rectification_cause",
-  rectification_direction: "rectification_direction",
-  document_received_on: "document_received_on",
-  issuer_increase_election: "issuer_increase_election",
-  issuer_minoracion_election: "issuer_minoracion_election",
-  issuer_minoracion_regularisation_period:
-    "issuer_minoracion_regularisation_period",
-  recipient_increase_period: "recipient_increase_period",
-  art_80_tres_obligations_attested: "art_80_tres_obligations_attested",
-  exercised_deduction_period: "exercised_deduction_period",
   payment_id: "payment_id",
-  declared_fx_rate: "fx_rate",
-  taxable_base: "taxable_base",
 };
 
 export function Confirmation({
@@ -67,7 +54,7 @@ export function Confirmation({
   total: string;
   stored: CatalogueInvoiceSnapshot | null;
   correction: CorrectionDraft | null;
-  changed: readonly InvoiceUpdateField[];
+  changed: readonly CorrectionField[];
   locale: string;
 }) {
   const t = useStrings();
@@ -93,7 +80,7 @@ export function Confirmation({
     );
   if (!stored || !correction) return null;
   const before = correctionOf(stored);
-  const value = (draft: CorrectionDraft, field: InvoiceUpdateField): string => {
+  const value = (draft: CorrectionDraft, field: CorrectionField): string => {
     switch (field) {
       case "counterparty_name":
         return draft.counterpartyName;
@@ -129,21 +116,6 @@ export function Confirmation({
           : "";
       case "payment_id":
         return paymentMovementWords(t, locale, stored, draft);
-      case "declared_fx_rate":
-      case "rectification_method":
-      case "rectification_cause":
-      case "rectification_direction":
-      case "document_received_on":
-      case "issuer_increase_election":
-      case "issuer_minoracion_election":
-      case "issuer_minoracion_regularisation_period":
-      case "recipient_increase_period":
-      case "art_80_tres_obligations_attested":
-      case "exercised_deduction_period":
-      case "taxable_base":
-        // The window's correction draft has no field for these yet, so it
-        // never lists their change; the CLI and the operation carry them.
-        return "";
     }
   };
   const blank = t("desktop.ledger.invoices.none");

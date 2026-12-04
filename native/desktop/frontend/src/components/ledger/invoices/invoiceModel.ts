@@ -26,7 +26,6 @@ import {
   INVOICE_UPDATE_FIELDS,
   OPERATION_TYPES,
   isCorrectionJudged,
-  type InvoiceUpdateField,
   type OperationType,
   type PaymentStatus,
 } from "../../../shell/ledgerContract";
@@ -761,9 +760,29 @@ export function correctionPreview(
   };
 }
 
+/** The update fields the desktop correction draft can actually produce.
+ * Printed figures and the other CLI-only fields need their own editor before
+ * they can appear in the window's confirmation. */
+export type CorrectionField = keyof Pick<
+  InvoiceUpdateValues,
+  | "counterparty_name"
+  | "counterparty_country"
+  | "notes"
+  | "payment_status"
+  | "iva_category"
+  | "operation_type"
+  | "operation_date"
+  | "retention_rate"
+  | "retention_amount"
+  | "series"
+  | "invoice_class"
+  | "rectifies_invoice_number"
+  | "payment_id"
+>;
+
 export type CorrectionCheck = {
   /** The fields whose value differs from the stored one. */
-  changed: InvoiceUpdateField[];
+  changed: CorrectionField[];
   problems: Record<string, Problem>;
   findings: PlacedFindings;
   /** A change the ledger judges has no answer from it yet. */
@@ -795,8 +814,8 @@ export function checkCorrection(
 ): CorrectionCheck {
   const problems: Record<string, Problem> = {};
   const values: InvoiceUpdateValues = {};
-  const changed: InvoiceUpdateField[] = [];
-  const set = <F extends InvoiceUpdateField>(
+  const changed: CorrectionField[] = [];
+  const set = <F extends CorrectionField>(
     field: F,
     value: InvoiceUpdateValues[F],
   ) => {
@@ -884,8 +903,9 @@ export function checkCorrection(
       problems.payment_id = { kind: "rule", rule: "payment_id_shape" };
     else set("payment_id", paymentId === "" ? null : paymentId);
   }
-  const ordered = INVOICE_UPDATE_FIELDS.filter((field) =>
-    changed.includes(field),
+  const ordered = INVOICE_UPDATE_FIELDS.filter(
+    (field): field is CorrectionField =>
+      changed.some((changedField) => changedField === field),
   );
   const awaitingAnswer = judged && current === null;
   return {
