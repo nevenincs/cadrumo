@@ -458,6 +458,10 @@ def compose_ledger_import_operation(inputs: OperationCompositionInputs) -> Opera
         build_ledger_import_definition,
         build_ledger_import_registration,
     )
+    from ..application.ledger.import_stream_operation import (
+        build_ledger_import_stream_definition,
+        build_ledger_import_stream_registration,
+    )
     from ..domain.currency.service import CurrencyNormalizationService
     from .ledger_action_composition import compose_ledger_import_ports
 
@@ -475,7 +479,13 @@ def compose_ledger_import_operation(inputs: OperationCompositionInputs) -> Opera
         )
 
     definition = build_ledger_import_definition(import_ports, execution_caller_reader=inputs.execution_caller_reader)
-    return built((definition,), (build_ledger_import_registration(definition),))
+    streamed = build_ledger_import_stream_definition(
+        import_ports, execution_caller_reader=inputs.execution_caller_reader
+    )
+    return built(
+        (definition, streamed),
+        (build_ledger_import_registration(definition), build_ledger_import_stream_registration(streamed)),
+    )
 
 
 def compose_ledger_add_operation(inputs: OperationCompositionInputs) -> OperationGroupBuild:

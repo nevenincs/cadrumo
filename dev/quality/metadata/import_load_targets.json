@@ -1054,6 +1054,7 @@
         "cadrumo.application.ledger.import_finding_words",
         "cadrumo.application.ledger.import_operation",
         "cadrumo.application.ledger.import_ports",
+        "cadrumo.application.ledger.import_stream_operation",
         "cadrumo.application.ledger.invoice_confirmation",
         "cadrumo.application.ledger.invoice_confirmation_ports",
         "cadrumo.application.ledger.invoice_draft_extraction",

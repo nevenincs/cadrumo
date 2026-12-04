@@ -97,12 +97,15 @@ class PdfStatementProvider(FinancialProvider):
     verification_source = "synthetic_from_bank_published_text"
     provisional_pending_specimen = True
 
-    def __init__(self, reader_factory: StatementReaderFactory | None = None) -> None:
+    def __init__(
+        self, reader_factory: StatementReaderFactory | None = None, *, protected_content: bytearray | None = None
+    ) -> None:
         """Bind the factory supplying this provider's statement reader."""
         self.reader_factory: StatementReaderFactory | None = (
             reader_factory if reader_factory is not None else statement_reader_factory()
         )
         self._reads: dict[str, _StatementRead] = {}
+        self._protected_content = protected_content
 
     @override
     def validate_source(self, path: Path) -> ProviderValidation:
@@ -118,7 +121,7 @@ class PdfStatementProvider(FinancialProvider):
         verdict, so detection keeps this provider and the import names the setup.
         """
         try:
-            source_bytes = self._read_source_bytes(path)
+            source_bytes = self._load_source(path)
         except InvalidFinancialSourceError as exc:
             return ProviderValidation(is_valid=False, warnings=(resolve_error_message(exc),))
         if not pdf_header_present(source_bytes):
@@ -162,7 +165,7 @@ class PdfStatementProvider(FinancialProvider):
             LedgerImportReaderUnavailableError: The local AI the bound reader
                 needs is not available; the verdict states why.
         """
-        source_bytes = self._read_source_bytes(path)
+        source_bytes = self._load_source(path)
         if not pdf_header_present(source_bytes):
             raise InvalidFinancialSourceError(_NOT_A_PDF)
         if self.reader_factory is None:
@@ -208,7 +211,11 @@ class PdfStatementProvider(FinancialProvider):
                 statement_reference=None,
             )
 
-    def _read(self, source_bytes: bytes) -> _StatementRead:
+    def _load_source(self, path: Path) -> bytes | bytearray:
+        """Return the borrowed original bytes or read a named source."""
+        return self._read_source_bytes(path) if self._protected_content is None else self._protected_content
+
+    def _read(self, source_bytes: bytes | bytearray) -> _StatementRead:
         """Transcribe, read and ground one source once per provider instance."""
         source_sha256 = self._compute_sha256(source_bytes)
         cached = self._reads.get(source_sha256)
@@ -255,7 +262,7 @@ class PdfStatementProvider(FinancialProvider):
 
 def _transcribe(
     reader: StatementReaderPort,
-    source_bytes: bytes,
+    source_bytes: bytes | bytearray,
     source_sha256: str,
     page_texts: tuple[str, ...],
 ) -> Mapping[int, DocumentTranscription]:
@@ -275,7 +282,7 @@ def _transcribe(
     if scanned:
         transcriptions.update(
             reader.transcribe_scanned_pages(
-                source_bytes,
+                bytes(source_bytes),
                 page_numbers=scanned,
                 source_content_sha256=source_sha256,
             ),
@@ -283,7 +290,7 @@ def _transcribe(
     return transcriptions
 
 
-def _extract_page_texts(source_bytes: bytes) -> tuple[str, ...]:
+def _extract_page_texts(source_bytes: bytes | bytearray) -> tuple[str, ...]:
     """Return each page's text layer in page order; a page without one keeps an empty slot."""
     try:
         import pdfplumber

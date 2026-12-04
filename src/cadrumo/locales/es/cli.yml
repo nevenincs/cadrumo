@@ -4186,6 +4186,20 @@ cli:
       statement_rows_invalid: 'Extracto rechazado: en {file}, {invalid} filas no son
         movimientos válidos, así que no se ha importado nada. Corrige estas filas
         y vuelve a importarlo: {rows}'
+      stream_apply_help: Aplica el extracto con el SHA-256 de la previsualización.
+      stream_digest: SHA-256 del extracto {sha256}
+      stream_digest_help: SHA-256 de los bytes del extracto indicado en la previsualización.
+      stream_digest_required: Previsualiza primero el extracto e indica su SHA-256
+        para aplicarlo.
+      stream_help: Previsualiza un extracto bancario protegido desde la entrada estándar
+        redirigida. Admite CSV y PDF.
+      stream_input_refused: Proporciona un extracto bancario CSV o PDF no vacío de
+        hasta 16 777 216 bytes por la entrada estándar redirigida.
+      stream_metadata_refused: Indica un SHA-256 hexadecimal de 64 dígitos en minúsculas
+        y, si seleccionas una cuenta propia, un identificador válido.
+      stream_source_changed: Los bytes del extracto difieren de los de la vista previa.
+        Vuelve a abrir la vista previa antes de aplicar el extracto.
+      stream_statement_refused: No se ha podido importar el extracto protegido.
       verbose_help: Mostrar información detallada durante la importación
       verify_help: Comprobar los apuntes después de la importación
       verify_source_help: Fichero original usado para comprobar las filas importadas.

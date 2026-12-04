@@ -7974,6 +7974,10 @@ operation:
       import:
         description: Importa extractes bancaris o fitxers comptables als teus registres.
         name: Importar extractes bancaris
+      import-stream:
+        description: Mostra la vista prèvia d’un extracte CSV o PDF per al perfil
+          autenticat. Aplica l’extracte amb el SHA-256 de la vista prèvia.
+        name: Importar un extracte bancari protegit
       inventory:
         closing-authority:
           record:

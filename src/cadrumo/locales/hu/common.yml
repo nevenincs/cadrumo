@@ -7954,6 +7954,10 @@ operation:
       import:
         description: Bankszámlakivonatokat vagy könyvelési fájlokat importál a nyilvántartásodba.
         name: Bankszámlakivonatok importálása
+      import-stream:
+        description: CSV- vagy PDF-bankkivonat előnézete a hitelesített profilhoz.
+          Az alkalmazáshoz adja meg az előnézetben kapott SHA-256 értéket.
+        name: Védett bankkivonat importálása
       inventory:
         closing-authority:
           record:

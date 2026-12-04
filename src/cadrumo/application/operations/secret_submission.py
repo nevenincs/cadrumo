@@ -25,6 +25,8 @@ _MAX_SECRET_BYTES = 65_536
 PROTECTED_DOCUMENT_MAX_BYTES = 16 * 1024 * 1024
 EVIDENCE_STREAM_DEFINITION_ID = "ledger.evidence.add-stream"
 EVIDENCE_DOCUMENT_INPUT_KIND = "ledger.evidence.document"
+LEDGER_IMPORT_STREAM_OPERATION_DEFINITION_ID = "ledger.import-stream"
+LEDGER_STATEMENT_INPUT_KIND = "ledger.statement.document"
 
 
 class OperationEphemeralSecretDeclaration(BaseModel):
@@ -59,6 +61,7 @@ class OperationSecretRequirement(BaseModel):
         return (self.identity.definition_id, self.secret_kind) in {
             (EVIDENCE_STREAM_DEFINITION_ID, EVIDENCE_DOCUMENT_INPUT_KIND),
             ("ledger.invoice.import-stream", "ledger.invoice.workbook"),
+            (LEDGER_IMPORT_STREAM_OPERATION_DEFINITION_ID, LEDGER_STATEMENT_INPUT_KIND),
         }
 
     @model_validator(mode="after")

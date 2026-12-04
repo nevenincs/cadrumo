@@ -442,10 +442,15 @@ def _prepare_source_import(
     *,
     ports: LedgerImportPorts,
     own_accounts: OwnAccountRegister,
+    source_provider: FinancialProviderProtocol | None = None,
 ) -> _PreparedSourceImport:
     """Validate, resolve, and ingest one source before touching a repository."""
-    _require_readable_source(command.path)
-    provider = resolve_financial_provider(command.provider, command.path, ports=ports)
+    if source_provider is None:
+        _require_readable_source(command.path)
+        provider = resolve_financial_provider(command.provider, command.path, ports=ports)
+        _require_readable_source(command.path)
+    else:
+        provider = source_provider
     validation = _validate_import_source(provider, command.path)
     source_verification = _build_source_verification(source=command.source, verify=command.verify)
     ingested = tuple(provider.ingest(command.path))
@@ -906,6 +911,7 @@ def prepare_ledger_source_import(
     *,
     ports: LedgerImportPorts,
     own_accounts: OwnAccountRegister | None = None,
+    source_provider: FinancialProviderProtocol | None = None,
 ) -> PreparedLedgerSourceImport:
     """Read, validate, and parse one source without loading or changing a ledger.
 
@@ -915,11 +921,15 @@ def prepare_ledger_source_import(
     source bytes, so persistence never has to reopen an untrusted path.
     ``own_accounts`` is the profile's own-account register the rows bind
     against; without one every row stays account-unassigned.
+    A supplied ``source_provider`` owns in-memory input and uses the path
+    only as a provenance label.
     """
     return PreparedLedgerSourceImport(
         command=command,
         ports=ports,
-        source=_prepare_source_import(command, ports=ports, own_accounts=own_accounts or OwnAccountRegister()),
+        source=_prepare_source_import(
+            command, ports=ports, own_accounts=own_accounts or OwnAccountRegister(), source_provider=source_provider
+        ),
     )
 
 
@@ -1008,7 +1018,6 @@ def _require_readable_source(path: Path) -> None:
 
 
 def _validate_import_source(provider: FinancialProviderProtocol, path: Path) -> ProviderValidationProtocol:
-    _require_readable_source(path)
     validation = provider.validate_source(path)
     if not validation.is_valid:
         reason = "; ".join(validation.warnings) or render_translation("errors.transaction.import_source_invalid")

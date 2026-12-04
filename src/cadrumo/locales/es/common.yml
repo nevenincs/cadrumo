@@ -7985,6 +7985,10 @@ operation:
       import:
         description: Importa extractos bancarios o archivos contables a tus registros.
         name: Importar extractos bancarios
+      import-stream:
+        description: Revisa la vista previa de un extracto CSV o PDF para el perfil
+          autenticado. Usa el SHA-256 de la vista previa para aplicar el extracto.
+        name: Importar un extracto bancario protegido
       inventory:
         closing-authority:
           record:

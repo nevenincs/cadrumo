@@ -101,6 +101,7 @@ COMMAND_OPERATION_ROWS: Final[tuple[tuple[tuple[str, ...], str | None], ...]] = 
     (("app", "ledger", "export"), "ledger.export"),
     (("app", "ledger", "history"), "ledger.history"),
     (("app", "ledger", "import"), "ledger.import"),
+    (("app", "ledger", "import-stream"), "ledger.import-stream"),
     (("app", "ledger", "inventory", "closing-authority-record"), "ledger.inventory.closing-authority.record"),
     (("app", "ledger", "inventory", "closing-value-record"), "ledger.inventory.closing-value.record"),
     (("app", "ledger", "inventory", "correct"), "ledger.inventory.correct"),

@@ -25,6 +25,7 @@ from .conformance_ledger_evidence_page_support import LEDGER_EVIDENCE_PAGE_CONFO
 from .conformance_ledger_export_link_support import LEDGER_EXPORT_LINK_CONFORMANCE_FAMILY
 from .conformance_ledger_history_support import LEDGER_HISTORY_TYPED_CONFORMANCE_FAMILY
 from .conformance_ledger_rule_remove_support import LEDGER_RULE_REMOVE_CONFORMANCE_FAMILY
+from .conformance_ledger_statement_stream_support import LEDGER_STATEMENT_STREAM_CONFORMANCE_FAMILY
 from .conformance_live_borrador_support import LIVE_BORRADOR_CONFORMANCE_FAMILY
 from .conformance_m036_support import M036_CONFORMANCE_FAMILY
 from .conformance_m145_support import M145_CONFORMANCE_FAMILY
@@ -58,6 +59,7 @@ CONFORMANCE_FAMILIES: tuple[ConformanceFamily, ...] = (
     LEDGER_EXPORT_LINK_CONFORMANCE_FAMILY,
     LEDGER_HISTORY_TYPED_CONFORMANCE_FAMILY,
     LEDGER_RULE_REMOVE_CONFORMANCE_FAMILY,
+    LEDGER_STATEMENT_STREAM_CONFORMANCE_FAMILY,
     LIVE_BORRADOR_CONFORMANCE_FAMILY,
     M036_CONFORMANCE_FAMILY,
     M145_CONFORMANCE_FAMILY,

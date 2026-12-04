@@ -16,6 +16,7 @@ from ....application.ledger.import_ports import (
     LedgerImportPorts,
     LedgerParsedRow,
     LedgerProviderValidation,
+    ProtectedStatementProvider,
     TransactionCatalogueLocationProtocol,
 )
 from ....application.ledger.protocols import FinancialProviderProtocol
@@ -120,7 +121,16 @@ def build_ledger_import_ports() -> LedgerImportPorts:
     return LedgerImportPorts(
         provider_resolver=FinancialProviderResolverAdapter(),
         catalogue_location=SecureTransactionCatalogueLocationAdapter(),
+        protected_statement_provider=_protected_statement_provider,
     )
+
+
+def _protected_statement_provider(
+    provider: ProtectedStatementProvider, content: bytearray
+) -> FinancialProviderBoundary:
+    if provider is ProtectedStatementProvider.PDF:
+        return FinancialProviderBoundary(PdfStatementProvider(protected_content=content))
+    return FinancialProviderBoundary(CsvProvider(protected_content=content))
 
 
 def _translate_provider_error(

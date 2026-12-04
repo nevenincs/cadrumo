@@ -407,7 +407,7 @@ class FinancialProvider(ABC):
         return require_admissible_source(path).read_bytes()
 
     @staticmethod
-    def _compute_sha256(source_bytes: bytes) -> str:
+    def _compute_sha256(source_bytes: bytes | bytearray) -> str:
         """Return the lowercase SHA-256 digest of the source bytes."""
         return sha256_hex(source_bytes)
 

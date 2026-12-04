@@ -279,6 +279,38 @@ LEDGER_OPERATIONS_COMMAND_SPECS: tuple[CommandSpec, ...] = (
             identity="ledger.import",
         ),
     ),
+    CommandSpec(
+        "app_ledger_import_stream",
+        "app_ledger",
+        "import-stream",
+        kind=CommandNodeKind.LEAF,
+        help_key=TranslationKey("cli.ledger.import.stream_help"),
+        short_help_key=None,
+        invocation=LEAF_INVOCATION,
+        parameters=(
+            OptionSpec(
+                name="provider",
+                declarations=("--provider",),
+                value=ValueContract(
+                    DeferredTarget("...application.ledger.import_ports", "ProtectedStatementProvider", __package__)
+                ),
+                default=ParameterDefault.value("csv"),
+                help_key=TranslationKey("cli.ledger.import.provider_help"),
+            ),
+            boolean_flag_option("apply", ("--apply",), "cli.ledger.import.stream_apply_help"),
+            optional_text_option(
+                "source_sha256", ("--source-sha256",), "cli.ledger.import.stream_digest_help", non_blank=True
+            ),
+            optional_text_option("account", ("--account",), "cli.app.ledger.account.account_id_help"),
+        ),
+        policy=POLICY_2,
+        handler=LazyBinding.available(DeferredTarget(".ledger_import_commands", "ledger_import_stream", __package__)),
+        result_schema=ResultSchemaSpec(
+            SchemaState.TARGET,
+            target=DeferredTarget(".ledger_interchange_results", "LedgerImportStreamPayload", __package__),
+            identity="ledger.import-stream",
+        ),
+    ),
 )
 
 __all__ = ["LEDGER_OPERATIONS_COMMAND_SPECS"]

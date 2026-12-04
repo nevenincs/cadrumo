@@ -293,6 +293,10 @@ class CsvProvider(FinancialProvider):
     verification_source = "synthetic_from_bank_published_text"
     provisional_pending_specimen = False
 
+    def __init__(self, *, protected_content: bytearray | None = None) -> None:
+        """Borrow protected CSV bytes when the registered stream operation supplies them."""
+        self._protected_content = protected_content
+
     @override
     def validate_source(self, path: Path) -> ProviderValidation:
         """Validate CSV structure, encoding, and layout support.
@@ -426,7 +430,7 @@ class CsvProvider(FinancialProvider):
         path: Path,
     ) -> tuple[list[list[str]], str, str, type[csv.Dialect]]:
         """Decode and parse the CSV file into raw rows."""
-        source_bytes = self._read_source_bytes(path)
+        source_bytes = self._read_source_bytes(path) if self._protected_content is None else self._protected_content
         source_sha256 = self._compute_sha256(source_bytes)
         text, encoding = self._decode_bytes(source_bytes)
         try:
@@ -437,7 +441,7 @@ class CsvProvider(FinancialProvider):
             raise InvalidFinancialSourceError(UNREADABLE_TABLE_REFUSAL) from None
         return rows, source_sha256, encoding, dialect
 
-    def _decode_bytes(self, source_bytes: bytes) -> tuple[str, str]:
+    def _decode_bytes(self, source_bytes: bytes | bytearray) -> tuple[str, str]:
         """Decode bytes through the shared tabular codec chain."""
         try:
             text, encoding, _ = decode_tabular_bytes(source_bytes)

@@ -3912,6 +3912,20 @@ cli:
       statement_rows_invalid: 'Statement refused: in {file}, {invalid} rows are not
         valid movements, so nothing was imported. Correct these rows and import it
         again: {rows}'
+      stream_apply_help: Apply the statement using the SHA-256 from the preview.
+      stream_digest: Statement SHA-256 {sha256}
+      stream_digest_help: SHA-256 of the statement bytes as reported by the preview.
+      stream_digest_required: Preview the statement first and supply its SHA-256 to
+        apply it.
+      stream_help: Preview a protected bank statement from redirected standard input.
+        Supports CSV and PDF.
+      stream_input_refused: Supply a nonempty CSV or PDF bank statement of up to 16,777,216
+        bytes on redirected standard input.
+      stream_metadata_refused: Supply a 64-digit lowercase hexadecimal SHA-256 and
+        a valid own account ID if specified.
+      stream_source_changed: The statement bytes differ from the preview. Preview
+        the statement again before applying it.
+      stream_statement_refused: The protected statement could not be imported.
       verbose_help: Show detailed information during import
       verify_help: Check entries after import
       verify_source_help: Original file used to check imported rows.

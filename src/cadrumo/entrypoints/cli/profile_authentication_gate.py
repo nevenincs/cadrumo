@@ -209,6 +209,7 @@ PROFILE_CONNECTION_KEYS = frozenset(
         "app_ledger_invoice_remove",
         "app_ledger_invoice_update",
         "app_ledger_import",
+        "app_ledger_import_stream",
         "app_ledger_export",
         "app_ledger_link",
         "app_ledger_unlink",
@@ -539,7 +540,7 @@ def _select_preflight_channels(
         profile_secrets_fd=source.descriptor,
     )
     leaf = _leaf_selection(spec, arguments)
-    if spec.key in {"app_ledger_evidence_add_stream", "app_ledger_invoice_import_stream"}:
+    if spec.key in {"app_ledger_evidence_add_stream", "app_ledger_import_stream", "app_ledger_invoice_import_stream"}:
         preflight_sources(root=root, leaf=MachineSecretSelection(channel=MachineSecretChannel.STDIN))
     else:
         preflight_sources(root=root, leaf=leaf)

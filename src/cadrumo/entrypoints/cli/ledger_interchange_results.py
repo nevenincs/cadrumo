@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING
 
 from pydantic import NonNegativeInt, field_validator
 
+from ...application.ledger.import_stream_operation import LedgerImportStreamProjection
 from ...application.ledger.models import DiagnosticKind, DiagnosticMessage, DiagnosticSeverity, IsoDateText
 from ...core.decimal.grammar import is_non_negative_canonical_decimal
 from ...core.errors.hierarchy import pydantic_validation_boundary
@@ -29,6 +30,10 @@ from ...core.text_bounds import NonEmptyStr
 
 if TYPE_CHECKING:
     from ...application.ledger.models import LedgerExportResult, LedgerSourceImportResult
+
+
+class LedgerImportStreamPayload(LedgerImportStreamProjection, OutputSchema):
+    """The protected statement's safe counts and digest."""
 
 
 class LedgerImportTransactionRefPayload(OutputSchema):

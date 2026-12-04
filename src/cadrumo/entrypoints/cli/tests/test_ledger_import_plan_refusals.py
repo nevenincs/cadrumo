@@ -13,13 +13,18 @@ runs through the real executor beside the other entrypoint tests.
 from __future__ import annotations
 
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Literal, cast
 from uuid import UUID
 
 import pytest
 import typer
+from typer.core import TyperCommand
 
+from cadrumo_client.commands.errors import CliRefusedBoundaryError
 from cadrumo_client.commands.registered_operation_contracts import RegisteredOperationCompletion
+from cadrumo_client.contracts.access_refusals import AccessDenialCode
+from cadrumo_client.transport.frontend_client_contracts import FrontendRefusedError
 
 from ....application.ledger.actions_import import LedgerProviderID
 from ....application.ledger.import_operation import (
@@ -29,7 +34,7 @@ from ....application.ledger.import_operation import (
 )
 from ....core.i18n.render import tr
 from ....core.operations import OperationEffect
-from .. import ledger_import_commands
+from .. import ledger_import_commands, operation_ledger_import
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_entrypoint]
 
@@ -98,3 +103,30 @@ def test_an_over_long_plan_is_refused_with_the_file_limit(monkeypatch: pytest.Mo
         "cli.ledger.errors.command_input_invalid",
         details=f"ledger import accepts at most {MAX_LEDGER_IMPORT_FILES} files per operation",
     )
+
+
+def test_statement_stream_never_reads_stdin_before_contract_admission(monkeypatch: pytest.MonkeyPatch) -> None:
+    def deny_contract(*_args: object, **_kwargs: object) -> None:
+        raise FrontendRefusedError(AccessDenialCode.OPERATION_DENIED)
+
+    monkeypatch.setattr(
+        operation_ledger_import,
+        "bound_profile_client",
+        lambda _context: SimpleNamespace(
+            profile_id=_PROFILE, session_id=UUID(int=5), frontend=None, contract=deny_contract
+        ),
+    )
+    monkeypatch.setattr(
+        operation_ledger_import,
+        "read_protected_document_stdin",
+        lambda **_kwargs: pytest.fail("statement stdin was read before admission"),
+    )
+    context = typer.Context(TyperCommand("test"))
+    with pytest.raises(CliRefusedBoundaryError):
+        operation_ledger_import.import_ledger_stream_for_cli(
+            context, apply=True, source_sha256=None, own_account_id=None
+        )
+    with pytest.raises(FrontendRefusedError):
+        operation_ledger_import.import_ledger_stream_for_cli(
+            context, apply=False, source_sha256=None, own_account_id=None
+        )

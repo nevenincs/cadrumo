@@ -4135,6 +4135,20 @@ cli:
       statement_rows_invalid: 'Elutasított kivonat: a(z) {file} fájlban {invalid}
         sor nem érvényes pénzmozgás, ezért semmi sem lett importálva. Javítsd ki ezeket
         a sorokat, majd importáld újra: {rows}'
+      stream_apply_help: A kivonat alkalmazása az előnézetben kapott SHA-256 megadásával.
+      stream_digest: A kivonat SHA-256 értéke {sha256}
+      stream_digest_help: A kivonat bájtjainak az előnézetben megadott SHA-256 értéke.
+      stream_digest_required: Először nézze meg a kivonat előnézetét, majd adja meg
+        a kapott SHA-256 értéket az alkalmazáshoz.
+      stream_help: Védett bankkivonat előnézete az átirányított szabványos bemenetről.
+        A támogatott formátumok a CSV és a PDF.
+      stream_input_refused: Adjon meg egy nem üres, legfeljebb 16 777 216 bájt méretű
+        CSV- vagy PDF-bankkivonatot az átirányított szabványos bemeneten.
+      stream_metadata_refused: Adjon meg 64 kisbetűs hexadecimális számjegyből álló
+        SHA-256 értéket, és ha saját számlát választ, érvényes azonosítót.
+      stream_source_changed: A kivonat bájtjai eltérnek az előnézetben szereplőktől.
+        Az alkalmazás előtt tekintse meg újra az előnézetet.
+      stream_statement_refused: A védett bankkivonat nem importálható.
       verbose_help: Részletes információ megjelenítése importálás közben.
       verify_help: Tételek ellenőrzése importálás után.
       verify_source_help: Az importált sorok ellenőrzésére használt eredeti fájl.

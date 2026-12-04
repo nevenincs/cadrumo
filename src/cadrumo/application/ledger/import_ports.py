@@ -12,7 +12,7 @@ them to these records before handing control to the application action.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import date
 from enum import StrEnum
@@ -28,6 +28,13 @@ from ...domain.transactions.raw_transaction import RawTransaction
 from ..operator_actions.models import PreconditionVerdict
 from .preconditions import LedgerPreconditionErrorMixin
 from .protocols import FinancialProviderProtocol
+
+
+class ProtectedStatementProvider(StrEnum):
+    """Statement formats with supported protected-byte readers."""
+
+    CSV = "csv"
+    PDF = "pdf"
 
 
 @dataclass(frozen=True, slots=True)
@@ -208,6 +215,9 @@ class LedgerImportPorts:
 
     provider_resolver: LedgerProviderResolverProtocol
     catalogue_location: TransactionCatalogueLocationProtocol
+    protected_statement_provider: (
+        Callable[[ProtectedStatementProvider, bytearray], FinancialProviderProtocol] | None
+    ) = None
 
 
 __all__ = [

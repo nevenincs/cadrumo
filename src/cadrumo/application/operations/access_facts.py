@@ -387,6 +387,7 @@ _NETWORK_WRITES: Final = (
     "ledger.evidence.confirm",
     "ledger.evidence.extract",
     "ledger.import",
+    "ledger.import-stream",
     "ledger.invoice.add",
     "ledger.invoice.import",
     "ledger.invoice.import-stream",

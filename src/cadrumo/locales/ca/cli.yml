@@ -4173,6 +4173,20 @@ cli:
       statement_rows_invalid: 'Extracte rebutjat: a {file}, {invalid} files no són
         moviments vàlids, així que no s''ha importat res. Corregeix aquestes files
         i torna''l a importar: {rows}'
+      stream_apply_help: Aplica l’extracte amb el SHA-256 de la previsualització.
+      stream_digest: SHA-256 de l’extracte {sha256}
+      stream_digest_help: SHA-256 dels bytes de l’extracte indicat a la previsualització.
+      stream_digest_required: Previsualitza primer l’extracte i indica’n el SHA-256
+        per aplicar-lo.
+      stream_help: Previsualitza un extracte bancari protegit des de l’entrada estàndard
+        redirigida. Admet CSV i PDF.
+      stream_input_refused: Proporciona un extracte bancari CSV o PDF no buit de fins
+        a 16 777 216 bytes per l’entrada estàndard redirigida.
+      stream_metadata_refused: Indica un SHA-256 hexadecimal de 64 dígits en minúscules
+        i, si selecciones un compte propi, un identificador vàlid.
+      stream_source_changed: Els bytes de l’extracte difereixen dels previsualitzats.
+        Torna a previsualitzar l’extracte abans d’aplicar-lo.
+      stream_statement_refused: No s’ha pogut importar l’extracte protegit.
       verbose_help: Mostrar informació detallada durant la importació
       verify_help: Comprovar els apunts després de la importació
       verify_source_help: Fitxer original usat per comprovar les files importades.

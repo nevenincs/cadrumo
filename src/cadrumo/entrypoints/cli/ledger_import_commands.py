@@ -19,6 +19,7 @@ from ...application.ledger.import_operation import (
 from ...application.ledger.import_ports import (
     LedgerImportInvalidRowsError,
     LedgerImportReaderUnavailableError,
+    ProtectedStatementProvider,
 )
 from ...application.ledger.reading_model_refusal import model_run_refusal_code, reading_model_not_selected
 from ...application.operator_actions.models import PreconditionVerdict
@@ -26,9 +27,9 @@ from ...core.i18n.render import tr
 from ...core.json_contract import Notice, NoticeSeverity
 from ...domain.transactions.errors import TransactionValidationError
 from .common import bad, emit_envelope
-from .ledger_interchange_results import LedgerImportPayload
+from .ledger_interchange_results import LedgerImportPayload, LedgerImportStreamPayload
 from .ledger_support import ledger_transaction_validation_no_recovery
-from .operation_ledger_import import import_ledger_sources_for_cli
+from .operation_ledger_import import import_ledger_sources_for_cli, import_ledger_stream_for_cli
 from .period_parsing import optional_canonical_period
 
 
@@ -293,6 +294,51 @@ def ledger_import(
     )
 
 
+def ledger_import_stream(
+    ctx: typer.Context,
+    provider: ProtectedStatementProvider = ProtectedStatementProvider.CSV,
+    apply: bool = False,
+    source_sha256: str | None = None,
+    account: str | None = None,
+) -> None:
+    """Preview a protected statement, or apply the bytes matched by its digest."""
+    result = import_ledger_stream_for_cli(
+        ctx, apply=apply, source_sha256=source_sha256, own_account_id=account, provider=provider
+    )
+    lines: list[str] = []
+    notices: list[Notice] = []
+    if result.refusal is not None:
+        reason = result.refusal.reason_code
+        if reason == "source_changed":
+            message = tr("cli.ledger.import.stream_source_changed")
+        elif reason in {"transaction_validation", "result_limit"}:
+            message = tr("cli.ledger.import.stream_statement_refused")
+        else:
+            message = _refusal_message(result.refusal)
+        lines.extend((message, *result.refusal.finding_words))
+        notices.append(Notice(severity=NoticeSeverity.WARNING, code=f"ledger.import.file.{reason}", message=message))
+    else:
+        lines.extend(
+            (
+                tr("cli.ledger.import.stream_digest", sha256=result.source_sha256),
+                f"{tr('cli.ledger.labels.rows')}\t{result.rows}",
+                f"{tr('cli.ledger.labels.imported')}\t{result.imported}",
+                f"{tr('cli.ledger.labels.skipped')}\t{result.skipped}",
+            )
+        )
+        if result.dry_run:
+            lines.append(tr("cli.ledger.import.dry_run_preview"))
+    emit_envelope(
+        ctx,
+        command="ledger.import-stream",
+        result=LedgerImportStreamPayload.model_validate(result.model_dump(mode="python")),
+        lines=lines,
+        notices=notices,
+    )
+    if result.refusal is not None:
+        raise typer.Exit(code=1)
+
+
 def _whole_import_refusal_message(refusal: LedgerImportFileRefusal, *, named: Path) -> str:
     """Explain an import that read nothing; the two plan refusals name what the operator typed."""
     if refusal.reason_code == "empty_directory":
@@ -413,4 +459,4 @@ def _ledger_import_payload(result: LedgerImportResultProjection) -> LedgerImport
     )
 
 
-__all__ = ["ledger_import"]
+__all__ = ["ledger_import", "ledger_import_stream"]

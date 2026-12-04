@@ -257,7 +257,7 @@ def coerce_cell_text(
     return str(value).strip()
 
 
-def decode_tabular_bytes(source_bytes: bytes) -> tuple[str, str, TabularNotice | None]:
+def decode_tabular_bytes(source_bytes: bytes | bytearray) -> tuple[str, str, TabularNotice | None]:
     """Decode ``source_bytes`` to text, reporting when the preferred codec did not fit.
 
     A UTF-8 BOM decides the codec outright: ``cp1252`` and ``iso-8859-1``
@@ -285,7 +285,7 @@ def decode_tabular_bytes(source_bytes: bytes) -> tuple[str, str, TabularNotice |
         try:
             text = source_bytes.decode(candidate)
         except (LookupError, UnicodeDecodeError) as exc:
-            _logger.debug("tabular normalization: codec %r rejected (%s); trying next", candidate, exc)
+            _logger.debug("tabular normalization: codec %r rejected (%s); trying next", candidate, type(exc).__name__)
             continue
         notice = (
             None

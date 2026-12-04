@@ -7804,6 +7804,10 @@ operation:
       import:
         description: Import bank statements or bookkeeping files into your records.
         name: Import bank statements
+      import-stream:
+        description: Preview a CSV or PDF bank statement for the authenticated profile.
+          Apply it using the SHA-256 from the preview.
+        name: Import a protected bank statement
       inventory:
         closing-authority:
           record:

@@ -11,6 +11,8 @@ from cadrumo.application.operations.models import OperationIdentity
 from cadrumo.application.operations.secret_submission import (
     EVIDENCE_DOCUMENT_INPUT_KIND,
     EVIDENCE_STREAM_DEFINITION_ID,
+    LEDGER_IMPORT_STREAM_OPERATION_DEFINITION_ID,
+    LEDGER_STATEMENT_INPUT_KIND,
     PROTECTED_DOCUMENT_MAX_BYTES,
     OperationSecretRequirement,
 )
@@ -70,6 +72,7 @@ def _document_requirement(
     [
         (EVIDENCE_STREAM_DEFINITION_ID, EVIDENCE_DOCUMENT_INPUT_KIND),
         ("ledger.invoice.import-stream", "ledger.invoice.workbook"),
+        (LEDGER_IMPORT_STREAM_OPERATION_DEFINITION_ID, LEDGER_STATEMENT_INPUT_KIND),
     ],
 )
 def test_document_stream_uses_only_protected_frames_and_wipes_the_buffers(definition_id: str, secret_kind: str) -> None:

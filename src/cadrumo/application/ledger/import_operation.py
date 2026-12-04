@@ -6,7 +6,7 @@ import asyncio
 import re
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Literal, Protocol
+from typing import ClassVar, Literal, Protocol
 from uuid import UUID
 
 from pydantic import BaseModel, Field, NonNegativeInt, model_validator
@@ -15,6 +15,7 @@ from cadrumo_client.contracts.access_refusals import AccessDenialCode
 
 from ...core.async_cleanup import await_cancellation_complete
 from ...core.errors.severity import BaseSeverity
+from ...core.hashing import sha256_hex
 from ...core.hex import Hex64Str
 from ...core.i18n.translatable import Translatable as tr
 from ...core.identity.digest import ContentDigest
@@ -44,6 +45,7 @@ from ..operations.owner import OperationExecutorContext
 from ..operations.profile_guard import require_operation_profile
 from ..operations.public_period import PublicPeriod
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
+from ..operations.secret_submission import LEDGER_IMPORT_STREAM_OPERATION_DEFINITION_ID
 from ..operations.subject_reference import OperationSubjectReferenceV1
 from ..operator_actions.projection import PreconditionVerdictSnapshot
 from ..transactions.diagnostics import LedgerImportDiagnosticKind
@@ -67,12 +69,17 @@ from .import_ports import (
     LedgerImportReaderUnavailableError,
     LedgerImportRowFinding,
     LedgerImportStatementProblem,
+    ProtectedStatementProvider,
     invalid_row_count,
 )
 from .models import LedgerImportPreviewRow, LedgerSourceImportCommand, LedgerSourceImportResult
 from .own_account_operation import LEDGER_OWN_ACCOUNT_LABEL_MAX, LedgerOwnAccountRequest, apply_own_account_request
 from .own_account_ports import OwnAccountRepositoryProtocol
-from .protocols import BucketEventHistoryCoCommitWriterProtocol, TransactionCatalogueCoCommitWriterProtocol
+from .protocols import (
+    BucketEventHistoryCoCommitWriterProtocol,
+    FinancialProviderProtocol,
+    TransactionCatalogueCoCommitWriterProtocol,
+)
 from .read_access import resolve_ledger_request_access
 from .reading_model_refusal import model_run_refusal_code, reader_refusal_next_step
 
@@ -212,6 +219,32 @@ class LedgerImportRequest(BaseModel):
         if not all(path.is_absolute() for path in named):
             raise ValueError("ledger import paths must be absolute")
         return self
+
+
+class LedgerImportStreamRequest(BaseModel):
+    """Protected intake metadata. The statement travels in the one-use document frame."""
+
+    model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
+
+    profile_id: UUID
+    own_account_id: OwnAccountId | None = None
+    source_sha256: ContentDigest | None = None
+    dry_run: bool = True
+
+    provider: ProtectedStatementProvider = ProtectedStatementProvider.CSV
+    verify: ClassVar[bool] = False
+    verify_source: ClassVar[None] = None
+    period: ClassVar[None] = None
+    register_statement_account: ClassVar[None] = None
+
+    @model_validator(mode="after")
+    def _require_apply_digest(self) -> LedgerImportStreamRequest:
+        if not self.dry_run and self.source_sha256 is None:
+            raise ValueError("applying a streamed statement requires its preview digest")
+        return self
+
+
+type _ImportRequest = LedgerImportRequest | LedgerImportStreamRequest
 
 
 class LedgerImportFileRefusal(BaseModel):
@@ -675,11 +708,12 @@ def _prepare_import_file(
     *,
     bucket_id: str,
     actor: str,
-    payload: LedgerImportRequest,
+    payload: _ImportRequest,
     ports: LedgerImportOperationPorts,
     own_accounts: OwnAccountRegister,
     remaining_row_capacity: int,
     expected_sha256: str | None,
+    source_provider: FinancialProviderProtocol | None = None,
 ) -> PreparedLedgerSourceImport | LedgerImportFileRefusal:
     """Stage one source, or return its safe refusal before persistence."""
     command = LedgerSourceImportCommand(
@@ -692,10 +726,19 @@ def _prepare_import_file(
         period=payload.period.to_period() if payload.period is not None else None,
         own_account_id=payload.own_account_id,
         actor=actor,
-        source_command="aeat app ledger import",
+        source_command=(
+            "aeat app ledger import-stream"
+            if isinstance(payload, LedgerImportStreamRequest)
+            else "aeat app ledger import"
+        ),
     )
     try:
-        prepared = prepare_ledger_source_import(command, ports=ports.import_ports, own_accounts=own_accounts)
+        if source_provider is None:
+            prepared = prepare_ledger_source_import(command, ports=ports.import_ports, own_accounts=own_accounts)
+        else:
+            prepared = prepare_ledger_source_import(
+                command, ports=ports.import_ports, own_accounts=own_accounts, source_provider=source_provider
+            )
     except LedgerImportReaderUnavailableError as exc:
         verdict = exc.terminal_precondition_verdict
         if verdict is None:
@@ -796,9 +839,10 @@ def _compose_staged_imports(
     *,
     bucket_id: str,
     actor: str,
-    payload: LedgerImportRequest,
+    payload: _ImportRequest,
     operation: PinnedAuthorityOperation,
     ports_factory: LedgerImportOperationPortsFactory,
+    content: bytearray | None = None,
 ) -> tuple[
     LedgerImportOperationPorts,
     list[_StagedImport],
@@ -808,6 +852,10 @@ def _compose_staged_imports(
     ports = ports_factory(bucket_id=bucket_id, operation=operation)
     if ports.transaction_repository.bucket_id != bucket_id or ports.operation is not operation:
         raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
+    if isinstance(payload, LedgerImportStreamRequest):
+        if content is None:
+            raise ValueError("protected statement content was not admitted")
+        return _stage_protected_statement(payload, ports, bucket_id=bucket_id, actor=actor, content=content)
     planned, refusals = _plan_requested_files(payload)
     if payload.register_statement_account is not None and len(planned) > 1:
         # One account is registered from one statement; a folder is not one statement.
@@ -838,6 +886,40 @@ def _compose_staged_imports(
         staged_rows += len(outcome.source.parsed_rows)
         staged.append((index, path, outcome))
     return ports, staged, refusals
+
+
+def _stage_protected_statement(
+    payload: LedgerImportStreamRequest,
+    ports: LedgerImportOperationPorts,
+    *,
+    bucket_id: str,
+    actor: str,
+    content: bytearray,
+) -> tuple[LedgerImportOperationPorts, list[_StagedImport], list[LedgerImportFileRefusal]]:
+    """Pin the original bytes before constructing the explicitly chosen reader."""
+    path = Path(f"protected-statement.{payload.provider.value}")
+    digest = sha256_hex(content)
+    if payload.source_sha256 is not None and payload.source_sha256 != digest:
+        return ports, [], [LedgerImportFileRefusal(file_name=path.name, reason_code="source_changed")]
+    provider_factory = ports.import_ports.protected_statement_provider
+    if provider_factory is None:
+        raise ValueError("protected statement reader is unavailable")
+    outcome = _prepare_import_file(
+        path,
+        bucket_id=bucket_id,
+        actor=actor,
+        payload=payload,
+        ports=ports,
+        own_accounts=ports.own_accounts.load(),
+        remaining_row_capacity=MAX_LEDGER_IMPORT_ROWS,
+        expected_sha256=None,
+        source_provider=provider_factory(payload.provider, content),
+    )
+    if isinstance(outcome, LedgerImportFileRefusal):
+        return ports, [], [outcome]
+    if parsed_source_sha256(outcome) != digest:
+        return ports, [], [LedgerImportFileRefusal(file_name=path.name, reason_code="transaction_validation")]
+    return ports, [(0, path, outcome)], []
 
 
 def _register_statement_account(
@@ -909,7 +991,7 @@ def _statement_account_facts(
 def _persist_staged_imports(
     *,
     bucket_id: str,
-    payload: LedgerImportRequest,
+    payload: _ImportRequest,
     ports: LedgerImportOperationPorts,
     staged: list[_StagedImport],
     refusals: list[LedgerImportFileRefusal],
@@ -919,7 +1001,7 @@ def _persist_staged_imports(
     registered_own_account_id: OwnAccountId | None = None
     persisted: list[_StagedImport] = []
     for index, path, prepared in staged:
-        if payload.register_statement_account is not None:
+        if isinstance(payload, LedgerImportRequest) and payload.register_statement_account is not None:
             registered = _register_statement_account(prepared, payload=payload, bucket_id=bucket_id, ports=ports)
             if registered is None:
                 refusals.append(
@@ -952,7 +1034,11 @@ def _persist_staged_imports(
                 file_name=_safe_file_name(path),
                 file_index=index,
                 source_sha256=parsed_source_sha256(prepared),
-                result=result,
+                result=(
+                    result.model_copy(update={"preview_rows": ()})
+                    if isinstance(payload, LedgerImportStreamRequest)
+                    else result
+                ),
             )
         )
     return LedgerImportExecutionResult(
@@ -962,7 +1048,9 @@ def _persist_staged_imports(
         period=payload.period,
         files=tuple(files),
         refused_files=tuple(refusals),
-        statement_accounts=_statement_account_facts(persisted, ports=ports),
+        statement_accounts=_statement_account_facts(persisted, ports=ports)
+        if isinstance(payload, LedgerImportRequest)
+        else (),
         registered_own_account_id=registered_own_account_id,
     )
 
@@ -971,7 +1059,7 @@ async def _publish_staged_imports(
     context: OperationExecutorContext,
     *,
     bucket_id: str,
-    payload: LedgerImportRequest,
+    payload: _ImportRequest,
     ports: LedgerImportOperationPorts,
     staged: list[_StagedImport],
     refusals: list[LedgerImportFileRefusal],
@@ -994,7 +1082,7 @@ async def _commit_staged_imports(
     context: OperationExecutorContext,
     *,
     bucket_id: str,
-    payload: LedgerImportRequest,
+    payload: _ImportRequest,
     ports: LedgerImportOperationPorts,
     staged: list[_StagedImport],
     refusals: list[LedgerImportFileRefusal],
@@ -1034,22 +1122,27 @@ class LedgerImportExecutor:
         self._ports = ports
         self._execution_caller_reader = execution_caller_reader
 
-    async def execute(self, request: OperationRequest[LedgerImportRequest], context: OperationExecutorContext) -> str:
+    async def execute(self, request: OperationRequest[_ImportRequest], context: OperationExecutorContext) -> str:
         """Parse before the fresh local-write guard and publish a private result."""
         payload = request.payload
         bucket_id = str(payload.profile_id)
-        if request.definition_id != LEDGER_IMPORT_OPERATION_DEFINITION_ID:
+        streamed = isinstance(payload, LedgerImportStreamRequest)
+        definition_id = (
+            LEDGER_IMPORT_STREAM_OPERATION_DEFINITION_ID if streamed else LEDGER_IMPORT_OPERATION_DEFINITION_ID
+        )
+        if request.definition_id != definition_id:
             raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
         require_operation_profile(request, context, payload.profile_id)
-        await context.events.phase(LEDGER_IMPORT_OPERATION_DEFINITION_ID)
-        ports, staged, refusals = await asyncio.to_thread(
-            _compose_staged_imports,
-            bucket_id=bucket_id,
-            actor=execution_actor_label(self._execution_caller_reader, context, supplied=bucket_id),
-            payload=payload,
-            operation=context.authority_operation,
-            ports_factory=self._ports,
-        )
+        await context.events.phase(definition_id)
+        actor = execution_actor_label(self._execution_caller_reader, context, supplied=bucket_id)
+        if streamed:
+            async with context.ephemeral_secret.consume_document() as content:
+                ports, staged, refusals = await await_cancellation_complete(
+                    self._stage(payload, context, actor=actor, content=content),
+                    task_name="ledger-import-stream-read",
+                )
+        else:
+            ports, staged, refusals = await self._stage(payload, context, actor=actor)
         if payload.dry_run or not staged:
             return await await_cancellation_complete(
                 _publish_staged_imports(
@@ -1072,6 +1165,24 @@ class LedgerImportExecutor:
                 refusals=refusals,
             ),
             task_name="ledger-import-publication",
+        )
+
+    async def _stage(
+        self,
+        payload: _ImportRequest,
+        context: OperationExecutorContext,
+        *,
+        actor: str,
+        content: bytearray | None = None,
+    ) -> tuple[LedgerImportOperationPorts, list[_StagedImport], list[LedgerImportFileRefusal]]:
+        return await asyncio.to_thread(
+            _compose_staged_imports,
+            bucket_id=str(payload.profile_id),
+            actor=actor,
+            payload=payload,
+            operation=context.authority_operation,
+            ports_factory=self._ports,
+            content=content,
         )
 
 
@@ -1130,6 +1241,7 @@ __all__ = [
     "LedgerImportResultProjection",
     "LedgerImportSourceProjection",
     "LedgerImportStatementAccount",
+    "LedgerImportStreamRequest",
     "LedgerImportValidationProjection",
     "build_ledger_import_definition",
     "build_ledger_import_registration",
