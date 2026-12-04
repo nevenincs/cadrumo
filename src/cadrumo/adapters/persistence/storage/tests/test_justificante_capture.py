@@ -31,6 +31,7 @@ from cadrumo.adapters.persistence.storage.tests.secure_sql import (
     isolated_runtime_profile,
     mutate_encrypted_secure_object_json,
 )
+from cadrumo.application.calculations.observations_repository import ObservationSourceKind
 from cadrumo.application.live.errors import LiveApplicationInputError
 from cadrumo.application.live.justificante import (
     JustificanteCaptureSnapshot,
@@ -69,7 +70,7 @@ class _CaptureKwargs(TypedDict):
     modelo: str
     filing_year: int
     period: Period
-    expediente_id: str
+    expediente_id: str | None
     csv: str
     pdf_bytes: bytes
     pdf_sha256: str
@@ -198,6 +199,32 @@ def test_active_capture_survives_encrypted_storage_roundtrip(tmp_path: Path) -> 
         assert loaded.decoded_pdf_bytes() == _PDF_BYTES
         assert hashlib.sha256(loaded.decoded_pdf_bytes()).hexdigest() == loaded.pdf_sha256
         assert loaded.source_kind == "aeat_sede_justificante"
+
+
+def test_local_receipt_does_not_replace_an_identical_authenticated_capture(tmp_path: Path) -> None:
+    with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID):
+        service = _service(bucket_id=_BUCKET_ID)
+        arguments: _CaptureKwargs = {
+            "modelo": "130",
+            "filing_year": _PERIOD_2T.filing_year,
+            "period": _PERIOD_2T,
+            "expediente_id": "202613000522456T",
+            "csv": "ABCD1234EFGH5678",
+            "pdf_bytes": _PDF_BYTES,
+            "pdf_sha256": _PDF_SHA256,
+            "captured_at": datetime(2026, 7, 18, 10, 5, tzinfo=UTC),
+        }
+        live = service.capture(**arguments)
+        local_arguments: _CaptureKwargs = {**arguments, "expediente_id": None}
+        local = service.capture(**local_arguments, source_kind=ObservationSourceKind.AEAT_SEDE_JUSTIFICANTE)
+
+        assert live.snapshot_id != local.snapshot_id
+        assert len(service.list_snapshots()) == 2
+        reloaded = service.show(local.snapshot_id)
+        assert reloaded.expediente_id is None
+        assert reloaded.source_kind is ObservationSourceKind.AEAT_SEDE_JUSTIFICANTE
+        assert reloaded.authenticity.value == "not_checked"
+        assert service.show(live.snapshot_id).source_kind is ObservationSourceKind.AEAT_SEDE_LIVE_CAPTURE
 
 
 def test_capture_rejects_pdf_hash_that_does_not_match_decoded_bytes() -> None:

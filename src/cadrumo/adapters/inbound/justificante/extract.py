@@ -196,6 +196,10 @@ _TOTAL_DEVOLVER_RE = re.compile(
     r"Total\s+a\s+devolver\s*[:\-]?\s*([0-9][0-9\.,]*)",
     re.IGNORECASE,
 )
+_M130_RESULT_RE = re.compile(
+    r"Resultado\s+de\s+la\s+autoliquidacion[^\n]{0,100}?(?:\[19\]|\b19\b)[ \t]+(-?[0-9][0-9\.,]*)",
+    re.IGNORECASE,
+)
 # Modelo 100 annual receipts label the paid amount as
 # "NRC: <code> IMPORTE: <decimal>" under an "INGRESAR" header (no
 # "Total a ingresar" wording).
@@ -394,7 +398,7 @@ def extract_justificante_from_digest(
     nif = require(nif_match, "tax_id").upper()
     presented_at = _extract_presented_at(normalised)
     presentation_id = _extract_presentation_id(normalised)
-    total_ingresar, total_devolver = _extract_totals(normalised)
+    total_ingresar, total_devolver = _extract_totals(normalised, modelo=modelo)
     verification_url = _extract_verification_url(text, source_label)
     source_pdf_path = source_pdf_reference_path(source_pdf_sha256)
     parsed_at = now()
@@ -532,12 +536,25 @@ def _extract_presentation_id(normalised: str) -> str | None:
     return _match_group_text(presentation_match, 1, "presentation_id") if presentation_match else None
 
 
-def _extract_totals(normalised: str) -> tuple[Decimal | None, Decimal | None]:
+def _extract_totals(normalised: str, *, modelo: str) -> tuple[Decimal | None, Decimal | None]:
     """Resolve the (total_a_ingresar, total_a_devolver) pair from regex matches."""
     ingresar_match = _TOTAL_INGRESAR_RE.search(normalised) or _NRC_IMPORTE_RE.search(normalised)
     total_ingresar: Decimal | None = parse_decimal(ingresar_match.group(1)) if ingresar_match else None
     devolver_match = _TOTAL_DEVOLVER_RE.search(normalised)
     total_devolver: Decimal | None = parse_decimal(devolver_match.group(1)) if devolver_match else None
+    # A negative M130 receipt may print no payment block. Its second page
+    # still states box 19: require the actual printed zero as well as the
+    # negative disposition rather than treating a missing amount as zero.
+    if (
+        modelo == "130"
+        and total_ingresar is None
+        and total_devolver is None
+        and re.search(r"\bNEGATIVA\b", normalised, re.IGNORECASE)
+        and (result := _M130_RESULT_RE.search(normalised)) is not None
+    ):
+        printed_result = parse_decimal(result.group(1), field="total_a_ingresar")
+        if printed_result == 0:
+            total_ingresar = printed_result
     return total_ingresar, total_devolver
 
 

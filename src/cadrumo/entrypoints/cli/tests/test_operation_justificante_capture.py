@@ -114,8 +114,9 @@ def test_capture_submits_exact_profile_and_filing_pair(monkeypatch: pytest.Monke
         {"modelo": "303"},
         {"filing_year": 2024},
         {"period": "2T"},
+        {"source_kind": ObservationSourceKind.AEAT_SEDE_JUSTIFICANTE},
     ],
-    ids=["profile", "modelo", "year", "period"],
+    ids=["profile", "modelo", "year", "period", "provenance"],
 )
 def test_capture_refuses_projection_outside_the_submitted_pair(
     monkeypatch: pytest.MonkeyPatch,
@@ -129,6 +130,20 @@ def test_capture_refuses_projection_outside_the_submitted_pair(
     assert error.value.context is not None
     assert error.value.context["operation_id"] == _OPERATION_ID
     assert error.value.context["reason"] == RefusalCode.INVALID_FRAME.value
+
+
+def test_local_import_rejects_a_live_provenance_projection(monkeypatch: pytest.MonkeyPatch) -> None:
+    _bind(monkeypatch, _projection())
+    with pytest.raises(CliRefusedBoundaryError):
+        bridge.capture_justificante_for_cli(
+            cast(typer.Context, cast(object, None)),
+            profile_id=_PROFILE,
+            modelo="130",
+            year=2025,
+            period=Period.from_year_and_code(2025, "1T"),
+            source_path="held.pdf",
+            expected_csv="ABCD1234EFGH",
+        )
 
 
 @pytest.mark.parametrize(

@@ -21,6 +21,7 @@ from ...core.post_filing_event import (
     post_filing_event_is_actionable,
 )
 from ...domain.deadlines.fact_context import DeadlineFactResolutionContext
+from ..calculations.observations_repository import ObservationSourceKind
 from ..modelo.work_form_wording import period_words
 from .calendar_evidence import (
     dedupe_calendar_events,
@@ -289,13 +290,15 @@ def calendar_events_from_justificante_capture_snapshots(
                 event_type=OverviewCalendarEventType.FILING,
                 post_filing_kind=PostFilingEventKind.DECLARACION_PRESENTADA,
                 event_date=event_date,
-                source="aeat_sede_live_capture",
+                source=snapshot.source_kind.value,
                 summary=tr(
-                    "application.overview.calendar.event.live_justificante",
+                    "application.overview.calendar.event.local_justificante"
+                    if snapshot.source_kind is ObservationSourceKind.AEAT_SEDE_JUSTIFICANTE
+                    else "application.overview.calendar.event.live_justificante",
                     modelo=snapshot.modelo,
                     period=period_words(snapshot.period),
                 ),
-                reference_id=snapshot.expediente_id,
+                reference_id=snapshot.expediente_id or snapshot.csv,
                 snapshot_id=snapshot.snapshot_id,
                 modelo=snapshot.modelo,
                 filing_year=snapshot.filing_year,

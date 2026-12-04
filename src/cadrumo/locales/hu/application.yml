@@ -1837,10 +1837,9 @@ application:
     justificante:
       errors:
         bucket_id_blank: A justificante rögzítés bucket azonosítója nem lehet üres.
-        capture_axis_mismatch: A rögzített justificante nem egyezik az élő pillanatkép
-          nyomtatványával és időszakával.
-        csv_mismatch: A rögzített justificante CSV-je nem egyezik az élő pillanatkép
-          CSV-jével.
+        capture_axis_mismatch: Az igazolás nem egyezik a kért bevallástípussal, adóévvel,
+          időszakkal vagy adózóval.
+        csv_mismatch: Az igazolás CSV kódja nem egyezik a rögzítéshez várt CSV kóddal.
         evidence_overwrite_refused: A benyújtási rekord már tartalmaz AEAT-bizonyítékot,
           amelyet az élő rögzítés bizonyítéka nem ír felül.
         evidence_snapshot_not_active: Csak aktív élő rögzítésű pillanatkép bélyegezhető
@@ -3373,8 +3372,12 @@ application:
       external_import_justificante_mismatch: A(z) %{evidence_reference_id} külső bevallásimport-bizonyíték
         nem egyezik a Modelo %{modelo} nyomtatvánnyal, a(z) %{filing_year} bevallási
         évvel és a(z) %{period} időszakkal.
-      external_import_justificante_missing: A(z) %{evidence_reference_id} (%{evidence_kind})
-        külső bevallásimport-bizonyíték nincs igazolásrekordként elmentve.
+      external_import_justificante_missing: A külső bevallás %{evidence_reference_id}
+        (%{evidence_kind}) bizonyítéka nincs igazolásként elmentve. Mentsd a meglévő
+        PDF-et az `aeat app live justificante import --modelo MODELO --year YEAR --period
+        PERIOD --file PATH --csv CSV` paranccsal, vagy töltsd le az igazolást az `aeat
+        app live justificante pull --modelo MODELO --year YEAR --period PERIOD` paranccsal.
+        Ezután a CSV legyen a bizonyíték azonosítója.
       external_import_m303_filing_evidence_required: A Modelo 303 külső importjához
         teljes, típusos bevallási bizonyíték szükséges; ez nem következtethető ki
         a mezőértékekből.
@@ -5081,6 +5084,8 @@ application:
         declaration_filed: 'Modelo %{modelo}, %{period}: benyújtva az AEAT-nál'
         filing_record: 'Modelo %{modelo}, %{period}: benyújtási bejegyzés'
         live_justificante: 'Modelo %{modelo}, %{period}: az AEAT-nál olvasott igazolás'
+        local_justificante: '%{modelo} bevallás, %{period}: benyújtási igazolás helyi
+          PDF-ből beolvasva'
       holiday_coverage:
         calendar_unavailable: az ünnepnapi naptár nem érhető el; az eredeti határidő
           nincs ellenőrizve

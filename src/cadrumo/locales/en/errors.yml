@@ -1357,6 +1357,9 @@ errors:
       read it again before saving.
     financial_edit_journal_purge: This legacy financial edit journal could not be
       safely purged. Its operation is unavailable. No edit value was loaded.
+    justificante_import_invalid: The held PDF could not be read as an AEAT filing
+      receipt. No receipt has been stored. Choose a readable filing receipt; a declaration
+      copy is compared separately with `aeat app modelo reconcile import --kind declaration`.
     ledger_batch_plan_changed: The movements changed since you reviewed this edit;
       review it again before saving.
     ledger_evidence_empty: The evidence file is empty. Choose the document file itself

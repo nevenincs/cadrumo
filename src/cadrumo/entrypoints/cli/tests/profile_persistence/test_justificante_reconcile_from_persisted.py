@@ -7,6 +7,7 @@ from typing import NamedTuple
 
 import pytest
 
+from cadrumo.adapters.inbound.justificante.parser import parse_justificante_bytes
 from cadrumo.adapters.persistence.storage.secure_object_namespaces import (
     LIVE_JUSTIFICANTE_CAPTURE_SNAPSHOT_NAMESPACE,
 )
@@ -24,9 +25,11 @@ from cadrumo.core.directory_scan import scan_directory
 from cadrumo.core.modelo import Modelo
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.entrypoints.cli.tests.profile_persistence.justificante_reconcile_support import (
+    MODELO_111_RECEIPT_FIXTURE,
     MODELO_130_FIXTURE,
     active_bucket_id,
     persist_capture,
+    seed_unverified_filing,
     seed_work_unit,
 )
 
@@ -37,7 +40,7 @@ isolated_backend = active_profile_isolated_backend_fixture(profile_overrides={"i
 
 __all__ = ["isolated_backend"]
 
-pytestmark = [pytest.mark.unit, pytest.mark.hex_entrypoint]
+pytestmark = [pytest.mark.unit, pytest.mark.hex_entrypoint, pytest.mark.usefixtures("authority_operation")]
 
 
 def _reconcile_snapshot(
@@ -55,17 +58,42 @@ def _reconcile_snapshot(
     ).persist()
 
 
+def _persist_reconcilable_capture(
+    operation: PinnedAuthorityOperation,
+) -> tuple[str, JustificanteCaptureSnapshot, bytes]:
+    """Store a synthetic receipt and a saved calculation whose total is comparable."""
+    pdf_bytes = MODELO_111_RECEIPT_FIXTURE.read_bytes()
+    receipt = parse_justificante_bytes(pdf_bytes)
+    assert receipt.total_a_ingresar is not None
+    year = receipt.period.filing_year
+    period = receipt.period.registry_token
+    snapshot = operation.snapshot(receipt.modelo, filing_year=year, period=period)
+    target = next(
+        casilla_id
+        for expectation in snapshot.revision.verification_expectations
+        for direction, casilla_id in expectation.reconciliation_total_casilla_ids.items()
+        if str(direction) == "ingresar"
+    )
+    work_unit_id = seed_work_unit(modelo=receipt.modelo, filing_year=year, period=period)
+    seed_unverified_filing(
+        work_unit_id=work_unit_id,
+        modelo=receipt.modelo,
+        filing_year=year,
+        period=period,
+        casilla_values={target: receipt.total_a_ingresar},
+    )
+    capture = persist_capture(
+        pdf_bytes=pdf_bytes, modelo=receipt.modelo, filing_year=year, period=period, csv=receipt.csv
+    )
+    assert isinstance(capture, JustificanteCaptureSnapshot)
+    return work_unit_id, capture, pdf_bytes
+
+
 def test_reconcile_from_persisted_capture_matches(operation: PinnedAuthorityOperation) -> None:
-    """A persisted real-fixture capture reconciles to MATCHES against its work unit."""
+    """A persisted synthetic capture matches its saved comparable calculation."""
     from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 
-    work_unit_id = seed_work_unit(modelo="130", filing_year=2026, period="1T")
-    snapshot = persist_capture(
-        pdf_bytes=MODELO_130_FIXTURE.read_bytes(),
-        modelo=Modelo("130").value,
-        filing_year=2026,
-        period="1T",
-    )
+    work_unit_id, snapshot, _pdf_bytes = _persist_reconcilable_capture(operation)
 
     report = _reconcile_snapshot(work_unit_id=work_unit_id, snapshot=snapshot, operation=operation)
 
@@ -97,14 +125,7 @@ def test_reconcile_from_persisted_capture_writes_nothing_to_disk(
     its secure-object reference and that the isolated storage tree contains no
     durable copy of the raw PDF bytes after the reconcile call.
     """
-    work_unit_id = seed_work_unit(modelo="130", filing_year=2026, period="1T")
-    pdf_bytes = MODELO_130_FIXTURE.read_bytes()
-    snapshot = persist_capture(
-        pdf_bytes=pdf_bytes,
-        modelo=Modelo("130").value,
-        filing_year=2026,
-        period="1T",
-    )
+    work_unit_id, snapshot, pdf_bytes = _persist_reconcilable_capture(operation)
 
     report = _reconcile_snapshot(work_unit_id=work_unit_id, snapshot=snapshot, operation=operation)
 

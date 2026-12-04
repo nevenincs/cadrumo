@@ -1497,6 +1497,10 @@ errors:
     financial_edit_journal_purge: No s’ha pogut depurar de manera segura aquest diari
       antic d’edició financera. L’operació no està disponible. No s’ha carregat cap
       valor d’edició.
+    justificante_import_invalid: No s'ha pogut llegir el PDF com a justificant de
+      presentació de l'AEAT. No s'ha desat cap justificant. Tria un justificant de
+      presentació llegible; una còpia de la declaració es compara per separat amb
+      `aeat app modelo reconcile import --kind declaration`.
     ledger_batch_plan_changed: Els moviments han canviat des que vas revisar aquesta
       edició; revisa-la de nou abans de desar.
     ledger_evidence_empty: El fitxer de la prova és buit. Tria el fitxer del document

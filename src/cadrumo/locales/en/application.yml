@@ -1769,10 +1769,9 @@ application:
     justificante:
       errors:
         bucket_id_blank: Justificante capture bucket id must not be blank.
-        capture_axis_mismatch: The captured justificante does not match the live snapshot's
-          modelo and period.
-        csv_mismatch: The captured justificante CSV does not match the live snapshot
-          CSV.
+        capture_axis_mismatch: The receipt does not match the requested modelo, filing
+          year, period or taxpayer.
+        csv_mismatch: The receipt CSV does not match the expected CSV for this capture.
         evidence_overwrite_refused: The filing record already holds AEAT evidence,
           which live-capture evidence will not overwrite.
         evidence_snapshot_not_active: Only an active live-capture snapshot can be
@@ -3266,7 +3265,11 @@ application:
       external_import_justificante_mismatch: External-filing import evidence %{evidence_reference_id}
         does not match modelo %{modelo}, filing year %{filing_year}, period %{period}.
       external_import_justificante_missing: External-filing import evidence %{evidence_reference_id}
-        (%{evidence_kind}) is not saved as a justificante record.
+        (%{evidence_kind}) is not saved as a justificante record. Store a held receipt
+        with `aeat app live justificante import --modelo MODELO --year YEAR --period
+        PERIOD --file PATH --csv CSV`, or fetch it with `aeat app live justificante
+        pull --modelo MODELO --year YEAR --period PERIOD`. Then use its CSV as the
+        evidence identifier.
       external_import_m303_filing_evidence_required: Modelo 303 external import requires
         complete typed filing-instance evidence and cannot infer it from casilla values.
       external_import_registry_root_missing: The published authority generation %{missing_path}
@@ -4896,6 +4899,8 @@ application:
         declaration_filed: Modelo %{modelo}, %{period}, filed at AEAT
         filing_record: 'Modelo %{modelo}, %{period}: filing record'
         live_justificante: 'Modelo %{modelo}, %{period}: justificante read at AEAT'
+        local_justificante: 'Modelo %{modelo}, %{period}: filing receipt read from
+          a held PDF'
       holiday_coverage:
         calendar_unavailable: holiday calendar unavailable; the original deadline
           has not been checked

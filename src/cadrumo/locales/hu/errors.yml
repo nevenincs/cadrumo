@@ -1387,6 +1387,10 @@ errors:
     financial_edit_journal_purge: A korábbi pénzügyi szerkesztési napló biztonságos
       törlése nem sikerült. A művelet nem érhető el. Egyetlen szerkesztési érték sem
       lett betöltve.
+    justificante_import_invalid: A meglévő PDF nem olvasható AEAT benyújtási igazolásként.
+      Igazolás nem lett elmentve. Válassz olvasható benyújtási igazolást; a bevallás
+      másolata külön hasonlítható össze az `aeat app modelo reconcile import --kind
+      declaration` paranccsal.
     ledger_batch_plan_changed: A tételek megváltoztak, mióta átnézted ezt a szerkesztést;
       nézd át újra mentés előtt.
     ledger_evidence_empty: A bizonylatfájl üres. Válaszd ki magát a dokumentumfájlt,

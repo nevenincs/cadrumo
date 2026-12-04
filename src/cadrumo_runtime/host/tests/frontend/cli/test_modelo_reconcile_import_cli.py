@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from hashlib import sha256
 from pathlib import Path
 
 import pytest
@@ -200,3 +201,128 @@ def test_a_selected_rectification_refuses_without_a_circular_kind_hint(tmp_path:
     assert error["code"] == "REFUSED_RECONCILIATION_EVIDENCE_INVALID", imported.output
     assert "Rectifying declarations are not supported yet" in error["message"], imported.output
     assert "--kind declaration" not in error["message"], imported.output
+
+
+_HELD_CSV = "SYNTHETIC130ZERO1"
+
+
+def _held_receipt(tax_id: str, *, period: str = "1T", modelo: str = "130") -> bytes:
+    return multi_page_text_pdf_bytes(
+        (
+            f"Modelo {modelo}",
+            f"Ejercicio: {_receipt_year()} Periodo: {period}",
+            f"NIF: {tax_id}",
+            "Fecha y hora de presentacion: 2026-04-20 10:30:00",
+            f"Codigo Seguro de Verificacion: {_HELD_CSV}",
+            "https://sede.agenciatributaria.gob.es/",
+            "Tipo de declaracion: NEGATIVA",
+        ),
+        ("Resultado de la autoliquidacion ([17] - [18]) ........ 19 0,00",),
+    )
+
+
+def _store_receipt(source: Path, *, csv: str = _HELD_CSV):
+    return invoke_cached_cli(
+        [
+            "--format", "json", "--language", "en",
+            "app", "live", "justificante", "import",
+            "--modelo", "130", "--year", _receipt_year(), "--period", "1T",
+            "--file", str(source), "--csv", csv,
+        ],
+    )  # fmt: skip
+
+
+def test_held_zero_receipt_is_stored_locally_and_can_back_a_filed_record(tmp_path: Path) -> None:
+    tax_id = parse_justificante(_RECEIPT).tax_id
+    _create_profile(tax_id)
+    work_unit_id = _create_work("130")
+    source = tmp_path / "held-zero.pdf"
+    content = _held_receipt(tax_id)
+    source.write_bytes(content)
+    assert parse_justificante(source).total_a_ingresar == 0
+
+    stored = _store_receipt(source)
+
+    assert stored.exit_code == 0, stored.output
+    payload = unwrap_schema_envelope(stored.output)
+    assert payload["source_kind"] == "aeat_sede_justificante", stored.output
+    assert payload["expediente_id"] is None, stored.output
+    assert payload["pdf_sha256"] == sha256(content).hexdigest(), stored.output
+    assert payload["justificante_metadata_registered"] is True, stored.output
+    assert payload["filing_evidence_stamped"] is False, stored.output
+    repeated = _store_receipt(source)
+    assert repeated.exit_code == 0, repeated.output
+    assert unwrap_schema_envelope(repeated.output)["snapshot_id"] == payload["snapshot_id"]
+    viewed = invoke_cached_cli(["--format", "json", "app", "live", "justificante", "view", payload["snapshot_id"]])
+    assert viewed.exit_code == 0, viewed.output
+    assert unwrap_schema_envelope(viewed.output)["source_kind"] == "aeat_sede_justificante"
+
+    filed = invoke_cached_cli(
+        [
+            "--format", "json", "app", "modelo", "filing-record", "import", work_unit_id,
+            "--evidence-kind", "aeat_justificante_pdf", "--evidence-id", _HELD_CSV,
+            "--set", "19=0.00",
+        ],
+    )  # fmt: skip
+    assert filed.exit_code == 0, filed.output
+    filed_payload = unwrap_schema_envelope(filed.output)
+    assert filed_payload["external_evidence"]["kind"] == "aeat_justificante_pdf", filed.output
+    assert filed_payload["confirmation"] == "confirmada", filed.output
+
+
+@pytest.mark.parametrize("mismatch", ["csv", "taxpayer", "period", "modelo"])
+def test_a_held_receipt_with_wrong_identity_leaves_no_capture(tmp_path: Path, mismatch: str) -> None:
+    tax_id = parse_justificante(_RECEIPT).tax_id
+    _create_profile(tax_id)
+    source = tmp_path / "wrong-receipt.pdf"
+    other_tax_id = "00000000T" if tax_id != "00000000T" else "X0001500M"
+    source.write_bytes(
+        _held_receipt(
+            other_tax_id if mismatch == "taxpayer" else tax_id,
+            period="2T" if mismatch == "period" else "1T",
+            modelo="303" if mismatch == "modelo" else "130",
+        )
+    )
+
+    refused = _store_receipt(source, csv="WRONGCSV1234" if mismatch == "csv" else _HELD_CSV)
+
+    assert refused.exit_code != 0, refused.output
+    error = json.loads(refused.output)["error"]
+    assert error["code"] == "REFUSED_APPLICATION_LIVE_INPUT", refused.output
+    listed = invoke_cached_cli(["--format", "json", "app", "live", "justificante", "list"])
+    assert listed.exit_code == 0, listed.output
+    assert unwrap_schema_envelope(listed.output)["count"] == 0, listed.output
+
+
+def test_missing_receipt_record_names_both_live_and_local_capture_doors() -> None:
+    _create_profile(parse_justificante(_RECEIPT).tax_id)
+    work_unit_id = _create_work("130")
+    imported = invoke_cached_cli(
+        [
+            "--format", "json", "--language", "en",
+            "app", "modelo", "filing-record", "import", work_unit_id,
+            "--evidence-kind", "aeat_justificante_pdf", "--evidence-id", _HELD_CSV,
+            "--set", "19=0.00",
+        ],
+    )  # fmt: skip
+
+    assert imported.exit_code != 0, imported.output
+    message = json.loads(imported.output)["error"]["message"]
+    assert "aeat app live justificante import" in message, imported.output
+    assert "aeat app live justificante pull" in message, imported.output
+
+
+def test_unreadable_held_receipt_is_refused_before_any_capture(tmp_path: Path) -> None:
+    _create_profile(parse_justificante(_RECEIPT).tax_id)
+    source = tmp_path / "not-a-receipt.pdf"
+    source.write_bytes(text_pdf_bytes(("A declaration copy with no filing receipt",)))
+
+    imported = _store_receipt(source)
+
+    assert imported.exit_code != 0, imported.output
+    error = json.loads(imported.output)["error"]
+    assert error["code"] == "REFUSED_RECONCILIATION_EVIDENCE_INVALID", imported.output
+    assert "No receipt has been stored" in error["message"], imported.output
+    listed = invoke_cached_cli(["--format", "json", "app", "live", "justificante", "list"])
+    assert listed.exit_code == 0, listed.output
+    assert unwrap_schema_envelope(listed.output)["count"] == 0, listed.output

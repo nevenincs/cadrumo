@@ -1127,6 +1127,12 @@ cli:
       justificante:
         app_help: 'Capturas de justificantes de la AEAT (solo lectura): descarga el
           justificante de una declaración presentada y concilia contra él.'
+        import_csv_help: El código seguro de verificación (CSV) esperado, que se coteja
+          con el PDF.
+        import_file_help: El justificante de presentación PDF de la AEAT que se guardará
+          cifrado.
+        import_help: Guarda un justificante de presentación PDF que ya tienes sin
+          contactar con la AEAT.
         list_help: Lista las capturas de justificantes guardadas en el perfil activo.
         pull_help: Descarga de la AEAT el justificante de un periodo presentado y
           lo guarda como evidencia oficial.

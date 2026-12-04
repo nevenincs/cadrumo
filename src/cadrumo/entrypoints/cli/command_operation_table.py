@@ -215,6 +215,7 @@ COMMAND_OPERATION_ROWS: Final[tuple[tuple[tuple[str, ...], str | None], ...]] = 
     (("app", "live", "iva-wallet", "pull"), "live.iva-wallet.capture"),
     (("app", "live", "iva-wallet", "pull-evidence"), "live.iva-wallet.evidence-capture"),
     (("app", "live", "iva-wallet", "pull-history"), "live.iva-wallet.history-capture"),
+    (("app", "live", "justificante", "import"), "live.justificante.capture"),
     (("app", "live", "justificante", "list"), "live.justificante.list"),
     (("app", "live", "justificante", "pull"), "live.justificante.capture"),
     (("app", "live", "justificante", "view"), "live.justificante.show"),

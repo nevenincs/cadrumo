@@ -9,11 +9,13 @@ import pytest
 from pydantic import ValidationError
 
 from ....core.hashing import sha256_hex
+from ....core.i18n.render import tr
 from ....core.period import Period
 from ....domain.calculations.registry.applicability_models import ApplicabilityVerdict
 from ....domain.deadlines.festivos import DeadlineHolidayCoverage
 from ....domain.deadlines.models import ObligationStatus
 from ....domain.modelos.filing_record import ExternalEvidenceKind
+from ...calculations.observations_repository import ObservationSourceKind
 from ...live.justificante import JustificanteCaptureSnapshot, derive_justificante_capture_snapshot_id
 from ...live.snapshot_base import SnapshotLifecycleState
 from ...modelo.work_form_wording import period_words
@@ -197,6 +199,27 @@ def test_justificante_capture_snapshot_creates_verified_evidence_without_local_r
     assert row.aeat_submitted_at == datetime(_YEAR, 4, 15, 9, 30, tzinfo=UTC)
     assert row.justificante_verified is True
     assert row.verified_justificante_csv == csv
+
+
+def test_held_receipt_calendar_event_retains_local_provenance_without_an_expediente() -> None:
+    snapshot = _justificante_capture_snapshot().model_copy(
+        update={"source_kind": ObservationSourceKind.AEAT_SEDE_JUSTIFICANTE, "expediente_id": None}
+    )
+    events = calendar_events_from_justificante_capture_snapshots(
+        (snapshot,),
+        OverviewCalendarRange(from_date=date(_YEAR, 4, 1), to_date=date(_YEAR, 4, 30)),
+        justificantes=(calendar_justificante_metadata(csv=snapshot.csv),),
+        expected_tax_id="X0001500M",
+    )
+
+    assert len(events) == 1
+    assert events[0].source == "aeat_sede_justificante"
+    assert events[0].reference_id == snapshot.csv
+    assert events[0].summary == tr(
+        "application.overview.calendar.event.local_justificante",
+        modelo=snapshot.modelo,
+        period=period_words(snapshot.period),
+    )
 
 
 def test_justificante_capture_snapshot_requires_matching_taxpayer_metadata() -> None:

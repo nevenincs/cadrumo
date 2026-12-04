@@ -1864,10 +1864,10 @@ application:
       errors:
         bucket_id_blank: El identificador del bucket de la captura del justificante
           no puede estar vacío.
-        capture_axis_mismatch: El justificante capturado no coincide con el modelo
-          y el periodo del snapshot en vivo.
-        csv_mismatch: El CSV del justificante capturado no coincide con el CSV del
-          snapshot en vivo.
+        capture_axis_mismatch: El justificante no coincide con el modelo, ejercicio,
+          período o contribuyente solicitado.
+        csv_mismatch: El CSV del justificante no coincide con el CSV esperado para
+          esta captura.
         evidence_overwrite_refused: El registro de presentación ya tiene evidencia
           de la AEAT, que la evidencia de captura en vivo no sobrescribirá.
         evidence_snapshot_not_active: Solo un snapshot de captura en vivo activo puede
@@ -3415,7 +3415,11 @@ application:
       external_import_justificante_mismatch: La evidencia de importación externa %{evidence_reference_id}
         no coincide con el modelo %{modelo}, ejercicio %{filing_year}, periodo %{period}.
       external_import_justificante_missing: La evidencia de importación externa %{evidence_reference_id}
-        (%{evidence_kind}) no está guardada como registro de justificante.
+        (%{evidence_kind}) no está guardada como justificante. Guarda el PDF que ya
+        tienes con `aeat app live justificante import --modelo MODELO --year YEAR
+        --period PERIOD --file PATH --csv CSV`, u obtén el justificante con `aeat
+        app live justificante pull --modelo MODELO --year YEAR --period PERIOD`. Después
+        usa su CSV como identificador de evidencia.
       external_import_m303_filing_evidence_required: La importación externa del Modelo
         303 requiere pruebas tipadas completas de la instancia de declaración; no
         puede deducirlas de los valores de las casillas.
@@ -5139,6 +5143,8 @@ application:
         filing_record: Registro de presentación del Modelo %{modelo}, %{period}
         live_justificante: Justificante del Modelo %{modelo}, %{period}, leído en
           la AEAT
+        local_justificante: 'Modelo %{modelo}, %{period}: justificante leído de un
+          PDF local'
       holiday_coverage:
         calendar_unavailable: calendario de festivos no disponible; el plazo original
           no se ha comprobado

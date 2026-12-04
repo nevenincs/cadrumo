@@ -126,7 +126,8 @@ class JustificanteShowPublicResultV1(BaseModel):
     modelo: str = Field(min_length=1, max_length=16)
     filing_year: FilingYear
     period: str = Field(min_length=1, max_length=16)
-    expediente_id: str = Field(
+    expediente_id: str | None = Field(
+        default=None,
         min_length=AEAT_EXPEDIENTE_ID_MIN_LENGTH,
         max_length=AEAT_EXPEDIENTE_ID_MAX_LENGTH,
         pattern=AEAT_EXPEDIENTE_ID_PATTERN,
@@ -301,7 +302,11 @@ def _project_show(result: BaseModel, receipt: OperationTerminalReceipt, /) -> Ba
         modelo=str(_MODELO.validate_python(snapshot.modelo)),
         filing_year=_FILING_YEAR.validate_python(snapshot.filing_year, strict=True),
         period=_validated_period_token(snapshot),
-        expediente_id=_EXPEDIENTE_ID.validate_python(snapshot.expediente_id, strict=True),
+        expediente_id=(
+            _EXPEDIENTE_ID.validate_python(snapshot.expediente_id, strict=True)
+            if snapshot.expediente_id is not None
+            else None
+        ),
         csv=_CSV.validate_python(snapshot.csv, strict=True),
         pdf_sha256=_CONTENT_DIGEST.validate_python(snapshot.pdf_sha256, strict=True),
         source_kind=ObservationSourceKind(snapshot.source_kind).value,

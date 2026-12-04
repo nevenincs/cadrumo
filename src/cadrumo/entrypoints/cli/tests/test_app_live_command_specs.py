@@ -94,6 +94,7 @@ EXPECTED_LIVE_PATHS = {
     "app live justificante",
     "app live justificante list",
     "app live justificante pull",
+    "app live justificante import",
     "app live justificante view",
     "app live notifications",
     "app live notifications document",
@@ -327,8 +328,8 @@ def test_live_specs_are_the_exact_complete_current_surface() -> None:
     graph = CommandSpecGraph((*ROOT_COMMAND_SPECS, *LIVE_COMMAND_SPECS), resolver=resolve_deferred_target)
     live_keys = {spec.key for spec in LIVE_COMMAND_SPECS}
     actual = {" ".join(node.path[1:]) for node in graph.nodes() if node.spec.key in live_keys}
-    assert len(LIVE_COMMAND_SPECS) == 47
-    assert sum(spec.kind == "leaf" for spec in LIVE_COMMAND_SPECS) == 35
+    assert len(LIVE_COMMAND_SPECS) == 48
+    assert sum(spec.kind == "leaf" for spec in LIVE_COMMAND_SPECS) == 36
     assert actual == EXPECTED_LIVE_PATHS
 
 
@@ -449,6 +450,8 @@ def _assert_capture_policies(specs: _SharedSpecs) -> None:
     ):
         assert iva_wallet[key].policy is PROFILE_BOUND_NETWORK_CAPTURE_POLICY
     assert justificante["app_live_justificante_pull"].policy is PROFILE_BOUND_NETWORK_CAPTURE_POLICY
+    assert "network" not in justificante["app_live_justificante_import"].policy.side_effects
+    assert justificante["app_live_justificante_import"].policy.write_route.value == "profile-bound"
     assert foundation["app_live_filed_discover"].policy is not PROFILE_BOUND_NETWORK_CAPTURE_POLICY
     assert iva_wallet["app_live_iva_wallet_pull_evidence"].policy is not PROFILE_BOUND_NETWORK_CAPTURE_POLICY
 
@@ -611,7 +614,7 @@ def test_live_shared_specs_keep_exact_identity_order_and_routes() -> None:
 
 def test_every_live_leaf_has_public_resolvable_behavior_and_schema_targets() -> None:
     leaves = [spec for spec in LIVE_COMMAND_SPECS if spec.kind == "leaf"]
-    assert len(leaves) == 35
+    assert len(leaves) == 36
     for spec in leaves:
         assert spec.handler is not None
         assert spec.handler.target is not None

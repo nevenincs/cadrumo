@@ -117,6 +117,7 @@ PROFILE_CONNECTION_KEYS = frozenset(
         "app_live_justificante_list",
         "app_live_justificante_view",
         "app_live_justificante_pull",
+        "app_live_justificante_import",
         "app_live_sync_status",
         "app_live_verify_list",
         "app_live_verify_view",

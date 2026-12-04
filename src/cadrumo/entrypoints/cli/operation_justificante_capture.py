@@ -13,6 +13,7 @@ from cadrumo_client.commands.registered_operation_contracts import RegisteredOpe
 from cadrumo_client.commands.registered_operation_deadlines import provider_login_settlement_seconds
 from cadrumo_client.commands.registered_operation_errors import invalid_completion_error
 
+from ...application.calculations.observations_repository import ObservationSourceKind
 from ...application.live.justificante_capture_operation import (
     JUSTIFICANTE_CAPTURE_DEFINITION_ID,
     JustificanteCapturePublicResultV1,
@@ -37,6 +38,8 @@ def capture_justificante_for_cli(
     modelo: str,
     year: int,
     period: Period,
+    source_path: str | None = None,
+    expected_csv: str | None = None,
 ) -> JustificanteCaptureRead:
     """Submit one receipt capture through the profile-bound operation worker."""
     if period.filing_year != year:
@@ -48,6 +51,8 @@ def capture_justificante_for_cli(
         modelo=modelo,
         year=year,
         period=period.registry_token,
+        source_path=source_path,
+        expected_csv=expected_csv,
     )
     completed = run_registered_operation(
         client,
@@ -95,6 +100,14 @@ def _justificante_capture_scope_invalid(
         or str(projection.modelo) != modelo
         or projection.filing_year != year
         or (str(projection.period) != request.period)
+        or projection.source_kind
+        is not (
+            ObservationSourceKind.AEAT_SEDE_JUSTIFICANTE
+            if request.source_path is not None
+            else ObservationSourceKind.AEAT_SEDE_LIVE_CAPTURE
+        )
+        or (request.expected_csv is not None and projection.csv != request.expected_csv)
+        or (request.source_path is not None and projection.expediente_id is not None)
     )
 
 

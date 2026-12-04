@@ -1,15 +1,17 @@
-"""Application-live persistence for captured AEAT justificante receipts.
+"""Encrypted custody for live-captured and locally supplied AEAT receipts.
 
 The live justificante pull retrieves the authentic, AEAT-signed
 *justificante de presentación* PDF for a filed work unit through the
 read-only declarations register and persists it
 as a bucket-scoped, content-addressed secure object. The persisted
 artefact is the durable, official evidence the local reconciler reads —
-the operator no longer hand-downloads the receipt.
+the operator no longer hand-downloads the receipt. A held PDF uses the same
+receipt validation and encrypted custody, with local receipt provenance and
+no authenticated register or cotejo observation.
 
 This service is a stateful :class:`SnapshotService` sibling of the
 Modelo 100 borrador service: it keys supersession on the
-``(modelo, filing_year, period)`` axis so a re-filed period's fresh
+``(modelo, filing_year, period, source_kind)`` axis so a re-filed period's fresh
 capture supersedes the prior ACTIVE one, and it persists each snapshot
 through a :class:`~cadrumo.adapters.persistence.storage.sql.secure_objects.SecureObjectRepository`
 at FINANCIAL sensitivity under
@@ -141,13 +143,14 @@ class JustificanteCaptureSnapshotNotFoundError(SnapshotNotFoundError):
 
 
 class JustificanteCaptureSnapshot(BaseModel):
-    """One live-captured AEAT justificante receipt persisted for a bucket.
+    """One AEAT justificante receipt persisted for a bucket.
 
     Bundles the work-unit axis (``modelo`` / ``filing_year`` / ``period``),
     the sede provenance (``expediente_id`` / ``csv``), the content address
     (``pdf_sha256`` over the raw bytes), and the receipt itself
-    (``pdf_base64``). The official ``source_kind`` records that the receipt
-    came from an authenticated live capture.
+    (``pdf_base64``). ``source_kind`` distinguishes an authenticated live capture
+    from a held PDF. A local import has no observed expediente or authenticity
+    verdict.
     """
 
     model_config = STRICT_FROZEN_CONFIG
@@ -157,7 +160,7 @@ class JustificanteCaptureSnapshot(BaseModel):
     modelo: str = Field(min_length=1, max_length=16)
     filing_year: FilingYear
     period: Period
-    expediente_id: AeatExpedienteId
+    expediente_id: AeatExpedienteId | None = None
     csv: AeatCsv
     pdf_sha256: ContentDigest
     pdf_base64: str = Field(min_length=1)
@@ -205,6 +208,18 @@ class JustificanteCaptureSnapshot(BaseModel):
 
     @model_validator(mode="after")
     def _enforce_state_payload(self) -> JustificanteCaptureSnapshot:
+        if self.source_kind not in {
+            JUSTIFICANTE_CAPTURE_SOURCE_KIND,
+            ObservationSourceKind.AEAT_SEDE_JUSTIFICANTE,
+        }:
+            raise ValueError("unsupported receipt capture provenance")
+        if self.source_kind is JUSTIFICANTE_CAPTURE_SOURCE_KIND and self.expediente_id is None:
+            raise ValueError("live receipt capture requires an observed expediente")
+        if (
+            self.source_kind is ObservationSourceKind.AEAT_SEDE_JUSTIFICANTE
+            and self.authenticity is not JustificanteAuthenticity.NOT_CHECKED
+        ):
+            raise ValueError("a local receipt import has no live authenticity observation")
         enforce_snapshot_state_invariants(
             state=self.state,
             has_supersession_pointer=self.superseded_by_snapshot_id is not None,
@@ -261,6 +276,7 @@ def derive_justificante_capture_snapshot_id(
     filing_year: int,
     period: Period,
     pdf_sha256: str,
+    source_kind: ObservationSourceKind = JUSTIFICANTE_CAPTURE_SOURCE_KIND,
 ) -> str:
     """Return the content-addressed id for one justificante capture.
 
@@ -268,15 +284,18 @@ def derive_justificante_capture_snapshot_id(
     address, so re-capturing the identical receipt is idempotent while a
     re-filed period (a different signed PDF) yields a new id that
     supersedes the prior ACTIVE snapshot on the same axis.
+    Local imports add their provenance to the identity; live capture identities
+    remain stable, and the same bytes from a held file cannot impersonate one.
     """
-    return content_hash_hex(
-        {
-            "modelo": modelo,
-            "filing_year": filing_year,
-            "period": period.registry_token,
-            "pdf_sha256": pdf_sha256,
-        },
-    )
+    identity: dict[str, str | int] = {
+        "modelo": modelo,
+        "filing_year": filing_year,
+        "period": period.registry_token,
+        "pdf_sha256": pdf_sha256,
+    }
+    if source_kind is not JUSTIFICANTE_CAPTURE_SOURCE_KIND:
+        identity["source_kind"] = source_kind.value
+    return content_hash_hex(identity)
 
 
 def resolve_period_declaration(
@@ -397,11 +416,12 @@ class _JustificanteCaptureRequest(BaseModel):
     modelo: str
     filing_year: int
     period: Period
-    expediente_id: AeatExpedienteId
+    expediente_id: AeatExpedienteId | None
     csv: AeatCsv
     pdf_bytes: bytes
     pdf_sha256: str
     captured_at: datetime
+    source_kind: ObservationSourceKind = JUSTIFICANTE_CAPTURE_SOURCE_KIND
 
 
 class JustificanteCaptureSnapshotService(
@@ -426,11 +446,12 @@ class JustificanteCaptureSnapshotService(
         modelo: str,
         filing_year: int,
         period: Period,
-        expediente_id: str,
+        expediente_id: str | None,
         csv: str,
         pdf_bytes: bytes,
         pdf_sha256: str,
         captured_at: datetime,
+        source_kind: ObservationSourceKind = JUSTIFICANTE_CAPTURE_SOURCE_KIND,
     ) -> JustificanteCaptureSnapshot:
         """Persist one captured justificante and return the ACTIVE :class:`JustificanteCaptureSnapshot`.
 
@@ -449,6 +470,7 @@ class JustificanteCaptureSnapshotService(
                 pdf_bytes=pdf_bytes,
                 pdf_sha256=pdf_sha256,
                 captured_at=captured_at,
+                source_kind=source_kind,
             ),
         )
 
@@ -500,6 +522,7 @@ class JustificanteCaptureSnapshotService(
             filing_year=capture.filing_year,
             period=capture.period,
             pdf_sha256=capture.pdf_sha256,
+            source_kind=capture.source_kind,
         )
 
     @override
@@ -519,14 +542,14 @@ class JustificanteCaptureSnapshotService(
             csv=capture.csv,
             pdf_sha256=capture.pdf_sha256,
             pdf_base64=base64.b64encode(capture.pdf_bytes).decode("ascii"),
-            source_kind=JUSTIFICANTE_CAPTURE_SOURCE_KIND,
+            source_kind=capture.source_kind,
             captured_at=capture.captured_at,
             state=SnapshotLifecycleState.ACTIVE,
         )
 
     @override
     def _payload_axis_key(self, payload: JustificanteCaptureSnapshot) -> tuple[object, ...]:
-        return (payload.modelo, payload.filing_year, payload.period)
+        return (payload.modelo, payload.filing_year, payload.period, payload.source_kind)
 
     @override
     def _payload_captured_at(self, payload: JustificanteCaptureSnapshot) -> datetime:
@@ -618,8 +641,30 @@ def register_capture_justificante_metadata(
         justificante = parse_capture_to_justificante(snapshot, ports=ports)
     except JustificanteParseError:
         return None
+    _validate_capture_justificante(justificante, snapshot)
+    ports.metadata.save(justificante)
+    return justificante
+
+
+def _validate_capture_justificante(
+    justificante: Justificante,
+    snapshot: JustificanteCaptureSnapshot,
+    *,
+    expected_tax_id: str | None = None,
+) -> None:
+    """Apply the same byte, CSV and filing-target checks to local and live receipts."""
+    if justificante.source_pdf_sha256 != snapshot.pdf_sha256:
+        raise LiveApplicationInputError(
+            translated_message="application.live.justificante.errors.pdf_sha256_mismatch",
+            context={"snapshot_id": snapshot.snapshot_id},
+        )
     _require_receipt_csv_matches_capture(justificante, snapshot)
-    if not _justificante_matches_capture_axis(justificante, snapshot):
+    if not justificante.matches_filing_target(
+        modelo=snapshot.modelo,
+        filing_year=snapshot.filing_year,
+        period=snapshot.period,
+        tax_id=expected_tax_id,
+    ):
         raise LiveApplicationInputError(
             translated_message="application.live.justificante.errors.capture_axis_mismatch",
             context={
@@ -637,19 +682,6 @@ def register_capture_justificante_metadata(
                 },
             ),
         )
-    ports.metadata.save(justificante)
-    return justificante
-
-
-def _justificante_matches_capture_axis(
-    justificante: Justificante,
-    snapshot: JustificanteCaptureSnapshot,
-) -> bool:
-    return justificante.matches_filing_target(
-        modelo=snapshot.modelo,
-        filing_year=snapshot.filing_year,
-        period=snapshot.period,
-    )
 
 
 def _current_filing_record_for_capture(
@@ -761,11 +793,15 @@ def _register_and_confirm_capture(
                 # say whether the declaration was presented inside the plazo.
                 presented_at=madrid_wall_clock_to_utc(justificante.presented_at),
             ),
-            evidence_kind=ExternalEvidenceKind.AEAT_LIVE_CAPTURE,
+            evidence_kind=(
+                ExternalEvidenceKind.AEAT_LIVE_CAPTURE
+                if snapshot.source_kind is JUSTIFICANTE_CAPTURE_SOURCE_KIND
+                else ExternalEvidenceKind.AEAT_JUSTIFICANTE_PDF
+            ),
             tax_id=expected_tax_id,
             justificante=justificante,
         ),
-        actor="aeat-live-capture",
+        actor="aeat-live-capture" if snapshot.source_kind is JUSTIFICANTE_CAPTURE_SOURCE_KIND else "receipt-import",
         clock=now(),
         authority_operation=authority_operation,
     )
@@ -828,6 +864,7 @@ def register_capture_as_filing_evidence(
         snapshot,
         authority_operation=authority_operation,
     )
+    _validate_capture_justificante(justificante, snapshot, expected_tax_id=expected_tax_id)
     _require_capture_evidence_slot(current, snapshot)
     return _register_and_confirm_capture(
         current=current,
@@ -1024,6 +1061,68 @@ class JustificanteCaptureOutcome:
         return self.filing_record.filing_record_id if self.filing_record is not None else None
 
 
+async def import_justificante_snapshot_outcome(
+    *,
+    bucket_id: str,
+    modelo: str,
+    year: int,
+    period: Period,
+    csv: str,
+    pdf_bytes: bytes,
+    expected_tax_id: str,
+    service: JustificanteCaptureSnapshotService,
+    registration_ports: JustificanteRegistrationPorts,
+    effect_guard: FiledEffectGuard | None = None,
+    authority_operation: PinnedAuthorityOperation | None = None,
+) -> JustificanteCaptureOutcome:
+    """Store a held receipt with local provenance after validating its actual bytes.
+
+    The separately supplied CSV asserts which receipt the operator intends to
+    import. It is not authenticated remote evidence. No live verifier runs here.
+    """
+    source_kind = ObservationSourceKind.AEAT_SEDE_JUSTIFICANTE
+    digest = sha256_hex(pdf_bytes)
+    captured_at = now()
+    candidate = JustificanteCaptureSnapshot(
+        snapshot_id=derive_justificante_capture_snapshot_id(
+            modelo=modelo, filing_year=year, period=period, pdf_sha256=digest, source_kind=source_kind
+        ),
+        bucket_id=bucket_id,
+        modelo=modelo,
+        filing_year=year,
+        period=period,
+        csv=csv,
+        pdf_sha256=digest,
+        pdf_base64=base64.b64encode(pdf_bytes).decode("ascii"),
+        source_kind=source_kind,
+        captured_at=captured_at,
+        state=SnapshotLifecycleState.ACTIVE,
+    )
+    justificante = registration_ports.parse_pdf(pdf_bytes)
+    _validate_capture_justificante(justificante, candidate, expected_tax_id=expected_tax_id)
+    async with _local_effect_boundary(effect_guard):
+        persisted = service.capture(
+            modelo=modelo,
+            filing_year=year,
+            period=period,
+            expediente_id=None,
+            csv=csv,
+            pdf_bytes=pdf_bytes,
+            pdf_sha256=digest,
+            captured_at=captured_at,
+            source_kind=source_kind,
+        )
+    async with _local_effect_boundary(effect_guard):
+        registered_justificante = register_capture_justificante_metadata(snapshot=persisted, ports=registration_ports)
+    async with _local_effect_boundary(effect_guard):
+        filing_record = stamp_capture_evidence_if_filed(
+            persisted, ports=registration_ports, authority_operation=authority_operation
+        )
+    return JustificanteCaptureOutcome(
+        snapshot=persisted, justificante=registered_justificante, filing_record=filing_record
+    )
+
+
 async def capture_justificante_snapshot_outcome(
     *,
     bucket_id: str,
@@ -1082,6 +1181,7 @@ __all__ = [
     "JustificanteCaptureSnapshotService",
     "capture_justificante_snapshot_outcome",
     "derive_justificante_capture_snapshot_id",
+    "import_justificante_snapshot_outcome",
     "justificante_capture_snapshot_object_key",
     "parse_capture_to_justificante",
     "register_capture_as_filing_evidence",

@@ -1857,10 +1857,10 @@ application:
       errors:
         bucket_id_blank: L'identificador del bucket de la captura del justificant
           no pot estar buit.
-        capture_axis_mismatch: El justificant capturat no coincideix amb el model
-          i el període del snapshot en viu.
-        csv_mismatch: El CSV del justificant capturat no coincideix amb el CSV del
-          snapshot en viu.
+        capture_axis_mismatch: El justificant no coincideix amb el model, exercici,
+          període o contribuent sol·licitat.
+        csv_mismatch: El CSV del justificant no coincideix amb el CSV esperat per
+          a aquesta captura.
         evidence_overwrite_refused: El registre de presentació ja té evidència de
           l'AEAT, que l'evidència de captura en viu no sobreescriurà.
         evidence_snapshot_not_active: Només un snapshot de captura en viu actiu es
@@ -3417,7 +3417,11 @@ application:
       external_import_justificante_mismatch: L'evidència d'importació externa %{evidence_reference_id}
         no coincideix amb el model %{modelo}, exercici %{filing_year}, període %{period}.
       external_import_justificante_missing: L'evidència d'importació externa %{evidence_reference_id}
-        (%{evidence_kind}) no està desada com a registre de justificant.
+        (%{evidence_kind}) no està desada com a justificant. Desa el PDF que ja tens
+        amb `aeat app live justificante import --modelo MODELO --year YEAR --period
+        PERIOD --file PATH --csv CSV`, o obtén el justificant amb `aeat app live justificante
+        pull --modelo MODELO --year YEAR --period PERIOD`. Després fes servir el seu
+        CSV com a identificador d'evidència.
       external_import_m303_filing_evidence_required: La importació externa del model
         303 requereix evidència tipada completa de la instància de declaració i no
         la pot inferir dels valors de caselles.
@@ -5134,6 +5138,8 @@ application:
         declaration_filed: Model %{modelo}, %{period}, presentat a l'AEAT
         filing_record: Registre de presentació del Model %{modelo}, %{period}
         live_justificante: Justificant del Model %{modelo}, %{period}, llegit a l'AEAT
+        local_justificante: 'Model %{modelo}, %{period}: justificant llegit d''un
+          PDF local'
       holiday_coverage:
         calendar_unavailable: calendari de festius no disponible; el termini original
           no s'ha comprovat

@@ -5,22 +5,28 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
+from pathlib import Path
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from cadrumo_client.contracts.access_refusals import AccessDenialCode
 
+from ...core.aeat_csv import AEAT_CSV_MAX_LENGTH, AEAT_CSV_MIN_LENGTH
 from ...core.bucket_pointer import require_active_bucket_id
 from ...core.filing_year import FilingYear
 from ...core.identity.bucket import BucketId
 from ...core.identity.hex_ids import FilingRecordId, SnapshotId
 from ...core.identity.profile import canonical_profile_bucket_id
 from ...core.operations import OperationEffect, profile_operation_subject
+from ...core.path_confinement import HostPathRefusal, opened_confined_file
 from ...core.period import Period
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+from ...domain.justificante.errors import JustificanteParseError
 from ..calculations.observations_repository import ObservationSourceKind
 from ..ledger.read_access import resolve_ledger_request_commit_access
+from ..modelo.reconciliation import ReconciliationEvidenceInvalidError
+from ..modelo.reconciliation_import_operation import MAX_MODELO_RECONCILIATION_SOURCE_BYTES
 from ..operations.access_resolution import OperationAccessContext, ResolvedOperationAccess
 from ..operations.capabilities import RECORDED_IDEMPOTENT_JOURNALED_PROCESS_UPDATE_CAPABILITIES
 from ..operations.models import (
@@ -33,8 +39,15 @@ from ..operations.operation_definition import OperationDefinition
 from ..operations.owner import OperationExecutorContext
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
 from ..user_profile.access_errors import ProfileAccessRefusedError
+from ..user_profile.profile_record_repository import ProfileRecordRepository
+from ..user_profile.projections import record_to_values
+from .errors import LiveApplicationInputError
 from .filed_history_operation import FiledHistoryBrowserResourcesFactory, FiledHistoryProviderPreflight
-from .justificante import JustificanteCaptureSnapshotService, capture_justificante_snapshot_outcome
+from .justificante import (
+    JustificanteCaptureSnapshotService,
+    capture_justificante_snapshot_outcome,
+    import_justificante_snapshot_outcome,
+)
 from .justificante_ports import (
     JustificanteAuthenticityVerifierPort,
     JustificanteLiveReadPort,
@@ -63,6 +76,19 @@ class JustificanteCaptureRequest(CredentialFreeOperationRequest):
     modelo: str
     year: int
     period: str = Field(min_length=1, max_length=16)
+    source_path: str | None = Field(default=None, min_length=1, max_length=4096)
+    expected_csv: str | None = Field(
+        default=None,
+        min_length=AEAT_CSV_MIN_LENGTH,
+        max_length=AEAT_CSV_MAX_LENGTH,
+        pattern=rf"^[A-Z0-9]{{{AEAT_CSV_MIN_LENGTH},{AEAT_CSV_MAX_LENGTH}}}$",
+    )
+
+    @model_validator(mode="after")
+    def _local_source_requires_csv(self) -> JustificanteCaptureRequest:
+        if (self.source_path is None) != (self.expected_csv is None):
+            raise ValueError("a local receipt source and its expected CSV must be supplied together")
+        return self
 
 
 class JustificanteCapturePublicResultV1(BaseModel):
@@ -74,7 +100,7 @@ class JustificanteCapturePublicResultV1(BaseModel):
     modelo: str = Field(min_length=1, max_length=16)
     filing_year: FilingYear
     period: str = Field(min_length=1, max_length=16)
-    expediente_id: str = Field(min_length=1, max_length=128)
+    expediente_id: str | None = Field(default=None, min_length=1, max_length=128)
     csv: str = Field(min_length=1, max_length=128)
     pdf_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
     source_kind: ObservationSourceKind
@@ -153,26 +179,66 @@ class JustificanteCaptureExecutor:
             raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
         period = Period.from_year_and_code(payload.year, payload.period)
         await context.events.phase(_PHASES[0])
-        self._provider_preflight(payload.profile_id, context.authority_operation)
         ports = self._composition_factory(bucket_id, context.authority_operation)
-        browser_resources = await own_provider_browser(
-            context, self._browser_resources_factory, acquire_phase=_PHASES[1]
-        )
-        with browser_resources.activate():
-            session_receipt = LiveSessionWriteReceipt(context.events.effect)
-            outcome = await capture_justificante_snapshot_outcome(
-                bucket_id=bucket_id,
-                modelo=payload.modelo,
-                year=payload.year,
-                period=period,
-                service=ports.service,
-                read_port=ports.read_port,
-                registration_ports=ports.registration_ports,
-                verifier=ports.verifier,
-                effect_guard=fenced_persistence_guard(context, persist_phase=_PHASES[2]),
-                on_session_write=session_receipt,
-                authority_operation=context.authority_operation,
+        if payload.source_path is not None and payload.expected_csv is not None:
+            with opened_confined_file(
+                Path(payload.source_path), max_bytes=MAX_MODELO_RECONCILIATION_SOURCE_BYTES
+            ) as opened:
+                content = opened if isinstance(opened, HostPathRefusal) else opened.read_bytes()
+            if isinstance(content, HostPathRefusal):
+                raise ReconciliationEvidenceInvalidError(
+                    translated_message="errors.refused.justificante_import_invalid",
+                    context={"reason": content.value, "source_kind": "justificante"},
+                )
+            decode = context.authority_operation.profile_decode_context()
+            profile = ProfileRecordRepository.for_current_session(bucket_id, profile_decode_context=decode).load(
+                bucket_id
             )
+            values = record_to_values(profile, schema=decode.schema)
+            tax_id = values.get("identity.tax_id") or values.get("tax.id") or ""
+            if not tax_id.strip():
+                raise LiveApplicationInputError(
+                    translated_message="application.live.justificante.errors.filing_identity_unresolved",
+                )
+            try:
+                outcome = await import_justificante_snapshot_outcome(
+                    bucket_id=bucket_id,
+                    modelo=payload.modelo,
+                    year=payload.year,
+                    period=period,
+                    csv=payload.expected_csv,
+                    pdf_bytes=content,
+                    expected_tax_id=tax_id,
+                    service=ports.service,
+                    registration_ports=ports.registration_ports,
+                    effect_guard=fenced_persistence_guard(context, persist_phase=_PHASES[2]),
+                    authority_operation=context.authority_operation,
+                )
+            except JustificanteParseError as exc:
+                raise ReconciliationEvidenceInvalidError(
+                    translated_message="errors.refused.justificante_import_invalid",
+                    context={"source_kind": "justificante"},
+                ) from exc
+        else:
+            self._provider_preflight(payload.profile_id, context.authority_operation)
+            browser_resources = await own_provider_browser(
+                context, self._browser_resources_factory, acquire_phase=_PHASES[1]
+            )
+            with browser_resources.activate():
+                session_receipt = LiveSessionWriteReceipt(context.events.effect)
+                outcome = await capture_justificante_snapshot_outcome(
+                    bucket_id=bucket_id,
+                    modelo=payload.modelo,
+                    year=payload.year,
+                    period=period,
+                    service=ports.service,
+                    read_port=ports.read_port,
+                    registration_ports=ports.registration_ports,
+                    verifier=ports.verifier,
+                    effect_guard=fenced_persistence_guard(context, persist_phase=_PHASES[2]),
+                    on_session_write=session_receipt,
+                    authority_operation=context.authority_operation,
+                )
         snapshot = outcome.snapshot
         if (
             snapshot.bucket_id != bucket_id
@@ -199,8 +265,7 @@ class JustificanteCaptureExecutor:
             filing_evidence_stamped=outcome.filing_evidence_stamped,
             filing_record_id=outcome.filing_record_id,
         )
-        # The authenticity verdict is persisted on every successful capture,
-        # including a content-addressed recapture of an existing PDF.
+        # Snapshot and receipt metadata writes are guarded for either source.
         report = JustificanteCaptureOperationReport(projection=projection, local_write_performed=True)
         return await publish_live_capture_report(
             context, report, result_phase=_PHASES[3], effect=OperationEffect.UPDATED

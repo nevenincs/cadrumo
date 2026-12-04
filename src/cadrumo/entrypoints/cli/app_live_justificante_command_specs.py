@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-from cadrumo_client.commands.parameters import ArgumentSpec
+from cadrumo_client.commands.parameters import ArgumentSpec, OptionSpec
 from cadrumo_client.commands.shared_contracts import (
+    PATH_VALUE,
     DeferredTarget,
     LazyBinding,
     ParameterConstraint,
@@ -16,6 +17,7 @@ from cadrumo_client.commands.shared_contracts import (
 from cadrumo_client.commands.spec import CommandSpec
 from cadrumo_client.contracts.command_ports import CommandNodeKind
 
+from ...core.transport_locus import TransportLocus, TransportRole, TransportShape
 from .app_live_command_spec_support import (
     ENCRYPTED_LOCAL_READ_POLICY,
     LEAF_INVOCATION,
@@ -27,6 +29,7 @@ from .app_live_command_spec_support import (
     REQUIRED_PERIOD_OPTION,
     REQUIRED_YEAR_OPTION,
 )
+from .modelo_nonwork_command_spec_policies import MODEL_WRITE
 
 LIVE_JUSTIFICANTE_COMMAND_SPECS: tuple[CommandSpec, ...] = (
     CommandSpec(
@@ -41,6 +44,46 @@ LIVE_JUSTIFICANTE_COMMAND_SPECS: tuple[CommandSpec, ...] = (
         policy=METADATA_POLICY,
         handler=None,
         result_schema=NO_RESULT_SCHEMA,
+    ),
+    CommandSpec(
+        "app_live_justificante_import",
+        "app_live_justificante",
+        "import",
+        kind=CommandNodeKind.LEAF,
+        help_key=translation_key("cli.app.live.justificante.import_help"),
+        short_help_key=None,
+        invocation=LEAF_INVOCATION,
+        parameters=(
+            REQUIRED_MODELO_OPTION,
+            REQUIRED_YEAR_OPTION,
+            REQUIRED_PERIOD_OPTION,
+            OptionSpec(
+                name="file",
+                declarations=("--file",),
+                value=PATH_VALUE,
+                default=ParameterDefault.required(),
+                help_key=translation_key("cli.app.live.justificante.import_file_help"),
+                transport_locus=TransportLocus.LOCAL_IN,
+                transport_shape=TransportShape.FILE,
+                transport_role=TransportRole.PRIMARY,
+            ),
+            OptionSpec(
+                name="csv",
+                declarations=("--csv",),
+                value=ValueContract(DeferredTarget("builtins", "str")),
+                default=ParameterDefault.required(),
+                help_key=translation_key("cli.app.live.justificante.import_csv_help"),
+            ),
+        ),
+        policy=MODEL_WRITE,
+        handler=LazyBinding.available(
+            DeferredTarget(".app_live_justificante_commands", "justificante_import", __package__)
+        ),
+        result_schema=ResultSchemaSpec(
+            SchemaState.TARGET,
+            target=DeferredTarget(".app_live_justificante_results", "JustificanteCaptureResult", __package__),
+            identity="app.live.justificante.import",
+        ),
     ),
     CommandSpec(
         "app_live_justificante_pull",

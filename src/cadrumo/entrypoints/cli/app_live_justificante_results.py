@@ -38,7 +38,7 @@ class JustificanteCaptureResult(OutputSchema):
     modelo: Modelo
     filing_year: FilingYear
     period: JustificantePeriodToken
-    expediente_id: AeatExpedienteId
+    expediente_id: AeatExpedienteId | None = None
     csv: AeatCsv
     pdf_sha256: ContentDigest
     source_kind: ObservationSourceKind
@@ -96,7 +96,7 @@ class JustificanteViewResult(OutputSchema):
     modelo: Modelo
     filing_year: FilingYear
     period: JustificantePeriodToken
-    expediente_id: AeatExpedienteId
+    expediente_id: AeatExpedienteId | None = None
     csv: AeatCsv
     pdf_sha256: ContentDigest
     source_kind: ObservationSourceKind

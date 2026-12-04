@@ -1476,6 +1476,10 @@ errors:
     financial_edit_journal_purge: No se pudo depurar de forma segura este diario antiguo
       de edición financiera. Su operación no está disponible. No se cargó ningún valor
       de edición.
+    justificante_import_invalid: No se ha podido leer el PDF como justificante de
+      presentación de la AEAT. No se ha guardado ningún justificante. Elige un justificante
+      de presentación legible; una copia de la declaración se compara por separado
+      con `aeat app modelo reconcile import --kind declaration`.
     ledger_batch_plan_changed: Los movimientos cambiaron desde que revisaste esta
       edición; revísala de nuevo antes de guardar.
     ledger_evidence_empty: El archivo de la prueba está vacío. Elige el propio archivo

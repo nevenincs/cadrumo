@@ -7,6 +7,8 @@ snapshot reads. The emitted payloads are :class:`JustificanteCaptureResult`,
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import typer
 
 from cadrumo_client.commands.profile_binding import bound_profile_client
@@ -31,6 +33,24 @@ def justificante_pull(
     period: str,
 ) -> None:
     """Pull one signed AEAT receipt through the exact-profile worker."""
+    _capture_receipt(ctx, modelo=modelo, year=year, period=period)
+
+
+def justificante_import(ctx: typer.Context, modelo: str, year: int, period: str, file: Path, csv: str) -> None:
+    """Import a held receipt through the same guarded capture operation."""
+    _capture_receipt(ctx, modelo=modelo, year=year, period=period, source_path=str(file.absolute()), csv=csv)
+
+
+def _capture_receipt(
+    ctx: typer.Context,
+    *,
+    modelo: str,
+    year: int,
+    period: str,
+    source_path: str | None = None,
+    csv: str | None = None,
+) -> None:
+    from ...core.aeat_csv import normalise_aeat_csv
     from .app_live_justificante_results import JustificanteCaptureResult
 
     profile_id = bound_profile_client(ctx).profile_id
@@ -41,6 +61,8 @@ def justificante_pull(
         modelo=modelo,
         year=year,
         period=_period_option(period, year=year),
+        source_path=source_path,
+        expected_csv=normalise_aeat_csv(csv) if csv is not None else None,
     ).projection
     result = JustificanteCaptureResult(
         bucket_id=bucket_id,
@@ -80,10 +102,12 @@ def justificante_pull(
     else:
         lines.append(
             "modelo_filing_record_import\t"
-            f"aeat app modelo filing-record import WORK_UNIT_ID --evidence-kind aeat_live_capture "
+            "aeat app modelo filing-record import WORK_UNIT_ID --evidence-kind "
+            f"{'aeat_justificante_pdf' if source_path is not None else 'aeat_live_capture'} "
             f"--evidence-id {persisted.csv} --set CASILLA=VALUE",
         )
-    emit_envelope(ctx, command="app.live.justificante.pull", result=result, lines=lines)
+    command = "app.live.justificante.import" if source_path is not None else "app.live.justificante.pull"
+    emit_envelope(ctx, command=command, result=result, lines=lines)
 
 
 def justificante_list(ctx: typer.Context) -> None:
@@ -162,4 +186,4 @@ def justificante_view(
     emit_envelope(ctx, command="app.live.justificante.view", result=result, lines=lines)
 
 
-__all__ = ["justificante_list", "justificante_pull", "justificante_view"]
+__all__ = ["justificante_import", "justificante_list", "justificante_pull", "justificante_view"]
