@@ -453,6 +453,9 @@ class Invoice(BaseModel):
     notes: str = ""
     business_premises_lease: BusinessPremisesLease | None = None
     iva_category: IvaCategory | None = None
+    # LIVA art. 73: the origin of this sale's goods is independent of either
+    # party's establishment. Absence preserves an unstated dispatch.
+    dispatch_member_state: EUMemberState | None = None
     operation_type: IntracomOperationType | None = None
     # RD 1619/2012 disposición adicional cuarta: set when this invoice
     # documents a travel-agency mediation service (see
@@ -778,6 +781,17 @@ class Invoice(BaseModel):
         for normalise in normalisers:
             payload = normalise(payload)
         return payload
+
+    @model_validator(mode="after")
+    @pydantic_validation_boundary
+    def _validate_dispatch_member_state_on_the_operation_date(self) -> Self:
+        """Admit the dispatch state only where the dated EU catalogue declares it."""
+        if self.dispatch_member_state is not None:
+            require_eu_member_state(
+                self.dispatch_member_state,
+                effective_date=self.operation_date or self.issued_at,
+            )
+        return self
 
     @field_validator("base_total", "iva_total", "grand_total")
     @classmethod

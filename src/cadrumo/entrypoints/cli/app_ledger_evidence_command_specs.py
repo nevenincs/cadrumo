@@ -260,6 +260,16 @@ LEDGER_EVIDENCE_COMMAND_SPECS: tuple[CommandSpec, ...] = (
             optional_text_option(
                 "recargo_amount", ("--recargo-amount",), "cli.app.ledger.evidence.confirm_recargo_amount_help"
             ),
+            optional_text_option(
+                "dispatch_member_state",
+                ("--dispatch-member-state",),
+                "cli.app.ledger.evidence.confirm_dispatch_member_state_help",
+            ),
+            boolean_flag_option(
+                "distance_sale_to_consumer",
+                ("--distance-sale-to-consumer",),
+                "cli.app.ledger.evidence.confirm_distance_sale_to_consumer_help",
+            ),
             OptionSpec(
                 name="supply_nature",
                 declarations=("--supply-nature",),

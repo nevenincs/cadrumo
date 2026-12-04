@@ -70,7 +70,7 @@ from ...domain.invoices.figures import (
 from ...domain.invoices.models import INVOICE_WRITE_ADMISSION, Invoice, InvoiceLine
 from ...domain.invoices.rule_findings import InvoiceRuleFindingCode
 from ...domain.iva.errors import IvaRateNotFoundError
-from ...domain.iva.schema import InvoiceKind, IvaCategory
+from ...domain.iva.schema import EUMemberState, InvoiceKind, IvaCategory
 from ..aggregation.counterpart import counterpart_catalogue_entry, counterpart_operation_catalogue_entries
 from .catalogue_creation_ports import (
     CatalogueCreationPorts,
@@ -539,6 +539,7 @@ def build_catalogue_invoice(
     payment_status: PaymentStatus = PaymentStatus.PENDING,
     notes: str = "",
     iva_category: IvaCategory | None = None,
+    dispatch_member_state: EUMemberState | None = None,
     operation_type: IntracomOperationType | None = None,
     operation_date: date | None = None,
     retention_rate: Decimal | None = None,
@@ -657,6 +658,7 @@ def build_catalogue_invoice(
                 payment_status=payment_status,
                 notes=notes,
                 iva_category=iva_category,
+                dispatch_member_state=dispatch_member_state,
                 operation_type=operation_type,
                 operation_date=operation_date,
                 retention_rate=retention_rate,
@@ -699,6 +701,7 @@ def build_catalogue_invoice(
         payment_status=payment_status,
         notes=notes,
         iva_category=iva_category,
+        dispatch_member_state=dispatch_member_state,
         operation_type=operation_type,
         operation_date=operation_date,
         retention_rate=retention_rate,
@@ -743,6 +746,7 @@ def _build_pinned_catalogue_invoice(
     payment_status: PaymentStatus = PaymentStatus.PENDING,
     notes: str = "",
     iva_category: IvaCategory | None = None,
+    dispatch_member_state: EUMemberState | None = None,
     operation_type: IntracomOperationType | None = None,
     operation_date: date | None = None,
     retention_rate: Decimal | None = None,
@@ -781,7 +785,9 @@ def _build_pinned_catalogue_invoice(
         if lines is not None and (taxable_base is not None or iva_rate is not None):
             raise InvoiceValidationError("structured lines cannot be combined with taxable_base or iva_rate")
         if lines is not None and stated_iva_amount is not None:
-            raise InvoiceValidationError("structured lines state their own cuota; a stated cuota needs a base and a rate")
+            raise InvoiceValidationError(
+                "structured lines state their own cuota; a stated cuota needs a base and a rate"
+            )
         # Normalise once, before either the persisted payload or the FX lookup
         # reads it: a padded or lowercase token ("gbp", " gbp ") must resolve the
         # SAME provider rate as its canonical "GBP" form, not silently miss the
@@ -860,6 +866,7 @@ def _build_pinned_catalogue_invoice(
             operation=operation,
         )
         invoice_payload["business_premises_lease"] = business_premises_lease
+        invoice_payload["dispatch_member_state"] = dispatch_member_state
         # The euro-conversion stamp, taken at the devengo date resolved above --
         # the same date this construction already reads every other dated
         # authority fact at, because LIVA art. 79.Once reads the rate "vigente en

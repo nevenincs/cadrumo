@@ -136,6 +136,9 @@ _INVOICE_FIELDS_V4: Final[tuple[str, ...]] = (*_INVOICE_FIELDS_V2, "invoice_numb
 # The IVA screen reads the paying movements' facts as the invoice's own.
 _INVOICE_FIELDS_V5: Final[tuple[str, ...]] = (*_INVOICE_FIELDS_V4, _PAYING_MOVEMENTS_FIELD)
 
+# The stated dispatch can change the distance sale's place under LIVA art. 73.
+_INVOICE_FIELDS_V6: Final[tuple[str, ...]] = (*_INVOICE_FIELDS_V5, "dispatch_member_state")
+
 # Version 3 widens the scope, not the fields.
 _INVOICE_FIELD_SETS: Final[Mapping[int, tuple[str, ...]]] = {
     1: _INVOICE_FIELDS_V1,
@@ -143,10 +146,11 @@ _INVOICE_FIELD_SETS: Final[Mapping[int, tuple[str, ...]]] = {
     3: _INVOICE_FIELDS_V2,
     4: _INVOICE_FIELDS_V4,
     5: _INVOICE_FIELDS_V5,
+    6: _INVOICE_FIELDS_V6,
 }
 
 #: The version every new fingerprint is captured under.
-CURRENT_INVOICE_FIELD_SET_VERSION: Final = 5
+CURRENT_INVOICE_FIELD_SET_VERSION: Final = 6
 
 #: The first version whose scope holds the invoices renta income reads with no row.
 #: An older snapshot keeps its narrower scope and digests, so it stays readable, and verify
@@ -256,12 +260,13 @@ def fingerprint_scope_is_narrower(
     """Whether this stored fingerprint leaves out invoices or facts the draft's figures may rest on.
 
     OSS nets corrections under any criterion; renta reads them, and invoices with no row, only under accrual.
-    The IVA screen reads the paying movements' facts, which only version 5 holds.
+    The IVA screen reads the paying movements' facts from version 5, and version 6
+    also holds the dispatch state that can change a distance sale's place.
 
     ``revision`` is the :class:`ModeloRevision`, the registry revision a modelo is calculated against.
     """
     selection = _read_selection(revision, work_unit=work_unit)
-    if snapshot.field_set_version >= _PAYING_MOVEMENT_FACTS_VERSION:
+    if snapshot.field_set_version >= CURRENT_INVOICE_FIELD_SET_VERSION:
         return False
     if selection.iva_screen:
         return True

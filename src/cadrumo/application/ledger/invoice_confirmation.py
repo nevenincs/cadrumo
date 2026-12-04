@@ -75,7 +75,7 @@ from ...domain.invoices.duplicates import likely_duplicate_invoice
 from ...domain.invoices.enums import InvoiceClass
 from ...domain.invoices.errors import InvoiceRetentionFigureError, InvoiceValidationError
 from ...domain.invoices.models import Invoice
-from ...domain.iva.schema import InvoiceKind, IvaCategory
+from ...domain.iva.schema import EUMemberState, InvoiceKind, IvaCategory
 from ...domain.iva.supply_nature import SupplyNature
 from ..invoices.catalogue_creation import build_catalogue_invoice, create_catalogue_invoice
 from ..invoices.catalogue_creation_ports import CatalogueCreationPorts
@@ -588,6 +588,7 @@ class InvoiceConfirmationPreparation(NamedTuple):
     establishment: ConfirmedEstablishment
     operator_overrides: dict[str, object | None]
     operator_restated_amounts: bool
+    dispatch_member_state: EUMemberState | None = None
 
 
 def prepare_invoice_confirmation(
@@ -602,6 +603,7 @@ def prepare_invoice_confirmation(
     iva_amount: Decimal | None,
     supply_nature: SupplyNature | None,
     iva_category: IvaCategory | None,
+    dispatch_member_state: EUMemberState | None,
     settings: Settings | None,
     counterparty_establishment_repository: CounterpartyEstablishmentRepositoryProtocol,
     evidence_ports: LedgerEvidencePorts,
@@ -617,6 +619,8 @@ def prepare_invoice_confirmation(
     extraction_ports: InvoiceDraftExtractionPorts,
     operation: PinnedAuthorityOperation,
     legends: tuple[RegimeLegend, ...],
+    operation_date: date | None = None,
+    distance_sale_to_consumer: bool = False,
 ) -> InvoiceConfirmationPreparation:
     """Extract, gate, and resolve the document-side confirmation authorities."""
     from .confirmation_gate import resolved_blockers
@@ -646,7 +650,7 @@ def prepare_invoice_confirmation(
         iva_rate=iva_rate,
         iva_amount=iva_amount,
     )
-    classification_date = invoice_date if invoice_date is not None else parse_iso8601_date(draft.invoice_date)
+    classification_date = operation_date or invoice_date or parse_iso8601_date(draft.invoice_date)
     establishment = resolve_confirmed_establishment(
         bucket_id=bucket_id,
         legends=legends,
@@ -661,6 +665,8 @@ def prepare_invoice_confirmation(
         ),
         supply_nature=supply_nature,
         operator_category=iva_category,
+        dispatch_member_state=dispatch_member_state,
+        distance_sale_to_consumer=distance_sale_to_consumer,
         repository=counterparty_establishment_repository,
     )
     operator_overrides: dict[str, object | None] = {
@@ -675,6 +681,8 @@ def prepare_invoice_confirmation(
         "recargo_amount": recargo_amount,
         "retencion_rate": retention_rate,
         "retencion_amount": retention_amount,
+        "dispatch_member_state": dispatch_member_state,
+        "distance_sale_to_consumer": True if distance_sale_to_consumer else None,
     }
     return InvoiceConfirmationPreparation(
         settings=resolved_settings,
@@ -684,6 +692,7 @@ def prepare_invoice_confirmation(
         establishment=establishment,
         operator_overrides=operator_overrides,
         operator_restated_amounts=operator_restated_amounts,
+        dispatch_member_state=dispatch_member_state,
     )
 
 
@@ -785,6 +794,7 @@ def build_confirmed_invoice_candidate(
             currency=resolved_currency,
             notes=notes,
             iva_category=resolved_iva_category,
+            dispatch_member_state=preparation.dispatch_member_state,
             operation_type=operation_type,
             operation_date=operation_date,
             retention_rate=resolved_retention_rate,
@@ -1015,6 +1025,8 @@ def prepare_invoice_confirmation_from_evidence(
     invoice_class: InvoiceClass | None = None,
     invoice_class_token: str | None = None,
     supply_nature: SupplyNature | None = None,
+    dispatch_member_state: EUMemberState | None = None,
+    distance_sale_to_consumer: bool = False,
     series: str | None = None,
     rectifies_invoice_number: str | None = None,
     notes: str = "",
@@ -1041,6 +1053,7 @@ def prepare_invoice_confirmation_from_evidence(
         iva_amount=iva_amount,
         supply_nature=supply_nature,
         iva_category=iva_category,
+        dispatch_member_state=dispatch_member_state,
         settings=settings,
         counterparty_establishment_repository=counterparty_establishment_repository,
         evidence_ports=evidence_ports,
@@ -1056,6 +1069,8 @@ def prepare_invoice_confirmation_from_evidence(
         extraction_ports=extraction_ports,
         operation=operation,
         legends=legends,
+        operation_date=operation_date,
+        distance_sale_to_consumer=distance_sale_to_consumer,
     )
     if expected_source_sha256 is not None and preparation.attachment_id != expected_source_sha256:
         raise InvoiceEvidenceReviewChangedError("source")

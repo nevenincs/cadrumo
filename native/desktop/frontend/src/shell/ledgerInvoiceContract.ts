@@ -37,6 +37,7 @@ export type CatalogueInvoiceSnapshot = {
   operation_date: string | null;
   operation_date_role: string | null;
   iva_category: string | null;
+  dispatch_member_state: string | null;
   rectifies_invoice_number: string | null;
   rectification_method: string | null;
   rectification_cause: string | null;

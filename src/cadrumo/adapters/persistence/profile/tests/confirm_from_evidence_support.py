@@ -26,7 +26,7 @@ from .....core.config import Settings
 from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.invoices.enums import InvoiceClass
 from .....domain.iva.regime_legend import RegimeLegend
-from .....domain.iva.schema import InvoiceKind, IvaCategory
+from .....domain.iva.schema import EUMemberState, InvoiceKind, IvaCategory
 from .....domain.iva.supply_nature import SupplyNature
 
 
@@ -53,6 +53,7 @@ def confirm_invoice_draft_from_evidence(
     recargo_amount: Decimal | None = None,
     invoice_class: InvoiceClass | None = None,
     supply_nature: SupplyNature | None = None,
+    dispatch_member_state: EUMemberState | None = None,
     series: str | None = None,
     rectifies_invoice_number: str | None = None,
     notes: str = "",
@@ -95,6 +96,7 @@ def confirm_invoice_draft_from_evidence(
         recargo_amount=recargo_amount,
         invoice_class=invoice_class,
         supply_nature=supply_nature,
+        dispatch_member_state=dispatch_member_state,
         series=series,
         rectifies_invoice_number=rectifies_invoice_number,
         notes=notes,

@@ -37,6 +37,7 @@ from ..operations.registry import (
 )
 from ..operations.subject_reference import OperationSubjectReferenceV1
 from ..user_profile.access_errors import ProfileAccessRefusedError
+from .confirm_establishment import confirmed_dispatch_member_state
 from .confirmation_gate import FindingResolution
 from .invoice_confirmation import (
     PreparedInvoiceConfirmation,
@@ -107,6 +108,10 @@ class LedgerEvidenceConfirmRequest(BaseModel):
     recargo_amount: InvoiceEvidenceDecimalText | None = None
     invoice_class: Annotated[str, Field(min_length=1, max_length=128)] | None = None
     supply_nature: SupplyNature | None = None
+    dispatch_member_state: CountryCodeAlpha2 | None = None
+    """The Member State the goods were dispatched from, as the person states it."""
+    distance_sale_to_consumer: bool = False
+    """Whether the operator attests to an intra-EU distance sale of goods to a consumer."""
     series: InvoiceEvidenceLabel | None = None
     rectifies_invoice_number: InvoiceEvidenceLabel | None = None
     notes: InvoiceEvidenceNote = ""
@@ -221,6 +226,16 @@ class LedgerEvidenceConfirmExecutor:
                 recargo_amount=_decimal(payload.recargo_amount),
                 invoice_class_token=payload.invoice_class,
                 supply_nature=payload.supply_nature,
+                distance_sale_to_consumer=payload.distance_sale_to_consumer,
+                dispatch_member_state=(
+                    None
+                    if payload.dispatch_member_state is None
+                    else confirmed_dispatch_member_state(
+                        payload.dispatch_member_state,
+                        on=payload.operation_date or payload.invoice_date,
+                        operation=context.authority_operation,
+                    )
+                ),
                 series=payload.series,
                 rectifies_invoice_number=payload.rectifies_invoice_number,
                 notes=payload.notes,

@@ -382,6 +382,10 @@ def resolve_ingestion_iva_category(
         :class:`IvaCategoryResolution`: the resolved treatment and what
         established it, or the conflict that stopped it.
     """
+    # A charged rate or document category cannot settle where a known distance
+    # sale took place. Keep the assembly's art. 73 gap through confirmation.
+    if any(gap.field == "distance_sale_place" for gap in assembly.missing):
+        return IvaCategoryResolution(outcome=IvaCategoryOutcome.UNRESOLVED)
     classified = _table_verdict(assembly, operation=operation)
     stated_fact = declared.stated_category
     if stated_fact is None:

@@ -922,6 +922,7 @@ def resolve_draft_counterparty_establishment(
     draft: InvoiceDraft,
     kind: InvoiceKind,
     repository: CounterpartyEstablishmentRepositoryProtocol,
+    use_charged_rates: bool = True,
 ) -> CounterpartyEstablishment:
     """Route a read document's COUNTERPARTY into the ladder, by direction.
 
@@ -966,6 +967,9 @@ def resolve_draft_counterparty_establishment(
         kind: Which side of the invoice the filer is on, as the operator settled
             it at confirm. Never the reader's suggestion.
         repository: Injected store.
+        use_charged_rates: Whether the applied rate is evidence of this party's
+            territory. An issued art. 73 distance sale can charge Spanish IVA
+            because of the seller's position even when the customer is abroad.
 
     Returns:
         :class:`CounterpartyEstablishment`: the territory and the rung that
@@ -988,7 +992,7 @@ def resolve_draft_counterparty_establishment(
         stated_country_name=side.country,
         postal_code=side.postal_code,
         regime_legend=draft.regime_legend,
-        charged_iva_rates=charged_iva_rates(draft),
+        charged_iva_rates=charged_iva_rates(draft) if use_charged_rates else (),
         on_date=_draft_date(draft),
         repository=repository,
     )

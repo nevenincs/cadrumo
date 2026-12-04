@@ -6,30 +6,36 @@ el límite previsto en el artículo 73 de esta Ley, ni se haya ejercitado la
 opción de tributación en destino". Otherwise art. 68.Cuatro locates it in the
 Member State of arrival, so it is not subject here and Modelo 303 declares its
 base in box 120. Art. 73 fixes the limit at 10.000 euros, read here from the
-dated registry value rather than written into the test.
+dated registry value rather than written into the test, and says it "no será de
+aplicación cuando las ventas a distancia intracomunitarias de bienes sean
+efectuadas, total o parcialmente, desde un Estado miembro distinto del de
+establecimiento": a sale dispatched from another Member State is located at
+destination whatever the limit.
 
 Oracle, at every supported year, for a synthetic 1.000,00 sale to a consumer in
 France:
 
-- below the limit, no option: taxed in Spain at the general rate, 1.000,00 base
-  and 210,00 cuota in the repercutido general boxes, nothing in box 120;
-- limit exceeded, or option exercised: not subject, 1.000,00 in box 120 and no
-  Spanish cuota;
-- either fact unstated: held, with one missing input naming the art. 73 facts
-  and quoting the registry limit; no category is reached.
+- dispatched from Spain, below the limit, no option: taxed in Spain at the
+  general rate, 1.000,00 base and 210,00 cuota in the repercutido general
+  boxes, nothing in box 120;
+- limit exceeded, option exercised, or dispatched from another Member State
+  even below the limit: not subject, 1.000,00 in box 120 and no Spanish cuota;
+- a needed fact unstated: held, with one missing input naming the facts and
+  quoting the registry limit; no category is reached.
 
 No mocks, stubs, skips or xfail.
 """
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import UTC, date, datetime
 from decimal import Decimal
 
 import pytest
 
 from ....core.classifier_input_source import ClassifierInputSource
 from ....core.decimal.formatting import format_decimal
+from ....core.iva_category_resolution import IvaCategoryOutcome
 from ....core.period import Period
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
@@ -38,9 +44,18 @@ from ....domain.invoices.catalogue import InvoiceCatalogue
 from ....domain.invoices.enums import IvaRate, PaymentStatus, invoice_class_simplificada
 from ....domain.invoices.models import Invoice, InvoiceLine
 from ....domain.iva.classification import CustomerTaxStatus, DistanceSalePlace, distance_sale_place
-from ....domain.iva.schema import InvoiceKind, IvaCategory, IvaRateKind, IvaTerritorialScope
+from ....domain.iva.schema import (
+    InvoiceKind,
+    IvaCategory,
+    IvaRateKind,
+    IvaTerritorialScope,
+    require_eu_member_state,
+)
 from ....domain.iva.supply_nature import SupplyNature
+from ....domain.modelos.invoice_fingerprint import InvoiceFingerprintSnapshot
+from ....domain.modelos.work_unit import WorkUnit, derive_work_unit_id
 from ....domain.transactions.models import TransactionCatalogue
+from ....domain.user_profile.values import ProfileSetupState, UserProfileFact, create_user_profile_record
 from ...ledger.classification_assembly import (
     ClassificationAssembly,
     DeclaredFact,
@@ -49,7 +64,11 @@ from ...ledger.classification_assembly import (
     classify_from_assembled_criteria,
     distance_sales_threshold,
 )
+from ...ledger.classification_category_resolution import resolve_ingestion_iva_category
 from ...ledger.classifier_inputs import ClassifierInputs
+from ...ledger.confirm_establishment import filer_distance_sale_place
+from ..invoice_filing_fingerprint import CURRENT_INVOICE_FIELD_SET_VERSION, fingerprint_scope_is_narrower
+from ..renta_imputation import ImputationCriteria
 from ..source_mesh import CalculationSourceContext, CalculationSourceResolution
 from .ledger_source_mesh_support import (
     BUCKET_ID,
@@ -68,16 +87,21 @@ _BOX_120 = "modelo-303-casilla-120-no-sujetas-reglas-localizacion-base"
 _GENERAL_BASE = "modelo-303-iva-repercutido-general-base"
 _GENERAL_CUOTA = "modelo-303-iva-repercutido-general-cuota"
 
-#: (threshold exceeded, destination option) -> where art. 68 places the sale.
-_STATED: dict[str, tuple[bool, bool, DistanceSalePlace]] = {
-    "below-limit-no-option": (False, False, DistanceSalePlace.IN_SPAIN),
-    "limit-exceeded": (True, False, DistanceSalePlace.AT_DESTINATION),
-    "option-exercised": (False, True, DistanceSalePlace.AT_DESTINATION),
+#: (dispatched from Spain, threshold exceeded, destination option) -> where art. 68 places the sale.
+_STATED: dict[str, tuple[bool | None, bool | None, bool | None, DistanceSalePlace]] = {
+    "below-limit-no-option": (True, False, False, DistanceSalePlace.IN_SPAIN),
+    "limit-exceeded": (True, True, False, DistanceSalePlace.AT_DESTINATION),
+    "option-exercised": (True, False, True, DistanceSalePlace.AT_DESTINATION),
+    "dispatched-from-another-state": (False, False, False, DistanceSalePlace.AT_DESTINATION),
+    "dispatched-elsewhere-nothing-else-stated": (False, None, None, DistanceSalePlace.AT_DESTINATION),
 }
-_UNSTATED: dict[str, tuple[bool | None, bool | None]] = {
-    "nothing-stated": (None, None),
-    "option-unstated": (False, None),
-    "limit-unstated": (None, False),
+_UNSTATED: dict[str, tuple[bool | None, bool | None, bool | None]] = {
+    "nothing-stated": (None, None, None),
+    "option-unstated": (True, False, None),
+    "limit-unstated": (True, None, False),
+    "dispatch-unstated": (None, False, False),
+    "limit-exceeded-dispatch-unstated": (None, True, None),
+    "option-exercised-dispatch-unstated": (None, None, True),
 }
 
 
@@ -165,9 +189,11 @@ def _value(resolution: CalculationSourceResolution, binding: str) -> Decimal:
 def test_a_stated_art_73_position_places_the_sale_and_its_boxes(
     year: int, case: str, operation: PinnedAuthorityOperation
 ) -> None:
-    exceeded, option, expected_place = _STATED[case]
+    dispatched_from_spain, exceeded, option, expected_place = _STATED[case]
     on = date(year, 5, 12)
-    place = distance_sale_place(threshold_exceeded=exceeded, destination_option=option)
+    place = distance_sale_place(
+        dispatched_from_spain=dispatched_from_spain, threshold_exceeded=exceeded, destination_option=option
+    )
     assembly = _assemble(on, place, operation)
     result = classify_from_assembled_criteria(assembly, operation=operation)
 
@@ -199,14 +225,106 @@ def test_a_stated_art_73_position_places_the_sale_and_its_boxes(
 def test_an_unstated_art_73_position_holds_the_sale_with_a_named_reason(
     year: int, case: str, operation: PinnedAuthorityOperation
 ) -> None:
-    exceeded, option = _UNSTATED[case]
+    dispatched_from_spain, exceeded, option = _UNSTATED[case]
     on = date(year, 5, 12)
-    place = distance_sale_place(threshold_exceeded=exceeded, destination_option=option)
+    place = distance_sale_place(
+        dispatched_from_spain=dispatched_from_spain, threshold_exceeded=exceeded, destination_option=option
+    )
     assembly = _assemble(on, place, operation)
 
     assert place is None
     assert assembly.criteria is None
     assert classify_from_assembled_criteria(assembly, operation=operation) is None
     assert [gap.field for gap in assembly.missing] == ["distance_sale_place"], assembly.missing
+    resolution = resolve_ingestion_iva_category(
+        assembly, operation=operation, declared=DeclaredFacts(), rate_tier=IvaRateKind("general")
+    )
+    assert resolution.outcome is IvaCategoryOutcome.UNRESOLVED
+    assert resolution.category is None
     threshold = format_decimal(distance_sales_threshold(on=on, operation=operation), normalize=True)
     assert threshold in assembly.missing[0].reason, assembly.missing[0]
+
+
+@pytest.mark.parametrize("year", _YEARS)
+def test_the_stated_dispatch_state_is_compared_with_spain_on_the_sale_date(
+    year: int, operation: PinnedAuthorityOperation
+) -> None:
+    on = date(year, 5, 12)
+
+    from_germany = filer_distance_sale_place(
+        None, on=on, dispatch_member_state=require_eu_member_state("DE"), operation=operation
+    )
+    from_spain = filer_distance_sale_place(
+        None, on=on, dispatch_member_state=require_eu_member_state("ES"), operation=operation
+    )
+
+    # No profile: the limit and the option are unstated. Dispatch from Germany
+    # settles the place without them; dispatch from Spain cannot.
+    assert from_germany is DistanceSalePlace.AT_DESTINATION
+    assert from_spain is None
+
+
+@pytest.mark.parametrize("year", _YEARS)
+@pytest.mark.parametrize("changed_fact", ["threshold_exceeded", "destination_option"])
+def test_art_73_profile_answers_are_read_on_the_sale_date(
+    year: int, changed_fact: str, operation: PinnedAuthorityOperation
+) -> None:
+    path = f"iva.distance_sales_art_73_{changed_fact}"
+    other = "destination_option" if changed_fact == "threshold_exceeded" else "threshold_exceeded"
+    record = create_user_profile_record(
+        profile_id=BUCKET_ID,
+        setup_state=ProfileSetupState.INCOMPLETE,
+        facts=(
+            UserProfileFact(path=path, value=False, valid_to=date(year, 6, 30)),
+            UserProfileFact(path=path, value=True, valid_from=date(year, 7, 1)),
+            UserProfileFact(path=f"iva.distance_sales_art_73_{other}", value=False),
+        ),
+        context=operation.profile_create_context(),
+    )
+    spain = require_eu_member_state("ES", authority=operation)
+    assert (
+        filer_distance_sale_place(record, on=date(year, 6, 30), dispatch_member_state=spain, operation=operation)
+        is DistanceSalePlace.IN_SPAIN
+    )
+    assert (
+        filer_distance_sale_place(record, on=date(year, 7, 1), dispatch_member_state=spain, operation=operation)
+        is DistanceSalePlace.AT_DESTINATION
+    )
+    assert (
+        filer_distance_sale_place(record, on=date(year, 7, 1), dispatch_member_state=None, operation=operation) is None
+    )
+
+
+@pytest.mark.parametrize("year", _YEARS)
+@pytest.mark.usefixtures("operation")
+def test_an_invoice_fingerprint_without_dispatch_cannot_prove_iva_current(year: int) -> None:
+    snapshot = published_snapshot("303", filing_year=year, period="2T")
+    period = Period.from_year_and_code(year, "2T")
+    stamp = datetime(year, 6, 30, tzinfo=UTC)
+    work_unit = WorkUnit.model_validate(
+        {
+            "work_unit_id": derive_work_unit_id(
+                bucket_id=BUCKET_ID, modelo="303", filing_year=year, period=period, revision_id=snapshot.revision.id
+            ),
+            "bucket_id": BUCKET_ID,
+            "modelo": "303",
+            "filing_year": year,
+            "period": period,
+            "revision_id": snapshot.revision.id,
+            "name": "Distance sale currentness",
+            "created_at": stamp,
+            "updated_at": stamp,
+        }
+    )
+    before_dispatch = InvoiceFingerprintSnapshot(
+        rows=(), snapshot_fingerprint="a" * 64, captured_at=stamp, field_set_version=5
+    )
+    assert fingerprint_scope_is_narrower(
+        before_dispatch, revision=snapshot.revision, work_unit=work_unit, criteria=ImputationCriteria()
+    )
+    assert not fingerprint_scope_is_narrower(
+        before_dispatch.model_copy(update={"field_set_version": CURRENT_INVOICE_FIELD_SET_VERSION}),
+        revision=snapshot.revision,
+        work_unit=work_unit,
+        criteria=ImputationCriteria(),
+    )

@@ -68,14 +68,29 @@ from pydantic import BaseModel
 
 from ...core.classifier_input_source import ClassifierInputSource
 from ...core.confirmation_gate import ConfirmationBlockReason
+from ...core.decimal.formatting import format_decimal
 from ...core.draft_discrepancy import DraftFindingWording
 from ...core.iva_category_resolution import IvaCategoryOutcome
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.parsing.dates import parse_iso8601_date
-from ...domain.iva.classification import DistanceSalePlace, distance_sale_place
+from ...domain.invoices.errors import InvoiceValidationError
+from ...domain.iva.classification import (
+    CustomerTaxStatus,
+    DistanceSalePlace,
+    customer_tax_status_alias,
+    distance_sale_place,
+    territorial_scope_alias,
+)
 from ...domain.iva.establishment import record_country_code_status
 from ...domain.iva.regime_legend import RegimeLegend
-from ...domain.iva.schema import InvoiceKind, IvaCategory, IvaRateKind, IvaTerritorialScope
+from ...domain.iva.schema import (
+    EUMemberState,
+    InvoiceKind,
+    IvaCategory,
+    IvaRateKind,
+    IvaTerritorialScope,
+    spanish_eu_member_state,
+)
 from ...domain.iva.supply_nature import (
     SupplyNature,
     SupplyNatureDerivationOutcome,
@@ -88,6 +103,7 @@ from .classification_assembly import (
     DeclaredFact,
     DeclaredFacts,
     assemble_classification_criteria,
+    distance_sales_threshold,
 )
 from .classification_category_resolution import (
     IvaCategoryResolution,
@@ -96,11 +112,13 @@ from .classification_category_resolution import (
 )
 from .classifier_inputs import collect_classifier_inputs
 from .confirmation_gate import ConfirmationBlocker, blocker_id
+from .confirmed_field_resolution import refuse_an_absent_confirmed_field
 from .counterparty_establishment_ports import CounterpartyEstablishmentRepositoryProtocol
 from .establishment_ladder import CounterpartyEstablishment, resolve_draft_counterparty_establishment
 from .evidence_errors import PurchaseInvoiceEvidenceInputError
 from .filer_establishment import FILER_POSTCODE_FACT_PATH, filer_territory_required, resolve_filer_territorial_scope
 from .invoice_draft_records import FindingWords
+from .preconditions import LedgerPreconditionCondition, ledger_no_recovery_verdict
 
 if TYPE_CHECKING:
     from datetime import date
@@ -298,6 +316,7 @@ def declared_facts(
     supply_nature: SupplyNature | None = None,
     printed_citation: str | None = None,
     filer_distance_sale_place: DistanceSalePlace | None = None,
+    customer_tax_status: DeclaredFact[CustomerTaxStatus] | None = None,
 ) -> DeclaredFacts:
     """Place each resolved fact on the party it belongs to, by direction.
 
@@ -341,6 +360,7 @@ def declared_facts(
         issuer_scope=filer,
         customer_scope=counterparty_scope,
         customer_identification_state=counterparty_identification,
+        customer_tax_status=customer_tax_status,
         distance_sale_place=(
             None
             if filer_distance_sale_place is None
@@ -396,6 +416,8 @@ def resolve_confirmed_establishment(
     rate_tier: IvaRateKind | None = None,
     supply_nature: SupplyNature | None = None,
     operator_category: IvaCategory | None = None,
+    dispatch_member_state: EUMemberState | None = None,
+    distance_sale_to_consumer: bool = False,
     repository: CounterpartyEstablishmentRepositoryProtocol,
 ) -> ConfirmedEstablishment:
     """Resolve both parties' territories for one confirm, and classify the operation.
@@ -434,6 +456,13 @@ def resolve_confirmed_establishment(
             classifier's inputs stay facts about who established them; a
             document citing art. 69 and an operator saying "services" are
             different kinds of claim and must not arrive looking alike.
+        dispatch_member_state: The Member State the goods were dispatched from,
+            as the person stated it at confirm. A fact of the sale rather than of
+            either party, and the only fact that settles where an intra-community
+            distance sale starts: a sale dispatched from another Member State is
+            located at destination whatever the seller's art. 73 position.
+        distance_sale_to_consumer: The operator attests that the issued document
+            records an intra-EU distance sale of goods to a consumer.
         operator_category: The IVA category the person stated at confirm, when
             they stated one. It replaces the derived category on the record, so
             the filer's territory is not demanded for a derivation nobody uses.
@@ -451,6 +480,13 @@ def resolve_confirmed_establishment(
     from ..workflow.persistence import workflow_state_repository
     from .evidence_draft import counterparty_draft_side
 
+    if distance_sale_to_consumer and (
+        kind is not InvoiceKind.ISSUED or supply_nature is SupplyNature.SERVICES or operator_category is not None
+    ):
+        raise InvoiceValidationError(
+            "distance_sale_to_consumer requires an issued supply of goods with a derived IVA category",
+            context={"fields": ("distance_sale_to_consumer", "kind", "supply_nature", "iva_category")},
+        )
     counterparty = resolve_draft_counterparty_establishment(
         bucket_id=bucket_id,
         legends=legends,
@@ -458,6 +494,7 @@ def resolve_confirmed_establishment(
         draft=draft,
         kind=kind,
         repository=repository,
+        use_charged_rates=not distance_sale_to_consumer,
     )
 
     state = workflow_state_repository().load()
@@ -479,9 +516,15 @@ def resolve_confirmed_establishment(
         kind,
         counterparty,
         filer_scope,
-        supply_nature,
+        SupplyNature.GOODS if distance_sale_to_consumer else supply_nature,
         transaction_date,
-        filer_distance_sale_place(state.active_profile_record(), on=transaction_date),
+        filer_distance_sale_place(
+            state.active_profile_record(),
+            on=transaction_date,
+            dispatch_member_state=dispatch_member_state,
+            operation=operation,
+        ),
+        distance_sale_to_consumer=distance_sale_to_consumer,
     )
     assembly = assemble_classification_criteria(
         operation=operation,
@@ -500,6 +543,8 @@ def resolve_confirmed_establishment(
         # and the assembly's own derivation would answer the same questions a
         # second time -- reaching exactly the values the ladder refused.
     )
+    if distance_sale_to_consumer:
+        _require_consumer_distance_sale_classification(assembly, operation=operation)
     side = counterparty_draft_side(draft, kind=kind)
     category = resolve_ingestion_iva_category(
         assembly,
@@ -527,6 +572,8 @@ def resolve_confirmed_establishment(
         # this direction; it is never the reader's suggestion.
         direction=kind,
     )
+    if distance_sale_to_consumer and category.category is None:
+        raise InvoiceValidationError(category.note or "the IVA category of the stated distance sale is unresolved")
     items = _counterparty_review_items(counterparty, tax_identifier=side.tax_id, field=side.tax_id_field)
     if filer_item is not None:
         items = (*items, filer_item)
@@ -542,6 +589,38 @@ def resolve_confirmed_establishment(
     )
 
 
+def _require_consumer_distance_sale_classification(
+    assembly: ClassificationAssembly, *, operation: PinnedAuthorityOperation
+) -> None:
+    """Keep a stated distance sale out of the catalogue until its IVA place is settled."""
+    if assembly.missing:
+        gap = assembly.missing[0]
+        on = assembly.transaction_date
+        if gap.field != "distance_sale_place" or on is None:
+            refuse_an_absent_confirmed_field(field=gap.field)
+        raise PurchaseInvoiceEvidenceInputError(
+            f"{gap.reason} {gap.settled_by}",
+            translated_message="ledger.classification.distance_sale_place.reason",
+            context={"threshold": format_decimal(distance_sales_threshold(on=on, operation=operation), normalize=True)},
+            precondition_verdict=ledger_no_recovery_verdict(
+                LedgerPreconditionCondition.EVIDENCE_REQUIRED_FIELD_AVAILABLE,
+                facts={"required_field_available": False, "required_field": gap.field},
+            ),
+        )
+    criteria = assembly.criteria
+    if criteria is None:
+        raise InvoiceValidationError("the classification criteria of the stated distance sale are unavailable")
+    on = criteria.transaction_date
+    if criteria.issuer_residency != territorial_scope_alias(
+        "mainland", effective_date=on, operation=operation
+    ) or criteria.customer_residency != territorial_scope_alias("eu_member", effective_date=on, operation=operation):
+        raise InvoiceValidationError(
+            "distance_sale_to_consumer requires a seller in the Spanish IVA territory and a consumer "
+            "in another Member State",
+            context={"fields": ("issuer_residency", "customer_residency")},
+        )
+
+
 def _confirmed_declared_facts(
     operation: PinnedAuthorityOperation,
     draft: InvoiceDraft,
@@ -551,6 +630,8 @@ def _confirmed_declared_facts(
     supply_nature: SupplyNature | None,
     transaction_date: date | None,
     distance_sale: DistanceSalePlace | None,
+    *,
+    distance_sale_to_consumer: bool,
 ) -> DeclaredFacts:
     return declared_facts(
         kind=kind,
@@ -558,6 +639,14 @@ def _confirmed_declared_facts(
         counterparty=counterparty,
         filer_scope=filer_scope,
         filer_distance_sale_place=distance_sale,
+        customer_tax_status=(
+            DeclaredFact(
+                value=customer_tax_status_alias("b2c_consumer", effective_date=transaction_date, operation=operation),
+                source=ClassifierInputSource.OPERATOR_ASSERTION,
+            )
+            if distance_sale_to_consumer and transaction_date is not None
+            else None
+        ),
         # Read through the classification authority, never minted beside the
         # document reader: what a tax-category token means about the operation
         # is a classification question, and a reader answering it was a second
@@ -582,21 +671,58 @@ _DISTANCE_SALES_THRESHOLD_EXCEEDED_PATH = "iva.distance_sales_art_73_threshold_e
 _DISTANCE_SALES_DESTINATION_OPTION_PATH = "iva.distance_sales_art_73_destination_option"
 
 
-def filer_distance_sale_place(record: UserProfileRecord | None, *, on: date | None) -> DistanceSalePlace | None:
-    """Read where the filer's distance sales are located on ``on`` from its dated LIVA art. 73 profile facts.
+def filer_distance_sale_place(
+    record: UserProfileRecord | None,
+    *,
+    on: date | None,
+    dispatch_member_state: EUMemberState | None,
+    operation: PinnedAuthorityOperation,
+) -> DistanceSalePlace | None:
+    """Place the filer's distance sale on ``on`` from its dispatch state and its dated LIVA art. 73 profile facts.
 
-    ``None`` whenever either needed fact is unstated on that date, which the
-    assembly then reports as a missing input naming both facts.
+    ``None`` whenever a fact the answer needs is unstated, which the assembly
+    then reports as a missing input naming the facts.
     """
-    if record is None or on is None:
+    if on is None:
         return None
+    dispatched_from_spain = (
+        None
+        if dispatch_member_state is None
+        else confirmed_dispatch_member_state(dispatch_member_state, on=on, operation=operation)
+        == spanish_eu_member_state(effective_date=on, authority=operation)
+    )
+    if record is None:
+        return distance_sale_place(
+            dispatched_from_spain=dispatched_from_spain, threshold_exceeded=None, destination_option=None
+        )
     from ..user_profile.projections import record_to_path_values
 
     values = record_to_path_values(record, as_of=on)
     return distance_sale_place(
+        dispatched_from_spain=dispatched_from_spain,
         threshold_exceeded=_stated_bool(values.get(_DISTANCE_SALES_THRESHOLD_EXCEEDED_PATH)),
         destination_option=_stated_bool(values.get(_DISTANCE_SALES_DESTINATION_OPTION_PATH)),
     )
+
+
+def confirmed_dispatch_member_state(
+    value: object,
+    *,
+    on: date | None,
+    operation: PinnedAuthorityOperation,
+) -> EUMemberState:
+    """Admit an operator's dispatch without reporting bad input as broken authority."""
+    from ...domain.calculations.registry.errors import RegistryValidationError
+    from ...domain.calculations.registry.eu_member_state_catalogue import resolve_eu_member_state_catalogue
+
+    catalogue = resolve_eu_member_state_catalogue(effective_date=on, authority=operation)
+    try:
+        return catalogue.require(value)
+    except RegistryValidationError as error:
+        raise InvoiceValidationError(
+            "dispatch_member_state must name a declared EU Member State",
+            context={"fields": ("dispatch_member_state",)},
+        ) from error
 
 
 def _stated_bool(value: str | None) -> bool | None:

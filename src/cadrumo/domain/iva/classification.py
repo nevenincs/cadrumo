@@ -141,8 +141,9 @@ class DistanceSalePlace(StrEnum):
     exceeded the art. 73 limit nor opted to tax at destination
     (art. 68.Tres.b); once either holds, the sale is located in the Member State
     of arrival (art. 68.Cuatro). Two places, because the statute names two.
-    Which applies is a fact about the seller on the sale's date, not about the
-    invoice, so it reaches the criteria from the taxpayer's profile.
+    Which applies turns on two facts about the seller on the sale's date, read
+    from the taxpayer's profile, and on one fact of the sale itself: the
+    Member State the goods were dispatched from.
 
     Attributes:
         IN_SPAIN: Located in the TAI and taxed at the Spanish rate.
@@ -155,17 +156,27 @@ class DistanceSalePlace(StrEnum):
 
 def distance_sale_place(
     *,
+    dispatched_from_spain: bool | None,
     threshold_exceeded: bool | None,
     destination_option: bool | None,
 ) -> DistanceSalePlace | None:
-    """Place a distance sale from the two LIVA art. 73 facts, or return ``None`` while either is needed and unstated.
+    """Place a distance sale from where it was dispatched and the two LIVA art. 73 facts.
 
-    Either fact stated true places the sale at destination whatever the other
-    says (art. 68.Tres.b requires BOTH that the limit was not exceeded AND that
-    the option was not exercised). Only both stated false place it in Spain.
-    Anything else is not yet known, and is never read as either answer.
+    Art. 68.Tres.b) keeps a sale in the TAI only where ALL of these hold: it
+    was dispatched from the TAI, the art. 73 limit was not exceeded, and the
+    option to tax at destination was not exercised. So any one of them failing
+    places it at destination once dispatch is stated: a sale dispatched from
+    another Member State goes there with no regard to the limit, which art. 73
+    says outright ("no será de aplicación cuando las ventas a distancia
+    intracomunitarias de bienes sean efectuadas, total o parcialmente, desde un
+    Estado miembro distinto del de establecimiento"). Only all three stated in
+    Spain's favour place it in Spain. An unstated dispatch holds the sale even
+    when the profile elects destination. Anything else is not yet known, and
+    ``None`` is returned rather than either answer.
     """
-    if threshold_exceeded is True or destination_option is True:
+    if dispatched_from_spain is None:
+        return None
+    if dispatched_from_spain is False or threshold_exceeded is True or destination_option is True:
         return DistanceSalePlace.AT_DESTINATION
     if threshold_exceeded is False and destination_option is False:
         return DistanceSalePlace.IN_SPAIN

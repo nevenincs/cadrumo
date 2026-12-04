@@ -348,6 +348,7 @@ class CatalogueInvoiceSnapshot(BaseModel):
     operation_date: date | None
     operation_date_role: str | None
     iva_category: str | None
+    dispatch_member_state: str | None = None
     rectifies_invoice_number: str | None
     #: The facts a factura rectificativa states, served as the stable tokens
     #: the registry declares. A surface renders the words for a token it is
@@ -435,6 +436,9 @@ class CatalogueInvoiceSnapshot(BaseModel):
             operation_date=invoice.operation_date,
             operation_date_role=str(invoice.operation_date_role) if invoice.operation_date_role is not None else None,
             iva_category=str(invoice.iva_category) if invoice.iva_category is not None else None,
+            dispatch_member_state=str(invoice.dispatch_member_state)
+            if invoice.dispatch_member_state is not None
+            else None,
             rectifies_invoice_number=invoice.rectifies_invoice_number,
             rectification_method=(
                 str(invoice.rectification_method) if invoice.rectification_method is not None else None

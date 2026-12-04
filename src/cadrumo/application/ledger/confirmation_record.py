@@ -74,7 +74,7 @@ class FieldAssertion(BaseModel):
     """One field the operator asserted a value for, beside what the document said.
 
     Attributes:
-        field: Name of the :class:`~application.ledger.invoice_draft_records.InvoiceDraft` field.
+        field: Name of a draft field or a sale fact stated only at confirmation.
         asserted_value: The value the operator asserted, as printed. Always
             carried as a string: the record is about what was CLAIMED, and
             re-typing it into the field's own type would re-run the parse the
@@ -292,7 +292,7 @@ def field_assertions(
     Args:
         draft: The reading the assertions are recorded against, supplying the
             prior value and the envelope that says how it was obtained.
-        overrides: Operator-supplied values keyed by draft field name. A ``None``
+        overrides: Operator-supplied values keyed by draft or sale fact name. A ``None``
             entry means the operator supplied nothing for that field and is
             skipped --- silence is not an assertion.
 
@@ -303,7 +303,9 @@ def field_assertions(
     """
     envelopes = {envelope.field: envelope for envelope in draft.provenance}
     assertions: list[FieldAssertion] = []
-    for field in type(draft).model_fields:
+    # Sale facts are stated at confirmation. Keep them after the draft fields
+    # for deterministic assertion ordering.
+    for field in (*type(draft).model_fields, "dispatch_member_state", "distance_sale_to_consumer"):
         if field not in overrides:
             continue
         supplied = overrides[field]

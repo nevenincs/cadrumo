@@ -103,6 +103,13 @@ _ENUM_FIELD_RULES: Final[tuple[_EnumFieldRule, ...]] = (
         normalise=_normalise_eu_member_state,
     ),
     _EnumFieldRule(
+        "dispatch_member_state",
+        EUMemberState,
+        "dispatch_member_state must be an EUMemberState",
+        absent_when_blank=True,
+        normalise=_normalise_eu_member_state,
+    ),
+    _EnumFieldRule(
         "iva_category",
         IvaCategory,
         "iva_category must be an IvaCategory",

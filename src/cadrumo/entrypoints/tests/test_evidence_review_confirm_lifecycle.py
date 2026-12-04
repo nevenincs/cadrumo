@@ -11,6 +11,7 @@ succeeded) are read the way a frontend in another process reads them.
 from __future__ import annotations
 
 from collections.abc import Iterator
+from datetime import date
 from decimal import Decimal
 from pathlib import Path
 from typing import NamedTuple
@@ -58,6 +59,7 @@ from ...application.user_profile.tests.persona_profile_facts import persona_fact
 from ...core.operations import OperationTerminalCondition
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ...domain.calculations.registry.governed_fact_scope import validating_governed_facts
+from ...domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ...domain.iva.regime_legend import resolve_regime_legends
 from ...domain.iva.schema import InvoiceKind
 from ...domain.transactions.enums import TransactionDirection
@@ -451,3 +453,90 @@ def test_the_served_review_of_a_stored_draft_is_the_draft_a_fresh_read_of_its_by
     served = _review(runtime, stored).draft
 
     assert served == InvoiceDraftProjectionV1.from_draft(stored.draft)
+
+
+def _distance_sale_document(path: Path, *, charged_spanish_iva: bool) -> Path:
+    """Use a structured synthetic sale with a French customer and an ordinary invoice."""
+    xml = (_CORPUS / "en16931_ubl_reverse_charge_invoice.xml").read_text(encoding="utf-8")
+    on = date(filing_year_envelope().horizon, 5, 12)
+    customer = (
+        "<cac:PartyName><cbc:Name>Client synthétique</cbc:Name></cac:PartyName>"
+        "<cac:PostalAddress><cac:Country><cbc:IdentificationCode>FR</cbc:IdentificationCode>"
+        "</cac:Country></cac:PostalAddress><cac:PartyTaxScheme>"
+        '<cbc:CompanyID schemeID="VA">FR00123456789</cbc:CompanyID>'
+    )
+    xml = (
+        xml.replace("2024-11-18", on.isoformat())
+        .replace('<cac:PartyTaxScheme>\n        <cbc:CompanyID schemeID="VA">ESX0001500M</cbc:CompanyID>', customer)
+        .replace("<cbc:Note>Inversion del sujeto pasivo - art. 84.Uno.2 LIVA</cbc:Note>", "")
+        .replace("<cbc:TaxExemptionReasonCode>VATEX-EU-AE</cbc:TaxExemptionReasonCode>", "")
+        .replace("Ejecucion de obra de rehabilitacion", "Lámpara de mesa")
+        .replace("<cbc:ID>AE</cbc:ID>", "<cbc:ID>S</cbc:ID>" if charged_spanish_iva else "<cbc:ID>O</cbc:ID>")
+    )
+    if charged_spanish_iva:
+        xml = (
+            xml.replace("<cbc:Percent>0.00", "<cbc:Percent>21.00")
+            .replace('<cbc:TaxAmount currencyID="EUR">0.00', '<cbc:TaxAmount currencyID="EUR">420.00')
+            .replace(
+                '<cbc:TaxInclusiveAmount currencyID="EUR">2000.00', '<cbc:TaxInclusiveAmount currencyID="EUR">2420.00'
+            )
+            .replace('<cbc:PayableAmount currencyID="EUR">2000.00', '<cbc:PayableAmount currencyID="EUR">2420.00')
+        )
+    path.write_text(xml, encoding="utf-8")
+    return path
+
+
+@pytest.mark.parametrize(
+    ("dispatch", "expected_category"),
+    [("ES", "domestic_general"), ("DE", "operacion_no_sujeta"), (None, None)],
+)
+def test_stated_consumer_distance_sale_classifies_or_refuses_through_registered_confirm(
+    runtime: OperationRuntime,
+    operation: PinnedAuthorityOperation,
+    dispatch: str | None,
+    expected_category: str | None,
+) -> None:
+    upsert_test_profile_facts(
+        runtime.profile_id,
+        (
+            UserProfileFact(path="identity.tax_id", value="B00015016"),
+            UserProfileFact(path="iva.distance_sales_art_73_threshold_exceeded", value=False),
+            UserProfileFact(path="iva.distance_sales_art_73_destination_option", value=False),
+        ),
+    )
+    source = _distance_sale_document(runtime.tmp_path / "distance-sale.xml", charged_spanish_iva=dispatch != "DE")
+    stored = _store_draft(runtime, operation, source, declared_kind=InvoiceKind.ISSUED)
+    settled = runtime.settle(
+        LEDGER_EVIDENCE_CONFIRM_OPERATION_DEFINITION_ID,
+        LedgerEvidenceConfirmRequest(
+            profile_id=runtime.profile_id,
+            evidence_id=stored.evidence_id,
+            expected_source_sha256=stored.source_sha256,
+            expected_draft_review_sha256=invoice_draft_review_sha256(stored.draft),
+            kind=InvoiceKind.ISSUED,
+            counterparty_country="FR",
+            dispatch_member_state=dispatch,
+            distance_sale_to_consumer=True,
+        ),
+        LedgerEvidenceConfirmProjection,
+    )
+
+    if expected_category is None:
+        assert settled.condition is OperationTerminalCondition.REFUSED
+        assert isinstance(settled.published, OperationErrorDetailV1)
+        assert settled.published.message_key == "ledger.classification.distance_sale_place.reason"
+        verdict = settled.published.precondition_verdict()
+        assert verdict is not None
+        assert any(row.values.get("required_field") == "distance_sale_place" for row in verdict.evidence)
+        return
+
+    assert settled.condition is OperationTerminalCondition.SUCCEEDED, settled.published
+    assert isinstance(settled.published, LedgerEvidenceConfirmProjection)
+    confirmation = settled.published.confirmation
+    assert confirmation.invoice.iva_category == expected_category
+    assert dispatch is not None
+    assert confirmation.invoice.dispatch_member_state == dispatch.lower()
+    assert confirmation.establishment is not None
+    assert confirmation.establishment.category is not None
+    assert confirmation.establishment.category.classified == expected_category
+    assert any(each.field == "distance_sale_to_consumer" for each in confirmation.confirmed_provenance)

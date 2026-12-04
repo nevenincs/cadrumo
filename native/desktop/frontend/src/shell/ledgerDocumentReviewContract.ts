@@ -635,6 +635,8 @@ export type LedgerEvidenceConfirmRequest = {
   recargo_amount?: string | null;
   invoice_class?: string | null;
   supply_nature?: SupplyNature | null;
+  dispatch_member_state?: string | null;
+  distance_sale_to_consumer?: boolean;
   series?: string | null;
   rectifies_invoice_number?: string | null;
   notes?: string;
