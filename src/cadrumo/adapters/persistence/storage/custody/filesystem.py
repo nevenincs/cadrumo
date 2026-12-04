@@ -725,8 +725,8 @@ def _read_regular_file_contents(
     if not stat.S_ISREG(metadata.st_mode) or metadata.st_size < 1 or metadata.st_size > maximum_bytes:
         raise ProfileCustodyRecordError("profile capsule record is not a bounded regular file")
     _record_read_operation(trace, "read", path)
-    payload = os.read(descriptor, maximum_bytes + 1)
-    if len(payload) != metadata.st_size or len(payload) > maximum_bytes:
+    payload = os.read(descriptor, metadata.st_size + 1)
+    if len(payload) != metadata.st_size:
         raise ProfileCustodyRecordError("profile capsule record changed during its bounded read")
     return payload
 

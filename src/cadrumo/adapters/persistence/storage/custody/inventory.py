@@ -305,6 +305,14 @@ def _ensure_inventory_entry_limit(entries: list[ProfileCustodyInventoryEntry]) -
         raise ProfileCustodyRecordError("profile custody inventory exceeds its entry limit")
 
 
+def _inventory_file_byte_limit(relative: str) -> int:
+    # SQLite can grow after enrollment, and restore stages inventory the same
+    # canonical member before publication. It still counts toward the total.
+    if relative == _BUCKET_DATABASE_RELATIVE_PATH:
+        return PROFILE_CUSTODY_INVENTORY_MAX_TOTAL_BYTES
+    return PROFILE_CUSTODY_DATA_FILE_MAX_BYTES
+
+
 def _inventory_posix_file(
     directory_fd: int,
     name: str,
@@ -316,27 +324,32 @@ def _inventory_posix_file(
     except OSError as exc:
         raise ProfileCustodyRecordError("profile custody inventory file cannot be no-follow opened") from exc
     try:
-        metadata = os.fstat(descriptor)
-        if (
-            not stat.S_ISREG(metadata.st_mode)
-            or (metadata.st_dev, metadata.st_ino, metadata.st_size)
-            != (observed.st_dev, observed.st_ino, observed.st_size)
-            or metadata.st_size > PROFILE_CUSTODY_DATA_FILE_MAX_BYTES
-        ):
-            raise ProfileCustodyRecordError("profile custody inventory file changed before reading")
-        digest = sha256()
-        remaining = metadata.st_size
-        while remaining:
-            chunk = os.read(descriptor, min(1024 * 1024, remaining))
-            if not chunk:
-                raise ProfileCustodyRecordError("profile custody inventory file changed during reading")
-            digest.update(chunk)
-            remaining -= len(chunk)
-        if os.fstat(descriptor).st_size != metadata.st_size:
-            raise ProfileCustodyRecordError("profile custody inventory file changed during reading")
-        return ProfileCustodyInventoryEntry(relative, metadata.st_size, f"{CONTENT_DIGEST_PREFIX}{digest.hexdigest()}")
+        return _inventory_open_file(descriptor, relative, observed)
     finally:
         os.close(descriptor)
+
+
+def _inventory_open_file(descriptor: int, relative: str, observed: os.stat_result) -> ProfileCustodyInventoryEntry:
+    metadata = os.fstat(descriptor)
+    if not stat.S_ISREG(metadata.st_mode) or (metadata.st_dev, metadata.st_ino, metadata.st_size) != (
+        observed.st_dev,
+        observed.st_ino,
+        observed.st_size,
+    ):
+        raise ProfileCustodyRecordError("profile custody inventory file changed before reading")
+    if metadata.st_size > _inventory_file_byte_limit(relative):
+        raise ProfileCustodyRecordError("profile custody inventory file exceeds its byte limit")
+    digest = sha256()
+    remaining = metadata.st_size
+    while remaining:
+        chunk = os.read(descriptor, min(1024 * 1024, remaining))
+        if not chunk:
+            raise ProfileCustodyRecordError("profile custody inventory file changed during reading")
+        digest.update(chunk)
+        remaining -= len(chunk)
+    if os.fstat(descriptor).st_size != metadata.st_size:
+        raise ProfileCustodyRecordError("profile custody inventory file changed during reading")
+    return ProfileCustodyInventoryEntry(relative, metadata.st_size, f"{CONTENT_DIGEST_PREFIX}{digest.hexdigest()}")
 
 
 def _inventory_windows_directory(
@@ -374,17 +387,13 @@ def _inventory_windows_entry(
     if stat.S_ISDIR(metadata.st_mode):
         _inventory_windows_directory(child, relative, entries, ignore_deletion_marker=ignore_deletion_marker)
         return
-    if not stat.S_ISREG(metadata.st_mode) or metadata.st_size > PROFILE_CUSTODY_DATA_FILE_MAX_BYTES:
+    if not stat.S_ISREG(metadata.st_mode):
         raise ProfileCustodyRecordError("profile custody inventory refuses a non-regular entry")
-    with windows_regular_file_anchor(child):
-        try:
-            payload = child.read_bytes()
-        except OSError as exc:
-            raise ProfileCustodyRecordError("profile custody inventory file cannot be read") from exc
-    after = child.lstat()
-    if (after.st_dev, after.st_ino, after.st_size) != (metadata.st_dev, metadata.st_ino, metadata.st_size):
-        raise ProfileCustodyRecordError("profile custody inventory file changed during reading")
-    entries.append(ProfileCustodyInventoryEntry(relative, len(payload), prefixed_digest(payload)))
+    try:
+        with windows_regular_file_anchor(child), child.open("rb") as stream:
+            entries.append(_inventory_open_file(stream.fileno(), relative, metadata))
+    except OSError as exc:
+        raise ProfileCustodyRecordError("profile custody inventory file cannot be read") from exc
     _ensure_inventory_entry_limit(entries)
 
 

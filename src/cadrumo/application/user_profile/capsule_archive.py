@@ -57,17 +57,18 @@ from ...core.type_guards import is_str_keyed_dict
 from .capsule_restore import ProfileCapsuleSource, read_profile_capsule_source
 from .custody_ports import (
     ProfileCapsuleArchiveHeaderMaterial,
-    load_profile_custody_password_material,
     parse_profile_custody_capsule_members,
     profile_capsule_archive_schema_version,
-    profile_custody_recovery_envelope_path,
     read_profile_capsule_archive_container,
+    read_profile_custody_archive_source,
     write_profile_capsule_archive_container,
 )
 
 if TYPE_CHECKING:
     from collections.abc import Callable
     from pathlib import Path
+
+    from .custody_ports import ProfileCustodyCapsuleSourceMaterial
 
 _CAPSULE_ARCHIVE_PAYLOAD_SCHEMA_VERSION: Final[int] = 1
 
@@ -93,6 +94,11 @@ _SLOT_LENGTH_PREFIX_BYTES: Final[int] = 4
 #: invert the dependency -- so the two are held equal by a test, and that test
 #: needs a public name to compare against.
 PROFILE_CAPSULE_ARCHIVE_MAX_PAYLOAD_BYTES: Final[int] = 512 * 1024 * 1024
+
+# Every three database bytes take four payload bytes under base64. This is a
+# read ceiling for the published database only. The encoder bounds the entire
+# payload, including the remaining JSON and custody material.
+_MAX_ARCHIVE_DATABASE_BYTES: Final[int] = PROFILE_CAPSULE_ARCHIVE_MAX_PAYLOAD_BYTES // 4 * 3
 
 #: The file-name suffix every sealed archive carries.
 #:
@@ -201,8 +207,9 @@ def export_profile_capsule_archive(
         ProfileCapsuleArchiveError: When the capsule is not published, or a
             member does not fit the archive's invariant layout.
     """
-    material = load_profile_custody_password_material(profile_id, root=root)
-    source = read_profile_capsule_source(material.capsule_path)
+    source, recovery_enrolled = read_profile_custody_archive_source(
+        profile_id, maximum_database_bytes=_MAX_ARCHIVE_DATABASE_BYTES, root=root
+    )
     if source.password_envelope.profile_id != profile_id:
         raise ProfileCapsuleArchiveError("published capsule names a different profile than the export target")
     payload = _encode_payload(source)
@@ -226,7 +233,7 @@ def export_profile_capsule_archive(
         bucket_id=str(profile_id),
         target=str(target),
         archive_schema_version=archive_schema_version,
-        recovery_enrolled=profile_custody_recovery_envelope_path(material.capsule_path).exists(),
+        recovery_enrolled=recovery_enrolled,
     )
 
 
@@ -303,7 +310,7 @@ def _capsule_source_digest(source: ProfileCapsuleSource) -> ContentDigest:
     return digest.hexdigest()
 
 
-def _encode_payload(source: ProfileCapsuleSource) -> bytes:
+def _encode_payload(source: ProfileCustodyCapsuleSourceMaterial) -> bytes:
     """Serialise one capsule source into the archive's invariant layout."""
     return bounded_canonical_json_bytes(
         {
@@ -311,7 +318,7 @@ def _encode_payload(source: ProfileCapsuleSource) -> bytes:
             "profile_id": str(source.password_envelope.profile_id),
             "password_envelope": b64encode(source.password_envelope.canonical_json_bytes()).decode("ascii"),
             "sentinel": b64encode(source.sentinel.canonical_json_bytes()).decode("ascii"),
-            "recovery_slot": b64encode(_encode_recovery_slot(source)).decode("ascii"),
+            "recovery_slot": b64encode(_encode_recovery_slot()).decode("ascii"),
             "database": b64encode(source.database_bytes).decode("ascii"),
         },
         maximum_bytes=PROFILE_CAPSULE_ARCHIVE_MAX_PAYLOAD_BYTES,
@@ -319,7 +326,7 @@ def _encode_payload(source: ProfileCapsuleSource) -> bytes:
     )
 
 
-def _encode_recovery_slot(source: ProfileCapsuleSource) -> bytes:
+def _encode_recovery_slot() -> bytes:
     """Return the permanently empty recovery slot.
 
     The slot remains in schema v1 for layout stability, but a recovery wrapper

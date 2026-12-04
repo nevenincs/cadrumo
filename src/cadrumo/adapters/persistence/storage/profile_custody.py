@@ -92,6 +92,7 @@ from .custody.capsule import (
     profile_custody_staging_path,
     publish_profile_custody_capsule,
     publish_staged_profile_custody_capsule,
+    read_committed_profile_archive_database,
     recognize_current_profile_capsule,
     remove_committed_profile_custody_recovery_envelope,
     remove_profile_custody_deletion_tombstone,
@@ -415,6 +416,15 @@ class _PersistenceProfileCustody:
             "profile database",
         )
         return ProfileCustodyCapsuleSourceMaterial(envelope, sentinel, database_bytes)
+
+    def read_archive_source(
+        self, profile_id: UUID, *, maximum_database_bytes: int, root: Path | None = None
+    ) -> tuple[ProfileCustodyCapsuleSourceMaterial, bool]:
+        material, database = read_committed_profile_archive_database(
+            profile_id, maximum_database_bytes=maximum_database_bytes, root=root
+        )
+        source = ProfileCustodyCapsuleSourceMaterial(material.envelope, material.sentinel, database)
+        return source, self.recovery_envelope_path(material.capsule_path).exists()
 
     def inventory_committed(
         self,

@@ -85,6 +85,23 @@ def test_roundtrip_returns_the_same_header_and_payload(tmp_path: Path) -> None:
     assert contents.payload_bytes == _PAYLOAD
 
 
+def test_writer_preserves_a_target_created_during_compression(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    target = tmp_path / "contended.cadrumo-bucket.tar.gz"
+    original_addfile = tarfile.TarFile.addfile
+
+    def addfile(archive: tarfile.TarFile, member: tarfile.TarInfo, fileobj: io.BytesIO) -> None:
+        original_addfile(archive, member, fileobj)
+        if member.name == PAYLOAD_MEMBER_NAME:
+            target.write_bytes(b"first writer's archive")
+
+    monkeypatch.setattr(tarfile.TarFile, "addfile", addfile)
+    with pytest.raises(SealedArchiveWriteError):
+        write_sealed_archive(target, header=_header(), payload_bytes=_PAYLOAD)
+
+    assert target.read_bytes() == b"first writer's archive"
+    assert list(tmp_path.iterdir()) == [target]
+
+
 def test_written_archive_carries_exactly_the_canonical_members(tmp_path: Path) -> None:
     """No optional member exists, so the shape is a constant on disk."""
     archive_path = tmp_path / "export.cadrumo-bucket.tar.gz"

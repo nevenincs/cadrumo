@@ -141,29 +141,37 @@ def write_sealed_archive(
     # truncated layout, and a retry could not use the no-overwrite guard above
     # without the operator deleting the wreckage by hand.
     staging_path = target_path.with_name(f"{target_path.name}.{uuid4().hex}.partial")
+    staging_owned = False
     try:
-        with tarfile.open(staging_path, mode="w:gz") as archive:
-            header_info = _normalised_tarinfo(HEADER_MEMBER_NAME, len(header_bytes), instant)
-            archive.addfile(header_info, io.BytesIO(header_bytes))
-            payload_info = _normalised_tarinfo(PAYLOAD_MEMBER_NAME, len(payload_bytes), instant)
-            archive.addfile(payload_info, io.BytesIO(payload_bytes))
-        os.replace(staging_path, target_path)
+        with staging_path.open("xb") as staged:
+            staging_owned = True
+            with tarfile.open(fileobj=staged, mode="w:gz") as archive:
+                header_info = _normalised_tarinfo(HEADER_MEMBER_NAME, len(header_bytes), instant)
+                archive.addfile(header_info, io.BytesIO(header_bytes))
+                payload_info = _normalised_tarinfo(PAYLOAD_MEMBER_NAME, len(payload_bytes), instant)
+                archive.addfile(payload_info, io.BytesIO(payload_bytes))
+            staged.flush()
+            os.fsync(staged.fileno())
+        if os.name == "nt":
+            # Windows rename fails if the destination exists, including on removable media.
+            os.rename(staging_path, target_path)
+        else:
+            # POSIX rename can replace a destination that appeared during compression.
+            os.link(staging_path, target_path)
+            _discard_staging_archive(staging_path)
+        staging_owned = False
         # The rename is only a directory-entry change until that entry is
         # durable. Without this the archive can survive a crash as a name
         # pointing at nothing, which the no-overwrite guard above then
         # refuses to let the operator re-export over.
         fsync_parent_dir(target_path)
     except OSError as exc:
-        _discard_staging_archive(staging_path)
         raise SealedArchiveWriteError(
             f"sealed-archive write to {target_path!s} failed: {type(exc).__name__}: {exc}",
         ) from exc
-    except BaseException:
-        # Includes the caller interrupting the export. The staged file is this
-        # function's own temporary, so it is removed on every exit that does
-        # not reach the rename.
-        _discard_staging_archive(staging_path)
-        raise
+    finally:
+        if staging_owned:
+            _discard_staging_archive(staging_path)
 
 
 def _discard_staging_archive(staging_path: Path) -> None:

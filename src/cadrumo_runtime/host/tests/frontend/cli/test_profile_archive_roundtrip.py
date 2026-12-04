@@ -32,15 +32,19 @@ bytes on disk, the real Click command tree.
 from __future__ import annotations
 
 import json
+import sqlite3
 import sys
 import tarfile
+from contextlib import closing
 from pathlib import Path
 
 import pytest
 from click.testing import Result
 
 from cadrumo.adapters.persistence.profile.tests.profile_registration import register_cli_profile
+from cadrumo.adapters.persistence.storage.bucket.directory_layout import bucket_paths
 from cadrumo.adapters.persistence.storage.bucket.export_archive_header import ARCHIVE_SCHEMA_VERSION
+from cadrumo.adapters.persistence.storage.custody.filesystem import PROFILE_CUSTODY_DATA_FILE_MAX_BYTES
 from cadrumo.adapters.persistence.storage.tests.secure_sql import (
     isolated_profile_storage,
     isolated_profile_storage_root,
@@ -153,6 +157,7 @@ def test_archive_export_restore_roundtrip(tmp_path: Path) -> None:
     every other assertion here.
     """
     from cadrumo.core.bucket_pointer import resolve_active_bucket_id
+    from cadrumo.core.config import load_settings
 
     csv_path = tmp_path / "bank.csv"
     _create_profile("profile", tax_id="12345678Z")
@@ -160,6 +165,13 @@ def test_archive_export_restore_roundtrip(tmp_path: Path) -> None:
 
     source_bucket_id = resolve_active_bucket_id()
     assert source_bucket_id is not None
+    database_path = bucket_paths(load_settings().cadrumo_storage_root, source_bucket_id).database_file
+    with closing(sqlite3.connect(database_path)) as database, database:
+        database.execute("CREATE TABLE archive_size_fixture (padding BLOB NOT NULL)")
+        database.execute(
+            "INSERT INTO archive_size_fixture VALUES (zeroblob(?))", (PROFILE_CUSTODY_DATA_FILE_MAX_BYTES,)
+        )
+    assert database_path.stat().st_size > PROFILE_CUSTODY_DATA_FILE_MAX_BYTES
 
     archive_path = tmp_path / "profile-backup.cadrumo-bucket.tar.gz"
     r_export = _archive_export("profile", archive_path)
@@ -189,6 +201,10 @@ def test_archive_export_restore_roundtrip(tmp_path: Path) -> None:
         # rather than recovered them, and every reference the operator holds
         # would dangle.
         assert (storage_root / "buckets" / source_bucket_id).is_dir()
+        restored_database = bucket_paths(storage_root, source_bucket_id).database_file
+        with closing(sqlite3.connect(restored_database)) as database:
+            padding = database.execute("SELECT length(padding) FROM archive_size_fixture").fetchall()
+        assert padding == [(PROFILE_CUSTODY_DATA_FILE_MAX_BYTES,)]
 
         with override_settings(cadrumo_active_profile=source_bucket_id), bundled_indexed_authority().operation():
             restored_transactions = tuple(TransactionCatalogueRepository(bucket_id=source_bucket_id).load())

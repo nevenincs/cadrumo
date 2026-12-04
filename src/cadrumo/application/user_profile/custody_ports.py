@@ -194,6 +194,15 @@ def read_profile_custody_capsule_source(source: Path) -> ProfileCustodyCapsuleSo
     return profile_custody_port().read_capsule_source(source)
 
 
+def read_profile_custody_archive_source(
+    profile_id: UUID, *, maximum_database_bytes: int, root: Path | None = None
+) -> tuple[ProfileCustodyCapsuleSourceMaterial, bool]:
+    """Read the exact published profile for backup and report recovery enrollment."""
+    return profile_custody_port().read_archive_source(
+        profile_id, maximum_database_bytes=maximum_database_bytes, root=root
+    )
+
+
 class ProfileRecoveryKeyPort(Protocol):
     """Wipeable recovery secret held across the enrollment handoff."""
 
@@ -456,6 +465,12 @@ class ProfileCustodyPort(Protocol):
 
     def read_capsule_source(self, source: Path) -> ProfileCustodyCapsuleSourceMaterial:
         """Read and parse one unpublished capsule directory."""
+        ...
+
+    def read_archive_source(
+        self, profile_id: UUID, *, maximum_database_bytes: int, root: Path | None = None
+    ) -> tuple[ProfileCustodyCapsuleSourceMaterial, bool]:
+        """Read a committed capsule under the archive's database ceiling."""
         ...
 
     def inventory_committed(self, profile_id: UUID, *, root: Path | None = None) -> ProfileCustodyInventoryPort:

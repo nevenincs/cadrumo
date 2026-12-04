@@ -13,8 +13,11 @@ from uuid import UUID
 
 import pytest
 
+from cadrumo.adapters.persistence.storage.bucket.directory_layout import bucket_paths
 from cadrumo.adapters.persistence.storage.custody.capsule import load_committed_profile_password_material
+from cadrumo.adapters.persistence.storage.custody.errors import ProfileCustodyRecordError
 from cadrumo.adapters.persistence.storage.custody.paths import profile_custody_path
+from cadrumo.adapters.persistence.storage.sql.engine import dispose_engines_for_bucket
 from cadrumo.adapters.persistence.storage.tests.profile_capsule_runtime import (
     profile_authority_contexts,
 )
@@ -197,13 +200,30 @@ def test_a_capsule_that_is_not_published_cannot_be_archived(tmp_path: Path) -> N
     """Export reads a committed capsule; there is nothing else to back up."""
     from uuid import uuid4
 
-    from cadrumo.adapters.persistence.storage.custody.errors import ProfileCustodyRecordError
-
     with (
         isolated_profile_storage_root(tmp_path=tmp_path),
         pytest.raises(ProfileCustodyRecordError, match="not committed"),
     ):
         export_profile_capsule_archive(profile_id=uuid4(), target=tmp_path / "absent.cadrumo-bucket.tar.gz")
+
+
+def test_archive_refuses_a_substituted_database_leaf(tmp_path: Path) -> None:
+    with isolated_profile_storage_root(tmp_path=tmp_path) as root:
+        profile_id = _register()
+        database = bucket_paths(root, profile_id).database_file
+        dispose_engines_for_bucket(profile_id)
+        outside = tmp_path / "detached-database"
+        database.rename(outside)
+        try:
+            database.symlink_to(outside)
+        except (OSError, NotImplementedError):
+            database.mkdir()
+        target = tmp_path / "refused.cadrumo-bucket.tar.gz"
+
+        with pytest.raises(ProfileCustodyRecordError):
+            export_profile_capsule_archive(profile_id=UUID(profile_id), target=target)
+
+        assert not target.exists()
 
 
 def test_an_archived_profile_keeps_its_setup_state_and_facts(tmp_path: Path) -> None:

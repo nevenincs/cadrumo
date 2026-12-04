@@ -28,6 +28,7 @@ from uuid import UUID
 
 import pytest
 
+from .. import inventory
 from ..errors import ProfileCustodyRecordError
 from ..inventory import (
     DATABASE_PRESENCE_ONLY_RELATIVE_PATHS,
@@ -96,6 +97,26 @@ def test_the_database_paths_are_named_from_the_storage_taxonomy() -> None:
     """
     assert frozenset({"db/cadrumo.db-wal", "db/cadrumo.db-shm"}) == DATABASE_SIDECAR_RELATIVE_PATHS
     assert frozenset({"db/cadrumo.db"}) == DATABASE_PRESENCE_ONLY_RELATIVE_PATHS
+
+
+def test_only_the_canonical_database_can_use_the_inventory_total(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    capsule = _capsule_with_an_open_connection(tmp_path)
+    _checkpoint(capsule)
+    monkeypatch.setattr(inventory, "PROFILE_CUSTODY_DATA_FILE_MAX_BYTES", 128)
+    observed = inventory_profile_custody_capsule(_PROFILE_ID, capsule)
+    database_size = len(_DATABASE_BYTES) + len(_WAL_BYTES)
+    assert database_size > 128
+    assert observed.total_bytes == database_size + len(_COMMIT_BYTES) + len(_ENVELOPE_BYTES)
+
+    monkeypatch.setattr(inventory, "PROFILE_CUSTODY_INVENTORY_MAX_TOTAL_BYTES", observed.total_bytes - 1)
+    with pytest.raises(ProfileCustodyRecordError, match="total byte limit"):
+        inventory_profile_custody_capsule(_PROFILE_ID, capsule)
+
+    _write(capsule, "db/other/cadrumo.db", b"x" * 129)
+    with pytest.raises(ProfileCustodyRecordError, match="file exceeds its byte limit"):
+        inventory_profile_custody_capsule(_PROFILE_ID, capsule)
 
 
 def test_a_checkpoint_leaves_the_inventory_digest_unmoved(tmp_path: Path) -> None:

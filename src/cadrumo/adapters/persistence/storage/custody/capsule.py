@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import os
 import stat
-from collections.abc import Callable, Mapping
-from contextlib import ExitStack
+from collections.abc import Callable, Generator, Mapping
+from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -1078,6 +1078,41 @@ def load_committed_profile_password_material(
     root: Path | None = None,
 ) -> ProfileCustodyPasswordMaterial:
     """Read normal-password authority without resolving the separate recovery path."""
+    with _anchored_committed_password_material(profile_id, settings=settings, root=root) as (material, _):
+        return material
+
+
+def read_committed_profile_archive_database(
+    profile_id: UUID,
+    *,
+    maximum_database_bytes: int,
+    root: Path | None = None,
+) -> tuple[ProfileCustodyPasswordMaterial, bytes]:
+    """Read the canonical database under the same capsule anchor as its password material."""
+    with _anchored_committed_password_material(profile_id, root=root) as (material, capsule_fd):
+        relative = storage_location(StorageCategory.BUCKET_DATABASE_FILE).relative_path()
+        database_path = material.capsule_path / relative
+        if capsule_fd is None:
+            database = read_regular_file(database_path, maximum_bytes=maximum_database_bytes)
+        else:
+            db_fd = posix_open_child_directory(capsule_fd, relative.parent.name)
+            try:
+                database = read_regular_file_fd(
+                    db_fd, relative.name, display_path=database_path, maximum_bytes=maximum_database_bytes, trace=[]
+                )
+            finally:
+                os.close(db_fd)
+        return material, database
+
+
+@contextmanager
+def _anchored_committed_password_material(
+    profile_id: UUID,
+    *,
+    settings: Settings | None = None,
+    root: Path | None = None,
+) -> Generator[tuple[ProfileCustodyPasswordMaterial, int | None]]:
+    """Keep the verified capsule open through use of its parsed password records."""
     trace: list[ProfileCustodyPasswordReadOperation] = []
     marker_path = profile_custody_path(profile_id, StorageCategory.PROFILE_CAPSULE_COMMIT, settings=settings, root=root)
     capsule_path = marker_path.parent
@@ -1085,8 +1120,9 @@ def load_committed_profile_password_material(
         raise ProfileCustodyRecordError("profile capsule is not committed")
     # Recognize and read under the same retained directory identity. Nothing is
     # cached between checks.
-    if os.name != "nt":
-        with ExitStack() as anchors:
+    with shared_directory_anchors(), ExitStack() as anchors:
+        capsule_fd: int | None = None
+        if os.name != "nt":
             capsule_fd = anchors.enter_context(posix_directory_fd(capsule_path))
             if not posix_child_exists(capsule_fd, marker_path.name, trace=trace, display_path=marker_path):
                 raise ProfileCustodyRecordError("profile capsule is not committed")
@@ -1115,8 +1151,7 @@ def load_committed_profile_password_material(
                 display_path=capsule_path / "data" / PROFILE_CUSTODY_SENTINEL_FILENAME,
                 trace=trace,
             )
-    else:
-        with shared_directory_anchors(), ExitStack() as anchors:
+        else:
             anchor_directory(anchors, capsule_path, final_access=0x80000000)
             if not lexists(marker_path, trace=trace):
                 raise ProfileCustodyRecordError("profile capsule is not committed")
@@ -1129,17 +1164,20 @@ def load_committed_profile_password_material(
             anchor_directory(anchors, capsule_path / "data", final_access=0x80000000)
             envelope = read_password_envelope(capsule_path / "custody" / PROFILE_CUSTODY_ENVELOPE_FILENAME, trace=trace)
             sentinel = read_sentinel(capsule_path / "data" / PROFILE_CUSTODY_SENTINEL_FILENAME, trace=trace)
-    if envelope.profile_id != profile_id or sentinel.profile_id != profile_id:
-        raise ProfileCustodyRecordError("normal password custody identity does not match its committed capsule")
-    if sentinel.dek_epoch != envelope.dek_epoch:
-        raise ProfileCustodyRecordError("normal password custody DEK epoch does not match its sentinel")
-    return ProfileCustodyPasswordMaterial(
-        capsule_path=capsule_path,
-        commit=commit,
-        envelope=envelope,
-        sentinel=sentinel,
-        access_trace=tuple(trace),
-    )
+        if envelope.profile_id != profile_id or sentinel.profile_id != profile_id:
+            raise ProfileCustodyRecordError("normal password custody identity does not match its committed capsule")
+        if sentinel.dek_epoch != envelope.dek_epoch:
+            raise ProfileCustodyRecordError("normal password custody DEK epoch does not match its sentinel")
+        yield (
+            ProfileCustodyPasswordMaterial(
+                capsule_path=capsule_path,
+                commit=commit,
+                envelope=envelope,
+                sentinel=sentinel,
+                access_trace=tuple(trace),
+            ),
+            capsule_fd,
+        )
 
 
 __all__ = [
@@ -1166,6 +1204,7 @@ __all__ = [
     "profile_custody_deletion_path",
     "profile_custody_staging_path",
     "publish_profile_custody_capsule",
+    "read_committed_profile_archive_database",
     "recognize_current_profile_capsule",
     "remove_committed_profile_custody_recovery_envelope",
     "remove_profile_custody_deletion_tombstone",
