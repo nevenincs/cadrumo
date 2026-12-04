@@ -59,6 +59,8 @@ def _composed_families(
             "total_balance",
             "active_balance",
             "expired_balance",
+            "dated_lot_balance",
+            "observed_carry",
             "lot_count",
             "next_expiry_year",
             "expiry_not_reported",
