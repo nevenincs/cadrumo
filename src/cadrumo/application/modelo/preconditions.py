@@ -34,6 +34,7 @@ from .precondition_action_bindings import (
     recovery_conditionality,
 )
 from .prior_carry_refusal_profiles import PRIOR_CARRY_REFUSAL_PROFILES
+from .refusal_door_verdicts import FILING_RECORD_IMPORT_ACTION_ID
 
 
 class ModeloPreconditionFailure(BaseModel):
@@ -586,29 +587,21 @@ MODELO_PRECONDITION_PROFILES: tuple[ManifestActionProfile, ...] = (
         action_id="operator.modelo.work.override",
         alternative_action_ids=(ATTEST_PRIOR_VALUE_ACTION_ID,),
     ),
-    # A carry from an earlier period of the same ejercicio is read from that
-    # period's filed return; where that return stands names the work that
-    # moves it on.
-    *(
-        _profile(
-            "modelo.work.calculate",
-            "modelo.work.calculate.prior_filing.sources_filed",
-            f"modelo.work.calculate.prior_filing.{scenario}",
-            action_id=action_id,
-        )
-        for scenario, action_id in _SOURCE_STANDING_DOORS
+    # Import the earlier period's filed figures on its own filing chain.
+    _profile(
+        "modelo.work.calculate",
+        "modelo.work.calculate.prior_filing.sources_filed",
+        "modelo.work.calculate.prior_filing.source_return_missing",
+        action_id=FILING_RECORD_IMPORT_ACTION_ID,
     ),
     # Where the filer may state the earlier return's figure on this
-    # declaration instead, that statement is offered after the period's work.
-    *(
-        _profile(
-            "modelo.work.calculate",
-            "modelo.work.calculate.prior_filing.sources_filed",
-            f"modelo.work.calculate.prior_filing.{scenario}_attestable",
-            action_id=action_id,
-            alternative_action_ids=(ATTEST_PRIOR_VALUE_ACTION_ID,),
-        )
-        for scenario, action_id in _SOURCE_STANDING_DOORS
+    # declaration, offer that statement as an alternative.
+    _profile(
+        "modelo.work.calculate",
+        "modelo.work.calculate.prior_filing.sources_filed",
+        "modelo.work.calculate.prior_filing.source_return_missing_attestable",
+        action_id=FILING_RECORD_IMPORT_ACTION_ID,
+        alternative_action_ids=(ATTEST_PRIOR_VALUE_ACTION_ID,),
     ),
     _profile(
         "modelo.work.calculate",

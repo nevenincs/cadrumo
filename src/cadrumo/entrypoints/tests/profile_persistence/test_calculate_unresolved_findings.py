@@ -56,6 +56,7 @@ from ....application.modelo.work_missing_input import (
 from ....application.operator_actions.models import PreconditionVerdict
 from ....core.aggregation import BindingSourceKind
 from ....core.casilla_id import validated_casilla_id
+from ....core.errors.error_codes import resolve_error_message
 from ....core.external_constants import OutputLanguage
 from ....core.period import Period
 from ....core.retencion_soportada import RetencionSoportadaClase
@@ -336,7 +337,9 @@ def _door(refused: ModeloPriorPeriodUnfiledError) -> tuple[str, dict[str, object
     verdict = refused.terminal_precondition_verdict
     assert isinstance(verdict, PreconditionVerdict)
     assert verdict.action is not None
-    return verdict.action.action_id, {item.argument_name: item.value for item in verdict.argument_bindings}
+    return verdict.action.action_id, {
+        item.argument_name: item.value for item in verdict.argument_bindings if item.value is not None
+    }
 
 
 def _save_first_quarter(objects: SecureObjectRepository, *, year: int, payment: Decimal) -> None:
@@ -377,7 +380,7 @@ def _restamp_first_quarter(objects: SecureObjectRepository, *, year: int, stamp:
     )
 
 
-def test_a_second_quarter_with_no_first_quarter_offers_to_create_it(
+def test_a_second_quarter_with_no_first_quarter_offers_import_and_attestation(
     objects: SecureObjectRepository, operation: PinnedAuthorityOperation
 ) -> None:
     """The pagos anteriores of 2T are read from the filed 1T, so a missing 1T is the way on, not a bare box."""
@@ -397,14 +400,16 @@ def test_a_second_quarter_with_no_first_quarter_offers_to_create_it(
         "unfiled_period": "1T",
         "unfiled_period_words": f"1.er trimestre {year}",
     }
-    assert _door(refused) == ("operator.modelo.work.create", {"modelo": "130", "period": "1T", "year": year})
+    assert _door(refused) == ("operator.modelo.filing_record.import", {})
+    words = resolve_error_message(refused, locale="es")
+    assert f"1.er trimestre {year}" in words and f"2.º trimestre {year}" in words
+    assert "importa el fichero presentado" in words and "atestiguar el importe anterior" in words
     step = refused.operation_next_step(_WORDS)
     assert step is not None
     assert step.model_dump()["period_code"] == "1T"
-    # The figure the 1T return would carry can be stated on this declaration
-    # instead; the refusal offers that after creating the 1T.
     verdict = refused.terminal_precondition_verdict
     assert isinstance(verdict, PreconditionVerdict)
+    assert set(verdict.missing_argument_names) == {"work_unit_id", "evidence_kind", "evidence_reference_id"}
     (stated,) = verdict.alternative_actions
     assert stated.action.action_id == "operator.modelo.work.attest_prior_value"
     assert stated.missing_argument_names == ("value",)
@@ -413,7 +418,7 @@ def test_a_second_quarter_with_no_first_quarter_offers_to_create_it(
     assert (bound["modelo"], bound["period"], bound["year"]) == ("130", "2T", year)
 
 
-def test_a_first_quarter_with_no_calculation_is_the_one_to_calculate(
+def test_a_first_quarter_with_no_calculation_is_the_import_target(
     objects: SecureObjectRepository, operation: PinnedAuthorityOperation
 ) -> None:
     year = operation.supported_filing_years().floor
@@ -423,13 +428,13 @@ def test_a_first_quarter_with_no_calculation_is_the_one_to_calculate(
     refused = _refused_quarter(objects, operation, year=year)
 
     assert refused.source_needs[0].standing is ReconciliationSourceStanding.MISSING
-    assert _door(refused) == ("operator.modelo.work.calculate", {"work_unit_id": first_quarter.work_unit_id})
+    assert _door(refused) == ("operator.modelo.filing_record.import", {"work_unit_id": first_quarter.work_unit_id})
     step = refused.operation_next_step(_WORDS)
     assert step is not None
     assert step.model_dump()["work_unit_id"] == first_quarter.work_unit_id
 
 
-def test_a_calculated_first_quarter_is_the_one_to_verify(
+def test_a_calculated_first_quarter_is_the_import_target(
     objects: SecureObjectRepository, operation: PinnedAuthorityOperation
 ) -> None:
     year = operation.supported_filing_years().floor
@@ -439,7 +444,10 @@ def test_a_calculated_first_quarter_is_the_one_to_verify(
     refused = _refused_quarter(objects, operation, year=year)
 
     assert refused.source_needs[0].standing is ReconciliationSourceStanding.UNVERIFIED
-    assert _door(refused) == ("operator.modelo.work.verify", {"work_unit_id": first_quarter.revision.work_unit_id})
+    assert _door(refused) == (
+        "operator.modelo.filing_record.import",
+        {"work_unit_id": first_quarter.revision.work_unit_id},
+    )
 
 
 def test_a_stored_first_quarter_the_fold_drops_as_stale_is_not_filed(
@@ -454,7 +462,7 @@ def test_a_stored_first_quarter_the_fold_drops_as_stale_is_not_filed(
     refused = _refused_quarter(objects, operation, year=year)
 
     assert refused.unfiled_period == Period.from_year_and_code(year, "1T")
-    assert _door(refused)[0] == "operator.modelo.work.create"
+    assert _door(refused) == ("operator.modelo.filing_record.import", {})
 
 
 def test_a_mid_year_alta_never_names_a_quarter_before_the_activity_started(
@@ -467,22 +475,19 @@ def test_a_mid_year_alta_never_names_a_quarter_before_the_activity_started(
     refused = _refused_quarter(objects, operation, year=year, period_code="3T")
 
     assert [need.period.registry_token for need in refused.source_needs] == ["2T"]
-    assert _door(refused) == ("operator.modelo.work.create", {"modelo": "130", "period": "2T", "year": year})
+    step = refused.operation_next_step(_WORDS)
+    assert step is not None
+    assert step.model_dump()["period_code"] == "2T"
 
 
 @pytest.mark.parametrize(
-    ("standing", "action_id"),
-    [
-        (ReconciliationSourceStanding.MISSING, "operator.modelo.work.calculate"),
-        (ReconciliationSourceStanding.UNVERIFIED, "operator.modelo.work.verify"),
-        (ReconciliationSourceStanding.UNFILED, "operator.modelo.work.file"),
-    ],
+    "standing",
+    list(ReconciliationSourceStanding),
 )
-def test_an_existing_earlier_declaration_is_moved_on_by_the_work_its_standing_calls_for(
+def test_import_points_to_the_earlier_work_unit_at_any_standing(
     objects: SecureObjectRepository,
     operation: PinnedAuthorityOperation,
     standing: ReconciliationSourceStanding,
-    action_id: str,
 ) -> None:
     year = operation.supported_filing_years().floor
     _seed_profile(year, "actividad_economica")
@@ -506,13 +511,16 @@ def test_an_existing_earlier_declaration_is_moved_on_by_the_work_its_standing_ca
 
     assert asked == [(("130", first_quarter.period),)] * 2
     assert refused is not None
-    assert _door(refused) == (action_id, {"work_unit_id": first_quarter.work_unit_id})
+    import_door = ("operator.modelo.filing_record.import", {"work_unit_id": first_quarter.work_unit_id})
+    assert _door(refused) == import_door
     unstated_verdict = refused.terminal_precondition_verdict
     assert isinstance(unstated_verdict, PreconditionVerdict)
+    assert set(unstated_verdict.missing_argument_names) == {"evidence_kind", "evidence_reference_id"}
+    evidence = unstated_verdict.evidence[0].values
+    assert (evidence["source_modelo"], evidence["source_period"], evidence["source_filing_year"]) == ("130", "1T", year)
     assert unstated_verdict.alternative_actions == ()
-    # Where the figure may be stated, the same door comes first and the statement after it.
     assert stated is not None
-    assert _door(stated) == (action_id, {"work_unit_id": first_quarter.work_unit_id})
+    assert _door(stated) == import_door
     stated_verdict = stated.terminal_precondition_verdict
     assert isinstance(stated_verdict, PreconditionVerdict)
     assert [alternative.action.action_id for alternative in stated_verdict.alternative_actions] == [
