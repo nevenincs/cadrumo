@@ -3,11 +3,13 @@ import { label } from "../support/strings";
 
 // A dialog the person works in opens as a window of its own, owned by the
 // window it was opened over: the desktop host makes it a native window, and
-// with `windows=native` the scenario host makes it a browser popup, which
-// these tests drive as a page. The main window takes no input meanwhile, and
+// with `windows=native-close` the scenario host simulates that capability
+// with a browser popup. The main window takes no input meanwhile, and
 // a transient surface stays inside the window it opened in.
 
-const NATIVE = "latency=0&bar=off&windows=native";
+const NATIVE = "latency=0&bar=off&windows=native-close";
+const SETTINGS_OPEN = '[data-rail="settings"]';
+const CORNER_CLOSE = '[data-slot="dialog-corner-close"]';
 
 /** Where the screenshots of the windows go, when a run asks for them. */
 const SHOTS = process.env.CADRUMO_TASK_WINDOW_SHOTS;
@@ -78,6 +80,7 @@ test("a declaration's correction opens in a window of its own and the main windo
   await expect(correction).toContainText(
     label("workspace.modelo.correction.lead"),
   );
+  await expect(correction.locator(CORNER_CLOSE)).toHaveCount(0);
   // The window is named as its dialog, and the main window holds none.
   await expect(view).toHaveTitle(label("workspace.modelo.correction.title"));
   await expect(target.getByRole("dialog")).toHaveCount(0);
@@ -110,6 +113,11 @@ test("the invoice editor opens as a window, and closing the window closes the ed
   await sized(view, "sheet");
   const editor = view.locator(".ledger-invoice-editor");
   await expect(editor).toBeVisible();
+  await expect(
+    editor.getByRole("button", {
+      name: label("desktop.ledger.invoices.close"),
+    }),
+  ).toBeVisible();
   // It is the same editor: it opens on its first field, in its own window.
   await expect(editor.getByRole("radio").first()).toBeFocused();
   // Arrow keys move through the group in the window as in the main one.
@@ -141,6 +149,9 @@ test("Escape in a task window closes its dialog and the window", async ({
     "data-task-window",
     "settings",
   );
+  await expect(settings.locator(".settings").locator(CORNER_CLOSE)).toHaveCount(
+    0,
+  );
   await settings
     .locator(".settings nav")
     .getByRole("button", {
@@ -158,6 +169,7 @@ test("Escape in a task window closes its dialog and the window", async ({
     name: label("desktop.about.title"),
   });
   await expect(about).toBeVisible();
+  await expect(about.locator(CORNER_CLOSE)).toHaveCount(0);
   await shot(view, "about");
   const closed = view.waitForEvent("close");
   await view.keyboard.press("Escape").catch((error: unknown) => {
@@ -166,6 +178,80 @@ test("Escape in a task window closes its dialog and the window", async ({
   });
   await closed;
   await expect.poll(() => held(target)).toBe(false);
+});
+
+test("closing a blocking task window closes its named dialog and restores the opener", async ({
+  page: target,
+}) => {
+  await target.goto(`/scenarios.html?scenario=signed-in&${NATIVE}`);
+  const opener = target.locator(SETTINGS_OPEN);
+  const view = await taskWindow(target, () => opener.click());
+  const settings = view.getByRole("dialog", {
+    name: label("desktop.settings.title"),
+  });
+  await expect(settings).toBeVisible();
+  await expect(settings.locator(CORNER_CLOSE)).toHaveCount(0);
+  await view.close();
+  await expect.poll(() => held(target)).toBe(false);
+  await expect(opener).toBeFocused();
+  const reopened = await taskWindow(target, () => opener.click());
+  await expect(
+    reopened.getByRole("dialog", { name: label("desktop.settings.title") }),
+  ).toBeVisible();
+});
+
+test("a refused native task window keeps the inline close and returns focus", async ({
+  page: target,
+}) => {
+  await target.addInitScript(() => {
+    window.open = () => null;
+  });
+  await target.goto(`/scenarios.html?scenario=signed-in&${NATIVE}`);
+  const opener = target.locator(SETTINGS_OPEN);
+  await opener.click();
+  const settings = target.getByRole("dialog", {
+    name: label("desktop.settings.title"),
+  });
+  const close = settings.getByRole("button", {
+    name: label("desktop.settings.close"),
+    exact: true,
+  });
+  await expect(close).toBeVisible();
+  await close.click();
+  await expect(settings).toHaveCount(0);
+  await expect(opener).toBeFocused();
+});
+
+test("a browser popup keeps the corner close and returns focus", async ({
+  page: target,
+}) => {
+  await target.goto(
+    "/scenarios.html?scenario=signed-in&latency=0&bar=off&windows=native",
+  );
+  const opener = target.locator(SETTINGS_OPEN);
+  const view = await taskWindow(target, () => opener.click());
+  const close = view.getByRole("button", {
+    name: label("desktop.settings.close"),
+    exact: true,
+  });
+  const closed = view.waitForEvent("close");
+  await close.click();
+  await closed;
+  await expect(opener).toBeFocused();
+});
+
+test("an in-window sign-in layer keeps its dismiss button when native windows are offered", async ({
+  page: target,
+}) => {
+  await target.goto(`/scenarios.html?scenario=signed-out&${NATIVE}`);
+  const signIn = target.locator(".sign-in");
+  const dismiss = signIn.getByRole("button", {
+    name: label("desktop.signin.dismiss"),
+    exact: true,
+  });
+  await expect(dismiss).toBeVisible();
+  await dismiss.click();
+  await expect(signIn).toHaveCount(0);
 });
 
 test("a transient surface stays inside the window it opened in", async ({

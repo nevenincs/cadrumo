@@ -438,8 +438,14 @@ if (undelivered.length > 0) {
 }
 // `windows=native` opens the dialogs as browser popups, as the desktop opens
 // them as native windows, so the scenario tests can drive those windows.
+// `windows=native-close` also simulates the native Close control.
+const windows = new URLSearchParams(window.location.search).get("windows");
 offerTaskWindows(
-  new URLSearchParams(window.location.search).get("windows") === "native",
+  windows === "native-close"
+    ? "native"
+    : windows === "native"
+      ? "browser"
+      : false,
 );
 // Strict mode runs every effect twice in development, which is how a missing
 // cleanup shows itself here instead of in the desktop window.

@@ -16,8 +16,12 @@ import "virtual:desktop-palette.css";
 document.title = identity.name;
 const root = document.getElementById("root");
 if (!root) throw new Error("Application root is missing.");
-// The host owns the windows `window.open` makes, so dialogs open as windows.
-offerTaskWindows(isTauri() && window.__CADRUMO_SHELL__?.ownedWindows === true);
+// The host can answer task window requests with decorated native windows.
+offerTaskWindows(
+  isTauri() && window.__CADRUMO_SHELL__?.ownedWindows === true
+    ? "native"
+    : false,
+);
 const host = isTauri() ? tauriHost() : browserHost(window.location);
 const application = ReactDOM.createRoot(root, {
   onUncaughtError: () => {

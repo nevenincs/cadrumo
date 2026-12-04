@@ -65,8 +65,8 @@ const WINDOW_FILL =
 /**
  * The dialog surface, portalled to the document body over a scrim. Focus is
  * trapped inside while it is open and returns to the opener when it closes.
- * `closeLabel` names the corner close button; leave it out for a dialog that
- * offers its own way out.
+ * `closeLabel` names the corner close button wherever the surface needs one.
+ * A blocking dialog with its own native Close uses that control.
  *
  * While open it holds the window (see `modalLayerOpen`). `modalLayer={false}`
  * is for a surface that must not: one that hands on the very choice it asks
@@ -154,7 +154,7 @@ function DialogContent({
     return () => watch.disconnect();
   }, [surface, closeLabel]);
   const container = useLayerContainer();
-  const content = (windowed: boolean) => (
+  const content = (windowed: boolean, hasNativeClose = false) => (
     <DialogPrimitive.Content
       ref={holdSurface}
       data-slot="dialog-content"
@@ -185,7 +185,7 @@ function DialogContent({
     >
       {children}
       <DialogPrimitive.Close ref={layer} hidden tabIndex={-1} />
-      {closeLabel && (
+      {closeLabel && !(modalLayer && hasNativeClose) && (
         <DialogPrimitive.Close asChild>
           <IconButton
             label={closeLabel}
@@ -223,7 +223,7 @@ function DialogContent({
         onClose={() => closer.current?.click()}
         inline={inline}
       >
-        {content(true)}
+        {(hasNativeClose) => content(true, hasNativeClose)}
       </TaskWindow>
       {/* The window's own close goes through the surface's close, from
           this document: the window's may already be gone. */}

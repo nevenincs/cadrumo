@@ -125,6 +125,8 @@ fn build<R: Runtime>(
         .window_features(features)
         .title(owner.title().unwrap_or_default())
         .devtools(false)
+        .decorations(true)
+        .closable(true)
         .resizable(true)
         .minimizable(false)
         .focused(true)

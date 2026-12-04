@@ -101,6 +101,10 @@ export async function settingsWindowChecks({
           .getAttribute("data-settings-item");
         assert(appearance, "Settings has no selected appearance choice");
         assert.equal(await page.locator(".settings").count(), 0);
+        assert.equal(
+          await view.locator('[data-slot="dialog-corner-close"]').count(),
+          0,
+        );
         assert(await session.shell(() => document.body.inert));
         assert.equal(await view.title(), words["desktop.settings.title"]);
         const windows = await waitFor(
@@ -126,6 +130,7 @@ export async function settingsWindowChecks({
           { what: "native Settings foreground focus" },
         );
         assert.equal(native.owner, owner);
+        assert(native.style & 0x00080000, "native Settings has no system menu");
         const geometry = await view.evaluate(() => {
           const root = document.documentElement;
           const surface = document.querySelector(".settings");
@@ -279,7 +284,7 @@ export async function settingsWindowChecks({
     if (closeCheck.verdict !== PASS) return;
     await check(
       "settings-final-close",
-      "Settings corner Close also releases its native owner",
+      "Settings Escape also releases its native owner",
       async () => {
         // Preferences belong to this disposable harness profile; restore them so
         // subsequent unchanged packaged checks retain their original conditions.
@@ -291,14 +296,16 @@ export async function settingsWindowChecks({
           .selectOption(original.scale);
         await view.locator(`[data-settings-item="${appearance}"]`).click();
         await mirror();
-        await view.locator('[data-slot="dialog-corner-close"]').click();
-        await waitFor(() => view.isClosed(), { what: "Settings corner Close" });
+        await view.keyboard.press("Escape").catch((error) => {
+          if (!view.isClosed()) throw error;
+        });
+        await waitFor(() => view.isClosed(), { what: "Settings Escape" });
         await ownerReleased(owner);
         closed = true;
         return {
           verdict: PASS,
           detail:
-            "corner Close destroyed the named child and returned focus/input to the native owner",
+            "Escape destroyed the named child and returned focus/input to the native owner",
         };
       },
     );

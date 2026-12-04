@@ -58,7 +58,7 @@ function SheetContent({
   const { ref: layer } = useEscapeLayer();
   const closer = React.useRef<HTMLButtonElement | null>(null);
   const container = useLayerContainer();
-  const content = (windowed: boolean) => (
+  const content = (windowed: boolean, hasNativeClose = false) => (
     <DialogPrimitive.Content
       data-slot="sheet-content"
       data-side={side}
@@ -91,15 +91,17 @@ function SheetContent({
     >
       {children}
       <DialogPrimitive.Close ref={layer} hidden tabIndex={-1} />
-      <DialogPrimitive.Close asChild>
-        <IconButton
-          label={closeLabel}
-          size="sm"
-          className="absolute top-3 right-3"
-        >
-          <Icon name="close" />
-        </IconButton>
-      </DialogPrimitive.Close>
+      {!(modalLayer && hasNativeClose) && (
+        <DialogPrimitive.Close asChild>
+          <IconButton
+            label={closeLabel}
+            size="sm"
+            className="absolute top-3 right-3"
+          >
+            <Icon name="close" />
+          </IconButton>
+        </DialogPrimitive.Close>
+      )}
     </DialogPrimitive.Content>
   );
   const inline = (
@@ -125,7 +127,7 @@ function SheetContent({
         onClose={() => closer.current?.click()}
         inline={inline}
       >
-        {content(true)}
+        {(hasNativeClose) => content(true, hasNativeClose)}
       </TaskWindow>
       {/* The window's own close goes through the surface's close, from
           this document: the window's may already be gone. */}

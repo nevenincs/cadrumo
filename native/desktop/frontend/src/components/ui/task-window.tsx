@@ -7,16 +7,17 @@ import { escapeWithin } from "@/components/ui/escapeLayers";
 // window runs no script: this document renders the dialog into it, so every
 // handler, state and host call stays here, and the window adds no authority.
 
-let offered = false;
+type TaskWindowOffer = false | "native" | "browser";
+let offered: TaskWindowOffer = false;
 
-/** Whether dialogs open as native windows: the host says it owns the windows
- * `window.open` makes, or the scenario harness asks for browser popups. */
-function offerTaskWindows(offer: boolean) {
+/** The host offers decorated native windows. The scenario harness can also
+ * open browser popups without relying on a native title-bar close. */
+function offerTaskWindows(offer: TaskWindowOffer) {
   offered = offer;
 }
 
 function taskWindowsOffered(): boolean {
-  return offered && typeof window.open === "function";
+  return offered !== false && typeof window.open === "function";
 }
 
 /** The documents of the task windows open now, newest last. */
@@ -221,7 +222,7 @@ function focusOnOpen(own?: (event: Event) => void): (event: Event) => void {
   };
 }
 
-type Opened = { view: Window; body: HTMLElement };
+type Opened = { view: Window; body: HTMLElement; hasNativeClose: boolean };
 
 /** Windows a surface let go of in this task, closed at the next one unless
  * the surface takes them back: one that mounts again at once, as a
@@ -244,7 +245,7 @@ function TaskWindow({
   width: string;
   onClose: () => void;
   inline: React.ReactNode;
-  children: React.ReactNode;
+  children: (hasNativeClose: boolean) => React.ReactNode;
 }) {
   const [opened, setOpened] = React.useState<Opened | null>(null);
   const [refused, setRefused] = React.useState(false);
@@ -254,6 +255,7 @@ function TaskWindow({
     close.current = onClose;
   });
   React.useLayoutEffect(() => {
+    const hasNativeClose = offered === "native";
     const { width: w, height: h } = firstSize(width);
     const left = Math.round(window.screenX + (window.outerWidth - w) / 2);
     const top = Math.round(
@@ -295,7 +297,7 @@ function TaskWindow({
       documents.push(mounted);
       mounted.body.dataset.taskWindow = name;
       undo = [mirror(mounted), followTitle(mounted), escapeWithin(view)];
-      setOpened({ view, body: mounted.body });
+      setOpened({ view, body: mounted.body, hasNativeClose });
     };
     settle();
     const watch = window.setInterval(() => {
@@ -340,7 +342,7 @@ function TaskWindow({
   if (!opened) return null;
   return createPortal(
     <LayerContainer.Provider value={opened.body}>
-      {children}
+      {children(opened.hasNativeClose)}
     </LayerContainer.Provider>,
     opened.body,
   );
