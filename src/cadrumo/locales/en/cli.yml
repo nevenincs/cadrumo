@@ -178,6 +178,8 @@ cli:
         confirm_currency_help: ISO-4217 currency code.
         confirm_dispatch_member_state_help: Member State from which the goods were
           dispatched, as a two-letter code.
+        confirm_distance_sale_to_consumer_help: Confirm that this issued invoice records
+          an intra-EU distance sale of goods to a consumer.
         confirm_expected_draft_review_sha256_help: Review digest of the exact draft
           you inspected, returned by `aeat app ledger evidence extract`.
         confirm_expected_source_sha256_help: SHA-256 of the evidence source returned

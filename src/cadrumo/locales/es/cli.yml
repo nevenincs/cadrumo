@@ -189,6 +189,8 @@ cli:
         confirm_currency_help: Código de moneda ISO-4217.
         confirm_dispatch_member_state_help: Estado miembro desde el que se expidieron
           los bienes, en código de dos letras.
+        confirm_distance_sale_to_consumer_help: Confirma que esta factura emitida
+          documenta una venta a distancia intracomunitaria de bienes a un consumidor.
         confirm_expected_draft_review_sha256_help: Huella de revisión del borrador
           exacto que has revisado, devuelta por `aeat app ledger evidence extract`.
         confirm_expected_source_sha256_help: SHA-256 del justificante devuelto por

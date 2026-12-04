@@ -184,6 +184,8 @@ cli:
         confirm_currency_help: ISO-4217 pénznemkód.
         confirm_dispatch_member_state_help: Az áruk feladási helye szerinti tagállam
           kétbetűs kódja.
+        confirm_distance_sale_to_consumer_help: Erősítsd meg, hogy ez a kiállított
+          számla fogyasztónak történő, Unión belüli termék-távértékesítést dokumentál.
         confirm_expected_draft_review_sha256_help: Az áttekintett pontos tervezet
           ellenőrzési lenyomata, amelyet az `aeat app ledger evidence extract` parancs
           adott vissza.
