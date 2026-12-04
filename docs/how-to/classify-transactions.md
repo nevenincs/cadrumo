@@ -295,7 +295,7 @@ does not by itself make it ready: until its purchase invoice is attached or
 linked, `preflight` reports it as `missing_deduction_invoice` and its VAT stays
 out of the deductible VAT. In the example the office-supplies purchase has no
 invoice yet, so the quarter is not ready. Attach or link the invoice as
-[Supporting documents and input VAT deduction](ledger-evidence.md#evidence-and-input-iva-deduction)
+{ref}`Supporting documents and input VAT deduction <evidence-and-input-iva-deduction>`
 describes, then run `preflight` again.
 
 ## Correct a classification
