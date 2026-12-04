@@ -7910,6 +7910,10 @@ operation:
         add:
           description: Guarda un justificante en este perfil.
           name: Añadir un documento
+        add-stream:
+          description: Guarda el documento recibido por la entrada protegida en el
+            almacén cifrado del perfil.
+          name: Añadir justificante desde la entrada estándar
         attachment_queue:
           description: Lista los adjuntos que aún esperan atención.
           name: Adjuntos pendientes

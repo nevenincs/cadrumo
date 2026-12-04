@@ -122,6 +122,8 @@ cli:
           que la resposta anterior era incorrecta.
       evidence:
         add_help: Registra un justificant de factura de compra des de PDF o imatge
+        add_stream_help: Registra un justificant de compra des de l’entrada estàndard
+          binària redirigida (fins a 16 777 216 octets).
         attachment_id_help: Identificador de l'adjunt adreçat pel contingut.
         attachment_queue_help: Llista els adjunts de Drive pendents de revisió de
           factura.
@@ -384,6 +386,10 @@ cli:
           view_help: Mostra tots els camps revisables d'un esborrany pendent, juntament
             amb les seves incidències bloquejants.
         source_path_help: Ruta al PDF o imatge de la factura
+        stream_file_name_help: Nom del document amb una extensió admesa, sense cap
+          directori.
+        stream_input_refused: Proporciona un document binari no buit de fins a 16
+          777 216 octets per l’entrada estàndard redirigida.
         supplier_help: Nom del proveïdor
         taxable_base_help: Base imposable de la factura
         update_help: Actualitza les dades d'un justificant de factura de compra

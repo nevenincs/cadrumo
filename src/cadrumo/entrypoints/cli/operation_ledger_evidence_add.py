@@ -2,16 +2,20 @@
 
 from __future__ import annotations
 
+import sys
 from decimal import Decimal
 from pathlib import Path
+from typing import TYPE_CHECKING, cast
 from uuid import UUID
 
 import typer
 
+from cadrumo_client.commands.errors import CliRefusedBoundaryError
 from cadrumo_client.commands.profile_binding import bound_profile_client
 from cadrumo_client.commands.registered_operation import run_registered_operation
 from cadrumo_client.commands.registered_operation_contracts import RegisteredOperationCompletion
 from cadrumo_client.commands.registered_operation_errors import invalid_completion_error
+from cadrumo_client.commands.secure_input import terminal_can_prompt_for_secrets
 
 from ...application.ledger.actions_common import display_decimal
 from ...application.ledger.evidence import MediaKind, derive_keyed_purchase_invoice_evidence_id, media_kind_for_path
@@ -19,12 +23,17 @@ from ...application.ledger.evidence_add_operation import (
     LEDGER_EVIDENCE_ADD_OPERATION_DEFINITION_ID,
     LedgerEvidenceAddProjection,
     LedgerEvidenceAddRequest,
+    LedgerEvidenceAddStreamRequest,
 )
 from ...application.ledger.evidence_read_operation import LedgerEvidenceRecordProjection
+from ...application.operations.secret_submission import EVIDENCE_DOCUMENT_MAX_BYTES, EVIDENCE_STREAM_DEFINITION_ID
 from ...core.decimal.grammar import try_parse_canonical_decimal
 from ...core.hex import is_hex16, is_hex64
 from ...core.operations import OperationEffect, OperationTerminalCondition, profile_operation_subject
 from ...domain.invoices.payload_normalisation import canonical_invoice_number
+
+if TYPE_CHECKING:
+    from io import BufferedIOBase
 
 
 def run_ledger_evidence_add(
@@ -65,22 +74,97 @@ def run_ledger_evidence_add(
         result_version=1,
         timeout=120,
     )
+    return _require_evidence_add_completion(completed, request)
+
+
+def run_ledger_evidence_add_stream(
+    ctx: typer.Context,
+    *,
+    source_path: str,
+    supplier: str | None,
+    invoice_number: str | None,
+    invoice_date: str | None,
+    taxable_base: Decimal | None,
+    iva_rate: Decimal | None,
+    iva_amount: Decimal | None,
+    notes: str,
+    idempotency_key: str | None,
+) -> LedgerEvidenceAddProjection:
+    """Submit one protected document from stdin to the exact authenticated profile."""
+    client = bound_profile_client(ctx)
+    request = LedgerEvidenceAddStreamRequest(
+        profile_id=client.profile_id,
+        source_path=source_path,
+        supplier=supplier,
+        invoice_number=invoice_number,
+        invoice_date=invoice_date,
+        taxable_base=None if taxable_base is None else display_decimal(taxable_base),
+        iva_rate=None if iva_rate is None else display_decimal(iva_rate),
+        iva_amount=None if iva_amount is None else display_decimal(iva_amount),
+        notes=notes,
+        idempotency_key=idempotency_key,
+    )
+    completed = run_registered_operation(
+        client,
+        request,
+        definition_id=EVIDENCE_STREAM_DEFINITION_ID,
+        subject_ref=profile_operation_subject(str(client.profile_id)),
+        result_type=LedgerEvidenceAddProjection,
+        request_version=1,
+        result_version=1,
+        timeout=120,
+        secret=_read_document_stdin(),
+    )
+    return _require_evidence_add_completion(completed, request)
+
+
+def _require_evidence_add_completion(
+    completed: RegisteredOperationCompletion[LedgerEvidenceAddProjection],
+    request: LedgerEvidenceAddRequest | LedgerEvidenceAddStreamRequest,
+) -> LedgerEvidenceAddProjection:
     projection = completed.projection
-    expected_media_kind = media_kind_for_path(source_path) or MediaKind.PDF
+    expected_media_kind = media_kind_for_path(request.source_path) or MediaKind.PDF
     # No event: a keyed replay, or the evidence already held for this document and invoice number.
     replay = not projection.bucket_event_ids
     record = projection.record
     invalid = (
-        invalid_evidence_add_receipt(completed, projection, record, client.profile_id, expected_media_kind)
-        or invalid_evidence_add_events(projection, record, replay, source_path)
+        invalid_evidence_add_receipt(completed, projection, record, request.profile_id, expected_media_kind)
+        or invalid_evidence_add_events(projection, record, replay, request.source_path)
         or invalid_evidence_add_fields(
-            record, supplier, invoice_number, invoice_date, taxable_base, iva_rate, iva_amount, notes
+            record,
+            request.supplier,
+            request.invoice_number,
+            request.invoice_date,
+            None if request.taxable_base is None else Decimal(request.taxable_base),
+            None if request.iva_rate is None else Decimal(request.iva_rate),
+            None if request.iva_amount is None else Decimal(request.iva_amount),
+            request.notes,
         )
-        or invalid_evidence_add_identity(record, client.profile_id, idempotency_key, replay=replay)
+        or invalid_evidence_add_identity(record, request.profile_id, request.idempotency_key, replay=replay)
     )
     if invalid:
         raise invalid_completion_error(completed)
     return projection
+
+
+def _read_document_stdin() -> bytearray:
+    """Read one bounded binary document from redirected stdin into a wipeable buffer."""
+    refusal = "cli.app.ledger.evidence.stream_input_refused"
+    if terminal_can_prompt_for_secrets():
+        raise CliRefusedBoundaryError(translated_message=refusal)
+    data = bytearray(EVIDENCE_DOCUMENT_MAX_BYTES + 1)
+    try:
+        size = cast("BufferedIOBase", sys.stdin.buffer).readinto(data)
+        if size is None or not 0 < size <= EVIDENCE_DOCUMENT_MAX_BYTES:
+            raise CliRefusedBoundaryError(translated_message=refusal)
+        del data[size:]
+        return data
+    except (AttributeError, OSError, ValueError):
+        data[:] = bytes(len(data))
+        raise CliRefusedBoundaryError(translated_message=refusal) from None
+    except BaseException:
+        data[:] = bytes(len(data))
+        raise
 
 
 def _decimal_matches(projected: str | None, expected: Decimal | None) -> bool:
@@ -103,7 +187,7 @@ def _keyed_id(profile_id: UUID, idempotency_key: str) -> str:
     )
 
 
-__all__ = ["run_ledger_evidence_add"]
+__all__ = ["run_ledger_evidence_add", "run_ledger_evidence_add_stream"]
 
 
 def invalid_evidence_add_receipt(

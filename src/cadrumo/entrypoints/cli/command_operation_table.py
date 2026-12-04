@@ -81,6 +81,7 @@ COMMAND_OPERATION_ROWS: Final[tuple[tuple[tuple[str, ...], str | None], ...]] = 
     (("app", "ledger", "detach"), "ledger.detach"),
     (("app", "ledger", "entry-options"), "ledger.entry-options"),
     (("app", "ledger", "evidence", "add"), "ledger.evidence.add"),
+    (("app", "ledger", "evidence", "add-stream"), "ledger.evidence.add-stream"),
     (("app", "ledger", "evidence", "attachment-queue"), "ledger.evidence.attachment_queue"),
     (("app", "ledger", "evidence", "attachment-view"), "ledger.evidence.attachment_view"),
     (("app", "ledger", "evidence", "batch"), "ledger.evidence.batch"),

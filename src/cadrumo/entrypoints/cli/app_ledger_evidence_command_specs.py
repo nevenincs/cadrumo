@@ -52,6 +52,18 @@ from .app_ledger_command_spec_support import (
 RELEASE_DISPOSITIONS: tuple[str, ...] = ("detach", "keep_as_document")
 """The release dispositions the ``ledger.purchase_evidence.release`` request names, as its wire tokens."""
 
+_ADD_METADATA_OPTIONS = (
+    optional_text_option("supplier", ("--supplier",), "cli.app.ledger.evidence.supplier_help"),
+    optional_text_option("invoice_number", ("--invoice-number",), "cli.app.ledger.evidence.invoice_number_help"),
+    optional_text_option("invoice_date", ("--invoice-date",), "cli.app.ledger.evidence.invoice_date_help"),
+    optional_text_option("taxable_base", ("--taxable-base",), "cli.app.ledger.evidence.taxable_base_help"),
+    optional_text_option("iva_rate", ("--iva-rate",), "cli.app.ledger.evidence.iva_rate_help"),
+    optional_text_option("iva_amount", ("--iva-amount",), "cli.app.ledger.evidence.iva_amount_help"),
+    blank_default_text_option("notes", ("--notes",), "cli.app.ledger.evidence.notes_help"),
+    optional_text_option("idempotency_key", ("--idempotency-key",), "cli.app.ledger.evidence.idempotency_key_help"),
+)
+
+
 LEDGER_EVIDENCE_COMMAND_SPECS: tuple[CommandSpec, ...] = (
     CommandSpec(
         "app_ledger_evidence_add",
@@ -75,18 +87,7 @@ LEDGER_EVIDENCE_COMMAND_SPECS: tuple[CommandSpec, ...] = (
                 transport_shape=TransportShape.FILE,
                 transport_role=TransportRole.PRIMARY,
             ),
-            optional_text_option("supplier", ("--supplier",), "cli.app.ledger.evidence.supplier_help"),
-            optional_text_option(
-                "invoice_number", ("--invoice-number",), "cli.app.ledger.evidence.invoice_number_help"
-            ),
-            optional_text_option("invoice_date", ("--invoice-date",), "cli.app.ledger.evidence.invoice_date_help"),
-            optional_text_option("taxable_base", ("--taxable-base",), "cli.app.ledger.evidence.taxable_base_help"),
-            optional_text_option("iva_rate", ("--iva-rate",), "cli.app.ledger.evidence.iva_rate_help"),
-            optional_text_option("iva_amount", ("--iva-amount",), "cli.app.ledger.evidence.iva_amount_help"),
-            blank_default_text_option("notes", ("--notes",), "cli.app.ledger.evidence.notes_help"),
-            optional_text_option(
-                "idempotency_key", ("--idempotency-key",), "cli.app.ledger.evidence.idempotency_key_help"
-            ),
+            *_ADD_METADATA_OPTIONS,
         ),
         policy=POLICY_4,
         handler=LazyBinding.available(DeferredTarget(".ledger_evidence_commands", "evidence_add", __package__)),
@@ -94,6 +95,26 @@ LEDGER_EVIDENCE_COMMAND_SPECS: tuple[CommandSpec, ...] = (
             SchemaState.TARGET,
             target=DeferredTarget(".ledger_business_payloads", "EvidenceAddResult", __package__),
             identity="ledger.evidence.add",
+        ),
+    ),
+    CommandSpec(
+        "app_ledger_evidence_add_stream",
+        "app_ledger_evidence",
+        "add-stream",
+        kind=CommandNodeKind.LEAF,
+        help_key=TranslationKey("cli.app.ledger.evidence.add_stream_help"),
+        short_help_key=None,
+        invocation=InvocationSpec(invoke_without_command=False, no_args_is_help=False, context_parameter="ctx"),
+        parameters=(
+            required_text_option("source_path", ("--file-name",), "cli.app.ledger.evidence.stream_file_name_help"),
+            *_ADD_METADATA_OPTIONS,
+        ),
+        policy=POLICY_4,
+        handler=LazyBinding.available(DeferredTarget(".ledger_evidence_commands", "evidence_add_stream", __package__)),
+        result_schema=ResultSchemaSpec(
+            SchemaState.TARGET,
+            target=DeferredTarget(".ledger_business_payloads", "EvidenceAddResult", __package__),
+            identity="ledger.evidence.add-stream",
         ),
     ),
     CommandSpec(

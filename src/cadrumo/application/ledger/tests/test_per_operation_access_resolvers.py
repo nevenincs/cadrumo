@@ -7,6 +7,7 @@ shared helpers they delegate to, so a resolver that derived its identity from th
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import replace
 from typing import NoReturn
 from uuid import UUID, uuid4
 
@@ -137,6 +138,9 @@ from ..entry_options_operation import (
 )
 from ..evidence_add_operation import (
     LedgerEvidenceAddRequest,
+    LedgerEvidenceAddStreamRequest,
+    build_ledger_evidence_add_definition,
+    build_ledger_evidence_add_registration,
     resolve_ledger_evidence_add_access,
 )
 from ..evidence_mutation_operation import (
@@ -650,3 +654,22 @@ def test_resolver_refuses_a_subject_of_another_profile_as_a_mismatch(
     )
 
     assert _refusal(resolver, request, _context(definition_id)) is AccessDenialCode.PROFILE_MISMATCH
+
+
+def test_streamed_evidence_requires_the_exact_profile_and_commit_authority() -> None:
+    def unused_ports(*, bucket_id: str) -> NoReturn:
+        raise AssertionError(f"access resolution opened evidence custody for {bucket_id}")
+
+    definition = build_ledger_evidence_add_definition(unused_ports, streamed=True)
+    registration = build_ledger_evidence_add_registration(definition)
+    resolver = registration.access_resolver
+    assert resolver is not None
+    request = _request(
+        LedgerEvidenceAddStreamRequest(profile_id=_PROFILE, source_path="invoice.pdf"),
+        definition_id=definition.definition_id,
+    )
+    context = replace(_context(definition.definition_id), contract=registration.contract)
+
+    for frontend in (OperationFrontendProjection.CLI, OperationFrontendProjection.DESKTOP):
+        assert AccessAction.COMMIT in resolver(request, replace(context, frontend=frontend)).policy.actions
+    assert _refusal(resolver, request, replace(context, profile_id=_OTHER_PROFILE)) is AccessDenialCode.PROFILE_MISMATCH

@@ -7879,6 +7879,10 @@ operation:
         add:
           description: Egy igazoló dokumentumot tárol a profilban.
           name: Dokumentum hozzáadása
+        add-stream:
+          description: Mentsd a védett bemenetről érkező bizonylatot a profil titkosított
+            tárolójába.
+          name: Bizonylat rögzítése a szabványos bemenetről
         attachment_queue:
           description: Listázza a még feldolgozásra váró mellékleteket.
           name: Függő mellékletek

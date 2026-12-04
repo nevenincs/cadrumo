@@ -674,6 +674,12 @@ EXPECTATIONS: Mapping[str, RegisteredExecutorConformanceCase] = expectations_own
             ("ledger.evidence.add",),
         ),
         RegisteredExecutorConformanceCase(
+            "ledger.evidence.add-stream",
+            OperationTerminalCondition.SUCCEEDED,
+            OperationEffect.UPDATED,
+            ("ledger.evidence.add-stream",),
+        ),
+        RegisteredExecutorConformanceCase(
             "ledger.evidence.list",
             OperationTerminalCondition.SUCCEEDED,
             OperationEffect.NONE,

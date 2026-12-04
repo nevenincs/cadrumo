@@ -7730,6 +7730,10 @@ operation:
         add:
           description: Store a supporting document in this profile.
           name: Add a document
+        add-stream:
+          description: Store the document from protected input in the profile’s encrypted
+            store.
+          name: Add evidence from standard input
         attachment_queue:
           description: List the attachments still waiting to be handled.
           name: Pending attachments

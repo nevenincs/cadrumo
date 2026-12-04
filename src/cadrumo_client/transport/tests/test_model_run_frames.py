@@ -3,12 +3,21 @@
 from __future__ import annotations
 
 import time
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
+from cadrumo.application.operations.models import OperationIdentity
+from cadrumo.application.operations.secret_submission import (
+    EVIDENCE_DOCUMENT_INPUT_KIND,
+    EVIDENCE_DOCUMENT_MAX_BYTES,
+    EVIDENCE_STREAM_DEFINITION_ID,
+    OperationSecretRequirement,
+)
+
 from ...contracts.contracts import RefusalError
 from ..frame_io import MAXIMUM_SECRET_BYTES, write_secret
-from ..model_run_frames import read_secret_chunks, write_secret_chunks
+from ..protected_frames import read_operation_input, read_secret_chunks, write_evidence_document, write_secret_chunks
 from .memory_channel import MemoryChannel
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_inbound_adapter]
@@ -40,3 +49,42 @@ def test_more_bytes_than_declared_is_refused() -> None:
 
     with pytest.raises(RefusalError):
         read_secret_chunks(receiver, 4, deadline=time.monotonic() + 5)
+
+
+def _evidence_requirement() -> OperationSecretRequirement:
+    return OperationSecretRequirement(
+        identity=OperationIdentity(
+            operation_id="1" * 64, definition_id=EVIDENCE_STREAM_DEFINITION_ID, subject_ref="test-evidence-subject"
+        ),
+        interaction_id="2" * 64,
+        revision=0,
+        secret_kind=EVIDENCE_DOCUMENT_INPUT_KIND,
+        expires_at=datetime.now(UTC) + timedelta(seconds=5),
+    )
+
+
+def test_evidence_stream_uses_only_protected_frames_and_wipes_the_buffers() -> None:
+    sender, receiver = _pair()
+    original = b"%PDF-1.7\x00\xff" * 10_000
+    outgoing = bytearray(original)
+    deadline = time.monotonic() + 5
+
+    write_evidence_document(sender, outgoing, deadline=deadline)
+    with read_operation_input(receiver, _evidence_requirement(), deadline=deadline) as received:
+        assert received == original
+    assert outgoing == received == bytearray(len(original))
+    assert len(sender.writes) == 6  # Three pairs of protected frame headers and payloads.
+    assert all(header.startswith(b"S") for header in sender.writes[::2])
+
+
+@pytest.mark.parametrize("declared", [0, EVIDENCE_DOCUMENT_MAX_BYTES + 1, MAXIMUM_SECRET_BYTES + 1])
+def test_malformed_evidence_stream_refuses_and_closes_channel(declared: int) -> None:
+    sender, receiver = _pair()
+    deadline = time.monotonic() + 5
+    write_secret(sender, bytearray(declared.to_bytes(4)), deadline=deadline)
+    write_secret(sender, bytearray(b"short frame"), deadline=deadline)
+
+    with pytest.raises(RefusalError), read_operation_input(receiver, _evidence_requirement(), deadline=deadline):
+        pytest.fail("malformed evidence stream was accepted")
+    with pytest.raises(RefusalError):
+        write_secret(sender, bytearray(b"next request"), deadline=deadline)

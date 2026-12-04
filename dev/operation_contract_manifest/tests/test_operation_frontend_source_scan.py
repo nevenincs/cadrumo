@@ -130,6 +130,10 @@ _ALLOWED_FUNCTIONS: Mapping[tuple[str, str], str] = {
         "src/cadrumo_runtime/host/profile_connection_operations.py",
         "ProfileConnectionOperationMixin._view_target",
     ): "only the desktop window attaches to a Sede view's stream, as no other frontend consumes it",
+    (
+        "src/cadrumo_runtime/host/profile_connection_operations.py",
+        "ProfileConnectionOperationMixin._operation_secret",
+    ): "only the CLI accepts protected stdin document frames; desktop and TUI retain their file intake channels",
 }
 """Functions that name a frontend without refusing or changing an operation for it."""
 

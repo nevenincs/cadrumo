@@ -117,6 +117,8 @@ cli:
           earlier answer was wrong.
       evidence:
         add_help: Register purchase invoice evidence from a PDF or image
+        add_stream_help: Register one purchase evidence document from redirected standard
+          input (up to 16,777,216 bytes).
         attachment_id_help: Content-addressed attachment identifier.
         attachment_queue_help: List Drive attachments awaiting invoice review.
         attachment_view_help: Inspect the metadata and origin of a stored attachment.
@@ -362,6 +364,10 @@ cli:
           view_help: Show every reviewable field of a pending draft, along with its
             blocking issues.
         source_path_help: Path to the invoice PDF or image
+        stream_file_name_help: Document file name with a supported extension and no
+          directory.
+        stream_input_refused: Provide a nonempty binary document of up to 16,777,216
+          bytes on redirected standard input.
         supplier_help: Supplier name
         taxable_base_help: Invoice taxable base
         update_help: Update purchase invoice evidence details

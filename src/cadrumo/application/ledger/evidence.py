@@ -45,6 +45,7 @@ bytes (``sensitive-financial-data-secure-storage-only``).
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
@@ -539,6 +540,7 @@ def _read_readable_evidence_digest(
     ports: LedgerEvidencePorts,
     resolved: Path,
     expected_content_digest: ContentDigest | None,
+    source_bytes: bytes | None = None,
 ) -> tuple[ContentDigest, DocumentShape]:
     """Read the file's bytes once and refuse, before any effect, bytes no reader can read.
 
@@ -550,7 +552,7 @@ def _read_readable_evidence_digest(
     is what the probe recognised in them.
     """
     try:
-        data = resolved.read_bytes()
+        data = resolved.read_bytes() if source_bytes is None else source_bytes
     except OSError:
         raise PurchaseInvoiceEvidenceInputError(
             translated_message="errors.refused.refused_ledger_evidence_input",
@@ -595,7 +597,31 @@ def _ingest_evidence_attachment(
         resolved=resolved,
         expected_content_digest=expected_content_digest,
     )
-    stored_digest = ports.attachment_ingestor.ingest(
+    stored_digest = _store_evidence_attachment(
+        ports=ports,
+        bucket_id=bucket_id,
+        resolved=resolved,
+        media_kind=media_kind,
+        now=now,
+        actor=actor,
+        probed_digest=probed_digest,
+        source_bytes=None,
+    )
+    return stored_digest, shape
+
+
+def _store_evidence_attachment(
+    *,
+    ports: LedgerEvidencePorts,
+    bucket_id: str,
+    resolved: Path,
+    media_kind: MediaKind,
+    now: datetime,
+    actor: str,
+    probed_digest: ContentDigest,
+    source_bytes: bytes | None,
+) -> ContentDigest:
+    return ports.attachment_ingestor.ingest(
         EvidenceAttachmentIngestRequest(
             bucket_id=bucket_id,
             source_path=resolved,
@@ -604,9 +630,9 @@ def _ingest_evidence_attachment(
             captured_at=now,
             actor=actor,
             expected_content_digest=probed_digest,
+            source_bytes=source_bytes,
         ),
     )
-    return stored_digest, shape
 
 
 def admit_evidence_file(source_path: str | Path, source_directory: Path | None) -> tuple[Path, MediaKind]:
@@ -629,6 +655,7 @@ def require_readable_evidence_file(
     *,
     ports: LedgerEvidencePorts,
     admitted: tuple[Path, MediaKind],
+    source_bytes: bytes | None = None,
 ) -> ContentDigest:
     """Refuse, before any effect, an admitted file whose bytes match no readable document shape.
 
@@ -638,7 +665,9 @@ def require_readable_evidence_file(
     stores only bytes with the digest it probed.
     """
     resolved, _media_kind = admitted
-    digest, _shape = _read_readable_evidence_digest(ports=ports, resolved=resolved, expected_content_digest=None)
+    digest, _shape = _read_readable_evidence_digest(
+        ports=ports, resolved=resolved, expected_content_digest=None, source_bytes=source_bytes
+    )
     return digest
 
 
@@ -800,7 +829,6 @@ def _keyed_add_replay(
                 facts={"idempotency_key_matches_existing_record": False},
             ),
         )
-    # A keyed replay has already passed the separate custody ingestion above.
     return PurchaseInvoiceEvidenceResult(record=prior, bucket_event_ids=())
 
 
@@ -883,6 +911,7 @@ def _commit_evidence_add(
     facts: _EvidenceAddFacts,
     actor: str,
     keyed_id: str | None,
+    persist_attachment: Callable[[], None] | None = None,
 ) -> PurchaseInvoiceEvidenceResult:
     """Atomically append the claim and audit event, retrying revision conflicts."""
     last_conflict: LedgerPersistenceConflictError | None = None
@@ -922,6 +951,9 @@ def _commit_evidence_add(
             payload_version=_EVIDENCE_EVENT_PAYLOAD_VERSION,
         )
         event_write = bucket_event_history_write(event_repository, (event,))
+        if persist_attachment is not None:
+            persist_attachment()
+            persist_attachment = None
         try:
             evidence_repository.save_if_revision_with_secure_object_writes(
                 bucket_id=facts.bucket_id,
@@ -961,6 +993,7 @@ class PurchaseInvoiceEvidenceService:
         actor: str = "cli",
         idempotency_key: str | None = None,
         expected_content_digest: ContentDigest | None = None,
+        source_bytes: bytes | None = None,
     ) -> PurchaseInvoiceEvidenceResult:
         """Attach a new purchase invoice evidence file to a bucket (ledger).
 
@@ -1015,6 +1048,8 @@ class PurchaseInvoiceEvidenceService:
                 when the re-add states a conflicting fact.
             expected_content_digest: Optional planned source identity checked
                 against the bytes that are probed and then stored.
+            source_bytes: Admitted inline document. When supplied, the source
+                name provides provenance and media type, and no path is opened.
 
         Returns:
             :class:`PurchaseInvoiceEvidenceResult`: Carrying the new record and the
@@ -1026,7 +1061,11 @@ class PurchaseInvoiceEvidenceService:
                 ``expected_content_digest``, or holds bytes that match no
                 readable document shape. All refusals precede custody writes.
         """
-        resolved, media_kind = _resolve_evidence_source(source_path, source_directory)
+        if source_bytes is None:
+            resolved, media_kind = _resolve_evidence_source(source_path, source_directory)
+        else:
+            resolved = Path(source_path)
+            media_kind = _resolve_media_kind(resolved)
         now = clock_utc_now()
         evidence_repository, event_repository = _revisioned_mutation_repositories(self._ports)
         keyed_id = (
@@ -1055,15 +1094,40 @@ class PurchaseInvoiceEvidenceService:
         # authority. Ledger retains its narrow PDF/image admission, byte-shape
         # refusal, stable source provenance, and evidence-specific audit
         # lifecycle around that custody write.
-        digest, document_shape = _ingest_evidence_attachment(
-            ports=self._ports,
-            bucket_id=bucket_id,
-            resolved=resolved,
-            media_kind=media_kind,
-            now=now,
-            actor=actor,
-            expected_content_digest=expected_content_digest,
-        )
+        persist_attachment: Callable[[], None] | None = None
+        if source_bytes is None:
+            digest, document_shape = _ingest_evidence_attachment(
+                ports=self._ports,
+                bucket_id=bucket_id,
+                resolved=resolved,
+                media_kind=media_kind,
+                now=now,
+                actor=actor,
+                expected_content_digest=expected_content_digest,
+            )
+        else:
+            digest, document_shape = _read_readable_evidence_digest(
+                ports=self._ports,
+                resolved=resolved,
+                expected_content_digest=expected_content_digest,
+                source_bytes=source_bytes,
+            )
+
+            def persist_inline() -> None:
+                stored = _store_evidence_attachment(
+                    ports=self._ports,
+                    bucket_id=bucket_id,
+                    resolved=resolved,
+                    media_kind=media_kind,
+                    now=now,
+                    actor=actor,
+                    probed_digest=digest,
+                    source_bytes=source_bytes,
+                )
+                if stored != digest:
+                    raise ValueError("stored evidence digest differs from the admitted document")
+
+            persist_attachment = persist_inline
         facts = _EvidenceAddFacts(
             bucket_id=bucket_id,
             source_path=str(source_path),
@@ -1085,6 +1149,7 @@ class PurchaseInvoiceEvidenceService:
             facts=facts,
             actor=actor,
             keyed_id=keyed_id,
+            persist_attachment=persist_attachment,
         )
 
     def view(self, *, bucket_id: str, evidence_id: str) -> PurchaseInvoiceEvidence:

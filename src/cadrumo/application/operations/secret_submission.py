@@ -22,6 +22,9 @@ type OperationSecretKind = Annotated[
 ]
 
 _MAX_SECRET_BYTES = 65_536
+EVIDENCE_DOCUMENT_MAX_BYTES = 16 * 1024 * 1024
+EVIDENCE_STREAM_DEFINITION_ID = "ledger.evidence.add-stream"
+EVIDENCE_DOCUMENT_INPUT_KIND = "ledger.evidence.document"
 
 
 class OperationEphemeralSecretDeclaration(BaseModel):
@@ -49,6 +52,14 @@ class OperationSecretRequirement(BaseModel):
     revision: OperationRevision
     secret_kind: OperationSecretKind
     expires_at: datetime
+
+    @property
+    def takes_evidence_document(self) -> bool:
+        """Only the registered evidence wait admits the bounded document transfer."""
+        return (
+            self.identity.definition_id == EVIDENCE_STREAM_DEFINITION_ID
+            and self.secret_kind == EVIDENCE_DOCUMENT_INPUT_KIND
+        )
 
     @model_validator(mode="after")
     @pydantic_validation_boundary
@@ -110,7 +121,8 @@ class EphemeralSecretBroker:
         try:
             with self._lock:
                 self._require_ready_unlocked(requirement, observed_at=observed_at)
-                if not secret or len(secret) > _MAX_SECRET_BYTES:
+                maximum = EVIDENCE_DOCUMENT_MAX_BYTES if requirement.takes_evidence_document else _MAX_SECRET_BYTES
+                if not 0 < len(secret) <= maximum:
                     raise ValueError("ephemeral secret submission has an invalid length")
                 operation_id = requirement.identity.operation_id
                 owned = bytearray(secret)
@@ -216,6 +228,9 @@ def zeroize_secret_buffer(buffer: bytearray) -> None:
 
 
 __all__ = [
+    "EVIDENCE_DOCUMENT_INPUT_KIND",
+    "EVIDENCE_DOCUMENT_MAX_BYTES",
+    "EVIDENCE_STREAM_DEFINITION_ID",
     "OperationEphemeralSecretAccess",
     "OperationEphemeralSecretDeclaration",
     "OperationSecretKind",

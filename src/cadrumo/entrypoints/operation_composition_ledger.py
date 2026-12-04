@@ -816,7 +816,13 @@ def compose_ledger_evidence_add_operation(inputs: OperationCompositionInputs) ->
     definition = build_ledger_evidence_add_definition(
         build_ledger_evidence_ports, execution_caller_reader=inputs.execution_caller_reader
     )
-    return built((definition,), (build_ledger_evidence_add_registration(definition),))
+    streamed = build_ledger_evidence_add_definition(
+        build_ledger_evidence_ports, execution_caller_reader=inputs.execution_caller_reader, streamed=True
+    )
+    return built(
+        (definition, streamed),
+        (build_ledger_evidence_add_registration(definition), build_ledger_evidence_add_registration(streamed)),
+    )
 
 
 def compose_ledger_evidence_page_operation(inputs: OperationCompositionInputs) -> OperationGroupBuild:

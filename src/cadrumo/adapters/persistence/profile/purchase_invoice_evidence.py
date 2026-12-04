@@ -157,11 +157,12 @@ class LedgerEvidenceAttachmentIngestor(ProfileBoundEvidenceAttachmentIngestorPro
         else:
             raise ValueError(f"unsupported evidence media kind: {request.media_kind!r}")
         content: AttachmentBytesContent | AttachmentFileContent
-        if request.expected_content_digest is None:
+        inline = request.source_bytes is not None
+        if not inline and request.expected_content_digest is None:
             content = AttachmentFileContent(path=request.source_path)
         else:
-            data = request.source_path.read_bytes()
-            if sha256_hex(data) != request.expected_content_digest:
+            data = request.source_path.read_bytes() if request.source_bytes is None else request.source_bytes
+            if request.expected_content_digest is not None and sha256_hex(data) != request.expected_content_digest:
                 raise PurchaseInvoiceEvidenceInputError(
                     translated_message="errors.refused.refused_ledger_evidence_input",
                     precondition_verdict=ledger_no_recovery_verdict(
@@ -175,13 +176,13 @@ class LedgerEvidenceAttachmentIngestor(ProfileBoundEvidenceAttachmentIngestorPro
             content=content,
             request=AttachmentIngestionRequest(
                 kind=kind,
-                source=AttachmentSource.LOCAL_FILE,
+                source=AttachmentSource.INLINE if inline else AttachmentSource.LOCAL_FILE,
                 source_reference=str(request.source_path),
                 mime_type=request.mime_type,
                 captured_at=request.captured_at,
                 bucket_id=request.bucket_id,
                 captured_by=request.actor,
-                source_command="aeat app ledger evidence add",
+                source_command="aeat app ledger evidence add-stream" if inline else "aeat app ledger evidence add",
             ),
         )
         return attachment.attachment_id

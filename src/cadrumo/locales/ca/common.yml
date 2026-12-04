@@ -7900,6 +7900,10 @@ operation:
         add:
           description: Desa un justificant en aquest perfil.
           name: Afegir un document
+        add-stream:
+          description: Desa el document rebut per l’entrada protegida al magatzem
+            xifrat del perfil.
+          name: Afegeix un justificant des de l’entrada estàndard
         attachment_queue:
           description: Llista els adjunts que encara esperen atenció.
           name: Adjunts pendents

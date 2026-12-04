@@ -17,7 +17,7 @@ from ..contracts.service_access import (
     ServiceConnected,
 )
 from .frame_io import read_secret, write_document, write_secret
-from .model_run_frames import read_secret_chunks, write_secret_chunks
+from .protected_frames import read_secret_chunks, write_secret_chunks
 from .verified_transport import VerifiedTransport
 
 

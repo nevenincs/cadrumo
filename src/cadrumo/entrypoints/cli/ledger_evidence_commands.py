@@ -22,6 +22,7 @@ from ...adapters.outbound.llm.consent import (
     classify_off_host_evidence_read,
 )
 from ...application.ledger.evidence import PurchaseInvoiceEvidencePatch
+from ...application.ledger.evidence_add_operation import LedgerEvidenceAddProjection
 from ...application.ledger.evidence_page_contracts import EVIDENCE_PAGE_DEFAULT_WIDTH
 from ...application.ledger.invoice_draft_payloads import EvidenceExtractResult
 from ...application.ledger.invoice_draft_records import FieldProvenance, LabelReadingFallback
@@ -67,7 +68,7 @@ from .ledger_business_payloads import (
 )
 from .ledger_evidence_review_commands import parse_finding_resolution
 from .ledger_results import LedgerPurchaseEvidenceReleaseResult, TransactionPayload
-from .operation_ledger_evidence_add import run_ledger_evidence_add
+from .operation_ledger_evidence_add import run_ledger_evidence_add, run_ledger_evidence_add_stream
 from .operation_ledger_evidence_followup import (
     run_ledger_evidence_attachment_queue,
     run_ledger_evidence_attachment_view,
@@ -229,11 +230,43 @@ def evidence_add(
         notes=notes,
         idempotency_key=idempotency_key,
     )
+    _emit_evidence_add(ctx, result=result, command="ledger.evidence.add")
+
+
+def evidence_add_stream(
+    ctx: typer.Context,
+    source_path: str,
+    supplier: str | None = None,
+    invoice_number: str | None = None,
+    invoice_date: str | None = None,
+    taxable_base: str | None = None,
+    iva_rate: str | None = None,
+    iva_amount: str | None = None,
+    notes: str = "",
+    idempotency_key: str | None = None,
+) -> None:
+    """Register one binary purchase document supplied through redirected stdin."""
+    result = run_ledger_evidence_add_stream(
+        ctx,
+        source_path=source_path,
+        supplier=supplier,
+        invoice_number=invoice_number,
+        invoice_date=parse_optional_iso_date_str(invoice_date, label="invoice-date"),
+        taxable_base=_evidence_amount(taxable_base, label="taxable-base"),
+        iva_rate=parse_optional_decimal_amount(iva_rate, label="iva-rate", signed=False),
+        iva_amount=_evidence_amount(iva_amount, label="iva-amount"),
+        notes=notes,
+        idempotency_key=idempotency_key,
+    )
+    _emit_evidence_add(ctx, result=result, command="ledger.evidence.add-stream")
+
+
+def _emit_evidence_add(ctx: typer.Context, *, result: LedgerEvidenceAddProjection, command: str) -> None:
     record_payload = dict(result.record.model_dump(mode="json"))
     payload = {**record_payload, "bucket_event_ids": list(result.bucket_event_ids)}
     lines = _evidence_text_lines_payload(record_payload)
     lines.append(f"bucket_event_ids\t{','.join(result.bucket_event_ids)}")
-    emit_envelope(ctx, command="ledger.evidence.add", result=EvidenceAddResult.model_validate(payload), lines=lines)
+    emit_envelope(ctx, command=command, result=EvidenceAddResult.model_validate(payload), lines=lines)
 
 
 def evidence_view(ctx: typer.Context, evidence_id: str) -> None:
@@ -978,6 +1011,7 @@ __all__ = [
     "attachment_queue",
     "attachment_view",
     "evidence_add",
+    "evidence_add_stream",
     "evidence_confirm",
     "evidence_extract",
     "evidence_list",

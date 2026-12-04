@@ -31,7 +31,7 @@ from cadrumo_client.contracts.profile_access import AccessRefusal, ProfileStatus
 from cadrumo_client.contracts.service_access import ServiceCapability, ServiceLease
 from cadrumo_client.contracts.transport import ConnectionContext
 from cadrumo_client.transport.frame_io import write_document
-from cadrumo_client.transport.model_run_frames import read_secret_chunks, write_secret_chunks
+from cadrumo_client.transport.protected_frames import read_secret_chunks, write_secret_chunks
 from cadrumo_runtime.contracts.worker_authorization import WorkerModelRun
 
 if TYPE_CHECKING:

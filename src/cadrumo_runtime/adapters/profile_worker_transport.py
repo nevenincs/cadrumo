@@ -27,6 +27,7 @@ from cadrumo_client.contracts.deadline_budget import (
 )
 from cadrumo_client.contracts.extension_records import ExtensionRecordReply, ProfileWorkerExtensionRecordRequest
 from cadrumo_client.transport.frame_io import read_document, read_secret, write_document, write_secret
+from cadrumo_client.transport.protected_frames import write_evidence_document
 from cadrumo_client.transport.transport_cleanup import TransportCleanup
 from cadrumo_runtime.contracts.profile_worker import (
     ProfileWorkerActivity,
@@ -40,6 +41,7 @@ from cadrumo_runtime.contracts.profile_worker import (
     ProfileWorkerReply,
     ProfileWorkerRequest,
     ProfileWorkerRetireRequest,
+    ProfileWorkerSecretRequest,
     ProfileWorkerSettlement,
     ProfileWorkerSettlementRequest,
     ProfileWorkerStatus,
@@ -377,7 +379,11 @@ class ProfileWorkerTransport(ProfileWorkerNativeLifetime):
             if cancelled:
                 secret = None
         if secret is not None:
-            write_secret(channel, secret, deadline=wire_deadline)
+            root = request.root
+            if isinstance(root, ProfileWorkerSecretRequest) and root.requirement.takes_evidence_document:
+                write_evidence_document(channel, secret, deadline=wire_deadline)
+            else:
+                write_secret(channel, secret, deadline=wire_deadline)
 
     def _read_exchange_reply[Result: BaseModel](
         self,

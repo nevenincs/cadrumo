@@ -26,7 +26,7 @@ from ...core.operations import (
 from ...core.time.clock import now
 from ...domain.invoices.payload_normalisation import canonical_invoice_number
 from ..operations.access_resolution import OperationAccessContext, ResolvedOperationAccess
-from ..operations.capabilities import RECORDED_IDEMPOTENT_SECURE_INPUT_UPDATE_CAPABILITIES
+from ..operations.capabilities import RECORDED_IDEMPOTENT_SECURE_INPUT_UPDATE_CAPABILITIES, OperationReplayPolicy
 from ..operations.execution_actor import OperationExecutionCallerReader, execution_actor_label
 from ..operations.models import (
     OperationRequest,
@@ -37,6 +37,11 @@ from ..operations.operation_definition import OperationDefinition, build_single_
 from ..operations.owner import OperationExecutorContext
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
 from ..operations.result_size import refuse_oversized_result
+from ..operations.secret_submission import (
+    EVIDENCE_DOCUMENT_INPUT_KIND,
+    EVIDENCE_STREAM_DEFINITION_ID,
+    OperationEphemeralSecretDeclaration,
+)
 from ..operations.subject_reference import OperationSubjectReferenceV1
 from ..user_profile.access_errors import ProfileAccessRefusedError
 from .actions_common import display_decimal
@@ -50,6 +55,7 @@ from .evidence import (
     PurchaseInvoiceEvidenceService,
     admit_evidence_file,
     derive_keyed_purchase_invoice_evidence_id,
+    media_kind_for_path,
     require_readable_evidence_file,
 )
 from .evidence_port_identity import require_exact_evidence_ports
@@ -80,14 +86,13 @@ _EvidenceEventIds = Annotated[tuple[_EvidenceEventId, ...], Field(max_length=1)]
 EVIDENCE_ADD_STALL_BOUND = timedelta(minutes=4)
 
 
-class LedgerEvidenceAddRequest(BaseModel):
-    """Bounded private request using stable string wire forms for private values."""
+class _LedgerEvidenceAddMetadata(BaseModel):
+    """Bounded private metadata common to both sources."""
 
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 
     profile_id: UUID
     source_path: _EvidencePath
-    source_directory: _EvidencePath = Field(json_schema_extra=host_filled_schema())
     supplier: _EvidenceLabel | None = None
     invoice_number: _EvidenceLabel | None = None
     invoice_date: _InvoiceDate | None = None
@@ -125,6 +130,25 @@ class LedgerEvidenceAddRequest(BaseModel):
             raise ValueError(f"{field_name} must use canonical non-negative decimal text")
         if getattr(info, "field_name", None) == "iva_rate" and parsed > Decimal("100"):
             raise ValueError("iva_rate must not exceed 100")
+        return value
+
+
+class LedgerEvidenceAddRequest(_LedgerEvidenceAddMetadata):
+    """Bounded private request using stable string wire forms for private values."""
+
+    source_directory: _EvidencePath = Field(json_schema_extra=host_filled_schema())
+
+
+class LedgerEvidenceAddStreamRequest(_LedgerEvidenceAddMetadata):
+    """Private metadata for stdin evidence, with bytes supplied through the protected frame."""
+
+    source_path: Annotated[str, Field(min_length=1, max_length=255, pattern=r"^[^/\\\\:\x00-\x1f\x7f]+$")]
+
+    @field_validator("source_path")
+    @classmethod
+    def _supported_file_name(cls, value: str) -> str:
+        if value != value.strip() or media_kind_for_path(value) is None:
+            raise ValueError("evidence requires a file name with a supported document extension")
         return value
 
 
@@ -174,14 +198,16 @@ class LedgerEvidenceAddExecutor:
         ports_factory: LedgerEvidencePortsFactory,
         *,
         execution_caller_reader: OperationExecutionCallerReader | None = None,
+        definition_id: str = LEDGER_EVIDENCE_ADD_OPERATION_DEFINITION_ID,
     ) -> None:
         """Bind the exact-profile evidence capability factory and the session host's caller reader."""
         self._ports_factory = ports_factory
         self._execution_caller_reader = execution_caller_reader
+        self._definition_id = definition_id
 
     async def execute(
         self,
-        request: OperationRequest[LedgerEvidenceAddRequest],
+        request: OperationRequest[LedgerEvidenceAddRequest] | OperationRequest[LedgerEvidenceAddStreamRequest],
         context: OperationExecutorContext,
     ) -> str:
         """Preflight the bounded result, then ingest and atomically append the record/event."""
@@ -189,14 +215,17 @@ class LedgerEvidenceAddExecutor:
         bucket_id = str(payload.profile_id)
         _require_worker_identity(
             request_definition_id=request.definition_id,
+            expected_definition_id=self._definition_id,
             request_subject_ref=request.subject_ref,
             context=context,
             bucket_id=bucket_id,
         )
-        await context.events.phase(LEDGER_EVIDENCE_ADD_PHASE)
+        await context.events.phase(self._definition_id)
         actor = execution_actor_label(self._execution_caller_reader, context, supplied=_PERSON_FRONTEND_ACTOR)
 
-        def preflight() -> _PreparedAdd:
+        source_directory = Path(payload.source_directory) if isinstance(payload, LedgerEvidenceAddRequest) else None
+
+        def preflight(source_bytes: bytes | None) -> _PreparedAdd:
             ports = self._ports_factory(bucket_id=bucket_id)
             evidence_repository = require_exact_evidence_ports(ports, bucket_id=bucket_id)
             candidate = _candidate_record(payload, bucket_id=bucket_id)
@@ -204,10 +233,12 @@ class LedgerEvidenceAddExecutor:
             # effect below: a missing file, an unsupported type, and bytes that
             # match no readable document shape change nothing, so they are
             # refusals and never an ambiguous write.
-            require_readable_evidence_file(
-                ports=ports,
-                admitted=admit_evidence_file(payload.source_path, Path(payload.source_directory)),
+            admitted = (
+                admit_evidence_file(payload.source_path, source_directory)
+                if source_bytes is None
+                else (Path(payload.source_path), candidate.media_kind)
             )
+            require_readable_evidence_file(ports=ports, admitted=admitted, source_bytes=source_bytes)
             service = PurchaseInvoiceEvidenceService(ports=ports)
             event_ids = ("f" * 64,)
             execution_result = _execution_result(payload.profile_id, candidate, event_ids)
@@ -224,8 +255,8 @@ class LedgerEvidenceAddExecutor:
                     _check_result_size(_execution_result(payload.profile_id, prior, ()))
             return _PreparedAdd(service=service, candidate=candidate, execution_result=execution_result)
 
-        async def capture() -> str:
-            prepared = await asyncio.to_thread(preflight)
+        async def capture(source_bytes: bytes | None) -> str:
+            prepared = await asyncio.to_thread(preflight, source_bytes)
             async with context.cancellation.irreversible_section():
                 # Attachment bytes and their manifest are durable secure-custody
                 # writes inside add(), before the catalogue+event batch. UNKNOWN
@@ -238,7 +269,8 @@ class LedgerEvidenceAddExecutor:
                     prepared.service.add,
                     bucket_id=bucket_id,
                     source_path=payload.source_path,
-                    source_directory=Path(payload.source_directory),
+                    source_directory=source_directory,
+                    source_bytes=source_bytes,
                     supplier=prepared.candidate.supplier,
                     invoice_number=prepared.candidate.invoice_number,
                     invoice_date=prepared.candidate.invoice_date,
@@ -259,10 +291,16 @@ class LedgerEvidenceAddExecutor:
                 _check_result_size(execution_result)
                 return await context.operands.put(execution_result, written_at=now())
 
-        return await await_cancellation_complete(capture(), task_name="ledger-evidence-add")
+        async def run() -> str:
+            if isinstance(payload, LedgerEvidenceAddStreamRequest):
+                async with context.ephemeral_secret.consume() as content:
+                    return await capture(bytes(content))
+            return await capture(None)
+
+        return await await_cancellation_complete(run(), task_name="ledger-evidence-add")
 
 
-def _candidate_record(payload: LedgerEvidenceAddRequest, *, bucket_id: str) -> PurchaseInvoiceEvidence:
+def _candidate_record(payload: _LedgerEvidenceAddMetadata, *, bucket_id: str) -> PurchaseInvoiceEvidence:
     """Validate domain constraints and maximum projection shape before ingestion."""
     occurred_at = now()
     return PurchaseInvoiceEvidence(
@@ -271,7 +309,7 @@ def _candidate_record(payload: LedgerEvidenceAddRequest, *, bucket_id: str) -> P
         source_path=payload.source_path,
         source_sha256="0" * 64,
         attachment_id="0" * 64,
-        media_kind=MediaKind.PDF,
+        media_kind=media_kind_for_path(payload.source_path) or MediaKind.PDF,
         supplier=payload.supplier,
         invoice_number=payload.invoice_number,
         invoice_date=payload.invoice_date,
@@ -300,7 +338,7 @@ def _execution_result(
 def _require_add_result(
     result: PurchaseInvoiceEvidenceResult,
     *,
-    payload: LedgerEvidenceAddRequest,
+    payload: _LedgerEvidenceAddMetadata,
     bucket_id: str,
 ) -> None:
     expected_id = (
@@ -335,7 +373,7 @@ def _require_add_record_identity(
 def _require_add_event_receipt(
     result: PurchaseInvoiceEvidenceResult,
     *,
-    payload: LedgerEvidenceAddRequest,
+    payload: _LedgerEvidenceAddMetadata,
 ) -> None:
     """One event for a new record; none for a keyed replay or for evidence already held."""
     record = result.record
@@ -347,12 +385,12 @@ def _require_add_event_receipt(
         raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_DENIED)
 
 
-def _require_submitted_record_fields(record: PurchaseInvoiceEvidence, *, payload: LedgerEvidenceAddRequest) -> None:
+def _require_submitted_record_fields(record: PurchaseInvoiceEvidence, *, payload: _LedgerEvidenceAddMetadata) -> None:
     _require_submitted_invoice_fields(record, payload=payload)
     _require_submitted_amounts(record, payload=payload)
 
 
-def _require_submitted_invoice_fields(record: PurchaseInvoiceEvidence, *, payload: LedgerEvidenceAddRequest) -> None:
+def _require_submitted_invoice_fields(record: PurchaseInvoiceEvidence, *, payload: _LedgerEvidenceAddMetadata) -> None:
     if (
         record.supplier != payload.supplier
         or record.invoice_number
@@ -363,7 +401,7 @@ def _require_submitted_invoice_fields(record: PurchaseInvoiceEvidence, *, payloa
         raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_DENIED)
 
 
-def _require_submitted_amounts(record: PurchaseInvoiceEvidence, *, payload: LedgerEvidenceAddRequest) -> None:
+def _require_submitted_amounts(record: PurchaseInvoiceEvidence, *, payload: _LedgerEvidenceAddMetadata) -> None:
     if (
         record.taxable_base != (None if payload.taxable_base is None else Decimal(payload.taxable_base))
         or record.iva_rate != (None if payload.iva_rate is None else Decimal(payload.iva_rate))
@@ -375,14 +413,15 @@ def _require_submitted_amounts(record: PurchaseInvoiceEvidence, *, payload: Ledg
 def _require_worker_identity(
     *,
     request_definition_id: str,
+    expected_definition_id: str,
     request_subject_ref: str,
     context: OperationExecutorContext,
     bucket_id: str,
 ) -> None:
     subject = profile_operation_subject(bucket_id)
     if (
-        request_definition_id != LEDGER_EVIDENCE_ADD_OPERATION_DEFINITION_ID
-        or context.identity.definition_id != LEDGER_EVIDENCE_ADD_OPERATION_DEFINITION_ID
+        request_definition_id != expected_definition_id
+        or context.identity.definition_id != expected_definition_id
         or request_subject_ref != subject
         or context.identity.subject_ref != subject
         or require_active_bucket_id() != bucket_id
@@ -399,39 +438,21 @@ def _check_result_size(result: BaseModel) -> None:
     refuse_oversized_result(result, _MAX_RESULT_BYTES - 128)
 
 
-def _project_result(result: BaseModel, receipt: OperationTerminalReceipt, /) -> BaseModel:
+def _project_result(result: BaseModel, receipt: OperationTerminalReceipt, /, *, definition_id: str) -> BaseModel:
     if type(result) is not LedgerEvidenceAddExecutionResult:
         raise ValueError("invalid ledger evidence add execution result")
-    _require_add_success_receipt(receipt, profile_id=result.profile_id)
+    _require_add_success_receipt(receipt, profile_id=result.profile_id, definition_id=definition_id)
     return result.result
 
 
-def _require_add_success_receipt(receipt: OperationTerminalReceipt, *, profile_id: UUID) -> None:
+def _require_add_success_receipt(receipt: OperationTerminalReceipt, *, profile_id: UUID, definition_id: str) -> None:
     message = "ledger evidence add has an incompatible terminal receipt"
     require_succeeded_terminal_receipt(
         receipt,
-        definition_id=LEDGER_EVIDENCE_ADD_OPERATION_DEFINITION_ID,
+        definition_id=definition_id,
         subject_ref=profile_operation_subject(str(profile_id)),
         effect=OperationEffect.UPDATED,
         message=message,
-    )
-
-
-def _build_definition(
-    ports_factory: LedgerEvidencePortsFactory,
-    execution_caller_reader: OperationExecutionCallerReader | None,
-) -> OperationDefinition:
-    request_type = LedgerEvidenceAddRequest
-    result_type = LedgerEvidenceAddExecutionResult
-    return build_single_phase_definition(
-        definition_id=LEDGER_EVIDENCE_ADD_OPERATION_DEFINITION_ID,
-        request_type=request_type,
-        subject_reference=OperationSubjectReferenceV1.profile(),
-        result_type=result_type,
-        executor_type=LedgerEvidenceAddExecutor,
-        build=lambda: LedgerEvidenceAddExecutor(ports_factory, execution_caller_reader=execution_caller_reader),
-        capabilities=RECORDED_IDEMPOTENT_SECURE_INPUT_UPDATE_CAPABILITIES,
-        stall_bound=EVIDENCE_ADD_STALL_BOUND,
     )
 
 
@@ -439,9 +460,32 @@ def build_ledger_evidence_add_definition(
     ports_factory: LedgerEvidencePortsFactory,
     *,
     execution_caller_reader: OperationExecutionCallerReader | None = None,
+    streamed: bool = False,
 ) -> OperationDefinition:
-    """Declare one bounded exact-profile purchase-evidence add operation."""
-    return _build_definition(ports_factory, execution_caller_reader)
+    """Declare one bounded exact-profile evidence add for the selected source."""
+    definition_id = EVIDENCE_STREAM_DEFINITION_ID if streamed else LEDGER_EVIDENCE_ADD_OPERATION_DEFINITION_ID
+    capabilities = RECORDED_IDEMPOTENT_SECURE_INPUT_UPDATE_CAPABILITIES
+    ephemeral_secret = None
+    if streamed:
+        # A request envelope contains only metadata. Domain idempotency still
+        # compares the actual document digest on each freshly admitted operation.
+        capabilities = capabilities.model_copy(update={"replay": OperationReplayPolicy.NONE})
+        ephemeral_secret = OperationEphemeralSecretDeclaration(
+            secret_kind=EVIDENCE_DOCUMENT_INPUT_KIND, lifetime=timedelta(minutes=1)
+        )
+    return build_single_phase_definition(
+        definition_id=definition_id,
+        request_type=LedgerEvidenceAddStreamRequest if streamed else LedgerEvidenceAddRequest,
+        subject_reference=OperationSubjectReferenceV1.profile(),
+        result_type=LedgerEvidenceAddExecutionResult,
+        executor_type=LedgerEvidenceAddExecutor,
+        build=lambda: LedgerEvidenceAddExecutor(
+            ports_factory, execution_caller_reader=execution_caller_reader, definition_id=definition_id
+        ),
+        capabilities=capabilities,
+        stall_bound=EVIDENCE_ADD_STALL_BOUND,
+        ephemeral_secret=ephemeral_secret,
+    )
 
 
 def resolve_ledger_evidence_add_access(
@@ -460,11 +504,20 @@ def build_ledger_evidence_add_registration(
     definition: OperationDefinition,
 ) -> OperationPublicDefinitionRegistrationV1:
     """Bind bounded schemas, whole-profile access, and exact receipt projection."""
+    definition_id = definition.definition_id
+
+    def resolve_stream_access(
+        request: OperationRequest[BaseModel], context: OperationAccessContext, /
+    ) -> ResolvedOperationAccess:
+        return resolve_ledger_request_commit_access(
+            request, context, definition_id=definition_id, request_type=LedgerEvidenceAddStreamRequest
+        )
+
     return OperationPublicDefinitionRegistrationV1.compose_request_result(
         definition=definition,
         public_result_type=LedgerEvidenceAddProjection,
-        result_projector=_project_result,
-        access_resolver=resolve_ledger_evidence_add_access,
+        result_projector=lambda result, receipt: _project_result(result, receipt, definition_id=definition_id),
+        access_resolver=resolve_stream_access if definition.ephemeral_secret else resolve_ledger_evidence_add_access,
     )
 
 
@@ -475,6 +528,7 @@ __all__ = [
     "LedgerEvidenceAddExecutor",
     "LedgerEvidenceAddProjection",
     "LedgerEvidenceAddRequest",
+    "LedgerEvidenceAddStreamRequest",
     "build_ledger_evidence_add_definition",
     "build_ledger_evidence_add_registration",
     "resolve_ledger_evidence_add_access",

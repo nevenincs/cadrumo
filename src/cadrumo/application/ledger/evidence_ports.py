@@ -9,7 +9,7 @@ narrow application contracts before they reach the service.
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Protocol, runtime_checkable
@@ -76,6 +76,7 @@ class EvidenceAttachmentIngestRequest:
     captured_at: datetime
     actor: str
     expected_content_digest: ContentDigest | None = None
+    source_bytes: bytes | None = field(default=None, repr=False)
 
 
 class EvidenceAttachmentIngestorProtocol(Protocol):

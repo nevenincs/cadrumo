@@ -231,6 +231,14 @@ def _ledger_evidence_add(ctx: PayloadContext) -> PayloadResult:
     )
 
 
+def _ledger_evidence_add_stream(ctx: PayloadContext) -> PayloadResult:
+    return ctx.request(
+        ctx.profile_subject,
+        {"profile_id": ctx.profile_id, "source_path": "conformance-stream.pdf"},
+        secret=_EVIDENCE_PDF,
+    )
+
+
 def _ledger_evidence_stored(ctx: PayloadContext) -> PayloadResult:
     evidence_file = ctx.tmp_path / "conformance-purchase-invoice.pdf"
     evidence_file.write_bytes(_EVIDENCE_PDF)
@@ -910,6 +918,7 @@ LEDGER_BUILDERS: dict[str, PayloadBuilder] = {
     "ledger.classify.single": _ledger_classify_single,
     "ledger.classify.bulk": _ledger_classify_bulk,
     "ledger.evidence.add": _ledger_evidence_add,
+    "ledger.evidence.add-stream": _ledger_evidence_add_stream,
     "ledger.evidence.list": _ledger_evidence_stored,
     "ledger.evidence.view": _ledger_evidence_stored,
     "ledger.evidence.update": _ledger_evidence_stored,

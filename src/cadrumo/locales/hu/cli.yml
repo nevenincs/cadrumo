@@ -120,6 +120,8 @@ cli:
       evidence:
         add_help: Beszerzési számlához tartozó bizonyíték regisztrálása PDF-ből vagy
           képből.
+        add_stream_help: Beszerzési bizonylat rögzítése az átirányított bináris szabványos
+          bemenetről (legfeljebb 16 777 216 bájt).
         attachment_id_help: A tartalom alapján címzett melléklet azonosítója.
         attachment_queue_help: A számlaellenőrzésre váró Drive-mellékletek listázása.
         attachment_view_help: A tárolt melléklet metaadatainak és eredetének vizsgálata.
@@ -383,6 +385,10 @@ cli:
           view_help: Megjeleníti egy függőben lévő piszkozat minden ellenőrizhető
             mezőjét, a blokkoló problémákkal együtt.
         source_path_help: A számla PDF- vagy képfájljának elérési útja.
+        stream_file_name_help: A dokumentum fájlneve támogatott kiterjesztéssel, könyvtárnév
+          nélkül.
+        stream_input_refused: Adj meg egy nem üres, legfeljebb 16 777 216 bájt méretű
+          bináris dokumentumot az átirányított szabványos bemeneten.
         supplier_help: Szállító neve.
         taxable_base_help: Számla adóköteles alapja.
         update_help: A beszerzési számlához tartozó bizonyíték adatainak frissítése.

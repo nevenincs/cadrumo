@@ -15,6 +15,7 @@ from cadrumo.adapters.persistence.storage.custody.tests.enrollment_support impor
     administration_subject,
 )
 from cadrumo.adapters.persistence.storage.master_key.active_session import close_active_bucket_session
+from cadrumo.application.ledger.evidence_add_operation import LedgerEvidenceAddStreamRequest
 from cadrumo.application.operations.frontend_requests import (
     OperationObservationRequestV1,
     OperationObservationSuccessV1,
@@ -22,7 +23,7 @@ from cadrumo.application.operations.frontend_requests import (
     OperationResultProjectionSuccessV1,
 )
 from cadrumo.application.operations.registry import OperationPublicDefinitionContractV1
-from cadrumo.application.operations.secret_submission import OperationSecretRequirement
+from cadrumo.application.operations.secret_submission import EVIDENCE_STREAM_DEFINITION_ID, OperationSecretRequirement
 from cadrumo.application.user_profile.bundle_export_contracts import (
     ProfileBundleExportPurpose,
     ProfileBundleExportTransport,
@@ -39,6 +40,7 @@ from cadrumo.core.operations import (
     OperationTerminalCondition,
     profile_operation_subject,
 )
+from cadrumo_client.contracts.access_refusals import AccessDenialCode
 from cadrumo_client.contracts.operation_access import (
     OperationAcknowledged,
     OperationControl,
@@ -297,3 +299,48 @@ def test_original_export_secret_is_one_use_and_another_sessions_answer_is_refuse
                 _assert_projected_export(
                     client, profile_id, operation_id, terminal_revision, contract, destination, deadline
                 )
+
+
+def test_tui_cannot_deliver_the_cli_evidence_stream(tmp_path: Path) -> None:
+    root = tmp_path / "cadrumo-storage"
+    root.mkdir()
+    endpoint = WindowsEndpoint(storage_root=root)
+    state = installation(storage_root=root, os_owner_id=owner_id(), storage_identity=endpoint.storage_identity)
+    with administration_subject(tmp_path, os_owner_id=owner_id(), installation_id=state.installation_id) as subject:
+        profile_id = subject.store.binding.profile_id
+        close_active_bucket_session()
+        with serving_runtime(
+            endpoint,
+            root,
+            capture_login=lambda _channel: SyntheticLogin("evidence-stream-native-login"),
+            secret_store=lambda: subject.native,
+            drain_seconds=15,
+        ) as served:
+            client = asyncio.run(
+                FrontendClient.open(served.launch, profile_id=profile_id, frontend=OperationFrontendProjection.TUI)
+            )
+            with client:
+                client.login_password(bytearray(PROFILE_INPUT.encode()))
+                submitted = client.operation(
+                    OperationSubmit(
+                        request_id=uuid4(),
+                        profile_id=profile_id,
+                        session_id=client.session_id,
+                        definition_id=EVIDENCE_STREAM_DEFINITION_ID,
+                        subject_ref=profile_operation_subject(str(profile_id)),
+                        payload_json=LedgerEvidenceAddStreamRequest(
+                            profile_id=profile_id, source_path="synthetic-document.pdf"
+                        ).model_dump_json(),
+                    ),
+                    deadline=time.monotonic() + 30,
+                )
+                assert isinstance(submitted, OperationSubmitted)
+                requirement = submitted.receipt.secret_requirement
+                assert requirement is not None
+                assert requirement.takes_evidence_document
+                with pytest.raises(FrontendRefusedError) as refused:
+                    # Empty input could never enter a frame, so the typed
+                    # refusal proves it came before the readiness reply.
+                    client.submit_secret(requirement, bytearray(), timeout=15)
+                assert refused.value.reason == AccessDenialCode.FRONTEND_DENIED
+                assert client.status().status.connected

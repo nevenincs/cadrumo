@@ -34,8 +34,9 @@ from cadrumo_client.contracts.deadline_budget import DEFAULT_TIMEOUT_POLICY
 from cadrumo_client.contracts.operation_access import operation_management_action
 from cadrumo_client.contracts.projection_pages import PROJECTION_PAGE_BYTES
 from cadrumo_client.contracts.submission_payload import FinancialOperandInputDescriptor
-from cadrumo_client.transport.frame_io import read_document, read_secret, write_document
+from cadrumo_client.transport.frame_io import read_document, write_document
 from cadrumo_client.transport.native_wake import NativeWake
+from cadrumo_client.transport.protected_frames import read_operation_input
 from cadrumo_client.transport.transport_cleanup import close_transport_after_failure
 from cadrumo_runtime.contracts.profile_worker import (
     ProfileWorkerAdmissionAbandoned,
@@ -438,7 +439,7 @@ async def _handle_secret(
     # frame before rechecking authority so refusal cannot desynchronize the stream.
     with ExitStack() as secrets:
         secret = (
-            secrets.enter_context(read_secret(channel, deadline=time.monotonic() + 5))
+            secrets.enter_context(read_operation_input(channel, request.requirement, deadline=time.monotonic() + 5))
             if request.action == "operation_secret"
             else None
         )

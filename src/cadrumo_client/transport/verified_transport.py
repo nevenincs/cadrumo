@@ -14,6 +14,7 @@ from cadrumo.core.logging import get_logger
 from ..contracts.access_management import SessionInventoryTransfer
 from ..contracts.contracts import ByteChannel, RefusalCode, RefusalError, ServerHello
 from ..contracts.deadline_budget import DEFAULT_TIMEOUT_POLICY, remaining_budget
+from ..contracts.operation_access import OperationSecret
 from ..contracts.profile_access import AccessRefusal, ProfileStatusTransfer, Reply, SecretReady
 from ..contracts.session_events import CONNECTION_EVENT_TYPES, ConnectionEvent, LifecycleNotice
 from .frame_io import (
@@ -25,6 +26,7 @@ from .frame_io import (
     write_secret,
 )
 from .native_wake import NativeWake
+from .protected_frames import write_evidence_document
 from .transport_cleanup import TransportCleanup, close_transport_after_failure
 
 
@@ -314,7 +316,10 @@ class VerifiedTransport:
             return ready
         if not isinstance(ready, SecretReady):
             raise RefusalError(RefusalCode.INVALID_FRAME)
-        self.send_secret(secret, deadline=deadline)
+        if isinstance(request, OperationSecret) and request.requirement.takes_evidence_document:
+            write_evidence_document(self._channel, secret, deadline=deadline)
+        else:
+            self.send_secret(secret, deadline=deadline)
         return ready, self._reply(request.request_id, deadline=deadline)
 
     def close(self) -> None:

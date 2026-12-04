@@ -238,6 +238,7 @@ _LOCAL_WRITES: Final = (
     "ledger.counterparty",
     "ledger.detach",
     "ledger.evidence.add",
+    "ledger.evidence.add-stream",
     "ledger.evidence.remove",
     "ledger.evidence.update",
     # The check decrypts the stored bytes and probes them in process; it reads no file and sends nothing.

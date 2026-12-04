@@ -33,9 +33,9 @@ from cadrumo_client.contracts.contracts import (
 from cadrumo_client.contracts.profile_access import AccessRefusal
 from cadrumo_client.contracts.worker_identity import ProfileWorkerIdentity
 from cadrumo_client.transport.frame_io import read_document, read_secret, write_document, write_document_transfer
-from cadrumo_client.transport.model_run_frames import read_secret_chunks, write_secret_chunks
 from cadrumo_client.transport.native_wake import NativeWake
 from cadrumo_client.transport.product_version import installed_product_version
+from cadrumo_client.transport.protected_frames import read_secret_chunks, write_secret_chunks
 from cadrumo_runtime.adapters.connection_handshake import accept_connection_handshake
 from cadrumo_runtime.application.operation_cue_timing import log_operation_cue_timing
 from cadrumo_runtime.contracts.worker_authorization import (

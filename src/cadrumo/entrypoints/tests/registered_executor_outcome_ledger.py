@@ -65,7 +65,11 @@ from ...application.ledger.classify_result_contracts import LedgerClassifyOperat
 from ...application.ledger.counterparty_operation import LedgerCounterpartyRequest, LedgerCounterpartyResult
 from ...application.ledger.entry_option_families import EntryOptionFamily
 from ...application.ledger.entry_options_operation import LedgerEntryOptionsProjection, LedgerEntryOptionsRequest
-from ...application.ledger.evidence_add_operation import LedgerEvidenceAddProjection, LedgerEvidenceAddRequest
+from ...application.ledger.evidence_add_operation import (
+    LedgerEvidenceAddProjection,
+    LedgerEvidenceAddRequest,
+    LedgerEvidenceAddStreamRequest,
+)
 from ...application.ledger.evidence_mutation_operation import (
     LedgerEvidenceRemoveProjection,
     LedgerEvidenceRemoveRequest,
@@ -225,7 +229,7 @@ def assert_ledger_classify_single_outcome(ctx: ExecutorOutcome) -> None:
 
 def assert_ledger_evidence_add_outcome(ctx: ExecutorOutcome) -> None:
     """Check the ledger.evidence.add public result and effects."""
-    assert isinstance(ctx.payload, LedgerEvidenceAddRequest)
+    assert isinstance(ctx.payload, LedgerEvidenceAddRequest | LedgerEvidenceAddStreamRequest)
     added_evidence = ctx.resolve(LedgerEvidenceAddProjection)
     assert isinstance(added_evidence, LedgerEvidenceAddProjection)
     assert added_evidence.profile_id == ctx.profile_id
@@ -920,6 +924,7 @@ LEDGER_OUTCOME_ASSERTIONS: dict[str, Callable[[ExecutorOutcome], None]] = {
     "ledger.classify.single": assert_ledger_classify_single_outcome,
     LEDGER_BULK_CLASSIFY_OPERATION_DEFINITION_ID: assert_ledger_bulk_classify_outcome,
     "ledger.evidence.add": assert_ledger_evidence_add_outcome,
+    "ledger.evidence.add-stream": assert_ledger_evidence_add_outcome,
     "ledger.evidence.list": assert_ledger_evidence_list_outcome,
     "ledger.evidence.view": assert_ledger_evidence_view_outcome,
     "ledger.evidence.update": assert_ledger_evidence_update_outcome,

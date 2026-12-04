@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
+import json
+import os
 import sys
+from contextlib import suppress
 from hashlib import sha256
 from pathlib import Path
 
 import pytest
+from click.testing import Result
 
 from cadrumo.adapters.persistence.storage.attachment import AttachmentStore
 from cadrumo.adapters.persistence.storage.master_key.active_session import (
@@ -17,13 +21,14 @@ from cadrumo.application.user_profile.login_session import authenticate_profile_
 from cadrumo.core.redaction.rules import redact_structured_for_cli_output
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.tests.cli_envelope import unwrap_cli_result
-from cadrumo.tests.pdf_fixtures import text_pdf_bytes
+from cadrumo.tests.pdf_fixtures import multi_page_text_pdf_bytes, text_pdf_bytes
 from cadrumo_runtime.host.tests.native_commands.runtime_profile_cli_fixture import (
     RuntimeFailureObservation,
     native_cli_profile_scope,
 )
 
 from ...native_profile_facts import native_general_iva_facts
+from .cli_runner import invoke_cached_cli
 from .profile_cli_support import invoke_native_profile
 
 pytestmark = [
@@ -37,18 +42,24 @@ pytestmark = [
 _PROFILE_FACTS = native_general_iva_facts()
 
 
+@pytest.mark.parametrize("streamed", [False, True])
 def test_native_exact_profile_evidence_add_replay_and_readback(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     authority_operation: PinnedAuthorityOperation,
+    streamed: bool,
 ) -> None:
     """Retain caller-relative bytes through native add, keyed replay and read."""
     caller = tmp_path / "caller"
     (caller / "invoices").mkdir(parents=True)
-    source_path = "invoices/native-invoice.pdf"
+    source_path = "native-invoice.pdf" if streamed else "invoices/native-invoice.pdf"
     invoice = caller / source_path
-    invoice_bytes = text_pdf_bytes(("Factura native-invoice",))
-    invoice.write_bytes(invoice_bytes)
+    if streamed:
+        invoice_bytes = multi_page_text_pdf_bytes(*(("Factura native-invoice",) for _ in range(160)))
+        assert len(invoice_bytes) > 65536
+    else:
+        invoice_bytes = text_pdf_bytes(("Factura native-invoice",))
+        invoice.write_bytes(invoice_bytes)
     expected_digest = sha256(invoice_bytes).hexdigest()
     monkeypatch.chdir(caller)
     with native_cli_profile_scope(tmp_path) as profile:
@@ -57,24 +68,52 @@ def test_native_exact_profile_evidence_add_replay_and_readback(
         failures: list[RuntimeFailureObservation] = []
         profile.failure_observer = failures.append
         profile.register(label="native-ledger-evidence-add", facts=_PROFILE_FACTS)
-        assert profile.label is not None
-        bucket_id = resolve_login_target(profile.label).bucket_id
+        label = profile.label
+        assert label is not None
+        bucket_id = resolve_login_target(label).bucket_id
         expected_cli_bucket_id = redact_structured_for_cli_output({"bucket_id": bucket_id}, reveal_identifiers=False)[
             "bucket_id"
         ]
+        source_args = ("add-stream", "--file-name", source_path) if streamed else ("add", source_path)
         command = (
             "app",
             "ledger",
             "evidence",
-            "add",
-            source_path,
+            *source_args,
             "--supplier",
             "Synthetic Supplier",
             "--idempotency-key",
             "native-evidence-add-once",
         )
 
-        first = invoke_native_profile(profile, *command)
+        def invoke_add() -> Result:
+            if not streamed:
+                return invoke_native_profile(profile, *command)
+            close_active_bucket_session()
+            reader, writer = os.pipe()
+            try:
+                os.write(writer, json.dumps({"profile_passphrase": profile.passphrase}).encode("utf-8"))
+                os.close(writer)
+                return invoke_cached_cli(
+                    (
+                        "--language",
+                        "en",
+                        "--format",
+                        "json",
+                        "--profile",
+                        label,
+                        "--profile-secrets-fd",
+                        str(reader),
+                        *command,
+                    ),
+                    input=invoice_bytes,
+                )
+            finally:
+                for descriptor in (reader, writer):
+                    with suppress(OSError):
+                        os.close(descriptor)
+
+        first = invoke_add()
         assert first.exit_code == 0, (first.output, failures)
         created = unwrap_cli_result(first)
         evidence_id = created["evidence_id"]
@@ -83,7 +122,7 @@ def test_native_exact_profile_evidence_add_replay_and_readback(
         assert created["source_sha256"] == created["attachment_id"] == expected_digest
         assert len(created["bucket_event_ids"]) == 1
 
-        replay = invoke_native_profile(profile, *command)
+        replay = invoke_add()
         assert replay.exit_code == 0, (replay.output, failures)
         repeated = unwrap_cli_result(replay)
         assert repeated["evidence_id"] == evidence_id
@@ -91,7 +130,9 @@ def test_native_exact_profile_evidence_add_replay_and_readback(
         assert repeated["source_sha256"] == repeated["attachment_id"] == expected_digest
         assert repeated["bucket_event_ids"] == []
 
-        invoice.unlink()
+        if not streamed:
+            invoice.unlink()
+        assert not invoice.exists()
         viewed = invoke_native_profile(profile, "app", "ledger", "evidence", "view", evidence_id)
         assert viewed.exit_code == 0, (viewed.output, failures)
         readback = unwrap_cli_result(viewed)
@@ -106,7 +147,7 @@ def test_native_exact_profile_evidence_add_replay_and_readback(
         close_active_bucket_session()
         try:
             login = authenticate_profile_for_invocation(
-                name=profile.label,
+                name=label,
                 passphrase_callback=lambda: profile.passphrase,
                 profile_decode_context=authority_operation.profile_decode_context(),
             )

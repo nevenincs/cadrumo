@@ -23,7 +23,7 @@ from cadrumo_client.contracts.profile_access import AccessRefusal
 from cadrumo_client.contracts.submission_payload import SubmissionPayloadDescriptor
 from cadrumo_client.contracts.worker_identity import ProfileWorkerIdentity
 from cadrumo_client.transport.frame_io import read_document, read_document_transfer, write_document
-from cadrumo_client.transport.model_run_frames import read_secret_chunks, write_secret_chunks
+from cadrumo_client.transport.protected_frames import read_secret_chunks, write_secret_chunks
 from cadrumo_runtime.contracts.worker_authorization import (
     WorkerAuthorityChecked,
     WorkerAuthorityRequest,
