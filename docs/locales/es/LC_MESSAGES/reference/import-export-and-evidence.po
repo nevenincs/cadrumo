@@ -249,8 +249,8 @@ msgid "CSV or TXT containing supported delimited bank data"
 msgstr "CSV o TXT que contenga datos bancarios delimitados admitidos"
 
 #: ../../reference/import-export-and-evidence.md:45
-msgid "XLSX, but not legacy XLS"
-msgstr "XLSX, pero no el antiguo XLS"
+msgid "XLSX or legacy XLS"
+msgstr "XLSX o el antiguo XLS"
 
 #: ../../reference/import-export-and-evidence.md:46
 msgid "OFX or QFX when the optional OFX dependency is installed"

@@ -245,8 +245,8 @@ msgid "CSV or TXT containing supported delimited bank data"
 msgstr "CSV vagy TXT, amely támogatott, tagolt banki adatokat tartalmaz"
 
 #: ../../reference/import-export-and-evidence.md:45
-msgid "XLSX, but not legacy XLS"
-msgstr "XLSX, de nem a régi XLS"
+msgid "XLSX or legacy XLS"
+msgstr "XLSX vagy a régi XLS"
 
 #: ../../reference/import-export-and-evidence.md:46
 msgid "OFX or QFX when the optional OFX dependency is installed"
