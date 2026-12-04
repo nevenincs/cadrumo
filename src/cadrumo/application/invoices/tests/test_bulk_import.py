@@ -22,7 +22,9 @@ from __future__ import annotations
 import zipfile
 from collections.abc import Generator
 from contextlib import contextmanager
+from datetime import date, datetime
 from decimal import Decimal
+from io import BytesIO
 from pathlib import Path
 
 import pytest
@@ -30,11 +32,18 @@ from openpyxl import Workbook
 from pydantic import ValidationError
 
 from ....core.hashing import sha256_hex
+from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.invoices.errors import InvoiceValidationError
 from ....domain.iva.schema import InvoiceKind
 from ....domain.transactions.raw_transaction import SourceFormat
 from ....tests.xls_fixtures import XlsFormula, xls_workbook_bytes
-from ..bulk_import import BulkInvoiceImportRow, import_invoices_from_rows, read_bulk_invoice_import_source
+from .. import bulk_import
+from ..bulk_import import (
+    BulkInvoiceImportRow,
+    import_invoices_from_rows,
+    read_bulk_invoice_import_source,
+    read_protected_invoice_workbook,
+)
 from ..catalogue_creation_ports import CatalogueCreationPorts
 from .catalogue_creation_fakes import in_memory_catalogue_creation_ports
 
@@ -374,6 +383,85 @@ def test_read_bulk_invoice_import_rows_reads_csv_and_xlsx_identically(tmp_path: 
     assert csv_provenance.source_format is SourceFormat.CSV
     assert xlsx_provenance.source_format is SourceFormat.XLSX
     assert tsv_provenance.source_format is SourceFormat.CSV
+
+
+def _protected_workbook_bytes(*rows: list[object]) -> bytes:
+    workbook = Workbook()
+    sheet = workbook.active
+    assert sheet is not None
+    sheet.append(
+        ["counterparty_nif", "counterparty_name", "invoice_number", "invoice_date", "taxable_base", "iva_rate"]
+    )
+    for row in rows:
+        sheet.append(row)
+    with BytesIO() as data:
+        workbook.save(data)
+        return data.getvalue()
+
+
+@pytest.mark.usefixtures("authority_operation")
+def test_protected_workbook_applies_same_dates_amounts_and_duplicate_identity(tmp_path: Path) -> None:
+    year = filing_year_envelope().horizon
+    data = _protected_workbook_bytes(
+        [_CIF, "Synthetic supplier", "SYN-ONE", date(year, 5, 1), 123.45, 21],
+        [_CIF, "Synthetic supplier", "SYN-TWO", "SYNTHETIC-PRIVATE-DATE", 50, 21],
+        [_CIF, "Synthetic supplier", "SYN-THREE", date(year, 5, 2), "1.234", 21],
+        [_CIF, "Synthetic supplier", "SYN-FOUR", datetime(year, 5, 1, 12, 0), 50, 21],
+    )
+    digest = sha256_hex(data)
+    source = read_protected_invoice_workbook(bytearray(data), expected_sha256=digest, operator_roles={}, preview=False)
+    path = tmp_path / "same-book.xlsx"
+    path.write_bytes(data)
+    file_source = read_bulk_invoice_import_source(path)
+    assert source.source_sha256 == file_source.source_sha256 == digest
+    assert [row.values for row in source.rows] == [row.values for row in file_source.rows]
+
+    with _in_memory_ports() as ports:
+        result = import_invoices_from_rows(
+            source, bucket_id=_BUCKET_ID, kind=InvoiceKind.RECEIVED, declared_country="ES", ports=ports, protected=True
+        )
+        assert result.created == 1
+        assert [(row.row_number, row.field) for row in result.refused] == [
+            (3, "invoice_date"),
+            (4, "taxable_base"),
+            (5, "invoice_date"),
+        ]
+        assert "SYNTHETIC-PRIVATE-DATE" not in result.model_dump_json()
+        file_result = import_invoices_from_rows(
+            file_source, bucket_id=_BUCKET_ID, kind=InvoiceKind.RECEIVED, declared_country="ES", ports=ports
+        )
+        assert file_result.created == 0
+        assert file_result.skipped_duplicate == 1
+
+
+def test_protected_workbook_refuses_wrong_digest_and_malformed_bytes_without_payload() -> None:
+    malformed = bytearray(b"SYNTHETIC-PRIVATE-MALFORMED-WORKBOOK")
+    with pytest.raises(InvoiceValidationError, match="submitted digest"):
+        read_protected_invoice_workbook(malformed, expected_sha256="e" * 64, operator_roles={}, preview=False)
+    with pytest.raises(InvoiceValidationError, match="unreadable or exceeds") as refusal:
+        read_protected_invoice_workbook(malformed, expected_sha256=None, operator_roles={}, preview=True)
+    assert "SYNTHETIC-PRIVATE" not in str(refusal.value)
+    assert refusal.value.__suppress_context__
+
+
+def test_protected_workbook_bounds_upload_and_expanded_archive(monkeypatch: pytest.MonkeyPatch) -> None:
+    data = _protected_workbook_bytes([_CIF, "Synthetic supplier", "SYN-ONE", None, 50, 21])
+    content = bytearray(data)
+    with monkeypatch.context() as limits:
+        limits.setattr(bulk_import, "PROTECTED_DOCUMENT_MAX_BYTES", len(data) - 1)
+        with pytest.raises(InvoiceValidationError, match="exceeds the supported bounds"):
+            read_protected_invoice_workbook(content, expected_sha256=None, operator_roles={}, preview=True)
+    with monkeypatch.context() as limits:
+        limits.setattr(bulk_import, "_PROTECTED_WORKBOOK_EXPANDED_MAX_BYTES", len(data))
+        with pytest.raises(InvoiceValidationError, match="exceeds the supported bounds"):
+            read_protected_invoice_workbook(content, expected_sha256=None, operator_roles={}, preview=True)
+
+
+def test_protected_workbook_refuses_formula_without_repeating_it() -> None:
+    data = _protected_workbook_bytes([_CIF, "Synthetic supplier", "SYN-ONE", None, '=LEN("SYNTHETIC-PRIVATE")', 21])
+    with pytest.raises(InvoiceValidationError, match="formula cell") as refusal:
+        read_protected_invoice_workbook(bytearray(data), expected_sha256=None, operator_roles={}, preview=True)
+    assert "SYNTHETIC-PRIVATE" not in str(refusal.value)
 
 
 def test_read_bulk_invoice_import_source_reads_file_bytes_once(

@@ -8028,6 +8028,10 @@ operation:
         import:
           description: Számlákat importál elektronikus számlafájlból.
           name: Számlák importálása
+        import-stream:
+          description: Védett XLSX-munkafüzet előnézete a hitelesített profilhoz vagy
+            alkalmazása az előnézet SHA-256 értékével.
+          name: Számlamunkafüzet importálása csővezetékről
         list:
           description: Listázza a nyilvántartásodban lévő számlákat.
           name: Számlák

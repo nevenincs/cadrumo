@@ -5,15 +5,20 @@ from __future__ import annotations
 import hashlib
 from datetime import date
 from decimal import Decimal
+from io import BytesIO
+
+from openpyxl import Workbook
 
 from ...adapters.persistence.profile.invoices import InvoiceCatalogueRepository
 from ...adapters.persistence.storage.attachment import AttachmentStore
 from ...application.invoices.catalogue_intake_contracts import (
     INVOICE_IMPORT_OPERATION_DEFINITION_ID,
+    INVOICE_IMPORT_STREAM_OPERATION_DEFINITION_ID,
     INVOICE_WIZARD_OPERATION_DEFINITION_ID,
     InvoiceImportProjection,
     InvoiceImportRequest,
     InvoiceImportRowFailure,
+    InvoiceImportStreamRequest,
     InvoiceWizardOutcome,
     InvoiceWizardRequest,
 )
@@ -27,6 +32,7 @@ from .conformance_family_contract import (
     ConformancePreparation,
     RegisteredExecutorConformanceCase,
 )
+from .conformance_ledger_seed_support import ledger_unchanged_verifier
 
 _COUNTERPARTY_NIF = "B00015016"
 _COUNTERPARTY_NAME = "Conformance Supplier"
@@ -100,6 +106,36 @@ def _prepare_import(context: ConformanceFamilyContext) -> ConformancePreparation
     )
 
 
+def _prepare_protected_preview(context: ConformanceFamilyContext) -> ConformancePreparation:
+    workbook = Workbook()
+    sheet = workbook.active
+    assert sheet is not None
+    sheet.append(["counterparty_nif", "counterparty_name", "invoice_number", "invoice_date", "taxable_base"])
+    issued_on = date(context.operation.supported_filing_years().horizon, 4, 15)
+    sheet.append([_COUNTERPARTY_NIF, _COUNTERPARTY_NAME, "SYNTHETIC-PRIVATE-INVOICE", issued_on, 100.25])
+    with BytesIO() as data:
+        workbook.save(data)
+        raw = data.getvalue()
+    invoices = InvoiceCatalogueRepository(bucket_id=str(context.profile_id))
+    before = invoices.load()
+    ledger_unchanged = ledger_unchanged_verifier(context)
+
+    def verify(outcome: ConformanceOutcome) -> None:
+        result = outcome.resolve_result(InvoiceImportProjection)
+        assert result.profile_id == context.profile_id and result.preview and result.row_count == 1
+        assert result.source_sha256 == hashlib.sha256(raw).hexdigest() and not result.missing_fields
+        assert "SYNTHETIC-PRIVATE-INVOICE" not in result.model_dump_json()
+        assert invoices.load() == before
+        ledger_unchanged(outcome)
+
+    return ConformancePreparation(
+        profile_operation_subject(str(context.profile_id)),
+        InvoiceImportStreamRequest(profile_id=context.profile_id, kind=InvoiceKind.RECEIVED),
+        secret=raw,
+        verify=verify,
+    )
+
+
 def _prepare_wizard(context: ConformanceFamilyContext) -> ConformancePreparation:
     bucket_id = str(context.profile_id)
 
@@ -148,6 +184,8 @@ def _prepare(context: ConformanceFamilyContext) -> ConformancePreparation:
     definition_id = context.definition.definition_id
     if definition_id == INVOICE_IMPORT_OPERATION_DEFINITION_ID:
         return _prepare_import(context)
+    if definition_id == INVOICE_IMPORT_STREAM_OPERATION_DEFINITION_ID:
+        return _prepare_protected_preview(context)
     if definition_id == INVOICE_WIZARD_OPERATION_DEFINITION_ID:
         return _prepare_wizard(context)
     raise AssertionError(f"no invoice intake conformance scenario for {definition_id}")
@@ -162,6 +200,12 @@ INVOICE_INTAKE_CONFORMANCE_FAMILY = ConformanceFamily(
             OperationTerminalCondition.SUCCEEDED,
             OperationEffect.PARTIAL,
             (INVOICE_IMPORT_OPERATION_DEFINITION_ID,),
+        ),
+        RegisteredExecutorConformanceCase(
+            INVOICE_IMPORT_STREAM_OPERATION_DEFINITION_ID,
+            OperationTerminalCondition.SUCCEEDED,
+            OperationEffect.NONE,
+            (INVOICE_IMPORT_STREAM_OPERATION_DEFINITION_ID,),
         ),
         RegisteredExecutorConformanceCase(
             INVOICE_WIZARD_OPERATION_DEFINITION_ID,

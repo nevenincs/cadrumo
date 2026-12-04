@@ -546,6 +546,8 @@ cli:
           declara. Les columnes de rectificació només s'apliquen a una fila rectificativa,
           que també necessita la seva pròpia sèrie i el número que rectifica.
         import_help: Crea factures del catàleg en lot des d'un fitxer CSV o XLSX.
+        import_stream_help: Previsualitza un llibre XLSX protegit des de l’entrada
+          estàndard. Per aplicar-lo necessites el SHA-256 de la previsualització.
         import_unmapped_columns: 'columnes no importades perquè cap camp de factura
           hi va coincidir: {columns}'
         invoice_class_help: Classe de factura. Una rectificativa exigeix a més --rectifies-invoice-number
@@ -650,6 +652,20 @@ cli:
           de la base pel tipus; si no la indiques, es calcula.
         stated_total_help: Total que figura a la factura. Ha de ser la suma de la
           base, la quota i els recàrrecs que es desen; si no ho és, es rebutja.
+        stream_apply_digest_required: Executa primer la previsualització i indica’n
+          el SHA-256 amb --source-sha256 per aplicar el llibre.
+        stream_apply_help: Aplica el llibre amb el SHA-256 de la previsualització.
+        stream_column_role_help: Assigna un rol de columna amb ÍNDEX=ROL. Fes servir
+          l’índex de la previsualització, que comença per zero. Repeteix l’opció si
+          hi ha més columnes.
+        stream_input_refused: Proporciona un llibre XLSX binari, no buit i de fins
+          a 16 MiB per l’entrada estàndard.
+        stream_metadata_refused: Indica un SHA-256 de 64 dígits hexadecimals en minúscules
+          i rols de columna vàlids i diferents.
+        stream_missing_fields: Columnes obligatòries que falten {fields}
+        stream_preview_rows: Files del llibre previsualitzades {count}
+        stream_source_sha256: SHA-256 del llibre {sha256}
+        stream_source_sha256_help: SHA-256 dels bytes del llibre que indica la previsualització.
         update_help: Actualitza les dades d'una factura de negoci
         update_taxable_base_help: Base imposable corregida. La quota es recalcula
           al tipus de la línia i la factura queda amb un identificador nou. Només

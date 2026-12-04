@@ -8047,6 +8047,10 @@ operation:
         import:
           description: Importa factures des d'un fitxer de factura electrònica.
           name: Importar factures
+        import-stream:
+          description: Previsualitza un llibre XLSX protegit per al perfil autenticat
+            o aplica’l amb el SHA-256 de la previsualització.
+          name: Importa un llibre de factures des d’una canonada
         list:
           description: Llista les factures dels teus registres.
           name: Factures

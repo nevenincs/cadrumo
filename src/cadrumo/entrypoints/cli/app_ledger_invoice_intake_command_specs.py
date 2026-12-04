@@ -31,12 +31,15 @@ from .app_ledger_command_spec_policies import (
     POLICY_2,
     POLICY_6,
 )
-from .app_ledger_command_spec_support import option_from_application_contract
+from .app_ledger_command_spec_support import (
+    boolean_flag_option,
+    option_from_application_contract,
+    optional_text_option,
+    repeatable_text_option,
+)
 from .app_ledger_invoice_common_command_parameters import (
     BUSINESS_PREMISES_LEASE_OPTIONS,
     DECLARED_FX_RATE_OPTION,
-    STATED_IVA_AMOUNT_OPTION,
-    STATED_TOTAL_OPTION,
     INVOICE_DRAFT_COUNTERPARTY_NIF_OPTION,
     INVOICE_DRAFT_LINE_OPTION,
     INVOICE_INTAKE_WIZARD_CORE_OPTIONS,
@@ -45,6 +48,8 @@ from .app_ledger_invoice_common_command_parameters import (
     INVOICE_RECTIFICATION_OPTIONS,
     INVOICE_RECTIFICATION_PERIOD_OPTIONS,
     OPTIONAL_IVA_CATEGORY_OPTION,
+    STATED_IVA_AMOUNT_OPTION,
+    STATED_TOTAL_OPTION,
 )
 
 LEDGER_INVOICE_INTAKE_COMMAND_SPECS: tuple[CommandSpec, ...] = (
@@ -297,6 +302,40 @@ LEDGER_INVOICE_INTAKE_COMMAND_SPECS: tuple[CommandSpec, ...] = (
             SchemaState.TARGET,
             target=DeferredTarget(".ledger_catalogue_invoice_results", "CatalogueInvoiceImportResult", __package__),
             identity="ledger.invoice.import",
+        ),
+    ),
+    CommandSpec(
+        "app_ledger_invoice_import_stream",
+        "app_ledger_invoice",
+        "import-stream",
+        kind=CommandNodeKind.LEAF,
+        help_key=TranslationKey("cli.app.ledger.invoice.import_stream_help"),
+        short_help_key=None,
+        invocation=InvocationSpec(invoke_without_command=False, no_args_is_help=False, context_parameter="ctx"),
+        parameters=(
+            option_from_application_contract(INVOICE_KIND_INPUT, "cli.app.ledger.invoice.kind_help"),
+            optional_text_option("country", ("--country",), "cli.app.ledger.invoice.import_country_help"),
+            boolean_flag_option("apply", ("--apply",), "cli.app.ledger.invoice.stream_apply_help"),
+            optional_text_option(
+                "source_sha256",
+                ("--source-sha256",),
+                "cli.app.ledger.invoice.stream_source_sha256_help",
+                non_blank=True,
+            ),
+            repeatable_text_option(
+                "column_role", ("--column-role",), "cli.app.ledger.invoice.stream_column_role_help", non_blank=True
+            ),
+        ),
+        policy=POLICY_2,
+        handler=LazyBinding.available(
+            DeferredTarget(".ledger_business_invoice_commands", "invoice_import_stream", __package__)
+        ),
+        result_schema=ResultSchemaSpec(
+            SchemaState.TARGET,
+            target=DeferredTarget(
+                ".ledger_catalogue_invoice_results", "CatalogueInvoiceImportStreamResult", __package__
+            ),
+            identity="ledger.invoice.import-stream",
         ),
     ),
 )

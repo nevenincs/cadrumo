@@ -389,6 +389,7 @@ _NETWORK_WRITES: Final = (
     "ledger.import",
     "ledger.invoice.add",
     "ledger.invoice.import",
+    "ledger.invoice.import-stream",
     "ledger.invoice.wizard",
     "ledger.split.review",
     "live.expedientes.capture.bulk",

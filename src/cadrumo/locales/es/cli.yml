@@ -549,6 +549,8 @@ cli:
           Las columnas de rectificación solo se aplican a una fila rectificativa,
           que además necesita su propia serie y el número que rectifica.
         import_help: Crea facturas del catálogo en lote desde un fichero CSV o XLSX.
+        import_stream_help: Previsualiza un libro XLSX protegido desde la entrada
+          estándar. Para aplicarlo necesitas el SHA-256 de la vista previa.
         import_unmapped_columns: 'columnas no importadas porque ningún campo de factura
           coincidió con ellas: {columns}'
         invoice_class_help: Clase de factura. Una rectificativa exige además --rectifies-invoice-number
@@ -653,6 +655,20 @@ cli:
           por el tipo; si no la indicas, se calcula.
         stated_total_help: Total que figura en la factura. Debe ser la suma de la
           base, la cuota y los recargos que se guardan; si no lo es, se rechaza.
+        stream_apply_digest_required: Ejecuta primero la vista previa y pasa su SHA-256
+          con --source-sha256 para aplicar el libro.
+        stream_apply_help: Aplica el libro con el SHA-256 de la vista previa.
+        stream_column_role_help: Asigna un rol de columna con ÍNDICE=ROL. Usa el índice
+          de la vista previa, que empieza en cero. Repite la opción si hay más columnas.
+        stream_input_refused: Proporciona un libro XLSX binario, no vacío y de hasta
+          16 MiB por la entrada estándar.
+        stream_metadata_refused: Indica un SHA-256 de 64 dígitos hexadecimales en
+          minúsculas y roles de columna válidos y distintos.
+        stream_missing_fields: Columnas obligatorias que faltan {fields}
+        stream_preview_rows: Filas del libro en la vista previa {count}
+        stream_source_sha256: SHA-256 del libro {sha256}
+        stream_source_sha256_help: SHA-256 de los bytes del libro que indica la vista
+          previa.
         update_help: Actualiza los datos de una factura de negocio
         update_taxable_base_help: Base imponible corregida. La cuota se recalcula
           al tipo de la línea y la factura queda con un identificador nuevo. Solo

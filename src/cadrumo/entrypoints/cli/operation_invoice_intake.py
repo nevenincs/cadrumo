@@ -9,18 +9,24 @@ from uuid import UUID
 import typer
 from pydantic import BaseModel
 
+from cadrumo_client.commands.errors import CliRefusedBoundaryError
 from cadrumo_client.commands.profile_binding import bound_profile_client
 from cadrumo_client.commands.registered_operation import run_registered_operation
 from cadrumo_client.commands.registered_operation_contracts import RegisteredOperationCompletion
 from cadrumo_client.commands.registered_operation_errors import invalid_completion_error
+from cadrumo_client.commands.secure_input import read_protected_document_stdin
 from cadrumo_client.contracts.contracts import RefusalCode, RefusalError
+from cadrumo_client.contracts.operation_access import OperationSecretInput
 from cadrumo_client.transport.frontend_client import FrontendClient
 
 from ...application.invoices.catalogue_intake_contracts import (
     INVOICE_IMPORT_OPERATION_DEFINITION_ID,
+    INVOICE_IMPORT_STREAM_OPERATION_DEFINITION_ID,
     INVOICE_WIZARD_OPERATION_DEFINITION_ID,
+    InvoiceBookColumnRole,
     InvoiceImportProjection,
     InvoiceImportRequest,
+    InvoiceImportStreamRequest,
     InvoiceWizardOutcome,
     InvoiceWizardProjection,
     InvoiceWizardRequest,
@@ -29,11 +35,14 @@ from ...application.invoices.catalogue_intake_refusal import (
     INVOICE_WIZARD_VALIDATION_REFUSAL_CODE,
 )
 from ...core.aggregation import IntracomOperationType
+from ...core.field_role import FieldRole
 from ...core.hashing import sha256_file
 from ...core.operations import OperationEffect, OperationTerminalCondition, profile_operation_subject
 from ...domain.invoices.errors import InvoiceValidationError
 from ...domain.iva.schema import InvoiceKind, IvaCategory
 from .ledger_support import ledger_invoice_validation_no_recovery
+
+_STREAM_INPUT_REFUSAL_LOCALE_KEY = "cli.app.ledger.invoice.stream_input_refused"
 
 
 def _submit[ProjectionT: BaseModel](
@@ -42,6 +51,7 @@ def _submit[ProjectionT: BaseModel](
     client: FrontendClient,
     definition_id: str,
     result_type: type[ProjectionT],
+    secret: OperationSecretInput | None = None,
 ) -> RegisteredOperationCompletion[ProjectionT]:
     """Submit one intake request through the invocation's immutable profile client."""
     if getattr(request, "profile_id", None) != client.profile_id:
@@ -56,6 +66,7 @@ def _submit[ProjectionT: BaseModel](
         result_version=1,
         timeout=120,
         allow_refusal_detail=True,
+        secret=secret,
     )
 
 
@@ -94,10 +105,60 @@ def submit_invoice_import(
         definition_id=INVOICE_IMPORT_OPERATION_DEFINITION_ID,
         result_type=InvoiceImportProjection,
     )
+    return _require_invoice_import_completion(completed, request)
+
+
+def submit_invoice_import_stream(
+    ctx: typer.Context,
+    *,
+    kind: InvoiceKind,
+    country: str | None,
+    apply: bool,
+    source_sha256: str | None,
+    column_roles: tuple[str, ...],
+) -> InvoiceImportProjection:
+    """Send workbook bytes only after the exact-profile operation admits its protected input."""
+    client = bound_profile_client(ctx)
+    if apply and source_sha256 is None:
+        raise CliRefusedBoundaryError(translated_message="cli.app.ledger.invoice.stream_apply_digest_required")
+    try:
+        request = InvoiceImportStreamRequest(
+            profile_id=client.profile_id,
+            kind=kind,
+            country=country,
+            source_sha256=source_sha256,
+            preview=not apply,
+            column_roles=tuple(_stream_column_role(stated) for stated in column_roles),
+        )
+    except ValueError:
+        raise CliRefusedBoundaryError(translated_message="cli.app.ledger.invoice.stream_metadata_refused") from None
+    completed = _submit(
+        request,
+        client=client,
+        definition_id=INVOICE_IMPORT_STREAM_OPERATION_DEFINITION_ID,
+        result_type=InvoiceImportProjection,
+        secret=lambda: read_protected_document_stdin(refusal_message=_STREAM_INPUT_REFUSAL_LOCALE_KEY),
+    )
+    return _require_invoice_import_completion(completed, request)
+
+
+def _stream_column_role(stated: str) -> InvoiceBookColumnRole:
+    index, separator, role = stated.partition("=")
+    if not separator or not index.isascii() or not index.isdecimal():
+        raise ValueError("a workbook column role requires a zero-based column index and a role")
+    return InvoiceBookColumnRole(column_index=int(index), role=FieldRole(role))
+
+
+def _require_invoice_import_completion(
+    completed: RegisteredOperationCompletion[InvoiceImportProjection],
+    request: InvoiceImportRequest | InvoiceImportStreamRequest,
+) -> InvoiceImportProjection:
     projection = completed.projection
     expected_effect = projection.settled_effect
     if (
-        projection.profile_id != client.profile_id
+        projection.profile_id != request.profile_id
+        or projection.preview != request.preview
+        or (request.source_sha256 is not None and projection.source_sha256 != request.source_sha256)
         or completed.terminal_condition is not OperationTerminalCondition.SUCCEEDED
         or completed.effect is not expected_effect
         or completed.refusal_code is not None
@@ -188,7 +249,7 @@ def submit_invoice_wizard(
     return _invoice_wizard_success(completed, outcome, client.profile_id, kind)
 
 
-__all__ = ["submit_invoice_import", "submit_invoice_wizard"]
+__all__ = ["submit_invoice_import", "submit_invoice_import_stream", "submit_invoice_wizard"]
 
 
 def _raise_invoice_wizard_refusal(

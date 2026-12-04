@@ -22,6 +22,8 @@ from .catalogue_intake_refusal import (
 from .catalogue_read_projection import CatalogueInvoiceSnapshot
 
 INVOICE_IMPORT_OPERATION_DEFINITION_ID = "ledger.invoice.import"
+INVOICE_IMPORT_STREAM_OPERATION_DEFINITION_ID = "ledger.invoice.import-stream"
+INVOICE_IMPORT_WORKBOOK_INPUT_KIND = "ledger.invoice.workbook"
 INVOICE_WIZARD_OPERATION_DEFINITION_ID = "ledger.invoice.wizard"
 INVOICE_IMPORT_MAX_COLUMNS = 512
 """Most columns a request may assign and a preview reports; a wider book is reported as truncated."""
@@ -83,17 +85,44 @@ class InvoiceImportRequest(BaseModel):
 
     @model_validator(mode="after")
     def _distinct_column_roles(self) -> Self:
-        stated = self.column_roles or ()
-        indexes = [item.column_index for item in stated]
-        roles = [item.role for item in stated if item.role is not FieldRole.UNMAPPED]
-        if len(set(indexes)) != len(indexes) or len(set(roles)) != len(roles):
-            raise ValueError("invoice import column roles must name each column and each role at most once")
+        _require_distinct_column_roles(self.column_roles or ())
         return self
 
     @property
     def operator_roles(self) -> dict[int, FieldRole]:
         """The stated roles keyed by column position, empty when none were stated."""
         return {item.column_index: item.role for item in self.column_roles or ()}
+
+
+def _require_distinct_column_roles(stated: tuple[InvoiceBookColumnRole, ...]) -> None:
+    indexes = {item.column_index for item in stated}
+    roles = [item.role for item in stated if item.role is not FieldRole.UNMAPPED]
+    if len(indexes) != len(stated) or len(set(roles)) != len(roles):
+        raise ValueError("invoice import column roles must name each column and each role at most once")
+
+
+class InvoiceImportStreamRequest(BaseModel):
+    """Metadata for a protected XLSX preview or an explicit digest-bound apply."""
+
+    model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
+    profile_id: UUID
+    kind: InvoiceKind
+    source_sha256: Hex64Str | None = None
+    country: _Text | None = None
+    column_roles: Annotated[tuple[InvoiceBookColumnRole, ...], Field(max_length=INVOICE_IMPORT_MAX_COLUMNS)] = ()
+    preview: bool = True
+
+    @model_validator(mode="after")
+    def _bind_apply_and_roles(self) -> Self:
+        if not self.preview and self.source_sha256 is None:
+            raise ValueError("applying a streamed invoice book requires its preview digest")
+        _require_distinct_column_roles(self.column_roles)
+        return self
+
+    @property
+    def operator_roles(self) -> dict[int, FieldRole]:
+        """The stated roles keyed by column position."""
+        return {item.column_index: item.role for item in self.column_roles}
 
 
 class InvoiceWizardRequest(BaseModel):
@@ -267,12 +296,14 @@ class InvoiceIntakeExecutionResult(BaseModel):
 
 INVOICE_INTAKE_REQUEST_TYPES = {
     INVOICE_IMPORT_OPERATION_DEFINITION_ID: InvoiceImportRequest,
+    INVOICE_IMPORT_STREAM_OPERATION_DEFINITION_ID: InvoiceImportStreamRequest,
     INVOICE_WIZARD_OPERATION_DEFINITION_ID: InvoiceWizardRequest,
 }
 
 
 INVOICE_INTAKE_PROJECTION_TYPES = {
     INVOICE_IMPORT_OPERATION_DEFINITION_ID: InvoiceImportProjection,
+    INVOICE_IMPORT_STREAM_OPERATION_DEFINITION_ID: InvoiceImportProjection,
     INVOICE_WIZARD_OPERATION_DEFINITION_ID: InvoiceWizardOutcome,
 }
 
@@ -281,6 +312,8 @@ __all__ = [
     "INVOICE_IMPORT_HEADER_MAX_CHARS",
     "INVOICE_IMPORT_MAX_COLUMNS",
     "INVOICE_IMPORT_OPERATION_DEFINITION_ID",
+    "INVOICE_IMPORT_STREAM_OPERATION_DEFINITION_ID",
+    "INVOICE_IMPORT_WORKBOOK_INPUT_KIND",
     "INVOICE_INTAKE_PROJECTION_TYPES",
     "INVOICE_INTAKE_REQUEST_TYPES",
     "INVOICE_WIZARD_OPERATION_DEFINITION_ID",
@@ -290,6 +323,7 @@ __all__ = [
     "InvoiceImportProjection",
     "InvoiceImportRequest",
     "InvoiceImportRowFailure",
+    "InvoiceImportStreamRequest",
     "InvoiceIntakeExecutionResult",
     "InvoiceWizardOutcome",
     "InvoiceWizardProjection",

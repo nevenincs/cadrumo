@@ -538,6 +538,8 @@ cli:
           veszi fel. A helyesbítési oszlopok csak helyesbítő sorra érvényesek, amelyhez
           saját sorozat és a helyesbített számla száma is kell.
         import_help: Katalógusszámlák tömeges létrehozása CSV vagy XLSX fájlból.
+        import_stream_help: Védett XLSX-munkafüzet előnézete a szabványos bemenetről.
+          Az alkalmazáshoz az előnézet SHA-256 értéke szükséges.
         import_unmapped_columns: 'nem importált oszlopok, mert egyetlen számlamező
           sem felelt meg nekik: {columns}'
         invoice_class_help: A számla osztálya. A rectificativa emellett a --rectifies-invoice-number
@@ -641,6 +643,20 @@ cli:
           és a kulcs szorzatától; ha nem adod meg, kiszámítjuk.
         stated_total_help: A számlán feltüntetett végösszeg. Meg kell egyeznie a rögzített
           adóalap, ÁFA-összeg és pótdíjak összegével, különben elutasítjuk.
+        stream_apply_digest_required: Először kérje le az előnézetet, majd a munkafüzet
+          alkalmazásához adja meg annak SHA-256 értékét a --source-sha256 kapcsolóval.
+        stream_apply_help: A munkafüzet alkalmazása az előnézet SHA-256 értékével.
+        stream_column_role_help: Oszlopszerep megadása INDEX=SZEREP formában, az előnézet
+          nullától induló indexével. Több oszlophoz ismételje meg a kapcsolót.
+        stream_input_refused: Adjon meg a szabványos bemeneten egy nem üres, legfeljebb
+          16 MiB méretű bináris XLSX-munkafüzetet.
+        stream_metadata_refused: Adjon meg 64 kisbetűs hexadecimális számjegyből álló
+          SHA-256 értéket és különböző, érvényes oszlopszerepeket.
+        stream_missing_fields: Hiányzó kötelező oszlopok {fields}
+        stream_preview_rows: Az előnézetben feldolgozott sorok száma {count}
+        stream_source_sha256: A munkafüzet SHA-256 értéke {sha256}
+        stream_source_sha256_help: A munkafüzet bájtjainak az előnézetben megjelenő
+          SHA-256 értéke.
         update_help: Üzleti számla adatainak frissítése.
         update_taxable_base_help: Javított adóalap. Az áfát (cuota) a tétel kulcsával
           számolja újra, és a számla új azonosítót kap. Csak olyan számlára, amelyet

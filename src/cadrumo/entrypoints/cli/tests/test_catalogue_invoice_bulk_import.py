@@ -14,18 +14,27 @@ import json
 import sys
 from collections.abc import Mapping, Sequence
 from pathlib import Path
+from types import SimpleNamespace
 from typing import cast
 from uuid import UUID
 
 import pytest
+import typer
 from click.testing import Result
+from typer.core import TyperCommand
 
 from cadrumo.adapters.persistence.storage.master_key.active_session import close_active_bucket_session
 from cadrumo.application.invoices.bulk_import import BULK_INVOICE_IMPORT_REQUIRED_COLUMNS
 from cadrumo.application.invoices.catalogue_intake_contracts import (
+    INVOICE_IMPORT_STREAM_OPERATION_DEFINITION_ID,
     InvoiceImportProjection,
     InvoiceImportRowFailure,
+    InvoiceImportStreamRequest,
 )
+from cadrumo.core.field_role import FieldRole
+from cadrumo.core.operations import OperationEffect, profile_operation_subject
+from cadrumo.domain.iva.schema import InvoiceKind
+from cadrumo.entrypoints.cli import operation_invoice_intake as bridge
 from cadrumo.entrypoints.cli.ledger_business_invoice_commands import (
     invoice_import_all_refused_report,
     invoice_import_mapping_reports,
@@ -35,6 +44,10 @@ from cadrumo.entrypoints.cli.ledger_business_invoice_commands import (
     invoice_import_unmapped_report,
 )
 from cadrumo.tests.cli_envelope import require_error_document, unwrap_cli_result, unwrap_envelope_notices
+from cadrumo_client.commands.errors import CliRefusedBoundaryError
+from cadrumo_client.commands.registered_operation_contracts import RegisteredOperationCompletion
+from cadrumo_client.contracts.access_refusals import AccessDenialCode
+from cadrumo_client.transport.frontend_client_contracts import FrontendRefusedError
 
 from .cli_fixture_worlds import RegisteredCliProfile, cli_world_provider, invoke_joined_cli
 
@@ -146,6 +159,97 @@ def test_import_help_keeps_file_kind_and_country_options() -> None:
     assert "--file" in result.output
     assert "--kind" in result.output
     assert "--country" in result.output
+
+
+@pytest.mark.unit
+def test_stream_import_refuses_to_share_workbook_stdin_with_profile_credentials() -> None:
+    result = invoke_joined_cli(
+        [
+            "--language",
+            "en",
+            "--format",
+            "json",
+            "--profile",
+            "synthetic-profile",
+            "--profile-secrets-stdin",
+            "app",
+            "ledger",
+            "invoice",
+            "import-stream",
+            "--kind",
+            "received",
+        ],
+        input=b"synthetic-workbook-marker",
+    )
+    assert result.exit_code != 0, result.output
+    error = require_error_document(result.output)["error"]
+    assert "Standard input cannot carry both" in error["message"]
+    assert "synthetic-workbook-marker" not in result.output
+
+
+@pytest.mark.unit
+def test_stream_import_uses_exact_profile_and_only_reads_on_protected_submission(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    context = typer.Context(TyperCommand("test"))
+    client = SimpleNamespace(profile_id=_PROFILE_ID)
+    monkeypatch.setattr(bridge, "bound_profile_client", lambda _ctx: client)
+    read_count = 0
+
+    def read(**_kwargs: object) -> bytearray:
+        nonlocal read_count
+        read_count += 1
+        return bytearray(b"synthetic-workbook")
+
+    def submit(actual_client, request, *, definition_id, subject_ref, secret, **_kwargs):
+        assert actual_client is client and definition_id == INVOICE_IMPORT_STREAM_OPERATION_DEFINITION_ID
+        assert subject_ref == profile_operation_subject(str(_PROFILE_ID))
+        assert isinstance(request, InvoiceImportStreamRequest) and request.preview
+        assert request.profile_id == _PROFILE_ID and request.operator_roles == {3: FieldRole.INVOICE_DATE}
+        assert "synthetic-workbook" not in request.model_dump_json() and read_count == 0
+        assert secret() == b"synthetic-workbook"
+        projection = _projection(rows=0, created=0).model_copy(update={"preview": True, "row_count": 1})
+        return RegisteredOperationCompletion(operation_id="c" * 64, projection=projection, effect=OperationEffect.NONE)
+
+    monkeypatch.setattr(bridge, "run_registered_operation", submit)
+    monkeypatch.setattr(bridge, "read_protected_document_stdin", read)
+    result = bridge.submit_invoice_import_stream(
+        context,
+        kind=InvoiceKind.RECEIVED,
+        country="ES",
+        apply=False,
+        source_sha256=None,
+        column_roles=("3=invoice_date",),
+    )
+    assert result.preview and result.row_count == 1 and read_count == 1
+
+
+@pytest.mark.unit
+def test_stream_import_does_not_read_on_missing_apply_digest_or_refused_contract(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def refuse_contract(*_args: object, **_kwargs: object) -> None:
+        raise FrontendRefusedError(AccessDenialCode.OPERATION_DENIED)
+
+    monkeypatch.setattr(
+        bridge,
+        "bound_profile_client",
+        lambda _ctx: SimpleNamespace(
+            profile_id=_PROFILE_ID, session_id=UUID(int=5), frontend=None, contract=refuse_contract
+        ),
+    )
+    monkeypatch.setattr(
+        bridge, "read_protected_document_stdin", lambda **_kwargs: pytest.fail("stdin was read before admission")
+    )
+    context = typer.Context(TyperCommand("test"))
+    with pytest.raises(CliRefusedBoundaryError):
+        bridge.submit_invoice_import_stream(
+            context, kind=InvoiceKind.RECEIVED, country="ES", apply=True, source_sha256=None, column_roles=()
+        )
+    with pytest.raises(FrontendRefusedError):
+        bridge.submit_invoice_import_stream(
+            context, kind=InvoiceKind.RECEIVED, country="ES", apply=False, source_sha256=None, column_roles=()
+        )
 
 
 @pytest.mark.unit
