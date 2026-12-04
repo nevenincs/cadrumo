@@ -1729,6 +1729,11 @@ errors:
       los valores indicados antes de continuar.
     purchase_invoice_evidence_snapshot_changed: La evidencia de la factura de compra
       cambió después de la revisión. Revisa el registro actual antes de volver a intentarlo.
+    reconciliation_declaration_invalid: 'No se ha podido leer la declaración presentada:
+      {unreadable_field_names}. Aún no se leen declaraciones rectificativas. Elige
+      una copia legible de la declaración. Si tienes un justificante de presentación
+      de la AEAT separado, lee ese justificante con `--kind justificante`; leer esta
+      declaración como justificante no permite comparar sus casillas.'
     reconciliation_declaration_source_unsupported: La conciliación a partir de una
       declaración todavía no está disponible.
     reconciliation_drift: La conciliación detectó una discrepancia aritmética o de
@@ -1748,6 +1753,10 @@ errors:
       import WORK_UNIT_ID --file PATH --kind declaration`, y si es el justificante,
       vuelve a ejecutarlo con `--kind justificante`. Si no, comprueba que el documento
       es el que emitió la AEAT y que no está dañado.'
+    reconciliation_receipt_not_comparable: El justificante identifica esta presentación,
+      pero no se ha podido comparar su importe con el cálculo guardado. No se ha registrado
+      una coincidencia. Aporta un justificante con un importe impreso que se pueda
+      leer o una declaración presentada legible.
     refused_access_gate_live_read_not_enabled: El acceso de lectura en vivo a la AEAT
       está desactivado. Esta operación no puede contactar con la AEAT en la configuración
       actual.

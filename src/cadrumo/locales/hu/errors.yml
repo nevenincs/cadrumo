@@ -1630,6 +1630,11 @@ errors:
     purchase_invoice_evidence_snapshot_changed: A beszerzési számla bizonyítéka az
       ellenőrzés óta megváltozott. Újabb próbálkozás előtt ellenőrizd az aktuális
       rekordot.
+    reconciliation_declaration_invalid: 'A benyújtott bevallás nem olvasható: {unreadable_field_names}.
+      A helyesbítő bevallások olvasása még nem támogatott. Válassz olvasható bevallásmásolatot.
+      Ha külön AEAT benyújtási igazolásod van, azt olvasd be a `--kind justificante`
+      kapcsolóval; a bevallás igazolásként történő olvasása nem hasonlítja össze a
+      mezőit.'
     reconciliation_declaration_source_unsupported: Bevallásból való egyeztetés még
       nem elérhető.
     reconciliation_drift: Az egyeztetés számtani vagy azonossági eltérést észlelt
@@ -1647,6 +1652,10 @@ errors:
       futtasd újra: `aeat app modelo reconcile import WORK_UNIT_ID --file PATH --kind
       declaration`; ha az igazolás, futtasd újra `--kind justificante` értékkel. Egyébként
       ellenőrizd, hogy a dokumentum az AEAT által kiadott példány, és hogy nem sérült.'
+    reconciliation_receipt_not_comparable: Az igazolás azonosítja ezt a benyújtást,
+      de az összege nem hasonlítható össze a mentett számítással. Egyezés nem lett
+      rögzítve. Adj meg támogatott nyomtatott összeget tartalmazó igazolást vagy olvasható
+      benyújtott bevallást.
     refused_access_gate_live_read_not_enabled: Az AEAT élő olvasási hozzáférés le
       van tiltva. Ez a művelet az aktuális konfiguráció alatt nem léphet kapcsolatba
       az AEAT-tal.

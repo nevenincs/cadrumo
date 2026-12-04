@@ -19,7 +19,10 @@ from decimal import Decimal
 
 import pytest
 
-from .....application.modelo.reconciliation import ReconciliationCalculationMissingError
+from .....application.modelo.reconciliation import (
+    ReconciliationCalculationMissingError,
+    ReconciliationEvidenceInvalidError,
+)
 from .....application.modelo.reconciliation_evidence_kind import ModeloReconciliationEvidenceKind
 from .....application.modelo.reconciliation_records import (
     ModeloReconciliationDiffKind,
@@ -157,17 +160,28 @@ def test_no_persisted_revision_is_refused_not_a_false_green(operation: PinnedAut
     assert verdict.action.action_id == "operator.modelo.work.calculate"
 
 
-def test_undeclared_total_map_modelo_surfaces_advisory(operation: PinnedAuthorityOperation) -> None:
+def test_undeclared_total_map_modelo_refuses_an_identity_only_match(operation: PinnedAuthorityOperation) -> None:
     """Modelo 130 declares no reconciliation_total_casilla_ids: the filed total
     is disclosed as not reconciled, never silently passed."""
     work_unit = seed_work_unit(modelo="130", filing_year=2026, period="1T")
     persist_filed_revision(work_unit, casilla_values={}, clock=_CLOCK)
 
     receipt = parse_justificante(MODELO_130_FIXTURE).model_copy(update={"tax_id": _PROFILE_TAX_ID})
-    report = _reconcile(work_unit, receipt, operation=operation)
+    with pytest.raises(ReconciliationEvidenceInvalidError) as refusal:
+        _reconcile(work_unit, receipt, operation=operation)
+    assert refusal.value.context is not None
+    assert refusal.value.context["reason"] == "map_not_declared"
 
-    advisory_reasons = {a.context.get("reason") for a in report.advisories if a.code == "totals_not_reconciled"}
-    assert advisory_reasons == {"map_not_declared"}
+
+def test_receipt_without_totals_cannot_match_a_saved_calculation(operation: PinnedAuthorityOperation) -> None:
+    work_unit = seed_work_unit(modelo="131", filing_year=2024, period="1T")
+    reconcile_value_comparison_persist_filed_revision(work_unit, total_ingresar=Decimal("500.00"))
+    receipt = receipt_for_m131(total_ingresar=Decimal("500.00")).model_copy(update={"total_a_ingresar": None})
+
+    with pytest.raises(ReconciliationEvidenceInvalidError) as refusal:
+        _reconcile(work_unit, receipt, operation=operation)
+    assert refusal.value.context is not None
+    assert refusal.value.context["reason"] == "receipt_has_no_total"
 
 
 def test_history_persists_which_total_diverged_not_just_a_count(operation: PinnedAuthorityOperation) -> None:

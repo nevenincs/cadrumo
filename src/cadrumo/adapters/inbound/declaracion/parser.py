@@ -113,6 +113,11 @@ _DECLARANT_ROW_RE = re.compile(
     r"\b(?P<tax_id>[XYZ]?[0-9]{7,8}[A-Z])\s+(?P<year>20[0-9]{2})\s+(?P<period>[1-4]T|0A|[0-1][0-9])\b",
     re.IGNORECASE,
 )
+_SELECTED_RECTIFICATION_RE = re.compile(
+    r"(?:\b(?:autoliquidacion|declaracion)\s+rectificativa\s*[:.\-]*\s*\[?X\]?\b"
+    r"|\bX\s+(?:autoliquidacion|declaracion)\s+rectificativa\b)",
+    re.IGNORECASE,
+)
 
 
 def parse_declaracion(
@@ -264,6 +269,11 @@ def _parse_declaracion_pages(
     :class:`RegistrySnapshotRef` on the observation.
     """
     text = "\n".join(pages)
+    if _SELECTED_RECTIFICATION_RE.search(fold_diacritics(text)):
+        raise DeclaracionParseError(
+            "rectifying declaration PDF extraction is not supported",
+            malformed=("declaration_kind",),
+        )
 
     template = _resolve_template(
         path=source_path,

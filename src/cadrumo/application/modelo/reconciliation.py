@@ -10,9 +10,9 @@ calculation revision exists — whether the receipt's printed total equals the
 canonical computed result casilla
 (``aeat-calculation-aggregation``). A filed-amount divergence
 surfaces as a typed ``total`` diff carrying the reconciling expectation's legal
-grounding; where the total could not be reconciled (no map, no revision, no
-printed total) a ``totals_not_reconciled`` advisory discloses it so an
-identity-only ``matches`` is never a silent false green.
+grounding. When identity matches but the total cannot be compared, a typed
+refusal prevents an identity-only ``matches``. Identity mismatches retain the
+``totals_not_reconciled`` advisory when their totals could not be checked.
 
 For a filed declaración, the same header comparison runs, and — for the
 modelos enrolled in :data:`forms_for_role(DECLARATION_RECONCILE_ROLE)` — every
@@ -355,14 +355,17 @@ def _evidence_invalid_refusal(
         "unreadable_fields": ",".join(unreadable_fields),
         "unreadable_boxes": ",".join(unreadable_boxes),
     }
-    if names:
-        context["unreadable_field_names"] = names
+    context["unreadable_field_names"] = names or tr("application.modelo.reconcile.unreadable_field.record")
     return ReconciliationEvidenceInvalidError(
         f"reconciliation evidence {source_ref!r} could not be parsed as {source_kind.value}",
         translated_message=(
-            "errors.refused.reconciliation_evidence_fields_unreadable"
-            if names
-            else "errors.refused.reconciliation_evidence_invalid"
+            "errors.refused.reconciliation_declaration_invalid"
+            if source_kind is ModeloReconciliationEvidenceKind.DECLARATION
+            else (
+                "errors.refused.reconciliation_evidence_fields_unreadable"
+                if names
+                else "errors.refused.reconciliation_evidence_invalid"
+            )
         ),
         context=context,
     )
@@ -603,6 +606,14 @@ def prepare_parsed_justificante(
     )
     diffs.extend(total_diffs)
     advisories.extend(total_advisories)
+    if not diffs and total_advisories:
+        raise ReconciliationEvidenceInvalidError(
+            translated_message="errors.refused.reconciliation_receipt_not_comparable",
+            context={
+                "source_kind": source_kind.value,
+                "reason": total_advisories[0].context.get("reason", ""),
+            },
+        )
     advisories.append(_filed_figures_not_in_force_advisory(modelo=str(work_unit.modelo), provisional=False))
 
     return _prepare_reconciliation(

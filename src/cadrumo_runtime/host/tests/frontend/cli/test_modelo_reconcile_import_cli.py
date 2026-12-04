@@ -183,3 +183,20 @@ def test_a_declaration_with_unreadable_boxes_names_each_box_by_its_printed_numbe
         assert f"box {box}" in message, imported.output
     assert "iva.compensacion" not in imported.output, imported.output
     assert "--kind justificante" in message, imported.output
+    assert "--kind declaration" not in message, imported.output
+    assert "Rectifying declarations are not supported yet" in message, imported.output
+
+
+def test_a_selected_rectification_refuses_without_a_circular_kind_hint(tmp_path: Path) -> None:
+    _create_profile(parse_justificante(_RECEIPT).tax_id)
+    work_unit_id = _create_work("303")
+    declaration = tmp_path / "rectificativa.pdf"
+    declaration.write_bytes(text_pdf_bytes(("Modelo 303", "Autoliquidacion rectificativa X")))
+
+    imported = _import(work_unit_id, declaration, "--kind", "declaration")
+
+    assert imported.exit_code != 0, imported.output
+    error = json.loads(imported.output)["error"]
+    assert error["code"] == "REFUSED_RECONCILIATION_EVIDENCE_INVALID", imported.output
+    assert "Rectifying declarations are not supported yet" in error["message"], imported.output
+    assert "--kind declaration" not in error["message"], imported.output
