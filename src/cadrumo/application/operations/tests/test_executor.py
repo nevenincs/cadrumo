@@ -6,7 +6,7 @@ import asyncio
 import inspect
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
 import pytest
@@ -27,7 +27,14 @@ from ..owner import (
     OperationInteractionAccess,
     OperationSecureOperandLookup,
 )
-from ..secret_submission import OperationEphemeralSecretAccess
+from ..secret_submission import (
+    EVIDENCE_DOCUMENT_INPUT_KIND,
+    EVIDENCE_STREAM_DEFINITION_ID,
+    BoundEphemeralSecretAccess,
+    EphemeralSecretBroker,
+    OperationEphemeralSecretAccess,
+    OperationSecretRequirement,
+)
 from ..typed_financial_operand_context import BoundTypedFinancialOperandAccess
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
@@ -134,6 +141,35 @@ class EphemeralSecretAccess:
         finally:
             view.release()
             value[:] = b"\x00" * len(value)
+
+    @asynccontextmanager
+    async def consume_document(self) -> AsyncGenerator[bytearray]:
+        value = bytearray(b"document")
+        try:
+            yield value
+        finally:
+            value[:] = bytes(len(value))
+
+
+@pytest.mark.asyncio
+async def test_protected_document_is_wiped_after_its_active_borrow_finishes_during_drain() -> None:
+    observed_at = datetime.now(UTC)
+    broker = EphemeralSecretBroker()
+    requirement = OperationSecretRequirement(
+        identity=OperationIdentity(
+            operation_id="1" * 64, definition_id=EVIDENCE_STREAM_DEFINITION_ID, subject_ref="profile:1"
+        ),
+        interaction_id="2" * 64,
+        revision=0,
+        secret_kind=EVIDENCE_DOCUMENT_INPUT_KIND,
+        expires_at=observed_at + timedelta(seconds=5),
+    )
+    broker.submit(requirement, bytearray(b"synthetic document"), observed_at=observed_at)
+    access = BoundEphemeralSecretAccess(requirement=requirement, broker=broker, clock=lambda: observed_at)
+    async with access.consume_document() as document:
+        broker.close()
+        assert document == b"synthetic document"
+    assert document == bytearray(len(document))
 
 
 class ExecutorContext:

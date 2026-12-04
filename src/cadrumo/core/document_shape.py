@@ -33,7 +33,7 @@ readers that follow the standard still open such a file, so it is a PDF here too
 """
 
 
-def pdf_header_present(data: bytes) -> bool:
+def pdf_header_present(data: bytes | bytearray) -> bool:
     """Whether ``data`` carries the ``%PDF-`` header within its first :data:`PDF_HEADER_SEARCH_BYTES` bytes."""
     return b"%PDF-" in data[:PDF_HEADER_SEARCH_BYTES]
 

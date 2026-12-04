@@ -40,7 +40,7 @@ _ROLE_BY_SHAPE: dict[DocumentShape, ModelRole | None] = {
 def _probe_answering(shape: DocumentShape, *, expected_data: bytes) -> EvidenceDocumentShapeProbe:
     """Return a shape probe that answers ``shape`` for exactly the bytes it is handed."""
 
-    def probe(data: bytes) -> DocumentShape:
+    def probe(data: bytes | bytearray) -> DocumentShape:
         assert data == expected_data, "the role must be read off the document's own bytes"
         return shape
 

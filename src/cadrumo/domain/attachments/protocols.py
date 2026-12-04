@@ -24,7 +24,7 @@ class AttachmentStoreProtocol(Protocol):
     :class:`adapters.persistence.storage.attachment.AttachmentStore`.
     """
 
-    def put_bytes(self, data: bytes) -> str:
+    def put_bytes(self, data: bytes | bytearray) -> str:
         """Write ``data`` under its SHA-256 digest and return the digest."""
         ...
 

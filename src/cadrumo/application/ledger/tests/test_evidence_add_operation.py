@@ -43,7 +43,7 @@ _PROFILE = UUID("5aa00000-0000-4000-8000-0000000000aa")
 _AT = datetime(2026, 5, 8, 10, 15, tzinfo=UTC)
 
 
-def _readable_probe(data: bytes) -> DocumentShape:
+def _readable_probe(data: bytes | bytearray) -> DocumentShape:
     """Isolate the effect ordering from document reading: every non-empty payload is a readable PDF."""
     return DocumentShape.PDF_TEXT_LAYER if data else DocumentShape.UNKNOWN
 
@@ -322,7 +322,7 @@ async def test_unreadable_bytes_are_refused_before_any_effect_or_custody(
         def save_if_revision_with_secure_object_writes(self, **_kwargs: object) -> None:
             raise AssertionError("a refused add must not save the catalogue")
 
-    def refusing_probe(data: bytes) -> DocumentShape:
+    def refusing_probe(data: bytes | bytearray) -> DocumentShape:
         return DocumentShape.UNKNOWN
 
     ports = LedgerEvidencePorts(

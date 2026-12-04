@@ -25,9 +25,9 @@ class ObservedStore(AttachmentStore):
     observed_manifests: ClassVar[list[Attachment]] = []
 
     @override
-    def put_bytes(self, data: bytes) -> str:
+    def put_bytes(self, data: bytes | bytearray) -> str:
         """Capture exactly the bytes handed to canonical attachment custody."""
-        self.observed_bytes.append(data)
+        self.observed_bytes.append(bytes(data))
         return sha256_hex(data)
 
     @override

@@ -284,7 +284,7 @@ class ProfileConnectionOperationMixin:
         request: OperationSecret,
     ) -> None:
         """Preflight before bytes, then reauthorize their one-use canonical delivery."""
-        if request.requirement.takes_evidence_document and connection.frontend is not OperationFrontendProjection.CLI:
+        if request.requirement.takes_protected_document and connection.frontend is not OperationFrontendProjection.CLI:
             raise ProfileAccessRefusedError(AccessDenialCode.FRONTEND_DENIED)
         worker = host.owner.operation_worker()
 
@@ -316,7 +316,8 @@ class ProfileConnectionOperationMixin:
             )
         # Never hold the profile fence while awaiting a client secret or a
         # worker callback. Each delivery and output acquires fresh authority.
-        with read_operation_input(channel, request.requirement, deadline=time.monotonic() + 5) as secret:
+        transfer_seconds = SUBMISSION_PAYLOAD_TIMEOUT_SECONDS if request.requirement.takes_protected_document else 5
+        with read_operation_input(channel, request.requirement, deadline=time.monotonic() + transfer_seconds) as secret:
             delivered = worker.operation_secret(
                 request.session_id, request.requirement, frontend=connection.frontend, secret=secret
             )

@@ -66,7 +66,7 @@ def _parse_structured_invoice(data: bytes) -> StructuredInvoiceRecord:
         raise StructuredInvoiceReadError() from exc
 
 
-def _unused_document_shape_probe(data: bytes) -> DocumentShape:
+def _unused_document_shape_probe(data: bytes | bytearray) -> DocumentShape:
     del data
     raise AssertionError("document-shape probing is not part of this structured-record test")
 

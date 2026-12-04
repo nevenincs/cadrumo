@@ -303,7 +303,7 @@ async def test_list_serves_the_kept_fact_without_opening_any_bytes(objects: Secu
     _save_legacy(objects, _legacy_record("5555555555555555", readable), _legacy_record("6666666666666666", readable))
     await _verify(objects, "5555555555555555")
 
-    def refusing_probe(data: bytes) -> DocumentShape:
+    def refusing_probe(data: bytes | bytearray) -> DocumentShape:
         raise AssertionError("the list must not probe evidence bytes")
 
     def list_ports(*, bucket_id: str) -> LedgerEvidencePorts:

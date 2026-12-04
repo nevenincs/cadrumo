@@ -6,14 +6,18 @@ import os
 import subprocess
 import sys
 import tempfile
-from collections.abc import Generator
+from collections.abc import Buffer, Generator
 from contextlib import contextmanager
+from io import BytesIO
 from operator import methodcaller
+from types import SimpleNamespace
+from typing import override
 
 import pytest
 from pydantic import BaseModel, SecretStr, ValidationError
 
 from cadrumo.tests.audited_process import run_audited_process
+from cadrumo.tests.pdf_fixtures import text_pdf_bytes
 from cadrumo.tests.subprocess_cli import as_bytes_completed_process
 from cadrumo_client.commands.errors import CliRefusedBoundaryError
 from cadrumo_client.commands.secure_input import (
@@ -22,6 +26,7 @@ from cadrumo_client.commands.secure_input import (
     MachineSecretPayload,
     MachineSecretSelection,
     read_machine_secret_payload,
+    read_protected_document_stdin,
     select_machine_secret_channel,
     validate_secrets_payload,
 )
@@ -29,6 +34,21 @@ from cadrumo_client.commands.secure_input import (
 pytestmark = [pytest.mark.unit, pytest.mark.hex_entrypoint]
 
 _SUPPLIED_VALUE = "machine-channel-value-must-never-escape"
+
+
+def test_redirected_document_read_continues_after_a_short_valid_prefix(monkeypatch: pytest.MonkeyPatch) -> None:
+    prefix = text_pdf_bytes(("Synthetic invoice",))
+    expected = prefix + b"% A later chunk also belongs to this document.\n"
+
+    class ShortReads(BytesIO):
+        @override
+        def readinto(self, buffer: Buffer, /) -> int:
+            with memoryview(buffer) as view:
+                return super().readinto(view[: len(prefix)])
+
+    with ShortReads(expected) as reader:
+        monkeypatch.setattr(sys, "stdin", SimpleNamespace(isatty=lambda: False, buffer=reader))
+        assert read_protected_document_stdin(refusal_message="test.refused") == expected
 
 
 class _ProbeSecrets(MachineSecretPayload):

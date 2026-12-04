@@ -5,19 +5,27 @@ from __future__ import annotations
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 from threading import Thread
 from uuid import UUID, uuid4
 
 import pytest
 from pydantic import BaseModel
 
-from cadrumo.core.operations import OperationFrontendProjection
+from cadrumo.application.operations.models import OperationIdentity
+from cadrumo.application.operations.secret_submission import (
+    EVIDENCE_DOCUMENT_INPUT_KIND,
+    EVIDENCE_STREAM_DEFINITION_ID,
+    OperationSecretRequirement,
+)
+from cadrumo.core.operations import OperationFrontendProjection, profile_operation_subject
 
 from ...contracts.access_management import ProfileRecoveryPrepare, ProfileRecoveryPrepared
 from ...contracts.access_refusals import AccessDenialCode
 from ...contracts.bootstrap import PasswordResetPrepare, PasswordResetPrepared
 from ...contracts.contracts import ClientHello, RefusalCode, RefusalError, ServerHello
-from ...contracts.profile_access import AccessRefusal
+from ...contracts.operation_access import OperationSecret
+from ...contracts.profile_access import AccessRefusal, SecretReady
 from ...contracts.sign_in import SignInPresence, SignInStatus, SignInStatusReply, SignInStatusRequest
 from ..frame_io import DOCUMENT_FRAME_KIND, read_frame_payload, write_document
 from ..framing import VerifiedConnection
@@ -205,3 +213,53 @@ def test_a_refusal_is_returned_without_closing_the_connection(index: int) -> Non
     assert isinstance(outcome, AccessRefusal)
     assert not connection.closed
     connection.close()
+
+
+@pytest.mark.parametrize("ready", [False, True])
+def test_evidence_reader_runs_only_after_ready_and_a_failed_read_closes_the_exchange(ready: bool) -> None:
+    request = OperationSecret(
+        request_id=uuid4(),
+        profile_id=_PROFILE,
+        session_id=uuid4(),
+        requirement=OperationSecretRequirement(
+            identity=OperationIdentity(
+                operation_id="1" * 64,
+                definition_id=EVIDENCE_STREAM_DEFINITION_ID,
+                subject_ref=profile_operation_subject(str(_PROFILE)),
+            ),
+            interaction_id="2" * 64,
+            revision=0,
+            secret_kind=EVIDENCE_DOCUMENT_INPUT_KIND,
+            expires_at=datetime.now(UTC) + timedelta(seconds=5),
+        ),
+    )
+    reads = 0
+
+    def fail_read() -> bytearray:
+        nonlocal reads
+        reads += 1
+        raise RefusalError(RefusalCode.TIMEOUT)
+
+    def reply(boot: UUID, connection_id: UUID) -> BaseModel:
+        if ready:
+            return SecretReady(request_id=request.request_id, runtime_boot_id=boot, connection_id=connection_id)
+        return AccessRefusal(
+            request_id=request.request_id,
+            runtime_boot_id=boot,
+            connection_id=connection_id,
+            code=AccessDenialCode.OPERATION_DENIED,
+        )
+
+    outcome, connection = _exchange(
+        lambda client: client.operation_secret(request, fail_read, deadline=time.monotonic() + 5),
+        reply,
+    )
+
+    assert reads == int(ready)
+    if ready:
+        assert isinstance(outcome, RefusalError)
+        assert connection.closed
+    else:
+        assert isinstance(outcome, AccessRefusal)
+        assert not connection.closed
+        connection.close()

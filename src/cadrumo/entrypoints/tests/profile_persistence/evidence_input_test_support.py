@@ -27,7 +27,7 @@ runtime_profile = bucket_scoped_runtime_profile_fixture(BUCKET_ID, autouse=False
 def evidence_input_ports() -> EvidenceInputPorts:
     """Provide an inward fake for the content-shape capability."""
 
-    def probe(data: bytes) -> DocumentShape:
+    def probe(data: bytes | bytearray) -> DocumentShape:
         if data.startswith(b"%PDF-"):
             return DocumentShape.PDF_TEXT_LAYER
         if data.startswith(b"\x89PNG\r\n\x1a\n"):

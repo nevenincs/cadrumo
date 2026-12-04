@@ -38,6 +38,7 @@ from cadrumo.application.ledger.evidence_ports import LedgerEvidencePorts
 from cadrumo.application.operations.models import OperationRequest
 from cadrumo.application.operations.registry import OperationRegistry
 from cadrumo.application.operations.secret_submission import EVIDENCE_STREAM_DEFINITION_ID
+from cadrumo.core.document_shape import DocumentShape
 from cadrumo.core.errors.error_codes import get_registered_error_code
 from cadrumo.core.operations import OperationEffect, OperationTerminalCondition, profile_operation_subject
 from cadrumo.domain.attachments.enums import AttachmentSource
@@ -55,7 +56,7 @@ _CORPUS = Path(ledger_application_tests.__file__).parent / "_evidence_corpus"
 @pytest.mark.parametrize("readable", [False, True])
 @pytest.mark.parametrize("streamed", [False, True])
 def test_registered_add_refuses_unreadable_bytes_before_any_effect_and_stores_readable_ones(
-    tmp_path: Path, readable: bool, streamed: bool
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture, readable: bool, streamed: bool
 ) -> None:
     source_directory = tmp_path / "invoices"
     source = source_directory / "invoice.pdf"
@@ -71,6 +72,23 @@ def test_registered_add_refuses_unreadable_bytes_before_any_effect_and_stores_re
     if not streamed:
         source_directory.mkdir()
         source.write_bytes(original)
+    parsed_buffers: list[bytearray] = []
+    stored_buffers: list[bytearray] = []
+    original_put = AttachmentStore.put_bytes
+
+    def observe_put(store: AttachmentStore, data: bytes | bytearray) -> str:
+        if streamed:
+            assert isinstance(data, bytearray)
+            stored_buffers.append(data)
+        return original_put(store, data)
+
+    def observe_probe(data: bytes | bytearray) -> DocumentShape:
+        if streamed:
+            assert isinstance(data, bytearray)
+            parsed_buffers.append(data)
+        return probe_document_shape(data)
+
+    monkeypatch.setattr(AttachmentStore, "put_bytes", observe_put)
 
     with isolated_runtime_profile(tmp_path=tmp_path / "profile", bucket_id=str(_PROFILE)) as profile:
         objects = profile.repository
@@ -81,7 +99,7 @@ def test_registered_add_refuses_unreadable_bytes_before_any_effect_and_stores_re
                 evidence_repository=LedgerEvidenceRepositoryAdapter(objects=objects),
                 attachment_ingestor=LedgerEvidenceAttachmentIngestor(store=AttachmentStore(objects=objects)),
                 bucket_event_repository=BucketEventHistoryRepository(objects=objects),
-                document_shape_probe=probe_document_shape,
+                document_shape_probe=observe_probe,
             )
 
         definition = build_ledger_evidence_add_definition(ports_factory, streamed=streamed)
@@ -165,4 +183,9 @@ def test_registered_add_refuses_unreadable_bytes_before_any_effect_and_stores_re
             assert evidence == () and manifests == () and events_after == events_before
         if streamed:
             assert not source.exists()
+            assert parsed_buffers and all(not any(buffer) for buffer in parsed_buffers)
+            if readable:
+                assert len(stored_buffers) == 1
+                assert stored_buffers[0] is parsed_buffers[0]
+            assert marker.decode() not in caplog.text
             assert all(marker not in file.read_bytes() for file in tmp_path.rglob("*") if file.is_file())

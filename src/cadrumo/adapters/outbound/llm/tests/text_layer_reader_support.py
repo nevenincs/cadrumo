@@ -48,7 +48,7 @@ def text_layer_reader_ports(
     def vision_not_expected(*_args: object, **_kwargs: object) -> DocumentTranscription:
         raise AssertionError("the text-layer reader must not invoke the vision path")
 
-    def document_shape_probe(data: bytes) -> DocumentShape:
+    def document_shape_probe(data: bytes | bytearray) -> DocumentShape:
         del data
         return DocumentShape.PDF_TEXT_LAYER
 

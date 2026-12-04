@@ -20,7 +20,7 @@ from ..contracts.attendance import (
     AttendancePending,
 )
 from ..contracts.contracts import RefusalCode, RefusalError
-from ..contracts.operation_access import OperationAcknowledged, OperationSecret
+from ..contracts.operation_access import OperationAcknowledged, OperationSecret, OperationSecretInput
 from ..contracts.profile_access import (
     AccessRefusal,
     ProfileDisclosurePage,
@@ -167,10 +167,11 @@ class ProfileOperationsTransport(ProfileServiceTransport):
         )
 
     def operation_secret(
-        self, request: OperationSecret, secret: bytearray, *, deadline: float
+        self, request: OperationSecret, secret: OperationSecretInput, *, deadline: float
     ) -> OperationAcknowledged | AccessRefusal:
         """Deliver bytes only after current authority accepts this exact requirement."""
-        with self._exchange(deadline=deadline, secret=secret):
+        buffer = secret if isinstance(secret, bytearray) else None
+        with self._exchange(deadline=deadline, secret=buffer):
             try:
                 if self._closed:
                     raise RefusalError(RefusalCode.CONNECTION_CLOSED)
@@ -189,5 +190,3 @@ class ProfileOperationsTransport(ProfileServiceTransport):
             except BaseException as error:
                 self._close_after_failure(error)
                 raise
-            finally:
-                secret[:] = bytes(len(secret))

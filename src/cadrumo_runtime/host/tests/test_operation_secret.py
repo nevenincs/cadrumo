@@ -337,7 +337,7 @@ def test_tui_cannot_deliver_the_cli_evidence_stream(tmp_path: Path) -> None:
                 assert isinstance(submitted, OperationSubmitted)
                 requirement = submitted.receipt.secret_requirement
                 assert requirement is not None
-                assert requirement.takes_evidence_document
+                assert requirement.takes_protected_document
                 with pytest.raises(FrontendRefusedError) as refused:
                     # Empty input could never enter a frame, so the typed
                     # refusal proves it came before the readiness reply.

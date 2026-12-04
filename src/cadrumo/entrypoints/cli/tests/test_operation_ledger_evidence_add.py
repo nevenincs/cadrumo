@@ -12,6 +12,9 @@ import pytest
 import typer
 from typer.core import TyperCommand
 
+from cadrumo_client.contracts.access_refusals import AccessDenialCode
+from cadrumo_client.transport.frontend_client_contracts import FrontendRefusedError
+
 from ....application.ledger.evidence import MediaKind, derive_keyed_purchase_invoice_evidence_id
 from ....application.ledger.evidence_add_operation import (
     LEDGER_EVIDENCE_ADD_OPERATION_DEFINITION_ID,
@@ -156,3 +159,35 @@ def test_the_returned_invoice_number_is_recognised_in_its_canonical_form(stated:
     )
 
     assert differs is not accepted
+
+
+def test_stream_add_does_not_read_stdin_when_the_registered_contract_is_refused(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def refuse_contract(*_args: object, **_kwargs: object) -> None:
+        raise FrontendRefusedError(AccessDenialCode.OPERATION_DENIED)
+
+    monkeypatch.setattr(
+        bridge,
+        "bound_profile_client",
+        lambda _ctx: SimpleNamespace(
+            profile_id=_PROFILE, session_id=UUID(int=5), frontend=None, contract=refuse_contract
+        ),
+    )
+    monkeypatch.setattr(
+        bridge, "read_protected_document_stdin", lambda **_kwargs: pytest.fail("stdin was read before admission")
+    )
+
+    with pytest.raises(FrontendRefusedError):
+        bridge.run_ledger_evidence_add_stream(
+            typer.Context(TyperCommand("test")),
+            source_path="synthetic.pdf",
+            supplier=None,
+            invoice_number=None,
+            invoice_date=None,
+            taxable_base=None,
+            iva_rate=None,
+            iva_amount=None,
+            notes="",
+            idempotency_key=None,
+        )

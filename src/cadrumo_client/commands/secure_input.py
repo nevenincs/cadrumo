@@ -47,16 +47,20 @@ from contextlib import suppress
 from contextvars import ContextVar
 from dataclasses import dataclass
 from enum import StrEnum
-from typing import cast
+from typing import TYPE_CHECKING, cast
 
 from pydantic import BaseModel, ValidationError
 
+from cadrumo.application.operations.secret_submission import PROTECTED_DOCUMENT_MAX_BYTES
 from cadrumo.core.errors.hierarchy import InternalInvariantError
 from cadrumo.core.external_constants import UTF_8_ENCODING
 from cadrumo.core.hashing import reject_duplicate_json_members
 from cadrumo.core.models import STRICT_FROZEN_CONFIG
 from cadrumo.core.tty import stdin_is_tty
 from cadrumo_client.commands.errors import CliRefusedBoundaryError
+
+if TYPE_CHECKING:
+    from io import BufferedIOBase
 
 MACHINE_SECRET_MAX_BYTES = 8192
 MAX_SECRETS_BYTES = MACHINE_SECRET_MAX_BYTES
@@ -455,6 +459,38 @@ def terminal_can_prompt_for_secrets() -> bool:
     return stdin_is_tty() and stdin_is_a_real_console()
 
 
+def read_protected_document_stdin(*, refusal_message: str) -> bytearray:
+    """Borrow one binary document from redirected stdin up to the protected transfer bound.
+
+    The operation calls this only after authenticated readiness. The producer
+    closes its pipe to delimit the document. Short reads do not delimit it.
+    """
+    if terminal_can_prompt_for_secrets():
+        raise CliRefusedBoundaryError(translated_message=refusal_message)
+    data = bytearray(PROTECTED_DOCUMENT_MAX_BYTES + 1)
+    try:
+        stream = cast("BufferedIOBase", sys.stdin.buffer)
+        size = 0
+        with memoryview(data) as buffer:
+            while size < len(buffer):
+                count = stream.readinto(buffer[size:])
+                if count is None:
+                    raise CliRefusedBoundaryError(translated_message=refusal_message)
+                if count == 0:
+                    break
+                size += count
+        if not 0 < size <= PROTECTED_DOCUMENT_MAX_BYTES:
+            raise CliRefusedBoundaryError(translated_message=refusal_message)
+        del data[size:]
+        return data
+    except (AttributeError, OSError, ValueError):
+        data[:] = bytes(len(data))
+        raise CliRefusedBoundaryError(translated_message=refusal_message) from None
+    except BaseException:
+        data[:] = bytes(len(data))
+        raise
+
+
 def write_to_controlling_terminal(text: str) -> None:
     """Display ``text`` on the controlling terminal, bypassing ``stdout``.
 
@@ -599,6 +635,7 @@ __all__ = [
     "prompt_secret_no_echo",
     "read_machine_secret_payload",
     "read_profile_secret_payload",
+    "read_protected_document_stdin",
     "select_machine_secret_channel",
     "select_profile_secret_channel",
     "stage_machine_secret_payload",

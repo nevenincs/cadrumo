@@ -43,7 +43,7 @@ class _AttachmentFileReader(Protocol):
     def __call__(self) -> _AttachmentFile: ...
 
 
-def _is_image(data: bytes) -> bool:
+def _is_image(data: bytes | bytearray) -> bool:
     """Return whether the bytes are an image this product can actually read.
 
     Delegates to :func:`~core.image_media_type.detect_image_media_type`, the single sniffer, so
@@ -143,7 +143,7 @@ def _local_name(tag: str) -> str:
     return tag.rsplit("}", 1)[-1] if "}" in tag else tag
 
 
-def _xml_shape(payload: bytes) -> DocumentShape | None:
+def _xml_shape(payload: bytes | bytearray) -> DocumentShape | None:
     """Classify ``payload`` by its XML root element, or ``None`` when it is not one.
 
     Returns ``None`` for anything that does not parse as XML or whose root is
@@ -190,7 +190,7 @@ def _aeat_record_batch_shape(root: Element) -> DocumentShape | None:
     return None
 
 
-def iter_pdf_embedded_files(pdf_bytes: bytes) -> tuple[tuple[str, bytes], ...]:
+def iter_pdf_embedded_files(pdf_bytes: bytes | bytearray) -> tuple[tuple[str, bytes], ...]:
     """Return ``(filename, payload)`` for every embedded file in a PDF.
 
     The read half of the embedded-file walk the sanitiser already performs.
@@ -206,7 +206,7 @@ def iter_pdf_embedded_files(pdf_bytes: bytes) -> tuple[tuple[str, bytes], ...]:
     except ImportError:  # pragma: no cover - pikepdf is a declared dependency
         return ()
     try:
-        with pikepdf.Pdf.open(BytesIO(pdf_bytes)) as pdf:
+        with BytesIO(pdf_bytes) as source, pikepdf.Pdf.open(source) as pdf:
             found: list[tuple[str, bytes]] = []
             for name in pdf.attachments:
                 attachment = pdf.attachments[name]
@@ -224,7 +224,7 @@ def iter_pdf_embedded_files(pdf_bytes: bytes) -> tuple[tuple[str, bytes], ...]:
         return ()
 
 
-def _pdf_container_is_readable(pdf_bytes: bytes) -> bool:
+def _pdf_container_is_readable(pdf_bytes: bytes | bytearray) -> bool:
     """Return whether *pdf_bytes* form a readable PDF container.
 
     A header alone is not evidence of a PDF.  The shape probe is the admission
@@ -239,7 +239,9 @@ def _pdf_container_is_readable(pdf_bytes: bytes) -> bool:
     except ImportError:  # pragma: no cover - pikepdf is a declared dependency
         return True
     try:
-        with pikepdf.Pdf.open(BytesIO(pdf_bytes)):
+        # Pikepdf needs a seekable stream. BytesIO holds its own in-memory
+        # parser buffer only until the PDF and stream contexts close.
+        with BytesIO(pdf_bytes) as source, pikepdf.Pdf.open(source):
             return True
     except Exception:
         return False
@@ -254,7 +256,7 @@ def _rank_embedded(entry: tuple[str, bytes]) -> int:
     return len(EMBEDDED_XML_SUFFIXES)
 
 
-def probe_document_shape(data: bytes, *, has_text_layer: bool | None = None) -> DocumentShape:
+def probe_document_shape(data: bytes | bytearray, *, has_text_layer: bool | None = None) -> DocumentShape:
     """Return the :class:`DocumentShape` of ``data``, derived from its bytes.
 
     Args:

@@ -50,7 +50,7 @@ _MAGIC_PREFIXES: tuple[tuple[bytes, ImageMediaType], ...] = (
 )
 
 
-def detect_image_media_type(data: bytes) -> ImageMediaType:
+def detect_image_media_type(data: bytes | bytearray) -> ImageMediaType:
     """Return the :class:`ImageMediaType` the raw bytes actually are.
 
     Args:

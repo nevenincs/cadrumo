@@ -2,20 +2,17 @@
 
 from __future__ import annotations
 
-import sys
 from decimal import Decimal
 from pathlib import Path
-from typing import TYPE_CHECKING, cast
 from uuid import UUID
 
 import typer
 
-from cadrumo_client.commands.errors import CliRefusedBoundaryError
 from cadrumo_client.commands.profile_binding import bound_profile_client
 from cadrumo_client.commands.registered_operation import run_registered_operation
 from cadrumo_client.commands.registered_operation_contracts import RegisteredOperationCompletion
 from cadrumo_client.commands.registered_operation_errors import invalid_completion_error
-from cadrumo_client.commands.secure_input import terminal_can_prompt_for_secrets
+from cadrumo_client.commands.secure_input import read_protected_document_stdin
 
 from ...application.ledger.actions_common import display_decimal
 from ...application.ledger.evidence import MediaKind, derive_keyed_purchase_invoice_evidence_id, media_kind_for_path
@@ -26,14 +23,11 @@ from ...application.ledger.evidence_add_operation import (
     LedgerEvidenceAddStreamRequest,
 )
 from ...application.ledger.evidence_read_operation import LedgerEvidenceRecordProjection
-from ...application.operations.secret_submission import EVIDENCE_DOCUMENT_MAX_BYTES, EVIDENCE_STREAM_DEFINITION_ID
+from ...application.operations.secret_submission import EVIDENCE_STREAM_DEFINITION_ID
 from ...core.decimal.grammar import try_parse_canonical_decimal
 from ...core.hex import is_hex16, is_hex64
 from ...core.operations import OperationEffect, OperationTerminalCondition, profile_operation_subject
 from ...domain.invoices.payload_normalisation import canonical_invoice_number
-
-if TYPE_CHECKING:
-    from io import BufferedIOBase
 
 
 def run_ledger_evidence_add(
@@ -113,7 +107,7 @@ def run_ledger_evidence_add_stream(
         request_version=1,
         result_version=1,
         timeout=120,
-        secret=_read_document_stdin(),
+        secret=lambda: read_protected_document_stdin(refusal_message="cli.app.ledger.evidence.stream_input_refused"),
     )
     return _require_evidence_add_completion(completed, request)
 
@@ -145,26 +139,6 @@ def _require_evidence_add_completion(
     if invalid:
         raise invalid_completion_error(completed)
     return projection
-
-
-def _read_document_stdin() -> bytearray:
-    """Read one bounded binary document from redirected stdin into a wipeable buffer."""
-    refusal = "cli.app.ledger.evidence.stream_input_refused"
-    if terminal_can_prompt_for_secrets():
-        raise CliRefusedBoundaryError(translated_message=refusal)
-    data = bytearray(EVIDENCE_DOCUMENT_MAX_BYTES + 1)
-    try:
-        size = cast("BufferedIOBase", sys.stdin.buffer).readinto(data)
-        if size is None or not 0 < size <= EVIDENCE_DOCUMENT_MAX_BYTES:
-            raise CliRefusedBoundaryError(translated_message=refusal)
-        del data[size:]
-        return data
-    except (AttributeError, OSError, ValueError):
-        data[:] = bytes(len(data))
-        raise CliRefusedBoundaryError(translated_message=refusal) from None
-    except BaseException:
-        data[:] = bytes(len(data))
-        raise
 
 
 def _decimal_matches(projected: str | None, expected: Decimal | None) -> bool:

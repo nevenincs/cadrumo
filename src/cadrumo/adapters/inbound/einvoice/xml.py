@@ -85,7 +85,7 @@ def _depth(element: Element) -> int:
     return deepest
 
 
-def parse_hardened_xml(payload: bytes) -> Element:
+def parse_hardened_xml(payload: bytes | bytearray) -> Element:
     """Parse ``payload`` with entity resolution and external DTDs disabled.
 
     Args:

@@ -22,7 +22,7 @@ type OperationSecretKind = Annotated[
 ]
 
 _MAX_SECRET_BYTES = 65_536
-EVIDENCE_DOCUMENT_MAX_BYTES = 16 * 1024 * 1024
+PROTECTED_DOCUMENT_MAX_BYTES = 16 * 1024 * 1024
 EVIDENCE_STREAM_DEFINITION_ID = "ledger.evidence.add-stream"
 EVIDENCE_DOCUMENT_INPUT_KIND = "ledger.evidence.document"
 
@@ -54,12 +54,12 @@ class OperationSecretRequirement(BaseModel):
     expires_at: datetime
 
     @property
-    def takes_evidence_document(self) -> bool:
-        """Only the registered evidence wait admits the bounded document transfer."""
-        return (
-            self.identity.definition_id == EVIDENCE_STREAM_DEFINITION_ID
-            and self.secret_kind == EVIDENCE_DOCUMENT_INPUT_KIND
-        )
+    def takes_protected_document(self) -> bool:
+        """Only exact registered document requirements use the bounded transfer."""
+        return (self.identity.definition_id, self.secret_kind) in {
+            (EVIDENCE_STREAM_DEFINITION_ID, EVIDENCE_DOCUMENT_INPUT_KIND),
+            ("ledger.invoice.import-stream", "ledger.invoice.workbook"),
+        }
 
     @model_validator(mode="after")
     @pydantic_validation_boundary
@@ -81,13 +81,17 @@ class OperationEphemeralSecretAccess(Protocol):
         """Yield the secret once and wipe its backing storage on scope exit."""
         ...
 
+    def consume_document(self) -> AbstractAsyncContextManager[bytearray]:
+        """Lend a protected document buffer until its executor's scoped work ends."""
+        ...
+
 
 class EphemeralSecretBroker:
     """Supervisor-private mutable custody with no serialization surface."""
 
     def __init__(self) -> None:
         self._entries: dict[OperationId, tuple[OperationSecretRequirement, bytearray]] = {}
-        self._active: dict[OperationId, bytearray] = {}
+        self._active: dict[OperationId, tuple[OperationSecretRequirement, bytearray]] = {}
         self._consumed: set[OperationId] = set()
         self._closed = False
         self._lock = RLock()
@@ -121,7 +125,7 @@ class EphemeralSecretBroker:
         try:
             with self._lock:
                 self._require_ready_unlocked(requirement, observed_at=observed_at)
-                maximum = EVIDENCE_DOCUMENT_MAX_BYTES if requirement.takes_evidence_document else _MAX_SECRET_BYTES
+                maximum = PROTECTED_DOCUMENT_MAX_BYTES if requirement.takes_protected_document else _MAX_SECRET_BYTES
                 if not 0 < len(secret) <= maximum:
                     raise ValueError("ephemeral secret submission has an invalid length")
                 operation_id = requirement.identity.operation_id
@@ -169,7 +173,7 @@ class EphemeralSecretBroker:
                 zeroize_secret_buffer(secret)
                 raise ValueError("ephemeral secret requirement is expired")
             self._consumed.add(operation_id)
-            self._active[operation_id] = secret
+            self._active[operation_id] = (requirement, secret)
         view = memoryview(secret)
         try:
             yield view
@@ -187,9 +191,15 @@ class EphemeralSecretBroker:
         entry = self._entries.pop(operation_id, None)
         if entry is not None:
             zeroize_secret_buffer(entry[1])
-        active = self._active.pop(operation_id, None)
+        active = self._active.get(operation_id)
         if active is not None:
-            zeroize_secret_buffer(active)
+            requirement, buffer = active
+            if requirement.takes_protected_document:
+                # The executor may still be parsing or encrypting on another
+                # thread during drain. Its consume scope wipes at completion.
+                return
+            self._active.pop(operation_id)
+            zeroize_secret_buffer(buffer)
         self._consumed.discard(operation_id)
 
     def close(self) -> None:
@@ -222,6 +232,16 @@ class BoundEphemeralSecretAccess:
     def consume(self) -> AbstractAsyncContextManager[memoryview]:
         return self._broker.consume(self.requirement, observed_at=self._clock())
 
+    @asynccontextmanager
+    async def consume_document(self) -> AsyncGenerator[bytearray]:
+        if not self.requirement.takes_protected_document:
+            raise ValueError("operation does not declare a protected document")
+        async with self.consume() as view:
+            document = view.obj
+            if not isinstance(document, bytearray):
+                raise TypeError("protected document requires a mutable buffer")
+            yield document
+
 
 def zeroize_secret_buffer(buffer: bytearray) -> None:
     buffer[:] = b"\x00" * len(buffer)
@@ -229,8 +249,8 @@ def zeroize_secret_buffer(buffer: bytearray) -> None:
 
 __all__ = [
     "EVIDENCE_DOCUMENT_INPUT_KIND",
-    "EVIDENCE_DOCUMENT_MAX_BYTES",
     "EVIDENCE_STREAM_DEFINITION_ID",
+    "PROTECTED_DOCUMENT_MAX_BYTES",
     "OperationEphemeralSecretAccess",
     "OperationEphemeralSecretDeclaration",
     "OperationSecretKind",

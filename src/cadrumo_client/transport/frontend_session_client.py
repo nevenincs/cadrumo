@@ -21,7 +21,7 @@ from ..contracts.deadline_budget import (
     MAX_CONNECTION_EXCHANGE_TIMEOUT_SECONDS,
     deadline_after,
 )
-from ..contracts.operation_access import OperationAcknowledged, OperationSecret
+from ..contracts.operation_access import OperationAcknowledged, OperationSecret, OperationSecretInput
 from ..contracts.profile_access import (
     ProfileDisclosurePage,
     ProfileDisclosurePageRequest,
@@ -44,7 +44,7 @@ class FrontendSessionClient(FrontendCustodyClient):
     def submit_secret(
         self,
         requirement: OperationSecretRequirement,
-        secret: bytearray,
+        secret: OperationSecretInput,
         *,
         timeout: float = MAX_CONNECTION_EXCHANGE_TIMEOUT_SECONDS,
     ) -> OperationAcknowledged:
@@ -64,7 +64,8 @@ class FrontendSessionClient(FrontendCustodyClient):
                 OperationAcknowledged,
             )
         finally:
-            secret[:] = bytes(len(secret))
+            if isinstance(secret, bytearray):
+                secret[:] = bytes(len(secret))
 
     def _session_status(
         self, action: Literal["session_status", "session_refresh", "session_activity"], *, timeout: float

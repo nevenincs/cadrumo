@@ -123,9 +123,9 @@ class InMemoryAttachmentStore(AttachmentStoreProtocol):
         self._manifests: dict[str, Attachment] = {}
 
     @override
-    def put_bytes(self, data: bytes) -> str:
+    def put_bytes(self, data: bytes | bytearray) -> str:
         attachment_id = compute_sha256(data).hexdigest()
-        self._blobs[attachment_id] = data
+        self._blobs[attachment_id] = bytes(data)
         return attachment_id
 
     @override

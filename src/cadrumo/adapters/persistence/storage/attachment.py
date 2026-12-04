@@ -164,7 +164,7 @@ def _decode_manifest_envelope(payload: bytes, *, attachment_id: str | None = Non
 _ATTACHMENT_BLOB_ENVELOPE_PREFIX = b"\x00aeat-attachment-blob-envelope-v1\x00"
 
 
-def _wrap_blob_payload(data: bytes) -> bytes:
+def _wrap_blob_payload(data: bytes | bytearray) -> bytes:
     """Frame raw blob bytes so the stored ``payload_hash`` is not the content digest."""
     return _ATTACHMENT_BLOB_ENVELOPE_PREFIX + data
 
@@ -279,7 +279,7 @@ class AttachmentStore(BaseModel):
         """Return a logical object marker for ``attachment_id``."""
         return self.manifests_dir / _require_digest(attachment_id)
 
-    def put_bytes(self, data: bytes) -> str:
+    def put_bytes(self, data: bytes | bytearray) -> str:
         """Write ``data`` under its SHA-256 digest in the blob namespace."""
         digest = sha256_hex(data)
         objects = self._objects_repo()
@@ -287,6 +287,9 @@ class AttachmentStore(BaseModel):
             _LOGGER.debug("reusing existing attachment object")
             return digest
         written_at = now()
+        # The secure object API encrypts a framed bytes value synchronously.
+        # The frame is local to this write; a caller-owned mutable document
+        # can remain in its wipeable buffer until the write finishes.
         payload = _wrap_blob_payload(data)
         self._write(
             lambda: objects.save(

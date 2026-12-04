@@ -42,7 +42,7 @@ from cadrumo_client.commands.registered_operation_exchange import RegisteredOper
 from cadrumo_client.commands.registered_operation_observations import wait_registered_settlement
 from cadrumo_client.contracts.contracts import RefusalCode, RefusalError
 from cadrumo_client.contracts.deadline_budget import bounded_deadline_after
-from cadrumo_client.contracts.operation_access import OperationSubmitted
+from cadrumo_client.contracts.operation_access import OperationSecretInput, OperationSubmitted
 from cadrumo_client.transport.frontend_client import FrontendClient
 
 
@@ -58,7 +58,7 @@ def run_registered_operation[ResultT: BaseModel](
     result_version: int,
     timeout: float,
     allow_refusal_detail: bool = False,
-    secret: bytearray | None = None,
+    secret: OperationSecretInput | None = None,
     review: None = None,
     settlement_timeout: float | None = None,
     pending_check_command: str | None = None,
@@ -80,7 +80,7 @@ def run_registered_operation[ResultT: BaseModel, ReviewT: BaseModel](
     timeout: float,
     review: RegisteredOperationReviewHandler[ReviewT],
     allow_refusal_detail: bool = False,
-    secret: bytearray | None = None,
+    secret: OperationSecretInput | None = None,
     settlement_timeout: float | None = None,
     pending_check_command: str | None = None,
     on_events: Callable[[OperationPublicEventPageV1], None] | None = None,
@@ -99,7 +99,7 @@ def run_registered_operation[ResultT: BaseModel, ReviewT: BaseModel](
     result_version: int,
     timeout: float,
     allow_refusal_detail: bool = False,
-    secret: bytearray | None = None,
+    secret: OperationSecretInput | None = None,
     review: RegisteredOperationReviewHandler[ReviewT] | None = None,
     settlement_timeout: float | None = None,
     pending_check_command: str | None = None,
@@ -211,7 +211,7 @@ def run_registered_operation[ResultT: BaseModel, ReviewT: BaseModel](
         # Do not chain a possibly private malformed projection into the public error.
         raise mapped from None
     finally:
-        if secret is not None:
+        if isinstance(secret, bytearray):
             secret[:] = bytes(len(secret))
 
 

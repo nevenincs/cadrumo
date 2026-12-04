@@ -1,8 +1,7 @@
 """Protected documents carried as a run of bounded secret frames.
 
-A model-run body may hold a taxpayer's document, so it never travels as a
-document frame. It is split into secret frames no larger than one frame
-allows, and the receiver reassembles exactly the declared length.
+Documents and model-run bodies may hold taxpayer data. Both use bounded
+secret frames and reassemble exactly the declared length in memory.
 """
 
 from __future__ import annotations
@@ -10,7 +9,7 @@ from __future__ import annotations
 from collections.abc import Generator
 from contextlib import contextmanager
 
-from cadrumo.application.operations.secret_submission import EVIDENCE_DOCUMENT_MAX_BYTES, OperationSecretRequirement
+from cadrumo.application.operations.secret_submission import PROTECTED_DOCUMENT_MAX_BYTES, OperationSecretRequirement
 
 from ..contracts.contracts import ByteChannel, RefusalCode, RefusalError
 from .frame_io import MAXIMUM_SECRET_BYTES, read_secret, write_secret
@@ -47,10 +46,10 @@ def read_secret_chunks(
     return received
 
 
-def write_evidence_document(channel: ByteChannel, document: bytearray, *, deadline: float) -> None:
+def write_protected_document(channel: ByteChannel, document: bytearray, *, deadline: float) -> None:
     """Write length and content entirely in protected frames after exact admission."""
     try:
-        if not 0 < len(document) <= EVIDENCE_DOCUMENT_MAX_BYTES:
+        if not 0 < len(document) <= PROTECTED_DOCUMENT_MAX_BYTES:
             raise RefusalError(RefusalCode.INVALID_FRAME)
         write_secret(channel, bytearray(len(document).to_bytes(_LENGTH_BYTES, "big")), deadline=deadline)
         write_secret_chunks(channel, document, deadline=deadline)
@@ -66,7 +65,7 @@ def read_operation_input(
     channel: ByteChannel, requirement: OperationSecretRequirement, *, deadline: float
 ) -> Generator[bytearray]:
     """Read exactly the transfer declared by the admitted operation requirement."""
-    if not requirement.takes_evidence_document:
+    if not requirement.takes_protected_document:
         with read_secret(channel, deadline=deadline) as secret:
             yield secret
         return
@@ -75,7 +74,7 @@ def read_operation_input(
             if len(header) != _LENGTH_BYTES:
                 raise RefusalError(RefusalCode.INVALID_FRAME)
             byte_count = int.from_bytes(header, "big")
-            if not 0 < byte_count <= EVIDENCE_DOCUMENT_MAX_BYTES:
+            if not 0 < byte_count <= PROTECTED_DOCUMENT_MAX_BYTES:
                 raise RefusalError(RefusalCode.INVALID_FRAME)
         document = read_secret_chunks(channel, byte_count, deadline=deadline, fixed_chunks=True)
     except BaseException as error:
@@ -87,4 +86,4 @@ def read_operation_input(
         document[:] = bytes(len(document))
 
 
-__all__ = ["read_operation_input", "read_secret_chunks", "write_evidence_document", "write_secret_chunks"]
+__all__ = ["read_operation_input", "read_secret_chunks", "write_protected_document", "write_secret_chunks"]

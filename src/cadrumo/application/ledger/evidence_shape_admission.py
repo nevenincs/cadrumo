@@ -23,7 +23,7 @@ __all__ = ["require_readable_document_shape"]
 
 
 def require_readable_document_shape(
-    data: bytes,
+    data: bytes | bytearray,
     *,
     mime_type: str,
     probe: EvidenceDocumentShapeProbe,
@@ -63,7 +63,7 @@ _PROBLEM_LOCALE_KEYS: dict[_UnreadableProblem, str] = {
 }
 
 
-def _unreadable_problem(data: bytes) -> _UnreadableProblem:
+def _unreadable_problem(data: bytes | bytearray) -> _UnreadableProblem:
     """Name what keeps bytes the probe refused from being read."""
     if not data:
         return "empty"

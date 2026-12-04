@@ -11,7 +11,7 @@ from ...core.document_shape import DocumentShape
 class EvidenceDocumentShapeProbe(Protocol):
     """Read-only capability that classifies evidence by its own bytes."""
 
-    def __call__(self, data: bytes) -> DocumentShape:
+    def __call__(self, data: bytes | bytearray) -> DocumentShape:
         """Return the content-derived shape for ``data``."""
         ...
 

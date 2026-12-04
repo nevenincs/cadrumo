@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Literal
 from uuid import UUID
 
@@ -40,6 +41,9 @@ type OperationManagementRequest = (
     | OperationResponseRejectRequestV1
     | OperationResponseControlRequestV1
 )
+
+type OperationSecretInput = bytearray | Callable[[], bytearray]
+"""A one-shot buffer or a document reader invoked after authenticated readiness."""
 
 
 def operation_management_action(request: OperationManagementRequest) -> AccessAction:

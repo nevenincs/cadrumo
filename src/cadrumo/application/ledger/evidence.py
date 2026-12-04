@@ -540,7 +540,7 @@ def _read_readable_evidence_digest(
     ports: LedgerEvidencePorts,
     resolved: Path,
     expected_content_digest: ContentDigest | None,
-    source_bytes: bytes | None = None,
+    source_bytes: bytes | bytearray | None = None,
 ) -> tuple[ContentDigest, DocumentShape]:
     """Read the file's bytes once and refuse, before any effect, bytes no reader can read.
 
@@ -619,7 +619,7 @@ def _store_evidence_attachment(
     now: datetime,
     actor: str,
     probed_digest: ContentDigest,
-    source_bytes: bytes | None,
+    source_bytes: bytes | bytearray | None,
 ) -> ContentDigest:
     return ports.attachment_ingestor.ingest(
         EvidenceAttachmentIngestRequest(
@@ -655,7 +655,7 @@ def require_readable_evidence_file(
     *,
     ports: LedgerEvidencePorts,
     admitted: tuple[Path, MediaKind],
-    source_bytes: bytes | None = None,
+    source_bytes: bytes | bytearray | None = None,
 ) -> ContentDigest:
     """Refuse, before any effect, an admitted file whose bytes match no readable document shape.
 
@@ -993,7 +993,7 @@ class PurchaseInvoiceEvidenceService:
         actor: str = "cli",
         idempotency_key: str | None = None,
         expected_content_digest: ContentDigest | None = None,
-        source_bytes: bytes | None = None,
+        source_bytes: bytes | bytearray | None = None,
     ) -> PurchaseInvoiceEvidenceResult:
         """Attach a new purchase invoice evidence file to a bucket (ledger).
 

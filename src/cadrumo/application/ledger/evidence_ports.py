@@ -76,7 +76,7 @@ class EvidenceAttachmentIngestRequest:
     captured_at: datetime
     actor: str
     expected_content_digest: ContentDigest | None = None
-    source_bytes: bytes | None = field(default=None, repr=False)
+    source_bytes: bytes | bytearray | None = field(default=None, repr=False)
 
 
 class EvidenceAttachmentIngestorProtocol(Protocol):

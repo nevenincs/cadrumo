@@ -13,11 +13,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from ...core.identity.bucket import BucketId
 from ...core.logging import get_logger
-from ...core.models import STRICT_FROZEN_CONFIG
+from ...core.models import STRICT_FROZEN_CONFIG, STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 from ...core.time.utc import UtcInstant
 from .enums import AttachmentKind, AttachmentSource
 from .models import Attachment
@@ -56,9 +56,9 @@ class AttachmentFileContent(BaseModel):
 class AttachmentBytesContent(BaseModel):
     """One already-fetched byte payload supplied to the custody service."""
 
-    model_config = STRICT_FROZEN_CONFIG
+    model_config = ConfigDict(**STRICT_FROZEN_HIDDEN_INPUT_CONFIG, arbitrary_types_allowed=True)
 
-    data: bytes
+    data: bytes | bytearray = Field(repr=False)
 
 
 @dataclass(frozen=True)

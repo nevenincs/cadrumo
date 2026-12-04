@@ -20,6 +20,7 @@ from cadrumo_client.contracts.operation_access import (
     OperationFinancialInput,
     OperationReply,
     OperationRequest,
+    OperationSecretInput,
     OperationSubmit,
     OperationSubmitted,
 )
@@ -32,7 +33,7 @@ def require_registered_definition_contract(
     definition_id: str,
     expected_request: OperationSchemaIdentityV1,
     expected_result: OperationSchemaIdentityV1,
-    secret: bytearray | None,
+    secret: OperationSecretInput | None,
     *,
     financial_input: bool = False,
 ) -> None:
@@ -130,7 +131,7 @@ def submit_registered_secret(
     operation_id: OperationId,
     definition_id: str,
     subject_ref: str,
-    secret: bytearray | None,
+    secret: OperationSecretInput | None,
     call_deadline: Callable[[], float],
 ) -> None:
     """Submit a one-shot secret only after its exact operation and subject requirement is correlated."""
@@ -142,6 +143,7 @@ def submit_registered_secret(
             requirement.identity.operation_id != operation_id
             or requirement.identity.definition_id != definition_id
             or requirement.identity.subject_ref != subject_ref
+            or (not isinstance(secret, bytearray) and not requirement.takes_protected_document)
         ):
             raise RefusalError(RefusalCode.INVALID_FRAME)
         acknowledged = client.submit_secret(requirement, secret, timeout=exchange_timeout(call_deadline()))

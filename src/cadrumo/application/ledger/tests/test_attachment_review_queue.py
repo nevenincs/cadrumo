@@ -67,7 +67,7 @@ class _InMemoryAttachmentStore:
     def verify_blob(self, attachment_id: str) -> None:
         self.verified.append(attachment_id)
 
-    def put_bytes(self, data: bytes) -> str:  # pragma: no cover - unused by the read path
+    def put_bytes(self, data: bytes | bytearray) -> str:  # pragma: no cover - unused by the read path
         raise NotImplementedError
 
     def put_file(self, source: Path) -> tuple[str, int]:  # pragma: no cover - unused by the read path

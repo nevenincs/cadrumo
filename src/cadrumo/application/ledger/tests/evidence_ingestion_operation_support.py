@@ -33,7 +33,7 @@ from .export_link_operation_support import Events
 from .export_link_operation_support import Subject as ActionSubject
 
 
-def _synthetic_structured_document_probe(data: bytes) -> DocumentShape:
+def _synthetic_structured_document_probe(data: bytes | bytearray) -> DocumentShape:
     """Classify every synthetic document this fixture stores as structured, as its reader does."""
     return DocumentShape.XML_CII
 
@@ -53,14 +53,14 @@ class Store:
         self.fail_manifest_preparation = False
         self.fail_after_blob_write = False
 
-    def put_bytes(self, data: bytes) -> str:
+    def put_bytes(self, data: bytes | bytearray) -> str:
         digest = sha256_hex(data)
         if digest in self.blobs:
             return digest
 
         def write() -> None:
             assert self.subject.fence.active
-            self.blobs[digest] = data
+            self.blobs[digest] = bytes(data)
             if self.fail_after_blob_write:
                 raise OSError("synthetic committed blob acknowledgement lost")
 
@@ -225,12 +225,12 @@ class Subject(ActionSubject):
             # The shape probe changes this only after planning hashes its bytes.
             source = self.change_source
 
-            def probe(data: bytes) -> DocumentShape:
+            def probe(data: bytes | bytearray) -> DocumentShape:
                 source.write_bytes(b"changed after planning")
                 return DocumentShape.XML_CII
         else:
 
-            def probe(data: bytes) -> DocumentShape:
+            def probe(data: bytes | bytearray) -> DocumentShape:
                 return DocumentShape.XML_CII
 
         input_ports = EvidenceInputPorts(document_shape_probe=probe)

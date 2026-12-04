@@ -143,8 +143,8 @@ class _RecordingAttachmentStore:
         self.put_bytes_calls: list[bytes] = []
         self.write_manifest_calls: list[Attachment] = []
 
-    def put_bytes(self, data: bytes) -> str:
-        self.put_bytes_calls.append(data)
+    def put_bytes(self, data: bytes | bytearray) -> str:
+        self.put_bytes_calls.append(bytes(data))
         return self._inner.put_bytes(data)
 
     def put_file(self, source: Path) -> tuple[str, int]:
@@ -175,7 +175,7 @@ class _RefusingAttachmentStore(_RecordingAttachmentStore):
     """A custody port that cannot accept bytes, to ask whether a second one exists."""
 
     @override
-    def put_bytes(self, data: bytes) -> str:
+    def put_bytes(self, data: bytes | bytearray) -> str:
         raise _ByteWriteRefusedError("the injected custody port refuses byte writes")
 
 

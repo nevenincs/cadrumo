@@ -60,7 +60,7 @@ class ProfileOnlyCatalogueRepository[CatalogueT: BaseModel]:
 class UnusedAttachmentStore:
     """Refuse attachment access when an isolated worker owns the tested outcome."""
 
-    def put_bytes(self, data: bytes) -> Never:
+    def put_bytes(self, data: bytes | bytearray) -> Never:
         raise AssertionError("this unit test does not store attachment bytes")
 
     def put_file(self, source: object) -> Never:
@@ -114,6 +114,6 @@ class UnusedEvidenceAttachmentIngestor:
         raise AssertionError("this unit test does not ingest attachments")
 
 
-def unused_evidence_document_shape_probe(data: bytes) -> Never:
+def unused_evidence_document_shape_probe(data: bytes | bytearray) -> Never:
     """Refuse a shape probe that a unit test isolating another owner must never reach."""
     raise AssertionError("this unit test does not probe evidence bytes")

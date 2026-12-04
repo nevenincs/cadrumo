@@ -14,7 +14,7 @@ from cadrumo.core.logging import get_logger
 from ..contracts.access_management import SessionInventoryTransfer
 from ..contracts.contracts import ByteChannel, RefusalCode, RefusalError, ServerHello
 from ..contracts.deadline_budget import DEFAULT_TIMEOUT_POLICY, remaining_budget
-from ..contracts.operation_access import OperationSecret
+from ..contracts.operation_access import OperationSecret, OperationSecretInput
 from ..contracts.profile_access import AccessRefusal, ProfileStatusTransfer, Reply, SecretReady
 from ..contracts.session_events import CONNECTION_EVENT_TYPES, ConnectionEvent, LifecycleNotice
 from .frame_io import (
@@ -26,7 +26,7 @@ from .frame_io import (
     write_secret,
 )
 from .native_wake import NativeWake
-from .protected_frames import write_evidence_document
+from .protected_frames import write_protected_document
 from .transport_cleanup import TransportCleanup, close_transport_after_failure
 
 
@@ -303,21 +303,26 @@ class VerifiedTransport:
         self._connection_id = connection
 
     def _deliver_secret(
-        self, request: SecretBearingRequest, secret: bytearray, *, deadline: float
+        self, request: SecretBearingRequest, secret: OperationSecretInput, *, deadline: float
     ) -> tuple[SecretReady, Reply] | AccessRefusal:
         """Send one request, then its secret only after the peer's correlated readiness.
 
         A refusal before readiness is returned without consuming the secret.
         Otherwise the readiness document and the peer's final reply come back.
         """
+        document = isinstance(request, OperationSecret) and request.requirement.takes_protected_document
+        if not isinstance(secret, bytearray) and not document:
+            raise RefusalError(RefusalCode.INVALID_FRAME)
         write_document(self._channel, request, deadline=deadline)
         ready = self._reply(request.request_id, deadline=deadline).root
         if isinstance(ready, AccessRefusal):
             return ready
         if not isinstance(ready, SecretReady):
             raise RefusalError(RefusalCode.INVALID_FRAME)
-        if isinstance(request, OperationSecret) and request.requirement.takes_evidence_document:
-            write_evidence_document(self._channel, secret, deadline=deadline)
+        if not isinstance(secret, bytearray):
+            write_protected_document(self._channel, secret(), deadline=deadline)
+        elif document:
+            write_protected_document(self._channel, secret, deadline=deadline)
         else:
             self.send_secret(secret, deadline=deadline)
         return ready, self._reply(request.request_id, deadline=deadline)

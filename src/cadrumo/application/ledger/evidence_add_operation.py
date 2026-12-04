@@ -225,7 +225,7 @@ class LedgerEvidenceAddExecutor:
 
         source_directory = Path(payload.source_directory) if isinstance(payload, LedgerEvidenceAddRequest) else None
 
-        def preflight(source_bytes: bytes | None) -> _PreparedAdd:
+        def preflight(source_bytes: bytearray | None) -> _PreparedAdd:
             ports = self._ports_factory(bucket_id=bucket_id)
             evidence_repository = require_exact_evidence_ports(ports, bucket_id=bucket_id)
             candidate = _candidate_record(payload, bucket_id=bucket_id)
@@ -255,7 +255,7 @@ class LedgerEvidenceAddExecutor:
                     _check_result_size(_execution_result(payload.profile_id, prior, ()))
             return _PreparedAdd(service=service, candidate=candidate, execution_result=execution_result)
 
-        async def capture(source_bytes: bytes | None) -> str:
+        async def capture(source_bytes: bytearray | None) -> str:
             prepared = await asyncio.to_thread(preflight, source_bytes)
             async with context.cancellation.irreversible_section():
                 # Attachment bytes and their manifest are durable secure-custody
@@ -293,8 +293,8 @@ class LedgerEvidenceAddExecutor:
 
         async def run() -> str:
             if isinstance(payload, LedgerEvidenceAddStreamRequest):
-                async with context.ephemeral_secret.consume() as content:
-                    return await capture(bytes(content))
+                async with context.ephemeral_secret.consume_document() as document:
+                    return await capture(document)
             return await capture(None)
 
         return await await_cancellation_complete(run(), task_name="ledger-evidence-add")

@@ -49,7 +49,7 @@ class InvoiceConfirmationAttachmentStoreAdapter(AttachmentStoreProtocol):
         self._store = store
 
     @override
-    def put_bytes(self, data: bytes) -> str:
+    def put_bytes(self, data: bytes | bytearray) -> str:
         """Store bytes while translating persistence failures."""
         return _translate_attachment_failure("attachment_put_bytes", lambda: self._store.put_bytes(data))
 
