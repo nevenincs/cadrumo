@@ -244,14 +244,14 @@ mod tests {
     use super::*;
     use serde_json::Value;
 
-    /// The shipped manifest's ledger family, produced by `relay_contracts.py`
+    /// The shipped contracts for desktop Ledger, projected by `relay_contracts.py`
     /// and checked against its source by its `--check` before these tests run.
     fn contracts() -> Value {
         serde_json::from_str(include_str!("relay_contracts.json")).unwrap()
     }
 
     #[test]
-    fn the_admitted_list_is_the_ledger_family_of_the_shipped_manifest() {
+    fn the_admitted_list_matches_the_desktop_ledger_contracts() {
         let contracts = contracts();
         let shipped = contracts["operations"].as_object().unwrap();
         let admitted: Vec<&str> = ADMITTED.iter().map(|(id, _)| *id).collect();
@@ -271,7 +271,7 @@ mod tests {
             .collect();
         assert!(
             unadmitted.is_empty(),
-            "shipped but neither admitted nor refused here: {unadmitted:?}"
+            "desktop contracts missing from the admitted list: {unadmitted:?}"
         );
         for (id, kind) in ADMITTED.iter().copied() {
             let facts = &shipped[id];
@@ -334,6 +334,9 @@ mod tests {
             "",
             "ledger",
             "ledger.list ",
+            "ledger.evidence.add-stream",
+            "ledger.import-stream",
+            "ledger.invoice.import-stream",
             "user-profile.view",
             "auth.local-read",
         ] {
