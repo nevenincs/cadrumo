@@ -14,11 +14,12 @@ from cadrumo_client.commands.profile_authentication import (
 )
 from cadrumo_client.commands.secret_contracts import MachineSecretVariantSpec
 from cadrumo_client.commands.secure_input import (
+    InputSourceIdentity,
     MachineSecretChannel,
     MachineSecretPayload,
     MachineSecretSelection,
-    ProfileSecretChannel,
     ProfileSecretSelection,
+    compare_input_sources,
     read_machine_secret_payload,
     read_profile_secret_payload,
     select_machine_secret_channel,
@@ -419,14 +420,16 @@ def _leaf_selection(spec: CommandSpec, arguments: Mapping[str, object]) -> Machi
 
 
 def preflight_sources(*, root: ProfileSecretSelection | None, leaf: MachineSecretSelection | None) -> None:
-    """Refuse when the root and leaf secret selections share one stdin or descriptor."""
+    """Require verified separation before reading either selected input."""
     if root is None or leaf is None:
         return
-    root_descriptor = 0 if root.channel is ProfileSecretChannel.STDIN else root.descriptor
-    leaf_descriptor = 0 if leaf.channel is MachineSecretChannel.STDIN else leaf.descriptor
-    if root_descriptor != leaf_descriptor:
+    root_fd, leaf_fd = root.descriptor, leaf.descriptor
+    identity = InputSourceIdentity.SAME if (root_fd or 0) == (leaf_fd or 0) else compare_input_sources(root_fd, leaf_fd)
+    if identity is InputSourceIdentity.DISTINCT:
         return
-    if root_descriptor == 0:
+    if identity is InputSourceIdentity.UNVERIFIED:
+        _refuse("profile_secrets_source_unverified")
+    if root_fd in (None, 0) or leaf_fd in (None, 0):
         _refuse("profile_secrets_stdin_collision")
     _refuse("profile_secrets_fd_collision")
 
@@ -540,7 +543,23 @@ def _select_preflight_channels(
         profile_secrets_fd=source.descriptor,
     )
     leaf = _leaf_selection(spec, arguments)
-    if spec.key in {"app_ledger_evidence_add_stream", "app_ledger_import_stream", "app_ledger_invoice_import_stream"}:
+    invoice_figures_stdin = spec.key == "app_ledger_invoice_update" and arguments.get("figures_stdin") is True
+    if invoice_figures_stdin and any(
+        arguments.get(name) is not None
+        for name in ("taxable_base", "iva_amount", "total", "retention_rate", "retention_amount", "fx_rate")
+    ):
+        from cadrumo_client.commands.errors import CliRefusedBoundaryError
+
+        raise CliRefusedBoundaryError(translated_message="cli.app.ledger.invoice.update_figures_stdin_conflict")
+    if (
+        spec.key
+        in {
+            "app_ledger_evidence_add_stream",
+            "app_ledger_import_stream",
+            "app_ledger_invoice_import_stream",
+        }
+        or invoice_figures_stdin
+    ):
         preflight_sources(root=root, leaf=MachineSecretSelection(channel=MachineSecretChannel.STDIN))
     else:
         preflight_sources(root=root, leaf=leaf)

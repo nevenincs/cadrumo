@@ -185,6 +185,7 @@ class ProfileWorkerSubmitRequest(BaseModel):
     subject_ref: OperationReference
     payload_json: str = Field(min_length=2, max_length=262144, repr=False)
     idempotency_key: str | None = Field(default=None, min_length=1, max_length=256, repr=False)
+    omit_failure_detail: bool = Field(default=False, exclude_if=lambda omit: not omit)
 
 
 class ProfileWorkerSubmissionBeginRequest(BaseModel):

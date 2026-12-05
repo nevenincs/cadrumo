@@ -937,6 +937,7 @@ class ProfileWorkerOperationHost:
         subject_ref: str,
         payload_json: str,
         idempotency_key: str | None = None,
+        omit_failure_detail: bool = False,
     ) -> OperationSubmission:
         """Admit a decoded registered operation payload."""
         return await submit_payload(
@@ -947,6 +948,7 @@ class ProfileWorkerOperationHost:
             subject_ref=subject_ref,
             payload_json=payload_json,
             idempotency_key=idempotency_key,
+            omit_failure_detail=omit_failure_detail,
         )
 
     async def close(self) -> OperationDrainResult:

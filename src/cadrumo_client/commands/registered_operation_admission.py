@@ -99,6 +99,7 @@ def registered_submission(
     subject_ref: str,
     payload_json: str,
     financial_input: bool,
+    omit_failure_detail: bool = False,
 ) -> OperationSubmit | OperationFinancialInput:
     """Frame one submission: volatile operator input for a financial-operand contract, else the request itself.
 
@@ -122,6 +123,7 @@ def registered_submission(
         definition_id=definition_id,
         subject_ref=subject_ref,
         payload_json=payload_json,
+        omit_failure_detail=omit_failure_detail,
     )
 
 

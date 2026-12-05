@@ -95,9 +95,12 @@ class OperationRequest[RequestPayloadT: BaseModel](BaseModel):
     subject_ref: OperationReference
     payload: RequestPayloadT
     idempotency_key: Annotated[str, Field(min_length=1, max_length=256)] | None = None
+    omit_failure_detail: bool = Field(default=False, exclude_if=lambda omit: not omit)
 
     @model_validator(mode="after")
     def _validate_payload_immutability(self) -> OperationRequest[RequestPayloadT]:
+        if self.omit_failure_detail and self.idempotency_key is not None:
+            raise ValueError("a protected request cannot reuse an existing settlement")
         require_strict_frozen_operation_model_graph(
             type(self.payload),
             path="request payload",

@@ -103,6 +103,8 @@ class SupervisorSubmissionMixin(SupervisorHost):
         operation_id: OperationId,
     ) -> tuple[OperationRequestStoragePolicy, str, str | None]:
         request_storage = definition.capabilities.request_storage
+        if request.omit_failure_detail and request_storage is not OperationRequestStoragePolicy.SECURE_REFERENCE:
+            raise ValueError("protected operation requests require secure-reference storage")
         if request_storage is OperationRequestStoragePolicy.SECURE_REFERENCE:
             operands = self._operands_for(operation_id)
             if operands is None:
@@ -177,6 +179,7 @@ class SupervisorSubmissionMixin(SupervisorHost):
             definition_contract_digest=definition_contract.definition_contract_digest,
             request_storage=request_storage,
             request_reference=request_reference,
+            omit_failure_detail=request.omit_failure_detail,
             admission_provenance_reference=provenance_reference,
             credential_free_request_json=credential_free_request_json,
             secret_requirement=secret_requirement,

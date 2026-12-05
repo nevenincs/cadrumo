@@ -16,6 +16,7 @@ worker, and the real encrypted catalogue, and pin the refusals:
 
 from __future__ import annotations
 
+import asyncio
 import sys
 from datetime import date
 from decimal import Decimal
@@ -25,12 +26,28 @@ from typing import cast
 import pytest
 from click.testing import Result
 
+from cadrumo.adapters.persistence.operations.journal import OperationJournalRepository
+from cadrumo.adapters.persistence.operations.secure_references import operation_secure_reference_repository
+from cadrumo.adapters.persistence.profile.buckets import BucketEventHistoryRepository
 from cadrumo.application.invoices.catalogue_add_contracts import (
     INVOICE_ADD_OPERATION_DEFINITION_ID,
     INVOICE_ADD_VALIDATION_REFUSAL_CODE,
 )
 from cadrumo.application.invoices.catalogue_read_operation import INVOICE_VIEW_OPERATION_DEFINITION_ID
 from cadrumo.application.invoices.catalogue_remove_operation import INVOICE_REMOVE_OPERATION_DEFINITION_ID
+from cadrumo.application.invoices.catalogue_update_operation import (
+    INVOICE_UPDATE_OPERATION_DEFINITION_ID,
+    build_invoice_update_definition,
+    build_invoice_update_registration,
+)
+from cadrumo.application.operations.error_detail import operation_error_detail_schema, resolve_operation_error_detail
+from cadrumo.application.operations.frontend_requests import (
+    OperationResultProjectionRefusalCode,
+    OperationResultProjectionRefusalV1,
+    OperationResultProjectionRequestV1,
+    OperationResultProjectionSuccessV1,
+)
+from cadrumo.application.operations.registry import OperationRegistry
 from cadrumo.core.period import Period
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.domain.calculations.registry.invoice_legal_classification import (
@@ -38,12 +55,16 @@ from cadrumo.domain.calculations.registry.invoice_legal_classification import (
 )
 from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from cadrumo.domain.invoices.business_premises import SituacionInmueble
-from cadrumo.tests.cli_envelope import require_error_document
+from cadrumo.tests.cli_envelope import require_error_document, unwrap_cli_result
 from cadrumo.tests.cli_text_output_support import line_value
 
 from .isolated_profile_storage_fixtures import active_profile_isolated_backend
 from .native_api_cli_support import NativeApiCliSession
-from .test_runtime_invoice_add import catalogue_after_password_login, native_invoice_runtime_session
+from .test_runtime_invoice_add import (
+    catalogue_after_password_login,
+    native_invoice_runtime_session,
+    password_profile_session,
+)
 
 _YEAR = filing_year_envelope().horizon
 
@@ -85,6 +106,110 @@ def _create_catalogue_invoice(session: NativeApiCliSession[None], *, invoice_num
 def _invoke_open_profile(session: NativeApiCliSession[None], *command: str) -> Result:
     """Authenticate each invocation through its protected password frame."""
     return session.invoke_password(*command, output_format="text")
+
+
+@pytest.mark.windows_only
+@pytest.mark.skipif(sys.platform != "win32", reason="requires native Windows profile workers")
+def test_catalogue_figures_stdin_omits_recorded_failure_detail(
+    tmp_path: Path, authority_operation: PinnedAuthorityOperation, run_cadrumo_cli
+) -> None:
+    with native_invoice_runtime_session(
+        tmp_path,
+        invoke_cli=run_cadrumo_cli,
+        operation_ids=_RUNTIME_OPERATIONS | {INVOICE_UPDATE_OPERATION_DEFINITION_ID},
+    ) as session:
+        original = _create_catalogue_invoice(session)
+        update = ("app", "ledger", "invoice", "update", original[:8])
+        command = (*update, "--figures-stdin")
+        refused = session.invoke_credential_reference(*command, stdin='{"taxable_base":"110.00","total":"987.65"}')
+        assert refused.exit_code != 0, refused.output
+        assert "987.65" not in refused.output
+        assert "133.10" not in refused.output
+        error = require_error_document(refused.output)["error"]
+        context = cast(dict[str, object], error["context"])
+        assert context["effect"] == "none"
+        assert error["code"] == "ERROR_INVOICE_VALIDATION"
+        assert context["terminal_condition"] == "failed"
+        operation_id = context["operation_id"]
+        assert isinstance(operation_id, str) and len(operation_id) == 64
+
+        ordinary = session.invoke_password(*update, "--taxable-base", "110.00", "--total", "987.65")
+        assert ordinary.exit_code != 0, ordinary.output
+        ordinary_error = require_error_document(ordinary.output)["error"]
+        assert ordinary_error["code"] == "REFUSED_CLI_BOUNDARY", ordinary.output
+        ordinary_context = cast(dict[str, object], ordinary_error["context"])
+        assert ordinary_context["fields"] == "grand_total"
+        ordinary_id = ordinary_context["operation_id"]
+        assert isinstance(ordinary_id, str) and ordinary_id != operation_id
+
+        journal = OperationJournalRepository(storage_root=tmp_path / "cadrumo-storage")
+        protected = asyncio.run(journal.load(operation_id))
+        unprotected = asyncio.run(journal.load(ordinary_id))
+        assert protected.omit_failure_detail
+        assert not unprotected.omit_failure_detail
+        assert protected.terminal_receipt is not None
+        assert protected.terminal_receipt.error_detail_ref is None
+        assert protected.terminal_receipt.failure_error_code == error["code"]
+        assert protected.terminal_receipt.diagnostic_ref is not None
+        assert unprotected.terminal_receipt is not None and unprotected.terminal_receipt.error_detail_ref is not None
+
+        definition = build_invoice_update_definition(lambda **_kwargs: pytest.fail("unexpected executor"))
+        registration = build_invoice_update_registration(definition)
+        registry = OperationRegistry(definitions=(definition,), public_registrations=(registration,))
+        with password_profile_session(session.profile_id, authority_operation):
+            operands = operation_secure_reference_repository()
+            for snapshot in (protected, unprotected):
+                detail = asyncio.run(
+                    resolve_operation_error_detail(
+                        journal,
+                        registry,
+                        operands,
+                        OperationResultProjectionRequestV1(
+                            operation_id=snapshot.operation_id,
+                            terminal_revision=snapshot.revision,
+                            definition_contract_digest=snapshot.definition_contract_digest,
+                            result_schema=operation_error_detail_schema(),
+                        ),
+                    )
+                )
+                if snapshot.omit_failure_detail:
+                    assert isinstance(detail, OperationResultProjectionRefusalV1)
+                    assert detail.code is OperationResultProjectionRefusalCode.RESULT_PROJECTION_UNAVAILABLE
+                else:
+                    assert isinstance(detail, OperationResultProjectionSuccessV1)
+                    assert detail.projection.error_code == error["code"]
+
+
+@pytest.mark.windows_only
+@pytest.mark.skipif(sys.platform != "win32", reason="requires native Windows profile workers")
+def test_catalogue_figures_stdin_commits_and_preserves_audit(
+    tmp_path: Path, authority_operation: PinnedAuthorityOperation, run_cadrumo_cli
+) -> None:
+    with native_invoice_runtime_session(
+        tmp_path,
+        invoke_cli=run_cadrumo_cli,
+        operation_ids=_RUNTIME_OPERATIONS | {INVOICE_UPDATE_OPERATION_DEFINITION_ID},
+    ) as session:
+        original = _create_catalogue_invoice(session)
+        command = ("app", "ledger", "invoice", "update", original[:8], "--figures-stdin")
+        updated = session.invoke_credential_reference(
+            *command, "--notes", "synthetic correction", stdin='{"taxable_base":"110.00","total":"133.10"}'
+        )
+        assert updated.exit_code == 0, updated.output
+        correction = unwrap_cli_result(updated)
+        corrected_id = correction["invoice_id"]
+        assert isinstance(corrected_id, str) and corrected_id != original
+        assert correction["base_total"] == "110.00"
+        assert correction["grand_total"] == "133.10"
+        assert correction["notes"] == "synthetic correction"
+        event_ids = cast(list[str], correction["bucket_event_ids"])
+        assert len(event_ids) == 1
+
+        with password_profile_session(session.profile_id, authority_operation):
+            events = BucketEventHistoryRepository().load().events
+            event = events[event_ids[0]]
+            assert event.object_id == original
+            assert event.payload["corrected_invoice_id"] == corrected_id
 
 
 @pytest.mark.windows_only

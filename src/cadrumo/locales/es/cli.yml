@@ -669,10 +669,18 @@ cli:
         stream_source_sha256: SHA-256 del libro {sha256}
         stream_source_sha256_help: SHA-256 de los bytes del libro que indica la vista
           previa.
+        update_figures_stdin_conflict: Usa --figures-stdin o las opciones de cifras.
+          Elige una sola fuente por corrección.
+        update_figures_stdin_help: Lee las cifras de la corrección como cadenas decimales
+          en un objeto JSON desde la entrada estándar redirigida.
+        update_figures_stdin_refused: Proporciona un objeto JSON UTF-8 de hasta 8192
+          bytes en la entrada estándar redirigida. Incluye al menos una cadena decimal
+          en taxable_base, iva_amount, total, retention_rate, retention_amount o fx_rate.
         update_help: Actualiza los datos de una factura de negocio
-        update_taxable_base_help: Base imponible corregida. La cuota se recalcula
-          al tipo de la línea y la factura queda con un identificador nuevo. Solo
-          para una factura que ninguna declaración sellada ha leído y que nada vincula.
+        update_taxable_base_help: Base imponible corregida. Si se omite la cuota,
+          se recalcula al tipo de la línea. Si cambia el identificador de la factura,
+          se conservan los vínculos. Una factura leída por una declaración cerrada
+          requiere una rectificativa.
         view_help: Muestra una factura del catálogo de conciliación por identificador
           o prefijo no ambiguo.
         wizard_help: Entrada manual guiada y no interactiva cuando la extracción no
@@ -2721,6 +2729,9 @@ cli:
           con --profile-auth-method.
         profile_secrets_missing_target: La autenticación del perfil requiere un destino
           exacto seleccionado mediante --profile o el comando.
+        profile_secrets_source_unverified: La entrada de autenticación del perfil
+          y la del comando deben proceder de fuentes que se puedan verificar como
+          distintas.
         profile_secrets_stdin_collision: La entrada estándar no puede contener a la
           vez la autenticación del perfil y el secreto del comando.
         profile_secrets_stdin_invalid_json: 'La autenticación del perfil debe ser

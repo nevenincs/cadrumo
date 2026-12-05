@@ -666,11 +666,18 @@ cli:
         stream_preview_rows: Files del llibre previsualitzades {count}
         stream_source_sha256: SHA-256 del llibre {sha256}
         stream_source_sha256_help: SHA-256 dels bytes del llibre que indica la previsualització.
+        update_figures_stdin_conflict: Fes servir --figures-stdin o les opcions de
+          xifres. Tria una sola font per correcció.
+        update_figures_stdin_help: Llegeix les xifres de la correcció com a cadenes
+          decimals en un objecte JSON des de l’entrada estàndard redirigida.
+        update_figures_stdin_refused: Proporciona un objecte JSON UTF-8 de fins a
+          8192 bytes a l’entrada estàndard redirigida. Inclou almenys una cadena decimal
+          a taxable_base, iva_amount, total, retention_rate, retention_amount o fx_rate.
         update_help: Actualitza les dades d'una factura de negoci
-        update_taxable_base_help: Base imposable corregida. La quota es recalcula
-          al tipus de la línia i la factura queda amb un identificador nou. Només
-          per a una factura que cap declaració segellada no ha llegit i que res no
-          vincula.
+        update_taxable_base_help: Base imposable corregida. Si s’omet la quota, es
+          recalcula al tipus de la línia. Si canvia l’identificador de la factura,
+          es conserven els vincles. Una factura llegida per una declaració tancada
+          requereix una rectificativa.
         view_help: Mostra una factura del catàleg de conciliació per identificador
           o prefix no ambigu.
         wizard_help: Entrada manual guiada i no interactiva quan l'extracció no està
@@ -2705,6 +2712,8 @@ cli:
           amb --profile-auth-method.
         profile_secrets_missing_target: L'autenticació del perfil requereix una destinació
           exacta seleccionada amb --profile o amb l'ordre.
+        profile_secrets_source_unverified: Cal poder verificar que les dades d’autenticació
+          del perfil i les dades de l’ordre provenen de fonts diferents.
         profile_secrets_stdin_collision: L'entrada estàndard no pot contenir alhora
           l'autenticació del perfil i el secret de l'ordre.
         profile_secrets_stdin_invalid_json: 'L''autenticació del perfil ha de ser

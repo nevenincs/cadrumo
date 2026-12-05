@@ -87,6 +87,7 @@ class ProfileWorkerOperationClient(ProfileWorkerTransport):
             subject_ref=request.subject_ref,
             payload_json=request.payload.model_dump_json(),
             idempotency_key=request.idempotency_key,
+            omit_failure_detail=request.omit_failure_detail,
         )
 
     def submit_serialized(
@@ -98,6 +99,7 @@ class ProfileWorkerOperationClient(ProfileWorkerTransport):
         subject_ref: str,
         payload_json: str,
         idempotency_key: str | None,
+        omit_failure_detail: bool = False,
     ) -> ProfileWorkerSubmission:
         """Keep domain decoding at the registered owner within immutable profile custody."""
         result = self._exchange(
@@ -110,6 +112,7 @@ class ProfileWorkerOperationClient(ProfileWorkerTransport):
                     subject_ref=subject_ref,
                     payload_json=payload_json,
                     idempotency_key=idempotency_key,
+                    omit_failure_detail=omit_failure_detail,
                 )
             ),
             ProfileWorkerSubmission,

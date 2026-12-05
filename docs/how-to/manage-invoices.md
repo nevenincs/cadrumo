@@ -88,10 +88,22 @@ supplies after an exempt import, `H` the same via a fiscal representative,
 `I` services acquired, and the call-off-stock keys `R` (transfers), `D`
 (returns), and `C` (substitutions).
 
-`invoice update` corrects the note, counterparty name and country, operation
-type and date, VAT category, withholding, invoice class, series, and the
-rectified invoice number. To correct the invoice number, date, tax id,
-currency, or totals, remove the invoice and record it again.
+`invoice update` corrects invoice details and printed figures. A correction
+that changes the invoice ID carries its links forward. An invoice read by a
+sealed return requires a rectificativa for a change to its printed figures.
+The invoice number, issue date, counterparty tax ID, and currency are identity
+fields outside this command.
+
+Use `--figures-stdin` to send correction figures through redirected standard
+input. Supply one UTF-8 JSON object of up to 8,192 bytes with at least one of
+`taxable_base`, `iva_amount`, `total`, `retention_rate`, `retention_amount`, or
+`fx_rate`. Use decimal strings such as `"11.12"` and omit fields you want to
+leave unchanged. Close the input stream after the object. This option is
+mutually exclusive with the corresponding figure flags and
+`--profile-secrets-stdin`. A separate `--profile-secrets-fd` must identify a
+source the CLI can verify is distinct from standard input. A failed correction
+still reports its operation and error codes. Recorded failure details omit the
+protected figures.
 
 ## Feed a calculation from the catalogue
 

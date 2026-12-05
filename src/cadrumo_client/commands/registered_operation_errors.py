@@ -13,7 +13,7 @@ from cadrumo.application.operations.error_detail import (
     served_words_language,
 )
 from cadrumo.application.operations.models import OperationId
-from cadrumo.core.async_cleanup import AsyncResourceCleanupError
+from cadrumo.core.async_cleanup import AsyncResourceCleanupError, merged_cleanup_owner
 from cadrumo.core.errors.error_codes import get_registered_error_code, get_registered_error_code_by_code
 from cadrumo.core.errors.hierarchy import CadrumoError, InternalInvariantError
 from cadrumo.core.operations import OperationEffect, OperationTerminalCondition
@@ -37,8 +37,34 @@ from cadrumo_client.transport.frontend_client_contracts import FrontendRefusedEr
 from cadrumo_client.transport.transport_cleanup import TransportCleanup
 
 
+def redact_submission_refusal(error: FrontendRefusedError) -> FrontendRefusedError:
+    """Project the typed refusal and retry owners across a protected request boundary."""
+    redacted = FrontendRefusedError(
+        error.reason,
+        sign_in=error.sign_in,
+        holder_operation_id=error.holder_operation_id,
+        holder_started_at=error.holder_started_at,
+        holder_releases_by=error.holder_releases_by,
+    )
+    owner = error.__dict__.get("_transport_cleanup")
+    if isinstance(owner, TransportCleanup):
+        redacted.__dict__["_transport_cleanup"] = owner
+    cleanup = merged_cleanup_owner(error)
+    if cleanup is not None:
+        retained = cleanup.without_failure_details()
+        redacted.__dict__["async_cleanup_error"] = retained
+        if isinstance(error.__dict__.get("cleanup_error"), AsyncResourceCleanupError):
+            redacted.__dict__["cleanup_error"] = retained
+    return redacted
+
+
 def map_registered_transport_failure(
-    client: FrontendClient, operation_id: OperationId, error: Exception, progress: RegisteredOperationProgress
+    client: FrontendClient,
+    operation_id: OperationId,
+    error: Exception,
+    progress: RegisteredOperationProgress,
+    *,
+    include_request_faults: bool = True,
 ) -> CliRefusedBoundaryError:
     """Map public failure facts while preserving the original transport cleanup owner."""
     mapped = submitted_operation_error(
@@ -48,7 +74,12 @@ def map_registered_transport_failure(
         effect=progress.effect,
         refusal_code=progress.refusal_code,
     )
-    if isinstance(error, FrontendRefusedError) and error.request_faults and mapped.context is not None:
+    if (
+        include_request_faults
+        and isinstance(error, FrontendRefusedError)
+        and error.request_faults
+        and mapped.context is not None
+    ):
         # The validators' own messages, as the runtime returned them for a request it refused as invalid.
         mapped.context["request_faults"] = request_faults_text(error.request_faults)
     for field in ("async_cleanup_error", "cleanup_error"):

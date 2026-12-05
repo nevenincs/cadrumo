@@ -3,15 +3,18 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from typing import overload
 
 from pydantic import BaseModel
 
+from cadrumo.application.operations.capabilities import OperationRequestStoragePolicy, OperationSensitiveInputPolicy
 from cadrumo.application.operations.frontend_requests import OperationPublicEventPageV1
+from cadrumo.application.operations.registry import OperationPublicDefinitionContractV1
 from cadrumo.application.operations.schema_identity import OperationSchemaIdentityV1
 from cadrumo.core.time.clock import now
 from cadrumo_client.commands.errors import (
+    CliOperationContractStaleError,
     CliOperationStillRunningError,
     CliRefusedBoundaryError,
 )
@@ -37,19 +40,34 @@ from cadrumo_client.commands.registered_operation_deadlines import (
     RegisteredOperationDeadline,
     operation_settlement_deadline,
 )
-from cadrumo_client.commands.registered_operation_errors import map_registered_transport_failure
-from cadrumo_client.commands.registered_operation_exchange import RegisteredOperationExchange
+from cadrumo_client.commands.registered_operation_errors import (
+    map_registered_transport_failure,
+    redact_submission_refusal,
+)
+from cadrumo_client.commands.registered_operation_exchange import (
+    RegisteredOperationExchange,
+    require_registered_frontend_identity,
+)
 from cadrumo_client.commands.registered_operation_observations import wait_registered_settlement
 from cadrumo_client.contracts.contracts import RefusalCode, RefusalError
 from cadrumo_client.contracts.deadline_budget import bounded_deadline_after
 from cadrumo_client.contracts.operation_access import OperationSecretInput, OperationSubmitted
 from cadrumo_client.transport.frontend_client import FrontendClient
+from cadrumo_client.transport.frontend_client_contracts import FrontendRefusedError
+
+
+@dataclass(frozen=True, slots=True)
+class ProtectedRegisteredPayload:
+    """Build a secure-reference request only after the runtime admits its contract."""
+
+    request_type: type[BaseModel]
+    build: Callable[[], BaseModel]
 
 
 @overload
 def run_registered_operation[ResultT: BaseModel](
     client: FrontendClient,
-    payload: BaseModel,
+    payload: BaseModel | ProtectedRegisteredPayload,
     *,
     definition_id: str,
     subject_ref: str,
@@ -70,7 +88,7 @@ def run_registered_operation[ResultT: BaseModel](
 @overload
 def run_registered_operation[ResultT: BaseModel, ReviewT: BaseModel](
     client: FrontendClient,
-    payload: BaseModel,
+    payload: BaseModel | ProtectedRegisteredPayload,
     *,
     definition_id: str,
     subject_ref: str,
@@ -90,7 +108,7 @@ def run_registered_operation[ResultT: BaseModel, ReviewT: BaseModel](
 
 def run_registered_operation[ResultT: BaseModel, ReviewT: BaseModel](
     client: FrontendClient,
-    payload: BaseModel,
+    payload: BaseModel | ProtectedRegisteredPayload,
     *,
     definition_id: str,
     subject_ref: str,
@@ -120,6 +138,8 @@ def run_registered_operation[ResultT: BaseModel, ReviewT: BaseModel](
     operation whose contract takes a transient financial operand: ``payload``
     is then the operator input the worker converts into that request, and the
     operand never enters the journal.
+    A protected request reads its input after checking the live operation
+    contract and retains receipt facts without rendering private error detail.
     Any one-shot secret is wiped on every exit.
     """
     try:
@@ -132,10 +152,11 @@ def run_registered_operation[ResultT: BaseModel, ReviewT: BaseModel](
 
         profile_id, session_id, frontend = client.profile_id, client.session_id, client.frontend
         contract = client.contract(definition_id, deadline=call_deadline())
+        protected = isinstance(payload, ProtectedRegisteredPayload)
         expected_request = OperationSchemaIdentityV1.from_model(
             schema_id=definition_id + ".request",
             schema_version=request_version,
-            model_type=financial_request_type or type(payload),
+            model_type=financial_request_type or (payload.request_type if protected else type(payload)),
         )
         expected_result = OperationSchemaIdentityV1.from_model(
             schema_id=definition_id + ".result", schema_version=result_version, model_type=result_type
@@ -152,19 +173,9 @@ def run_registered_operation[ResultT: BaseModel, ReviewT: BaseModel](
             client, profile_id, session_id, frontend, deadline, call_deadline, progress
         )
 
-        payload_json = encode_registered_payload(payload)
-        submitted = exchange(
-            registered_submission(
-                profile_id=profile_id,
-                session_id=session_id,
-                definition_id=definition_id,
-                subject_ref=subject_ref,
-                payload_json=payload_json,
-                financial_input=financial_input,
-            ),
+        submitted = _submit_payload(
+            exchange, payload, contract, subject_ref=subject_ref, financial_input=financial_input
         )
-        if not isinstance(submitted, OperationSubmitted):
-            raise RefusalError(RefusalCode.INVALID_FRAME)
         operation_id = submitted.receipt.operation_id
         progress.started_at = now()
         try:
@@ -189,7 +200,14 @@ def run_registered_operation[ResultT: BaseModel, ReviewT: BaseModel](
             if detached_review is not None:
                 return detached_review
             require_registered_settlement(
-                client, operation_id, state, progress, contract, allow_refusal_detail, settled_read_deadline
+                client,
+                operation_id,
+                state,
+                progress,
+                contract,
+                allow_refusal_detail,
+                settled_read_deadline,
+                include_error_detail=not protected,
             )
             return read_registered_completion(
                 client,
@@ -207,12 +225,56 @@ def run_registered_operation[ResultT: BaseModel, ReviewT: BaseModel](
         except (CliRefusedBoundaryError, CliOperationStillRunningError):
             raise
         except Exception as error:
-            mapped = map_registered_transport_failure(client, operation_id, error, progress)
+            mapped = map_registered_transport_failure(
+                client, operation_id, error, progress, include_request_faults=not protected
+            )
         # Do not chain a possibly private malformed projection into the public error.
         raise mapped from None
     finally:
         if isinstance(secret, bytearray):
             secret[:] = bytes(len(secret))
+
+
+def _submit_payload(
+    exchange: RegisteredOperationExchange,
+    payload: BaseModel | ProtectedRegisteredPayload,
+    contract: OperationPublicDefinitionContractV1,
+    *,
+    subject_ref: str,
+    financial_input: bool,
+) -> OperationSubmitted:
+    """Submit one request after checking custody before a deferred payload is read."""
+    definition_id = contract.definition_id
+    protected = isinstance(payload, ProtectedRegisteredPayload)
+    if protected:
+        if contract.request_storage is not OperationRequestStoragePolicy.SECURE_REFERENCE:
+            raise CliOperationContractStaleError(definition_id=definition_id, field="request_storage")
+        if contract.sensitive_input is not OperationSensitiveInputPolicy.SECURE_REFERENCE:
+            raise CliOperationContractStaleError(definition_id=definition_id, field="sensitive_input")
+        require_registered_frontend_identity(
+            exchange.client, exchange.profile_id, exchange.session_id, exchange.frontend, RefusalCode.CONNECTION_CLOSED
+        )
+    payload_json = encode_registered_payload(payload.build() if protected else payload)
+    submission = registered_submission(
+        profile_id=exchange.profile_id,
+        session_id=exchange.session_id,
+        definition_id=definition_id,
+        subject_ref=subject_ref,
+        payload_json=payload_json,
+        financial_input=financial_input,
+        omit_failure_detail=protected,
+    )
+    try:
+        submitted = exchange(submission)
+    except FrontendRefusedError as error:
+        if not protected:
+            raise
+        refusal = redact_submission_refusal(error)
+    else:
+        if not isinstance(submitted, OperationSubmitted):
+            raise RefusalError(RefusalCode.INVALID_FRAME)
+        return submitted
+    raise refusal from None
 
 
 def _last_read(

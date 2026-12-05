@@ -657,10 +657,19 @@ cli:
         stream_source_sha256: A munkafüzet SHA-256 értéke {sha256}
         stream_source_sha256_help: A munkafüzet bájtjainak az előnézetben megjelenő
           SHA-256 értéke.
+        update_figures_stdin_conflict: A --figures-stdin kapcsoló vagy a számadatok
+          kapcsolói használhatók. Javításonként egy forrást válasszon.
+        update_figures_stdin_help: A javítás számainak beolvasása decimális karakterláncként
+          egy JSON-objektumból az átirányított szabványos bemenetről.
+        update_figures_stdin_refused: Adjon meg egy legfeljebb 8192 bájtos, UTF-8
+          kódolású JSON-objektumot az átirányított szabványos bemeneten. A taxable_base,
+          iva_amount, total, retention_rate, retention_amount vagy fx_rate mezők legalább
+          egyike tartalmazzon decimális karakterláncot.
         update_help: Üzleti számla adatainak frissítése.
-        update_taxable_base_help: Javított adóalap. Az áfát (cuota) a tétel kulcsával
-          számolja újra, és a számla új azonosítót kap. Csak olyan számlára, amelyet
-          egyetlen lezárt bevallás sem olvasott, és amelyhez semmi sem kapcsolódik.
+        update_taxable_base_help: Javított adóalap. Ha az áfa összege nincs megadva,
+          a rendszer a tétel kulcsával számolja újra. A számla azonosítójának változásakor
+          a kapcsolatok megmaradnak. A lezárt bevallásban figyelembe vett számlához
+          helyesbítő számla szükséges.
         view_help: Egy egyeztetési katalógusbeli számla megjelenítése azonosító vagy
           egyértelmű előtag alapján.
         wizard_help: Irányított, nem interaktív kézi bevitel, ha a kinyerés nem elérhető.
@@ -2690,6 +2699,8 @@ cli:
           nem egyezik a --profile-auth-method beállítással.
         profile_secrets_missing_target: A profilhitelesítéshez pontos célprofil szükséges,
           amelyet a --profile vagy a parancs választ ki.
+        profile_secrets_source_unverified: A profilhitelesítés és a parancs bemenetének
+          igazolhatóan külön forrásból kell érkeznie.
         profile_secrets_stdin_collision: A szabványos bemenet nem hordozhatja egyszerre
           a profilhitelesítési és a parancstitok-adatokat.
         profile_secrets_stdin_invalid_json: 'A profilhitelesítési bemenetnek egy szigorú
