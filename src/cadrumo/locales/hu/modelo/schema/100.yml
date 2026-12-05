@@ -4136,6 +4136,9 @@ modelo:
             heading: Munkaviszonyból származó jövedelem
           transmision-de-acciones-negociadas:
             heading: Tőzsdén jegyzett részvények átruházása
+      projection:
+        simplified_provision_activity_evidence:
+          label: Az egyszerűsített közvetlen becslésű tevékenység területi igazolása
       revision:
         '2020':
           casilla:

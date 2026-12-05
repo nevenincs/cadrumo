@@ -18,24 +18,33 @@ from enum import Enum, auto
 
 from ....core.authority_grade import RegistryAuthorityGrade
 from ....core.errors.hierarchy import InternalInvariantError
+from ....core.export_exemption_reason import ExportExemptionReason
+from ....core.frozen_mapping import FrozenMapping
+from ....core.hashing import content_hash_hex
 from ....core.revision_review import REVIEWED_REVISION_REVIEW_STATUSES, RevisionReviewStatus
+from .binding_value_contract import BindingDataType, BindingValueChannel, BindingValueContract
 from .errors import RegistryFailureClassification, RegistryFailureCondition, RegistryValidationError
 from .export import derive_export_layouts_from_bindings
 from .ids import RevisionId
 from .legal import verify_legal_reference
+from .manual_input_selector import ManualInputProvider
 from .orden_applicability import RevisionLegalApplicabilityWindow, validate_orden_aplicabilidad
 from .period_selector_match import registry_period_for_request
 from .reference_checks import check_all_id_references
 from .revision_context import records_by_id
-from .schema import ModeloDefinition, ModeloRevision, RegistrySnapshot
-from .schema_base import DateAxis, filing_period_from_scope
+from .schema import BindingDefinition, FormulaDefinition, ModeloDefinition, ModeloRevision, RegistrySnapshot
+from .schema_base import CasillaDataType, DateAxis, SourceCitation, filing_period_from_scope
 from .schema_catalogues import RegistryCatalogues
+from .schema_formula import ProjectedCalculationDelta
+from .schema_input_kind import InputKind
 from .schema_references import (
     LegalReference,
+    SourceReference,
     TemporalProjectionDirection,
     governed_period_span,
     reachable_authority_grade,
 )
+from .schema_surfaces import CasillaDefinition
 from .snapshot_proof import SnapshotCrossCheckProof, snapshot_proof_key
 from .snapshot_references import collect_snapshot_ref_ids
 from .snapshot_source_windows import check_revision_scoped_source_windows
@@ -240,6 +249,24 @@ def _authority_selection_step(context: _SnapshotCheckContext) -> None:
     )
 
 
+def _calculation_effective_date_step(context: _SnapshotCheckContext) -> None:
+    """Keep historical calculations behind the selected edition's statutory commencement."""
+    revision = context.selected_revision()
+    legal_id = revision.calculation_effective_legal_ref
+    if legal_id is None:
+        return
+    legal = context.catalogues.legal.get(legal_id)
+    if legal is None or legal_id not in revision.legal_refs:
+        raise RegistryValidationError(
+            f"revision {revision.id!r} must cite its calculation commencement reference {legal_id!r}"
+        )
+    if context.on is not None and context.on < legal.effective_from:
+        raise RegistryValidationError(
+            f"revision {revision.id!r} calculation is unavailable on {context.on}: "
+            f"{legal_id} entered into force on {legal.effective_from}"
+        )
+
+
 def _export_record_families_step(context: _SnapshotCheckContext) -> None:
     validate_materialized_export_record_families(context.selected_revision())
 
@@ -287,6 +314,7 @@ def _id_references_step(context: _SnapshotCheckContext) -> None:
 SNAPSHOT_CROSS_CHECKS: tuple[_SnapshotCrossCheck, ...] = (
     _SnapshotCrossCheck(_SnapshotCheckStage.REQUEST, _install_cross_domain_checks_step),
     _SnapshotCrossCheck(_SnapshotCheckStage.SELECTED, _authority_selection_step),
+    _SnapshotCrossCheck(_SnapshotCheckStage.SELECTED, _calculation_effective_date_step),
     _SnapshotCrossCheck(_SnapshotCheckStage.MATERIALIZED, _export_record_families_step),
     _SnapshotCrossCheck(_SnapshotCheckStage.MATERIALIZED, _filing_capability_step),
     _SnapshotCrossCheck(_SnapshotCheckStage.REFERENCED, _filing_review_tier_step),
@@ -432,7 +460,129 @@ def build_validated_snapshot(
     )
     context.snapshot = snapshot
     _run_snapshot_cross_checks(_SnapshotCheckStage.ASSEMBLED, context, proof)
+    if grade is RegistryAuthorityGrade.CALCULATION:
+        return _apply_calculation_delta(snapshot, catalogues.calculation_deltas, on=on)
     return snapshot
+
+
+def _apply_calculation_delta(
+    snapshot: RegistrySnapshot,
+    deltas: tuple[ProjectedCalculationDelta, ...],
+    *,
+    on: date | None,
+) -> RegistrySnapshot:
+    """Apply one compiled amendment after every check of the underlying edition."""
+    matches = tuple(
+        delta
+        for delta in deltas
+        if delta.modelo_id == snapshot.modelo.id
+        and delta.period == snapshot.period
+        and delta.first_tax_year <= snapshot.filing_year <= delta.last_tax_year
+    )
+    if not matches:
+        return snapshot
+    if len(matches) != 1:
+        raise RegistryValidationError("overlapping projected calculation deltas")
+    (delta,) = matches
+    _require_calculation_delta_scope(snapshot, delta)
+    if on is not None and any(on < item.legal.effective_from for item in delta.evidence):
+        return snapshot
+    return _materialize_calculation_delta(snapshot, delta)
+
+
+def _require_calculation_delta_scope(snapshot: RegistrySnapshot, delta: ProjectedCalculationDelta) -> None:
+    if (
+        snapshot.revision_projection_direction is not TemporalProjectionDirection.FORWARD
+        or snapshot.revision.id != delta.base_revision_id
+        or snapshot.effective_authority_grade is not RegistryAuthorityGrade.CALCULATION
+    ):
+        raise RegistryValidationError(f"calculation delta {delta.id!r} requires its admitted forward base")
+    period = snapshot.filing_period
+    if period is None or not all(item.covers(period) for item in delta.evidence):
+        raise RegistryValidationError(f"calculation delta {delta.id!r} exceeds its legal or source window")
+
+
+def _calculation_delta_base_formula(revision: ModeloRevision, delta: ProjectedCalculationDelta) -> FormulaDefinition:
+    targets = tuple(formula for formula in revision.formulas if formula.id == delta.formula_id)
+    if (
+        len(targets) != 1
+        or targets[0].target_casilla_id != delta.target_casilla_id
+        or content_hash_hex(targets[0].model_dump(mode="json")) != delta.base_formula_digest
+    ):
+        raise RegistryValidationError(f"calculation delta {delta.id!r} base formula differs from its compiled target")
+    if any(casilla.id == delta.evidence_casilla_id for casilla in revision.casillas) or any(
+        binding.id == delta.evidence_binding_id for binding in revision.bindings
+    ):
+        raise RegistryValidationError(f"calculation delta {delta.id!r} evidence input collides with its base")
+    return targets[0]
+
+
+def _calculation_delta_references(
+    snapshot: RegistrySnapshot, delta: ProjectedCalculationDelta
+) -> tuple[dict[str, LegalReference], dict[str, SourceReference]]:
+    legal = {item.legal.id: item.legal for item in delta.evidence}
+    sources = {item.source.id: item.source for item in delta.evidence}
+    if any(snapshot.legal.get(key, item) != item for key, item in legal.items()) or any(
+        snapshot.sources.get(key, item) != item for key, item in sources.items()
+    ):
+        raise RegistryValidationError(f"calculation delta {delta.id!r} conflicts with its base evidence")
+    return legal, sources
+
+
+def _materialize_calculation_delta(snapshot: RegistrySnapshot, delta: ProjectedCalculationDelta) -> RegistrySnapshot:
+    revision = snapshot.revision
+    base_formula = _calculation_delta_base_formula(revision, delta)
+    legal, sources = _calculation_delta_references(snapshot, delta)
+    citations = tuple(
+        SourceCitation(source_ref=item.source.id, required_text=item.required_text) for item in delta.evidence
+    )
+    formula = base_formula.model_copy(
+        update={
+            "expression": delta.expression,
+            "legal_refs": tuple(dict.fromkeys((*base_formula.legal_refs, *legal))),
+            "source_refs": tuple(sources),
+            "source_citations": citations,
+        },
+    )
+    base_casilla = next(casilla for casilla in revision.casillas if casilla.id == delta.target_casilla_id)
+    evidence_casilla = CasillaDefinition(
+        id=delta.evidence_casilla_id,
+        number=delta.evidence_casilla_id,
+        localization_keys=(delta.evidence_label_key,),
+        section=base_casilla.section,
+        data_type=CasillaDataType.TEXT,
+        input_kind=InputKind.BOUND,
+        binding=delta.evidence_binding_id,
+        export_exemption_reason=ExportExemptionReason.NOT_IN_RECORD_DESIGN,
+        legal_refs=tuple(legal),
+        source_refs=tuple(sources),
+    )
+    evidence_binding = BindingDefinition(
+        id=delta.evidence_binding_id,
+        provider=ManualInputProvider(casilla_id=evidence_casilla.id, data_type=CasillaDataType.TEXT),
+        value=BindingValueContract(data_type=BindingDataType.TEXT, channel=BindingValueChannel.TEXT),
+        legal_refs=tuple(legal),
+        source_refs=tuple(sources),
+        source_citations=citations,
+    )
+    projected = snapshot.model_copy(
+        update={
+            "revision": revision.model_copy(
+                update={
+                    "formulas": tuple(formula if item.id == formula.id else item for item in revision.formulas),
+                    "casillas": (*revision.casillas, evidence_casilla),
+                    "bindings": (*revision.bindings, evidence_binding),
+                },
+            ),
+            "legal": FrozenMapping({**snapshot.legal, **legal}),
+            "sources": FrozenMapping({**snapshot.sources, **sources}),
+            "calculation_projection_digest": content_hash_hex(delta.model_dump(mode="json")),
+        }
+    )
+    # The published base proof does not cover the calculation-only members.
+    _install_cross_domain_snapshot_checks()
+    check_all_id_references(projected)
+    return projected
 
 
 def _require_matching_proof(
@@ -559,20 +709,13 @@ def _check_snapshot_revision_review_status(
     modelo: ModeloDefinition,
     revision: ModeloRevision,
 ) -> None:
-    """Require a recorded review of the selected revision before legal checks.
-
-    Admits any member of :data:`REVIEWED_REVISION_REVIEW_STATUSES` — automation or
-    operator — rather than ``operator_reviewed`` specifically. Demanding that
-    one status made a filing-grade snapshot unreachable by construction:
-    nothing in this project may stamp ``operator_reviewed``, so no revision
-    could satisfy the check and the gate refused every modelo rather than the
-    unreviewed ones. A check no input can pass tests nothing.
-
-    ``pending_review`` — the fail-closed default every ungraded revision reads
-    as — still refuses, which is the tooth that matters. The set is the one
-    already declared in ``core`` beside the enum, not a second vocabulary
-    invented here.
-    """
+    """Require the selected revision's declared review tier before legal checks."""
+    if revision.operator_review_required_for_filing:
+        if revision.review_status is RevisionReviewStatus.OPERATOR_REVIEWED:
+            return
+        raise RegistryValidationError(
+            f"modelo {modelo.id} revision {revision.id} requires operator revision review for filing-grade authority"
+        )
     if revision.review_status in REVIEWED_REVISION_REVIEW_STATUSES:
         return
     status = getattr(revision.review_status, "value", revision.review_status)

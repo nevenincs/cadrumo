@@ -4655,6 +4655,16 @@ application:
           del trabajo y de actividades económicas de cada miembro, y los límites se
           aplican a cada miembro individualmente (art. 52.1 LIRPF). Nunca se muestra
           como cero.
+        m100_provision_activity_evidence_unresolved: Para calcular los gastos de difícil
+          justificación, indica si tu única actividad se acoge a la regla general
+          o cumple los requisitos del artículo 68.4 de la LIRPF en Ceuta.
+        m130_territorial_payment_allocation_unresolved: Se han calculado la provisión
+          y la casilla 03. Para calcular la casilla 04 falta un criterio respaldado
+          para repartir el límite, las pérdidas o la reducción del artículo 32.1 entre
+          los tipos del pago fraccionado.
+        m130_territorial_provision_evidence_unavailable: Facilita un desglose completo
+          y coherente de los rendimientos acumulados de las actividades para calcular
+          la provisión y el pago fraccionado.
         m200_cuota_liquida_minima_unstated: Se aplica la tributación mínima (art.
           30 bis LIS), porque tu importe neto de la cifra de negocios de los 12 meses
           anteriores al período llega a 20 millones de euros o porque tu entidad tributa

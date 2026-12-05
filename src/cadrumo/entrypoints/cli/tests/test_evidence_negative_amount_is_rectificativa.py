@@ -11,10 +11,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import click
 import pytest
 import typer
 from pydantic import ValidationError
+from typer.core import TyperCommand
 
 from cadrumo.application.ledger.evidence_add_operation import LedgerEvidenceAddRequest
 from cadrumo.application.ledger.evidence_mutation_operation import LedgerEvidenceUpdatePatch
@@ -28,7 +28,7 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_entrypoint]
 
 
 def _context() -> typer.Context:
-    return typer.Context(click.Command("evidence"))
+    return typer.Context(TyperCommand("evidence"))
 
 
 @pytest.mark.parametrize(("flag", "field"), [("taxable-base", "taxable_base"), ("iva-amount", "iva_amount")])

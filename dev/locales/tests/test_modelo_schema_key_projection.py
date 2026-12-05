@@ -6,6 +6,8 @@ from pathlib import Path
 
 import pytest
 
+from cadrumo.core.external_constants import OutputLanguage
+from cadrumo.core.i18n.render import tr
 from cadrumo.domain.calculations.registry.errors import RegistryLoadError
 from cadrumo.domain.calculations.registry.modelo_localization import (
     ModeloLocalizationFieldKind,
@@ -106,6 +108,12 @@ def test_scanner_does_not_call_typed_registry_tree_loader(monkeypatch: pytest.Mo
     assert keys, "the structural projection yielded no Modelo schema keys"
     # Casilla leaves are delta-keyed and governed by the casilla catalogue, not the key universe.
     assert not any(is_delta_keyed_leaf(key) for key in keys)
+
+
+def test_projected_simplified_provision_input_label_is_in_each_locale_inventory() -> None:
+    label = "modelo.schema.100.projection.simplified_provision_activity_evidence.label"
+    assert label in scan_modelo_schema_keys()
+    assert all(tr(label, locale=language.value) not in {"", label} for language in OutputLanguage)
 
 
 def test_scanner_wraps_projection_failures_as_blocking_discovery_errors(

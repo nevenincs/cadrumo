@@ -152,6 +152,9 @@ class ManualInputProvider(BaseModel):
 
     # casilla shape
     casilla_id: CasillaId | None = Field(default=None, min_length=1, max_length=64)
+    # Keep an unstated evidence casilla unresolved. An explicitly entered zero
+    # still supplies monetary evidence.
+    unresolved_when_missing: Literal[True] | None = Field(default=None, exclude_if=lambda value: value is None)
     # record-field shape
     record: str | None = Field(default=None, min_length=1, max_length=64)
     field: str | None = Field(default=None, min_length=1, max_length=128)
@@ -174,6 +177,10 @@ class ManualInputProvider(BaseModel):
         has_casilla = self.casilla_id is not None
         has_record_shape = _has_record_shape(self)
         _validate_shape_presence(has_casilla, has_record_shape)
+        if self.unresolved_when_missing and (
+            not has_casilla or self.data_type not in {CasillaDataType.MONEY, CasillaDataType.TEXT}
+        ):
+            raise RegistryValidationError("unresolved_when_missing requires a money or text casilla selector")
         if has_record_shape:
             _validate_record_shape(self)
         # Keep these checks after shape completeness: their error order is part

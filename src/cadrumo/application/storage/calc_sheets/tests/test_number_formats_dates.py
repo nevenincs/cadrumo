@@ -3,7 +3,8 @@
 import pytest
 
 from .....core.external_constants import OutputLanguage
-from ..number_formats import WORKBOOK_LANGUAGE, date_format
+from .. import number_formats
+from ..number_formats import date_format
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
@@ -22,4 +23,4 @@ def test_each_language_has_its_written_date_order(language: OutputLanguage, patt
 
 
 def test_the_spanish_locale_workbook_shows_spanish_dates() -> None:
-    assert date_format(WORKBOOK_LANGUAGE) == "dd/mm/yyyy"
+    assert date_format(number_formats.WORKBOOK_LANGUAGE) == "dd/mm/yyyy"

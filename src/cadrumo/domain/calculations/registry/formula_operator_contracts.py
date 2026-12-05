@@ -58,6 +58,7 @@ FORMULA_OPERATOR_ARITIES: Final[dict[FormulaOperator, FormulaOperatorArity]] = {
     "negate": _UNARY,
     "copy": _UNARY,
     "record_row_unused": _UNARY,
+    "manual_input_supplied": _UNARY,
     "if_then_else": _TERNARY,
     "require_condition": _BINARY,
     "unless_unresolved": _BINARY,

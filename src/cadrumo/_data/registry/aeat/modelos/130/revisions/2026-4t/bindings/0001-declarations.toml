@@ -1,0 +1,55 @@
+[[revisions."2026-4t".bindings]]
+id = "modelo-130-rentas-territoriales-art-68-4"
+provider = { kind = "manual_input", casilla_id = "rentas-territoriales-art-68-4", data_type = "text", unresolved_when_missing = true }
+value = { data_type = "text", channel = "text" }
+applicability = { kind = "target_periods", periods = ["4T"] }
+legal_refs = ["ley-35-2006:art-68.4", "ley-35-2006:da-64", "ley-35-2006:da-67", "ley-35-2006:da-57-2026"]
+source_refs = ["aeat-modelo-130-instructions", "boe-lirpf-da-64-2026", "boe-lirpf-da-67-2026", "boe-lirpf-da-57-2026"]
+
+[[revisions."2026-4t".bindings.source_citations]]
+source_ref = "aeat-modelo-130-instructions"
+required_text = ["Actividades económicas con derecho a deducción por rentas obtenidas en Ceuta o Melilla"]
+[[revisions."2026-4t".bindings]]
+id = "modelo-130-neto-positivo-ceuta"
+provider = { kind = "manual_input", casilla_id = "neto-positivo-ceuta", data_type = "money", unresolved_when_missing = true }
+value = { data_type = "money", channel = "decimal" }
+applicability = { kind = "target_periods", periods = ["4T"] }
+legal_refs = ["rd-439-2007:art-30", "rd-439-2007:art-110", "ley-35-2006:art-68.4", "ley-35-2006:da-64", "ley-35-2006:da-67", "ley-35-2006:da-57-2026"]
+source_refs = ["aeat-modelo-130-instructions", "aeat-estimacion-directa-simplificada-2026", "boe-lirpf-da-64-2026", "boe-lirpf-da-67-2026", "boe-lirpf-da-57-2026"]
+
+[[revisions."2026-4t".bindings.source_citations]]
+source_ref = "aeat-estimacion-directa-simplificada-2026"
+required_text = ["rendimiento neto positivo", "10% en general y 15% para Ceuta en 2026", "diferencia positiva"]
+[[revisions."2026-4t".bindings]]
+id = "modelo-130-neto-positivo-melilla-la-palma"
+provider = { kind = "manual_input", casilla_id = "neto-positivo-melilla-la-palma", data_type = "money", unresolved_when_missing = true }
+value = { data_type = "money", channel = "decimal" }
+applicability = { kind = "target_periods", periods = ["4T"] }
+legal_refs = ["rd-439-2007:art-30", "rd-439-2007:art-110", "ley-35-2006:art-68.4", "ley-35-2006:da-64", "ley-35-2006:da-67", "ley-35-2006:da-57-2026"]
+source_refs = ["aeat-modelo-130-instructions", "aeat-estimacion-directa-simplificada-2026", "boe-lirpf-da-64-2026", "boe-lirpf-da-67-2026", "boe-lirpf-da-57-2026"]
+
+[[revisions."2026-4t".bindings.source_citations]]
+source_ref = "aeat-estimacion-directa-simplificada-2026"
+required_text = ["rendimiento neto positivo", "10% en general y 15% para Ceuta en 2026", "diferencia positiva"]
+[[revisions."2026-4t".bindings]]
+id = "modelo-130-neto-positivo-ordinario"
+provider = { kind = "manual_input", casilla_id = "neto-positivo-ordinario", data_type = "money", unresolved_when_missing = true }
+value = { data_type = "money", channel = "decimal" }
+applicability = { kind = "target_periods", periods = ["4T"] }
+legal_refs = ["rd-439-2007:art-30", "rd-439-2007:art-110", "ley-35-2006:art-68.4", "ley-35-2006:da-64", "ley-35-2006:da-67", "ley-35-2006:da-57-2026"]
+source_refs = ["aeat-modelo-130-instructions", "aeat-estimacion-directa-simplificada-2026", "boe-lirpf-da-64-2026", "boe-lirpf-da-67-2026", "boe-lirpf-da-57-2026"]
+
+[[revisions."2026-4t".bindings.source_citations]]
+source_ref = "aeat-estimacion-directa-simplificada-2026"
+required_text = ["rendimiento neto positivo", "10% en general y 15% para Ceuta en 2026", "diferencia positiva"]
+[[revisions."2026-4t".bindings]]
+id = "modelo-130-neto-con-signo-territorial"
+provider = { kind = "manual_input", casilla_id = "neto-con-signo-territorial", data_type = "money", unresolved_when_missing = true }
+value = { data_type = "money", channel = "decimal" }
+applicability = { kind = "target_periods", periods = ["4T"] }
+legal_refs = ["rd-439-2007:art-30", "rd-439-2007:art-110", "ley-35-2006:art-68.4", "ley-35-2006:da-64", "ley-35-2006:da-67", "ley-35-2006:da-57-2026"]
+source_refs = ["aeat-modelo-130-instructions", "aeat-estimacion-directa-simplificada-2026", "boe-lirpf-da-64-2026", "boe-lirpf-da-67-2026", "boe-lirpf-da-57-2026"]
+
+[[revisions."2026-4t".bindings.source_citations]]
+source_ref = "aeat-modelo-130-instructions"
+required_text = ["Actividades económicas con derecho a deducción por rentas obtenidas en Ceuta o Melilla"]

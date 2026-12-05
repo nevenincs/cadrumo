@@ -51,6 +51,15 @@ _CASILLA_REASON_LOCALE_KEYS: Final[Mapping[str, str]] = MappingProxyType(
         RegistryUnresolvedOutcomeReason.JOINT_RETURN_MEMBER_INCOME_UNAVAILABLE.value: (
             "application.modelo.projection_words.casilla_reason.joint_return_member_income_unavailable"
         ),
+        RegistryUnresolvedOutcomeReason.M100_PROVISION_ACTIVITY_EVIDENCE_UNRESOLVED.value: (
+            "application.modelo.projection_words.casilla_reason.m100_provision_activity_evidence_unresolved"
+        ),
+        RegistryUnresolvedOutcomeReason.M130_TERRITORIAL_PROVISION_EVIDENCE_UNAVAILABLE.value: (
+            "application.modelo.projection_words.casilla_reason.m130_territorial_provision_evidence_unavailable"
+        ),
+        RegistryUnresolvedOutcomeReason.M130_TERRITORIAL_PAYMENT_ALLOCATION_UNRESOLVED.value: (
+            "application.modelo.projection_words.casilla_reason.m130_territorial_payment_allocation_unresolved"
+        ),
         RegistryUnresolvedOutcomeReason.M200_TAX_REGIME_UNSUPPORTED.value: (
             "application.modelo.projection_words.casilla_reason.m200_tax_regime_unsupported"
         ),

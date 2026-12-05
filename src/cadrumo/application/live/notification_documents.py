@@ -491,7 +491,9 @@ class NotificationDocumentService:
         records = self._repository_factory(bucket_id).list_snapshots()
         return tuple(sorted(records, key=lambda record: record.fetched_at, reverse=True))
 
-    def _read_document(self, document: NotificationDocumentProtocol) -> tuple[SancionLiquidacion | None, str | None]:
+    def _read_document(
+        self, document: NotificationDocumentProtocol
+    ) -> tuple[SancionLiquidacion | None, NotificationParseRefusal | None]:
         """Read the document's text layer, returning either a record or a refusal.
 
         A refusal is NOT an error at this boundary. The bytes are already in

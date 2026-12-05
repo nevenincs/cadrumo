@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<response>
+  <status>
+    <code>200</code>
+    <text>ok</text>
+  </status>
+  <data>
+    <bloque id="da-21" tipo="precepto" titulo="Disposición adicional sexagésima séptima">
+      <version id_norma="BOE-A-2026-24701" fpub="" fecha_publicacion="20261125" fecha_vigencia="20261126">
+        <p class="articulo">Disposición adicional sexagésima séptima. Reducción en 2026 del rendimiento neto de actividades económicas calculado por los métodos de estimación objetiva y directa simplificada.</p>
+        <p class="parrafo">1. Los porcentajes de deducción establecidos para el ejercicio 2026 a que se refieren el artículo 30 del Reglamento del Impuesto sobre la Renta de las Personas Físicas, aplicable por los contribuyentes que determinen el rendimiento neto de sus actividades económicas por la modalidad simplificada del método de estimación directa y el apartado 1 de la disposición adicional sexagésima cuarta de esta Ley, se incrementarán para dicho periodo impositivo en 5 puntos porcentuales, sin que la cuantía resultante de su aplicación pueda superar 3.000 euros anuales.</p>
+        <p class="parrafo">2. Los porcentajes de reducción del rendimiento neto establecidos para el ejercicio 2026 a que se refieren la disposición adicional primera de la Orden HAC/1425/2025, de 9 de diciembre, por la que se desarrollan para el año 2026 el método de estimación objetiva del Impuesto sobre la Renta de las Personas Físicas y el régimen especial simplificado del Impuesto sobre el Valor Añadido, la medida 2.ª de la disposición adicional cuarta de la Orden HAC/1161/2026, de 4 de noviembre, por la que se desarrollan para el año 2027 el método de estimación objetiva del Impuesto sobre la Renta de las Personas Físicas y el régimen especial simplificado del Impuesto sobre el Valor Añadido y el apartado 2 de la disposición adicional sexagésima cuarta de esta Ley, se incrementarán para dicho periodo impositivo en 5 puntos porcentuales.</p>
+        <p class="parrafo">3. Lo establecido en los apartados anteriores se tendrá en cuenta para cuantificar el rendimiento neto a efectos del pago fraccionado correspondiente al cuarto trimestre de 2026.</p>
+        <blockquote>
+          <p class="nota_pie">Se añade, con efectos desde 1 de enero de 2026, por el art. 2.2 del Real Decreto-ley 43/2026, de 24 de noviembre. <a class="refPost">Ref. BOE-A-2026-24701</a></p>
+        </blockquote>
+      </version>
+    </bloque>
+  </data>
+</response>

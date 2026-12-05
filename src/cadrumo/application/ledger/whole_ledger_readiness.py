@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING, Final
 from ...core.identity.transaction_ids import PERIOD_ISSUE_ANCHOR
 from ...core.period import Period
 from ...domain.transactions.dates import transaction_filing_date
-from ...domain.transactions.models import TransactionLifecycleState
+from ...domain.transactions.enums import TransactionLifecycleState
 from .preflight import LedgerPreflightIssueReason, preflight_ledger_tax_readiness
 
 if TYPE_CHECKING:

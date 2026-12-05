@@ -39,12 +39,13 @@ from ....domain.calculations.registry.schema_rounding import RegistryRoundingCod
 from ....domain.calculations.registry.schema_surfaces import CasillaDefinition
 from ....domain.modelos.ledger_filing_snapshot import LedgerFilingEvidence
 from ....domain.period import calculation_filing_date
+from . import number_formats
 from .errors import CalcSheetsEngineError
 from .evidence import sheet_evidence_from_ledger_filing
 from .fictional_rows import fictional_unused_form_rows
 from .formula_guards import conditional_missing_input_guard
 from .layout import SheetLayout, plan_layout
-from .number_formats import WORKBOOK_LANGUAGE, date_format, numeric_format
+from .number_formats import date_format, numeric_format
 from .records import (
     OperatorInputs,
     RelationValues,
@@ -808,7 +809,9 @@ def _binding_number_format(binding: BindingDefinition, address: SheetCellAddress
     if pattern is not None:
         return SheetNumberFormat(address=address, data_type=pattern[0], pattern=pattern[1])
     if data_type is BindingDataType.DATE:
-        return SheetNumberFormat(address=address, data_type="date", pattern=date_format(WORKBOOK_LANGUAGE))
+        return SheetNumberFormat(
+            address=address, data_type="date", pattern=date_format(number_formats.WORKBOOK_LANGUAGE)
+        )
     if data_type in (BindingDataType.TEXT, BindingDataType.ENUM):
         return SheetNumberFormat(address=address, data_type="text", pattern="@")
     return SheetNumberFormat(address=address, data_type="decimal", pattern="0.############")

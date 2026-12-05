@@ -55,6 +55,7 @@ from ...contracts.operation_access import (
     OperationObserved,
     OperationReply,
     OperationRequest,
+    OperationSecretInput,
     OperationSubmit,
     OperationSubmitted,
 )
@@ -202,13 +203,14 @@ class _DecisionClient(FrontendClient):
 
     @override
     def submit_secret(
-        self, requirement: OperationSecretRequirement, secret: bytearray, *, timeout: float = 20
+        self, requirement: OperationSecretRequirement, secret: OperationSecretInput, *, timeout: float = 20
     ) -> OperationAcknowledged:
         assert timeout > 0 and requirement.secret_kind == "automation.password"  # noqa: S105 - channel kind
         self.secret_calls += 1
         if self.secret_failure:
             raise RefusalError(RefusalCode.CONNECTION_CLOSED)
-        secret[:] = bytes(len(secret))
+        value = secret if isinstance(secret, bytearray) else secret()
+        value[:] = bytes(len(value))
         return OperationAcknowledged(
             request_id=uuid4(),
             runtime_boot_id=UUID(int=1),

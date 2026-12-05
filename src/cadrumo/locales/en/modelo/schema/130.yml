@@ -153,3 +153,28 @@ modelo:
               label: Negative balance transferable to later periods
           field:
             label: Order HAP/258/2015, tax years 2019 onwards
+        2026-4t:
+          casilla:
+            neto-con-signo-territorial:
+              label: Signed net earnings from qualifying Ceuta, Melilla and La Palma
+                activities
+            neto-positivo-ceuta:
+              label: Positive net earnings from qualifying Ceuta activities
+            neto-positivo-melilla-la-palma:
+              label: Positive net earnings from qualifying Melilla and La Palma activities
+            neto-positivo-ordinario:
+              label: Positive net earnings from ordinary activities
+            rentas-territoriales-art-68-4:
+              help: Enter no if none of your Section I activities qualify for the
+                reduced rate in Ceuta, Melilla or La Palma. In simplified direct estimation,
+                also enter the sum of positive ordinary activity earnings. If any
+                activities qualify, enter detalle and supply the positive totals for
+                each group and the signed territorial total. Use cumulative earnings
+                before the allowance and Article 32.1 reduction. Add only profitable
+                activities to the positive totals, enter zero for an empty group,
+                and include losses in the signed total. If another activity shares
+                your annual cap, or you cannot confirm the breakdown, enter si to
+                leave the calculation open.
+              label: Earnings eligible for the reduced payment rate
+          field:
+            label: 2026 fourth quarter

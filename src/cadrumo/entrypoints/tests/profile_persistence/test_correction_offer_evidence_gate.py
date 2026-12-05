@@ -15,10 +15,9 @@ repositories.
 
 from __future__ import annotations
 
+import asyncio
 from datetime import datetime
 from decimal import Decimal
-from types import SimpleNamespace
-from typing import cast
 from uuid import UUID
 
 import pytest
@@ -26,15 +25,18 @@ import pytest
 from cadrumo.application.modelo.action_errors import AmendmentEvidenceMissingError
 from cadrumo.application.modelo.amendment_actions import amend_modelo_revision
 from cadrumo.application.modelo.amendment_context_operation import (
+    MODELO_WORK_AMENDMENT_CONTEXT_OPERATION_DEFINITION_ID,
+    ModeloWorkAmendmentContextExecutor,
     ModeloWorkAmendmentContextProjection,
     ModeloWorkAmendmentContextRequest,
-    _capture,
 )
 from cadrumo.application.modelo.amendment_evidence import AmendmentEvidenceGap
-from cadrumo.application.operations.owner import OperationExecutorContext
+from cadrumo.application.operations.models import OperationRequest
+from cadrumo.application.tests.operation_host_fakes import RecordingEvents, RecordingOperands, executor_context
 from cadrumo.core.errors.error_codes import get_registered_error_code, resolve_error_message
 from cadrumo.core.external_constants import OutputLanguage
 from cadrumo.core.i18n.render import tr
+from cadrumo.core.operations import profile_operation_subject
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.domain.modelos.filing_record import AeatConfirmationState, FilingDeclarationKind, ModeloRecord
 from cadrumo.entrypoints.adapter_composition_work_ports import build_amendment_action_ports
@@ -87,14 +89,30 @@ def _amend(
 def _offer(
     bucket_id: str, record_id: str, language: OutputLanguage, *, operation: PinnedAuthorityOperation
 ) -> ModeloWorkAmendmentContextProjection:
-    context = cast(OperationExecutorContext, cast(object, SimpleNamespace(authority_operation=operation)))
-    return _capture(
-        ModeloWorkAmendmentContextRequest(
+    definition_id = MODELO_WORK_AMENDMENT_CONTEXT_OPERATION_DEFINITION_ID
+    operands = RecordingOperands("result-reference")
+    context = executor_context(
+        definition_id,
+        profile_id=bucket_id,
+        operation=operation,
+        cancellation=object(),
+        events=RecordingEvents(),
+        operands=operands,
+    )
+    request = OperationRequest[ModeloWorkAmendmentContextRequest](
+        definition_id=definition_id,
+        subject_ref=profile_operation_subject(bucket_id),
+        payload=ModeloWorkAmendmentContextRequest(
             profile_id=UUID(bucket_id), filing_record_id=record_id, output_language=language
         ),
-        build_test_verification_repository_bundle(),
-        context,
     )
+    executor = ModeloWorkAmendmentContextExecutor(
+        lambda _bucket_id, *, operation, mutation_writer=None: build_test_verification_repository_bundle()
+    )
+    assert asyncio.run(executor.execute(request, context)) == "result-reference"
+    (projection,) = operands.stored
+    assert isinstance(projection, ModeloWorkAmendmentContextProjection)
+    return projection
 
 
 def _unconfirmed_pending(repos: Repos, *, operation: PinnedAuthorityOperation) -> tuple[str, str]:

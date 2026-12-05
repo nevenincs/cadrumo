@@ -43,6 +43,7 @@ from .bindings_previous_filing import PreviousFilingProvider
 from .casilla_membership import casillas_by_id, text_family_casilla_ids
 from .errors import CasillaConstraintViolationError, RegistryValidationError
 from .ids import BindingId
+from .manual_input_selector import ManualInputProvider
 from .schema import BindingDefinition, ModeloRevision
 from .schema_base import CasillaDataType
 from .schema_input_kind import InputKind
@@ -562,7 +563,7 @@ def _initial_value_for_casilla(
     """Resolve one manual or observation-backed initial casilla value."""
     bindings = _observation_backed_bindings_for_bound_casilla(casilla, bindings_by_id)
     if not bindings:
-        return AbsentCasillaReading.UNSUPPLIED_INPUT.read(inputs, casilla.id), False
+        return _manual_initial_value(casilla, inputs, bindings_by_id, binding_values), False
     value, _present_binding_ids = resolve_bound_casilla_binding_value(casilla, binding_values)
     if value is not None:
         return value, False
@@ -574,6 +575,25 @@ def _initial_value_for_casilla(
         translated_message="errors.calc.bound_casilla_binding_value_missing",
         context={"casilla_id": casilla.id, "binding_id": ",".join(binding_ids)},
     )
+
+
+def _manual_initial_value(
+    casilla: CasillaDefinition,
+    inputs: Mapping[CasillaId, Decimal],
+    bindings_by_id: Mapping[BindingId, BindingDefinition],
+    binding_values: Mapping[BindingId, Decimal],
+) -> Decimal:
+    """Prefer a supplied input, then the resolved value of a required manual binding."""
+    binding = bindings_by_id.get(casilla.binding) if casilla.binding is not None else None
+    if (
+        binding is not None
+        and isinstance(binding.provider, ManualInputProvider)
+        and binding.provider.unresolved_when_missing
+        and casilla.id not in inputs
+        and binding.id in binding_values
+    ):
+        return binding_values[binding.id]
+    return AbsentCasillaReading.UNSUPPLIED_INPUT.read(inputs, casilla.id)
 
 
 def binding_is_absent_by_design(binding: BindingDefinition, *, target_period: str) -> bool:

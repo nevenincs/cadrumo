@@ -103,17 +103,24 @@ def validate_formula_section(
 
 
 def validate_record_row_operands(scope: str, formula: FormulaDefinition, *, revision: ModeloRevision) -> list[str]:
-    """Restrict fixed-row presence predicates to actual record-field bindings."""
+    """Restrict presence predicates to the shape of declaration they inspect."""
     record_bindings = {
         binding.id
         for binding in revision.bindings
         if isinstance(binding.provider, ManualInputProvider) and binding.provider.record is not None
+    }
+    scalar_bindings = {
+        binding.id
+        for binding in revision.bindings
+        if isinstance(binding.provider, ManualInputProvider) and binding.provider.unresolved_when_missing
     }
     failures: list[str] = []
 
     def visit(expression: FormulaExpression) -> None:
         if expression.op == "record_row_unused" and expression.args[0].binding not in record_bindings:
             failures.append(f"{scope}: formula {formula.id!r} record_row_unused requires a declared fixed record slot")
+        if expression.op == "manual_input_supplied" and expression.args[0].binding not in scalar_bindings:
+            failures.append(f"{scope}: formula {formula.id!r} manual_input_supplied requires an unresolved manual slot")
         for arg in expression.args:
             visit(arg)
 

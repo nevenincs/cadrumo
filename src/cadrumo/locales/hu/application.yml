@@ -4606,6 +4606,17 @@ application:
           nem számítható ki, mert a bevallásod nem választja szét az egyes tagok munkaviszonyból
           és gazdasági tevékenységből származó jövedelmét, a határok pedig tagonként
           külön érvényesek (LIRPF 52.1. cikk). Soha nem jelenik meg nullaként.
+        m100_provision_activity_evidence_unresolved: A nehezen igazolható költségek
+          kiszámításához add meg, hogy egyetlen tevékenységedre az általános szabály
+          vonatkozik-e, vagy Ceuta területén megfelel a személyi jövedelemadóról szóló
+          törvény 68.4. cikkében rögzített feltételeknek.
+        m130_territorial_payment_allocation_unresolved: A céltartalék és a 03. mező
+          kiszámítása elkészült. A 04. mezőhöz igazolt szabály kell az éves korlát,
+          a veszteségek vagy a 32.1. cikk szerinti csökkentés adóelőleg-kulcsok közötti
+          felosztására.
+        m130_territorial_provision_evidence_unavailable: Add meg a tevékenységekből
+          származó összesített jövedelem teljes és következetes bontását a költségátalány
+          és az adóelőleg kiszámításához.
         m200_cuota_liquida_minima_unstated: A minimális adózás (LIS 30 bis cikk) alkalmazandó,
           mert a céged nettó árbevétele az időszakot megelőző 12 hónapban eléri a
           20 millió eurót, vagy a céged csoportos adózás alatt adózik. A minimális

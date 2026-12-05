@@ -427,7 +427,7 @@ def _year(value: FindingFactValue, language: OutputLanguage) -> str:
 
 
 def _profile_fields(value: FindingFactValue, language: OutputLanguage) -> str:
-    labels = []
+    labels: list[str] = []
     for path in str(value).split(PROFILE_FIELD_SEPARATOR):
         section_key, _, field_key = path.partition(".")
         labels.append(_in_words(profile_field_label_key(section_key, field_key), language))

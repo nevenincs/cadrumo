@@ -1,0 +1,77 @@
+[legal."ley-35-2006:da-64"]
+evidence_tier = "legal_authority"
+authority = "boe"
+kind = "ley"
+corpus_ref = "corpus/normatives/xml/ley-35-2006-da-64.xml#da-18"
+document_id = "BOE-A-2006-20764"
+article = "DA-64"
+permalink = "https://www.boe.es/buscar/act.php?id=BOE-A-2006-20764#da-18"
+published_at = 2026-09-02
+effective_from = 2026-09-03
+governs_periods_from = 2026-01-01
+governs_periods_to = 2026-12-31
+review_status = "agent_reviewed"
+operator_review_required_for_filing = true
+reviewed_by = "agent:codex"
+reviewed_at = 2026-12-05
+notes = "RDL 22/2026 art. 2 adds LIRPF DA 64. Paragraph 1 sets the 2026 base rate at 10% for activities carried out in Ceuta whose earnings qualify for the LIRPF art. 68.4 deduction. Paragraph 3 applies it to fractional payments whose filing window opens after one month from entry into force on 3 September. The Modelo 130 third-quarter window opened on 1 October."
+required_text = [
+    "actividades económicas desarrolladas en Ceuta",
+    "deducción prevista en el apartado 4 del artículo 68",
+    "durante el período impositivo 2026, del 10 por ciento",
+    "cuyo plazo de presentación se inicie transcurrido un mes",
+]
+
+[legal."ley-35-2006:da-67"]
+evidence_tier = "legal_authority"
+authority = "boe"
+kind = "ley"
+corpus_ref = "corpus/normatives/xml/ley-35-2006-da-67.xml#da-21"
+document_id = "BOE-A-2006-20764"
+article = "DA-67"
+permalink = "https://www.boe.es/buscar/act.php?id=BOE-A-2006-20764#da-21"
+published_at = 2026-11-25
+effective_from = 2026-11-26
+governs_periods_from = 2026-01-01
+governs_periods_to = 2026-12-31
+review_status = "agent_reviewed"
+operator_review_required_for_filing = true
+reviewed_by = "agent:codex"
+reviewed_at = 2026-12-05
+notes = "RDL 43/2026 art. 2 Dos adds LIRPF DA 67. Paragraph 1 increases the 2026 RIRPF art. 30 and LIRPF DA 64.1 rates by five percentage points, to 10% generally and 15% for qualifying Ceuta activities, subject to a 3,000 EUR annual cap. Paragraph 3 applies that change to the fourth-quarter 2026 fractional payment."
+required_text = [
+    "el apartado 1 de la disposición adicional sexagésima cuarta de esta Ley",
+    "5 puntos porcentuales",
+    "3.000 euros anuales",
+    "pago fraccionado correspondiente al cuarto trimestre de 2026",
+]
+
+[sources."boe-lirpf-da-64-2026"]
+evidence_tier = "legal_authority"
+authority = "boe"
+kind = "instructions"
+corpus_path = "corpus/normatives/xml/ley-35-2006-da-64.xml"
+sha256 = "39e1a42fcfa1f761ebbaf97b41d284aa498269a92c6dc442f73fc7ed3b1087fc"
+bytes = 2454
+retrieved_at = 2026-12-05
+published_at = 2026-09-02
+applies_from = 2026-01-01
+applies_to = 2026-12-31
+source_url = "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-2006-20764/texto/bloque/da-18"
+review_status = "agent_reviewed"
+corpus_tier = "provision_excerpt"
+
+[sources."boe-lirpf-da-67-2026"]
+evidence_tier = "legal_authority"
+authority = "boe"
+kind = "instructions"
+corpus_path = "corpus/normatives/xml/ley-35-2006-da-67.xml"
+sha256 = "38ead63d89f4e43b0ba46511cbb0f30ab6f0a40d507a22d78d5aa85fc280fb4f"
+bytes = 2523
+retrieved_at = 2026-12-05
+published_at = 2026-11-25
+applies_from = 2026-01-01
+applies_to = 2026-12-31
+source_url = "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-2006-20764/texto/bloque/da-21"
+review_status = "agent_reviewed"
+corpus_tier = "provision_excerpt"

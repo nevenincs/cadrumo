@@ -596,7 +596,7 @@ def _read_form(
     return _FormReads(
         review=review,
         snapshot=snapshot,
-        layout=operation.form_layout(str(modelo), review.registry_revision_id),
+        layout=operation.snapshot_form_layout(snapshot),
         head=head,
         layer=caller.operator_layer if resolved else None,
         borrador_snapshot_id=caller.borrador_snapshot_id,

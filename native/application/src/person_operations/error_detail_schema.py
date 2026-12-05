@@ -14,13 +14,14 @@ import argparse
 import json
 import sys
 from pathlib import Path
+from typing import cast
 
 from cadrumo.application.operations.error_detail import operation_error_detail_schema
 
 
 def document() -> dict[str, object]:
     """The registered error-detail schema identity, as the runtime compares it."""
-    return operation_error_detail_schema().model_dump(mode="json")
+    return cast(dict[str, object], operation_error_detail_schema().model_dump(mode="json"))
 
 
 if __name__ == "__main__":

@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from datetime import date
 
-from ....core.revision_review import REVIEWED_REVISION_REVIEW_STATUSES
+from ....core.revision_review import REVIEWED_REVISION_REVIEW_STATUSES, RevisionReviewStatus
 from .citation_blocklist import find_known_bad
 from .errors import RegistryValidationError
 from .schema_references import LegalReference
@@ -23,7 +23,13 @@ def verify_legal_reference(reference: LegalReference, *, filing_date: date | Non
     established corpus provenance and textual grounding; installed runtime has
     no mutable authoring tree to verify or rebuild from.
     """
-    if reference.review_status not in REVIEWED_REVISION_REVIEW_STATUSES:
+    if reference.operator_review_required_for_filing:
+        if reference.review_status is not RevisionReviewStatus.OPERATOR_REVIEWED:
+            raise RegistryValidationError(
+                f"legal reference {reference.id!r} is {reference.review_status.value!r}; "
+                "filing-grade authority requires operator review",
+            )
+    elif reference.review_status not in REVIEWED_REVISION_REVIEW_STATUSES:
         raise RegistryValidationError(
             f"legal reference {reference.id!r} is {reference.review_status.value!r}; "
             "filing-grade authority requires a reviewed status",

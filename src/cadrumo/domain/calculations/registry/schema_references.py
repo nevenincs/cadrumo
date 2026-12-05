@@ -517,6 +517,7 @@ class LegalReference(RegistryModel):
     effective_to: date | None = None
     consolidated_as_of: date | None = None
     review_status: RevisionReviewStatusField
+    operator_review_required_for_filing: bool = Field(default=False, exclude_if=lambda value: not value)
     reviewed_at: date | None = None
     reviewed_by: str | None = Field(default=None, min_length=1)
     notes: str | None = None

@@ -9,7 +9,9 @@ from ...core.aggregation import BindingSourceKind
 from ...core.authority_grade import RegistryAuthorityGrade
 from ...core.casilla_id import CasillaId
 from ...core.operator_action_enums import ActionEvidenceProvenance
+from ...domain.calculations.registry.binding_targets import revision_bindings_by_id
 from ...domain.calculations.registry.export_scheme_period import contradicts_scheme_period, scheme_period_value
+from ...domain.calculations.registry.formula_runtime_ops import RegistryUnresolvedOutcomeReason
 from ...domain.calculations.registry.schema import RegistrySnapshot
 from ...domain.calculations.registry.schema_verification import VerificationFindingKind
 from ...domain.deadlines.models import TaxpayerProfile
@@ -39,6 +41,7 @@ from .m210_convenio_lob_advisory import m210_convenio_lob_advisory_finding
 from .minimo_descendientes_advisory_support import descendant_minimum_not_computed_findings
 from .objective_estimation_advisory import objective_estimation_exclusion_advisory_findings
 from .preconditions import ModeloPreconditionFailure
+from .projection_words import casilla_reason_locale_key
 from .shared_casilla_cells_findings import append_shared_casilla_cells_findings
 from .trabajo_income_findings import trabajo_income_findings
 from .verification_finding_contracts import (
@@ -478,6 +481,9 @@ def append_unresolved_outcome_findings(
     append_operator_stated_outcome_findings(
         target=target, findings=findings, failures_by_finding_id=failures_by_finding_id
     )
+    territorial_finding = _m130_territorial_verification_finding(target=target, snapshot=snapshot)
+    if territorial_finding is not None:
+        findings.append(territorial_finding)
     findings.extend(
         m210_unresolved_outcome_findings(
             target.unresolved_outcomes,
@@ -503,6 +509,59 @@ def append_unresolved_outcome_findings(
                 ),
             ),
         ),
+    )
+
+
+_M130_TERRITORIAL_STATEMENT = "modelo-130-rentas-territoriales-art-68-4"
+
+
+def _m130_territorial_blocked_box(target: CalculationRevision) -> CasillaId | None:
+    territorial_amounts = ("neto-positivo-ceuta", "neto-positivo-melilla-la-palma", "neto-con-signo-territorial")
+    if target.binding_overrides.get(_M130_TERRITORIAL_STATEMENT) == "no" and any(
+        target.casilla_values.get(box) for box in territorial_amounts
+    ):
+        return "02"
+    formula_ids = {observation.formula_id for observation in target.observations}
+    if "modelo-130-pago-fraccionado-directa" in formula_ids:
+        return None
+    return "04" if "modelo-130-provisiones-gastos-dificil-justificacion" in formula_ids else "02"
+
+
+def _m130_territorial_verification_finding(
+    *, target: CalculationRevision, snapshot: RegistrySnapshot
+) -> ModeloVerificationFinding | None:
+    """Require a calculated payment from the territorial evidence before admitting this return."""
+    requirement = revision_bindings_by_id(snapshot.revision).get(_M130_TERRITORIAL_STATEMENT)
+    if requirement is None:
+        return None
+    box = _m130_territorial_blocked_box(target)
+    if box is None:
+        return None
+    outcome = next(
+        (
+            outcome
+            for outcome in target.unresolved_outcomes
+            if outcome.reason
+            in (
+                RegistryUnresolvedOutcomeReason.M130_TERRITORIAL_PROVISION_EVIDENCE_UNAVAILABLE,
+                RegistryUnresolvedOutcomeReason.M130_TERRITORIAL_PAYMENT_ALLOCATION_UNRESOLVED,
+            )
+        ),
+        None,
+    )
+    reason = (
+        outcome.reason
+        if outcome is not None
+        else RegistryUnresolvedOutcomeReason.M130_TERRITORIAL_PROVISION_EVIDENCE_UNAVAILABLE
+    )
+    return ModeloVerificationFinding(
+        kind=ModeloVerificationFindingKind.BLOCKING_RULE,
+        severity=ModeloVerificationFindingSeverity.BLOCKING,
+        casilla_id=box,
+        message_locale_key=casilla_reason_locale_key(reason.value),
+        message_facts={"reason": reason.value},
+        legal_refs=outcome.legal_refs if outcome else requirement.legal_refs,
+        source_refs=outcome.source_refs if outcome else requirement.source_refs,
     )
 
 

@@ -42,6 +42,7 @@ import pytest
 from cadrumo.application.calculations.tests.cross_period_verdict_support import suppressed_pre_activity
 
 from .....application.calculations.cross_period_clean_state import evaluate_cross_period_clean_state
+from .....core.authority_grade import RegistryAuthorityGrade
 from .....core.casilla_id import CasillaId, validated_casilla_id
 from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.calculations.registry.bindings import RegistryModeloObservation
@@ -138,7 +139,9 @@ def _prior_m130(period: str, *, casilla_07: Decimal, casilla_16: Decimal | None)
 
 
 def _resolve_casilla_05(obs_repo: CalculationObservationRepository, *, target_period: str) -> Decimal | None:
-    snapshot = published_authority_operation().snapshot("130", filing_year=_FILING_YEAR, period=target_period)
+    snapshot = published_authority_operation().snapshot(
+        "130", filing_year=_FILING_YEAR, period=target_period, grade=RegistryAuthorityGrade.CALCULATION
+    )
     observations = tuple(
         payload.observation for source_modelo in ("130", "100") for payload in obs_repo.iter_modelo(source_modelo)
     )

@@ -20,6 +20,7 @@ from .ids import LegalRefId, SourceRefId
 from .m303_orden_projection_models import M303AnnualOrdenAuthority
 from .runtime_catalogues import RuntimeRegistryCatalogues
 from .schema_base import RegistryModel, coerce_enum_member
+from .schema_formula import ProjectedCalculationDelta
 from .schema_references import LegalReference, RegistryExternalLink, SourceReference
 from .snapshot_globals import SupportedFilingYearsCatalogue
 
@@ -114,6 +115,7 @@ class RegistryCatalogues(RegistryModel):
     supported_filing_years: SupportedFilingYearsCatalogue | None = None
     sociedades_annual_manual_coverage: SociedadesAnnualManualCoverageCatalogue | None = None
     runtime: RuntimeRegistryCatalogues = Field(default_factory=RuntimeRegistryCatalogues)
+    calculation_deltas: tuple[ProjectedCalculationDelta, ...] = Field(default=(), exclude_if=lambda value: not value)
 
     def require_supported_filing_years(self) -> SupportedFilingYearsCatalogue:
         """Return the registry's single support envelope, refusing a catalogue set without it."""

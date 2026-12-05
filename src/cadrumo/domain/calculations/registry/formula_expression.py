@@ -454,6 +454,18 @@ def _text_binding_operand(key: BindingId, ctx: EvalContext) -> str:
     return value
 
 
+def _evaluate_manual_input_supplied(expression: FormulaExpression, ctx: EvalContext) -> Decimal:
+    """Test whether a scalar declaration was supplied, leaving its value untouched."""
+    binding_id = expression.args[0].binding
+    if binding_id is None:
+        raise RegistryValidationError("manual_input_supplied requires one binding leaf")
+    supplied = binding_id in ctx.binding_values or binding_id in ctx.enum_binding_values
+    result = ONE if supplied else ZERO
+    ctx.operand_refs.append(binding_id)
+    ctx.operand_values.append(result)
+    return result
+
+
 def _text_casilla_operand(key: CasillaId, ctx: EvalContext) -> str | None:
     if key in ctx.unresolved_casilla_ids:
         raise UnresolvedFormulaDependencyError((key,))
@@ -669,6 +681,7 @@ SPECIALIZED_EXPRESSION_EVALUATORS: dict[str, _FormulaExpressionEvaluator] = {
     "unresolved_outcome": _evaluate_unresolved_outcome,
     "text_equal": _evaluate_text_equal,
     "record_row_unused": _evaluate_record_row_unused,
+    "manual_input_supplied": _evaluate_manual_input_supplied,
     "age_at_year_end": _evaluate_age_at_year_end,
     "m131_resolve_modulos_previo": formula_runtime_m131.evaluate_m131_resolve_modulos_previo,
     "m131_resolve_modulos_minoracion_empleo": formula_runtime_m131.evaluate_m131_resolve_modulos_minoracion_empleo,

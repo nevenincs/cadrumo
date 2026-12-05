@@ -45,8 +45,13 @@ from ...core.period import Period, StandardPeriodCode
 from ...domain.calculations.registry.binding_selector_utils import selector_as_dict
 from ...domain.calculations.registry.binding_targets import revision_bindings_by_id, sole_bound_casilla
 from ...domain.calculations.registry.bindings import resolve_available_bound_inputs_by_casilla_id
-from ...domain.calculations.registry.errors import RegistrySnapshotError, RegistryValidationError
+from ...domain.calculations.registry.errors import (
+    NoRevisionForPeriodError,
+    RegistrySnapshotError,
+    RegistryValidationError,
+)
 from ...domain.calculations.registry.formula_runtime import RegistryCalculationResult, calculate_registry_snapshot
+from ...domain.calculations.registry.formula_runtime_ops import RegistryUnresolvedOutcomeReason
 from ...domain.calculations.registry.ids import (
     BindingId,
     FormulaId,
@@ -59,6 +64,7 @@ from ...domain.calculations.registry.runtime_graph import (
     revision_date_binding_ids,
 )
 from ...domain.calculations.registry.schema import ModeloRevision, RegistrySnapshot
+from ...domain.calculations.registry.temporal import select_revision_metadata
 from ...domain.modelos.calculation_revision import CalculationRevision
 from ...domain.modelos.work_unit import WorkUnit, WorkUnitState
 from ..aggregation.retencion_soportada_source import RetencionSoportadaSourceResolver
@@ -97,6 +103,7 @@ from .projection_unresolved import (
     unresolved_binding_rows,
     unresolved_casilla_rows,
 )
+from .projection_words import casilla_reason_locale_key
 from .refusal_door_verdicts import caller_defect_verdict, operator_choice_verdict
 from .registry_helpers import validate_casilla_input_ids
 from .registry_input_refusals import RegistryInputCondition, registry_input_verdict, registry_integrity_verdict
@@ -377,13 +384,19 @@ def source_quarter_count(
     period: Period,
     operation: PinnedAuthorityOperation,
 ) -> int:
-    """Return how many periods the selected source revision serves in ``year``."""
-    revision = operation.revision_for_context(
-        declaration.source_modelo,
-        filing_year=year,
-        period=period.registry_token,
-    )
-    return len(revision.period_selector.periods_for_year(year))
+    """Count the source modelo's quarterly periods, even across a midyear edition change."""
+    directory = operation.modelo_directory(declaration.source_modelo)
+    select_revision_metadata(directory, filing_year=year, period=period.registry_token)
+    quarters = {token for revision in directory.revisions for token in revision.period_selector.periods_for_year(year)}
+    count = 0
+    for token in sorted(quarters):
+        if Period.from_year_and_code(year, token).is_quarterly:
+            try:
+                select_revision_metadata(directory, filing_year=year, period=token)
+            except NoRevisionForPeriodError:
+                continue
+            count += 1
+    return count
 
 
 def _no_quarter_remedy(year: int, *, declaration: ProjectionDeclaration) -> PreconditionVerdict:
@@ -738,8 +751,8 @@ def _unresolved_formula_expressions(
 def _expressions_reached_from(
     expression_by_target: Mapping[CasillaId, str],
     required: tuple[CasillaId, ...],
-) -> list[str]:
-    """Return the expressions of the unresolved formulas the required boxes transitively read.
+) -> dict[CasillaId, str]:
+    """Return the unresolved formulas the required boxes transitively read, keyed by their targets.
 
     Only the unresolved formulas the required boxes actually read are followed,
     so an unrelated undeclared fact is not blamed for the refusal.
@@ -754,20 +767,20 @@ def _expressions_reached_from(
         pending.extend(
             target for target in expression_by_target if target not in reached and f'"{target}"' in reached[casilla_id]
         )
-    return list(reached.values())
+    return reached
 
 
 def _blocking_profile_fact_paths(
     revision: ModeloRevision,
     *,
     absent_profile_binding_ids: tuple[BindingId, ...],
-    unresolved_expressions: list[str],
+    unresolved_expressions: Mapping[CasillaId, str],
 ) -> list[str]:
     """Name the profile fact behind each absent binding an unresolved expression reads, once each."""
     bindings_by_id = revision_bindings_by_id(revision)
     fact_paths: list[str] = []
     for binding_id in absent_profile_binding_ids:
-        if not any(f'"{binding_id}"' in expression for expression in unresolved_expressions):
+        if not any(f'"{binding_id}"' in expression for expression in unresolved_expressions.values()):
             continue
         profile_key = selector_as_dict(bindings_by_id[binding_id]).get("profile_key")
         fact_path = profile_key if isinstance(profile_key, str) else str(binding_id)
@@ -778,19 +791,14 @@ def _blocking_profile_fact_paths(
     return fact_paths
 
 
-def _raise_if_absent_profile_facts_block_projection(
+def _raise_if_required_projection_inputs_unresolved(
     engine_result: RegistryCalculationResult,
     revision: ModeloRevision,
     *,
     absent_profile_binding_ids: tuple[BindingId, ...],
     declaration: ProjectionDeclaration,
 ) -> None:
-    """Refuse a projection a missing profile fact blocks, naming each fact the profile never declared.
-
-    The result schema needs the base liquidable and quota boxes, so a profile
-    fact their formulas read and the profile never declared leaves nothing
-    honest to return. The refusal names those facts instead of the box alone.
-    """
+    """Name the missing evidence or profile facts that block the required annual figures."""
     required = (
         declaration.base_liquidable_general,
         declaration.pagos_fraccionados,
@@ -802,12 +810,27 @@ def _raise_if_absent_profile_facts_block_projection(
     )
     if all(casilla_id in engine_result.values for casilla_id in required):
         return
+    unresolved_expressions = _expressions_reached_from(
+        _unresolved_formula_expressions(engine_result, revision), required
+    )
+    for outcome in engine_result.unresolved_outcomes:
+        if (
+            outcome.reason is RegistryUnresolvedOutcomeReason.M100_PROVISION_ACTIVITY_EVIDENCE_UNRESOLVED
+            and outcome.casilla_id in unresolved_expressions
+        ):
+            raise ModeloProjectResultUnresolvedError(
+                translated_message=casilla_reason_locale_key(outcome.reason.value),
+                context={
+                    **outcome.context,
+                    "casilla_id": outcome.casilla_id,
+                    "reason": outcome.reason.value,
+                },
+                precondition_verdict=operator_choice_verdict(outcome.reason.value.replace("-", "_")),
+            )
     fact_paths = _blocking_profile_fact_paths(
         revision,
         absent_profile_binding_ids=absent_profile_binding_ids,
-        unresolved_expressions=_expressions_reached_from(
-            _unresolved_formula_expressions(engine_result, revision), required
-        ),
+        unresolved_expressions=unresolved_expressions,
     )
     if not fact_paths:
         return
@@ -1188,7 +1211,7 @@ def project_modelo_100_from_m130(
         boolean_bindings=merged_boolean_bindings,
         unresolved_binding_ids=(*credits.unresolved_binding_ids, *absent_profile_binding_ids),
     )
-    _raise_if_absent_profile_facts_block_projection(
+    _raise_if_required_projection_inputs_unresolved(
         engine_result,
         m100_snapshot.revision,
         absent_profile_binding_ids=absent_profile_binding_ids,

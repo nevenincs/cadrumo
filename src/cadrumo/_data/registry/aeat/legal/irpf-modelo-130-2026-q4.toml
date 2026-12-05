@@ -1,0 +1,47 @@
+[legal."ley-35-2006:da-57-2026"]
+evidence_tier = "legal_authority"
+authority = "boe"
+kind = "ley"
+corpus_ref = "corpus/normatives/xml/ley-35-2006-da-57.xml#da-8"
+document_id = "BOE-A-2006-20764"
+article = "DA-57"
+permalink = "https://www.boe.es/buscar/act.php?id=BOE-A-2006-20764#da-8"
+published_at = 2026-09-09
+effective_from = 2026-09-10
+governs_periods_from = 2026-01-01
+governs_periods_to = 2026-12-31
+review_status = "agent_reviewed"
+operator_review_required_for_filing = true
+reviewed_by = "agent:codex"
+reviewed_at = 2026-12-05
+notes = "In the wording given by RDL 23/2026 art. 1, DA 57 applies the deduction when determining the fractional-payment rate for qualifying La Palma activities whose filing window had not opened on entry into force. Modelo 130 box 04 instructions specify the reduced 8% in Q3 and Q4 of 2026. DA 64's higher provision is specific to qualifying Ceuta activities."
+required_text = ["en 2026, a partir de la entrada en vigor del Real Decreto-ley 23/2026", "para determinar el tipo del pago fraccionado correspondiente a las actividades económicas que tengan derecho a la misma", "cuyo plazo de presentación no se hubiera iniciado"]
+
+[sources."boe-lirpf-da-57-2026"]
+evidence_tier = "legal_authority"
+authority = "boe"
+kind = "instructions"
+corpus_path = "corpus/normatives/xml/ley-35-2006-da-57.xml"
+sha256 = "10ec15377f77d8594211c0ae336b81ee64c547b0ea969b243b0645caa5d5a9d1"
+bytes = 5296
+retrieved_at = 2026-12-05
+published_at = 2026-09-09
+applies_from = 2026-01-01
+applies_to = 2026-12-31
+source_url = "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-2006-20764/texto/bloque/da-8"
+review_status = "agent_reviewed"
+corpus_tier = "provision_excerpt"
+
+# The current AEAT method guide states the positive base and 2026 rates.
+[sources."aeat-estimacion-directa-simplificada-2026"]
+evidence_tier = "official_source_guidance"
+authority = "aeat"
+kind = "instructions"
+corpus_path = "corpus/aeat_official/instructions/modelo_130/files/aeat-estimacion-directa-simplificada.html"
+sha256 = "7f95fb1d6daac744e0c6317e934db4bdd82c337cb0b45e618b788c03c18fd22e"
+bytes = 24899
+retrieved_at = 2026-12-05
+applies_from = 2026-01-01
+applies_to = 2026-12-31
+source_url = "https://sede.agenciatributaria.gob.es/Sede/irpf/empresarios-individuales-profesionales/regimenes-determinar-rendimiento-actividad/estimacion-directa-simplificada.html"
+review_status = "agent_reviewed"

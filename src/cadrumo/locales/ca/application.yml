@@ -4652,6 +4652,16 @@ application:
           en una declaració conjunta, perquè la teva declaració no separa els rendiments
           del treball i d'activitats econòmiques de cada membre, i els límits s'apliquen
           a cada membre individualment (art. 52.1 LIRPF). Mai es mostra com a zero.
+        m100_provision_activity_evidence_unresolved: Cal indicar si a l’única activitat
+          se li aplica la regla general o si compleix els requisits de l’article 68.4
+          de la LIRPF a Ceuta per calcular les despeses de difícil justificació.
+        m130_territorial_payment_allocation_unresolved: S’han calculat la provisió
+          i la casella 03. Per calcular la casella 04 cal un criteri avalat per repartir
+          el límit, les pèrdues o la reducció de l’article 32.1 entre els tipus del
+          pagament fraccionat.
+        m130_territorial_provision_evidence_unavailable: Facilita un desglossament
+          complet i coherent dels rendiments acumulats de les activitats per calcular
+          la provisió i el pagament fraccionat.
         m200_cuota_liquida_minima_unstated: S'aplica la tributació mínima (art. 30
           bis LIS), perquè el teu import net de la xifra de negocis dels 12 mesos
           anteriors al període arriba a 20 milions d'euros o perquè la teva entitat

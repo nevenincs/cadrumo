@@ -70,13 +70,14 @@ def test_the_published_fact_declares_the_modelo_130_and_100_boxes(year: int) -> 
 
 
 @pytest.mark.parametrize("year", _SUPPORTED_YEARS)
-def test_the_modelo_130_revision_serves_four_quarters(year: int) -> None:
+@pytest.mark.parametrize("token", ("2T", "4T"))
+def test_modelo_130_serves_four_quarters_across_its_revisions(year: int, token: str) -> None:
     with bundled_indexed_authority().operation() as operation:
         declaration = registry_projection_declaration(year, operation=operation)
         count = source_quarter_count(
             declaration,
             year=year,
-            period=Period.from_year_and_code(year, "2T"),
+            period=Period.from_year_and_code(year, token),
             operation=operation,
         )
 

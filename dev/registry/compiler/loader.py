@@ -218,6 +218,7 @@ def load_modelo_locale_key_projection(root: Path) -> frozenset[str]:
 
         keys.add(modelo_locale_key(modelo_id, "title"))
         keys.add(modelo_locale_key(modelo_id, "official_name"))
+        keys.update(_project_calculation_delta_locale_keys(manifest, source.manifest_path))
         for revision_id, raw_revision in materialised.items():
             revision_token = _required_identity(revision_id, f"{source.path}: revision id")
             revision_table = _raw_table(raw_revision)
@@ -238,6 +239,14 @@ def load_modelo_locale_key_projection(root: Path) -> frozenset[str]:
                 label_origins=materialisation.text_origins.get(revision_id),
             )
     return frozenset(keys)
+
+
+def _project_calculation_delta_locale_keys(manifest: Mapping[str, object], manifest_path: Path) -> Generator[str]:
+    for delta in _raw_array(manifest, "simplified_provision_projection_deltas", str(manifest_path)):
+        declaration = _raw_table(delta)
+        if declaration is None:
+            raise RegistryLoadError(f"{manifest_path}: calculation delta must be a table")
+        yield _required_identity(declaration.get("evidence_label_key"), f"{manifest_path}: evidence_label_key")
 
 
 def _raw_table(value: object) -> Mapping[str, object] | None:

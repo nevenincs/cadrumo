@@ -954,7 +954,7 @@ DESKTOP_CHROME_KEYS: Final[frozenset[str]] = (
 #: check holds the rest of the declaration to an exact match with the shell
 #: source and refuses any key here once the shell names it, so a key leaves
 #: this set when its view lands and the set only shrinks.
-DESKTOP_CHROME_AWAITING_CONSUMER: Final[frozenset[str]] = frozenset()
+DESKTOP_CHROME_AWAITING_CONSUMER: Final[frozenset[str]] = frozenset[str]()
 
 #: Keys the application serves with its data and the shell translates as they
 #: come, so its source never names them. Their declaration reads the same

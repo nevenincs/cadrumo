@@ -158,3 +158,31 @@ modelo:
               label: Saldo negativo trasladable a períodos posteriores
           field:
             label: Orden HAP/258/2015, ejercicios 2019 y siguientes
+        2026-4t:
+          casilla:
+            neto-con-signo-territorial:
+              label: Rendimientos netos con signo de actividades con derecho a deducción
+                en Ceuta, Melilla y La Palma
+            neto-positivo-ceuta:
+              label: Rendimientos netos positivos de actividades con derecho a deducción
+                en Ceuta
+            neto-positivo-melilla-la-palma:
+              label: Rendimientos netos positivos de actividades con derecho a deducción
+                en Melilla y La Palma
+            neto-positivo-ordinario:
+              label: Rendimientos netos positivos de actividades al tipo ordinario
+            rentas-territoriales-art-68-4:
+              help: Indica no si ninguna actividad del apartado I tiene derecho al
+                tipo reducido en Ceuta, Melilla o La Palma. En estimación directa
+                simplificada, indica también la suma de rendimientos positivos ordinarios.
+                Si alguna actividad cumple los requisitos, indica detalle y facilita
+                los totales positivos de cada grupo y el total territorial con signo.
+                Usa los rendimientos acumulados antes de la provisión y de la reducción
+                del artículo 32.1. Suma solo las actividades con beneficios en los
+                totales positivos, indica cero cuando un grupo esté vacío e incluye
+                las pérdidas en el total con signo. Si otra actividad comparte tu
+                límite anual o no puedes confirmar el desglose, indica si para dejar
+                el cálculo pendiente.
+              label: Rendimientos con derecho al tipo reducido del pago fraccionado
+          field:
+            label: Cuarto trimestre de 2026

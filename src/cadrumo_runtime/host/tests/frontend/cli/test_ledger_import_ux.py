@@ -201,7 +201,9 @@ def test_short_csv_currency_preserves_typed_import_refusal(tmp_path: Path) -> No
     assert error["code"] == "REFUSED_LEDGER_IMPORT_ROWS_INVALID"
     action = require_json_object(error["action"])
     assert action["failed_condition_id"] == "cli.ledger.transaction.valid"
-    assert action["evidence"][0]["values"] == {"error_type": "LedgerImportInvalidRowsError"}
+    evidence = action["evidence"]
+    assert isinstance(evidence, list)
+    assert require_json_object(evidence[0])["values"] == {"error_type": "LedgerImportInvalidRowsError"}
     assert action["action"] is None
     assert "EU," not in str(error["message"])
 

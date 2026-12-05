@@ -856,6 +856,7 @@ class PinnedAuthorityOperation:
             convenio=globals_value.convenio,
             supplementary_ordenes=globals_value.supplementary_ordenes,
             supported_filing_years=directory.supported_filing_years,
+            calculation_deltas=globals_value.calculation_deltas,
         )
         proof = (
             self._usable_snapshot_proof(selected, normalized, filing_year=filing_year, period=period, grade=grade)
@@ -957,6 +958,27 @@ class PinnedAuthorityOperation:
         if not isinstance(value, FormLayoutDefinition):
             raise RegistryValidationError("form layout component decoded to an unexpected type")
         return value
+
+    def snapshot_form_layout(self, snapshot: RegistrySnapshot) -> FormLayoutDefinition | None:
+        """Extend the authored layout with the admitted calculation-only evidence input."""
+        from .schema_form_layouts import FormPlacementDefinition, FormPlacementKind
+
+        layout = self.form_layout(snapshot.modelo.id, snapshot.revision.id)
+        digest = snapshot.calculation_projection_digest
+        if layout is None or digest is None:
+            return layout
+        delta = next(
+            (
+                item
+                for item in self.snapshot_globals().calculation_deltas
+                if item.modelo_id == snapshot.modelo.id and content_hash_hex(item.model_dump(mode="json")) == digest
+            ),
+            None,
+        )
+        if delta is None:
+            raise RegistryValidationError("projected form layout requires its admitted calculation delta")
+        placement = FormPlacementDefinition(casilla_id=delta.evidence_casilla_id, kind=FormPlacementKind.WORKING_FIGURE)
+        return layout.model_copy(update={"placements": (*layout.placements, placement)})
 
     def legal_evidence(self, legal_reference_id: str) -> PublishedLegalEvidence:
         """Load one publisher-captured legal evidence projection."""

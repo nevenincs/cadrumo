@@ -833,6 +833,7 @@ FormulaOperator = Literal[
     "equal",
     "text_equal",
     "record_row_unused",
+    "manual_input_supplied",
     "sum",
     "min",
     "max",

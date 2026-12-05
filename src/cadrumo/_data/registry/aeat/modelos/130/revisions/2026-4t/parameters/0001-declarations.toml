@@ -1,0 +1,18 @@
+[[revisions."2026-4t".parameters]]
+id = "irpf.art-30-2-provision-ceuta-rate"
+data_type = "ratio"
+unit = "percent"
+legal_refs = ["ley-35-2006:da-64", "ley-35-2006:da-67"]
+source_refs = ["boe-lirpf-da-64-2026", "boe-lirpf-da-67-2026", "aeat-modelo-130-instructions"]
+source_citations = [{ source_ref = "aeat-modelo-130-instructions", required_text = ["Actividades económicas con derecho a deducción por rentas obtenidas en Ceuta o Melilla"] }]
+values = [{ value = "15", date_axis = "filing_period", valid_from = 2026-10-01, valid_to = 2026-12-31 }]
+
+[[revisions."2026-4t".parameters]]
+id = "irpf.direct_estimation_territorial_fractional_payment_rate"
+data_type = "ratio"
+unit = "percent"
+legal_refs = ["rd-439-2007:art-110", "ley-35-2006:art-68.4", "ley-35-2006:da-57-2026"]
+source_refs = ["aeat-modelo-130-instructions", "boe-lirpf-da-57-2026"]
+source_citations = [{ source_ref = "aeat-modelo-130-instructions", required_text = ["el porcentaje aplicable será el 8%"] }]
+values = [{ value = "8", date_axis = "filing_period", valid_from = 2026-10-01, valid_to = 2026-12-31 }]
+

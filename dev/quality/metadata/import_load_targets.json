@@ -5719,6 +5719,8 @@
         "dev.registry.compiler.authority_database",
         "dev.registry.compiler.authority_lifecycle",
         "dev.registry.compiler.authority_state",
+        "dev.registry.compiler.calculation_projection_deltas",
+        "dev.registry.compiler.calculation_projection_evidence",
         "dev.registry.compiler.casilla_identity",
         "dev.registry.compiler.casilla_inheritance",
         "dev.registry.compiler.casilla_storage_delta",

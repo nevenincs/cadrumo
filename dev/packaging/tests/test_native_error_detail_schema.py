@@ -1,14 +1,8 @@
-"""The native relay reads a stopped operation's detail under the schema identity its Python owner publishes.
-
-The desktop's runtime relay has no definition contract naming the error-detail
-schema, so it pins the identity. A pin that drifted from
-``operation_error_detail_schema()`` would make every detail read refuse and
-every refused feature lose its setup offer, so the pin is read from the Rust
-source and compared here.
-"""
+"""The native relay includes the generated identity registered for error details."""
 
 from __future__ import annotations
 
+import json
 import re
 
 import pytest
@@ -19,31 +13,31 @@ from dev.paths import REPO_ROOT
 pytestmark = [pytest.mark.unit, pytest.mark.hex_core]
 
 _PROTOCOL = REPO_ROOT / "native" / "application" / "src" / "person_operations" / "protocol.rs"
-_PINS = {
-    "schema_id": re.compile(r'const ERROR_DETAIL_SCHEMA_ID: &str = "([^"]+)";'),
-    "schema_version": re.compile(r"const ERROR_DETAIL_SCHEMA_VERSION: u64 = (\d+);"),
-    "schema_fingerprint": re.compile(r'const ERROR_DETAIL_SCHEMA_FINGERPRINT: &str =\s*"([0-9a-f]{64})";'),
-}
+_SCHEMA = _PROTOCOL.with_name("error_detail_schema.json")
+_INCLUDE = re.compile(r'const ERROR_DETAIL_SCHEMA: &str =\s*include_str!\("([^"\n]+)"\);')
 
 
-def _pinned(source: str) -> dict[str, object]:
-    found: dict[str, object] = {}
-    for key, pattern in _PINS.items():
-        matches = pattern.findall(source)
-        assert len(matches) == 1, f"the relay pins {key} {len(matches)} times"
-        found[key] = int(matches[0]) if key == "schema_version" else matches[0]
-    return found
+def _included_schema(source: str, generated: str) -> object:
+    matches = _INCLUDE.findall(source)
+    assert len(matches) == 1, f"the relay includes the error-detail schema {len(matches)} times"
+    assert matches[0] == _SCHEMA.name, "the relay includes the wrong error-detail schema"
+    return json.loads(generated)
 
 
-def test_the_relay_pins_the_published_error_detail_schema() -> None:
-    assert _pinned(_PROTOCOL.read_text(encoding="utf-8")) == operation_error_detail_schema().model_dump(mode="json")
+def test_the_relay_includes_the_published_error_detail_schema() -> None:
+    assert _included_schema(_PROTOCOL.read_text(encoding="utf-8"), _SCHEMA.read_text(encoding="utf-8")) == (
+        operation_error_detail_schema().model_dump(mode="json")
+    )
 
 
-def test_a_pin_that_drifted_from_the_published_schema_is_told_apart() -> None:
+def test_schema_drift_and_invalid_includes_are_detected() -> None:
     source = _PROTOCOL.read_text(encoding="utf-8")
     published = operation_error_detail_schema().model_dump(mode="json")
-    drifted = source.replace(str(published["schema_fingerprint"]), "0" * 64)
-    assert drifted != source
-    assert _pinned(drifted) != published
-    with pytest.raises(AssertionError, match="pins schema_id 0 times"):
-        _pinned(source.replace("ERROR_DETAIL_SCHEMA_ID", "ERROR_DETAIL_ID"))
+    drifted = {**published, "schema_fingerprint": "0" * 64}
+    assert _included_schema(source, json.dumps(drifted)) != published
+    with pytest.raises(AssertionError, match="schema 0 times"):
+        _included_schema(source.replace("ERROR_DETAIL_SCHEMA:", "ERROR_DETAIL_ID:"), "{}")
+    with pytest.raises(AssertionError, match="wrong error-detail schema"):
+        _included_schema(source.replace(_SCHEMA.name, "other.json"), "{}")
+    with pytest.raises(AssertionError, match="schema 2 times"):
+        _included_schema(source + '\nconst ERROR_DETAIL_SCHEMA: &str = include_str!("error_detail_schema.json");', "{}")

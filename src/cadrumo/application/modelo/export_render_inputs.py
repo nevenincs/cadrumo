@@ -196,14 +196,14 @@ def export_cited_values_digest(inputs: ExportRenderInputs, draft: ModeloDraft) -
         "filing_year": draft.period.filing_year,
         "subject_tax_id": str(draft.subject_tax_id),
         "profile_tax_id": str(draft.profile_tax_id),
-        "values": sorted(
-            ([str(value.casilla_id), _canonical(value.value)] for value in draft.values),
-            key=lambda row: row[0],
-        ),
-        "binding_values": sorted(
-            ([str(value.binding_id), value.row_index, _canonical(value.value)] for value in draft.binding_values),
-            key=lambda row: (row[0], row[1] or 0),
-        ),
+        "values": [
+            [str(value.casilla_id), _canonical(value.value)]
+            for value in sorted(draft.values, key=lambda value: value.casilla_id)
+        ],
+        "binding_values": [
+            [str(value.binding_id), value.row_index, _canonical(value.value)]
+            for value in sorted(draft.binding_values, key=lambda value: (value.binding_id, value.row_index or 0))
+        ],
         "producer_values": {key.value: _canonical(producer_values.get(key)) for key in cited},
         "dictionary_values": None
         if inputs.dictionary_values is None

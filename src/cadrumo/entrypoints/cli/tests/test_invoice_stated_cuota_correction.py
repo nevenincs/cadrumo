@@ -24,10 +24,10 @@ from cadrumo.domain.transactions.enums import TransactionDirection
 from cadrumo.domain.transactions.models import Transaction, TransactionCatalogue
 from cadrumo.tests.cli_envelope import unwrap_schema_envelope
 
+from .cli_fixture_worlds import RegisteredCliProfile
 from .ordinary_m303_scenarios import joint_return_options
 from .source_mesh_calculate_support import (
     PROFILE_LABEL,
-    RegisteredCliProfile,
     cli,
     create_303_work_unit,
     operator_profile,
@@ -49,7 +49,7 @@ def _payload(result: Result) -> dict[str, object]:
     assert result.exit_code == 0, result.output
     payload = unwrap_schema_envelope(result.output)
     assert isinstance(payload, dict)
-    return payload
+    return dict[str, object](payload)
 
 
 def _seed_payment(profile: RegisteredCliProfile, operation: PinnedAuthorityOperation) -> Transaction:
@@ -137,9 +137,18 @@ def test_a_linked_invoice_recorded_with_the_recomputed_cuota_is_corrected_and_th
         corrected = _payload(
             cli(
                 profile,
-                "--format", "json",
-                "app", "ledger", "invoice", "update", invoice_id, "--iva-amount", "2.33", "--total", "13.45",
-            )  # fmt: skip
+                "--format",
+                "json",
+                "app",
+                "ledger",
+                "invoice",
+                "update",
+                invoice_id,
+                "--iva-amount",
+                "2.33",
+                "--total",
+                "13.45",
+            )
         )
         assert _figures(corrected) == ("11.12", "2.33", "13.45")
         corrected_id = str(corrected["invoice_id"])

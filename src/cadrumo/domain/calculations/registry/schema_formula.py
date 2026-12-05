@@ -21,11 +21,15 @@ from pydantic import (
 
 from ....core.casilla_id import CasillaId
 from ....core.errors.hierarchy import pydantic_validation_boundary
+from ....core.filing_year import FourDigitYear
 from ....core.frozen_mapping import FROZEN_MAPPING
+from ....core.identity.digest import ContentDigest
+from ....core.period import Period, RegistrySelectorPeriodCode
 from ....core.type_adapters import OBJECT_TUPLE_ADAPTER, STRICT_STR_KEYED_MAPPING_ADAPTER
 from .errors import RegistryValidationError
 from .formula_operator_contracts import require_formula_operator_arity
-from .ids import BindingId, ParameterId
+from .ids import BindingId, FormulaId, ModeloId, ParameterId, RevisionId
+from .period_selector_match import registry_period_for_request
 from .schema_base import (
     DateAxisField,
     FormulaOperator,
@@ -37,6 +41,7 @@ from .schema_base import (
     ThresholdComparisonField,
     coerce_enum_member,
 )
+from .schema_references import LegalReference, SourceReference, governed_period_span
 from .schema_scalars import DecimalValue
 
 __all__ = [
@@ -48,6 +53,62 @@ __all__ = [
     "ParameterDefinition",
     "bracket_kind_is_default",
 ]
+
+
+class ProjectedCalculationEvidence(RegistryModel):
+    """Pinned official provision and source for a compiled calculation change."""
+
+    legal: LegalReference
+    source: SourceReference
+    amending_document_id: str
+    required_text: tuple[str, ...] = Field(min_length=1)
+
+    def covers(self, period: Period) -> bool:
+        """Check the entire tax period against both bounded evidence windows."""
+        selector = self.source.period_selector
+        if selector is not None and (
+            not selector.includes_year(period.filing_year)
+            or registry_period_for_request(selector.periods_for_year(period.filing_year), period.registry_token) is None
+        ):
+            return False
+        if not period.has_date_span():
+            return False
+        start, end = period.start_date, period.end_date
+        legal_from, legal_to = governed_period_span(self.legal)
+        source_from, source_to = self.source.applies_from, self.source.applies_to
+        return (
+            legal_to is not None
+            and legal_from <= start <= end <= legal_to
+            and source_from is not None
+            and source_to is not None
+            and source_from <= start <= end <= source_to
+        )
+
+
+class ProjectedCalculationDelta(RegistryModel):
+    """A bounded formula replacement and its calculation-only evidence input."""
+
+    id: str
+    modelo_id: ModeloId
+    base_revision_id: RevisionId
+    first_tax_year: FourDigitYear
+    last_tax_year: FourDigitYear
+    period: RegistrySelectorPeriodCode
+    formula_id: FormulaId
+    target_casilla_id: CasillaId
+    base_formula_digest: ContentDigest
+    expression: FormulaExpression
+    evidence_casilla_id: CasillaId
+    evidence_binding_id: BindingId
+    evidence_label_key: str = Field(min_length=1)
+    evidence: tuple[ProjectedCalculationEvidence, ...] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    @pydantic_validation_boundary
+    def _validate_span(self) -> ProjectedCalculationDelta:
+        if self.last_tax_year < self.first_tax_year:
+            raise RegistryValidationError("projected calculation delta has an inverted tax-year span")
+        return self
 
 
 _DISPATCH_TABLE_ENTRIES_ADAPTER: TypeAdapter[list[object] | tuple[object, ...]] = TypeAdapter(
@@ -221,8 +282,8 @@ class FormulaExpression(RegistryModel):
     def _validate_operator_operands(self) -> None:
         """Require the exact leaf kinds admitted by text and record operators."""
         self._validate_text_operands()
-        if self.op == "record_row_unused" and self.args[0].binding is None:
-            raise RegistryValidationError("record_row_unused requires one binding leaf")
+        if self.op in {"record_row_unused", "manual_input_supplied"} and self.args[0].binding is None:
+            raise RegistryValidationError(f"{self.op} requires one binding leaf")
 
     def _validate_text_operands(self) -> None:
         """Restrict text operands to text_equal and unresolved_outcome and require their admitted leaf sources."""

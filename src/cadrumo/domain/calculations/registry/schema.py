@@ -28,6 +28,7 @@ from ....core.classification.policies import SensitivityClass
 from ....core.errors.hierarchy import pydantic_validation_boundary
 from ....core.filing_projection_ref import FilingProjectionRef
 from ....core.frozen_mapping import FROZEN_MAPPING
+from ....core.identity.digest import ContentDigest
 from ....core.modelo import Modelo
 from ....core.period import Period, RegistrySelectorPeriodCode
 from ....core.revision_review import RevisionReviewStatus
@@ -671,6 +672,16 @@ class ModeloRevision(RegistryRevisionDeclaration):
         ),
     )
     authority_grade: Annotated[RegistryAuthorityGradeField | None, MANIFEST_ONLY] = None
+    calculation_effective_legal_ref: Annotated[LegalRefId | None, MANIFEST_ONLY] = Field(
+        default=None,
+        exclude_if=lambda value: value is None,
+        description="Revision legal reference whose entry into force bounds explicit historical calculations.",
+    )
+    operator_review_required_for_filing: Annotated[bool, MANIFEST_ONLY] = Field(
+        default=False,
+        exclude_if=lambda value: not value,
+        description="Require an operator's revision signoff independently of any legal-reference signoff.",
+    )
     family_dispositions: Annotated[Mapping[str, SchemaFamilyDispositionDeclaration], MANIFEST_ONLY, FROZEN_MAPPING] = (
         Field(default_factory=dict, validate_default=True)
     )
@@ -1050,6 +1061,7 @@ class RegistrySnapshot(RegistryModel):
     authored_filing_year: FilingYear | None = None
     supported_filing_years: SupportedFilingYearsCatalogue | None = None
     revision_projection_direction: TemporalProjectionDirection = TemporalProjectionDirection.AUTHORED
+    calculation_projection_digest: ContentDigest | None = Field(default=None, exclude_if=later_absent_when_none)
     # Accepts normal period codes and declared event-period names; upstream
     # PeriodSelector + ModeloScheduleDefinition constrain the token set.
     period: RegistrySelectorPeriodCode
@@ -1162,6 +1174,11 @@ class RegistrySnapshot(RegistryModel):
         coordinates skipped this check. Do not read a green build as evidence that
         every snapshot's filing period was reconciled.
         """
+        if (
+            self.calculation_projection_digest is not None
+            and self.revision_projection_direction is not TemporalProjectionDirection.FORWARD
+        ):
+            raise RegistryValidationError("a calculation delta requires a forward projected snapshot")
         if self.filing_period is None:
             return self
         if self.filing_period.filing_year != self.filing_year:

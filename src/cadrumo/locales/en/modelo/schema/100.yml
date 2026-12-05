@@ -4098,6 +4098,9 @@ modelo:
             heading: Employment income
           transmision-de-acciones-negociadas:
             heading: Transfer of traded shares
+      projection:
+        simplified_provision_activity_evidence:
+          label: Territorial evidence for the simplified activity
       revision:
         '2020':
           casilla:

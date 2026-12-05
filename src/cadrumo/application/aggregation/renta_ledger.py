@@ -43,7 +43,7 @@ from ...domain.calculations.registry.iva_regime_vocabulary import (
 )
 from ...domain.calculations.registry.prorrata_register_catalogue import regime_apportions_deduction
 from ...domain.calculations.registry.schema_base import DateAxis
-from ...domain.calculations.registry.temporal import select_revision_metadata_for_year
+from ...domain.calculations.registry.temporal import select_revision_metadata, select_revision_metadata_for_year
 from ...domain.categories.profile import CategoryProfile
 from ...domain.categories.registry import resolve_category_profiles
 from ...domain.categories.spending_category import SpendingCategory
@@ -110,14 +110,15 @@ def registry_renta_ledger_declarations(
     modelo: str,
     filing_year: int,
     operation: PinnedAuthorityOperation,
+    filing_period: str | None = None,
 ) -> dict[str, str]:
     """Resolve the selected renta-ledger declaration mapping without fallbacks."""
     effective_date = date(filing_year, 12, 31)
-    select_revision_metadata_for_year(
-        operation.modelo_directory(modelo),
-        filing_year=filing_year,
-        on=effective_date,
-    )
+    directory = operation.modelo_directory(modelo)
+    if filing_period is None:
+        select_revision_metadata_for_year(directory, filing_year=filing_year, on=effective_date)
+    else:
+        select_revision_metadata(directory, filing_year=filing_year, period=filing_period)
     resolved = operation.resolve_governed_fact(
         MappingFactQuery(
             fact_id="renta-ledger-category-variant-routing-mapping",
@@ -185,6 +186,7 @@ def _seguro_enfermedad_person_counts(
     modelo: str,
     profile_decode_context: ProfileDecodeContext | None,
     operation: PinnedAuthorityOperation,
+    filing_period: str | None,
 ) -> dict[str, int]:
     """Resolve insured-person variant counts using selected registry declarations."""
     if profile_decode_context is None:
@@ -193,6 +195,7 @@ def _seguro_enfermedad_person_counts(
         modelo=modelo,
         filing_year=filing_year,
         operation=operation,
+        filing_period=filing_period,
     )
     general_variant = _required_renta_ledger_declaration(declarations, "insurance.variant.general")
     disability_variant = _required_renta_ledger_declaration(declarations, "insurance.variant.discapacidad")
@@ -550,6 +553,7 @@ def resolve_category_deduction_rules(
     operation: PinnedAuthorityOperation,
     ownership_share: Decimal | None = None,
     register_owned_transaction_ids: frozenset[str] = frozenset(),
+    filing_period: str | None = None,
 ) -> RentaCategoryDeductionRules:
     """Resolve the category profiles and the deductibility context for one filing year.
 
@@ -573,6 +577,7 @@ def resolve_category_deduction_rules(
             dwelling, or ``None`` when no source states it.
         register_owned_transaction_ids: The ledger rows the activity-asset
             register declares as an asset's acquisition.
+        filing_period: The exact filing period for a quarterly calculation.
 
     Returns:
         The rules, ready for :func:`resolve_category_rule` and the evaluator.
@@ -599,6 +604,7 @@ def resolve_category_deduction_rules(
                 modelo=modelo,
                 profile_decode_context=profile_decode_context,
                 operation=operation,
+                filing_period=filing_period,
             ),
         ),
     )

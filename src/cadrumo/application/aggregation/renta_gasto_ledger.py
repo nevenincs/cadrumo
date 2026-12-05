@@ -477,6 +477,7 @@ def aggregate_renta_gasto_ledger(
         operation=operation,
         ownership_share=ownership_share,
         register_owned_transaction_ids=register_owned_transaction_ids,
+        filing_period=period.registry_token,
     )
 
     observations, issues, advisories = _classified_gasto_rows(

@@ -70,6 +70,7 @@ from .ids import (
     RelationId,
     SourceRefId,
 )
+from .manual_input_selector import ManualInputProvider
 from .relations import relation_prefill_bindings_for_period
 from .runtime_graph import (
     expression_binding_refs,
@@ -389,6 +390,36 @@ def _reject_boolean_channel_conflicts(
         )
 
 
+def _merge_manual_evidence_inputs[Scalar: (Decimal, str)](
+    revision: ModeloRevision,
+    casilla_inputs: Mapping[CasillaId, Scalar],
+    binding_values: Mapping[BindingId, Scalar] | None,
+    *,
+    channel: BindingValueChannel,
+) -> Mapping[BindingId, Scalar]:
+    """Resolve both operator addresses of manual evidence to one consistent value."""
+    merged: dict[BindingId, Scalar] = {} if binding_values is None else dict(binding_values)
+    for binding in revision.bindings:
+        provider = binding.provider
+        if (
+            not isinstance(provider, ManualInputProvider)
+            or not provider.unresolved_when_missing
+            or binding.value.channel is not channel
+        ):
+            continue
+        casilla_id = provider.casilla_id
+        if casilla_id is None or casilla_id not in casilla_inputs:
+            continue
+        stated = casilla_inputs[casilla_id]
+        if binding.id in merged and merged[binding.id] != stated:
+            raise RegistryValidationError(
+                f"manual evidence casilla {casilla_id!r} disagrees with binding {binding.id!r}",
+                context={"casilla_id": casilla_id, "binding_id": binding.id},
+            )
+        merged[binding.id] = stated
+    return merged
+
+
 def _resolve_calculation_inputs[InputKey, InputValue, TextInputKey, TextInputValue](
     snapshot: RegistrySnapshot,
     *,
@@ -411,6 +442,7 @@ def _resolve_calculation_inputs[InputKey, InputValue, TextInputKey, TextInputVal
         inputs,
         revision=revision,
     )
+    resolved_text_inputs = validated_text_input_casilla_ids(text_inputs or {})
     resolved_date_context = dict(date_context)
     default_filing_date = (
         calculation_filing_date(snapshot.filing_period)
@@ -421,24 +453,31 @@ def _resolve_calculation_inputs[InputKey, InputValue, TextInputKey, TextInputVal
     decimal_channels = _resolve_decimal_binding_channels(
         snapshot,
         revision=revision,
-        binding_values=binding_values,
+        binding_values=_merge_manual_evidence_inputs(
+            revision, resolved_inputs, binding_values, channel=BindingValueChannel.DECIMAL
+        ),
         relation_values=relation_values,
         unresolved_relation_ids=unresolved_relation_ids,
     )
     supplied_bindings = decimal_channels.supplied_bindings
     resolved_bindings = decimal_channels.resolved_bindings
     resolved_relations = decimal_channels.resolved_relations
-    resolved_enum_bindings = enum_binding_values or {}
+    resolved_enum_bindings = _merge_manual_evidence_inputs(
+        revision, resolved_text_inputs, enum_binding_values, channel=BindingValueChannel.TEXT
+    )
     reject_non_string(resolved_enum_bindings, "enum_binding")
     resolved_unresolved_relations = frozenset(unresolved_relation_ids).difference(resolved_relations)
-    resolved_unresolved_bindings = frozenset((*unresolved_binding_ids, *resolved_unresolved_relations)).difference(
-        resolved_bindings,
-        boolean_binding_values or {},
+    manual_evidence_bindings = frozenset(
+        binding.id
+        for binding in revision.bindings
+        if isinstance(binding.provider, ManualInputProvider) and binding.provider.unresolved_when_missing
     )
+    resolved_unresolved_bindings = manual_evidence_bindings.union(
+        unresolved_binding_ids, resolved_unresolved_relations
+    ).difference(resolved_bindings, resolved_enum_bindings, boolean_binding_values or {})
     resolved_date_bindings: Mapping[BindingId, date] = date_binding_values or dict[BindingId, date]()
     resolved_boolean_bindings: Mapping[BindingId, bool] = boolean_binding_values or dict[BindingId, bool]()
     _reject_boolean_channel_conflicts(revision, supplied_bindings, resolved_boolean_bindings)
-    resolved_text_inputs = validated_text_input_casilla_ids(text_inputs or {})
     return _ResolvedCalculationInputs(
         revision=revision,
         resolved_inputs=resolved_inputs,

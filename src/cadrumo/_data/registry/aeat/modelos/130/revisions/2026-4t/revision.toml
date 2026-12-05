@@ -1,0 +1,592 @@
+# The existing Modelo 130 record design remains applicable. This edition isolates
+# the computation and evidence for the exceptional fourth payment of 2026.
+[revisions."2026-4t"]
+predecessor = { none = { cause = "overlapping_predecessor", reason = "DA 67.3 governs only this exceptional fourth-quarter calculation while the ordinary edition remains valid for the other coordinates. Both use the same AEAT record design. The ordinary edition supplies reusable declarations and continues independently beyond this exception.", legal_refs = ["ley-35-2006:da-67"], source_refs = ["boe-lirpf-da-67-2026", "aeat-dr-130-2019-v12"] } }
+casilla_storage_baseline = "2019-y-siguientes"
+casilla_source_refs = ["aeat-dr-130-2019-v12", "aeat-modelo-130-instructions"]
+family_storage_baseline = "2019-y-siguientes"
+authority_grade = "calculation"
+calculation_effective_legal_ref = "ley-35-2006:da-67"
+operator_review_required_for_filing = true
+valid_from = 2026-10-01
+valid_to = 2026-12-31
+period_selector = { years = [2026], periods = ["4T"] }
+orden_aplicabilidad = ["orden-eha-672-2007:art-1"]
+legal_refs = ["rd-439-2007:art-110", "orden-eha-672-2007:art-1", "ley-35-2006:art-99", "rd-439-2007:art-95", "ley-35-2006:da-64", "ley-35-2006:da-67", "ley-35-2006:da-57-2026"]
+source_refs = ["boe-2015-1656-modelos-130-131-form", "aeat-dr-130-2019-v12", "aeat-modelo-130-instructions", "boe-lirpf-da-64-2026", "boe-lirpf-da-67-2026", "boe-lirpf-da-57-2026"]
+review_status = "pending_review"
+scoped_families = ["export_layouts", "verification_expectations", "workbook_parity_refs"]
+
+[[revisions."2026-4t".casilla_overrides]]
+selector = { revision = "2019-y-siguientes", id = "rendimiento-neto-reducible-art-32-1" }
+fields = { legal_refs = ["ley-35-2006:art-32"], constraints = { legal_refs = ["ley-35-2006:art-32"] } }
+
+[[revisions."2026-4t".casilla_overrides]]
+selector = { revision = "2019-y-siguientes", id = "provisiones-gastos-dificil-justificacion" }
+fields = { legal_refs = ["rd-439-2007:art-30", "ley-35-2006:art-30", "ley-35-2006:da-67", "rd-439-2007:art-110"] }
+
+[[revisions."2026-4t".family_removals]]
+family = "deadline_windows"
+selector = { revision = "2019-y-siguientes", id = "modelo-130-2024-1t" }
+
+[[revisions."2026-4t".family_removals]]
+family = "deadline_windows"
+selector = { revision = "2019-y-siguientes", id = "modelo-130-2024-2t" }
+
+[[revisions."2026-4t".family_removals]]
+family = "deadline_windows"
+selector = { revision = "2019-y-siguientes", id = "modelo-130-2024-3t" }
+
+[[revisions."2026-4t".family_removals]]
+family = "deadline_windows"
+selector = { revision = "2019-y-siguientes", id = "modelo-130-2024-4t" }
+
+[[revisions."2026-4t".family_removals]]
+family = "deadline_windows"
+selector = { revision = "2019-y-siguientes", id = "modelo-130-2025-1t" }
+
+[[revisions."2026-4t".family_removals]]
+family = "deadline_windows"
+selector = { revision = "2019-y-siguientes", id = "modelo-130-2025-2t" }
+
+[[revisions."2026-4t".family_removals]]
+family = "deadline_windows"
+selector = { revision = "2019-y-siguientes", id = "modelo-130-2025-3t" }
+
+[[revisions."2026-4t".family_removals]]
+family = "deadline_windows"
+selector = { revision = "2019-y-siguientes", id = "modelo-130-2025-4t" }
+
+[[revisions."2026-4t".family_removals]]
+family = "deadline_windows"
+selector = { revision = "2019-y-siguientes", id = "modelo-130-2026-1t" }
+
+[[revisions."2026-4t".family_removals]]
+family = "deadline_windows"
+selector = { revision = "2019-y-siguientes", id = "modelo-130-2026-2t" }
+
+[[revisions."2026-4t".family_removals]]
+family = "deadline_windows"
+selector = { revision = "2019-y-siguientes", id = "modelo-130-2026-3t" }
+
+[[revisions."2026-4t".family_removals]]
+family = "deadline_windows"
+selector = { revision = "2019-y-siguientes", id = "modelo-130-2022-1t" }
+
+[[revisions."2026-4t".family_removals]]
+family = "deadline_windows"
+selector = { revision = "2019-y-siguientes", id = "modelo-130-2022-2t" }
+
+[[revisions."2026-4t".family_removals]]
+family = "deadline_windows"
+selector = { revision = "2019-y-siguientes", id = "modelo-130-2022-3t" }
+
+[[revisions."2026-4t".family_removals]]
+family = "deadline_windows"
+selector = { revision = "2019-y-siguientes", id = "modelo-130-2022-4t" }
+
+[[revisions."2026-4t".family_removals]]
+family = "deadline_windows"
+selector = { revision = "2019-y-siguientes", id = "modelo-130-2023-1t" }
+
+[[revisions."2026-4t".family_removals]]
+family = "deadline_windows"
+selector = { revision = "2019-y-siguientes", id = "modelo-130-2023-2t" }
+
+[[revisions."2026-4t".family_removals]]
+family = "deadline_windows"
+selector = { revision = "2019-y-siguientes", id = "modelo-130-2023-3t" }
+
+[[revisions."2026-4t".family_removals]]
+family = "deadline_windows"
+selector = { revision = "2019-y-siguientes", id = "modelo-130-2023-4t" }
+
+[[revisions."2026-4t".family_overrides]]
+family = "filing_schedules"
+selector = { revision = "2019-y-siguientes", id = "modelo-130-trimestral" }
+sequence_removals = { periods = [0, 1, 2] }
+
+[[revisions."2026-4t".family_overrides]]
+family = "constructs"
+selector = { revision = "2019-y-siguientes", id = "modelo-130-direct-estimation-instalment" }
+sequence_additions = { legal_refs = ["ley-35-2006:art-32", "ley-35-2006:da-67", "ley-35-2006:art-68.4", "ley-35-2006:da-64", "ley-35-2006:da-57-2026"], source_refs = ["boe-lirpf-da-67-2026", "boe-lirpf-da-64-2026", "aeat-estimacion-directa-simplificada-2026", "boe-lirpf-da-57-2026"], casilla_ids = ["rentas-territoriales-art-68-4", "neto-positivo-ceuta", "neto-positivo-melilla-la-palma", "neto-positivo-ordinario", "neto-con-signo-territorial"], parameters = ["irpf.art-30-2-provision-ceuta-rate", "irpf.direct_estimation_territorial_fractional_payment_rate"], bindings = ["modelo-130-rentas-territoriales-art-68-4", "modelo-130-neto-positivo-ceuta", "modelo-130-neto-positivo-melilla-la-palma", "modelo-130-neto-positivo-ordinario", "modelo-130-neto-con-signo-territorial"], deadline_windows = ["modelo-130-2026-4t"] }
+sequence_removals = { legal_refs = [8, 10], source_refs = [0, 1, 4, 5, 6, 7, 8], deadline_windows = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18] }
+
+[[revisions."2026-4t".family_overrides]]
+family = "formulas"
+selector = { revision = "2019-y-siguientes", id = "modelo-130-rendimiento-neto" }
+sequence_removals = { legal_refs = [4] }
+sequence_additions = { legal_refs = ["ley-35-2006:art-32"] }
+
+[[revisions."2026-4t".family_overrides]]
+family = "parameters"
+selector = { revision = "2019-y-siguientes", id = "irpf.art-32-1-reduction-rate" }
+fields = { legal_refs = ["ley-35-2006:art-32"] }
+sequence_removals = { source_refs = [0], source_citations = [0] }
+sequence_additions = { source_refs = ["aeat-estimacion-directa-simplificada-2026"], source_citations = [{ source_ref = "aeat-estimacion-directa-simplificada-2026", required_text = ["período de generación superior a dos años", "(30%)"] }] }
+
+[[revisions."2026-4t".family_overrides]]
+family = "parameters"
+selector = { revision = "2019-y-siguientes", id = "irpf.art-32-1-reduction-ceiling" }
+fields = { legal_refs = ["ley-35-2006:art-32"] }
+sequence_removals = { source_refs = [0], source_citations = [0] }
+sequence_additions = { source_refs = ["aeat-estimacion-directa-simplificada-2026"], source_citations = [{ source_ref = "aeat-estimacion-directa-simplificada-2026", required_text = ["Base reducción máxima: 300.000 euros"] }] }
+
+[[revisions."2026-4t".family_overrides]]
+family = "formulas"
+selector = { revision = "2019-y-siguientes", id = "modelo-130-pago-fraccionado-directa" }
+# Apply a rate to mixed positive earnings only when losses, the common
+# provision limit and the article 32.1 reduction need no allocation.
+fields = { expression = { op = "if_then_else", args = [
+    { op = "min", args = [
+        { op = "less_equal", args = [
+            { casilla_id = "03" },
+            { literal = "0" },
+        ] },
+        { op = "text_equal", args = [{ binding = "modelo-130-estimacion-directa-modalidad" }, { text_literal = "directa_simplificada" }] },
+    ] },
+    { literal = "0" },
+    { op = "if_then_else", args = [
+        { op = "if_then_else", args = [
+            { op = "manual_input_supplied", args = [{ binding = "modelo-130-rentas-territoriales-art-68-4" }] },
+            { op = "text_equal", args = [{ binding = "modelo-130-rentas-territoriales-art-68-4" }, { text_literal = "no" }] },
+            { literal = "0" },
+        ] },
+        { op = "if_then_else", args = [
+            { op = "if_then_else", args = [
+                { op = "min", args = [
+                    { op = "if_then_else", args = [
+                        { op = "manual_input_supplied", args = [{ binding = "modelo-130-neto-positivo-ceuta" }] },
+                        { op = "equal", args = [
+                            { binding = "modelo-130-neto-positivo-ceuta" },
+                            { literal = "0" },
+                        ] },
+                        { literal = "1" },
+                    ] },
+                    { op = "if_then_else", args = [
+                        { op = "manual_input_supplied", args = [{ binding = "modelo-130-neto-positivo-melilla-la-palma" }] },
+                        { op = "equal", args = [
+                            { binding = "modelo-130-neto-positivo-melilla-la-palma" },
+                            { literal = "0" },
+                        ] },
+                        { literal = "1" },
+                    ] },
+                    { op = "if_then_else", args = [
+                        { op = "manual_input_supplied", args = [{ binding = "modelo-130-neto-con-signo-territorial" }] },
+                        { op = "equal", args = [
+                            { binding = "modelo-130-neto-con-signo-territorial" },
+                            { literal = "0" },
+                        ] },
+                        { literal = "1" },
+                    ] },
+                ] },
+                { op = "if_then_else", args = [
+                    { op = "manual_input_supplied", args = [{ binding = "modelo-130-neto-positivo-ordinario" }] },
+                    { op = "min", args = [
+                        { op = "less_equal", args = [
+                            { op = "max", args = [
+                                { literal = "0" },
+                                { op = "subtract", args = [
+                                    { casilla_id = "01" },
+                                    { casilla_id = "gastos-deducibles-previos" },
+                                ] },
+                            ] },
+                            { binding = "modelo-130-neto-positivo-ordinario" },
+                        ] },
+                        { op = "less_equal", args = [
+                            { binding = "modelo-130-neto-positivo-ordinario" },
+                            { casilla_id = "01" },
+                        ] },
+                    ] },
+                    { literal = "1" },
+                ] },
+                { literal = "0" },
+            ] },
+            { op = "percent", args = [
+                { op = "max", args = [
+                    { literal = "0" },
+                    { casilla_id = "03" },
+                ] },
+                { parameter = "irpf.direct_estimation_fractional_payment_rate" },
+            ] },
+            { op = "unresolved_outcome", args = [{ text_literal = "m130-territorial-provision-evidence-unavailable" }] },
+        ] },
+        { op = "if_then_else", args = [
+            { op = "if_then_else", args = [
+                { op = "manual_input_supplied", args = [{ binding = "modelo-130-rentas-territoriales-art-68-4" }] },
+                { op = "text_equal", args = [{ binding = "modelo-130-rentas-territoriales-art-68-4" }, { text_literal = "detalle" }] },
+                { literal = "0" },
+            ] },
+            { op = "if_then_else", args = [
+                { op = "if_then_else", args = [
+                    { op = "min", args = [
+                        { op = "manual_input_supplied", args = [{ binding = "modelo-130-neto-positivo-ceuta" }] },
+                        { op = "manual_input_supplied", args = [{ binding = "modelo-130-neto-positivo-melilla-la-palma" }] },
+                        { op = "manual_input_supplied", args = [{ binding = "modelo-130-neto-positivo-ordinario" }] },
+                        { op = "manual_input_supplied", args = [{ binding = "modelo-130-neto-con-signo-territorial" }] },
+                    ] },
+                    { op = "min", args = [
+                        { op = "less_equal", args = [
+                            { literal = "0" },
+                            { binding = "modelo-130-neto-positivo-ceuta" },
+                        ] },
+                        { op = "less_equal", args = [
+                            { literal = "0" },
+                            { binding = "modelo-130-neto-positivo-melilla-la-palma" },
+                        ] },
+                        { op = "less_equal", args = [
+                            { literal = "0" },
+                            { binding = "modelo-130-neto-positivo-ordinario" },
+                        ] },
+                        { op = "less_equal", args = [
+                            { binding = "modelo-130-neto-con-signo-territorial" },
+                            { op = "add", args = [
+                                { binding = "modelo-130-neto-positivo-ceuta" },
+                                { binding = "modelo-130-neto-positivo-melilla-la-palma" },
+                            ] },
+                        ] },
+                        { op = "less_equal", args = [
+                            { op = "subtract", args = [
+                                { op = "subtract", args = [
+                                    { casilla_id = "01" },
+                                    { casilla_id = "gastos-deducibles-previos" },
+                                ] },
+                                { binding = "modelo-130-neto-con-signo-territorial" },
+                            ] },
+                            { binding = "modelo-130-neto-positivo-ordinario" },
+                        ] },
+                        { op = "less_equal", args = [
+                            { op = "add", args = [
+                                { op = "add", args = [
+                                    { binding = "modelo-130-neto-positivo-ceuta" },
+                                    { binding = "modelo-130-neto-positivo-melilla-la-palma" },
+                                ] },
+                                { binding = "modelo-130-neto-positivo-ordinario" },
+                            ] },
+                            { casilla_id = "01" },
+                        ] },
+                    ] },
+                    { literal = "0" },
+                ] },
+                { op = "if_then_else", args = [
+                    { op = "less_equal", args = [
+                        { casilla_id = "03" },
+                        { literal = "0" },
+                    ] },
+                    { literal = "0" },
+                    { op = "if_then_else", args = [
+                        { op = "min", args = [
+                            { op = "equal", args = [
+                                { binding = "modelo-130-neto-positivo-ordinario" },
+                                { literal = "0" },
+                            ] },
+                            { op = "equal", args = [
+                                { op = "subtract", args = [
+                                    { op = "subtract", args = [
+                                        { casilla_id = "01" },
+                                        { casilla_id = "gastos-deducibles-previos" },
+                                    ] },
+                                    { binding = "modelo-130-neto-con-signo-territorial" },
+                                ] },
+                                { literal = "0" },
+                            ] },
+                        ] },
+                        { op = "percent", args = [
+                            { casilla_id = "03" },
+                            { parameter = "irpf.direct_estimation_territorial_fractional_payment_rate" },
+                        ] },
+                        { op = "if_then_else", args = [
+                            { op = "min", args = [
+                                { op = "equal", args = [
+                                    { op = "add", args = [
+                                        { binding = "modelo-130-neto-positivo-ceuta" },
+                                        { binding = "modelo-130-neto-positivo-melilla-la-palma" },
+                                    ] },
+                                    { literal = "0" },
+                                ] },
+                                { op = "equal", args = [
+                                    { binding = "modelo-130-neto-con-signo-territorial" },
+                                    { literal = "0" },
+                                ] },
+                            ] },
+                            { op = "percent", args = [
+                                { op = "max", args = [
+                                    { literal = "0" },
+                                    { casilla_id = "03" },
+                                ] },
+                                { parameter = "irpf.direct_estimation_fractional_payment_rate" },
+                            ] },
+                            { op = "if_then_else", args = [
+                                { op = "min", args = [
+                                    { op = "equal", args = [
+                                        { binding = "modelo-130-neto-con-signo-territorial" },
+                                        { op = "add", args = [
+                                            { binding = "modelo-130-neto-positivo-ceuta" },
+                                            { binding = "modelo-130-neto-positivo-melilla-la-palma" },
+                                        ] },
+                                    ] },
+                                    { op = "equal", args = [
+                                        { op = "subtract", args = [
+                                            { op = "subtract", args = [
+                                                { casilla_id = "01" },
+                                                { casilla_id = "gastos-deducibles-previos" },
+                                            ] },
+                                            { binding = "modelo-130-neto-con-signo-territorial" },
+                                        ] },
+                                        { binding = "modelo-130-neto-positivo-ordinario" },
+                                    ] },
+                                    { op = "equal", args = [
+                                        { casilla_id = "rendimiento-neto-reducible-art-32-1" },
+                                        { literal = "0" },
+                                    ] },
+                                    { op = "if_then_else", args = [
+                                        { op = "text_equal", args = [{ binding = "modelo-130-estimacion-directa-modalidad" }, { text_literal = "directa_simplificada" }] },
+                                        { op = "less_equal", args = [
+                                            { op = "add", args = [
+                                                { op = "percent", args = [
+                                                    { binding = "modelo-130-neto-positivo-ordinario" },
+                                                    { parameter = "irpf.art-30-2-provision-rate" },
+                                                ] },
+                                                { op = "add", args = [
+                                                    { op = "percent", args = [
+                                                        { binding = "modelo-130-neto-positivo-ceuta" },
+                                                        { parameter = "irpf.art-30-2-provision-ceuta-rate" },
+                                                    ] },
+                                                    { op = "percent", args = [
+                                                        { binding = "modelo-130-neto-positivo-melilla-la-palma" },
+                                                        { parameter = "irpf.art-30-2-provision-rate" },
+                                                    ] },
+                                                ] },
+                                            ] },
+                                            { parameter = "irpf.art-30-2-provision-annual-cap" },
+                                        ] },
+                                        { literal = "1" },
+                                    ] },
+                                ] },
+                                { op = "add", args = [
+                                    { op = "percent", args = [
+                                        { op = "subtract", args = [
+                                            { binding = "modelo-130-neto-con-signo-territorial" },
+                                            { op = "if_then_else", args = [
+                                                { op = "text_equal", args = [{ binding = "modelo-130-estimacion-directa-modalidad" }, { text_literal = "directa_simplificada" }] },
+                                                { op = "add", args = [
+                                                    { op = "percent", args = [
+                                                        { binding = "modelo-130-neto-positivo-ceuta" },
+                                                        { parameter = "irpf.art-30-2-provision-ceuta-rate" },
+                                                    ] },
+                                                    { op = "percent", args = [
+                                                        { binding = "modelo-130-neto-positivo-melilla-la-palma" },
+                                                        { parameter = "irpf.art-30-2-provision-rate" },
+                                                    ] },
+                                                ] },
+                                                { literal = "0" },
+                                            ] },
+                                        ] },
+                                        { parameter = "irpf.direct_estimation_territorial_fractional_payment_rate" },
+                                    ] },
+                                    { op = "percent", args = [
+                                        { op = "subtract", args = [
+                                            { casilla_id = "03" },
+                                            { op = "subtract", args = [
+                                                { binding = "modelo-130-neto-con-signo-territorial" },
+                                                { op = "if_then_else", args = [
+                                                    { op = "text_equal", args = [{ binding = "modelo-130-estimacion-directa-modalidad" }, { text_literal = "directa_simplificada" }] },
+                                                    { op = "add", args = [
+                                                        { op = "percent", args = [
+                                                            { binding = "modelo-130-neto-positivo-ceuta" },
+                                                            { parameter = "irpf.art-30-2-provision-ceuta-rate" },
+                                                        ] },
+                                                        { op = "percent", args = [
+                                                            { binding = "modelo-130-neto-positivo-melilla-la-palma" },
+                                                            { parameter = "irpf.art-30-2-provision-rate" },
+                                                        ] },
+                                                    ] },
+                                                    { literal = "0" },
+                                                ] },
+                                            ] },
+                                        ] },
+                                        { parameter = "irpf.direct_estimation_fractional_payment_rate" },
+                                    ] },
+                                ] },
+                                { op = "unresolved_outcome", args = [{ text_literal = "m130-territorial-payment-allocation-unresolved" }] },
+                            ] },
+                        ] },
+                    ] },
+                ] },
+                { op = "unresolved_outcome", args = [{ text_literal = "m130-territorial-provision-evidence-unavailable" }] },
+            ] },
+            { op = "unresolved_outcome", args = [{ text_literal = "m130-territorial-provision-evidence-unavailable" }] },
+        ] },
+    ] },
+] } }
+sequence_additions = { legal_refs = ["ley-35-2006:art-68.4", "ley-35-2006:da-67", "ley-35-2006:da-64", "ley-35-2006:da-57-2026"], source_refs = ["aeat-modelo-130-instructions", "aeat-estimacion-directa-simplificada-2026", "boe-lirpf-da-64-2026", "boe-lirpf-da-67-2026", "boe-lirpf-da-57-2026"] }
+
+[[revisions."2026-4t".family_overrides]]
+family = "formulas"
+selector = { revision = "2019-y-siguientes", id = "modelo-130-provisiones-gastos-dificil-justificacion" }
+# Positive activity earnings cannot exceed total income. Each signed component
+# must also be at or below its positive total, allowing for losses in that group.
+fields = { expression = { op = "if_then_else", args = [
+    { op = "text_equal", args = [{ binding = "modelo-130-estimacion-directa-modalidad" }, { text_literal = "directa_simplificada" }] },
+    { op = "if_then_else", args = [
+        { op = "if_then_else", args = [
+            { op = "manual_input_supplied", args = [{ binding = "modelo-130-rentas-territoriales-art-68-4" }] },
+            { op = "text_equal", args = [{ binding = "modelo-130-rentas-territoriales-art-68-4" }, { text_literal = "no" }] },
+            { literal = "0" },
+        ] },
+        { op = "if_then_else", args = [
+            { op = "if_then_else", args = [
+                { op = "min", args = [
+                    { op = "if_then_else", args = [
+                        { op = "manual_input_supplied", args = [{ binding = "modelo-130-neto-positivo-ceuta" }] },
+                        { op = "equal", args = [
+                            { binding = "modelo-130-neto-positivo-ceuta" },
+                            { literal = "0" },
+                        ] },
+                        { literal = "1" },
+                    ] },
+                    { op = "if_then_else", args = [
+                        { op = "manual_input_supplied", args = [{ binding = "modelo-130-neto-positivo-melilla-la-palma" }] },
+                        { op = "equal", args = [
+                            { binding = "modelo-130-neto-positivo-melilla-la-palma" },
+                            { literal = "0" },
+                        ] },
+                        { literal = "1" },
+                    ] },
+                    { op = "if_then_else", args = [
+                        { op = "manual_input_supplied", args = [{ binding = "modelo-130-neto-con-signo-territorial" }] },
+                        { op = "equal", args = [
+                            { binding = "modelo-130-neto-con-signo-territorial" },
+                            { literal = "0" },
+                        ] },
+                        { literal = "1" },
+                    ] },
+                ] },
+                { op = "if_then_else", args = [
+                    { op = "manual_input_supplied", args = [{ binding = "modelo-130-neto-positivo-ordinario" }] },
+                    { op = "min", args = [
+                        { op = "less_equal", args = [
+                            { op = "max", args = [
+                                { literal = "0" },
+                                { op = "subtract", args = [
+                                    { casilla_id = "01" },
+                                    { casilla_id = "gastos-deducibles-previos" },
+                                ] },
+                            ] },
+                            { binding = "modelo-130-neto-positivo-ordinario" },
+                        ] },
+                        { op = "less_equal", args = [
+                            { binding = "modelo-130-neto-positivo-ordinario" },
+                            { casilla_id = "01" },
+                        ] },
+                    ] },
+                    { literal = "0" },
+                ] },
+                { literal = "0" },
+            ] },
+            { op = "min", args = [
+                { parameter = "irpf.art-30-2-provision-annual-cap" },
+                { op = "percent", args = [
+                    { binding = "modelo-130-neto-positivo-ordinario" },
+                    { parameter = "irpf.art-30-2-provision-rate" },
+                ] },
+            ] },
+            { op = "unresolved_outcome", args = [{ text_literal = "m130-territorial-provision-evidence-unavailable" }] },
+        ] },
+        { op = "if_then_else", args = [
+            { op = "if_then_else", args = [
+                { op = "manual_input_supplied", args = [{ binding = "modelo-130-rentas-territoriales-art-68-4" }] },
+                { op = "text_equal", args = [{ binding = "modelo-130-rentas-territoriales-art-68-4" }, { text_literal = "detalle" }] },
+                { literal = "0" },
+            ] },
+            { op = "if_then_else", args = [
+                { op = "if_then_else", args = [
+                    { op = "min", args = [
+                        { op = "manual_input_supplied", args = [{ binding = "modelo-130-neto-positivo-ceuta" }] },
+                        { op = "manual_input_supplied", args = [{ binding = "modelo-130-neto-positivo-melilla-la-palma" }] },
+                        { op = "manual_input_supplied", args = [{ binding = "modelo-130-neto-positivo-ordinario" }] },
+                        { op = "manual_input_supplied", args = [{ binding = "modelo-130-neto-con-signo-territorial" }] },
+                    ] },
+                    { op = "min", args = [
+                        { op = "less_equal", args = [
+                            { literal = "0" },
+                            { binding = "modelo-130-neto-positivo-ceuta" },
+                        ] },
+                        { op = "less_equal", args = [
+                            { literal = "0" },
+                            { binding = "modelo-130-neto-positivo-melilla-la-palma" },
+                        ] },
+                        { op = "less_equal", args = [
+                            { literal = "0" },
+                            { binding = "modelo-130-neto-positivo-ordinario" },
+                        ] },
+                        { op = "less_equal", args = [
+                            { binding = "modelo-130-neto-con-signo-territorial" },
+                            { op = "add", args = [
+                                { binding = "modelo-130-neto-positivo-ceuta" },
+                                { binding = "modelo-130-neto-positivo-melilla-la-palma" },
+                            ] },
+                        ] },
+                        { op = "less_equal", args = [
+                            { op = "subtract", args = [
+                                { op = "subtract", args = [
+                                    { casilla_id = "01" },
+                                    { casilla_id = "gastos-deducibles-previos" },
+                                ] },
+                                { binding = "modelo-130-neto-con-signo-territorial" },
+                            ] },
+                            { binding = "modelo-130-neto-positivo-ordinario" },
+                        ] },
+                        { op = "less_equal", args = [
+                            { op = "add", args = [
+                                { op = "add", args = [
+                                    { binding = "modelo-130-neto-positivo-ceuta" },
+                                    { binding = "modelo-130-neto-positivo-melilla-la-palma" },
+                                ] },
+                                { binding = "modelo-130-neto-positivo-ordinario" },
+                            ] },
+                            { casilla_id = "01" },
+                        ] },
+                    ] },
+                    { literal = "0" },
+                ] },
+                { op = "min", args = [
+                    { parameter = "irpf.art-30-2-provision-annual-cap" },
+                    { op = "add", args = [
+                        { op = "percent", args = [
+                            { binding = "modelo-130-neto-positivo-ordinario" },
+                            { parameter = "irpf.art-30-2-provision-rate" },
+                        ] },
+                        { op = "add", args = [
+                            { op = "percent", args = [
+                                { binding = "modelo-130-neto-positivo-ceuta" },
+                                { parameter = "irpf.art-30-2-provision-ceuta-rate" },
+                            ] },
+                            { op = "percent", args = [
+                                { binding = "modelo-130-neto-positivo-melilla-la-palma" },
+                                { parameter = "irpf.art-30-2-provision-rate" },
+                            ] },
+                        ] },
+                    ] },
+                ] },
+                { op = "unresolved_outcome", args = [{ text_literal = "m130-territorial-provision-evidence-unavailable" }] },
+            ] },
+            { op = "unresolved_outcome", args = [{ text_literal = "m130-territorial-provision-evidence-unavailable" }] },
+        ] },
+    ] },
+    { literal = "0" },
+] } }
+sequence_additions = { legal_refs = ["ley-35-2006:art-68.4", "ley-35-2006:da-64", "ley-35-2006:da-67", "ley-35-2006:da-57-2026"], source_refs = ["aeat-estimacion-directa-simplificada-2026", "boe-lirpf-da-64-2026", "boe-lirpf-da-67-2026", "boe-lirpf-da-57-2026"], source_citations = [{ source_ref = "aeat-estimacion-directa-simplificada-2026", required_text = ["rendimiento neto positivo", "10% en general y 15% para Ceuta en 2026", "diferencia positiva"] }] }
+sequence_removals = { legal_refs = [2] }
+
+[[revisions."2026-4t".family_overrides]]
+family = "parameters"
+selector = { revision = "2019-y-siguientes", id = "irpf.art-30-2-provision-rate" }
+sequence_removals = { values = [0, 1, 2], legal_refs = [1], source_refs = [1], source_citations = [1] }
+sequence_additions = { values = [{ value = "10", date_axis = "filing_period", valid_from = 2026-10-01, valid_to = 2026-12-31 }], legal_refs = ["ley-35-2006:da-67"], source_refs = ["boe-lirpf-da-67-2026"] }
+
+[[revisions."2026-4t".family_overrides]]
+family = "parameters"
+selector = { revision = "2019-y-siguientes", id = "irpf.art-30-2-provision-annual-cap" }
+sequence_removals = { values = [0] }
+sequence_additions = { values = [{ value = "3000", date_axis = "filing_period", valid_from = 2026-10-01, valid_to = 2026-12-31 }], legal_refs = ["ley-35-2006:da-67"], source_refs = ["boe-lirpf-da-67-2026"] }

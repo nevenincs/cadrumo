@@ -26,11 +26,12 @@ _VENDORED_NAMES = frozenset({"python.zip", "node"})
 _NATIVE_SUFFIXES = frozenset({".exe", ".dll", ".so", ".dylib", ".pyd"})
 # CADRUMO_STORAGE_ROOT is the only variable that places storage. Every other storage variable the
 # package once declared is retired for good, whichever surface used to read it.
-RETIRED_STORAGE_VARIABLES = tuple(
-    tomllib.loads(Path(__file__).with_name("retired_storage_variables.toml").read_text(encoding="utf-8"))[
-        "retired_storage_variables"
-    ]
-)
+_retired_variables = tomllib.loads(
+    Path(__file__).with_name("retired_storage_variables.toml").read_text(encoding="utf-8")
+)["retired_storage_variables"]
+if not isinstance(_retired_variables, list) or not all(isinstance(name, str) for name in _retired_variables):
+    raise ValueError("retired_storage_variables must be a list of strings")
+RETIRED_STORAGE_VARIABLES: tuple[str, ...] = tuple(name for name in _retired_variables if isinstance(name, str))
 _DEVELOPMENT_DEFAULT = ("var", "storage")
 BUILDER_HOME = "builder home directory"
 

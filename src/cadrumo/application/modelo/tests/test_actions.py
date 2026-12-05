@@ -26,6 +26,7 @@ from ....core.period import Period
 from ....domain.calculations.registry.errors import RegistryValidationError
 from ....domain.calculations.registry.formula_runtime import calculate_registry_snapshot
 from ....domain.calculations.registry.ids import BindingId
+from ....domain.calculations.registry.irpf_regimes import require_irpf_estimation_regime
 from ....domain.calculations.registry.iva_compensation_annual_partition_bindings import (
     M303_COMPENSATION_PENDING_PRIOR_CASILLA as M303_COMPENSACION_PENDIENTE_ANTERIORES_CASILLA,
 )
@@ -59,8 +60,9 @@ from ..iva_wallet_refusal import ModeloIvaWalletReconciliationBlocked
 from ..revision_replay_inputs import informational_casilla_replay_inputs
 from ..verification_gate_findings import iva_wallet_error_verification_finding
 from ..verification_predicates import evaluate_verification_predicates
+from ..verification_report_facts import classify_verification_outcome
 from ..verification_required_fields import missing_required_casilla_finding
-from ..verification_revision_findings import collect_revision_verification_findings
+from ..verification_revision_findings import append_unresolved_outcome_findings, collect_revision_verification_findings
 from ..workflow_gate import RevisionInputsProvider, workflow_period_for_work_unit
 from .action_test_revisions import (
     SYNTHETIC_LEGAL_REF,
@@ -101,6 +103,89 @@ def authority_operation() -> Iterator[PinnedAuthorityOperation]:
     """Lease one authority generation for the advisory resolvers under test."""
     with bundled_indexed_authority().operation() as operation:
         yield operation
+
+
+@pytest.mark.parametrize(
+    ("period", "pending_box"),
+    (
+        ("3T", None),
+        ("4T", "02"),
+    ),
+)
+def test_modelo_130_verification_requires_supported_territorial_evidence_in_the_da_67_quarter(
+    *, operation: PinnedAuthorityOperation, period: str, pending_box: str | None
+) -> None:
+    year = operation.legal_reference("ley-35-2006:da-67").effective_from.year
+    work_unit = WorkUnit.model_construct(filing_year=year, period=Period.from_year_and_code(year, period))
+    target = CalculationRevision.model_construct()
+    findings = []
+    append_unresolved_outcome_findings(
+        work_unit=work_unit,
+        target=target,
+        snapshot=operation.reading_snapshot("130", filing_year=year, period=period),
+        predicate_profile=TaxpayerProfile.model_construct(
+            irpf_estimation_regime=require_irpf_estimation_regime("directa_simplificada", authority=operation)
+        ),
+        findings=findings,
+        failures_by_finding_id={},
+    )
+
+    assert classify_verification_outcome(findings=findings, missing_required=[])[1] is (pending_box is None)
+    assert [finding.casilla_id for finding in findings] == ([] if pending_box is None else [pending_box])
+
+
+@pytest.mark.parametrize(
+    ("statement", "ceuta", "pending_box"),
+    (("detalle", "10000", None), ("detalle", "20000", "04"), ("no", "10000", "02"), ("no", "0", None)),
+)
+def test_modelo_130_territorial_figures_gate_verification_at_the_first_unresolved_box(
+    *, operation: PinnedAuthorityOperation, statement: str, ceuta: str, pending_box: str | None
+) -> None:
+    year = operation.legal_reference("ley-35-2006:da-67").effective_from.year
+    period = Period.from_year_and_code(year, "4T")
+    snapshot = operation.reading_snapshot("130", filing_year=year, period="4T")
+    activity_values = {
+        "modelo-130-neto-positivo-ceuta": Decimal(ceuta),
+        "modelo-130-neto-positivo-melilla-la-palma": Decimal("0"),
+        "modelo-130-neto-positivo-ordinario": Decimal("10000"),
+        "modelo-130-neto-con-signo-territorial": Decimal(ceuta),
+    }
+    regime = "directa_simplificada"
+    statement_binding = "modelo-130-rentas-territoriales-art-68-4"
+    result = calculate_registry_snapshot(
+        snapshot,
+        inputs={"01": Decimal(ceuta) + Decimal("20000"), "gastos-deducibles-previos": Decimal("10000")},
+        date_context={},
+        binding_values={
+            **activity_values,
+            "irpf.previous_year_economic_activity_net_income": Decimal("100000"),
+            "modelo-130-resultados-negativos-anteriores": Decimal("0"),
+            "modelo-130-pagos-fraccionados-anteriores": Decimal("0"),
+        },
+        enum_binding_values={"modelo-130-estimacion-directa-modalidad": regime, statement_binding: statement},
+    )
+    findings = []
+    append_unresolved_outcome_findings(
+        work_unit=WorkUnit.model_construct(filing_year=year, period=period),
+        target=CalculationRevision.model_construct(
+            binding_overrides={
+                **{key: str(value) for key, value in activity_values.items()},
+                statement_binding: statement,
+            },
+            casilla_values=result.values,
+            observations=result.observations,
+            unresolved_outcomes=result.unresolved_outcomes,
+        ),
+        snapshot=snapshot,
+        predicate_profile=TaxpayerProfile.model_construct(
+            irpf_estimation_regime=require_irpf_estimation_regime(regime, authority=operation)
+        ),
+        findings=findings,
+        failures_by_finding_id={},
+    )
+
+    assert classify_verification_outcome(findings=findings, missing_required=[])[1] is (pending_box is None)
+    assert [finding.casilla_id for finding in findings] == ([] if pending_box is None else [pending_box])
 
 
 def _source_bound_revision() -> ModeloRevision:

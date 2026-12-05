@@ -71,3 +71,26 @@ filing_year = 2026
 approval_cadence = "per_ejercicio_orden"
 rests_on = "orden-hac-277-2026:art-3"
 expected_publication_year = 2027
+
+# Planning calculation only while the governing annual form is pending.
+# The qualifying case requires one simplified activity with both Ceuta
+# activity evidence and LIRPF art. 68.4 qualification. Mixed activities
+# remain unresolved because this projection has no per-activity basis.
+[[simplified_provision_projection_deltas]]
+id = "irpf-annual-simplified-provision-da-67"
+base_revision_id = "2025"
+first_tax_year = 2026
+last_tax_year = 2026
+period = "0A"
+formula_id = "renta-estimacion-directa-gastos-dificil-justificacion"
+target_casilla_id = "0222"
+evidence_casilla_id = "actividad-simplificada-evidencia-territorial"
+evidence_binding_id = "renta-actividad-simplificada-evidencia-territorial"
+evidence_label_key = "modelo.schema.100.projection.simplified_provision_activity_evidence.label"
+ordinary_legal_ref = "rd-439-2007:art-30"
+ordinary_rate = 5
+ceuta_base_rate = 10
+rate_increase = 5
+annual_cap = 3000
+increase = { legal_ref = "ley-35-2006:da-67", source_ref = "boe-lirpf-da-67-2026", amending_document_id = "BOE-A-2026-24701", amending_provision = "por el art. 2.2 del Real Decreto-ley" }
+ceuta = { legal_ref = "ley-35-2006:da-64", source_ref = "boe-lirpf-da-64-2026", amending_document_id = "BOE-A-2026-18429", amending_provision = "por el art. 2 del Real Decreto-ley" }

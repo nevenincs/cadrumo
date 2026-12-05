@@ -508,6 +508,8 @@ def compile_registry_tree(
     must see the same compiled catalogues the authority publishes, so this is
     the one place that assembles them. The result is not yet validated.
     """
+    from .calculation_projection_deltas import compile_calculation_deltas
+
     root, sources_root = canonical_authoring_root_pair(registry_root, source_root)
     if identity is None:
         identity = resolve_registry_identity(root, collect_fingerprints=collect_registry_tree_fingerprints)
@@ -564,6 +566,7 @@ def compile_registry_tree(
             "convenio": convenio,
             "supplementary_ordenes": FrozenMapping(supplementary_ordenes.authorities),
             "runtime": runtime_catalogues,
+            "calculation_deltas": compile_calculation_deltas(root, sources_root, modelos, catalogues),
         }
     )
     return modelos, catalogues

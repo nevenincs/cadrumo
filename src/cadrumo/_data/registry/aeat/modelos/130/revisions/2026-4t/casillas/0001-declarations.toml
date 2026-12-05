@@ -1,0 +1,64 @@
+[[revisions."2026-4t".casillas]]
+id = "rentas-territoriales-art-68-4"
+number = "rentas-territoriales-art-68-4"
+section = ["actividades_economicas_estimacion_directa"]
+semantic_role = "irpf_pf_rentas_territoriales_art_68_4"
+semantic_role_cardinality = "intentional_singleton"
+semantic_role_cardinality_reason = "Operator statement of whether the cumulative Section I activity earnings include any qualifying Ceuta, Melilla or La Palma earnings."
+data_type = "text"
+input_kind = "bound"
+binding = "modelo-130-rentas-territoriales-art-68-4"
+legal_refs = ["ley-35-2006:art-68.4", "ley-35-2006:da-64", "ley-35-2006:da-67", "ley-35-2006:da-57-2026"]
+source_refs = ["aeat-modelo-130-instructions", "boe-lirpf-da-64-2026", "boe-lirpf-da-67-2026", "boe-lirpf-da-57-2026"]
+export_exemption_reason = "not_in_record_design"
+[[revisions."2026-4t".casillas]]
+id = "neto-positivo-ceuta"
+number = "neto-positivo-ceuta"
+section = ["actividades_economicas_estimacion_directa"]
+semantic_role = "irpf_pf_neto_positivo_ceuta"
+semantic_role_cardinality = "intentional_singleton"
+semantic_role_cardinality_reason = "Sum of positive net earnings before the provision, calculated by qualifying Ceuta activity."
+input_kind = "bound"
+binding = "modelo-130-neto-positivo-ceuta"
+constraints = { sign = "non_negative", legal_refs = ["rd-439-2007:art-30"], source_refs = ["aeat-estimacion-directa-simplificada-2026"] }
+legal_refs = ["rd-439-2007:art-30", "rd-439-2007:art-110", "ley-35-2006:art-68.4", "ley-35-2006:da-64", "ley-35-2006:da-67", "ley-35-2006:da-57-2026"]
+source_refs = ["aeat-modelo-130-instructions", "aeat-estimacion-directa-simplificada-2026", "boe-lirpf-da-64-2026", "boe-lirpf-da-67-2026", "boe-lirpf-da-57-2026"]
+export_exemption_reason = "not_in_record_design"
+[[revisions."2026-4t".casillas]]
+id = "neto-positivo-melilla-la-palma"
+number = "neto-positivo-melilla-la-palma"
+section = ["actividades_economicas_estimacion_directa"]
+semantic_role = "irpf_pf_neto_positivo_melilla_la_palma"
+semantic_role_cardinality = "intentional_singleton"
+semantic_role_cardinality_reason = "Sum of positive net earnings before the provision, calculated by qualifying Melilla or La Palma activity."
+input_kind = "bound"
+binding = "modelo-130-neto-positivo-melilla-la-palma"
+constraints = { sign = "non_negative", legal_refs = ["rd-439-2007:art-30"], source_refs = ["aeat-estimacion-directa-simplificada-2026"] }
+legal_refs = ["rd-439-2007:art-30", "rd-439-2007:art-110", "ley-35-2006:art-68.4", "ley-35-2006:da-64", "ley-35-2006:da-67", "ley-35-2006:da-57-2026"]
+source_refs = ["aeat-modelo-130-instructions", "aeat-estimacion-directa-simplificada-2026", "boe-lirpf-da-64-2026", "boe-lirpf-da-67-2026", "boe-lirpf-da-57-2026"]
+export_exemption_reason = "not_in_record_design"
+[[revisions."2026-4t".casillas]]
+id = "neto-positivo-ordinario"
+number = "neto-positivo-ordinario"
+section = ["actividades_economicas_estimacion_directa"]
+semantic_role = "irpf_pf_neto_positivo_ordinario"
+semantic_role_cardinality = "intentional_singleton"
+semantic_role_cardinality_reason = "Sum of positive net earnings before the provision, calculated by ordinary activity."
+input_kind = "bound"
+binding = "modelo-130-neto-positivo-ordinario"
+constraints = { sign = "non_negative", legal_refs = ["rd-439-2007:art-30"], source_refs = ["aeat-estimacion-directa-simplificada-2026"] }
+legal_refs = ["rd-439-2007:art-30", "rd-439-2007:art-110", "ley-35-2006:art-68.4", "ley-35-2006:da-64", "ley-35-2006:da-67", "ley-35-2006:da-57-2026"]
+source_refs = ["aeat-modelo-130-instructions", "aeat-estimacion-directa-simplificada-2026", "boe-lirpf-da-64-2026", "boe-lirpf-da-67-2026", "boe-lirpf-da-57-2026"]
+export_exemption_reason = "not_in_record_design"
+[[revisions."2026-4t".casillas]]
+id = "neto-con-signo-territorial"
+number = "neto-con-signo-territorial"
+section = ["actividades_economicas_estimacion_directa"]
+semantic_role = "irpf_pf_neto_con_signo_territorial"
+semantic_role_cardinality = "intentional_singleton"
+semantic_role_cardinality_reason = "Sum of signed earnings before the provision from Section I activities qualifying in Ceuta, Melilla or La Palma."
+input_kind = "bound"
+binding = "modelo-130-neto-con-signo-territorial"
+legal_refs = ["rd-439-2007:art-30", "rd-439-2007:art-110", "ley-35-2006:art-68.4", "ley-35-2006:da-64", "ley-35-2006:da-67", "ley-35-2006:da-57-2026"]
+source_refs = ["aeat-modelo-130-instructions", "aeat-estimacion-directa-simplificada-2026", "boe-lirpf-da-64-2026", "boe-lirpf-da-67-2026", "boe-lirpf-da-57-2026"]
+export_exemption_reason = "not_in_record_design"

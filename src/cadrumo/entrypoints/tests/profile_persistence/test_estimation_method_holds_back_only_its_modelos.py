@@ -28,7 +28,8 @@ from cadrumo.domain.user_profile.labels import profile_field_label
 from cadrumo.domain.user_profile.values import ProfileSetupState
 
 from ....adapters.persistence.profile.tests.published_authority_support import published_authority_operation
-from .m303_m390_chain_support import BUCKET_ID, T0, YEAR, bucket_id, calculate_m303_quarter, store_profile
+from .m303_annual_ledger_support import BUCKET_ID, T0, YEAR
+from .m303_m390_chain_support import bucket_id, calculate_m303_quarter, store_profile
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_entrypoint]
 

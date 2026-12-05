@@ -4437,6 +4437,15 @@ application:
           for a joint return, because your return does not separate each member's
           work and business income, and the limits apply to each member individually
           (LIRPF art. 52.1). It is never shown as zero.
+        m100_provision_activity_evidence_unresolved: To calculate hard-to-justify
+          expenses, state whether your sole activity falls under the general rule
+          or qualifies under Article 68.4 of the Personal Income Tax Law in Ceuta.
+        m130_territorial_payment_allocation_unresolved: The provision and box 03 are
+          calculated. Box 04 still needs a supported allocation of the cap, losses
+          or Article 32.1 reduction between the payment rates.
+        m130_territorial_provision_evidence_unavailable: Supply a complete, consistent
+          breakdown of cumulative activity earnings to calculate the provision and
+          payment.
         m200_cuota_liquida_minima_unstated: The minimum taxation of LIS art. 30 bis
           applies, because your net turnover over the 12 months before the period
           reaches 20 million euros or your entity is taxed under the tax consolidation

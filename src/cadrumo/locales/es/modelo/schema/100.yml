@@ -4202,6 +4202,9 @@ modelo:
             heading: Rendimientos de trabajo
           transmision-de-acciones-negociadas:
             heading: Transmisión de acciones negociadas
+      projection:
+        simplified_provision_activity_evidence:
+          label: Evidencia territorial de la actividad en estimación directa simplificada
       revision:
         '2020':
           casilla:

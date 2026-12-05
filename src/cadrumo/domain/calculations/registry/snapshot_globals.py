@@ -18,6 +18,7 @@ from ....core.type_guards import is_object_mapping
 from .convenio import ConvenioAuthority
 from .m303_orden_projection_models import M303AnnualOrdenAuthority
 from .schema_base import RegistryModel
+from .schema_formula import ProjectedCalculationDelta
 from .schema_references import TemporalSupportEnvelope
 
 if TYPE_CHECKING:
@@ -85,6 +86,7 @@ class SnapshotGlobalCatalogues(RegistryModel):
         validate_default=True,
     )
     supported_filing_years: SupportedFilingYearsCatalogue
+    calculation_deltas: tuple[ProjectedCalculationDelta, ...] = Field(default=(), exclude_if=lambda value: not value)
 
     @classmethod
     def from_catalogues(cls, catalogues: RegistryCatalogues) -> SnapshotGlobalCatalogues:
@@ -93,6 +95,7 @@ class SnapshotGlobalCatalogues(RegistryModel):
             convenio=catalogues.convenio,
             supplementary_ordenes=catalogues.supplementary_ordenes,
             supported_filing_years=catalogues.require_supported_filing_years(),
+            calculation_deltas=catalogues.calculation_deltas,
         )
 
 

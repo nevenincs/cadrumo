@@ -16,7 +16,7 @@ _KEY_FAMILY = "desktop.ledger.invoices.operation_word."
 def test_each_operation_key_has_words_not_the_bare_letter(locale: str) -> None:
     for member in IntracomOperationType:
         words = lookup_translation(f"{_KEY_FAMILY}{member.value}", locale=locale)
-        assert words, f"operation key {member.value!r} has no {locale} words"
+        assert words is not None and words, f"operation key {member.value!r} has no {locale} words"
         assert words != member.value
         assert len(words) > 8
         assert not words.startswith(("Clave", "Key", "Clau", f"{member.value} "))

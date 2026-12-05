@@ -699,12 +699,13 @@ def _merge_error_context(
         for key, value in cast("Mapping[object, object]", error_context).items():
             if isinstance(key, str):
                 merged[key] = value
-    for key, value in vars(error).items():
+    attributes: Mapping[str, object] = vars(error)
+    for key, value in attributes.items():
         if key.startswith("_") or key in {"code", "context", "translated_message", "suggestion", "original_exception"}:
             continue
         if value is None or (isinstance(value, (str, tuple, list, set, frozenset, dict)) and not value):
             continue
-        if not _renders_verbatim(value):
+        if not _renders_verbatim(cast("object", value)):
             # An unset or empty attribute says nothing to the operator, and a typed object
             # would reach them as a bare type-name placeholder; the error's own
             # context mapping carries whatever words it means them to read.

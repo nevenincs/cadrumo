@@ -7,6 +7,7 @@ from decimal import Decimal
 
 import pytest
 
+from cadrumo.core.authority_grade import RegistryAuthorityGrade
 from cadrumo.core.casilla_id import CasillaId, validated_casilla_id
 from cadrumo.core.resources.bundled_data import bundled_path
 from cadrumo.core.text_fold import normalise_corpus_text
@@ -101,8 +102,14 @@ def modelo_130_registry():
     return authority.modelo("130"), authority.catalogues
 
 
-def _snapshot_130(_modelo_130_registry: _ModeloFixture, *, period: str = "1T", filing_year: int = _HORIZON):
-    return compiled_bundled_authority().snapshot("130", filing_year=filing_year, period=period)
+def _snapshot_130(
+    _modelo_130_registry: _ModeloFixture,
+    *,
+    period: str = "1T",
+    filing_year: int = _HORIZON,
+    grade: RegistryAuthorityGrade = RegistryAuthorityGrade.FILING,
+):
+    return compiled_bundled_authority().snapshot("130", filing_year=filing_year, period=period, grade=grade)
 
 
 def _decimal_value(observation: CasillaObservation) -> Decimal:
@@ -116,16 +123,21 @@ def test_modelo_130_supported_year_deadline_census_dates_sources_and_ownership(
     modelo_130_registry: _ModeloFixture,
 ) -> None:
     modelo, catalogues = modelo_130_registry
-    revision = modelo.revisions[_M130_REVISION]
-    windows = {(window.filing_year, window.period.registry_token): window for window in revision.deadline_windows}
+    windows = {
+        (window.filing_year, window.period.registry_token): (revision, window)
+        for revision in modelo.revisions.values()
+        for window in revision.deadline_windows
+    }
 
-    assert len(revision.deadline_windows) == len(windows) == 20
-    assert set(revision.constructs[0].deadline_windows) == {window.id for window in revision.deadline_windows}
+    assert sum(len(revision.deadline_windows) for revision in modelo.revisions.values()) == len(windows) == 20
+    for revision in modelo.revisions.values():
+        assert set(revision.constructs[0].deadline_windows) == {window.id for window in revision.deadline_windows}
     committed_registry_validator(catalogues).validate_modelo(modelo)
 
     calendar_refs = {f"aeat-calendario-contribuyente-{year}" for year in filing_year_envelope().years}
-    assert calendar_refs <= set(revision.source_refs)
-    assert calendar_refs <= set(revision.constructs[0].source_refs)
+    baseline = modelo.revisions[_M130_REVISION]
+    assert calendar_refs <= set(baseline.source_refs)
+    assert calendar_refs <= set(baseline.constructs[0].source_refs)
     for source_ref in calendar_refs:
         source = catalogues.sources[source_ref]
         assert (source.authority, source.evidence_tier) == ("aeat", "official_source_guidance")
@@ -140,7 +152,7 @@ def test_modelo_130_supported_year_deadline_census_dates_sources_and_ownership(
 
         for quarter, (close_day, cutoff_day) in enumerate(expected_deadlines, start=1):
             period = f"{quarter}T"
-            window = windows[(filing_year, period)]
+            revision, window = windows[(filing_year, period)]
             assert select_revision(modelo, filing_year=filing_year, period=period) is revision
             assert window.id == f"modelo-130-{filing_year}-{period.lower()}"
             assert window.filing_year == window.period.filing_year == filing_year
@@ -162,7 +174,7 @@ def test_modelo_130_supported_year_deadline_census_dates_sources_and_ownership(
                 expected_sources.add(f"aeat-calendario-contribuyente-{window.closes_on.year}")
             assert set(window.source_refs) == expected_sources
 
-    assert windows[(_HORIZON, "4T")].payment_cutoff_on is None
+    assert windows[(_HORIZON, "4T")][1].payment_cutoff_on is None
 
 
 def test_modelo_130_extraction_profile_legal_refs_match_target_casillas(
@@ -364,7 +376,7 @@ def test_modelo_130_third_and_fourth_quarter_carry_forward_picks_up_prior_quarte
     re-derivation of any formula under test.
     """
 
-    snapshot = _snapshot_130(modelo_130_registry, period=target_period)
+    snapshot = _snapshot_130(modelo_130_registry, period=target_period, grade=RegistryAuthorityGrade.CALCULATION)
     saldo_seed = Decimal("750.00")
     filing_year = _HORIZON
 
@@ -414,6 +426,9 @@ def test_modelo_130_third_and_fourth_quarter_carry_forward_picks_up_prior_quarte
     ) - sum((_prior_16[q] for q in prior_quarters), Decimal("0"))
     assert resolved_bindings["modelo-130-pagos-fraccionados-anteriores"] == expected_casilla_05
 
+    enum_bindings = dict(_M130_NORMAL_MODALITY)
+    if target_period == "4T":
+        enum_bindings["modelo-130-rentas-territoriales-art-68-4"] = "no"
     result = calculate_registry_snapshot(
         snapshot,
         inputs={
@@ -432,7 +447,7 @@ def test_modelo_130_third_and_fourth_quarter_carry_forward_picks_up_prior_quarte
                 20,
             ),
         },
-        enum_binding_values=_M130_NORMAL_MODALITY,
+        enum_binding_values=enum_bindings,
         binding_values={
             "irpf.previous_year_economic_activity_net_income": Decimal("13000"),
             **resolved_bindings,

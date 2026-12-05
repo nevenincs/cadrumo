@@ -24,6 +24,7 @@ from .models import Attachment
 from .protocols import AttachmentStoreProtocol
 
 _logger = get_logger(__name__)
+_BYTES_CONTENT_CONFIG: ConfigDict = {**STRICT_FROZEN_HIDDEN_INPUT_CONFIG, "arbitrary_types_allowed": True}
 
 
 class AttachmentIngestionRequest(BaseModel):
@@ -56,7 +57,7 @@ class AttachmentFileContent(BaseModel):
 class AttachmentBytesContent(BaseModel):
     """One already-fetched byte payload supplied to the custody service."""
 
-    model_config = ConfigDict(**STRICT_FROZEN_HIDDEN_INPUT_CONFIG, arbitrary_types_allowed=True)
+    model_config = _BYTES_CONTENT_CONFIG
 
     data: bytes | bytearray = Field(repr=False)
 
