@@ -55,9 +55,11 @@ from collections.abc import Iterator
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
+from uuid import UUID
 
 import pytest
 
+from cadrumo.entrypoints.quickfile_operation_composition import build_quickfile_operation_ports
 from cadrumo.entrypoints.tests.profile_persistence.verification_repository_support import (
     build_test_certificate_secret_backend_factory,
     build_test_verification_repository_bundle,
@@ -100,17 +102,30 @@ from ....application.aggregation.retenciones import (
 )
 from ....application.calculations.observations_repository import APP_FILING_SOURCE_KIND
 from ....application.ledger.counterparty_establishment import record_counterparty_filing_name
+from ....application.modelo import verification_actions
 from ....application.modelo.calculation_bucket_actions import (
     BucketAggregationCalculationResult,
     calculate_modelo_revision_from_bucket_aggregation_with_diagnostics,
 )
 from ....application.modelo.filing_revision_persistence import persist_filed_revision
+from ....application.modelo.quickfile import QuickfileStage, QuickfileStageStatus
+from ....application.modelo.quickfile_operation import (
+    QUICKFILE_OPERATION_DEFINITION_ID,
+    QuickfileExecutionResult,
+    QuickfileExecutor,
+)
+from ....application.modelo.quickfile_operation_contracts import QuickfileCalculationInputs, QuickfileRequest
+from ....application.modelo.tests.m036_operation_support import CommitFence
 from ....application.modelo.verification_actions import verify_modelo_revision_with_preconditions
 from ....application.modelo.work_lifecycle import create_work_unit
 from ....application.modelo.work_lifecycle_ports import WorkLifecyclePorts
+from ....application.operations.models import OperationRequest
+from ....application.operations.public_period import PublicPeriod
+from ....application.tests.operation_host_fakes import RecordingEvents, RecordingOperands, executor_context
 from ....application.tests.operator_scope_fakes import (
     build_inward_operator_scope_ports_for_active_route,
 )
+from ....application.workflow.run_models import WorkflowResult
 from ....core.aggregation import (
     AggregationCaptureKind,
     BindingSourceKind,
@@ -118,7 +133,10 @@ from ....core.aggregation import (
     RetencionScheme,
 )
 from ....core.casilla_id import CasillaId, validated_casilla_id
+from ....core.config import override_settings
+from ....core.operations import profile_operation_subject
 from ....core.period import Period
+from ....domain.buckets.event import BucketEventType
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ....domain.calculations.registry.bindings import RegistryModeloObservation
 from ....domain.calculations.registry.tests.registry_observations import (
@@ -127,6 +145,7 @@ from ....domain.calculations.registry.tests.registry_observations import (
 from ....domain.calculations.registry.withholding_bindings import WithholdingObservation
 from ....domain.deadlines.models import IVARegime, TaxpayerProfile
 from ....domain.filing.declared_party_name import DeclaredPartyFilingName, DeclaredPartyKind
+from ....domain.modelos.calculation_revision import CalculationRevisionState
 from ....domain.user_profile.values import UserProfileFact
 from ....tests.env_scope import ready_clave_settings
 from .file_flow_test_support import calculation_ports_for_test
@@ -832,6 +851,89 @@ def test_m190_verify_accepts_filed_1t_m111_and_attested_no_obligation_zero_quart
         and "missing_current_filing_record" in str(finding.message_facts.get("blocker_codes", "")).split("|")
         for finding in report.findings
     )
+
+
+@pytest.mark.asyncio
+async def test_quickfile_m190_refuses_a_late_m111_perceptor_count(
+    withholding_payer_objects: SecureObjectRepository,
+    *,
+    operation: PinnedAuthorityOperation,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _seed_m190_withholding_detail(withholding_payer_objects)
+    observation = CalculationObservationRepository(objects=withholding_payer_objects)
+    perceptor_box = validated_casilla_id("01", surface="M111 withholding count test")
+    _seed_quarterly_filing(
+        obs_repo=observation,
+        source_modelo="111",
+        period="2T",
+        year=_M190_YEAR,
+        casilla_values={perceptor_box: Decimal(1)},
+    )
+    fence = CommitFence()
+    original_gate = verification_actions.run_revision_workflow_gate
+
+    def gate_then_record_count(**kwargs) -> WorkflowResult:
+        assert not fence.active
+        result = original_gate(**kwargs)
+        _seed_quarterly_filing(
+            obs_repo=observation,
+            source_modelo="111",
+            period="2T",
+            year=_M190_YEAR,
+            casilla_values={perceptor_box: Decimal(4)},
+        )
+        return result
+
+    monkeypatch.setattr(verification_actions, "run_revision_workflow_gate", gate_then_record_count)
+    output = tmp_path / "synthetic-m190.txt"
+    request = OperationRequest[QuickfileRequest](
+        definition_id=QUICKFILE_OPERATION_DEFINITION_ID,
+        subject_ref=profile_operation_subject(_BUCKET_ID),
+        payload=QuickfileRequest(
+            profile_id=UUID(_BUCKET_ID),
+            modelo="190",
+            period=PublicPeriod.from_period(Period.from_year_and_code(_M190_YEAR, "0A")),
+            output_path=str(output),
+            actor="synthetic-withholding-payer",
+            inputs=QuickfileCalculationInputs(),
+        ),
+    )
+    operands = RecordingOperands("synthetic-m190-quickfile")
+    context = executor_context(
+        QUICKFILE_OPERATION_DEFINITION_ID,
+        profile_id=_BUCKET_ID,
+        operation=operation,
+        cancellation=fence,
+        events=RecordingEvents(),
+        operands=operands,
+    )
+    settings = ready_clave_settings(workflow_profile().tax_id)
+    with override_settings(
+        cadrumo_auth_provider=settings.cadrumo_auth_provider,
+        cadrumo_clave_movil_dni_nie=settings.cadrumo_clave_movil_dni_nie,
+    ):
+        await QuickfileExecutor(build_quickfile_operation_ports).execute(request, context)
+
+    (result,) = operands.stored
+    assert isinstance(result, QuickfileExecutionResult)
+    assert result.projection.stopped_at_stage is QuickfileStage.VERIFY, result.projection.stages
+    assert result.projection.stages[-1].status is QuickfileStageStatus.SKIPPED
+    assert not output.exists()
+    report_repo = VerificationReportCatalogueRepository(bucket_id=_BUCKET_ID, objects=withholding_payer_objects)
+    (report,) = report_repo.load(operation=operation).reports.values()
+    (finding,) = [row for row in report.findings if row.severity.value == "blocking"]
+    assert finding.message_locale_key == "application.modelo.findings.withholding_count_exceeds_summary_perceptors"
+    assert finding.message_facts["declared_perceptors"] == "4"
+    assert finding.message_facts["summary_perceptors"] == 1
+    assert not report.granted_verificado_completo
+    stored = CalculationRevisionCatalogueRepository(objects=withholding_payer_objects).load(operation=operation)
+    assert stored.revisions[report.calculation_revision_id].state is CalculationRevisionState.BORRADOR
+    events = BucketEventHistoryRepository(objects=withholding_payer_objects).load().events.values()
+    assert [event.event_type for event in events if event.object_id == report.verification_report_id] == [
+        BucketEventType.MODELO_VERIFICATION_REFUSED
+    ]
 
 
 def test_m190_verify_refuses_a_work_income_row_missing_its_family_data(

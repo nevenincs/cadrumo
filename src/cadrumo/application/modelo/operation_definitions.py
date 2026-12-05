@@ -25,6 +25,7 @@ from ...core.operations import (
 from ...core.time.clock import MADRID_TZ, now
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.governed_fact_scope import validating_governed_facts
+from ..ledger.persistence_ports import LedgerPersistenceConflictError
 from ..operations.access_port import OperationAccessResolver
 from ..operations.capabilities import (
     OperationBaselinePolicy,
@@ -434,12 +435,26 @@ class ModeloWorkVerifyExecutor:
         actor = execution_actor_label(self._execution_caller_reader, context, supplied=request.payload.actor)
         operation = context.authority_operation
         writes = FirstWriteEffectAnnouncement(context, asyncio.get_running_loop())
+        confirmed_write = False
+        uncertain_write = False
+
+        def write_and_confirm(write: Callable[[], None]) -> None:
+            nonlocal confirmed_write, uncertain_write
+            try:
+                writes.write(write)
+            except LedgerPersistenceConflictError:
+                raise
+            except BaseException:
+                uncertain_write = True
+                raise
+            confirmed_write = True
+
         active_bucket_id = require_active_bucket_id()
         repositories = self._verification_repository_bundle_factory(
-            active_bucket_id, operation=operation, mutation_writer=writes.write
+            active_bucket_id, operation=operation, mutation_writer=write_and_confirm
         )
 
-        def prepare() -> tuple[TaxpayerProfile, ModeloLifecycleAdvisories]:
+        def prepare() -> ModeloLifecycleAdvisories:
             revision = repositories.calculation.load(operation=operation).get(request.payload.calculation_revision_id)
             require_owning_work_unit_subject(
                 request.subject_ref,
@@ -449,7 +464,7 @@ class ModeloWorkVerifyExecutor:
                 work_unit_repository=repositories.work_unit,
             )
             profile = self._profile_resolver(operation)
-            return profile, _lifecycle_advisories(
+            return _lifecycle_advisories(
                 request.payload.calculation_revision_id,
                 calculation_repository=repositories.calculation,
                 work_unit_repository=repositories.work_unit,
@@ -457,12 +472,11 @@ class ModeloWorkVerifyExecutor:
                 operation=operation,
             )
 
-        def verify_under_pinned_operation(profile: TaxpayerProfile):
+        def verify_under_pinned_operation():
             return verify_modelo_revision_with_preconditions(
                 request.payload.calculation_revision_id,
                 actor=actor,
                 certificate_secret_backend_factory=self._certificate_secret_backend_factory,
-                workflow_profile=profile,
                 operator_scope_ports=self._operator_scope_ports,
                 verification_repositories=repositories,
                 operation=operation,
@@ -470,13 +484,20 @@ class ModeloWorkVerifyExecutor:
 
         async def publish() -> str:
             async with context.cancellation.irreversible_section():
-                profile, advisories = await asyncio.to_thread(prepare)
+                advisories = await asyncio.to_thread(prepare)
                 # A gate refusing before the first write leaves the effect at
                 # none; the first write journals that records may change.
-                outcome = await asyncio.to_thread(verify_under_pinned_operation, profile)
+                try:
+                    outcome = await asyncio.to_thread(verify_under_pinned_operation)
+                except Exception:
+                    if writes.began and not uncertain_write:
+                        await context.events.effect(
+                            OperationEffect.of_confirmed_writes(wrote=confirmed_write, incomplete=True)
+                        )
+                    raise
                 report = outcome.report
                 await context.events.effect(
-                    OperationEffect.UPDATED if outcome.published or writes.began else OperationEffect.NONE
+                    OperationEffect.UPDATED if outcome.published or confirmed_write else OperationEffect.NONE
                 )
                 return await context.operands.put(
                     ModeloWorkVerifyPublicResultV2(
@@ -540,7 +561,7 @@ def build_modelo_work_verify_definition(
             sensitive_input=OperationSensitiveInputPolicy.NONE,
             conflict_scope=OperationConflictScope.DEFINITION_SUBJECT,
             owned_resources=frozenset(),
-            permitted_effects=EFFECTS_WITHOUT_PARTIAL_COMMIT,
+            permitted_effects=frozenset(OperationEffect),
             close_policy=OperationClosePolicy.REQUEST_CANCEL,
         ),
         reconciliation_policy=OperationReconciliationPolicy.INTERRUPT,

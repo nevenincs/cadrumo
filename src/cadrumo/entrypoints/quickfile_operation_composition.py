@@ -68,7 +68,9 @@ def build_quickfile_operation_ports(
             profile_record=profile.record,
             objects=objects,
         ),
-        verification=build_verification_repository_bundle(bucket_id, operation=operation, objects=objects),
+        verification=build_verification_repository_bundle(
+            bucket_id, operation=operation, objects=objects, publication_objects=base
+        ),
         export=build_modelo_export_ports(
             bucket_id=bucket_id,
             m303_rectificativa_taxpayer_tax_id=workflow_profile.tax_id,

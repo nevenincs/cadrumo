@@ -55,7 +55,7 @@ if TYPE_CHECKING:
     from ..application.modelo.work_lifecycle_ports import WorkLifecyclePorts
     from ..application.state_projection_ports import StateProjectionReadPorts
     from ..core.config import Settings
-    from ..core.secure_object_write import SecureObjectWrite
+    from ..core.secure_object_write import SecureObjectWrite, SecureObjectWriteUnit
     from ..core.tabular import NormalizedTable
     from ..domain.calculations.registry.authority import PinnedAuthorityOperation
     from ..domain.calculations.registry.tax_id_format import SubjectTaxId
@@ -668,12 +668,49 @@ def build_ledger_membership_ports(
     )
 
 
+def build_verification_publication(
+    objects: SecureObjectRepository,
+) -> tuple[Callable[[], str], Callable[[SecureObjectWriteUnit, str, str], None]]:
+    """Bind the verification source witness and guarded batch to the same bucket store."""
+    from ..adapters.persistence.storage.secure_object_namespaces import (
+        FILING_DRAFTS_NAMESPACE,
+        MODELO_CALCULATION_REVISION_CATALOGUE_NAMESPACE,
+        OPERATION_SECURE_REFERENCE_NAMESPACE,
+        WORKFLOW_RUN_NAMESPACE,
+    )
+    from ..core.secure_object_write import SecureObjectRevisionAssertion
+
+    # The verify workflow writes the draft and run history as outputs. The
+    # supervisor's result/operand storage is also outside the grant inputs.
+    excluding = frozenset(
+        namespace.namespace
+        for namespace in (FILING_DRAFTS_NAMESPACE, OPERATION_SECURE_REFERENCE_NAMESPACE, WORKFLOW_RUN_NAMESPACE)
+    )
+    parent = MODELO_CALCULATION_REVISION_CATALOGUE_NAMESPACE
+
+    def commit(unit: SecureObjectWriteUnit, draft_revision_id: str, source_epoch: str) -> None:
+        parent_assertion = SecureObjectRevisionAssertion(
+            namespace=parent.namespace,
+            object_key=parent.require_default_object_key(),
+            expected_revision_id=draft_revision_id,
+        )
+        objects.apply_batch(
+            unit.writes,
+            assertions=(parent_assertion, *unit.assertions),
+            expected_content_epoch=source_epoch,
+            content_epoch_excluding=excluding,
+        )
+
+    return lambda: objects.content_epoch(excluding=excluding), commit
+
+
 def build_verification_repository_bundle(
     bucket_id: str,
     *,
     operation: PinnedAuthorityOperation,
     objects: SecureObjectRepository | None = None,
     mutation_writer: Callable[[Callable[[], None]], None] | None = None,
+    publication_objects: SecureObjectRepository | None = None,
 ) -> VerificationRepositoryBundle:
     """Bind one profile's repositories and rectificativa identity to the held authority.
 
@@ -681,6 +718,8 @@ def build_verification_repository_bundle(
     repository this call opens, so it cannot be combined with ``objects``. The
     workflow run history stays outside the fence: it journals each gate
     attempt, a refused one included, rather than an effect of the verification.
+    Quickfile supplies ``publication_objects`` for the batch it already admits
+    under the profile fence, so that batch does not acquire a second permit.
 
     Parameter types: ``objects``
     (:class:`~cadrumo.adapters.persistence.storage.sql.secure_objects.SecureObjectRepository`).
@@ -724,6 +763,10 @@ def build_verification_repository_bundle(
         operation=operation,
     )
     transaction_repository = TransactionCatalogueRepository(bucket_id=normalized_bucket_id, objects=objects)
+    publication_store = publication_objects or objects
+    if publication_store.engine is not objects.engine:
+        raise InternalInvariantError("verification publication must use the source bucket's store")
+    publication_source_epoch, commit_publication = build_verification_publication(publication_store)
     return VerificationRepositoryBundle(
         calculation=calculation_binding.calculation_repository(),
         work_unit=WorkUnitCatalogueRepository(bucket_id=normalized_bucket_id, objects=objects),
@@ -751,6 +794,8 @@ def build_verification_repository_bundle(
         credit_resolution=CreditResolutionRepositoryAdapter(objects=objects),
         prorrata_register=ProrrataRegisterRepository(bucket_id=normalized_bucket_id, objects=objects),
         attachment=AttachmentStore(objects=objects),
+        publication_source_epoch=publication_source_epoch,
+        commit_publication=commit_publication,
     )
 
 

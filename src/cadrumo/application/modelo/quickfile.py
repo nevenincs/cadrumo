@@ -231,6 +231,7 @@ class _QuickfileRunContext:
     profile: ModeloWorkProfile | None
     before_stage: Callable[[QuickfileStage], None] | None
     mutation_writer: Callable[[Callable[[], None]], None] | None
+    verification_publication_fence: Callable[[Callable[[], bool]], bool] | None
 
 
 def _refusal_outcome(stage: QuickfileStage, exc: CadrumoError) -> QuickfileStageOutcome:
@@ -271,6 +272,7 @@ def run_modelo_quickfile(
     profile: ModeloWorkProfile | None = None,
     before_stage: Callable[[QuickfileStage], None] | None = None,
     mutation_writer: Callable[[Callable[[], None]], None] | None = None,
+    verification_publication_fence: Callable[[Callable[[], bool]], bool] | None = None,
 ) -> QuickfileResult:
     """Run readiness → create → calculate → verify → export for one modelo target.
 
@@ -307,6 +309,7 @@ def run_modelo_quickfile(
         profile: Already-authenticated work profile reused by calculate when supplied.
         before_stage: Optional authority check before each stage, outside its refusal catcher.
         mutation_writer: Optional admission around the prepared local export writes.
+        verification_publication_fence: Optional profile fence for the verification co-commit.
 
     Returns:
         A :class:`QuickfileResult` whose ``completed`` flag is ``True`` only when
@@ -327,6 +330,7 @@ def run_modelo_quickfile(
         profile=profile,
         before_stage=before_stage,
         mutation_writer=mutation_writer,
+        verification_publication_fence=verification_publication_fence,
     )
     stages: list[QuickfileStageOutcome] = []
     selection = _run_readiness_stage(context, stages)
@@ -514,8 +518,8 @@ def _run_verify_stage(
             operator_scope_ports=context.operator_scope_ports,
             verification_repositories=context.verification_repositories,
             actor=command.actor,
-            workflow_profile=context.workflow_profile,
             operation=context.operation,
+            publication_fence=context.verification_publication_fence,
         ).report
     except ProfileAccessRefusedError:
         raise

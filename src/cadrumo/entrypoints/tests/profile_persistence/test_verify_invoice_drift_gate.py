@@ -9,26 +9,34 @@ ledger already holds, so the invoice screen passes and the draft calculates.
 
 from __future__ import annotations
 
+import asyncio
 import itertools
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
+from uuid import UUID
 
 import pytest
 
 from cadrumo.adapters.persistence.profile.buckets import BucketEventHistoryRepository
 from cadrumo.adapters.persistence.profile.catalogue_creation import build_catalogue_lifecycle_ports
 from cadrumo.adapters.persistence.profile.catalogue_reads import build_invoice_catalogue_read_ports
+from cadrumo.adapters.persistence.profile.filing_drafts import ModeloDraftRepository
 from cadrumo.adapters.persistence.profile.invoices import InvoiceCatalogueRepository
 from cadrumo.adapters.persistence.profile.modelos_calculation import CalculationRevisionCatalogueRepository
+from cadrumo.adapters.persistence.profile.modelos_verification_reports import VerificationReportCatalogueRepository
 from cadrumo.adapters.persistence.profile.modelos_work_units import WorkUnitCatalogueRepository
 from cadrumo.adapters.persistence.profile.tests.modelo_export_ports_support import modelo_export_ports_for_test
 from cadrumo.adapters.persistence.profile.transactions import TransactionCatalogueRepository
+from cadrumo.adapters.persistence.storage.errors import SecureObjectRevisionConflictError
 from cadrumo.adapters.persistence.storage.operator_scope import build_operator_scope_ports
 from cadrumo.adapters.persistence.storage.sql.secure_objects import SecureObjectRepository
-from cadrumo.adapters.persistence.storage.tests.profile_capsule_runtime import seed_test_profile_record
+from cadrumo.adapters.persistence.storage.tests.profile_capsule_runtime import (
+    seed_test_profile_record,
+    upsert_test_profile_facts,
+)
 from cadrumo.adapters.persistence.storage.tests.secure_sql import isolated_runtime_profile
 from cadrumo.application.aggregation.invoice_filing_fingerprint import (
     capture_invoice_fingerprint,
@@ -42,20 +50,46 @@ from cadrumo.application.invoices.catalogue_lifecycle import (
     remove_catalogue_invoice,
     update_catalogue_invoice,
 )
+from cadrumo.application.modelo import verification_actions as verification_module
 from cadrumo.application.modelo.calculation_bucket_actions import (
     calculate_modelo_revision_from_bucket_aggregation_with_diagnostics,
 )
 from cadrumo.application.modelo.edit_services import calculation_head_digest
 from cadrumo.application.modelo.export import export_modelo_revision
 from cadrumo.application.modelo.export_contracts import ModeloExportCommand
+from cadrumo.application.modelo.operation_definitions import ModeloWorkVerifyExecutor
+from cadrumo.application.modelo.operation_shared import MODELO_WORK_VERIFY_OPERATION_DEFINITION_ID
+from cadrumo.application.modelo.quickfile import QuickfileStage, QuickfileStageStatus
+from cadrumo.application.modelo.quickfile_operation import (
+    QUICKFILE_OPERATION_DEFINITION_ID,
+    QuickfileExecutionResult,
+    QuickfileExecutor,
+)
+from cadrumo.application.modelo.quickfile_operation_contracts import QuickfileCalculationInputs, QuickfileRequest
+from cadrumo.application.modelo.quickfile_operation_ports import QuickfileOperationPorts, QuickfileOperationPortsFactory
+from cadrumo.application.modelo.tests.m036_operation_support import CommitFence
 from cadrumo.application.modelo.verification_actions import verify_modelo_revision_with_preconditions
+from cadrumo.application.modelo.verification_preconditions import ModeloVerificationResult
+from cadrumo.application.modelo.verification_repository_ports import VerificationRepositoryBundle
 from cadrumo.application.modelo.work_lifecycle import create_work_unit
 from cadrumo.application.modelo.work_lifecycle_ports import WorkLifecyclePorts
+from cadrumo.application.modelo.work_verification_contracts import ModeloWorkVerifyRequest
+from cadrumo.application.operations.models import OperationRequest
+from cadrumo.application.operations.public_period import PublicPeriod
+from cadrumo.application.tests.operation_host_fakes import RecordingEvents, RecordingOperands, executor_context
+from cadrumo.application.user_profile import profile_record_repository
+from cadrumo.application.user_profile.capsule_record import ProfileRecordMigrationRequiredError, ProfileRecordStore
 from cadrumo.application.user_profile.tests.persona_profile_facts import persona_facts_beneath
+from cadrumo.application.workflow.run_models import WorkflowResult
+from cadrumo.core.config import override_settings
 from cadrumo.core.errors.hierarchy import CadrumoError
+from cadrumo.core.operations import OperationEffect, profile_operation_subject
 from cadrumo.core.period import Period
-from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.core.secure_object_write import SecureObjectWriteUnit
+from cadrumo.domain.buckets.event import BucketEventType
+from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from cadrumo.domain.invoices.enums import IvaRate, PaymentStatus, operation_performed_role
+from cadrumo.domain.invoices.errors import InvoiceValidationError
 from cadrumo.domain.invoices.models import Invoice, InvoiceLine, derive_invoice_id
 from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalogue
 from cadrumo.domain.iva.classification import TransactionKind
@@ -87,6 +121,7 @@ from cadrumo.entrypoints.adapter_composition_work_ports import (
     build_ledger_membership_ports,
     build_verification_repository_bundle,
 )
+from cadrumo.entrypoints.quickfile_operation_composition import build_quickfile_operation_ports
 from cadrumo.entrypoints.tests.profile_persistence.ledger_drift_support import (
     BUCKET_ID as IRENE_BUCKET,
 )
@@ -202,23 +237,30 @@ def _calculate(work_unit: WorkUnit, *, clock: datetime = _T1) -> CalculationRevi
 
 def _verify(revision_id: str, *, bucket_id: str, objects: SecureObjectRepository) -> VerificationReport:
     with bundled_indexed_authority().operation() as operation:
-        return verify_modelo_revision_with_preconditions(
-            revision_id,
-            certificate_secret_backend_factory=build_test_certificate_secret_backend_factory(),
-            actor="operator",
-            workflow_profile=workflow_profile(),
-            settings=ready_clave_settings(TAX_ID),
-            verification_repositories=replace(
-                build_verification_repository_bundle(bucket_id, operation=operation),
-                ledger_membership_ports=build_ledger_membership_ports(
-                    bucket_id=bucket_id,
-                    transaction_repository=TransactionCatalogueRepository(bucket_id=bucket_id, objects=objects),
-                ),
+        repos = replace(
+            build_verification_repository_bundle(bucket_id, operation=operation),
+            ledger_membership_ports=build_ledger_membership_ports(
+                bucket_id=bucket_id,
+                transaction_repository=TransactionCatalogueRepository(bucket_id=bucket_id, objects=objects),
             ),
-            clock=_later(),
-            operator_scope_ports=_OPERATOR_SCOPE_PORTS,
-            operation=operation,
-        ).report
+        )
+        return _verify_with_bundle(revision_id, repos, operation).report
+
+
+def _verify_with_bundle(
+    revision_id: str, repos: VerificationRepositoryBundle, operation: PinnedAuthorityOperation
+) -> ModeloVerificationResult:
+    return verify_modelo_revision_with_preconditions(
+        revision_id,
+        certificate_secret_backend_factory=build_test_certificate_secret_backend_factory(),
+        actor="operator",
+        workflow_profile=workflow_profile(),
+        settings=ready_clave_settings(TAX_ID),
+        verification_repositories=repos,
+        clock=_later(),
+        operator_scope_ports=_OPERATOR_SCOPE_PORTS,
+        operation=operation,
+    )
 
 
 def _with_key(report: VerificationReport, key: str) -> list[ModeloVerificationFinding]:
@@ -288,6 +330,362 @@ def _stored(fixture: _M347, revision_id: str) -> CalculationRevision:
 
 def _verify_m347(fixture: _M347, revision: CalculationRevision) -> VerificationReport:
     return _verify(revision.calculation_revision_id, bucket_id=_BUCKET, objects=fixture.objects)
+
+
+def _rekey_invoice(m347: _M347) -> Invoice:
+    return update_catalogue_invoice(
+        bucket_id=_BUCKET,
+        invoice_id=m347.first.invoice_id,
+        patch=CatalogueInvoicePatch(taxable_base=Decimal("2000.00")),
+        ports=build_catalogue_lifecycle_ports(bucket_id=_BUCKET),
+        occurred_at=_later(),
+    ).invoice
+
+
+def test_invoice_rekey_after_workflow_publishes_only_a_refusal(m347: _M347, monkeypatch: pytest.MonkeyPatch) -> None:
+    revision = _calculate(m347.work_unit)
+    original_gate = verification_module.run_revision_workflow_gate
+
+    def gate_then_rekey(**kwargs) -> WorkflowResult:
+        result = original_gate(**kwargs)
+        assert _rekey_invoice(m347).invoice_id != m347.first.invoice_id
+        return result
+
+    monkeypatch.setattr(verification_module, "run_revision_workflow_gate", gate_then_rekey)
+    report = _verify_m347(m347, revision)
+
+    assert _drift_counts(report) == (0, 1, 1)
+    assert not report.granted_verificado_completo
+    stored = m347.calculations.load().revisions[revision.calculation_revision_id]
+    assert stored == revision
+    reports = VerificationReportCatalogueRepository(bucket_id=_BUCKET, objects=m347.objects)
+    assert list(reports.load().reports.values()) == [report]
+    events = BucketEventHistoryRepository(objects=m347.objects).load().events.values()
+    assert [event.event_type for event in events if event.object_id == report.verification_report_id] == [
+        BucketEventType.MODELO_VERIFICATION_REFUSED,
+    ]
+
+
+def test_verification_first_protects_the_sealed_invoice_and_replays_its_report(m347: _M347) -> None:
+    revision = _calculate(m347.work_unit)
+    report = _verify_m347(m347, revision)
+    assert report.granted_verificado_completo, report.findings
+    sealed = m347.calculations.load().revisions[revision.calculation_revision_id]
+    assert sealed.state is CalculationRevisionState.VERIFICADO_COMPLETO
+    assert sealed.ledger_filing_evidence is not None
+
+    with pytest.raises(InvoiceValidationError) as refused:
+        _rekey_invoice(m347)
+    assert refused.value.translated_message == "application.invoices.lifecycle.errors.sealed_invoice_refused"
+    assert m347.invoices.load().invoices == {m347.first.invoice_id: m347.first, m347.second.invoice_id: m347.second}
+    assert _verify_m347(m347, revision) == report
+    assert m347.calculations.load().revisions[revision.calculation_revision_id] == sealed
+
+
+def test_direct_refusal_after_a_competing_seal_replays_the_grant(m347: _M347, monkeypatch: pytest.MonkeyPatch) -> None:
+    revision = _calculate(m347.work_unit)
+    original_invoices = m347.invoices.load()
+    _rekey_invoice(m347)
+    with bundled_indexed_authority().operation() as operation:
+        repos = build_verification_repository_bundle(_BUCKET, operation=operation)
+        read_reports = repos.verification.load_revisioned
+        entered_publication = False
+        winner: VerificationReport | None = None
+
+        def epoch() -> str:
+            nonlocal entered_publication
+            entered_publication = True
+            return repos.publication_source_epoch()
+
+        def read_after_seal(*, operation: PinnedAuthorityOperation | None = None):
+            nonlocal winner
+            if entered_publication and winner is None:
+                m347.invoices.save(original_invoices)
+                winner = _verify_m347(m347, revision)
+                assert winner.granted_verificado_completo, winner.findings
+            return read_reports(operation=operation)
+
+        def commit_with_current_epoch(unit: SecureObjectWriteUnit, draft_revision_id: str, _epoch: str) -> None:
+            # Report and event revisions were read after the competing seal.
+            # Neutralize the source epoch here to exercise the draft CAS itself.
+            repos.commit_publication(unit, draft_revision_id, repos.publication_source_epoch())
+
+        monkeypatch.setattr(repos.verification, "load_revisioned", read_after_seal)
+        outcome = _verify_with_bundle(
+            revision.calculation_revision_id,
+            replace(repos, publication_source_epoch=epoch, commit_publication=commit_with_current_epoch),
+            operation,
+        )
+        assert winner is not None
+        assert not outcome.published
+        assert outcome.report == winner
+        assert list(repos.verification.load(operation=operation).reports.values()) == [winner]
+        assert _stored(m347, revision.calculation_revision_id).state is CalculationRevisionState.VERIFICADO_COMPLETO
+        assert _verification_events(m347) == [BucketEventType.MODELO_VERIFICATION_PASSED]
+
+
+def _verification_events(m347: _M347) -> list[BucketEventType]:
+    return [
+        event.event_type
+        for event in BucketEventHistoryRepository(objects=m347.objects).load().events.values()
+        if event.event_type in (BucketEventType.MODELO_VERIFICATION_PASSED, BucketEventType.MODELO_VERIFICATION_REFUSED)
+    ]
+
+
+def test_direct_grant_checks_sources_in_the_batch_after_revalidation(m347: _M347) -> None:
+    revision = _calculate(m347.work_unit)
+    with bundled_indexed_authority().operation() as operation:
+        repos = build_verification_repository_bundle(_BUCKET, operation=operation)
+
+        def rekey_then_commit(unit: SecureObjectWriteUnit, draft_revision_id: str, epoch: str) -> None:
+            assert _rekey_invoice(m347).invoice_id != m347.first.invoice_id
+            repos.commit_publication(unit, draft_revision_id, epoch)
+
+        with pytest.raises(SecureObjectRevisionConflictError):
+            _verify_with_bundle(
+                revision.calculation_revision_id, replace(repos, commit_publication=rekey_then_commit), operation
+            )
+        assert not repos.verification.load(operation=operation).reports
+        assert _stored(m347, revision.calculation_revision_id) == revision
+        assert _verification_events(m347) == []
+
+
+def test_publication_refuses_a_profile_that_requires_migration(m347: _M347, monkeypatch: pytest.MonkeyPatch) -> None:
+    revision = _calculate(m347.work_unit)
+    run_gate = verification_module.run_revision_workflow_gate
+    workflow_finished = False
+    load_profile = ProfileRecordStore.load
+
+    def gate_then_expose_legacy_profile(**kwargs) -> WorkflowResult:
+        nonlocal workflow_finished
+        result = run_gate(**kwargs)
+        workflow_finished = True
+        return result
+
+    def load_profile_with_late_schema_change(store: ProfileRecordStore):
+        if workflow_finished:
+            version = store.session.profile_decode_context.schema.version
+            raise ProfileRecordMigrationRequiredError(version - 1, version)
+        return load_profile(store)
+
+    def unexpected_migration(*_args, **_kwargs) -> None:
+        pytest.fail("verification publication attempted to migrate a profile")
+
+    monkeypatch.setattr(verification_module, "run_revision_workflow_gate", gate_then_expose_legacy_profile)
+    monkeypatch.setattr(ProfileRecordStore, "load", load_profile_with_late_schema_change)
+    monkeypatch.setattr(profile_record_repository, "migrate_profile_record_on_open", unexpected_migration)
+    with bundled_indexed_authority().operation() as operation:
+        repos = build_verification_repository_bundle(_BUCKET, operation=operation)
+        with pytest.raises(ProfileRecordMigrationRequiredError):
+            _verify_with_bundle(revision.calculation_revision_id, repos, operation)
+        assert not repos.verification.load(operation=operation).reports
+        assert _stored(m347, revision.calculation_revision_id) == revision
+        assert _verification_events(m347) == []
+
+
+@pytest.mark.parametrize("earlier_draft_write", [False, True], ids=["refusal-only", "approved-draft-retained"])
+def test_standalone_cas_conflict_settles_the_confirmed_effect(m347: _M347, *, earlier_draft_write: bool) -> None:
+    revision = _calculate(m347.work_unit)
+    original_invoices = m347.invoices.load()
+    if not earlier_draft_write:
+        _rekey_invoice(m347)
+
+    def factory(
+        bucket_id: str,
+        *,
+        operation: PinnedAuthorityOperation,
+        mutation_writer: Callable[[Callable[[], None]], None] | None = None,
+    ) -> VerificationRepositoryBundle:
+        repos = build_verification_repository_bundle(bucket_id, operation=operation, mutation_writer=mutation_writer)
+
+        def mutate_then_commit(unit: SecureObjectWriteUnit, draft_revision_id: str, epoch: str) -> None:
+            if earlier_draft_write:
+                _rekey_invoice(m347)
+            else:
+                m347.invoices.save(original_invoices)
+            repos.commit_publication(unit, draft_revision_id, epoch)
+
+        return replace(repos, commit_publication=mutate_then_commit)
+
+    executor = ModeloWorkVerifyExecutor(
+        certificate_secret_backend_factory=build_test_certificate_secret_backend_factory(),
+        operator_scope_ports=_OPERATOR_SCOPE_PORTS,
+        profile_resolver=lambda _operation: workflow_profile(),
+        verification_repository_bundle_factory=factory,
+    )
+    request = OperationRequest[ModeloWorkVerifyRequest](
+        definition_id=MODELO_WORK_VERIFY_OPERATION_DEFINITION_ID,
+        subject_ref=m347.work_unit.work_unit_id,
+        payload=ModeloWorkVerifyRequest(calculation_revision_id=revision.calculation_revision_id, actor="operator"),
+    )
+    events = RecordingEvents()
+    operands = RecordingOperands("synthetic-verify-result")
+    fence = CommitFence()
+    settings = ready_clave_settings(TAX_ID)
+    with (
+        bundled_indexed_authority().operation() as operation,
+        override_settings(
+            cadrumo_auth_provider=settings.cadrumo_auth_provider,
+            cadrumo_clave_movil_dni_nie=settings.cadrumo_clave_movil_dni_nie,
+        ),
+    ):
+        context = executor_context(
+            MODELO_WORK_VERIFY_OPERATION_DEFINITION_ID,
+            profile_id=_BUCKET,
+            operation=operation,
+            cancellation=fence,
+            events=events,
+            operands=operands,
+        )
+        with pytest.raises(SecureObjectRevisionConflictError):
+            asyncio.run(executor.execute(request, context))
+        reports = VerificationReportCatalogueRepository(bucket_id=_BUCKET, objects=m347.objects)
+        assert not reports.load(operation=operation).reports
+
+    assert events.effects == [
+        OperationEffect.UNKNOWN,
+        OperationEffect.PARTIAL if earlier_draft_write else OperationEffect.NONE,
+    ]
+    assert not fence.active
+    assert not operands.stored
+    assert (
+        bool(tuple(ModeloDraftRepository(bucket_id=_BUCKET, objects=m347.objects).iter_drafts())) is earlier_draft_write
+    )
+    assert _stored(m347, revision.calculation_revision_id) == revision
+    assert _verification_events(m347) == []
+
+
+def test_quickfile_rechecks_the_rekey_inside_publication_authority(
+    m347: _M347, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fence = CommitFence()
+    original_gate = verification_module.run_revision_workflow_gate
+    workflow_finished = False
+
+    def gate_then_rekey(**kwargs) -> WorkflowResult:
+        nonlocal workflow_finished
+        assert not fence.active
+        result = original_gate(**kwargs)
+        assert _rekey_invoice(m347).invoice_id != m347.first.invoice_id
+        workflow_finished = True
+        return result
+
+    def factory(
+        *, profile_id: UUID, operation: PinnedAuthorityOperation, mutation_writer: Callable[[Callable[[], None]], None]
+    ) -> QuickfileOperationPorts:
+        ports = build_quickfile_operation_ports(
+            profile_id=profile_id, operation=operation, mutation_writer=mutation_writer
+        )
+
+        def source_epoch() -> str:
+            assert fence.active is workflow_finished
+            return ports.verification.publication_source_epoch()
+
+        def commit(unit: SecureObjectWriteUnit, draft_revision_id: str, epoch: str) -> None:
+            assert fence.active
+            ports.verification.commit_publication(unit, draft_revision_id, epoch)
+
+        return replace(
+            ports,
+            certificate_secret_backend_factory=build_test_certificate_secret_backend_factory(),
+            verification=replace(ports.verification, publication_source_epoch=source_epoch, commit_publication=commit),
+        )
+
+    monkeypatch.setattr(verification_module, "run_revision_workflow_gate", gate_then_rekey)
+    output = tmp_path / "synthetic-export.txt"
+    result = _quickfile(m347, output, fence, factory)
+    projection = result.projection
+    assert projection.stopped_at_stage is QuickfileStage.VERIFY, projection.stages
+    assert projection.stages[-1].status is QuickfileStageStatus.SKIPPED
+    assert projection.verification_report is not None, projection.stages[-2]
+    assert not output.exists()
+    reports = VerificationReportCatalogueRepository(bucket_id=_BUCKET, objects=m347.objects)
+    (report,) = reports.load().reports.values()
+    assert _drift_counts(report) == (0, 1, 1)
+    assert not report.granted_verificado_completo
+    assert m347.calculations.load().revisions[report.calculation_revision_id].state is CalculationRevisionState.BORRADOR
+
+
+def test_quickfile_verifies_the_profile_edited_after_ports_are_built(
+    m347: _M347, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    verified_values: list[bool | None] = []
+    workflow_values: list[bool | None] = []
+    evaluate = verification_module.collect_verification_gate_findings
+    run_gate = verification_module.run_revision_workflow_gate
+
+    def factory(
+        *, profile_id: UUID, operation: PinnedAuthorityOperation, mutation_writer: Callable[[Callable[[], None]], None]
+    ) -> QuickfileOperationPorts:
+        before_edit = build_quickfile_operation_ports(
+            profile_id=profile_id, operation=operation, mutation_writer=mutation_writer
+        )
+        assert before_edit.workflow_profile.colegio_concertado is False
+        upsert_test_profile_facts(_BUCKET, (UserProfileFact(path="withholding.colegio_concertado", value=True),))
+        current = build_quickfile_operation_ports(
+            profile_id=profile_id, operation=operation, mutation_writer=mutation_writer
+        )
+        # Calculate against the new record while retaining the workflow profile
+        # Quickfile captured before the edit.
+        return replace(
+            current,
+            workflow_profile=before_edit.workflow_profile,
+            certificate_secret_backend_factory=build_test_certificate_secret_backend_factory(),
+        )
+
+    def collect(**kwargs):
+        verified_values.append(kwargs["workflow_profile"].colegio_concertado)
+        return evaluate(**kwargs)
+
+    def run(**kwargs) -> WorkflowResult:
+        workflow_values.append(kwargs["profile"].colegio_concertado)
+        return run_gate(**kwargs)
+
+    monkeypatch.setattr(verification_module, "collect_verification_gate_findings", collect)
+    monkeypatch.setattr(verification_module, "run_revision_workflow_gate", run)
+    result = _quickfile(m347, tmp_path / "synthetic-profile-edit.txt", CommitFence(), factory)
+
+    assert verified_values == [True, True], result.projection.stages
+    assert workflow_values == [True]
+
+
+def _quickfile(
+    m347: _M347, output: Path, fence: CommitFence, ports_factory: QuickfileOperationPortsFactory
+) -> QuickfileExecutionResult:
+    operands = RecordingOperands("synthetic-quickfile-result")
+    request = OperationRequest[QuickfileRequest](
+        definition_id=QUICKFILE_OPERATION_DEFINITION_ID,
+        subject_ref=profile_operation_subject(_BUCKET),
+        payload=QuickfileRequest(
+            profile_id=UUID(_BUCKET),
+            modelo=str(m347.work_unit.modelo),
+            period=PublicPeriod.from_period(m347.work_unit.period),
+            output_path=str(output),
+            actor="synthetic-operator",
+            inputs=QuickfileCalculationInputs(),
+        ),
+    )
+    settings = ready_clave_settings(TAX_ID)
+    with (
+        bundled_indexed_authority().operation() as operation,
+        override_settings(
+            cadrumo_auth_provider=settings.cadrumo_auth_provider,
+            cadrumo_clave_movil_dni_nie=settings.cadrumo_clave_movil_dni_nie,
+        ),
+    ):
+        context = executor_context(
+            QUICKFILE_OPERATION_DEFINITION_ID,
+            profile_id=_BUCKET,
+            operation=operation,
+            cancellation=fence,
+            events=RecordingEvents(),
+            operands=operands,
+        )
+        asyncio.run(QuickfileExecutor(ports_factory).execute(request, context))
+
+    (result,) = operands.stored
+    assert isinstance(result, QuickfileExecutionResult)
+    return result
 
 
 def test_m347_removal_is_reported_and_recalculating_gives_the_worked_figure(m347: _M347) -> None:

@@ -196,28 +196,32 @@ class SecureObjectWriteOperations:
         ``excluding`` names namespaces the reader provably never reads, whose rows the digest leaves out.
         """
         self._check_session_freshness()
-        digest = hashlib.sha256()
         with session_scope(self._engine) as session:
-            objects = session.execute(
-                select(
-                    secure_objects_table.c.namespace,
-                    secure_objects_table.c.object_key,
-                    secure_objects_table.c.revision_id,
-                    secure_objects_table.c.payload_hash,
-                    secure_objects_table.c.ciphertext_hash,
-                )
-                .where(secure_objects_table.c.namespace.not_in(sorted(excluding)))
-                .order_by(secure_objects_table.c.id)
-            ).all()
-            dated = session.execute(
-                select(
-                    transaction_date_index_table.c.bucket_id,
-                    transaction_date_index_table.c.transaction_id,
-                    transaction_date_index_table.c.filing_date,
-                    transaction_date_index_table.c.eligible_from,
-                    transaction_date_index_table.c.eligible_to,
-                ).order_by(transaction_date_index_table.c.id)
-            ).all()
+            return self._content_epoch_in_session(session, excluding)
+
+    @staticmethod
+    def _content_epoch_in_session(session: Connection, excluding: frozenset[str]) -> str:
+        digest = hashlib.sha256()
+        objects = session.execute(
+            select(
+                secure_objects_table.c.namespace,
+                secure_objects_table.c.object_key,
+                secure_objects_table.c.revision_id,
+                secure_objects_table.c.payload_hash,
+                secure_objects_table.c.ciphertext_hash,
+            )
+            .where(secure_objects_table.c.namespace.not_in(sorted(excluding)))
+            .order_by(secure_objects_table.c.id)
+        ).all()
+        dated = session.execute(
+            select(
+                transaction_date_index_table.c.bucket_id,
+                transaction_date_index_table.c.transaction_id,
+                transaction_date_index_table.c.filing_date,
+                transaction_date_index_table.c.eligible_from,
+                transaction_date_index_table.c.eligible_to,
+            ).order_by(transaction_date_index_table.c.id)
+        ).all()
         for table, rows in (("secure_objects", objects), ("transaction_date_index", dated)):
             digest.update(f"{table}:{len(rows)}\n".encode())
             for row in rows:
@@ -231,6 +235,8 @@ class SecureObjectWriteOperations:
         deletions: tuple[SecureObjectDeletion, ...] = (),
         *,
         assertions: tuple[SecureObjectRevisionAssertion, ...] = (),
+        expected_content_epoch: str | None = None,
+        content_epoch_excluding: frozenset[str] = frozenset(),
     ) -> None:
         """Atomically upsert ``writes`` and remove ``deletions`` in one unit of work.
 
@@ -247,8 +253,11 @@ class SecureObjectWriteOperations:
         Source assertions are checked under serializable isolation before any
         mutations and remain protected through commit. They never rewrite the
         authoritative source or advance its revision lineage.
+        A content epoch also guards changes to row membership and the date index.
         """
-        if not writes and not deletions and not assertions:
+        mutates = bool(writes or deletions)
+        guarded = bool(assertions) or expected_content_epoch is not None
+        if not (mutates or guarded):
             return
         for write in writes:
             self._enforce_registered_write_policy(
@@ -279,15 +288,22 @@ class SecureObjectWriteOperations:
 
         def commit() -> None:
             self._check_session_freshness()
-            with session_scope(self._engine, serializable=bool(assertions)) as session:
+            with session_scope(self._engine, serializable=guarded) as session:
                 self._assert_batch_revisions(session, assertions)
+                self._assert_content_epoch(session, expected_content_epoch, content_epoch_excluding)
                 self._write_pending_in_session(session, pending)
                 self._delete_batch_rows(session, deletions)
 
-        if writes or deletions:
+        if mutates:
             self._commit_prepared_mutation(commit)
         else:
             commit()
+
+    def _assert_content_epoch(self, session: Connection, expected: str | None, excluding: frozenset[str]) -> None:
+        if expected is not None and self._content_epoch_in_session(session, excluding) != expected:
+            raise SecureObjectRevisionConflictError(
+                translated_message="errors.fail.fail_storage_secure_object_revision_conflict",
+            )
 
     def _assert_batch_revisions(
         self, session: Connection, assertions: tuple[SecureObjectRevisionAssertion, ...]

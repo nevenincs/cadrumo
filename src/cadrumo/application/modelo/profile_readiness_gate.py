@@ -987,6 +987,8 @@ def load_modelo_work_profile(
     *,
     bucket_id: str,
     profile_decode_context: ProfileDecodeContext,
+    use_invocation_record: bool = True,
+    migrate_schema: bool = True,
 ) -> ModeloWorkProfile | None:
     """Load the bucket's profile for modelo work, or ``None`` when no session serves it."""
     try:
@@ -994,10 +996,9 @@ def load_modelo_work_profile(
             bucket_id,
             profile_decode_context=profile_decode_context,
         )
-        return ModeloWorkProfile(
-            record=take_invocation_profile_record(bucket_id) or repository.load(bucket_id),
-            profile_decode_context=repository.session.profile_decode_context,
-        )
+        invocation_record = take_invocation_profile_record(bucket_id) if use_invocation_record else None
+        record = invocation_record or repository.load(bucket_id, migrate_schema=migrate_schema)
+        return ModeloWorkProfile(record=record, profile_decode_context=repository.session.profile_decode_context)
     except ProfileNotFoundError:
         return None
 

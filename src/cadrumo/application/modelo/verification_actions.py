@@ -6,18 +6,20 @@ Core types:
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass, replace
 from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from ...core.casilla_id import CasillaId
 from ...core.config import Settings
+from ...core.errors.hierarchy import InternalInvariantError
 from ...core.identity.hex_ids import CalculationRevisionId
+from ...core.secure_object_write import SecureObjectWriteUnit
 from ...core.time.clock import MADRID_TZ
 from ...core.time.clock import now as clock_utc_now
-from ...domain.buckets.event import BucketEventObjectType, BucketEventType
-from ...domain.buckets.protocols import BucketEventHistoryRepositoryProtocol
+from ...domain.buckets.event import BucketEvent, BucketEventObjectType, BucketEventType
+from ...domain.buckets.event_repository import bucket_event_history_write
 from ...domain.calculations.registry.errors import RegistryFailureCondition, RegistryValidationError
 from ...domain.deadlines.models import TaxpayerProfile
 from ...domain.modelos.calculation_repository import upsert_calculation_revision
@@ -27,18 +29,10 @@ from ...domain.modelos.calculation_revision import (
     CalculationRevisionState,
 )
 from ...domain.modelos.calculation_revision_sources import RecordedCalculationNote
-from ...domain.modelos.protocols import (
-    CalculationRevisionCatalogueRepositoryProtocol,
-    TransactionParticipationIndexRepositoryProtocol,
-)
-from ...domain.modelos.verification_report import (
-    ModeloVerificationFinding,
-    VerificationCompletenessStatus,
-    VerificationReport,
-)
+from ...domain.modelos.verification_report import VerificationReport
 from ...domain.modelos.verification_repository import upsert_verification_report
 from ...domain.modelos.work_unit import WorkUnit
-from ...domain.transactions.protocols import TransactionCatalogueRepositoryProtocol
+from ...domain.transactions.models import TransactionCatalogue
 from ..aggregation.ledger_filing_snapshot import (
     assert_evidence_covers_snapshot,
     compute_ledger_filing_snapshot,
@@ -48,11 +42,14 @@ from ..calculations.m303_regimen_simplificado_annual_summary import (
     validate_m303_regimen_simplificado_annual_summary_target_revision,
 )
 from ..calculations.verification_report_gate import require_verification_report_coordinates_current
+from ..ledger.persistence_ports import LedgerPersistenceConflictError
+from ..wizard.status import taxpayer_profile_from_record
 from ..workflow.engine import WorkflowEngine
 from ..workflow.run_models import WorkflowPurpose
 from .action_errors import (
     CalculationRevisionNotFoundError,
     CalculationRevisionStateError,
+    ModeloProfileReadinessError,
     WorkUnitNotFoundError,
 )
 from .calculation_note_gate import require_work_unit_calculation_unblocked
@@ -71,7 +68,7 @@ from .m303_regimen_simplificado_scope import (
     m303_regimen_simplificado_annual_summary_applies_to_profile,
     taxpayer_profile_for_work,
 )
-from .modelo_bucket_events import emit_modelo_bucket_event
+from .modelo_bucket_events import build_modelo_bucket_event
 from .participation_writes import build_participation_writes
 from .preconditions import ModeloPreconditionFailure
 from .prorrata_seed_gate import require_filed_prorrata_seed_current
@@ -99,6 +96,15 @@ if TYPE_CHECKING:
     from ..auth.certificate_secret_backend import CertificateSecretBackendFactory
     from ..auth.operator_scope_ports import OperatorScopePorts
     from .work_profile import ModeloWorkProfile
+
+
+@dataclass(frozen=True, slots=True)
+class _VerificationInputs:
+    repos: VerificationRepositoryBundle
+    operation: PinnedAuthorityOperation
+    workflow_profile: TaxpayerProfile
+    expected_member_sets: tuple[CrossPeriodExpectedMemberSet, ...]
+    now: datetime
 
 
 def _load_verification_context(
@@ -197,18 +203,25 @@ def _existing_verification(
 def _prepare_verification_profile(
     target: CalculationRevision,
     work_unit: WorkUnit,
-    profile: ModeloWorkProfile | None,
     repos: VerificationRepositoryBundle,
     operation: PinnedAuthorityOperation,
+    *,
+    migrate_schema: bool = True,
 ) -> ModeloWorkProfile:
     assert_revision_content_integrity(target)
     refuse_stored_row_field_scalar_inputs(target, work_unit=work_unit, operation=operation)
     from .profile_readiness_gate import load_modelo_work_profile, require_profile_ready_for_work_unit
 
+    profile = load_modelo_work_profile(
+        bucket_id=work_unit.bucket_id,
+        profile_decode_context=operation.profile_decode_context(),
+        use_invocation_record=False,
+        migrate_schema=migrate_schema,
+    )
     if profile is None:
-        profile = load_modelo_work_profile(
-            bucket_id=work_unit.bucket_id,
-            profile_decode_context=operation.profile_decode_context(),
+        raise ModeloProfileReadinessError(
+            translated_message="application.modelo.errors.profile_readiness_profile_missing",
+            context={"bucket_id": work_unit.bucket_id},
         )
     validate_m303_regimen_simplificado_annual_summary_target_revision(
         target_work_unit=work_unit,
@@ -258,7 +271,7 @@ def verify_modelo_revision_with_preconditions(
     certificate_secret_backend_factory: CertificateSecretBackendFactory,
     operator_scope_ports: OperatorScopePorts,
     actor: str,
-    workflow_profile: TaxpayerProfile,
+    workflow_profile: TaxpayerProfile | None = None,
     verification_repositories: VerificationRepositoryBundle,
     cross_period_expected_member_sets: Iterable[CrossPeriodExpectedMemberSet] = (),
     workflow_engine: WorkflowEngine | None = None,
@@ -267,33 +280,71 @@ def verify_modelo_revision_with_preconditions(
     clock: datetime | None = None,
     operation: PinnedAuthorityOperation,
     profile: ModeloWorkProfile | None = None,
+    publication_fence: Callable[[Callable[[], bool]], bool] | None = None,
 ) -> ModeloVerificationResult:
     """Verify a saved revision against its pinned authority and retained evidence.
 
     A previously granted revision returns its existing report without publishing
     again. Otherwise, profile and lifecycle gates run before collecting findings;
-    a granted result also requires the workflow gate. Every attempt persists its
-    report, and granted evidence, pointers and lifecycle events follow their
-    existing guarded persistence order. The result carries the ordered findings
-    and says whether this invocation published.
+    a provisional grant requires the workflow gate and a fresh source check at
+    publication. The report and its lifecycle event commit together, with the
+    sealed revision and participation writes when granted. ``publication_fence``
+    admits that local commit for a caller that does not already hold COMMIT.
 
-    Takes ``workflow_profile`` as a :class:`TaxpayerProfile`.
+    Direct callers have the same guarded batch through the repository bundle.
+    ``workflow_profile`` and ``profile`` remain accepted for existing callers.
+    Verification and the workflow derive their profile from the current record.
     """
     repos = verification_repositories
-    cr_repo, vr_repo = repos.calculation, repos.verification
-    revisions, revisions_revision_id, target, work_unit = _load_verification_context(
-        calculation_revision_id, repos, operation
-    )
+    revisions, _, target, work_unit = _load_verification_context(calculation_revision_id, repos, operation)
     existing = _existing_verification(target, work_unit, calculation_revision_id, repos, operation)
     if existing is not None:
         return existing
 
-    checked_profile = _prepare_verification_profile(target, work_unit, profile, repos, operation)
+    checked_profile = _prepare_verification_profile(target, work_unit, repos, operation)
+    taxpayer = taxpayer_profile_from_record(checked_profile.record, schema=operation.profile_schema())
 
-    now = clock or clock_utc_now()
-    # Finding collection can refresh persisted wallet authority.
+    inputs = _VerificationInputs(
+        repos=repos,
+        operation=operation,
+        workflow_profile=taxpayer,
+        expected_member_sets=tuple(cross_period_expected_member_sets),
+        now=clock or clock_utc_now(),
+    )
+    report, failures, _ = _evaluate_revision(
+        inputs, target, work_unit, revisions, checked_profile, actor=actor, persist_wallet_refresh=True
+    )
+    return _finish_verification(
+        workflow_engine=workflow_engine,
+        certificate_secret_backend_factory=certificate_secret_backend_factory,
+        operator_scope_ports=operator_scope_ports,
+        target=target,
+        work_unit=work_unit,
+        settings=settings,
+        inputs=inputs,
+        checked_profile=checked_profile,
+        workflow_runs_dir=workflow_runs_dir,
+        report=report,
+        failures_by_finding_id=failures,
+        publication_fence=publication_fence,
+    )
+
+
+def _evaluate_revision(
+    inputs: _VerificationInputs,
+    target: CalculationRevision,
+    work_unit: WorkUnit,
+    revisions: CalculationRevisionCatalogue,
+    checked_profile: ModeloWorkProfile,
+    *,
+    actor: str,
+    persist_wallet_refresh: bool,
+) -> tuple[VerificationReport, dict[int, ModeloPreconditionFailure], TransactionCatalogue]:
+    """Evaluate the same gates on the first attempt and at publication."""
+    repos, operation = inputs.repos, inputs.operation
+    # The initial evaluation can refresh persisted wallet authority.
     require_lifecycle_clock_not_before(
-        now,
+        inputs.now,
         operation=ModeloLifecycleClockOperation.VERIFY,
         instants=verification_ordering_instants(revision=target, work_unit=work_unit),
     )
@@ -301,11 +352,11 @@ def verify_modelo_revision_with_preconditions(
         collect_verification_gate_findings(
             work_unit=work_unit,
             target=target,
-            workflow_profile=workflow_profile,
+            workflow_profile=inputs.workflow_profile,
             observation_repository=repos.observation,
             filing_repository=repos.filing,
-            calculation_repository=cr_repo,
-            verification_repository=vr_repo,
+            calculation_repository=repos.calculation,
+            verification_repository=repos.verification,
             calculation_catalogue=revisions,
             justificante_repository=repos.justificante,
             transaction_repository=repos.transaction,
@@ -313,12 +364,13 @@ def verify_modelo_revision_with_preconditions(
             attachment_store=repos.attachment,
             iva_compensation_decision_repository=repos.iva_compensation_decision,
             iva_compensation_history_repository=repos.iva_compensation_history,
-            cross_period_expected_member_sets=cross_period_expected_member_sets,
+            cross_period_expected_member_sets=inputs.expected_member_sets,
             operation=operation,
             work_profile=checked_profile,
             ledger_membership_ports=repos.ledger_membership_ports,
-            evaluated_at=now,
+            evaluated_at=inputs.now,
             work_unit_repository=repos.work_unit,
+            persist_wallet_refresh=persist_wallet_refresh,
         )
     )
     # A registry-snapshot refusal already stands as a blocking finding, and
@@ -332,8 +384,9 @@ def verify_modelo_revision_with_preconditions(
         missing_required=missing_required_casilla_ids,
     )
 
+    catalogue = repos.transaction.load()
     report = build_verification_report(
-        calculation_revision_id=calculation_revision_id,
+        calculation_revision_id=target.calculation_revision_id,
         registry_snapshot_ref=target.registry_snapshot_ref,
         findings=findings,
         resolved_casilla_ids=resolved_casilla_ids,
@@ -341,72 +394,39 @@ def verify_modelo_revision_with_preconditions(
         completeness=completeness,
         granted=granted,
         actor=actor,
-        run_at=now,
-        source_transactions_digest=verification_sources_digest(target, repos.transaction.load()),
+        run_at=inputs.now,
+        source_transactions_digest=verification_sources_digest(target, catalogue),
     )
-
-    return _finish_verification(
-        granted=granted,
-        workflow_engine=workflow_engine,
-        certificate_secret_backend_factory=certificate_secret_backend_factory,
-        operator_scope_ports=operator_scope_ports,
-        target=target,
-        work_unit=work_unit,
-        workflow_profile=workflow_profile,
-        actor=actor,
-        now=now,
-        settings=settings,
-        repos=repos,
-        operation=operation,
-        workflow_runs_dir=workflow_runs_dir,
-        report=report,
-        revisions=revisions,
-        revisions_revision_id=revisions_revision_id,
-        calculation_revision_id=calculation_revision_id,
-        completeness=completeness,
-        findings=findings,
-        missing_required_casilla_ids=missing_required_casilla_ids,
-        failures_by_finding_id=failures_by_finding_id,
-    )
+    return report, failures_by_finding_id, catalogue
 
 
 def _finish_verification(
     *,
-    granted: bool,
     workflow_engine: WorkflowEngine | None,
     certificate_secret_backend_factory: CertificateSecretBackendFactory,
     operator_scope_ports: OperatorScopePorts,
     target: CalculationRevision,
     work_unit: WorkUnit,
-    workflow_profile: TaxpayerProfile,
-    actor: str,
-    now: datetime,
     settings: Settings | None,
-    repos: VerificationRepositoryBundle,
-    operation: PinnedAuthorityOperation,
+    inputs: _VerificationInputs,
+    checked_profile: ModeloWorkProfile,
     workflow_runs_dir: Path | None,
     report: VerificationReport,
-    revisions: CalculationRevisionCatalogue,
-    revisions_revision_id: str,
-    calculation_revision_id: CalculationRevisionId,
-    completeness: VerificationCompletenessStatus,
-    findings: list[ModeloVerificationFinding],
-    missing_required_casilla_ids: list[CasillaId],
     failures_by_finding_id: dict[int, ModeloPreconditionFailure],
+    publication_fence: Callable[[Callable[[], bool]], bool] | None,
 ) -> ModeloVerificationResult:
-    cr_repo, vr_repo = repos.calculation, repos.verification
-    # Pairing every finding with its verdict is assembly, not an effect: a finding
-    # built without its verdict fails here, before any report or event is persisted.
-    finding_preconditions = project_verification_findings(findings, failures_by_finding_id=failures_by_finding_id)
-    if granted:
+    repos, operation = inputs.repos, inputs.operation
+    workflow_epoch = None
+    if report.granted_verificado_completo:
+        workflow_epoch = repos.publication_source_epoch()
         gate_engine = workflow_engine or build_revision_workflow_engine(
             certificate_secret_backend_factory=certificate_secret_backend_factory,
             operator_scope_ports=operator_scope_ports,
             revision=target,
             work_unit=work_unit,
-            profile=workflow_profile,
-            actor=actor.strip(),
-            clock=now,
+            profile=inputs.workflow_profile,
+            actor=report.verified_by,
+            clock=report.run_at,
             settings=settings,
             draft_review_ports=repos.draft_review_ports,
             workflow_gate_ports=repos.workflow_gate_ports,
@@ -414,61 +434,165 @@ def _finish_verification(
         )
         run_revision_workflow_gate(
             engine=gate_engine,
-            profile=workflow_profile,
+            profile=inputs.workflow_profile,
             work_unit=work_unit,
             # The filing calendar is a Europe/Madrid civil boundary, the date
             # the receipt's posture and the FILE gate are judged on; the UTC
             # date reports the previous Spanish day for two hours every night.
-            today=now.astimezone(MADRID_TZ).date(),
+            today=report.run_at.astimezone(MADRID_TZ).date(),
             runs_dir=workflow_runs_dir,
             run_repository=repos.workflow_run,
             operation=operation,
             purpose=WorkflowPurpose.VERIFY,
         )
 
-    # Persist the report regardless of outcome — failed attempts
-    # are part of the audit trail.
-    vr_repo.save(
-        upsert_verification_report(
-            require_verification_report_coordinates_current(vr_repo.load(operation=operation), operation=operation),
-            report,
-        ),
-        operation=operation,
-    )
+    outcome: ModeloVerificationResult | None = None
+    preparation_failure: Exception | None = None
+    publication_conflict: LedgerPersistenceConflictError | None = None
 
-    if granted:
-        _persist_verified_revision_evidence(
-            target=target,
-            actor=actor,
-            now=now,
-            revisions=revisions,
-            revisions_revision_id=revisions_revision_id,
-            work_unit=work_unit,
-            transaction_repository=repos.transaction,
-            calculation_repository=cr_repo,
-            participation_index_repository=repos.participation_index,
+    def publish() -> bool:
+        nonlocal outcome, preparation_failure, publication_conflict
+        try:
+            source_epoch = repos.publication_source_epoch()
+            outcome, unit, draft_revision_id = _prepare_publication(
+                target=target,
+                inputs=inputs,
+                checked_profile=checked_profile,
+                report=report,
+                failures_by_finding_id=failures_by_finding_id,
+                workflow_current=source_epoch == workflow_epoch,
+            )
+        except Exception as error:
+            # A preparation failure precedes the only write. Return it after the
+            # operation settles this attempt with no additional effect.
+            preparation_failure = error
+            return False
+        if unit is None:
+            return False
+        try:
+            repos.commit_publication(unit, draft_revision_id, source_epoch)
+        except LedgerPersistenceConflictError as error:
+            publication_conflict = error
+            return False
+        return True
+
+    if publication_fence is None:
+        publish()
+    else:
+        publication_fence(publish)
+    if preparation_failure is not None:
+        raise preparation_failure
+    if publication_conflict is not None:
+        # A compare-and-swap refusal wrote nothing. Resolve the possible
+        # winner once the write attempt has already settled.
+        outcome = _replay_after_publication_conflict(target, inputs)
+        if outcome is None:
+            raise publication_conflict
+    if outcome is None:
+        raise InternalInvariantError("verification publication returned without a result")
+    return outcome
+
+
+def _prepare_publication(
+    *,
+    target: CalculationRevision,
+    inputs: _VerificationInputs,
+    checked_profile: ModeloWorkProfile,
+    report: VerificationReport,
+    failures_by_finding_id: dict[int, ModeloPreconditionFailure],
+    workflow_current: bool,
+) -> tuple[ModeloVerificationResult, SecureObjectWriteUnit | None, str]:
+    """Re-read grant inputs under publication authority and assemble the audit and seal together."""
+    repos, operation = inputs.repos, inputs.operation
+    revisions, revision_id, current, work_unit = _load_verification_context(
+        target.calculation_revision_id, repos, operation
+    )
+    # Even a non-grant upsert supersedes orphan grants for a draft. If another
+    # operation has since sealed it, its witness is now the replay result.
+    existing = _existing_verification(current, work_unit, current.calculation_revision_id, repos, operation)
+    if existing is not None:
+        return existing, None, revision_id
+    if current != target:
+        raise LedgerPersistenceConflictError("calculation revision changed during verification")
+
+    seal = None
+    if report.granted_verificado_completo:
+        refreshed_inputs, fresh_profile = _refresh_grant_profile(inputs, target, work_unit, checked_profile)
+        report, failures_by_finding_id, catalogue = _evaluate_revision(
+            refreshed_inputs,
+            target,
+            work_unit,
+            revisions,
+            fresh_profile,
+            actor=report.verified_by,
+            persist_wallet_refresh=False,
         )
+        if report.granted_verificado_completo:
+            if not workflow_current or refreshed_inputs.workflow_profile != inputs.workflow_profile:
+                # The earlier workflow also gates a grant. Its preparation
+                # and audit stay outside this write attempt.
+                raise LedgerPersistenceConflictError("workflow inputs changed during verification")
+            seal = _verified_revision_writes(
+                target=target,
+                actor=report.verified_by,
+                now=report.run_at,
+                revisions=revisions,
+                revisions_revision_id=revision_id,
+                work_unit=work_unit,
+                catalogue=catalogue,
+                repos=repos,
+            )
 
-    _emit_verification_bucket_event(
-        repository=repos.bucket_event,
-        work_unit=work_unit,
-        target=target,
-        report_id=report.verification_report_id,
-        calculation_revision_id=calculation_revision_id,
-        completeness=completeness,
-        granted=granted,
-        finding_count=len(findings),
-        missing_required_count=len(missing_required_casilla_ids),
-        actor=actor,
-        occurred_at=now,
+    finding_preconditions = project_verification_findings(
+        report.findings, failures_by_finding_id=failures_by_finding_id
+    )
+    notes = _recorded_notes(target, work_unit, repos)
+    reports, reports_revision_id = repos.verification.load_revisioned(operation=operation)
+    audit_writes = (
+        repos.verification.to_secure_object_write(
+            upsert_verification_report(
+                require_verification_report_coordinates_current(reports, operation=operation), report
+            ),
+            expected_revision_id=reports_revision_id,
+            operation=operation,
+        ),
+        bucket_event_history_write(repos.bucket_event, (_verification_bucket_event(work_unit, report),)),
+    )
+    return (
+        ModeloVerificationResult(
+            report=report,
+            published=True,
+            finding_preconditions=finding_preconditions,
+            calculation_notes=notes,
+        ),
+        SecureObjectWriteUnit(writes=audit_writes)
+        if seal is None
+        else SecureObjectWriteUnit(writes=(*seal.writes, *audit_writes), assertions=seal.assertions),
+        revision_id,
     )
 
-    return ModeloVerificationResult(
-        report=report,
-        published=True,
-        finding_preconditions=finding_preconditions,
-        calculation_notes=_recorded_notes(target, work_unit, repos),
-    )
+
+def _refresh_grant_profile(
+    inputs: _VerificationInputs,
+    target: CalculationRevision,
+    work_unit: WorkUnit,
+    checked_profile: ModeloWorkProfile,
+) -> tuple[_VerificationInputs, ModeloWorkProfile]:
+    operation = inputs.operation
+    fresh_profile = _prepare_verification_profile(target, work_unit, inputs.repos, operation, migrate_schema=False)
+    if fresh_profile.record == checked_profile.record:
+        return inputs, fresh_profile
+    taxpayer = taxpayer_profile_from_record(fresh_profile.record, schema=operation.profile_schema())
+    return replace(inputs, workflow_profile=taxpayer), fresh_profile
+
+
+def _replay_after_publication_conflict(
+    target: CalculationRevision, inputs: _VerificationInputs
+) -> ModeloVerificationResult | None:
+    """Look for the exact seal witness after a batch is known to have lost its CAS."""
+    repos, operation = inputs.repos, inputs.operation
+    _, _, current, work_unit = _load_verification_context(target.calculation_revision_id, repos, operation)
+    return _existing_verification(current, work_unit, current.calculation_revision_id, repos, operation)
 
 
 def _recorded_notes(
@@ -487,7 +611,7 @@ def _recorded_notes(
     )
 
 
-def _persist_verified_revision_evidence(
+def _verified_revision_writes(
     *,
     target: CalculationRevision,
     actor: str,
@@ -495,11 +619,9 @@ def _persist_verified_revision_evidence(
     revisions: CalculationRevisionCatalogue,
     revisions_revision_id: str,
     work_unit: WorkUnit,
-    transaction_repository: TransactionCatalogueRepositoryProtocol,
-    calculation_repository: CalculationRevisionCatalogueRepositoryProtocol,
-    participation_index_repository: TransactionParticipationIndexRepositoryProtocol,
-) -> None:
-    catalogue = transaction_repository.load()
+    catalogue: TransactionCatalogue,
+    repos: VerificationRepositoryBundle,
+) -> SecureObjectWriteUnit:
     filing_snapshot = compute_ledger_filing_snapshot(
         source_transaction_ids=target.source_transaction_ids,
         catalogue=catalogue,
@@ -527,51 +649,35 @@ def _persist_verified_revision_evidence(
         revision=verified,
         work_unit=work_unit,
         revision_state=CalculationRevisionState.VERIFICADO_COMPLETO,
-        participation_index_repository=participation_index_repository,
+        participation_index_repository=repos.participation_index,
     )
-    # Co-emit the participation index atomically with the revision save (per the
-    # composition-service single-writer discipline): the index and the verified
-    # revision land or fail together. A revision with no contributing
-    # transactions produces no extra writes and degenerates to the plain save.
-    calculation_repository.save_with_secure_object_writes(
-        updated_catalogue,
-        participation_writes,
-        expected_revision_id=revisions_revision_id,
+    unit = repos.calculation.to_secure_object_write_unit(updated_catalogue, expected_revision_id=revisions_revision_id)
+    return SecureObjectWriteUnit(
+        writes=(*unit.writes, *participation_writes),
+        assertions=unit.assertions,
     )
 
 
-def _emit_verification_bucket_event(
-    *,
-    repository: BucketEventHistoryRepositoryProtocol,
-    work_unit: WorkUnit,
-    target: CalculationRevision,
-    report_id: str,
-    calculation_revision_id: CalculationRevisionId,
-    completeness: VerificationCompletenessStatus,
-    granted: bool,
-    finding_count: int,
-    missing_required_count: int,
-    actor: str,
-    occurred_at: datetime,
-) -> None:
-    emit_modelo_bucket_event(
-        repository=repository,
+def _verification_bucket_event(work_unit: WorkUnit, report: VerificationReport) -> BucketEvent:
+    return build_modelo_bucket_event(
         bucket_id=work_unit.bucket_id,
         event_type=(
-            BucketEventType.MODELO_VERIFICATION_PASSED if granted else BucketEventType.MODELO_VERIFICATION_REFUSED
+            BucketEventType.MODELO_VERIFICATION_PASSED
+            if report.granted_verificado_completo
+            else BucketEventType.MODELO_VERIFICATION_REFUSED
         ),
-        occurred_at=occurred_at,
-        actor=actor,
+        occurred_at=report.run_at,
+        actor=report.verified_by,
         object_type=BucketEventObjectType.VERIFICATION_REPORT,
-        object_id=report_id,
+        object_id=report.verification_report_id,
         payload={
-            "calculation_revision_id": calculation_revision_id,
-            "work_unit_id": target.work_unit_id,
+            "calculation_revision_id": report.calculation_revision_id,
+            "work_unit_id": work_unit.work_unit_id,
             "modelo": work_unit.modelo,
             "filing_year": str(work_unit.filing_year),
             "period": work_unit.period.registry_token,
-            "completeness_status": completeness.value,
-            "finding_count": str(finding_count),
-            "missing_required_count": str(missing_required_count),
+            "completeness_status": report.completeness_status.value,
+            "finding_count": str(len(report.findings)),
+            "missing_required_count": str(len(report.missing_required_casilla_ids)),
         },
     )

@@ -7,6 +7,7 @@ The quarter chain itself is covered by ``test_e2e_ledger_m303_quarters_to_m390_a
 
 from __future__ import annotations
 
+from dataclasses import replace
 from decimal import Decimal
 from pathlib import Path
 
@@ -21,24 +22,35 @@ from cadrumo.adapters.persistence.profile.modelos_calculation import Calculation
 from cadrumo.adapters.persistence.profile.modelos_filing import ModeloRecordCatalogueRepository
 from cadrumo.adapters.persistence.profile.modelos_verification_reports import VerificationReportCatalogueRepository
 from cadrumo.adapters.persistence.profile.modelos_work_units import WorkUnitCatalogueRepository
+from cadrumo.adapters.persistence.profile.prorrata_register import ProrrataRegisterRepository
 from cadrumo.adapters.persistence.profile.tests.secure_objects_fixture import secure_objects
 from cadrumo.adapters.persistence.profile.transactions import TransactionCatalogueRepository
+from cadrumo.adapters.persistence.storage.errors import SecureObjectRevisionConflictError
+from cadrumo.adapters.persistence.storage.secure_object_namespaces import TRANSACTION_PARTICIPATION_INDEX_NAMESPACE
 from cadrumo.adapters.persistence.storage.sql.secure_objects import SecureObjectRepository
+from cadrumo.application.modelo import verification_actions
 from cadrumo.application.modelo.calculation_bucket_actions import (
     BucketAggregationCalculationResult,
 )
 from cadrumo.application.modelo.calculation_note_gate import ModeloCalculationBlockedError
 from cadrumo.application.modelo.verification_actions import verify_modelo_revision_with_preconditions
+from cadrumo.application.modelo.verification_preconditions import ModeloVerificationResult
+from cadrumo.application.modelo.verification_repository_ports import VerificationRepositoryBundle
+from cadrumo.application.workflow.run_models import WorkflowResult
 from cadrumo.core.aggregation import BindingSourceKind
 from cadrumo.core.i18n.render import tr as render_tr
 from cadrumo.core.result_disposition import ResultDisposition
+from cadrumo.core.secure_object_write import SecureObjectWriteUnit
+from cadrumo.domain.buckets.event import BucketEventType
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from cadrumo.domain.calculations.registry.bindings import CasillaObservation
 from cadrumo.domain.modelos.calculation_revision import (
     CalculationRevision,
+    CalculationRevisionState,
     derive_calculation_revision_id_from_revision,
 )
 from cadrumo.domain.modelos.repository import upsert_work_unit
+from cadrumo.entrypoints.adapter_composition_work_ports import build_verification_repository_bundle
 from cadrumo.entrypoints.tests.profile_persistence.m303_annual_ledger_support import (
     BUCKET_ID,
     PRORRATA_QUARTER_FACTS,
@@ -92,6 +104,88 @@ from .m303_m390_chain_support import (
 pytestmark = [pytest.mark.unit, pytest.mark.hex_entrypoint]
 
 __all__ = ["bucket_id", "secure_objects"]
+
+
+def _prorrata_draft(secure_objects: SecureObjectRepository, operation: PinnedAuthorityOperation) -> CalculationRevision:
+    store_profile(secure_objects)
+    save_general_prorrata_register(secure_objects)
+    persist_year_of_invoices(
+        secure_objects, facts_by_period=PRORRATA_QUARTER_FACTS, received_rate_percent=Decimal("10")
+    )
+    _, calculation = calculate_m303_quarter(secure_objects, period="1T", operation=operation)
+    return calculation.revision
+
+
+def _verify_prorrata_draft(
+    revision: CalculationRevision, repos: VerificationRepositoryBundle, operation: PinnedAuthorityOperation
+) -> ModeloVerificationResult:
+    return verify_modelo_revision_with_preconditions(
+        revision.calculation_revision_id,
+        certificate_secret_backend_factory=build_test_certificate_secret_backend_factory(),
+        verification_repositories=repos,
+        actor="synthetic-prorrata-operator",
+        workflow_profile=workflow_profile(),
+        settings=ready_clave_settings(TAX_ID),
+        clock=FILE_AT,
+        operator_scope_ports=OPERATOR_SCOPE_PORTS,
+        operation=operation,
+    )
+
+
+def test_verification_rechecks_a_prorrata_register_change_after_workflow(
+    secure_objects: SecureObjectRepository, *, operation: PinnedAuthorityOperation, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    revision = _prorrata_draft(secure_objects, operation)
+    register = ProrrataRegisterRepository(bucket_id=BUCKET_ID, objects=secure_objects)
+    run_gate = verification_actions.run_revision_workflow_gate
+
+    def gate_then_change_provisional(**kwargs) -> WorkflowResult:
+        result = run_gate(**kwargs)
+        current = register.load()
+        (entry,) = current.entries
+        revised = entry.model_copy(update={"provisional_percentage": Decimal("74")})
+        register.save(current.model_copy(update={"entries": (revised,)}))
+        return result
+
+    monkeypatch.setattr(verification_actions, "run_revision_workflow_gate", gate_then_change_provisional)
+    repos = build_verification_repository_bundle(BUCKET_ID, operation=operation)
+    outcome = _verify_prorrata_draft(revision, repos, operation)
+    assert not outcome.report.granted_verificado_completo, outcome.report
+    assert any(
+        item.finding.message_locale_key == "application.modelo.findings.prorrata_seed_changed"
+        for item in outcome.finding_preconditions
+    )
+    assert repos.calculation.load(operation=operation).revisions[revision.calculation_revision_id].state is (
+        CalculationRevisionState.BORRADOR
+    )
+
+
+def test_a_failed_verification_batch_rolls_back_seal_reports_audit_and_participation(
+    secure_objects: SecureObjectRepository, *, operation: PinnedAuthorityOperation
+) -> None:
+    revision = _prorrata_draft(secure_objects, operation)
+    repos = build_verification_repository_bundle(BUCKET_ID, operation=operation)
+    participation_before = tuple(repos.participation_index.load(key) for key in revision.source_transaction_ids)
+    assert participation_before
+
+    def commit_with_stale_final_write(unit: SecureObjectWriteUnit, draft_revision_id: str, epoch: str) -> None:
+        assert any(write.namespace == TRANSACTION_PARTICIPATION_INDEX_NAMESPACE.namespace for write in unit.writes)
+        # A duplicate key flushes the whole first group in SQL. Its original
+        # CAS then fails against the revision that group just wrote.
+        failed_unit = SecureObjectWriteUnit(writes=(*unit.writes, unit.writes[0]), assertions=unit.assertions)
+        repos.commit_publication(failed_unit, draft_revision_id, epoch)
+
+    with pytest.raises(SecureObjectRevisionConflictError):
+        _verify_prorrata_draft(revision, replace(repos, commit_publication=commit_with_stale_final_write), operation)
+
+    assert repos.calculation.load(operation=operation).revisions[revision.calculation_revision_id] == revision
+    assert not repos.verification.load(operation=operation).reports
+    assert all(
+        event.event_type
+        not in (BucketEventType.MODELO_VERIFICATION_PASSED, BucketEventType.MODELO_VERIFICATION_REFUSED)
+        for event in repos.bucket_event.load().events.values()
+    )
+    assert tuple(repos.participation_index.load(key) for key in revision.source_transaction_ids) == participation_before
 
 
 def test_general_prorrata_settles_in_the_fourth_quarter_and_folds_into_m390(

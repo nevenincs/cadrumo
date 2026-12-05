@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
+from ...core.secure_object_write import SecureObjectWriteUnit
 from ...domain.attachments.protocols import AttachmentStoreProtocol
 from ...domain.buckets.protocols import BucketEventHistoryRepositoryProtocol
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
@@ -84,6 +85,10 @@ class VerificationRepositoryBundle:
     prorrata_register: ProrrataRegisterRepositoryProtocol
     #: The stored documents, read for which invoices hold their factura.
     attachment: AttachmentStoreProtocol
+    #: The profile data read by verification, excluding this workflow's output records.
+    publication_source_epoch: Callable[[], str]
+    #: Apply the unit while its draft catalogue revision and source epoch still hold.
+    commit_publication: Callable[[SecureObjectWriteUnit, str, str], None]
 
 
 class VerificationRepositoryBundleFactory(Protocol):

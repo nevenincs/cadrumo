@@ -352,8 +352,8 @@ class ProfileRecordRepository:
         """Return the UUID served by the authenticated record session."""
         return self.session.profile_id
 
-    def load(self, profile_id: str | UUID) -> UserProfileRecord:
-        """Load and authenticate the current record for the requested UUID."""
+    def load(self, profile_id: str | UUID, *, migrate_schema: bool = True) -> UserProfileRecord:
+        """Load the authenticated record, with optional migration on open."""
         identity = UUID(str(profile_id))
         if identity != self.session.profile_id:
             raise ProfileNotFoundError("profile record session does not serve the requested UUID")
@@ -361,6 +361,8 @@ class ProfileRecordRepository:
         try:
             return store.load().record
         except ProfileRecordMigrationRequiredError:
+            if not migrate_schema:
+                raise
             migrate_profile_record_on_open(self.session, root=self._root)
             return store.load().record
 

@@ -20,6 +20,10 @@ from cadrumo.adapters.persistence.profile.tests.calculation_catalogue_tamper_sup
 )
 from cadrumo.adapters.persistence.profile.tests.cross_period_seeding import seed_clean_cross_period_sources
 from cadrumo.adapters.persistence.storage.operator_scope import build_operator_scope_ports
+from cadrumo.adapters.persistence.storage.runtime_repository import secure_object_repository_for_active_bucket
+from cadrumo.adapters.persistence.storage.secure_object_namespaces import CALCULATION_OBSERVATIONS_NAMESPACE
+from cadrumo.application.calculations.observations_repository import observation_key
+from cadrumo.application.modelo import verification_actions
 from cadrumo.application.modelo.action_errors import (
     CalculationRevisionNotFoundError,
     CalculationRevisionStateError,
@@ -42,7 +46,12 @@ from cadrumo.application.modelo.work_lifecycle import get_work_unit
 from cadrumo.application.operations.models import OperationRequest
 from cadrumo.application.operations.owner import OperationExecutorContext
 from cadrumo.application.operator_actions.models import PreconditionVerdict
-from cadrumo.application.workflow.run_models import WorkflowDeadlineContextDetails, WorkflowPurpose, WorkflowStage
+from cadrumo.application.workflow.run_models import (
+    WorkflowDeadlineContextDetails,
+    WorkflowPurpose,
+    WorkflowResult,
+    WorkflowStage,
+)
 from cadrumo.core.operations import OperationEffect, profile_operation_subject
 from cadrumo.domain.buckets.event import BucketEventType
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
@@ -55,6 +64,7 @@ from cadrumo.domain.modelos.calculation_repository import (
     upsert_calculation_revision,
 )
 from cadrumo.domain.modelos.calculation_revision import CalculationRevisionCatalogue, CalculationRevisionState
+from cadrumo.domain.modelos.filing_record import ModeloRecordCatalogue
 from cadrumo.domain.modelos.repository import upsert_work_unit
 from cadrumo.domain.modelos.verification_report import (
     ModeloVerificationFindingKind,
@@ -157,7 +167,10 @@ def test_verify_refuses_persisted_registry_revision_divergence(repos: Repos) -> 
     assert refusal.value.context == {"reason": "invalid_payload"}
 
 
-def test_verify_grants_for_a_closed_past_period_real_registry(repos: Repos, monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize("prior_filing_disappears", (False, True), ids=("current", "late-prior-filing-change"))
+def test_verify_rechecks_sources_for_a_closed_past_period_real_registry(
+    repos: Repos, monkeypatch: pytest.MonkeyPatch, *, prior_filing_disappears: bool
+) -> None:
     """``work verify`` is independent of the AEAT filing calendar.
 
     A modelo 130 calculation for 2024 Q1 — whose filing window closed
@@ -169,10 +182,8 @@ def test_verify_grants_for_a_closed_past_period_real_registry(repos: Repos, monk
     sound and verification does not depend on the filing window.
     """
 
-    wu_repo, cr_repo, _, _vr_repo, bv_repo = repos
+    wu_repo, cr_repo, fr_repo, vr_repo, bv_repo = repos
     work_unit = seed_work_unit(wu_repo, filing_year=2024)
-
-    revision = calculate_baseline_130_revision(work_unit)
 
     reads: list[str] = []
     load = cr_repo.load
@@ -197,10 +208,36 @@ def test_verify_grants_for_a_closed_past_period_real_registry(repos: Repos, monk
             bucket_event_repository=bv_repo,
             operation=operation,
         )
+        revision = calculate_as_filer_enters(
+            work_unit.work_unit_id,
+            actor="operator-A",
+            ports=build_calculation_action_ports(bucket_id=work_unit.bucket_id, operation=operation),
+            casilla_inputs=DEFAULT_130_BASELINE_INPUTS,
+            binding_values={},
+            clock=T1,
+        ).revision
         gate = workflow_gate(revision=revision, work_unit=work_unit, clock=T2, operation=operation)
+        run_gate = verification_actions.run_revision_workflow_gate
+
+        def gate_then_change_prior_filing(**kwargs) -> WorkflowResult:
+            result = run_gate(**kwargs)
+            sources = fr_repo.load().records.values()
+            assert sources
+            objects = secure_object_repository_for_active_bucket()
+            for source in sources:
+                # The filing row and its independently held observation can
+                # each prove the return. Remove both in this synthetic store.
+                assert objects.delete(
+                    CALCULATION_OBSERVATIONS_NAMESPACE.namespace, observation_key(str(source.modelo), source.period)
+                )
+            fr_repo.save(ModeloRecordCatalogue())
+            return result
+
         with monkeypatch.context() as scoped:
             scoped.setattr(cr_repo, "load", counted_load)
             scoped.setattr(cr_repo, "load_revisioned", counted_load_revisioned)
+            if prior_filing_disappears:
+                scoped.setattr(verification_actions, "run_revision_workflow_gate", gate_then_change_prior_filing)
             report = verify_modelo_revision_with_preconditions(
                 revision.calculation_revision_id,
                 certificate_secret_backend_factory=build_test_certificate_secret_backend_factory(),
@@ -213,17 +250,28 @@ def test_verify_grants_for_a_closed_past_period_real_registry(repos: Repos, monk
                 operation=operation,
             ).report
 
-    assert reads == ["load_revisioned"], reads
-
-    assert report.granted_verificado_completo is True
-    assert report.completeness_status is VerificationCompletenessStatus.COMPLETE
+    # One revisioned read prepares the workflow. The other checks what can be sealed after it returns.
+    assert reads == ["load_revisioned", "load_revisioned"], reads
 
     with bundled_indexed_authority().operation() as operation:
         refreshed = get_calculation_revision(
             revision.calculation_revision_id,
             ports=build_calculation_action_ports(bucket_id=FILE_FLOW_PROFILE_ID, operation=operation),
         )
-    assert refreshed.state is CalculationRevisionState.VERIFICADO_COMPLETO
+        assert vr_repo.load(operation=operation).reports[report.verification_report_id] == report
+
+    if prior_filing_disappears:
+        assert not report.granted_verificado_completo
+        assert refreshed.state is CalculationRevisionState.BORRADOR
+        assert any(
+            finding.kind is ModeloVerificationFindingKind.CROSS_PERIOD_DEPENDENCY_UNCLEAN
+            and finding.severity is ModeloVerificationFindingSeverity.BLOCKING
+            for finding in report.findings
+        )
+    else:
+        assert report.granted_verificado_completo is True
+        assert report.completeness_status is VerificationCompletenessStatus.COMPLETE
+        assert refreshed.state is CalculationRevisionState.VERIFICADO_COMPLETO
 
 
 def test_verify_refuses_a_work_unit_with_no_current_calculation_with_the_calculate_door(repos: Repos) -> None:
@@ -901,13 +949,10 @@ def _select_to_file(calculation_revision_id: str) -> ModeloWorkRevisionProjectio
 
 
 def test_a_grant_saved_before_its_revision_was_locked_is_settled_by_verifying_again(repos: Repos) -> None:
-    """Verification saves its report, then locks the revision in a separate write.
+    """A historical grant can exist beside a revision still in BORRADOR.
 
-    When the second write never lands, the profile holds a granted report beside
-    a revision still in BORRADOR. Filing refuses that pair as an incomplete
-    verification rather than trusting the report, and verifying again settles
-    it: the identical outcome collapses onto the one saved report and the
-    revision is locked.
+    Filing refuses that pair as an incomplete verification. Verifying again
+    settles it by retaining the same report identity and locking the revision.
     """
     lost = _grant_without_lock(repos)
     with pytest.raises(VerificationOutcomeIncompleteError):

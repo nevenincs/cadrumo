@@ -84,6 +84,7 @@ from ..calculations.cross_period_models import (
 )
 from ..calculations.iva_compensation_history_ports import IvaCompensationHistoryRepositoryProtocol
 from ..operations.next_step import OperationOpenWorkStepV1
+from ..user_profile.projections import record_to_path_values
 from .imputation_filings import imputation_filings_from_repositories
 from .incn_periodo_anterior_finding import incn_periodo_anterior_disagreement_finding
 from .invoice_drift_gate import invoice_drift_findings
@@ -517,6 +518,7 @@ def _append_ledger_evidence_findings(
     findings: list[ModeloVerificationFinding],
     failures_by_finding_id: dict[int, ModeloPreconditionFailure],
 ) -> None:
+    """Append the typed findings for evidence and tax facts the live ledger must retain."""
     evidence_findings = missing_evidence_findings(
         target=target,
         work_unit=work_unit,
@@ -837,7 +839,7 @@ def _append_incn_periodo_anterior_finding(
         )
 
 
-def _append_stored_draft_gate_findings(
+def _append_current_source_findings(
     findings: list[ModeloVerificationFinding],
     failures_by_finding_id: dict[int, ModeloPreconditionFailure],
     *,
@@ -915,6 +917,7 @@ def collect_verification_gate_findings(
     evaluated_at: datetime | None = None,
     calculation_catalogue: CalculationRevisionCatalogue | None = None,
     work_unit_repository: WorkUnitCatalogueRepositoryProtocol | None = None,
+    persist_wallet_refresh: bool = True,
 ) -> tuple[
     list[ModeloVerificationFinding],
     list[CasillaId],
@@ -954,6 +957,8 @@ def collect_verification_gate_findings(
             subject_leaf_key="modelo.work.verify",
             evaluated_at=evaluated_at,
             work_unit_repository=work_unit_repository,
+            persist_refresh=persist_wallet_refresh,
+            profile_values=record_to_path_values(work_profile.record),
         )
     except ModeloIvaWalletReconciliationBlocked as exc:
         finding = iva_wallet_error_verification_finding(exc, work_unit=work_unit, operation=operation)
@@ -1024,7 +1029,7 @@ def collect_verification_gate_findings(
     # snapshot, so they would only raise the refusal again instead of reporting it.
     if any(failure.scenario_id in REGISTRY_SNAPSHOT_REFUSAL_SCENARIOS for failure in failures_by_finding_id.values()):
         return findings, resolved_casilla_ids, missing_required_casilla_ids, failures_by_finding_id
-    _append_stored_draft_gate_findings(
+    _append_current_source_findings(
         findings,
         failures_by_finding_id,
         target=target,

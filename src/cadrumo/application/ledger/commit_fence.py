@@ -32,6 +32,7 @@ class _WriterAttempt:
         self.finished = threading.Event()
         self.allowed = False
         self.succeeded = False
+        self.wrote = False
         self.retryable_conflict = False
 
     def authorize(self) -> None:
@@ -122,6 +123,10 @@ class LedgerCommitAttemptTracker:
 
     def call_writer(self, write: Callable[[], None]) -> None:
         """Announce writer entry, await the async fence, then classify its outcome."""
+        self.call_optional_writer(write)
+
+    def call_optional_writer(self, write: Callable[[], bool | None]) -> bool:
+        """Admit a guarded writer that can return False for a read-only replay."""
         attempt = _WriterAttempt()
         with self._lock:
             self._attempt_count += 1
@@ -138,7 +143,7 @@ class LedgerCommitAttemptTracker:
             raise InternalInvariantError("ledger writer was not authorized by its operation fence")
         failure: BaseException | None = None
         try:
-            write()
+            attempt.wrote = write() is not False
         except LedgerPersistenceConflictError as error:
             # The canonical repository contract uses this only for a rejected
             # revision-guarded co-commit, which is safe for the service retry.
@@ -150,13 +155,15 @@ class LedgerCommitAttemptTracker:
             failure = error
         else:
             attempt.succeeded = True
-            with self._lock:
-                self._confirmed_write = True
+            if attempt.wrote:
+                with self._lock:
+                    self._confirmed_write = True
         finally:
             attempt.finished.set()
         attempt.wait_for_release()
         if failure is not None:
             raise failure
+        return attempt.wrote
 
 
 class TrackedLedgerTransactionRepository:
@@ -269,9 +276,9 @@ def _final_attempt_effect(
     prior_commit: bool,
 ) -> OperationEffect | None:
     """Map a completed canonical writer outcome onto its honest effect axis."""
-    if attempt.succeeded:
+    if attempt.wrote:
         return OperationEffect.UPDATED
-    if not attempt.retryable_conflict:
+    if not (attempt.succeeded or attempt.retryable_conflict):
         return None
     return OperationEffect.PARTIAL if prior_commit or tracker.confirmed_write else OperationEffect.NONE
 

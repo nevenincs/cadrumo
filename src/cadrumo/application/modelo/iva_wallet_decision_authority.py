@@ -68,6 +68,7 @@ def persisted_decision_for_calculation(
     profile_values: Mapping[str, str] | None,
     evaluated_at: datetime | None = None,
     persist_blocked: bool = True,
+    persist_refresh: bool = True,
     prior_calculations: PriorModeloCalculations | None = None,
 ) -> IvaCompensationReconciliationDecision | None:
     """Return the persisted decision for calculation, refreshed and first-period-zero grounded.
@@ -92,6 +93,7 @@ def persisted_decision_for_calculation(
         profile_values=profile_values,
         evaluated_at=evaluated_at,
         persist_blocked=persist_blocked,
+        persist_refresh=persist_refresh,
         prior_calculations=prior_calculations,
     )
     return require_first_period_zero_decision_grounded(
@@ -196,6 +198,7 @@ def refresh_local_iva_compensation_decision_if_evidence_changed(
     profile_values: Mapping[str, str] | None,
     evaluated_at: datetime | None = None,
     persist_blocked: bool = True,
+    persist_refresh: bool = True,
     prior_calculations: PriorModeloCalculations | None = None,
 ) -> IvaCompensationReconciliationDecision:
     """Return ``decision``, or its local refresh where the local evidence it replays has changed.
@@ -221,7 +224,7 @@ def refresh_local_iva_compensation_decision_if_evidence_changed(
         return decision
     if _keeps_local_calculation(decision, refreshed, prior_calculations=prior_calculations):
         return decision
-    if persist_blocked or not refreshed.blocked:
+    if persist_refresh and (persist_blocked or not refreshed.blocked):
         save_iva_compensation_decision(refreshed, repository=repository)
     return refreshed
 

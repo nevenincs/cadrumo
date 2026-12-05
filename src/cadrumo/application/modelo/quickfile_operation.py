@@ -100,9 +100,16 @@ class Writes(LedgerCommitAttemptTracker):
     @override
     def call_writer(self, write: Callable[[], None]) -> None:
         """Count a confirmed writer after its complete commit boundary settles."""
-        super().call_writer(write)
-        with self._count_lock:
-            self._count += 1
+        self.call_optional_writer(write)
+
+    @override
+    def call_optional_writer(self, write: Callable[[], bool | None]) -> bool:
+        """Count publication only when it actually commits a batch."""
+        wrote = super().call_optional_writer(write)
+        if wrote:
+            with self._count_lock:
+                self._count += 1
+        return wrote
 
 
 def _admit_quickfile_request(request: OperationRequest[QuickfileRequest], context: OperationExecutorContext) -> None:
@@ -239,6 +246,7 @@ class QuickfileExecutor:
                     profile=ports.profile,
                     before_stage=before_stage,
                     mutation_writer=writes.call_writer,
+                    verification_publication_fence=writes.call_optional_writer,
                 )
                 if admission_failure is not None:
                     raise admission_failure

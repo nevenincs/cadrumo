@@ -37,7 +37,10 @@ from cadrumo.application.modelo.verification_repository_ports import Verificatio
 from cadrumo.application.workflow.persistence import WorkflowRunRepository
 from cadrumo.core.bucket_pointer import resolve_active_bucket_id
 from cadrumo.entrypoints.adapter_composition_ports import build_draft_review_ports
-from cadrumo.entrypoints.adapter_composition_work_ports import build_ledger_membership_ports
+from cadrumo.entrypoints.adapter_composition_work_ports import (
+    build_ledger_membership_ports,
+    build_verification_publication,
+)
 
 
 def build_test_verification_repository_bundle() -> VerificationRepositoryBundle:
@@ -47,6 +50,7 @@ def build_test_verification_repository_bundle() -> VerificationRepositoryBundle:
         raise AssertionError("verification tests require an active profile bucket")
     objects = secure_object_repository_for_active_bucket()
     transaction_repository = TransactionCatalogueRepository(bucket_id=bucket_id, objects=objects)
+    publication_source_epoch, commit_publication = build_verification_publication(objects)
     return VerificationRepositoryBundle(
         calculation=CalculationRevisionCatalogueRepository(bucket_id=bucket_id, objects=objects),
         work_unit=WorkUnitCatalogueRepository(bucket_id=bucket_id, objects=objects),
@@ -74,6 +78,8 @@ def build_test_verification_repository_bundle() -> VerificationRepositoryBundle:
         credit_resolution=CreditResolutionRepositoryAdapter(objects=objects),
         prorrata_register=ProrrataRegisterRepository(bucket_id=bucket_id, objects=objects),
         attachment=AttachmentStore(objects=objects),
+        publication_source_epoch=publication_source_epoch,
+        commit_publication=commit_publication,
     )
 
 

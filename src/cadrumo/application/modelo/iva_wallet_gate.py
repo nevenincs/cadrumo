@@ -473,6 +473,8 @@ def require_persisted_iva_compensation_decision_matches_revision(
     subject_leaf_key: str = "modelo.export",
     evaluated_at: datetime | None = None,
     work_unit_repository: WorkUnitCatalogueRepositoryProtocol | None = None,
+    persist_refresh: bool = True,
+    profile_values: Mapping[str, str] | None = None,
 ) -> IvaCompensationReconciliationDecision | None:
     """Return the IVA compensation decision when it matches the revision.
 
@@ -483,11 +485,15 @@ def require_persisted_iva_compensation_decision_matches_revision(
     the decision targets another period, or when the decision is blocked/missing.
     Non-Modelo 303 work units return ``None`` because the IVA wallet authority
     owns only Modelo 303 prior compensation.
+    A publication recheck passes ``persist_refresh=False`` to evaluate changed
+    wallet inputs without writing through the enclosing commit boundary.
 
     Returns:
         The matching :class:`IvaCompensationReconciliationDecision` for Modelo
         303, or ``None`` for non-Modelo 303 work units.
     """
+    if work_unit.modelo != form_for_role("iva.periodic"):
+        return None
     with iva_wallet_door(work_unit.work_unit_id):
         return _persisted_decision_matching_revision(
             work_unit,
@@ -499,6 +505,10 @@ def require_persisted_iva_compensation_decision_matches_revision(
             subject_leaf_key=subject_leaf_key,
             evaluated_at=evaluated_at,
             work_unit_repository=work_unit_repository,
+            persist_refresh=persist_refresh,
+            profile_values=profile_path_values_for_bucket(work_unit.bucket_id)
+            if profile_values is None
+            else profile_values,
         )
 
 
@@ -532,11 +542,10 @@ def _persisted_decision_matching_revision(
     subject_leaf_key: str = "modelo.export",
     evaluated_at: datetime | None = None,
     work_unit_repository: WorkUnitCatalogueRepositoryProtocol | None = None,
+    persist_refresh: bool,
+    profile_values: Mapping[str, str] | None,
 ) -> IvaCompensationReconciliationDecision | None:
     """The check behind :func:`require_persisted_iva_compensation_decision_matches_revision`, without its door."""
-    if work_unit.modelo != form_for_role("iva.periodic"):
-        return None
-    profile_values = profile_path_values_for_bucket(work_unit.bucket_id)
     snapshot = registry_snapshot_for_work_unit(work_unit, subject_leaf_key=subject_leaf_key, operation=operation)
     decision = persisted_decision_for_calculation(
         work_unit,
@@ -547,6 +556,7 @@ def _persisted_decision_matching_revision(
         history_repository=history_repository,
         profile_values=profile_values,
         evaluated_at=evaluated_at,
+        persist_refresh=persist_refresh,
     )
     if decision is None:
         raise_iva_wallet_precondition(
