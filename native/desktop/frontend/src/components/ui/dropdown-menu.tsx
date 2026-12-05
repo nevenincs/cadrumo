@@ -210,19 +210,21 @@ function DropdownMenuRadioGroup(
   );
 }
 
-/** One choice of a radio group. Choosing it keeps the menu open, so several
- * choices can be made in one visit. */
+/** A radio choice can keep a multi-setting menu open for further changes. */
 function DropdownMenuRadioItem({
   className,
   children,
   onSelect,
+  closeOnSelect = false,
   ...props
-}: React.ComponentProps<typeof DropdownMenuPrimitive.RadioItem>) {
+}: React.ComponentProps<typeof DropdownMenuPrimitive.RadioItem> & {
+  closeOnSelect?: boolean;
+}) {
   return (
     <DropdownMenuPrimitive.RadioItem
       data-slot="dropdown-menu-radio-item"
       onSelect={(event) => {
-        event.preventDefault();
+        if (!closeOnSelect) event.preventDefault();
         onSelect?.(event);
       }}
       className={cn(ROW, className)}

@@ -34,7 +34,6 @@ export function LanguageSelect({
       <FieldLabel htmlFor={id}>{t("desktop.settings.language")}</FieldLabel>
       <NativeSelect
         id={id}
-        controlSize="sm"
         value={value}
         disabled={pending}
         onChange={(event) => onChange(event.target.value)}

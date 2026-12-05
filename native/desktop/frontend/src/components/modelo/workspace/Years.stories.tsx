@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useEffect, useRef, useState } from "react";
 import { expect, userEvent, waitFor } from "storybook/test";
+import { NativeSelect } from "@/components/ui/native-select";
 import { modeloFixture, type ModeloShape } from "@/dev/modeloFixture";
 import { RENTA_UNIT } from "@/dev/rentaUnit";
 import { servedYears, type ServedYear } from "@/dev/servedRentaYears";
@@ -102,7 +103,8 @@ function ByYear({ locale, view }: { locale: OutputLanguage; view: View }) {
     <div className="flex h-full min-h-0 flex-col">
       <label className="flex items-center gap-2 border-b border-border p-2 text-sm">
         <span>Filing year</span>
-        <select
+        <NativeSelect
+          controlSize="sm"
           data-year-select
           value={shape}
           onChange={(event) => setShape(event.target.value as ModeloShape)}
@@ -115,7 +117,7 @@ function ByYear({ locale, view }: { locale: OutputLanguage; view: View }) {
                 : ""}
             </option>
           ))}
-        </select>
+        </NativeSelect>
       </label>
       <div className="min-h-0 flex-1">
         <Screen
