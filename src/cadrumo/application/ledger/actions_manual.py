@@ -493,14 +493,19 @@ def transaction_from_command(
     modified_at: datetime | None = None,
     currency_normalizer: CurrencyNormalizationService | None = None,
     evidence_records: tuple[PurchaseInvoiceEvidence, ...] = (),
-    classification_predecessor: Transaction | None = None,
+    predecessor: Transaction | None = None,
     classification_decided: bool = False,
 ) -> Transaction:
     """Build a transaction from a manual command and its provenance.
 
-    ``statement_reference`` is the reference an edited row's statement printed,
-    kept through the edit; a hand-entered row has none.
+    Edits replace the effective movement fields. For an imported predecessor,
+    the original source metadata and printed fields remain the audit record.
     """
+    imported = (
+        predecessor
+        if predecessor is not None and predecessor.raw.provenance.source_format is not SourceFormat.MANUAL
+        else None
+    )
     raw = RawTransaction(
         provider_transaction_id=provider_transaction_id or _provider_transaction_id(command, occurred_at=occurred_at),
         booked_date=command.booked_date,
@@ -509,7 +514,9 @@ def transaction_from_command(
         currency=command.currency,
         counterparty=command.counterparty,
         description=command.description,
-        provenance=RawProvenance(
+        provenance=imported.raw.provenance
+        if imported is not None
+        else RawProvenance(
             source_path=Path.cwd() / ".cadrumo-manual-ledger",
             source_sha256=source_sha256(command, occurred_at=occurred_at),
             source_row_index=1,
@@ -517,9 +524,14 @@ def transaction_from_command(
             ingested_at=occurred_at,
             provider_name=_MANUAL_PROVIDER_NAME,
         ),
-        raw_fields=_raw_fields(command),
+        raw_fields=imported.raw.raw_fields if imported is not None else _raw_fields(command),
         statement_reference=statement_reference,
     )
+    if import_fingerprint is None and imported is not None:
+        # A row without an import stamp was matched by its pre-edit movement facts.
+        import_fingerprint = derive_import_fingerprint(
+            imported.raw, direction=imported.direction, own_account_id=imported.own_account_id
+        )
     payload: dict[str, object] = {
         "raw": raw,
         "direction": command.direction,
@@ -543,9 +555,12 @@ def transaction_from_command(
         "prorrata_sector_id": command.prorrata_sector_id,
         "purchase_invoice_evidence_id": command.purchase_invoice_evidence_id,
         "attachment_ids": command.attachment_ids,
-        "created_by": created_by or command.actor,
-        "source_command": created_source_command or command.source_command,
-        "created_event_id": created_event_id or bucket_event_id,
+        "created_by": created_by if imported is not None else created_by or command.actor,
+        "source_command": created_source_command
+        if imported is not None
+        else created_source_command or command.source_command,
+        # The edit event belongs to edit lineage, even when the import has no create-event pointer.
+        "created_event_id": created_event_id if imported is not None else created_event_id or bucket_event_id,
         "lifecycle_state": lifecycle_state,
         "lifecycle_lineage": lifecycle_lineage,
         "evidence_provenance": _evidence_provenance(
@@ -603,7 +618,7 @@ def transaction_from_command(
     require_consistent_fx_value(built)
     return with_classification_origin(
         built,
-        replaces=classification_predecessor,
+        replaces=predecessor,
         written=written_origin(command),
         decided=classification_decided,
     )
