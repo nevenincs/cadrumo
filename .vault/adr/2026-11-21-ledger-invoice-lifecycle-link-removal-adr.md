@@ -3,9 +3,9 @@ tags:
   - '#adr'
   - '#ledger-invoice-lifecycle'
 date: '2026-11-21'
-modified: '2026-11-21'
+modified: '2026-12-05'
 body_schema: 'body-v2'
-body_hash: 'sha256:26b0c1929dbff6a1630654a71f37573521639ee6635c4f46a3e70e3a08206c25'
+body_hash: 'sha256:7e8ed72e7040b6d43155f9cae512696053413ebe9764725b6f0a64bf4141aa05'
 related:
   - "[[2026-09-24-ledger-invoice-lifecycle-adr]]"
   - "[[2026-10-23-desktop-ledger-editor-adr]]"
@@ -47,6 +47,18 @@ The "links are permanent" wording comes from usability ruling R6 in `2026-10-24-
 - A one-sided link, held by only one of the two records, is removed the same way, so the person can repair it.
 - `ledger.unlink` joins the desktop host's closed admitted list as a write. This amends `2026-10-23-desktop-ledger-editor-adr`, whose admitted list changes only by amendment.
 - The operation takes the link's capabilities, replay policy and access resolution, so automation attribution follows the session label as it does for the link.
+
+### Correcting the amount of a linked invoice
+
+The operator approved this amendment on 2026-12-05 for corrections to the same catalogue invoice when a corrected printed amount changes its content-derived identity.
+
+- Use the existing invoice update operation against the displayed invoice baseline. The new ID represents a correction of the same invoice. Changing which invoice a movement pays still uses the explicit unlink and link operations.
+- Commit the corrected canonical invoice, exact reciprocal movement pointers, authorized document indexing and audit events in one revision-guarded secure-object batch. Preserve original movement identities, amounts, classifications and history. Record an invoice correction event and a distinct end of the old binding and creation of the corrected binding for each affected movement. Preserve all earlier events.
+- For an authorized document whose digest-keyed manifest names the original invoice, append the corrected ID to the manifest's linked invoice IDs under its current revision. Preserve the old ID, capture fields, source provenance and exact document bytes. Coordinate competing attachment association writes through invoice and manifest assertions so a stale writer cannot create a dangling association or lose either anchor.
+- Refuse before mutation when a displayed record has changed, reciprocity is ambiguous, the corrected identity already exists, or an evidence or observation reference cannot be preserved. Protect links and invoice facts cited by a finalized calculation or filing. Keep the existing typed refusal and remedy for those finalized references.
+- Use the existing secure-store revision and source guards to protect catalogue and manifest membership, current references and relevant finalized participation through the commit. A failed or competing batch changes no records or events. A retry or replay cannot duplicate a correction or attachment association.
+
+This permits the guarded identity change while retaining the removal and creation history required by the accepted decision above. Catalogue and IVA readers already resolve manifest associations by invoice ID, so keeping both IDs serves the current invoice and preserves the historical anchor without adding a separate document identity resolver.
 
 ## Implementation
 
