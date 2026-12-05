@@ -263,15 +263,19 @@ def write_confirmation_record(
     returns it unchanged rather than appending a second account of one human
     decision.
     """
-    document = load_confirmation_records(record.bucket_id, settings)
-    existing = next((row for row in document.records if row.confirmation_id == record.confirmation_id), None)
+    repository: confirmation_record_repository.ConfirmationRecordRepositoryProtocol = (
+        confirmation_record_repository.confirmation_record_repository(record.bucket_id, settings)
+    )
+    document = repository.load(record.bucket_id)
+    records = () if document is None else document.records
+    existing = next((row for row in records if row.confirmation_id == record.confirmation_id), None)
     if existing is not None:
         return existing
     updated = ConfirmationRecordDocument(
         bucket_id=record.bucket_id,
-        records=(*document.records, record),
+        records=(*records, record),
     )
-    confirmation_record_repository.confirmation_record_repository(record.bucket_id, settings).save(updated)
+    repository.save(updated)
     return record
 
 

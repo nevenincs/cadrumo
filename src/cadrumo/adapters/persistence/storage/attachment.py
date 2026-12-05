@@ -33,12 +33,17 @@ from ....core.external_constants import UTF_8_ENCODING
 from ....core.hashing import HEX_ALPHABET, sha256_hex
 from ....core.identity.bucket import BucketId
 from ....core.logging import get_logger
+from ....core.secure_object_write import (
+    ABSENT_SECURE_OBJECT_REVISION_ID,
+    SecureObjectWrite,
+)
 from ....core.time.clock import now
 from ....core.type_adapters import STR_KEYED_MAPPING_ADAPTER
 from ....domain.attachments.errors import AttachmentNotFoundError, AttachmentPersistenceError, AttachmentValidationError
 from ....domain.attachments.models import Attachment, is_link_only_mime_type
 from .crypto.encrypted_columns import HashedLookup
 from .envelope.contract import Envelope
+from .errors import SecureObjectRevisionConflictError
 from .namespace_registry import secure_object_namespace_logical_path
 from .runtime_repository import secure_object_repository_for_active_bucket
 from .schema_lineage import inner_envelope_classification_is_expected, inner_envelope_version_is_current
@@ -336,7 +341,7 @@ class AttachmentStore(BaseModel):
         if actual != digest:
             raise _attachment_validation_error("blob digest drift", violation="blob_digest_drift")
 
-    def _merge_with_stored_manifest(self, attachment: Attachment) -> Attachment:
+    def _merge_with_stored_manifest(self, attachment: Attachment, stored: Attachment) -> Attachment:
         """Fold ``attachment`` into any manifest already filed under the same bytes.
 
         Attachments are content-addressed, so two ingestions of byte-identical
@@ -368,19 +373,15 @@ class AttachmentStore(BaseModel):
         :class:`Attachment` and a manifest schema-version bump; this merge stops
         the *loss* of established links and capture context without that change.
         """
-        try:
-            stored = self.load_manifest(attachment.attachment_id)
-        except AttachmentNotFoundError:
-            return attachment
         merged_transactions = (*stored.linked_transaction_ids, *attachment.linked_transaction_ids)
-        merged_invoices = (*stored.linked_invoice_ids, *attachment.linked_invoice_ids)
+        merged_invoices = tuple(dict.fromkeys((*stored.linked_invoice_ids, *attachment.linked_invoice_ids)))
         merged_metadata = {**dict(attachment.metadata), **dict(stored.metadata)}
         return stored.model_copy(
             update={
                 # The model's own validators deduplicate the link tuples and
                 # freeze the mapping, so the merge states intent and the domain
                 # type enforces the shape.
-                "linked_transaction_ids": merged_transactions,
+                "linked_transaction_ids": tuple(dict.fromkeys(merged_transactions)),
                 "linked_invoice_ids": merged_invoices,
                 "metadata": merged_metadata,
                 "captured_at": min(stored.captured_at, attachment.captured_at),
@@ -419,7 +420,7 @@ class AttachmentStore(BaseModel):
             )
 
     def write_manifest(self, attachment: Attachment) -> None:
-        """Persist ``attachment`` as an encrypted manifest envelope."""
+        """Merge and persist a manifest without losing a concurrent association."""
         if is_link_only_mime_type(attachment.mime_type):
             raise _attachment_validation_error(
                 "attachment manifest must carry document bytes, not a link-only URI list",
@@ -427,7 +428,40 @@ class AttachmentStore(BaseModel):
             )
         self._assert_manifest_matches_blob(attachment)
         attachment = self._assert_manifest_bucket(attachment, boundary="write")
-        attachment = self._merge_with_stored_manifest(attachment)
+        for attempt in range(4):
+            stored, revision = self._load_manifest_revisioned(attachment.attachment_id)
+            merged = attachment if stored is None else self._merge_with_stored_manifest(attachment, stored)
+            if merged == stored:
+                return
+            write = self._manifest_write(merged, revision)
+            try:
+                self._write(lambda prepared=write: self._objects_repo().apply_batch((prepared,)))
+            except SecureObjectRevisionConflictError:
+                if attempt == 3:
+                    raise
+            else:
+                _LOGGER.debug("wrote attachment manifest")
+                return
+
+    def prepare_invoice_association(
+        self, attachment_id: str, invoice_id: str, *, retaining_invoice_id: str | None = None
+    ) -> tuple[SecureObjectWrite, bool]:
+        """Prepare a digest-keyed manifest CAS and report if the anchor already exists."""
+        attachment, revision = self._load_manifest_revisioned(_require_digest(attachment_id))
+        if attachment is None:
+            raise _attachment_not_found_error("attachment manifest not found", object_kind="manifest")
+        if retaining_invoice_id is not None and retaining_invoice_id not in attachment.linked_invoice_ids:
+            raise SecureObjectRevisionConflictError(
+                translated_message="errors.fail.fail_storage_secure_object_revision_conflict"
+            )
+        if invoice_id in attachment.linked_invoice_ids:
+            return self._manifest_write(attachment, revision), True
+        updated = attachment.model_copy(update={"linked_invoice_ids": (*attachment.linked_invoice_ids, invoice_id)})
+        return self._manifest_write(updated, revision), False
+
+    @staticmethod
+    def _manifest_write(attachment: Attachment, revision: str) -> SecureObjectWrite:
+        """Encode the current manifest format without rewriting the blob."""
         # rationale: manifest sensitivity is FINANCIAL regardless of modelo; see module docstring.
         envelope = Envelope[Attachment](
             schema_version=_ATTACHMENT_MANIFEST_VERSION,
@@ -437,24 +471,24 @@ class AttachmentStore(BaseModel):
         )
         envelope_dict = json.loads(envelope.model_dump_json())
         del envelope_dict["payload"]["attachment_id"]
-        payload_json = json.dumps(envelope_dict)
-        payload = payload_json.encode(UTF_8_ENCODING)
-        objects = self._objects_repo()
-        self._write(
-            lambda: objects.save(
-                namespace=_ATTACHMENT_MANIFEST_NAMESPACE,
-                object_key=attachment.attachment_id,
-                # rationale: manifest sensitivity is FINANCIAL regardless of modelo; see module docstring.
-                classification=_ATTACHMENT_MANIFEST_SENSITIVITY,
-                schema_version=_ATTACHMENT_MANIFEST_VERSION,
-                written_at=envelope.written_at,
-                payload=payload,
-            )
+        return SecureObjectWrite(
+            namespace=_ATTACHMENT_MANIFEST_NAMESPACE,
+            object_key=attachment.attachment_id,
+            classification=_ATTACHMENT_MANIFEST_SENSITIVITY,
+            schema_version=_ATTACHMENT_MANIFEST_VERSION,
+            written_at=envelope.written_at,
+            payload=json.dumps(envelope_dict).encode(UTF_8_ENCODING),
+            expected_revision_id=revision,
         )
-        _LOGGER.debug("wrote attachment manifest")
 
     def load_manifest(self, attachment_id: str) -> Attachment:
         """Load and validate the :class:`Attachment` manifest envelope."""
+        manifest, _ = self._load_manifest_revisioned(attachment_id)
+        if manifest is None:
+            raise _attachment_not_found_error("attachment manifest not found", object_kind="manifest")
+        return manifest
+
+    def _load_manifest_revisioned(self, attachment_id: str) -> tuple[Attachment | None, str]:
         digest = _require_digest(attachment_id)
         record = self._objects_repo().load(
             _ATTACHMENT_MANIFEST_NAMESPACE,
@@ -464,7 +498,7 @@ class AttachmentStore(BaseModel):
             max_supported_version=_ATTACHMENT_MANIFEST_VERSION,
         )
         if record is None:
-            raise _attachment_not_found_error("attachment manifest not found", object_kind="manifest")
+            return None, ABSENT_SECURE_OBJECT_REVISION_ID
         envelope = _decode_manifest_envelope(record.payload, attachment_id=digest)
         attachment = envelope.payload
         if attachment.attachment_id != digest:
@@ -475,7 +509,7 @@ class AttachmentStore(BaseModel):
         _assert_manifest_bound_to_row(attachment, row_object_key=record.object_key)
         self._assert_manifest_matches_blob(attachment)
         self._assert_manifest_bucket(attachment, boundary="load")
-        return attachment
+        return attachment, record.revision_id
 
     def iter_manifests(self) -> Iterator[Attachment]:
         """Iterate over every :class:`Attachment` manifest in sorted attachment-id order.

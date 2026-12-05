@@ -24,11 +24,24 @@ from ....application.invoices.catalogue_creation_ports import (
     CatalogueInvoiceRepositoryPort,
 )
 from ....application.invoices.catalogue_intake_operation_ports import InvoiceIntakeCommitConflictError
-from ....application.invoices.catalogue_lifecycle_ports import CatalogueLifecyclePorts
-from ....core.secure_object_write import SecureObjectWrite
+from ....application.invoices.catalogue_lifecycle_ports import (
+    CatalogueLifecyclePorts,
+    InvoiceCorrection,
+    InvoiceCorrectionPlan,
+)
+from ....application.invoices.catalogue_selection import InvoiceLookupRefusalReason, InvoiceLookupRefusedError
+from ....application.ledger.confirmation_record_repository import ConfirmationRecordRepositoryProtocol
+from ....application.ledger.persistence_ports import LedgerPersistenceConflictError
+from ....core.identity.digest import ContentDigest
+from ....core.secure_object_write import SecureObjectRevisionAssertion, SecureObjectWrite
+from ....domain.attachments.models import Attachment
 from ....domain.buckets.errors import BucketEventValidationError
 from ....domain.buckets.event import BucketEvent, BucketEventHistoryCatalogue
-from ....domain.buckets.event_repository import BucketEventHistoryPersistenceError, append_bucket_event
+from ....domain.buckets.event_repository import (
+    BucketEventHistoryPersistenceError,
+    append_bucket_event,
+    bucket_event_history_write,
+)
 from ....domain.calculations.registry.tax_id_format import SubjectTaxId
 from ....domain.currency.errors import ExchangeRateProviderError
 from ....domain.currency.models import EurRateLookup
@@ -39,11 +52,17 @@ from ....domain.modelos.calculation_revision import SEALED_REVISION_STATES, Calc
 from ....domain.modelos.work_unit import WorkUnit
 from ..storage.attachment import AttachmentStore
 from ..storage.errors import SecureObjectRevisionConflictError, StorageError
+from ..storage.secure_object_namespaces import OPERATION_SECURE_REFERENCE_NAMESPACE
+from ..storage.sql.secure_objects import SecureObjectRepository
 from .buckets import BucketEventHistoryRepository
 from .catalogue_reads import build_invoice_catalogue_read_ports
+from .confirmation_records import ConfirmationRecordRepository
 from .invoices import InvoiceCatalogueRepository
 from .modelos_calculation import CalculationRevisionCatalogueRepository
 from .modelos_work_units import WorkUnitCatalogueRepository
+from .percepciones_observations import PercepcionObservationRepositoryAdapter
+from .retencion_observations import RetencionObservationRepositoryAdapter
+from .transactions import TransactionCatalogueRepository
 
 
 class _InvoiceAuditRepository(Protocol):
@@ -294,6 +313,133 @@ class CatalogueCreationRateProviderAdapter(CatalogueInvoiceRateProviderPort):
 
 
 @dataclass(frozen=True, slots=True)
+class CatalogueCorrectionCommitAdapter:
+    """Co-commit an invoice correction with its source and audit records."""
+
+    objects: SecureObjectRepository
+    invoices: InvoiceCatalogueRepository
+    transactions: TransactionCatalogueRepository
+    events: BucketEventHistoryRepository
+    documents: AttachmentStore
+    confirmations: ConfirmationRecordRepositoryProtocol
+
+    def __call__(self, plan: InvoiceCorrectionPlan, /) -> InvoiceCorrection:
+        """Retry a rejected batch against fresh sources and the same operator baseline."""
+        for attempt in range(4):
+            try:
+                return self._commit(plan)
+            except LedgerPersistenceConflictError as exc:
+                if attempt == 3:
+                    raise CatalogueInvoicePersistenceError("invoice_catalogue_and_event_commit_conflict") from exc
+            except (InvoicePersistenceError, BucketEventHistoryPersistenceError, StorageError, OSError) as exc:
+                raise CatalogueInvoicePersistenceError("invoice_catalogue_and_event_commit") from exc
+        raise AssertionError("invoice correction exhausted without a conflict")
+
+    def _commit(self, plan: InvoiceCorrectionPlan) -> InvoiceCorrection:
+        # Operation operands do not participate in the financial or source reads.
+        excluding = frozenset({OPERATION_SECURE_REFERENCE_NAMESPACE.namespace})
+        epoch = self.objects.content_epoch(excluding=excluding)
+        catalogue, revision = self.invoices.load_revisioned()
+        transactions, transaction_revision = self.transactions.load_revisioned()
+        manifests = tuple(self.documents.iter_manifests())
+        correction = plan(catalogue, transactions, manifests)
+        writes = (
+            self.invoices.to_secure_object_write(correction.catalogue, expected_revision_id=revision),
+            *self._source_writes(correction, manifests),
+            bucket_event_history_write(self.events, correction.events),
+        )
+        self.objects.apply_batch(
+            writes,
+            assertions=self.transactions.revision_assertions(expected_revision_id=transaction_revision),
+            expected_content_epoch=epoch,
+            content_epoch_excluding=excluding,
+        )
+        return correction
+
+    def _source_writes(
+        self, correction: InvoiceCorrection, manifests: tuple[Attachment, ...]
+    ) -> tuple[SecureObjectWrite, ...]:
+        old_id = correction.previous_invoice_id
+        new_id = correction.invoice.invoice_id
+        if old_id == new_id:
+            return ()
+        if any(
+            record.observation.source_object_id == old_id
+            for record in RetencionObservationRepositoryAdapter(objects=self.objects).iter_records()
+        ) or any(
+            record.observation.source_id == old_id
+            for record in PercepcionObservationRepositoryAdapter(objects=self.objects).iter_records()
+        ):
+            raise InvoiceValidationError(
+                "a withholding observation references the invoice identity",
+                context={"invoice_id": old_id, "cause": "withholding_observation_reference"},
+            )
+        document_ids = {manifest.attachment_id for manifest in manifests if old_id in manifest.linked_invoice_ids}
+        confirmation = self.confirmations.load(self.transactions.bucket_id)
+        if confirmation is not None and any(
+            record.invoice_id == old_id and (record.evidence_sha256 or record.evidence_reference) not in document_ids
+            for record in confirmation.records
+        ):
+            raise InvoiceValidationError(
+                "invoice confirmation evidence has no preserved document anchor",
+                context={"invoice_id": old_id, "cause": "confirmation_evidence_reference"},
+            )
+        return (
+            *(
+                self.transactions.prepare_invoice_correction(
+                    movement, corrected_invoice_id=new_id, occurred_at=correction.events[0].occurred_at
+                )
+                for movement in correction.movements
+            ),
+            *(
+                write
+                for write, already in (
+                    self.documents.prepare_invoice_association(document_id, new_id, retaining_invoice_id=old_id)
+                    for document_id in sorted(document_ids)
+                )
+                if not already
+            ),
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class CatalogueDocumentAssociationAdapter:
+    """Append a digest's invoice anchor while both the parent and manifest are current."""
+
+    objects: SecureObjectRepository
+    invoices: InvoiceCatalogueRepository
+    documents: AttachmentStore
+
+    def __call__(self, attachment_id: ContentDigest, invoice_id: str, /) -> bool:
+        """Return whether the exact association already existed when committed."""
+        for attempt in range(4):
+            catalogue, revision = self.invoices.load_revisioned()
+            invoice = catalogue.get(invoice_id)
+            if invoice is None or invoice.bucket_id not in (None, self.invoices.bucket_id):
+                raise InvoiceLookupRefusedError(reason=InvoiceLookupRefusalReason.NOT_FOUND, invoice_id=invoice_id)
+            write, already = self.documents.prepare_invoice_association(attachment_id, invoice_id)
+            assertions = self.invoices.revision_assertions(expected_revision_id=revision)
+            try:
+                if already:
+                    if write.expected_revision_id is None:
+                        raise AssertionError("an invoice association must carry the observed manifest revision")
+                    manifest = SecureObjectRevisionAssertion(
+                        namespace=write.namespace,
+                        object_key=attachment_id,
+                        expected_revision_id=write.expected_revision_id,
+                    )
+                    self.objects.apply_batch((), assertions=(*assertions, manifest))
+                else:
+                    self.objects.apply_batch((write,), assertions=assertions)
+            except SecureObjectRevisionConflictError:
+                if attempt == 3:
+                    raise
+            else:
+                return already
+        raise AssertionError("invoice association exhausted without a conflict")
+
+
+@dataclass(frozen=True, slots=True)
 class CatalogueSealedRevisionReaderAdapter:
     """Read the sealed revisions of one bucket from its modelo repositories."""
 
@@ -314,17 +460,17 @@ class CatalogueSealedRevisionReaderAdapter:
         return tuple(sealed)
 
 
-def _catalogue_repositories(
-    *, bucket_id: str
-) -> tuple[InvoiceCatalogueRepository, BucketEventHistoryRepository, AttachmentStore]:
-    """Bind local invoice, audit and document storage without resolving an outbound provider."""
+def build_catalogue_document_association(*, bucket_id: str) -> CatalogueDocumentAssociationAdapter:
+    """Bind the invoice parent and digest-keyed manifest to the same bucket store."""
     from ..storage.runtime_repository import secure_object_repository_for_bucket
 
-    normalized_bucket_id = bucket_id.strip()
-    objects = secure_object_repository_for_bucket(normalized_bucket_id)
-    invoice_repository = InvoiceCatalogueRepository(bucket_id=normalized_bucket_id, objects=objects)
-    event_repository = BucketEventHistoryRepository(objects=objects)
-    return invoice_repository, event_repository, AttachmentStore(objects=objects, bucket_id=normalized_bucket_id)
+    bucket_id = bucket_id.strip()
+    objects = secure_object_repository_for_bucket(bucket_id)
+    return CatalogueDocumentAssociationAdapter(
+        objects=objects,
+        invoices=InvoiceCatalogueRepository(bucket_id=bucket_id, objects=objects),
+        documents=AttachmentStore(objects=objects, bucket_id=bucket_id),
+    )
 
 
 def build_catalogue_creation_ports(
@@ -335,7 +481,9 @@ def build_catalogue_creation_ports(
     """Bind the existing encrypted repositories and the host's rate provider for a bucket."""
     from ....application.exchange_rate_provider import exchange_rate_provider
 
-    invoice_repository, event_repository, documents = _catalogue_repositories(bucket_id=bucket_id)
+    association = build_catalogue_document_association(bucket_id=bucket_id)
+    invoice_repository = association.invoices
+    event_repository = BucketEventHistoryRepository(objects=association.objects)
     return CatalogueCreationPorts(
         invoice_repository=CatalogueCreationInvoiceRepositoryAdapter(repository=invoice_repository),
         event_repository=CatalogueCreationEventRepositoryAdapter(repository=event_repository),
@@ -345,7 +493,8 @@ def build_catalogue_creation_ports(
             commit=commit,
         ),
         rate_provider=CatalogueCreationRateProviderAdapter(provider=exchange_rate_provider()),
-        documents=documents,
+        documents=association.documents,
+        associate_document=association,
     )
 
 
@@ -373,6 +522,7 @@ def build_catalogue_lifecycle_ports(
         objects = objects.with_mutation_writer(mutation_writer)
     invoice_repository = InvoiceCatalogueRepository(bucket_id=normalized_bucket_id, objects=objects)
     event_repository = BucketEventHistoryRepository(objects=objects)
+    documents = AttachmentStore(objects=objects, bucket_id=normalized_bucket_id)
     return CatalogueLifecyclePorts(
         read_ports=build_invoice_catalogue_read_ports(bucket_id=normalized_bucket_id),
         invoice_repository=CatalogueCreationInvoiceRepositoryAdapter(repository=invoice_repository),
@@ -389,7 +539,15 @@ def build_catalogue_lifecycle_ports(
                 m303_rectificativa_taxpayer_tax_id=taxpayer_tax_id,
             ),
         ),
-        documents=AttachmentStore(objects=objects, bucket_id=normalized_bucket_id),
+        documents=documents,
+        correction_commit=CatalogueCorrectionCommitAdapter(
+            objects=objects,
+            invoices=invoice_repository,
+            transactions=TransactionCatalogueRepository(bucket_id=normalized_bucket_id, objects=objects),
+            events=event_repository,
+            documents=documents,
+            confirmations=ConfirmationRecordRepository(bucket_id=normalized_bucket_id, settings=None),
+        ),
     )
 
 
@@ -400,5 +558,6 @@ __all__ = [
     "CatalogueCreationRateProviderAdapter",
     "CatalogueSealedRevisionReaderAdapter",
     "build_catalogue_creation_ports",
+    "build_catalogue_document_association",
     "build_catalogue_lifecycle_ports",
 ]

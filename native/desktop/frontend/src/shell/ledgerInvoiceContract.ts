@@ -661,6 +661,7 @@ export type InvoiceUpdateRequest = {
   profile_id: string;
   invoice_id: string;
   patch: InvoiceUpdatePatch;
+  expected_invoice?: CatalogueInvoiceSnapshot | null;
 };
 
 /**

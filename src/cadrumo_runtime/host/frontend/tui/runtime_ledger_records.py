@@ -206,7 +206,10 @@ class RuntimeLedgerRecordDoorsV1:
         """Correct the invoice the operator saw through ``ledger.invoice.update``."""
         await self._require_current_invoice(baseline)
         request = InvoiceUpdateRequest(
-            profile_id=self.profile_id, invoice_id=baseline.invoice_id, patch=InvoiceUpdatePatch.from_patch(patch)
+            profile_id=self.profile_id,
+            invoice_id=baseline.invoice_id,
+            patch=InvoiceUpdatePatch.from_patch(patch),
+            expected_invoice=baseline,
         )
 
         def settle(
@@ -219,7 +222,7 @@ class RuntimeLedgerRecordDoorsV1:
                 _succeeded(condition, terminal, OperationEffect.UPDATED)
                 and result.profile_id == request.profile_id
                 and result.invoice_id == request.invoice_id
-                and result.invoice.invoice_id == baseline.invoice_id
+                and (result.corrected_from_invoice_id or result.invoice.invoice_id) == baseline.invoice_id
                 and _patch_is_echoed(result.invoice, patch)
             ):
                 raise _invalid()

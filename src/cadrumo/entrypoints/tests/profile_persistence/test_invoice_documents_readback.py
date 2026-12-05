@@ -12,7 +12,10 @@ from uuid import UUID
 
 import pytest
 
-from ....adapters.persistence.profile.catalogue_creation import build_catalogue_creation_ports
+from ....adapters.persistence.profile.catalogue_creation import (
+    build_catalogue_creation_ports,
+    build_catalogue_document_association,
+)
 from ....adapters.persistence.profile.catalogue_reads import InvoiceCatalogueReadAdapter
 from ....adapters.persistence.profile.invoices import InvoiceCatalogueRepository
 from ....adapters.persistence.storage.attachment import AttachmentStore
@@ -106,6 +109,7 @@ def _attach(
         evidence=build_ledger_evidence_ports(bucket_id=_BUCKET),
         invoice_reader=InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=objects),
         attachment_store=AttachmentStore(objects=objects),
+        associate=build_catalogue_document_association(bucket_id=_BUCKET),
     )
     request = OperationRequest[InvoiceDocumentAttachRequest](
         definition_id=INVOICE_DOCUMENT_ATTACH_OPERATION_DEFINITION_ID,

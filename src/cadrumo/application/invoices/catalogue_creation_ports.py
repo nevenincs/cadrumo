@@ -15,6 +15,7 @@ from datetime import date
 from typing import Protocol
 
 from ...core.errors.hierarchy import CadrumoError
+from ...core.identity.digest import ContentDigest
 from ...domain.buckets.event import BucketEvent, BucketEventHistoryCatalogue
 from ...domain.buckets.protocols import BucketEventHistoryRepositoryProtocol
 from ...domain.currency.models import EurRateLookup
@@ -116,6 +117,7 @@ class CatalogueCreationPorts:
     rate_provider: CatalogueInvoiceRateProviderPort
     #: The profile's document manifests, so a created invoice is served with any document already kept for it.
     documents: InvoiceDocumentManifestReader
+    associate_document: Callable[[ContentDigest, str], bool] | None = None
 
 
 class CatalogueCreationPortsFactory(Protocol):

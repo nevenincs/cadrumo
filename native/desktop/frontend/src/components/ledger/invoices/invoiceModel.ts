@@ -921,6 +921,7 @@ export function checkCorrection(
       !(judged && current?.verdict === "would_refuse")
         ? {
             invoice_id: invoice.invoice_id,
+            expected_invoice: invoice,
             patch: { values, fields: ordered },
           }
         : null,

@@ -306,7 +306,10 @@ def test_update_invoice_rereads_the_baseline_then_sends_only_the_patched_fields(
     assert asyncio.run(_doors(boundary).update_invoice(_INVOICE, _NOTES)) == corrected
     assert boundary.definitions == [INVOICE_VIEW_OPERATION_DEFINITION_ID, INVOICE_UPDATE_OPERATION_DEFINITION_ID]
     assert boundary.payloads[1] == InvoiceUpdateRequest(
-        profile_id=INVOICES_PROFILE_ID, invoice_id=_INVOICE_ID, patch=InvoiceUpdatePatch.from_patch(_NOTES)
+        profile_id=INVOICES_PROFILE_ID,
+        invoice_id=_INVOICE_ID,
+        patch=InvoiceUpdatePatch.from_patch(_NOTES),
+        expected_invoice=_INVOICE,
     )
 
 

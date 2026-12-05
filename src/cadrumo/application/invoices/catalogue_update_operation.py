@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Callable
 from datetime import date
 from decimal import Decimal
 from uuid import UUID
@@ -13,12 +14,14 @@ from cadrumo_client.contracts.access_refusals import AccessDenialCode
 
 from ...core.aggregation import IntracomOperationType
 from ...core.async_cleanup import await_cancellation_complete
+from ...core.errors.hierarchy import InternalInvariantError
 from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 from ...core.operations import OperationEffect
 from ...core.period import Period
 from ...core.time.clock import now
 from ...domain.invoices.enums import PaymentStatus
 from ...domain.invoices.party_limits import INVOICE_COUNTERPARTY_NAME_MAX_LENGTH
+from ..ledger.persistence_ports import LedgerPersistenceConflictError
 from ..ledger.read_access import resolve_ledger_request_commit_access
 from ..operations.access_resolution import OperationAccessContext, ResolvedOperationAccess
 from ..operations.capabilities import RECORDED_IDEMPOTENT_SECURE_INPUT_UPDATE_CAPABILITIES
@@ -34,7 +37,7 @@ from ..operations.subject_reference import OperationSubjectReferenceV1
 from ..user_profile.access_errors import ProfileAccessRefusedError
 from .catalogue_lifecycle import CatalogueInvoicePatch, update_catalogue_invoice
 from .catalogue_lifecycle_ports import CatalogueLifecyclePortsFactory
-from .catalogue_read_projection import CatalogueInvoiceSnapshot, InvoiceDocumentIndex
+from .catalogue_read_projection import CatalogueInvoiceSnapshot
 
 INVOICE_UPDATE_OPERATION_DEFINITION_ID = "ledger.invoice.update"
 
@@ -147,6 +150,7 @@ class InvoiceUpdateRequest(BaseModel):
     profile_id: UUID
     invoice_id: str = Field(min_length=1, max_length=64)
     patch: InvoiceUpdatePatch
+    expected_invoice: CatalogueInvoiceSnapshot | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 class InvoiceUpdateResult(BaseModel):
@@ -198,23 +202,40 @@ class InvoiceUpdateExecutor:
         actor = execution_actor_label(self._execution_caller_reader, context, supplied=_PERSON_FRONTEND_ACTOR)
 
         writes = FirstWriteEffectAnnouncement(context, asyncio.get_running_loop())
+        confirmed_write = False
+        uncertain_write = False
+
+        def admit_write(write: Callable[[], None]) -> None:
+            nonlocal confirmed_write, uncertain_write
+            try:
+                writes.write(write)
+            except LedgerPersistenceConflictError:
+                raise
+            except BaseException:
+                uncertain_write = True
+                raise
+            else:
+                confirmed_write = True
 
         def update() -> InvoiceUpdateResult:
-            ports = self._factory(bucket_id=profile, mutation_writer=writes.write)
+            ports = self._factory(bucket_id=profile, mutation_writer=admit_write)
+            if ports.correction_commit is None:
+                raise InternalInvariantError("registered invoice update requires a guarded source commit port")
             updated = update_catalogue_invoice(
                 bucket_id=profile,
                 invoice_id=payload.invoice_id,
                 patch=payload.patch.to_patch(),
                 ports=ports,
                 actor=actor,
+                displayed_invoice=payload.expected_invoice,
             )
+            if updated.snapshot is None:
+                raise InternalInvariantError("guarded invoice update did not return its commit snapshot")
             return InvoiceUpdateResult(
                 profile_id=payload.profile_id,
                 invoice_id=payload.invoice_id,
                 corrected_from_invoice_id=updated.corrected_from_invoice_id,
-                invoice=CatalogueInvoiceSnapshot.from_invoice(
-                    updated.invoice, documents=InvoiceDocumentIndex.read(ports.documents)
-                ),
+                invoice=updated.snapshot,
                 bucket_event_ids=updated.bucket_event_ids,
             )
 
@@ -222,8 +243,15 @@ class InvoiceUpdateExecutor:
             async with context.cancellation.irreversible_section():
                 # A correction refused before the first write leaves the effect
                 # at none; the first write journals that records may change.
-                result = await asyncio.to_thread(update)
-                await context.events.effect(OperationEffect.UPDATED if writes.began else OperationEffect.NONE)
+                try:
+                    result = await asyncio.to_thread(update)
+                except BaseException:
+                    if confirmed_write:
+                        await context.events.effect(OperationEffect.UPDATED)
+                    elif writes.began and not uncertain_write:
+                        await context.events.effect(OperationEffect.NONE)
+                    raise
+                await context.events.effect(OperationEffect.UPDATED)
                 return await context.operands.put(result, written_at=now())
 
         return await await_cancellation_complete(commit(), task_name="invoice-update-publication")

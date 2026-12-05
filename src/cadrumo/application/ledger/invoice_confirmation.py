@@ -846,6 +846,14 @@ def persist_confirmed_invoice(
 
     repository = catalogue_creation_ports.invoice_repository
     attachment_store = invoice_confirmation_ports.attachment_store
+
+    def associate_document(invoice_id: str) -> None:
+        associate = catalogue_creation_ports.associate_document
+        if associate is None:
+            link_attachment_invoice(attachment_store, attachment_id=preparation.attachment_id, invoice_id=invoice_id)
+        else:
+            associate(preparation.attachment_id, invoice_id)
+
     catalogue = repository.load()
     already_minted = _prior_invoices_this_document_minted(
         attachment_store,
@@ -882,11 +890,7 @@ def persist_confirmed_invoice(
                 prior=existing,
                 attachment_id=preparation.attachment_id,
             )
-        link_attachment_invoice(
-            attachment_store,
-            attachment_id=preparation.attachment_id,
-            invoice_id=existing.invoice_id,
-        )
+        associate_document(existing.invoice_id)
         record_confirmed_summary_on_evidence(
             bucket_id=bucket_id,
             evidence_id=evidence_id,
@@ -922,11 +926,7 @@ def persist_confirmed_invoice(
             establishment=preparation.establishment,
         )
     result = create_catalogue_invoice(invoice=candidate, ports=catalogue_creation_ports)
-    link_attachment_invoice(
-        attachment_store,
-        attachment_id=preparation.attachment_id,
-        invoice_id=result.invoice.invoice_id,
-    )
+    associate_document(result.invoice.invoice_id)
     record_confirmed_summary_on_evidence(
         bucket_id=bucket_id,
         evidence_id=evidence_id,

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import AsyncGenerator, Generator
+from collections.abc import AsyncGenerator, Callable, Generator
 from contextlib import asynccontextmanager
 from datetime import date
 from decimal import Decimal
@@ -16,11 +16,16 @@ from pydantic import ValidationError
 
 from ....adapters.persistence.profile.catalogue_creation import (
     build_catalogue_creation_ports,
+    build_catalogue_document_association,
     build_catalogue_lifecycle_ports,
 )
+from ....adapters.persistence.profile.confirmation_records import ConfirmationRecordRepository
 from ....adapters.persistence.profile.invoices import InvoiceCatalogueRepository
 from ....adapters.persistence.storage.attachment import AttachmentStore
-from ....adapters.persistence.storage.secure_object_namespaces import ATTACHMENT_BLOB_NAMESPACE
+from ....adapters.persistence.storage.secure_object_namespaces import (
+    ATTACHMENT_BLOB_NAMESPACE,
+    ATTACHMENT_MANIFEST_NAMESPACE,
+)
 from ....adapters.persistence.storage.sql.secure_objects import SecureObjectRepository
 from ....adapters.persistence.storage.tests.secure_sql import isolated_runtime_profile
 from ....application.invoices.catalogue_creation import build_catalogue_invoice, create_catalogue_invoice
@@ -33,8 +38,13 @@ from ....application.invoices.document_attach_operation import (
     InvoiceDocumentAttachPorts,
     InvoiceDocumentAttachRequest,
 )
+from ....application.ledger.confirm_establishment import ConfirmedEstablishment
+from ....application.ledger.confirmation_record_repository import bind_confirmation_record_repository_factory
+from ....application.ledger.establishment_ladder import CounterpartyEstablishment
 from ....application.ledger.evidence import PurchaseInvoiceEvidence, PurchaseInvoiceEvidenceService
 from ....application.ledger.evidence_errors import PurchaseInvoiceEvidenceNotFoundError
+from ....application.ledger.invoice_confirmation import InvoiceConfirmationPreparation, persist_confirmed_invoice
+from ....application.ledger.invoice_draft_records import InvoiceDraft
 from ....application.operations.models import OperationRequest
 from ....application.tests.operation_host_fakes import (
     IrreversibleSectionGrant,
@@ -44,10 +54,10 @@ from ....application.tests.operation_host_fakes import (
 )
 from ....core.operations import OperationEffect, profile_operation_subject
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
-from ....domain.invoices.errors import InvoiceValidationError
 from ....domain.iva.schema import InvoiceKind
 from ....tests.pdf_fixtures import text_pdf_bytes
-from ...adapter_composition_work_ports import build_ledger_evidence_ports
+from ...adapter_composition_work_ports import build_ledger_evidence_ports, confirmation_record_repository
+from ...invoice_evidence_operation_composition import build_invoice_evidence_operation_ports
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_entrypoint]
 
@@ -96,6 +106,7 @@ def _attach(
         evidence=build_ledger_evidence_ports(bucket_id=_BUCKET),
         invoice_reader=InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=objects),
         attachment_store=AttachmentStore(objects=objects),
+        associate=build_catalogue_document_association(bucket_id=_BUCKET),
     )
     request = OperationRequest[InvoiceDocumentAttachRequest](
         definition_id=INVOICE_DOCUMENT_ATTACH_OPERATION_DEFINITION_ID,
@@ -230,21 +241,157 @@ def test_attach_refuses_an_invoice_rekeyed_before_commit(
 
 
 @pytest.mark.parametrize("use_kept_evidence", [False, True], ids=["file", "kept-evidence"])
-def test_figure_correction_refuses_after_a_document_is_attached(
+def test_figure_correction_keeps_both_document_anchors(
     objects: SecureObjectRepository, tmp_path: Path, *, operation: PinnedAuthorityOperation, use_kept_evidence: bool
 ) -> None:
     invoice_id = _seed_invoice(objects, operation=operation)
     evidence_id = _kept_evidence(tmp_path).evidence_id if use_kept_evidence else None
     _, operands = _attach(objects, tmp_path, invoice_id=invoice_id, operation=operation, evidence_id=evidence_id)
     result = _result(operands).result
+    store = AttachmentStore(objects=objects)
+    original = store.load_manifest(result.attachment_id)
 
-    with pytest.raises(InvoiceValidationError) as refusal:
-        _correct_figures(invoice_id)
+    corrected = _correct_figures(invoice_id)
 
-    assert refusal.value.translated_message == "application.invoices.lifecycle.errors.figure_correction_linked_invoice"
     catalogue = InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=objects).load()
-    assert tuple(catalogue.invoices) == (invoice_id,)
-    assert AttachmentStore(objects=objects).load_manifest(result.attachment_id).linked_invoice_ids == (invoice_id,)
+    assert tuple(catalogue.invoices) == (corrected,)
+    assert store.load_manifest(result.attachment_id) == original.model_copy(
+        update={"linked_invoice_ids": (invoice_id, corrected)}
+    )
+    assert store.read_bytes(result.attachment_id) == _PDF
+
+
+def _interleave_batch(
+    monkeypatch: pytest.MonkeyPatch, *, correction_waits: bool, competing_write: Callable[[], object]
+) -> None:
+    """Run a competing write after the selected writer prepared its exact batch."""
+    apply = SecureObjectRepository.apply_batch
+    armed = True
+
+    def interleave(self, writes, deletions=(), **guards):
+        nonlocal armed
+        is_correction = guards.get("expected_content_epoch") is not None
+        is_association = bool(guards.get("assertions")) and any(
+            write.namespace == ATTACHMENT_MANIFEST_NAMESPACE.namespace for write in writes
+        )
+        if armed and (is_correction if correction_waits else is_association and not is_correction):
+            armed = False
+            competing_write()
+        return apply(self, writes, deletions, **guards)
+
+    monkeypatch.setattr(SecureObjectRepository, "apply_batch", interleave)
+
+
+def test_stale_association_batch_cannot_attach_to_the_replaced_invoice(
+    objects: SecureObjectRepository,
+    tmp_path: Path,
+    operation: PinnedAuthorityOperation,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    invoice_id = _seed_invoice(objects, operation=operation)
+    evidence = _kept_evidence(tmp_path)
+    events, operands = RecordingEvents(), RecordingOperands("operand")
+    _interleave_batch(monkeypatch, correction_waits=False, competing_write=lambda: _correct_figures(invoice_id))
+
+    with pytest.raises(InvoiceLookupRefusedError) as refusal:
+        _attach(
+            objects,
+            tmp_path,
+            invoice_id=invoice_id,
+            operation=operation,
+            evidence_id=evidence.evidence_id,
+            recording=(events, operands),
+        )
+
+    assert refusal.value.reason is InvoiceLookupRefusalReason.NOT_FOUND
+    assert invoice_id not in InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=objects).load()
+    assert AttachmentStore(objects=objects).load_manifest(evidence.attachment_id).linked_invoice_ids == ()
+    assert events.effects == [OperationEffect.UNKNOWN, OperationEffect.NONE]
+    assert operands.stored == []
+
+
+def test_attachment_committed_after_correction_scan_is_included_on_retry(
+    objects: SecureObjectRepository,
+    tmp_path: Path,
+    operation: PinnedAuthorityOperation,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    invoice_id = _seed_invoice(objects, operation=operation)
+    evidence = _kept_evidence(tmp_path)
+    _interleave_batch(
+        monkeypatch,
+        correction_waits=True,
+        competing_write=lambda: _attach(
+            objects, tmp_path, invoice_id=invoice_id, operation=operation, evidence_id=evidence.evidence_id
+        ),
+    )
+
+    corrected = _correct_figures(invoice_id)
+
+    store = AttachmentStore(objects=objects)
+    assert store.load_manifest(evidence.attachment_id).linked_invoice_ids == (invoice_id, corrected)
+    assert store.read_bytes(evidence.attachment_id) == _PDF
+
+
+@pytest.mark.parametrize("confirmation_wins", [False, True], ids=("correction-wins", "confirmation-wins"))
+def test_production_confirmation_and_correction_preserve_only_authorized_anchors(
+    objects: SecureObjectRepository,
+    tmp_path: Path,
+    operation: PinnedAuthorityOperation,
+    monkeypatch: pytest.MonkeyPatch,
+    confirmation_wins: bool,
+) -> None:
+    old_id = _seed_invoice(objects, operation=operation)
+    evidence = _kept_evidence(tmp_path)
+    invoices = InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=objects)
+    candidate = invoices.load().invoices[old_id]
+    ports = build_invoice_evidence_operation_ports(bucket_id=_BUCKET)
+    preparation = InvoiceConfirmationPreparation(
+        settings=ports.settings,
+        draft=InvoiceDraft(invoice_number=candidate.invoice_number),
+        blockers=(),
+        attachment_id=evidence.attachment_id,
+        establishment=ConfirmedEstablishment(counterparty=CounterpartyEstablishment()),
+        operator_overrides={},
+        operator_restated_amounts=False,
+    )
+
+    def confirm():
+        with bind_confirmation_record_repository_factory(confirmation_record_repository):
+            return persist_confirmed_invoice(
+                candidate=candidate,
+                preparation=preparation,
+                bucket_id=_BUCKET,
+                evidence_id=evidence.evidence_id,
+                confirmed_by="synthetic-review",
+                resolutions=(),
+                catalogue_creation_ports=ports.catalogue_creation_ports,
+                invoice_confirmation_ports=ports.invoice_confirmation_ports,
+                evidence_ports=ports.evidence_ports,
+            )
+
+    if confirmation_wins:
+        _interleave_batch(monkeypatch, correction_waits=True, competing_write=confirm)
+        corrected = _correct_figures(old_id)
+    else:
+        _interleave_batch(monkeypatch, correction_waits=False, competing_write=lambda: _correct_figures(old_id))
+        with pytest.raises(InvoiceLookupRefusedError) as refusal:
+            confirm()
+        assert refusal.value.invoice_id == old_id
+        (corrected,) = invoices.load().invoices
+    store = AttachmentStore(objects=objects, bucket_id=_BUCKET)
+    assert corrected != old_id
+    assert store.read_bytes(evidence.attachment_id) == _PDF
+    manifest = store.load_manifest(evidence.attachment_id)
+    confirmations = ConfirmationRecordRepository(bucket_id=_BUCKET, settings=ports.settings).load(_BUCKET)
+    if confirmation_wins:
+        assert manifest.linked_invoice_ids == (old_id, corrected)
+        assert confirmations is not None
+        (record,) = confirmations.records
+        assert (record.invoice_id, record.evidence_sha256) == (old_id, evidence.attachment_id)
+    else:
+        assert manifest.linked_invoice_ids == ()
+        assert confirmations is None
 
 
 def test_a_document_kept_as_evidence_is_attached_to_its_invoice_without_reading_a_file_again(

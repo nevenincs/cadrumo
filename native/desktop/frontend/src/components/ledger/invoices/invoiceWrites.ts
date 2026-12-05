@@ -11,8 +11,11 @@ import {
   type LedgerRequest,
   type LedgerResult,
 } from "../../../shell/ledger";
-import type { InvoiceUpdateWindowRequest } from "../../../shell/ledgerInvoiceContract";
-import type { CatalogueInvoiceSnapshot } from "../../../shell/ledgerInvoiceContract";
+import type {
+  CatalogueInvoiceSnapshot,
+  InvoiceUpdateResult,
+  InvoiceUpdateWindowRequest,
+} from "../../../shell/ledgerInvoiceContract";
 import { holdsCorrection } from "./invoiceModel";
 
 export type WriteAnswer<Result> =
@@ -21,12 +24,12 @@ export type WriteAnswer<Result> =
   | { kind: "refused"; reason: string | null; detail: unknown }
   /** Sent, and not seen to settle: it may have been saved. `saved` where
    * it did save and only its answer was not read. */
-  | { kind: "unknown"; saved: boolean }
+  | { kind: "unknown"; saved: boolean; operationId: string | null }
   /** Not sent, or answered nothing: nothing was written. */
   | { kind: "failed"; code: string };
 
 export async function write<D extends LedgerDefinitionId>(
-  port: LedgerPort,
+  port: Pick<LedgerPort, "submit">,
   definition: D,
   payload: LedgerRequest<D>,
 ): Promise<WriteAnswer<LedgerResult<D>>> {
@@ -40,11 +43,17 @@ export async function write<D extends LedgerDefinitionId>(
         reason: outcome.reason,
         detail: outcome.detail,
       };
-    return { kind: "unknown", saved: false };
+    return { kind: "unknown", saved: false, operationId: outcome.operation_id };
   } catch (error) {
     const failure = ledgerFailure(error);
     if (failure.code === "unknown" || failure.code === "saved_unread")
-      return { kind: "unknown", saved: failure.code === "saved_unread" };
+      return {
+        kind: "unknown",
+        saved:
+          failure.code === "saved_unread" ||
+          failure.terminal_failure?.effect === "updated",
+        operationId: failure.operation_id,
+      };
     if (failure.code === "refused")
       return { kind: "refused", reason: failure.reason ?? null, detail: null };
     return { kind: "failed", code: failure.reason ?? failure.code };
@@ -59,7 +68,7 @@ export type Landed =
   | { kind: "unreadable" };
 
 async function view(
-  port: LedgerPort,
+  port: Pick<LedgerPort, "submit">,
   invoiceId: string,
 ): Promise<CatalogueInvoiceSnapshot | null | "unreadable"> {
   try {
@@ -98,9 +107,28 @@ export async function addLanded(
 
 /** Whether a correction whose outcome was not seen is now stored. */
 export async function updateLanded(
-  port: LedgerPort,
+  port: Pick<LedgerPort, "observe" | "submit">,
   request: InvoiceUpdateWindowRequest,
+  operationId: string | null,
 ): Promise<Landed> {
+  if (operationId !== null) {
+    // The old record can still be visible while the correction is running.
+    const outcome = await port.observe(operationId).catch(() => null);
+    if (outcome?.operation_id !== operationId) return { kind: "unreadable" };
+    if (outcome.kind === "refused") return { kind: "not_saved" };
+    if (outcome.kind !== "settled") return { kind: "unreadable" };
+    const result = outcome.result as unknown as Partial<InvoiceUpdateResult>;
+    const invoice = result.invoice;
+    if (
+      result.invoice_id !== request.invoice_id ||
+      typeof invoice?.invoice_id !== "string" ||
+      (invoice.invoice_id === request.invoice_id
+        ? result.corrected_from_invoice_id != null
+        : result.corrected_from_invoice_id !== request.invoice_id)
+    )
+      return { kind: "unreadable" };
+    return { kind: "saved", invoice };
+  }
   const found = await view(port, request.invoice_id);
   if (found === "unreadable" || found === null) return { kind: "unreadable" };
   return holdsCorrection(found, request)

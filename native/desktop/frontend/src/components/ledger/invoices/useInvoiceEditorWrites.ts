@@ -20,7 +20,11 @@ import {
 /** A write the editor sent and did not see settle. */
 export type Pending =
   | { what: "add"; request: InvoiceAddWindowRequest; invoiceId: string | null }
-  | { what: "update"; request: InvoiceUpdateWindowRequest }
+  | {
+      what: "update";
+      request: InvoiceUpdateWindowRequest;
+      operationId: string | null;
+    }
   | { what: "remove"; invoiceId: string };
 
 export type Outcome =
@@ -88,7 +92,13 @@ export function useInvoiceEditorWrites({
           { number: invoice ? seriesAndNumber(invoice) : numberOf(stored) },
         ),
       );
-      onWritten(invoice);
+      onWritten(
+        invoice,
+        pending.what === "update" &&
+          invoice?.invoice_id !== pending.request.invoice_id
+          ? pending.request.invoice_id
+          : undefined,
+      );
     }
     onClose();
   };
@@ -98,7 +108,7 @@ export function useInvoiceEditorWrites({
     pending.what === "add"
       ? addLanded(port, pending.invoiceId)
       : pending.what === "update"
-        ? updateLanded(port, pending.request)
+        ? updateLanded(port, pending.request, pending.operationId)
         : removeLanded(port, pending.invoiceId);
 
   /** A write not seen to settle: the editor says so, and every write on
@@ -201,13 +211,19 @@ export function useInvoiceEditorWrites({
           number: seriesAndNumber(answer.result.invoice),
         }),
       );
-      onWritten(answer.result.invoice);
+      onWritten(
+        answer.result.invoice,
+        answer.result.corrected_from_invoice_id ?? undefined,
+      );
       onClose();
     } else if (answer.kind === "refused") {
       setOutcome({ kind: "refused", text: refusedText(answer.detail) });
       backToEdit();
     } else if (answer.kind === "unknown")
-      undetermined({ what: "update", request }, answer.saved);
+      undetermined(
+        { what: "update", request, operationId: answer.operationId },
+        answer.saved,
+      );
     else setOutcome({ kind: "failed", code: answer.code });
   };
 

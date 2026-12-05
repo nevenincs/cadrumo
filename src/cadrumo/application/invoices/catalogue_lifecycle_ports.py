@@ -9,13 +9,19 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Protocol
 
+from ...domain.attachments.models import Attachment
+from ...domain.buckets.event import BucketEvent
+from ...domain.invoices.catalogue import InvoiceCatalogue
+from ...domain.invoices.models import Invoice
 from ...domain.modelos.calculation_revision import CalculationRevision
 from ...domain.modelos.work_unit import WorkUnit
+from ...domain.transactions.models import Transaction, TransactionCatalogue
 from .catalogue_creation_ports import (
     CatalogueInvoiceAuditCommitPort,
     CatalogueInvoiceEventRepositoryPort,
     CatalogueInvoiceRepositoryPort,
 )
+from .catalogue_read_projection import CatalogueInvoiceSnapshot
 from .catalogue_reads_ports import InvoiceCatalogueReadPorts, InvoiceDocumentManifestReader
 
 
@@ -24,6 +30,31 @@ class SealedRevisionReaderPort(Protocol):
 
     def sealed_revisions(self) -> tuple[tuple[CalculationRevision, WorkUnit], ...]:
         """Return every sealed revision whose work unit is in this bucket."""
+        ...
+
+
+@dataclass(frozen=True, slots=True)
+class InvoiceCorrection:
+    """Canonical invoice, affected movements, audit entries and prebuilt commit receipt."""
+
+    catalogue: InvoiceCatalogue
+    invoice: Invoice
+    previous_invoice_id: str
+    movements: tuple[Transaction, ...]
+    events: tuple[BucketEvent, ...]
+    snapshot: CatalogueInvoiceSnapshot
+
+
+type InvoiceCorrectionPlan = Callable[
+    [InvoiceCatalogue, TransactionCatalogue, tuple[Attachment, ...]], InvoiceCorrection
+]
+
+
+class InvoiceCorrectionCommitPort(Protocol):
+    """Apply a correction under catalogue, evidence and finalized-source guards."""
+
+    def __call__(self, plan: InvoiceCorrectionPlan, /) -> InvoiceCorrection:
+        """Replan on a competing write and return only the committed correction."""
         ...
 
 
@@ -38,6 +69,7 @@ class CatalogueLifecyclePorts:
     sealed_revisions: SealedRevisionReaderPort
     #: The profile's document manifests, so a changed or removed invoice is served with its documents.
     documents: InvoiceDocumentManifestReader
+    correction_commit: InvoiceCorrectionCommitPort | None = None
 
 
 class CatalogueLifecyclePortsFactory(Protocol):

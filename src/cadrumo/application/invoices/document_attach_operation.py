@@ -15,6 +15,7 @@ the invoice on that same attachment rather than reading a file again.
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, Protocol
@@ -30,7 +31,6 @@ from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG, host_filled_schema
 from ...core.operations import OperationEffect, profile_operation_subject
 from ...core.time.clock import now
 from ...domain.attachments.errors import AttachmentNotFoundError
-from ...domain.attachments.service import link_attachment_invoice
 from ..ledger.evidence import (
     MediaKind,
     PurchaseInvoiceEvidenceService,
@@ -39,6 +39,7 @@ from ..ledger.evidence import (
     require_readable_evidence_file,
 )
 from ..ledger.evidence_port_identity import require_exact_evidence_ports
+from ..ledger.persistence_ports import LedgerPersistenceConflictError
 from ..ledger.read_access import resolve_ledger_request_commit_access
 from ..operations.access_resolution import OperationAccessContext, ResolvedOperationAccess
 from ..operations.capabilities import RECORDED_IDEMPOTENT_SECURE_INPUT_UPDATE_CAPABILITIES
@@ -72,6 +73,7 @@ class InvoiceDocumentAttachPorts:
     evidence: LedgerEvidencePorts
     invoice_reader: InvoiceCatalogueReader
     attachment_store: AttachmentStoreProtocol
+    associate: Callable[[ContentDigest, str], bool]
 
 
 class InvoiceDocumentAttachPortsFactory(Protocol):
@@ -171,27 +173,6 @@ class InvoiceDocumentAttachExecutor:
             require_readable_evidence_file(ports=ports.evidence, admitted=admitted)
             return ports, invoice.invoice_id, admitted
 
-        def store_and_link(
-            ports: InvoiceDocumentAttachPorts, invoice_id: str, document: tuple[Path, MediaKind] | ContentDigest
-        ) -> tuple[ContentDigest, bool]:
-            digest = (
-                document
-                if isinstance(document, str)
-                else ingest_evidence_file(
-                    ports=ports.evidence,
-                    bucket_id=bucket_id,
-                    admitted=document,
-                    now=now(),
-                    actor=actor,
-                )
-            )
-            try:
-                already = invoice_id in ports.attachment_store.load_manifest(digest).linked_invoice_ids
-            except AttachmentNotFoundError:
-                already = False
-            link_attachment_invoice(ports.attachment_store, attachment_id=digest, invoice_id=invoice_id)
-            return digest, already
-
         async def capture() -> str:
             ports, invoice_id, admitted = await asyncio.to_thread(preflight)
             async with context.cancellation.irreversible_section():
@@ -205,7 +186,25 @@ class InvoiceDocumentAttachExecutor:
                     raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
                 # The bytes and their manifest are durable once ingestion starts.
                 await context.events.effect(OperationEffect.UNKNOWN)
-                digest, already = await asyncio.to_thread(store_and_link, ports, invoice_id, admitted)
+                captured_file = not isinstance(admitted, str)
+                digest = (
+                    admitted
+                    if isinstance(admitted, str)
+                    else await asyncio.to_thread(
+                        ingest_evidence_file,
+                        ports=ports.evidence,
+                        bucket_id=bucket_id,
+                        admitted=admitted,
+                        now=now(),
+                        actor=actor,
+                    )
+                )
+                try:
+                    already = await asyncio.to_thread(ports.associate, digest, invoice_id)
+                except (InvoiceLookupRefusedError, AttachmentNotFoundError, LedgerPersistenceConflictError):
+                    if not captured_file:
+                        await context.events.effect(OperationEffect.NONE)
+                    raise
                 await context.events.effect(OperationEffect.UPDATED)
                 return await context.operands.put(
                     InvoiceDocumentAttachExecutionResult(

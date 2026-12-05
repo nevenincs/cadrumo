@@ -38,9 +38,12 @@ from typing import Final
 from pydantic import BaseModel, ValidationError, model_validator
 
 from ...core.aggregation import IntracomOperationType
+from ...core.errors.hierarchy import InternalInvariantError
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.period import Period
 from ...core.time.clock import now
+from ...domain.attachments.models import Attachment
+from ...domain.buckets.event import BucketEvent, BucketEventType
 from ...domain.buckets.event_repository import build_bucket_event
 from ...domain.invoices.catalogue import InvoiceCatalogue
 from ...domain.invoices.enums import InvoiceClass, PaymentStatus, advance_payment_received_role
@@ -49,8 +52,11 @@ from ...domain.invoices.models import INVOICE_WRITE_ADMISSION, Invoice
 from ...domain.iva.schema import IvaCategory
 from ...domain.modelos.calculation_revision import CalculationRevision
 from ...domain.modelos.work_unit import WorkUnit
+from ...domain.transactions.models import Transaction, TransactionCatalogue
 from ..aggregation.invoice_filing_fingerprint import invoice_row_fingerprint
-from .catalogue_lifecycle_ports import CatalogueLifecyclePorts
+from ..ledger.actions_common import build_ledger_bucket_event, transaction_modelo_source_ids
+from .catalogue_lifecycle_ports import CatalogueLifecyclePorts, InvoiceCorrection
+from .catalogue_read_projection import CatalogueInvoiceSnapshot, InvoiceDocumentIndex
 from .catalogue_selection import select_catalogue_invoice_id
 
 
@@ -189,31 +195,15 @@ FIGURE_CORRECTION_FIELDS: Final = ("taxable_base", "iva_amount", "total")
 class CatalogueInvoicePatch(BaseModel):
     """The fields of a persisted canonical invoice an operator may correct.
 
-    Deliberately EXCLUDES every field the invoice id is derived from -- kind,
-    invoice number, issue date, counterparty tax id, currency and the totals.
-    That exclusion is structural rather than a runtime refusal: a patch cannot
-    even express an identity change, so there is no path where one is attempted
-    and silently produces a record under a different id.
-
-    The reason is that the canonical id is CONTENT-ADDRESSED. Changing any of
-    those fields does not correct the record, it describes a different invoice,
-    and rewriting it in place would leave every transaction already linked to
-    the old id pointing at something that no longer exists. The slim store this
-    replaces had no such constraint because its id was independent of content;
-    this is the narrowing that content-addressing buys, and it is stated in the
-    update verb's refusal rather than left for an operator to discover.
-
-    An operator who genuinely must change an identity field removes the record
-    and creates it again -- which the remove verb already guards, refusing to
-    delete an invoice that still carries links.
+    Kind, invoice number, issue date, counterparty tax id and currency are
+    identity fields outside this correction surface.
 
     The figures a patch can state are the ones the invoice prints and were
     entered wrongly: ``taxable_base``, ``iva_amount`` (the cuota, RD 1619/2012
     art. 6.1.j) and ``total``. A stated cuota is kept as printed within a
     cent of base x rate; without one it is recomputed from the base. The totals
-    move, so the corrected record is kept under a new id; that is admitted only
-    where nothing names the old one, and the update event records both ids
-    (:func:`_rebased_payload`).
+    can change its content-derived id. The guarded correction carries exact
+    movement links and document anchors forward, and records both ids.
 
     ``declared_fx_rate`` is not a stored field: it is the exchange rate the
     operator states for a foreign invoice, which replaces the record's whole
@@ -303,6 +293,7 @@ class CatalogueInvoiceUpdateResult(BaseModel):
     bucket_event_ids: tuple[str, ...] = ()
     #: The id corrected figures replaced; ``None`` when the invoice kept its id.
     corrected_from_invoice_id: str | None = None
+    snapshot: CatalogueInvoiceSnapshot | None = None
 
 
 def _registered_refusal(error: ValidationError) -> InvoiceValidationError | None:
@@ -333,10 +324,8 @@ def _rebased_payload(
     sum the record keeps, or it is refused by name. The figures move the totals,
     and the invoice id is content-addressed over the
     total, so the corrected record carries a new id; the update event records
-    the id it replaced. That is safe only where nothing else names the old id:
-    a sealed revision that read the invoice refuses first, with the
-    rectificativa remedy, and an invoice linked to a transaction or a document
-    refuses next, because those links name the old id and live in other stores.
+    the id it replaced. A sealed revision that read the invoice refuses with
+    the rectificativa remedy.
     The base is the one line's, at one rate and one unit, as an invoice entered
     with a base and a rate is kept; a recargo de equivalencia is charged on that
     base too, so an invoice carrying one is refused rather than left unbalanced.
@@ -345,20 +334,9 @@ def _rebased_payload(
     from ...domain.invoices.enums import iva_rate_percentage
     from ...domain.invoices.figures import computed_grand_total, computed_line_iva
     from .catalogue_creation import stated_total_refusal
-    from .catalogue_read_projection import InvoiceDocumentIndex
 
     for citation in _sealed_citations(existing.invoice_id, ports):
         _refuse_sealed_write(existing.invoice_id, citation)
-    documents = InvoiceDocumentIndex.read(ports.documents).of(existing.invoice_id)
-    if existing.linked_transaction_ids or documents:
-        raise InvoiceValidationError(
-            translated_message="application.invoices.lifecycle.errors.figure_correction_linked_invoice",
-            context={
-                "invoice_id": existing.invoice_id,
-                "linked_transaction_count": str(len(existing.linked_transaction_ids)),
-                "document_count": str(len(documents)),
-            },
-        )
     if len(existing.lines) != 1 or existing.lines[0].quantity != Decimal(1):
         raise InvoiceValidationError(
             translated_message="application.invoices.lifecycle.errors.figure_correction_needs_one_line",
@@ -455,6 +433,132 @@ def _admitted_correction(
     return corrected
 
 
+def _invoice_changed(invoice_id: str) -> InvoiceValidationError:
+    return InvoiceValidationError(
+        "invoice changed since it was opened; reopen it before editing",
+        context={"invoice_id": invoice_id},
+    )
+
+
+def _require_current_invoice(catalogue: InvoiceCatalogue, baseline: Invoice, bucket_id: str) -> Invoice:
+    """Keep the original exact selection and baseline through every retry."""
+    existing = catalogue.get(baseline.invoice_id)
+    if existing is None or existing != baseline or existing.bucket_id not in (None, bucket_id):
+        raise _invoice_changed(baseline.invoice_id)
+    return existing
+
+
+def _catalogue_after_correction(catalogue: InvoiceCatalogue, existing: Invoice, corrected: Invoice) -> InvoiceCatalogue:
+    updated = dict(catalogue.invoices)
+    if corrected.invoice_id != existing.invoice_id:
+        if corrected.invoice_id in catalogue:
+            raise InvoiceValidationError(
+                "an invoice with the same identity already exists in the catalogue",
+                translated_message="application.invoices.creation.errors.duplicate_invoice",
+                context={"invoice_id": corrected.invoice_id},
+            )
+        del updated[existing.invoice_id]
+    updated[corrected.invoice_id] = corrected
+    return InvoiceCatalogue.model_validate({"invoices": updated})
+
+
+def _correction_movements(
+    catalogue: InvoiceCatalogue, transactions: TransactionCatalogue, existing: Invoice, corrected: Invoice
+) -> tuple[Transaction, ...]:
+    """Require the current links to agree in both directions, using exact ids."""
+    old_id, new_id = existing.invoice_id, corrected.invoice_id
+    reciprocal = {row.transaction_id: row for row in transactions.values() if row.invoice_id == old_id}
+    linked_ids = set(existing.linked_transaction_ids)
+    if (
+        reciprocal.keys() != linked_ids
+        or any(
+            linked_ids.intersection(invoice.linked_transaction_ids)
+            for invoice in catalogue.invoices.values()
+            if invoice.invoice_id != old_id
+        )
+        or any(row.invoice_id == new_id for row in transactions.values())
+    ):
+        raise InvoiceValidationError(
+            "invoice movement links disagree; reconcile them before correcting the figures",
+            context={"invoice_id": old_id, "cause": "ambiguous_reciprocal_links"},
+        )
+    return tuple(reciprocal[movement_id] for movement_id in existing.linked_transaction_ids)
+
+
+def _require_correction_movements_unsealed(
+    invoice_id: str, movements: tuple[Transaction, ...], ports: CatalogueLifecyclePorts
+) -> None:
+    source_ids = {source_id for movement in movements for source_id in transaction_modelo_source_ids(movement)}
+    for revision, work_unit in ports.sealed_revisions.sealed_revisions():
+        snapshot = revision.ledger_filing_snapshot
+        evidence = revision.ledger_filing_evidence
+        if (
+            source_ids.intersection(revision.source_transaction_ids)
+            or (snapshot is not None and any(row.transaction_id in source_ids for row in snapshot.rows))
+            or (
+                evidence is not None
+                and any(
+                    row.transaction_id in source_ids
+                    or row.invoice_id == invoice_id
+                    or row.purchase_invoice_evidence_id == invoice_id
+                    for row in evidence.rows
+                )
+            )
+        ):
+            _refuse_sealed_write(invoice_id, (revision, work_unit))
+
+
+def _correction_events(
+    existing: Invoice,
+    corrected: Invoice,
+    movements: tuple[Transaction, ...],
+    *,
+    bucket_id: str,
+    occurred_at: datetime,
+    actor: str,
+) -> tuple[BucketEvent, ...]:
+    from .catalogue_creation import build_catalogue_invoice_event
+
+    event = build_catalogue_invoice_event(
+        invoice=existing, bucket_id=bucket_id, slot=1, occurred_at=occurred_at, actor=actor
+    )
+    if existing.invoice_id == corrected.invoice_id:
+        return (event,)
+    correction = build_bucket_event(
+        bucket_id=bucket_id,
+        event_type=event.event_type,
+        occurred_at=occurred_at,
+        actor=actor,
+        object_type=event.object_type,
+        object_id=event.object_id,
+        payload={**event.payload, "corrected_invoice_id": corrected.invoice_id},
+        payload_version=event.payload_version,
+    )
+    return (
+        correction,
+        *(
+            build_ledger_bucket_event(
+                bucket_id=bucket_id,
+                event_type=event_type,
+                occurred_at=occurred_at,
+                actor=actor,
+                object_id=movement.transaction_id,
+                payload={
+                    "invoice_id": invoice_id,
+                    "source_command": "ledger.invoice.update",
+                    "mutation_kind": mutation_kind,
+                    "invoice_correction_event_id": correction.event_id,
+                },
+            )
+            for movement in movements
+            for event_type, invoice_id, mutation_kind in (
+                (BucketEventType.LEDGER_TRANSACTION_INVOICE_UNLINKED, existing.invoice_id, "invoice_unlinkage"),
+                (BucketEventType.LEDGER_TRANSACTION_INVOICE_LINKED, corrected.invoice_id, "invoice_linkage"),
+            )
+        ),
+    )
+
+
 def update_catalogue_invoice(
     *,
     bucket_id: str,
@@ -464,14 +568,13 @@ def update_catalogue_invoice(
     occurred_at: datetime | None = None,
     actor: str = "cli",
     expected_invoice: Invoice | None = None,
+    displayed_invoice: CatalogueInvoiceSnapshot | None = None,
 ) -> CatalogueInvoiceUpdateResult:
     """Apply a correction to one persisted canonical invoice.
 
     Only fields present on the patch are changed; an omitted field keeps its
-    stored value, so a correction never has to restate the whole record. The
-    identity fields are absent from the patch model entirely, so the record's
-    ``invoice_id`` is stable across an update by construction and every
-    transaction already linked to it stays bound.
+    stored value. A printed figure can re-identify the same invoice, carrying
+    its exact movement links and document associations through one batch.
 
     ``linked_transaction_ids`` is carried forward explicitly rather than being
     left to survive by accident: it is the reason this aggregate is the
@@ -492,6 +595,7 @@ def update_catalogue_invoice(
         occurred_at: Event timestamp; defaults to now.
         actor: Who performed the correction, recorded on the event.
         expected_invoice: Optional displayed baseline; a changed record refuses inside the guarded mutation.
+        displayed_invoice: The exact record snapshot a registered client opened for review.
 
     Returns:
         The corrected invoice, the updated catalogue, and the emitted event id.
@@ -501,82 +605,81 @@ def update_catalogue_invoice(
         InvoiceValidationError: The patch is empty, the corrected record would
             violate an invoice invariant, or it would move what a sealed revision read.
     """
+    commit_time = occurred_at or now()
+    baseline = resolve_catalogue_invoice(ports.invoice_repository.load(), invoice_id)
+    if expected_invoice is not None and baseline != expected_invoice:
+        raise _invoice_changed(baseline.invoice_id)
+
+    def plan(
+        catalogue: InvoiceCatalogue, transactions: TransactionCatalogue, manifests: tuple[Attachment, ...]
+    ) -> InvoiceCorrection:
+        existing = _require_current_invoice(catalogue, baseline, bucket_id)
+        documents = InvoiceDocumentIndex.from_manifests(manifests)
+        if displayed_invoice is not None and displayed_invoice != CatalogueInvoiceSnapshot.from_invoice(
+            existing, documents=documents, transactions=transactions.transactions
+        ):
+            raise _invoice_changed(existing.invoice_id)
+        corrected = _admitted_correction(existing, patch, ports, updated_at=commit_time)
+        updated = _catalogue_after_correction(catalogue, existing, corrected)
+        movements: tuple[Transaction, ...] = ()
+        if corrected.invoice_id != existing.invoice_id:
+            movements = _correction_movements(catalogue, transactions, existing, corrected)
+            _require_correction_movements_unsealed(existing.invoice_id, movements, ports)
+            if any(row.purchase_invoice_evidence_id == existing.invoice_id for row in transactions.values()):
+                raise InvoiceValidationError(
+                    "the invoice is separately referenced as purchase evidence",
+                    context={"invoice_id": existing.invoice_id, "cause": "purchase_evidence_reference"},
+                )
+        # A rekey preserves the invoice's exact linked movement ids. The
+        # payment projection reads those same rows, regardless of which id
+        # their reciprocal pointer is about to carry.
+        snapshot = CatalogueInvoiceSnapshot.from_invoice(
+            corrected,
+            documents=documents.with_corrected_invoice(existing.invoice_id, corrected.invoice_id),
+            transactions=transactions.transactions,
+        )
+        return InvoiceCorrection(
+            catalogue=updated,
+            invoice=corrected,
+            previous_invoice_id=existing.invoice_id,
+            movements=movements,
+            events=_correction_events(
+                existing, corrected, movements, bucket_id=bucket_id, occurred_at=commit_time, actor=actor
+            ),
+            snapshot=snapshot,
+        )
+
+    if ports.correction_commit is not None:
+        correction = ports.correction_commit(plan)
+        return CatalogueInvoiceUpdateResult(
+            invoice=correction.invoice,
+            catalogue=correction.catalogue,
+            bucket_event_ids=tuple(event.event_id for event in correction.events),
+            corrected_from_invoice_id=(
+                None if correction.invoice.invoice_id == baseline.invoice_id else baseline.invoice_id
+            ),
+            snapshot=correction.snapshot,
+        )
+
+    if patch.corrects_figures or displayed_invoice is not None:
+        raise InternalInvariantError("invoice correction requires a guarded source commit port")
+
     from .catalogue_creation import build_catalogue_invoice_event
 
-    written: list[Invoice] = []
-    commit_time = occurred_at or now()
-
-    target_invoice_id = resolve_catalogue_invoice(ports.invoice_repository.load(), invoice_id).invoice_id
+    event = build_catalogue_invoice_event(
+        invoice=baseline, bucket_id=bucket_id, slot=1, occurred_at=commit_time, actor=actor
+    )
 
     def _apply(catalogue: InvoiceCatalogue) -> InvoiceCatalogue:
-        """Re-resolve, re-patch and re-validate against the catalogue being written."""
-        existing = resolve_catalogue_invoice(catalogue, target_invoice_id)
-        if expected_invoice is not None and existing != expected_invoice:
-            raise InvoiceValidationError(
-                "invoice changed since it was opened; reopen it before editing",
-                context={"invoice_id": existing.invoice_id},
-            )
-
+        existing = _require_current_invoice(catalogue, baseline, bucket_id)
         corrected = _admitted_correction(existing, patch, ports, updated_at=commit_time)
-        updated = dict(catalogue.invoices)
-        if corrected.invoice_id != existing.invoice_id:
-            # A corrected base re-identifies the invoice. The event names the id
-            # it was derived for, so a record that moved under the retry, or an
-            # invoice that already holds the corrected identity, refuses.
-            if corrected.invoice_id != corrected_invoice_id:
-                raise InvoiceValidationError(
-                    "invoice changed since it was opened; reopen it before editing",
-                    context={"invoice_id": existing.invoice_id},
-                )
-            if corrected.invoice_id in catalogue:
-                raise InvoiceValidationError(
-                    "an invoice with the same identity already exists in the catalogue",
-                    translated_message="application.invoices.creation.errors.duplicate_invoice",
-                    context={"invoice_id": corrected.invoice_id},
-                )
-            del updated[existing.invoice_id]
+        return _catalogue_after_correction(catalogue, existing, corrected)
 
-        written.clear()
-        written.append(corrected)
-        updated[corrected.invoice_id] = corrected
-        return InvoiceCatalogue.model_validate({"invoices": updated})
-
-    # The event names a stable invoice identity and immutable facts, so it can
-    # be derived before the guarded mutation.  The committer re-applies the
-    # patch to the current singleton after a conflict and writes both catalogue
-    # and audit history in one batch.
-    existing = resolve_catalogue_invoice(ports.invoice_repository.load(), target_invoice_id)
-    event = build_catalogue_invoice_event(
-        invoice=existing,
-        bucket_id=bucket_id,
-        slot=1,
-        occurred_at=commit_time,
-        actor=actor,
-    )
-    corrected_invoice_id = existing.invoice_id
-    if patch.corrects_figures:
-        # A figure correction is recorded as the correction of the invoice it
-        # replaces: the update event keeps the old id as its object and names
-        # the id the corrected record is kept under, so the history reads both.
-        corrected_invoice_id = _admitted_correction(existing, patch, ports, updated_at=commit_time).invoice_id
-        if corrected_invoice_id != existing.invoice_id:
-            event = build_bucket_event(
-                bucket_id=bucket_id,
-                event_type=event.event_type,
-                occurred_at=commit_time,
-                actor=actor,
-                object_type=event.object_type,
-                object_id=event.object_id,
-                payload={**event.payload, "corrected_invoice_id": corrected_invoice_id},
-                payload_version=event.payload_version,
-            )
     new_catalogue = ports.audit_commit.mutate_with_event(_apply, event)
-    corrected = written[0]
     return CatalogueInvoiceUpdateResult(
-        invoice=corrected,
+        invoice=new_catalogue.invoices[baseline.invoice_id],
         catalogue=new_catalogue,
         bucket_event_ids=(event.event_id,),
-        corrected_from_invoice_id=None if corrected.invoice_id == existing.invoice_id else existing.invoice_id,
     )
 
 

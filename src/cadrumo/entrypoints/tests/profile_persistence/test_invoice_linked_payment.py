@@ -17,23 +17,30 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Generator
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
-from typing import cast
+from typing import cast, override
 from uuid import UUID
 
 import pytest
+from pydantic import BaseModel
 
 from ....adapters.persistence.operations.secure_references import operation_secure_reference_repository
 from ....adapters.persistence.profile.buckets import BucketEventHistoryRepository
 from ....adapters.persistence.profile.invoices import InvoiceCatalogueRepository
 from ....adapters.persistence.profile.tests.ledger_action_create_support import ledger_ports_for_test
+from ....adapters.persistence.profile.tests.ledger_action_persistence_support import (
+    persist_verified_revision_citing_transaction,
+)
 from ....adapters.persistence.profile.transactions import TransactionCatalogueRepository
+from ....adapters.persistence.storage.attachment import AttachmentStore
+from ....adapters.persistence.storage.secure_object_namespaces import BUCKET_EVENT_HISTORY_NAMESPACE
 from ....adapters.persistence.storage.sql.secure_objects import SecureObjectRepository
 from ....adapters.persistence.storage.tests.secure_sql import isolated_runtime_profile
 from ....application.exchange_rate_provider import exchange_rate_provider
 from ....application.invoices.catalogue_creation import build_catalogue_invoice
+from ....application.invoices.catalogue_creation_ports import CatalogueInvoicePersistenceError
 from ....application.invoices.catalogue_read_operation import (
     INVOICE_LIST_OPERATION_DEFINITION_ID,
     INVOICE_VIEW_OPERATION_DEFINITION_ID,
@@ -44,39 +51,54 @@ from ....application.invoices.catalogue_read_operation import (
     InvoiceViewResult,
     InvoiceViewSuccess,
 )
-from ....application.invoices.catalogue_read_projection import InvoiceLinkedPaymentSnapshot
+from ....application.invoices.catalogue_read_projection import CatalogueInvoiceSnapshot, InvoiceLinkedPaymentSnapshot
+from ....application.invoices.catalogue_selection import InvoiceLookupRefusedError
 from ....application.invoices.catalogue_update_operation import (
     INVOICE_UPDATE_OPERATION_DEFINITION_ID,
     InvoiceUpdateExecutor,
     InvoiceUpdatePatch,
     InvoiceUpdateRequest,
+    InvoiceUpdateResult,
     InvoiceUpdateValues,
+    build_invoice_update_definition,
+    build_invoice_update_registration,
 )
 from ....application.ledger.actions_manual import link_manual_transaction_invoice
 from ....application.ledger.invoice_unlink import unlink_manual_transaction_invoice
 from ....application.ledger.list_operation import ledger_list_row
 from ....application.ledger.models import ManualLedgerTransactionCommand
 from ....application.ledger.tests.manual_transaction_support import create_manual_transaction
+from ....application.operations.frontend_requests import (
+    OperationResultProjectionRequestV1,
+    OperationResultProjectionSuccessV1,
+)
 from ....application.operations.models import OperationIdentity, OperationRequest
 from ....application.operations.owner import OperationExecutorContext
 from ....application.operations.public_scalar import PublicDecimal
+from ....application.operations.registry import OperationRegistry
 from ....application.tests.operation_host_fakes import (
     IrreversibleSectionGrant,
     RecordingEvents,
     RecordingOperands,
     executor_context,
 )
-from ....core.operations import OperationEffect, profile_operation_subject
+from ....core.operations import OperationEffect, OperationTerminalCondition, profile_operation_subject
+from ....core.time.clock import now
+from ....domain.attachments.enums import AttachmentKind, AttachmentSource
+from ....domain.attachments.models import Attachment
+from ....domain.attachments.service import AttachmentBytesContent, AttachmentIngestionRequest, add_attachment
 from ....domain.buckets.event import BucketEventType
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.invoices.catalogue import InvoiceCatalogue
 from ....domain.invoices.enums import PaymentStatus
+from ....domain.invoices.errors import InvoiceValidationError
 from ....domain.invoices.models import Invoice
 from ....domain.iva.schema import InvoiceKind
 from ....domain.transactions.enums import BusinessClassification, TransactionDirection
 from ...adapter_composition_ports import build_invoice_lifecycle_ports
 from ...invoice_inspection_composition import build_invoice_inspection_read_ports
+from ..supervised_operation_rig import build_supervised_operation, run_to_terminal
 
 pytestmark = [pytest.mark.integration, pytest.mark.hex_entrypoint]
 
@@ -94,7 +116,12 @@ def objects(tmp_path: Path) -> Generator[SecureObjectRepository]:
 
 
 def _invoice(
-    objects: SecureObjectRepository, kind: InvoiceKind, number: str, *, status: PaymentStatus = PaymentStatus.PENDING
+    objects: SecureObjectRepository,
+    kind: InvoiceKind,
+    number: str,
+    *,
+    status: PaymentStatus = PaymentStatus.PENDING,
+    base: str = "1000.00",
 ) -> Invoice:
     """Store an invoice of base 1.000,00 and IVA 21 %: 1.210,00 in all."""
     built = build_catalogue_invoice(
@@ -105,7 +132,7 @@ def _invoice(
         counterparty_country="ES",
         invoice_number=number,
         issued_at=_ISSUED_ON,
-        taxable_base=Decimal("1000.00"),
+        taxable_base=Decimal(base),
         iva_rate=Decimal("21"),
         currency="EUR",
         rate_provider=exchange_rate_provider(),
@@ -360,3 +387,421 @@ def test_the_collection_of_an_issued_invoice_is_offered_the_business_classificat
     stored_collection = rows.get(collection)
     assert stored_collection is not None
     assert stored_collection.business_classification is BusinessClassification.NOT_YET_PROCESSED
+
+
+def _figure_request(
+    invoice_id: str, *, baseline: CatalogueInvoiceSnapshot | None = None, idempotency_key: str | None = None
+) -> OperationRequest[InvoiceUpdateRequest]:
+    return OperationRequest[InvoiceUpdateRequest](
+        definition_id=INVOICE_UPDATE_OPERATION_DEFINITION_ID,
+        subject_ref=profile_operation_subject(_BUCKET),
+        idempotency_key=idempotency_key,
+        payload=InvoiceUpdateRequest(
+            profile_id=_PROFILE,
+            invoice_id=invoice_id,
+            patch=InvoiceUpdatePatch(
+                values=InvoiceUpdateValues(taxable_base=PublicDecimal(decimal="1200.00")),
+                fields=frozenset({"taxable_base"}),
+            ),
+            expected_invoice=baseline,
+        ),
+    )
+
+
+def _figure_update(
+    invoice_id: str,
+    *,
+    operation: PinnedAuthorityOperation,
+    events: RecordingEvents,
+    operands: RecordingOperands,
+    baseline: CatalogueInvoiceSnapshot | None = None,
+) -> None:
+    request = _figure_request(invoice_id, baseline=baseline)
+    context = executor_context(
+        request.definition_id,
+        profile_id=_BUCKET,
+        operation=operation,
+        cancellation=IrreversibleSectionGrant(),
+        events=events,
+        operands=operands,
+    )
+    asyncio.run(InvoiceUpdateExecutor(build_invoice_lifecycle_ports).execute(request, context))
+
+
+def _linked_payments(objects: SecureObjectRepository) -> tuple[str, str, str]:
+    invoice = _invoice(objects, InvoiceKind.RECEIVED, "SYNTHETIC-CORRECTION")
+    first = _movement(objects, "600.00", TransactionDirection.OUTGOING, "synthetic-first")
+    second = _movement(objects, "610.00", TransactionDirection.OUTGOING, "synthetic-second")
+    _link(objects, first, invoice.invoice_id)
+    _link(objects, second, invoice.invoice_id)
+    return invoice.invoice_id, first, second
+
+
+_DOCUMENT = b"%PDF-1.4 synthetic linked invoice"
+
+
+def _store_correction_document(store: AttachmentStore, invoice_id: str, *, data: bytes = _DOCUMENT) -> Attachment:
+    return add_attachment(
+        store,
+        content=AttachmentBytesContent(data=data),
+        request=AttachmentIngestionRequest(
+            kind=AttachmentKind.INVOICE_PDF,
+            source=AttachmentSource.LOCAL_FILE,
+            source_reference="synthetic-linked-invoice.pdf",
+            mime_type="application/pdf",
+            captured_at=now(),
+            bucket_id=_BUCKET,
+            link_invoice_ids=(invoice_id,),
+        ),
+    )
+
+
+def test_figure_update_replaces_every_exact_pointer_and_appends_correlated_history(
+    objects: SecureObjectRepository, operation: PinnedAuthorityOperation
+) -> None:
+    old_id, first, second = _linked_payments(objects)
+    store = AttachmentStore(objects=objects, bucket_id=_BUCKET)
+    original_document = _store_correction_document(store, old_id)
+    transactions = TransactionCatalogueRepository(bucket_id=_BUCKET, objects=objects)
+    history = BucketEventHistoryRepository(objects=objects)
+    before_rows = transactions.load()
+    before_events = history.load().events
+    displayed = _read(InvoiceViewRequest(profile_id=_PROFILE, invoice_id=old_id), operation)
+    assert isinstance(displayed, InvoiceViewResult)
+    assert isinstance(displayed.outcome, InvoiceViewSuccess)
+    events, operands = RecordingEvents(), RecordingOperands("correction")
+
+    _figure_update(old_id, operation=operation, events=events, operands=operands, baseline=displayed.outcome.invoice)
+
+    (result,) = operands.stored
+    assert isinstance(result, InvoiceUpdateResult)
+    corrected = result.invoice
+    assert result.corrected_from_invoice_id == old_id
+    assert corrected.invoice_id != old_id
+    assert corrected.linked_transaction_ids == (first, second)
+    assert tuple(document.attachment_id for document in corrected.documents) == (original_document.attachment_id,)
+    assert store.load_manifest(original_document.attachment_id) == original_document.model_copy(
+        update={"linked_invoice_ids": (old_id, corrected.invoice_id)}
+    )
+    assert store.read_bytes(original_document.attachment_id) == _DOCUMENT
+    assert Decimal(corrected.grand_total.decimal) == Decimal("1452.00")
+    assert events.effects == [OperationEffect.UNKNOWN, OperationEffect.UPDATED]
+    readback = _read(InvoiceViewRequest(profile_id=_PROFILE, invoice_id=corrected.invoice_id), operation)
+    assert isinstance(readback, InvoiceViewResult)
+    assert isinstance(readback.outcome, InvoiceViewSuccess)
+    assert readback.outcome.invoice == corrected
+    invoices = InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=objects).load()
+    assert set(invoices.invoices) == {corrected.invoice_id}
+    after_events = history.load().events
+    assert {event_id: after_events[event_id] for event_id in before_events} == before_events
+    correction, *link_changes = (after_events[event_id] for event_id in result.bucket_event_ids)
+    assert (correction.object_id, correction.payload["corrected_invoice_id"]) == (old_id, corrected.invoice_id)
+    assert [(event.object_id, event.event_type, event.payload["invoice_id"]) for event in link_changes] == [
+        (movement_id, kind, invoice_id)
+        for movement_id in (first, second)
+        for kind, invoice_id in (
+            (BucketEventType.LEDGER_TRANSACTION_INVOICE_UNLINKED, old_id),
+            (BucketEventType.LEDGER_TRANSACTION_INVOICE_LINKED, corrected.invoice_id),
+        )
+    ]
+    assert all(event.payload["invoice_correction_event_id"] == correction.event_id for event in link_changes)
+    after_rows = transactions.load()
+    for movement_id in (first, second):
+        assert after_rows.transactions[movement_id] == before_rows.transactions[movement_id].model_copy(
+            update={"invoice_id": corrected.invoice_id, "modified_at": correction.occurred_at}
+        )
+
+    after_epoch = objects.content_epoch()
+    with pytest.raises(InvoiceLookupRefusedError):
+        _figure_update(old_id, operation=operation, events=RecordingEvents(), operands=RecordingOperands("repeat"))
+    assert objects.content_epoch() == after_epoch
+
+
+@pytest.mark.parametrize("concurrent", (False, True), ids=("already-finalized", "finalized-before-commit"))
+def test_figure_update_refuses_a_movement_cited_by_a_finalized_calculation(
+    objects: SecureObjectRepository,
+    operation: PinnedAuthorityOperation,
+    monkeypatch: pytest.MonkeyPatch,
+    concurrent: bool,
+) -> None:
+    old_id, first, _ = _linked_payments(objects)
+    before: str | None = None
+
+    def seal() -> None:
+        nonlocal before
+        persist_verified_revision_citing_transaction(
+            objects, transaction_id=first, bucket_id=_BUCKET, operation=operation
+        )
+        before = objects.content_epoch()
+
+    if concurrent:
+        apply = SecureObjectRepository.apply_batch
+
+        def seal_before_commit(self, writes, deletions=(), **guards):
+            if before is None and guards.get("expected_content_epoch") is not None:
+                seal()
+            return apply(self, writes, deletions, **guards)
+
+        monkeypatch.setattr(SecureObjectRepository, "apply_batch", seal_before_commit)
+    else:
+        seal()
+    events, operands = RecordingEvents(), RecordingOperands("correction")
+
+    with pytest.raises(InvoiceValidationError) as refusal:
+        _figure_update(old_id, operation=operation, events=events, operands=operands)
+
+    assert refusal.value.translated_message == "application.invoices.lifecycle.errors.sealed_invoice_refused"
+    assert objects.content_epoch() == before
+    assert events.effects == ([OperationEffect.UNKNOWN, OperationEffect.NONE] if concurrent else [])
+    assert operands.stored == []
+
+
+def test_figure_update_refuses_when_the_displayed_invoice_has_new_links(
+    objects: SecureObjectRepository, operation: PinnedAuthorityOperation
+) -> None:
+    invoice = _invoice(objects, InvoiceKind.RECEIVED, "SYNTHETIC-STALE-BASELINE")
+    shown = _read(InvoiceViewRequest(profile_id=_PROFILE, invoice_id=invoice.invoice_id), operation)
+    assert isinstance(shown, InvoiceViewResult)
+    assert isinstance(shown.outcome, InvoiceViewSuccess)
+    payment = _movement(objects, "100.00", TransactionDirection.OUTGOING, "synthetic-new-payment")
+    _link(objects, payment, invoice.invoice_id)
+    before = objects.content_epoch()
+    events, operands = RecordingEvents(), RecordingOperands("correction")
+
+    with pytest.raises(InvoiceValidationError, match="changed since it was opened"):
+        _figure_update(
+            invoice.invoice_id, operation=operation, events=events, operands=operands, baseline=shown.outcome.invoice
+        )
+
+    assert objects.content_epoch() == before
+    assert events.effects == []
+    assert operands.stored == []
+
+
+@pytest.mark.parametrize("figure_patch", [False, True], ids=["notes", "figures"])
+def test_update_compares_payment_facts_even_when_invoice_and_link_ids_did_not_change(
+    objects: SecureObjectRepository, operation: PinnedAuthorityOperation, figure_patch: bool
+) -> None:
+    old_id, first, _ = _linked_payments(objects)
+    invoices = InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=objects)
+    invoice = invoices.load().invoices[old_id].model_copy(update={"payment_id": first})
+    invoices.save(InvoiceCatalogue(invoices={old_id: invoice}))
+    movements = TransactionCatalogueRepository(bucket_id=_BUCKET, objects=objects)
+    complete = movements.load()
+    movements.save(
+        complete.model_copy(
+            update={"transactions": {key: value for key, value in complete.transactions.items() if key != first}}
+        )
+    )
+    shown = _read(InvoiceViewRequest(profile_id=_PROFILE, invoice_id=old_id), operation)
+    assert isinstance(shown, InvoiceViewResult)
+    assert isinstance(shown.outcome, InvoiceViewSuccess)
+    assert shown.outcome.invoice.linked_payment is not None
+    assert shown.outcome.invoice.linked_payment.missing == (first,)
+    assert shown.outcome.invoice.payment_reference is not None
+    assert shown.outcome.invoice.payment_reference.state == "missing"
+    movements.save(complete)
+    before = objects.content_epoch()
+    request = _figure_request(old_id, baseline=shown.outcome.invoice)
+    if not figure_patch:
+        request = request.model_copy(
+            update={
+                "payload": request.payload.model_copy(
+                    update={
+                        "patch": InvoiceUpdatePatch(
+                            values=InvoiceUpdateValues(notes="synthetic change"), fields=frozenset({"notes"})
+                        )
+                    }
+                )
+            }
+        )
+    events, operands = RecordingEvents(), RecordingOperands("correction")
+    context = executor_context(
+        request.definition_id,
+        profile_id=_BUCKET,
+        operation=operation,
+        cancellation=IrreversibleSectionGrant(),
+        events=events,
+        operands=operands,
+    )
+
+    with pytest.raises(InvoiceValidationError, match="changed since it was opened"):
+        asyncio.run(InvoiceUpdateExecutor(build_invoice_lifecycle_ports).execute(request, context))
+
+    assert objects.content_epoch() == before
+    assert events.effects == []
+    assert operands.stored == []
+
+
+@pytest.mark.parametrize("duplicate", (False, True), ids=["reverse-only", "duplicate-identity"])
+def test_figure_update_refuses_reverse_only_links_and_duplicate_identities(
+    objects: SecureObjectRepository, operation: PinnedAuthorityOperation, duplicate: bool
+) -> None:
+    old_id, _, _ = _linked_payments(objects)
+    invoices = InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=objects)
+    existing = invoices.load().invoices[old_id]
+    if duplicate:
+        _invoice(objects, existing.kind, existing.invoice_number, base="1200.00")
+    else:
+        invoices.save(InvoiceCatalogue(invoices={old_id: existing.model_copy(update={"linked_transaction_ids": ()})}))
+    before = objects.content_epoch()
+    events, operands = RecordingEvents(), RecordingOperands("correction")
+
+    with pytest.raises(InvoiceValidationError) as refusal:
+        _figure_update(old_id, operation=operation, events=events, operands=operands)
+
+    if duplicate:
+        assert refusal.value.translated_message == "application.invoices.creation.errors.duplicate_invoice"
+    else:
+        assert refusal.value.context is not None
+        assert refusal.value.context["cause"] == "ambiguous_reciprocal_links"
+    assert objects.content_epoch() == before
+    assert events.effects == []
+    assert operands.stored == []
+
+
+def test_a_rejected_figure_batch_rolls_back_every_row_and_reports_no_effect(
+    objects: SecureObjectRepository, operation: PinnedAuthorityOperation
+) -> None:
+    old_id, _, _ = _linked_payments(objects)
+    store = AttachmentStore(objects=objects, bucket_id=_BUCKET)
+    _store_correction_document(store, old_id)
+    before = objects.content_epoch()
+    events, operands = RecordingEvents(), RecordingOperands("correction")
+    # Skip only the last row of the SQL update, after the invoice, movements,
+    # and manifest have been updated inside the still-uncommitted transaction.
+    with objects.engine.begin() as connection:
+        connection.exec_driver_sql(
+            f"""
+            CREATE TRIGGER reject_invoice_correction_event BEFORE UPDATE ON secure_objects
+            WHEN OLD.namespace = '{BUCKET_EVENT_HISTORY_NAMESPACE.namespace}'
+            BEGIN SELECT RAISE(IGNORE); END
+            """
+        )
+
+    with pytest.raises(CatalogueInvoicePersistenceError, match="commit_conflict"):
+        _figure_update(old_id, operation=operation, events=events, operands=operands)
+
+    assert objects.content_epoch() == before
+    assert events.effects == [OperationEffect.UNKNOWN, OperationEffect.NONE]
+    assert operands.stored == []
+
+
+def test_registered_figure_update_replays_its_exact_encrypted_commit_projection(
+    objects: SecureObjectRepository,
+    tmp_path: Path,
+    operation: PinnedAuthorityOperation,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    old_id, _, _ = _linked_payments(objects)
+    store = AttachmentStore(objects=objects, bucket_id=_BUCKET)
+    original = _store_correction_document(store, old_id)
+    definition = build_invoice_update_definition(build_invoice_lifecycle_ports)
+    registry = OperationRegistry(
+        definitions=(definition,), public_registrations=(build_invoice_update_registration(definition),)
+    )
+    rig = build_supervised_operation(
+        tmp_path=tmp_path,
+        objects=objects,
+        authority=operation,
+        registry=registry,
+        now=now(),
+    )
+    request = _figure_request(old_id, idempotency_key="synthetic-linked-invoice-correction")
+    apply = SecureObjectRepository.apply_batch
+    read_manifests = AttachmentStore.iter_manifests
+    late_document: Attachment | None = None
+
+    def add_document_after_commit(self, writes, deletions=(), **guards):
+        nonlocal late_document
+        apply(self, writes, deletions, **guards)
+        if guards.get("expected_content_epoch") is not None:
+            (corrected_id,) = InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=objects).load().invoices
+            late_document = _store_correction_document(
+                store, corrected_id, data=b"%PDF-1.4 synthetic later invoice attachment"
+            )
+
+    def reject_read_after_commit(self):
+        if late_document is not None:
+            raise OSError("synthetic post-commit manifest read failed")
+        return read_manifests(self)
+
+    monkeypatch.setattr(SecureObjectRepository, "apply_batch", add_document_after_commit)
+    monkeypatch.setattr(AttachmentStore, "iter_manifests", reject_read_after_commit)
+
+    async def submit_twice() -> None:
+        operation_id = await rig.supervisor.submit(request)
+        terminal = await run_to_terminal(rig.supervisor, operation_id)
+        assert terminal.terminal_condition is OperationTerminalCondition.SUCCEEDED
+        assert terminal.effect is OperationEffect.UPDATED
+        after = objects.content_epoch()
+        contract = registry.lookup_public_contract(request.definition_id)
+        assert contract.result_schema is not None
+        readback = OperationResultProjectionRequestV1(
+            operation_id=operation_id,
+            terminal_revision=terminal.revision,
+            definition_contract_digest=contract.definition_contract_digest,
+            result_schema=contract.result_schema,
+        )
+        result = await rig.result_service.resolve(readback, InvoiceUpdateResult)
+        assert isinstance(result, OperationResultProjectionSuccessV1)
+        assert result.projection.corrected_from_invoice_id == old_id
+        assert tuple(item.attachment_id for item in result.projection.invoice.documents) == (original.attachment_id,)
+        assert late_document is not None
+        assert store.load_manifest(late_document.attachment_id).linked_invoice_ids == (
+            result.projection.invoice.invoice_id,
+        )
+
+        assert await rig.supervisor.submit(request) == operation_id
+        assert await rig.journal.load(operation_id) == terminal
+        assert await rig.result_service.resolve(readback, InvoiceUpdateResult) == result
+        assert objects.content_epoch() == after
+
+    asyncio.run(submit_twice())
+
+
+@pytest.mark.parametrize("cancel", [True, False], ids=["cancel-after-commit", "operand-write-failure"])
+def test_committed_effect_survives_cancellation_or_a_failed_receipt_write(
+    objects: SecureObjectRepository, operation: PinnedAuthorityOperation, cancel: bool
+) -> None:
+    old_id, _, _ = _linked_payments(objects)
+    request = _figure_request(old_id)
+    events = RecordingEvents()
+
+    class PausedReceipt(RecordingOperands):
+        def __init__(self) -> None:
+            super().__init__("correction")
+            self.started = asyncio.Event()
+            self.release = asyncio.Event()
+
+        @override
+        async def put(self, operand: BaseModel, *, written_at: datetime) -> str:
+            self.started.set()
+            await self.release.wait()
+            if not cancel:
+                raise OSError("synthetic encrypted receipt failure")
+            return await super().put(operand, written_at=written_at)
+
+    async def exercise() -> None:
+        operands = PausedReceipt()
+        context = executor_context(
+            request.definition_id,
+            profile_id=_BUCKET,
+            operation=operation,
+            cancellation=IrreversibleSectionGrant(),
+            events=events,
+            operands=operands,
+        )
+        task = asyncio.create_task(InvoiceUpdateExecutor(build_invoice_lifecycle_ports).execute(request, context))
+        await asyncio.wait_for(operands.started.wait(), timeout=5)
+        assert events.effects == [OperationEffect.UNKNOWN, OperationEffect.UPDATED]
+        if cancel:
+            task.cancel()
+        operands.release.set()
+        with pytest.raises(asyncio.CancelledError if cancel else OSError):
+            await task
+        assert len(operands.stored) == int(cancel)
+
+    asyncio.run(exercise())
+    assert old_id not in InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=objects).load()
+    assert events.effects == [OperationEffect.UNKNOWN, OperationEffect.UPDATED]

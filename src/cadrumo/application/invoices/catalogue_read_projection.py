@@ -192,6 +192,15 @@ class InvoiceDocumentIndex:
         """The documents kept for ``invoice_id``; empty when the records hold none."""
         return self._documents.get(invoice_id, ())
 
+    def with_corrected_invoice(self, old_id: str, new_id: str) -> InvoiceDocumentIndex:
+        """Project the additional document anchors a guarded correction will commit."""
+        if old_id == new_id:
+            return self
+        by_digest = {item.attachment_id: item for item in (*self.of(old_id), *self.of(new_id))}
+        return InvoiceDocumentIndex(
+            {**self._documents, new_id: tuple(by_digest[digest] for digest in sorted(by_digest))}
+        )
+
 
 class InvoiceLinkedMovementSnapshot(BaseModel):
     """One movement linked to an invoice: its day, concept and amount, and whether it counts as payment."""

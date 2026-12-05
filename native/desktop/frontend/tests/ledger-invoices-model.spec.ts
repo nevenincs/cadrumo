@@ -9,6 +9,7 @@ import { readLocaleDecimal } from "../src/shared/numbers";
 import type {
   InvoiceFiguresPreviewWindowRequest,
   InvoiceFiguresPreviewResult,
+  InvoiceViewProjection,
 } from "../src/shell/ledgerInvoiceContract";
 import type { CatalogueInvoiceSnapshot } from "../src/shell/ledgerInvoiceContract";
 import {
@@ -33,6 +34,17 @@ import {
   type LineDraft,
 } from "../src/components/ledger/invoices/invoiceModel";
 import { findingText } from "../src/components/ledger/invoices/invoiceWords";
+import {
+  updateLanded,
+  write,
+} from "../src/components/ledger/invoices/invoiceWrites";
+import type {
+  JsonObject,
+  LedgerDefinitionId,
+  LedgerOutcome,
+  LedgerPort,
+  LedgerResult,
+} from "../src/shell/ledger";
 import { SERVED } from "./support/servedVocabulary";
 import { fixtureDay, fixtureYear } from "../src/dev/fixtureDates";
 import { servedSupport } from "../src/dev/servedYearAuthority";
@@ -807,12 +819,24 @@ test("a stored rate that points write as 12.345 is held longer, so no language r
   });
 });
 
-test("a correction sends only the changed fields the update accepts", () => {
+test("a correction sends the displayed baseline alongside only the edited fields", () => {
   const stored = invoice({
     retention_rate: { decimal: "0.15" },
     retention_amount: { decimal: "150.00" },
     operation_date: fixtureDay(3, 1),
     operation_date_role: "OPERATION_PERFORMED",
+    linked_payment: {
+      covered: { decimal: "0" },
+      coverage: "none",
+      offer: null,
+      movements: [],
+      missing: [],
+    },
+    payment_reference: {
+      transaction_id: "b".repeat(64),
+      state: "missing",
+      movement: null,
+    },
   });
   const draft = correctionOf(stored);
   expect(draft.retentionRate).toBe("15");
@@ -832,6 +856,7 @@ test("a correction sends only the changed fields the update accepts", () => {
   );
   expect(paid.request).toEqual({
     invoice_id: stored.invoice_id,
+    expected_invoice: stored,
     patch: {
       values: { notes: "Cobrada", payment_status: "PAID" },
       fields: ["notes", "payment_status"],
@@ -871,6 +896,159 @@ test("a correction sends only the changed fields the update accepts", () => {
     kind: "rule",
     rule: "payment_id_shape",
   });
+});
+
+test("recovery uses the original operation's receipt to find the corrected invoice", async () => {
+  const opened = invoice();
+  const corrected = invoice({
+    invoice_id: "c".repeat(64),
+    base_total: { decimal: "1200.00" },
+    grand_total: { decimal: "1452.00" },
+  });
+  const operationId = "d".repeat(64);
+  const observed: string[] = [];
+  let submissions = 0;
+  const receipt = {
+    profile_id: "synthetic",
+    invoice_id: opened.invoice_id,
+    corrected_from_invoice_id: opened.invoice_id,
+    invoice: corrected,
+    bucket_event_ids: ["e".repeat(64)],
+  };
+  const request = {
+    invoice_id: opened.invoice_id,
+    expected_invoice: opened,
+    patch: {
+      fields: ["taxable_base"],
+      values: { taxable_base: { decimal: "1200.00" } },
+    },
+  };
+  const port = {
+    observe: async (operation: string) => {
+      observed.push(operation);
+      return {
+        kind: "settled" as const,
+        operation_id: operationId,
+        revision: 3,
+        result: receipt as unknown as JsonObject,
+      };
+    },
+    submit: async () => {
+      ++submissions;
+      return Promise.reject({
+        code: "saved_unread",
+        operation_id: operationId,
+      });
+    },
+  };
+  expect(await write(port, "ledger.invoice.update", request)).toEqual({
+    kind: "unknown",
+    saved: true,
+    operationId,
+  });
+  expect(await updateLanded(port, request, operationId)).toEqual({
+    kind: "saved",
+    invoice: corrected,
+  });
+  expect(observed).toEqual([operationId]);
+  expect(submissions).toBe(1);
+  receipt.corrected_from_invoice_id = "f".repeat(64);
+  expect(await updateLanded(port, request, operationId)).toEqual({
+    kind: "unreadable",
+  });
+});
+
+test("recovery holds a correlated correction until its exact terminal receipt", async () => {
+  const opened = invoice();
+  const operationId = "d".repeat(64);
+  const request = {
+    invoice_id: opened.invoice_id,
+    expected_invoice: opened,
+    patch: { fields: ["notes"], values: { notes: "Reviewed correction" } },
+  };
+  const refusal = {
+    kind: "refused" as const,
+    operation_id: operationId,
+    revision: 3,
+    reason: "stale_invoice",
+    detail: null,
+  };
+  const observations: (Error | LedgerOutcome)[] = [
+    new Error("Observer temporarily unavailable"),
+    {
+      kind: "running",
+      operation_id: operationId,
+      revision: 2,
+      cancellable: false,
+    },
+    { ...refusal, operation_id: "f".repeat(64) },
+    refusal,
+  ];
+  const observed: string[] = [];
+  const submitted: string[] = [];
+  const view: InvoiceViewProjection = {
+    profile_id: "synthetic",
+    invoice_id: opened.invoice_id,
+    outcome: { kind: "success", invoice: opened },
+  };
+  const port: Pick<LedgerPort, "observe" | "submit"> = {
+    async observe(id) {
+      observed.push(id);
+      const observation = observations.shift()!;
+      if (observation instanceof Error) throw observation;
+      return observation;
+    },
+    async submit<D extends LedgerDefinitionId>(
+      definition: D,
+    ): Promise<LedgerOutcome<LedgerResult<D>>> {
+      submitted.push(definition);
+      if (definition === "ledger.invoice.update")
+        return {
+          kind: "running",
+          operation_id: operationId,
+          revision: 1,
+          cancellable: false,
+        };
+      expect(definition).toBe("ledger.invoice.view");
+      return {
+        kind: "settled",
+        operation_id: "e".repeat(64),
+        revision: 2,
+        result: view as LedgerResult<D>,
+      };
+    },
+  };
+  expect(await write(port, "ledger.invoice.update", request)).toEqual({
+    kind: "unknown",
+    saved: false,
+    operationId,
+  });
+  expect(
+    await updateLanded(port, request, operationId),
+    "rejected observer",
+  ).toEqual({
+    kind: "unreadable",
+  });
+  expect(
+    await updateLanded(port, request, operationId),
+    "still running",
+  ).toEqual({
+    kind: "unreadable",
+  });
+  expect(
+    await updateLanded(port, request, operationId),
+    "unrelated receipt",
+  ).toEqual({
+    kind: "unreadable",
+  });
+  expect(
+    await updateLanded(port, request, operationId),
+    "exact terminal refusal",
+  ).toEqual({
+    kind: "not_saved",
+  });
+  expect(observed).toEqual(Array(4).fill(operationId));
+  expect(submitted).toEqual(["ledger.invoice.update"]);
 });
 
 test("a stored date, series and rectified number take the ledger's verdict", () => {

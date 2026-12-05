@@ -13,7 +13,9 @@ from ....domain.buckets.event_repository import append_bucket_event
 from ....domain.currency.models import EurRateLookup
 from ....domain.currency.tests.fx_lookup import eur_rate_lookup
 from ....domain.invoices.catalogue import InvoiceCatalogue
+from ....domain.transactions.models import TransactionCatalogue
 from ..catalogue_creation_ports import CatalogueCreationPorts
+from ..catalogue_lifecycle_ports import InvoiceCorrection, InvoiceCorrectionCommitPort, InvoiceCorrectionPlan
 
 
 class _InMemoryInvoiceRepository:
@@ -125,4 +127,16 @@ def in_memory_catalogue_creation_ports() -> CatalogueCreationPorts:
     )
 
 
-__all__ = ["in_memory_catalogue_creation_ports"]
+def in_memory_invoice_correction_commit(ports: CatalogueCreationPorts) -> InvoiceCorrectionCommitPort:
+    """Run the correction policy for an in-memory catalogue with no movements or documents."""
+
+    def commit(plan: InvoiceCorrectionPlan) -> InvoiceCorrection:
+        correction = plan(ports.invoice_repository.load(), TransactionCatalogue(), ())
+        (event,) = correction.events
+        ports.audit_commit.mutate_with_event(lambda _: correction.catalogue, event)
+        return correction
+
+    return commit
+
+
+__all__ = ["in_memory_catalogue_creation_ports", "in_memory_invoice_correction_commit"]

@@ -34,7 +34,7 @@ from ..catalogue_lifecycle import (
 from ..catalogue_lifecycle_ports import CatalogueLifecyclePorts
 from ..catalogue_reads_ports import InvoiceCatalogueReadPorts
 from ..catalogue_selection import InvoiceLookupRefusalReason, InvoiceLookupRefusedError
-from .catalogue_creation_fakes import in_memory_catalogue_creation_ports
+from .catalogue_creation_fakes import in_memory_catalogue_creation_ports, in_memory_invoice_correction_commit
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application, pytest.mark.usefixtures("operation")]
 
@@ -241,6 +241,7 @@ def _lifecycle_ports(creation_ports: CatalogueCreationPorts) -> CatalogueLifecyc
         audit_commit=creation_ports.audit_commit,
         sealed_revisions=_NoSealedRevisions(),
         documents=creation_ports.documents,
+        correction_commit=in_memory_invoice_correction_commit(creation_ports),
     )
 
 
@@ -301,8 +302,8 @@ def test_a_corrected_base_recomputes_the_cuota_at_the_line_rate_and_records_the_
     assert event.payload["corrected_invoice_id"] == corrected.invoice_id
 
 
-def test_a_base_correction_on_a_linked_invoice_is_refused_and_writes_nothing() -> None:
-    """A transaction link names the old id, so re-identifying the invoice would strand it."""
+def test_a_base_correction_on_a_one_sided_invoice_link_is_refused() -> None:
+    """The displayed link has no reciprocal movement."""
     creation_ports = in_memory_catalogue_creation_ports()
     built = _build("F-0308")
     linked = Invoice.model_validate({**built.model_dump(), "linked_transaction_ids": ("a" * 64,)})
@@ -317,7 +318,8 @@ def test_a_base_correction_on_a_linked_invoice_is_refused_and_writes_nothing() -
             ports=_lifecycle_ports(creation_ports),
         )
 
-    assert refused.value.translated_message == "application.invoices.lifecycle.errors.figure_correction_linked_invoice"
+    assert refused.value.context is not None
+    assert refused.value.context["cause"] == "ambiguous_reciprocal_links"
     assert creation_ports.invoice_repository.load().get(original.invoice_id) == original
     assert len(creation_ports.event_repository.load().events) == event_count
 
@@ -327,7 +329,9 @@ def test_a_base_correction_cannot_clear_the_base() -> None:
         CatalogueInvoicePatch(taxable_base=None)
 
 
-def _build_printed(invoice_number: str, **stated: Decimal) -> Invoice:
+def _build_printed(
+    invoice_number: str, *, stated_iva_amount: Decimal | None = None, stated_grand_total: Decimal | None = None
+) -> Invoice:
     """A received invoice of 11.12 at 21 %, whose rounded product is 2.34; the paper may state 2.33."""
     return build_catalogue_invoice(
         bucket_id=_BUCKET_ID,
@@ -341,7 +345,8 @@ def _build_printed(invoice_number: str, **stated: Decimal) -> Invoice:
         iva_rate=Decimal("21"),
         currency="EUR",
         rate_provider=exchange_rate_provider(),
-        **stated,
+        stated_iva_amount=stated_iva_amount,
+        stated_grand_total=stated_grand_total,
     )
 
 
@@ -360,7 +365,7 @@ def test_an_invoice_keeps_the_cuota_and_total_it_prints_within_a_cent_of_base_ti
 
 
 def test_a_printed_cuota_beyond_a_cent_of_base_times_rate_is_refused_by_its_rule() -> None:
-    with pytest.raises(ValidationError, match="iva_amount must equal subtotal \* iva_rate within 1 cent"):
+    with pytest.raises(ValidationError, match=r"iva_amount must equal subtotal \* iva_rate within 1 cent"):
         _build_printed("F-0403", stated_iva_amount=Decimal("2.31"))
 
 

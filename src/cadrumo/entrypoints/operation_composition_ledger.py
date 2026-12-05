@@ -195,6 +195,7 @@ def compose_invoices_catalogue_update_operation(inputs: OperationCompositionInpu
 
 def compose_invoices_document_attach_operation(inputs: OperationCompositionInputs) -> OperationGroupBuild:
     """Compose the custody write that keeps a document as an invoice's source."""
+    from ..adapters.persistence.profile.catalogue_creation import build_catalogue_document_association
     from ..application.invoices.document_attach_operation import (
         InvoiceDocumentAttachPorts,
         build_invoice_document_attach_definition,
@@ -210,6 +211,7 @@ def compose_invoices_document_attach_operation(inputs: OperationCompositionInput
             evidence=build_ledger_evidence_ports(bucket_id=bucket_id),
             invoice_reader=lifecycle(bucket_id=bucket_id).read_ports.invoice_reader,
             attachment_store=attachments(bucket_id),
+            associate=build_catalogue_document_association(bucket_id=bucket_id),
         )
 
     definition = build_invoice_document_attach_definition(ports, execution_caller_reader=inputs.execution_caller_reader)

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import weakref
 from collections.abc import Iterable, Mapping
-from datetime import date
+from datetime import date, datetime
 from typing import TYPE_CHECKING
 
 from pydantic import ValidationError
@@ -630,6 +630,20 @@ class TransactionCatalogueRepository:
         if stored != current:
             raise LedgerPersistenceConflictError("transaction changed since it was opened")
         return stored_row, str(records[0].revision_id)
+
+    def prepare_invoice_correction(
+        self, current: Transaction, *, corrected_invoice_id: str, occurred_at: datetime
+    ) -> SecureObjectWrite:
+        """Prepare an exact movement pointer change without touching membership or date routing."""
+        stored, revision = self._opened_stored_row(current)
+        corrected = stored.model_copy(update={"invoice_id": corrected_invoice_id, "modified_at": occurred_at})
+        return transaction_row_write(
+            bucket_id=self._bucket_id,
+            transaction_id=stored.transaction_id,
+            written_at=occurred_at,
+            payload=self._serialise_transaction(corrected),
+            expected_revision_id=revision,
+        )
 
     def _renamed_membership_index_write(self, old_id: str, new_id: str) -> SecureObjectWrite:
         """The membership index write renaming ``old_id`` to ``new_id``, guarded on the index revision."""

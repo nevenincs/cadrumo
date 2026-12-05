@@ -53,6 +53,7 @@ def test_full_json_roundtrip_preserves_omission_explicit_null_and_decimal_zero()
 
     assert explicit_roundtrip == explicit_request
     assert omitted_roundtrip == omitted_request
+    assert "expected_invoice" not in omitted_request.model_dump(mode="json")
     explicit_patch = explicit_roundtrip.patch.to_patch()
     omitted_patch = omitted_roundtrip.patch.to_patch()
     assert explicit_patch.model_fields_set == {"notes", "retention_amount"}
