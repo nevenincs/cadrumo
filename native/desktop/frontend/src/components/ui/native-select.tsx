@@ -1,5 +1,6 @@
 import * as React from "react";
 import { cn } from "@/components/ui/cn";
+import { inputVariants } from "@/components/ui/input";
 import { Icon } from "@/components/ui/icon";
 
 /**
@@ -17,20 +18,21 @@ function NativeSelect({
   return (
     <div
       data-slot="native-select-wrapper"
-      className="relative min-w-0 has-[select:disabled]:opacity-50"
+      className="group/native-select relative min-w-0"
     >
       <select
         data-slot="native-select"
         className={cn(
-          "w-full min-w-0 cursor-pointer appearance-none rounded-md border border-input bg-card pr-7 text-base text-foreground transition-colors disabled:cursor-not-allowed",
-          controlSize === "sm" ? "h-control-sm pl-2" : "h-control-md pl-2.5",
+          inputVariants({ controlSize }),
+          "cursor-pointer appearance-none pe-7 enabled:hover:bg-accent",
           className,
         )}
         {...props}
       />
       <Icon
         name="chevronDown"
-        className="pointer-events-none absolute top-1/2 right-2 -translate-y-1/2 text-faint"
+        size="xs"
+        className="pointer-events-none absolute end-2 top-1/2 -translate-y-1/2 text-muted-foreground group-has-disabled/native-select:opacity-50"
       />
     </div>
   );

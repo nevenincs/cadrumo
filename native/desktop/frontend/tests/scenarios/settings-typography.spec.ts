@@ -119,10 +119,29 @@ test("font and fractional scale apply immediately, persist through pagehide/relo
     .locator("html")
     .evaluate((root) => getComputedStyle(root).fontSize);
   await font.focus();
-  await font.selectOption("mono");
+  await font.press("ArrowDown");
+  const menu = page.getByRole("menu", {
+    name: label("desktop.settings.app_font"),
+  });
+  await expect(
+    menu.getByRole("menuitemradio", { checked: true }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
   await expect(font).toBeFocused();
-  await scale.focus();
-  await scale.selectOption("112.5");
+  await font.press("ArrowDown");
+  await page.keyboard.press("End");
+  await expect(
+    menu.getByRole("menuitemradio", {
+      name: label("desktop.settings.font_mono"),
+    }),
+  ).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(font).toBeFocused();
+  await scale.click();
+  await page
+    .getByRole("menuitemradio", { name: "112.5%", exact: true })
+    .click();
   await expect(scale).toBeFocused();
   await expect(page.locator("html")).toHaveAttribute("data-ui-font", "mono");
   await expect(page.locator("html")).toHaveAttribute("data-ui-scale", "112.5");
@@ -228,7 +247,7 @@ test("legacy and invalid typography fields fall back independently while valid p
   await openSettings(page);
   await expect(
     settingsSurface(page).getByLabel(label("desktop.settings.app_font")),
-  ).toHaveValue("default");
+  ).toHaveText(label("desktop.settings.font_default"));
   await selectSettingsSection(
     page,
     "appearance",

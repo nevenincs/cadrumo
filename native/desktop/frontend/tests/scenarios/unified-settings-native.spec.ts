@@ -109,11 +109,13 @@ test("typography, scheme and real styles reach the open Settings document and th
   const view = await opened(page, () => gear(page).click());
   const font = surface(view).locator('[data-settings-item="app-font"]');
   const scale = surface(view).locator('[data-settings-item="app-text-size"]');
-  await font.focus();
-  await font.selectOption("mono");
+  await font.click();
+  await view
+    .getByRole("menuitemradio", { name: label("desktop.settings.font_mono") })
+    .click();
   await expect(font).toBeFocused();
-  await scale.focus();
-  await scale.selectOption("125");
+  await scale.click();
+  await view.getByRole("menuitemradio", { name: "125%", exact: true }).click();
   await expect(scale).toBeFocused();
   await surface(view).locator('[data-settings-item="theme:dark"]').click();
   const style = (target: Page) =>
@@ -143,12 +145,12 @@ test("typography, scheme and real styles reach the open Settings document and th
   await closed(page, view, () => view.keyboard.press("Escape"));
   const next = await opened(page, () => page.keyboard.press("Control+Comma"));
   await expect.poll(() => style(next)).toEqual(await style(page));
-  await expect(next.locator('[data-settings-item="app-font"]')).toHaveValue(
-    "mono",
+  await expect(next.locator('[data-settings-item="app-font"]')).toHaveText(
+    label("desktop.settings.font_mono"),
   );
-  await expect(
-    next.locator('[data-settings-item="app-text-size"]'),
-  ).toHaveValue("125");
+  await expect(next.locator('[data-settings-item="app-text-size"]')).toHaveText(
+    "125%",
+  );
   await closed(page, next, () => next.keyboard.press("Escape"));
 });
 

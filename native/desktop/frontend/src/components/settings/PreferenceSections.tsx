@@ -3,7 +3,14 @@ import { identity } from "virtual:desktop-content";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
-import { NativeSelect } from "@/components/ui/native-select";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Icon } from "@/components/ui/icon";
 import {
   SegmentedControl,
   SegmentedControlItem,
@@ -63,6 +70,69 @@ function Choice<T extends string>({
   );
 }
 
+function PreferenceMenu<T extends string>({
+  item,
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  item: string;
+  label: string;
+  value: T;
+  options: readonly (readonly [T, string])[];
+  onChange: (value: T) => void;
+}) {
+  const id = useId();
+  return (
+    <Field>
+      <FieldLabel id={id} htmlFor={`${id}-trigger`}>
+        {label}
+      </FieldLabel>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button
+            id={`${id}-trigger`}
+            data-settings-item={item}
+            aria-labelledby={id}
+            aria-describedby={`${id}-value`}
+            variant="outline"
+            className="h-auto min-h-control-md min-w-0 justify-between py-1 text-start whitespace-normal"
+          >
+            <span id={`${id}-value`} className="min-w-0 wrap-anywhere">
+              {options.find(([key]) => key === value)?.[1]}
+            </span>
+            <Icon
+              name="chevronDown"
+              size="xs"
+              className="text-muted-foreground"
+            />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent
+          align="start"
+          aria-labelledby={id}
+          className="w-(--radix-dropdown-menu-trigger-width) min-w-0"
+        >
+          <DropdownMenuRadioGroup
+            value={value}
+            onValueChange={(next) => {
+              const chosen = options.find(([key]) => key === next);
+              if (chosen) onChange(chosen[0]);
+            }}
+          >
+            {options.map(([key, text]) => (
+              <DropdownMenuRadioItem key={key} value={key} closeOnSelect>
+                <span className="min-w-0 wrap-anywhere">{text}</span>
+              </DropdownMenuRadioItem>
+            ))}
+          </DropdownMenuRadioGroup>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </Field>
+  );
+}
+
 function FontChoice({
   prefs,
   setPrefs,
@@ -71,64 +141,33 @@ function FontChoice({
   setPrefs: (prefs: Prefs) => void;
 }) {
   const t = useStrings();
-  const fontId = useId();
-  const sizeId = useId();
   return (
     <>
-      <Field>
-        <FieldLabel htmlFor={fontId}>
-          {t("desktop.settings.app_font")}
-        </FieldLabel>
-        <NativeSelect
-          id={fontId}
-          data-settings-item="app-font"
-          value={prefs.uiFont}
-          onChange={(event) => {
-            const font = event.target.value;
-            if (
-              font === "default" ||
-              font === "system" ||
-              font === "serif" ||
-              font === "mono"
-            )
-              setPrefs({ ...prefs, uiFont: font });
-          }}
-        >
-          <option value="default">{t("desktop.settings.font_default")}</option>
-          <option value="system">{t("desktop.settings.font_system")}</option>
-          <option value="serif">{t("desktop.settings.font_serif")}</option>
-          <option value="mono">{t("desktop.settings.font_mono")}</option>
-        </NativeSelect>
-      </Field>
-      <Field>
-        <FieldLabel htmlFor={sizeId}>
-          {t("desktop.settings.app_text_size")}
-        </FieldLabel>
-        <NativeSelect
-          id={sizeId}
-          data-settings-item="app-text-size"
-          value={prefs.uiScale}
-          onChange={(event) => {
-            const scale = event.target.value;
-            if (
-              scale === "100" ||
-              scale === "112.5" ||
-              scale === "125" ||
-              scale === "150"
-            )
-              setPrefs({ ...prefs, uiScale: scale });
-          }}
-        >
-          {(["100", "112.5", "125", "150"] as const).map((scale) => (
-            <option key={scale} value={scale}>
-              {formatPercent(t.locale ?? "en", scale, {
-                unit: "points",
-                maxFraction: 1,
-              })}
-            </option>
-          ))}
-        </NativeSelect>
-      </Field>
+      <PreferenceMenu
+        item="app-font"
+        label={t("desktop.settings.app_font")}
+        value={prefs.uiFont}
+        options={[
+          ["default", t("desktop.settings.font_default")],
+          ["system", t("desktop.settings.font_system")],
+          ["serif", t("desktop.settings.font_serif")],
+          ["mono", t("desktop.settings.font_mono")],
+        ]}
+        onChange={(uiFont) => setPrefs({ ...prefs, uiFont })}
+      />
+      <PreferenceMenu
+        item="app-text-size"
+        label={t("desktop.settings.app_text_size")}
+        value={prefs.uiScale}
+        options={(["100", "112.5", "125", "150"] as const).map((scale) => [
+          scale,
+          formatPercent(t.locale ?? "en", scale, {
+            unit: "points",
+            maxFraction: 1,
+          }),
+        ])}
+        onChange={(uiScale) => setPrefs({ ...prefs, uiScale })}
+      />
       <div className="grid gap-2 rounded-md border border-border bg-muted p-3 wrap-anywhere">
         <h3 className="text-lg font-medium">{t("desktop.settings.preview")}</h3>
         <p>{t("desktop.settings.preview_text")}</p>
