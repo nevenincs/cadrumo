@@ -399,7 +399,7 @@ def extract_justificante_from_digest(
     presented_at = _extract_presented_at(normalised)
     presentation_id = _extract_presentation_id(normalised)
     total_ingresar, total_devolver = _extract_totals(normalised, modelo=modelo)
-    verification_url = _extract_verification_url(text, source_label)
+    verification_url = _extract_verification_url(text)
     source_pdf_path = source_pdf_reference_path(source_pdf_sha256)
     parsed_at = now()
     try:
@@ -419,10 +419,25 @@ def extract_justificante_from_digest(
             parsed_at=parsed_at,
         )
     except ValidationError as exc:
+        safe_categories = {
+            "value_error",
+            "string_type",
+            "string_too_short",
+            "string_too_long",
+            "string_pattern_mismatch",
+            "is_instance_of",
+            "missing",
+        }
+        details = []
+        for error in exc.errors(include_url=False, include_context=False, include_input=False):
+            location = error["loc"]
+            field = location[0] if location and location[0] in Justificante.model_fields else "record"
+            category = error["type"] if error["type"] in safe_categories else "invalid"
+            details.append(f"{field}: {category}")
         raise JustificanteParseError(
-            f"failed to validate Justificante for {source_label}: {exc}",
+            f"failed to validate Justificante ({'; '.join(details)})",
             malformed=("record",),
-        ) from exc
+        ) from None
     _logger.info(
         "extract_justificante: parsed modelo=%s period=%s ejercicio=%s csv=%s",
         modelo,
@@ -558,11 +573,11 @@ def _extract_totals(normalised: str, *, modelo: str) -> tuple[Decimal | None, De
     return total_ingresar, total_devolver
 
 
-def _extract_verification_url(text: str, source_label: object) -> AnyHttpUrl:
+def _extract_verification_url(text: str) -> AnyHttpUrl:
     """Locate the verification URL and validate it as an AnyHttpUrl."""
     url_match = _URL_RE.search(text)
     if url_match is None:
-        raise JustificanteParseError(f"no verification URL found in {source_label}", missing=("verification_url",))
+        raise JustificanteParseError("no verification URL found", missing=("verification_url",))
     verification_url_raw = url_match.group(0).rstrip(".,);")
     try:
         # CAST-RATIONALE-JUSTIFICANTE-EXTRACT-TYPEADAPTER: pydantic's
@@ -572,8 +587,8 @@ def _extract_verification_url(text: str, source_label: object) -> AnyHttpUrl:
         # boundary does not permit a narrower construction without an explicit
         # cast that would add noise without safety benefit.
         return ANY_HTTP_URL_ADAPTER.validate_python(verification_url_raw)
-    except ValidationError as exc:
-        raise JustificanteParseError(
-            f"invalid verification URL in {source_label}: {verification_url_raw!r}",
-            malformed=("verification_url",),
-        ) from exc
+    except ValidationError:
+        pass
+    # Raise outside the handler so even consumers that walk __context__ cannot
+    # reach Pydantic's rejected input or its nested validation details.
+    raise JustificanteParseError("invalid verification URL", malformed=("verification_url",))

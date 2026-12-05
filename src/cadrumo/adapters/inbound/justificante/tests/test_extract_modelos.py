@@ -16,14 +16,18 @@ so the fallbacks are exercised without committing real PDF fixtures.
 
 from __future__ import annotations
 
+import logging
 from pathlib import Path
+from traceback import format_exception
 
 import pytest
 
+from .....core.errors.failure_report import root_cause_context
 from .....core.period import Period
 from .....domain.calculations.registry.tests.authored_editions import filing_year_envelope
+from .....domain.justificante.errors import JustificanteParseError
 from .....tests.aeat_literal_fixtures import justificante_cotejo_url
-from ..extract import extract_justificante
+from ..extract import extract_justificante, extract_justificante_from_digest
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_inbound_adapter, pytest.mark.usefixtures("operation")]
 _YEAR = filing_year_envelope().horizon
@@ -143,6 +147,71 @@ def _pdf_path(tmp_path: Path, modelo: str) -> Path:
     pdf = tmp_path / f"m{modelo}.pdf"
     pdf.write_bytes(b"%PDF-1.4 test-pdf\n%%EOF\n")
     return pdf
+
+
+def test_record_validation_diagnostics_redact_rejected_values_and_source() -> None:
+    text = _SHAPE_M130_QUARTERLY.replace("Y0001006P", "Y0001006A")
+    source_label = "private-source-name.pdf"
+    invalid_digest = "private-digest-value"
+
+    with pytest.raises(JustificanteParseError) as exc_info:
+        extract_justificante_from_digest(text, source_pdf_sha256=invalid_digest, source_label=source_label)
+
+    error = exc_info.value
+    message = str(error)
+    traceback = "".join(format_exception(error))
+    assert error.malformed == ("record",)
+    assert "tax_id: value_error" in message
+    assert "source_pdf_sha256:" in message
+    for private_value in ("Y0001006A", "SANITIZED1302024", "1305124255671", source_label, invalid_digest):
+        assert private_value not in message
+        assert private_value not in traceback
+    assert "pydantic_core._pydantic_core.ValidationError" not in traceback
+    assert "input_value" not in traceback
+
+
+def test_malformed_verification_url_diagnostics_redact_input_and_source(caplog: pytest.LogCaptureFixture) -> None:
+    rejected_url = "https://example.invalid:999999/private-token?csv=FAKESECRET"
+    source_label = "private-source-name.pdf"
+    text = _SHAPE_M130_QUARTERLY.replace(justificante_cotejo_url("SANITIZED1302024"), rejected_url)
+
+    with pytest.raises(JustificanteParseError) as exc_info:
+        extract_justificante_from_digest(text, source_pdf_sha256="0" * 64, source_label=source_label)
+
+    error = exc_info.value
+    assert error.missing == ()
+    assert error.malformed == ("verification_url",)
+    assert error.__cause__ is None
+    assert error.__context__ is None
+    assert str(error) == "invalid verification URL"
+    logging.getLogger(__name__).error("receipt extraction failed", exc_info=error)
+    assert "receipt extraction failed" in caplog.text
+    outputs = (str(error), "".join(format_exception(error)), str(root_cause_context(error)), caplog.text)
+    for output in outputs:
+        for sensitive in (
+            rejected_url,
+            "private-token",
+            "FAKESECRET",
+            source_label,
+            "errors.pydantic.dev",
+            "input_value",
+        ):
+            assert sensitive not in output
+    assert root_cause_context(error)["exception_type"].endswith("JustificanteParseError")
+
+
+def test_missing_verification_url_diagnostic_redacts_source() -> None:
+    source_label = "private-source-name.pdf"
+    text = _SHAPE_M130_QUARTERLY.replace(justificante_cotejo_url("SANITIZED1302024"), "")
+
+    with pytest.raises(JustificanteParseError) as exc_info:
+        extract_justificante_from_digest(text, source_pdf_sha256="0" * 64, source_label=source_label)
+
+    error = exc_info.value
+    assert error.missing == ("verification_url",)
+    assert error.malformed == ()
+    assert str(error) == "no verification URL found"
+    assert source_label not in "".join(format_exception(error))
 
 
 class TestPeriodPositionalQuarterly:
