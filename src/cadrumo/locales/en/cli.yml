@@ -632,10 +632,18 @@ cli:
         stream_source_sha256: Workbook SHA-256 {sha256}
         stream_source_sha256_help: SHA-256 of the workbook bytes as reported by the
           preview.
+        update_figures_stdin_conflict: Use --figures-stdin or the figure options,
+          one source per correction.
+        update_figures_stdin_help: Read correction figures as decimal strings in one
+          JSON object from redirected standard input.
+        update_figures_stdin_refused: Provide one UTF-8 JSON object of up to 8,192
+          bytes on redirected standard input. Include at least one decimal string
+          under taxable_base, iva_amount, total, retention_rate, retention_amount,
+          or fx_rate.
         update_help: Update business invoice details
         update_taxable_base_help: Corrected taxable base. The cuota is recalculated
-          at the line's rate and the invoice is kept under a new id. Only for an invoice
-          no sealed return has read and nothing links to.
+          at the line’s rate if omitted. A changed invoice ID carries the existing
+          links forward. An invoice read by a sealed return requires a rectificativa.
         view_help: Show one reconciliation catalogue invoice by id or unambiguous
           prefix.
         wizard_help: Guided, non-interactive manual entry when extraction is unavailable.
@@ -2557,6 +2565,8 @@ cli:
           not match --profile-auth-method.
         profile_secrets_missing_target: Profile authentication input requires an exact
           profile target selected by --profile or the command.
+        profile_secrets_source_unverified: The profile authentication input and command
+          input must come from sources that can be verified as distinct.
         profile_secrets_stdin_collision: Standard input cannot carry both the profile
           authentication payload and the command secret payload.
         profile_secrets_stdin_invalid_json: 'The profile authentication input must

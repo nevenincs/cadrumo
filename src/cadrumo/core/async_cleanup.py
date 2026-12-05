@@ -80,6 +80,12 @@ class AsyncResourceCleanupError(CoreError):
             close_attempts=max(self._close_attempts, later._close_attempts),
         )
 
+    def without_failure_details(self) -> AsyncResourceCleanupError:
+        """Keep retry ownership when failure traces cannot cross a privacy boundary."""
+        return AsyncResourceCleanupError(
+            self._resources, (), retry_task_name=self._retry_task_name, close_attempts=self._close_attempts
+        )
+
 
 def _runtime_object(value: object) -> object:
     """Capture an event-loop result before checking its concrete task shape."""

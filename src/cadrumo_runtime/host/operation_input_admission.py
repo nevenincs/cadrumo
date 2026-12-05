@@ -4,12 +4,13 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Generator
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from typing import TYPE_CHECKING
 from uuid import UUID
 
 from pydantic import BaseModel, ValidationError
 
+from cadrumo.application.operations.capabilities import OperationRequestStoragePolicy
 from cadrumo.application.operations.models import (
     OperationRequest,
 )
@@ -28,23 +29,25 @@ if TYPE_CHECKING:
 
 
 @contextmanager
-def _refusing_what_its_readers_refuse() -> Generator[None]:
-    """Answer whatever refuses a caller's document while it is read as an invalid request that says why.
+def _refusing_what_its_readers_refuse(*, omit_failure_detail: bool = False) -> Generator[None]:
+    """Translate input faults to typed invalid-request replies.
 
-    Every frontend is told what the validator said, as the command line shows
-    it. A validator can also refuse with a registered error the model does not
-    wrap: that is the same refusal, with the error's code and message, and it
-    must not end the worker that every session of the profile shares.
+    Ordinary submissions carry validator messages. Protected submissions carry
+    the refusal code alone because a validator can quote a private operand.
     """
     try:
         yield
     except ValidationError as refused:
-        faults = request_faults(refused)
+        faults = () if omit_failure_detail else request_faults(refused)
         raise AutomationCustodyError(AutomationCustodyCode.INVALID, request_faults=faults) from None
-    except (AutomationCustodyError, ProfileAccessRefusedError):
+    except AutomationCustodyError as refused:
+        if omit_failure_detail and refused.request_faults:
+            raise AutomationCustodyError(refused.reason) from None
+        raise
+    except ProfileAccessRefusedError:
         raise
     except CadrumoError as refused:
-        faults = (registered_error_fault(refused),)
+        faults = () if omit_failure_detail else (registered_error_fault(refused),)
         raise AutomationCustodyError(AutomationCustodyCode.INVALID, request_faults=faults) from None
     except (ValueError, TypeError, RecursionError):
         raise AutomationCustodyError(AutomationCustodyCode.INVALID) from None
@@ -128,27 +131,45 @@ async def submit_payload(
     subject_ref: str,
     payload_json: str,
     idempotency_key: str | None = None,
+    omit_failure_detail: bool = False,
 ) -> OperationSubmission:
     """Decode through the exact registered model after exact-profile custody."""
     await host.composed_off_loop()
 
     def decode() -> BaseModel:
         # Custody and a registered model's validators both run here, never on the service loop.
-        host.contract(session_id, definition_id)
+        contract = host.contract(session_id, definition_id)
         execution = host.execution
         if execution is None:
             raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_UNAVAILABLE)
-        with _refusing_what_its_readers_refuse(), host.governed():
+        if omit_failure_detail:
+            from cadrumo.application.invoices.catalogue_update_operation import (
+                INVOICE_UPDATE_OPERATION_DEFINITION_ID,
+                InvoiceUpdateRequest,
+            )
+
+            if (
+                definition_id != INVOICE_UPDATE_OPERATION_DEFINITION_ID
+                or idempotency_key is not None
+                or contract.request_storage is not OperationRequestStoragePolicy.SECURE_REFERENCE
+                or contract.request_schema.schema_id != f"{INVOICE_UPDATE_OPERATION_DEFINITION_ID}.request"
+                or contract.request_schema.schema_version != 1
+                or execution.registry.lookup(definition_id).request_type is not InvoiceUpdateRequest
+            ):
+                raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_DENIED)
+        with _refusing_what_its_readers_refuse(omit_failure_detail=omit_failure_detail), host.governed():
             return execution.registry.decode_request_payload(definition_id, payload_json)
 
     payload = await await_cancellation_complete(asyncio.to_thread(decode), task_name="profile-payload-decode")
-    return await host.submit(
-        session_id=session_id,
-        frontend=frontend,
-        request=OperationRequest(
-            definition_id=definition_id,
-            subject_ref=subject_ref,
-            payload=payload,
-            idempotency_key=idempotency_key,
-        ),
-    )
+    with _refusing_what_its_readers_refuse(omit_failure_detail=True) if omit_failure_detail else nullcontext():
+        return await host.submit(
+            session_id=session_id,
+            frontend=frontend,
+            request=OperationRequest(
+                definition_id=definition_id,
+                subject_ref=subject_ref,
+                payload=payload,
+                idempotency_key=idempotency_key,
+                omit_failure_detail=omit_failure_detail,
+            ),
+        )

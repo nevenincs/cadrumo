@@ -19,6 +19,7 @@ from cadrumo_client.contracts.submission_payload import (
     SUBMISSION_PAYLOAD_TIMEOUT_SECONDS,
     FinancialOperandInputDescriptor,
     SubmissionPayloadBuffer,
+    SubmissionPayloadDescriptor,
 )
 from cadrumo_runtime.contracts.profile_worker import (
     ProfileWorkerSubmissionAbortRequest,
@@ -41,6 +42,7 @@ class StagedSubmission:
     payload_json: str = field(repr=False)
     idempotency_key: str | None = field(repr=False)
     financial_input: bool = False
+    omit_failure_detail: bool = False
 
 
 @dataclass(slots=True)
@@ -53,6 +55,7 @@ class _Upload:
     idempotency_key: str | None = field(repr=False)
     expires_at: float
     financial_input: bool
+    omit_failure_detail: bool
     buffer: SubmissionPayloadBuffer
 
 
@@ -82,6 +85,8 @@ class WorkerSubmissionStaging:
             expires_at=self._clock() + SUBMISSION_PAYLOAD_TIMEOUT_SECONDS,
             buffer=SubmissionPayloadBuffer(request.descriptor),
             financial_input=isinstance(request.descriptor, FinancialOperandInputDescriptor),
+            omit_failure_detail=isinstance(request.descriptor, SubmissionPayloadDescriptor)
+            and request.descriptor.omit_failure_detail,
         )
 
     def append(self, request: ProfileWorkerSubmissionChunkRequest) -> None:
@@ -110,6 +115,7 @@ class WorkerSubmissionStaging:
             payload_json=payload_json,
             idempotency_key=upload.idempotency_key,
             financial_input=upload.financial_input,
+            omit_failure_detail=upload.omit_failure_detail,
         )
 
     def abort(self, request: ProfileWorkerSubmissionAbortRequest) -> None:

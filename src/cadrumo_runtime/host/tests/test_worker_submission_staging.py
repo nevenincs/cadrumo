@@ -31,7 +31,9 @@ _SESSION = UUID("a4314f2e-1158-4110-aaf2-b7d6584ddf36")
 _CONNECTION = UUID("68993340-a529-4d50-a41c-d1a15bfd8f26")
 
 
-def _begin(body: bytes, *, upload_id: UUID | None = None) -> ProfileWorkerSubmissionBeginRequest:
+def _begin(
+    body: bytes, *, upload_id: UUID | None = None, omit_failure_detail: bool = False
+) -> ProfileWorkerSubmissionBeginRequest:
     return ProfileWorkerSubmissionBeginRequest(
         request_id=uuid4(),
         upload_id=upload_id or uuid4(),
@@ -40,8 +42,10 @@ def _begin(body: bytes, *, upload_id: UUID | None = None) -> ProfileWorkerSubmis
         frontend=OperationFrontendProjection.CLI,
         definition_id="user-profile.patch",
         subject_ref="profile:exact",
-        idempotency_key="same-intent",
-        descriptor=SubmissionPayloadDescriptor(byte_count=len(body), payload_digest=sha256_hex(body)),
+        idempotency_key=None if omit_failure_detail else "same-intent",
+        descriptor=SubmissionPayloadDescriptor(
+            byte_count=len(body), payload_digest=sha256_hex(body), omit_failure_detail=omit_failure_detail
+        ),
     )
 
 
@@ -75,10 +79,11 @@ def _abort(begin: ProfileWorkerSubmissionBeginRequest) -> ProfileWorkerSubmissio
     )
 
 
-def test_exact_session_multichunk_finish_returns_only_verified_payload() -> None:
+@pytest.mark.parametrize("omit_failure_detail", (False, True))
+def test_exact_session_multichunk_finish_returns_only_verified_payload(omit_failure_detail: bool) -> None:
     """Staging preserves intent coordinates until complete digest-checked UTF-8."""
     body = b'{"long":"' + b"x" * SUBMISSION_PAYLOAD_CHUNK_BYTES + b'"}'
-    begin = _begin(body)
+    begin = _begin(body, omit_failure_detail=omit_failure_detail)
     staging = WorkerSubmissionStaging()
 
     staging.begin(begin)
@@ -92,6 +97,7 @@ def test_exact_session_multichunk_finish_returns_only_verified_payload() -> None
     assert submitted.definition_id == begin.definition_id
     assert submitted.subject_ref == begin.subject_ref
     assert submitted.idempotency_key == begin.idempotency_key
+    assert submitted.omit_failure_detail is omit_failure_detail
     assert body.decode("utf-8") not in repr(submitted)
     assert "same-intent" not in repr(submitted)
     with pytest.raises(AutomationCustodyError) as replay:

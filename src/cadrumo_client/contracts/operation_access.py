@@ -74,6 +74,7 @@ class OperationSubmit(OperationTarget):
         min_length=MINIMUM_JSON_DOCUMENT_BYTES, max_length=SUBMISSION_PAYLOAD_MAX_BYTES, repr=False
     )
     idempotency_key: str | None = Field(default=None, min_length=1, max_length=256, repr=False)
+    omit_failure_detail: bool = Field(default=False, exclude_if=lambda omit: not omit)
 
 
 class OperationFinancialInput(OperationTarget):

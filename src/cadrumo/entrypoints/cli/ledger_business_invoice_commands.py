@@ -37,7 +37,7 @@ from ...application.invoices.catalogue_intake_contracts import (
 )
 from ...application.invoices.catalogue_lifecycle import CatalogueInvoicePatch
 from ...application.invoices.catalogue_read_projection import CatalogueInvoiceSnapshot
-from ...application.invoices.catalogue_update_operation import InvoiceUpdatePatch
+from ...application.invoices.catalogue_update_operation import InvoiceUpdatePatch, InvoiceUpdateResult
 from ...application.invoices.simplificada_advisory import (
     SimplificadaTaxIdAdvisory,
     resolve_simplificada_tax_id_advisory,
@@ -911,18 +911,9 @@ def invoice_update(
     taxable_base: str | None = None,
     iva_amount: str | None = None,
     total: str | None = None,
+    figures_stdin: bool = False,
 ) -> None:
-    """Correct one persisted invoice.
-
-    The identity fields -- kind, number, issue date, counterparty tax id and
-    currency -- are deliberately absent. The invoice id is derived from them
-    and the total, so changing one would mint a different record and strand
-    every transaction already linked to the old id. The printed figures are
-    corrected here: a base, a cuota or a total, the cuota kept as printed within
-    a cent of base x rate and recomputed when only the base is stated. The record
-    is kept under its new id, which the lifecycle allows only for an invoice no
-    sealed revision read and nothing links to.
-    """
+    """Correct one persisted invoice, carrying its links forward if its ID changes."""
     patch_values = {
         "counterparty_name": counterparty_name,
         "counterparty_country": counterparty_country,
@@ -960,26 +951,12 @@ def invoice_update(
         "iva_amount": parse_optional_decimal_amount(iva_amount, label="iva-amount"),
         "total": parse_optional_decimal_amount(total, label="total"),
     }
-    patch = CatalogueInvoicePatch.model_validate(
-        {key: value for key, value in patch_values.items() if value is not None}
+    completed, result = _submit_invoice_update(
+        ctx,
+        invoice_id,
+        CatalogueInvoicePatch.model_validate({key: value for key, value in patch_values.items() if value is not None}),
+        figures_stdin=figures_stdin,
     )
-    if not patch.model_fields_set:
-        empty_patch = InvoiceValidationError(
-            translated_message="application.invoices.lifecycle.errors.empty_invoice_patch",
-            context={"invoice_id": invoice_id},
-        )
-        if (refusal := ledger_invoice_validation_no_recovery(empty_patch)) is not None:
-            raise refusal from None
-        raise empty_patch
-    try:
-        completed, result = update_invoice_catalogue(
-            ctx,
-            invoice_id=invoice_id,
-            patch=InvoiceUpdatePatch.from_patch(patch),
-        )
-    except CliRecordedOperationError as refused:
-        _raise_invoice_update_validation(ctx, refused)
-
     try:
         invoice = snapshot_invoice_payload(result.invoice)
         payload = invoice.model_dump(mode="python")
@@ -1002,6 +979,31 @@ def invoice_update(
             effect=completed.effect,
             refusal_code=completed.refusal_code,
         ) from None
+
+
+def _submit_invoice_update(
+    ctx: typer.Context, invoice_id: str, patch: CatalogueInvoicePatch, *, figures_stdin: bool
+) -> tuple[RegisteredOperationCompletion[InvoiceUpdateResult], InvoiceUpdateResult]:
+    """Validate metadata and present worker refusals according to the input channel."""
+    if not patch.model_fields_set and not figures_stdin:
+        empty_patch = InvoiceValidationError(
+            translated_message="application.invoices.lifecycle.errors.empty_invoice_patch",
+            context={"invoice_id": invoice_id},
+        )
+        if (refusal := ledger_invoice_validation_no_recovery(empty_patch)) is not None:
+            raise refusal from None
+        raise empty_patch
+    try:
+        return update_invoice_catalogue(
+            ctx,
+            invoice_id=invoice_id,
+            patch=InvoiceUpdatePatch.from_patch(patch) if patch.model_fields_set else None,
+            figures_stdin=figures_stdin,
+        )
+    except CliRecordedOperationError as refused:
+        if figures_stdin:
+            raise
+        _raise_invoice_update_validation(ctx, refused)
 
 
 def _invoice_add_request(

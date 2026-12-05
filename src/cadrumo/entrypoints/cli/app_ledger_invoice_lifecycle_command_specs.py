@@ -27,17 +27,17 @@ from .app_ledger_command_spec_policies import (
     POLICY_5,
     POLICY_9,
 )
-from .app_ledger_command_spec_support import option_from_application_contract, optional_text_option
+from .app_ledger_command_spec_support import boolean_flag_option, option_from_application_contract, optional_text_option
 from .app_ledger_invoice_common_command_parameters import (
     DECLARED_FX_RATE_OPTION,
-    STATED_IVA_AMOUNT_OPTION,
-    STATED_TOTAL_OPTION,
     INVOICE_INTAKE_WIZARD_CORE_OPTIONS,
     INVOICE_INTAKE_WIZARD_TRAILING_OPTIONS,
     INVOICE_LIFECYCLE_METADATA_OPTIONS,
     INVOICE_RECTIFICATION_OPTIONS,
     INVOICE_RECTIFICATION_PERIOD_OPTIONS,
     OPTIONAL_IVA_CATEGORY_OPTION,
+    STATED_IVA_AMOUNT_OPTION,
+    STATED_TOTAL_OPTION,
 )
 
 REQUIRED_INVOICE_ID_ARGUMENT: Final[ArgumentSpec] = ArgumentSpec(
@@ -294,6 +294,9 @@ LEDGER_INVOICE_LIFECYCLE_COMMAND_SPECS: tuple[CommandSpec, ...] = (
             ),
             STATED_IVA_AMOUNT_OPTION,
             STATED_TOTAL_OPTION,
+            boolean_flag_option(
+                "figures_stdin", ("--figures-stdin",), "cli.app.ledger.invoice.update_figures_stdin_help"
+            ),
         ),
         policy=POLICY_4,
         handler=LazyBinding.available(

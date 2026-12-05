@@ -227,6 +227,7 @@ class SupervisorReconciliationMixin(SupervisorHost):
                     subject_ref=snapshot.identity.subject_ref,
                     payload=payload,
                     idempotency_key=None,
+                    omit_failure_detail=snapshot.omit_failure_detail,
                 ),
                 action=AccessAction.RESUME,
             )
@@ -361,6 +362,7 @@ class SupervisorReconciliationMixin(SupervisorHost):
             subject_ref=snapshot.identity.subject_ref,
             payload=payload,
             idempotency_key=None,
+            omit_failure_detail=snapshot.omit_failure_detail,
         )
         context = self._build_context(snapshot)
         executor_context = supervisor_context.SupervisorExecutorContext(

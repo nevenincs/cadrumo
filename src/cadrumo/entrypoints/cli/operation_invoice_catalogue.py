@@ -3,17 +3,18 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Protocol
+from typing import Protocol, cast
 from uuid import UUID
 
 import typer
-from pydantic import BaseModel
+from pydantic import BaseModel, SecretStr, model_validator
 
 from cadrumo_client.commands.errors import CliRefusedBoundaryError
 from cadrumo_client.commands.profile_binding import require_profile_client
-from cadrumo_client.commands.registered_operation import run_registered_operation
+from cadrumo_client.commands.registered_operation import ProtectedRegisteredPayload, run_registered_operation
 from cadrumo_client.commands.registered_operation_contracts import RegisteredOperationCompletion
 from cadrumo_client.commands.registered_operation_errors import invalid_completion_error
+from cadrumo_client.commands.secure_input import MachineSecretPayload, read_protected_json_stdin
 
 from ...application.invoices.catalogue_add_contracts import (
     INVOICE_ADD_OPERATION_DEFINITION_ID,
@@ -44,13 +45,18 @@ from ...application.invoices.catalogue_update_operation import (
     InvoiceUpdatePatch,
     InvoiceUpdateRequest,
     InvoiceUpdateResult,
+    InvoiceUpdateValues,
 )
 from ...application.invoices.document_attach_operation import (
     INVOICE_DOCUMENT_ATTACH_OPERATION_DEFINITION_ID,
     InvoiceDocumentAttachProjection,
     InvoiceDocumentAttachRequest,
 )
+from ...application.operations.public_scalar import PublicDecimal
 from ...core.bucket_pointer import require_active_bucket_id
+from ...core.decimal.grammar import CENT_FRACTION_DIGITS, try_parse_canonical_decimal
+from ...core.errors.hierarchy import InternalInvariantError
+from ...core.hashing import SHA256_HEX_LENGTH
 from ...core.operations import OperationEffect, OperationTerminalCondition, profile_operation_subject
 from ...domain.invoices.payload_normalisation import canonical_invoice_number
 from ...domain.iva.schema import InvoiceKind
@@ -60,6 +66,38 @@ _REFUSAL_LOCALE_KEYS = {
     InvoiceLookupRefusalReason.NOT_FOUND: "application.invoices.lifecycle.errors.invoice_not_found",
     InvoiceLookupRefusalReason.AMBIGUOUS: "application.invoices.lifecycle.errors.ambiguous_invoice_prefix",
 }
+_FIGURES_STDIN_REFUSAL = "cli.app.ledger.invoice.update_figures_stdin_refused"
+
+
+class _InvoiceCorrectionFigures(MachineSecretPayload):
+    """Decimal strings for the numeric fields accepted by invoice update."""
+
+    taxable_base: SecretStr | None = None
+    iva_amount: SecretStr | None = None
+    total: SecretStr | None = None
+    retention_rate: SecretStr | None = None
+    retention_amount: SecretStr | None = None
+    fx_rate: SecretStr | None = None
+
+    @model_validator(mode="after")
+    def _requires_figures(self) -> _InvoiceCorrectionFigures:
+        if not self.model_fields_set or any(getattr(self, name) is None for name in self.model_fields_set):
+            raise ValueError("state at least one decimal string and omit unselected fields")
+        return self
+
+    def to_values(self) -> dict[str, PublicDecimal]:
+        """Parse the same decimal grammar as argv with value-free refusals."""
+        values: dict[str, PublicDecimal] = {}
+        for field in self.model_fields_set:
+            raw = cast(SecretStr, getattr(self, field))
+            amount = try_parse_canonical_decimal(
+                raw.get_secret_value(), max_fraction_digits=None if field == "fx_rate" else CENT_FRACTION_DIGITS
+            )
+            if amount is None:
+                raise CliRefusedBoundaryError(translated_message=_FIGURES_STDIN_REFUSAL)
+            name = "declared_fx_rate" if field == "fx_rate" else field
+            values[name] = PublicDecimal(decimal=str(amount))
+        return values
 
 
 @dataclass(frozen=True, slots=True)
@@ -198,15 +236,28 @@ def remove_invoice_catalogue(
 
 
 def update_invoice_catalogue(
-    ctx: typer.Context, *, invoice_id: str, patch: InvoiceUpdatePatch
+    ctx: typer.Context, *, invoice_id: str, patch: InvoiceUpdatePatch | None, figures_stdin: bool = False
 ) -> tuple[RegisteredOperationCompletion[InvoiceUpdateResult], InvoiceUpdateResult]:
     """Update one selected record through the invocation's immutable profile client."""
     client = require_profile_client(ctx, expected_profile_id=UUID(require_active_bucket_id()))
+    profile_id = client.profile_id
+    request: InvoiceUpdateRequest | ProtectedRegisteredPayload
+    if figures_stdin:
+        if not invoice_id.strip() or len(invoice_id) > SHA256_HEX_LENGTH:
+            raise CliRefusedBoundaryError(translated_message="errors.refused.refused_cli_validation_boundary")
+        request = ProtectedRegisteredPayload(
+            InvoiceUpdateRequest,
+            lambda: _read_invoice_update_request(profile_id, invoice_id, patch),
+        )
+    else:
+        if patch is None:
+            raise InternalInvariantError("invoice update requires a patch")
+        request = InvoiceUpdateRequest(profile_id=profile_id, invoice_id=invoice_id, patch=patch)
     completed = run_registered_operation(
         client,
-        InvoiceUpdateRequest(profile_id=client.profile_id, invoice_id=invoice_id, patch=patch),
+        request,
         definition_id=INVOICE_UPDATE_OPERATION_DEFINITION_ID,
-        subject_ref=profile_operation_subject(str(client.profile_id)),
+        subject_ref=profile_operation_subject(str(profile_id)),
         result_type=InvoiceUpdateResult,
         request_version=1,
         result_version=1,
@@ -218,11 +269,28 @@ def update_invoice_catalogue(
         completed,
         projection,
         invoice_id,
-        client.profile_id,
+        profile_id,
         selected_invoice_id=projection.corrected_from_invoice_id or projection.invoice.invoice_id,
     ):
         raise invalid_completion_error(completed)
     return completed, projection
+
+
+def _read_invoice_update_request(
+    profile_id: UUID, invoice_id: str, patch: InvoiceUpdatePatch | None
+) -> InvoiceUpdateRequest:
+    """Merge protected figures into the typed patch after operation admission."""
+    figures = read_protected_json_stdin(_InvoiceCorrectionFigures, refusal_message=_FIGURES_STDIN_REFUSAL)
+    figure_values = figures.to_values()
+    values = InvoiceUpdateValues() if patch is None else patch.values
+    fields = frozenset() if patch is None else patch.fields
+    return InvoiceUpdateRequest(
+        profile_id=profile_id,
+        invoice_id=invoice_id,
+        patch=InvoiceUpdatePatch(
+            values=values.model_copy(update=figure_values), fields=fields | frozenset(figure_values)
+        ),
+    )
 
 
 def attach_invoice_document(

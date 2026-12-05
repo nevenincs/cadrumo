@@ -74,6 +74,8 @@ class OperationPersistedSnapshot(BaseModel):
     definition_contract_digest: ContentDigest
     request_storage: OperationRequestStoragePolicy
     request_reference: ContentDigest
+    #: A protected request retains typed receipt facts without its executor's public detail.
+    omit_failure_detail: bool = Field(default=False, exclude_if=lambda omit: not omit)
     admission_provenance_reference: ContentDigest | None = None
     credential_free_request_json: str | None = None
     manual_edit_values_purged: Literal[True] | None = None
@@ -118,6 +120,12 @@ class OperationPersistedSnapshot(BaseModel):
             raise ValueError("persisted operation snapshot cannot update before it starts")
         _validate_deadline_and_cancellation_state(self)
         _validate_request_storage(self)
+        if self.omit_failure_detail and (
+            self.request_storage is not OperationRequestStoragePolicy.SECURE_REFERENCE
+            or self.idempotency_claim is not None
+            or (self.terminal_receipt is not None and self.terminal_receipt.error_detail_ref is not None)
+        ):
+            raise ValueError("protected operations require private storage and no recorded failure detail")
         _validate_secret_state(self)
         requirement = self.financial_requirement
         if requirement is not None:

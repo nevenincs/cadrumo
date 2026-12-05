@@ -211,7 +211,8 @@ def _validate_advance_identity(
     )
     _raise_if(
         snapshot.request_storage != current.request_storage
-        or snapshot.credential_free_request_json != current.credential_free_request_json,
+        or snapshot.credential_free_request_json != current.credential_free_request_json
+        or snapshot.omit_failure_detail != current.omit_failure_detail,
         "operation journal transition cannot change request storage",
         RepositoryError,
     )

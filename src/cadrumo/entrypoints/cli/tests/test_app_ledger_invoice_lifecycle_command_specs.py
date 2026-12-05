@@ -311,6 +311,8 @@ _EXPECTED_PARAMETERS = {
         _option("line", "builtins:str", (), "cli.app.ledger.invoice.line_help", multiple=True),
         _option("notes", "builtins:str", "", None),
         _option("fx_rate", "builtins:str", None, "cli.app.ledger.invoice.fx_rate_help"),
+        _option("iva_amount", "builtins:str", None, "cli.app.ledger.invoice.stated_iva_amount_help"),
+        _option("total", "builtins:str", None, "cli.app.ledger.invoice.stated_total_help"),
     ),
     "app_ledger_invoice_remove": (
         _argument("invoice_id", "builtins:str", "cli.app.ledger.invoice.invoice_id_help"),
@@ -432,6 +434,16 @@ _EXPECTED_PARAMETERS = {
         ),
         _option("fx_rate", "builtins:str", None, "cli.app.ledger.invoice.fx_rate_help"),
         _option("taxable_base", "builtins:str", None, "cli.app.ledger.invoice.update_taxable_base_help"),
+        _option("iva_amount", "builtins:str", None, "cli.app.ledger.invoice.stated_iva_amount_help"),
+        _option("total", "builtins:str", None, "cli.app.ledger.invoice.stated_total_help"),
+        _option(
+            "figures_stdin",
+            "builtins:bool",
+            False,
+            "cli.app.ledger.invoice.update_figures_stdin_help",
+            is_flag=True,
+            flag_value=True,
+        ),
     ),
     "app_ledger_invoice_view": (_argument("invoice_id", "builtins:str", "cli.app.ledger.invoice.invoice_id_help"),),
     "app_ledger_invoice_wizard": (

@@ -41,6 +41,7 @@ from __future__ import annotations
 import getpass
 import json
 import os
+import stat
 import sys
 import warnings
 from contextlib import suppress
@@ -367,6 +368,96 @@ def select_profile_secret_channel(
     return None
 
 
+class InputSourceIdentity(StrEnum):
+    """Result of checking two stream sources without reading them."""
+
+    SAME = "same"
+    DISTINCT = "distinct"
+    UNVERIFIED = "unverified"
+
+
+def compare_input_sources(first: int | None, second: int | None) -> InputSourceIdentity:
+    """Compare backing sources without consuming bytes or moving their cursors.
+
+    A missing descriptor denotes the binary stream used for standard input.
+    """
+    if first == second:
+        return InputSourceIdentity.SAME
+    try:
+        first_fd = sys.stdin.buffer.fileno() if first is None else first
+        second_fd = sys.stdin.buffer.fileno() if second is None else second
+        if first_fd == second_fd:
+            return InputSourceIdentity.SAME
+        if sys.platform == "win32":
+            return _compare_windows_input_sources(first_fd, second_fd)
+        first_stat, second_stat = os.fstat(first_fd), os.fstat(second_fd)
+        comparable_types = {stat.S_IFREG, stat.S_IFIFO, stat.S_IFSOCK}
+        if any(
+            not info.st_ino or stat.S_IFMT(info.st_mode) not in comparable_types for info in (first_stat, second_stat)
+        ):
+            return InputSourceIdentity.UNVERIFIED
+        return InputSourceIdentity.SAME if os.path.samestat(first_stat, second_stat) else InputSourceIdentity.DISTINCT
+    except (AttributeError, ImportError, OSError, OverflowError, TypeError, ValueError):
+        return InputSourceIdentity.UNVERIFIED
+
+
+if sys.platform == "win32":
+
+    def _compare_windows_input_sources(first_fd: int, second_fd: int) -> InputSourceIdentity:
+        import ctypes
+        import msvcrt
+        from ctypes import wintypes
+
+        import pywintypes
+        import win32file
+        import winerror
+
+        first, second = msvcrt.get_osfhandle(first_fd), msvcrt.get_osfhandle(second_fd)
+        try:
+            first_type, second_type = win32file.GetFileType(first), win32file.GetFileType(second)
+        except pywintypes.error:
+            return InputSourceIdentity.UNVERIFIED
+        supported_types = {win32file.FILE_TYPE_DISK, win32file.FILE_TYPE_PIPE}
+        if first_type not in supported_types or second_type not in supported_types:
+            return InputSourceIdentity.UNVERIFIED
+        if first_type != second_type:
+            return InputSourceIdentity.DISTINCT
+        if first_type == win32file.FILE_TYPE_DISK:
+            return _compare_windows_file_ids(first, second)
+
+        library = ctypes.WinDLL("api-ms-win-core-handle-l1-1-0", use_last_error=True)
+        compare = library.CompareObjectHandles
+        compare.argtypes = [wintypes.HANDLE, wintypes.HANDLE]
+        compare.restype = wintypes.BOOL
+        ctypes.set_last_error(0)
+        if compare(first, second):
+            return InputSourceIdentity.SAME
+        if ctypes.get_last_error() == winerror.ERROR_NOT_SAME_OBJECT:
+            return InputSourceIdentity.DISTINCT
+        return InputSourceIdentity.UNVERIFIED
+
+    def _compare_windows_file_ids(first: int, second: int) -> InputSourceIdentity:
+        """Compare file identity even when each descriptor opened the file independently."""
+        import ctypes
+        from ctypes import wintypes
+
+        class FileIdInfo(ctypes.Structure):
+            _fields_ = [("volume_serial_number", ctypes.c_uint64), ("file_id", ctypes.c_ubyte * 16)]
+
+        file_id_info_class = 18  # FILE_INFO_BY_HANDLE_CLASS.FileIdInfo
+        query = ctypes.WinDLL("kernel32").GetFileInformationByHandleEx
+        query.argtypes = [wintypes.HANDLE, ctypes.c_int, wintypes.LPVOID, wintypes.DWORD]
+        query.restype = wintypes.BOOL
+
+        identities: list[tuple[int, bytes]] = []
+        for handle in (first, second):
+            info = FileIdInfo()
+            if not query(handle, file_id_info_class, ctypes.byref(info), ctypes.sizeof(info)) or not any(info.file_id):
+                return InputSourceIdentity.UNVERIFIED
+            identities.append((info.volume_serial_number, bytes(info.file_id)))
+        return InputSourceIdentity.SAME if identities[0] == identities[1] else InputSourceIdentity.DISTINCT
+
+
 def read_machine_secret_payload[SecretsModelT: MachineSecretPayload](
     model: type[SecretsModelT],
     *,
@@ -459,15 +550,11 @@ def terminal_can_prompt_for_secrets() -> bool:
     return stdin_is_tty() and stdin_is_a_real_console()
 
 
-def read_protected_document_stdin(*, refusal_message: str) -> bytearray:
-    """Borrow one binary document from redirected stdin up to the protected transfer bound.
-
-    The operation calls this only after authenticated readiness. The producer
-    closes its pipe to delimit the document. Short reads do not delimit it.
-    """
+def _read_protected_stdin(*, maximum_bytes: int, refusal_message: str) -> bytearray:
+    """Read redirected input to EOF or one byte beyond its bound."""
     if terminal_can_prompt_for_secrets():
         raise CliRefusedBoundaryError(translated_message=refusal_message)
-    data = bytearray(PROTECTED_DOCUMENT_MAX_BYTES + 1)
+    data = bytearray(maximum_bytes + 1)
     try:
         stream = cast("BufferedIOBase", sys.stdin.buffer)
         size = 0
@@ -479,7 +566,7 @@ def read_protected_document_stdin(*, refusal_message: str) -> bytearray:
                 if count == 0:
                     break
                 size += count
-        if not 0 < size <= PROTECTED_DOCUMENT_MAX_BYTES:
+        if not 0 < size <= maximum_bytes:
             raise CliRefusedBoundaryError(translated_message=refusal_message)
         del data[size:]
         return data
@@ -489,6 +576,24 @@ def read_protected_document_stdin(*, refusal_message: str) -> bytearray:
     except BaseException:
         data[:] = bytes(len(data))
         raise
+
+
+def read_protected_document_stdin(*, refusal_message: str) -> bytearray:
+    """Borrow one binary document after authenticated readiness."""
+    return _read_protected_stdin(maximum_bytes=PROTECTED_DOCUMENT_MAX_BYTES, refusal_message=refusal_message)
+
+
+def read_protected_json_stdin[PayloadT: BaseModel](model: type[PayloadT], *, refusal_message: str) -> PayloadT:
+    """Read one bounded, duplicate-free typed JSON frame from redirected stdin."""
+    raw = _read_protected_stdin(maximum_bytes=MACHINE_SECRET_MAX_BYTES, refusal_message=refusal_message)
+    try:
+        return validate_secrets_payload(
+            raw, model, invalid_json_key=refusal_message, missing_fields_key=refusal_message
+        )
+    except (CliRefusedBoundaryError, RecursionError):
+        raise CliRefusedBoundaryError(translated_message=refusal_message) from None
+    finally:
+        raw[:] = bytes(len(raw))
 
 
 def write_to_controlling_terminal(text: str) -> None:
@@ -625,17 +730,20 @@ def prompt_secret_no_echo(prompt: str) -> str:
 
 __all__ = [
     "MACHINE_SECRET_MAX_BYTES",
+    "InputSourceIdentity",
     "MachineSecretChannel",
     "MachineSecretPayload",
     "MachineSecretSelection",
     "ProfileSecretChannel",
     "ProfileSecretSelection",
     "clear_staged_machine_secret_payloads",
+    "compare_input_sources",
     "prompt_confirmation_on_controlling_terminal",
     "prompt_secret_no_echo",
     "read_machine_secret_payload",
     "read_profile_secret_payload",
     "read_protected_document_stdin",
+    "read_protected_json_stdin",
     "select_machine_secret_channel",
     "select_profile_secret_channel",
     "stage_machine_secret_payload",

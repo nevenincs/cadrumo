@@ -6,6 +6,7 @@ import json
 import os
 import sys
 from collections.abc import Callable
+from pathlib import Path
 
 import pytest
 from click.testing import Result
@@ -16,10 +17,12 @@ from cadrumo_client.commands.profile_authentication_notice import (
     stage_profile_session_not_persisted_notice,
 )
 from cadrumo_client.commands.secure_input import (
+    InputSourceIdentity,
     MachineSecretChannel,
     MachineSecretSelection,
     ProfileSecretChannel,
     ProfileSecretSelection,
+    compare_input_sources,
 )
 from cadrumo_client.commands.sign_in_refusal_projection import session_refusal_translation_key
 from cadrumo_client.commands.windows_secret_channels import descriptor_from_inherited_handle
@@ -29,6 +32,7 @@ from ....core.config import override_settings
 from ....core.external_constants import OutputLanguage
 from ....core.i18n.render import lookup_translation, tr
 from ....core.profile_session import ProfileSessionRefusalReason
+from .. import profile_authentication_gate
 from ..command_specs import COMMAND_GRAPH
 from ..errors import render_error_payload
 from ..profile_authentication_gate import preflight_sources, profile_authentication_gate_uses_profile_connection
@@ -75,7 +79,7 @@ def test_cross_scope_stdin_identity_collision_refuses_before_any_read(
     assert caught.value.translated_message.endswith("profile_secrets_stdin_collision")
 
 
-def test_cross_scope_same_descriptor_refuses_but_distinct_descriptors_pass() -> None:
+def test_cross_scope_same_descriptor_refuses() -> None:
     root = ProfileSecretSelection(ProfileSecretChannel.FILE_DESCRIPTOR, descriptor=7)
 
     with pytest.raises(CliRefusedBoundaryError) as caught:
@@ -86,10 +90,27 @@ def test_cross_scope_same_descriptor_refuses_but_distinct_descriptors_pass() -> 
     assert caught.value.translated_message is not None
     assert caught.value.translated_message.endswith("profile_secrets_fd_collision")
 
-    preflight_sources(
-        root=root,
-        leaf=MachineSecretSelection(MachineSecretChannel.FILE_DESCRIPTOR, descriptor=8),
+
+def test_cross_scope_unverified_source_refuses(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        profile_authentication_gate, "compare_input_sources", lambda *_fds: InputSourceIdentity.UNVERIFIED
     )
+    with pytest.raises(CliRefusedBoundaryError) as caught:
+        preflight_sources(
+            root=ProfileSecretSelection(ProfileSecretChannel.FILE_DESCRIPTOR, descriptor=7),
+            leaf=MachineSecretSelection(MachineSecretChannel.STDIN),
+        )
+
+    assert caught.value.translated_message == "cli.config.custody.errors.profile_secrets_source_unverified"
+
+
+def test_distinct_redirected_files_are_verified_without_reading(tmp_path: Path) -> None:
+    first_path, second_path = tmp_path / "first.json", tmp_path / "second.json"
+    first_path.write_bytes(b"{}")
+    second_path.write_bytes(b"{}")
+    with first_path.open("rb") as first, second_path.open("rb") as second:
+        assert compare_input_sources(first.fileno(), second.fileno()) is InputSourceIdentity.DISTINCT
+        assert first.tell() == second.tell() == 0
 
 
 def test_tax_graph_excludes_runtime_rotation_and_keeps_profile_view_admitted() -> None:

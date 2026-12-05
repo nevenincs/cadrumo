@@ -548,6 +548,7 @@ class OperationSupervisor(
             definition_id=snapshot.identity.definition_id,
             subject_ref=snapshot.identity.subject_ref,
             payload=payload,
+            omit_failure_detail=snapshot.omit_failure_detail,
         )
         provenance = None
         if snapshot.admission_provenance_reference is not None:

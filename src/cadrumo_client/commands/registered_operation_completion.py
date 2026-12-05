@@ -39,6 +39,8 @@ def require_registered_settlement(
     contract: OperationPublicDefinitionContractV1,
     allow_refusal_detail: bool,
     settled_read_deadline: Callable[[], float],
+    *,
+    include_error_detail: bool = True,
 ) -> None:
     """Retain recorded refusal details and diagnostics from the exact settled revision."""
     declared_refusal_detail = (
@@ -62,7 +64,9 @@ def require_registered_settlement(
                 contract=contract,
                 condition=progress.condition,
                 deadline=settled_read_deadline(),
-            ),
+            )
+            if include_error_detail
+            else None,
             diagnostic_ref=state.diagnostic_ref,
         )
 

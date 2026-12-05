@@ -85,7 +85,11 @@ class OperationTransport(EnrollmentTransport):
             descriptor = (
                 FinancialOperandInputDescriptor(byte_count=len(content))
                 if isinstance(request, OperationFinancialInput)
-                else SubmissionPayloadDescriptor(byte_count=len(content), payload_digest=sha256_hex(bytes(content)))
+                else SubmissionPayloadDescriptor(
+                    byte_count=len(content),
+                    payload_digest=sha256_hex(bytes(content)),
+                    omit_failure_detail=request.omit_failure_detail,
+                )
             )
             begin = OperationSubmitPayload(
                 request_id=request.request_id,

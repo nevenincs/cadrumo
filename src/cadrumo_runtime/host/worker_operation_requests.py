@@ -344,6 +344,7 @@ async def _handle_submission(
                 subject_ref=request.subject_ref,
                 payload_json=request.payload_json,
                 idempotency_key=request.idempotency_key,
+                omit_failure_detail=request.omit_failure_detail,
             ),
         )
         return
@@ -415,6 +416,7 @@ async def _submit_payload_reply(
             subject_ref=payload.subject_ref,
             payload_json=payload.payload_json,
             idempotency_key=payload.idempotency_key,
+            omit_failure_detail=payload.omit_failure_detail,
         )
     async with operations.release_submission(
         payload.session_id, submitted.receipt.operation_id, payload.frontend

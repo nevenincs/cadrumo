@@ -223,6 +223,7 @@ class SupervisorExecutionMixin(SupervisorHost):
             subject_ref=snapshot.identity.subject_ref,
             payload=payload,
             idempotency_key=None,
+            omit_failure_detail=snapshot.omit_failure_detail,
         )
         if self._execution_authority is not None:
             await self._execution_authority.require(
@@ -475,14 +476,16 @@ class SupervisorExecutionMixin(SupervisorHost):
         """
         registered = get_registered_error_code(error) if isinstance(error, CadrumoError) else None
         settled_at = self._clock()
-        error_detail_ref = await _stored_error_detail(
-            self.registry,
-            snapshot.identity.definition_id,
-            self._operands_for(snapshot.identity.operation_id),
-            error,
-            effect=snapshot.effect,
-            written_at=settled_at,
-        )
+        error_detail_ref = None
+        if not snapshot.omit_failure_detail:
+            error_detail_ref = await _stored_error_detail(
+                self.registry,
+                snapshot.identity.definition_id,
+                self._operands_for(snapshot.identity.operation_id),
+                error,
+                effect=snapshot.effect,
+                written_at=settled_at,
+            )
         if registered is not None and registered.category is ErrorCategory.REFUSED:
             # Log only registered lifecycle facts; the exception may carry private operands.
             _log.log(

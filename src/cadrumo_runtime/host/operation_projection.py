@@ -53,6 +53,7 @@ def prepare_operation_projection(
             subject_ref=request.subject_ref,
             payload_json=request.payload_json,
             idempotency_key=request.idempotency_key,
+            omit_failure_detail=request.omit_failure_detail,
         )
         release, expected_action = submitted.release, AccessAction.SUBMIT
         reply = OperationSubmitted(

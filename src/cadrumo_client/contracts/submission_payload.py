@@ -24,6 +24,7 @@ class SubmissionPayloadDescriptor(BaseModel):
     """Declare the exact UTF-8 byte count and digest before any chunk arrives."""
 
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
+    omit_failure_detail: bool = Field(default=False, exclude_if=lambda omit: not omit)
 
     byte_count: Annotated[int, Field(ge=MINIMUM_JSON_DOCUMENT_BYTES, le=SUBMISSION_PAYLOAD_MAX_BYTES)]
     payload_digest: ContentDigest
