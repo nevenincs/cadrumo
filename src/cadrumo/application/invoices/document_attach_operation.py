@@ -51,6 +51,7 @@ from ..operations.registry import OperationPublicDefinitionRegistrationV1
 from ..operations.subject_reference import OperationSubjectReferenceV1
 from ..user_profile.access_errors import ProfileAccessRefusedError
 from .catalogue_lifecycle import resolve_catalogue_invoice
+from .catalogue_selection import InvoiceLookupRefusalReason, InvoiceLookupRefusedError
 
 if TYPE_CHECKING:
     from ...domain.attachments.protocols import AttachmentStoreProtocol
@@ -160,8 +161,7 @@ class InvoiceDocumentAttachExecutor:
         def preflight() -> tuple[InvoiceDocumentAttachPorts, str, tuple[Path, MediaKind] | ContentDigest]:
             ports = self._ports_factory(bucket_id=bucket_id)
             require_exact_evidence_ports(ports.evidence, bucket_id=bucket_id)
-            # Every refusal (unknown invoice or evidence, unkept file, unreadable bytes) lands before
-            # custody is touched, so a refused attach changed nothing.
+            # Resolve the selector once and check document admission before taking the write fence.
             invoice = resolve_catalogue_invoice(ports.invoice_reader.load(), payload.invoice_id)
             if payload.evidence_id is not None:
                 return ports, invoice.invoice_id, _kept_evidence_attachment(ports, bucket_id, payload.evidence_id)
@@ -195,6 +195,14 @@ class InvoiceDocumentAttachExecutor:
         async def capture() -> str:
             ports, invoice_id, admitted = await asyncio.to_thread(preflight)
             async with context.cancellation.irreversible_section():
+                # Another writer may have rekeyed the invoice after preflight.
+                # The manifest must name the exact id resolved there.
+                catalogue = await asyncio.to_thread(ports.invoice_reader.load)
+                invoice = catalogue.get(invoice_id)
+                if invoice is None:
+                    raise InvoiceLookupRefusedError(reason=InvoiceLookupRefusalReason.NOT_FOUND, invoice_id=invoice_id)
+                if invoice.bucket_id not in (None, bucket_id):
+                    raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
                 # The bytes and their manifest are durable once ingestion starts.
                 await context.events.effect(OperationEffect.UNKNOWN)
                 digest, already = await asyncio.to_thread(store_and_link, ports, invoice_id, admitted)
