@@ -41,9 +41,15 @@ pub mod window_controls;
 pub mod window_state;
 
 use crate::{app::Commands, docs, environment::Launch};
-use cadrumo_application::error::application::{ApplicationError, ErrorCode, Operation, Result};
+use cadrumo_application::{
+    diagnostics::Diagnostics,
+    error::application::{ApplicationError, ErrorCode, Operation, Result},
+};
 use serde::Serialize;
-use std::sync::Arc;
+use std::sync::{
+    Arc,
+    atomic::{AtomicBool, Ordering},
+};
 use tauri::{
     AppHandle, Config, Manager, RunEvent, Runtime, State, WindowEvent,
     plugin::TauriPlugin,
@@ -76,6 +82,25 @@ async fn blocking<T: Send + 'static>(
     tauri::async_runtime::spawn_blocking(work)
         .await
         .map_err(|e| ApplicationError::new(ErrorCode::Panic, Operation::Webview).caused_by(e))?
+}
+
+/// Tauri runs window lifecycle hooks with its plugin store locked, and Wry
+/// runs `run_on_main_thread` inline on the UI thread. Post from a runtime
+/// worker so native calls that send window events run after the hook returns.
+fn defer_window_work<R: Runtime>(
+    app: &AppHandle<R>,
+    diagnostics: Arc<Diagnostics>,
+    work: impl FnOnce() + Send + 'static,
+) {
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        if let Err(error) = app.run_on_main_thread(work) {
+            diagnostics.failure(
+                ApplicationError::new(ErrorCode::WebviewFailed, Operation::Webview)
+                    .caused_by(error),
+            );
+        }
+    });
 }
 
 #[tauri::command]
@@ -120,6 +145,7 @@ pub fn plugin<R: Runtime>(launch: &Launch) -> TauriPlugin<R> {
     let diagnostics = launch.diagnostics.clone();
     let about = Arc::new(about::About::new(launch));
     let activation = launch.diagnostics.clone();
+    let task_windows = Arc::new(task_windows::TaskWindows::new(launch.diagnostics.clone()));
     let window_states = Arc::new(window_state::WindowStates::open(
         &launch.webview,
         launch.diagnostics.clone(),
@@ -144,13 +170,31 @@ pub fn plugin<R: Runtime>(launch: &Launch) -> TauriPlugin<R> {
             app.manage(window_controls::Controls::default());
             app.manage(window_controls::CloseGuard::default());
             app.manage(webview::Notices::default());
-            app.manage(Arc::new(task_windows::TaskWindows::default()));
+            app.manage(task_windows.clone());
             Ok(())
         })
         .on_window_ready(move |window| {
-            window_states.attach(&window);
-            single_instance::attach(&window, activation.clone());
-            window_controls::attach(&window);
+            // The same task label can reopen. Pair queued work with this
+            // particular window's destruction event and dispatcher.
+            let destroyed = Arc::new(AtomicBool::new(false));
+            let closed = destroyed.clone();
+            window.on_window_event(move |event| {
+                if matches!(event, WindowEvent::Destroyed) {
+                    closed.store(true, Ordering::Relaxed);
+                }
+            });
+            let states = window_states.clone();
+            let activation = activation.clone();
+            let app = window.app_handle().clone();
+            defer_window_work(&app, activation.clone(), move || {
+                if !destroyed.load(Ordering::Relaxed) && window.is_visible().is_ok() {
+                    states.attach(&window);
+                    if !destroyed.load(Ordering::Relaxed) {
+                        single_instance::attach(&window, activation);
+                        window_controls::attach(&window);
+                    }
+                }
+            });
         })
         .on_page_load(|webview, payload| {
             if !matches!(payload.event(), tauri::webview::PageLoadEvent::Started) {
@@ -172,16 +216,24 @@ pub fn plugin<R: Runtime>(launch: &Launch) -> TauriPlugin<R> {
         .on_event(move |app, event| match event {
             RunEvent::WindowEvent {
                 label,
+                event: WindowEvent::CloseRequested { .. },
+                ..
+            } if task_windows::is_task_window(label) => task_windows::closing(app, label),
+            RunEvent::WindowEvent {
+                label,
                 event: WindowEvent::Destroyed,
                 ..
-            } if app
-                .config()
-                .app
-                .windows
-                .first()
-                .is_some_and(|config| config.label == *label) =>
-            {
-                single_instance::close()
+            } => {
+                task_windows::destroyed(app, label);
+                if app
+                    .config()
+                    .app
+                    .windows
+                    .first()
+                    .is_some_and(|config| config.label == *label)
+                {
+                    single_instance::close();
+                }
             }
             RunEvent::Exit => single_instance::close(),
             _ => {}

@@ -15,6 +15,7 @@ import {
   readdirSync,
   statSync,
   statfsSync,
+  writeFileSync,
 } from "node:fs";
 import { basename, dirname, isAbsolute, relative, resolve } from "node:path";
 import { test } from "node:test";
@@ -389,6 +390,7 @@ const WINDOW_RUN = {
 
 test("packaged desktop window", WINDOW_RUN, async (t) => {
   const config = settings();
+  const settingsOnly = process.env.CADRUMO_PACKAGED_SETTINGS_ONLY === "1";
   mkdirSync(config.storage, { recursive: true });
   const results = new Results(config.results);
   const startedAt = new Date().toISOString();
@@ -575,6 +577,19 @@ test("packaged desktop window", WINDOW_RUN, async (t) => {
     );
 
     // Launch ----------------------------------------------------------------
+    // Exercise the first window's saved-placement path as well as the task
+    // window's path on reopen. A fresh store alone cannot catch reentrancy
+    // during the native resize and move that restore an existing window.
+    const savedMain = settingsOnly
+      ? { x: 120, y: 120, width: 1100, height: 720, maximized: false }
+      : null;
+    const windowState = resolve(projected.webview, "window-state.json");
+    if (savedMain) {
+      mkdirSync(projected.webview, { recursive: true });
+      writeFileSync(windowState, JSON.stringify({ main: savedMain }), {
+        flag: "wx",
+      });
+    }
     const port = await freePort();
     const { env: hostEnv, removed } = hostEnvironment(config, {
       [WORKSPACE_DEVTOOLS_PORT]: String(port),
@@ -629,6 +644,38 @@ test("packaged desktop window", WINDOW_RUN, async (t) => {
     );
     if (launched.verdict !== PASS) return;
     const { page } = session;
+    if (savedMain) {
+      const restored = await check(
+        "workspace-placement-restored",
+        "the main window stays responsive while restoring its saved placement",
+        async () => {
+          const native = await waitFor(
+            async () => {
+              const primary = (await input.windows([hostPid])).find(
+                (window) => !window.owner && window.title,
+              );
+              if (!primary) return null;
+              const [observed] = await input.request("window-metadata", {
+                pids: [hostPid],
+                hwnds: [primary.hwnd],
+              });
+              const [, , width, height] = observed?.clientBounds ?? [];
+              return width === savedMain.width && height === savedMain.height
+                ? observed
+                : null;
+            },
+            { what: "saved main-window client size" },
+          );
+          return {
+            verdict: PASS,
+            detail:
+              "the visible Win32 client restored its saved size after the shell loaded",
+            data: native,
+          };
+        },
+      );
+      if (restored.verdict !== PASS) return;
+    }
     const environment = await session.call("desktop_environment");
     evidence("desktop-environment.json", environment);
     // The documentation frame is its own set of checks below; a window whose
@@ -729,11 +776,12 @@ test("packaged desktop window", WINDOW_RUN, async (t) => {
         check,
         words: chrome[language] ?? chrome.en ?? chrome,
         evidence,
+        windowState,
       });
     }
     // A bounded acceptance run uses the same admitted host, real disposable
     // sign-in fixture, recorder and cleanup without unrelated terminal/setup acts.
-    if (process.env.CADRUMO_PACKAGED_SETTINGS_ONLY === "1") return;
+    if (settingsOnly) return;
     await check(
       "provisioning-6-settings",
       "Settings has one provisioning entry opening the panel",

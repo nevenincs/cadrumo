@@ -1,4 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
+import {
+  FIXTURE_SETTINGS_LANES,
+  FIXTURE_SIGN_IN_PROVIDERS,
+} from "../../src/dev/providerSettingsFixture";
 import { label } from "../support/strings";
 
 // A dialog the person works in opens as a window of its own, owned by the
@@ -255,6 +259,90 @@ test("an unpublished task document closes its popup and falls back inline", asyn
   expect(await held(target)).toBe(false);
   await close.click();
   await expect(settings).toHaveCount(0);
+  await expect(opener).toBeFocused();
+});
+
+test("losing access to a displayed task document releases its owner", async ({
+  page: target,
+}) => {
+  await target.addInitScript(() => {
+    const open = window.open.bind(window);
+    window.open = (...args) => {
+      const view = open(...args);
+      if (!view) return null;
+      return new Proxy(view, {
+        get(view, property) {
+          if (
+            (property === "document" || property === "removeEventListener") &&
+            document.body.dataset.loseTaskWindow
+          )
+            throw new DOMException("Document unavailable", "SecurityError");
+          const value = Reflect.get(view, property, view);
+          return typeof value === "function" ? value.bind(view) : value;
+        },
+      });
+    };
+  });
+  await target.goto(`/scenarios.html?scenario=signed-in&${NATIVE}`);
+  const opener = target.locator(SETTINGS_OPEN);
+  const view = await taskWindow(target, () => opener.click());
+  const name = label("desktop.settings.title");
+  await expect(view.getByRole("dialog", { name })).toBeVisible();
+  expect(await held(target)).toBe(true);
+
+  const closed = view.waitForEvent("close");
+  await target.evaluate(() => (document.body.dataset.loseTaskWindow = "yes"));
+  const inline = target.getByRole("dialog", { name });
+  await expect(inline).toBeVisible();
+  await closed;
+  expect(await held(target)).toBe(false);
+  await inline.locator(CORNER_CLOSE).click();
+  await expect(opener).toBeFocused();
+});
+
+test("a refused child opens and closes inside its Settings window", async ({
+  page: target,
+}) => {
+  await target.addInitScript(() => {
+    const open = window.open.bind(window);
+    window.open = (url, ...args) => {
+      if (url === "about:blank#provider-sign-in")
+        throw new DOMException("Popup denied", "NotAllowedError");
+      return open(url, ...args);
+    };
+  });
+  const provider = FIXTURE_SETTINGS_LANES.find(
+    (lane) =>
+      lane.auth_kind === "provider_sign_in_only" &&
+      FIXTURE_SIGN_IN_PROVIDERS.includes(lane.provider),
+  )!;
+  await target.goto(`/scenarios.html?scenario=signed-in&${NATIVE}`);
+  const view = await taskWindow(target, () =>
+    target
+      .locator(".pane-agent")
+      .getByRole("button", { name: label("desktop.agent.settings") })
+      .click(),
+  );
+  const lane = view.locator(`[data-lane="${provider.id}"]`);
+  await lane.locator("[data-slot=lane-expander]").click();
+  const opener = lane.getByRole("button", {
+    name: label("desktop.providers.sign_in_action"),
+  });
+  await opener.click();
+  const signIn = view.getByRole("dialog", {
+    name: label("desktop.providers.sign_in_title", {
+      provider: provider.display_name,
+    }),
+  });
+  await expect(signIn).toBeVisible();
+  await expect(signIn).toContainText(provider.display_name);
+  await expect(target.getByRole("dialog")).toHaveCount(0);
+  expect(await held(target)).toBe(true);
+  expect(await held(view)).toBe(false);
+  await signIn
+    .getByRole("button", { name: label("desktop.providers.sign_in_close") })
+    .click();
+  await expect(signIn).toHaveCount(0);
   await expect(opener).toBeFocused();
 });
 

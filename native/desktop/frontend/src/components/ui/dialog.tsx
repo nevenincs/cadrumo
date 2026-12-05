@@ -154,7 +154,11 @@ function DialogContent({
     return () => watch.disconnect();
   }, [surface, closeLabel]);
   const container = useLayerContainer();
-  const content = (windowed: boolean, hasNativeClose = false) => (
+  const content = (
+    windowed: boolean,
+    hasNativeClose = false,
+    returnFocus?: (event: Event) => void,
+  ) => (
     <DialogPrimitive.Content
       ref={holdSurface}
       data-slot="dialog-content"
@@ -179,8 +183,15 @@ function DialogContent({
         windowed && "overflow-y-auto",
       )}
       {...props}
-      {...(windowed && {
+      {...((windowed ||
+        (container && container.ownerDocument !== document)) && {
         onOpenAutoFocus: focusOnOpen(props.onOpenAutoFocus),
+      })}
+      {...(returnFocus && {
+        onCloseAutoFocus: (event: Event) => {
+          props.onCloseAutoFocus?.(event);
+          returnFocus(event);
+        },
       })}
     >
       {children}
@@ -199,12 +210,6 @@ function DialogContent({
       )}
     </DialogPrimitive.Content>
   );
-  const inline = (
-    <>
-      <DialogOverlay />
-      {content(false)}
-    </>
-  );
   if (presentation === "layer" || !taskWindowsOffered())
     return (
       // Overlay and surface stay separate children: the portal fades each
@@ -216,14 +221,21 @@ function DialogContent({
     );
   const width = widthToken(className, "dialog");
   return (
-    <DialogPrimitive.Portal>
+    <DialogPrimitive.Portal container={container}>
       <TaskWindow
         name={windowName ?? width}
         width={width}
         onClose={() => closer.current?.click()}
-        inline={inline}
+        inline={(returnFocus) => (
+          <>
+            <DialogOverlay />
+            {content(false, false, returnFocus)}
+          </>
+        )}
       >
-        {(hasNativeClose) => content(true, hasNativeClose)}
+        {(hasNativeClose, returnFocus) =>
+          content(true, hasNativeClose, returnFocus)
+        }
       </TaskWindow>
       {/* The window's own close goes through the surface's close, from
           this document: the window's may already be gone. */}
