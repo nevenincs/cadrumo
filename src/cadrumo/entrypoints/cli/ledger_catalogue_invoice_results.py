@@ -171,13 +171,14 @@ class CatalogueInvoiceUpdatePayload(CatalogueInvoiceRecordPayload):
     """JSON envelope for ``aeat app ledger invoice update``.
 
     Projects the re-validated :class:`Invoice` returned by
-    :func:`update_catalogue_invoice`. The content-addressed ``invoice_id`` is
-    unchanged: identity fields are structurally excluded from
-    :class:`~application.invoices.catalogue_lifecycle.CatalogueInvoicePatch`, so a correction never
-    silently re-mints the record under a new identity.
+    :func:`update_catalogue_invoice`. The output ``invoice_id`` identifies the
+    corrected record. An authorized correction to printed figures may change
+    its content-derived ID while preserving movement links and authorized
+    document associations.
 
-    ``bucket_event_ids`` carries the lifecycle events the correction emitted,
-    so the operator can trace the write without a second read.
+    ``bucket_event_ids`` contains the IDs of the emitted lifecycle events. If
+    the invoice ID changes, these include the invoice correction event and an
+    unlink and link event for each affected movement.
     """
 
     bucket_event_ids: list[str] = Field(default_factory=list)
