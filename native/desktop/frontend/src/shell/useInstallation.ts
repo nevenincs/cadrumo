@@ -15,6 +15,13 @@ import type {
   InstallationPort,
 } from "./installationHostContract";
 import { useSettingsGuard } from "./SettingsContext";
+import {
+  installationOffersDoor,
+  installationUserOffers,
+  installationWords,
+  isInstallationUserSection,
+} from "./installationPresentation";
+import type { Translate } from "./strings";
 import type {
   SettingsNavigation,
   SettingsSearchSource,
@@ -97,6 +104,7 @@ export function useInstallation(
   navigation: SettingsNavigation | null = null,
   catalogueVisit: number | null = visit,
   section: InstallationSettingsSection | null = null,
+  t?: Translate,
 ) {
   const scope = useMemo(() => ({ installation, visit }), [installation, visit]);
   const currentScope = useRef(scope);
@@ -140,7 +148,11 @@ export function useInstallation(
     live.current.get(offer.act) ?? emptyForm(offer);
   const update = (offer: InstallationActOfferV1, patch: Partial<Form>) => {
     const next = new Map(live.current);
-    next.set(offer.act, { ...formFor(offer), ...patch });
+    next.set(offer.act, {
+      ...formFor(offer),
+      ...(section === "development" ? { section } : {}),
+      ...patch,
+    });
     live.current = next;
     setForms(next);
   };
@@ -228,21 +240,22 @@ export function useInstallation(
             : catalogue.kind,
       items:
         catalogue.kind === "ready"
-          ? catalogue.catalogue.families
-              .flatMap((family) =>
-                family.acts.map((offer) => ({
-                  id: `installation:${offer.act}`,
-                  section: offer.settings_section,
-                  label: offer.label,
-                  context: [family.label, offer.summary],
-                  aliases: [],
-                  order: 0,
-                })),
-              )
-              .map((item, order) => ({ ...item, order }))
+          ? installationUserOffers(
+              catalogue.catalogue.families.flatMap((family) => family.acts),
+            ).map((offer, order) => {
+              const words = t ? installationWords(offer, t) : null;
+              return {
+                id: `installation:${offer.act}`,
+                section: offer.settings_section,
+                label: words?.label ?? offer.label,
+                context: [words?.help ?? offer.summary],
+                aliases: [],
+                order,
+              };
+            })
           : [],
     }),
-    [catalogue, reading, catalogueFailed],
+    [catalogue, reading, catalogueFailed, t],
   );
   useLayoutEffect(
     () => (installation ? navigation?.registerSource(source) : undefined),
@@ -366,7 +379,12 @@ export function useInstallation(
     source: InstallationActOfferV1,
     door: InstallationResultDoorV1,
   ) => {
-    if (!installation || !canLeave()) return;
+    if (
+      !installation ||
+      !canLeave() ||
+      !installationOffersDoor(door, section === "development")
+    )
+      return;
     if (door.kind === "reveal_logs") {
       const expectedRevision = revision.current;
       void installation.revealLogs().catch(() => {
@@ -385,6 +403,8 @@ export function useInstallation(
     if (!offer) return;
     if (
       navigation &&
+      section !== "development" &&
+      isInstallationUserSection(offer.settings_section) &&
       offer.settings_section !== section &&
       !navigation.select({
         section: offer.settings_section,

@@ -22,8 +22,6 @@ export function searchSettings(
     "agent",
     "component-setup",
     "data-management",
-    "diagnostics",
-    "development",
     "danger-zone",
   ];
   if (!tokens.length) return [];

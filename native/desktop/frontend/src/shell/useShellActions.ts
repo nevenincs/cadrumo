@@ -25,13 +25,16 @@ type ShellActionSources = Parameters<typeof useWindowChromeActions>[0] &
   Parameters<typeof useHistoryActions>[0] &
   Parameters<typeof useAccountActions>[0] &
   Parameters<typeof useFocusActions>[0] &
-  Parameters<typeof useTerminalActions>[0];
+  Parameters<typeof useTerminalActions>[0] & {
+    advancedActions: Action[];
+  };
 
 /** The window's single action registry: the palette, the shortcuts, the
  * rail and the menus all run what it declares. Each group declares its own
  * actions; the registry lists them in this order, which the palette shows
  * and the shortcuts are matched in. */
 export function useShellActions(sources: ShellActionSources): Action[] {
+  const { advancedActions } = sources;
   const chrome = useWindowChromeActions(sources);
   const docs = useDocsActions(sources);
   const arrangement = useArrangementActions(sources);
@@ -54,6 +57,7 @@ export function useShellActions(sources: ShellActionSources): Action[] {
       ...views,
       ...history,
       ...account,
+      ...advancedActions,
       ...focus,
       ...terminal,
     ],
@@ -67,6 +71,7 @@ export function useShellActions(sources: ShellActionSources): Action[] {
       views,
       history,
       account,
+      advancedActions,
       focus,
       terminal,
     ],

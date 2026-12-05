@@ -78,15 +78,25 @@ export function DangerSettingButton({
   name = label,
   warning,
   disabled,
+  pending,
   item,
   onConfirm,
+  confirmLabel,
+  actionProps,
 }: {
   label: string;
   name?: string;
   warning: string;
   disabled?: boolean;
+  pending?: boolean;
   item?: string;
   onConfirm: () => void;
+  confirmLabel?: string;
+  actionProps?: {
+    "data-settings-focus"?: boolean;
+    "data-installation-act"?: string;
+    "data-installation-run"?: boolean;
+  };
 }) {
   const t = useStrings();
   const [open, setOpen] = useState(false);
@@ -98,7 +108,9 @@ export function DangerSettingButton({
           size="sm"
           aria-label={name}
           data-settings-item={item}
+          {...actionProps}
           disabled={disabled}
+          pending={pending}
           className="h-auto min-h-control-sm max-w-full py-1 text-left whitespace-normal wrap-anywhere"
         >
           {label}
@@ -117,7 +129,7 @@ export function DangerSettingButton({
                 onConfirm();
               }}
             >
-              {t("desktop.setup.remove_confirm_yes")}
+              {confirmLabel ?? t("desktop.setup.remove_confirm_yes")}
             </Button>
             <Button variant="outline" size="sm" onClick={() => setOpen(false)}>
               {t("desktop.setup.remove_keep")}

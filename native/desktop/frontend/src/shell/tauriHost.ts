@@ -133,6 +133,8 @@ export function tauriHost(): Host {
           accepted: accepted ?? null,
         }),
     },
+    exportProfileArchive: (filterLabel) =>
+      bound("profile_archive_export", { filterLabel }),
     userProfile: {
       read: (language) => bound("user_profile_read", { language }),
       change: (change) =>

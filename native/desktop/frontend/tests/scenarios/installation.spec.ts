@@ -4,6 +4,7 @@ import {
   FIXTURE_PICKED_FOLDER_PATH,
   FIXTURE_PICKED_NAME,
   FIXTURE_PICKED_PATH,
+  FIXTURE_EXPORTED_ARCHIVE,
   FIXTURE_RECOVERY_CODE,
   servedInstallation,
 } from "../../src/dev/installationFixture";
@@ -17,7 +18,6 @@ const offer = (predicate: (each: (typeof offers)[number]) => boolean) =>
   offers.find(predicate)!;
 
 const dataPage = "desktop.settings.section_data_management";
-const diagnosticsPage = "desktop.settings.section_diagnostics";
 const dangerPage = "desktop.settings.section_danger_zone";
 
 const selectSection = (page: Page, key: string) =>
@@ -41,6 +41,28 @@ async function openInstallation(
   return page.locator("[data-installation]");
 }
 
+async function findCommand(page: Page, name: string) {
+  await page.keyboard.press("Control+KeyK");
+  await page
+    .getByRole("combobox", {
+      name: label("desktop.palette.label"),
+      exact: true,
+    })
+    .fill(name);
+  return page.getByRole("option", { name, exact: true });
+}
+
+async function openDeveloper(page: Page) {
+  await page.goto(
+    "/scenarios.html?scenario=signed-in&latency=0&bar=off&installation=ready",
+  );
+  const name = label("desktop.settings.developer_tools");
+  await (await findCommand(page, name)).click();
+  return page
+    .getByRole("dialog", { name, exact: true })
+    .locator("[data-installation]");
+}
+
 const calls = (page: Page) =>
   page.evaluate(() =>
     (window.__scenarioHostCalls ?? []).filter((call) =>
@@ -48,25 +70,36 @@ const calls = (page: Page) =>
     ),
   );
 
-test("every served act has a row in its Advanced section", async ({ page }) => {
+test("Advanced exposes direct data actions and keeps destructive actions in Danger zone", async ({
+  page,
+}) => {
   const panel = await openInstallation(page);
-  for (const [section, key] of [
-    ["data-management", dataPage],
-    ["diagnostics", diagnosticsPage],
-    ["development", "desktop.settings.section_development"],
-    ["danger-zone", dangerPage],
+  for (const [key, listed] of [
+    [
+      dataPage,
+      [
+        "archive_import",
+        "archive_inspect",
+        "report_verify_document",
+        "recovery_enroll",
+      ],
+    ],
+    [
+      dangerPage,
+      [
+        "recovery_disable",
+        "reset_start",
+        "reset_status",
+        "reset_resume",
+        "storage_reclaim",
+      ],
+    ],
   ] as const) {
     await selectSection(page, key);
-    const listed = offers.filter((act) => act.settings_section === section);
     await expect(panel.locator("[data-installation-act]")).toHaveCount(
       listed.length,
     );
-    for (const act of listed) {
-      await expect(
-        panel.getByRole("heading", { name: act.label, exact: true }),
-      ).toBeVisible();
-      await expect(actButton(panel, act.act)).toBeVisible();
-    }
+    for (const act of listed) await expect(actButton(panel, act)).toBeVisible();
   }
   await expect(
     page.getByText(label("desktop.settings.danger_warning")),
@@ -74,40 +107,98 @@ test("every served act has a row in its Advanced section", async ({ page }) => {
   expect(await calls(page)).toEqual(["installation.catalogue"]);
 });
 
-test("a read act runs once and shows the served outcome", async ({ page }) => {
+test("archive verification explains what it checks and reports the format verdict", async ({
+  page,
+}) => {
   const dialog = await openInstallation(page);
-  const read = offer((each) => each.reads_only && !each.asks_confirmation);
-  await expect(dialog).not.toContainText(read.summary);
+  const read = row(dialog, "archive_inspect");
+  const name = label("desktop.settings.verify_data_archive");
+  const help = label("desktop.settings.verify_data_archive_help");
+  await expect(read).not.toContainText(help);
   await dialog
     .getByRole("button", {
-      name: label("desktop.settings.action_help").replace("{name}", read.label),
+      name: label("desktop.settings.action_help").replace("{name}", name),
     })
     .click();
-  await expect(
-    page.getByRole("dialog", { name: read.label, exact: true }),
-  ).toContainText(read.summary);
+  await expect(page.getByRole("dialog", { name, exact: true })).toContainText(
+    help,
+  );
   await page.keyboard.press("Escape");
   await expect(dialog.locator("[data-installation-list]")).toBeVisible();
-  for (const field of read.fields)
-    await expect(
-      row(dialog, read.act).locator(
-        `[data-installation-field="${field.name}"]`,
-      ),
-    ).toContainText(field.label);
-  const action = actButton(dialog, read.act);
-  await expect(action).toHaveText(label("desktop.settings.list_storage_areas"));
+  const action = actButton(dialog, "archive_inspect");
+  await expect(action).toHaveText(label("desktop.settings.verify_archive"));
+  await read.locator("[data-installation-choose-file]").click();
   await action.click();
   await expect(
     dialog.locator('[data-installation-outcome="settled"]'),
-  ).toContainText(served.outcomes.listed.status);
-  expect(await calls(page)).toContain(`installation.act:${read.act}`);
+  ).toContainText(label("desktop.settings.archive_format_verified"));
+  await expect(read.locator("[data-installation-section]")).toHaveCount(0);
+  expect(await calls(page)).toContain("installation.act:archive_inspect");
+});
+
+test("Settings and the palette run the same export, and import focuses its file chooser", async ({
+  page,
+}) => {
+  const panel = await openInstallation(page);
+  const exportLabel = label("desktop.settings.export_data");
+  await panel.getByRole("button", { name: exportLabel, exact: true }).click();
+  await expect(
+    page.getByText(FIXTURE_EXPORTED_ARCHIVE, { exact: false }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+  await (await findCommand(page, exportLabel)).click();
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          window.__scenarioHostCalls?.filter(
+            (call) => call === "profile.archive.export",
+          ).length,
+      ),
+    )
+    .toBe(2);
+  await (
+    await findCommand(page, label("desktop.settings.import_data"))
+  ).click();
+  const restore = row(panel, "archive_import");
+  await expect(restore).toBeVisible();
+  await expect
+    .poll(() =>
+      restore.evaluate((node) =>
+        node.contains(node.ownerDocument.activeElement),
+      ),
+    )
+    .toBe(true);
+  expect(
+    (await calls(page)).filter((call) => call.startsWith("installation.act:")),
+  ).toEqual([]);
+});
+
+test("the release palette has no developer tools or duplicate profile creation", async ({
+  page,
+}) => {
+  await page.goto(
+    "/scenarios.html?scenario=signed-in&latency=0&bar=off&installation=ready&build=release",
+  );
+  await expect(
+    await findCommand(page, label("desktop.settings.developer_tools")),
+  ).toHaveCount(0);
+  await page
+    .getByRole("combobox", {
+      name: label("desktop.palette.label"),
+      exact: true,
+    })
+    .fill(offer(({ act }) => act === "profile_create").label);
+  await expect(
+    page.locator('[data-value="action:installation:profile_create"]'),
+  ).toHaveCount(0);
 });
 
 test("a read-only row expands and collapses its result with one chevron", async ({
   page,
 }) => {
-  const panel = await openInstallation(page, "ready", diagnosticsPage);
-  const act = "storage_check";
+  const panel = await openInstallation(page, "ready", dangerPage);
+  const act = "reset_status";
   const chevron = actButton(panel, act);
   const result = row(panel, act).locator("[data-installation-outcome]");
   await expect(chevron).toHaveText("");
@@ -190,13 +281,38 @@ test("an act that hands out a recovery code asks the passphrase, shows the code 
   );
 });
 
+test("removing a recovery code requires confirmation after the password", async ({
+  page,
+}) => {
+  const panel = await openInstallation(page, "ready", dangerPage);
+  const removal = offer(({ act }) => act === "recovery_disable");
+  await row(panel, removal.act)
+    .getByLabel(words.passphrase_label, { exact: true })
+    .fill("synthetic passphrase");
+  await actButton(panel, removal.act).click();
+  const confirmation = page.getByRole("dialog", {
+    name: removal.label,
+    exact: true,
+  });
+  await expect(confirmation).toContainText(removal.summary);
+  expect(await calls(page)).not.toContain(`installation.act:${removal.act}`);
+  await confirmation
+    .getByRole("button", { name: removal.label, exact: true })
+    .click();
+  await expect(
+    row(panel, removal.act).locator("[data-installation-outcome]"),
+  ).toBeVisible();
+  expect(await calls(page)).toContain(`installation.act:${removal.act}`);
+});
+
 test("a form the act refuses names each field the served outcome names", async ({
   page,
 }) => {
   const dialog = await openInstallation(page, "invalid");
-  const read = offer(
-    (each) => !each.asks_confirmation && !each.takes_passphrase,
-  );
+  const read = offer((each) => each.act === "report_verify_document");
+  await row(dialog, read.act)
+    .locator("[data-installation-choose-file]")
+    .click();
   await dialog.locator(`[data-installation-act="${read.act}"]`).click();
   await expect(
     dialog.locator('[data-installation-outcome="invalid"]'),
@@ -258,7 +374,7 @@ async function expectPlain(dialog: ReturnType<Page["locator"]>) {
 test("the storage inventory renders its served table with worded areas and human sizes", async ({
   page,
 }) => {
-  const dialog = await openInstallation(page);
+  const dialog = await openDeveloper(page);
   await actButton(dialog, "storage_inventory").click();
   const outcome = dialog.locator('[data-installation-outcome="settled"]');
   const table = read("storage_inventory").sections[0]!.table!;
@@ -269,10 +385,11 @@ test("the storage inventory renders its served table with worded areas and human
   await expectPlain(dialog);
 });
 
-test("the diagnosis shows its verdict and rows, and its way out opens the act it names", async ({
+test("the developer diagnosis shows its verdict and rows without a duplicate profile list", async ({
   page,
 }) => {
-  const dialog = await openInstallation(page, "ready", diagnosticsPage);
+  const dialog = await openDeveloper(page);
+  await expect(page.locator(".settings")).toHaveCount(0);
   await actButton(dialog, "repair_report").click();
   const report = read("repair_report");
   const outcome = dialog.locator('[data-installation-outcome="settled"]');
@@ -280,19 +397,19 @@ test("the diagnosis shows its verdict and rows, and its way out opens the act it
   for (const row of report.sections.flatMap((section) => section.rows))
     await expect(outcome).toContainText(row.label);
   await expectPlain(dialog);
-  await outcome.locator('[data-installation-door="profile_list"]').click();
   await expect(
-    dialog.locator('[data-installation-chosen="profile_list"]'),
-  ).toBeVisible();
-  expect(await calls(page)).toContain("installation.act:profile_list");
+    outcome.locator('[data-installation-door="profile_list"]'),
+  ).toHaveCount(0);
 });
 
 test("the log task says where the log is kept and opens its folder, showing no lines", async ({
   page,
 }) => {
-  const dialog = await openInstallation(page, "ready", diagnosticsPage);
+  const dialog = await openDeveloper(page);
   await actButton(dialog, "repair_logs").click();
-  await expect(dialog.locator("[data-installation-field]")).toHaveCount(0);
+  await expect(
+    row(dialog, "repair_logs").locator("[data-installation-field]"),
+  ).toHaveCount(0);
   const outcome = dialog.locator('[data-installation-outcome="settled"]');
   await expect(outcome).not.toContainText("synthetic log line");
   await outcome.locator('[data-installation-door="reveal_logs"]').click();
@@ -327,7 +444,7 @@ test("verifying a summary chooses the file in the system dialog, asks for no key
 test("an area choice offers worded areas, and an empty option only where it means every area", async ({
   page,
 }) => {
-  const dialog = await openInstallation(page);
+  let dialog = await openDeveloper(page);
   const field = (act: string) =>
     offer((each) => each.act === act).fields.find(
       (each) => each.name === "area",
@@ -337,7 +454,7 @@ test("an area choice offers worded areas, and an empty option only where it mean
     inventory.empty_choice!,
     ...inventory.choices.map((choice) => choice.label),
   ]);
-  await selectSection(page, dangerPage);
+  dialog = await openInstallation(page, "ready", dangerPage);
   await expect(row(dialog, "storage_reclaim").locator("option")).toHaveText(
     field("storage_reclaim").choices.map((choice) => choice.label),
   );
@@ -347,7 +464,10 @@ test("reopening Data and profiles clears the previous result", async ({
   page,
 }) => {
   const dialog = await openInstallation(page);
-  await actButton(dialog, "profile_list").click();
+  await row(dialog, "archive_inspect")
+    .locator("[data-installation-choose-file]")
+    .click();
+  await actButton(dialog, "archive_inspect").click();
   await expect(
     dialog.locator('[data-installation-outcome="settled"]'),
   ).toBeVisible();
@@ -368,18 +488,20 @@ test("rows show their inputs and run directly, retaining each result alongside t
   page,
 }) => {
   const panel = await openInstallation(page);
-  const inventory = row(panel, "storage_inventory");
-  await expect(inventory.locator("select")).toBeVisible();
-  await expect(actButton(panel, "storage_inventory")).toBeEnabled();
-  await actButton(panel, "profile_list").click();
-  await expect(
-    row(panel, "profile_list").locator("[data-installation-outcome]"),
-  ).toBeVisible();
-  await actButton(panel, "storage_inventory").click();
-  await expect(inventory.locator("[data-installation-outcome]")).toBeVisible();
-  await expect(
-    row(panel, "profile_list").locator("[data-installation-outcome]"),
-  ).toBeVisible();
+  const acts = ["archive_inspect", "report_verify_document"];
+  for (const act of acts) {
+    const chooser = row(panel, act).locator("[data-installation-choose-file]");
+    await expect(chooser).toBeVisible();
+    await chooser.click();
+    await actButton(panel, act).click();
+    await expect(
+      row(panel, act).locator("[data-installation-outcome]"),
+    ).toBeVisible();
+  }
+  for (const act of acts)
+    await expect(
+      row(panel, act).locator("[data-installation-outcome]"),
+    ).toBeVisible();
 });
 
 test("Close Settings from an Advanced page returns focus to its caller", async ({

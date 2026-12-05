@@ -78,8 +78,6 @@ export function SettingsStage({
       agent: words("desktop.pane.agent"),
       "component-setup": words("desktop.settings.section_component_setup"),
       "data-management": words("desktop.settings.section_data_management"),
-      diagnostics: words("desktop.settings.section_diagnostics"),
-      development: words("desktop.settings.section_development"),
       "danger-zone": words("desktop.settings.section_danger_zone"),
     };
     return { host, initial, labels };

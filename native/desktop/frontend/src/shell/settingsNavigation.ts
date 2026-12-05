@@ -1,4 +1,4 @@
-import type { InstallationSettingsSection } from "./installationContract.ts";
+import type { InstallationUserSection } from "./installationPresentation.ts";
 
 export type SettingsSectionId =
   | "appearance"
@@ -6,7 +6,7 @@ export type SettingsSectionId =
   | "workspace"
   | "agent"
   | "component-setup"
-  | InstallationSettingsSection;
+  | InstallationUserSection;
 
 export type SettingsLocation = { section: SettingsSectionId; item?: string };
 export type SettingsOpenRequest = SettingsLocation & {

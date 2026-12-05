@@ -11,36 +11,39 @@ import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import type {
   FormValue,
-  InstallationAct,
   InstallationActOfferV1,
-  InstallationSettingsSection,
   InstallationFieldV1,
   InstallationWordsV1,
 } from "../../shell/installationContract";
+import {
+  installationOffersDoor,
+  installationWords,
+  isInstallationDeveloperAction,
+  isInstallationUserAction,
+  type InstallationUserSection,
+} from "../../shell/installationPresentation";
 import type { InstallationPickedFile } from "../../shell/installationHostContract";
 import type {
   InstallationController,
   InstallationStage,
 } from "../../shell/useInstallation";
 import { useStrings } from "../../shell/strings";
-import { AdvancedSettingRow } from "../settings/AdvancedSettingRow";
+import {
+  AdvancedSettingRow,
+  DangerSettingButton,
+} from "../settings/AdvancedSettingRow";
 import { InstallationOutcomeView } from "./InstallationOutcome";
-
-const READ_ACTION_WORDS: Partial<Record<InstallationAct, string>> = {
-  storage_inventory: "desktop.settings.list_storage_areas",
-  archive_inspect: "desktop.settings.inspect_backup",
-  archive_import_prepare: "desktop.settings.read_backup",
-  report_verify_document: "desktop.settings.verify_pdf",
-};
 
 function FileField({
   field,
+  label = field.label,
   words,
   chosen,
   failed,
   onPick,
 }: {
   field: InstallationFieldV1;
+  label?: string;
   words: InstallationWordsV1;
   chosen: InstallationPickedFile | null;
   failed: boolean;
@@ -49,14 +52,14 @@ function FileField({
   const t = useStrings();
   return (
     <Field data-installation-field={field.name}>
-      <FieldLabel>{field.label}</FieldLabel>
+      <FieldLabel>{label}</FieldLabel>
       <div className="flex flex-wrap items-center gap-2">
         <Button
           type="button"
           size="sm"
           variant="outline"
           data-installation-choose-file
-          aria-label={`${field.label}: ${chosen ? words.change_file : words.choose_file}`}
+          aria-label={`${label}: ${chosen ? words.change_file : words.choose_file}`}
           onClick={() => onPick()}
         >
           {chosen ? words.change_file : words.choose_file}
@@ -67,7 +70,7 @@ function FileField({
             size="sm"
             variant="outline"
             data-installation-choose-folder
-            aria-label={`${field.label}: ${words.choose_folder}`}
+            aria-label={`${label}: ${words.choose_folder}`}
             onClick={() => onPick(true)}
           >
             {words.choose_folder}
@@ -167,12 +170,15 @@ function InstallationRow({
   offer,
   controller,
   words,
+  development,
 }: {
   offer: InstallationActOfferV1;
   controller: InstallationController;
   words: InstallationWordsV1;
+  development: boolean;
 }) {
   const t = useStrings();
+  const { label, help, action: actionLabel } = installationWords(offer, t);
   const { values, files, fileFailures, passphrase, copy, stage } =
     controller.formFor(offer);
   const fieldsId = useId();
@@ -194,6 +200,7 @@ function InstallationRow({
       values[field.name] === "" &&
       !(field.kind === "choice" && !field.empty_choice && field.choices.length),
   );
+  const disabled = controller.blocked || missingPassphrase || missingInput;
   const reviewing = stage.kind === "preview";
   const running = stage.kind === "running";
   const invalid = new Set(
@@ -201,14 +208,9 @@ function InstallationRow({
       ? stage.outcome.invalid_fields.map((field) => field.name)
       : [],
   );
-  const readAction = READ_ACTION_WORDS[offer.act];
   const action = offer.asks_confirmation
     ? t("desktop.settings.review_action")
-    : offer.reads_only
-      ? readAction
-        ? t(readAction)
-        : offer.label
-      : words.run;
+    : (actionLabel ?? label);
   const toggleResult = () => {
     if (
       readsOnExpand &&
@@ -226,10 +228,10 @@ function InstallationRow({
 
   return (
     <AdvancedSettingRow
-      label={offer.label}
+      label={label}
       help={
         <div className="grid gap-2">
-          <p>{offer.summary}</p>
+          <p>{help}</p>
           {offer.fields.some((field) => field.hint) && (
             <dl className="grid gap-2">
               {offer.fields.map((field) =>
@@ -261,7 +263,7 @@ function InstallationRow({
               variant="ghost"
               size="icon-sm"
               aria-label={t("desktop.settings.result_details", {
-                name: offer.label,
+                name: label,
               })}
               aria-expanded={expanded}
               aria-controls={resultId}
@@ -272,14 +274,27 @@ function InstallationRow({
               {!running && <Icon name={expanded ? "chevronDown" : "forward"} />}
             </Button>
           )}
-          {!readsOnExpand && (
+          {destructive && !offer.asks_confirmation && (
+            <DangerSettingButton
+              label={label}
+              confirmLabel={label}
+              warning={help}
+              disabled={disabled}
+              pending={running}
+              onConfirm={() => controller.run(offer)}
+              actionProps={{
+                "data-settings-focus": true,
+                "data-installation-act": offer.act,
+                "data-installation-run": true,
+              }}
+            />
+          )}
+          {!readsOnExpand && (!destructive || offer.asks_confirmation) && (
             <Button
               data-settings-focus
               data-installation-act={offer.act}
               data-installation-run
-              aria-label={
-                action === offer.label ? action : `${action}: ${offer.label}`
-              }
+              aria-label={action === label ? action : `${action}: ${label}`}
               aria-controls={
                 hasFields && stage.kind !== "handover" ? fieldsId : undefined
               }
@@ -290,11 +305,7 @@ function InstallationRow({
               }
               size="sm"
               pending={running}
-              disabled={
-                reviewing ||
-                (!running &&
-                  (controller.blocked || missingPassphrase || missingInput))
-              }
+              disabled={reviewing || (!running && disabled)}
               onClick={() => controller.run(offer)}
             >
               {action}
@@ -303,13 +314,11 @@ function InstallationRow({
         </>
       }
     >
-      {destructive && (
-        <p className="text-sm text-muted-foreground">{offer.summary}</p>
-      )}
+      {destructive && <p className="text-sm text-muted-foreground">{help}</p>}
       {hasFields && stage.kind !== "handover" && (
         <fieldset
           id={fieldsId}
-          aria-label={offer.label}
+          aria-label={label}
           className="grid min-w-0 grid-cols-2 gap-3 border-t border-border pt-3 settings-narrow:grid-cols-1"
           disabled={controller.blocked || reviewing}
         >
@@ -318,6 +327,11 @@ function InstallationRow({
               <FileField
                 key={field.name}
                 field={field}
+                label={
+                  offer.act === "archive_inspect"
+                    ? t("desktop.settings.archive_file_filter")
+                    : undefined
+                }
                 words={words}
                 chosen={files[field.name] ?? null}
                 failed={fileFailures.has(field.name)}
@@ -380,6 +394,14 @@ function InstallationRow({
         {(stage.kind === "preview" || stage.kind === "settled") && (
           <InstallationOutcomeView
             outcome={stage.outcome}
+            status={
+              offer.act === "archive_inspect" &&
+              stage.outcome.tone === "success"
+                ? t("desktop.settings.archive_format_verified")
+                : undefined
+            }
+            showDetails={offer.act !== "archive_inspect"}
+            offersDoor={(door) => installationOffersDoor(door, development)}
             onDoor={(door) => controller.openDoor(offer, door)}
           />
         )}
@@ -455,23 +477,71 @@ function InstallationRow({
 export function InstallationContent({
   controller,
   section,
+  archiveExport = null,
 }: {
   controller: InstallationController;
-  section: InstallationSettingsSection;
+  section: InstallationUserSection | "development";
+  archiveExport?: { label: string; pending: boolean; run: () => void } | null;
 }) {
   const t = useStrings();
   const { catalogue, words } = controller;
+  const development = section === "development";
   const groups =
     catalogue.kind === "ready"
       ? catalogue.catalogue.families
           .map((family) => ({
             ...family,
-            acts: family.acts.filter(
-              (offer) => offer.settings_section === section,
+            acts: family.acts.filter((offer) =>
+              development
+                ? isInstallationDeveloperAction(offer.act)
+                : offer.settings_section === section &&
+                  isInstallationUserAction(offer.act),
             ),
           }))
-          .filter((family) => family.acts.length > 0)
+          .flatMap((family) =>
+            section === "data-management" && family.family === "profiles"
+              ? [
+                  {
+                    family: "backups",
+                    label: t("desktop.settings.group_backups"),
+                    acts: (
+                      ["archive_import", "archive_inspect"] as const
+                    ).flatMap((act) =>
+                      family.acts.filter((offer) => offer.act === act),
+                    ),
+                  },
+                  {
+                    family: "recovery",
+                    label: t("desktop.settings.group_recovery"),
+                    acts: family.acts.filter(
+                      ({ act }) => act === "recovery_enroll",
+                    ),
+                  },
+                ]
+              : [family],
+          )
+          .filter(
+            (family) =>
+              family.acts.length > 0 ||
+              (family.family === "backups" && archiveExport),
+          )
       : [];
+  const exportRow = archiveExport && (
+    <AdvancedSettingRow
+      label={archiveExport.label}
+      help={t("desktop.settings.export_data_help")}
+      actions={
+        <Button
+          variant="outline"
+          size="sm"
+          pending={archiveExport.pending}
+          onClick={archiveExport.run}
+        >
+          {archiveExport.label}
+        </Button>
+      }
+    />
+  );
   return (
     <div
       data-installation
@@ -490,6 +560,9 @@ export function InstallationContent({
           {t("desktop.host.failed")}
         </Alert>
       )}
+      {exportRow && !groups.some(({ family }) => family === "backups") && (
+        <ul className="grid min-w-0 gap-2">{exportRow}</ul>
+      )}
       {words && (
         <div data-installation-list className="grid min-w-0 gap-4">
           {groups.map((group) => (
@@ -498,12 +571,14 @@ export function InstallationContent({
                 {group.label}
               </h3>
               <ul className="grid min-w-0 gap-2">
+                {group.family === "backups" && exportRow}
                 {group.acts.map((offer) => (
                   <InstallationRow
                     key={offer.act}
                     offer={offer}
                     controller={controller}
                     words={words}
+                    development={development}
                   />
                 ))}
               </ul>

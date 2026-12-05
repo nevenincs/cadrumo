@@ -163,6 +163,7 @@ function readParams() {
     installation: INSTALLATION_MODES.find(
       (mode) => mode === params.get("installation"),
     ),
+    releaseBuild: params.get("build") === "release",
     // How the made-up ledger answers.
     ledger: LEDGER_SHAPES.find((shape) => shape === params.get("ledger")),
     // The background classification jobs the profile holds.
@@ -342,7 +343,7 @@ function Scenarios() {
 
   const host = useMemo(() => {
     const origin = docsOrigin();
-    return scenarioHost(run.scenario, {
+    const host = scenarioHost(run.scenario, {
       docs: origin
         ? {
             origin,
@@ -383,6 +384,16 @@ function Scenarios() {
         setCalls((current) => [...current, { id, call }].slice(-CALL_LIMIT));
       },
     });
+    const readAbout = host.about;
+    return initial.releaseBuild && readAbout
+      ? {
+          ...host,
+          about: async () => ({
+            ...(await readAbout()),
+            build_type: "release",
+          }),
+        }
+      : host;
   }, [run, initial]);
 
   return (

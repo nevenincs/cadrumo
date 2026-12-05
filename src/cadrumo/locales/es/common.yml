@@ -6163,6 +6163,8 @@ desktop:
     app_font: Fuente de la aplicación
     app_text_size: Tamaño del texto de la aplicación
     appearance: Apariencia
+    archive_file_filter: Archivo de copia de seguridad de Cadrumo
+    archive_format_verified: Formato del archivo verificado.
     clear_search: Borrar búsqueda
     close: Cerrar ajustes
     danger_warning: Estas acciones pueden eliminar datos locales de forma permanente
@@ -6170,13 +6172,23 @@ desktop:
       de lo que necesites antes de continuar.
     dark: Oscuro
     destructive_action: Destructiva
+    developer_tools: Herramientas de desarrollo
+    export_data: Exportar datos
+    export_data_failed: No se ha podido guardar la copia de seguridad.
+    export_data_help: Guarda una copia de seguridad cifrada del perfil actual.
+    export_data_saved: Copia de seguridad guardada como {name}.
+    export_data_unknown: Comprueba si la copia de seguridad se ha guardado en el destino.
     follow_system: Según el sistema
     font_aliases: fuente letra tamaño texto
     font_default: Predeterminada de Cadrumo
     font_mono: JetBrains Mono
     font_serif: Newsreader
     font_system: Fuente del sistema
-    inspect_backup: Inspeccionar copia
+    group_backups: Copias de seguridad
+    group_recovery: Recuperación de la cuenta
+    import_data: Importar datos
+    import_data_help: Restaura un perfil desde un archivo o una carpeta de copia de
+      seguridad. Introduce un nombre y la contraseña de la copia.
     language: Idioma de Cadrumo
     language_failed: No se ha podido cambiar el idioma.
     language_help: También cambia el idioma de los resultados de Cadrumo.
@@ -6207,7 +6219,6 @@ desktop:
     section_danger_zone: Zona de peligro
     section_data_management: Datos y perfiles
     section_development: Desarrollo
-    section_diagnostics: Diagnóstico
     section_language: Idioma
     section_terminals: Terminales
     section_unavailable: Esta sección ya no está disponible.
@@ -6218,6 +6229,9 @@ desktop:
     terminals: Colores del terminal
     theme: Tema
     title: Ajustes
+    verify_archive: Verificar archivo
+    verify_data_archive: Verificar archivo de datos
+    verify_data_archive_help: Comprueba el formato del archivo antes de importarlo.
     verify_pdf: Verificar PDF
     window: Ventana
   setup:

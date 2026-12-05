@@ -301,21 +301,17 @@ export const AdvancedComponentSetup: Story = {
   name: "Advanced · Component setup",
   args: { section: "component-setup" },
 };
-export const AdvancedDiagnostics: Story = {
-  name: "Advanced · Diagnostics",
-  args: { section: "diagnostics" },
-};
-export const AdvancedDiagnosticsExpanded: Story = {
-  name: "Advanced · Diagnostics expanded",
-  args: { section: "diagnostics" },
+export const AdvancedDangerZoneExpanded: Story = {
+  name: "Advanced · Danger zone expanded",
+  args: { section: "danger-zone" },
   play: async ({ canvasElement }) => {
     const document = canvasElement.ownerDocument;
     const body = within(document.body);
     const locale = document.documentElement.lang;
     const offer = servedInstallation(locale)
       .catalogue.families.flatMap((family) => family.acts)
-      .find((act) => act.act === "storage_check");
-    if (!offer) throw new Error("The served fixture has no storage check");
+      .find((act) => act.act === "reset_status");
+    if (!offer) throw new Error("The served fixture has no reset status");
     const chevron = await body.findByRole("button", {
       name: translator(locale)("desktop.settings.result_details", {
         name: offer.label,
@@ -325,9 +321,21 @@ export const AdvancedDiagnosticsExpanded: Story = {
     await expect(chevron).toHaveAttribute("aria-expanded", "true");
   },
 };
-export const AdvancedDevelopment: Story = {
-  name: "Advanced · Development",
-  args: { section: "development" },
+export const DeveloperTools: Story = {
+  play: async ({ canvasElement }) => {
+    const document = canvasElement.ownerDocument;
+    const body = within(document.body);
+    const t = translator(document.documentElement.lang);
+    await waitFor(() =>
+      expect(document.querySelector(".settings")).toBeVisible(),
+    );
+    await userEvent.keyboard("{Control>}k{/Control}");
+    const label = t("desktop.settings.developer_tools");
+    await userEvent.click(await body.findByRole("option", { name: label }));
+    await expect(
+      await body.findByRole("dialog", { name: label }),
+    ).toBeVisible();
+  },
 };
 export const AdvancedDangerZone: Story = {
   name: "Advanced · Danger zone",
@@ -352,7 +360,7 @@ const installationAction =
         ? act.delivers_secret
         : kind === "preview"
           ? act.act === "storage_reclaim"
-          : act.act === "storage_inventory",
+          : act.act === "report_verify_document",
     );
     if (!offer) throw new Error("The served fixture has no matching act");
     const row = await body.findByRole("listitem", { name: offer.label });
@@ -371,9 +379,16 @@ const installationAction =
         ),
         "synthetic-story-password",
       );
+    if (offer.act === "report_verify_document")
+      await userEvent.click(
+        inRow.getByRole("button", {
+          name: (name) => name.endsWith(served.catalogue.words.choose_file),
+        }),
+      );
     await userEvent.click(
       await inRow.findByRole("button", {
-        name: (name) => name.endsWith(`: ${offer.label}`),
+        name: (name) =>
+          name === offer.label || name.endsWith(`: ${offer.label}`),
       }),
     );
     if (handing) {

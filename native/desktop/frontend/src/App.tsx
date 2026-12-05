@@ -52,6 +52,7 @@ import { usePersistedLayout } from "./shell/usePersistedLayout";
 import { useProfilePageAsks } from "./shell/useProfilePageAsks";
 import { useReadingModelPicker } from "./shell/useReadingModelPicker";
 import { useShellActions } from "./shell/useShellActions";
+import { useAdvancedActions } from "./shell/useAdvancedActions";
 import { useShellMenus } from "./shell/useShellMenus";
 import { useShellShortcuts } from "./shell/useShellShortcuts";
 import { useSignInFlow } from "./shell/useSignInFlow";
@@ -380,8 +381,19 @@ export function App({ host }: { host: Host }) {
     overlays.settings,
   );
   const pastedLink = usePastedLink(t, resolveView, openViewLink);
+  const advanced = useAdvancedActions({
+    host,
+    navigation: overlays.settings,
+    development: about?.status === "ready" && about.info.build_type === "debug",
+    paletteOpen: overlays.paletteOpen,
+    reader,
+    locale,
+    t,
+    say,
+  });
 
   const actions = useShellActions({
+    advancedActions: advanced.actions,
     askResetLayout: arrangement.askResetLayout,
     t,
     fullscreen,
@@ -822,6 +834,7 @@ export function App({ host }: { host: Host }) {
               main={docsPane}
             />
             <WindowOverlays
+              advanced={advanced}
               host={host}
               t={t}
               locale={locale}

@@ -317,8 +317,6 @@ test("narrow Settings keeps sections and scrolled search results reachable by ke
     ["agent", "desktop.pane.agent"],
     ["component-setup", "desktop.settings.section_component_setup"],
     ["data-management", "desktop.settings.section_data_management"],
-    ["diagnostics", "desktop.settings.section_diagnostics"],
-    ["development", "desktop.settings.section_development"],
     ["danger-zone", "desktop.settings.section_danger_zone"],
   ] as const) {
     await selectSettingsSection(view, id, key);
@@ -525,7 +523,11 @@ test("closing the child during installation handover reopens the guarded visit a
   await expect(view.locator("[data-installation-outcome]")).toBeVisible();
   await expect(
     view.locator(`[data-installation-act="${offer.act}"]`),
-  ).toHaveText(servedInstallation("es").catalogue.words.run);
+  ).toHaveText(
+    servedInstallation("es")
+      .catalogue.families.flatMap((family) => family.acts)
+      .find((act) => act.act === offer.act)!.label,
+  );
   const stored = await page.evaluate(() => JSON.stringify(localStorage));
   expect(stored).not.toContain(FIXTURE_RECOVERY_CODE);
   expect(stored).not.toContain("synthetic native visit passphrase");
@@ -555,7 +557,7 @@ test("a delayed installation run survives child Close and locale/reader replacem
     view.locator("[data-installation]").getByRole("status"),
   ).toHaveText(words.progress);
   await expect(
-    view.locator('[data-installation-act="profile_list"]'),
+    view.locator('[data-installation-act="report_verify_document"]'),
   ).toBeDisabled();
   view = await opened(page, () => view.close());
   await expect(

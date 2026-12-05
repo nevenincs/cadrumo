@@ -6156,6 +6156,8 @@ desktop:
     app_font: Lletra de l’aplicació
     app_text_size: Mida del text de l’aplicació
     appearance: Aparença
+    archive_file_filter: Fitxer de còpia de seguretat del Cadrumo
+    archive_format_verified: Format del fitxer verificat.
     clear_search: Esborra la cerca
     close: Tanca la configuració
     danger_warning: Aquestes accions poden eliminar dades locals de manera permanent
@@ -6163,13 +6165,23 @@ desktop:
       que necessitis abans de continuar.
     dark: Fosc
     destructive_action: Destructiva
+    developer_tools: Eines de desenvolupament
+    export_data: Exporta dades
+    export_data_failed: No s’ha pogut desar la còpia de seguretat.
+    export_data_help: Desa una còpia de seguretat xifrada del perfil actual.
+    export_data_saved: Còpia de seguretat desada com a {name}.
+    export_data_unknown: Comprova si la còpia de seguretat s’ha desat a la destinació.
     follow_system: Segons el sistema
     font_aliases: lletra font mida text
     font_default: Predeterminada de Cadrumo
     font_mono: JetBrains Mono
     font_serif: Newsreader
     font_system: Lletra del sistema
-    inspect_backup: Inspecciona la còpia
+    group_backups: Còpies de seguretat
+    group_recovery: Recuperació del compte
+    import_data: Importa dades
+    import_data_help: Restaura un perfil des d’un fitxer o una carpeta de còpia de
+      seguretat. Introdueix un nom i la contrasenya de la còpia.
     language: Idioma del Cadrumo
     language_failed: No s'ha pogut canviar l'idioma.
     language_help: També canvia l’idioma dels resultats de Cadrumo.
@@ -6200,7 +6212,6 @@ desktop:
     section_danger_zone: Zona de perill
     section_data_management: Dades i perfils
     section_development: Desenvolupament
-    section_diagnostics: Diagnòstic
     section_language: Idioma
     section_terminals: Terminals
     section_unavailable: Aquesta secció ja no està disponible.
@@ -6211,6 +6222,9 @@ desktop:
     terminals: Colors del terminal
     theme: Tema
     title: Configuració
+    verify_archive: Verifica el fitxer
+    verify_data_archive: Verifica el fitxer de dades
+    verify_data_archive_help: Comprova el format del fitxer abans d’importar-lo.
     verify_pdf: Verifica el PDF
     window: Finestra
   setup:

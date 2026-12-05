@@ -18,9 +18,11 @@ const TONE: Record<ActTone, "success" | "warning" | "danger"> = {
 function Section({
   section,
   onDoor,
+  offersDoor,
 }: {
   section: InstallationResultSectionV1;
   onDoor: (door: InstallationResultDoorV1) => void;
+  offersDoor: (door: InstallationResultDoorV1) => boolean;
 }) {
   return (
     <section
@@ -79,7 +81,7 @@ function Section({
           className="flex flex-wrap items-center gap-2 text-sm"
         >
           <span>{remedy.words}</span>
-          {remedy.door && (
+          {remedy.door && offersDoor(remedy.door) && (
             <Button
               size="sm"
               variant="outline"
@@ -101,9 +103,15 @@ function Section({
 export function InstallationOutcomeView({
   outcome,
   onDoor,
+  status = outcome.status,
+  showDetails = true,
+  offersDoor,
 }: {
   outcome: InstallationOutcome;
   onDoor: (door: InstallationResultDoorV1) => void;
+  status?: string;
+  showDetails?: boolean;
+  offersDoor: (door: InstallationResultDoorV1) => boolean;
 }) {
   return (
     <div
@@ -111,14 +119,20 @@ export function InstallationOutcomeView({
       className="grid min-w-0 gap-3 wrap-anywhere"
     >
       <Alert tone={TONE[outcome.tone]} role="status">
-        {outcome.status}
+        {status}
       </Alert>
       {outcome.refusal_words && (
         <p className="text-sm text-foreground">{outcome.refusal_words}</p>
       )}
-      {outcome.sections.map((section, index) => (
-        <Section key={index} section={section} onDoor={onDoor} />
-      ))}
+      {showDetails &&
+        outcome.sections.map((section, index) => (
+          <Section
+            key={index}
+            section={section}
+            onDoor={onDoor}
+            offersDoor={offersDoor}
+          />
+        ))}
     </div>
   );
 }

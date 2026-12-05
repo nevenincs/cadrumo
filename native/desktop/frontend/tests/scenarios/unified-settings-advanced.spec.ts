@@ -65,7 +65,7 @@ test("act search focuses the action row without opening or running it", async ({
     "/scenarios.html?scenario=signed-in&latency=0&bar=off&installation=ready&setup=fresh",
   );
   await page.locator('[data-rail="settings"]').click();
-  const offer = offers.find((offer) => offer.act === "profile_list")!;
+  const offer = offers.find((offer) => offer.act === "reset_status")!;
   await frames(page);
   const before = await actCalls(page);
   await search(page).fill(offer.label);
@@ -103,7 +103,7 @@ test("run updates the shared guard synchronously before section, close and anoth
         .click();
       root
         .querySelector<HTMLButtonElement>(
-          '[data-installation-act="profile_list"]',
+          '[data-installation-act="report_verify_document"]',
         )!
         .click();
       [...root.querySelectorAll<HTMLButtonElement>("button")]
@@ -131,7 +131,7 @@ test("handover refuses all Settings exit routes while keeping explicit decline o
   await handover(page);
   const code = content(page).locator("[data-installation-recovery-code]");
   await expect(
-    content(page).locator('[data-installation-act="profile_list"]'),
+    content(page).locator('[data-installation-act="report_verify_document"]'),
   ).toBeDisabled();
   await nav(page, label("desktop.settings.section_appearance")).click();
   await settings(page)
@@ -219,7 +219,9 @@ test("reader and locale replacement preserve machine handover and refresh wordin
     )
     .toBeGreaterThan(before);
   await expect(recoveryAction(page)).toHaveText(
-    servedInstallation("es").catalogue.words.run,
+    servedInstallation("es")
+      .catalogue.families.flatMap((family) => family.acts)
+      .find((offer) => offer.delivers_secret)!.label,
   );
   const stored = await page.evaluate(() => JSON.stringify(localStorage));
   expect(stored).not.toContain(FIXTURE_RECOVERY_CODE);

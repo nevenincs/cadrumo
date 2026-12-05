@@ -535,39 +535,55 @@ export function CommandPalette({
                   </CommandGroup>
                 </section>
               )}
-              {matched.length > 0 && (
-                <section>
-                  <CommandGroup heading={t("desktop.palette.actions")}>
-                    {matched.map((action) => (
-                      <CommandItem
-                        key={action.id}
-                        value={`action:${action.id}`}
-                        onSelect={() => run(action.choose ?? action.run)}
-                      >
-                        <Icon
-                          name={action.icon}
-                          size="md"
-                          className={ROW_ICON}
-                        />
-                        <span className="flex min-w-0 flex-1 items-baseline gap-2">
-                          <span className="palette-title min-w-0 truncate font-medium">
-                            {action.label}
-                          </span>
-                          {action.context && (
-                            <span className="palette-context truncate text-xs text-muted-foreground">
-                              {action.context}
+              {[
+                {
+                  heading: "desktop.palette.actions",
+                  actions: matched.filter(
+                    ({ group }) => group !== "development",
+                  ),
+                },
+                {
+                  heading: "desktop.settings.section_development",
+                  actions: matched.filter(
+                    ({ group }) => group === "development",
+                  ),
+                },
+              ].map(
+                ({ heading, actions }) =>
+                  actions.length > 0 && (
+                    <section key={heading}>
+                      <CommandGroup heading={t(heading)}>
+                        {actions.map((action) => (
+                          <CommandItem
+                            key={action.id}
+                            value={`action:${action.id}`}
+                            onSelect={() => run(action.choose ?? action.run)}
+                          >
+                            <Icon
+                              name={action.icon}
+                              size="md"
+                              className={ROW_ICON}
+                            />
+                            <span className="flex min-w-0 flex-1 items-baseline gap-2">
+                              <span className="palette-title min-w-0 truncate font-medium">
+                                {action.label}
+                              </span>
+                              {action.context && (
+                                <span className="palette-context truncate text-xs text-muted-foreground">
+                                  {action.context}
+                                </span>
+                              )}
                             </span>
-                          )}
-                        </span>
-                        {primaryChord(action) && (
-                          <Kbd className="palette-chord">
-                            {primaryChord(action)}
-                          </Kbd>
-                        )}
-                      </CommandItem>
-                    ))}
-                  </CommandGroup>
-                </section>
+                            {primaryChord(action) && (
+                              <Kbd className="palette-chord">
+                                {primaryChord(action)}
+                              </Kbd>
+                            )}
+                          </CommandItem>
+                        ))}
+                      </CommandGroup>
+                    </section>
+                  ),
               )}
               {/* While a query searches the documentation its section is
                   always present, results or not, so the list does not

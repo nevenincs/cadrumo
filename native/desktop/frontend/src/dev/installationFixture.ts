@@ -7,6 +7,7 @@ import type {
   InstallationCatalogue,
   InstallationOutcome,
 } from "../shell/installationContract";
+import type { Host } from "../shell/host";
 
 // What `config installation catalogue` and `config installation act` served
 // through the served layer, in every language. Regenerate with
@@ -50,6 +51,7 @@ const SERVED = fixtures as unknown as Record<string, Served>;
  * form carries, and its name, which the field shows. */
 export const FIXTURE_PICKED_PATH = "synthetic-folder/resumen-sintetico.pdf";
 export const FIXTURE_PICKED_NAME = "resumen-sintetico.pdf";
+export const FIXTURE_EXPORTED_ARCHIVE = "profile.cadrumo-bucket.tar.gz";
 export const FIXTURE_PICKED_FOLDER_PATH = "synthetic-folder/copia-sintetica";
 export const FIXTURE_PICKED_FOLDER_NAME = "copia-sintetica";
 
@@ -122,6 +124,11 @@ export function installationFixture({
     },
     pickFile(_filterLabel, kinds) {
       say(`installation.pick_file:${(kinds ?? []).join(",")}`);
+      if (kinds?.includes("gz"))
+        return Promise.resolve({
+          path: `synthetic-folder/${FIXTURE_EXPORTED_ARCHIVE}`,
+          name: FIXTURE_EXPORTED_ARCHIVE,
+        });
       return Promise.resolve({
         path: FIXTURE_PICKED_PATH,
         name: FIXTURE_PICKED_NAME,
@@ -156,6 +163,13 @@ export function installationFixture({
 export function installationPort(
   mode: InstallationMode | undefined,
   say: (call: string) => void,
-): { installation?: InstallationPort } {
-  return mode ? { installation: installationFixture({ mode, say }) } : {};
+): Pick<Host, "installation" | "exportProfileArchive"> {
+  if (!mode) return {};
+  return {
+    installation: installationFixture({ mode, say }),
+    exportProfileArchive() {
+      say("profile.archive.export");
+      return Promise.resolve(FIXTURE_EXPORTED_ARCHIVE);
+    },
+  };
 }

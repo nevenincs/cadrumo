@@ -1102,6 +1102,59 @@ async fn user_profile_imputation_election(
 async fn user_profile_change(host: State<'_, Arc<ProfileHost>>, change: Change) -> Result<()> {
     host.change(change).await
 }
+/// Saves an encrypted backup through the signed-in profile's existing archive operation.
+/// The native picker supplies the destination. Only its filename returns to the webview.
+#[tauri::command]
+async fn profile_archive_export<R: tauri::Runtime>(
+    host: State<'_, Arc<ProfileHost>>,
+    window: tauri::WebviewWindow<R>,
+    filter_label: String,
+) -> Result<Option<String>> {
+    if !picked_files::label_admitted(&filter_label) {
+        return Err(Failure::new("invalid"));
+    }
+    let identity = relay::identity(&host.person(None).await?).await?;
+    let profile = identity["profile_id"].as_str().ok_or_else(protocol)?;
+    let Some(target) = picked_files::choose_save(
+        window,
+        "gz",
+        filter_label,
+        Some("profile.cadrumo-bucket.tar.gz".into()),
+    )
+    .await?
+    else {
+        return Ok(None);
+    };
+    let (_serial, person) = host
+        .admitted(profile, PROFILE_CHANGE_ADMISSION_LIMIT)
+        .await?;
+    if relay::identity(&person).await? != identity {
+        return Err(Failure::new("not_signed_in"));
+    }
+    let result = host
+        .run(
+            &person,
+            "profile.archive.export",
+            json!({"profile_id": profile, "target": picked_files::path_text(&target)?}),
+            true,
+        )
+        .await?;
+    let receipt = &result["receipt"];
+    if result["profile_id"] != profile || receipt["bucket_id"] != profile {
+        return Err(Failure::new("saved_unread"));
+    }
+    let saved = receipt["target"]
+        .as_str()
+        .ok_or_else(|| Failure::new("saved_unread"))?;
+    if std::path::Path::new(saved) != target {
+        return Err(Failure::new("saved_unread"));
+    }
+    target
+        .file_name()
+        .and_then(|name| name.to_str())
+        .map(|name| Some(name.to_owned()))
+        .ok_or_else(|| Failure::new("saved_unread"))
+}
 /// Opens the native dialog for the AEAT electronic certificate (a PKCS #12
 /// file) and answers a token and the file's name, or nothing where the dialog
 /// is closed without a pick. The token names the file in an `auth_method`
@@ -1215,6 +1268,7 @@ pub fn commands<R: tauri::Runtime>() -> crate::app::Commands<R> {
         user_profile_household_draft,
         user_profile_imputation_election,
         user_profile_change,
+        profile_archive_export,
         user_profile_observe,
         user_profile_unobserve,
         profile_aeat_certificate_pick,

@@ -6040,19 +6040,31 @@ desktop:
     app_font: App font
     app_text_size: App text size
     appearance: Appearance
+    archive_file_filter: Cadrumo backup archive
+    archive_format_verified: Archive format verified.
     clear_search: Clear search
     close: Close settings
     danger_warning: These actions can permanently delete local data or remove access
       to a profile. Review the impact and back up anything you need before continuing.
     dark: Dark
     destructive_action: Destructive
+    developer_tools: Developer tools
+    export_data: Export data
+    export_data_failed: The backup could not be saved.
+    export_data_help: Save an encrypted backup of the current profile.
+    export_data_saved: Backup saved as {name}.
+    export_data_unknown: Check the destination to see whether the backup was saved.
     follow_system: Follow system
     font_aliases: font typeface text size
     font_default: Cadrumo default
     font_mono: JetBrains Mono
     font_serif: Newsreader
     font_system: System font
-    inspect_backup: Inspect backup
+    group_backups: Backups
+    group_recovery: Account recovery
+    import_data: Import data
+    import_data_help: Restore a profile from a backup file or folder. Enter a name
+      and the password for the backup.
     language: Cadrumo language
     language_failed: The language could not be changed.
     language_help: This also changes the language of Cadrumo output.
@@ -6083,7 +6095,6 @@ desktop:
     section_danger_zone: Danger zone
     section_data_management: Data and profiles
     section_development: Development
-    section_diagnostics: Diagnostics
     section_language: Language
     section_terminals: Terminals
     section_unavailable: This section is no longer available.
@@ -6094,6 +6105,9 @@ desktop:
     terminals: Terminal colours
     theme: Theme
     title: Settings
+    verify_archive: Verify archive
+    verify_data_archive: Verify data archive
+    verify_data_archive_help: Checks the archive format before import.
     verify_pdf: Verify PDF
     window: Window
   setup:

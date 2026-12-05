@@ -4,13 +4,11 @@ import {
   type SetStateAction,
   type ReactNode,
 } from "react";
-import {
-  useSettingsSnapshot,
-  type SettingsSection,
-} from "../shell/SettingsContext";
-import { useInstallation } from "../shell/useInstallation";
-import type { InstallationSettingsSection } from "../shell/installationContract";
+import type { SettingsSection } from "../shell/SettingsContext";
+import type { InstallationUserSection } from "../shell/installationPresentation";
+import type { useAdvancedActions } from "../shell/useAdvancedActions";
 import { Alert } from "@/components/ui/alert";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Icon } from "@/components/ui/icon";
 import { Toast } from "@/components/ui/toast";
 import type { AboutState } from "../shell/about";
@@ -42,15 +40,14 @@ const isAction = (item: MenuEntry): item is MenuAction => "id" in item;
 
 const advancedPages = [
   ["data-management", "desktop.settings.section_data_management"],
-  ["diagnostics", "desktop.settings.section_diagnostics"],
-  ["development", "desktop.settings.section_development"],
   ["danger-zone", "desktop.settings.section_danger_zone"],
-] as const satisfies readonly [InstallationSettingsSection, string][];
+] as const satisfies readonly [InstallationUserSection, string][];
 
 type Docs = ReturnType<typeof useDocsNavigation>;
 
 /** The shared Settings destination, About and the shell's transient surfaces. */
 export function WindowOverlays({
+  advanced,
   host,
   t,
   locale,
@@ -81,6 +78,7 @@ export function WindowOverlays({
   prompt,
   setupOffered,
 }: {
+  advanced: ReturnType<typeof useAdvancedActions>;
   host: Host;
   t: Translate;
   locale: string;
@@ -127,18 +125,7 @@ export function WindowOverlays({
     setMenu,
   } = overlays;
   const agentSession = host.agentSession;
-  const settingsState = useSettingsSnapshot(overlays.settings);
-  const activeSection =
-    advancedPages.find(([id]) => id === settingsState.location.section)?.[0] ??
-    null;
-  const installation = useInstallation(
-    host.installation ?? null,
-    locale,
-    settingsState.isOpen && activeSection ? settingsState.visit : null,
-    overlays.settings,
-    settingsState.isOpen ? settingsState.visit : null,
-    activeSection,
-  );
+  const { installation } = advanced;
   const localAi =
     signedIn && agentSession && host.providerSettings
       ? {
@@ -188,7 +175,13 @@ export function WindowOverlays({
             </Alert>
           )}
           {host.installation && (
-            <InstallationContent controller={installation} section={id} />
+            <InstallationContent
+              controller={installation}
+              section={id}
+              archiveExport={
+                id === "data-management" ? advanced.archiveExport : null
+              }
+            />
           )}
           {danger && setupOffered && (
             <ComponentRemovalRows signedOut={!signedIn} />
@@ -243,6 +236,25 @@ export function WindowOverlays({
         state={about}
         onCopy={copy}
       />
+      {advanced.developerOpen && (
+        <Dialog
+          open
+          onOpenChange={(open) => !open && advanced.closeDeveloper()}
+        >
+          <DialogContent
+            presentation="layer"
+            className="max-h-[85dvh] w-field-wide overflow-y-auto"
+            aria-describedby={undefined}
+            closeLabel={t("desktop.settings.close")}
+          >
+            <DialogTitle>{t("desktop.settings.developer_tools")}</DialogTitle>
+            <InstallationContent
+              controller={installation}
+              section="development"
+            />
+          </DialogContent>
+        </Dialog>
+      )}
       {paletteOpen && (
         <CommandPalette
           actions={[...paletteExtra, ...actions]}

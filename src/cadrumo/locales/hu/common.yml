@@ -6134,6 +6134,8 @@ desktop:
     app_font: Az alkalmazás betűtípusa
     app_text_size: Az alkalmazás szövegmérete
     appearance: Megjelenés
+    archive_file_filter: Cadrumo biztonsági mentés
+    archive_format_verified: Az archívum formátuma érvényes.
     clear_search: Keresés törlése
     close: Beállítások bezárása
     danger_warning: Ezek a műveletek végleg törölhetik a helyi adatokat, vagy megszüntethetik
@@ -6141,13 +6143,23 @@ desktop:
       és készíts biztonsági másolatot a szükséges adatokról.
     dark: Sötét
     destructive_action: Adatvesztés veszélye
+    developer_tools: Fejlesztői eszközök
+    export_data: Adatok exportálása
+    export_data_failed: A biztonsági mentést nem sikerült menteni.
+    export_data_help: Ments titkosított biztonsági másolatot a jelenlegi profilról.
+    export_data_saved: 'Biztonsági mentés elmentve: {name}.'
+    export_data_unknown: Ellenőrizd a célmappában, hogy elkészült-e a biztonsági mentés.
     follow_system: Rendszerbeállítás követése
     font_aliases: betűtípus betű szöveg méret
     font_default: Cadrumo alapértelmezés
     font_mono: JetBrains Mono
     font_serif: Newsreader
     font_system: Rendszerbetűtípus
-    inspect_backup: Mentés ellenőrzése
+    group_backups: Biztonsági mentések
+    group_recovery: Fiók-helyreállítás
+    import_data: Adatok importálása
+    import_data_help: Állíts vissza egy profilt biztonsági mentésből. Add meg a profil
+      nevét és a biztonsági mentés jelszavát.
     language: A Cadrumo nyelve
     language_failed: Nem sikerült módosítani a nyelvet.
     language_help: Ez a Cadrumo kimenetének nyelvét is módosítja.
@@ -6178,7 +6190,6 @@ desktop:
     section_danger_zone: Veszélyzóna
     section_data_management: Adatok és profilok
     section_development: Fejlesztés
-    section_diagnostics: Diagnosztika
     section_language: Nyelv
     section_terminals: Terminálok
     section_unavailable: Ez a szakasz már nem érhető el.
@@ -6189,6 +6200,9 @@ desktop:
     terminals: Terminál színei
     theme: Téma
     title: Beállítások
+    verify_archive: Archívum ellenőrzése
+    verify_data_archive: Adatarchívum ellenőrzése
+    verify_data_archive_help: Importálás előtt ellenőrzi az archívum formátumát.
     verify_pdf: PDF ellenőrzése
     window: Ablak
   setup:

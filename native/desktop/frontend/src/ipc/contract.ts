@@ -331,6 +331,10 @@ export type StartupProgress = {
  * `terminal_write` takes a raw body instead: see `TerminalWriteBody`.
  */
 export interface HostCommands extends AeatAccessCommands, InstallationCommands {
+  profile_archive_export: {
+    args: { filterLabel: string };
+    result: string | null;
+  };
   user_profile_read: {
     args: { language: string };
     result: import("../shell/userProfile").UserProfile;
