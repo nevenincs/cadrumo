@@ -12,11 +12,13 @@ from click.testing import Result
 
 from cadrumo.adapters.outbound.google.records import DriveConfig
 from cadrumo.adapters.outbound.google.tests.session_records import save_drive_config
+from cadrumo.adapters.persistence.storage.bucket.directory_layout import bucket_paths
 from cadrumo.adapters.persistence.storage.bucket.export_archive_header import ARCHIVE_SCHEMA_VERSION
 from cadrumo.adapters.persistence.storage.runtime_repository import secure_object_repository_for_active_bucket
 from cadrumo.adapters.persistence.storage.secure_object_namespaces import GOOGLE_DRIVE_CONFIG_NAMESPACE
 from cadrumo.application.user_profile.capsule_archive import inspect_profile_capsule_archive
 from cadrumo.application.user_profile.login_session import resolve_login_target
+from cadrumo.core.config import load_settings
 from cadrumo.entrypoints.cli.command_schema import command_schema_type
 from cadrumo.tests.cli_envelope import require_error_document, unwrap_cli_result, unwrap_envelope_notices
 
@@ -136,6 +138,29 @@ def test_native_profile_archive_export_keeps_identity_sealed_and_refusals_local(
         assert inspected.exit_code == 0, inspected.output
         assert json.loads(inspected.output)["command"] == "config.profile.archive.inspect"
         assert profile.label not in json.dumps(json.loads(inspected.output)["result"])
+
+
+def test_native_archive_export_serves_a_closed_custody_failure_reason(tmp_path: Path) -> None:
+    with native_cli_profile_scope(tmp_path) as profile:
+        label = "native-archive-refusal"
+        profile.register(label=label, facts={})
+        profile_id = resolve_login_target(label).bucket_id
+        database = bucket_paths(load_settings().cadrumo_storage_root, profile_id).database_file
+        obstruction = database.with_name(database.name + "-journal")
+        obstruction.mkdir()
+        target = tmp_path / "refused.cadrumo-bucket.tar.gz"
+
+        refused = _invoke(profile, "config", "profile", "archive", "export", label, "--output", str(target))
+
+        assert refused.exit_code != 0, refused.output
+        error = require_error_document(refused.output)["error"]
+        assert error["code"] == "INTEGRITY_STORAGE_PROFILE_CUSTODY_RECORD"
+        assert error["context"]["archive_custody_failure"] == "database_path"
+        assert error["context"]["effect"] == "none"
+        document = json.dumps(error)
+        assert json.dumps(str(obstruction))[1:-1] not in document
+        assert "profile capsule record must not be a reparse point or directory" not in document
+        assert not target.exists()
 
 
 def test_native_archive_push_dry_run_and_reconcile_use_registered_worker(tmp_path: Path) -> None:

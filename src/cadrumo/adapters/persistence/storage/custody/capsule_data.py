@@ -8,11 +8,12 @@ import stat
 from collections.abc import Mapping
 from contextlib import ExitStack, closing, suppress
 from pathlib import Path, PurePosixPath, PureWindowsPath
+from typing import Final
 from uuid import uuid4
 
 from .....core.hashing import prefixed_digest
 from .capsule_filesystem import fsync_directory
-from .errors import ProfileCustodyRecordError
+from .errors import ProfileArchiveCustodyFailure, ProfileCustodyRecordError
 from .filesystem import (
     PROFILE_CUSTODY_DATA_FILE_MAX_BYTES,
     PROFILE_CUSTODY_DATA_MAX_ENTRIES,
@@ -32,6 +33,17 @@ from .records import ProfileCustodyEnvelope
 from .sentinel import PROFILE_CUSTODY_SENTINEL_FILENAME, PROFILE_CUSTODY_SENTINEL_MAX_BYTES
 from .sentinel_contract import ProfileCustodySentinelRecord, parse_profile_custody_sentinel_record
 
+_SQLITE_ARCHIVE_FAILURES: Final = {
+    sqlite3.SQLITE_BUSY: ProfileArchiveCustodyFailure.SQLITE_BUSY,
+    sqlite3.SQLITE_LOCKED: ProfileArchiveCustodyFailure.SQLITE_BUSY,
+    sqlite3.SQLITE_CANTOPEN: ProfileArchiveCustodyFailure.SQLITE_CANNOT_OPEN,
+    sqlite3.SQLITE_CORRUPT: ProfileArchiveCustodyFailure.SQLITE_CORRUPT,
+    sqlite3.SQLITE_IOERR: ProfileArchiveCustodyFailure.SQLITE_IO,
+    sqlite3.SQLITE_NOMEM: ProfileArchiveCustodyFailure.SQLITE_NO_MEMORY,
+    sqlite3.SQLITE_NOTADB: ProfileArchiveCustodyFailure.SQLITE_NOT_DATABASE,
+    sqlite3.SQLITE_READONLY: ProfileArchiveCustodyFailure.SQLITE_READONLY,
+}
+
 
 def snapshot_archive_database(path: Path, *, maximum_bytes: int, parent_fd: int | None = None) -> bytes:
     """Copy one committed SQLite read snapshot, including pages still in WAL.
@@ -49,14 +61,20 @@ def snapshot_archive_database(path: Path, *, maximum_bytes: int, parent_fd: int 
                     )
             observed = _archive_database_entry(path, parent_fd=parent_fd)
             if not 0 < observed.st_size <= maximum_bytes:
-                raise ProfileCustodyRecordError("profile archive database exceeds its bounded file size")
+                raise ProfileCustodyRecordError(
+                    "profile archive database exceeds its bounded file size",
+                    context=ProfileArchiveCustodyFailure.DATABASE_FILE_SIZE.context(),
+                )
             with closing(sqlite3.connect(f"{path.as_uri()}?mode=ro", uri=True, timeout=5.0)) as source:
                 if parent_fd is not None and source.execute("PRAGMA database_list").fetchone()[2] != str(path):
                     raise ProfileCustodyRecordError("profile archive database pathname was redirected")
                 source.execute("BEGIN")
                 page_count, page_size = _archive_snapshot_geometry(source)
                 if not 0 < page_count * page_size <= maximum_bytes:
-                    raise ProfileCustodyRecordError("profile archive database exceeds its bounded snapshot size")
+                    raise ProfileCustodyRecordError(
+                        "profile archive database exceeds its bounded snapshot size",
+                        context=ProfileArchiveCustodyFailure.DATABASE_SNAPSHOT_SIZE.context(),
+                    )
                 with closing(sqlite3.connect(":memory:")) as destination:
                     destination.execute(f"PRAGMA page_size={page_size}")
                     source.backup(destination, progress=_require_archive_backup_progress)
@@ -64,10 +82,23 @@ def snapshot_archive_database(path: Path, *, maximum_bytes: int, parent_fd: int 
                 if not os.path.samestat(observed, _archive_database_entry(path, parent_fd=parent_fd)):
                     raise ProfileCustodyRecordError("profile archive database changed identity during its snapshot")
                 if len(payload) != page_count * page_size:
-                    raise ProfileCustodyRecordError("profile archive database snapshot size changed during backup")
+                    raise ProfileCustodyRecordError(
+                        "profile archive database snapshot size changed during backup",
+                        context=ProfileArchiveCustodyFailure.DATABASE_SNAPSHOT_INCONSISTENT.context(),
+                    )
                 return payload
     except (OSError, sqlite3.Error) as exc:
-        raise ProfileCustodyRecordError("profile archive database snapshot could not be taken") from exc
+        raise ProfileCustodyRecordError(
+            "profile archive database snapshot could not be taken", context=_archive_snapshot_error_context(exc)
+        ) from exc
+
+
+def _archive_snapshot_error_context(error: OSError | sqlite3.Error) -> dict[str, object]:
+    if isinstance(error, OSError):
+        return ProfileArchiveCustodyFailure.DATABASE_PATH.context()
+    # The low byte is SQLite's primary result code, including for extended WAL/VFS errors.
+    code = getattr(error, "sqlite_errorcode", 0) & 0xFF
+    return _SQLITE_ARCHIVE_FAILURES.get(code, ProfileArchiveCustodyFailure.SQLITE_OTHER).context()
 
 
 def _archive_database_entry(path: Path, *, parent_fd: int | None) -> os.stat_result:
@@ -98,7 +129,9 @@ def _archive_snapshot_geometry(source: sqlite3.Connection) -> tuple[int, int]:
 def _require_archive_backup_progress(status: int, _remaining: int, _total: int) -> None:
     # sqlite3.Connection.backup retries busy/locked steps indefinitely by default.
     if status in {sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED}:
-        raise ProfileCustodyRecordError("profile archive database is busy")
+        raise ProfileCustodyRecordError(
+            "profile archive database is busy", context=ProfileArchiveCustodyFailure.SQLITE_BUSY.context()
+        )
 
 
 def write_data_files(data_root: Path, data_files: Mapping[str, bytes]) -> None:

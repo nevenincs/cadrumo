@@ -27,6 +27,28 @@ class ProfileCustodyRecoveryGuidance(StrEnum):
     REENROLL_PROFILE = "REENROLL_PROFILE"
 
 
+class ProfileArchiveCustodyFailure(StrEnum):
+    """Public diagnostic reasons for a sealed backup that refused its source."""
+
+    CAPSULE_RECORD = "capsule_record"
+    DATABASE_PATH = "database_path"
+    DATABASE_FILE_SIZE = "database_file_size"
+    DATABASE_SNAPSHOT_SIZE = "database_snapshot_size"
+    DATABASE_SNAPSHOT_INCONSISTENT = "database_snapshot_inconsistent"
+    SQLITE_BUSY = "sqlite_busy"
+    SQLITE_CANNOT_OPEN = "sqlite_cannot_open"
+    SQLITE_CORRUPT = "sqlite_corrupt"
+    SQLITE_IO = "sqlite_io"
+    SQLITE_NO_MEMORY = "sqlite_no_memory"
+    SQLITE_NOT_DATABASE = "sqlite_not_database"
+    SQLITE_READONLY = "sqlite_readonly"
+    SQLITE_OTHER = "sqlite_other"
+
+    def context(self) -> dict[str, object]:
+        """Only the fixed reason crosses the error-detail boundary."""
+        return {"archive_custody_failure": self.value}
+
+
 class ProfileCustodyError(SecretStoreError):
     """Base failure for profile-scoped password custody."""
 
@@ -118,6 +140,7 @@ class WipeTypeError(StorageError):
 
 
 __all__ = [
+    "ProfileArchiveCustodyFailure",
     "ProfileCustodyBusyRefusedError",
     "ProfileCustodyConcurrentCapsuleChangeError",
     "ProfileCustodyError",

@@ -61,7 +61,7 @@ from .capsule_records import (
     parse_profile_custody_deletion_marker,
     validate_publication_identity,
 )
-from .errors import ProfileCustodyConcurrentCapsuleChangeError, ProfileCustodyRecordError
+from .errors import ProfileArchiveCustodyFailure, ProfileCustodyConcurrentCapsuleChangeError, ProfileCustodyRecordError
 from .filesystem import (
     lexists,
     posix_child_exists,
@@ -1090,20 +1090,27 @@ def read_committed_profile_archive_database(
     root: Path | None = None,
 ) -> tuple[ProfileCustodyPasswordMaterial, bytes]:
     """Snapshot the canonical database under the same capsule anchor as its password material."""
-    with _anchored_committed_password_material(profile_id, root=root) as (material, capsule_fd):
-        relative = storage_location(StorageCategory.BUCKET_DATABASE_FILE).relative_path()
-        database_path = material.capsule_path / relative
-        if capsule_fd is None:
-            database = snapshot_archive_database(database_path, maximum_bytes=maximum_database_bytes)
-        else:
-            db_fd = posix_open_child_directory(capsule_fd, relative.parent.name)
-            try:
-                database = snapshot_archive_database(
-                    database_path, maximum_bytes=maximum_database_bytes, parent_fd=db_fd
-                )
-            finally:
-                os.close(db_fd)
-        return material, database
+    failure = ProfileArchiveCustodyFailure.CAPSULE_RECORD
+    try:
+        with _anchored_committed_password_material(profile_id, root=root) as (material, capsule_fd):
+            failure = ProfileArchiveCustodyFailure.DATABASE_PATH
+            relative = storage_location(StorageCategory.BUCKET_DATABASE_FILE).relative_path()
+            database_path = material.capsule_path / relative
+            if capsule_fd is None:
+                database = snapshot_archive_database(database_path, maximum_bytes=maximum_database_bytes)
+            else:
+                db_fd = posix_open_child_directory(capsule_fd, relative.parent.name)
+                try:
+                    database = snapshot_archive_database(
+                        database_path, maximum_bytes=maximum_database_bytes, parent_fd=db_fd
+                    )
+                finally:
+                    os.close(db_fd)
+            return material, database
+    except ProfileCustodyRecordError as error:
+        if error.context is None:
+            error.context = failure.context()
+        raise
 
 
 @contextmanager

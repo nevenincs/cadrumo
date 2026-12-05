@@ -181,8 +181,9 @@ def test_archive_database_limit_counts_pages_committed_in_wal(tmp_path: Path) ->
             writer.commit()
             assert database_path.stat().st_size == maximum_bytes
 
-            with pytest.raises(ProfileCustodyRecordError, match="bounded snapshot size"):
+            with pytest.raises(ProfileCustodyRecordError, match="bounded snapshot size") as refused:
                 read_committed_profile_archive_database(UUID(profile_id), maximum_database_bytes=maximum_bytes)
+            assert refused.value.context == {"archive_custody_failure": "database_snapshot_size"}
 
 
 def test_archive_refuses_an_exclusively_locked_database(tmp_path: Path) -> None:
@@ -194,8 +195,9 @@ def test_archive_refuses_an_exclusively_locked_database(tmp_path: Path) -> None:
         with closing(sqlite3.connect(database_path)) as writer:
             assert writer.execute("PRAGMA journal_mode=DELETE").fetchone() == ("delete",)
             writer.execute("BEGIN EXCLUSIVE")
-            with pytest.raises(ProfileCustodyRecordError, match="snapshot could not be taken"):
+            with pytest.raises(ProfileCustodyRecordError, match="snapshot could not be taken") as refused:
                 export_profile_capsule_archive(profile_id=UUID(profile_id), target=archive)
+            assert refused.value.context == {"archive_custody_failure": "sqlite_busy"}
             assert not archive.exists()
 
         export_profile_capsule_archive(profile_id=UUID(profile_id), target=archive)
@@ -282,9 +284,29 @@ def test_a_capsule_that_is_not_published_cannot_be_archived(tmp_path: Path) -> N
 
     with (
         isolated_profile_storage_root(tmp_path=tmp_path),
-        pytest.raises(ProfileCustodyRecordError, match="not committed"),
+        pytest.raises(ProfileCustodyRecordError, match="not committed") as refused,
     ):
         export_profile_capsule_archive(profile_id=uuid4(), target=tmp_path / "absent.cadrumo-bucket.tar.gz")
+    assert refused.value.context == {"archive_custody_failure": "capsule_record"}
+
+
+@pytest.mark.parametrize("failure", ["capsule_record", "sqlite_not_database"])
+def test_archive_classifies_malformed_source_without_publishing(tmp_path: Path, failure: str) -> None:
+    with isolated_profile_storage_root(tmp_path=tmp_path) as root:
+        profile_id = UUID(_register())
+        if failure == "capsule_record":
+            corrupt = profile_custody_path(profile_id, StorageCategory.PROFILE_CAPSULE_PASSWORD_ENVELOPE, root=root)
+        else:
+            dispose_engines_for_bucket(str(profile_id))
+            corrupt = bucket_paths(root, str(profile_id)).database_file
+        corrupt.write_bytes(b"synthetic malformed storage member\n" * 32)
+        target = tmp_path / "malformed.cadrumo-bucket.tar.gz"
+
+        with pytest.raises(ProfileCustodyRecordError) as refused:
+            export_profile_capsule_archive(profile_id=profile_id, target=target)
+
+        assert refused.value.context == {"archive_custody_failure": failure}
+        assert not target.exists()
 
 
 @pytest.mark.parametrize("suffix", ["", "-wal", "-shm", "-journal"])
@@ -305,9 +327,10 @@ def test_archive_refuses_a_substituted_database_leaf(tmp_path: Path, suffix: str
             substituted.mkdir()
         target = tmp_path / "refused.cadrumo-bucket.tar.gz"
 
-        with pytest.raises(ProfileCustodyRecordError):
+        with pytest.raises(ProfileCustodyRecordError) as refused:
             export_profile_capsule_archive(profile_id=UUID(profile_id), target=target)
 
+        assert refused.value.context == {"archive_custody_failure": "database_path"}
         assert not target.exists()
 
 
