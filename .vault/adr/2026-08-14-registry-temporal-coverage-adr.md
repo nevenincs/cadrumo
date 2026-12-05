@@ -3,9 +3,9 @@ tags:
   - '#adr'
   - '#registry-temporal-coverage'
 date: '2026-08-14'
-modified: '2026-11-04'
+modified: '2026-12-05'
 body_schema: 'body-v1'
-body_hash: 'sha256:1d6273329e0574d857c05b999633915912079474d8f52852ae002c62003c9d26'
+body_hash: 'sha256:986e4ce212708c1ebcc0de92a2209564d9c89a5e5907eed75de4c8979591c5ec'
 related:
   - "[[2026-08-14-registry-temporal-coverage-research]]"
   - "[[2026-08-14-registry-corpus-structure-hardening-reference]]"
@@ -208,3 +208,13 @@ weakening the filing-grade meaning of `RegistrySnapshot`.
 ## Clarification: activity-asset projection (2026-10-30)
 
 Authorized by the operator on 2026-10-30. An activity-asset forecast and the Modelo 130 of a year above the newest authored Modelo 100 edition may use the projected edition, as the 2026-10-30 amendment of `2026-09-23-assets-core-amortization-method-set-adr` states. This does not widen a filing-grade Modelo 100 snapshot, which keeps this decision's gates. Current year bounds are read from `src/cadrumo/_data/registry/aeat/legal/supported-filing-years.toml`, not from the years this record names.
+
+## Clarification: statutory calculation deltas for projected years
+
+Approved by the operator on 2026-12-05 for planning-only calculations.
+
+A supported forward projection awaiting its own form authority may apply a compiled calculation-only delta after the canonical selector admits the requested year, period and authority grade. The delta identifies the exact base revision and existing calculation members it changes. Its effective tax years and periods must be bounded and non-overlapping. Every changed value and eligibility predicate requires independently pinned official source identity, a corpus anchor and digest, legal applicability, and separate entry-into-force evidence.
+
+The delta preserves all validation on the selected base and leaves form design, authored edition metadata, revision coordinates and filing eligibility unchanged. It cannot change an authored-year calculation or promote a projected result to filing grade. The delta and its evidence affect calculation provenance and identity even if the numeric result is unchanged. An expired delta has no effect, and an authored edition for the governed year requires explicit retirement or reconciliation.
+
+The first use is the Modelo 100 2026 annual planning projection under RDL 43/2026 art. 2 Dos and LIRPF DA 64 and DA 67. Preserve the 2025 edition and later defaults. Reject ambiguous overlapping deltas and unsupported territory or activity evidence, and retain the existing filing refusal on all direct and pinned paths. Published tests must cover identity, projection admission, exact source windows, positive and capped calculation cases, retirement, and fallback parity.
