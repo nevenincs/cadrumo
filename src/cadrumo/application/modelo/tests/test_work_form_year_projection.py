@@ -23,6 +23,7 @@ from ....domain.calculations.registry.tests.authored_editions import (
     revision_selected_for,
     supported_authored_exercises,
 )
+from ..work_form_field_vocabulary import ModeloFormCasillaAddressV1
 from .work_form_fixture import built_form
 
 pytestmark = [pytest.mark.integration, pytest.mark.hex_application]
@@ -61,6 +62,22 @@ def test_a_year_after_the_newest_edition_is_served_as_projected_forward(operatio
     assert newest.valid_to is not None
     assert projection.authored_filing_year == newest.valid_to.year
     assert projection.reachable_grade is not RegistryAuthorityGrade.FILING
+
+
+def test_annual_planning_form_places_the_projected_evidence_as_a_working_figure(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    (delta,) = (item for item in operation.snapshot_globals().calculation_deltas if item.modelo_id == _MODELO)
+    address = ModeloFormCasillaAddressV1(casilla_id=delta.evidence_casilla_id)
+
+    form = built_form(operation, _MODELO, delta.first_tax_year, delta.period, entered=frozenset())
+    (evidence,) = (field for field in form.fields() if field.address == address)
+    assert evidence in form.working_figures
+    assert form.year_projection.reachable_grade is RegistryAuthorityGrade.CALCULATION
+
+    for year in (form.year_projection.authored_filing_year, delta.last_tax_year + 1):
+        ordinary_form = built_form(operation, _MODELO, year, delta.period, entered=frozenset())
+        assert all(field.address != address for field in ordinary_form.fields()), year
 
 
 def test_a_projected_year_says_in_its_header_that_it_cannot_be_filed(operation: PinnedAuthorityOperation) -> None:

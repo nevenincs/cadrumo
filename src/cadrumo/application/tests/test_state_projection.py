@@ -7,12 +7,17 @@ from typing import cast
 
 import pytest
 
+from cadrumo.application import state_projection
+from cadrumo.application.ledger.preflight import LedgerPreflightReport
 from cadrumo.application.state_projection import (
+    build_modelo_readiness_reports,
     registry_readiness_refusal,
     registry_readiness_revision_mismatch_refusal,
     resolve_modelo_readiness_registry,
 )
 from cadrumo.application.state_projection_models import ModeloReadinessRequest, ModeloRegistryRefusalCause
+from cadrumo.application.state_projection_ports import StateProjectionProfileRead, StateProjectionReadPorts
+from cadrumo.core.aggregation import BindingSourceKind
 from cadrumo.core.authority_grade import RegistryAuthorityGrade
 from cadrumo.core.config import override_settings
 from cadrumo.core.external_constants import SUPPORTED_OUTPUT_LANGUAGES
@@ -21,6 +26,8 @@ from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperat
 from cadrumo.domain.calculations.registry.errors import RegistryValidationError
 from cadrumo.domain.calculations.registry.schema_references import TemporalProjectionDirection
 from cadrumo.domain.calculations.registry.tests.authored_editions import newest_authored_edition, projected_exercise
+
+from .workbench_generation_support import PROFILE_ID, profile_record
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
@@ -147,6 +154,45 @@ def test_readiness_of_the_newest_authored_year_resolves_unchanged(operation: Pin
     assert snapshot.filing_year == year
     assert snapshot.revision_projection_direction is TemporalProjectionDirection.AUTHORED
     assert snapshot.revision.id == _request(operation, year).revision_id
+
+
+@pytest.mark.parametrize("quarter", ["1T", "2T", "3T", "4T"])
+def test_modelo_130_readiness_reports_only_carries_with_source_periods(
+    operation: PinnedAuthorityOperation, monkeypatch: pytest.MonkeyPatch, quarter: str
+) -> None:
+    period = Period.from_year_and_code(2026, quarter)
+    revision = operation.reading_snapshot("130", filing_year=period.filing_year, period=quarter).revision
+    profile = StateProjectionProfileRead(PROFILE_ID, profile_record(operation))
+    ports = cast(
+        StateProjectionReadPorts,
+        SimpleNamespace(
+            profile=SimpleNamespace(read_profile=lambda *, profile_id: profile),
+            usage_ratio_profile_loader=None,
+            invoice_reader_for=lambda *, bucket_id: None,
+        ),
+    )
+    preflight = LedgerPreflightReport(bucket_id=PROFILE_ID, period=period, checked_transaction_count=0)
+    monkeypatch.setattr(state_projection, "preflight_ledger_tax_readiness", lambda **kwargs: preflight)
+
+    (report,) = build_modelo_readiness_reports(
+        (ModeloReadinessRequest(modelo="130", revision_id=revision.id, filing_year=period.filing_year, period=period),),
+        active_profile_id=PROFILE_ID,
+        read_ports=ports,
+        operation=operation,
+    )
+
+    assert report.registry_ready is True
+    assert report.ledger_ready is True
+    assert report.binding_ready is False
+    expected_carries = {"irpf.previous_year_economic_activity_net_income"}
+    if quarter != "1T":
+        expected_carries.update(
+            {"modelo-130-pagos-fraccionados-anteriores", "modelo-130-resultados-negativos-anteriores"}
+        )
+    missing_carries = {
+        binding.binding_id for binding in report.missing_bindings if binding.source is BindingSourceKind.PREVIOUS_FILING
+    }
+    assert missing_carries == expected_carries, missing_carries
 
 
 def test_readiness_refused_by_the_registry_serves_words_not_a_bare_english_line(

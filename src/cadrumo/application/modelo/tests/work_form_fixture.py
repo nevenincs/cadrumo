@@ -109,7 +109,7 @@ def built_form(
     return build_modelo_work_form(
         review=review,
         snapshot=snapshot,
-        layout=operation.form_layout(modelo, snapshot.revision.id),
+        layout=operation.snapshot_form_layout(snapshot),
         revision=revision,
         permitted_surface=permitted_surface,
         entered_casilla_ids=None if entered is None else frozenset(validated_casilla_id(item) for item in entered),

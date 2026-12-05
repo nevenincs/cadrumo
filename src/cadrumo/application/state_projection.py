@@ -679,6 +679,9 @@ def _missing_calculation_bindings_for_readiness(
     shared authority (:func:`relation_prefill_period_zero_default_binding_ids`)
     so the readiness missing set and the calculate refusal set agree by
     construction (``aeat-calculation-aggregation``).
+
+    Previous-filing carries with no source period are already satisfied by
+    design, as determined by :func:`previous_filing_has_no_source_period`.
     """
     from cadrumo.application.modelo.profile_derived_facts import ProfileBindingResolutionError
 
@@ -719,6 +722,7 @@ def _missing_calculation_bindings_for_readiness(
 
     return _build_missing_binding_requirements(
         revision,
+        target_period=snapshot.period,
         enum_consumed=enum_consumed,
         date_consumed=date_consumed,
         period_zero_defaulted=period_zero_defaulted,
@@ -730,6 +734,7 @@ def _missing_calculation_bindings_for_readiness(
 def _build_missing_binding_requirements(
     revision: ModeloRevision,
     *,
+    target_period: str,
     enum_consumed: set[str],
     date_consumed: set[str],
     period_zero_defaulted: set[str],
@@ -737,6 +742,8 @@ def _build_missing_binding_requirements(
     ledger_sources_ready: bool,
 ) -> tuple[ProjectionModeloBindingRequirement, ...]:
     """Project unresolved registry bindings in their canonical ID order."""
+    from ..domain.calculations.registry.formula_initial_values import previous_filing_has_no_source_period
+
     missing: list[ProjectionModeloBindingRequirement] = []
     for binding in sorted(revision.bindings, key=lambda item: item.id):
         binding_id = binding.id
@@ -745,6 +752,8 @@ def _build_missing_binding_requirements(
         if binding.source == BindingSourceKind.PROFILE and binding_id in profile_resolved:
             continue
         if binding_id in period_zero_defaulted:
+            continue
+        if previous_filing_has_no_source_period(binding, target_period=target_period):
             continue
         missing.append(
             ProjectionModeloBindingRequirement(
