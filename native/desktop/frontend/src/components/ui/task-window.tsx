@@ -126,18 +126,20 @@ function followTitle(target: Document): () => void {
   return () => watch.disconnect();
 }
 
-/** While a task window is open the main window takes no input: the host
- * disables it, and its own content is inert where a platform does not. */
-let holds = 0;
-function holdOwner(): () => void {
-  holds += 1;
-  document.body.inert = true;
-  followFocus(true);
+/** The immediate owner takes no input while its task window is open. */
+const heldOwners = new Map<HTMLElement, { count: number; wasInert: boolean }>();
+function holdOwner(owner: HTMLElement): () => void {
+  const held = heldOwners.get(owner) ?? { count: 0, wasInert: owner.inert };
+  if (heldOwners.size === 0) followFocus(true);
+  heldOwners.set(owner, held);
+  held.count += 1;
+  owner.inert = true;
   return () => {
-    holds -= 1;
-    if (holds > 0) return;
-    document.body.inert = false;
-    followFocus(false);
+    held.count -= 1;
+    if (held.count > 0) return;
+    heldOwners.delete(owner);
+    owner.inert = held.wasInert;
+    if (heldOwners.size === 0) followFocus(false);
   };
 }
 
@@ -223,12 +225,18 @@ function focusOnOpen(own?: (event: Event) => void): (event: Event) => void {
 }
 
 type Opened = { view: Window; body: HTMLElement; hasNativeClose: boolean };
+type ReturnFocus = (event: Event) => void;
 const OPEN_TIMEOUT_MS = 2_000;
 
 /** Windows a surface let go of in this task, closed at the next one unless
  * the surface takes them back: one that mounts again at once, as a
  * development render does, keeps its window instead of opening a second. */
-const parked = new Map<string, { view: Window; timer: number }>();
+const parked = new Set<{
+  name: string;
+  owner: HTMLElement;
+  view: Window;
+  timer: number;
+}>();
 
 /**
  * Renders `children` into a native window named `name` while mounted, and
@@ -245,122 +253,200 @@ function TaskWindow({
   name: string;
   width: string;
   onClose: () => void;
-  inline: React.ReactNode;
-  children: (hasNativeClose: boolean) => React.ReactNode;
+  inline: (returnFocus: ReturnFocus) => React.ReactNode;
+  children: (
+    hasNativeClose: boolean,
+    returnFocus: ReturnFocus,
+  ) => React.ReactNode;
 }) {
-  const [opened, setOpened] = React.useState<Opened | null>(null);
-  const [refused, setRefused] = React.useState(false);
+  const owner = useLayerContainer() ?? document.body;
+  const [presentation, setPresentation] = React.useState<
+    Opened | "inline" | null
+  >(null);
+  const opened = presentation === "inline" ? null : presentation;
   const [attempt, setAttempt] = React.useState(0);
   const close = React.useRef(onClose);
+  const opener = React.useRef<HTMLElement | null>(null);
+  const presenting = React.useRef(false);
+  const returnFocus: ReturnFocus = (event) => {
+    // A replacement document and a guarded close keep the surface mounted.
+    const node = opener.current;
+    if (presenting.current || event.defaultPrevented || !node?.isConnected)
+      return;
+    node.focus({ preventScroll: true });
+    if (node.ownerDocument.activeElement === node) event.preventDefault();
+  };
   React.useLayoutEffect(() => {
     close.current = onClose;
   });
   React.useLayoutEffect(() => {
+    presenting.current = true;
+    const focused = owner.ownerDocument.activeElement;
+    if (
+      focused &&
+      focused !== owner &&
+      owner.contains(focused) &&
+      "focus" in focused
+    )
+      opener.current = focused as HTMLElement;
     const hasNativeClose = offered === "native";
     const { width: w, height: h } = firstSize(width);
     const left = Math.round(window.screenX + (window.outerWidth - w) / 2);
     const top = Math.round(
       window.screenY + Math.max(48, window.outerHeight * 0.08),
     );
-    const kept = parked.get(name);
-    parked.delete(name);
-    if (kept) window.clearTimeout(kept.timer);
-    const view =
-      kept && !kept.view.closed
-        ? kept.view
-        : window.open(
-            `about:blank#${name}`,
-            // No target name: a window still closing is never reused.
-            "_blank",
-            `popup,width=${w},height=${h},left=${left},top=${top}`,
-          );
-    if (!view) {
-      setRefused(true);
-      return;
+    const kept = [...parked]
+      .reverse()
+      .find(
+        (entry) =>
+          entry.name === name && entry.owner === owner && !entry.view.closed,
+      );
+    if (kept) {
+      parked.delete(kept);
+      window.clearTimeout(kept.timer);
     }
-    setRefused(false);
-    const deadline = window.performance.now() + OPEN_TIMEOUT_MS;
+    let view: Window | null = kept?.view ?? null;
+    try {
+      view ??= window.open(
+        `about:blank#${name}`,
+        // No target name: a window still closing is never reused.
+        "_blank",
+        `popup,width=${w},height=${h},left=${left},top=${top}`,
+      );
+    } catch {
+      // Some hosts signal refusal by throwing instead of returning null.
+    }
+    if (!view) {
+      setPresentation("inline");
+      return () => {
+        presenting.current = false;
+      };
+    }
+    setPresentation(null);
+    let deadline = window.performance.now() + OPEN_TIMEOUT_MS;
     let release: (() => void) | undefined;
-    let mounted: Document | null = null;
-    let undo: (() => void)[] = [];
-    let ended = false;
-    const leave = () => {
-      undo.forEach((step) => step());
-      undo = [];
-      const at = documents.indexOf(mounted as Document);
+    let mounted: { document: Document; body: HTMLElement } | null = null;
+    let shown = false;
+    const undo: (() => void)[] = [];
+    let retry: number | undefined;
+    let retired = false;
+    const detach = () => {
+      const at = mounted ? documents.indexOf(mounted.document) : -1;
       if (at >= 0) documents.splice(at, 1);
+      mounted = null;
+      while (undo.length) {
+        try {
+          undo.pop()?.();
+        } catch {
+          // A revoked WindowProxy can reject listener removal. The remaining
+          // observers still belong to this document and need to be disconnected.
+        }
+      }
     };
     // The window's document can be replaced once as it settles on its blank
     // page; the dialog moves to whichever document the window holds.
-    const settle = () => {
-      let next: Document;
+    const settle = (target: Window): boolean => {
       try {
-        next = view.document;
+        const next = target.document;
+        if (!next?.body || !next.head) return false;
+        const { body } = next;
+        if (next === mounted?.document && body === mounted.body) return true;
+        detach();
+        mounted = { document: next, body };
+        body.dataset.taskWindow = name;
+        undo.push(mirror(next));
+        undo.push(followTitle(next));
+        undo.push(escapeWithin(target));
+        release ??= holdOwner(owner);
+        documents.push(next);
+        shown = true;
+        setPresentation({ view: target, body, hasNativeClose });
+        return true;
       } catch {
         // A pending WindowProxy may not expose its document yet.
-        return;
+        return false;
       }
-      if (!next?.body || next === mounted) return;
-      leave();
-      release ??= holdOwner();
-      mounted = next;
-      documents.push(mounted);
-      mounted.body.dataset.taskWindow = name;
-      undo = [mirror(mounted), followTitle(mounted), escapeWithin(view)];
-      setOpened({ view, body: mounted.body, hasNativeClose });
     };
-    const watch = window.setInterval(() => {
-      if (!view.closed) {
-        settle();
-        if (mounted || window.performance.now() < deadline) return;
+    const target = view;
+    const sync = () => {
+      const closed = target.closed;
+      if (!closed) {
+        const now = window.performance.now();
+        if (settle(target)) {
+          deadline = now + OPEN_TIMEOUT_MS;
+          return;
+        }
+        if (mounted) {
+          detach();
+          setPresentation(null);
+        }
+        if (now < deadline) return;
       }
       window.clearInterval(watch);
-      if (ended) return;
-      ended = true;
-      leave();
+      retired = true;
+      detach();
       release?.();
-      setOpened(null);
-      if (!mounted) {
-        if (!view.closed) view.close();
-        setRefused(true);
+      if (!closed || !shown) {
+        if (!closed) target.close();
+        setPresentation("inline");
         return;
       }
+      setPresentation(null);
       close.current();
       // Still mounted after its close: the surface may not close yet.
-      window.setTimeout(() => setAttempt((count) => count + 1), 0);
-    }, 150);
-    if (!view.closed) settle();
-    return () => {
-      window.clearInterval(watch);
-      if (!ended) {
-        ended = true;
-        leave();
-        release?.();
-      }
-      if (view.closed) return;
-      const timer = window.setTimeout(() => {
-        parked.delete(name);
-        if (!view.closed) view.close();
-      }, 0);
-      parked.set(name, { view, timer });
+      retry = window.setTimeout(() => setAttempt((count) => count + 1), 0);
     };
-  }, [name, width, attempt]);
+    const watch = window.setInterval(sync, 150);
+    sync();
+    return () => {
+      presenting.current = false;
+      window.clearInterval(watch);
+      window.clearTimeout(retry);
+      if (retired) return;
+      detach();
+      release?.();
+      if (target.closed) return;
+      const entry = {
+        name,
+        owner,
+        view: target,
+        timer: window.setTimeout(() => {
+          parked.delete(entry);
+          if (!target.closed) target.close();
+        }, 0),
+      };
+      parked.add(entry);
+    };
+  }, [name, owner, width, attempt]);
   React.useEffect(() => {
     if (!opened) return;
-    const frame = opened.view.requestAnimationFrame(() =>
-      fitHeight(
-        opened.view,
-        opened.body.querySelector<HTMLElement>('[data-slot$="-content"]'),
-      ),
-    );
-    opened.view.focus();
-    return () => opened.view.cancelAnimationFrame(frame);
+    // The popup may disappear before the passive effect or frame runs.
+    const { view, body } = opened;
+    const current = () => {
+      try {
+        return !view.closed && view.document.body === body;
+      } catch {
+        return false;
+      }
+    };
+    if (!current()) return;
+    const frame = view.requestAnimationFrame(() => {
+      if (current())
+        fitHeight(
+          view,
+          body.querySelector<HTMLElement>('[data-slot$="-content"]'),
+        );
+    });
+    view.focus();
+    return () => {
+      if (current()) view.cancelAnimationFrame(frame);
+    };
   }, [opened]);
-  if (refused) return inline;
+  if (presentation === "inline") return inline(returnFocus);
   if (!opened) return null;
   return createPortal(
     <LayerContainer.Provider value={opened.body}>
-      {children(opened.hasNativeClose)}
+      {children(opened.hasNativeClose, returnFocus)}
     </LayerContainer.Provider>,
     opened.body,
   );

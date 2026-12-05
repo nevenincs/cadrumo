@@ -58,7 +58,11 @@ function SheetContent({
   const { ref: layer } = useEscapeLayer();
   const closer = React.useRef<HTMLButtonElement | null>(null);
   const container = useLayerContainer();
-  const content = (windowed: boolean, hasNativeClose = false) => (
+  const content = (
+    windowed: boolean,
+    hasNativeClose = false,
+    returnFocus?: (event: Event) => void,
+  ) => (
     <DialogPrimitive.Content
       data-slot="sheet-content"
       data-side={side}
@@ -85,8 +89,15 @@ function SheetContent({
           "static inset-auto h-full w-full max-w-none max-h-none rounded-none shadow-none",
       )}
       {...props}
-      {...(windowed && {
+      {...((windowed ||
+        (container && container.ownerDocument !== document)) && {
         onOpenAutoFocus: focusOnOpen(props.onOpenAutoFocus),
+      })}
+      {...(returnFocus && {
+        onCloseAutoFocus: (event: Event) => {
+          props.onCloseAutoFocus?.(event);
+          returnFocus(event);
+        },
       })}
     >
       {children}
@@ -104,12 +115,6 @@ function SheetContent({
       )}
     </DialogPrimitive.Content>
   );
-  const inline = (
-    <>
-      <DialogOverlay />
-      {content(false)}
-    </>
-  );
   if (!taskWindowsOffered())
     return (
       // Overlay and surface stay separate children: the portal fades each
@@ -120,14 +125,21 @@ function SheetContent({
       </DialogPrimitive.Portal>
     );
   return (
-    <DialogPrimitive.Portal>
+    <DialogPrimitive.Portal container={container}>
       <TaskWindow
         name={windowName}
         width="sheet"
         onClose={() => closer.current?.click()}
-        inline={inline}
+        inline={(returnFocus) => (
+          <>
+            <DialogOverlay />
+            {content(false, false, returnFocus)}
+          </>
+        )}
       >
-        {(hasNativeClose) => content(true, hasNativeClose)}
+        {(hasNativeClose, returnFocus) =>
+          content(true, hasNativeClose, returnFocus)
+        }
       </TaskWindow>
       {/* The window's own close goes through the surface's close, from
           this document: the window's may already be gone. */}

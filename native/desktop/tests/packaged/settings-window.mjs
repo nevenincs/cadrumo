@@ -2,6 +2,7 @@
 // establish presentation; Win32 owner/disabled/focus/geometry observations are
 // required independently before this module can report native ownership.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { waitFor } from "./session.mjs";
 import { PASS } from "./verdicts.mjs";
 
@@ -36,18 +37,32 @@ export async function settingsWindowChecks({
   check,
   words,
   evidence,
+  windowState,
 }) {
   const page = session.page;
   const opener = page.locator('[data-rail="settings"]');
   const original = await rootStyle(page);
   let view = null;
-  const open = async (action = () => opener.click()) => {
+  let disconnect = null;
+  const openFromRail = async () => {
+    await opener.focus();
+    assert(
+      (await input.chord(hostPid, "enter")).sent,
+      "Settings activation was sent",
+    );
+  };
+  const open = async (action = openFromRail) => {
+    await disconnect?.();
+    assert.equal(
+      (await input.activate(hostPid)).foreground,
+      hostPid,
+      "Settings opens from the foreground workspace",
+    );
     await action();
-    view = await session.waitTaskWindow("settings");
+    ({ page: view, disconnect } = await session.waitTaskWindow("settings"));
     await view
       .locator(".settings[data-task-window]")
       .waitFor({ state: "visible" });
-    assert.equal((await session.taskWindows("settings")).length, 1);
     return view;
   };
   const mirror = async () => {
@@ -246,6 +261,13 @@ export async function settingsWindowChecks({
             ),
           { what: "native Settings child destruction" },
         );
+        const saved = JSON.parse(readFileSync(windowState, "utf8"))[
+          "task-settings"
+        ];
+        assert(
+          saved?.width > 0 && saved?.height > 0,
+          "the native Settings close did not save its placement for reopen",
+        );
         await open(async () => {
           await page.keyboard.press("Control+k");
           const palette = page.locator(".palette");
@@ -296,9 +318,10 @@ export async function settingsWindowChecks({
           .selectOption(original.scale);
         await view.locator(`[data-settings-item="${appearance}"]`).click();
         await mirror();
-        await view.keyboard.press("Escape").catch((error) => {
-          if (!view.isClosed()) throw error;
-        });
+        assert(
+          (await input.chord(hostPid, "escape")).sent,
+          "native Escape was sent to Settings",
+        );
         await waitFor(
           async () => {
             if (!view.isClosed()) return false;
@@ -334,5 +357,6 @@ export async function settingsWindowChecks({
         await view.close().catch(() => {});
       }
     }
+    await disconnect?.();
   }
 }

@@ -156,9 +156,9 @@ impl WindowStates {
         self.placements.lock().unwrap_or_else(|e| e.into_inner())
     }
 
-    /// Restores `window` from its saved placement, then follows its moves and
-    /// resizes and saves the record when it is asked to close.
-    pub fn attach<R: Runtime>(self: &Arc<Self>, window: &Window<R>) {
+    /// Restores `window` on the event loop outside the lifecycle hook, then
+    /// follows its moves and resizes and saves when it is asked to close.
+    pub(super) fn attach<R: Runtime>(self: &Arc<Self>, window: &Window<R>) {
         let label = window.label().to_owned();
         let saved = self.lock().get(&label).copied();
         if let Some(placement) = saved.and_then(|p| fit(p, &displays(window))) {
@@ -222,27 +222,29 @@ impl WindowStates {
         } else {
             window.is_maximized().unwrap_or(false)
         };
+        // A window that never entered normal placement still needs a record.
+        // Query its geometry outside the placement lock.
+        let recorded = self.lock().contains_key(window.label());
+        let fallback = if recorded {
+            None
+        } else {
+            let (Ok(position), Ok(size)) = (window.outer_position(), window.inner_size()) else {
+                return;
+            };
+            Some(Placement {
+                x: position.x,
+                y: position.y,
+                width: size.width,
+                height: size.height,
+                maximized,
+            })
+        };
         let snapshot = {
             let mut placements = self.lock();
-            match placements.get_mut(window.label()) {
-                Some(placement) => placement.maximized = maximized,
-                // Never moved or resized while normal: save where it is now.
-                None => {
-                    let (Ok(position), Ok(size)) = (window.outer_position(), window.inner_size())
-                    else {
-                        return;
-                    };
-                    placements.insert(
-                        window.label().to_owned(),
-                        Placement {
-                            x: position.x,
-                            y: position.y,
-                            width: size.width,
-                            height: size.height,
-                            maximized,
-                        },
-                    );
-                }
+            if let Some(placement) = placements.get_mut(window.label()) {
+                placement.maximized = maximized;
+            } else if let Some(placement) = fallback {
+                placements.insert(window.label().to_owned(), placement);
             }
             placements.clone()
         };
