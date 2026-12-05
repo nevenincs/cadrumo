@@ -12,11 +12,15 @@ use serde::{Deserialize, Serialize};
 use std::{
     collections::BTreeMap,
     fs,
+    future::Future,
     io::Write,
-    path::{Path, PathBuf},
-    sync::{Arc, Mutex},
+    path::Path,
+    sync::{Arc, Mutex, mpsc},
+    thread,
+    time::Duration,
 };
 use tauri::{PhysicalPosition, PhysicalSize, Runtime, Window, WindowEvent};
+use tokio::sync::watch;
 
 /// The record's file name inside the webview location.
 pub const FILE: &str = "window-state.json";
@@ -135,32 +139,165 @@ fn displays<R: Runtime>(window: &Window<R>) -> Vec<Area> {
         .collect()
 }
 
-/// The saved placements and the record they persist to.
+type Placements = BTreeMap<String, Placement>;
+
+#[derive(Default)]
+struct Snapshot {
+    placements: Placements,
+    revision: u64,
+}
+
+#[derive(Default)]
+struct PlacementState(Mutex<Snapshot>);
+
+impl PlacementState {
+    fn lock(&self) -> std::sync::MutexGuard<'_, Snapshot> {
+        self.0.lock().unwrap_or_else(|e| e.into_inner())
+    }
+}
+
+struct Writer {
+    wake: mpsc::SyncSender<()>,
+    settled: watch::Receiver<u64>,
+}
+
+impl Writer {
+    fn start<Lease: 'static>(
+        state: Arc<PlacementState>,
+        read: impl FnOnce() -> Option<(Lease, Placements)> + Send + 'static,
+        mut write: impl FnMut(&Placements) + Send + 'static,
+    ) -> std::io::Result<Self> {
+        let (wake, updates) = mpsc::sync_channel(1);
+        let (finished, settled) = watch::channel(0);
+        // A detached thread can be left behind at process exit if the file
+        // system stalls. The UI and the async runtime never join it.
+        thread::Builder::new()
+            .name("cadrumo-window-placement".into())
+            .spawn(move || {
+                let Some((_lease, saved)) = read() else {
+                    return;
+                };
+                {
+                    let mut current = state.lock();
+                    for (label, placement) in saved {
+                        current.placements.entry(label).or_insert(placement);
+                    }
+                }
+                let mut attempted = 0;
+                while updates.recv().is_ok() {
+                    let (revision, placements) = {
+                        let current = state.lock();
+                        if current.revision == attempted {
+                            continue;
+                        }
+                        (current.revision, current.placements.clone())
+                    };
+                    write(&placements);
+                    attempted = revision;
+                    finished.send_replace(attempted);
+                }
+            })?;
+        Ok(Self { wake, settled })
+    }
+
+    fn notify(&self) {
+        // The channel is a wakeup, so a full slot already covers this revision.
+        let _ = self.wake.try_send(());
+    }
+
+    fn pending_write(&self, revision: u64) -> Option<impl Future<Output = ()> + use<>> {
+        const EXIT_GRACE: Duration = Duration::from_millis(250);
+
+        let mut settled = self.settled.clone();
+        if *settled.borrow() >= revision {
+            return None;
+        }
+        Some(async move {
+            let _ =
+                tokio::time::timeout(EXIT_GRACE, settled.wait_for(|done| *done >= revision)).await;
+        })
+    }
+}
+
+fn lease_record(path: &Path) -> std::io::Result<fs::File> {
+    let lock = path.with_extension("lock");
+    fs::create_dir_all(lock.parent().expect("window placement has a directory"))?;
+    let file = fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .open(lock)?;
+    file.lock()?;
+    Ok(file)
+}
+
+/// The current geometry and the background owner of its on-disk record.
 pub struct WindowStates {
-    path: PathBuf,
-    placements: Mutex<BTreeMap<String, Placement>>,
+    state: Arc<PlacementState>,
+    writer: Option<Writer>,
     diagnostics: Arc<Diagnostics>,
 }
 
 impl WindowStates {
     pub fn open(webview_location: &Path, diagnostics: Arc<Diagnostics>) -> Self {
         let path = webview_location.join(FILE);
+        let saved = path.clone();
+        let state = Arc::new(PlacementState::default());
+        let writer_diagnostics = diagnostics.clone();
+        let reader_diagnostics = diagnostics.clone();
+        let writer = match Writer::start(
+            state.clone(),
+            move || {
+                // A relaunch may outpace a retiring writer at the exit deadline.
+                // Serialize the entire read/write lifetime, off the UI thread.
+                match lease_record(&saved) {
+                    Ok(lease) => Some((lease, load(&saved))),
+                    Err(error) => {
+                        reader_diagnostics.failure(
+                            ApplicationError::new(ErrorCode::WriteFailed, Operation::Webview)
+                                .with_reason("window_placement_lease")
+                                .caused_by(error),
+                        );
+                        None
+                    }
+                }
+            },
+            move |placements| {
+                if let Err(error) = save(&path, placements) {
+                    writer_diagnostics.failure(error);
+                }
+            },
+        ) {
+            Ok(writer) => Some(writer),
+            Err(error) => {
+                diagnostics.failure(
+                    ApplicationError::new(ErrorCode::WriteFailed, Operation::Webview)
+                        .with_reason("window_placement_worker")
+                        .caused_by(error),
+                );
+                None
+            }
+        };
         Self {
-            placements: Mutex::new(load(&path)),
-            path,
+            state,
+            writer,
             diagnostics,
         }
     }
 
-    fn lock(&self) -> std::sync::MutexGuard<'_, BTreeMap<String, Placement>> {
-        self.placements.lock().unwrap_or_else(|e| e.into_inner())
+    /// Gives normal exit a bounded opportunity to finish its last write.
+    pub(crate) fn pending_write(&self) -> Option<impl Future<Output = ()> + use<>> {
+        self.writer
+            .as_ref()?
+            .pending_write(self.state.lock().revision)
     }
 
     /// Restores `window` on the event loop outside the lifecycle hook, then
     /// follows its moves and resizes and saves when it is asked to close.
     pub(super) fn attach<R: Runtime>(self: &Arc<Self>, window: &Window<R>) {
         let label = window.label().to_owned();
-        let saved = self.lock().get(&label).copied();
+        let saved = self.state.lock().placements.get(&label).copied();
         if let Some(placement) = saved.and_then(|p| fit(p, &displays(window))) {
             let restored = window
                 .set_size(PhysicalSize::new(placement.width, placement.height))
@@ -201,7 +338,8 @@ impl WindowStates {
         let (Ok(position), Ok(size)) = (window.outer_position(), window.inner_size()) else {
             return;
         };
-        let mut placements = self.lock();
+        let mut current = self.state.lock();
+        let placements = &mut current.placements;
         let maximized = placements.get(window.label()).is_some_and(|p| p.maximized);
         placements.insert(
             window.label().to_owned(),
@@ -218,13 +356,17 @@ impl WindowStates {
     fn close<R: Runtime>(&self, window: &Window<R>) {
         self.track(window);
         let maximized = if window.is_fullscreen().unwrap_or(true) {
-            self.lock().get(window.label()).is_some_and(|p| p.maximized)
+            self.state
+                .lock()
+                .placements
+                .get(window.label())
+                .is_some_and(|p| p.maximized)
         } else {
             window.is_maximized().unwrap_or(false)
         };
         // A window that never entered normal placement still needs a record.
         // Query its geometry outside the placement lock.
-        let recorded = self.lock().contains_key(window.label());
+        let recorded = self.state.lock().placements.contains_key(window.label());
         let fallback = if recorded {
             None
         } else {
@@ -239,17 +381,19 @@ impl WindowStates {
                 maximized,
             })
         };
-        let snapshot = {
-            let mut placements = self.lock();
-            if let Some(placement) = placements.get_mut(window.label()) {
+        {
+            let mut current = self.state.lock();
+            if let Some(placement) = current.placements.get_mut(window.label()) {
                 placement.maximized = maximized;
             } else if let Some(placement) = fallback {
-                placements.insert(window.label().to_owned(), placement);
+                current
+                    .placements
+                    .insert(window.label().to_owned(), placement);
             }
-            placements.clone()
-        };
-        if let Err(error) = save(&self.path, &snapshot) {
-            self.diagnostics.failure(error);
+            current.revision += 1;
+        }
+        if let Some(writer) = &self.writer {
+            writer.notify();
         }
     }
 }
@@ -257,6 +401,7 @@ impl WindowStates {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::path::PathBuf;
 
     struct Scratch(PathBuf);
     impl Scratch {
@@ -300,6 +445,112 @@ mod tests {
         width: 1280,
         height: 984,
     };
+
+    fn offer(state: &PlacementState, writer: &Writer, label: &str, placement: Placement) {
+        {
+            let mut current = state.lock();
+            current.placements.insert(label.to_owned(), placement);
+            current.revision += 1;
+        }
+        writer.notify();
+    }
+
+    #[test]
+    fn placement_lease_excludes_another_writer_until_released() {
+        let scratch = Scratch::new("lease");
+        let path = scratch.0.join(FILE);
+        let first = lease_record(&path).unwrap();
+        let second = fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(path.with_extension("lock"))
+            .unwrap();
+
+        assert!(matches!(
+            second.try_lock(),
+            Err(fs::TryLockError::WouldBlock)
+        ));
+        drop(first);
+        second.try_lock().unwrap();
+    }
+
+    #[test]
+    fn slow_startup_read_preserves_new_geometry_and_loads_other_windows() {
+        let state = Arc::new(PlacementState::default());
+        let (release, read_allowed) = mpsc::channel();
+        let (committed, written) = mpsc::channel();
+        let saved_main = placement(0, 0, 800, 600);
+        let saved_popup = placement(10, 10, 400, 300);
+        let live_main = placement(120, 120, 1100, 720);
+        let writer = Writer::start(
+            state.clone(),
+            move || {
+                read_allowed.recv_timeout(Duration::from_secs(3)).unwrap();
+                Some((
+                    (),
+                    Placements::from([
+                        ("main".into(), saved_main),
+                        ("task-settings".into(), saved_popup),
+                    ]),
+                ))
+            },
+            move |placements| committed.send(placements.clone()).unwrap(),
+        )
+        .unwrap();
+
+        assert!(state.lock().placements.is_empty());
+        offer(&state, &writer, "main", live_main);
+        assert_eq!(state.lock().placements["main"], live_main);
+        release.send(()).unwrap();
+
+        let persisted = written.recv_timeout(Duration::from_secs(3)).unwrap();
+        assert_eq!(persisted["main"], live_main);
+        assert_eq!(persisted["task-settings"], saved_popup);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_stalled_save_coalesces_later_closes_and_cannot_hold_exit() {
+        let state = Arc::new(PlacementState::default());
+        let (release, write_allowed) = mpsc::channel();
+        let (attempted, attempts) = mpsc::channel();
+        let first = placement(0, 0, 800, 600);
+        let superseded = placement(10, 20, 900, 600);
+        let latest = placement(20, 40, 1000, 700);
+        let mut first_attempt = true;
+        let writer = Writer::start(
+            state.clone(),
+            || Some(((), Placements::new())),
+            move |placements| {
+                attempted.send(placements["task-settings"]).unwrap();
+                if first_attempt {
+                    first_attempt = false;
+                    write_allowed.recv_timeout(Duration::from_secs(3)).unwrap();
+                }
+            },
+        )
+        .unwrap();
+
+        offer(&state, &writer, "task-settings", first);
+        assert_eq!(
+            attempts.recv_timeout(Duration::from_secs(3)).unwrap(),
+            first
+        );
+        offer(&state, &writer, "task-settings", superseded);
+        offer(&state, &writer, "task-settings", latest);
+
+        writer.pending_write(3).unwrap().await;
+        assert_eq!(*writer.settled.borrow(), 0);
+        assert_eq!(attempts.try_recv(), Err(mpsc::TryRecvError::Empty));
+
+        release.send(()).unwrap();
+        assert_eq!(
+            attempts.recv_timeout(Duration::from_secs(3)).unwrap(),
+            latest
+        );
+        let mut settled = writer.settled.clone();
+        settled.wait_for(|revision| *revision == 3).await.unwrap();
+        assert!(writer.pending_write(3).is_none());
+    }
 
     #[test]
     fn placements_round_trip_through_the_record_and_replace_it_atomically() {

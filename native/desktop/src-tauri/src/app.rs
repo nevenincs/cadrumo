@@ -374,6 +374,7 @@ pub fn run(
     let exiting = settle.clone();
     let ending = startup.clone();
     let mut requested = 0;
+    let mut waiting_for_placement = false;
     let code = app.run_return(move |handle, event| match event {
         // AppKit has started on this thread; the installed desktop gets no icon from
         // its bundle, so it sets its own.
@@ -381,10 +382,26 @@ pub fn run(
         tauri::RunEvent::Ready => {
             cadrumo_platform::application_icon::set(include_bytes!(env!("CADRUMO_DESKTOP_ICON")));
         }
-        tauri::RunEvent::ExitRequested { code, .. } => {
+        tauri::RunEvent::ExitRequested { code, api, .. } => {
             diagnostics.host_exit_requested();
             if requested == 0 {
                 requested = code.unwrap_or(0);
+            }
+            if code.is_none() {
+                if waiting_for_placement {
+                    api.prevent_exit();
+                } else if let Some(flush) = handle
+                    .try_state::<Arc<shell::window_state::WindowStates>>()
+                    .and_then(|state| state.pending_write())
+                {
+                    api.prevent_exit();
+                    waiting_for_placement = true;
+                    let handle = handle.clone();
+                    tauri::async_runtime::spawn(async move {
+                        flush.await;
+                        handle.exit(0);
+                    });
+                }
             }
         }
         tauri::RunEvent::Exit => {
