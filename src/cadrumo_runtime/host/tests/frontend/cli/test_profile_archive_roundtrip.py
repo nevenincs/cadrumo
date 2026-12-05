@@ -45,6 +45,7 @@ from cadrumo.adapters.persistence.profile.tests.profile_registration import regi
 from cadrumo.adapters.persistence.storage.bucket.directory_layout import bucket_paths
 from cadrumo.adapters.persistence.storage.bucket.export_archive_header import ARCHIVE_SCHEMA_VERSION
 from cadrumo.adapters.persistence.storage.custody.filesystem import PROFILE_CUSTODY_DATA_FILE_MAX_BYTES
+from cadrumo.adapters.persistence.storage.secure_object_namespaces import TRANSACTION_CATALOGUE_NAMESPACE
 from cadrumo.adapters.persistence.storage.tests.secure_sql import (
     isolated_profile_storage,
     isolated_profile_storage_root,
@@ -54,7 +55,7 @@ from cadrumo.tests.privacy_helpers import assert_public_profile_id_not_leaked
 from cadrumo_runtime.host.tests.native_commands.runtime_profile_cli_fixture import native_cli_profile_server
 
 from ...native_profile_facts import native_general_iva_facts
-from .cli_runner import invoke_cached_cli
+from .cli_runner import invoke_cached_cli, invoke_unbound_cli
 
 __all__ = ["isolated_profile_storage"]
 
@@ -113,12 +114,16 @@ def _restore_from(source: Path, *, label: str, json_format: bool = True) -> Resu
     return invoke_cached_cli(args, input=f'{{"passphrase": "{_test_passphrase()}"}}')
 
 
-def _seed_transaction(csv_path: Path, *, profile_name: str) -> None:
+def _write_bank_csv(csv_path: Path, *rows: int) -> None:
     csv_path.write_text(
         "Date,Payee,Payment reference,Amount (EUR),Currency,Transaction ID\n"
-        "2026-02-10,Client SL,Factura 002,605.00,EUR,txn-archive-001\n",
+        + "".join(f"2026-02-1{row},Client SL,Factura {row},60{row}.00,EUR,txn-archive-{row}\n" for row in rows),
         encoding="utf-8",
     )
+
+
+def _seed_transaction(csv_path: Path, *, profile_name: str) -> None:
+    _write_bank_csv(csv_path, 1)
     r = _invoke_authenticated_profile(
         profile_name,
         ["app", "ledger", "import", "--file", str(csv_path), "--provider", "csv"],
@@ -210,6 +215,64 @@ def test_archive_export_restore_roundtrip(tmp_path: Path) -> None:
             restored_transactions = tuple(TransactionCatalogueRepository(bucket_id=source_bucket_id).load())
 
     assert restored_transactions == original_transactions
+
+
+def _ledger_row_count(database: sqlite3.Connection) -> int:
+    (count,) = database.execute(
+        "SELECT count(*) FROM secure_objects WHERE namespace = ?", (TRANSACTION_CATALOGUE_NAMESPACE.namespace,)
+    ).fetchone()
+    # A populated catalogue stores one encrypted membership index beside the transactions.
+    return int(count) - 1
+
+
+def test_archive_export_restores_wal_rows_from_a_resumed_native_worker(tmp_path: Path) -> None:
+    """Export through resume while the original worker and a pre-commit reader are still live."""
+    from cadrumo.core.config import load_settings
+
+    name = "archive-wal-resume"
+    profile_id = _create_profile(name, tax_id="12345678Z")
+    root = load_settings().cadrumo_storage_root
+    archive_path = tmp_path / "resumed.cadrumo-bucket.tar.gz"
+    csv_path = tmp_path / "bank.csv"
+    database_path = bucket_paths(root, profile_id).database_file
+    import_args = ["--profile", name, "app", "ledger", "import", "--file", str(csv_path), "--provider", "csv"]
+
+    with native_cli_profile_server(root):
+        login = invoke_unbound_cli(
+            ["--format", "json", "config", "login", name, "--secrets-stdin"],
+            input=json.dumps({"passphrase": _test_passphrase()}),
+        )
+        assert login.exit_code == 0, login.output
+        assert unwrap_schema_envelope(login.output)["session_persisted"] is True
+
+        _write_bank_csv(csv_path, 1, 2)
+        seeded = invoke_unbound_cli(import_args)
+        assert seeded.exit_code == 0, seeded.output
+        with closing(sqlite3.connect(database_path)) as reader:
+            assert reader.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone() == (0, 0, 0)
+            reader.execute("BEGIN")
+            assert _ledger_row_count(reader) == 2, seeded.output
+
+            _write_bank_csv(csv_path, 3)
+            imported = invoke_unbound_cli(import_args)
+            assert imported.exit_code == 0, imported.output
+            with closing(sqlite3.connect(f"{database_path.as_uri()}?immutable=1", uri=True)) as raw:
+                assert _ledger_row_count(raw) == 2
+            with closing(sqlite3.connect(database_path)) as current:
+                assert _ledger_row_count(current) == 3
+
+            exported = invoke_unbound_cli(
+                ["--profile", name, "config", "profile", "archive", "export", name, "--output", str(archive_path)],
+            )
+            assert exported.exit_code == 0, exported.output
+            assert _ledger_row_count(reader) == 2
+
+    with isolated_profile_storage_root(tmp_path=tmp_path / "restored") as restore_root:
+        restored = _restore_from(archive_path, label="Restored from live WAL")
+        assert restored.exit_code == 0, restored.output
+        with closing(sqlite3.connect(bucket_paths(restore_root, profile_id).database_file)) as database:
+            assert database.execute("PRAGMA quick_check").fetchone() == ("ok",)
+            assert _ledger_row_count(database) == 3
 
 
 def test_archive_file_does_not_expose_identity_cleartext(tmp_path: Path) -> None:

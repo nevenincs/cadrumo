@@ -24,6 +24,7 @@ from .capsule_data import (
     read_sentinel,
     read_sentinel_fd,
     replace_capsule_file,
+    snapshot_archive_database,
     validate_data_file_inventory,
     write_data_files,
     write_posix_data_files,
@@ -1088,17 +1089,17 @@ def read_committed_profile_archive_database(
     maximum_database_bytes: int,
     root: Path | None = None,
 ) -> tuple[ProfileCustodyPasswordMaterial, bytes]:
-    """Read the canonical database under the same capsule anchor as its password material."""
+    """Snapshot the canonical database under the same capsule anchor as its password material."""
     with _anchored_committed_password_material(profile_id, root=root) as (material, capsule_fd):
         relative = storage_location(StorageCategory.BUCKET_DATABASE_FILE).relative_path()
         database_path = material.capsule_path / relative
         if capsule_fd is None:
-            database = read_regular_file(database_path, maximum_bytes=maximum_database_bytes)
+            database = snapshot_archive_database(database_path, maximum_bytes=maximum_database_bytes)
         else:
             db_fd = posix_open_child_directory(capsule_fd, relative.parent.name)
             try:
-                database = read_regular_file_fd(
-                    db_fd, relative.name, display_path=database_path, maximum_bytes=maximum_database_bytes, trace=[]
+                database = snapshot_archive_database(
+                    database_path, maximum_bytes=maximum_database_bytes, parent_fd=db_fd
                 )
             finally:
                 os.close(db_fd)

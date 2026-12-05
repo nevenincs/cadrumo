@@ -8,13 +8,18 @@ catalogue and restores it elsewhere without data loss.
 from __future__ import annotations
 
 import gzip
+import sqlite3
+from contextlib import closing
 from typing import TYPE_CHECKING
 from uuid import UUID
 
 import pytest
 
 from cadrumo.adapters.persistence.storage.bucket.directory_layout import bucket_paths
-from cadrumo.adapters.persistence.storage.custody.capsule import load_committed_profile_password_material
+from cadrumo.adapters.persistence.storage.custody.capsule import (
+    load_committed_profile_password_material,
+    read_committed_profile_archive_database,
+)
 from cadrumo.adapters.persistence.storage.custody.errors import ProfileCustodyRecordError
 from cadrumo.adapters.persistence.storage.custody.paths import profile_custody_path
 from cadrumo.adapters.persistence.storage.sql.engine import dispose_engines_for_bucket
@@ -122,6 +127,81 @@ def test_the_archive_leaks_no_identifying_field_outside_its_encrypted_members(tm
             assert secret.encode("utf-8") not in expanded, f"{secret!r} appears in the decompressed archive"
 
 
+def test_archive_restores_wal_commits_while_an_older_reader_is_open(tmp_path: Path) -> None:
+    _, profile_decode_context = profile_authority_contexts()
+    with isolated_profile_storage_root(tmp_path=tmp_path) as root:
+        profile_id = _register()
+        database_path = bucket_paths(root, profile_id).database_file
+        archive = tmp_path / "live.cadrumo-bucket.tar.gz"
+        with closing(sqlite3.connect(database_path)) as writer, closing(sqlite3.connect(database_path)) as reader:
+            assert writer.execute("PRAGMA journal_mode=WAL").fetchone() == ("wal",)
+            writer.execute("PRAGMA wal_autocheckpoint=0")
+            writer.execute("CREATE TABLE archive_fixture (row_id INTEGER)")
+            writer.execute("INSERT INTO archive_fixture VALUES (1), (2)")
+            writer.commit()
+            assert writer.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone() == (0, 0, 0)
+            reader.execute("BEGIN")
+            assert reader.execute("SELECT count(*) FROM archive_fixture").fetchone() == (2,)
+
+            writer.execute("INSERT INTO archive_fixture VALUES (3)")
+            writer.commit()
+            with closing(sqlite3.connect(f"{database_path.as_uri()}?immutable=1", uri=True)) as raw:
+                assert raw.execute("SELECT count(*) FROM archive_fixture").fetchone() == (2,)
+            writer.execute("INSERT INTO archive_fixture VALUES (4)")
+            export_profile_capsule_archive(profile_id=UUID(profile_id), target=archive)
+            assert reader.execute("SELECT count(*) FROM archive_fixture").fetchone() == (2,)
+
+        destination = tmp_path / "wal-restored"
+        restore_profile_capsule_with_password(
+            label="Restored from live WAL",
+            capsule=read_profile_capsule_archive(archive),
+            password=_CREDENTIAL_INPUT,
+            root=destination,
+            profile_decode_context=profile_decode_context,
+        )
+        with closing(sqlite3.connect(bucket_paths(destination, profile_id).database_file)) as restored:
+            assert restored.execute("PRAGMA quick_check").fetchone() == ("ok",)
+            assert restored.execute("SELECT row_id FROM archive_fixture ORDER BY row_id").fetchall() == [
+                (1,),
+                (2,),
+                (3,),
+            ]
+
+
+def test_archive_database_limit_counts_pages_committed_in_wal(tmp_path: Path) -> None:
+    with isolated_profile_storage_root(tmp_path=tmp_path) as root:
+        profile_id = _register()
+        database_path = bucket_paths(root, profile_id).database_file
+        with closing(sqlite3.connect(database_path)) as writer:
+            writer.execute("PRAGMA wal_autocheckpoint=0")
+            writer.execute("CREATE TABLE archive_fixture (padding BLOB)")
+            assert writer.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone() == (0, 0, 0)
+            maximum_bytes = database_path.stat().st_size
+            writer.execute("INSERT INTO archive_fixture VALUES (zeroblob(?))", (maximum_bytes,))
+            writer.commit()
+            assert database_path.stat().st_size == maximum_bytes
+
+            with pytest.raises(ProfileCustodyRecordError, match="bounded snapshot size"):
+                read_committed_profile_archive_database(UUID(profile_id), maximum_database_bytes=maximum_bytes)
+
+
+def test_archive_refuses_an_exclusively_locked_database(tmp_path: Path) -> None:
+    with isolated_profile_storage_root(tmp_path=tmp_path) as root:
+        profile_id = _register()
+        dispose_engines_for_bucket(profile_id)
+        database_path = bucket_paths(root, profile_id).database_file
+        archive = tmp_path / "busy.cadrumo-bucket.tar.gz"
+        with closing(sqlite3.connect(database_path)) as writer:
+            assert writer.execute("PRAGMA journal_mode=DELETE").fetchone() == ("delete",)
+            writer.execute("BEGIN EXCLUSIVE")
+            with pytest.raises(ProfileCustodyRecordError, match="snapshot could not be taken"):
+                export_profile_capsule_archive(profile_id=UUID(profile_id), target=archive)
+            assert not archive.exists()
+
+        export_profile_capsule_archive(profile_id=UUID(profile_id), target=archive)
+        assert archive.is_file()
+
+
 def test_the_recovery_wrapper_is_excluded_from_archive_and_import(tmp_path: Path) -> None:
     """Normal backup transport never carries or installs recovery material."""
     _profile_create_context_for_test, _profile_decode_context_for_test = profile_authority_contexts()
@@ -207,17 +287,22 @@ def test_a_capsule_that_is_not_published_cannot_be_archived(tmp_path: Path) -> N
         export_profile_capsule_archive(profile_id=uuid4(), target=tmp_path / "absent.cadrumo-bucket.tar.gz")
 
 
-def test_archive_refuses_a_substituted_database_leaf(tmp_path: Path) -> None:
+@pytest.mark.parametrize("suffix", ["", "-wal", "-shm", "-journal"])
+def test_archive_refuses_a_substituted_database_leaf(tmp_path: Path, suffix: str) -> None:
     with isolated_profile_storage_root(tmp_path=tmp_path) as root:
         profile_id = _register()
         database = bucket_paths(root, profile_id).database_file
         dispose_engines_for_bucket(profile_id)
         outside = tmp_path / "detached-database"
-        database.rename(outside)
+        substituted = database.with_name(database.name + suffix)
+        if suffix:
+            outside.touch()
+        else:
+            database.rename(outside)
         try:
-            database.symlink_to(outside)
+            substituted.symlink_to(outside)
         except (OSError, NotImplementedError):
-            database.mkdir()
+            substituted.mkdir()
         target = tmp_path / "refused.cadrumo-bucket.tar.gz"
 
         with pytest.raises(ProfileCustodyRecordError):

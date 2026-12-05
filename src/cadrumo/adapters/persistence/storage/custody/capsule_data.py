@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import os
+import sqlite3
+import stat
 from collections.abc import Mapping
-from contextlib import ExitStack, suppress
+from contextlib import ExitStack, closing, suppress
 from pathlib import Path, PurePosixPath, PureWindowsPath
 from uuid import uuid4
 
@@ -16,10 +18,12 @@ from .filesystem import (
     PROFILE_CUSTODY_DATA_MAX_ENTRIES,
     read_regular_file,
     read_regular_file_fd,
+    windows_regular_file_anchor,
 )
 from .filesystem_primitives import (
     ProfileCustodyPasswordReadOperation,
     anchor_directory,
+    posix_directory_fd,
     posix_open_child_directory,
     write_exclusive_fsynced,
     write_exclusive_fsynced_fd,
@@ -27,6 +31,74 @@ from .filesystem_primitives import (
 from .records import ProfileCustodyEnvelope
 from .sentinel import PROFILE_CUSTODY_SENTINEL_FILENAME, PROFILE_CUSTODY_SENTINEL_MAX_BYTES
 from .sentinel_contract import ProfileCustodySentinelRecord, parse_profile_custody_sentinel_record
+
+
+def snapshot_archive_database(path: Path, *, maximum_bytes: int, parent_fd: int | None = None) -> bytes:
+    """Copy one committed SQLite read snapshot, including pages still in WAL.
+
+    SQLite holds the snapshot through the backup. The encrypted rows stay in
+    SQLite's page representation, and the destination lives only in memory.
+    """
+    try:
+        with ExitStack() as anchors:
+            if parent_fd is None:
+                anchor_directory(anchors, path.parent)
+                for suffix in ("", "-wal", "-shm", "-journal"):
+                    anchors.enter_context(
+                        windows_regular_file_anchor(path.with_name(path.name + suffix), missing_ok=bool(suffix))
+                    )
+            observed = _archive_database_entry(path, parent_fd=parent_fd)
+            if not 0 < observed.st_size <= maximum_bytes:
+                raise ProfileCustodyRecordError("profile archive database exceeds its bounded file size")
+            with closing(sqlite3.connect(f"{path.as_uri()}?mode=ro", uri=True, timeout=5.0)) as source:
+                if parent_fd is not None and source.execute("PRAGMA database_list").fetchone()[2] != str(path):
+                    raise ProfileCustodyRecordError("profile archive database pathname was redirected")
+                source.execute("BEGIN")
+                page_count, page_size = _archive_snapshot_geometry(source)
+                if not 0 < page_count * page_size <= maximum_bytes:
+                    raise ProfileCustodyRecordError("profile archive database exceeds its bounded snapshot size")
+                with closing(sqlite3.connect(":memory:")) as destination:
+                    destination.execute(f"PRAGMA page_size={page_size}")
+                    source.backup(destination, progress=_require_archive_backup_progress)
+                    payload = destination.serialize()
+                if not os.path.samestat(observed, _archive_database_entry(path, parent_fd=parent_fd)):
+                    raise ProfileCustodyRecordError("profile archive database changed identity during its snapshot")
+                if len(payload) != page_count * page_size:
+                    raise ProfileCustodyRecordError("profile archive database snapshot size changed during backup")
+                return payload
+    except (OSError, sqlite3.Error) as exc:
+        raise ProfileCustodyRecordError("profile archive database snapshot could not be taken") from exc
+
+
+def _archive_database_entry(path: Path, *, parent_fd: int | None) -> os.stat_result:
+    """Prove the SQLite pathname still names the no-follow capsule directory and leaf."""
+    if parent_fd is None:
+        return path.lstat()
+    with posix_directory_fd(path.parent) as current_fd:
+        if not os.path.samestat(os.fstat(parent_fd), os.fstat(current_fd)):
+            raise ProfileCustodyRecordError("profile archive database directory changed identity")
+    observed = os.stat(path.name, dir_fd=parent_fd, follow_symlinks=False)
+    if not stat.S_ISREG(observed.st_mode):
+        raise ProfileCustodyRecordError("profile archive database must be a regular file")
+    for suffix in ("-wal", "-shm", "-journal"):
+        with suppress(FileNotFoundError):
+            sidecar = os.stat(path.name + suffix, dir_fd=parent_fd, follow_symlinks=False)
+            if not stat.S_ISREG(sidecar.st_mode):
+                raise ProfileCustodyRecordError("profile archive database sidecar must be a regular file")
+    return observed
+
+
+def _archive_snapshot_geometry(source: sqlite3.Connection) -> tuple[int, int]:
+    """Read the size from the pager, so the bound includes pages committed in WAL."""
+    (page_count,) = source.execute("PRAGMA page_count").fetchone()
+    (page_size,) = source.execute("PRAGMA page_size").fetchone()
+    return int(page_count), int(page_size)
+
+
+def _require_archive_backup_progress(status: int, _remaining: int, _total: int) -> None:
+    # sqlite3.Connection.backup retries busy/locked steps indefinitely by default.
+    if status in {sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED}:
+        raise ProfileCustodyRecordError("profile archive database is busy")
 
 
 def write_data_files(data_root: Path, data_files: Mapping[str, bytes]) -> None:
@@ -234,6 +306,7 @@ __all__ = [
     "read_password_envelope_fd",
     "read_sentinel",
     "read_sentinel_fd",
+    "snapshot_archive_database",
     "validate_data_file_inventory",
     "validated_data_path",
     "write_data_files",

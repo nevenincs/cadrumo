@@ -191,7 +191,7 @@ def export_profile_capsule_archive(
     now: datetime | None = None,
     write: Callable[[Callable[[], None]], None] | None = None,
 ) -> ProfileCapsuleArchiveReceipt:
-    """Write the published capsule for ``profile_id`` to a sealed archive.
+    """Write a committed snapshot of ``profile_id`` to a sealed archive.
 
     Args:
         profile_id: The published profile to back up.
