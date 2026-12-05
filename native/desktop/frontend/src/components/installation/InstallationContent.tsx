@@ -1,25 +1,37 @@
-import { useId, useLayoutEffect, useRef } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { Icon } from "@/components/ui/icon";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import type {
   FormValue,
+  InstallationAct,
   InstallationActOfferV1,
   InstallationSettingsSection,
   InstallationFieldV1,
   InstallationWordsV1,
 } from "../../shell/installationContract";
 import type { InstallationPickedFile } from "../../shell/installationHostContract";
-import type { InstallationController } from "../../shell/useInstallation";
+import type {
+  InstallationController,
+  InstallationStage,
+} from "../../shell/useInstallation";
 import { useStrings } from "../../shell/strings";
 import { AdvancedSettingRow } from "../settings/AdvancedSettingRow";
 import { InstallationOutcomeView } from "./InstallationOutcome";
+
+const READ_ACTION_WORDS: Partial<Record<InstallationAct, string>> = {
+  storage_inventory: "desktop.settings.list_storage_areas",
+  archive_inspect: "desktop.settings.inspect_backup",
+  archive_import_prepare: "desktop.settings.read_backup",
+  report_verify_document: "desktop.settings.verify_pdf",
+};
 
 function FileField({
   field,
@@ -164,12 +176,17 @@ function InstallationRow({
   const { values, files, fileFailures, passphrase, copy, stage } =
     controller.formFor(offer);
   const fieldsId = useId();
+  const resultId = useId();
   const passphraseId = useId();
   const copyId = useId();
   const result = useRef<HTMLDivElement>(null);
+  const [collapsedStage, setCollapsedStage] =
+    useState<InstallationStage | null>(null);
   const destructive =
     offer.settings_section === "danger-zone" && !offer.reads_only;
   const hasFields = offer.fields.length > 0 || offer.takes_passphrase;
+  const readsOnExpand = offer.reads_only && !hasFields;
+  const expanded = stage.kind !== "form" && collapsedStage !== stage;
   const missingPassphrase = offer.takes_passphrase && passphrase === "";
   const missingInput = offer.fields.some(
     (field) =>
@@ -184,11 +201,24 @@ function InstallationRow({
       ? stage.outcome.invalid_fields.map((field) => field.name)
       : [],
   );
+  const readAction = READ_ACTION_WORDS[offer.act];
   const action = offer.asks_confirmation
     ? t("desktop.settings.review_action")
     : offer.reads_only
-      ? t("desktop.settings.view_result")
+      ? readAction
+        ? t(readAction)
+        : offer.label
       : words.run;
+  const toggleResult = () => {
+    if (
+      readsOnExpand &&
+      (stage.kind === "form" || (!expanded && stage.kind === "failed"))
+    ) {
+      controller.run(offer);
+      return;
+    }
+    setCollapsedStage(expanded ? stage : null);
+  };
   useLayoutEffect(() => {
     if (stage.kind !== "preview" && stage.kind !== "handover") return;
     result.current?.focus();
@@ -224,30 +254,52 @@ function InstallationRow({
               {t("desktop.settings.destructive_action")}
             </Badge>
           )}
-          <Button
-            data-settings-focus
-            data-installation-act={offer.act}
-            data-installation-run
-            aria-label={`${action}: ${offer.label}`}
-            aria-controls={
-              hasFields && stage.kind !== "handover" ? fieldsId : undefined
-            }
-            variant={
-              destructive && !offer.asks_confirmation
-                ? "destructive"
-                : "outline"
-            }
-            size="sm"
-            pending={running}
-            disabled={
-              reviewing ||
-              (!running &&
-                (controller.blocked || missingPassphrase || missingInput))
-            }
-            onClick={() => controller.run(offer)}
-          >
-            {action}
-          </Button>
+          {(readsOnExpand || stage.kind === "settled") && (
+            <Button
+              data-settings-focus={readsOnExpand || undefined}
+              data-installation-act={readsOnExpand ? offer.act : undefined}
+              variant="ghost"
+              size="icon-sm"
+              aria-label={t("desktop.settings.result_details", {
+                name: offer.label,
+              })}
+              aria-expanded={expanded}
+              aria-controls={resultId}
+              pending={readsOnExpand && running}
+              disabled={!running && controller.blocked}
+              onClick={toggleResult}
+            >
+              {!running && <Icon name={expanded ? "chevronDown" : "forward"} />}
+            </Button>
+          )}
+          {!readsOnExpand && (
+            <Button
+              data-settings-focus
+              data-installation-act={offer.act}
+              data-installation-run
+              aria-label={
+                action === offer.label ? action : `${action}: ${offer.label}`
+              }
+              aria-controls={
+                hasFields && stage.kind !== "handover" ? fieldsId : undefined
+              }
+              variant={
+                destructive && !offer.asks_confirmation
+                  ? "destructive"
+                  : "outline"
+              }
+              size="sm"
+              pending={running}
+              disabled={
+                reviewing ||
+                (!running &&
+                  (controller.blocked || missingPassphrase || missingInput))
+              }
+              onClick={() => controller.run(offer)}
+            >
+              {action}
+            </Button>
+          )}
         </>
       }
     >
@@ -302,98 +354,100 @@ function InstallationRow({
           )}
         </fieldset>
       )}
-      {stage.kind !== "form" && (
-        <div
-          ref={result}
-          tabIndex={-1}
-          data-installation-chosen={offer.act}
-          className="grid min-w-0 gap-3 border-t border-border pt-3"
-        >
-          {stage.kind === "running" && (
-            <p role="status" className="flex items-center gap-2 text-sm">
-              <Spinner />
-              {words.progress}
-            </p>
-          )}
-          {stage.kind === "failed" && (
-            <Alert tone="danger" role="alert">
-              {t("desktop.error.internal")}
-            </Alert>
-          )}
-          {(stage.kind === "preview" || stage.kind === "settled") && (
-            <InstallationOutcomeView
-              outcome={stage.outcome}
-              onDoor={(door) => controller.openDoor(offer, door)}
-            />
-          )}
-          {stage.kind === "preview" && (
-            <div data-installation-confirm className="grid gap-2">
-              <p className="text-sm font-medium">{offer.confirm_title}</p>
-              <p className="text-sm">{words.confirm_question}</p>
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  size="sm"
-                  variant={destructive ? "destructive" : "primary"}
-                  disabled={controller.blocked}
-                  onClick={() => controller.run(offer, true)}
-                >
-                  {words.confirm_accept}
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={controller.blocked}
-                  onClick={() => controller.cancelPreview(offer)}
-                >
-                  {words.confirm_cancel}
-                </Button>
-              </div>
-            </div>
-          )}
-          {stage.kind === "handover" && (
-            <div data-installation-handover className="grid gap-2">
-              <p className="text-sm font-medium">{words.recovery_heading}</p>
-              <p
-                data-installation-recovery-code
-                className="font-mono text-base select-all"
+      <div
+        id={resultId}
+        ref={result}
+        hidden={!expanded}
+        tabIndex={-1}
+        data-installation-chosen={stage.kind === "form" ? undefined : offer.act}
+        className={
+          expanded
+            ? "grid min-w-0 gap-3 border-t border-border pt-3"
+            : undefined
+        }
+      >
+        {stage.kind === "running" && (
+          <p role="status" className="flex items-center gap-2 text-sm">
+            <Spinner />
+            {words.progress}
+          </p>
+        )}
+        {stage.kind === "failed" && (
+          <Alert tone="danger" role="alert">
+            {t("desktop.error.internal")}
+          </Alert>
+        )}
+        {(stage.kind === "preview" || stage.kind === "settled") && (
+          <InstallationOutcomeView
+            outcome={stage.outcome}
+            onDoor={(door) => controller.openDoor(offer, door)}
+          />
+        )}
+        {stage.kind === "preview" && (
+          <div data-installation-confirm className="grid gap-2">
+            <p className="text-sm font-medium">{offer.confirm_title}</p>
+            <p className="text-sm">{words.confirm_question}</p>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                size="sm"
+                variant={destructive ? "destructive" : "primary"}
+                disabled={controller.blocked}
+                onClick={() => controller.run(offer, true)}
               >
-                {stage.code}
-              </p>
-              <Alert tone="warning">{words.recovery_warning}</Alert>
-              <Field>
-                <FieldLabel htmlFor={copyId}>
-                  {words.recovery_prompt}
-                </FieldLabel>
-                <Input
-                  id={copyId}
-                  autoComplete="off"
-                  spellCheck={false}
-                  value={copy}
-                  onChange={(event) =>
-                    controller.setCopy(offer, event.target.value)
-                  }
-                />
-              </Field>
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  size="sm"
-                  disabled={copy === ""}
-                  onClick={() => controller.readBack(offer, true)}
-                >
-                  {words.recovery_confirm}
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => controller.readBack(offer, false)}
-                >
-                  {words.recovery_cancel}
-                </Button>
-              </div>
+                {words.confirm_accept}
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={controller.blocked}
+                onClick={() => controller.cancelPreview(offer)}
+              >
+                {words.confirm_cancel}
+              </Button>
             </div>
-          )}
-        </div>
-      )}
+          </div>
+        )}
+        {stage.kind === "handover" && (
+          <div data-installation-handover className="grid gap-2">
+            <p className="text-sm font-medium">{words.recovery_heading}</p>
+            <p
+              data-installation-recovery-code
+              className="font-mono text-base select-all"
+            >
+              {stage.code}
+            </p>
+            <Alert tone="warning">{words.recovery_warning}</Alert>
+            <Field>
+              <FieldLabel htmlFor={copyId}>{words.recovery_prompt}</FieldLabel>
+              <Input
+                id={copyId}
+                autoComplete="off"
+                spellCheck={false}
+                value={copy}
+                onChange={(event) =>
+                  controller.setCopy(offer, event.target.value)
+                }
+              />
+            </Field>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                size="sm"
+                disabled={copy === ""}
+                onClick={() => controller.readBack(offer, true)}
+              >
+                {words.recovery_confirm}
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => controller.readBack(offer, false)}
+              >
+                {words.recovery_cancel}
+              </Button>
+            </div>
+          </div>
+        )}
+      </div>
     </AdvancedSettingRow>
   );
 }

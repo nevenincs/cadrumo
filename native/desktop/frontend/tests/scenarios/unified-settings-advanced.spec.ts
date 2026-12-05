@@ -78,7 +78,7 @@ test("act search focuses the action row without opening or running it", async ({
     `[data-installation-act="${offer.act}"]`,
   );
   await expect(action).toBeFocused();
-  await expect(action).not.toHaveAttribute("aria-expanded");
+  await expect(action).toHaveAttribute("aria-expanded", "false");
   expect(await actCalls(page)).toEqual(before);
   await expect(
     content(page).locator("[data-installation-outcome]"),

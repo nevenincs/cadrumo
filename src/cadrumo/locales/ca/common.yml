@@ -6169,19 +6169,23 @@ desktop:
     font_mono: JetBrains Mono
     font_serif: Newsreader
     font_system: Lletra del sistema
+    inspect_backup: Inspecciona la còpia
     language: Idioma del Cadrumo
     language_failed: No s'ha pogut canviar l'idioma.
     language_help: També canvia l’idioma dels resultats de Cadrumo.
     layout_reset: Disposició restablerta
     light: Clar
+    list_storage_areas: Llista les àrees
     match_appearance: Segons l’aparença
     no_results: No s’ha trobat cap ajust
     preferences: Preferències
     preview: Vista prèvia
     preview_text: Text de l’aplicació · 0123456789
+    read_backup: Llegeix la còpia
     remove_browser: Elimina el navegador
     reset_layout: Restableix la disposició
     reset_typography: Restableix la tipografia
+    result_details: Resultats de {name}
     results: '{count} resultats'
     results_one: '{count} resultat'
     review_action: Revisa
@@ -6207,7 +6211,7 @@ desktop:
     terminals: Colors del terminal
     theme: Tema
     title: Configuració
-    view_result: Mostra
+    verify_pdf: Verifica el PDF
     window: Finestra
   setup:
     action:

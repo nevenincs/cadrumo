@@ -305,6 +305,26 @@ export const AdvancedDiagnostics: Story = {
   name: "Advanced · Diagnostics",
   args: { section: "diagnostics" },
 };
+export const AdvancedDiagnosticsExpanded: Story = {
+  name: "Advanced · Diagnostics expanded",
+  args: { section: "diagnostics" },
+  play: async ({ canvasElement }) => {
+    const document = canvasElement.ownerDocument;
+    const body = within(document.body);
+    const locale = document.documentElement.lang;
+    const offer = servedInstallation(locale)
+      .catalogue.families.flatMap((family) => family.acts)
+      .find((act) => act.act === "storage_check");
+    if (!offer) throw new Error("The served fixture has no storage check");
+    const chevron = await body.findByRole("button", {
+      name: translator(locale)("desktop.settings.result_details", {
+        name: offer.label,
+      }),
+    });
+    await userEvent.click(chevron);
+    await expect(chevron).toHaveAttribute("aria-expanded", "true");
+  },
+};
 export const AdvancedDevelopment: Story = {
   name: "Advanced · Development",
   args: { section: "development" },

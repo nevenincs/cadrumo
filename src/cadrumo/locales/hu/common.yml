@@ -6147,19 +6147,23 @@ desktop:
     font_mono: JetBrains Mono
     font_serif: Newsreader
     font_system: Rendszerbetűtípus
+    inspect_backup: Mentés ellenőrzése
     language: A Cadrumo nyelve
     language_failed: Nem sikerült módosítani a nyelvet.
     language_help: Ez a Cadrumo kimenetének nyelvét is módosítja.
     layout_reset: Elrendezés visszaállítva
     light: Világos
+    list_storage_areas: Területek listázása
     match_appearance: Megjelenés követése
     no_results: Nincs megfelelő beállítás
     preferences: Személyes beállítások
     preview: Előnézet
     preview_text: Alkalmazásszöveg · 0123456789
+    read_backup: Mentés beolvasása
     remove_browser: Böngésző eltávolítása
     reset_layout: Munkaterület elrendezésének visszaállítása
     reset_typography: Alapértelmezett tipográfia visszaállítása
+    result_details: '{name} eredménye'
     results: '{count} találat'
     results_one: '{count} találat'
     review_action: Áttekintés
@@ -6185,7 +6189,7 @@ desktop:
     terminals: Terminál színei
     theme: Téma
     title: Beállítások
-    view_result: Megtekintés
+    verify_pdf: PDF ellenőrzése
     window: Ablak
   setup:
     action:

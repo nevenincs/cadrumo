@@ -94,11 +94,35 @@ test("a read act runs once and shows the served outcome", async ({ page }) => {
         `[data-installation-field="${field.name}"]`,
       ),
     ).toContainText(field.label);
-  await actButton(dialog, read.act).click();
+  const action = actButton(dialog, read.act);
+  await expect(action).toHaveText(label("desktop.settings.list_storage_areas"));
+  await action.click();
   await expect(
     dialog.locator('[data-installation-outcome="settled"]'),
   ).toContainText(served.outcomes.listed.status);
   expect(await calls(page)).toContain(`installation.act:${read.act}`);
+});
+
+test("a read-only row expands and collapses its result with one chevron", async ({
+  page,
+}) => {
+  const panel = await openInstallation(page, "ready", diagnosticsPage);
+  const act = "storage_check";
+  const chevron = actButton(panel, act);
+  const result = row(panel, act).locator("[data-installation-outcome]");
+  await expect(chevron).toHaveText("");
+  await expect(chevron).toHaveAttribute("aria-expanded", "false");
+  await chevron.click();
+  await expect(chevron).toHaveAttribute("aria-expanded", "true");
+  await expect(result).toBeVisible();
+  await chevron.click();
+  await expect(chevron).toHaveAttribute("aria-expanded", "false");
+  await expect(result).toBeHidden();
+  await chevron.click();
+  await expect(result).toBeVisible();
+  expect(
+    (await calls(page)).filter((call) => call === `installation.act:${act}`),
+  ).toHaveLength(1);
 });
 
 test("an act that asks confirmation shows its served preview and runs confirmed only once accepted", async ({
