@@ -42,7 +42,7 @@ from cadrumo.application.user_profile import recovery_custody
 from cadrumo.application.user_profile.authentication import ProfileAuthenticationRefusedError
 from cadrumo.application.user_profile.capsule_archive import (
     export_profile_capsule_archive,
-    read_profile_capsule_archive,
+    open_profile_capsule_archive,
 )
 from cadrumo.application.user_profile.capsule_record import ProfileRecordStore
 from cadrumo.application.user_profile.capsule_restore import restore_profile_capsule_with_password
@@ -361,20 +361,21 @@ def test_an_archive_exported_before_a_reset_restores_under_the_old_passphrase(tm
         lifecycle = ProfileCapsuleLifecycle()
         lifecycle.delete(lifecycle.confirm_delete(lifecycle.prepare_delete(profile_id=profile_id)))
 
-        with pytest.raises(ProfileAuthenticationRefusedError):
+        with pytest.raises(ProfileAuthenticationRefusedError), open_profile_capsule_archive(archive) as material:
             restore_profile_capsule_with_password(
                 label=_LABEL,
-                capsule=read_profile_capsule_archive(archive),
+                capsule=material,
                 password=_REPLACEMENT,
                 profile_decode_context=_profile_decode_context_for_test,
             )
 
-        restored = restore_profile_capsule_with_password(
-            label=_LABEL,
-            capsule=read_profile_capsule_archive(archive),
-            password=_CURRENT,
-            profile_decode_context=_profile_decode_context_for_test,
-        )
+        with open_profile_capsule_archive(archive) as material:
+            restored = restore_profile_capsule_with_password(
+                label=_LABEL,
+                capsule=material,
+                password=_CURRENT,
+                profile_decode_context=_profile_decode_context_for_test,
+            )
 
         assert restored.profile_id == str(profile_id)
         material = load_committed_profile_password_material(profile_id)

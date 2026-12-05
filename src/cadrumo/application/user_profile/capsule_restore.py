@@ -42,6 +42,7 @@ if TYPE_CHECKING:
 
     from ...domain.calculations.registry.authority_artifact import ProfileDecodeContext
     from .aggregate import CommittedProfileView
+    from .custody_ports import ProfileArchiveDatabase
     from .custody_record_ports import ProfileCustodyEnvelopePort, ProfileCustodySentinelPort
 
 
@@ -55,7 +56,7 @@ class ProfileCapsuleSource:
 
     password_envelope: ProfileCustodyEnvelopePort
     sentinel: ProfileCustodySentinelPort
-    database_bytes: bytes
+    database: bytes | ProfileArchiveDatabase
 
 
 class ProfileRestoreOutcome(BaseModel):
@@ -95,13 +96,12 @@ def read_profile_capsule_source(source: Path) -> ProfileCapsuleSource:
         raise ProfileCapsuleSourceError(str(exc)) from exc
     envelope = parsed.password_envelope
     sentinel = parsed.sentinel
-    database_bytes = parsed.database_bytes
     if sentinel.profile_id != envelope.profile_id:
         raise ProfileCapsuleSourceError("capsule source sentinel names a different profile than its envelope")
     return ProfileCapsuleSource(
         password_envelope=envelope,
         sentinel=sentinel,
-        database_bytes=database_bytes,
+        database=parsed.database,
     )
 
 
@@ -128,7 +128,7 @@ def restore_profile_capsule_with_password(
         password=password,
         password_envelope=material.password_envelope,
         sentinel=material.sentinel,
-        database_bytes=material.database_bytes,
+        database=material.database,
         root=root,
         profile_decode_context=profile_decode_context,
     )
@@ -169,7 +169,7 @@ def restore_profile_with_password(
     password: str,
     password_envelope: ProfileCustodyEnvelopePort,
     sentinel: ProfileCustodySentinelPort,
-    database_bytes: bytes,
+    database: bytes | ProfileArchiveDatabase,
     root: Path | None = None,
     profile_decode_context: ProfileDecodeContext,
 ) -> CommittedProfileView:
@@ -206,7 +206,7 @@ def restore_profile_with_password(
             sentinel=sentinel,
             data_files={},
             record_session=session,
-            database_bytes=database_bytes,
+            database=database,
             authority="password",
         )
     finally:

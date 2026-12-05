@@ -21,7 +21,7 @@ from cadrumo.application.user_profile.capsule_archive import (
     PROFILE_CAPSULE_ARCHIVE_SUFFIX,
     export_profile_capsule_archive,
     inspect_profile_capsule_archive,
-    read_restorable_profile_capsule,
+    open_restorable_profile_capsule,
 )
 from cadrumo.application.user_profile.custody_crypto_contracts import ProfileCustodyRecordIntegrityError
 from cadrumo.application.user_profile.custody_ports import (
@@ -247,7 +247,8 @@ def test_an_import_republishes_the_prepared_source_and_answers_what_the_command_
         source = (
             _archive_of(installation, tmp_path) if shape == "archive" else _capsule_directory_of(installation, tmp_path)
         )
-        read_digest = read_restorable_profile_capsule(source).digest
+        with open_restorable_profile_capsule(source) as restorable:
+            read_digest = restorable.digest
         with serving_profile_acts(served_root) as endpoint, installation_client(endpoint) as client:
             prepared = client.perform(_prepare_request(source), ArchiveImportPrepareReply)
             assert isinstance(prepared, ArchiveImportPrepareReply)
@@ -317,7 +318,9 @@ def test_a_source_changed_after_it_was_prepared_is_refused_before_the_passphrase
 
     with served_installation(tmp_path, run_cli=invoke_cli) as installation:
         source = _capsule_directory_of(installation, tmp_path)
-        database = read_restorable_profile_capsule(source).source.database_bytes
+        with open_restorable_profile_capsule(source) as restorable:
+            database = restorable.source.database
+            assert isinstance(database, bytes)
         member = next(path for path in source.rglob("*") if path.is_file() and path.read_bytes() == database)
         with serving_profile_acts(served_root) as endpoint, installation_client(endpoint) as client:
             prepared = client.perform(_prepare_request(source), ArchiveImportPrepareReply)

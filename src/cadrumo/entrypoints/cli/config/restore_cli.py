@@ -43,7 +43,7 @@ from ....core.i18n.render import tr
 from ..common import emit_envelope
 
 if TYPE_CHECKING:
-    from ....application.user_profile.capsule_restore import ProfileCapsuleSource, ProfileRestoreOutcome
+    from ....application.user_profile.capsule_restore import ProfileRestoreOutcome
 
 
 class RestorePassphraseSecrets(MachineSecretPayload):
@@ -62,18 +62,6 @@ def _collect_passphrase(*, selection: MachineSecretSelection | None) -> str:
             selection=selection,
         ).passphrase.get_secret_value()
     return prompt_secret_no_echo(tr("cli.config.custody.current_passphrase_prompt"))
-
-
-def _read_capsule_source(source: Path) -> ProfileCapsuleSource:
-    """Read restorable capsule material from a directory or a sealed archive.
-
-    The application reader tells the two shapes apart by what the path is, so
-    everything downstream sees one :class:`ProfileCapsuleSource` and the
-    publication authority stays single.
-    """
-    from ....application.user_profile.capsule_archive import read_restorable_profile_capsule
-
-    return read_restorable_profile_capsule(source).source
 
 
 def _restore_lines(outcome: ProfileRestoreOutcome) -> tuple[str, ...]:
@@ -104,6 +92,7 @@ def profile_archive_import(
     from cadrumo_client.commands.payloads import ConfigProfileArchiveImportResult
     from cadrumo_client.commands.secure_input import select_machine_secret_channel
 
+    from ....application.user_profile.capsule_archive import open_restorable_profile_capsule
     from ....application.user_profile.capsule_restore import restore_profile_capsule_with_password
     from ....domain.calculations.registry.authority import bundled_indexed_authority
 
@@ -116,12 +105,10 @@ def profile_archive_import(
 
     # Read the public capsule before consuming or prompting for its credential:
     # a malformed source should not make an operator restage a secret.
-    capsule = _read_capsule_source(file)
-
-    with bundled_indexed_authority().operation() as operation:
+    with open_restorable_profile_capsule(file) as capsule, bundled_indexed_authority().operation() as operation:
         outcome = restore_profile_capsule_with_password(
             label=label,
-            capsule=capsule,
+            capsule=capsule.source,
             password=_collect_passphrase(selection=selection),
             profile_decode_context=operation.profile_decode_context(),
         )

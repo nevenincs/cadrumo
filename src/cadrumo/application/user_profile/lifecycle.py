@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from collections.abc import Mapping
 from pathlib import Path
 from sqlite3 import DatabaseError
@@ -9,6 +10,8 @@ from uuid import UUID, uuid4
 
 from sqlalchemy.exc import SQLAlchemyError
 
+from ...core.fsync import fsync_parent_dir
+from ...core.profile_archive_limits import PROFILE_ARCHIVE_MAX_DATABASE_BYTES
 from ...core.profile_publication import ProfilePublicationKind
 from ...core.storage_taxonomy import StorageCategory
 from ...core.storage_taxonomy_locations import storage_location
@@ -23,7 +26,7 @@ from .capsule_record import (
     validate_staged_profile_record_database,
 )
 from .custody_hold_models import ProfileCustodyRetentionOverride
-from .custody_ports import verify_profile_custody_dek_against_sentinel
+from .custody_ports import ProfileArchiveDatabase, verify_profile_custody_dek_against_sentinel
 from .custody_record_ports import ProfileCustodyEnvelopePort, ProfileCustodySentinelPort
 from .custody_repository import profile_custody_transaction_lock
 from .custody_service import ProfileCustodyTransactionService
@@ -101,7 +104,7 @@ class ProfileCapsuleLifecycle:
         sentinel: ProfileCustodySentinelPort,
         data_files: Mapping[str, bytes],
         record_session: ProfileRecordSession,
-        database_bytes: bytes,
+        database: bytes | ProfileArchiveDatabase,
         authority: ProfileRestoreAuthority,
     ) -> CommittedProfileView:
         """Publish one restored capsule under a named, proven restore authority.
@@ -133,8 +136,9 @@ class ProfileCapsuleLifecycle:
             raise ValueError("profile lifecycle restore session DEK epoch differs from its password envelope")
         if data_files:
             raise ValueError("profile lifecycle restore refuses arbitrary capsule data files")
-        if not database_bytes:
-            raise ValueError("profile lifecycle restore requires its canonical profile database")
+        database_size = len(database) if isinstance(database, bytes) else database.size_bytes
+        if not 0 < database_size <= PROFILE_ARCHIVE_MAX_DATABASE_BYTES:
+            raise ValueError("profile lifecycle restore requires a bounded canonical profile database")
         verify_profile_custody_dek_against_sentinel(
             dek=record_session.encryption_key(),
             profile_id=identity,
@@ -151,7 +155,7 @@ class ProfileCapsuleLifecycle:
             stage_initializer=lambda stage_path: self._stage_and_validate_restore_database(
                 stage_path=stage_path,
                 record_session=record_session,
-                database_bytes=database_bytes,
+                database=database,
             ),
         )
         return self._profiles.load(identity)
@@ -185,12 +189,17 @@ class ProfileCapsuleLifecycle:
         *,
         stage_path: Path,
         record_session: ProfileRecordSession,
-        database_bytes: bytes,
+        database: bytes | ProfileArchiveDatabase,
     ) -> None:
         """Stage a supplied canonical DB and authenticate it before publication."""
-        database = stage_path / storage_location(StorageCategory.BUCKET_DATABASE_FILE).relative_path()
-        database.parent.mkdir(mode=0o700, exist_ok=False)
-        database.write_bytes(database_bytes)
+        database_path = stage_path / storage_location(StorageCategory.BUCKET_DATABASE_FILE).relative_path()
+        database_path.parent.mkdir(mode=0o700, exist_ok=False)
+        with database_path.open("xb") as staged:
+            for chunk in (database,) if isinstance(database, bytes) else database.chunks():
+                staged.write(chunk)
+            staged.flush()
+            os.fsync(staged.fileno())
+        fsync_parent_dir(database_path)
         (stage_path / "blobs").mkdir(mode=0o700, exist_ok=False)
         try:
             validate_staged_profile_record_database(

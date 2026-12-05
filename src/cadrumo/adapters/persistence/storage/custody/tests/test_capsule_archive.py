@@ -8,8 +8,14 @@ catalogue and restores it elsewhere without data loss.
 from __future__ import annotations
 
 import gzip
+import io
 import sqlite3
+import tarfile
+import tempfile
+from base64 import b64encode
 from contextlib import closing
+from datetime import UTC, datetime
+from hashlib import sha256
 from typing import TYPE_CHECKING
 from uuid import UUID
 
@@ -18,7 +24,7 @@ import pytest
 from cadrumo.adapters.persistence.storage.bucket.directory_layout import bucket_paths
 from cadrumo.adapters.persistence.storage.custody.capsule import (
     load_committed_profile_password_material,
-    read_committed_profile_archive_database,
+    open_committed_profile_archive_database,
 )
 from cadrumo.adapters.persistence.storage.custody.errors import ProfileCustodyRecordError
 from cadrumo.adapters.persistence.storage.custody.paths import profile_custody_path
@@ -27,21 +33,24 @@ from cadrumo.adapters.persistence.storage.tests.profile_capsule_runtime import (
     profile_authority_contexts,
 )
 from cadrumo.adapters.persistence.storage.tests.secure_sql import isolated_profile_storage_root
+from cadrumo.application.user_profile.authentication import ProfileAuthenticationRefusedError
 from cadrumo.application.user_profile.capsule_archive import (
     RECOVERY_SLOT_BYTES,
-    ProfileCapsuleArchiveError,
     export_profile_capsule_archive,
     inspect_profile_capsule_archive,
-    read_profile_capsule_archive,
+    open_profile_capsule_archive,
 )
 from cadrumo.application.user_profile.capsule_restore import restore_profile_capsule_with_password
 from cadrumo.application.user_profile.custody_ports import profile_custody_recovery_envelope_path
 from cadrumo.application.user_profile.recovery_custody import enroll_profile_recovery
 from cadrumo.application.user_profile.registration import register_profile_with_credentials
+from cadrumo.core.hashing import canonical_json_bytes
 from cadrumo.core.storage_taxonomy import StorageCategory
+from cadrumo.domain.buckets.errors import BucketImportError
 from cadrumo.domain.user_profile.values import UserProfileFact
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
     from pathlib import Path
 
 pytestmark = [pytest.mark.integration, pytest.mark.hex_application, pytest.mark.usefixtures("authority_operation")]
@@ -92,13 +101,14 @@ def test_a_profile_survives_an_archive_and_a_restore_on_a_fresh_root(tmp_path: P
         assert receipt.bucket_id == profile_id
         assert archive.is_file()
 
-        restored = restore_profile_capsule_with_password(
-            label="Restored on a fresh machine",
-            capsule=read_profile_capsule_archive(archive),
-            password=_CREDENTIAL_INPUT,
-            root=tmp_path / "fresh-machine",
-            profile_decode_context=_profile_decode_context_for_test,
-        )
+        with open_profile_capsule_archive(archive) as material:
+            restored = restore_profile_capsule_with_password(
+                label="Restored on a fresh machine",
+                capsule=material,
+                password=_CREDENTIAL_INPUT,
+                root=tmp_path / "fresh-machine",
+                profile_decode_context=_profile_decode_context_for_test,
+            )
 
         # Identity verbatim: an import that minted a new UUID would have
         # cloned the profile rather than restored it.
@@ -152,13 +162,14 @@ def test_archive_restores_wal_commits_while_an_older_reader_is_open(tmp_path: Pa
             assert reader.execute("SELECT count(*) FROM archive_fixture").fetchone() == (2,)
 
         destination = tmp_path / "wal-restored"
-        restore_profile_capsule_with_password(
-            label="Restored from live WAL",
-            capsule=read_profile_capsule_archive(archive),
-            password=_CREDENTIAL_INPUT,
-            root=destination,
-            profile_decode_context=profile_decode_context,
-        )
+        with open_profile_capsule_archive(archive) as material:
+            restore_profile_capsule_with_password(
+                label="Restored from live WAL",
+                capsule=material,
+                password=_CREDENTIAL_INPUT,
+                root=destination,
+                profile_decode_context=profile_decode_context,
+            )
         with closing(sqlite3.connect(bucket_paths(destination, profile_id).database_file)) as restored:
             assert restored.execute("PRAGMA quick_check").fetchone() == ("ok",)
             assert restored.execute("SELECT row_id FROM archive_fixture ORDER BY row_id").fetchall() == [
@@ -166,6 +177,94 @@ def test_archive_restores_wal_commits_while_an_older_reader_is_open(tmp_path: Pa
                 (2,),
                 (3,),
             ]
+
+
+def test_large_checkpointed_profile_can_be_backed_up_and_restored(tmp_path: Path) -> None:
+    _, decode_context = profile_authority_contexts()
+    with isolated_profile_storage_root(tmp_path=tmp_path) as root:
+        profile_id = _register()
+        database_path = bucket_paths(root, profile_id).database_file
+        archive = tmp_path / "large.cadrumo-bucket.tar.gz"
+        with closing(sqlite3.connect(database_path)) as writer:
+            writer.execute("CREATE TABLE archive_size_fixture (padding BLOB NOT NULL)")
+            writer.executemany("INSERT INTO archive_size_fixture VALUES (zeroblob(?))", [(1024**2,)] * 520)
+            writer.commit()
+            assert writer.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone() == (0, 0, 0)
+            assert database_path.stat().st_size > 512 * 1024**2
+
+            with (
+                pytest.raises(ProfileCustodyRecordError) as legacy_refusal,
+                open_committed_profile_archive_database(UUID(profile_id), maximum_database_bytes=384 * 1024**2),
+            ):
+                pytest.fail("the former snapshot limit admitted the large database")
+            assert legacy_refusal.value.context == {"archive_custody_failure": "database_file_size"}
+            assert not archive.exists()
+
+            writer.execute("PRAGMA wal_autocheckpoint=0")
+            writer.execute("INSERT INTO archive_size_fixture VALUES (zeroblob(137))")
+            writer.commit()
+            writer.execute("INSERT INTO archive_size_fixture VALUES (zeroblob(149))")
+            export_profile_capsule_archive(profile_id=UUID(profile_id), target=archive)
+
+        destination = tmp_path / "large-restored"
+        with open_profile_capsule_archive(archive) as source:
+            restored = restore_profile_capsule_with_password(
+                label="Large synthetic profile",
+                capsule=source,
+                password=_CREDENTIAL_INPUT,
+                root=destination,
+                profile_decode_context=decode_context,
+            )
+        assert restored.profile_id == profile_id and restored.authority == "password"
+        with closing(sqlite3.connect(bucket_paths(destination, profile_id).database_file)) as restored_database:
+            assert restored_database.execute("PRAGMA quick_check").fetchone() == ("ok",)
+            assert restored_database.execute(
+                "SELECT length(padding), count(*) FROM archive_size_fixture GROUP BY length(padding) ORDER BY 1"
+            ).fetchall() == [(137, 1), (1024**2, 520)]
+
+
+def test_restores_an_archive_written_with_the_original_v4_encoding(tmp_path: Path) -> None:
+    _, decode_context = profile_authority_contexts()
+    with isolated_profile_storage_root(tmp_path=tmp_path) as root:
+        profile_id = _register()
+        dispose_engines_for_bucket(profile_id)
+        material = load_committed_profile_password_material(UUID(profile_id))
+        database = bucket_paths(root, profile_id).database_file.read_bytes()
+        payload = canonical_json_bytes(
+            {
+                "schema_version": 1,
+                "profile_id": profile_id,
+                "password_envelope": b64encode(material.envelope.canonical_json_bytes()).decode("ascii"),
+                "sentinel": b64encode(material.sentinel.canonical_json_bytes()).decode("ascii"),
+                "recovery_slot": b64encode(bytes(4096)).decode("ascii"),
+                "database": b64encode(database).decode("ascii"),
+            }
+        )
+        header = canonical_json_bytes(
+            {
+                "archive_schema_version": 4,
+                "bucket_id": profile_id,
+                "created_at": datetime.fromtimestamp(0, UTC).isoformat().replace("+00:00", "Z"),
+                "product": "cadrumo",
+                "manifest_digest": sha256(payload).hexdigest(),
+            }
+        )
+        archive = tmp_path / "original-v4.cadrumo-bucket.tar.gz"
+        with tarfile.open(archive, "w:gz") as container:
+            for name, body in (("header.json", header), ("payload.envelope", payload)):
+                info = tarfile.TarInfo(name)
+                info.size = len(body)
+                container.addfile(info, io.BytesIO(body))
+
+        with open_profile_capsule_archive(archive) as source:
+            restored = restore_profile_capsule_with_password(
+                label="Original archive",
+                capsule=source,
+                password=_CREDENTIAL_INPUT,
+                root=tmp_path / "legacy-restored",
+                profile_decode_context=decode_context,
+            )
+        assert restored.profile_id == profile_id
 
 
 def test_archive_database_limit_counts_pages_committed_in_wal(tmp_path: Path) -> None:
@@ -181,8 +280,11 @@ def test_archive_database_limit_counts_pages_committed_in_wal(tmp_path: Path) ->
             writer.commit()
             assert database_path.stat().st_size == maximum_bytes
 
-            with pytest.raises(ProfileCustodyRecordError, match="bounded snapshot size") as refused:
-                read_committed_profile_archive_database(UUID(profile_id), maximum_database_bytes=maximum_bytes)
+            with (
+                pytest.raises(ProfileCustodyRecordError, match="bounded snapshot size") as refused,
+                open_committed_profile_archive_database(UUID(profile_id), maximum_database_bytes=maximum_bytes),
+            ):
+                pytest.fail("the committed WAL exceeds the database budget")
             assert refused.value.context == {"archive_custody_failure": "database_snapshot_size"}
 
 
@@ -219,14 +321,14 @@ def test_the_recovery_wrapper_is_excluded_from_archive_and_import(tmp_path: Path
         export_profile_capsule_archive(profile_id=UUID(profile_id), target=archive)
         destination = tmp_path / "imported"
 
-        archive_source = read_profile_capsule_archive(archive)
-        restored = restore_profile_capsule_with_password(
-            label="Imported keeping recovery",
-            capsule=archive_source,
-            password=_CREDENTIAL_INPUT,
-            root=destination,
-            profile_decode_context=_profile_decode_context_for_test,
-        )
+        with open_profile_capsule_archive(archive) as archive_source:
+            restored = restore_profile_capsule_with_password(
+                label="Imported keeping recovery",
+                capsule=archive_source,
+                password=_CREDENTIAL_INPUT,
+                root=destination,
+                profile_decode_context=_profile_decode_context_for_test,
+            )
 
         assert restored.recovery_enrolled is False
         carried = profile_custody_path(
@@ -266,11 +368,49 @@ def test_a_tampered_archive_is_refused_rather_than_partially_believed(tmp_path: 
         marker = b'"database"'
         index = expanded.find(marker)
         assert index != -1, "the payload layout changed; this probe needs updating"
-        expanded[index + 40] ^= 0xFF
+        expanded[index + 40] = ord("A") if expanded[index + 40] != ord("A") else ord("B")
         archive.write_bytes(gzip.compress(bytes(expanded)))
 
-        with pytest.raises(ProfileCapsuleArchiveError, match="digest"):
-            read_profile_capsule_archive(archive)
+        with pytest.raises(BucketImportError, match="digest"), open_profile_capsule_archive(archive):
+            pytest.fail("modified archive was accepted")
+
+
+def test_archive_refusals_do_not_leave_snapshot_or_restore_buffers(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _, decode_context = profile_authority_contexts()
+    with isolated_profile_storage_root(tmp_path=tmp_path):
+        profile_id = _register()
+        scratch = tmp_path / "archive-buffers"
+        scratch.mkdir()
+        monkeypatch.setattr(tempfile, "tempdir", str(scratch))
+        archive = tmp_path / "cleanup.cadrumo-bucket.tar.gz"
+        destination = tmp_path / "restore-refused"
+
+        def refuse_publication(_publish: Callable[[], None]) -> None:
+            raise RuntimeError("archive publication interrupted")
+
+        with pytest.raises(RuntimeError, match="publication interrupted"):
+            export_profile_capsule_archive(profile_id=UUID(profile_id), target=archive, write=refuse_publication)
+        assert not archive.exists() and not list(scratch.iterdir())
+        assert not list(tmp_path.glob("*.partial"))
+
+        export_profile_capsule_archive(profile_id=UUID(profile_id), target=archive)
+        assert not list(scratch.iterdir())
+        with pytest.raises(ProfileAuthenticationRefusedError), open_profile_capsule_archive(archive) as source:
+            restore_profile_capsule_with_password(
+                label="Wrong passphrase",
+                capsule=source,
+                password=_CREDENTIAL_INPUT + "-incorrect",
+                root=destination,
+                profile_decode_context=decode_context,
+            )
+        assert not destination.exists() and not list(scratch.iterdir())
+
+        archive.write_bytes(archive.read_bytes()[:-1])
+        with pytest.raises(BucketImportError), open_profile_capsule_archive(archive):
+            pytest.fail("an archive without its full gzip checksum was accepted")
+        assert not list(scratch.iterdir())
 
 
 def test_the_recovery_slot_is_the_declared_constant_width() -> None:
@@ -342,19 +482,16 @@ def test_an_archived_profile_keeps_its_setup_state_and_facts(tmp_path: Path) -> 
         archive = tmp_path / "facts.cadrumo-bucket.tar.gz"
         export_profile_capsule_archive(profile_id=UUID(profile_id), target=archive)
 
-        source = read_profile_capsule_archive(archive)
-
-        assert str(source.password_envelope.profile_id) == profile_id
-        assert source.sentinel.profile_id == UUID(profile_id)
-        assert source.database_bytes  # the encrypted catalogue travelled
-
-        restored = restore_profile_capsule_with_password(
-            label="Facts intact",
-            capsule=source,
-            password=_CREDENTIAL_INPUT,
-            root=tmp_path / "facts-restored",
-            profile_decode_context=_profile_decode_context_for_test,
-        )
+        with open_profile_capsule_archive(archive) as source:
+            assert str(source.password_envelope.profile_id) == profile_id
+            assert source.sentinel.profile_id == UUID(profile_id)
+            restored = restore_profile_capsule_with_password(
+                label="Facts intact",
+                capsule=source,
+                password=_CREDENTIAL_INPUT,
+                root=tmp_path / "facts-restored",
+                profile_decode_context=_profile_decode_context_for_test,
+            )
 
         assert restored.profile_id == profile_id
         assert restored.authority == "password"

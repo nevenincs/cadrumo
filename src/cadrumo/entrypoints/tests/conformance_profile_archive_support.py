@@ -36,7 +36,7 @@ from ...application.user_profile.bundle_export_operation import (
     derive_export_operation_id,
     profile_export_staged_path,
 )
-from ...application.user_profile.capsule_archive import inspect_profile_capsule_archive, read_profile_capsule_archive
+from ...application.user_profile.capsule_archive import inspect_profile_capsule_archive, open_profile_capsule_archive
 from ...application.user_profile.custody_ports import profile_capsule_archive_schema_version
 from ...application.user_profile.history_contracts import ProfileHistoryProjection, ProfileHistoryRequest
 from ...core.hashing import sha256_hex
@@ -157,8 +157,8 @@ def _retained_archive_prepare(context: ConformanceFamilyContext) -> ConformanceP
             assert result.receipt.bucket_id == profile and result.receipt.archive_schema_version == 4
             inspection = inspect_profile_capsule_archive(target)
             assert inspection.bucket_id == profile and inspection.archive_schema_version == 4
-            source = read_profile_capsule_archive(target)
-            assert source.password_envelope.profile_id == context.profile_id
+            with open_profile_capsule_archive(target) as source:
+                assert source.password_envelope.profile_id == context.profile_id
             assert target.stat().st_size > 4096
 
         return ConformancePreparation(

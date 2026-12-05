@@ -12,10 +12,12 @@ differ only in the header's ``created_at`` field.
 
 from __future__ import annotations
 
-import io
+import gzip
 import os
 import tarfile
+from collections.abc import Iterable
 from datetime import datetime
+from hashlib import sha256
 from pathlib import Path
 from uuid import uuid4
 
@@ -23,6 +25,7 @@ from .....core.external_constants import UTF_8_ENCODING
 from .....core.fsync import fsync_parent_dir
 from .....core.logging import get_logger
 from .....core.product_identity import PRODUCT_IDENTITY
+from .....core.profile_archive_limits import PROFILE_ARCHIVE_MAX_METADATA_BYTES, PROFILE_ARCHIVE_MAX_PAYLOAD_BYTES
 from ._sealed_archive_errors import SealedArchiveWriteError
 from .export_archive_header import ExportArchiveHeader
 
@@ -72,7 +75,8 @@ def write_sealed_archive(
     target_path: Path,
     *,
     header: ExportArchiveHeader,
-    payload_bytes: bytes,
+    payload: Iterable[bytes],
+    payload_size: int,
 ) -> None:
     """Write the sealed archive at ``target_path``.
 
@@ -84,55 +88,24 @@ def write_sealed_archive(
         header: Strict-validated :class:`ExportArchiveHeader`. The
             writer serialises it to UTF-8 JSON as the first archive
             member.
-        payload_bytes: The sealed payload, OPAQUE to this
-            writer. It is written byte-for-byte as the second and last
-            archive member and is never parsed, validated or interpreted
-            here.
-
-            This deliberately does NOT require an
-            :class:`~adapters.persistence.storage.envelope.contract.Envelope`, and said so
-            once by mistake. The archive is a transport: its guarantee is
-            verbatim carriage, and binding it to one payload type would
-            couple the transport to whichever caller happened to be first.
-            Parsing here would be worse than useless -- it would let the
-            transport REFUSE a sealed payload it could not understand,
-            which for encrypted material is a liability rather than a
-            safeguard.
-
-            Opaque is not unconstrained. Empty is refused below, because
-            an empty payload yields a structurally valid archive carrying
-            nothing to decrypt. Beyond that the caller owns the payload's
-            shape, its decryption, and its integrity: this layer verifies
-            no digest, including the header's ``manifest_digest``, which
-            it carries rather than checks.
+        payload: Opaque chunks written verbatim as the second member.
+        payload_size: Exact expected byte count for the payload member.
 
     Raises:
         SealedArchiveWriteError: When ``target_path`` carries the wrong
-            suffix, already exists, ``payload_bytes`` is empty,
-            or the underlying IO write fails.
+            suffix, already exists, the payload disagrees with its size or
+            digest, or the underlying IO write fails.
     """
-    if target_path.name.endswith(FORMER_PRODUCT_BUCKET_BUNDLE_SUFFIX):
+    _require_unoccupied_target(target_path)
+    if not payload_size:
+        raise SealedArchiveWriteError("sealed-archive write refused: empty payload has nothing to decrypt")
+    if not 0 < payload_size <= PROFILE_ARCHIVE_MAX_PAYLOAD_BYTES:
         raise SealedArchiveWriteError(
-            "sealed-archive write refused: former-product bundle suffix is incompatible with Cadrumo",
+            "sealed-archive write refused: payload is outside the member size limit",
         )
-    if not target_path.name.endswith(CADRUMO_BUCKET_BUNDLE_SUFFIX):
-        raise SealedArchiveWriteError(
-            f"sealed-archive write refused: target must end with {CADRUMO_BUCKET_BUNDLE_SUFFIX!r}",
-        )
-    # The payload member carries encrypted material, so zero bytes is never a
-    # legitimate value. An empty payload produced a structurally valid archive
-    # that round-tripped cleanly and carried nothing to decrypt.
-    if not payload_bytes:
-        raise SealedArchiveWriteError(
-            "sealed-archive write refused: payload_bytes is empty; there would be nothing to decrypt",
-        )
-    if target_path.exists():
-        raise SealedArchiveWriteError(
-            f"sealed-archive write refused: target_path {target_path!s} already exists; "
-            f"remove it first if a re-export is intended",
-        )
-
     header_bytes = header.model_dump_json().encode(UTF_8_ENCODING)
+    if len(header_bytes) > PROFILE_ARCHIVE_MAX_METADATA_BYTES:
+        raise SealedArchiveWriteError("sealed-archive write refused: header exceeds the member size limit")
     instant = header.created_at
     # Staged at a unique sibling and moved into place only once every member
     # is written. Building directly at the operator's path meant a failure
@@ -145,11 +118,15 @@ def write_sealed_archive(
     try:
         with staging_path.open("xb") as staged:
             staging_owned = True
-            with tarfile.open(fileobj=staged, mode="w:gz") as archive:
+            with gzip.GzipFile(filename="", fileobj=staged, mode="wb", mtime=0, compresslevel=1) as archive:
                 header_info = _normalised_tarinfo(HEADER_MEMBER_NAME, len(header_bytes), instant)
-                archive.addfile(header_info, io.BytesIO(header_bytes))
-                payload_info = _normalised_tarinfo(PAYLOAD_MEMBER_NAME, len(payload_bytes), instant)
-                archive.addfile(payload_info, io.BytesIO(payload_bytes))
+                _write_member(archive, header_info, (header_bytes,))
+                payload_info = _normalised_tarinfo(PAYLOAD_MEMBER_NAME, payload_size, instant)
+                digest = _write_member(archive, payload_info, payload)
+                if digest != header.manifest_digest:
+                    raise SealedArchiveWriteError("sealed-archive write refused: payload digest changed during writing")
+                archive.write(bytes(2 * tarfile.BLOCKSIZE))
+                archive.write(bytes(-archive.tell() % tarfile.RECORDSIZE))
             staged.flush()
             os.fsync(staged.fileno())
         if os.name == "nt":
@@ -172,6 +149,39 @@ def write_sealed_archive(
     finally:
         if staging_owned:
             _discard_staging_archive(staging_path)
+
+
+def _require_unoccupied_target(path: Path) -> None:
+    if path.name.endswith(FORMER_PRODUCT_BUCKET_BUNDLE_SUFFIX):
+        raise SealedArchiveWriteError(
+            "sealed-archive write refused: former-product bundle suffix is incompatible with Cadrumo",
+        )
+    if not path.name.endswith(CADRUMO_BUCKET_BUNDLE_SUFFIX):
+        raise SealedArchiveWriteError(
+            f"sealed-archive write refused: target must end with {CADRUMO_BUCKET_BUNDLE_SUFFIX!r}",
+        )
+    if path.exists():
+        raise SealedArchiveWriteError(
+            f"sealed-archive write refused: target_path {path!s} already exists; "
+            "remove it first if a re-export is intended",
+        )
+
+
+def _write_member(archive: gzip.GzipFile, member: tarfile.TarInfo, chunks: Iterable[bytes]) -> str:
+    """Write one fixed tar member with an exact stream length and return its digest."""
+    archive.write(member.tobuf(format=tarfile.USTAR_FORMAT))
+    remaining = member.size
+    digest = sha256()
+    for chunk in chunks:
+        remaining -= len(chunk)
+        if remaining < 0:
+            raise SealedArchiveWriteError("sealed-archive write refused: member exceeded its declared size")
+        archive.write(chunk)
+        digest.update(chunk)
+    if remaining:
+        raise SealedArchiveWriteError("sealed-archive write refused: member ended before its declared size")
+    archive.write(bytes(-member.size % tarfile.BLOCKSIZE))
+    return digest.hexdigest()
 
 
 def _discard_staging_archive(staging_path: Path) -> None:

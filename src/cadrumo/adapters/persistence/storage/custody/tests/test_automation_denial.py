@@ -29,7 +29,7 @@ from cadrumo.adapters.persistence.storage.tests.profile_capsule_runtime import p
 from cadrumo.application.user_profile.automation_lifecycle import AutomationDenial, AutomationDenialKind
 from cadrumo.application.user_profile.capsule_archive import (
     export_profile_capsule_archive,
-    read_profile_capsule_archive,
+    open_profile_capsule_archive,
 )
 from cadrumo.application.user_profile.capsule_restore import restore_profile_capsule_with_password
 from cadrumo.application.user_profile.custody_ports import bind_profile_custody_port
@@ -227,13 +227,14 @@ def test_restoring_pre_delete_backup_in_same_root_cannot_restore_delegation(
         journal = service.prepare_delete(profile_id=profile_id)
         service.execute_delete(service.confirmation_for(journal))
         _, decode = profile_authority_contexts()
-        restored = restore_profile_capsule_with_password(
-            label="Enrollment tests",
-            capsule=read_profile_capsule_archive(archive),
-            password=PROFILE_INPUT,
-            root=root,
-            profile_decode_context=decode,
-        )
+        with open_profile_capsule_archive(archive) as material:
+            restored = restore_profile_capsule_with_password(
+                label="Enrollment tests",
+                capsule=material,
+                password=PROFILE_INPUT,
+                root=root,
+                profile_decode_context=decode,
+            )
     assert str(restored.profile_id) == str(profile_id)
     with pytest.raises(AutomationCustodyError):
         subject.store.unwrap(credential=credential, now=subject.owner.current.context.now)

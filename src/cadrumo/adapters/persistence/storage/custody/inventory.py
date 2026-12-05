@@ -13,6 +13,7 @@ from uuid import UUID
 
 from .....core.directory_scan import iter_directory
 from .....core.hashing import CONTENT_DIGEST_PREFIX, canonical_json_bytes, prefixed_digest
+from .....core.profile_archive_limits import PROFILE_ARCHIVE_MAX_DATABASE_BYTES
 from .....core.storage_taxonomy import StorageCategory
 from .....core.storage_taxonomy_locations import storage_location
 from .errors import ProfileCustodyRecordError
@@ -215,7 +216,10 @@ def _build_profile_custody_inventory(
         raise ProfileCustodyRecordError("profile custody inventory cannot be empty")
     ordered = _ordered_inventory_entries(entries)
     total_bytes = sum(entry.size_bytes for entry in ordered)
-    if total_bytes > PROFILE_CUSTODY_INVENTORY_MAX_TOTAL_BYTES:
+    non_database_bytes = sum(
+        entry.size_bytes for entry in ordered if entry.relative_path != _BUCKET_DATABASE_RELATIVE_PATH
+    )
+    if non_database_bytes > PROFILE_CUSTODY_INVENTORY_MAX_TOTAL_BYTES:
         raise ProfileCustodyRecordError("profile custody inventory exceeds its total byte limit")
     covered = _durable_digest_entries(ordered)
     canonical = canonical_json_bytes(_digest_members(ordered))
@@ -306,10 +310,9 @@ def _ensure_inventory_entry_limit(entries: list[ProfileCustodyInventoryEntry]) -
 
 
 def _inventory_file_byte_limit(relative: str) -> int:
-    # SQLite can grow after enrollment, and restore stages inventory the same
-    # canonical member before publication. It still counts toward the total.
+    # Restore stages inventory the canonical database under its own bound.
     if relative == _BUCKET_DATABASE_RELATIVE_PATH:
-        return PROFILE_CUSTODY_INVENTORY_MAX_TOTAL_BYTES
+        return PROFILE_ARCHIVE_MAX_DATABASE_BYTES
     return PROFILE_CUSTODY_DATA_FILE_MAX_BYTES
 
 

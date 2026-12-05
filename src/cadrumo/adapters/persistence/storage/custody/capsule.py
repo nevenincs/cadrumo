@@ -9,6 +9,7 @@ from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import TYPE_CHECKING, cast
 from uuid import UUID
 
@@ -102,6 +103,8 @@ from .sentinel import PROFILE_CUSTODY_SENTINEL_FILENAME, write_profile_custody_s
 from .sentinel_contract import ProfileCustodySentinelRecord
 
 if TYPE_CHECKING:
+    from typing import BinaryIO
+
     from .....core.config import Settings
 
 
@@ -424,6 +427,7 @@ def publish_profile_custody_capsule(
     )
     published = False
     retained_stage = False
+    staging_handle: int | None = None
     stage_snapshot: dict[str, tuple[int, int, bool]] | None = None
     staging_handle: int | None = None
     with ExitStack() as root_anchors:
@@ -475,6 +479,7 @@ def publish_profile_custody_capsule(
                 staging_handle=staging_handle,
             )
             staging_anchors.close()
+            staging_handle = None
             write_through_windows_publication_fence(destination, root_handle=root_handle)
             published = True
             return destination
@@ -482,13 +487,15 @@ def publish_profile_custody_capsule(
             raise ProfileCustodyRecordError("profile capsule could not be atomically published") from exc
         finally:
             content_anchors.close()
-            if not published and not retained_stage and stage_snapshot is not None:
-                remove_windows_unpublished_staging(
-                    staging,
-                    staging_handle=staging_handle,
-                    snapshot=stage_snapshot,
-                )
-            staging_anchors.close()
+            try:
+                if not published and not retained_stage and staging_handle is not None:
+                    remove_windows_unpublished_staging(
+                        staging,
+                        staging_handle=staging_handle,
+                        snapshot=stage_snapshot if stage_snapshot is not None else windows_stage_snapshot(staging),
+                    )
+            finally:
+                staging_anchors.close()
 
 
 def _publish_profile_custody_capsule_posix(
@@ -1083,30 +1090,41 @@ def load_committed_profile_password_material(
         return material
 
 
-def read_committed_profile_archive_database(
+@contextmanager
+def open_committed_profile_archive_database(
     profile_id: UUID,
     *,
     maximum_database_bytes: int,
     root: Path | None = None,
-) -> tuple[ProfileCustodyPasswordMaterial, bytes]:
+) -> Generator[tuple[ProfileCustodyPasswordMaterial, BinaryIO, int]]:
     """Snapshot the canonical database under the same capsule anchor as its password material."""
+    with TemporaryDirectory(prefix="cadrumo-archive-") as directory:
+        target = Path(directory) / "snapshot.sqlite"
+        material, size = _capture_committed_profile_archive_database(
+            profile_id, target=target, maximum_database_bytes=maximum_database_bytes, root=root
+        )
+        with target.open("rb") as stream:
+            yield material, stream, size
+
+
+def _capture_committed_profile_archive_database(
+    profile_id: UUID, *, target: Path, maximum_database_bytes: int, root: Path | None
+) -> tuple[ProfileCustodyPasswordMaterial, int]:
     failure = ProfileArchiveCustodyFailure.CAPSULE_RECORD
     try:
         with _anchored_committed_password_material(profile_id, root=root) as (material, capsule_fd):
             failure = ProfileArchiveCustodyFailure.DATABASE_PATH
             relative = storage_location(StorageCategory.BUCKET_DATABASE_FILE).relative_path()
             database_path = material.capsule_path / relative
-            if capsule_fd is None:
-                database = snapshot_archive_database(database_path, maximum_bytes=maximum_database_bytes)
-            else:
-                db_fd = posix_open_child_directory(capsule_fd, relative.parent.name)
-                try:
-                    database = snapshot_archive_database(
-                        database_path, maximum_bytes=maximum_database_bytes, parent_fd=db_fd
-                    )
-                finally:
+            db_fd = None if capsule_fd is None else posix_open_child_directory(capsule_fd, relative.parent.name)
+            try:
+                size = snapshot_archive_database(
+                    database_path, target=target, maximum_bytes=maximum_database_bytes, parent_fd=db_fd
+                )
+            finally:
+                if db_fd is not None:
                     os.close(db_fd)
-            return material, database
+            return material, size
     except ProfileCustodyRecordError as error:
         if error.context is None:
             error.context = failure.context()
@@ -1208,11 +1226,11 @@ __all__ = [
     "load_committed_profile_password_material",
     "load_committed_profile_recovery_material",
     "load_staged_profile_custody_label_record",
+    "open_committed_profile_archive_database",
     "parse_profile_custody_commit",
     "profile_custody_deletion_path",
     "profile_custody_staging_path",
     "publish_profile_custody_capsule",
-    "read_committed_profile_archive_database",
     "recognize_current_profile_capsule",
     "remove_committed_profile_custody_recovery_envelope",
     "remove_profile_custody_deletion_tombstone",

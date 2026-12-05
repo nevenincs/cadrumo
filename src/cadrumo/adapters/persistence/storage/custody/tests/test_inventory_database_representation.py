@@ -99,7 +99,7 @@ def test_the_database_paths_are_named_from_the_storage_taxonomy() -> None:
     assert frozenset({"db/cadrumo.db"}) == DATABASE_PRESENCE_ONLY_RELATIVE_PATHS
 
 
-def test_only_the_canonical_database_can_use_the_inventory_total(
+def test_only_the_canonical_database_has_a_separate_inventory_budget(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     capsule = _capsule_with_an_open_connection(tmp_path)
@@ -110,7 +110,15 @@ def test_only_the_canonical_database_can_use_the_inventory_total(
     assert database_size > 128
     assert observed.total_bytes == database_size + len(_COMMIT_BYTES) + len(_ENVELOPE_BYTES)
 
-    monkeypatch.setattr(inventory, "PROFILE_CUSTODY_INVENTORY_MAX_TOTAL_BYTES", observed.total_bytes - 1)
+    monkeypatch.setattr(inventory, "PROFILE_ARCHIVE_MAX_DATABASE_BYTES", database_size - 1)
+    with pytest.raises(ProfileCustodyRecordError, match="file exceeds its byte limit"):
+        inventory_profile_custody_capsule(_PROFILE_ID, capsule)
+    monkeypatch.setattr(inventory, "PROFILE_ARCHIVE_MAX_DATABASE_BYTES", database_size)
+
+    record_bytes = len(_COMMIT_BYTES) + len(_ENVELOPE_BYTES)
+    monkeypatch.setattr(inventory, "PROFILE_CUSTODY_INVENTORY_MAX_TOTAL_BYTES", record_bytes)
+    assert inventory_profile_custody_capsule(_PROFILE_ID, capsule).total_bytes == observed.total_bytes
+    monkeypatch.setattr(inventory, "PROFILE_CUSTODY_INVENTORY_MAX_TOTAL_BYTES", record_bytes - 1)
     with pytest.raises(ProfileCustodyRecordError, match="total byte limit"):
         inventory_profile_custody_capsule(_PROFILE_ID, capsule)
 

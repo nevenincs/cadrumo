@@ -153,11 +153,11 @@ def _serve_archive_import_prepare(
     request: ArchiveImportPrepareRequest, exchange: InstallationActExchange
 ) -> ArchiveImportPrepareReply:
     """Read the source before any credential is asked for, as the command reads it before prompting."""
-    from cadrumo.application.user_profile.capsule_archive import read_restorable_profile_capsule
+    from cadrumo.application.user_profile.capsule_archive import open_restorable_profile_capsule
 
-    with _installation_scope(exchange):
-        capsule = read_restorable_profile_capsule(Path(request.path))
-    return exchange.reply(ArchiveImportPrepareReply, source_digest=capsule.digest)
+    with _installation_scope(exchange), open_restorable_profile_capsule(Path(request.path)) as capsule:
+        digest = capsule.digest
+    return exchange.reply(ArchiveImportPrepareReply, source_digest=digest)
 
 
 def _serve_archive_import(request: ArchiveImportRequest, exchange: InstallationActExchange) -> ArchiveImportReply:
@@ -167,12 +167,14 @@ def _serve_archive_import(request: ArchiveImportRequest, exchange: InstallationA
     before the passphrase is asked for, and the members that were digested are
     the ones published, so replacing the path afterwards changes nothing.
     """
-    from cadrumo.application.user_profile.capsule_archive import read_restorable_profile_capsule
+    from cadrumo.application.user_profile.capsule_archive import open_restorable_profile_capsule
     from cadrumo.application.user_profile.capsule_restore import restore_profile_capsule_with_password
     from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 
-    with _installation_scope(exchange, changes_custody=True):
-        capsule = read_restorable_profile_capsule(Path(request.path))
+    with (
+        _installation_scope(exchange, changes_custody=True),
+        open_restorable_profile_capsule(Path(request.path)) as capsule,
+    ):
         if not compare_digest(capsule.digest, request.source_digest):
             raise AutomationCustodyError(AutomationCustodyCode.CONFLICT)
         with exchange.reserve_profiles((capsule.source.password_envelope.profile_id,)):

@@ -77,7 +77,7 @@ INSTALLATION_ACT_DEFAULT_DEADLINE_SECONDS: Final[float] = 30.0
 #: before anything is deleted, and each profile is then erased in turn.
 INSTALLATION_RESET_DEADLINE_SECONDS: Final[float] = 900.0
 
-#: Seconds a reclaim or an archive import may run: both walk or copy a tree whose size is the operator's.
+#: Seconds for a reclaim or an archive act that reads or copies bulk local data.
 INSTALLATION_BULK_DEADLINE_SECONDS: Final[float] = 600.0
 
 #: How long a client may take to hold a delivered secret before reading it back.
@@ -762,12 +762,19 @@ INSTALLATION_ACT_CONTRACTS: Final[Mapping[InstallationAct, InstallationActContra
         deadline_seconds=INSTALLATION_RESET_DEADLINE_SECONDS,
         outcome_read_by=InstallationAct.RESET_STATUS,
     ),
-    InstallationActContract(InstallationAct.ARCHIVE_INSPECT, ArchiveInspectRequest, ArchiveInspectReply, _READS),
+    InstallationActContract(
+        InstallationAct.ARCHIVE_INSPECT,
+        ArchiveInspectRequest,
+        ArchiveInspectReply,
+        _READS,
+        deadline_seconds=INSTALLATION_BULK_DEADLINE_SECONDS,
+    ),
     InstallationActContract(
         InstallationAct.ARCHIVE_IMPORT_PREPARE,
         ArchiveImportPrepareRequest,
         ArchiveImportPrepareReply,
         _READS,
+        deadline_seconds=INSTALLATION_BULK_DEADLINE_SECONDS,
     ),
     InstallationActContract(
         InstallationAct.ARCHIVE_IMPORT,

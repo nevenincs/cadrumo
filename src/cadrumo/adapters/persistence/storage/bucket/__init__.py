@@ -16,7 +16,7 @@ helpers in :mod:`keystore_paths` enforce that custody material lives outside the
 The sealed-archive surface spans three modules: :mod:`export_archive_header`
 defines :data:`ARCHIVE_SCHEMA_VERSION` and :class:`ExportArchiveHeader`, while
 :mod:`sealed_archive_writer` and :mod:`sealed_archive_reader` own
-:func:`write_sealed_archive` and :func:`read_sealed_archive` for
+:func:`write_sealed_archive` and :func:`open_sealed_archive` for
 application-level bucket export/import. These helpers own archive shape and
 metadata normalisation only; profile payload composition remains in
 :mod:`application.user_profile`, while :mod:`application.bucket_maintenance`

@@ -1,113 +1,59 @@
-"""Back a profile up to a sealed archive, and bring it back on another machine.
+"""Export an encrypted profile snapshot and read the same custody for restore.
 
-The archive is the operator's answer to "this machine is gone". It carries a
-published capsule's custody material and its encrypted database, and it
-restores through the SAME publication path a directory restore uses: both
-readers produce a
-:class:`~cadrumo.application.user_profile.capsule_restore.ProfileCapsuleSource`, and exactly
-one thing knows how to turn that into a published profile.
-
-**Nothing here encrypts anything, and that is the design rather than an
-omission.** Every member is already ciphertext under the operator's password:
-the database is authenticated-encrypted under the profile's data key, and the
-password envelope and sentinel protect that data key under supervised
-Argon2id. Recovery is deliberately external. Wrapping the bundle a second time under the
-same password would double the derivation cost at both ends, guard nothing an
-attacker was not already facing, and mint a second key schedule over one
-secret. The archive is exactly as strong as the password that already protects
-the profile, and no stronger claim is made for it.
-
-Three properties are enforced rather than documented.
-
-The member set is INVARIANT. The schema-v1 recovery slot remains constant-size
-but is required to carry the absent marker. A recovery wrapper is never backup
-cargo; a restored profile enrols recovery again explicitly.
-
-The label never enters the archive. It lives in the published capsule as a
-plaintext projection beside the ciphertext, so an archive built by copying the
-capsule directory would publish the operator's chosen label to anyone who can
-read a tar. Building from the capsule source excludes it structurally, because
-that reader does not read it; the label is supplied again at import.
-
-Identity is preserved verbatim. Bucket identity IS profile identity, so an
-import that minted a new one would have cloned the profile rather than
-restored it.
+The archive carries the password envelope, DEK sentinel and encrypted
+database under the existing profile password. Recovery and the plaintext
+profile label never travel in the archive.
 """
 
 from __future__ import annotations
 
+import json
+import os
 from base64 import b64decode, b64encode
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from hashlib import sha256
+from tempfile import TemporaryFile
 from typing import TYPE_CHECKING, Final
-from uuid import UUID
 
 from pydantic import BaseModel
 
 from ...core.errors.hierarchy import CadrumoError
-from ...core.external_constants import UTF_8_ENCODING
-from ...core.hashing import bounded_canonical_json_bytes, sha256_hex
+from ...core.hashing import bounded_canonical_json_bytes, canonical_json_bytes
 from ...core.identity.bucket import BucketId
 from ...core.identity.digest import ContentDigest
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.product_identity import PRODUCT_IDENTITY
+from ...core.profile_archive_limits import PROFILE_ARCHIVE_MAX_DATABASE_BYTES, PROFILE_ARCHIVE_MAX_METADATA_BYTES
 from ...core.time.clock import now as clock_now
 from ...core.type_guards import is_str_keyed_dict
 from .capsule_restore import ProfileCapsuleSource, read_profile_capsule_source
 from .custody_ports import (
+    ProfileArchiveDatabase,
     ProfileCapsuleArchiveHeaderMaterial,
+    open_profile_capsule_archive_container,
+    open_profile_custody_archive_source,
     parse_profile_custody_capsule_members,
     profile_capsule_archive_schema_version,
-    read_profile_capsule_archive_container,
-    read_profile_custody_archive_source,
     write_profile_capsule_archive_container,
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Generator, Iterator
     from pathlib import Path
+    from typing import BinaryIO
+    from uuid import UUID
 
     from .custody_ports import ProfileCustodyCapsuleSourceMaterial
 
-_CAPSULE_ARCHIVE_PAYLOAD_SCHEMA_VERSION: Final[int] = 1
-
-RECOVERY_SLOT_BYTES: Final[int] = 4096
-"""Constant width of the recovery slot, enrolled or not.
-
-Sized well above a real recovery wrapper (684 bytes measured) so the padding
-never has to be revisited for an ordinary record, and refused rather than
-truncated if one ever exceeds it. The width is what makes enrolment
-un-inferable: a slot that shrank when absent would signal the absence just as
-loudly as omitting it.
-"""
-
-_ABSENT_RECOVERY_LENGTH: Final[int] = 0
-_SLOT_LENGTH_PREFIX_BYTES: Final[int] = 4
-#: The largest capsule-archive payload this product will write.
-#:
-#: Public because it is a CROSS-LAYER contract, not an internal bound: the
-#: sealed-archive reader in the storage adapter sets its own member ceiling at
-#: or above this value, so no archive this product produced can carry a member
-#: the reader refuses. The adapter deliberately keeps its own constant rather
-#: than importing this one -- an adapter importing the application layer would
-#: invert the dependency -- so the two are held equal by a test, and that test
-#: needs a public name to compare against.
-PROFILE_CAPSULE_ARCHIVE_MAX_PAYLOAD_BYTES: Final[int] = 512 * 1024 * 1024
-
-# Every three database bytes take four payload bytes under base64. This is a
-# read ceiling for the published database only. The encoder bounds the entire
-# payload, including the remaining JSON and custody material.
-_MAX_ARCHIVE_DATABASE_BYTES: Final[int] = PROFILE_CAPSULE_ARCHIVE_MAX_PAYLOAD_BYTES // 4 * 3
-
-#: The file-name suffix every sealed archive carries.
-#:
-#: The sealed-archive writer in the storage adapter enforces the same suffix
-#: from its own constant, for the reason given above for the payload bound: an
-#: adapter does not import the application layer. A test holds the two equal.
-PROFILE_CAPSULE_ARCHIVE_SUFFIX: Final[str] = f".{PRODUCT_IDENTITY.python_package}-bucket.tar.gz"
-
-_DIGEST_MEMBER_LENGTH_BYTES: Final[int] = 8
+RECOVERY_SLOT_BYTES: Final = 4096
+PROFILE_CAPSULE_ARCHIVE_SUFFIX: Final = f".{PRODUCT_IDENTITY.python_package}-bucket.tar.gz"
+_PAYLOAD_SCHEMA_VERSION: Final = 1
+# The original writer emits sorted, compact JSON, with the database first.
+_DATABASE_PREFIX: Final = b'{"database":"'
+_METADATA_KEYS: Final = {"password_envelope", "profile_id", "recovery_slot", "schema_version", "sentinel"}
+_DIGEST_MEMBER_LENGTH_BYTES: Final = 8
 
 
 class ProfileCapsuleArchiveError(CadrumoError):
@@ -116,29 +62,14 @@ class ProfileCapsuleArchiveError(CadrumoError):
 
 @dataclass(frozen=True, slots=True)
 class RestorableProfileCapsule:
-    """Capsule material read once, with the digest of exactly the members that were read.
-
-    A restore publishes ``source`` itself and never reads the path again, so
-    the digest names the bytes that will be published and not whatever the
-    path holds later.
-    """
+    """Open capsule material and the digest of the exact members to publish."""
 
     source: ProfileCapsuleSource
     digest: ContentDigest
 
 
 def refuse_unwritable_profile_capsule_archive_target(target: Path) -> None:
-    """Refuse an export destination before any capsule is read or sealed.
-
-    The sealed-archive writer refuses the same two destinations, but only
-    after the capsule has been read, and as a storage failure that names an
-    internal write. An operator learns here which suffix the path needs, and
-    that an existing backup is theirs to move and is never replaced.
-
-    Raises:
-        ProfileCapsuleArchiveError: ``target`` lacks the archive suffix, or a
-            file already exists there.
-    """
+    """Refuse an invalid or occupied destination before reading the profile."""
     if not target.name.endswith(PROFILE_CAPSULE_ARCHIVE_SUFFIX):
         raise ProfileCapsuleArchiveError(
             translated_message="cli.config.profile.archive.refusal.export_suffix",
@@ -159,20 +90,11 @@ class ProfileCapsuleArchiveReceipt(BaseModel):
     target: str
     archive_schema_version: int
     recovery_enrolled: bool
-    """Whether the source profile was enrolled when the archive was made.
-
-    Recovery itself is never archive cargo; this receipt reports only the
-    source state already visible to the authenticated local operator.
-    """
+    """Whether the source profile was enrolled when the archive was made."""
 
 
 class ProfileCapsuleArchiveInspection(BaseModel):
-    """What an archive discloses without any key at all.
-
-    Exactly the plaintext header. Every field here is readable by anyone
-    holding the file, so nothing may be added to it that is a fact about the
-    operator rather than about the archive.
-    """
+    """The plaintext header fields disclosed without a key."""
 
     model_config = STRICT_FROZEN_CONFIG
 
@@ -191,44 +113,36 @@ def export_profile_capsule_archive(
     now: datetime | None = None,
     write: Callable[[Callable[[], None]], None] | None = None,
 ) -> ProfileCapsuleArchiveReceipt:
-    """Write a committed snapshot of ``profile_id`` to a sealed archive.
+    """Stream a committed SQLite snapshot to an atomically published archive."""
+    with open_profile_custody_archive_source(
+        profile_id, maximum_database_bytes=PROFILE_ARCHIVE_MAX_DATABASE_BYTES, root=root
+    ) as (source, recovery_enrolled):
+        if source.password_envelope.profile_id != profile_id:
+            raise ProfileCapsuleArchiveError("published capsule names a different profile than the export target")
+        tail = _encode_metadata(source)
+        digest = sha256()
+        payload_size = 0
+        for chunk in _encode_payload(source.database, tail):
+            digest.update(chunk)
+            payload_size += len(chunk)
+        archive_schema_version = profile_capsule_archive_schema_version()
+        header = ProfileCapsuleArchiveHeaderMaterial(
+            product=PRODUCT_IDENTITY.python_package,
+            bucket_id=str(profile_id),
+            manifest_digest=digest.hexdigest(),
+            archive_schema_version=archive_schema_version,
+            created_at=(now or clock_now()).astimezone(UTC),
+        )
 
-    Args:
-        profile_id: The published profile to back up.
-        target: Destination archive path. Refused if it already exists.
-        root: Storage root override; the effective root when omitted.
-        now: Creation instant for the header; the clock when omitted.
-        write: Optional admission around the concrete sealed-container write.
+        def publish() -> None:
+            write_profile_capsule_archive_container(
+                target, header=header, payload=_encode_payload(source.database, tail), payload_size=payload_size
+            )
 
-    Returns:
-        A :class:`ProfileCapsuleArchiveReceipt` naming what was written.
-
-    Raises:
-        ProfileCapsuleArchiveError: When the capsule is not published, or a
-            member does not fit the archive's invariant layout.
-    """
-    source, recovery_enrolled = read_profile_custody_archive_source(
-        profile_id, maximum_database_bytes=_MAX_ARCHIVE_DATABASE_BYTES, root=root
-    )
-    if source.password_envelope.profile_id != profile_id:
-        raise ProfileCapsuleArchiveError("published capsule names a different profile than the export target")
-    payload = _encode_payload(source)
-    archive_schema_version = profile_capsule_archive_schema_version()
-    header = ProfileCapsuleArchiveHeaderMaterial(
-        product=PRODUCT_IDENTITY.python_package,
-        bucket_id=str(profile_id),
-        manifest_digest=sha256_hex(payload),
-        archive_schema_version=archive_schema_version,
-        created_at=(now or clock_now()).astimezone(UTC),
-    )
-
-    def publish() -> None:
-        write_profile_capsule_archive_container(target, header=header, payload_bytes=payload)
-
-    if write is None:
-        publish()
-    else:
-        write(publish)
+        if write is None:
+            publish()
+        else:
+            write(publish)
     return ProfileCapsuleArchiveReceipt(
         bucket_id=str(profile_id),
         target=str(target),
@@ -238,155 +152,148 @@ def export_profile_capsule_archive(
 
 
 def inspect_profile_capsule_archive(source: Path) -> ProfileCapsuleArchiveInspection:
-    """Report what ``source`` discloses without decrypting anything.
-
-    Reads the plaintext header only. This is what an operator can learn about
-    an archive they are unsure of, and equally what anyone else can learn from
-    a copy of it.
-    """
-    contents = read_profile_capsule_archive_container(source)
+    """Report the plaintext header after validating the bounded container."""
+    with open_profile_capsule_archive_container(source) as contents:
+        header = contents.header
     return ProfileCapsuleArchiveInspection(
-        product=contents.header.product,
-        bucket_id=contents.header.bucket_id,
-        archive_schema_version=contents.header.archive_schema_version,
-        created_at=contents.header.created_at,
-        manifest_digest=contents.header.manifest_digest,
+        product=header.product,
+        bucket_id=header.bucket_id,
+        archive_schema_version=header.archive_schema_version,
+        created_at=header.created_at,
+        manifest_digest=header.manifest_digest,
     )
 
 
-def read_profile_capsule_archive(source: Path) -> ProfileCapsuleSource:
-    """Return the restorable capsule material carried by ``source``.
-
-    The digest check below is the ONLY integrity check the payload gets. The
-    sealed-archive transport is deliberately opaque: it stores and returns the
-    bytes it was handed verbatim, names no payload type, and carries the
-    header's ``manifest_digest`` without verifying it. So this is not
-    belt-and-braces over a self-validating container -- match the header's
-    digest against the payload it labels here, before any member is parsed, or
-    a truncated or edited archive is partially believed.
-
-    The result is the same type a capsule DIRECTORY produces, which is what
-    lets an import and a directory restore converge on one publication path
-    instead of growing a second one.
-
-    Raises:
-        ProfileCapsuleArchiveError: When the archive's digest does not match
-            its payload, or a member is missing or will not parse.
-    """
-    contents = read_profile_capsule_archive_container(source)
-    payload = contents.payload_bytes
-    if sha256_hex(payload) != contents.header.manifest_digest:
-        raise ProfileCapsuleArchiveError("archive payload does not match the digest its header declares")
-    return _decode_payload(payload, expected_bucket_id=contents.header.bucket_id)
+@contextmanager
+def open_profile_capsule_archive(source: Path) -> Generator[ProfileCapsuleSource]:
+    """Decode bounded ciphertext to a private file held through restore."""
+    with TemporaryFile() as temporary, os.fdopen(temporary.fileno(), "r+b", closefd=False) as database:
+        with open_profile_capsule_archive_container(source) as contents:
+            size, metadata = _decode_payload(contents.payload, database)
+            header = contents.header
+        yield _parse_members(metadata, database=ProfileArchiveDatabase(database, size), bucket_id=header.bucket_id)
 
 
-def read_restorable_profile_capsule(source: Path) -> RestorableProfileCapsule:
-    """Read restorable capsule material from a capsule directory or a sealed archive.
-
-    The two shapes differ only in how their material is read, and they are
-    told apart by what the path is, never by a claim about it: someone
-    recovering from a failure should not have to say which kind of backup they
-    hold. Everything after this sees one :class:`ProfileCapsuleSource`.
-
-    Raises:
-        ProfileCapsuleSourceError: The directory is not a readable capsule.
-        ProfileCapsuleArchiveError: The archive's digest does not match its
-            payload, or a member is missing or will not parse.
-    """
-    material = read_profile_capsule_source(source) if source.is_dir() else read_profile_capsule_archive(source)
-    return RestorableProfileCapsule(source=material, digest=_capsule_source_digest(material))
+@contextmanager
+def open_restorable_profile_capsule(source: Path) -> Generator[RestorableProfileCapsule]:
+    """Read material once and hold the exact digested database through publication."""
+    if source.is_dir():
+        material = read_profile_capsule_source(source)
+        yield RestorableProfileCapsule(source=material, digest=_capsule_source_digest(material))
+    else:
+        with open_profile_capsule_archive(source) as material:
+            yield RestorableProfileCapsule(source=material, digest=_capsule_source_digest(material))
 
 
 def _capsule_source_digest(source: ProfileCapsuleSource) -> ContentDigest:
     """Digest the three members a restore publishes, each framed by its length."""
     digest = sha256()
-    for member in (
-        source.password_envelope.canonical_json_bytes(),
-        source.sentinel.canonical_json_bytes(),
-        source.database_bytes,
-    ):
+    for member in (source.password_envelope.canonical_json_bytes(), source.sentinel.canonical_json_bytes()):
         digest.update(len(member).to_bytes(_DIGEST_MEMBER_LENGTH_BYTES, "big"))
         digest.update(member)
+    database = source.database
+    size = len(database) if isinstance(database, bytes) else database.size_bytes
+    digest.update(size.to_bytes(_DIGEST_MEMBER_LENGTH_BYTES, "big"))
+    for chunk in (database,) if isinstance(database, bytes) else database.chunks():
+        digest.update(chunk)
     return digest.hexdigest()
 
 
-def _encode_payload(source: ProfileCustodyCapsuleSourceMaterial) -> bytes:
-    """Serialise one capsule source into the archive's invariant layout."""
+def _encode_metadata(source: ProfileCustodyCapsuleSourceMaterial[ProfileArchiveDatabase]) -> bytes:
     return bounded_canonical_json_bytes(
         {
-            "schema_version": _CAPSULE_ARCHIVE_PAYLOAD_SCHEMA_VERSION,
+            "schema_version": _PAYLOAD_SCHEMA_VERSION,
             "profile_id": str(source.password_envelope.profile_id),
             "password_envelope": b64encode(source.password_envelope.canonical_json_bytes()).decode("ascii"),
             "sentinel": b64encode(source.sentinel.canonical_json_bytes()).decode("ascii"),
-            "recovery_slot": b64encode(_encode_recovery_slot()).decode("ascii"),
-            "database": b64encode(source.database_bytes).decode("ascii"),
+            "recovery_slot": b64encode(bytes(RECOVERY_SLOT_BYTES)).decode("ascii"),
         },
-        maximum_bytes=PROFILE_CAPSULE_ARCHIVE_MAX_PAYLOAD_BYTES,
-        subject="profile capsule archive payload",
+        maximum_bytes=PROFILE_ARCHIVE_MAX_METADATA_BYTES,
+        subject="profile capsule archive metadata",
     )
 
 
-def _encode_recovery_slot() -> bytes:
-    """Return the permanently empty recovery slot.
-
-    The slot remains in schema v1 for layout stability, but a recovery wrapper
-    never travels inside an archive: a restored profile enrols recovery again
-    explicitly if the operator wants it.
-    """
-    body = b""
-    capacity = RECOVERY_SLOT_BYTES - _SLOT_LENGTH_PREFIX_BYTES
-    if len(body) > capacity:
-        raise ProfileCapsuleArchiveError("recovery wrapper exceeds the archive's constant recovery slot")
-    length = _ABSENT_RECOVERY_LENGTH
-    return length.to_bytes(_SLOT_LENGTH_PREFIX_BYTES, "big") + body + bytes(capacity - len(body))
+def _encode_payload(database: ProfileArchiveDatabase, metadata: bytes) -> Iterator[bytes]:
+    yield _DATABASE_PREFIX
+    for chunk in database.chunks():
+        yield b64encode(chunk)
+    yield b'",' + metadata[1:]
 
 
-def _decode_payload(payload_bytes: bytes, *, expected_bucket_id: str) -> ProfileCapsuleSource:
-    """Parse the archive payload back into restorable capsule material."""
-    import json
+def _decode_payload(chunks: Iterator[bytes], database: BinaryIO) -> tuple[int, bytes]:
+    first = next(chunks, b"")
+    if not first.startswith(_DATABASE_PREFIX):
+        raise ProfileCapsuleArchiveError("archive payload is missing the canonical database member")
+    data = first[len(_DATABASE_PREFIX) :]
+    size = 0
+    while True:
+        encoded, quote, tail = data.partition(b'"')
+        # Retain the final quantum to validate padding only at the closing quote.
+        boundary = len(encoded) if quote else max(0, (len(encoded) - 4) // 4 * 4)
+        decoded = _decode_database_block(encoded[:boundary], final=bool(quote))
+        size += len(decoded)
+        if size > PROFILE_ARCHIVE_MAX_DATABASE_BYTES:
+            raise ProfileCapsuleArchiveError("archive database exceeds its byte limit")
+        database.write(decoded)
+        if quote:
+            if not size:
+                raise ProfileCapsuleArchiveError("archive database is empty")
+            return size, _read_metadata(tail, chunks)
+        following = next(chunks, b"")
+        if not following:
+            raise ProfileCapsuleArchiveError("archive database member is unterminated")
+        data = encoded[boundary:] + following
 
+
+def _decode_database_block(encoded: bytes, *, final: bool) -> bytes:
     try:
-        decoded_payload: object = json.loads(payload_bytes.decode(UTF_8_ENCODING))
-    except (UnicodeDecodeError, ValueError) as exc:
-        raise ProfileCapsuleArchiveError("archive payload is not readable canonical JSON") from exc
-    if not is_str_keyed_dict(decoded_payload):
-        raise ProfileCapsuleArchiveError("archive payload is not a canonical JSON object")
-    payload = decoded_payload
-    if payload.get("schema_version") != _CAPSULE_ARCHIVE_PAYLOAD_SCHEMA_VERSION:
-        raise ProfileCapsuleArchiveError("archive payload does not declare the current layout")
-    if payload.get("profile_id") != expected_bucket_id:
-        raise ProfileCapsuleArchiveError("archive payload names a different profile than its header")
+        if not final and b"=" in encoded:
+            raise ValueError("premature base64 padding")
+        return b64decode(encoded, validate=True)
+    except ValueError as exc:
+        raise ProfileCapsuleArchiveError("archive payload carries a malformed database member") from exc
+
+
+def _read_metadata(first: bytes, chunks: Iterator[bytes]) -> bytes:
+    if len(first) > PROFILE_ARCHIVE_MAX_METADATA_BYTES:
+        raise ProfileCapsuleArchiveError("archive capsule metadata exceeds its byte limit")
+    tail = bytearray(first)
+    for chunk in chunks:
+        if len(tail) + len(chunk) > PROFILE_ARCHIVE_MAX_METADATA_BYTES:
+            raise ProfileCapsuleArchiveError("archive capsule metadata exceeds its byte limit")
+        tail.extend(chunk)
+    if not tail.startswith(b","):
+        raise ProfileCapsuleArchiveError("archive payload is missing capsule metadata")
+    return b"{" + tail[1:]
+
+
+def _parse_members(metadata: bytes, *, database: ProfileArchiveDatabase, bucket_id: str) -> ProfileCapsuleSource:
+    try:
+        payload: object = json.loads(metadata)
+        canonical = canonical_json_bytes(payload)
+    except (ValueError, RecursionError) as exc:
+        raise ProfileCapsuleArchiveError("archive capsule metadata is not readable canonical JSON") from exc
+    if not is_str_keyed_dict(payload) or payload.keys() != _METADATA_KEYS or canonical != metadata:
+        raise ProfileCapsuleArchiveError("archive capsule metadata is not the canonical member set")
+    if payload["schema_version"] != _PAYLOAD_SCHEMA_VERSION or payload["profile_id"] != bucket_id:
+        raise ProfileCapsuleArchiveError("archive payload layout or profile identity disagrees with its header")
+    if _member(payload, "recovery_slot") != bytes(RECOVERY_SLOT_BYTES):
+        raise ProfileCapsuleArchiveError("archive recovery slot must be empty and of constant width")
     source = parse_profile_custody_capsule_members(
         envelope_bytes=_member(payload, "password_envelope"),
         sentinel_bytes=_member(payload, "sentinel"),
-        database_bytes=_member(payload, "database"),
+        database=database,
     )
-    _decode_recovery_slot(_member(payload, "recovery_slot"))
     if (
-        str(source.password_envelope.profile_id) != expected_bucket_id
+        str(source.password_envelope.profile_id) != bucket_id
         or source.sentinel.profile_id != source.password_envelope.profile_id
     ):
         raise ProfileCapsuleArchiveError("archive members do not agree on one profile identity")
-    return ProfileCapsuleSource(
-        password_envelope=source.password_envelope,
-        sentinel=source.sentinel,
-        database_bytes=source.database_bytes,
-    )
+    return ProfileCapsuleSource(source.password_envelope, source.sentinel, source.database)
 
 
-def _decode_recovery_slot(slot: bytes) -> None:
-    """Require the archive's recovery slot to be empty."""
-    if len(slot) != RECOVERY_SLOT_BYTES:
-        raise ProfileCapsuleArchiveError("archive recovery slot is not the constant width")
-    length = int.from_bytes(slot[:_SLOT_LENGTH_PREFIX_BYTES], "big")
-    if length == _ABSENT_RECOVERY_LENGTH:
-        return None
-    raise ProfileCapsuleArchiveError("archive recovery slot must not carry recovery material")
-
-
-def _member(decoded: dict[str, object], key: str) -> bytes:
-    """Return one base64 member, refusing a missing or malformed one by name."""
-    raw = decoded.get(key)
+def _member(payload: dict[str, object], key: str) -> bytes:
+    raw = payload[key]
     if not isinstance(raw, str):
         raise ProfileCapsuleArchiveError(f"archive payload is missing its {key}")
     try:
@@ -404,7 +311,7 @@ __all__ = [
     "RestorableProfileCapsule",
     "export_profile_capsule_archive",
     "inspect_profile_capsule_archive",
-    "read_profile_capsule_archive",
-    "read_restorable_profile_capsule",
+    "open_profile_capsule_archive",
+    "open_restorable_profile_capsule",
     "refuse_unwritable_profile_capsule_archive_target",
 ]

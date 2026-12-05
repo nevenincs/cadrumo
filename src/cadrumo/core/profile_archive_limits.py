@@ -1,0 +1,15 @@
+"""Shared byte ceilings for an encrypted profile database and its archive representation."""
+
+from typing import Final
+
+PROFILE_ARCHIVE_MAX_DATABASE_BYTES: Final = 2 * 1024**3
+PROFILE_ARCHIVE_MAX_METADATA_BYTES: Final = 64 * 1024
+PROFILE_ARCHIVE_MAX_PAYLOAD_BYTES: Final = (
+    PROFILE_ARCHIVE_MAX_DATABASE_BYTES + 2
+) // 3 * 4 + PROFILE_ARCHIVE_MAX_METADATA_BYTES
+
+__all__ = [
+    "PROFILE_ARCHIVE_MAX_DATABASE_BYTES",
+    "PROFILE_ARCHIVE_MAX_METADATA_BYTES",
+    "PROFILE_ARCHIVE_MAX_PAYLOAD_BYTES",
+]

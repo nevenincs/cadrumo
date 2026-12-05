@@ -63,7 +63,7 @@ from cadrumo.application.user_profile.automation_custody_port import (
 )
 from cadrumo.application.user_profile.capsule_archive import (
     export_profile_capsule_archive,
-    read_profile_capsule_archive,
+    open_profile_capsule_archive,
 )
 from cadrumo.application.user_profile.capsule_restore import restore_profile_capsule_with_password
 from cadrumo.application.user_profile.login_session import authenticate_profile_for_invocation
@@ -367,13 +367,14 @@ def test_backup_excludes_automation_and_restore_cannot_resurrect(subject: Subjec
     assert str(subject.material.grant.grant_id).encode() not in expanded
     destination = tmp_path / "restored"
     _, decode = profile_authority_contexts()
-    restore_profile_capsule_with_password(
-        label="Restored",
-        capsule=read_profile_capsule_archive(archive),
-        password=_CREDENTIAL_INPUT,
-        root=destination,
-        profile_decode_context=decode,
-    )
+    with open_profile_capsule_archive(archive) as material:
+        restore_profile_capsule_with_password(
+            label="Restored",
+            capsule=material,
+            password=_CREDENTIAL_INPUT,
+            root=destination,
+            profile_decode_context=decode,
+        )
     restored = AutomationControlStore(root=destination, binding=subject.store.binding, secrets_store=subject.native)
     with pytest.raises(AutomationCustodyError, match="missing"):
         restored.unwrap(credential=subject.credential, now=NOW)

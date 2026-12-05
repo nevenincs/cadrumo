@@ -45,11 +45,11 @@ _SQLITE_ARCHIVE_FAILURES: Final = {
 }
 
 
-def snapshot_archive_database(path: Path, *, maximum_bytes: int, parent_fd: int | None = None) -> bytes:
+def snapshot_archive_database(path: Path, *, target: Path, maximum_bytes: int, parent_fd: int | None = None) -> int:
     """Copy one committed SQLite read snapshot, including pages still in WAL.
 
-    SQLite holds the snapshot through the backup. The encrypted rows stay in
-    SQLite's page representation, and the destination lives only in memory.
+    SQLite holds the snapshot through the backup. The private destination
+    carries encrypted rows in SQLite's page representation.
     """
     try:
         with ExitStack() as anchors:
@@ -75,18 +75,19 @@ def snapshot_archive_database(path: Path, *, maximum_bytes: int, parent_fd: int 
                         "profile archive database exceeds its bounded snapshot size",
                         context=ProfileArchiveCustodyFailure.DATABASE_SNAPSHOT_SIZE.context(),
                     )
-                with closing(sqlite3.connect(":memory:")) as destination:
+                with closing(sqlite3.connect(target)) as destination:
                     destination.execute(f"PRAGMA page_size={page_size}")
-                    source.backup(destination, progress=_require_archive_backup_progress)
-                    payload = destination.serialize()
+                    destination.execute("PRAGMA journal_mode=OFF")
+                    source.backup(destination, pages=256, progress=_require_archive_backup_progress)
                 if not os.path.samestat(observed, _archive_database_entry(path, parent_fd=parent_fd)):
                     raise ProfileCustodyRecordError("profile archive database changed identity during its snapshot")
-                if len(payload) != page_count * page_size:
+                size = target.stat().st_size
+                if size != page_count * page_size:
                     raise ProfileCustodyRecordError(
                         "profile archive database snapshot size changed during backup",
                         context=ProfileArchiveCustodyFailure.DATABASE_SNAPSHOT_INCONSISTENT.context(),
                     )
-                return payload
+                return size
     except (OSError, sqlite3.Error) as exc:
         raise ProfileCustodyRecordError(
             "profile archive database snapshot could not be taken", context=_archive_snapshot_error_context(exc)

@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import base64
 import os
-from collections.abc import Callable, Generator, Mapping
+from collections.abc import Callable, Generator, Iterable, Mapping
 from contextlib import AbstractContextManager, closing, contextmanager
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -29,6 +29,7 @@ from ....application.user_profile.custody_crypto_contracts import (
     ProfileRecordEncryptedBlob,
 )
 from ....application.user_profile.custody_ports import (
+    ProfileArchiveDatabase,
     ProfileBucketStoragePathsPort,
     ProfileBucketStoragePort,
     ProfileCapsuleArchiveContentsMaterial,
@@ -73,7 +74,7 @@ from .bucket.output_language_hint import (
     read_bucket_output_language_hint,
     write_bucket_output_language_hint,
 )
-from .bucket.sealed_archive_reader import read_sealed_archive
+from .bucket.sealed_archive_reader import open_sealed_archive
 from .bucket.sealed_archive_writer import write_sealed_archive
 from .crypto.aead import EncryptedBlob, decrypt_record, encrypt_record
 from .custody.automation_retirement import profile_automation_enrolled, retire_profile_automation
@@ -88,11 +89,11 @@ from .custody.capsule import (
     load_committed_profile_password_material,
     load_committed_profile_recovery_material,
     load_staged_profile_custody_label_record,
+    open_committed_profile_archive_database,
     profile_custody_deletion_path,
     profile_custody_staging_path,
     publish_profile_custody_capsule,
     publish_staged_profile_custody_capsule,
-    read_committed_profile_archive_database,
     recognize_current_profile_capsule,
     remove_committed_profile_custody_recovery_envelope,
     remove_profile_custody_deletion_tombstone,
@@ -349,7 +350,8 @@ class _PersistenceProfileCustody:
         target: Path,
         *,
         header: ProfileCapsuleArchiveHeaderMaterial,
-        payload_bytes: bytes,
+        payload: Iterable[bytes],
+        payload_size: int,
     ) -> None:
         write_sealed_archive(
             target,
@@ -360,36 +362,38 @@ class _PersistenceProfileCustody:
                 archive_schema_version=header.archive_schema_version,
                 created_at=header.created_at,
             ),
-            payload_bytes=payload_bytes,
+            payload=payload,
+            payload_size=payload_size,
         )
 
-    def read_archive_container(self, source: Path) -> ProfileCapsuleArchiveContentsMaterial:
-        contents = read_sealed_archive(source)
-        return ProfileCapsuleArchiveContentsMaterial(
-            header=ProfileCapsuleArchiveHeaderMaterial(
-                product=contents.header.product,
-                bucket_id=contents.header.bucket_id,
-                manifest_digest=contents.header.manifest_digest,
-                archive_schema_version=contents.header.archive_schema_version,
-                created_at=contents.header.created_at,
-            ),
-            payload_bytes=contents.payload_bytes,
-        )
+    @contextmanager
+    def open_archive_container(self, source: Path) -> Generator[ProfileCapsuleArchiveContentsMaterial]:
+        with open_sealed_archive(source) as (header, payload):
+            yield ProfileCapsuleArchiveContentsMaterial(
+                header=ProfileCapsuleArchiveHeaderMaterial(
+                    product=header.product,
+                    bucket_id=header.bucket_id,
+                    manifest_digest=header.manifest_digest,
+                    archive_schema_version=header.archive_schema_version,
+                    created_at=header.created_at,
+                ),
+                payload=payload,
+            )
 
     def parse_capsule_members(
         self,
         *,
         envelope_bytes: bytes,
         sentinel_bytes: bytes,
-        database_bytes: bytes,
-    ) -> ProfileCustodyCapsuleSourceMaterial:
+        database: ProfileArchiveDatabase,
+    ) -> ProfileCustodyCapsuleSourceMaterial[ProfileArchiveDatabase]:
         return ProfileCustodyCapsuleSourceMaterial(
             password_envelope=parse_profile_custody_envelope(envelope_bytes),
             sentinel=parse_profile_custody_sentinel_record(sentinel_bytes),
-            database_bytes=database_bytes,
+            database=database,
         )
 
-    def read_capsule_source(self, source: Path) -> ProfileCustodyCapsuleSourceMaterial:
+    def read_capsule_source(self, source: Path) -> ProfileCustodyCapsuleSourceMaterial[bytes]:
         def required(relative: Path, maximum_bytes: int, subject: str) -> bytes:
             try:
                 return read_profile_custody_local_record(source / relative, maximum_bytes=maximum_bytes)
@@ -417,14 +421,17 @@ class _PersistenceProfileCustody:
         )
         return ProfileCustodyCapsuleSourceMaterial(envelope, sentinel, database_bytes)
 
-    def read_archive_source(
+    @contextmanager
+    def open_archive_source(
         self, profile_id: UUID, *, maximum_database_bytes: int, root: Path | None = None
-    ) -> tuple[ProfileCustodyCapsuleSourceMaterial, bool]:
-        material, database = read_committed_profile_archive_database(
+    ) -> Generator[tuple[ProfileCustodyCapsuleSourceMaterial[ProfileArchiveDatabase], bool]]:
+        with open_committed_profile_archive_database(
             profile_id, maximum_database_bytes=maximum_database_bytes, root=root
-        )
-        source = ProfileCustodyCapsuleSourceMaterial(material.envelope, material.sentinel, database)
-        return source, self.recovery_envelope_path(material.capsule_path).exists()
+        ) as (material, stream, size):
+            source = ProfileCustodyCapsuleSourceMaterial(
+                material.envelope, material.sentinel, ProfileArchiveDatabase(stream, size)
+            )
+            yield source, self.recovery_envelope_path(material.capsule_path).exists()
 
     def inventory_committed(
         self,

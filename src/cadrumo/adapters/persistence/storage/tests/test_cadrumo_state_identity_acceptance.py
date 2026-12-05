@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
+from hashlib import sha256
 from pathlib import Path
 
 import pytest
@@ -11,7 +12,7 @@ from .....core.config import Settings
 from .....core.config_state_root import FormerProductStateError
 from .....domain.buckets.errors import BucketImportError
 from ..bucket.export_archive_header import ARCHIVE_SCHEMA_VERSION, ExportArchiveHeader
-from ..bucket.sealed_archive_reader import read_sealed_archive
+from ..bucket.sealed_archive_reader import open_sealed_archive
 from ..bucket.sealed_archive_writer import write_sealed_archive
 from ..errors import StorageValidationError
 from ..runtime_repository import secure_object_repository_for_active_bucket
@@ -64,15 +65,17 @@ def test_fresh_state_uses_one_cadrumo_identity_across_persistence_boundaries(tmp
         session_namespaces = {record.namespace for record in repository.iter_all_records_raw()}
 
     archive_path = tmp_path / "profile.cadrumo-bucket.tar.gz"
+    payload = b"encrypted-envelope"
     header = ExportArchiveHeader(
         product="cadrumo",
         bucket_id=_BUCKET_ID,
-        manifest_digest="7" * 64,
+        manifest_digest=sha256(payload).hexdigest(),
         archive_schema_version=ARCHIVE_SCHEMA_VERSION,
         created_at=_INSTANT,
     )
-    write_sealed_archive(archive_path, header=header, payload_bytes=b"encrypted-envelope")
-    archive = read_sealed_archive(archive_path)
+    write_sealed_archive(archive_path, header=header, payload=(payload,), payload_size=len(payload))
+    with open_sealed_archive(archive_path) as (header, chunks):
+        received = b"".join(chunks)
 
     assert storage_root == platform_base / "cadrumo" / "storage"
     assert database_path.is_file()
@@ -93,8 +96,8 @@ def test_fresh_state_uses_one_cadrumo_identity_across_persistence_boundaries(tmp
     assert AEAT_BROWSER_SESSION_NAMESPACE.namespace in session_namespaces
     assert session_namespaces, "the fresh bucket persisted nothing, so this proves no identity"
     assert all(namespace.split(".")[0] == "cadrumo" for namespace in session_namespaces), session_namespaces
-    assert archive.header.product == "cadrumo"
-    assert archive.payload_bytes == b"encrypted-envelope"
+    assert header.product == "cadrumo"
+    assert received == b"encrypted-envelope"
     assert not (platform_base / "aeat").exists()
     assert not (storage_root / "aeat.db").exists()
     assert not (tmp_path / "profile.aeat-bucket.tar.gz").exists()
@@ -133,7 +136,7 @@ def test_former_states_are_refused_without_mutation_or_canonical_creation(tmp_pa
 
     former_bundle = tmp_path / "former-bundle.aeat-bucket.tar.gz"
     former_bundle.write_bytes(b"former-bundle-bytes")
-    with pytest.raises(BucketImportError):
-        read_sealed_archive(former_bundle)
+    with pytest.raises(BucketImportError), open_sealed_archive(former_bundle):
+        pytest.fail("former bundle was accepted")
     assert former_bundle.read_bytes() == b"former-bundle-bytes"
     assert not (tmp_path / "former-bundle.cadrumo-bucket.tar.gz").exists()

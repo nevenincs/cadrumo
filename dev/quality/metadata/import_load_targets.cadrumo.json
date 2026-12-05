@@ -2463,6 +2463,7 @@
         "cadrumo.core.prior_domiciliation_election",
         "cadrumo.core.process_binding",
         "cadrumo.core.product_identity",
+        "cadrumo.core.profile_archive_limits",
         "cadrumo.core.profile_discovery",
         "cadrumo.core.profile_publication",
         "cadrumo.core.profile_root_environment",

@@ -11,7 +11,7 @@ Core types:
 
 from __future__ import annotations
 
-from collections.abc import Callable, Generator, Mapping
+from collections.abc import Callable, Generator, Iterable, Iterator, Mapping
 from contextlib import AbstractContextManager, contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
@@ -31,6 +31,8 @@ from ...core.storage_taxonomy import StorageCategory, StorageCustodyProfile
 from ...core.storage_taxonomy_locations import storage_location
 
 if TYPE_CHECKING:
+    from typing import BinaryIO
+
     from ...domain.buckets.event import BucketEventHistoryCatalogue
     from ...domain.calculations.registry.authority_artifact import ProfileDecodeContext
     from ...domain.user_profile.portable_export import CarriedSecureObject
@@ -127,12 +129,32 @@ class ProfileCustodyRecordSessionMaterial:
 
 
 @dataclass(frozen=True, slots=True)
-class ProfileCustodyCapsuleSourceMaterial:
+class ProfileArchiveDatabase:
+    """Rewindable ciphertext owned by the open archive or snapshot scope."""
+
+    stream: BinaryIO
+    size_bytes: int
+
+    def chunks(self) -> Iterator[bytes]:
+        """Read the exact database in chunks aligned for streaming base64."""
+        self.stream.seek(0)
+        remaining = self.size_bytes
+        while remaining:
+            size = min(remaining, 768 * 1024)
+            chunk = self.stream.read(size)
+            if len(chunk) != size:
+                raise ValueError("profile archive database ended before its declared size")
+            remaining -= size
+            yield chunk
+
+
+@dataclass(frozen=True, slots=True)
+class ProfileCustodyCapsuleSourceMaterial[DatabaseT: (bytes, ProfileArchiveDatabase)]:
     """Parsed unpublished capsule members required by restore orchestration."""
 
     password_envelope: ProfileCustodyEnvelopePort
     sentinel: ProfileCustodySentinelPort
-    database_bytes: bytes
+    database: DatabaseT
 
 
 @dataclass(frozen=True, slots=True)
@@ -151,7 +173,7 @@ class ProfileCapsuleArchiveContentsMaterial:
     """Opaque sealed-container result supplied to profile archive policy."""
 
     header: ProfileCapsuleArchiveHeaderMaterial
-    payload_bytes: bytes
+    payload: Iterator[bytes]
 
 
 def profile_capsule_archive_schema_version() -> int:
@@ -163,42 +185,46 @@ def write_profile_capsule_archive_container(
     target: Path,
     *,
     header: ProfileCapsuleArchiveHeaderMaterial,
-    payload_bytes: bytes,
+    payload: Iterable[bytes],
+    payload_size: int,
 ) -> None:
     """Write an opaque profile payload through the sealed-container provider."""
     profile_custody_port().write_archive_container(
         target,
         header=header,
-        payload_bytes=payload_bytes,
+        payload=payload,
+        payload_size=payload_size,
     )
 
 
-def read_profile_capsule_archive_container(source: Path) -> ProfileCapsuleArchiveContentsMaterial:
-    """Read an opaque profile payload through the sealed-container provider."""
-    return profile_custody_port().read_archive_container(source)
+def open_profile_capsule_archive_container(
+    source: Path,
+) -> AbstractContextManager[ProfileCapsuleArchiveContentsMaterial]:
+    """Open an opaque profile payload through the sealed-container provider."""
+    return profile_custody_port().open_archive_container(source)
 
 
 def parse_profile_custody_capsule_members(
-    *, envelope_bytes: bytes, sentinel_bytes: bytes, database_bytes: bytes
-) -> ProfileCustodyCapsuleSourceMaterial:
+    *, envelope_bytes: bytes, sentinel_bytes: bytes, database: ProfileArchiveDatabase
+) -> ProfileCustodyCapsuleSourceMaterial[ProfileArchiveDatabase]:
     """Parse archive-carried custody records through their persistence owner."""
     return profile_custody_port().parse_capsule_members(
         envelope_bytes=envelope_bytes,
         sentinel_bytes=sentinel_bytes,
-        database_bytes=database_bytes,
+        database=database,
     )
 
 
-def read_profile_custody_capsule_source(source: Path) -> ProfileCustodyCapsuleSourceMaterial:
+def read_profile_custody_capsule_source(source: Path) -> ProfileCustodyCapsuleSourceMaterial[bytes]:
     """Read and parse one unpublished capsule through the custody provider."""
     return profile_custody_port().read_capsule_source(source)
 
 
-def read_profile_custody_archive_source(
+def open_profile_custody_archive_source(
     profile_id: UUID, *, maximum_database_bytes: int, root: Path | None = None
-) -> tuple[ProfileCustodyCapsuleSourceMaterial, bool]:
+) -> AbstractContextManager[tuple[ProfileCustodyCapsuleSourceMaterial[ProfileArchiveDatabase], bool]]:
     """Read the exact published profile for backup and report recovery enrollment."""
-    return profile_custody_port().read_archive_source(
+    return profile_custody_port().open_archive_source(
         profile_id, maximum_database_bytes=maximum_database_bytes, root=root
     )
 
@@ -444,13 +470,14 @@ class ProfileCustodyPort(Protocol):
         target: Path,
         *,
         header: ProfileCapsuleArchiveHeaderMaterial,
-        payload_bytes: bytes,
+        payload: Iterable[bytes],
+        payload_size: int,
     ) -> None:
         """Write one opaque sealed profile archive."""
         ...
 
-    def read_archive_container(self, source: Path) -> ProfileCapsuleArchiveContentsMaterial:
-        """Read one opaque sealed profile archive."""
+    def open_archive_container(self, source: Path) -> AbstractContextManager[ProfileCapsuleArchiveContentsMaterial]:
+        """Open one opaque sealed profile archive."""
         ...
 
     def parse_capsule_members(
@@ -458,18 +485,18 @@ class ProfileCustodyPort(Protocol):
         *,
         envelope_bytes: bytes,
         sentinel_bytes: bytes,
-        database_bytes: bytes,
-    ) -> ProfileCustodyCapsuleSourceMaterial:
+        database: ProfileArchiveDatabase,
+    ) -> ProfileCustodyCapsuleSourceMaterial[ProfileArchiveDatabase]:
         """Parse archive-carried custody records through their owner."""
         ...
 
-    def read_capsule_source(self, source: Path) -> ProfileCustodyCapsuleSourceMaterial:
+    def read_capsule_source(self, source: Path) -> ProfileCustodyCapsuleSourceMaterial[bytes]:
         """Read and parse one unpublished capsule directory."""
         ...
 
-    def read_archive_source(
+    def open_archive_source(
         self, profile_id: UUID, *, maximum_database_bytes: int, root: Path | None = None
-    ) -> tuple[ProfileCustodyCapsuleSourceMaterial, bool]:
+    ) -> AbstractContextManager[tuple[ProfileCustodyCapsuleSourceMaterial[ProfileArchiveDatabase], bool]]:
         """Read a committed capsule under the archive's database ceiling."""
         ...
 

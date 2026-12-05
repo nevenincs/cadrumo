@@ -157,14 +157,14 @@ def test_restore_refuses_missing_arbitrary_and_malformed_current_database(tmp_pa
     _lifecycle, envelope, sentinel, session = _create_capsule(tmp_path / "source")
     database_bytes = _database(tmp_path / "source").read_bytes()
 
-    with pytest.raises(ValueError, match="requires its canonical profile database"):
+    with pytest.raises(ValueError, match="requires a bounded canonical profile database"):
         ProfileCapsuleLifecycle(root=tmp_path / "missing").restore(
             label="Restore target",
             password_envelope=envelope,
             sentinel=sentinel,
             data_files={},
             record_session=session,
-            database_bytes=b"",
+            database=b"",
             authority="password",
         )
     with pytest.raises(ValueError, match="refuses arbitrary capsule data files"):
@@ -174,19 +174,23 @@ def test_restore_refuses_missing_arbitrary_and_malformed_current_database(tmp_pa
             sentinel=sentinel,
             data_files={"untrusted.bin": b"arbitrary"},
             record_session=session,
-            database_bytes=database_bytes,
+            database=database_bytes,
             authority="password",
         )
+    malformed = tmp_path / "malformed"
     with pytest.raises(ProfileRecordIntegrityError, match="authenticated current-record validation"):
-        ProfileCapsuleLifecycle(root=tmp_path / "malformed").restore(
+        ProfileCapsuleLifecycle(root=malformed).restore(
             label="Restore target",
             password_envelope=envelope,
             sentinel=sentinel,
             data_files={},
             record_session=session,
-            database_bytes=b"not a sqlite database",
+            database=b"not a sqlite database",
             authority="password",
         )
+    capsules = malformed / "buckets"
+    assert not (capsules / str(envelope.profile_id)).exists()
+    assert not list(capsules.glob(f".{envelope.profile_id}.staging-*"))
 
 
 def test_restore_refuses_duplicate_or_mismatched_current_record_lineage(tmp_path: Path) -> None:
@@ -229,7 +233,7 @@ def test_restore_refuses_duplicate_or_mismatched_current_record_lineage(tmp_path
             sentinel=sentinel,
             data_files={},
             record_session=session,
-            database_bytes=duplicate_database.read_bytes(),
+            database=duplicate_database.read_bytes(),
             authority="password",
         )
 
@@ -249,7 +253,7 @@ def test_restore_refuses_duplicate_or_mismatched_current_record_lineage(tmp_path
             sentinel=sentinel,
             data_files={},
             record_session=mismatched_session,
-            database_bytes=_database(tmp_path / "source").read_bytes(),
+            database=_database(tmp_path / "source").read_bytes(),
             authority="password",
         )
 
@@ -270,7 +274,7 @@ def test_restore_refuses_a_database_bound_to_a_different_profile_uuid(tmp_path: 
             sentinel=create_profile_custody_sentinel(envelope=other_envelope, dek=_DEK),
             data_files={},
             record_session=other_session,
-            database_bytes=_database(tmp_path / "source").read_bytes(),
+            database=_database(tmp_path / "source").read_bytes(),
             authority="password",
         )
 
