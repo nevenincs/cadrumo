@@ -179,13 +179,15 @@ def _walk_year(
 ) -> WalkedYear:
     claimed = sum((claim.amount for claim in claims), Decimal("0"))
     if revision.amortization.method in FREE_AMOUNT_METHODS:
+        # A claim that spends the last of the basis still belongs to its own election year.
+        has_basis_at_year_start = free_base_remains(revision, history, tax_year=tax_year - 1)
         return WalkedYear(
             tax_year=tax_year,
             claims=claims,
-            gaps=gaps,
+            gaps=gaps if has_basis_at_year_start else (),
             consumed_before=consumed_before,
             charge=None,
-            absence=PlanFigureAbsence.FREE_ELECTION,
+            absence=PlanFigureAbsence.FREE_ELECTION if has_basis_at_year_start else PlanFigureAbsence.BASIS_EXHAUSTED,
             reason_key=None,
             consumed_through=consumed_before + claimed,
         )

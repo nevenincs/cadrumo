@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import date
+from decimal import Decimal
 
 import pytest
 
@@ -11,11 +12,13 @@ from cadrumo.application.actividad_asset.activity_asset_read_models import (
     OPENING_REMEDY_REASON_KEYS,
     TIMELINE_FIELD_PATHS,
     ActivityAssetClaimState,
+    ActivityAssetRegisterState,
 )
 from cadrumo.application.actividad_asset.operations import ActivityAssetOperations
 from cadrumo.application.actividad_asset.schedule_walk import PlanFigureAbsence
 from cadrumo.core.i18n.render import lookup_translation
 from cadrumo.domain.renta.actividad_asset.election import DirectEstimationRegime
+from cadrumo.domain.renta.actividad_asset.errors import ActividadAssetValidationError
 from cadrumo.domain.renta.actividad_asset.lifecycle import (
     ActivityAssetRevision,
     OpeningAmortizationHistory,
@@ -51,6 +54,64 @@ def test_an_open_free_method_year_reads_as_applicable() -> None:
     assert row.claim_state is ActivityAssetClaimState.MISSING
     assert row.claimable_intervals
     assert row.applies is True
+
+
+def test_a_free_method_year_after_an_effective_claim_spends_the_basis_does_not_apply() -> None:
+    operations = _free_register()
+    first_year = low_value_revision().in_service_date.year
+    start = date(first_year, 1, 1)
+    next_start = date(first_year + 1, 1, 1)
+    charge = operations.forecast(
+        asset_id=_ASSET, covered_from=start, covered_until=next_start, requested_free_amount=Decimal("250.00")
+    )
+    claim = operations.record_claim(charge, creating_operation="test.free").claim
+
+    first, later = operations.plan(_ASSET)
+    (listed,) = operations.list_elements()
+
+    assert first.tax_year == first_year
+    assert first.absence is PlanFigureAbsence.FREE_ELECTION
+    assert first.claim_state is ActivityAssetClaimState.CLAIMED
+    assert first.claims[0].claim_id == claim.claim_id
+    assert later.tax_year == first_year + 1
+    assert later.absence is PlanFigureAbsence.BASIS_EXHAUSTED
+    assert later.claim_state is ActivityAssetClaimState.NOT_DUE
+    assert later.claimable_intervals == ()
+    assert later.applies is False
+    assert listed.state is ActivityAssetRegisterState.FULLY_AMORTIZED
+    assert listed.findings.missing == 0
+    assert listed.default_claim_year is None
+    with pytest.raises(ActividadAssetValidationError, match="free_amount_exceeds_remaining_basis"):
+        operations.forecast(
+            asset_id=_ASSET,
+            covered_from=next_start,
+            covered_until=date(first_year + 2, 1, 1),
+            requested_free_amount=Decimal("0.01"),
+        )
+
+    replacement = operations.forecast(
+        asset_id=_ASSET,
+        covered_from=start,
+        covered_until=next_start,
+        requested_free_amount=Decimal("200.00"),
+        supersedes_claim_id=claim.claim_id,
+    )
+    operations.record_claim(replacement, creating_operation="test.free.correct", supersedes_claim_id=claim.claim_id)
+
+    first, later = operations.plan(_ASSET)
+    (listed,) = operations.list_elements()
+
+    assert first.claim_state is ActivityAssetClaimState.SUPERSEDED
+    assert first.claims[0].effective is False
+    assert later.absence is PlanFigureAbsence.FREE_ELECTION
+    assert later.claim_state is ActivityAssetClaimState.MISSING
+    (interval,) = later.claimable_intervals
+    assert interval.covered_from == next_start
+    assert interval.covered_through == date(first_year + 1, 12, 31)
+    assert later.applies is True
+    assert listed.pending is not None
+    assert Decimal(listed.pending.decimal) == Decimal("50.00")
+    assert listed.default_claim_year == later.tax_year
 
 
 def test_a_year_after_the_basis_is_spent_does_not_apply() -> None:
