@@ -50,7 +50,7 @@ from .binding_terminal_origin import TerminalOriginExpectation
 from .binding_value_contract import BindingDataType, BindingValueChannel, BindingValueContract
 from .credit_reconciliation import CreditReconciliationEntry
 from .errors import RegistryValidationError
-from .field_absence import absent_when_none, later_absent_when_empty, later_absent_when_none
+from .field_absence import absent_when_none, later_absent_when_empty, later_absent_when_false, later_absent_when_none
 from .ids import (
     ApplicationLinkId,
     BindingId,
@@ -674,12 +674,12 @@ class ModeloRevision(RegistryRevisionDeclaration):
     authority_grade: Annotated[RegistryAuthorityGradeField | None, MANIFEST_ONLY] = None
     calculation_effective_legal_ref: Annotated[LegalRefId | None, MANIFEST_ONLY] = Field(
         default=None,
-        exclude_if=lambda value: value is None,
+        exclude_if=later_absent_when_none,
         description="Revision legal reference whose entry into force bounds explicit historical calculations.",
     )
     operator_review_required_for_filing: Annotated[bool, MANIFEST_ONLY] = Field(
         default=False,
-        exclude_if=lambda value: not value,
+        exclude_if=later_absent_when_false,
         description="Require an operator's revision signoff independently of any legal-reference signoff.",
     )
     family_dispositions: Annotated[Mapping[str, SchemaFamilyDispositionDeclaration], MANIFEST_ONLY, FROZEN_MAPPING] = (

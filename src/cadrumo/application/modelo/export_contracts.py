@@ -45,7 +45,9 @@ from typing import ClassVar, NamedTuple
 
 from pydantic import BaseModel, Field, NonNegativeInt
 
+from ...core.external_constants import OutputLanguage
 from ...core.filing_year import FilingYear
+from ...core.i18n.render import tr
 from ...core.identity.bucket import BucketId
 from ...core.identity.digest import ContentDigest, PrefixedContentDigest
 from ...core.identity.hex_ids import CalculationRevisionId, WorkUnitId
@@ -57,6 +59,13 @@ from ...core.period import Period
 from ...core.prior_domiciliation_election import PriorDomiciliationElection
 from ...core.refund_election import RefundElection
 from ...core.result_disposition import ResultDisposition
+from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+from ...domain.calculations.registry.errors import (
+    RegistryFailureClassification,
+    RegistryFailureCondition,
+    RegistrySnapshotError,
+    RegistryValidationError,
+)
 from ...domain.calculations.registry.schema_exports import ExportLayoutDefinition
 from ...domain.filing.schema import ModeloCasillaProvenance
 from ...domain.filing.software_identity import (
@@ -89,6 +98,7 @@ from ..operations.next_step import OperationNextStepErrorMixin
 from .action_errors import (
     ModeloPreconditionErrorMixin,
 )
+from .finding_message_text import period_name_words
 from .preconditions import (
     ModeloPreconditionFailure,
     build_modelo_precondition_failure_for_scenario,
@@ -114,7 +124,7 @@ class ModeloExportReadinessRefusal(BaseModel):
 
     reason: str
     context: dict[str, str]
-    precondition_failure: ModeloPreconditionFailure
+    precondition_failure: ModeloPreconditionFailure | None = None
 
 
 def _modelo_export_layout_readiness_refusal(
@@ -150,23 +160,72 @@ def modelo_export_readiness_refusal(
     filing_year: int,
     period: Period,
     registry_ready: bool,
+    operation: PinnedAuthorityOperation,
+    language: OutputLanguage,
 ) -> ModeloExportReadinessRefusal | None:
     """Return the one declared readiness outcome when local export is unavailable.
 
-    The application evaluates layout renderability and chooses the declared
-    action.  The CLI may only resolve this returned verdict against its live
-    surface before presentation.
+    The filing provider owns grade admission. A classified grade refusal is a
+    report finding, while a filing-grade schema can be assessed for renderability.
     """
     if not registry_ready:
         return None
-    provider = build_runtime_schema_provider(
-        filing_year=filing_year,
-        period=period,
-        modelos=(modelo,),
-    )
+    try:
+        provider = build_runtime_schema_provider(
+            filing_year=filing_year,
+            period=period,
+            modelos=(modelo,),
+            operation=operation,
+        )
+    except (RegistrySnapshotError, RegistryValidationError) as exc:
+        failure = exc.registry_failure
+        if failure is None or failure.condition is not RegistryFailureCondition.SNAPSHOT_AUTHORITY_GRADE_SUFFICIENT:
+            raise
+        return _modelo_export_grade_readiness_refusal(
+            failure, modelo=modelo, filing_year=filing_year, period=period, language=language
+        )
     subview = provider.get_subview(modelo)
     layout = subview.export_layouts[0] if subview.export_layouts else None
     return _modelo_export_layout_readiness_refusal(modelo=modelo, layout=layout)
+
+
+def _modelo_export_grade_readiness_refusal(
+    failure: RegistryFailureClassification,
+    *,
+    modelo: str,
+    filing_year: int,
+    period: Period,
+    language: OutputLanguage,
+) -> ModeloExportReadinessRefusal:
+    period_text = period_name_words(period.registry_token, language)
+    authored_year = failure.facts.get("authored_filing_year")
+    if authored_year is None:
+        reason = tr(
+            "application.modelo.findings.registry_authority_grade_insufficient",
+            modelo=modelo,
+            filing_year=filing_year,
+            period=period_text,
+            locale=language.value,
+        )
+    else:
+        reason = tr(
+            "application.modelo.findings.registry_filing_year_projected",
+            modelo=modelo,
+            filing_year=filing_year,
+            period=period_text,
+            authored_filing_year=authored_year,
+            locale=language.value,
+        )
+    return ModeloExportReadinessRefusal(
+        reason=reason,
+        context={
+            **{name: str(value) for name, value in failure.facts.items()},
+            "condition": failure.condition.value,
+            "filing_year": str(filing_year),
+            "period": period.registry_token,
+            "reason": reason,
+        },
+    )
 
 
 class ModeloIvaWalletDecisionProvenance(BaseModel):

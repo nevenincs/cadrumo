@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import pytest
 
+from ....application.filing.runtime import build_runtime_schema_provider
 from ....application.ledger.preflight import LedgerPreflightIssue, LedgerPreflightIssueReason
+from ....application.modelo.export_contracts import modelo_export_readiness_refusal
 from ....application.state_projection_models import (
     CLAVES_LOCALE_DISPONIBILIDAD_POR_ORIGEN_VINCULACION_LOCALE_KEYS,
     ProjectionModeloBindingRequirement,
@@ -12,8 +14,11 @@ from ....application.state_projection_models import (
 )
 from ....application.user_profile.commands import ProfilePreflightRequirement
 from ....core.aggregation import BindingSourceKind
+from ....core.external_constants import OutputLanguage
 from ....core.i18n.render import tr
 from ....core.period import Period
+from ....domain.calculations.registry.authority import bundled_indexed_authority
+from ....domain.calculations.registry.errors import RegistryFailureCondition, RegistryValidationError
 from ..modelo_readiness_commands import modelo_readiness_commands_readiness_result
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_entrypoint]
@@ -93,3 +98,27 @@ def test_readiness_payload_preserves_facts_without_selecting_actions() -> None:
     assert "operator_action" not in payload.missing[0].model_dump()
     assert "operator_action" not in payload.missing_bindings[0].model_dump()
     assert "operator_action" not in payload.ledger_issues[0].model_dump()
+
+
+@pytest.mark.parametrize(("modelo", "year", "token"), [("100", 2026, "0A"), ("130", 2026, "4T")])
+def test_readiness_projects_the_grade_that_both_filing_provider_paths_refuse(
+    modelo: str, year: int, token: str
+) -> None:
+    period = Period.from_year_and_code(year, token)
+    with bundled_indexed_authority().operation() as operation:
+        finding = modelo_export_readiness_refusal(
+            modelo=modelo,
+            filing_year=year,
+            period=period,
+            registry_ready=True,
+            operation=operation,
+            language=OutputLanguage("en"),
+        )
+        assert finding is not None
+        for pin in (None, operation):
+            with pytest.raises(RegistryValidationError) as refused:
+                build_runtime_schema_provider(filing_year=year, period=period, modelos=(modelo,), operation=pin)
+            failure = refused.value.registry_failure
+            assert failure is not None
+            assert failure.condition is RegistryFailureCondition.SNAPSHOT_AUTHORITY_GRADE_SUFFICIENT
+            assert all(finding.context[name] == str(value) for name, value in failure.facts.items())

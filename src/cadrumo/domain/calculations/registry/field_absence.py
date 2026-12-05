@@ -39,4 +39,9 @@ def later_absent_when_empty(value: object) -> bool:
     return not value
 
 
-__all__ = ["absent_when_none", "later_absent_when_empty", "later_absent_when_none"]
+def later_absent_when_false(value: object) -> bool:
+    """Leave a later opt-in flag out of both historical dump forms while it is false."""
+    return value is False
+
+
+__all__ = ["absent_when_none", "later_absent_when_empty", "later_absent_when_false", "later_absent_when_none"]

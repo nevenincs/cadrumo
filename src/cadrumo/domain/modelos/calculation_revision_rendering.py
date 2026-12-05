@@ -38,7 +38,12 @@ from ...core.identity.documents import TAX_ID_FORMAT_CONTEXT
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.type_guards import is_object_dict, is_object_list_or_tuple, is_object_mapping, is_object_set_or_frozenset
 from ..calculations.registry.facts.atoms import TAGGED_FACT_ATOM_CONTEXT
-from ..calculations.registry.field_absence import absent_when_none, later_absent_when_empty, later_absent_when_none
+from ..calculations.registry.field_absence import (
+    absent_when_none,
+    later_absent_when_empty,
+    later_absent_when_false,
+    later_absent_when_none,
+)
 from ..calculations.registry.governed_fact_scope import GovernedFactSource, governed_facts_in_scope
 from ..calculations.registry.ids import RevisionId
 from ..calculations.registry.revision_contracts import DeclaredPredecessor, NoPredecessor
@@ -60,8 +65,15 @@ _LATER_FIELD_EXCLUSIONS: Final = (
     absent_when_none,
     later_absent_when_none,
     later_absent_when_empty,
+    later_absent_when_false,
     bracket_kind_is_default,
 )
+# Build 0.6.0+2026120531 wrote these newly declared defaults in complete dumps.
+# Reproduce only that build's additions when checking a digest it could have saved.
+_INTERIM_DEFAULT_FIELDS: Final = {
+    "ModeloRevision": ("calculation_effective_legal_ref", "operator_review_required_for_filing"),
+    "LegalReference": ("operator_review_required_for_filing",),
+}
 
 
 def _complete_registry_value(value: object) -> object:
@@ -90,15 +102,34 @@ def _complete_model_fields(value: BaseModel) -> dict[str, object]:
     return completed
 
 
-def retain_registry_schema_fields(value: object, *, predecessor: bool = False) -> None:
+def retain_registry_schema_fields(
+    value: object, *, predecessor: bool = False, include_interim_defaults: bool = False
+) -> None:
     """Retain every declared field in a private copy of the registry serialization schema."""
     if is_object_dict(value):
         predecessor = _retain_schema_node_fields(value, predecessor=predecessor)
+        if include_interim_defaults and value.get("type") == "model-fields":
+            _retain_interim_default_fields(value)
         for item in value.values():
-            retain_registry_schema_fields(item, predecessor=predecessor)
+            retain_registry_schema_fields(
+                item, predecessor=predecessor, include_interim_defaults=include_interim_defaults
+            )
     elif is_object_list_or_tuple(value):
         for item in value:
-            retain_registry_schema_fields(item, predecessor=predecessor)
+            retain_registry_schema_fields(
+                item, predecessor=predecessor, include_interim_defaults=include_interim_defaults
+            )
+
+
+def _retain_interim_default_fields(node: dict[object, object]) -> None:
+    model_name = node.get("model_name")
+    fields = node.get("fields")
+    if not isinstance(model_name, str) or not is_object_dict(fields):
+        return
+    for name in _INTERIM_DEFAULT_FIELDS.get(model_name, ()):
+        model_field = fields.get(name)
+        if is_object_dict(model_field):
+            model_field.pop("serialization_exclude_if", None)
 
 
 def _retain_schema_node_fields(node: dict[object, object], *, predecessor: bool) -> bool:
@@ -139,10 +170,10 @@ def _public_schema_copy() -> CoreSchema:
     return deepcopy(adapter.core_schema)
 
 
-def compile_registry_serializer() -> SchemaSerializer:
+def compile_registry_serializer(*, include_interim_defaults: bool = False) -> SchemaSerializer:
     """Compile a complete serializer from an independent copy of the current public schema."""
     schema = _public_schema_copy()
-    retain_registry_schema_fields(schema)
+    retain_registry_schema_fields(schema, include_interim_defaults=include_interim_defaults)
     # The original prebuilt serializers omit presentation fields. Reusing them
     # here would silently discard the modifications on this schema copy.
     return SchemaSerializer(schema, _use_prebuilt=False)
@@ -197,6 +228,7 @@ REGISTRY_SERIALIZER = RegistrySerializerMemo()
 #: ``null`` produced them; read only to verify a snapshot one of them saved.
 _ABSENT_AS_NULL_DUMP = RegistrySerializerMemo(partial(compile_absent_as_null_serializer, complete=False))
 _ABSENT_AS_NULL_COMPLETE = RegistrySerializerMemo(partial(compile_absent_as_null_serializer, complete=True))
+_INTERIM_COMPLETE = RegistrySerializerMemo(partial(compile_registry_serializer, include_interim_defaults=True))
 
 
 def registry_payload(snapshot: RegistrySnapshot) -> dict[str, object]:
@@ -596,8 +628,7 @@ class SavedRenderingBody(BaseModel):
     def holds_rendering_digest(self, digest: str) -> bool:
         """Whether ``digest``, the key this body is stored under, is the rendering digest of this body.
 
-        A body saved by a build that dumped absent registry fields as ``null``
-        is keyed by the digest of that dump, as its revisions' references are.
+        Earlier builders keyed a body by the digest of the complete dump they wrote.
         """
         return _rendering_digest_holds(self.registry_snapshot, self.labels, self.revision_directory_ids, digest)
 
@@ -772,12 +803,13 @@ def _rendering_digest_holds(
     """Whether ``claimed`` is the rendering digest as the current or an earlier build dumped it."""
     if _rendering_digest(snapshot, labels, directory_ids) == claimed:
         return True
-    earlier = _STRING_MAPPING_ADAPTER.validate_python(
-        _ABSENT_AS_NULL_COMPLETE.serializer().to_python(
-            snapshot, mode="json", by_alias=False, exclude_computed_fields=True
+    for historical in (_ABSENT_AS_NULL_COMPLETE, _INTERIM_COMPLETE):
+        payload = _STRING_MAPPING_ADAPTER.validate_python(
+            historical.serializer().to_python(snapshot, mode="json", by_alias=False, exclude_computed_fields=True)
         )
-    )
-    return content_hash_hex(_rendering_payload(snapshot, labels, directory_ids, registry=earlier)) == claimed
+        if content_hash_hex(_rendering_payload(snapshot, labels, directory_ids, registry=payload)) == claimed:
+            return True
+    return False
 
 
 def _rendering_payload(

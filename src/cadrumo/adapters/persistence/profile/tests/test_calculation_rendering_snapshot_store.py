@@ -26,12 +26,13 @@ from cadrumo.domain.modelos.tests.work_unit_catalogue_support import build_work_
 from .....application.export.review_form_data import capture_review_form
 from .....core.casilla_id import validated_casilla_id
 from .....core.diagnostic_log import DiagnosticFormatter
+from .....core.hashing import content_hash_hex
 from .....core.logging import LOG_FILE_FORMAT
 from .....core.period import Period, PeriodError
 from .....domain.calculations.registry.authority import PinnedAuthorityOperation
 from .....domain.calculations.registry.errors import NoRevisionForPeriodError
 from .....domain.calculations.registry.schema import RegistrySnapshot
-from .....domain.calculations.registry.tests.authored_editions import filing_year_envelope
+from .....domain.calculations.registry.tests.authored_editions import filing_year_envelope, newest_authored_edition
 from .....domain.modelos.calculation_repository import CalculationRevisionPersistenceError
 from .....domain.modelos.calculation_revision import (
     CalculationRevision,
@@ -39,7 +40,7 @@ from .....domain.modelos.calculation_revision import (
     CalculationRevisionState,
     derive_calculation_revision_id,
 )
-from .....domain.modelos.calculation_revision_rendering import CalculationRenderingSnapshot
+from .....domain.modelos.calculation_revision_rendering import CalculationRenderingSnapshot, SavedRenderingBody
 from .....domain.modelos.work_unit import WorkUnit, derive_work_unit_id
 from ...storage.errors import SecureObjectRevisionConflictError
 from ...storage.secure_object_namespaces import (
@@ -247,6 +248,76 @@ def test_a_validly_encrypted_body_of_another_digest_refuses(tmp_path: Path) -> N
             payload=other.payload,
         )
         assert _refusal(profile, operation) == {"reason": "rendering_snapshot_digest_mismatch"}
+
+
+@pytest.mark.parametrize("stored_form", ("historical", "interim", "present"))
+def test_saved_rendering_bodies_keep_their_claimed_digest_across_registry_field_additions(
+    tmp_path: Path, stored_form: str, authority_operation: PinnedAuthorityOperation
+) -> None:
+    snapshot = authority_operation.reading_snapshot("100", filing_year=newest_authored_edition("100"), period="0A")
+    original = CalculationRenderingSnapshot.capture(
+        snapshot, authority_generation=authority_operation.pin().logical_generation
+    )
+    repository_type = CalculationRevisionCatalogueRepository
+    write = repository_type._rendering_body_write(original.rendering_digest, original)
+    envelope = json.loads(write.payload)
+    body = envelope["payload"]
+    registry = body["registry_snapshot"]
+    revisions = (registry["revision"], *registry["modelo"]["revisions"].values())
+    legal = registry["legal"]
+    review_flag = "operator_review_required_for_filing"
+    effective_ref = "calculation_effective_legal_ref"
+    for revision in revisions:
+        assert revision.pop(effective_ref, None) is None
+    for entry in (*revisions, *legal.values()):
+        assert entry.pop(review_flag, False) is False
+    legal_id = next(iter(legal))
+    if stored_form == "interim":
+        for revision in revisions:
+            revision[effective_ref] = None
+        for entry in (*revisions, *legal.values()):
+            entry[review_flag] = False
+    elif stored_form == "present":
+        registry["revision"][effective_ref] = legal_id
+        registry["revision"][review_flag] = True
+        legal[legal_id][review_flag] = True
+
+    digest = content_hash_hex(
+        {"registry": registry, "labels": body["labels"], "revision_directory_ids": body["revision_directory_ids"]}
+    )
+    typed_body = SavedRenderingBody.model_validate_json(json.dumps(body))
+    registry_digest = content_hash_hex(typed_body.registry_snapshot.model_dump(mode="json"))
+    reference = original.saved_reference().model_copy(
+        update={"registry_digest": registry_digest, "rendering_digest": digest}
+    )
+
+    with isolated_runtime_profile(tmp_path=tmp_path) as profile:
+        reader = repository_type(objects=profile.repository)
+        profile.repository.apply_batch(
+            (write.model_copy(update={"object_key": digest, "payload": json.dumps(envelope).encode()}),)
+        )
+        stored = reader._verified_rendering_bodies((digest,))[digest]
+        loaded = CalculationRenderingSnapshot.from_saved_body(reference, stored)
+        assert loaded.registry_snapshot == typed_body.registry_snapshot
+        assert loaded.rendering_digest == digest
+        if stored_form == "interim":
+            assert original.rendering_digest != digest
+        else:
+            assert stored.model_dump(mode="json") == body
+
+        # Re-encrypt a changed legal flag under the same key to exercise the digest check after AEAD.
+        legal[legal_id][review_flag] = stored_form != "present"
+        profile.repository.save(
+            namespace=write.namespace,
+            object_key=digest,
+            classification=write.classification,
+            schema_version=write.schema_version,
+            written_at=write.written_at,
+            payload=json.dumps(envelope).encode(),
+        )
+        with pytest.raises(CalculationRevisionPersistenceError) as refused:
+            reader._verified_rendering_bodies((digest,))
+        assert refused.value.context == {"reason": "rendering_snapshot_digest_mismatch"}
 
 
 def test_an_unknown_rendering_storage_form_refuses(tmp_path: Path) -> None:

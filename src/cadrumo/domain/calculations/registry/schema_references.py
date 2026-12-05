@@ -24,6 +24,7 @@ from ....core.record_design_epoch import RECORD_DESIGN_EPOCH_RE
 from ....core.revision_review import REVIEWED_REVISION_REVIEW_STATUSES, RevisionReviewStatus
 from ....core.url_validation import ANY_HTTP_URL_ADAPTER
 from .errors import RegistryValidationError
+from .field_absence import later_absent_when_false
 from .ids import LegalRefId, ModeloId, RevisionId, SourceRefId
 from .schema_base import (
     CorpusTierField,
@@ -517,7 +518,7 @@ class LegalReference(RegistryModel):
     effective_to: date | None = None
     consolidated_as_of: date | None = None
     review_status: RevisionReviewStatusField
-    operator_review_required_for_filing: bool = Field(default=False, exclude_if=lambda value: not value)
+    operator_review_required_for_filing: bool = Field(default=False, exclude_if=later_absent_when_false)
     reviewed_at: date | None = None
     reviewed_by: str | None = Field(default=None, min_length=1)
     notes: str | None = None

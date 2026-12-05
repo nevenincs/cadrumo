@@ -23,7 +23,7 @@ from cadrumo.entrypoints.cli.tests.modelo_work_scenarios import (
     create_modelo_operator_profile,
     invoke_modelo_scenario_cli,
 )
-from cadrumo.tests.cli_envelope import unwrap_schema_envelope
+from cadrumo.tests.cli_envelope import require_schema_envelope, unwrap_envelope_notices, unwrap_schema_envelope
 
 from .modelo_profile_seed import seed_profile, seed_test_profile
 
@@ -155,6 +155,71 @@ def test_readiness_reports_unanswered_iva_question_as_a_missing_profile_field(
     assert "ERROR_DEADLINES_PROFILE" not in readiness.output
     assert "Traceback" not in readiness.output
     assert not [record for record in caplog.records if record.levelname == "ERROR"]
+
+
+@pytest.mark.parametrize(
+    ("modelo", "year", "period", "revision_id", "language", "refusal_words"),
+    [
+        ("100", "2026", "0A", "2025", "es", "se calcula con las reglas de 2025"),
+        ("130", "2026", "4T", "2026-4t", "en", "closely enough to file it"),
+        ("100", "2025", "0A", "2025", "en", None),
+    ],
+)
+def test_readiness_reports_source_and_export_eligibility_independently(
+    modelo: str, year: str, period: str, revision_id: str, language: str, refusal_words: str | None
+) -> None:
+    create_modelo_operator_profile()
+    args = ["app", "modelo", "readiness", "--modelo", modelo, "--year", year, "--period", period]
+    structured = invoke_modelo_scenario_cli(["--language", language, "--format", "json", *args])
+    report = require_schema_envelope(structured.output)
+    assert report["revision_id"] == revision_id
+    assert report["registry_ready"] is True
+    assert structured.exit_code == (0 if report["ready"] else 2), structured.output
+    text = invoke_modelo_scenario_cli(["--language", language, *args])
+    assert text.exit_code == structured.exit_code, text.output
+    lines = text.output.splitlines()
+    assert f"authority_generation\t{report['authority_generation']}" in lines
+    assert f"ready\t{report['ready']}" in lines
+    assert f"source_binding_ready\t{report['binding_ready']}" in lines
+    assert f"ledger_issues\t{len(report['ledger_issues'])}" in lines
+    assert {tuple(line.split("\t")[1:]) for line in lines if line.startswith("missing_binding\t")} == {
+        (row["binding_id"], row["source"], row["input_channel"]) for row in report["missing_bindings"]
+    }
+    if modelo == "100":
+        assert report["ledger_ready"] is True
+        assert report["missing_bindings"]
+        assert structured.exit_code == 2
+
+    export_notices = [
+        notice
+        for notice in unwrap_envelope_notices(structured.output)
+        if notice["code"] == "modelo.readiness.export_unsupported"
+    ]
+    assert f"export_ready\t{refusal_words is None}" in lines
+    (text_refusal,) = [line.split("\t", 1)[1] for line in lines if line.startswith("export_refusal\t")]
+    if refusal_words is None:
+        assert export_notices == []
+        assert text_refusal == ""
+        return
+
+    (notice,) = export_notices
+    assert notice["message"] == text_refusal
+    assert refusal_words in text_refusal
+    context = notice["context"]
+    assert context["condition"] == "registry.snapshot.authority_grade.sufficient"
+    assert context["declared_authority_grade"] == "calculation"
+    assert context["requested_authority_grade"] == "filing"
+    assert (context["modelo"], context["filing_year"], context["period"], context["revision_id"]) == (
+        modelo,
+        year,
+        period,
+        revision_id,
+    )
+    if modelo == "100":
+        assert context["authored_filing_year"] == "2025"
+        assert context["projection_direction"] == "forward"
+    else:
+        assert "projection_direction" not in context
 
 
 def test_work_create_with_every_iva_question_answered_creates_the_work() -> None:

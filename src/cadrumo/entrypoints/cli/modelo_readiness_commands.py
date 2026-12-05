@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import typer
 
-from ...application.modelo.export_contracts import modelo_export_readiness_refusal
+from ...application.modelo.export_contracts import ModeloExportReadinessRefusal, modelo_export_readiness_refusal
 from ...application.modelo.query_read_contracts import ModeloReadinessOperationRequest
 from ...application.operations.public_period import PublicPeriod
 from ...application.state_projection_models import ProjectionModeloReadiness
@@ -50,6 +50,7 @@ def modelo_readiness(
     from uuid import UUID
 
     operation = authority_operation(ctx)
+    language = OutputLanguage(output_language())
     projection = read_modelo_readiness(
         ctx,
         ModeloReadinessOperationRequest(
@@ -58,11 +59,19 @@ def modelo_readiness(
             filing_year=filing_year,
             period=PublicPeriod.from_period(resolved_period) if resolved_period is not None else None,
             revision_id=revision_id,
-            language=OutputLanguage(output_language()),
+            language=language,
         ),
         expected_authority_generation=operation.generation.logical_generation,
     )
     report = to_modelo_readiness_report(projection)
+    export_refusal = modelo_export_readiness_refusal(
+        modelo=report.modelo,
+        filing_year=report.filing_year,
+        period=report.period,
+        registry_ready=report.registry_ready,
+        operation=operation,
+        language=language,
+    )
     revision_id = report.revision_id
     readiness_result = modelo_readiness_commands_readiness_result(
         report,
@@ -85,9 +94,10 @@ def modelo_readiness(
                 filing_year=filing_year,
                 period=period,
                 profile_action=profile_action,
+                export_refusal=export_refusal,
             ),
         ],
-        notices=_readiness_notices(report, profile_action=profile_action),
+        notices=_readiness_notices(report, profile_action=profile_action, export_refusal=export_refusal),
     )
     if not report.ready:
         raise typer.Exit(code=2)
@@ -167,14 +177,8 @@ def _readiness_lines(
     filing_year: int,
     period: str | None,
     profile_action: ResolvedPreconditionAction | None,
+    export_refusal: ModeloExportReadinessRefusal | None,
 ) -> list[str]:
-    export_refusal = modelo_export_readiness_refusal(
-        modelo=report.modelo,
-        filing_year=report.filing_year,
-        period=report.period,
-        registry_ready=report.registry_ready,
-    )
-    export_context = None if export_refusal is None else export_refusal.context
     lines = [
         f"profile_id\t{report.profile_id}",
         f"modelo\t{modelo}",
@@ -197,7 +201,7 @@ def _readiness_lines(
         f"missing\t{len(report.missing)}",
         f"missing_bindings\t{len(report.missing_bindings)}",
     ]
-    lines.extend(_readiness_ledger_export_lines(report, export_context))
+    lines.extend(_readiness_ledger_export_lines(report, export_refusal))
     lines.extend(_readiness_detail_lines(report))
     if _ledger_ready_but_bindings_missing(report):
         lines.append(f"readiness_note\t{tr('cli.app.modelo.readiness.sources_still_missing')}")
@@ -206,7 +210,7 @@ def _readiness_lines(
 
 def _readiness_ledger_export_lines(
     report: ProjectionModeloReadiness,
-    export_context: dict[str, str] | None,
+    export_refusal: ModeloExportReadinessRefusal | None,
 ) -> list[str]:
     return [
         f"ledger_preflight_required\t{report.ledger_preflight_required}",
@@ -215,8 +219,8 @@ def _readiness_ledger_export_lines(
         f"ledger_period\t{report.ledger_period or ''}",
         f"ledger_checked\t{report.ledger_checked_transaction_count}",
         f"ledger_issues\t{len(report.ledger_issues)}",
-        f"export_ready\t{export_context is None}",
-        f"export_refusal\t{export_context['reason'] if export_context is not None else ''}",
+        f"export_ready\t{export_refusal is None}",
+        f"export_refusal\t{export_refusal.reason if export_refusal is not None else ''}",
     ]
 
 
@@ -249,6 +253,7 @@ def _readiness_notices(
     report: ProjectionModeloReadiness,
     *,
     profile_action: ResolvedPreconditionAction | None,
+    export_refusal: ModeloExportReadinessRefusal | None,
 ) -> tuple[Notice, ...]:
     notices: list[Notice] = []
     if profile_action is not None:
@@ -287,18 +292,18 @@ def _readiness_notices(
                 },
             ),
         )
-    if export_refusal := modelo_export_readiness_refusal(
-        modelo=report.modelo,
-        filing_year=report.filing_year,
-        period=report.period,
-        registry_ready=report.registry_ready,
-    ):
+    if export_refusal is not None:
+        failure = export_refusal.precondition_failure
         notices.append(
             Notice(
                 severity=NoticeSeverity.WARNING,
                 code="modelo.readiness.export_unsupported",
-                message=(f"Modelo {report.modelo} cannot produce a local fichero-BOE export: {export_refusal.reason}."),
-                action=resolve_cli_precondition_action(export_refusal.precondition_failure.verdict),
+                message=(
+                    export_refusal.reason
+                    if failure is None
+                    else f"Modelo {report.modelo} cannot produce a local fichero-BOE export: {export_refusal.reason}."
+                ),
+                action=None if failure is None else resolve_cli_precondition_action(failure.verdict),
                 context=export_refusal.context,
             ),
         )
