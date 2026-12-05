@@ -237,7 +237,8 @@ export const SetupConcurrentRuns: Story = {
   },
 };
 export const InstallationSpanish: Story = {
-  args: { section: "installation", locale: "es" },
+  name: "Advanced · Datos y perfiles",
+  args: { section: "data-management", locale: "es" },
 };
 export const SetupChecking: Story = {
   args: { section: "component-setup", setup: "unread" },
@@ -292,11 +293,28 @@ export const ItemSearch: Story = {
 };
 export const NoResults: Story = { play: query("zz-no-setting-918273") };
 
-export const AdvancedInstallation: Story = {
-  args: { section: "installation" },
+export const AdvancedDataAndProfiles: Story = {
+  name: "Advanced · Data and profiles",
+  args: { section: "data-management" },
+};
+export const AdvancedComponentSetup: Story = {
+  name: "Advanced · Component setup",
+  args: { section: "component-setup" },
+};
+export const AdvancedDiagnostics: Story = {
+  name: "Advanced · Diagnostics",
+  args: { section: "diagnostics" },
+};
+export const AdvancedDevelopment: Story = {
+  name: "Advanced · Development",
+  args: { section: "development" },
+};
+export const AdvancedDangerZone: Story = {
+  name: "Advanced · Danger zone",
+  args: { section: "danger-zone" },
 };
 export const InstallationUnavailable: Story = {
-  args: { section: "installation", installation: "unavailable" },
+  args: { section: "data-management", installation: "unavailable" },
 };
 const installationAction =
   (
@@ -313,25 +331,29 @@ const installationAction =
       handing
         ? act.delivers_secret
         : kind === "preview"
-          ? act.asks_confirmation && !act.takes_passphrase
-          : act.reads_only && !act.asks_confirmation,
+          ? act.act === "storage_reclaim"
+          : act.act === "storage_inventory",
     );
     if (!offer) throw new Error("The served fixture has no matching act");
-    await userEvent.click(
-      await body.findByRole("button", { name: offer.label }),
-    );
-    if (kind === "form") return;
+    const row = await body.findByRole("listitem", { name: offer.label });
+    const inRow = within(row);
+    if (kind === "form") {
+      await expect(
+        inRow.getByRole("group", { name: offer.label }),
+      ).toBeVisible();
+      return;
+    }
     if (offer.takes_passphrase)
       await userEvent.type(
-        await body.findByLabelText(
+        await inRow.findByLabelText(
           getDefaultNormalizer()(served.catalogue.words.passphrase_label),
           { exact: true },
         ),
         "synthetic-story-password",
       );
     await userEvent.click(
-      await body.findByRole("button", {
-        name: served.catalogue.words.run,
+      await inRow.findByRole("button", {
+        name: (name) => name.endsWith(`: ${offer.label}`),
       }),
     );
     if (handing) {
@@ -407,34 +429,36 @@ const installationAction =
     });
   };
 export const InstallationForm: Story = {
-  args: { section: "installation" },
+  name: "Advanced · Inline form",
+  args: { section: "data-management" },
   play: installationAction("form"),
 };
 export const InstallationPreview: Story = {
-  args: { section: "installation" },
+  name: "Advanced · Destructive preview",
+  args: { section: "danger-zone" },
   play: installationAction("preview"),
 };
 export const InstallationRunning: Story = {
-  args: { section: "installation", installationRun: "pending" },
+  args: { section: "data-management", installationRun: "pending" },
   play: installationAction("run"),
 };
 export const InstallationInvalid: Story = {
-  args: { section: "installation", installation: "invalid" },
+  args: { section: "data-management", installation: "invalid" },
   play: installationAction("run"),
 };
 export const InstallationResult: Story = {
-  args: { section: "installation" },
+  args: { section: "data-management" },
   play: installationAction("run"),
 };
 export const InstallationRecovery: Story = {
-  args: { section: "installation" },
+  args: { section: "data-management" },
   play: installationAction("handover"),
 };
 export const InstallationReadBack: Story = {
-  args: { section: "installation" },
+  args: { section: "data-management" },
   play: installationAction("read-back"),
 };
 export const InstallationDeclined: Story = {
-  args: { section: "installation" },
+  args: { section: "data-management" },
   play: installationAction("decline"),
 };

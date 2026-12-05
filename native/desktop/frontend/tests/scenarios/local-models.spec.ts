@@ -92,6 +92,51 @@ async function addByName(lane: Locator, model: string) {
     .click();
 }
 
+test("Advanced removes downloaded models only through Danger zone confirmation", async ({
+  page: target,
+}) => {
+  await open(target);
+  await showComponentSetup(target);
+  const model = 'li[data-model="synthetic-text:1"]';
+  const setupModel = target.locator("[data-setup-content]").locator(model);
+  await expect(setupModel).toBeVisible();
+  await expect(
+    setupModel.getByRole("button", {
+      name: label("desktop.providers.local_model_remove"),
+    }),
+  ).toHaveCount(0);
+  await target
+    .locator(".settings nav")
+    .getByRole("button", {
+      name: label("desktop.settings.section_danger_zone"),
+      exact: true,
+    })
+    .click();
+  const removable = target
+    .locator('[data-settings-section="danger-zone"]')
+    .locator(model);
+  const remove = removable.getByRole("button", {
+    name: label("desktop.providers.local_model_remove"),
+  });
+  await remove.click();
+  const confirmation = target.getByRole("dialog").last();
+  await expect(confirmation).toContainText(
+    label("desktop.settings.danger_warning"),
+  );
+  expect(await calls(target)).not.toContain(
+    "setup.removeModel synthetic-text:1",
+  );
+  await confirmation
+    .getByRole("button", {
+      name: label("desktop.setup.remove_confirm_yes"),
+    })
+    .click();
+  await expect
+    .poll(() => calls(target))
+    .toContain("setup.removeModel synthetic-text:1");
+  await expect(removable).toHaveCount(0);
+});
+
 test("the list holds the catalog's recommended models alone, with no capability labels", async ({
   page: target,
 }) => {
@@ -179,10 +224,8 @@ for (const source of ["catalog", "settings"] as const) {
     page: target,
   }) => {
     await open(target, "partial");
-    await showComponentSetup(target);
     const setup = target.locator("[data-setup-content]");
     const localAi = setup.locator('[data-setup-element="local_ai"]');
-    await expect(localAi).toBeVisible();
     await expect
       .poll(() => target.evaluate(() => Boolean(window.__fixtureAgentSession)))
       .toBe(true);
@@ -203,12 +246,8 @@ for (const source of ["catalog", "settings"] as const) {
         });
       };
     }, source);
-    await localAi
-      .getByRole("button", {
-        name: label("desktop.setup.item.local_ai"),
-        exact: true,
-      })
-      .click();
+    await showComponentSetup(target);
+    await expect(localAi).toBeVisible();
     if (source === "catalog") {
       await expect(localAi.getByRole("status")).toContainText(
         label("desktop.providers.local_models_loading"),
@@ -852,9 +891,6 @@ test("the panel's local AI holds the same model list without starting a download
   await showComponentSetup(target);
   const setup = target.locator("[data-setup-content]");
   const localAi = setup.locator('[data-setup-element="local_ai"]');
-  await localAi
-    .getByRole("button", { name: label("desktop.setup.item.local_ai") })
-    .click();
   await expect(localAi.locator('[data-setup-row="local_ai"]')).toContainText(
     label("desktop.setup.failure.damaged_download"),
   );
@@ -932,12 +968,7 @@ async function openSetupLocalAi(target: Page) {
   await showComponentSetup(target);
   const setup = target.locator("[data-setup-content]");
   const localAi = setup.locator('[data-setup-element="local_ai"]');
-  await localAi
-    .getByRole("button", {
-      name: label("desktop.setup.item.local_ai"),
-      exact: true,
-    })
-    .click();
+  await expect(localAi).toBeVisible();
   return localAi;
 }
 

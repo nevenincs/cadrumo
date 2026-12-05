@@ -183,7 +183,6 @@ const approveBrowser = (target: Page) =>
   });
 
 async function openLocalAi(target: Page) {
-  await localAi(target).getByRole("button", { name: LOCAL_AI }).click();
   await expect(programRow(target)).toBeVisible();
 }
 
@@ -223,7 +222,7 @@ test("an unfinished setup opens nothing on its own: the rail says so, and its do
       name: label("desktop.setup.action.set_up"),
       exact: true,
     }),
-  ).toHaveCount(1);
+  ).toHaveCount(2);
   await noInternalWords(target);
   await closePanel(target);
   await expect(rail.locator("[data-pin=attention]")).toHaveCount(1);
@@ -253,15 +252,11 @@ test("unsupported agent setup does not read the catalog or local models", async 
   ).toEqual([]);
 });
 
-test("the local AI is a dropdown holding its program and the model list", async ({
+test("local AI setup shows its program and model actions directly", async ({
   page: target,
 }) => {
   await openPanel(target, "fresh");
-  const toggle = localAi(target).getByRole("button", { name: LOCAL_AI });
-  await expect(toggle).toHaveAttribute("aria-expanded", "false");
   await openLocalAi(target);
-  await expect(toggle).toHaveAttribute("aria-expanded", "true");
-  // Open, the program row says the element's status; the header does not.
   await once(localAi(target), NOT_SET_UP);
   await expect(programRow(target)).toContainText(
     label("desktop.setup.part_program"),
@@ -1127,7 +1122,32 @@ test("the palette sets up the browser alone", async ({ page: target }) => {
   await noInternalWords(target);
 });
 
-test("a ready element says so and offers nothing to do", async ({
+const dangerZone = (target: Page) =>
+  target.locator('[data-settings-section="danger-zone"]');
+const openDangerZone = (target: Page) =>
+  target
+    .locator(".settings nav")
+    .getByRole("button", {
+      name: label("desktop.settings.section_danger_zone"),
+      exact: true,
+    })
+    .click();
+const openComponents = (target: Page) =>
+  target
+    .locator(".settings nav")
+    .getByRole("button", {
+      name: label("desktop.settings.section_component_setup"),
+      exact: true,
+    })
+    .click();
+const removalAction = (target: Page, id: string) =>
+  dangerZone(target).locator(`[data-settings-item="setup:remove:${id}"]`);
+const removalAnswer = (target: Page, key: string) =>
+  target
+    .getByRole("dialog")
+    .getByRole("button", { name: label(key), exact: true });
+
+test("a ready element says so and offers nothing to do until Danger zone", async ({
   page: target,
 }) => {
   await open(target, "ready");
@@ -1135,13 +1155,9 @@ test("a ready element says so and offers nothing to do", async ({
   await expect(browserRow(target)).toContainText(
     label("desktop.setup.state.ready"),
   );
-  // Only its removal: nothing to set up or check.
-  await expect(browserRow(target).getByRole("button")).toHaveCount(1);
-  await expect(
-    browserRow(target).getByRole("button", {
-      name: label("desktop.setup.remove"),
-    }),
-  ).toBeVisible();
+  await expect(browserRow(target).getByRole("button")).toHaveCount(0);
+  await openDangerZone(target);
+  await expect(removalAction(target, "browser")).toBeVisible();
   expect(
     (await hostCalls(target)).filter((call) => call.startsWith("setup.start")),
   ).toEqual([]);
@@ -1150,70 +1166,50 @@ test("a ready element says so and offers nothing to do", async ({
 test("a ready browser is removed only after a second confirmation, and then offers its setup again", async ({
   page: target,
 }) => {
-  await open(target, "ready");
-  await (await palette(target, paletteItem(BROWSER))).click();
-  const row = browserRow(target);
-  const remove = row.getByRole("button", {
-    name: label("desktop.setup.remove"),
-    exact: true,
-  });
+  await openPanel(target, "ready");
+  await openDangerZone(target);
+  const remove = removalAction(target, "browser");
   await remove.click();
-  await expect(row).toContainText(label("desktop.setup.remove_confirm"));
-  // Keeping it asks nothing of the host.
-  await row
-    .getByRole("button", { name: label("desktop.setup.remove_keep") })
-    .click();
-  await expect(remove).toBeVisible();
+  await expect(target.getByRole("dialog").last()).toContainText(
+    label("desktop.setup.remove_confirm"),
+  );
+  await removalAnswer(target, "desktop.setup.remove_keep").click();
+  await expect(remove).toHaveAttribute("aria-expanded", "false");
   expect(await hostCalls(target)).not.toContain("setup.remove browser");
   await remove.click();
-  await row
-    .getByRole("button", { name: label("desktop.setup.remove_confirm_yes") })
-    .click();
-  await expect(row).toContainText(NOT_SET_UP);
-  expect(await hostCalls(target)).toContain("setup.remove browser");
-  await expect(setUpButton(row)).toBeVisible();
-  // Nothing is left to remove.
+  await removalAnswer(target, "desktop.setup.remove_confirm_yes").click();
   await expect(remove).toHaveCount(0);
+  expect(await hostCalls(target)).toContain("setup.remove browser");
+  await openComponents(target);
+  await expect(browserRow(target)).toContainText(NOT_SET_UP);
+  await expect(setUpButton(browserRow(target))).toBeVisible();
   await noInternalWords(target);
 });
 
-test("a browser removed and set up again offers its removal afresh, without the old question", async ({
+test("a browser removed and set up again offers removal without carrying over the old question", async ({
   page: target,
 }) => {
-  await open(target, "ready");
-  await (await palette(target, paletteItem(BROWSER))).click();
-  const row = browserRow(target);
-  const remove = row.getByRole("button", {
-    name: label("desktop.setup.remove"),
-    exact: true,
-  });
+  await openPanel(target, "ready");
+  await openDangerZone(target);
+  const remove = removalAction(target, "browser");
   const question = label("desktop.setup.remove_confirm");
   await remove.click();
-  await row
-    .getByRole("button", { name: label("desktop.setup.remove_confirm_yes") })
-    .click();
+  await removalAnswer(target, "desktop.setup.remove_confirm_yes").click();
+  await expect(remove).toHaveCount(0);
+  await openComponents(target);
+  const row = browserRow(target);
   await expect(row).toContainText(NOT_SET_UP);
-  await expect(row).not.toContainText(question);
   await startBrowser(target);
   await stepUntil(target, "browser", async () =>
     (await row.innerText()).includes(label("desktop.setup.state.ready")),
   );
-  // The ready row offers its removal as a button; the question is not asked.
+  await openDangerZone(target);
   await expect(remove).toBeVisible();
-  await expect(row).not.toContainText(question);
-  await expect(
-    row.getByRole("button", {
-      name: label("desktop.setup.remove_confirm_yes"),
-    }),
-  ).toHaveCount(0);
-  // It is asked again only when the person asks for the removal again.
+  await expect(dangerZone(target)).not.toContainText(question);
   await remove.click();
-  await expect(row).toContainText(question);
-  await row
-    .getByRole("button", { name: label("desktop.setup.remove_keep") })
-    .click();
-  await expect(remove).toBeVisible();
-  await expect(row).not.toContainText(question);
+  await expect(target.getByRole("dialog").last()).toContainText(question);
+  await removalAnswer(target, "desktop.setup.remove_keep").click();
+  await expect(dangerZone(target)).not.toContainText(question);
   expect(
     (await hostCalls(target)).filter((call) => call === "setup.remove browser"),
   ).toHaveLength(1);
@@ -1222,62 +1218,44 @@ test("a browser removed and set up again offers its removal afresh, without the 
 test("a ready local AI offers its removal two ways, each after a second confirmation", async ({
   page: target,
 }) => {
-  await open(target, "ready");
-  await (await palette(target, paletteItem(LOCAL_AI))).click();
-  const row = programRow(target);
-  const removeAll = row.getByRole("button", {
-    name: label("desktop.setup.remove_local_ai"),
-    exact: true,
-  });
-  const removeProgram = row.getByRole("button", {
-    name: label("desktop.setup.remove_local_ai_program"),
-    exact: true,
-  });
+  await openPanel(target, "ready");
+  await openDangerZone(target);
+  const removeAll = removalAction(target, "local_ai");
+  const removeProgram = removalAction(target, "local_ai_program");
   await expect(removeAll).toBeVisible();
   await expect(removeProgram).toBeVisible();
-  // Keeping it asks nothing of the host.
   await removeProgram.click();
-  await expect(row).toContainText(
+  await expect(target.getByRole("dialog").last()).toContainText(
     label("desktop.setup.remove_local_ai_program_confirm"),
   );
-  await row
-    .getByRole("button", { name: label("desktop.setup.remove_keep") })
-    .click();
-  await expect(removeProgram).toBeVisible();
+  await removalAnswer(target, "desktop.setup.remove_keep").click();
   expect(
     (await hostCalls(target)).filter((call) => call.startsWith("setup.remove")),
   ).toEqual([]);
-  // The program alone goes, and the local AI offers its setup again.
   await removeProgram.click();
-  await row
-    .getByRole("button", { name: label("desktop.setup.remove_confirm_yes") })
-    .click();
-  await once(localAi(target), NOT_SET_UP);
-  expect(await hostCalls(target)).toContain("setup.remove local_ai_program");
+  await removalAnswer(target, "desktop.setup.remove_confirm_yes").click();
   await expect(removeAll).toHaveCount(0);
+  expect(await hostCalls(target)).toContain("setup.remove local_ai_program");
+  await openComponents(target);
+  await once(localAi(target), NOT_SET_UP);
   await noInternalWords(target);
 });
 
 test("removing the whole local AI asks for a second confirmation and names the models", async ({
   page: target,
 }) => {
-  await open(target, "ready");
-  await (await palette(target, paletteItem(LOCAL_AI))).click();
-  const row = programRow(target);
-  await row
-    .getByRole("button", {
-      name: label("desktop.setup.remove_local_ai"),
-      exact: true,
-    })
-    .click();
-  await expect(row).toContainText(
+  await openPanel(target, "ready");
+  await openDangerZone(target);
+  const remove = removalAction(target, "local_ai");
+  await remove.click();
+  await expect(target.getByRole("dialog").last()).toContainText(
     label("desktop.setup.remove_local_ai_confirm"),
   );
-  await row
-    .getByRole("button", { name: label("desktop.setup.remove_confirm_yes") })
-    .click();
-  await once(localAi(target), NOT_SET_UP);
+  await removalAnswer(target, "desktop.setup.remove_confirm_yes").click();
+  await expect(remove).toHaveCount(0);
   expect(await hostCalls(target)).toContain("setup.remove local_ai");
+  await openComponents(target);
+  await once(localAi(target), NOT_SET_UP);
   await expect(
     localAi(target).locator(
       '[data-slot="local-models"] li[data-installed="true"]',
@@ -1290,12 +1268,8 @@ test("a browser that is not on this computer offers no removal", async ({
   page: target,
 }) => {
   await openPanel(target, "fresh");
-  await expect(panel(target)).toBeVisible();
-  await expect(
-    browserRow(target).getByRole("button", {
-      name: label("desktop.setup.remove"),
-    }),
-  ).toHaveCount(0);
+  await openDangerZone(target);
+  await expect(removalAction(target, "browser")).toHaveCount(0);
 });
 
 test("a tool refused for something setup does not recover opens nothing", async ({

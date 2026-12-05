@@ -1,6 +1,5 @@
 import { useId, useRef, useState, type RefObject } from "react";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/components/ui/cn";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Field, FieldLabel } from "@/components/ui/field";
@@ -58,11 +57,8 @@ export function SettingsNavigation({
   const statuses = new Set(state.sources.map((source) => source.state));
   return (
     <aside
-      className={cn(
-        "flex min-w-0 flex-col gap-3 self-start",
-        !state.query &&
-          "sticky top-1 settings-narrow:static settings-short:static",
-      )}
+      data-slot="settings-navigation"
+      className="flex min-h-0 min-w-0 flex-col gap-3 overflow-y-auto p-1 settings-narrow:overflow-visible"
     >
       <Field>
         <FieldLabel htmlFor={`${id}-search`}>
@@ -240,7 +236,7 @@ export function SettingsNavigation({
                               ? "page"
                               : undefined
                           }
-                          className="h-auto min-h-control-md min-w-0 justify-start border-l-(length:--selection-edge) border-transparent py-2 text-left text-foreground whitespace-normal wrap-anywhere aria-[current=page]:border-ring aria-[current=page]:bg-selected aria-[current=page]:font-semibold"
+                          className="h-auto min-h-control-md min-w-0 justify-start py-2 text-left text-foreground whitespace-normal wrap-anywhere aria-[current=page]:bg-selected aria-[current=page]:font-semibold"
                           onClick={() =>
                             navigation.select({ section: section.id })
                           }

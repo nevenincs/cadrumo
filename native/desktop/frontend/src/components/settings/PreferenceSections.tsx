@@ -177,6 +177,31 @@ export function PreferenceSections({
           onChange={(appearance) => setPrefs({ ...prefs, appearance })}
         />
         <FontChoice prefs={prefs} setPrefs={setPrefs} />
+        <section className="grid gap-3 border-t border-border pt-4">
+          <h3 className="text-base font-semibold">
+            {t("desktop.settings.section_terminals")}
+          </h3>
+          <Choice
+            item="terminal-colors"
+            label={t("desktop.settings.terminals")}
+            value={prefs.terminals}
+            options={[
+              ["match", t("desktop.settings.match_appearance")],
+              ["dark", t("desktop.settings.always_dark")],
+            ]}
+            onChange={(terminals) => setPrefs({ ...prefs, terminals })}
+          />
+          <Choice
+            item="terminal-text-size"
+            label={t("desktop.settings.terminal_text")}
+            value={prefs.fontSize}
+            options={TERMINAL_FONT_SIZES.map(
+              (step) =>
+                [step, String(Math.round(terminalFontPx(step)))] as const,
+            )}
+            onChange={(fontSize) => setPrefs({ ...prefs, fontSize })}
+          />
+        </section>
       </>
     );
   if (section === "language")
@@ -192,30 +217,6 @@ export function PreferenceSections({
         <p className="text-sm text-muted-foreground">
           {t("desktop.settings.language_help")}
         </p>
-      </>
-    );
-  if (section === "terminals")
-    return (
-      <>
-        <Choice
-          item="terminal-colors"
-          label={t("desktop.settings.terminals")}
-          value={prefs.terminals}
-          options={[
-            ["match", t("desktop.settings.match_appearance")],
-            ["dark", t("desktop.settings.always_dark")],
-          ]}
-          onChange={(terminals) => setPrefs({ ...prefs, terminals })}
-        />
-        <Choice
-          item="terminal-text-size"
-          label={t("desktop.settings.terminal_text")}
-          value={prefs.fontSize}
-          options={TERMINAL_FONT_SIZES.map(
-            (step) => [step, String(Math.round(terminalFontPx(step)))] as const,
-          )}
-          onChange={(fontSize) => setPrefs({ ...prefs, fontSize })}
-        />
       </>
     );
   if (section !== "workspace") return null;

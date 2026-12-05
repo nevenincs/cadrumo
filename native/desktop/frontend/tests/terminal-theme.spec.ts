@@ -139,14 +139,6 @@ async function choose(page: Page, key: string, value: string) {
   await page
     .getByRole("button", { name: label("desktop.rail.settings"), exact: true })
     .click();
-  if (key !== "desktop.settings.theme")
-    await page
-      .locator(".settings nav")
-      .getByRole("button", {
-        name: label("desktop.settings.section_terminals"),
-        exact: true,
-      })
-      .click();
   await page
     .getByRole("radiogroup", { name: label(key) })
     .getByRole("radio", { name: label(value), exact: true })

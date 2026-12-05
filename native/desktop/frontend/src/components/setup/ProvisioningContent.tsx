@@ -1,119 +1,62 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Icon } from "@/components/ui/icon";
 import { Spinner } from "@/components/ui/spinner";
-import type { SetupRow } from "../../ipc/componentSetup";
 import { useLocalAiLanes, type LocalAiSource } from "../../shell/localAiLanes";
 import { useProvisioning } from "../../shell/provisioning";
 import { useStrings } from "../../shell/strings";
-import { ItemRemoval } from "./ItemRemoval";
 import { LocalAi } from "./LocalAi";
-import { ProvisioningRow, RowState, SetupReadState } from "./ProvisioningRow";
+import { ProvisioningRow, SetupReadState } from "./ProvisioningRow";
 import { failureWords, itemName, refusalWords } from "./setupWords";
+import { AdvancedSettingHelp } from "../settings/AdvancedSettingRow";
 
 import { useSettingsDestination } from "../../shell/SettingsContext";
 import type { SettingsNavigation } from "../../shell/settingsNavigation";
 
-/** The local AI's element: a dropdown holding its program and its model
- * list. Closed, its header says the element's status; open, the program
- * row inside says it instead. */
-function LocalAiElement({
-  row,
+export function LocalAiSettingsRows({
   locale,
   localAi,
-  signedOut,
-  reveal,
+  signedOut = false,
+  removals = false,
 }: {
-  row: SetupRow;
   locale: string;
   localAi: LocalAiSource | null;
-  signedOut: boolean;
-  reveal: { item: string; request: number } | null;
+  signedOut?: boolean;
+  removals?: boolean;
 }) {
   const t = useStrings();
   const store = useProvisioning();
-  const contentId = useId();
-  const run = store.runOf(row.item);
-  const live = run !== null && run.stage !== "settled";
-  const focused = store.panel.open && store.panel.focus === row.item;
-  const [expanded, setExpanded] = useState(focused || live);
-  // A plan of its own awaiting an answer, or the panel opened on it, opens
-  // it again however it was left.
-  const reviewing = run?.stage === "review" ? run.operation_id : null;
-  const [opener, setOpener] = useState({
-    reviewing,
-    request: store.panel.request,
-    reveal: reveal?.request,
-  });
-  if (
-    opener.reviewing !== reviewing ||
-    opener.request !== store.panel.request ||
-    opener.reveal !== reveal?.request
-  ) {
-    setOpener({
-      reviewing,
-      request: store.panel.request,
-      reveal: reveal?.request,
-    });
-    if (
-      (reviewing !== null && opener.reviewing !== reviewing) ||
-      focused ||
-      reveal?.item === row.item
-    )
-      setExpanded(true);
-  }
-  // A settled setup may have downloaded a model, and a removal took one
-  // away: what the catalog says this computer holds is read again.
+  const row = store.localAiRow;
+  const run = row ? store.runOf(row.item) : null;
   const settled = run?.stage === "settled" ? run.operation_id : null;
   const [reads, setReads] = useState({ settled, count: 0 });
   if (reads.settled !== settled) setReads({ settled, count: reads.count + 1 });
   const { lanes, host, status, failure, service, retry } = useLocalAiLanes(
     localAi,
-    expanded,
+    true,
     reads.count,
   );
+  if (!row) return null;
   return (
     <li
       data-setup-element={row.item}
-      data-expanded={expanded || undefined}
       className="grid gap-2 rounded-lg bg-accent p-3"
     >
-      <Button
-        variant="ghost"
-        aria-expanded={expanded}
-        aria-controls={contentId}
-        className="group/toggle h-auto min-h-control-md min-w-0 justify-start px-2 py-1 text-left text-foreground whitespace-normal"
-        onClick={() => setExpanded((open) => !open)}
-      >
-        <Icon
-          name="forward"
-          className="shrink-0 text-muted-foreground transition-transform group-aria-expanded/toggle:rotate-90"
-        />
-        <span className="min-w-0 wrap-anywhere">{itemName(t, row.item)}</span>
-      </Button>
-      {/* The element's status is the program's: the models and whether the
-          engine answers are other facts, said where they are listed. */}
-      {!expanded && (
-        <RowState row={row} fact={t("desktop.setup.part_program")} />
-      )}
-      {expanded && (
-        <div id={contentId}>
-          <LocalAi
-            lanes={lanes}
-            status={status}
-            failure={failure}
-            service={service}
-            onRetry={retry}
-            host={host}
-            locale={locale}
-            signedOut={signedOut}
-            onRemoved={() =>
-              setReads((held) => ({ ...held, count: held.count + 1 }))
-            }
-          />
-        </div>
-      )}
+      <h4 className="font-medium">{itemName(t, row.item)}</h4>
+      <LocalAi
+        lanes={lanes}
+        status={status}
+        failure={failure}
+        service={service}
+        onRetry={retry}
+        host={host}
+        locale={locale}
+        signedOut={signedOut}
+        settingsMode={removals ? "removals" : "setup"}
+        onRemoved={() =>
+          setReads((held) => ({ ...held, count: held.count + 1 }))
+        }
+      />
     </li>
   );
 }
@@ -138,10 +81,6 @@ export function ProvisioningContent({
   const t = useStrings();
   const inheritedNavigation = useSettingsDestination();
   const navigation = suppliedNavigation ?? inheritedNavigation;
-  const [reveal, setReveal] = useState<{
-    item: string;
-    request: number;
-  } | null>(null);
   const store = useProvisioning();
   const { panel, control, snapshot, rows, localAiRow } = store;
   const content = useRef<HTMLDivElement>(null);
@@ -167,7 +106,6 @@ export function ProvisioningContent({
           .slice("setup:".length)
           .split(":");
         const item = decodeURIComponent(encoded);
-        setReveal((held) => ({ item, request: (held?.request ?? 0) + 1 }));
         return new Promise<HTMLElement | null>((resolve) => {
           const observer = new view.MutationObserver(check);
           const finish = (target: HTMLElement | null) => {
@@ -184,7 +122,6 @@ export function ProvisioningContent({
             const element = [
               ...root!.querySelectorAll<HTMLElement>("[data-setup-element]"),
             ].find((node) => node.dataset.setupElement === item);
-            if (element && !element.dataset.expanded) return;
             const owner = row ?? element;
             if (!owner) {
               if (held.store.control.read.kind !== "loading") finish(null);
@@ -200,13 +137,7 @@ export function ProvisioningContent({
                 ? held.t("desktop.setup.cancel")
                 : action === "reject"
                   ? held.t("desktop.setup.reject")
-                  : action === "remove"
-                    ? held.t("desktop.setup.remove")
-                    : action === "remove_local_ai"
-                      ? held.t("desktop.setup.remove_local_ai")
-                      : action === "remove_local_ai_program"
-                        ? held.t("desktop.setup.remove_local_ai_program")
-                        : null;
+                  : null;
             const target =
               action === "approve"
                 ? owner.querySelector<HTMLElement>(
@@ -274,7 +205,7 @@ export function ProvisioningContent({
       }
       className="grid min-w-0 gap-4"
     >
-      <p
+      <div
         data-settings-provisioning-status
         className="flex items-center gap-2 text-sm text-foreground"
       >
@@ -297,10 +228,12 @@ export function ProvisioningContent({
         ) : (
           t("desktop.setup.outcome_completed")
         )}
-      </p>
-      <p className="text-sm text-muted-foreground">
-        {t("desktop.setup.panel_lead")}
-      </p>
+        <AdvancedSettingHelp
+          label={t("desktop.settings.section_component_setup")}
+        >
+          {t("desktop.setup.panel_lead")}
+        </AdvancedSettingHelp>
+      </div>
 
       {check?.failure && (
         <Alert role="alert">{failureWords(t, check.failure)}</Alert>
@@ -315,20 +248,14 @@ export function ProvisioningContent({
         <ul className="setup-components grid gap-2">
           {rows.map((row) =>
             row.item === localAiRow?.item ? (
-              <LocalAiElement
+              <LocalAiSettingsRows
                 key={row.item}
-                row={row}
                 locale={locale}
                 localAi={localAi}
                 signedOut={signedOut}
-                reveal={reveal}
               />
             ) : (
-              <ProvisioningRow key={row.item} row={row} locale={locale}>
-                {row.item === "browser" && (
-                  <ItemRemoval row={row} removals={["browser"]} />
-                )}
-              </ProvisioningRow>
+              <ProvisioningRow key={row.item} row={row} locale={locale} />
             ),
           )}
         </ul>

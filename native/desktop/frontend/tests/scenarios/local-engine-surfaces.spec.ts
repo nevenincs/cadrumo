@@ -65,7 +65,7 @@ async function closeSetupPanel(target: Page) {
 }
 
 const providerSettings = (target: Page) =>
-  column(target).getByRole("region", {
+  target.locator(".settings").getByRole("region", {
     name: label("desktop.providers.title"),
   });
 
@@ -85,27 +85,12 @@ async function laneRow(target: Page) {
 
 const status = (row: Locator) => row.locator("[data-slot=provider-status]");
 
-const programFact = (sentence: string) =>
-  label("desktop.compose.labelled", {
-    label: label("desktop.setup.part_program"),
-    value: sentence,
-  });
-
 test("the setup panel says its status is the program's, and the provider settings show that row while the agent measures the engine as not running", async ({
   page: target,
 }) => {
   await open(target, DOWN);
   await openSetupPanel(target);
-  // Closed, the element's status is the program's, named as that rather than
-  // left to read as the whole local AI.
   const element = localAiElement(target);
-  await expect(element.locator("[data-setup-sentence]")).toHaveText(
-    programFact(label("desktop.setup.state.ready")),
-  );
-  // Open, the program row names its part and says the same state.
-  await element
-    .getByRole("button", { name: label("desktop.setup.item.local_ai") })
-    .click();
   const program = element.locator('[data-setup-row="local_ai"]');
   await expect(
     program.getByRole("heading", { name: label("desktop.setup.part_program") }),
@@ -136,7 +121,7 @@ test("a lane whose engine the agent serves as running is not called unchecked wh
   await openSetupPanel(target);
   await expect(
     localAiElement(target).locator("[data-setup-sentence]"),
-  ).toHaveText(programFact(label("desktop.setup.state.ready")));
+  ).toHaveText(label("desktop.setup.state.ready"));
   await closeSetupPanel(target);
 
   const row = await laneRow(target);

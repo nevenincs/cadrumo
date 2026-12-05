@@ -18,11 +18,13 @@ export function searchSettings(
   const sections = [
     "appearance",
     "language",
-    "terminals",
     "workspace",
     "agent",
     "component-setup",
-    "installation",
+    "data-management",
+    "diagnostics",
+    "development",
+    "danger-zone",
   ];
   if (!tokens.length) return [];
   return items

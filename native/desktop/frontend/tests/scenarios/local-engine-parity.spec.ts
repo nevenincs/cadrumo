@@ -184,11 +184,17 @@ for (const engine of ENGINES) {
       await target.goto(
         `/scenarios.html?scenario=signed-in&latency=0&bar=off&setup=fresh&engine=${engine}`,
       );
+      await target.locator("[data-rail=settings]").click();
+      await target
+        .locator(".settings nav")
+        .getByRole("button", {
+          name: label("desktop.settings.section_component_setup"),
+          exact: true,
+        })
+        .click();
       const panel = target.locator("[data-setup-content]");
       const localAi = panel.locator('[data-setup-element="local_ai"]');
-      await localAi
-        .getByRole("button", { name: label("desktop.setup.item.local_ai") })
-        .click();
+      await expect(localAi).toBeVisible();
       const listed = servedLocalLanes(engine).flatMap(
         (held) => held.recommended,
       );

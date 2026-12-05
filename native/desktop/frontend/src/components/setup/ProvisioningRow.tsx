@@ -391,36 +391,36 @@ export function ProvisioningRow({
             )}
           </span>
         )}
+        {/* A setup can be cancelled while its own start waits on its plan:
+          only the setup itself says whether it still can be. */}
+        {(run?.stage === "running" || run?.stage === "planning") && (
+          <Button
+            variant="outline"
+            size="sm"
+            className="justify-self-end"
+            disabled={!run.cancellable || run.cancel_requested}
+            onClick={() => store.control.cancel(run.item)}
+          >
+            {t("desktop.setup.cancel")}
+          </Button>
+        )}
+        {!live && action && (
+          <Button
+            variant="outline"
+            size="sm"
+            className="justify-self-end"
+            disabled={store.control.busy(row.item)}
+            onClick={() => store.act(row)}
+          >
+            {action}
+          </Button>
+        )}
       </div>
       {status}
       {run?.cancel_requested && live && (
         <p role="status" className="text-sm text-muted-foreground">
           {t("desktop.setup.cancelling")}
         </p>
-      )}
-      {/* A setup can be cancelled while its own start waits on its plan:
-          only the setup itself says whether it still can be. */}
-      {(run?.stage === "running" || run?.stage === "planning") && (
-        <Button
-          variant="outline"
-          size="xs"
-          className="justify-self-start"
-          disabled={!run.cancellable || run.cancel_requested}
-          onClick={() => store.control.cancel(run.item)}
-        >
-          {t("desktop.setup.cancel")}
-        </Button>
-      )}
-      {!live && action && (
-        <Button
-          variant="outline"
-          size="xs"
-          className="justify-self-start"
-          disabled={store.control.busy(row.item)}
-          onClick={() => store.act(row)}
-        >
-          {action}
-        </Button>
       )}
       {children}
     </li>

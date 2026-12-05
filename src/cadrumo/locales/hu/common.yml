@@ -6126,6 +6126,7 @@ desktop:
       stopped: a program hibával leállt
     restart_console: Konzol újraindítása
   settings:
+    action_help: 'Tudnivalók erről: {name}'
     advanced: Speciális
     agent_search: Keresés a beállításokban
     agent_search_empty: Nincs találat a beállításokban. Próbálj más keresést.
@@ -6135,7 +6136,11 @@ desktop:
     appearance: Megjelenés
     clear_search: Keresés törlése
     close: Beállítások bezárása
+    danger_warning: Ezek a műveletek végleg törölhetik a helyi adatokat, vagy megszüntethetik
+      a hozzáférést egy profilhoz. Folytatás előtt ellenőrizd a következményeket,
+      és készíts biztonsági másolatot a szükséges adatokról.
     dark: Sötét
+    destructive_action: Adatvesztés veszélye
     follow_system: Rendszerbeállítás követése
     font_aliases: betűtípus betű szöveg méret
     font_default: Cadrumo alapértelmezés
@@ -6152,10 +6157,12 @@ desktop:
     preferences: Személyes beállítások
     preview: Előnézet
     preview_text: Alkalmazásszöveg · 0123456789
+    remove_browser: Böngésző eltávolítása
     reset_layout: Munkaterület elrendezésének visszaállítása
     reset_typography: Alapértelmezett tipográfia visszaállítása
     results: '{count} találat'
     results_one: '{count} találat'
+    review_action: Áttekintés
     search: Keresés a beállításokban
     search_failed: Egyes beállításokat nem sikerült betölteni.
     search_idle: Egyes beállítások még nem töltődtek be.
@@ -6164,6 +6171,10 @@ desktop:
     section: Szakasz
     section_appearance: Megjelenés
     section_component_setup: Összetevők beállítása
+    section_danger_zone: Veszélyzóna
+    section_data_management: Adatok és profilok
+    section_development: Fejlesztés
+    section_diagnostics: Diagnosztika
     section_language: Nyelv
     section_terminals: Terminálok
     section_unavailable: Ez a szakasz már nem érhető el.
@@ -6174,6 +6185,7 @@ desktop:
     terminals: Terminál színei
     theme: Téma
     title: Beállítások
+    view_result: Megtekintés
     window: Ablak
   setup:
     action:

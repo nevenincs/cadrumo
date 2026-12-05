@@ -167,13 +167,18 @@ export function useWindowSetup({
   // local-model service, plan, approval or recovery action.
   const setupSource = useMemo((): SettingsSearchSource => {
     const items: SettingsSearchItem[] = [];
-    const add = (id: string, label: string, context: string[]) =>
+    const add = (
+      id: string,
+      label: string,
+      context: string[],
+      section: SettingsSearchItem["section"] = "component-setup",
+    ) =>
       items.push({
         id,
         label,
         context,
         aliases: [],
-        section: "component-setup",
+        section,
         order: items.length,
       });
     for (const row of provisioning.rows) {
@@ -195,21 +200,19 @@ export function useWindowSetup({
         const action = actionWords(t, row.recovery);
         if (action) add(`${id}:act`, action, context);
         for (const removal of row.removals) {
-          if (row.item === provisioning.localAiRow?.item) {
-            if (removal === "local_ai_program")
-              add(
-                `${id}:remove_local_ai_program`,
-                t("desktop.setup.remove_local_ai_program"),
-                context,
-              );
-            else if (removal === "local_ai" && signedIn)
-              add(
-                `${id}:remove_local_ai`,
-                t("desktop.setup.remove_local_ai"),
-                context,
-              );
-          } else if (row.item === "browser" && removal === "browser")
-            add(`${id}:remove`, t("desktop.setup.remove"), context);
+          if (removal === "local_ai" && !signedIn) continue;
+          add(
+            `setup:remove:${removal}`,
+            t(
+              removal === "browser"
+                ? "desktop.settings.remove_browser"
+                : removal === "local_ai"
+                  ? "desktop.setup.remove_local_ai"
+                  : "desktop.setup.remove_local_ai_program",
+            ),
+            [t("desktop.settings.section_danger_zone"), itemName(t, row.item)],
+            "danger-zone",
+          );
         }
       }
     }

@@ -261,12 +261,14 @@ export async function settingsWindowChecks({
             ),
           { what: "native Settings child destruction" },
         );
-        const saved = JSON.parse(readFileSync(windowState, "utf8"))[
-          "task-settings"
-        ];
-        assert(
-          saved?.width > 0 && saved?.height > 0,
-          "the native Settings close did not save its placement for reopen",
+        await waitFor(
+          () => {
+            const saved = JSON.parse(readFileSync(windowState, "utf8"))[
+              "task-settings"
+            ];
+            return saved?.width > 0 && saved?.height > 0;
+          },
+          { what: "saved placement for the closed native Settings window" },
         );
         await open(async () => {
           await page.keyboard.press("Control+k");

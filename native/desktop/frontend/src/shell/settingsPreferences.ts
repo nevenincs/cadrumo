@@ -19,11 +19,6 @@ export function preferenceSections(t: Translate): SettingsSection[] {
       group: "preferences",
     },
     {
-      id: "terminals",
-      label: t("desktop.settings.section_terminals"),
-      group: "preferences",
-    },
-    {
       id: "workspace",
       label: t("desktop.settings.section_workspace"),
       group: "preferences",
@@ -96,22 +91,22 @@ export function preferenceSearchItems(
     }
     add("language", "language", name, [t("desktop.settings.language")]);
   }
-  add("terminals", "terminal-colors", t("desktop.settings.terminals"));
+  add("appearance", "terminal-colors", t("desktop.settings.terminals"));
   add(
-    "terminals",
+    "appearance",
     "terminal-colors:match",
     t("desktop.settings.match_appearance"),
     [t("desktop.settings.terminals")],
   );
-  add("terminals", "terminal-colors:dark", t("desktop.settings.always_dark"), [
+  add("appearance", "terminal-colors:dark", t("desktop.settings.always_dark"), [
     t("desktop.settings.terminals"),
   ]);
-  add("terminals", "terminal-text-size", t("desktop.settings.terminal_text"), [
+  add("appearance", "terminal-text-size", t("desktop.settings.terminal_text"), [
     t("desktop.settings.terminal_aliases"),
   ]);
   for (const step of TERMINAL_FONT_SIZES)
     add(
-      "terminals",
+      "appearance",
       `terminal-text-size:${step}`,
       String(Math.round(terminalFontPx(step))),
       [t("desktop.settings.terminal_text")],

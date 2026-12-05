@@ -1,10 +1,15 @@
 import { useState } from "react";
 import { Alert } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { SetupRemoval, SetupRow } from "../../ipc/componentSetup";
 import { useProvisioning } from "../../shell/provisioning";
 import { useStrings } from "../../shell/strings";
 import { refusalWords } from "./setupWords";
+import {
+  AdvancedSettingRow,
+  DangerSettingButton,
+} from "../settings/AdvancedSettingRow";
 
 // An item row's removals: a person who no longer wants the browser for the
 // tax agency website, or the local AI, on this computer deletes it here,
@@ -71,33 +76,38 @@ function ItemRemovalOffer({ row, removals, onRemoved }: ItemRemovalProps) {
     });
   };
 
+  const confirmation =
+    asking === null ? null : (
+      <>
+        <Alert tone="danger">{t(WORDS[asking].confirm)}</Alert>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            variant="destructive"
+            size="sm"
+            pending={removing}
+            onClick={() => remove(asking)}
+          >
+            {t("desktop.setup.remove_confirm_yes")}
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={removing}
+            onClick={() => setAsking(null)}
+          >
+            {t("desktop.setup.remove_keep")}
+          </Button>
+        </div>
+      </>
+    );
+  const complaint = refusal !== null && (
+    <Alert role="alert">{refusalWords(t, refusal)}</Alert>
+  );
   return (
     <div className="grid gap-1.5" data-setup-removal={row.item}>
-      {refusal !== null && (
-        <Alert role="alert">{refusalWords(t, refusal)}</Alert>
-      )}
+      {complaint}
       {asking !== null ? (
-        <>
-          <p className="text-sm text-foreground">{t(WORDS[asking].confirm)}</p>
-          <div className="flex flex-wrap gap-2">
-            <Button
-              variant="outline"
-              size="xs"
-              disabled={removing}
-              onClick={() => remove(asking)}
-            >
-              {t("desktop.setup.remove_confirm_yes")}
-            </Button>
-            <Button
-              variant="ghost"
-              size="xs"
-              disabled={removing}
-              onClick={() => setAsking(null)}
-            >
-              {t("desktop.setup.remove_keep")}
-            </Button>
-          </div>
-        </>
+        confirmation
       ) : (
         <div className="flex flex-wrap gap-2">
           {removals.map((removal) => (
@@ -117,5 +127,75 @@ function ItemRemovalOffer({ row, removals, onRemoved }: ItemRemovalProps) {
         </div>
       )}
     </div>
+  );
+}
+
+function ComponentRemovalRow({
+  row,
+  removal,
+}: {
+  row: SetupRow;
+  removal: SetupRemoval;
+}) {
+  const t = useStrings();
+  const store = useProvisioning();
+  const [removing, setRemoving] = useState(false);
+  const [refusal, setRefusal] = useState<string | null>(null);
+  const label =
+    removal === "browser"
+      ? t("desktop.settings.remove_browser")
+      : t(WORDS[removal].ask);
+  return (
+    <AdvancedSettingRow
+      label={label}
+      actions={
+        <>
+          <Badge variant="danger">
+            {t("desktop.settings.destructive_action")}
+          </Badge>
+          <DangerSettingButton
+            label={t("desktop.setup.remove")}
+            name={label}
+            item={`setup:remove:${removal}`}
+            warning={t(WORDS[removal].confirm)}
+            disabled={removing || store.control.busy(row.item)}
+            onConfirm={() => {
+              setRemoving(true);
+              store.control.remove(removal).then((code) => {
+                setRefusal(code);
+                setRemoving(false);
+              });
+            }}
+          />
+        </>
+      }
+    >
+      {refusal && <Alert role="alert">{refusalWords(t, refusal)}</Alert>}
+    </AdvancedSettingRow>
+  );
+}
+
+export function ComponentRemovalRows({ signedOut }: { signedOut: boolean }) {
+  const t = useStrings();
+  const store = useProvisioning();
+  const offers = store.rows.flatMap((row) => {
+    const stage = store.runOf(row.item)?.stage;
+    if (stage && stage !== "settled") return [];
+    return row.removals
+      .filter((removal) => removal !== "local_ai" || !signedOut)
+      .map((removal) => ({ row, removal }));
+  });
+  if (offers.length === 0) return null;
+  return (
+    <section className="grid min-w-0 gap-2">
+      <h3 className="text-sm font-medium text-muted-foreground">
+        {t("desktop.settings.section_component_setup")}
+      </h3>
+      <ul className="grid min-w-0 gap-2">
+        {offers.map(({ row, removal }) => (
+          <ComponentRemovalRow key={removal} row={row} removal={removal} />
+        ))}
+      </ul>
+    </section>
   );
 }

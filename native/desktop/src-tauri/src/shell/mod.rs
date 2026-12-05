@@ -150,6 +150,7 @@ pub fn plugin<R: Runtime>(launch: &Launch) -> TauriPlugin<R> {
         &launch.webview,
         launch.diagnostics.clone(),
     ));
+    let placement = window_states.clone();
     let builder = tauri::plugin::Builder::new("cadrumo-shell")
         .setup(move |app, _| {
             #[cfg(windows)]
@@ -171,6 +172,7 @@ pub fn plugin<R: Runtime>(launch: &Launch) -> TauriPlugin<R> {
             app.manage(window_controls::CloseGuard::default());
             app.manage(webview::Notices::default());
             app.manage(task_windows.clone());
+            app.manage(placement.clone());
             Ok(())
         })
         .on_window_ready(move |window| {

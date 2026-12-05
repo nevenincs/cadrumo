@@ -55,8 +55,8 @@ test("query Escape keeps its ordering through section changes and repeated close
     await openSettings(page);
     await selectSettingsSection(
       page,
-      "terminals",
-      "desktop.settings.section_terminals",
+      "workspace",
+      "desktop.settings.section_workspace",
     );
     await selectSettingsSection(
       page,
@@ -137,11 +137,11 @@ test("narrow native section selector keeps focus through consecutive real arrow 
     }),
   ).toBeVisible();
   await section.press("ArrowDown");
-  await expect(section).toHaveValue("terminals");
+  await expect(section).toHaveValue("workspace");
   await expect(section).toBeFocused();
   await expect(
     settingsSurface(page).getByRole("heading", {
-      name: label("desktop.settings.section_terminals"),
+      name: label("desktop.settings.section_workspace"),
       exact: true,
     }),
   ).toBeVisible();
@@ -206,7 +206,7 @@ test("Spanish accent and all-token search reveals the exact terminal row without
   ).toContainText(label("desktop.settings.terminal_text", {}, "es"));
   await search.press("Enter");
   await expect(
-    settingsSurface(page).locator('[data-settings-section="terminals"]'),
+    settingsSurface(page).locator('[data-settings-section="appearance"]'),
   ).toBeVisible();
   await expect(
     settingsSurface(page).locator(
@@ -293,8 +293,8 @@ test("locale observations reindex search without replacing the selected common s
   await openSettings(page);
   await selectSettingsSection(
     page,
-    "terminals",
-    "desktop.settings.section_terminals",
+    "appearance",
+    "desktop.settings.section_appearance",
   );
   await settingsSearch(page).fill("tamano terminal");
   await page.evaluate(() =>
@@ -307,7 +307,7 @@ test("locale observations reindex search without replacing the selected common s
   );
   await expect(page.locator("html")).toHaveAttribute("lang", "es");
   await expect(
-    settingsSurface(page).locator('[data-settings-section="terminals"]'),
+    settingsSurface(page).locator('[data-settings-section="appearance"]'),
   ).toBeVisible();
   await expect(
     settingsSurface(page).getByRole("listbox").getByRole("option"),

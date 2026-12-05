@@ -1,11 +1,13 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type {
   FormValue,
+  InstallationAct,
   InstallationActOfferV1,
   InstallationCatalogue,
   InstallationFieldV1,
   InstallationOutcome,
   InstallationResultDoorV1,
+  InstallationSettingsSection,
 } from "./installationContract";
 import type {
   InstallationActAnswer,
@@ -31,7 +33,7 @@ type Catalogue =
   | { kind: "ready"; catalogue: InstallationCatalogue };
 
 type Form = {
-  chosen: InstallationActOfferV1 | null;
+  section: InstallationSettingsSection;
   values: Record<string, FormValue>;
   files: Record<string, InstallationPickedFile>;
   fileFailures: ReadonlySet<string>;
@@ -40,9 +42,9 @@ type Form = {
   stage: InstallationStage;
 };
 
-const emptyForm = (): Form => ({
-  chosen: null,
-  values: {},
+const emptyForm = (offer: InstallationActOfferV1): Form => ({
+  section: offer.settings_section,
+  values: initialValues(offer),
   files: {},
   fileFailures: new Set(),
   passphrase: "",
@@ -79,6 +81,13 @@ function chosenValues(
 const protectedStage = (stage: InstallationStage) =>
   stage.kind === "running" || stage.kind === "handover";
 
+type Forms = ReadonlyMap<InstallationAct, Form>;
+
+const defersLanguage = (forms: Forms) =>
+  [...forms.values()].some(
+    ({ stage }) => protectedStage(stage) || stage.kind === "preview",
+  );
+
 /** One sessionless installation visit, mounted above the task surface. A
  * refused close can replace its portal without replacing this controller. */
 export function useInstallation(
@@ -87,6 +96,7 @@ export function useInstallation(
   visit: number | null,
   navigation: SettingsNavigation | null = null,
   catalogueVisit: number | null = visit,
+  section: InstallationSettingsSection | null = null,
 ) {
   const scope = useMemo(() => ({ installation, visit }), [installation, visit]);
   const currentScope = useRef(scope);
@@ -99,15 +109,23 @@ export function useInstallation(
   currentCatalogueScope.current = catalogueScope;
   const mounted = useRef(true);
   const revision = useRef(0);
-  const [form, setForm] = useState<Form>(emptyForm);
-  const live = useRef(form);
-  live.current = form;
+  const [forms, setForms] = useState<Forms>(() => new Map());
+  const live = useRef(forms);
+  live.current = forms;
   const [formScope, setFormScope] = useState(scope);
-  if (formScope !== scope) {
+  const [formSection, setFormSection] = useState(section);
+  if (formScope !== scope || formSection !== section) {
     setFormScope(scope);
-    live.current = emptyForm();
-    setForm(live.current);
-    ++revision.current;
+    setFormSection(section);
+    // Result links can submit in the destination section as it mounts.
+    const retained =
+      formScope === scope
+        ? new Map([...forms].filter(([, form]) => form.section === section))
+        : new Map<InstallationAct, Form>();
+    if (![...retained.values()].some(({ stage }) => protectedStage(stage)))
+      ++revision.current;
+    live.current = retained;
+    setForms(retained);
   }
   const [catalogue, setCatalogue] = useState<Catalogue>({ kind: "idle" });
   const catalogueRef = useRef(catalogue);
@@ -118,12 +136,18 @@ export function useInstallation(
     scope: typeof catalogueScope;
     language: string;
   } | null>(null);
-  const update = (patch: Partial<Form>) => {
-    // Effects and navigation consult the very same state before React commits.
-    live.current = { ...live.current, ...patch };
-    setForm(live.current);
+  const formFor = (offer: InstallationActOfferV1) =>
+    live.current.get(offer.act) ?? emptyForm(offer);
+  const update = (offer: InstallationActOfferV1, patch: Partial<Form>) => {
+    const next = new Map(live.current);
+    next.set(offer.act, { ...formFor(offer), ...patch });
+    live.current = next;
+    setForms(next);
   };
-  const canLeave = () => !protectedStage(live.current.stage);
+  const canLeave = () =>
+    ![...live.current.values()].some(({ stage }) => protectedStage(stage));
+  const canEdit = (offer: InstallationActOfferV1) =>
+    canLeave() && formFor(offer).stage.kind !== "preview";
   useSettingsGuard(navigation, "installation", canLeave);
 
   useLayoutEffect(() => {
@@ -136,8 +160,7 @@ export function useInstallation(
 
   // Keep the served operation language through preview, execution and code
   // handover. A locale change refreshes public wording after settlement.
-  const deferLanguage =
-    protectedStage(form.stage) || form.stage.kind === "preview";
+  const deferLanguage = defersLanguage(forms);
   useEffect(() => {
     if (!installation) {
       setCatalogue({ kind: "unavailable" });
@@ -170,22 +193,12 @@ export function useInstallation(
       (served) => {
         if (!current || currentCatalogueScope.current !== catalogueScope)
           return;
-        if (
-          protectedStage(live.current.stage) ||
-          live.current.stage.kind === "preview"
-        ) {
+        if (defersLanguage(live.current)) {
           setReading(false);
           return;
         }
         loaded.current = { scope: catalogueScope, language };
         setCatalogue({ kind: "ready", catalogue: served });
-        const chosen = live.current.chosen;
-        if (chosen) {
-          const translated = served.families
-            .flatMap((family) => family.acts)
-            .find((offer) => offer.act === chosen.act);
-          if (translated) update({ chosen: translated });
-        }
         setReading(false);
       },
       () => {
@@ -219,13 +232,9 @@ export function useInstallation(
               .flatMap((family) =>
                 family.acts.map((offer) => ({
                   id: `installation:${offer.act}`,
-                  section: "installation" as const,
+                  section: offer.settings_section,
                   label: offer.label,
-                  context: [
-                    catalogue.catalogue.words.title,
-                    family.label,
-                    offer.summary,
-                  ],
+                  context: [family.label, offer.summary],
                   aliases: [],
                   order: 0,
                 })),
@@ -245,25 +254,12 @@ export function useInstallation(
     currentScope.current === expectedScope &&
     revision.current === expectedRevision &&
     expectedScope.visit !== null;
-  const choose = (offer: InstallationActOfferV1) => {
-    if (visit === null || !canLeave()) return false;
-    ++revision.current;
-    update({ ...emptyForm(), chosen: offer, values: initialValues(offer) });
-    return true;
-  };
-  const selectAct = (act: string) => {
-    const known = catalogueRef.current;
-    const offer =
-      known.kind === "ready"
-        ? known.catalogue.families
-            .flatMap((family) => family.acts)
-            .find((offer) => offer.act === act)
-        : null;
-    return offer ? choose(offer) : false;
-  };
-  const answered = (answer: InstallationActAnswer) => {
+  const answered = (
+    offer: InstallationActOfferV1,
+    answer: InstallationActAnswer,
+  ) => {
     if (answer.kind === "handover") {
-      update({
+      update(offer, {
         passphrase: "",
         copy: "",
         stage: { kind: "handover", code: answer.recoveryCode },
@@ -271,7 +267,7 @@ export function useInstallation(
       return;
     }
     const outcome = answer.outcome;
-    update({
+    update(offer, {
       ...(outcome.stage !== "preview" ? { passphrase: "" } : {}),
       stage:
         outcome.stage === "preview"
@@ -279,17 +275,15 @@ export function useInstallation(
           : { kind: "settled", outcome },
     });
   };
-  const runOffer = (
-    offer: InstallationActOfferV1,
-    values: Record<string, FormValue>,
-    confirmed: boolean,
-  ) => {
+  const run = (offer: InstallationActOfferV1, confirmed = false) => {
     if (!installation || visit === null || !canLeave()) return;
     const known = catalogueRef.current;
     if (known.kind !== "ready") return;
+    const form = formFor(offer);
+    if ((form.stage.kind === "preview") !== confirmed) return;
+    if (offer.takes_passphrase && !form.passphrase) return;
     const expectedRevision = ++revision.current;
-    const passphrase = live.current.passphrase;
-    update({ stage: { kind: "running" } });
+    update(offer, { stage: { kind: "running" } });
     installation
       .run({
         act: offer.act,
@@ -297,57 +291,53 @@ export function useInstallation(
         handsOver: offer.delivers_secret,
         language: known.catalogue.language,
         document: {
-          form: JSON.stringify(chosenValues(offer, values)),
-          passphrase: offer.takes_passphrase ? passphrase : "",
+          form: JSON.stringify(chosenValues(offer, form.values)),
+          passphrase: offer.takes_passphrase ? form.passphrase : "",
         },
       })
       .then(
         (answer) => {
-          if (current(scope, expectedRevision)) answered(answer);
+          if (current(scope, expectedRevision)) answered(offer, answer);
         },
         () => {
           if (current(scope, expectedRevision))
-            update({ passphrase: "", stage: { kind: "failed" } });
+            update(offer, { passphrase: "", stage: { kind: "failed" } });
         },
       );
   };
-  const run = (confirmed = false) => {
-    const held = live.current;
-    if (held.chosen) runOffer(held.chosen, held.values, confirmed);
-  };
-  const readBack = (accepted: boolean) => {
-    if (
-      !installation ||
-      visit === null ||
-      live.current.stage.kind !== "handover"
-    )
+  const readBack = (offer: InstallationActOfferV1, accepted: boolean) => {
+    const form = formFor(offer);
+    if (!installation || visit === null || form.stage.kind !== "handover")
       return;
     const expectedRevision = ++revision.current;
-    const copy = accepted ? live.current.copy : null;
-    update({ copy: "", stage: { kind: "running" } });
-    installation.readBack(copy).then(
+    update(offer, { copy: "", stage: { kind: "running" } });
+    installation.readBack(accepted ? form.copy : null).then(
       (answer) => {
-        if (current(scope, expectedRevision)) answered(answer);
+        if (current(scope, expectedRevision)) answered(offer, answer);
       },
       () => {
         if (current(scope, expectedRevision))
-          update({ stage: { kind: "failed" } });
+          update(offer, { stage: { kind: "failed" } });
       },
     );
   };
-  const pick = (field: InstallationFieldV1, folder = false) => {
+  const pick = (
+    offer: InstallationActOfferV1,
+    field: InstallationFieldV1,
+    folder = false,
+  ) => {
     const known = catalogueRef.current;
     if (
       !installation ||
       known.kind !== "ready" ||
       visit === null ||
-      !canLeave()
+      !canEdit(offer)
     )
       return;
-    const expectedRevision = revision.current;
-    const fileFailures = new Set(live.current.fileFailures);
+    const expectedRevision = ++revision.current;
+    const fileFailures = new Set(formFor(offer).fileFailures);
     fileFailures.delete(field.name);
-    update({ fileFailures });
+    update(offer, { fileFailures });
     const picking = folder
       ? installation.pickFolder()
       : installation.pickFile(
@@ -356,27 +346,32 @@ export function useInstallation(
         );
     picking.then(
       (picked) => {
-        if (!picked || !current(scope, expectedRevision) || !canLeave()) return;
-        update({
-          files: { ...live.current.files, [field.name]: picked },
-          values: { ...live.current.values, [field.name]: picked.path },
+        if (!picked || !current(scope, expectedRevision) || !canEdit(offer))
+          return;
+        const form = formFor(offer);
+        update(offer, {
+          files: { ...form.files, [field.name]: picked },
+          values: { ...form.values, [field.name]: picked.path },
         });
       },
       () => {
-        if (current(scope, expectedRevision) && canLeave())
-          update({
-            fileFailures: new Set([...live.current.fileFailures, field.name]),
+        if (current(scope, expectedRevision) && canEdit(offer))
+          update(offer, {
+            fileFailures: new Set([...formFor(offer).fileFailures, field.name]),
           });
       },
     );
   };
-  const openDoor = (door: InstallationResultDoorV1) => {
+  const openDoor = (
+    source: InstallationActOfferV1,
+    door: InstallationResultDoorV1,
+  ) => {
     if (!installation || !canLeave()) return;
     if (door.kind === "reveal_logs") {
       const expectedRevision = revision.current;
       void installation.revealLogs().catch(() => {
         if (current(scope, expectedRevision))
-          update({ stage: { kind: "failed" } });
+          update(source, { stage: { kind: "failed" } });
       });
       return;
     }
@@ -387,48 +382,51 @@ export function useInstallation(
             .flatMap((family) => family.acts)
             .find((offer) => offer.act === door.act)
         : null;
-    if (!offer || !choose(offer)) return;
+    if (!offer) return;
+    if (
+      navigation &&
+      offer.settings_section !== section &&
+      !navigation.select({
+        section: offer.settings_section,
+        item: `installation:${offer.act}`,
+      })
+    )
+      return;
     if (
       offer.reads_only &&
       !offer.takes_passphrase &&
       offer.fields.every((field) => !field.required)
     )
-      runOffer(offer, initialValues(offer), false);
+      run(offer);
   };
-  const back = (): "blocked" | "catalogue" | "close" => {
-    if (!canLeave()) return "blocked";
-    if (!live.current.chosen) return "close";
-    ++revision.current;
-    update(emptyForm());
-    return "catalogue";
-  };
+
   return {
-    ...form,
     catalogue,
     catalogueFailed,
     words: catalogue.kind === "ready" ? catalogue.catalogue.words : null,
-    busy: form.stage.kind === "running",
-    canLeave,
-    choose,
-    selectAct,
+    formFor,
+    blocked: !canLeave(),
     run,
     readBack,
     pick,
     openDoor,
-    back,
-    changeValue: (name: string, value: FormValue) => {
-      if (canLeave())
-        update({ values: { ...live.current.values, [name]: value } });
+    changeValue: (
+      offer: InstallationActOfferV1,
+      name: string,
+      value: FormValue,
+    ) => {
+      if (canEdit(offer))
+        update(offer, { values: { ...formFor(offer).values, [name]: value } });
     },
-    setPassphrase: (passphrase: string) => {
-      if (canLeave()) update({ passphrase });
+    setPassphrase: (offer: InstallationActOfferV1, passphrase: string) => {
+      if (canEdit(offer)) update(offer, { passphrase });
     },
-    setCopy: (copy: string) => {
-      if (live.current.stage.kind === "handover") update({ copy });
+    setCopy: (offer: InstallationActOfferV1, copy: string) => {
+      if (formFor(offer).stage.kind === "handover") update(offer, { copy });
     },
-    cancelPreview: () => {
-      if (live.current.stage.kind === "preview")
-        update({ passphrase: "", stage: { kind: "form" } });
+    cancelPreview: (offer: InstallationActOfferV1) => {
+      if (canLeave() && formFor(offer).stage.kind === "preview")
+        update(offer, { passphrase: "", stage: { kind: "form" } });
     },
   };
 }

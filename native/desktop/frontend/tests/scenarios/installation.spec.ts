@@ -9,28 +9,35 @@ import {
 } from "../../src/dev/installationFixture";
 import { label } from "../support/strings";
 
-// The Instalación dialog renders what the command line served: every family,
-// act, form member and word comes from the served fixture, and each act runs
-// through the host port, which the scenario host records.
+// The Advanced pages use the served catalogue, forms and host outcomes.
 const served = servedInstallation("en");
 const words = served.catalogue.words;
 const offers = served.catalogue.families.flatMap((family) => family.acts);
 const offer = (predicate: (each: (typeof offers)[number]) => boolean) =>
   offers.find(predicate)!;
 
-async function openInstallation(page: Page, mode = "ready") {
+const dataPage = "desktop.settings.section_data_management";
+const diagnosticsPage = "desktop.settings.section_diagnostics";
+const dangerPage = "desktop.settings.section_danger_zone";
+
+const selectSection = (page: Page, key: string) =>
+  page
+    .locator(".settings nav")
+    .getByRole("button", { name: label(key), exact: true })
+    .click();
+
+async function openInstallation(
+  page: Page,
+  mode = "ready",
+  section = dataPage,
+) {
   await page.goto(
     `/scenarios.html?scenario=signed-in&latency=0&bar=off&installation=${mode}`,
   );
   await page
     .getByRole("button", { name: label("desktop.rail.settings"), exact: true })
     .click();
-  await page
-    .getByRole("button", {
-      name: label("navigation.view.installation.label"),
-      exact: true,
-    })
-    .click();
+  await selectSection(page, section);
   return page.locator("[data-installation]");
 }
 
@@ -41,38 +48,53 @@ const calls = (page: Page) =>
     ),
   );
 
-test("Settings opens Instalación with every served act grouped by its family", async ({
-  page,
-}) => {
-  const dialog = await openInstallation(page);
-  await expect(
-    page.locator(".settings").getByRole("heading", {
-      name: label("navigation.view.installation.label"),
-      exact: true,
-    }),
-  ).toBeVisible();
-  for (const family of served.catalogue.families) {
-    await expect(
-      dialog.getByRole("heading", { name: family.label, exact: true }),
-    ).toBeVisible();
-    for (const act of family.acts)
+test("every served act has a row in its Advanced section", async ({ page }) => {
+  const panel = await openInstallation(page);
+  for (const [section, key] of [
+    ["data-management", dataPage],
+    ["diagnostics", diagnosticsPage],
+    ["development", "desktop.settings.section_development"],
+    ["danger-zone", dangerPage],
+  ] as const) {
+    await selectSection(page, key);
+    const listed = offers.filter((act) => act.settings_section === section);
+    await expect(panel.locator("[data-installation-act]")).toHaveCount(
+      listed.length,
+    );
+    for (const act of listed) {
       await expect(
-        dialog.locator(`[data-installation-act="${act.act}"]`),
-      ).toHaveText(act.label);
+        panel.getByRole("heading", { name: act.label, exact: true }),
+      ).toBeVisible();
+      await expect(actButton(panel, act.act)).toBeVisible();
+    }
   }
+  await expect(
+    page.getByText(label("desktop.settings.danger_warning")),
+  ).toBeVisible();
   expect(await calls(page)).toEqual(["installation.catalogue"]);
 });
 
 test("a read act runs once and shows the served outcome", async ({ page }) => {
   const dialog = await openInstallation(page);
   const read = offer((each) => each.reads_only && !each.asks_confirmation);
-  await dialog.locator(`[data-installation-act="${read.act}"]`).click();
-  await expect(dialog).toContainText(read.summary);
+  await expect(dialog).not.toContainText(read.summary);
+  await dialog
+    .getByRole("button", {
+      name: label("desktop.settings.action_help").replace("{name}", read.label),
+    })
+    .click();
+  await expect(
+    page.getByRole("dialog", { name: read.label, exact: true }),
+  ).toContainText(read.summary);
+  await page.keyboard.press("Escape");
+  await expect(dialog.locator("[data-installation-list]")).toBeVisible();
   for (const field of read.fields)
     await expect(
-      dialog.locator(`[data-installation-field="${field.name}"]`),
+      row(dialog, read.act).locator(
+        `[data-installation-field="${field.name}"]`,
+      ),
     ).toContainText(field.label);
-  await dialog.getByRole("button", { name: words.run, exact: true }).click();
+  await actButton(dialog, read.act).click();
   await expect(
     dialog.locator('[data-installation-outcome="settled"]'),
   ).toContainText(served.outcomes.listed.status);
@@ -82,12 +104,9 @@ test("a read act runs once and shows the served outcome", async ({ page }) => {
 test("an act that asks confirmation shows its served preview and runs confirmed only once accepted", async ({
   page,
 }) => {
-  const dialog = await openInstallation(page);
-  const asking = offer(
-    (each) => each.asks_confirmation && !each.takes_passphrase,
-  );
+  const dialog = await openInstallation(page, "ready", dangerPage);
+  const asking = offer((each) => each.act === "storage_reclaim");
   await dialog.locator(`[data-installation-act="${asking.act}"]`).click();
-  await dialog.getByRole("button", { name: words.run, exact: true }).click();
   const confirm = dialog.locator("[data-installation-confirm]");
   await expect(confirm).toContainText(asking.confirm_title);
   await expect(
@@ -110,11 +129,13 @@ test("an act that hands out a recovery code asks the passphrase, shows the code 
 }) => {
   const dialog = await openInstallation(page);
   const handing = offer((each) => each.delivers_secret);
-  await dialog.locator(`[data-installation-act="${handing.act}"]`).click();
-  const run = dialog.getByRole("button", { name: words.run, exact: true });
+  const recovery = row(dialog, handing.act);
+  const run = actButton(dialog, handing.act);
   await expect(run).toBeDisabled();
-  await expect(dialog).toContainText(words.passphrase_required);
-  await dialog
+  await expect(
+    recovery.getByLabel(words.passphrase_label, { exact: true }),
+  ).toHaveAttribute("required", "");
+  await recovery
     .getByLabel(words.passphrase_label, { exact: true })
     .fill("synthetic passphrase");
   await expect(run).toBeEnabled();
@@ -135,7 +156,7 @@ test("an act that hands out a recovery code asks the passphrase, shows the code 
     dialog.locator('[data-installation-outcome="settled"]'),
   ).toContainText(served.outcomes.enrolled.status);
   await expect(
-    dialog.getByLabel(words.passphrase_label, { exact: true }),
+    recovery.getByLabel(words.passphrase_label, { exact: true }),
   ).toHaveValue("");
   expect(await calls(page)).toEqual(
     expect.arrayContaining([
@@ -153,7 +174,6 @@ test("a form the act refuses names each field the served outcome names", async (
     (each) => !each.asks_confirmation && !each.takes_passphrase,
   );
   await dialog.locator(`[data-installation-act="${read.act}"]`).click();
-  await dialog.getByRole("button", { name: words.run, exact: true }).click();
   await expect(
     dialog.locator('[data-installation-outcome="invalid"]'),
   ).toContainText(served.outcomes.invalid.status);
@@ -169,7 +189,7 @@ test("a catalogue the host cannot read says so instead of offering nothing", asy
   await expect(dialog.locator("[data-installation-act]")).toHaveCount(0);
 });
 
-test("Settings offers no Instalación where the host runs no installation act", async ({
+test("Settings offers no data operations where the host runs no installation act", async ({
   page,
 }) => {
   await page.goto("/scenarios.html?scenario=signed-in&latency=0&bar=off");
@@ -178,7 +198,7 @@ test("Settings offers no Instalación where the host runs no installation act", 
     .click();
   await expect(
     page.locator(".settings nav").getByRole("button", {
-      name: label("navigation.view.installation.label"),
+      name: label(dataPage),
       exact: true,
     }),
   ).toHaveCount(0);
@@ -187,8 +207,8 @@ test("Settings offers no Instalación where the host runs no installation act", 
 const read = (act: string) => served.reads[act]!;
 const actButton = (dialog: ReturnType<Page["locator"]>, act: string) =>
   dialog.locator(`[data-installation-act="${act}"]`);
-const back = (dialog: ReturnType<Page["locator"]>) =>
-  dialog.locator("[data-installation-back]");
+const row = (dialog: ReturnType<Page["locator"]>, act: string) =>
+  dialog.locator(`[data-installation-row="${act}"]`);
 
 // Words no screen shows: raw members, vocabulary tokens and identifiers.
 const RAW = [
@@ -216,7 +236,6 @@ test("the storage inventory renders its served table with worded areas and human
 }) => {
   const dialog = await openInstallation(page);
   await actButton(dialog, "storage_inventory").click();
-  await dialog.getByRole("button", { name: words.run, exact: true }).click();
   const outcome = dialog.locator('[data-installation-outcome="settled"]');
   const table = read("storage_inventory").sections[0]!.table!;
   for (const column of table.columns)
@@ -229,9 +248,8 @@ test("the storage inventory renders its served table with worded areas and human
 test("the diagnosis shows its verdict and rows, and its way out opens the act it names", async ({
   page,
 }) => {
-  const dialog = await openInstallation(page);
+  const dialog = await openInstallation(page, "ready", diagnosticsPage);
   await actButton(dialog, "repair_report").click();
-  await dialog.getByRole("button", { name: words.run, exact: true }).click();
   const report = read("repair_report");
   const outcome = dialog.locator('[data-installation-outcome="settled"]');
   await expect(outcome.getByRole("status")).toHaveText(report.status);
@@ -248,10 +266,9 @@ test("the diagnosis shows its verdict and rows, and its way out opens the act it
 test("the log task says where the log is kept and opens its folder, showing no lines", async ({
   page,
 }) => {
-  const dialog = await openInstallation(page);
+  const dialog = await openInstallation(page, "ready", diagnosticsPage);
   await actButton(dialog, "repair_logs").click();
   await expect(dialog.locator("[data-installation-field]")).toHaveCount(0);
-  await dialog.getByRole("button", { name: words.run, exact: true }).click();
   const outcome = dialog.locator('[data-installation-outcome="settled"]');
   await expect(outcome).not.toContainText("synthetic log line");
   await outcome.locator('[data-installation-door="reveal_logs"]').click();
@@ -262,8 +279,8 @@ test("verifying a summary chooses the file in the system dialog, asks for no key
   page,
 }) => {
   const dialog = await openInstallation(page);
-  await actButton(dialog, "report_verify_document").click();
-  const field = dialog.locator('[data-installation-field="path"]');
+  const verify = row(dialog, "report_verify_document");
+  const field = verify.locator('[data-installation-field="path"]');
   await expect(field.locator("input")).toHaveCount(0);
   await expect(
     dialog.locator('[data-installation-field="trusted_key"]'),
@@ -274,7 +291,7 @@ test("verifying a summary chooses the file in the system dialog, asks for no key
   );
   await expect(field).not.toContainText(FIXTURE_PICKED_PATH);
   expect(await calls(page)).toContain("installation.pick_file:pdf");
-  await dialog.getByRole("button", { name: words.run, exact: true }).click();
+  await actButton(dialog, "report_verify_document").click();
   const outcome = dialog.locator('[data-installation-outcome="settled"]');
   await expect(outcome.getByRole("status")).toHaveText(
     read("report_verify_document").status,
@@ -291,25 +308,22 @@ test("an area choice offers worded areas, and an empty option only where it mean
     offer((each) => each.act === act).fields.find(
       (each) => each.name === "area",
     )!;
-  await actButton(dialog, "storage_inventory").click();
   const inventory = field("storage_inventory");
-  await expect(dialog.locator("option")).toHaveText([
+  await expect(row(dialog, "storage_inventory").locator("option")).toHaveText([
     inventory.empty_choice!,
     ...inventory.choices.map((choice) => choice.label),
   ]);
-  await back(dialog).click();
-  await actButton(dialog, "storage_reclaim").click();
-  await expect(dialog.locator("option")).toHaveText(
+  await selectSection(page, dangerPage);
+  await expect(row(dialog, "storage_reclaim").locator("option")).toHaveText(
     field("storage_reclaim").choices.map((choice) => choice.label),
   );
 });
 
-test("reopening Instalación shows the task list, not the last task's result", async ({
+test("reopening Data and profiles clears the previous result", async ({
   page,
 }) => {
   const dialog = await openInstallation(page);
   await actButton(dialog, "profile_list").click();
-  await dialog.getByRole("button", { name: words.run, exact: true }).click();
   await expect(
     dialog.locator('[data-installation-outcome="settled"]'),
   ).toBeVisible();
@@ -318,7 +332,7 @@ test("reopening Instalación shows the task list, not the last task's result", a
   await page
     .locator(".settings nav")
     .getByRole("button", {
-      name: label("navigation.view.installation.label"),
+      name: label(dataPage),
       exact: true,
     })
     .click();
@@ -326,27 +340,32 @@ test("reopening Instalación shows the task list, not the last task's result", a
   await expect(dialog.locator("[data-installation-outcome]")).toHaveCount(0);
 });
 
-test("after a task, Volver returns to the list and another task opens on its first click", async ({
+test("rows show their inputs and run directly, retaining each result alongside the other actions", async ({
   page,
 }) => {
-  const dialog = await openInstallation(page);
-  await actButton(dialog, "profile_list").click();
-  await dialog.getByRole("button", { name: words.run, exact: true }).click();
-  await back(dialog).click();
-  await expect(dialog.locator("[data-installation-list]")).toBeVisible();
-  const next = actButton(dialog, "storage_check");
-  await expect(next).not.toHaveAttribute("aria-pressed");
-  await next.click();
+  const panel = await openInstallation(page);
+  const inventory = row(panel, "storage_inventory");
+  await expect(inventory.locator("select")).toBeVisible();
+  await expect(actButton(panel, "storage_inventory")).toBeEnabled();
+  await actButton(panel, "profile_list").click();
   await expect(
-    dialog.locator('[data-installation-chosen="storage_check"]'),
+    row(panel, "profile_list").locator("[data-installation-outcome]"),
+  ).toBeVisible();
+  await actButton(panel, "storage_inventory").click();
+  await expect(inventory.locator("[data-installation-outcome]")).toBeVisible();
+  await expect(
+    row(panel, "profile_list").locator("[data-installation-outcome]"),
   ).toBeVisible();
 });
 
-test("Volver from the task list closes Settings to its caller", async ({
+test("Close Settings from an Advanced page returns focus to its caller", async ({
   page,
 }) => {
   const dialog = await openInstallation(page);
-  await back(dialog).click();
+  await page
+    .locator(".settings")
+    .getByRole("button", { name: label("desktop.settings.close"), exact: true })
+    .click();
   await expect(dialog).toHaveCount(0);
   await expect(page.locator(".settings")).toHaveCount(0);
   await expect(page.locator('[data-rail="settings"]')).toBeFocused();
@@ -356,8 +375,8 @@ test("restoring a backup takes a sealed archive or a backup folder, each from it
   page,
 }) => {
   const dialog = await openInstallation(page);
-  await actButton(dialog, "archive_import_prepare").click();
-  const field = dialog.locator('[data-installation-field="path"]');
+  const restore = row(dialog, "archive_import");
+  const field = restore.locator('[data-installation-field="path"]');
   await expect(field.locator("input")).toHaveCount(0);
   await expect(field.locator("[data-installation-choose-file]")).toBeVisible();
   await field.locator("[data-installation-choose-folder]").click();
@@ -366,9 +385,7 @@ test("restoring a backup takes a sealed archive or a backup folder, each from it
   );
   await expect(field).not.toContainText(FIXTURE_PICKED_FOLDER_PATH);
   expect(await calls(page)).toContain("installation.pick_folder");
-  await back(dialog).click();
-  await actButton(dialog, "archive_inspect").click();
-  await expect(dialog.locator("[data-installation-choose-folder]")).toHaveCount(
-    0,
-  );
+  await expect(
+    row(dialog, "archive_inspect").locator("[data-installation-choose-folder]"),
+  ).toHaveCount(0);
 });

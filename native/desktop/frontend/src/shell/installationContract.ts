@@ -40,6 +40,7 @@ export type InstallationAct =
  */
 export type InstallationActOfferV1 = {
   act: InstallationAct;
+  settings_section: InstallationSettingsSection;
   label: string;
   summary: string;
   effect: string;
@@ -196,6 +197,9 @@ export type InstallationResultTableV1 = {
   columns: string[];
   rows: string[][];
 };
+
+export type InstallationSettingsSection =
+  "data-management" | "diagnostics" | "development" | "danger-zone";
 
 /**
  * The words of the installation screen that belong to no single act.

@@ -23,7 +23,10 @@ function Section({
   onDoor: (door: InstallationResultDoorV1) => void;
 }) {
   return (
-    <section data-installation-section className="grid gap-2">
+    <section
+      data-installation-section
+      className="grid min-w-0 gap-2 wrap-anywhere"
+    >
       {section.heading && (
         <h4 className="text-sm font-medium">{section.heading}</h4>
       )}
@@ -46,7 +49,7 @@ function Section({
         </dl>
       )}
       {section.table && (
-        <table className="text-sm">
+        <table className="w-full text-sm wrap-anywhere">
           <thead>
             <tr>
               {section.table.columns.map((column) => (
@@ -80,6 +83,7 @@ function Section({
             <Button
               size="sm"
               variant="outline"
+              className="h-auto min-h-control-sm max-w-full py-1 text-left whitespace-normal wrap-anywhere"
               data-installation-door={remedy.door.act ?? remedy.door.kind}
               onClick={() => onDoor(remedy.door!)}
             >
@@ -102,7 +106,10 @@ export function InstallationOutcomeView({
   onDoor: (door: InstallationResultDoorV1) => void;
 }) {
   return (
-    <div data-installation-outcome={outcome.stage} className="grid gap-3">
+    <div
+      data-installation-outcome={outcome.stage}
+      className="grid min-w-0 gap-3 wrap-anywhere"
+    >
       <Alert tone={TONE[outcome.tone]} role="status">
         {outcome.status}
       </Alert>

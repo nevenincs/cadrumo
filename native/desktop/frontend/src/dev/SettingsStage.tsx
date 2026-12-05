@@ -74,11 +74,13 @@ export function SettingsStage({
     const labels: Record<SettingsSectionId, string> = {
       appearance: words("desktop.settings.section_appearance"),
       language: words("desktop.settings.section_language"),
-      terminals: words("desktop.settings.section_terminals"),
       workspace: words("desktop.settings.section_workspace"),
       agent: words("desktop.pane.agent"),
       "component-setup": words("desktop.settings.section_component_setup"),
-      installation: words("navigation.view.installation.label"),
+      "data-management": words("desktop.settings.section_data_management"),
+      diagnostics: words("desktop.settings.section_diagnostics"),
+      development: words("desktop.settings.section_development"),
+      "danger-zone": words("desktop.settings.section_danger_zone"),
     };
     return { host, initial, labels };
   });
