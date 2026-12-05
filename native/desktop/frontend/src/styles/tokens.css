@@ -284,8 +284,3 @@
     @slot;
   }
 }
-@custom-variant settings-short {
-  @media (height <= 30rem) {
-    @slot;
-  }
-}

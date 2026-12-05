@@ -46,6 +46,7 @@ import {
   type StepProgress,
 } from "../setup/ProvisioningRow";
 import { refusalWords } from "../setup/setupWords";
+import { AdvancedSettingRow, DangerSettingButton } from "./AdvancedSettingRow";
 import { ModelListNotice } from "../agent/ModelListNotice";
 import { modelListState, useWindowReturn } from "../../shell/modelListState";
 
@@ -434,6 +435,7 @@ export function LocalModels({
   laneStatus = "ready",
   laneFailure = null,
   onRetryLane,
+  settingsMode,
 }: {
   lane: CatalogLane | null;
   /** Offers the local engine and placement choice here: set on the one
@@ -448,9 +450,11 @@ export function LocalModels({
   /** The refusal the catalogue answered, while `laneStatus` is failed. */
   laneFailure?: string | null;
   onRetryLane?: () => void;
+  settingsMode?: "setup" | "removals";
 }) {
   const t = useStrings();
   const store = useProvisioning();
+  const removalsOnly = settingsMode === "removals";
   const engine = useLocalEngine(host);
   const { snapshot, retry, busy, outcomes, change } = useLocalModels(host);
   // A list or engine read that answered where setup stands is read again
@@ -566,10 +570,15 @@ export function LocalModels({
   const [removing, setRemoving] = useState<string | null>(null);
   const [removals, setRemovals] = useState<Record<string, string>>({});
   const readable = snapshot.kind === "ready" && !snapshot.value.unreadable;
-  const listed =
+  const allModels =
     lane && snapshot.kind === "ready"
       ? laneModelList(lane, addedTo(snapshot.value, lane.id))
       : [];
+  const canRemove = (model: LaneModel, added: boolean) =>
+    (model.installed === true && onRemove !== undefined) || (added && readable);
+  const listed = removalsOnly
+    ? allModels.filter(({ model, added }) => canRemove(model, added))
+    : allModels;
   // The plan is shown on the asked model's row only while that row is listed
   // here, and the one place that is decided is this: the row's own review and
   // the claim the program's row yields to come from the same value.
@@ -581,12 +590,14 @@ export function LocalModels({
     liveRun?.stage === "review"
       ? liveRun
       : null;
-  const holdsReview = listed.some(({ model }) => reviewRun(model) !== null);
+  const holdsReview =
+    !removalsOnly && listed.some(({ model }) => reviewRun(model) !== null);
   // A section with no program row of the local AI above it, as a second
   // lane has, answers a plan for its lane itself where no row here holds it:
   // the asked row is not listed, or nothing was asked in this window, as
   // after a reload.
   const sectionReview =
+    !removalsOnly &&
     claim === null &&
     liveRun?.stage === "review" &&
     !holdsReview &&
@@ -647,9 +658,11 @@ export function LocalModels({
       <h6 className="text-sm font-medium text-foreground">
         {t("desktop.providers.local_models_title")}
       </h6>
-      <p className="text-sm text-muted-foreground">
-        {t("desktop.providers.local_models_lead")}
-      </p>
+      {!settingsMode && (
+        <p className="text-sm text-muted-foreground">
+          {t("desktop.providers.local_models_lead")}
+        </p>
+      )}
       {withEngine && <LocalEngineChoice engine={engine} />}
       {sectionReview && (
         <div data-slot="local-models-review">
@@ -693,17 +706,32 @@ export function LocalModels({
                 <Icon name="alert" className="mt-0.5 text-destructive" />
                 <span>{t("desktop.providers.local_models_unreadable")}</span>
               </p>
-              <Button
-                variant="outline"
-                size="sm"
-                className="justify-self-start"
-                disabled={working}
-                onClick={() =>
-                  void change("reset", (revision) => host.reset(revision))
-                }
-              >
-                {t("desktop.providers.local_models_reset")}
-              </Button>
+              {removalsOnly ? (
+                <div className="justify-self-start">
+                  <DangerSettingButton
+                    label={t("desktop.providers.local_models_reset")}
+                    warning={t("desktop.providers.local_models_unreadable")}
+                    disabled={working}
+                    onConfirm={() =>
+                      void change("reset", (revision) => host.reset(revision))
+                    }
+                  />
+                </div>
+              ) : (
+                !settingsMode && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="justify-self-start"
+                    disabled={working}
+                    onClick={() =>
+                      void change("reset", (revision) => host.reset(revision))
+                    }
+                  >
+                    {t("desktop.providers.local_models_reset")}
+                  </Button>
+                )
+              )}
               {outcomes.reset?.kind === "refused" && (
                 <p role="alert">{listRefusalWords(t, outcomes.reset.code)}</p>
               )}
@@ -717,9 +745,36 @@ export function LocalModels({
               {listed.map(({ model, added }) => {
                 const key = `${lane.id}/${model.id}`;
                 const outcome = outcomes[key];
-                const removable =
-                  (model.installed === true && onRemove !== undefined) ||
-                  (added && readable);
+                const refusal = removals[key]
+                  ? removalWords(t, removals[key])
+                  : outcome?.kind === "refused"
+                    ? listRefusalWords(t, outcome.code)
+                    : null;
+                if (removalsOnly) {
+                  const action = t("desktop.providers.local_model_remove");
+                  return (
+                    <AdvancedSettingRow
+                      key={model.id}
+                      label={model.name}
+                      data-model={model.id}
+                      actions={
+                        <DangerSettingButton
+                          label={action}
+                          name={`${action}: ${model.name}`}
+                          warning={t("desktop.settings.danger_warning")}
+                          disabled={working || settingUp || starting}
+                          onConfirm={() => void remove(key, model, added)}
+                        />
+                      }
+                    >
+                      {refusal && (
+                        <p role="alert" className="text-sm">
+                          {refusal}
+                        </p>
+                      )}
+                    </AdvancedSettingRow>
+                  );
+                }
                 return (
                   <LocalModelRow
                     key={model.id}
@@ -745,7 +800,7 @@ export function LocalModels({
                     }
                     onDownload={onSetUp ? () => onSetUp(model.id) : undefined}
                     onRemove={
-                      removable
+                      !settingsMode && canRemove(model, added)
                         ? () => void remove(key, model, added)
                         : undefined
                     }
@@ -754,7 +809,7 @@ export function LocalModels({
               })}
             </ul>
           )}
-          {readable && (
+          {readable && !removalsOnly && (
             <>
               <AddModel
                 busy={working}

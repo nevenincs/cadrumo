@@ -6032,6 +6032,7 @@ desktop:
       stopped: the program stopped with an error
     restart_console: Restart console
   settings:
+    action_help: About {name}
     advanced: Advanced
     agent_search: Search settings
     agent_search_empty: No matching settings. Try another search.
@@ -6041,7 +6042,10 @@ desktop:
     appearance: Appearance
     clear_search: Clear search
     close: Close settings
+    danger_warning: These actions can permanently delete local data or remove access
+      to a profile. Review the impact and back up anything you need before continuing.
     dark: Dark
+    destructive_action: Destructive
     follow_system: Follow system
     font_aliases: font typeface text size
     font_default: Cadrumo default
@@ -6058,10 +6062,12 @@ desktop:
     preferences: Preferences
     preview: Preview
     preview_text: App text · 0123456789
+    remove_browser: Remove the browser
     reset_layout: Reset workspace layout
     reset_typography: Restore default typography
     results: '{count} results'
     results_one: '{count} result'
+    review_action: Review
     search: Search settings
     search_failed: Some settings could not be loaded.
     search_idle: Some settings have not been loaded yet.
@@ -6070,6 +6076,10 @@ desktop:
     section: Section
     section_appearance: Appearance
     section_component_setup: Component setup
+    section_danger_zone: Danger zone
+    section_data_management: Data and profiles
+    section_development: Development
+    section_diagnostics: Diagnostics
     section_language: Language
     section_terminals: Terminals
     section_unavailable: This section is no longer available.
@@ -6080,6 +6090,7 @@ desktop:
     terminals: Terminal colours
     theme: Theme
     title: Settings
+    view_result: View
     window: Window
   setup:
     action:

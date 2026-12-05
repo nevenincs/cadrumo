@@ -32,6 +32,7 @@ export function LocalAi({
   locale,
   onRemoved,
   signedOut = false,
+  settingsMode,
   status = "ready",
   failure = null,
   service = null,
@@ -48,6 +49,7 @@ export function LocalAi({
   onRemoved?: () => void;
   /** Nobody is signed in, so there is no person's model list to show. */
   signedOut?: boolean;
+  settingsMode?: "setup" | "removals";
   status?: "loading" | "failed" | "ready";
   /** The refusal the lanes' read answered, while `status` is failed. */
   failure?: string | null;
@@ -64,7 +66,7 @@ export function LocalAi({
   const [claimed, setClaimed] = useState(false);
   return (
     <div data-slot="local-ai" data-testid="local-ai" className="grid gap-2">
-      {row && (
+      {row && settingsMode !== "removals" && (
         <ul className="grid">
           <ProvisioningRow
             row={row}
@@ -73,15 +75,17 @@ export function LocalAi({
             progress={store.programPart()}
             reviewElsewhere={claimed}
           >
-            <ItemRemoval
-              row={row}
-              removals={
-                signedOut
-                  ? ["local_ai_program"]
-                  : ["local_ai", "local_ai_program"]
-              }
-              onRemoved={onRemoved}
-            />
+            {!settingsMode && (
+              <ItemRemoval
+                row={row}
+                removals={
+                  signedOut
+                    ? ["local_ai_program"]
+                    : ["local_ai", "local_ai_program"]
+                }
+                onRemoved={onRemoved}
+              />
+            )}
           </ProvisioningRow>
         </ul>
       )}
@@ -131,7 +135,8 @@ export function LocalAi({
                   <LocalModels
                     key={lane?.id ?? "none"}
                     lane={lane}
-                    withEngine={index === 0}
+                    withEngine={index === 0 && settingsMode !== "removals"}
+                    settingsMode={settingsMode}
                     host={host}
                     locale={locale}
                     onRemoved={onRemoved}

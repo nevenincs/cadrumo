@@ -17,7 +17,7 @@ const items = [
     order: 0,
   },
   {
-    section: "terminals",
+    section: "appearance",
     id: "terminal-text-size",
     label: "Tamaño del texto del terminal",
     context: ["Terminales"],
@@ -25,7 +25,7 @@ const items = [
     order: 1,
   },
   {
-    section: "installation",
+    section: "data-management",
     id: "install",
     label: "Instalación",
     context: ["Avanzado"],
@@ -130,10 +130,10 @@ test("rank ties follow section order before independent owner item order", () =>
     { ...items[0], section: "appearance", id: "app", label: "Font", order: 9 },
     {
       ...items[0],
-      section: "terminals",
+      section: "appearance",
       id: "terminal",
       label: "Font",
-      order: 0,
+      order: 10,
     },
   ];
   assert.deepEqual(

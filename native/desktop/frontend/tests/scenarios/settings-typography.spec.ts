@@ -58,8 +58,8 @@ test("workspace reset requires its actual confirmation and preserves typography;
   await expect(page.locator("html")).toHaveAttribute("data-ui-scale", "100");
   await selectSettingsSection(
     page,
-    "terminals",
-    "desktop.settings.section_terminals",
+    "appearance",
+    "desktop.settings.section_appearance",
   );
   await expect(
     settingsSurface(page).locator(
@@ -151,8 +151,8 @@ test("font and fractional scale apply immediately, persist through pagehide/relo
   await openSettings(page);
   await selectSettingsSection(
     page,
-    "terminals",
-    "desktop.settings.section_terminals",
+    "appearance",
+    "desktop.settings.section_appearance",
   );
   await expect(
     settingsSurface(page).locator(
@@ -231,8 +231,8 @@ test("legacy and invalid typography fields fall back independently while valid p
   ).toHaveValue("default");
   await selectSettingsSection(
     page,
-    "terminals",
-    "desktop.settings.section_terminals",
+    "appearance",
+    "desktop.settings.section_appearance",
   );
   await expect(
     settingsSurface(page).locator(

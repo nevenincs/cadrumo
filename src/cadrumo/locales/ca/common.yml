@@ -6148,6 +6148,7 @@ desktop:
       stopped: el programa s'ha aturat amb un error
     restart_console: Reiniciar la consola
   settings:
+    action_help: Informació sobre {name}
     advanced: Avançat
     agent_search: Cerca als ajustos
     agent_search_empty: No hi ha ajustos coincidents. Prova una altra cerca.
@@ -6157,7 +6158,11 @@ desktop:
     appearance: Aparença
     clear_search: Esborra la cerca
     close: Tanca la configuració
+    danger_warning: Aquestes accions poden eliminar dades locals de manera permanent
+      o impedir l'accés a un perfil. Revisa les conseqüències i desa una còpia del
+      que necessitis abans de continuar.
     dark: Fosc
+    destructive_action: Destructiva
     follow_system: Segons el sistema
     font_aliases: lletra font mida text
     font_default: Predeterminada de Cadrumo
@@ -6174,10 +6179,12 @@ desktop:
     preferences: Preferències
     preview: Vista prèvia
     preview_text: Text de l’aplicació · 0123456789
+    remove_browser: Elimina el navegador
     reset_layout: Restableix la disposició
     reset_typography: Restableix la tipografia
     results: '{count} resultats'
     results_one: '{count} resultat'
+    review_action: Revisa
     search: Cerca a la configuració
     search_failed: No s’han pogut carregar alguns ajustos.
     search_idle: Alguns ajustos encara no s’han carregat.
@@ -6186,6 +6193,10 @@ desktop:
     section: Secció
     section_appearance: Aparença
     section_component_setup: Configuració de components
+    section_danger_zone: Zona de perill
+    section_data_management: Dades i perfils
+    section_development: Desenvolupament
+    section_diagnostics: Diagnòstic
     section_language: Idioma
     section_terminals: Terminals
     section_unavailable: Aquesta secció ja no està disponible.
@@ -6196,6 +6207,7 @@ desktop:
     terminals: Colors del terminal
     theme: Tema
     title: Configuració
+    view_result: Mostra
     window: Finestra
   setup:
     action:

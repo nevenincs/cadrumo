@@ -9,6 +9,9 @@ import {
   type SettingsSection,
 } from "../shell/SettingsContext";
 import { useInstallation } from "../shell/useInstallation";
+import type { InstallationSettingsSection } from "../shell/installationContract";
+import { Alert } from "@/components/ui/alert";
+import { Icon } from "@/components/ui/icon";
 import { Toast } from "@/components/ui/toast";
 import type { AboutState } from "../shell/about";
 import type { Action } from "../shell/actions";
@@ -29,9 +32,20 @@ import { ReconnectingNotice } from "./ReconnectingNotice";
 import { WindowRecoveryNotice } from "./WindowRecoveryNotice";
 import type { WebviewRecovery } from "../shell/webviewContract";
 import { Settings } from "./Settings";
-import { ProvisioningContent } from "./setup/ProvisioningContent";
+import {
+  LocalAiSettingsRows,
+  ProvisioningContent,
+} from "./setup/ProvisioningContent";
+import { ComponentRemovalRows } from "./setup/ItemRemoval";
 
 const isAction = (item: MenuEntry): item is MenuAction => "id" in item;
+
+const advancedPages = [
+  ["data-management", "desktop.settings.section_data_management"],
+  ["diagnostics", "desktop.settings.section_diagnostics"],
+  ["development", "desktop.settings.section_development"],
+  ["danger-zone", "desktop.settings.section_danger_zone"],
+] as const satisfies readonly [InstallationSettingsSection, string][];
 
 type Docs = ReturnType<typeof useDocsNavigation>;
 
@@ -114,15 +128,25 @@ export function WindowOverlays({
   } = overlays;
   const agentSession = host.agentSession;
   const settingsState = useSettingsSnapshot(overlays.settings);
+  const activeSection =
+    advancedPages.find(([id]) => id === settingsState.location.section)?.[0] ??
+    null;
   const installation = useInstallation(
     host.installation ?? null,
     locale,
-    settingsState.isOpen && settingsState.location.section === "installation"
-      ? settingsState.visit
-      : null,
+    settingsState.isOpen && activeSection ? settingsState.visit : null,
     overlays.settings,
     settingsState.isOpen ? settingsState.visit : null,
+    activeSection,
   );
+  const localAi =
+    signedIn && agentSession && host.providerSettings
+      ? {
+          session: agentSession,
+          providerSettings: host.providerSettings,
+          reader,
+        }
+      : null;
   const sections: SettingsSection[] = [];
   if (
     signedIn &&
@@ -145,33 +169,39 @@ export function WindowOverlays({
           onCopyDetails={copy}
           signedOut={!signedIn}
           navigation={overlays.settings}
-          localAi={
-            signedIn && agentSession && host.providerSettings
-              ? {
-                  session: agentSession,
-                  providerSettings: host.providerSettings,
-                  reader,
-                }
-              : null
-          }
+          localAi={localAi}
         />
       ),
     });
-  if (host.installation)
+  for (const [id, label] of advancedPages) {
+    const danger = id === "danger-zone";
+    if (!host.installation && !(danger && setupOffered)) continue;
     sections.push({
-      id: "installation",
-      label: t("navigation.view.installation.label"),
+      id,
+      label: t(label),
       group: "advanced",
       content: (
-        <InstallationContent
-          controller={installation}
-          onClose={() => {
-            overlays.settings.close();
-          }}
-          navigation={overlays.settings}
-        />
+        <>
+          {danger && (
+            <Alert tone="danger" icon={<Icon name="alert" />}>
+              {t("desktop.settings.danger_warning")}
+            </Alert>
+          )}
+          {host.installation && (
+            <InstallationContent controller={installation} section={id} />
+          )}
+          {danger && setupOffered && (
+            <ComponentRemovalRows signedOut={!signedIn} />
+          )}
+          {danger && setupOffered && localAi && (
+            <ul className="grid gap-2">
+              <LocalAiSettingsRows localAi={localAi} locale={locale} removals />
+            </ul>
+          )}
+        </>
       ),
     });
+  }
   return (
     <>
       {settingsOpen && (

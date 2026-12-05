@@ -1,5 +1,6 @@
 import { useId, useLayoutEffect, useRef } from "react";
 import { Alert } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
@@ -9,14 +10,15 @@ import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import type {
   FormValue,
+  InstallationActOfferV1,
+  InstallationSettingsSection,
   InstallationFieldV1,
   InstallationWordsV1,
 } from "../../shell/installationContract";
 import type { InstallationPickedFile } from "../../shell/installationHostContract";
-import { useSettingsDestination } from "../../shell/SettingsContext";
-import type { SettingsNavigation } from "../../shell/settingsNavigation";
 import type { InstallationController } from "../../shell/useInstallation";
 import { useStrings } from "../../shell/strings";
+import { AdvancedSettingRow } from "../settings/AdvancedSettingRow";
 import { InstallationOutcomeView } from "./InstallationOutcome";
 
 function FileField({
@@ -59,7 +61,11 @@ function FileField({
             {words.choose_folder}
           </Button>
         )}
-        {chosen && <span data-installation-file-name>{chosen.name}</span>}
+        {chosen && (
+          <span data-installation-file-name className="min-w-0 wrap-anywhere">
+            {chosen.name}
+          </span>
+        )}
       </div>
       {failed && (
         <FieldDescription role="alert">
@@ -103,6 +109,7 @@ function FormField({
             : text
         }
         aria-invalid={invalid}
+        required={field.required}
         onChange={(event) => onChange(event.target.value)}
       >
         {field.empty_choice && <option value="">{field.empty_choice}</option>}
@@ -119,6 +126,7 @@ function FormField({
         id={id}
         value={text}
         aria-invalid={invalid}
+        required={field.required}
         spellCheck={false}
         onChange={(event) => onChange(event.target.value)}
       />
@@ -130,6 +138,7 @@ function FormField({
         value={text}
         inputMode={field.kind === "integer" ? "numeric" : undefined}
         aria-invalid={invalid}
+        required={field.required}
         spellCheck={false}
         onChange={(event) => onChange(event.target.value)}
       />
@@ -138,316 +147,316 @@ function FormField({
     <Field data-installation-field={field.name}>
       <FieldLabel htmlFor={id}>{field.label}</FieldLabel>
       {control}
-      {field.hint && <FieldDescription>{field.hint}</FieldDescription>}
     </Field>
   );
 }
 
-/** The single installation form body; its controller survives task-surface remounts. */
-export function InstallationContent({
+function InstallationRow({
+  offer,
   controller,
-  onClose,
-  navigation: suppliedNavigation,
+  words,
 }: {
+  offer: InstallationActOfferV1;
   controller: InstallationController;
-  onClose: () => void;
-  navigation?: SettingsNavigation | null;
+  words: InstallationWordsV1;
 }) {
   const t = useStrings();
-  const inheritedNavigation = useSettingsDestination();
-  const navigation = suppliedNavigation ?? inheritedNavigation;
-  const content = useRef<HTMLDivElement>(null);
-  const live = useRef(controller);
-  live.current = controller;
-  const {
-    catalogue,
-    chosen,
-    values,
-    files,
-    passphrase,
-    copy,
-    stage,
-    words,
-    busy,
-    choose,
-    setPassphrase,
-    setCopy,
-    readBack,
-    openDoor,
-  } = controller;
+  const { values, files, fileFailures, passphrase, copy, stage } =
+    controller.formFor(offer);
+  const fieldsId = useId();
   const passphraseId = useId();
   const copyId = useId();
+  const result = useRef<HTMLDivElement>(null);
+  const destructive =
+    offer.settings_section === "danger-zone" && !offer.reads_only;
+  const hasFields = offer.fields.length > 0 || offer.takes_passphrase;
+  const missingPassphrase = offer.takes_passphrase && passphrase === "";
+  const missingInput = offer.fields.some(
+    (field) =>
+      field.required &&
+      values[field.name] === "" &&
+      !(field.kind === "choice" && !field.empty_choice && field.choices.length),
+  );
+  const reviewing = stage.kind === "preview";
+  const running = stage.kind === "running";
   const invalid = new Set(
     stage.kind === "settled"
       ? stage.outcome.invalid_fields.map((field) => field.name)
       : [],
   );
-  const missingPassphrase =
-    chosen !== null && chosen.takes_passphrase && passphrase === "";
+  const action = offer.asks_confirmation
+    ? t("desktop.settings.review_action")
+    : offer.reads_only
+      ? t("desktop.settings.view_result")
+      : words.run;
   useLayoutEffect(() => {
-    if (!navigation) return;
-    const pending = new Set<() => void>();
-    const unregister = navigation.registerReveal(
-      "installation",
-      null,
-      (item) => {
-        const root = content.current;
-        const view = root?.ownerDocument.defaultView;
-        if (!root || !view || !item.startsWith("installation:")) return null;
-        const act = item.slice("installation:".length);
-        return new Promise<HTMLElement | null>((resolve) => {
-          let selected = false;
-          const observer = new view.MutationObserver(check);
-          const finish = (target: HTMLElement | null) => {
-            observer.disconnect();
-            pending.delete(cancel);
-            resolve(target);
-          };
-          const cancel = () => finish(null);
-          function check() {
-            const held = live.current;
-            if (
-              held.catalogue.kind === "failed" ||
-              held.catalogue.kind === "unavailable"
-            )
-              return finish(null);
-            if (held.catalogue.kind !== "ready") return;
-            if (!selected) {
-              selected = true;
-              if (!held.selectAct(act)) return finish(null);
-            }
-            const form = [
-              ...root!.querySelectorAll<HTMLElement>(
-                "[data-installation-chosen]",
-              ),
-            ].find((node) => node.dataset.installationChosen === act);
-            if (form)
-              finish(
-                form.querySelector<HTMLElement>(
-                  "input:not(:disabled), select:not(:disabled), textarea:not(:disabled), button:not(:disabled), h3",
-                ) ?? form,
-              );
-          }
-          pending.add(cancel);
-          observer.observe(root, {
-            childList: true,
-            subtree: true,
-            attributes: true,
-          });
-          check();
-        });
-      },
-    );
-    return () => {
-      unregister();
-      for (const cancel of pending) cancel();
-    };
-  }, [navigation]);
+    if (stage.kind !== "preview" && stage.kind !== "handover") return;
+    result.current?.focus();
+  }, [stage.kind]);
+
   return (
-    <div
-      ref={content}
-      data-installation
-      data-installation-state={catalogue.kind}
-      className="installation grid min-h-0 min-w-0 gap-4"
-    >
-      {words?.intro && (
-        <p className="text-sm text-muted-foreground">{words.intro}</p>
-      )}
-      <div className="grid min-w-0 gap-4">
-        {(catalogue.kind === "loading" || catalogue.kind === "idle") && (
-          <p role="status" aria-busy="true">
-            <Spinner />
-          </p>
-        )}
-        {(controller.catalogueFailed ||
-          catalogue.kind === "failed" ||
-          catalogue.kind === "unavailable") && (
-          <Alert tone="danger" role="alert">
-            {t("desktop.host.failed")}
-          </Alert>
-        )}
-        {catalogue.kind === "ready" && !chosen && (
-          <nav data-installation-list className="grid content-start gap-3">
-            {catalogue.catalogue.families.map((family) => (
-              <section key={family.family} className="grid gap-1">
-                <h3 className="text-sm font-medium text-muted-foreground">
-                  {family.label}
-                </h3>
-                {family.acts.map((offer) => (
-                  <Button
-                    key={offer.act}
-                    data-installation-act={offer.act}
-                    variant="ghost"
-                    size="sm"
-                    className="h-auto min-h-control-sm min-w-0 justify-start py-1 text-left whitespace-normal wrap-anywhere"
-                    onClick={() => choose(offer)}
-                  >
-                    {offer.label}
-                  </Button>
-                ))}
-              </section>
-            ))}
-          </nav>
-        )}
-        {words && chosen && (
-          <section
-            data-installation-chosen={chosen.act}
-            className="grid content-start gap-3"
+    <AdvancedSettingRow
+      label={offer.label}
+      help={
+        <div className="grid gap-2">
+          <p>{offer.summary}</p>
+          {offer.fields.some((field) => field.hint) && (
+            <dl className="grid gap-2">
+              {offer.fields.map((field) =>
+                field.hint ? (
+                  <div key={field.name}>
+                    <dt className="font-medium">{field.label}</dt>
+                    <dd>{field.hint}</dd>
+                  </div>
+                ) : null,
+              )}
+            </dl>
+          )}
+        </div>
+      }
+      data-settings-item={`installation:${offer.act}`}
+      data-installation-row={offer.act}
+      tabIndex={-1}
+      actions={
+        <>
+          {destructive && (
+            <Badge variant="danger">
+              {t("desktop.settings.destructive_action")}
+            </Badge>
+          )}
+          <Button
+            data-settings-focus
+            data-installation-act={offer.act}
+            data-installation-run
+            aria-label={`${action}: ${offer.label}`}
+            aria-controls={
+              hasFields && stage.kind !== "handover" ? fieldsId : undefined
+            }
+            variant={
+              destructive && !offer.asks_confirmation
+                ? "destructive"
+                : "outline"
+            }
+            size="sm"
+            pending={running}
+            disabled={
+              reviewing ||
+              (!running &&
+                (controller.blocked || missingPassphrase || missingInput))
+            }
+            onClick={() => controller.run(offer)}
           >
-            <h3 tabIndex={-1} className="font-medium">
-              {chosen.label}
-            </h3>
-            <p className="text-sm text-muted-foreground">{chosen.summary}</p>
-            <p className="text-sm text-muted-foreground">{chosen.effect}</p>
-            {chosen.fields.map((field) =>
-              field.kind === "path" ? (
-                <FileField
-                  key={field.name}
-                  field={field}
-                  words={words}
-                  chosen={files[field.name] ?? null}
-                  failed={controller.fileFailures.has(field.name)}
-                  onPick={(folder) => controller.pick(field, folder)}
-                />
-              ) : (
-                <FormField
-                  key={field.name}
-                  field={field}
-                  value={values[field.name] ?? ""}
-                  invalid={invalid.has(field.name)}
-                  onChange={(value) =>
-                    controller.changeValue(field.name, value)
-                  }
-                />
-              ),
-            )}
-            {chosen.takes_passphrase && (
+            {action}
+          </Button>
+        </>
+      }
+    >
+      {destructive && (
+        <p className="text-sm text-muted-foreground">{offer.summary}</p>
+      )}
+      {hasFields && stage.kind !== "handover" && (
+        <fieldset
+          id={fieldsId}
+          aria-label={offer.label}
+          className="grid min-w-0 grid-cols-2 gap-3 border-t border-border pt-3 settings-narrow:grid-cols-1"
+          disabled={controller.blocked || reviewing}
+        >
+          {offer.fields.map((field) =>
+            field.kind === "path" ? (
+              <FileField
+                key={field.name}
+                field={field}
+                words={words}
+                chosen={files[field.name] ?? null}
+                failed={fileFailures.has(field.name)}
+                onPick={(folder) => controller.pick(offer, field, folder)}
+              />
+            ) : (
+              <FormField
+                key={field.name}
+                field={field}
+                value={values[field.name] ?? ""}
+                invalid={invalid.has(field.name)}
+                onChange={(value) =>
+                  controller.changeValue(offer, field.name, value)
+                }
+              />
+            ),
+          )}
+          {offer.takes_passphrase && (
+            <Field>
+              <FieldLabel htmlFor={passphraseId}>
+                {words.passphrase_label}
+              </FieldLabel>
+              <Input
+                id={passphraseId}
+                type="password"
+                autoComplete="current-password"
+                required
+                value={passphrase}
+                onChange={(event) =>
+                  controller.setPassphrase(offer, event.target.value)
+                }
+              />
+            </Field>
+          )}
+        </fieldset>
+      )}
+      {stage.kind !== "form" && (
+        <div
+          ref={result}
+          tabIndex={-1}
+          data-installation-chosen={offer.act}
+          className="grid min-w-0 gap-3 border-t border-border pt-3"
+        >
+          {stage.kind === "running" && (
+            <p role="status" className="flex items-center gap-2 text-sm">
+              <Spinner />
+              {words.progress}
+            </p>
+          )}
+          {stage.kind === "failed" && (
+            <Alert tone="danger" role="alert">
+              {t("desktop.error.internal")}
+            </Alert>
+          )}
+          {(stage.kind === "preview" || stage.kind === "settled") && (
+            <InstallationOutcomeView
+              outcome={stage.outcome}
+              onDoor={(door) => controller.openDoor(offer, door)}
+            />
+          )}
+          {stage.kind === "preview" && (
+            <div data-installation-confirm className="grid gap-2">
+              <p className="text-sm font-medium">{offer.confirm_title}</p>
+              <p className="text-sm">{words.confirm_question}</p>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  size="sm"
+                  variant={destructive ? "destructive" : "primary"}
+                  disabled={controller.blocked}
+                  onClick={() => controller.run(offer, true)}
+                >
+                  {words.confirm_accept}
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={controller.blocked}
+                  onClick={() => controller.cancelPreview(offer)}
+                >
+                  {words.confirm_cancel}
+                </Button>
+              </div>
+            </div>
+          )}
+          {stage.kind === "handover" && (
+            <div data-installation-handover className="grid gap-2">
+              <p className="text-sm font-medium">{words.recovery_heading}</p>
+              <p
+                data-installation-recovery-code
+                className="font-mono text-base select-all"
+              >
+                {stage.code}
+              </p>
+              <Alert tone="warning">{words.recovery_warning}</Alert>
               <Field>
-                <FieldLabel htmlFor={passphraseId}>
-                  {words.passphrase_label}
+                <FieldLabel htmlFor={copyId}>
+                  {words.recovery_prompt}
                 </FieldLabel>
                 <Input
-                  id={passphraseId}
-                  type="password"
-                  autoComplete="current-password"
-                  value={passphrase}
-                  onChange={(event) => setPassphrase(event.target.value)}
+                  id={copyId}
+                  autoComplete="off"
+                  spellCheck={false}
+                  value={copy}
+                  onChange={(event) =>
+                    controller.setCopy(offer, event.target.value)
+                  }
                 />
-                {missingPassphrase && (
-                  <FieldDescription>
-                    {words.passphrase_required}
-                  </FieldDescription>
-                )}
               </Field>
-            )}
-            {stage.kind === "running" && (
-              <p role="status" className="flex items-center gap-2 text-sm">
-                <Spinner />
-                {words.progress}
-              </p>
-            )}
-            {stage.kind === "failed" && (
-              <Alert tone="danger" role="alert">
-                {t("desktop.error.internal")}
-              </Alert>
-            )}
-            {(stage.kind === "preview" || stage.kind === "settled") && (
-              <InstallationOutcomeView
-                outcome={stage.outcome}
-                onDoor={openDoor}
-              />
-            )}
-            {stage.kind === "preview" && (
-              <div data-installation-confirm className="grid gap-2">
-                <p className="text-sm font-medium">{chosen.confirm_title}</p>
-                <p className="text-sm">{words.confirm_question}</p>
-                <div className="flex flex-wrap gap-2">
-                  <Button
-                    size="sm"
-                    variant="destructive"
-                    onClick={() => controller.run(true)}
-                  >
-                    {words.confirm_accept}
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={controller.cancelPreview}
-                  >
-                    {words.confirm_cancel}
-                  </Button>
-                </div>
-              </div>
-            )}
-            {stage.kind === "handover" && (
-              <div data-installation-handover className="grid gap-2">
-                <p className="text-sm font-medium">{words.recovery_heading}</p>
-                <p
-                  data-installation-recovery-code
-                  className="font-mono text-base select-all"
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  size="sm"
+                  disabled={copy === ""}
+                  onClick={() => controller.readBack(offer, true)}
                 >
-                  {stage.code}
-                </p>
-                <Alert tone="warning">{words.recovery_warning}</Alert>
-                <Field>
-                  <FieldLabel htmlFor={copyId}>
-                    {words.recovery_prompt}
-                  </FieldLabel>
-                  <Input
-                    id={copyId}
-                    autoComplete="off"
-                    spellCheck={false}
-                    value={copy}
-                    onChange={(event) => setCopy(event.target.value)}
-                  />
-                </Field>
-                <div className="flex flex-wrap gap-2">
-                  <Button
-                    size="sm"
-                    disabled={copy === ""}
-                    onClick={() => readBack(true)}
-                  >
-                    {words.recovery_confirm}
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => readBack(false)}
-                  >
-                    {words.recovery_cancel}
-                  </Button>
-                </div>
+                  {words.recovery_confirm}
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => controller.readBack(offer, false)}
+                >
+                  {words.recovery_cancel}
+                </Button>
               </div>
-            )}
-          </section>
-        )}
-      </div>
-      <div className="flex flex-wrap justify-end gap-2">
-        {words &&
-          chosen &&
-          stage.kind !== "handover" &&
-          stage.kind !== "preview" && (
-            <Button
-              data-installation-run
-              size="sm"
-              disabled={busy || missingPassphrase}
-              onClick={() => controller.run()}
-            >
-              {words.run}
-            </Button>
+            </div>
           )}
-        <Button
-          data-installation-back
-          variant="outline"
-          size="sm"
-          disabled={busy || stage.kind === "handover"}
-          onClick={() => {
-            if (controller.back() === "close") onClose();
-          }}
-        >
-          {words?.close ?? t("desktop.about.close")}
-        </Button>
-      </div>
+        </div>
+      )}
+    </AdvancedSettingRow>
+  );
+}
+
+export function InstallationContent({
+  controller,
+  section,
+}: {
+  controller: InstallationController;
+  section: InstallationSettingsSection;
+}) {
+  const t = useStrings();
+  const { catalogue, words } = controller;
+  const groups =
+    catalogue.kind === "ready"
+      ? catalogue.catalogue.families
+          .map((family) => ({
+            ...family,
+            acts: family.acts.filter(
+              (offer) => offer.settings_section === section,
+            ),
+          }))
+          .filter((family) => family.acts.length > 0)
+      : [];
+  return (
+    <div
+      data-installation
+      data-installation-state={catalogue.kind}
+      className="grid min-w-0 gap-4"
+    >
+      {(catalogue.kind === "loading" || catalogue.kind === "idle") && (
+        <p role="status" aria-busy="true">
+          <Spinner />
+        </p>
+      )}
+      {(controller.catalogueFailed ||
+        catalogue.kind === "failed" ||
+        catalogue.kind === "unavailable") && (
+        <Alert tone="danger" role="alert">
+          {t("desktop.host.failed")}
+        </Alert>
+      )}
+      {words && (
+        <div data-installation-list className="grid min-w-0 gap-4">
+          {groups.map((group) => (
+            <section key={group.family} className="grid min-w-0 gap-2">
+              <h3 className="text-sm font-medium text-muted-foreground">
+                {group.label}
+              </h3>
+              <ul className="grid min-w-0 gap-2">
+                {group.acts.map((offer) => (
+                  <InstallationRow
+                    key={offer.act}
+                    offer={offer}
+                    controller={controller}
+                    words={words}
+                  />
+                ))}
+              </ul>
+            </section>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

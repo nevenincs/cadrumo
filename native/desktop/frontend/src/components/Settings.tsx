@@ -100,21 +100,33 @@ export function Settings({
     });
   }, [navigation, selectedId, slot, state.isOpen]);
   useLayoutEffect(() => {
-    if (!slot || !state.isOpen || !isCommon) return;
+    if (
+      !slot ||
+      !state.isOpen ||
+      (!isCommon &&
+        (selected?.group !== "advanced" || selectedId === "component-setup"))
+    )
+      return;
     return navigation.registerReveal(selectedId, null, (item) => {
       const row = [
         ...slot.querySelectorAll<HTMLElement>("[data-settings-item]"),
       ].find((element) => element.dataset.settingsItem === item);
-      const target = row?.matches("button, input, select, textarea")
+      if (!row) return null;
+      const action = row.querySelector<HTMLElement>("[data-settings-focus]");
+      if (action)
+        return action.matches(":disabled")
+          ? (row.querySelector<HTMLElement>(
+              "fieldset :is(input, select, textarea, button):not(:disabled)",
+            ) ?? row)
+          : action;
+      const target = row.matches("button, input, select, textarea")
         ? row
-        : (row?.querySelector<HTMLElement>('button[data-state="checked"]') ??
-          row?.querySelector<HTMLElement>("button, select, input") ??
+        : (row.querySelector<HTMLElement>('button[data-state="checked"]') ??
+          row.querySelector<HTMLElement>("button, select, input") ??
           row);
-      return target?.matches(":disabled")
-        ? (row ?? heading.current)
-        : (target ?? null);
+      return target?.matches(":disabled") ? row : target;
     });
-  }, [navigation, selectedId, slot, state.isOpen, isCommon]);
+  }, [navigation, selectedId, slot, state.isOpen, isCommon, selected?.group]);
   useLayoutEffect(() => {
     if (!state.isOpen || !slot || !state.takeFocus) return;
     const fresh = previousVisit.current !== state.visit;
@@ -203,11 +215,9 @@ export function Settings({
           tabIndex={-1}
           onClick={close}
         />
-        {/* Owned and inline Settings share this scrollport. Child layers
-            mount outside it and manage the overflow of their own content. */}
         <div
           data-slot="settings-scrollport"
-          className="grid min-h-0 min-w-0 grid-cols-[var(--spacing-field)_minmax(0,1fr)] gap-5 overflow-y-auto p-1 settings-narrow:grid-cols-1"
+          className="grid min-h-0 min-w-0 grid-cols-[var(--spacing-field)_minmax(0,1fr)] gap-4 overflow-hidden settings-narrow:grid-cols-1 settings-narrow:overflow-y-auto"
         >
           <SettingsNavigation
             navigation={navigation}
@@ -222,7 +232,9 @@ export function Settings({
             searchRef={search}
           />
           <section
-            className="grid min-w-0 grid-cols-1 content-start gap-5 border-l border-border pl-5 settings-narrow:border-t settings-narrow:border-l-0 settings-narrow:pt-5 settings-narrow:pl-0"
+            key={selectedId}
+            data-slot="settings-page"
+            className="grid min-h-0 min-w-0 grid-cols-1 content-start gap-4 overflow-y-auto border-l border-border p-1 pl-4 settings-narrow:overflow-visible settings-narrow:border-t settings-narrow:border-l-0 settings-narrow:pt-4 settings-narrow:pl-1"
             aria-labelledby={headingId}
           >
             <h2
@@ -239,7 +251,6 @@ export function Settings({
               </p>
             )}
             <div
-              key={selectedId}
               ref={setSlot}
               data-settings-section={selectedId}
               className="grid min-w-0 grid-cols-1 gap-5"

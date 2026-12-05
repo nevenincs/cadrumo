@@ -37,14 +37,7 @@ test("the agent settings show the local AI after the agent became ready while th
     .click();
   const panel = target.locator("[data-setup-content]");
   await expect(panel).toBeVisible();
-  // The panel reads the status while its local AI is open; the agent then
-  // becomes ready.
-  await panel
-    .locator('[data-setup-element="local_ai"]')
-    .getByRole("button", { name: label("desktop.setup.item.local_ai") })
-    .click();
-  // Its program row is the sign that the panel's local AI is open and
-  // watching the status.
+  // Component setup shows the program and reads the agent status.
   await expect(panel.locator('[data-setup-row="local_ai"]')).toBeVisible();
   await target.evaluate(() => window.__scenarioAgentPublishStatus?.());
   await target

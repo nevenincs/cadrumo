@@ -66,7 +66,7 @@ test("general entries are idempotent and a fresh visit clears local navigation",
 
 test("every exit and reactivation consults the current synchronous guard", () => {
   const nav = createSettingsNavigation(null);
-  nav.open({ section: "installation" });
+  nav.open({ section: "data-management" });
   const live: { current: SettingsGuard } = { current: () => false };
   const remove = nav.registerGuard("installation", live);
   let handedOff = false;
@@ -79,7 +79,7 @@ test("every exit and reactivation consults the current synchronous guard", () =>
     }),
     false,
   );
-  assert.equal(nav.getSnapshot().location.section, "installation");
+  assert.equal(nav.getSnapshot().location.section, "data-management");
   assert.equal(nav.getSnapshot().isOpen, true);
   assert.equal(handedOff, false);
   live.current = () => true;
@@ -119,14 +119,14 @@ test("reader replacement synchronously removes privileged sources and rejects la
 
 test("reader loss retains a machine installation visit and its query", () => {
   const nav = createSettingsNavigation("reader-a");
-  nav.open({ section: "installation", item: "installation:repair" });
+  nav.open({ section: "data-management", item: "installation:repair" });
   nav.setQuery("repair");
   const request = nav.getSnapshot().request;
   nav.setReader(null);
   assert.equal(nav.getSnapshot().isOpen, true);
   assert.equal(nav.getSnapshot().request, request);
   assert.deepEqual(nav.getSnapshot().location, {
-    section: "installation",
+    section: "data-management",
     item: "installation:repair",
   });
   assert.equal(nav.getSnapshot().query, "repair");

@@ -53,8 +53,8 @@ export function useWindowOverlays(reader: string | null = null) {
   );
   const setInstallationOpen = useCallback(
     (open: boolean) => {
-      if (open) settings.open({ section: "installation" });
-      else if (settings.getSnapshot().location.section === "installation")
+      if (open) settings.open({ section: "data-management" });
+      else if (settings.getSnapshot().location.section === "data-management")
         settings.close();
     },
     [settings],

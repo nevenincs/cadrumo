@@ -176,7 +176,7 @@ test("native-select and radio arrow focus survive portalling, with child then qu
   await expect(select).toHaveValue("language");
   await expect(select).toBeFocused();
   await select.press("ArrowDown");
-  await expect(select).toHaveValue("terminals");
+  await expect(select).toHaveValue("workspace");
   await expect(select).toBeFocused();
   await select.selectOption("workspace");
   await search(view).fill("font");
@@ -199,7 +199,7 @@ test("native-select and radio arrow focus survive portalling, with child then qu
   await expect(gear(page)).toBeFocused();
 });
 
-test("Agent and Installation share one Settings scroll owner across window sizes", async ({
+test("Settings scrolls its pages and narrow layout inside the task window", async ({
   page,
 }) => {
   await page.goto(`${URL}&installation=ready&setup=fresh`);
@@ -232,20 +232,27 @@ test("Agent and Installation share one Settings scroll owner across window sizes
     });
     expect(scrollLayout, JSON.stringify(viewport)).toMatchObject({
       windowOverflow: ["clip", "clip", "clip"],
-      scrollable: [{ slot: "settings-scrollport" }],
     });
+    const allowed =
+      viewport.width === 360
+        ? ["settings-scrollport"]
+        : ["settings-page", "settings-navigation"];
+    for (const { slot } of scrollLayout.scrollable)
+      expect(allowed).toContain(slot);
   };
   await nav(view, "desktop.pane.agent").click();
   await expect(view.locator(".provider-settings")).toBeVisible();
   await checkScrollLayout({ width: 966, height: 493 });
   await checkScrollLayout({ width: 966, height: 413 });
 
-  await nav(view, "navigation.view.installation.label").click();
+  await nav(view, "desktop.settings.section_data_management").click();
   const acts = view.locator("[data-installation-act]");
   await expect(acts.first()).toBeVisible();
   const title = surface(view).locator('[data-slot="dialog-title"]');
   const scrollport = surface(view).locator('[data-slot="settings-scrollport"]');
-  const back = view.locator("[data-installation-back]");
+  const lastControl = view.locator(
+    '[data-installation-row="report_verify_document"] [data-installation-choose-file]',
+  );
 
   for (const viewport of [
     { width: 1100, height: 900 },
@@ -257,19 +264,37 @@ test("Agent and Installation share one Settings scroll owner across window sizes
       await scrollport.evaluate((node) => node.scrollWidth - node.clientWidth),
     ).toBeLessThanOrEqual(1);
     await view.locator("section h2").focus();
-    await back.focus();
-    await expect(back).toBeFocused();
-    await expect(back).toBeInViewport({ ratio: 1 });
+    await lastControl.focus();
+    await expect(lastControl).toBeFocused();
+    await expect(lastControl).toBeInViewport({ ratio: 1 });
     await expect(title).toBeInViewport({ ratio: 1 });
     if (viewport.width === 1100) {
-      const current = nav(view, "navigation.view.installation.label");
+      const current = nav(view, "desktop.settings.section_data_management");
       await expect(current).toHaveAttribute("data-variant", "ghost");
       await expect(current).toHaveAttribute("aria-current", "page");
       await expect(current).toBeInViewport({ ratio: 1 });
+      const radii = await current.evaluate((node) => {
+        const style = getComputedStyle(node);
+        return [
+          style.borderTopLeftRadius,
+          style.borderTopRightRadius,
+          style.borderBottomLeftRadius,
+          style.borderBottomRightRadius,
+        ];
+      });
+      expect(
+        radii.every((radius) => radius === radii[0] && parseFloat(radius) > 0),
+      ).toBe(true);
     }
-    expect(await scrollport.evaluate((node) => node.scrollTop)).toBeGreaterThan(
-      0,
-    );
+    if (viewport.height <= 500) {
+      const scrollOwner =
+        viewport.width === 360
+          ? scrollport
+          : surface(view).locator('[data-slot="settings-page"]');
+      expect(
+        await scrollOwner.evaluate((node) => node.scrollTop),
+      ).toBeGreaterThan(0);
+    }
     expect(await surface(view).evaluate((node) => node.scrollTop)).toBe(0);
   }
   await closed(page, view, () => view.keyboard.press("Escape"));
@@ -286,11 +311,13 @@ test("narrow Settings keeps sections and scrolled search results reachable by ke
   for (const [id, key] of [
     ["appearance", "desktop.settings.section_appearance"],
     ["language", "desktop.settings.section_language"],
-    ["terminals", "desktop.settings.section_terminals"],
     ["workspace", "desktop.settings.section_workspace"],
     ["agent", "desktop.pane.agent"],
     ["component-setup", "desktop.settings.section_component_setup"],
-    ["installation", "navigation.view.installation.label"],
+    ["data-management", "desktop.settings.section_data_management"],
+    ["diagnostics", "desktop.settings.section_diagnostics"],
+    ["development", "desktop.settings.section_development"],
+    ["danger-zone", "desktop.settings.section_danger_zone"],
   ] as const) {
     await selectSettingsSection(view, id, key);
     await expect
@@ -316,21 +343,21 @@ test("narrow Settings keeps sections and scrolled search results reachable by ke
     "desktop.settings.section_component_setup",
   );
   await expect(
-    view
-      .locator('[data-setup-element="local_ai"] button[aria-expanded]')
-      .first(),
-  ).toHaveAttribute("data-variant", "ghost");
+    view.locator('[data-setup-element="local_ai"] [data-setup-row="local_ai"]'),
+  ).toBeVisible();
   await selectSettingsSection(
     view,
-    "installation",
-    "navigation.view.installation.label",
+    "data-management",
+    "desktop.settings.section_data_management",
   );
   const input = search(view);
   await input.fill("a");
-  const options = surface(view).getByRole("option");
+  const options = surface(view).getByRole("listbox").getByRole("option");
   await expect.poll(() => options.count()).toBeGreaterThan(6);
   await input.press("ArrowUp");
-  const active = surface(view).getByRole("option", { selected: true });
+  const active = surface(view)
+    .getByRole("listbox")
+    .getByRole("option", { selected: true });
   await expect(active).toHaveAttribute("data-variant", "ghost");
   await expect(active).toBeInViewport({ ratio: 1 });
   await expect(input).toBeFocused();
@@ -449,17 +476,18 @@ test("closing the child during installation handover reopens the guarded visit a
 }) => {
   await page.goto(`${URL}&installation=ready`);
   let view = await opened(page, () => gear(page).click());
-  await nav(view, "navigation.view.installation.label").click();
+  await nav(view, "desktop.settings.section_data_management").click();
   const served = servedInstallation("en");
   const words = served.catalogue.words;
   const offer = served.catalogue.families
     .flatMap((family) => family.acts)
     .find((act) => act.delivers_secret)!;
-  await view.locator(`[data-installation-act="${offer.act}"]`).click();
-  await view
+  const action = view.locator(`[data-installation-act="${offer.act}"]`);
+  const row = view.locator(`[data-installation-row="${offer.act}"]`);
+  await row
     .getByLabel(words.passphrase_label, { exact: true })
     .fill("synthetic native visit passphrase");
-  await view.locator("[data-installation-run]").click();
+  await action.click();
   await expect(view.locator("[data-installation-recovery-code]")).toHaveText(
     FIXTURE_RECOVERY_CODE,
   );
@@ -493,9 +521,9 @@ test("closing the child during installation handover reopens the guarded visit a
     .getByRole("button", { name: words.recovery_confirm, exact: true })
     .click();
   await expect(view.locator("[data-installation-outcome]")).toBeVisible();
-  await expect(view.locator("[data-installation-run]")).toHaveText(
-    servedInstallation("es").catalogue.words.run,
-  );
+  await expect(
+    view.locator(`[data-installation-act="${offer.act}"]`),
+  ).toHaveText(servedInstallation("es").catalogue.words.run);
   const stored = await page.evaluate(() => JSON.stringify(localStorage));
   expect(stored).not.toContain(FIXTURE_RECOVERY_CODE);
   expect(stored).not.toContain("synthetic native visit passphrase");
@@ -508,28 +536,33 @@ test("a delayed installation run survives child Close and locale/reader replacem
 }) => {
   await page.goto(`${URL}&installation=ready`);
   let view = await opened(page, () => gear(page).click());
-  await nav(view, "navigation.view.installation.label").click();
+  await nav(view, "desktop.settings.section_data_management").click();
   const served = servedInstallation("en");
   const words = served.catalogue.words;
   const offer = served.catalogue.families
     .flatMap((family) => family.acts)
     .find((act) => act.delivers_secret)!;
-  await view.locator(`[data-installation-act="${offer.act}"]`).click();
-  await view
+  const action = view.locator(`[data-installation-act="${offer.act}"]`);
+  const row = view.locator(`[data-installation-row="${offer.act}"]`);
+  await row
     .getByLabel(words.passphrase_label, { exact: true })
     .fill("synthetic held run passphrase");
   await page.evaluate(() => window.__scenarioInstallation!.holdRun());
-  await view.locator("[data-installation-run]").click();
+  await action.click();
   await expect(
     view.locator("[data-installation]").getByRole("status"),
   ).toHaveText(words.progress);
-  await expect(view.locator("[data-installation-back]")).toBeDisabled();
+  await expect(
+    view.locator('[data-installation-act="profile_list"]'),
+  ).toBeDisabled();
   view = await opened(page, () => view.close());
   await expect(
     view.locator("[data-installation]").getByRole("status"),
   ).toHaveText(words.progress);
   await expect(
-    view.getByLabel(words.passphrase_label, { exact: true }),
+    view
+      .locator(`[data-installation-row="${offer.act}"]`)
+      .getByLabel(words.passphrase_label, { exact: true }),
   ).toHaveValue("synthetic held run passphrase");
   await page.evaluate(() =>
     window.__scenarioLanguage!.switchAccount("Other profile", "es"),
@@ -547,8 +580,10 @@ test("a delayed installation run survives child Close and locale/reader replacem
     FIXTURE_RECOVERY_CODE,
   );
   await expect(
-    view.getByLabel(words.passphrase_label, { exact: true }),
-  ).toHaveValue("");
+    view
+      .locator(`[data-installation-row="${offer.act}"]`)
+      .getByLabel(words.passphrase_label, { exact: true }),
+  ).toHaveCount(0);
   await view
     .getByRole("button", { name: words.recovery_cancel, exact: true })
     .click();

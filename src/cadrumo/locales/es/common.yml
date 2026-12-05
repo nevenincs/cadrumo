@@ -6155,6 +6155,7 @@ desktop:
       stopped: el programa se ha detenido con un error
     restart_console: Reiniciar la consola
   settings:
+    action_help: Información sobre {name}
     advanced: Avanzado
     agent_search: Buscar en ajustes
     agent_search_empty: No hay ajustes que coincidan. Prueba otra búsqueda.
@@ -6164,7 +6165,11 @@ desktop:
     appearance: Apariencia
     clear_search: Borrar búsqueda
     close: Cerrar ajustes
+    danger_warning: Estas acciones pueden eliminar datos locales de forma permanente
+      o quitar el acceso a un perfil. Revisa las consecuencias y guarda una copia
+      de lo que necesites antes de continuar.
     dark: Oscuro
+    destructive_action: Destructiva
     follow_system: Según el sistema
     font_aliases: fuente letra tamaño texto
     font_default: Predeterminada de Cadrumo
@@ -6181,10 +6186,12 @@ desktop:
     preferences: Preferencias
     preview: Vista previa
     preview_text: Texto de la aplicación · 0123456789
+    remove_browser: Eliminar el navegador
     reset_layout: Restablecer la disposición del espacio de trabajo
     reset_typography: Restablecer la tipografía
     results: '{count} resultados'
     results_one: '{count} resultado'
+    review_action: Revisar
     search: Buscar ajustes
     search_failed: No se han podido cargar algunos ajustes.
     search_idle: Algunos ajustes aún no se han cargado.
@@ -6193,6 +6200,10 @@ desktop:
     section: Sección
     section_appearance: Apariencia
     section_component_setup: Configuración de componentes
+    section_danger_zone: Zona de peligro
+    section_data_management: Datos y perfiles
+    section_development: Desarrollo
+    section_diagnostics: Diagnóstico
     section_language: Idioma
     section_terminals: Terminales
     section_unavailable: Esta sección ya no está disponible.
@@ -6203,6 +6214,7 @@ desktop:
     terminals: Colores del terminal
     theme: Tema
     title: Ajustes
+    view_result: Ver
     window: Ventana
   setup:
     action:

@@ -55,6 +55,22 @@ _MAX_FORM_MEMBERS: Final[int] = 32
 type FormValue = bool | int | str | None
 """One form member as a frontend holds it: a switch, a number, or text."""
 
+type InstallationSettingsSection = Literal["data-management", "diagnostics", "development", "danger-zone"]
+
+_SETTINGS_SECTIONS: Final[Mapping[InstallationAct, InstallationSettingsSection]] = {
+    InstallationAct.STORAGE_CHECK: "diagnostics",
+    InstallationAct.REPAIR_REPORT: "diagnostics",
+    InstallationAct.REPAIR_LOGS: "diagnostics",
+    InstallationAct.STORAGE_INIT: "development",
+    InstallationAct.ARCHIVE_IMPORT_PREPARE: "development",
+    InstallationAct.STORAGE_RECLAIM: "danger-zone",
+    InstallationAct.RESET_START: "danger-zone",
+    InstallationAct.RESET_STATUS: "danger-zone",
+    InstallationAct.RESET_RESUME: "danger-zone",
+    InstallationAct.RECOVERY_DISABLE: "danger-zone",
+    InstallationAct.REPAIR_PROFILE: "danger-zone",
+}
+
 
 class InstallationChoiceV1(BaseModel):
     """One option of a choice: the value the form sends and the words the person reads."""
@@ -95,6 +111,8 @@ class InstallationActOfferV1(BaseModel):
     model_config = STRICT_FROZEN_CONFIG
 
     act: InstallationAct
+    settings_section: InstallationSettingsSection
+    """Where the act's row appears in desktop Settings."""
     label: str
     summary: str
     effect: str
@@ -317,6 +335,7 @@ def _offer(offered: OfferedAct) -> InstallationActOfferV1:
     contract = offered.contract
     return InstallationActOfferV1(
         act=offered.act,
+        settings_section=_SETTINGS_SECTIONS.get(offered.act, "data-management"),
         label=act_label(offered.act),
         summary=act_summary(offered.act),
         effect=tr("tui.installation.effect.reads" if offered.reads_only else "tui.installation.effect.changes"),

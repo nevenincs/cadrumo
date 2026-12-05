@@ -9,6 +9,10 @@ const served = servedInstallation("en");
 const words = served.catalogue.words;
 const offers = served.catalogue.families.flatMap((family) => family.acts);
 const handing = offers.find((offer) => offer.delivers_secret)!;
+const recoveryRow = (page: Page) =>
+  page.locator(`[data-installation-row="${handing.act}"]`);
+const recoveryAction = (page: Page) =>
+  recoveryRow(page).locator("[data-installation-run]");
 const settings = (page: Page) => page.locator(".settings");
 const content = (page: Page) => page.locator("[data-installation]");
 const search = (page: Page) =>
@@ -34,18 +38,15 @@ async function open(page: Page) {
     "/scenarios.html?scenario=signed-in&latency=0&bar=off&installation=ready&setup=fresh",
   );
   await page.locator('[data-rail="settings"]').click();
-  await nav(page, label("navigation.view.installation.label")).click();
+  await nav(page, label("desktop.settings.section_data_management")).click();
   await expect(content(page).locator("[data-installation-list]")).toBeVisible();
 }
 async function handover(page: Page) {
   await open(page);
-  await content(page)
-    .locator(`[data-installation-act="${handing.act}"]`)
-    .click();
-  await content(page)
+  await recoveryRow(page)
     .getByLabel(words.passphrase_label, { exact: true })
     .fill("synthetic passphrase");
-  await content(page).locator("[data-installation-run]").click();
+  await recoveryAction(page).click();
   await expect(
     content(page).locator("[data-installation-handover]"),
   ).toBeVisible();
@@ -57,7 +58,7 @@ test.beforeEach(({ page }) => {
 });
 test.afterEach(() => expect(errors).toEqual([]));
 
-test("act search selects the actual form and focuses it without running even a read shortcut", async ({
+test("act search focuses the action row without opening or running it", async ({
   page,
 }) => {
   await page.goto(
@@ -73,42 +74,37 @@ test("act search selects the actual form and focuses it without running even a r
     .filter({ hasText: offer.label })
     .first()
     .click();
-  const chosen = content(page).locator(
-    `[data-installation-chosen="${offer.act}"]`,
+  const action = content(page).locator(
+    `[data-installation-act="${offer.act}"]`,
   );
-  await expect(chosen).toBeVisible();
-  await expect
-    .poll(() =>
-      chosen.evaluate((node) =>
-        node.contains(node.ownerDocument.activeElement),
-      ),
-    )
-    .toBe(true);
+  await expect(action).toBeFocused();
+  await expect(action).not.toHaveAttribute("aria-expanded");
   expect(await actCalls(page)).toEqual(before);
   await expect(
     content(page).locator("[data-installation-outcome]"),
   ).toHaveCount(0);
 });
 
-test("run updates the shared guard synchronously before section, close and Back dispatch", async ({
+test("run updates the shared guard synchronously before section, close and another action", async ({
   page,
 }) => {
   await open(page);
-  await content(page)
-    .locator(`[data-installation-act="${handing.act}"]`)
-    .click();
-  await content(page)
+  await recoveryRow(page)
     .getByLabel(words.passphrase_label, { exact: true })
     .fill("synthetic passphrase");
   await page.evaluate(
-    ([appearance, close]) => {
+    ([appearance, close, act]) => {
       const root = document.querySelector<HTMLElement>(".settings")!;
-      root.querySelector<HTMLButtonElement>("[data-installation-run]")!.click();
+      root
+        .querySelector<HTMLButtonElement>(`[data-installation-act="${act}"]`)!
+        .click();
       [...root.querySelectorAll<HTMLButtonElement>("nav button")]
         .find((button) => button.textContent?.trim() === appearance)!
         .click();
       root
-        .querySelector<HTMLButtonElement>("[data-installation-back]")!
+        .querySelector<HTMLButtonElement>(
+          '[data-installation-act="profile_list"]',
+        )!
         .click();
       [...root.querySelectorAll<HTMLButtonElement>("button")]
         .find((button) => button.getAttribute("aria-label") === close)!
@@ -117,13 +113,14 @@ test("run updates the shared guard synchronously before section, close and Back 
     [
       label("desktop.settings.section_appearance"),
       label("desktop.settings.close"),
+      handing.act,
     ],
   );
   await expect(
     content(page).locator("[data-installation-handover]"),
   ).toBeVisible();
   await expect(
-    page.locator('[data-settings-section="installation"]'),
+    page.locator('[data-settings-section="data-management"]'),
   ).toBeVisible();
   expect(await actCalls(page)).toEqual([`installation.act:${handing.act}`]);
 });
@@ -134,7 +131,7 @@ test("handover refuses all Settings exit routes while keeping explicit decline o
   await handover(page);
   const code = content(page).locator("[data-installation-recovery-code]");
   await expect(
-    content(page).locator("[data-installation-back]"),
+    content(page).locator('[data-installation-act="profile_list"]'),
   ).toBeDisabled();
   await nav(page, label("desktop.settings.section_appearance")).click();
   await settings(page)
@@ -221,7 +218,7 @@ test("reader and locale replacement preserve machine handover and refresh wordin
           .length,
     )
     .toBeGreaterThan(before);
-  await expect(content(page).locator("[data-installation-run]")).toHaveText(
+  await expect(recoveryAction(page)).toHaveText(
     servedInstallation("es").catalogue.words.run,
   );
   const stored = await page.evaluate(() => JSON.stringify(localStorage));
@@ -229,7 +226,7 @@ test("reader and locale replacement preserve machine handover and refresh wordin
   expect(stored).not.toContain("synthetic passphrase");
 });
 
-test("setup search expands the real Local AI row without setup or model-read calls from query", async ({
+test("setup search focuses the visible Local AI row without setup or model-read calls from query", async ({
   page,
 }) => {
   await open(page);
@@ -245,7 +242,6 @@ test("setup search expands the real Local AI row without setup or model-read cal
     .first()
     .click();
   const row = page.locator('[data-setup-element="local_ai"]');
-  await expect(row).toHaveAttribute("data-expanded", "true");
   await expect(row.locator('[data-setup-row="local_ai"]')).toBeVisible();
   await expect
     .poll(() =>
