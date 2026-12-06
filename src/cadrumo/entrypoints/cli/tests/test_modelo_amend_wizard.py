@@ -96,7 +96,7 @@ from cadrumo.entrypoints.tests.filing_record_read_support import persisted_filin
 from cadrumo.tests.aeat_literal_fixtures import justificante_cotejo_url
 from cadrumo.tests.cli_envelope import unwrap_schema_envelope
 
-from .cli_fixture_worlds import HumanProbeSession, ProfileSeeder, invoke_joined_cli
+from .cli_fixture_worlds import HumanProbeSession, ProfileSeeder, invoke_filing_import, invoke_joined_cli
 from .modelo_cli import create_modelo_work_unit_via_cli
 from .modelo_work_scenarios import create_m130_work_unit, create_m303_work_unit, load_work_unit_by_id
 
@@ -120,7 +120,6 @@ def test_amend_wizard_missing_evidence_offers_the_justificante_import() -> None:
     bound = {binding.argument_name: (binding.status, binding.value) for binding in verdict.argument_bindings}
     assert bound == {
         "evidence_kind": (ActionArgumentStatus.MISSING, None),
-        "evidence_reference_id": (ActionArgumentStatus.MISSING, None),
         "work_unit_id": (ActionArgumentStatus.RESOLVED, "a" * 64),
     }
     assert verdict.no_recovery_outcome is None
@@ -330,16 +329,13 @@ def _import_external_baseline(work_unit_id: str, *, csv: str = "JUST20251301TAME
     assert bucket_id is not None
     with open_test_profile_session(bucket_id):
         _seed_justificante(bucket_id=bucket_id, csv=csv, work_unit_id=work_unit_id)
-    result = _invoke(
-        [
-            "--format", "json",
-            "app", "modelo", "filing-record", "import", work_unit_id,
-            "--evidence-kind", "aeat_justificante_pdf",
-            "--evidence-id", csv,
-            "--set", f"01={_BASELINE_INGRESOS}",
-            "--set", f"02={_BASELINE_GASTOS}",
-        ],
-    )  # fmt: skip
+    result = invoke_filing_import(
+        _invoke,
+        work_unit_id=work_unit_id,
+        evidence_kind="aeat_justificante_pdf",
+        evidence_reference_id=csv,
+        casilla_values=f"01={_BASELINE_INGRESOS}\n02={_BASELINE_GASTOS}",
+    )
     assert result.exit_code == 0, result.output
     return _payload_string(result.output, "filing_record_id")
 

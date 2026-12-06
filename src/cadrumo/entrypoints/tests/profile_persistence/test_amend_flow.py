@@ -220,7 +220,6 @@ def test_amend_refuses_without_external_evidence(repos: Repos, *, operation: Pin
     bound = {binding.argument_name: (binding.status, binding.value) for binding in verdict.argument_bindings}
     assert bound == {
         "evidence_kind": (ActionArgumentStatus.MISSING, None),
-        "evidence_reference_id": (ActionArgumentStatus.MISSING, None),
         "work_unit_id": (ActionArgumentStatus.RESOLVED, work_unit.work_unit_id),
     }
 

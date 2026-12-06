@@ -252,7 +252,7 @@ def test_an_amended_filing_without_aeat_evidence_opens_the_evidence_import_for_i
     assert {
         binding.argument_name: binding.value for binding in verdict.argument_bindings if binding.value is not None
     } == {"work_unit_id": "work-unit-1"}
-    assert set(verdict.missing_argument_names) == {"evidence_kind", "evidence_reference_id"}
+    assert set(verdict.missing_argument_names) == {"evidence_kind"}
     _assert_served(refused.value)
 
 

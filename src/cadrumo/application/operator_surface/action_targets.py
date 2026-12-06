@@ -288,7 +288,7 @@ ACTION_TARGETS: Final[tuple[ActionTarget, ...]] = (
         "modelo.filing_record.import",
         ("app", "modelo", "filing-record", "import"),
         "FilingRecordImportResult",
-        required_inputs=("work_unit_id", "evidence_kind", "evidence_reference_id"),
+        required_inputs=("work_unit_id", "evidence_kind"),
         profile_bound_write=True,
     ),
     ActionTarget("modelo.filing_record.list", ("app", "modelo", "filing-record", "list"), "ModeloRecordListResult"),

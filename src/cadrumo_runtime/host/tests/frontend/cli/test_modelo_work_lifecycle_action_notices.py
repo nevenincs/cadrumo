@@ -21,6 +21,7 @@ from cadrumo.core.i18n.render import tr
 from cadrumo.core.operator_action_enums import NoRecoveryOutcome
 from cadrumo.core.type_adapters import STR_KEYED_MAPPING_ADAPTER
 from cadrumo.domain.calculations.registry.tests.authored_editions import open_ended_revision
+from cadrumo.entrypoints.cli.tests.cli_fixture_worlds import invoke_filing_import
 from cadrumo.entrypoints.cli.tests.modelo_work_scenarios import (
     SCENARIO_FILING_YEAR,
     create_m130_work_unit,
@@ -345,22 +346,12 @@ def test_discarded_work_transport_guards_preserve_terminal_schema_and_state() ->
         work_unit_id=work_unit_id,
     )
 
-    imported = invoke_modelo_scenario_cli(
-        [
-            "--format",
-            "json",
-            "app",
-            "modelo",
-            "filing-record",
-            "import",
-            work_unit_id,
-            "--evidence-kind",
-            "aeat_csv_register",
-            "--evidence-id",
-            "discarded-state-observation",
-            "--set",
-            "1=0.00",
-        ],
+    imported = invoke_filing_import(
+        invoke_modelo_scenario_cli,
+        work_unit_id=work_unit_id,
+        evidence_kind="aeat_csv_register",
+        evidence_reference_id="discarded-state-observation",
+        casilla_values="1=0.00",
     )
     _assert_terminal_refusal(
         imported,

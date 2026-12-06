@@ -43,6 +43,7 @@ from .common import resolve_cli_precondition_action
 from .filing_chain_payloads import aeat_register_lines, aeat_register_payload
 from .modelo_results import (
     ExternalEvidencePayload,
+    FilingRecordImportResult,
     FindingPayload,
     ModeloRecordPayload,
     VerificationReportPayload,
@@ -767,12 +768,10 @@ def filing_record_payload(record: ModeloRecord) -> ModeloRecordPayload:
     )
 
 
-def filing_record_lines(record: ModeloRecord | ModeloRecordPayload) -> list[str]:
+def filing_record_lines(record: ModeloRecord | ModeloRecordPayload | FilingRecordImportResult) -> list[str]:
     """Render a :class:`~ModeloRecord` as stable text lines.
 
-    External evidence, when present, is printed as explicit
-    ``external_evidence.*`` fields rather than being folded into local filing
-    state.
+    Only a full record read has evidence and register identifiers.
     """
     lines = [
         f"filing_record_id\t{record.filing_record_id}",
@@ -792,7 +791,8 @@ def filing_record_lines(record: ModeloRecord | ModeloRecordPayload) -> list[str]
     ]
     if record.member_nif is not None:
         lines.append(f"member_nif\t{record.member_nif}")
-    lines.extend(aeat_register_lines(record.aeat_register))
+    if not isinstance(record, FilingRecordImportResult):
+        lines.extend(aeat_register_lines(record.aeat_register))
     if record.notes is not None:
         lines.append(f"notes\t{record.notes}")
     if record.superseded_at is not None:
@@ -801,7 +801,8 @@ def filing_record_lines(record: ModeloRecord | ModeloRecordPayload) -> list[str]
         lines.append(f"superseded_by_filing_record_id\t{record.superseded_by_filing_record_id}")
     if record.external_evidence is not None:
         lines.append(f"external_evidence.kind\t{record.external_evidence.kind.value}")
-        lines.append(f"external_evidence.reference_id\t{record.external_evidence.reference_id}")
+        if not isinstance(record, FilingRecordImportResult):
+            lines.append(f"external_evidence.reference_id\t{record.external_evidence.reference_id}")
         lines.append(f"external_evidence.imported_at\t{record.external_evidence.imported_at.isoformat()}")
     if record.amends_filing_record_id is not None:
         lines.append(f"amends_filing_record_id\t{record.amends_filing_record_id}")

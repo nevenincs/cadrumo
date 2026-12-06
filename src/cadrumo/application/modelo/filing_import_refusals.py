@@ -15,7 +15,7 @@ from .filing_import_refusal_profiles import (
 )
 from .preconditions import ModeloPreconditionFailure, build_modelo_precondition_failure_for_scenario
 
-_IMPORT_ARGUMENTS = ("evidence_kind", "evidence_reference_id", "work_unit_id")
+_IMPORT_ARGUMENTS = ("evidence_kind", "work_unit_id")
 
 
 def filing_import_failure(

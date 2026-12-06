@@ -409,7 +409,7 @@ def test_a_second_quarter_with_no_first_quarter_offers_import_and_attestation(
     assert step.model_dump()["period_code"] == "1T"
     verdict = refused.terminal_precondition_verdict
     assert isinstance(verdict, PreconditionVerdict)
-    assert set(verdict.missing_argument_names) == {"work_unit_id", "evidence_kind", "evidence_reference_id"}
+    assert set(verdict.missing_argument_names) == {"work_unit_id", "evidence_kind"}
     (stated,) = verdict.alternative_actions
     assert stated.action.action_id == "operator.modelo.work.attest_prior_value"
     assert stated.missing_argument_names == ("value",)
@@ -515,7 +515,7 @@ def test_import_points_to_the_earlier_work_unit_at_any_standing(
     assert _door(refused) == import_door
     unstated_verdict = refused.terminal_precondition_verdict
     assert isinstance(unstated_verdict, PreconditionVerdict)
-    assert set(unstated_verdict.missing_argument_names) == {"evidence_kind", "evidence_reference_id"}
+    assert set(unstated_verdict.missing_argument_names) == {"evidence_kind"}
     evidence = unstated_verdict.evidence[0].values
     assert (evidence["source_modelo"], evidence["source_period"], evidence["source_filing_year"]) == ("130", "1T", year)
     assert unstated_verdict.alternative_actions == ()

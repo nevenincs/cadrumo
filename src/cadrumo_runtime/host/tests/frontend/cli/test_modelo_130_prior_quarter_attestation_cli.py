@@ -284,12 +284,14 @@ def test_m130_cli_statement_over_a_locally_presented_quarter_names_it_and_its_fi
         first_quarter_id, filing_year = session.prepared
         work_unit_id = _create(session, filing_year, "2T")
         refused = _attest(session, work_unit_id, _PRIOR_PAYMENTS, _STATED_PAYMENTS, "--yes")
-        imported = session.invoke_password(
+        imported = session.invoke_credential_reference(
             "app", "modelo", "filing-record", "import", first_quarter_id,
             "--evidence-kind", "aeat_csv_register",
-            "--evidence-id", f"SYNTHETICCSV130{filing_year}1T",
-            "--set", f"07={_FILED_PAYMENTS}",
-            "--set", f"19={_FILED_PAYMENTS}",
+            "--secrets-stdin",
+            stdin=json.dumps({
+                "evidence_reference_id": f"SYNTHETICCSV130{filing_year}1T",
+                "casilla_values": f"07={_FILED_PAYMENTS}\n19={_FILED_PAYMENTS}",
+            }),
         )  # fmt: skip
         assert imported.exit_code == 0, f"{imported.output}\n{session.runtime_failure_observations!r}"
         box_05 = _box_05(session, work_unit_id)

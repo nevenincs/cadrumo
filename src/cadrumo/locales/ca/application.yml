@@ -3413,10 +3413,10 @@ application:
         Model {modelo} ({period}) es registra des del fitxer que es va presentar a
         l'AEAT, perquè només el fitxer indica el tipus de declaració; un full de caselles
         no ho indica. Importa el fitxer presentat o indica les xifres presentades
-        una a una amb --set.
-      external_import_justificante_mismatch: L'evidència d'importació externa %{evidence_reference_id}
-        no coincideix amb el model %{modelo}, exercici %{filing_year}, període %{period}.
-      external_import_justificante_missing: L’evidència %{evidence_reference_id} (%{evidence_kind})
+        al camp protegit casilla_values sense fer servir --file.
+      external_import_justificante_mismatch: El justificant proporcionat no coincideix
+        amb el model %{modelo}, exercici %{filing_year}, període %{period}.
+      external_import_justificante_missing: L’evidència (%{evidence_kind})
         de la presentació externa no està desada com a justificant. Desa un justificant
         que ja tens amb `aeat app live justificante import --modelo MODELO --year
         YEAR --period PERIOD --file PATH --secrets-stdin`, amb el codi esperat al
@@ -3455,8 +3455,8 @@ application:
         a quina correspon la importació.
       external_import_target_mismatch: L'evidència presentada no correspon al perfil,
         declaració o període seleccionat.
-      external_import_tax_id_missing: L'evidència d'importació externa %{evidence_reference_id}
-        (%{evidence_kind}) requereix el NIF del contribuent abans d'associar-se a
+      external_import_tax_id_missing: L'evidència d'importació externa (%{evidence_kind})
+        requereix el NIF del contribuent abans d'associar-se a
         un registre de justificant.
       external_import_unknown_casillas: 'La importació d''una declaració presentada
         fora de Cadrumo conté ids de casella que les definicions del model %{modelo}

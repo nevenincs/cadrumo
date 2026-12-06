@@ -102,10 +102,14 @@ def test_filing_record_payload_renders_chain_evidence_and_amends() -> None:
         },
     )
     import_result = FilingRecordImportResult.model_validate(
-        {**payload_dict, "reconciliation": _reconciliation(record)},
+        {
+            **payload.model_dump(mode="python", exclude={"aeat_register", "external_evidence"}),
+            "external_evidence": evidence.model_dump(exclude={"reference_id"}),
+            "reconciliation": _reconciliation(record),
+        },
     )
     assert import_result.evidence_kind is evidence.kind
-    assert import_result.evidence_reference_id == evidence.reference_id
+    assert evidence.reference_id not in import_result.model_dump_json()
     assert import_result.reconciliation.outcome is FilingReconciliationOutcome.APPENDED
     amend_result = WorkAmendResult.model_validate(
         {"amendment_kind": "complementaria", "m303_rectificativa_motive": None, **payload_dict},
@@ -119,8 +123,10 @@ def test_filing_record_payload_renders_chain_evidence_and_amends() -> None:
 def test_import_payload_derives_evidence_fields_and_refuses_supplied_ones() -> None:
     """The import result cannot relabel the official evidence it reports."""
     record = _confirmed_complementaria(ExternalEvidenceKind.AEAT_JUSTIFICANTE_PDF, "CSV-303-2026-Q1")
+    full_payload = filing_record_payload(record)
     payload = {
-        **filing_record_payload(record).model_dump(mode="python"),
+        **full_payload.model_dump(mode="python", exclude={"aeat_register", "external_evidence"}),
+        "external_evidence": {"kind": ExternalEvidenceKind.AEAT_JUSTIFICANTE_PDF, "imported_at": _IMPORTED_AT},
         "reconciliation": _reconciliation(record),
     }
 
@@ -129,7 +135,7 @@ def test_import_payload_derives_evidence_fields_and_refuses_supplied_ones() -> N
 
     derived = FilingRecordImportResult.model_validate(payload)
     assert derived.evidence_kind is ExternalEvidenceKind.AEAT_JUSTIFICANTE_PDF
-    assert derived.evidence_reference_id == "CSV-303-2026-Q1"
+    assert "CSV-303-2026-Q1" not in derived.model_dump_json()
 
 
 def test_record_payload_refuses_acceptance_that_contradicts_confirmation() -> None:

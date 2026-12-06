@@ -1477,24 +1477,23 @@ cli:
         bucket_id_help: Filtrar per perfil
         evidence_kind_help: Tipus d'evidència importada (aeat_justificante_pdf, aeat_csv_register,
           aeat_live_capture)
-        evidence_reference_id_help: Identificador estable de l'evidència importada
-          (número de justificant, id del registre CSV, id de captura en viu)
+        evidence_reference_id_help: Proporciona el camp JSON de text evidence_reference_id amb --secrets-stdin o --secrets-fd. Sense --file, proporciona també casilla_values com a text JSON amb una entrada CASILLA_ID=DECIMAL per línia.
         export_button: Exporta la presentació seleccionada (XLSX)
         export_help: Exportar la presentació històrica seleccionada com a llibre de
           revisió del càlcul desat.
         export_missing: El càlcul històric seleccionat ja no es conserva; l'exportació
           no pot usar el càlcul actual.
         filing_record_id_help: Identificador estable d'un registre de presentació
-        import_casilla_help: Valor de casella importat amb sintaxi CASILLA_ID=DECIMAL
-          (repetible; almenys un requerit)
+        import_casilla_help: Proporciona almenys una entrada CASILLA_ID=DECIMAL per línia, sense repetir caselles, al camp protegit casilla_values.
         import_declared_kind_help: Tipus de declaració que l'AEAT registra per a aquesta
           presentació (`original`, `complementaria`, `sustitutiva`, `rectificativa`);
           obligatori quan l'AEAT ja té una declaració confirmada del període
         import_file_help: Camí a un manifest de caselles CSV o XLSX exportat des de
           la font de la declaració externa
         import_help: Desa una declaració presentada fora de Cadrumo com a registre
-          de presentació base, amb evidència oficial importada de l'AEAT
-        import_set_required: --set és obligatori almenys una vegada per a una importació.
+          de presentació base, amb evidència oficial importada de l'AEAT. Envia
+          evidence_reference_id com a text JSON per --secrets-stdin o --secrets-fd.
+          Sense --file, inclou el text casilla_values amb una entrada CASILLA_ID=DECIMAL per línia.
         include_superseded_help: Incloure els registres de presentació superats (exclosos
           per defecte)
         list_help: Llistar els registres de presentació

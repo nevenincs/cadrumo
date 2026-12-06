@@ -151,10 +151,10 @@ def test_a_source_value_the_operator_can_state_again_opens_the_import_naming_the
 ) -> None:
     error = _refusal_of(lambda: external_filing_source_casillas(_source(lexicals)))
 
-    _assert_import_door(error, resolved={"evidence_kind", "evidence_reference_id"}, missing={"work_unit_id"})
+    _assert_import_door(error, resolved={"evidence_kind"}, missing={"work_unit_id"})
     bound = {b.argument_name: b.value for b in _verdict(error).argument_bindings}
     assert bound["evidence_kind"] == ExternalEvidenceKind.AEAT_CSV_REGISTER.value
-    assert bound["evidence_reference_id"] == "REGISTER-REF-1"
+    assert "evidence_reference_id" not in bound
 
 
 def test_a_source_the_application_built_inconsistently_is_terminal() -> None:
@@ -227,7 +227,7 @@ def test_a_receipt_for_another_period_opens_the_import_to_state_the_right_eviden
         )
     )
 
-    _assert_import_door(error, resolved={"evidence_kind", "evidence_reference_id"}, missing={"work_unit_id"})
+    _assert_import_door(error, resolved={"evidence_kind"}, missing={"work_unit_id"})
 
 
 def test_a_register_entry_for_another_period_than_its_year_is_terminal() -> None:
@@ -263,7 +263,7 @@ def test_a_receipt_that_disagrees_with_its_register_entry_opens_the_import() -> 
         )
     )
 
-    _assert_import_door(error, resolved={"evidence_kind", "evidence_reference_id"}, missing={"work_unit_id"})
+    _assert_import_door(error, resolved={"evidence_kind"}, missing={"work_unit_id"})
 
 
 def _local_refusal(call: object) -> ModeloLocalObservationError:

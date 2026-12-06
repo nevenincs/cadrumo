@@ -3,6 +3,13 @@
 from __future__ import annotations
 
 from cadrumo_client.commands.parameters import OptionSpec
+from cadrumo_client.commands.secret_contracts import (
+    MachineSecretConditionSpec,
+    MachineSecretFieldSpec,
+    MachineSecretSpec,
+    MachineSecretVariantSpec,
+)
+from cadrumo_client.commands.secret_parameters import MACHINE_SECRET_FD_OPTION, MACHINE_SECRET_STDIN_OPTION
 from cadrumo_client.commands.shared_contracts import (
     PATH_VALUE,
     DeferredTarget,
@@ -15,7 +22,7 @@ from cadrumo_client.commands.shared_contracts import (
     ValueContract,
 )
 from cadrumo_client.commands.spec import CommandSpec, InvocationSpec
-from cadrumo_client.contracts.command_ports import CommandNodeKind
+from cadrumo_client.contracts.command_ports import CommandNodeKind, MachineSecretPresence
 
 from ...core.transport_locus import TransportLocus, TransportRole, TransportShape
 from .modelo_nonwork_command_spec_policies import (
@@ -127,9 +134,6 @@ MODELO_NONWORK_FILING_RECORD_COMMAND_SPECS: tuple[CommandSpec, ...] = (
                 flag_value=None,
                 constraint=ParameterConstraint(),
             ),
-            required_text_option(
-                "evidence_reference_id", ("--evidence-id",), "cli.app.modelo.filing_record.evidence_reference_id_help"
-            ),
             OptionSpec(
                 name="actor",
                 declarations=("--by",),
@@ -141,7 +145,8 @@ MODELO_NONWORK_FILING_RECORD_COMMAND_SPECS: tuple[CommandSpec, ...] = (
                 flag_value=None,
                 constraint=ParameterConstraint(),
             ),
-            repeatable_text_option("set_overrides", ("--set",), "cli.app.modelo.filing_record.import_casilla_help"),
+            MACHINE_SECRET_STDIN_OPTION,
+            MACHINE_SECRET_FD_OPTION,
             OptionSpec(
                 name="file",
                 declarations=("--file",),
@@ -176,6 +181,22 @@ MODELO_NONWORK_FILING_RECORD_COMMAND_SPECS: tuple[CommandSpec, ...] = (
             SchemaState.TARGET,
             DeferredTarget(".modelo_results", "FilingRecordImportResult", __package__),
             identity="modelo.filing_record.import",
+        ),
+        machine_secret=MachineSecretSpec(
+            (
+                MachineSecretVariantSpec(
+                    "file",
+                    (MachineSecretFieldSpec("evidence_reference_id"),),
+                    DeferredTarget(".modelo_records_commands", "FilingRecordImportSecrets", __package__),
+                    MachineSecretConditionSpec("file", MachineSecretPresence.PRESENT),
+                ),
+                MachineSecretVariantSpec(
+                    "inline",
+                    (MachineSecretFieldSpec("evidence_reference_id"), MachineSecretFieldSpec("casilla_values")),
+                    DeferredTarget(".modelo_records_commands", "FilingRecordInlineImportSecrets", __package__),
+                    MachineSecretConditionSpec("file", MachineSecretPresence.ABSENT),
+                ),
+            ),
         ),
     ),
     CommandSpec(

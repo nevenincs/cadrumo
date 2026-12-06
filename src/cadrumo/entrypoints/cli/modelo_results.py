@@ -20,7 +20,7 @@ results stay authoritative while these classes expose JSON-safe
 from __future__ import annotations
 
 from datetime import date, datetime
-from typing import TYPE_CHECKING, ClassVar, Literal
+from typing import TYPE_CHECKING, ClassVar, Literal, Self
 
 from pydantic import ConfigDict, Field, NonNegativeInt, computed_field, model_validator
 
@@ -379,7 +379,14 @@ class VerificationReportPayload(OutputSchema):
     findings: list[FindingPayload]
 
 
-class ExternalEvidencePayload(OutputSchema):
+class ExternalEvidenceSummaryPayload(OutputSchema):
+    """Evidence provenance suitable for an import receipt."""
+
+    kind: ExternalEvidenceKind
+    imported_at: datetime
+
+
+class ExternalEvidencePayload(ExternalEvidenceSummaryPayload):
     """JSON projection of :class:`ExternalEvidence`.
 
     The evidence reference records the official AEAT source consumed by
@@ -387,18 +394,11 @@ class ExternalEvidencePayload(OutputSchema):
     observed outside the application, not proof that this CLI submitted the return.
     """
 
-    kind: ExternalEvidenceKind
     reference_id: EvidenceReference
-    imported_at: datetime
 
 
-class ModeloRecordPayload(OutputSchema):
-    """Shared projection of a :class:`ModeloRecord`.
-
-    The payload represents local filing state for a verified
-    :class:`CalculationRevision`; it is not a live AEAT
-    submission. Evidence appears only through ``external_evidence``.
-    """
+class ModeloRecordSummaryPayload(OutputSchema):
+    """Filing state shared by the import receipt and explicit record reads."""
 
     filing_record_id: FilingRecordId
     work_unit_id: WorkUnitId
@@ -418,24 +418,20 @@ class ModeloRecordPayload(OutputSchema):
     #: time; ``None`` where the record kept none, which is unknown rather than
     #: timely. Lateness only: no art. 27 recargo is asserted.
     filing_timeliness: FilingTimeliness | None = None
-    aeat_register: AeatRegisterRefPayload | None = None
     aeat_accepted: bool = False
     status: ModeloRecordStatus
     superseded_at: datetime | None = None
     superseded_by_filing_record_id: FilingRecordId | None = None
-    external_evidence: ExternalEvidencePayload | None = None
     amends_filing_record_id: FilingRecordId | None = None
     kind: Literal["internal_filing"] = "internal_filing"
     live_submission: bool = False
 
     @model_validator(mode="after")
     @pydantic_validation_boundary
-    def _validate_filing_record_grounding(self) -> ModeloRecordPayload:
+    def _validate_filing_record_grounding(self) -> Self:
         """Keep the JSON projection aligned with the filing-record invariant."""
         if self.aeat_accepted != (self.confirmation is AeatConfirmationState.CONFIRMADA):
             raise ValueError("AEAT acceptance must follow the confirmation state")
-        if self.aeat_accepted != (self.external_evidence is not None):
-            raise ValueError("AEAT acceptance and external evidence must be supplied together")
         if self.status is ModeloRecordStatus.VIGENTE:
             if self.superseded_at is not None or self.superseded_by_filing_record_id is not None:
                 raise ValueError("current filing record must not carry supersession metadata")
@@ -443,6 +439,20 @@ class ModeloRecordPayload(OutputSchema):
             raise ValueError("superseded filing record must carry supersession metadata")
         elif self.superseded_at < self.filed_at:
             raise ValueError("superseded_at must not precede filed_at")
+        return self
+
+
+class ModeloRecordPayload(ModeloRecordSummaryPayload):
+    """Filing record with its evidence and AEAT register identifiers."""
+
+    aeat_register: AeatRegisterRefPayload | None = None
+    external_evidence: ExternalEvidencePayload | None = None
+
+    @model_validator(mode="after")
+    @pydantic_validation_boundary
+    def _validate_external_evidence(self) -> Self:
+        if self.aeat_accepted != (self.external_evidence is not None):
+            raise ValueError("AEAT acceptance and external evidence must be supplied together")
         return self
 
 
@@ -1009,61 +1019,25 @@ class VerificationReportShowResult(OutputSchema):
     findings: list[FindingPayload]
 
 
-class FilingRecordImportResult(ModeloRecordPayload):
-    """Result emitted by ``aeat app modelo filing-record import``.
-
-    The command delegates to
-    :func:`import_external_filing_evidence` and returns
-    the resulting evidence-bearing :class:`ModeloRecordPayload` with
-    :class:`ExternalEvidencePayload` data. Imported records are the
-    :class:`ModeloRecord` baseline consumed by
-    :func:`amend_modelo_revision`, not live submission.
-    """
+class FilingRecordImportResult(ModeloRecordSummaryPayload):
+    """Receipt for an externally filed declaration and its reconciliation."""
 
     operation: str = "modelo.filing_record.import"
     reconciliation: FilingReconciliationPayload
+    external_evidence: ExternalEvidenceSummaryPayload
+
+    @model_validator(mode="after")
+    @pydantic_validation_boundary
+    def _validate_external_evidence(self) -> Self:
+        if not self.aeat_accepted:
+            raise ValueError("imported filing record must carry AEAT acceptance")
+        return self
 
     @computed_field
     @property
     def evidence_kind(self) -> ExternalEvidenceKind:
-        """The imported evidence's kind, READ from the evidence rather than declared.
-
-        These two were accepted as their own input fields beside
-        ``external_evidence``, which already carries both, and a validator
-        checked the three agreed. Deriving them retires that check by making the
-        disagreement unconstructible: there is now one place the kind and the
-        reference come from, so a payload cannot state one thing in a flat field
-        and another in the evidence row it projects.
-
-        The wire shape is unchanged -- ``computed_field`` still emits them --
-        so this removes an input duplication without moving the envelope.
-        """
-        if self.external_evidence is None:
-            raise ValueError("imported filing record must carry external evidence")
+        """Derive the evidence kind from the import receipt's provenance."""
         return self.external_evidence.kind
-
-    @computed_field
-    @property
-    def evidence_reference_id(self) -> EvidenceReference:
-        """The imported evidence's reference, read from the evidence row."""
-        if self.external_evidence is None:
-            raise ValueError("imported filing record must carry external evidence")
-        return self.external_evidence.reference_id
-
-    @model_validator(mode="after")
-    @pydantic_validation_boundary
-    def _require_external_evidence(self) -> FilingRecordImportResult:
-        """An imported filing record carries the evidence it was imported from.
-
-        All that remains of a validator that also checked ``evidence_kind`` and
-        ``evidence_reference_id`` agreed with it. Those are derived from this
-        field now, so they cannot disagree with it; what is still worth
-        asserting is that the field is there at all, because an import without
-        evidence is not an import.
-        """
-        if self.external_evidence is None:
-            raise ValueError("imported filing record must carry external evidence")
-        return self
 
 
 class FilingRecordLocalObservationResult(OutputSchema):

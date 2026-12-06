@@ -203,12 +203,11 @@ class AeatRegisterEntry:
                 FilingImportRefusalCause.JUSTIFICANTE_TARGET,
                 translated_message="application.modelo.errors.external_import_justificante_mismatch",
                 context={
-                    "evidence_reference_id": receipt.csv,
                     "modelo": self.modelo,
                     "filing_year": str(self.filing_year),
                     "period": self.period.registry_token,
                 },
-                action_arguments={"evidence_kind": self.evidence_kind.value, "evidence_reference_id": receipt.csv},
+                action_arguments={"evidence_kind": self.evidence_kind.value},
             )
 
 
@@ -448,7 +447,6 @@ def _evidence_reference_id(entry: AeatRegisterEntry) -> str:
             FilingImportRefusalCause.JUSTIFICANTE_ARTIFACT,
             translated_message="application.modelo.errors.external_import_justificante_missing",
             context={
-                "evidence_reference_id": register.expediente_id or "",
                 "evidence_kind": entry.evidence_kind.value,
             },
         )
