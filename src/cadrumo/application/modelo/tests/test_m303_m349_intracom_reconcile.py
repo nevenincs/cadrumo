@@ -173,7 +173,9 @@ class _InMemoryCalculationRevisionRepository:
         catalogue: CalculationRevisionCatalogue,
         *,
         expected_revision_id: str | None = None,
+        work_unit_update: tuple[WorkUnitCatalogue, str] | None = None,
     ) -> SecureObjectWriteUnit:
+        assert work_unit_update is None
         return SecureObjectWriteUnit(
             writes=(
                 _secure_write(

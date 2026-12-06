@@ -712,7 +712,7 @@ def test_m100_applicability_gate_distinguishes_resident_from_nonresident_natural
 
         refusal = modelo_applicability_refusal(
             record=nonresident,
-            filing_year=filing_year_envelope().horizon,
+            period=Period.from_year_and_code(filing_year_envelope().horizon, "0A"),
             bucket_id=_NONRESIDENT_PROFILE_ID,
             modelo=Modelo("100").value,
             operation=_authority_operation_for_test,
@@ -726,7 +726,7 @@ def test_m100_applicability_gate_distinguishes_resident_from_nonresident_natural
         assert (
             modelo_applicability_refusal(
                 record=resident,
-                filing_year=filing_year_envelope().horizon,
+                period=Period.from_year_and_code(filing_year_envelope().horizon, "0A"),
                 bucket_id=_OPERATOR_PROFILE_ID,
                 modelo=Modelo("100").value,
                 operation=_authority_operation_for_test,

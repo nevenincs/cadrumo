@@ -84,9 +84,12 @@ class _CalculationRevisionChangedBeforeCommit(CalculationRevisionCatalogueReposi
         catalogue: CalculationRevisionCatalogue,
         *,
         expected_revision_id: str | None = None,
+        work_unit_update: tuple[WorkUnitCatalogue, str] | None = None,
     ) -> SecureObjectWriteUnit:
         """Keep the old row but change its persistence revision after the read."""
-        unit = super().to_secure_object_write_unit(catalogue, expected_revision_id=expected_revision_id)
+        unit = super().to_secure_object_write_unit(
+            catalogue, expected_revision_id=expected_revision_id, work_unit_update=work_unit_update
+        )
         if not self._concurrent_save_running:
             self._concurrent_save_running = True
             try:

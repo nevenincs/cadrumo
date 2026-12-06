@@ -30,7 +30,7 @@ from cadrumo.adapters.persistence.profile.tests.ready_profile_support import (
 )
 from cadrumo.adapters.persistence.storage.tests.secure_sql import isolated_runtime_profile
 from cadrumo.application.calculations.observations_repository import ObservationSourceKind
-from cadrumo.application.modelo.action_errors import ExternalModeloImportError
+from cadrumo.application.modelo.action_errors import ExternalModeloImportError, ModeloProfileReadinessError
 from cadrumo.application.modelo.external_import_actions import prepare_external_filing_revision
 from cadrumo.application.modelo.filing_chain_reconciliation import (
     AeatRegisterEntry,
@@ -39,8 +39,11 @@ from cadrumo.application.modelo.filing_chain_reconciliation import (
     FilingReconciliationPorts,
     reconcile_aeat_register_entry,
 )
+from cadrumo.application.modelo.work_address_errors import ModeloWorkRegistryYearMismatchError
+from cadrumo.application.modelo.work_addressing import law_selected_revision_for_work_target
 from cadrumo.application.modelo.work_lifecycle import create_work_unit, discard_work_unit
 from cadrumo.application.modelo.work_lifecycle_ports import WorkLifecyclePorts
+from cadrumo.core.authority_grade import RegistryAuthorityGrade
 from cadrumo.core.casilla_id import CasillaId, validated_casilla_id
 from cadrumo.core.period import Period
 from cadrumo.domain.buckets.event import BucketEventType
@@ -60,6 +63,7 @@ from cadrumo.domain.modelos.filing_record import (
 )
 from cadrumo.domain.modelos.filing_repository import upsert_filing_record
 from cadrumo.domain.modelos.work_unit import WorkUnit
+from cadrumo.domain.user_profile.values import UserProfileFact
 from cadrumo.tests.aeat_literal_fixtures import justificante_cotejo_url
 
 from ...core.hashing import sha256_hex
@@ -103,6 +107,22 @@ def withholding_payer_profile(tmp_path: Path) -> Iterator[_Profile]:
     """A profile whose taxpayer pays withheld income, so its Modelo 111 work applies."""
     yield from _seeded_profile(
         tmp_path, lambda: seed_persona_profile(WITHHOLDING_PAYER_PERSONA, bucket_id=_BUCKET_ID, at=_T0)
+    )
+
+
+@pytest.fixture
+def nonpayer_profile(tmp_path: Path) -> Iterator[_Profile]:
+    yield from _seeded_profile(
+        tmp_path,
+        lambda: seed_ready_profile(
+            bucket_id=_BUCKET_ID,
+            at=_T0,
+            facts=(
+                UserProfileFact(path="identity.tax_id", value=_TAX_ID),
+                UserProfileFact(path="withholding.has_employees", value=False),
+                UserProfileFact(path="withholding.pays_professionals_with_retencion", value=False),
+            ),
+        ),
     )
 
 
@@ -165,15 +185,22 @@ def _entry(
     )
 
 
-def _justificante(csv: str, *, modelo: str, total_a_ingresar: Decimal) -> Justificante:
+def _justificante(
+    csv: str,
+    *,
+    modelo: str,
+    total_a_ingresar: Decimal | None,
+    period: Period = _PERIOD,
+    tax_id: str = _TAX_ID,
+) -> Justificante:
     pdf_digest = hashlib.sha256(f"synthetic justificante {csv}".encode()).hexdigest()
     return Justificante(
         csv=csv,
         modelo=modelo,
-        period=_PERIOD,
-        ejercicio=str(_YEAR),
+        period=period,
+        ejercicio=str(period.filing_year),
         presented_at=_T1.replace(tzinfo=None),
-        tax_id=_TAX_ID,
+        tax_id=tax_id,
         total_a_ingresar=total_a_ingresar,
         verification_url=TypeAdapter(AnyHttpUrl).validate_python(justificante_cotejo_url(csv)),
         source_pdf_path=source_pdf_reference_path(pdf_digest),
@@ -278,6 +305,128 @@ def _reconciled_events(profile: _Profile):
 
 def _codes(result) -> set[FilingReconciliationNoticeCode]:
     return {notice.code for notice in result.notices}
+
+
+def _historical_withholding_entry(
+    operation: PinnedAuthorityOperation, modelo: str, period: Period
+) -> AeatRegisterEntry:
+    snapshot = operation.snapshot(
+        modelo, filing_year=period.filing_year, period=period.registry_token, grade=RegistryAuthorityGrade.CALCULATION
+    )
+    numeric_types = {"decimal", "money", "integer", "ratio", "boolean"}
+    values = {box.id: Decimal(0) for box in snapshot.revision.casillas if box.data_type in numeric_types}
+    amount = Decimal("25") if modelo == "111" else None
+    if amount is not None:
+        values[_M111_RESULT] = amount
+    receipt = _justificante("HIST0000TEST0001", modelo=modelo, period=period, total_a_ingresar=amount)
+    return AeatRegisterEntry(
+        bucket_id=_BUCKET_ID,
+        modelo=modelo,
+        filing_year=period.filing_year,
+        period=period,
+        register=AeatRegisterRef(expediente_id="synthetic-history", csv=receipt.csv, presented_at=_T1),
+        evidence_kind=ExternalEvidenceKind.AEAT_LIVE_CAPTURE,
+        tax_id=_TAX_ID,
+        justificante=receipt,
+        casilla_values=values,
+        source_lexicals={box: str(value) for box, value in values.items()},
+        capture_snapshot_ref=snapshot.snapshot_ref,
+    )
+
+
+@pytest.mark.parametrize(("modelo", "code"), [("111", "1T"), ("190", "0A")])
+def test_historical_withholding_capture_creates_one_confirmed_baseline(
+    nonpayer_profile: _Profile, operation: PinnedAuthorityOperation, modelo: str, code: str
+) -> None:
+    period = Period.from_year_and_code(_YEAR - 1, code)
+    entry = _historical_withholding_entry(operation, modelo, period)
+    original_events = set(nonpayer_profile.events.load().events)
+    first = _reconcile(nonpayer_profile, operation, entry, at=_T2)
+    published_events = nonpayer_profile.events.load().events
+    second = _reconcile(nonpayer_profile, operation, entry, at=_T3)
+
+    assert first.outcome is FilingReconciliationOutcome.APPENDED
+    assert second.outcome is FilingReconciliationOutcome.ALREADY_RECORDED
+    assert first.filing_record_id == second.filing_record_id
+    (record,) = tuple(nonpayer_profile.filings.load())
+    assert record.confirmation is AeatConfirmationState.CONFIRMADA
+    assert record.origin is FilingOrigin.AEAT
+    (unit,) = tuple(nonpayer_profile.work_units.load())
+    assert unit.period == period
+    assert unit.current_filing_record_id == record.filing_record_id
+    assert len(_reconciled_events(nonpayer_profile)) == 1
+    assert nonpayer_profile.events.load().events == published_events
+    assert {event.event_type for key, event in published_events.items() if key not in original_events} == {
+        BucketEventType.MODELO_WORK_UNIT_CREATED,
+        BucketEventType.MODELO_FILING_RECONCILED,
+    }
+
+    current_period = Period.from_year_and_code(_YEAR, code)
+    with pytest.raises(ModeloProfileReadinessError) as refused:
+        create_work_unit(
+            bucket_id=_BUCKET_ID,
+            modelo=modelo,
+            filing_year=_YEAR,
+            period=current_period,
+            revision_id=law_selected_revision_for_work_target(
+                modelo=modelo, filing_year=_YEAR, period=current_period, operation=operation
+            ),
+            ports=nonpayer_profile.ports.work_lifecycle,
+            operation=operation,
+        )
+    assert refused.value.translated_message == "application.modelo.errors.profile_readiness_not_applicable"
+
+
+@pytest.mark.parametrize(
+    "evidence_gap", ["missing_snapshot", "different_revision", "different_taxpayer", "unknown_box"]
+)
+def test_historical_withholding_capture_refuses_missing_or_conflicting_proof(
+    nonpayer_profile: _Profile, operation: PinnedAuthorityOperation, evidence_gap: str
+) -> None:
+    entry = _historical_withholding_entry(operation, "111", Period.from_year_and_code(_YEAR - 1, "1T"))
+    assert entry.justificante is not None and entry.capture_snapshot_ref is not None
+    expected_error: type[Exception] = ExternalModeloImportError
+    if evidence_gap == "missing_snapshot":
+        entry = replace(entry, capture_snapshot_ref=None)
+        expected_error = ModeloProfileReadinessError
+    elif evidence_gap == "different_revision":
+        entry = replace(
+            entry, capture_snapshot_ref=entry.capture_snapshot_ref.model_copy(update={"revision_id": "wrong"})
+        )
+        expected_error = ModeloWorkRegistryYearMismatchError
+    elif evidence_gap == "different_taxpayer":
+        receipt = entry.justificante.model_copy(update={"tax_id": "12345678Z"})
+        entry = replace(entry, tax_id=receipt.tax_id, justificante=receipt)
+    else:
+        box = validated_casilla_id("not-a-declared-box")
+        entry = replace(entry, casilla_values={box: Decimal(1)}, source_lexicals={box: "1"})
+
+    with pytest.raises(expected_error):
+        _reconcile(nonpayer_profile, operation, entry, at=_T2)
+    assert not nonpayer_profile.filings.load()
+    assert not nonpayer_profile.work_units.load()
+    assert not nonpayer_profile.revisions.load(operation=operation)
+
+
+@pytest.mark.parametrize("receipt_only", [True, False])
+def test_historical_withholding_receipt_alone_or_in_conflict_stays_unverifiable(
+    nonpayer_profile: _Profile, operation: PinnedAuthorityOperation, receipt_only: bool
+) -> None:
+    entry = _historical_withholding_entry(operation, "111", Period.from_year_and_code(_YEAR - 1, "1T"))
+    assert entry.justificante is not None
+    if receipt_only:
+        entry = replace(entry, casilla_values=None, source_lexicals=None)
+        notice_code = FilingReconciliationNoticeCode.CONTENT_UNAVAILABLE
+    else:
+        entry = replace(entry, justificante=entry.justificante.model_copy(update={"total_a_ingresar": Decimal("99")}))
+        notice_code = FilingReconciliationNoticeCode.RECEIPT_TOTALS_MISMATCH
+
+    result = _reconcile(nonpayer_profile, operation, entry, at=_T2)
+    assert result.outcome is FilingReconciliationOutcome.UNVERIFIABLE
+    assert notice_code in _codes(result)
+    assert not nonpayer_profile.filings.load()
+    assert not nonpayer_profile.work_units.load()
+    assert not nonpayer_profile.revisions.load(operation=operation)
 
 
 @pytest.mark.parametrize("wrong_scope", ["profile", "modelo", "period"])

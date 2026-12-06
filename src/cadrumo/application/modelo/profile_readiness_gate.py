@@ -34,8 +34,8 @@ from ...core.external_constants import OutputLanguage
 from ...core.i18n.render import tr
 from ...core.parsing.dates import parse_iso8601_date
 from ...core.period import Period
-from ...domain.calculations.registry.applicability import derive_modelo_applicability
-from ...domain.calculations.registry.applicability_models import ApplicabilityVerdict, TaxpayerModelFact
+from ...core.time.clock import today_madrid
+from ...domain.calculations.registry.applicability_models import TaxpayerModelFact
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.errors import RegistrySnapshotError
 from ...domain.calculations.registry.form_codes import form_for_role, forms_for_role
@@ -78,7 +78,7 @@ from ..user_profile.preflight import (
 )
 from ..user_profile.profile_read_recorder import profile_values_under
 from ..user_profile.profile_record_repository import ProfileRecordRepository, take_invocation_profile_record
-from ..user_profile.projections import profile_fact_index, projection_for_taxpayer, record_to_path_values
+from ..user_profile.projections import profile_fact_index, record_to_path_values
 from ..user_profile.validation import (
     MODELO_WORK_PROFILE_BASELINE_MISSING_CODE,
     ProfileValidationService,
@@ -90,6 +90,12 @@ from .lifecycle_view_refusal_doors import no_active_profile_verdict
 from .period_wording import filing_period_words
 from .profile_export_binding import export_identity_missing_paths
 from .refusal_door_verdicts import operator_choice_verdict
+from .work_create_policy import (
+    BLOCKING_APPLICABILITY_VERDICTS,
+    derive_work_applicability,
+    project_work_taxpayer,
+    work_profile_as_of,
+)
 from .work_profile import ModeloWorkProfile
 
 if TYPE_CHECKING:
@@ -99,15 +105,6 @@ _PROFILE_ACTIVITY_START_PATH = "censo.activity_start_date"
 _PRE_ACTIVITY_LIFECYCLE_ROLE = "pre_activity_lifecycle.modelos"
 _FILING_BASELINE_PROFILE_PATHS = ("identity.tax_id",)
 _PROFILE_ACTIVITY_DESCRIPTION_PATH = "activities.description"
-#: Shared with :mod:`.work_create_policy`, which runs the same applicability
-#: block ahead of work-unit provisioning; kept public so that cross-module use
-#: is a declared contract rather than a private-symbol reach.
-BLOCKING_APPLICABILITY_VERDICTS = frozenset(
-    {
-        ApplicabilityVerdict.NOT_APPLICABLE,
-        ApplicabilityVerdict.ATTRIBUTION_PASS_THROUGH,
-    },
-)
 
 
 def _requirement_for_profile_path(
@@ -558,6 +555,7 @@ def _governed_facts_scope(operation: PinnedAuthorityOperation) -> AbstractContex
 def taxpayer_projection_missing_paths(
     record: UserProfileRecord,
     *,
+    period: Period,
     operation: PinnedAuthorityOperation,
 ) -> tuple[str, ...]:
     """Return the unanswered profile questions the taxpayer projection cannot be built without.
@@ -569,7 +567,7 @@ def taxpayer_projection_missing_paths(
     Core types:
     :class:`~cadrumo.domain.user_profile.values.UserProfileRecord`.
     """
-    values = record_to_path_values(record)
+    values = record_to_path_values(record, as_of=work_profile_as_of(period, today=today_madrid()))
     with _governed_facts_scope(operation):
         return (*modelo_iva_block_missing_paths(values), *representante_fiscal_missing_paths(values))
 
@@ -593,7 +591,7 @@ def require_taxpayer_projection_facts_declared(
     Core types:
     :class:`~cadrumo.domain.user_profile.values.UserProfileRecord`.
     """
-    missing_paths = taxpayer_projection_missing_paths(record, operation=operation)
+    missing_paths = taxpayer_projection_missing_paths(record, period=period, operation=operation)
     if not missing_paths:
         return
     raise profile_paths_missing_refusal(
@@ -661,7 +659,7 @@ def _require_modelo_applicable_for_local_work(
         record=record,
         bucket_id=bucket_id,
         modelo=modelo,
-        filing_year=filing_year,
+        period=period,
         operation=operation,
     )
     if refusal is None:
@@ -680,7 +678,7 @@ def modelo_applicability_refusal(
     record: UserProfileRecord,
     bucket_id: str,
     modelo: str,
-    filing_year: int,
+    period: Period,
     operation: PinnedAuthorityOperation,
 ) -> tuple[str, dict[str, str]] | None:
     """Return the local-work applicability refusal for a target, if any.
@@ -691,18 +689,12 @@ def modelo_applicability_refusal(
         bucket_id: Active profile bucket identifier included in the refusal
             context.
         modelo: Modelo code being checked.
-        filing_year: Year of the return; applicability is decided for the
-            tax period ending on 31 December of that year.
+        period: Exact filing period of the return.
         operation: Caller-held pinned operation for applicability facts.
     """
     modelo_code = modelo.strip()
-    profile = projection_for_taxpayer(record, schema=operation.profile_schema())
-    applicability = derive_modelo_applicability(
-        profile,
-        modelo_code,
-        reference_date=date(filing_year, 12, 31),
-        operation=operation,
-    )
+    profile = project_work_taxpayer(record, schema=operation.profile_schema(), period=period, today=today_madrid())
+    applicability = derive_work_applicability(profile, modelo_code, period=period, operation=operation)
     if applicability.verdict not in BLOCKING_APPLICABILITY_VERDICTS:
         return None
     return (
@@ -850,8 +842,7 @@ def outstanding_profile_requirements(
                 if record.setup_state is ProfileSetupState.INCOMPLETE
                 else ()
             ),
-            *modelo_iva_block_missing_paths(values),
-            *representante_fiscal_missing_paths(values),
+            *taxpayer_projection_missing_paths(record, period=period, operation=operation),
         )
         requirements = (
             *(
@@ -879,14 +870,14 @@ def outstanding_profile_requirements(
 
 
 def _applicability_decided_against(
-    *, record: UserProfileRecord, bucket_id: str, modelo: str, filing_year: int, operation: PinnedAuthorityOperation
+    *, record: UserProfileRecord, bucket_id: str, modelo: str, period: Period, operation: PinnedAuthorityOperation
 ) -> bool:
     """Whether the stated facts already rule the modelo out, which that refusal says rather than asking for more."""
-    if taxpayer_projection_missing_paths(record, operation=operation):
+    if taxpayer_projection_missing_paths(record, period=period, operation=operation):
         return False
     try:
         refusal = modelo_applicability_refusal(
-            record=record, bucket_id=bucket_id, modelo=modelo, filing_year=filing_year, operation=operation
+            record=record, bucket_id=bucket_id, modelo=modelo, period=period, operation=operation
         )
     except (ProfileFactUnreadableError, ValidationError):
         return False
@@ -929,7 +920,7 @@ def require_every_profile_fact_stated(
     if not missing:
         return
     if enforce_applicability and _applicability_decided_against(
-        record=record, bucket_id=bucket_id, modelo=modelo, filing_year=filing_year, operation=operation
+        record=record, bucket_id=bucket_id, modelo=modelo, period=period, operation=operation
     ):
         return
     refuse_overlong_profile_text(record, schema=profile_decode_context.schema)
@@ -1292,7 +1283,6 @@ def require_profile_ready_for_work_unit(
 
 
 __all__ = [
-    "BLOCKING_APPLICABILITY_VERDICTS",
     "complete_profile_setup_step",
     "filer_identity_missing_paths",
     "load_modelo_work_profile",

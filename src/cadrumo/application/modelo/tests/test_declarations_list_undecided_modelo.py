@@ -156,7 +156,7 @@ def test_a_modelo_the_regime_rules_out_is_shown_with_why(
     for target in ruled_out:
         refusal = taxpayer_work_create_applicability_refusal(
             "131",
-            filing_year=target.filing_year,
+            period=Period.from_year_and_code(target.filing_year, target.period_code),
             taxpayer=_taxpayer(operation, {**_FACTS, "irpf.estimation_regime": "directa_simplificada"}),
             operation=operation,
         )

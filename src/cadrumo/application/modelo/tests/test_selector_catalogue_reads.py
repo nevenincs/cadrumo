@@ -77,7 +77,11 @@ class _ReadRepository(CalculationRevisionCatalogueRepositoryProtocol):
 
     @override
     def to_secure_object_write_unit(
-        self, catalogue: CalculationRevisionCatalogue, *, expected_revision_id: str | None = None
+        self,
+        catalogue: CalculationRevisionCatalogue,
+        *,
+        expected_revision_id: str | None = None,
+        work_unit_update: object = None,
     ) -> SecureObjectWriteUnit:
         pytest.fail("Selector must not prepare a write")
 

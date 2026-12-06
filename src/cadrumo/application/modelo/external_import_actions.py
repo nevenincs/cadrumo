@@ -93,7 +93,7 @@ from ...domain.modelos.protocols import (
     ModeloRecordCatalogueRepositoryProtocol,
 )
 from ...domain.modelos.repository import upsert_work_unit
-from ...domain.modelos.work_unit import WorkUnit, WorkUnitCatalogue
+from ...domain.modelos.work_unit import WorkUnit, WorkUnitCatalogue, derive_work_unit_id
 from ...domain.modelos.work_unit_repository import WorkUnitCatalogueRepositoryProtocol
 from ..calculations.observations_repository import (
     CalculationObservationRepositoryProtocol,
@@ -111,7 +111,7 @@ from .justificante_repository import justificante_repository as resolve_justific
 from .registry_helpers import reject_unknown_import_casillas
 from .work_address_errors import ModeloWorkRevisionConflictError, ModeloWorkVisibleTargetAmbiguousError
 from .work_addressing import law_selected_revision_for_work_target
-from .work_lifecycle import ActiveWorkUnitUse, create_work_unit, require_active_work_unit
+from .work_lifecycle import ActiveWorkUnitUse, create_work_unit, new_work_unit, require_active_work_unit
 from .work_lifecycle_ports import WorkLifecyclePorts
 from .work_selection import (
     ModeloWorkResolution,
@@ -155,6 +155,7 @@ class ExternalFilingRevisionDraft:
     """A validated, not yet persisted, presented revision for external filing content."""
 
     work_units: WorkUnitCatalogue
+    work_units_revision_id: str
     work_unit: WorkUnit
     revisions: CalculationRevisionCatalogue
     revisions_revision_id: str
@@ -162,6 +163,15 @@ class ExternalFilingRevisionDraft:
     evidence_reference_id: str
     snapshot: RegistrySnapshot
     canonical_values: Mapping[CasillaId, Decimal]
+
+
+@dataclass(frozen=True, slots=True)
+class StagedExternalFilingWorkUnit:
+    """The first work unit for an accepted filing, staged in its guarded catalogue."""
+
+    work_unit: WorkUnit
+    catalogue: WorkUnitCatalogue
+    catalogue_revision_id: str
 
 
 def _select_active_external_import_work_unit(
@@ -347,6 +357,47 @@ def resolve_external_filing_work_unit(
     )
 
 
+def stage_external_filing_work_unit(
+    target: ExternalFilingTarget,
+    *,
+    bucket_id: str,
+    repository: WorkUnitCatalogueRepositoryProtocol,
+    operation: PinnedAuthorityOperation,
+    clock: datetime,
+) -> StagedExternalFilingWorkUnit | None:
+    """Stage an admitted historical baseline without publishing an intermediate draft."""
+    revision_id = law_selected_revision_for_work_target(
+        modelo=target.modelo,
+        filing_year=target.filing_year,
+        period=target.period,
+        requested_revision_id=target.registry_revision_id,
+        operation=operation,
+    )
+    catalogue, catalogue_revision_id = repository.load_revisioned()
+    resolution = _select_external_source_work_unit(target, catalogue=catalogue, bucket_id=bucket_id)
+    if resolution.work_unit is not None:
+        return None
+    work_unit_id = derive_work_unit_id(
+        bucket_id=bucket_id,
+        modelo=target.modelo,
+        filing_year=target.filing_year,
+        period=target.period,
+        revision_id=revision_id,
+    )
+    if catalogue.get(work_unit_id) is not None:
+        # An existing discarded unit keeps the ordinary lifecycle refusal.
+        return None
+    unit = new_work_unit(
+        work_unit_id=work_unit_id,
+        bucket_id=bucket_id,
+        modelo=target.modelo,
+        period=target.period,
+        revision_id=revision_id,
+        clock=clock,
+    )
+    return StagedExternalFilingWorkUnit(unit, upsert_work_unit(catalogue, unit), catalogue_revision_id)
+
+
 def external_filing_source_casillas(
     source: ExternalFilingBaselineSource,
 ) -> tuple[dict[CasillaId, str], dict[CasillaId, Decimal]]:
@@ -380,15 +431,16 @@ def _load_external_import_target[CasillaKey](
     work_unit_id: str,
     casilla_values: Mapping[CasillaKey, Decimal],
     evidence_reference_id: str,
-    work_unit_repository: WorkUnitCatalogueRepositoryProtocol,
+    work_units: WorkUnitCatalogue,
+    bucket_id: str | None,
+    operation: PinnedAuthorityOperation,
 ):
     cleaned_reference = _validated_external_reference(casilla_values, evidence_reference_id)
 
-    work_units = work_unit_repository.load()
     work_unit = require_active_work_unit(
         work_units,
         work_unit_id=work_unit_id,
-        repository_bucket_id=work_unit_repository.bucket_id,
+        repository_bucket_id=bucket_id,
         use=ActiveWorkUnitUse.IMPORT,
     )
     snapshot, canonical_values = reject_unknown_import_casillas(
@@ -396,8 +448,9 @@ def _load_external_import_target[CasillaKey](
         filing_year=work_unit.filing_year,
         period=work_unit.period,
         casilla_values=casilla_values,
+        operation=operation,
     )
-    return work_units, work_unit, snapshot, canonical_values, cleaned_reference
+    return work_unit, snapshot, canonical_values, cleaned_reference
 
 
 def _validated_source_lexicals[CasillaKey](
@@ -768,11 +821,13 @@ def import_external_filing_evidence[CasillaKey](
     wu_repo = work_unit_repository
     if wu_repo is None:
         wu_repo = work_unit_catalogue_repository(bucket_id=require_active_profile_bucket_id())
-    _work_units, work_unit, _snapshot, canonical_values, cleaned_reference = _load_external_import_target(
+    work_unit, _snapshot, canonical_values, cleaned_reference = _load_external_import_target(
         work_unit_id=work_unit_id,
         casilla_values=casilla_values,
         evidence_reference_id=evidence_reference_id,
-        work_unit_repository=wu_repo,
+        work_units=wu_repo.load(),
+        bucket_id=wu_repo.bucket_id,
+        operation=operation,
     )
     jr_repo = justificante_repository or resolve_justificante_repository(bucket_id=work_unit.bucket_id)
     _validate_external_import_evidence_requirements(
@@ -839,6 +894,7 @@ def prepare_external_filing_revision[CasillaKey](
     calculation_repository: CalculationRevisionCatalogueRepositoryProtocol,
     operation: PinnedAuthorityOperation,
     justificante_repository: JustificanteRepositoryProtocol | None,
+    staged_work_unit: StagedExternalFilingWorkUnit | None = None,
 ) -> ExternalFilingRevisionDraft:
     """Validate external filing content and stage its presented revision in memory.
 
@@ -847,11 +903,17 @@ def prepare_external_filing_revision[CasillaKey](
     revision-guarded copy of the catalogue. Nothing is written: the caller
     co-commits the returned catalogues with its own filing transition.
     """
-    work_units, work_unit, snapshot, canonical_values, cleaned_reference = _load_external_import_target(
+    if staged_work_unit is None:
+        work_units, work_units_revision_id = work_unit_repository.load_revisioned()
+    else:
+        work_units, work_units_revision_id = staged_work_unit.catalogue, staged_work_unit.catalogue_revision_id
+    work_unit, snapshot, canonical_values, cleaned_reference = _load_external_import_target(
         work_unit_id=work_unit_id,
         casilla_values=casilla_values,
         evidence_reference_id=evidence_reference_id,
-        work_unit_repository=work_unit_repository,
+        work_units=work_units,
+        bucket_id=work_unit_repository.bucket_id,
+        operation=operation,
     )
     _validate_external_import_evidence_requirements(
         work_unit=work_unit,
@@ -866,6 +928,12 @@ def prepare_external_filing_revision[CasillaKey](
         source_lexical_values_by_casilla_id=source_lexical_values_by_casilla_id,
         snapshot=snapshot,
     )
+    if staged_work_unit is not None:
+        _validate_external_source_registry_values(
+            snapshot=snapshot,
+            canonical_values=canonical_values,
+            lexical_values=input_values_by_casilla_id,
+        )
     # Revisioned: the catalogue is composed into the caller's co-commit, so an
     # unguarded read would write the whole singleton row back over a
     # concurrent writer's entry.
@@ -883,6 +951,7 @@ def prepare_external_filing_revision[CasillaKey](
     )
     return ExternalFilingRevisionDraft(
         work_units=work_units,
+        work_units_revision_id=work_units_revision_id,
         work_unit=work_unit,
         revisions=revisions,
         revisions_revision_id=revisions_revision_id,

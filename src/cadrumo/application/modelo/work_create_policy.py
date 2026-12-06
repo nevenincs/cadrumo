@@ -32,15 +32,21 @@ from typing import TYPE_CHECKING
 
 from pydantic import ValidationError
 
+from ...core.period import Period
+from ...core.time.clock import today_madrid
+from ...domain.calculations.registry.applicability import derive_modelo_applicability
+from ...domain.calculations.registry.applicability_models import ApplicabilityVerdict, ModeloApplicability
 from ...domain.calculations.registry.authority import bundled_indexed_authority
 from ...domain.calculations.registry.form_codes import resolve_form_codes
 from ...domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
 from ...domain.modelos.errors import ModeloError
 from ...domain.user_profile.errors import ProfileFactUnreadableError
+from ..user_profile.projections import projection_for_taxpayer
 
 if TYPE_CHECKING:
     from ...domain.calculations.registry.authority import PinnedAuthorityOperation
     from ...domain.deadlines.models import TaxpayerProfile
+    from ...domain.user_profile.schema import ProfileSchemaDefinition
     from ...domain.user_profile.values import UserProfileRecord
 
 #: Ceded autonomic-tax modelos that are administered by the Comunidades
@@ -99,6 +105,35 @@ class ModeloWorkCreateApplicabilityRefusedError(ModeloError):
     """Registered refusal identity for blocked work creation in profile custody."""
 
 
+BLOCKING_APPLICABILITY_VERDICTS = frozenset(
+    {ApplicabilityVerdict.NOT_APPLICABLE, ApplicabilityVerdict.ATTRIBUTION_PASS_THROUGH}
+)
+
+
+def work_profile_as_of(period: Period, *, today: date) -> date | None:
+    """Date of the profile facts for work on a calendar period."""
+    return min(period.end_date, today) if period.has_date_span() else None
+
+
+def project_work_taxpayer(
+    record: UserProfileRecord,
+    *,
+    schema: ProfileSchemaDefinition,
+    period: Period,
+    today: date,
+) -> TaxpayerProfile:
+    """Project the profile facts in force for a work target."""
+    return projection_for_taxpayer(record, schema=schema, as_of=work_profile_as_of(period, today=today))
+
+
+def derive_work_applicability(
+    taxpayer: TaxpayerProfile, modelo: str, *, period: Period, operation: PinnedAuthorityOperation
+) -> ModeloApplicability:
+    """Decide on the work period, preserving the exercise anchor for event periods."""
+    reference_date = period.end_date if period.has_date_span() else date(period.filing_year, 12, 31)
+    return derive_modelo_applicability(taxpayer, modelo.strip(), reference_date=reference_date, operation=operation)
+
+
 def modelo_work_create_refusal_locale_key(modelo: str) -> str | None:
     """Return the jurisdiction redirect for a ceded autonomic tax, if any.
 
@@ -119,7 +154,7 @@ def modelo_work_create_refusal_locale_key(modelo: str) -> str | None:
 def modelo_work_create_applicability_refusal(
     modelo: str,
     *,
-    filing_year: int,
+    period: Period,
     allow_not_applicable: bool,
     record: UserProfileRecord | None,
     operation: PinnedAuthorityOperation,
@@ -135,8 +170,7 @@ def modelo_work_create_applicability_refusal(
 
     Args:
         modelo: Modelo code of the work being created.
-        filing_year: Year of the work being created; applicability is decided
-            for the tax period ending on 31 December of that year.
+        period: Exact filing period of the work being created.
         allow_not_applicable: Whether the operator bypassed the guard.
         record: The active profile record, or ``None`` when none is loaded.
         operation: Caller-held pinned operation for applicability facts.
@@ -158,21 +192,21 @@ def modelo_work_create_applicability_refusal(
     if allow_not_applicable:
         return None
 
-    from ..user_profile.projections import projection_for_taxpayer
-
     try:
-        profile = projection_for_taxpayer(record or {}, schema=operation.profile_schema())
+        profile = (
+            projection_for_taxpayer({}, schema=operation.profile_schema())
+            if record is None
+            else project_work_taxpayer(record, schema=operation.profile_schema(), period=period, today=today_madrid())
+        )
     except (ProfileFactUnreadableError, ValidationError):
         return None
-    return taxpayer_work_create_applicability_refusal(
-        modelo, filing_year=filing_year, taxpayer=profile, operation=operation
-    )
+    return taxpayer_work_create_applicability_refusal(modelo, period=period, taxpayer=profile, operation=operation)
 
 
 def taxpayer_work_create_applicability_refusal(
     modelo: str,
     *,
-    filing_year: int,
+    period: Period,
     taxpayer: TaxpayerProfile,
     operation: PinnedAuthorityOperation,
 ) -> ModeloWorkCreateApplicabilityRefusal | None:
@@ -185,15 +219,7 @@ def taxpayer_work_create_applicability_refusal(
     Core types:
     :class:`~cadrumo.domain.deadlines.models.TaxpayerProfile`.
     """
-    from ...domain.calculations.registry.applicability import derive_modelo_applicability
-    from .profile_readiness_gate import BLOCKING_APPLICABILITY_VERDICTS
-
-    applicability = derive_modelo_applicability(
-        taxpayer,
-        modelo.strip(),
-        reference_date=date(filing_year, 12, 31),
-        operation=operation,
-    )
+    applicability = derive_work_applicability(taxpayer, modelo, period=period, operation=operation)
     if applicability.verdict not in BLOCKING_APPLICABILITY_VERDICTS:
         return None
     return ModeloWorkCreateApplicabilityRefusal(modelo=modelo.strip(), reason=applicability.reason)
@@ -220,11 +246,15 @@ def guard_active_profile_foral_ccaa(record: UserProfileRecord | None) -> None:
 
 
 __all__ = [
+    "BLOCKING_APPLICABILITY_VERDICTS",
     "ModeloWorkCreateApplicabilityRefusal",
     "ModeloWorkCreateApplicabilityRefusedError",
     "ceded_autonomic_modelo_locale_key",
+    "derive_work_applicability",
     "guard_active_profile_foral_ccaa",
     "modelo_work_create_applicability_refusal",
     "modelo_work_create_refusal_locale_key",
+    "project_work_taxpayer",
     "taxpayer_work_create_applicability_refusal",
+    "work_profile_as_of",
 ]

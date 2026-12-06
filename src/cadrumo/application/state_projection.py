@@ -328,12 +328,12 @@ def _modelo_profile_refusal(
     # so this limb claims no verdict rather than failing on the projection.
     applicability_refusal = (
         None
-        if taxpayer_projection_missing_paths(record, operation=operation)
+        if taxpayer_projection_missing_paths(record, period=period, operation=operation)
         else modelo_applicability_refusal(
             record=record,
             bucket_id=bucket_id,
             modelo=request.modelo,
-            filing_year=request.filing_year,
+            period=period,
             operation=operation,
         )
     )

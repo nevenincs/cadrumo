@@ -37,6 +37,7 @@ import pytest
 
 from ....core.authority_grade import RegistryAuthorityGrade
 from ....core.modelo import Modelo
+from ....core.period import Period
 from ....domain.calculations.registry.applicability_models import ApplicabilityVerdict
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.schema import RegistrySnapshot
@@ -48,7 +49,8 @@ from ...user_profile.tests.payer_fact_record_support import (
     PROFILE_ID,
     payer_fact_record,
 )
-from ..profile_readiness_gate import BLOCKING_APPLICABILITY_VERDICTS, modelo_applicability_refusal
+from ..profile_readiness_gate import modelo_applicability_refusal
+from ..work_create_policy import BLOCKING_APPLICABILITY_VERDICTS
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
@@ -85,7 +87,7 @@ def test_a_cleared_payer_fact_does_not_refuse_re_verification(
     """An unanswered fact leaves the verdict INCOMPLETE, which the gate must not block on."""
     refusal = modelo_applicability_refusal(
         record=payer_fact_record(operation, answer=None),
-        filing_year=filing_year_envelope().horizon,
+        period=Period.from_year_and_code(filing_year_envelope().horizon, "0A"),
         bucket_id=PROFILE_ID,
         modelo=modelo,
         operation=operation,
@@ -108,7 +110,7 @@ def test_a_payer_fact_answered_no_still_refuses_re_verification(
     """The operator's own no keeps its force; only the unprovable default was dropped."""
     refusal = modelo_applicability_refusal(
         record=payer_fact_record(operation, answer=False),
-        filing_year=filing_year_envelope().horizon,
+        period=Period.from_year_and_code(filing_year_envelope().horizon, "0A"),
         bucket_id=PROFILE_ID,
         modelo=modelo,
         operation=operation,
@@ -127,7 +129,7 @@ def test_a_payer_fact_answered_yes_does_not_refuse_re_verification(
 ) -> None:
     refusal = modelo_applicability_refusal(
         record=payer_fact_record(operation, answer=True),
-        filing_year=filing_year_envelope().horizon,
+        period=Period.from_year_and_code(filing_year_envelope().horizon, "0A"),
         bucket_id=PROFILE_ID,
         modelo=modelo,
         operation=operation,
