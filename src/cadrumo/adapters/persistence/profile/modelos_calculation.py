@@ -986,6 +986,7 @@ class CalculationRevisionCatalogueRepository:
         catalogue: CalculationRevisionCatalogue,
         *,
         expected_revision_id: str | None = None,
+        work_unit_update: tuple[WorkUnitCatalogue, str] | None = None,
     ) -> SecureObjectWriteUnit:
         """Return the writes and assertions that persist ``catalogue``, without committing them.
 
@@ -1001,9 +1002,25 @@ class CalculationRevisionCatalogueRepository:
         Pass ``expected_revision_id`` from :meth:`load_revisioned` whenever the
         catalogue was DERIVED from a read; omitting it writes the whole
         singleton row back unconditionally.
+
+        ``work_unit_update`` supplies a parent catalogue to validate and write
+        in the same batch, including when a presented revision and its work
+        unit first appear together.
         """
         _catalogue_phase("encode_begin")
-        self._require_parent_coordinates(catalogue)
+        work_writes: tuple[SecureObjectWrite, ...] = ()
+        if work_unit_update is None:
+            self._require_parent_coordinates(catalogue)
+        else:
+            from .modelos_work_units import WorkUnitCatalogueRepository
+
+            work_units, work_units_revision_id = work_unit_update
+            self._require_parent_coordinates(catalogue, work_units=work_units)
+            work_writes = (
+                WorkUnitCatalogueRepository(objects=self._objects).to_secure_object_write(
+                    work_units, expected_revision_id=work_units_revision_id
+                ),
+            )
         catalogue_write = self._storage.to_secure_object_write(
             catalogue,
             expected_revision_id=expected_revision_id,
@@ -1035,7 +1052,7 @@ class CalculationRevisionCatalogueRepository:
                 )
             )
         _catalogue_phase("encode_end")
-        return SecureObjectWriteUnit(writes=(catalogue_write, *body_writes), assertions=tuple(assertions))
+        return SecureObjectWriteUnit(writes=(*work_writes, catalogue_write, *body_writes), assertions=tuple(assertions))
 
     @staticmethod
     def _rendering_body_write(digest: str, rendering: CalculationRenderingSnapshot) -> SecureObjectWrite:

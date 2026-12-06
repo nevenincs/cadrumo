@@ -48,7 +48,7 @@ from ...core.operator_action_enums import (
 )
 from ...core.period import Period
 from ...core.time.clock import now as clock_utc_now
-from ...domain.buckets.event import BucketEventObjectType, BucketEventType
+from ...domain.buckets.event import BucketEvent, BucketEventObjectType, BucketEventType
 from ...domain.buckets.event_repository import bucket_event_history_write
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.censo_modelos import censo_ownership_refusing_work_units
@@ -500,28 +500,61 @@ def create_work_unit(
     existing = catalogue.get(work_unit_id)
     if existing is not None:
         return _require_existing_creation_unit(existing)
-    now = clock or clock_utc_now()
-    unit = WorkUnit(
+    unit = new_work_unit(
         work_unit_id=work_unit_id,
         bucket_id=bucket_id,
-        modelo=ModeloCode(modelo),
-        filing_year=filing_year,
+        modelo=modelo,
         period=period,
         revision_id=revision_id,
-        name=name.strip()
-        if (name is not None and name)
-        else _default_name(modelo=modelo, filing_year=filing_year, period=period),
-        created_at=now,
-        updated_at=now,
+        name=name,
+        clock=clock or clock_utc_now(),
         causante_ccaa=causante_ccaa,
     )
     # One unit of work: the new work unit and MODELO_WORK_UNIT_CREATED. Emitted
     # through a separate write, an event-storage failure left the unit durable
     # while the history had no record that it was ever created.
-    created_event = build_modelo_bucket_event(
+    repo.save_with_secure_object_writes(
+        upsert_work_unit(catalogue, unit),
+        (bucket_event_history_write(bv_repo, (work_unit_created_event(unit, actor=actor),)),),
+        expected_revision_id=catalogue_revision_id,
+    )
+    return unit
+
+
+def new_work_unit(
+    *,
+    work_unit_id: str,
+    bucket_id: str,
+    modelo: str,
+    period: Period,
+    revision_id: RevisionId,
+    clock: datetime,
+    name: str | None = None,
+    causante_ccaa: CCAA | None = None,
+) -> WorkUnit:
+    """Build the initial unit for a filing target already admitted by its caller."""
+    return WorkUnit(
+        work_unit_id=work_unit_id,
+        bucket_id=bucket_id,
+        modelo=ModeloCode(modelo),
+        filing_year=period.filing_year,
+        period=period,
+        revision_id=revision_id,
+        name=name.strip()
+        if name is not None and name
+        else _default_name(modelo=modelo, filing_year=period.filing_year, period=period),
+        created_at=clock,
+        updated_at=clock,
+        causante_ccaa=causante_ccaa,
+    )
+
+
+def work_unit_created_event(unit: WorkUnit, *, actor: str) -> BucketEvent:
+    """Build the creation event for the transaction that first saves the unit."""
+    return build_modelo_bucket_event(
         bucket_id=unit.bucket_id,
         event_type=BucketEventType.MODELO_WORK_UNIT_CREATED,
-        occurred_at=now,
+        occurred_at=unit.created_at,
         actor=actor,
         object_type=BucketEventObjectType.WORK_UNIT,
         object_id=unit.work_unit_id,
@@ -533,12 +566,6 @@ def create_work_unit(
             "name": unit.name,
         },
     )
-    repo.save_with_secure_object_writes(
-        upsert_work_unit(catalogue, unit),
-        (bucket_event_history_write(bv_repo, (created_event,)),),
-        expected_revision_id=catalogue_revision_id,
-    )
-    return unit
 
 
 def list_work_units(

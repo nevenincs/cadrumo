@@ -26,6 +26,7 @@ if TYPE_CHECKING:
     from .filing_record import ModeloRecordCatalogue
     from .participation_index import TransactionRevisionParticipationIndex
     from .verification_report import VerificationReportCatalogue
+    from .work_unit import WorkUnitCatalogue
 
 
 @runtime_checkable
@@ -88,6 +89,7 @@ class CalculationRevisionCatalogueRepositoryProtocol(Protocol):
         catalogue: CalculationRevisionCatalogue,
         *,
         expected_revision_id: str | None = None,
+        work_unit_update: tuple[WorkUnitCatalogue, str] | None = None,
     ) -> SecureObjectWriteUnit:
         """Return the writes and assertions that persist ``catalogue``, without committing them.
 
@@ -95,6 +97,9 @@ class CalculationRevisionCatalogueRepositoryProtocol(Protocol):
         rendering bodies its revisions refer to. A caller composing it into
         another repository's batch carries every write and every assertion of
         the unit into that one batch.
+
+        A supplied work unit update is validated as the parent catalogue and
+        included in the unit at its expected storage revision.
 
         ``expected_revision_id`` is the compare-and-swap half. These
         catalogues are SINGLETON rows, so a co-commit composed from an

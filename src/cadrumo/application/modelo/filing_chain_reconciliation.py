@@ -39,9 +39,11 @@ from typing import TYPE_CHECKING, Literal
 from ...core.aeat_csv import normalise_aeat_csv
 from ...core.casilla_id import CasillaId
 from ...core.hashing import sha256_hex
+from ...core.identity.tax_id import same_tax_identifier
 from ...core.observed_header_fact import ObservedHeaderFact
 from ...core.period import Period
 from ...core.secure_object_write import SecureObjectRevisionAssertion, SecureObjectWrite, SecureObjectWriteUnit
+from ...core.time.clock import MADRID_TZ
 from ...domain.buckets.event import BucketEvent, BucketEventObjectType, BucketEventType
 from ...domain.buckets.event_repository import bucket_event_history_write
 from ...domain.calculations.registry.form_codes import form_for_role
@@ -67,29 +69,35 @@ from ...domain.modelos.protocols import (
     ModeloRecordCatalogueRepositoryProtocol,
 )
 from ...domain.modelos.work_unit import WorkUnit, WorkUnitCatalogue
+from ...domain.user_profile.values import ProfileSetupState
 from ..calculations.observations_repository import CalculationObservationRepositoryProtocol, ObservationSourceKind
+from ..user_profile.projections import fact_value
 from .calculation_revision_gate import require_calculation_revision_coordinates_current
 from .external_import_actions import (
     ExternalFilingTarget,
+    StagedExternalFilingWorkUnit,
     advance_external_filing_work_unit,
     build_external_filing_observation_payload,
     build_external_filing_record,
     prepare_external_filing_revision,
     require_bound_justificante_artifact,
     resolve_external_filing_work_unit,
+    stage_external_filing_work_unit,
 )
 from .filing_import_refusal_profiles import FilingImportRefusalCause
 from .filing_import_refusals import external_import_refusal
 from .filing_revision_persistence import supersede_prior_current_filing
 from .modelo_bucket_events import build_modelo_bucket_event
+from .profile_readiness_gate import load_modelo_work_profile
 from .reconcile_casilla import detect_casilla_divergences
 from .reconciliation_comparison import reconcile_receipt_totals
 from .registry_helpers import reject_unknown_import_casillas
-from .work_lifecycle import ActiveWorkUnitUse, require_active_work_unit
+from .work_lifecycle import ActiveWorkUnitUse, require_active_work_unit, work_unit_created_event
 from .work_lifecycle_ports import WorkLifecyclePorts
 
 if TYPE_CHECKING:
     from ...domain.calculations.registry.authority import PinnedAuthorityOperation
+    from ...domain.calculations.registry.schema_references import RegistrySnapshotRef
 
 FilingEvidenceBasis = Literal["casillas", "receipt_totals"]
 
@@ -176,6 +184,7 @@ class AeatRegisterEntry:
     filing_instance_evidence: FilingInstanceEvidence | None = None
     source_headers: tuple[ObservedHeaderFact, ...] = ()
     target_work_unit_id: str | None = None
+    capture_snapshot_ref: RegistrySnapshotRef | None = None
 
     def __post_init__(self) -> None:
         """Refuse an entry whose coordinate, content or receipt do not agree."""
@@ -183,6 +192,15 @@ class AeatRegisterEntry:
             raise external_import_refusal(
                 FilingImportRefusalCause.SOURCE_CONSISTENCY,
                 translated_message="application.modelo.errors.external_import_source_period_mismatch",
+            )
+        ref = self.capture_snapshot_ref
+        if ref is not None and (
+            self.evidence_kind is not ExternalEvidenceKind.AEAT_LIVE_CAPTURE
+            or (ref.modelo, ref.modelo_year, ref.period) != (self.modelo, self.filing_year, self.period.registry_token)
+        ):
+            raise external_import_refusal(
+                FilingImportRefusalCause.SOURCE_CONSISTENCY,
+                translated_message="application.modelo.errors.external_import_target_mismatch",
             )
         if self.casilla_values is not None and not self.casilla_values:
             raise external_import_refusal(
@@ -775,7 +793,8 @@ def _record_aeat_content(
                 ),
             ),
         )
-    work_unit = _target_work_unit(context, superseded)
+    staged = _stage_historical_baseline(context) if superseded is None else None
+    work_unit = staged.work_unit if staged is not None else _target_work_unit(context, superseded)
     draft = prepare_external_filing_revision(
         work_unit_id=work_unit.work_unit_id,
         casilla_values=casilla_values,
@@ -790,7 +809,22 @@ def _record_aeat_content(
         calculation_repository=context.ports.calculation_repository,
         operation=context.operation,
         justificante_repository=context.ports.justificante_repository,
+        staged_work_unit=staged,
     )
+    if staged is not None and entry.justificante is not None:
+        diffs, _advisories = reconcile_receipt_totals(
+            work_unit=work_unit, justificante=entry.justificante, revision=draft.revision, operation=context.operation
+        )
+        if diffs:
+            return _unverifiable(
+                context,
+                subject=None,
+                comparison=_Comparison(
+                    matches=False,
+                    comparable=False,
+                    notices=(FilingReconciliationNotice(FilingReconciliationNoticeCode.RECEIPT_TOTALS_MISMATCH),),
+                ),
+            )
     revision = draft.revision
     new_id = derive_filing_record_id(
         work_unit_id=draft.work_unit.work_unit_id,
@@ -832,12 +866,15 @@ def _record_aeat_content(
     content = _aeat_content_writes(
         context,
         draft_revisions=(revisions, draft.revisions_revision_id),
-        work_units=advance_external_filing_work_unit(
-            draft.work_units,
-            work_unit=draft.work_unit,
-            revision_id=revision.calculation_revision_id,
-            filing_record_id=new_id,
-            now=context.now,
+        work_units=(
+            advance_external_filing_work_unit(
+                draft.work_units,
+                work_unit=draft.work_unit,
+                revision_id=revision.calculation_revision_id,
+                filing_record_id=new_id,
+                now=context.now,
+            ),
+            draft.work_units_revision_id,
         ),
         work_unit=draft.work_unit,
         revision=revision,
@@ -850,8 +887,64 @@ def _record_aeat_content(
         result=result,
         extra_writes=content.writes,
         assertions=content.assertions,
+        created_work_unit=work_unit if staged is not None else None,
     )
     return result
+
+
+def _stage_historical_baseline(context: _Context) -> StagedExternalFilingWorkUnit | None:
+    """Admit a first historical withholding baseline from the authenticated capture path."""
+    entry, operation = context.entry, context.operation
+    ref = entry.capture_snapshot_ref
+    if (
+        ref is None
+        or entry.justificante is None
+        or entry.register.expediente_id is None
+        or entry.source_lexicals is None
+        or entry.target_work_unit_id is not None
+        or entry.member_nif is not None
+        or not entry.period.has_date_span()
+        or entry.period.end_date >= context.now.astimezone(MADRID_TZ).date()
+        or entry.modelo
+        not in (
+            form_for_role("withholding.work_periodic", authority=operation),
+            form_for_role("withholding.work_annual", authority=operation),
+        )
+    ):
+        return None
+
+    profile = load_modelo_work_profile(
+        bucket_id=entry.bucket_id, profile_decode_context=operation.profile_decode_context()
+    )
+    tax_id = fact_value(profile.record, "identity.tax_id") if profile is not None else None
+    if (
+        profile is None
+        or profile.record.profile_id != entry.bucket_id
+        or tax_id is None
+        or not same_tax_identifier(tax_id, entry.tax_id)
+    ):
+        raise external_import_refusal(
+            FilingImportRefusalCause.TAXPAYER_TAX_ID,
+            translated_message="application.modelo.errors.external_import_justificante_mismatch",
+        )
+    if profile.record.setup_state is not ProfileSetupState.COMPLETE:
+        return None
+    require_bound_justificante_artifact(
+        evidence_kind=entry.evidence_kind,
+        evidence_reference_id=context.evidence_reference_id,
+        modelo=entry.modelo,
+        filing_year=entry.filing_year,
+        period=entry.period,
+        expected_tax_id=tax_id,
+        justificante_repository=context.ports.justificante_repository,
+    )
+    return stage_external_filing_work_unit(
+        ExternalFilingTarget(entry.modelo, entry.filing_year, entry.period, registry_revision_id=ref.revision_id),
+        bucket_id=entry.bucket_id,
+        repository=context.ports.work_lifecycle.work_unit_repository,
+        operation=operation,
+        clock=context.now,
+    )
 
 
 def _target_work_unit(context: _Context, chain_record: ModeloRecord | None) -> WorkUnit:
@@ -923,7 +1016,7 @@ def _aeat_content_writes(
     context: _Context,
     *,
     draft_revisions: tuple[CalculationRevisionCatalogue, str],
-    work_units: WorkUnitCatalogue,
+    work_units: tuple[WorkUnitCatalogue, str],
     work_unit: WorkUnit,
     revision: CalculationRevision,
     filing_record_id: str,
@@ -933,12 +1026,9 @@ def _aeat_content_writes(
     ports = context.ports
     revisions, revisions_revision_id = draft_revisions
     revisions_unit = ports.calculation_repository.to_secure_object_write_unit(
-        revisions, expected_revision_id=revisions_revision_id
+        revisions, expected_revision_id=revisions_revision_id, work_unit_update=work_units
     )
-    writes: list[SecureObjectWrite] = [
-        *revisions_unit.writes,
-        ports.work_lifecycle.work_unit_repository.to_secure_object_write(work_units),
-    ]
+    writes = list(revisions_unit.writes)
     observation_payload = build_external_filing_observation_payload(
         evidence_kind=entry.evidence_kind,
         observation_repository=ports.observation_repository,
@@ -989,11 +1079,17 @@ def _commit(
     result: FilingReconciliationResult,
     extra_writes: tuple[SecureObjectWrite, ...],
     assertions: tuple[SecureObjectRevisionAssertion, ...] = (),
+    created_work_unit: WorkUnit | None = None,
 ) -> None:
     event = _reconciliation_event(context, result, catalogue=catalogue)
+    events = (
+        (event,)
+        if created_work_unit is None
+        else (work_unit_created_event(created_work_unit, actor=context.actor), event)
+    )
     context.ports.filing_repository.save_with_secure_object_writes(
         catalogue,
-        (*extra_writes, bucket_event_history_write(context.ports.work_lifecycle.bucket_event_repository, (event,))),
+        (*extra_writes, bucket_event_history_write(context.ports.work_lifecycle.bucket_event_repository, events)),
         expected_revision_id=context.catalogue_revision_id,
         assertions=assertions,
     )

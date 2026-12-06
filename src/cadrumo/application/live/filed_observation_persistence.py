@@ -457,6 +457,7 @@ def _register_entry(
         justificante=justificante,
         casilla_values=casilla_values,
         source_lexicals=source_lexicals,
+        capture_snapshot_ref=observation.registry_snapshot_ref,
     )
 
 

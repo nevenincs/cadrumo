@@ -16,7 +16,7 @@ from datetime import date
 from typing import TYPE_CHECKING
 
 from ...core.period import Period
-from ...domain.calculations.registry.applicability import derive_modelo_applicability
+from ...core.time.clock import today_madrid
 from ...domain.calculations.registry.applicability_models import ApplicabilityVerdict
 from ...domain.calculations.registry.errors import NoRevisionForPeriodError
 from ...domain.calculations.registry.schedules import (
@@ -28,8 +28,13 @@ from ...domain.deadlines.effective_close import resolve_effective_filing_deadlin
 from ...domain.deadlines.errors import DeadlineValidationError, ProfileError
 from ...domain.user_profile.errors import UserProfileValidationError
 from ..overview.calendar_warnings import calendar_applicability_profile_keys_for_modelo
-from ..user_profile.projections import fact_value, projection_for_taxpayer
-from .work_create_policy import taxpayer_work_create_applicability_refusal
+from ..user_profile.projections import record_to_path_values
+from .work_create_policy import (
+    BLOCKING_APPLICABILITY_VERDICTS,
+    derive_work_applicability,
+    project_work_taxpayer,
+    work_profile_as_of,
+)
 
 if TYPE_CHECKING:
     from ...domain.calculations.registry.authority import PinnedAuthorityOperation
@@ -77,7 +82,8 @@ def declaration_targets(
     """
     support = operation.supported_filing_years()
     schema = operation.profile_schema()
-    taxpayer = None if profile is None else _taxpayer(profile, schema)
+    today = today_madrid()
+    taxpayers: dict[date | None, TaxpayerProfile | None] = {}
     targets: list[DeclarationTarget] = []
     for modelo in sorted(operation.modelo_ids()):
         directory = operation.modelo_directory(modelo)
@@ -85,25 +91,27 @@ def declaration_targets(
             {str(window.period.code) for revision in directory.revisions for window in revision.deadline_windows}
         )
         for year in support.years:
-            undecided = (
-                ()
-                if profile is None or taxpayer is None
-                else _unanswered_applicability_facts(
-                    modelo, year, profile=profile, taxpayer=taxpayer, schema=schema, operation=operation
-                )
-            )
-            refusal = (
-                None
-                if taxpayer is None
-                else taxpayer_work_create_applicability_refusal(
-                    modelo, filing_year=year, taxpayer=taxpayer, operation=operation
-                )
-            )
             for code in codes:
-                target = _target_for(modelo, directory, year, code, support=support, taxpayer=taxpayer, schema=schema)
-                if target is not None:
-                    target = _with_requirements(target, undecided)
-                    targets.append(target if refusal is None else replace(target, not_applicable_reason=refusal.reason))
+                period = Period.from_year_and_code(year, code)
+                as_of = work_profile_as_of(period, today=today)
+                if profile is not None and as_of not in taxpayers:
+                    taxpayers[as_of] = _taxpayer(profile, schema, period=period, today=today)
+                taxpayer = taxpayers.get(as_of)
+                target = _target_for(modelo, directory, period, support=support, taxpayer=taxpayer, schema=schema)
+                if target is None:
+                    continue
+                if taxpayer is not None and profile is not None:
+                    applicability = derive_work_applicability(taxpayer, modelo, period=period, operation=operation)
+                    if applicability.verdict in BLOCKING_APPLICABILITY_VERDICTS:
+                        target = replace(target, not_applicable_reason=applicability.reason)
+                    elif applicability.verdict is ApplicabilityVerdict.INCOMPLETE:
+                        target = _with_requirements(
+                            target,
+                            _unanswered_applicability_facts(
+                                modelo, profile=profile, as_of=as_of, schema=schema, operation=operation
+                            ),
+                        )
+                targets.append(target)
     return tuple(targets)
 
 
@@ -131,30 +139,18 @@ def _with_requirements(target: DeclarationTarget, paths: tuple[str, ...]) -> Dec
 
 def _unanswered_applicability_facts(
     modelo: str,
-    year: int,
     *,
     profile: UserProfileRecord,
-    taxpayer: TaxpayerProfile,
+    as_of: date | None,
     schema: ProfileSchemaDefinition,
     operation: PinnedAuthorityOperation,
 ) -> tuple[str, ...]:
-    """Name the unanswered profile facts a modelo's applicability reads, while they leave it undecided.
-
-    Only an ``INCOMPLETE`` verdict for the year names anything: an answered
-    verdict needs no answer, and a modelo with no rule reads no fact. The
-    facts are those the calendar names for the modelo's unanswered-fact
-    warnings, each by its dotted profile path, and only while the profile
-    holds no answer for it.
-    """
-    verdict = derive_modelo_applicability(
-        taxpayer, modelo, reference_date=date(year, 12, 31), operation=operation
-    ).verdict
-    if verdict is not ApplicabilityVerdict.INCOMPLETE:
-        return ()
+    """Name the unanswered profile facts behind an incomplete verdict."""
+    values = record_to_path_values(profile, as_of=as_of)
     paths: list[str] = []
     for key in calendar_applicability_profile_keys_for_modelo(modelo, operation=operation):
         path = schema.path_for_model_selector(key) or key
-        if "." in path and fact_value(profile, path) is None:
+        if "." in path and path not in values:
             paths.append(path)
     return tuple(dict.fromkeys(paths))
 
@@ -162,26 +158,28 @@ def _unanswered_applicability_facts(
 def _target_for(
     modelo: str,
     directory: ModeloRevisionDirectory,
-    year: int,
-    code: str,
+    period: Period,
     *,
     support: SupportedFilingYearsCatalogue,
     taxpayer: TaxpayerProfile | None,
     schema: ProfileSchemaDefinition,
 ) -> DeclarationTarget | None:
     """The offered target for one modelo period, or ``None`` when no revision admits it or the schedule drops it."""
-    period = Period.from_year_and_code(year, code)
     try:
-        revision = select_revision_metadata(directory, filing_year=year, period=period.registry_token, support=support)
+        revision = select_revision_metadata(
+            directory, filing_year=period.filing_year, period=period.registry_token, support=support
+        )
     except NoRevisionForPeriodError:
         return None
     requirements = () if taxpayer is None else _schedule_requirements(revision, taxpayer, period=period, schema=schema)
     return None if requirements is None else DeclarationTarget(modelo, period, requirements)
 
 
-def _taxpayer(profile: UserProfileRecord, schema: ProfileSchemaDefinition) -> TaxpayerProfile | None:
+def _taxpayer(
+    profile: UserProfileRecord, schema: ProfileSchemaDefinition, *, period: Period, today: date
+) -> TaxpayerProfile | None:
     try:
-        return projection_for_taxpayer(profile, tax_id_default="00000000T", schema=schema)
+        return project_work_taxpayer(profile, schema=schema, period=period, today=today)
     except (ProfileError, UserProfileValidationError):
         return None
 
