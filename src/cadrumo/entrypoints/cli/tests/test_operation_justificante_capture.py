@@ -17,8 +17,11 @@ from cadrumo_client.contracts.contracts import RefusalCode
 from ....application.calculations.observations_repository import ObservationSourceKind
 from ....application.live.justificante_capture_operation import (
     JUSTIFICANTE_CAPTURE_DEFINITION_ID,
+    JUSTIFICANTE_IMPORT_DEFINITION_ID,
     JustificanteCapturePublicResultV1,
     JustificanteCaptureRequest,
+    JustificanteImportPublicResultV1,
+    JustificanteImportRequest,
 )
 from ....application.live.snapshot_base import SnapshotLifecycleState
 from ....core.operations import OperationEffect, OperationTerminalCondition, profile_operation_subject
@@ -135,15 +138,39 @@ def test_capture_refuses_projection_outside_the_submitted_pair(
 def test_local_import_rejects_a_live_provenance_projection(monkeypatch: pytest.MonkeyPatch) -> None:
     _bind(monkeypatch, _projection())
     with pytest.raises(CliRefusedBoundaryError):
-        bridge.capture_justificante_for_cli(
-            cast(typer.Context, cast(object, None)),
-            profile_id=_PROFILE,
-            modelo="130",
-            year=2025,
-            period=Period.from_year_and_code(2025, "1T"),
-            source_path="held.pdf",
-            expected_csv="ABCD1234EFGH",
-        )
+        _import()
+
+
+def _import() -> JustificanteImportPublicResultV1:
+    return bridge.import_justificante_for_cli(
+        cast(typer.Context, cast(object, None)),
+        profile_id=_PROFILE,
+        modelo="130",
+        period=Period.from_year_and_code(2025, "1T"),
+        source_path="held.pdf",
+        expected_csv="ABCD1234EFGH",
+    )
+
+
+def test_local_import_submits_the_code_only_as_an_operation_secret(monkeypatch: pytest.MonkeyPatch) -> None:
+    projection = JustificanteImportPublicResultV1.model_validate(
+        {
+            **_projection().model_dump(exclude={"csv"}),
+            "source_kind": ObservationSourceKind.AEAT_SEDE_JUSTIFICANTE,
+            "expediente_id": None,
+        }
+    )
+    submissions, _ = _bind(monkeypatch, projection)
+
+    assert _import() == projection
+    ((request, options),) = submissions
+    assert request == JustificanteImportRequest(
+        profile_id=_PROFILE, modelo="130", year=2025, period="1T", source_path="held.pdf"
+    )
+    assert "ABCD1234EFGH" not in request.model_dump_json()
+    assert options["definition_id"] == JUSTIFICANTE_IMPORT_DEFINITION_ID
+    assert options["secret"] == bytearray(b"ABCD1234EFGH")
+    assert "csv" not in projection.model_dump()
 
 
 @pytest.mark.parametrize(

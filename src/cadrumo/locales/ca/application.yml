@@ -3416,12 +3416,13 @@ application:
         una a una amb --set.
       external_import_justificante_mismatch: L'evidència d'importació externa %{evidence_reference_id}
         no coincideix amb el model %{modelo}, exercici %{filing_year}, període %{period}.
-      external_import_justificante_missing: L'evidència d'importació externa %{evidence_reference_id}
-        (%{evidence_kind}) no està desada com a justificant. Desa el PDF que ja tens
-        amb `aeat app live justificante import --modelo MODELO --year YEAR --period
-        PERIOD --file PATH --csv CSV`, o obtén el justificant amb `aeat app live justificante
-        pull --modelo MODELO --year YEAR --period PERIOD`. Després fes servir el seu
-        CSV com a identificador d'evidència.
+      external_import_justificante_missing: L’evidència %{evidence_reference_id} (%{evidence_kind})
+        de la presentació externa no està desada com a justificant. Desa un justificant
+        que ja tens amb `aeat app live justificante import --modelo MODELO --year
+        YEAR --period PERIOD --file PATH --secrets-stdin`, amb el codi esperat al
+        camp de text csv de l’objecte JSON, o obtén el justificant amb `aeat app live
+        justificante pull --modelo MODELO --year YEAR --period PERIOD`. Després fes
+        servir el CSV com a identificador de l’evidència.
       external_import_m303_filing_evidence_required: La importació externa del model
         303 requereix evidència tipada completa de la instància de declaració i no
         la pot inferir dels valors de caselles.

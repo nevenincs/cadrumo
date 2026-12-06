@@ -439,11 +439,10 @@ def extract_justificante_from_digest(
             malformed=("record",),
         ) from None
     _logger.info(
-        "extract_justificante: parsed modelo=%s period=%s ejercicio=%s csv=%s",
+        "extract_justificante: parsed modelo=%s period=%s ejercicio=%s",
         modelo,
         period,
         ejercicio,
-        csv_value,
     )
     return record
 

@@ -467,6 +467,8 @@ def compose_live_justificante_capture_operation(inputs: OperationCompositionInpu
         JustificanteCapturePorts,
         build_justificante_capture_definition,
         build_justificante_capture_registration,
+        build_justificante_import_definition,
+        build_justificante_import_registration,
     )
     from .justificante_composition import (
         build_justificante_authenticity_verifier,
@@ -489,7 +491,16 @@ def compose_live_justificante_capture_operation(inputs: OperationCompositionInpu
     definition = build_justificante_capture_definition(
         capture_ports, BrowserRuntimeResourceScope, preflight_filed_history_provider
     )
-    return built((definition,), (build_justificante_capture_registration(definition),))
+    import_definition = build_justificante_import_definition(
+        capture_ports, BrowserRuntimeResourceScope, preflight_filed_history_provider
+    )
+    return built(
+        (definition, import_definition),
+        (
+            build_justificante_capture_registration(definition),
+            build_justificante_import_registration(import_definition),
+        ),
+    )
 
 
 def compose_live_justificante_read_operation(inputs: OperationCompositionInputs) -> OperationGroupBuild:
