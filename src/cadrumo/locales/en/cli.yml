@@ -35,6 +35,10 @@ cli:
         correct_help: Append a revision that supersedes the asset's current revision
           (JSON).
         create_help: Create an activity asset from its first immutable revision (JSON).
+        create_input_help: Read one JSON object with the asset's revision and descriptor
+          from redirected standard input.
+        create_input_refused: Use --asset-stdin with one valid UTF-8 JSON object of
+          up to 8,192 bytes containing the revision and descriptor objects.
         describe_help: Record an element's name, serial number and register details;
           no calculation changes.
         disposal_calculate_help: 'Work out a disposal''s figures locally: the one

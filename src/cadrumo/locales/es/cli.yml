@@ -37,6 +37,10 @@ cli:
         correct_help: Añade una revisión que sustituye a la revisión vigente del activo
           (JSON).
         create_help: Crea un activo a partir de su primera revisión inmutable (JSON).
+        create_input_help: Lee un objeto JSON con la revisión (`revision`) y el descriptor
+          (`descriptor`) del activo desde la entrada estándar redirigida.
+        create_input_refused: Usa --asset-stdin con un único objeto JSON UTF-8 válido
+          de hasta 8192 bytes que contenga los objetos `revision` y `descriptor`.
         describe_help: Registra el nombre, el número de serie y los datos de registro
           de un elemento; ningún cálculo cambia.
         disposal_calculate_help: 'Calcula localmente las cifras de una baja: la que

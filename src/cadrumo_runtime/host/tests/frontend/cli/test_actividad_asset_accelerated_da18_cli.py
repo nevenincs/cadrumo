@@ -55,7 +55,7 @@ from cadrumo.domain.user_profile.values import ProfileSetupState, UserProfileFac
 from cadrumo.tests.cli_envelope import unwrap_schema_envelope
 from cadrumo.tests.pdf_fixtures import text_pdf_bytes
 
-from .actividad_asset_acquisition_support import acquisition_lineage
+from .actividad_asset_acquisition_support import acquisition_lineage, create_asset
 from .cli_runner import invoke_cached_cli
 from .runtime_profile_backend import runtime_cli_profile
 
@@ -196,14 +196,7 @@ def test_an_electric_vehicle_under_the_accelerated_regime_refuses_in_every_langu
         seed_direct_normal_profile(profile.storage_root, profile.bucket_id)
         for asset_id, in_service in (("van-2023", date(2023, 3, 1)), ("van-2024", date(2024, 3, 1))):
             payment = van_payment(asset_id, in_service, tmp_path)
-            created = invoke_cached_cli(
-                [
-                    *("--format", "json", "app", "ledger", "actividad-asset", "create"),
-                    *("--name", asset_id),
-                    electric_van(asset_id, in_service, payment),
-                ],
-            )
-            assert created.exit_code == 0, created.output
+            create_asset(electric_van(asset_id, in_service, payment), name=asset_id)
         refusals = {language: _forecast("van-2023", 2023, language=language) for language in LANGUAGES}
         admitted = _forecast("van-2024", 2024)
 

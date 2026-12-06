@@ -169,7 +169,7 @@ def _validate_terminal(
     return refused
 
 
-def _raise_refusal(completed: RegisteredOperationCompletion[Any]) -> NoReturn:
+def _raise_refusal(completed: RegisteredOperationCompletion[Any], *, redact_reason_values: bool) -> NoReturn:
     """Rebuild the existing registered domain refusal at the CLI boundary."""
     refusal = completed.projection.refusal
     if refusal is None:
@@ -180,6 +180,10 @@ def _raise_refusal(completed: RegisteredOperationCompletion[Any]) -> NoReturn:
         "effect": completed.effect.value,
         "refusal_code": refusal.code,
     }
+    if redact_reason_values:
+        # A create refusal can interpolate private acquisition facts such as
+        # the stated cost. Preserve the reason and settlement without its values.
+        context.update(dict.fromkeys((fact.key for fact in refusal.reason_facts), "[redacted]"))
     raise refusal.to_domain_error(context=context)
 
 
@@ -187,9 +191,10 @@ def _finish[ResultT: BaseModel](
     completed: RegisteredOperationCompletion[ResultT],
     *,
     success_effect: OperationEffect,
+    redact_reason_values: bool = False,
 ) -> ResultT:
     if _validate_terminal(completed, success_effect=success_effect):
-        _raise_refusal(completed)
+        _raise_refusal(completed, redact_reason_values=redact_reason_values)
     return completed.projection
 
 
@@ -212,7 +217,7 @@ def create_activity_asset(
         definition_id=ACTIVITY_ASSET_CREATE_OPERATION_DEFINITION_ID,
         result_type=ActivityAssetCreateProjection,
     )
-    result = _finish(completed, success_effect=OperationEffect.UPDATED)
+    result = _finish(completed, success_effect=OperationEffect.UPDATED, redact_reason_values=True)
     if result.history is None or not any(
         item.to_domain().revision_id == revision.revision_id for item in result.history.revisions
     ):

@@ -60,6 +60,36 @@ def test_activity_asset_group_exposes_the_shared_operation_set() -> None:
         assert token in result.output
 
 
+def test_activity_asset_create_help_requires_a_protected_input_object() -> None:
+    result = invoke_cached_cli(["--language", "en", "app", "ledger", "actividad-asset", "create", "--help"])
+
+    assert result.exit_code == 0
+    assert "--asset-stdin" in result.output
+    assert "revision and descriptor" in " ".join(result.output.split())
+    for operand in (
+        "revision_json",
+        "--name",
+        "--serial-number",
+        "--description",
+        "--document-kind",
+        "--document-number",
+        "--supplier-name",
+        "--supplier-tax-id",
+    ):
+        assert operand not in result.output
+
+
+def test_activity_asset_create_reserves_its_stdin_before_profile_authentication() -> None:
+    create = ["app", "ledger", "actividad-asset", "create"]
+    missing = invoke_cached_cli(["--language", "en", *create])
+    collision = invoke_cached_cli(["--language", "en", "--profile-secrets-stdin", *create, "--asset-stdin"])
+
+    assert missing.exit_code != 0
+    assert "Use --asset-stdin" in missing.output
+    assert collision.exit_code != 0
+    assert "Standard input cannot carry both" in collision.output
+
+
 @pytest.mark.parametrize(
     "command",
     ["describe", "list", "plan", "timeline", "form-options", "acquisition-candidates"],

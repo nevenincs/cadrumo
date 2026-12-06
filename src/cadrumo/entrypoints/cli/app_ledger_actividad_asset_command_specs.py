@@ -17,6 +17,7 @@ from cadrumo_client.commands.spec import CommandSpec, ExecutionPolicySpec, Invoc
 from cadrumo_client.contracts.command_ports import CommandNodeKind
 
 from .app_ledger_command_spec_policies import POLICY_1, POLICY_4, POLICY_5, POLICY_6
+from .app_ledger_command_spec_support import boolean_flag_option
 
 
 def _argument(name: str) -> ArgumentSpec:
@@ -139,7 +140,7 @@ LEDGER_ACTIVIDAD_ASSET_COMMAND_SPECS: tuple[CommandSpec, ...] = (
         "app_ledger_actividad_asset_create",
         "create",
         "actividad_asset_create",
-        (_argument("revision_json"), *_DESCRIPTOR_OPTIONS),
+        (boolean_flag_option("asset_stdin", ("--asset-stdin",), "cli.app.ledger.actividad_asset.create_input_help"),),
         help_key=TranslationKey("cli.app.ledger.actividad_asset.create_help"),
         schema_module=".actividad_asset_payloads",
         schema_name="ActivityAssetHistoryPayload",

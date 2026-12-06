@@ -36,6 +36,10 @@ cli:
         correct_help: Afegeix una revisió que substitueix la revisió vigent de l'actiu
           (JSON).
         create_help: Crea un actiu a partir de la seva primera revisió immutable (JSON).
+        create_input_help: Llegeix un objecte JSON amb la revisió (`revision`) i el
+          descriptor (`descriptor`) de l'actiu des de l'entrada estàndard redirigida.
+        create_input_refused: Fes servir --asset-stdin amb un únic objecte JSON UTF-8
+          vàlid de fins a 8192 bytes que contingui els objectes `revision` i `descriptor`.
         describe_help: Registra el nom, el número de sèrie i les dades de registre
           d'un element; cap càlcul canvia.
         disposal_calculate_help: 'Calcula localment les xifres d''una baixa: la que
