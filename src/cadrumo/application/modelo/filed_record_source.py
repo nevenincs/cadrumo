@@ -67,7 +67,6 @@ def read_filed_record_source(
     """
     door_arguments = {
         "evidence_kind": evidence_kind.value,
-        "evidence_reference_id": evidence_reference_id,
         "work_unit_id": work_unit.work_unit_id,
     }
     if path.suffix.lower() != XLSX_EXTENSION:

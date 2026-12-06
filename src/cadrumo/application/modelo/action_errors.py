@@ -272,7 +272,7 @@ def amendment_evidence_missing_precondition(
         },
         provenance=ActionEvidenceProvenance.PERSISTED_STATE,
         action_argument_values={"work_unit_id": work_unit_id},
-        missing_action_arguments=("evidence_kind", "evidence_reference_id"),
+        missing_action_arguments=("evidence_kind",),
     )
 
 
@@ -928,7 +928,7 @@ class ModeloEditPriorValueSourceHeldError(ModeloEditRefusedError):
 def prior_value_source_held_failure(held_work_unit_id: str | None) -> ModeloPreconditionFailure:
     """The door of a figure stated over a held earlier return: record the return the AEAT holds on its chain.
 
-    The evidence kind and its reference are the filer's to give; the held
+    The evidence kind is the filer's to give; the held
     declaration is bound when the application knows it.
     """
     known = {} if held_work_unit_id is None else {"work_unit_id": held_work_unit_id}
@@ -939,9 +939,7 @@ def prior_value_source_held_failure(held_work_unit_id: str | None) -> ModeloPrec
         evidence_values={"admitted": False},
         provenance=ActionEvidenceProvenance.APPLICATION_STATE,
         action_argument_values=known or None,
-        missing_action_arguments=tuple(
-            name for name in ("evidence_kind", "evidence_reference_id", "work_unit_id") if name not in known
-        ),
+        missing_action_arguments=tuple(name for name in ("evidence_kind", "work_unit_id") if name not in known),
     )
 
 

@@ -453,7 +453,7 @@ def prior_period_unfiled(
         provenance=ActionEvidenceProvenance.PERSISTED_STATE,
         action_argument_values=import_arguments,
         missing_action_arguments=tuple(
-            name for name in ("work_unit_id", "evidence_kind", "evidence_reference_id") if name not in import_arguments
+            name for name in ("work_unit_id", "evidence_kind") if name not in import_arguments
         ),
         alternative_actions=(_stated_figure_door(missing, work_unit),) if stated_figure else (),
     )

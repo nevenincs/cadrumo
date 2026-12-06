@@ -107,10 +107,10 @@ class ModeloFilingRecordImportRequest(BaseModel):
     profile_id: UUID
     work_unit_id: WorkUnitId
     evidence_kind: ExternalEvidenceKind
-    evidence_reference_id: EvidenceReference
+    evidence_reference_id: EvidenceReference = Field(repr=False)
     declared_kind: FilingDeclarationKind | None = None
     actor: Annotated[str, Field(min_length=1, max_length=128, pattern=r"\S")] = "aeat-import"
-    casilla_values: _CasillaValues = ()
+    casilla_values: _CasillaValues = Field(default=(), repr=False)
     source_path: _SourcePath | None = None
 
     @model_validator(mode="after")

@@ -1392,24 +1392,23 @@ cli:
         bucket_id_help: Filter by profile
         evidence_kind_help: Kind of imported evidence (aeat_justificante_pdf, aeat_csv_register,
           aeat_live_capture)
-        evidence_reference_id_help: Stable reference id of the imported evidence (justificante
-          number, CSV register id, live capture id)
+        evidence_reference_id_help: Supply a JSON string named evidence_reference_id through --secrets-stdin or --secrets-fd. Without --file, also supply casilla_values as a JSON string with one CASILLA_ID=DECIMAL entry per line.
         export_button: Export selected filing (XLSX)
         export_help: Export the selected historical filing as a saved calculation
           review workbook.
         export_missing: The selected historical calculation is no longer retained;
           export cannot use the current calculation.
         filing_record_id_help: Stable filing-record identifier
-        import_casilla_help: Imported casilla value with CASILLA_ID=DECIMAL syntax
-          (repeatable; at least one required)
+        import_casilla_help: Supply at least one unique CASILLA_ID=DECIMAL entry per line in the protected casilla_values string.
         import_declared_kind_help: Declaration type AEAT records for this presentation
           (`original`, `complementaria`, `sustitutiva`, `rectificativa`); required
           when AEAT already holds a confirmed declaration for the period
         import_file_help: Path to a CSV or XLSX casilla manifest exported from the
           external filing source
         import_help: Store a return filed outside Cadrumo as a baseline filing record
-          carrying imported AEAT-attested evidence
-        import_set_required: --set is required at least once for an import.
+          carrying imported AEAT-attested evidence. Send evidence_reference_id as a JSON
+          string through --secrets-stdin or --secrets-fd. Without --file, include
+          the casilla_values string with one CASILLA_ID=DECIMAL entry per line.
         include_superseded_help: Include superseded filing records (excluded by default)
         list_help: List registered filing records
         modelo_help: Filter by modelo code (e.g. 303, 130, 100)

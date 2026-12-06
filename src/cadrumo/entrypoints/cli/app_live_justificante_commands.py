@@ -133,7 +133,7 @@ def _emit_capture(ctx: typer.Context, persisted: JustificanteImportPublicResultV
         lines.append(
             "modelo_filing_record_import\t"
             "aeat app modelo filing-record import WORK_UNIT_ID --evidence-kind aeat_live_capture "
-            f"--evidence-id {persisted.csv} --set CASILLA=VALUE",
+            "--secrets-stdin",
         )
     if isinstance(persisted, JustificanteCapturePublicResultV1):
         result = JustificanteCaptureResult(**summary.model_dump(), csv=persisted.csv)

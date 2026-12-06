@@ -38,6 +38,7 @@ from cadrumo.domain.iva_compensation.reconciliation import (
     IvaCompensationAuthoritySource,
     IvaCompensationReconciliationDecision,
 )
+from cadrumo.entrypoints.cli.tests.cli_fixture_worlds import invoke_filing_import
 from cadrumo.entrypoints.cli.tests.ordinary_m303_scenarios import joint_return_options
 from cadrumo.tests.cli_envelope import require_error_document, unwrap_schema_envelope
 
@@ -183,15 +184,14 @@ def test_filed_303_ficheros_imported_over_changed_quarters_put_their_figures_int
         assert Decimal(str(local_values["27"])) == Decimal(str(filed_values["27"])) + _LATE_CUOTA
 
         imported = _ok(
-            _invoke(
-                [
-                    "app", "modelo", "filing-record", "import", work_unit_id,
-                    "--evidence-kind", "aeat_csv_register",
-                    "--evidence-id", f"CSVSINTETICO303{period}",
-                    "--file", str(fichero),
-                ]
+            invoke_filing_import(
+                invoke_cached_cli,
+                work_unit_id=work_unit_id,
+                evidence_kind="aeat_csv_register",
+                evidence_reference_id=f"CSVSINTETICO303{period}",
+                options=("--file", str(fichero)),
             )
-        )  # fmt: skip
+        )
         outcomes.append(cast(dict[str, object], imported["reconciliation"])["outcome"])
 
     created_annual = _ok(
@@ -217,14 +217,13 @@ def test_a_casilla_spreadsheet_for_a_303_is_refused_naming_the_fichero(
     spreadsheet = tmp_path / "casillas.csv"
     spreadsheet.write_text("casilla,valor\n27,2100.00\n", encoding="utf-8")
 
-    refused = _invoke(
-        [
-            "app", "modelo", "filing-record", "import", str(created["work_unit_id"]),
-            "--evidence-kind", "aeat_csv_register",
-            "--evidence-id", "CSVSINTETICO3031T",
-            "--file", str(spreadsheet),
-        ]
-    )  # fmt: skip
+    refused = invoke_filing_import(
+        invoke_cached_cli,
+        work_unit_id=str(created["work_unit_id"]),
+        evidence_kind="aeat_csv_register",
+        evidence_reference_id="CSVSINTETICO3031T",
+        options=("--file", str(spreadsheet)),
+    )
 
     assert refused.exit_code != 0, refused.output
     error = require_error_document(refused.output)["error"]
@@ -236,5 +235,6 @@ def test_a_casilla_spreadsheet_for_a_303_is_refused_naming_the_fichero(
     bound = {item["argument_name"]: item for item in action["argument_bindings"]}
     assert bound["evidence_kind"]["value"] == "aeat_csv_register", action
     assert bound["evidence_kind"]["source"] == "operator_action.request_context", action
-    assert bound["evidence_reference_id"]["value"] == "CSVSINTETICO3031T", action
+    assert "evidence_reference_id" not in bound
+    assert "CSVSINTETICO3031T" not in refused.output
     assert bound["work_unit_id"]["value"] == created["work_unit_id"], action

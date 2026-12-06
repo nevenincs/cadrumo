@@ -12,6 +12,14 @@ from pathlib import Path
 from typing import Literal
 
 import typer
+from pydantic import ConfigDict, SecretStr
+
+from cadrumo_client.commands.errors import CliRefusedBoundaryError
+from cadrumo_client.commands.secure_input import (
+    MachineSecretPayload,
+    read_machine_secret_payload,
+    select_machine_secret_channel,
+)
 
 from ...application.calculations.observations_repository import ObservationSourceKind
 from ...application.modelo.action_errors import (
@@ -59,6 +67,20 @@ from .operation_modelo_verification_report_read import (
 )
 
 
+class FilingRecordImportSecrets(MachineSecretPayload):
+    """Evidence for a filing whose declared casillas come from a file."""
+
+    model_config = ConfigDict(hide_input_in_errors=True)
+
+    evidence_reference_id: SecretStr
+
+
+class FilingRecordInlineImportSecrets(FilingRecordImportSecrets):
+    """Evidence and the operator's newline-separated declared casillas."""
+
+    casilla_values: SecretStr
+
+
 def _work_unit_id(raw: str) -> str:
     """Validate a filing-record command work-unit id."""
     return validate_work_unit_id(raw)
@@ -99,18 +121,23 @@ def _filing_period(year: int, token: str) -> Period:
 
 
 def _import_input_values(
-    set_overrides: list[str] | None,
-    file: Path | None,
+    specs: SecretStr,
 ) -> dict[CasillaId, Decimal]:
-    """Validate the import transport choice and parse any ``--set`` values."""
-    if file is not None and (set_overrides is not None and set_overrides):
-        raise typer.BadParameter("filing-record import accepts either --file or --set, not both")
+    """Parse the protected casillas without disclosing rejected operands."""
     casilla_values: dict[CasillaId, Decimal] = {}
-    for spec in set_overrides or ():
-        key, value = _casilla_value(spec)
+    for spec in specs.get_secret_value().splitlines():
+        try:
+            key, lexical = parse_casilla_override(spec)
+        except (typer.BadParameter, ValueError):
+            raise CliRefusedBoundaryError(
+                translated_message="cli.app.modelo.filing_record.import_casilla_help"
+            ) from None
+        value = try_parse_canonical_decimal(lexical, max_fraction_digits=2)
+        if value is None or key in casilla_values:
+            raise CliRefusedBoundaryError(translated_message="cli.app.modelo.filing_record.import_casilla_help")
         casilla_values[key] = value
-    if not casilla_values and file is None:
-        raise typer.BadParameter(tr("cli.app.modelo.filing_record.import_set_required"))
+    if not casilla_values:
+        raise CliRefusedBoundaryError(translated_message="cli.app.modelo.filing_record.import_casilla_help")
     return casilla_values
 
 
@@ -185,32 +212,32 @@ def filing_record_import(
     ctx: typer.Context,
     work_unit_id: str,
     evidence_kind: ExternalEvidenceKind,
-    evidence_reference_id: str,
     actor: str = "aeat-import",
-    set_overrides: list[str] | None = None,
     file: Path | None = None,
     declared_kind: FilingDeclarationKind | None = None,
+    secrets_stdin: bool = False,
+    secrets_fd: int | None = None,
 ) -> None:
-    """Reconcile AEAT external evidence with the period's filing chain.
-
-    Typer validates :class:`ExternalEvidenceKind` at the boundary, the CLI parses
-    each ``--set`` value
-    into a :class:`CasillaId` decimal, resolves the active profile tax id, and
-    delegates to the profile-bound import operation, which decides how the
-    AEAT entry joins the chain. ``--declared-kind`` states the declaration kind
-    AEAT records, which a presentation after a confirmed declaration requires.
-    The result is emitted as :class:`FilingRecordImportResult`: the in-force
-    AEAT-attested entry and the reconciliation outcome, never a live submission
-    from this application.
-    """
+    """Reconcile protected external evidence with the exact profile's filing chain."""
     validated_work_unit_id = _work_unit_id(work_unit_id)
-    casilla_values = _import_input_values(set_overrides, file)
+    selection = select_machine_secret_channel(secrets_stdin=secrets_stdin, secrets_fd=secrets_fd)
+    if selection is None:
+        raise CliRefusedBoundaryError(translated_message="cli.app.modelo.filing_record.evidence_reference_id_help")
+    casilla_values = None
+    if file is None:
+        inline = read_machine_secret_payload(FilingRecordInlineImportSecrets, selection=selection)
+        evidence_reference = inline.evidence_reference_id
+        casilla_values = _import_input_values(inline.casilla_values)
+    else:
+        evidence_reference = read_machine_secret_payload(
+            FilingRecordImportSecrets, selection=selection
+        ).evidence_reference_id
     result = import_modelo_filing_record(
         ctx,
         work_unit_id=validated_work_unit_id,
-        casilla_values=casilla_values if file is None else None,
+        casilla_values=casilla_values,
         evidence_kind=evidence_kind,
-        evidence_reference_id=evidence_reference_id,
+        evidence_reference_id=evidence_reference.get_secret_value(),
         declared_kind=declared_kind,
         actor=actor,
         source_file=file,
@@ -220,7 +247,6 @@ def filing_record_import(
     lines = [
         "operation\tmodelo.filing_record.import",
         f"evidence_kind\t{evidence_kind.value}",
-        f"evidence_reference_id\t{evidence_reference_id}",
         *filing_record_lines(result),
         *filing_reconciliation_lines((reconciliation,)),
         *notice_lines(notices),

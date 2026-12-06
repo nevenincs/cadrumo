@@ -3261,10 +3261,10 @@ application:
       external_import_filed_header_requires_fichero: A filed Modelo {modelo} ({period})
         is recorded from the file presented to the AEAT, because only that file states
         the declaration type; a box spreadsheet does not. Import the filed file, or
-        state the filed figures one by one with --set.
-      external_import_justificante_mismatch: External-filing import evidence %{evidence_reference_id}
-        does not match modelo %{modelo}, filing year %{filing_year}, period %{period}.
-      external_import_justificante_missing: External-filing import evidence %{evidence_reference_id}
+        supply the filed figures in the protected casilla_values string without --file.
+      external_import_justificante_mismatch: The supplied receipt does not match
+        modelo %{modelo}, filing year %{filing_year}, period %{period}.
+      external_import_justificante_missing: External-filing import evidence
         (%{evidence_kind}) is not saved as a justificante record. Store a held receipt
         with `aeat app live justificante import --modelo MODELO --year YEAR --period
         PERIOD --file PATH --secrets-stdin`, with the expected code in the JSON string
@@ -3298,8 +3298,8 @@ application:
         to one of them.
       external_import_target_mismatch: The filing evidence does not belong to the
         selected profile, declaration or period.
-      external_import_tax_id_missing: External-filing import evidence %{evidence_reference_id}
-        (%{evidence_kind}) requires the filing taxpayer tax id before it can be tied
+      external_import_tax_id_missing: External-filing import evidence (%{evidence_kind})
+        requires the filing taxpayer tax id before it can be tied
         to a justificante record.
       external_import_unknown_casillas: 'The import of a return submitted outside
         Cadrumo carries box ids that the modelo definitions do not declare for modelo

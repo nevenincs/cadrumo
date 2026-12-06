@@ -3411,11 +3411,11 @@ application:
         Modelo {modelo} ({period}) se registra desde el fichero que se presentó a
         la AEAT, porque solo el fichero indica el tipo de declaración; una hoja de
         casillas no lo indica. Importa el fichero presentado o indica las cifras presentadas
-        una a una con --set.
-      external_import_justificante_mismatch: La evidencia de importación externa %{evidence_reference_id}
-        no coincide con el modelo %{modelo}, ejercicio %{filing_year}, periodo %{period}.
-      external_import_justificante_missing: La evidencia %{evidence_reference_id}
-        (%{evidence_kind}) de la presentación externa no está guardada como justificante.
+        en el campo protegido casilla_values sin usar --file.
+      external_import_justificante_mismatch: El justificante proporcionado no coincide
+        con el modelo %{modelo}, ejercicio %{filing_year}, periodo %{period}.
+      external_import_justificante_missing: La evidencia (%{evidence_kind}) de la
+        presentación externa no está guardada como justificante.
         Guarda un justificante que ya tienes con `aeat app live justificante import
         --modelo MODELO --year YEAR --period PERIOD --file PATH --secrets-stdin`,
         con el código esperado en el campo de texto csv del objeto JSON, u obtén el
@@ -3453,8 +3453,8 @@ application:
         cuál corresponde la importación.
       external_import_target_mismatch: La evidencia presentada no corresponde al perfil,
         declaración o período seleccionado.
-      external_import_tax_id_missing: La evidencia de importación externa %{evidence_reference_id}
-        (%{evidence_kind}) requiere el NIF del contribuyente antes de asociarse a
+      external_import_tax_id_missing: La evidencia de importación externa (%{evidence_kind})
+        requiere el NIF del contribuyente antes de asociarse a
         un registro de justificante.
       external_import_unknown_casillas: 'La importación de una declaración presentada
         fuera de Cadrumo contiene ids de casilla que las definiciones del modelo %{modelo}

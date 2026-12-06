@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import sys
 from pathlib import Path
 from uuid import UUID
@@ -105,7 +106,7 @@ def test_filing_record_import_file_uses_real_csv_parser_and_persists_lexicals(
     ) as session:
         source = tmp_path / "m130-filed.csv"
         source.write_text("casilla_code;value\n01; 001500.00 \n02;300,0\n", encoding="utf-8")
-        result = session.invoke_credential_reference(
+        command = (
             "app",
             "modelo",
             "filing-record",
@@ -113,13 +114,18 @@ def test_filing_record_import_file_uses_real_csv_parser_and_persists_lexicals(
             session.prepared,
             "--evidence-kind",
             "aeat_csv_register",
-            "--evidence-id",
-            "REALCSV23301",
             "--file",
             str(source),
         )
+        command_secret = {"evidence_reference_id": "REALCSV23301"}
+        result = session.invoke_credential_reference(*command, "--secrets-stdin", stdin=json.dumps(command_secret))
         assert result.exit_code == 0, result.output
         payload = unwrap_cli_result(result)
+        duplicate = session.invoke_credential_reference(*command, "--secrets-stdin", stdin=json.dumps(command_secret))
+        assert duplicate.exit_code == 0, duplicate.output
+        duplicate_payload = unwrap_cli_result(duplicate)
+        assert duplicate_payload["filing_record_id"] == payload["filing_record_id"]
+        assert duplicate_payload["reconciliation"]["outcome"] == "already_recorded"
 
         revision_result = session.invoke_password(
             "app", "modelo", "work", "revision", payload["calculation_revision_id"]
@@ -127,13 +133,18 @@ def test_filing_record_import_file_uses_real_csv_parser_and_persists_lexicals(
         assert revision_result.exit_code == 0, revision_result.output
         revision = unwrap_cli_result(revision_result)
         assert revision["input_values_by_casilla_id"] == {"01": " 001500.00 ", "02": "300,0"}
-        assert payload["external_evidence"]["reference_id"] == "REALCSV23301"
+        assert payload["external_evidence"]["kind"] == "aeat_csv_register"
+        for output in (result.output, duplicate.output):
+            assert "REALCSV23301" not in output
+            assert "001500.00" not in output
 
 
+@pytest.mark.parametrize("rows", ["01;764982.10\n", "01;764982.10x\n02;0\n"])
 def test_failed_csv_file_import_creates_no_filing_or_revision(
     tmp_path: Path,
     authority_operation: PinnedAuthorityOperation,
     run_cadrumo_cli,
+    rows: str,
 ) -> None:
     """A partial source is refused and leaves the exact work unit unchanged."""
 
@@ -148,7 +159,7 @@ def test_failed_csv_file_import_creates_no_filing_or_revision(
         invoke_cli=run_cadrumo_cli,
     ) as session:
         partial = tmp_path / "partial.csv"
-        partial.write_text("casilla_code;value\n01;1500\n", encoding="utf-8")
+        partial.write_text(f"casilla_code;value\n{rows}", encoding="utf-8")
         refused = session.invoke_credential_reference(
             "app",
             "modelo",
@@ -157,12 +168,14 @@ def test_failed_csv_file_import_creates_no_filing_or_revision(
             session.prepared,
             "--evidence-kind",
             "aeat_csv_register",
-            "--evidence-id",
-            "PARTIALCSV113",
+            "--secrets-stdin",
             "--file",
             str(partial),
+            stdin=json.dumps({"evidence_reference_id": "PARTIALCSV113"}),
         )
         assert refused.exit_code != 0
+        assert "764982.10" not in refused.output
+        assert "PARTIALCSV113" not in refused.output
 
         filings = session.invoke_password("app", "modelo", "filing-record", "list")
         assert filings.exit_code == 0, filings.output

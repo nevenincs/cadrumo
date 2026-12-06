@@ -147,7 +147,7 @@ def parse_casilla_lexical_spreadsheet(path: Path) -> dict[str, str]:
         raise local_observation_refusal(
             FilingImportRefusalCause.SOURCE_FILE,
             translated_message="errors.error.error_modelos",
-            context={"path": str(path), "malformed_rows": " | ".join(malformed)},
+            context={"path": str(path), "malformed_row_count": str(len(malformed))},
         )
     return {_cell(row, code_index): row[value_index] for row in data_rows if _cell(row, code_index)}
 

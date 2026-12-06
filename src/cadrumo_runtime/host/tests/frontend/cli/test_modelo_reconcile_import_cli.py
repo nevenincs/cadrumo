@@ -21,6 +21,7 @@ from cadrumo.adapters.persistence.storage.tests.secure_sql import (
     isolated_cli_backend,
 )
 from cadrumo.core.config import load_settings
+from cadrumo.entrypoints.cli.tests.cli_fixture_worlds import invoke_filing_import
 from cadrumo.tests.cli_envelope import unwrap_envelope_notices, unwrap_schema_envelope
 from cadrumo.tests.inventory import FIXTURES_DIR
 from cadrumo.tests.pdf_fixtures import multi_page_text_pdf_bytes, text_pdf_bytes
@@ -320,17 +321,48 @@ def test_held_zero_receipt_is_stored_locally_and_can_back_a_filed_record(
     assert viewed.exit_code == 0, viewed.output
     assert unwrap_schema_envelope(viewed.output)["source_kind"] == "aeat_sede_justificante"
 
-    filed = invoke_cached_cli(
-        [
-            "--format", "json", "app", "modelo", "filing-record", "import", work_unit_id,
-            "--evidence-kind", "aeat_justificante_pdf", "--evidence-id", _HELD_CSV,
-            "--set", "19=0.00",
-        ],
-    )  # fmt: skip
+    amounts = "19=0.00\n01=984531.27"
+
+    def import_filing(csv: str, *options: str, output_format: str = "json") -> Result:
+        return invoke_filing_import(
+            invoke_cached_cli,
+            work_unit_id=work_unit_id,
+            evidence_kind="aeat_justificante_pdf",
+            evidence_reference_id=csv,
+            casilla_values=amounts,
+            options=options,
+            output_format=output_format,
+        )
+
+    wrong_reference = "UNAPPROVEDCSV1234"
+    refused = import_filing(wrong_reference)
+    assert refused.exit_code != 0, refused.output
+    assert wrong_reference not in refused.output
+    assert "984531.27" not in refused.output
+    records = invoke_cached_cli(("--format", "json", "app", "modelo", "filing-record", "list"))
+    assert unwrap_schema_envelope(records.output)["record_count"] == 0
+
+    filed = import_filing(_HELD_CSV, "--declared-kind", "original")
     assert filed.exit_code == 0, filed.output
     filed_payload = unwrap_schema_envelope(filed.output)
     assert filed_payload["external_evidence"]["kind"] == "aeat_justificante_pdf", filed.output
     assert filed_payload["confirmation"] == "confirmada", filed.output
+    assert filed_payload["declaration_kind"] == "original"
+    assert _HELD_CSV not in filed.output
+    assert "984531.27" not in filed.output
+
+    duplicate = import_filing(_HELD_CSV)
+    assert duplicate.exit_code == 0, duplicate.output
+    duplicate_payload = unwrap_schema_envelope(duplicate.output)
+    assert duplicate_payload["filing_record_id"] == filed_payload["filing_record_id"]
+    assert duplicate_payload["reconciliation"]["outcome"] == "already_recorded"
+    text_duplicate = import_filing(_HELD_CSV, output_format="text")
+    assert text_duplicate.exit_code == 0, text_duplicate.output
+    assert filed_payload["filing_record_id"] in text_duplicate.output
+    for output in (filed.output, duplicate.output, text_duplicate.output, caplog.text):
+        assert _HELD_CSV not in output
+        assert wrong_reference not in output
+        assert "984531.27" not in output
 
 
 @pytest.mark.parametrize("mismatch", ["csv", "taxpayer", "period", "modelo"])
@@ -366,14 +398,13 @@ def test_a_held_receipt_with_wrong_identity_leaves_no_capture(
 def test_missing_receipt_record_names_both_live_and_local_capture_doors() -> None:
     _create_profile(parse_justificante(_RECEIPT).tax_id)
     work_unit_id = _create_work("130")
-    imported = invoke_cached_cli(
-        [
-            "--format", "json", "--language", "en",
-            "app", "modelo", "filing-record", "import", work_unit_id,
-            "--evidence-kind", "aeat_justificante_pdf", "--evidence-id", _HELD_CSV,
-            "--set", "19=0.00",
-        ],
-    )  # fmt: skip
+    imported = invoke_filing_import(
+        invoke_cached_cli,
+        work_unit_id=work_unit_id,
+        evidence_kind="aeat_justificante_pdf",
+        evidence_reference_id=_HELD_CSV,
+        casilla_values="19=0.00",
+    )
 
     assert imported.exit_code != 0, imported.output
     message = json.loads(imported.output)["error"]["message"]
@@ -381,6 +412,7 @@ def test_missing_receipt_record_names_both_live_and_local_capture_doors() -> Non
     assert "--secrets-stdin" in message
     assert "--csv" not in message
     assert "aeat app live justificante pull" in message, imported.output
+    assert _HELD_CSV not in imported.output
 
 
 def test_unreadable_held_receipt_is_refused_before_any_capture(tmp_path: Path) -> None:

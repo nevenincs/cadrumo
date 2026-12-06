@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from collections.abc import Mapping
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -44,7 +45,9 @@ from ....domain.modelos.filing_record import (
 )
 from ....domain.modelos.work_unit import derive_work_unit_id
 from .. import operation_modelo_filing_record_import as bridge
+from ..modelo_rendering import filing_record_lines
 from ..modelo_results import FilingRecordImportResult
+from .cli_runner import invoke_cached_cli
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_entrypoint]
 
@@ -181,14 +184,17 @@ def test_bridge_distinguishes_direct_values_from_secure_source_path(monkeypatch:
     assert len(submitted) == 1
     assert submitted[0].casilla_values == ((validated_casilla_id("01", surface="test"), "12.30"),)
     assert submitted[0].source_path is None
+    assert _REFERENCE not in repr(submitted[0])
+    assert "12.30" not in repr(submitted[0])
     assert result.operation == MODELO_FILING_RECORD_IMPORT_OPERATION_DEFINITION_ID
     assert result.evidence_kind is ExternalEvidenceKind.AEAT_CSV_REGISTER
-    assert result.evidence_reference_id == _REFERENCE
     assert result.reconciliation.outcome is FilingReconciliationOutcome.APPENDED
-    assert result.external_evidence is not None
-    assert result.external_evidence.reference_id == _REFERENCE
-    assert "source_transaction_ids" not in result.model_dump_json()
-    assert "settlement" not in result.model_dump_json()
+    assert result.external_evidence.kind is ExternalEvidenceKind.AEAT_CSV_REGISTER
+    for output in (result.model_dump_json(), "\n".join(filing_record_lines(result))):
+        assert _REFERENCE not in output
+        assert "12.30" not in output
+        assert "source_transaction_ids" not in output
+        assert "settlement" not in output
 
     source_path = Path("C:/synthetic/evidence.xlsx").resolve()
     file_projection = _projection()
@@ -200,6 +206,44 @@ def test_bridge_distinguishes_direct_values_from_secure_source_path(monkeypatch:
 
     assert submitted_file[0].casilla_values == ()
     assert submitted_file[0].source_path == str(source_path)
+
+
+_IMPORT_ARGS = (
+    "--language", "en", "app", "modelo", "filing-record", "import", _WORK_UNIT_ID,
+    "--evidence-kind", "aeat_csv_register",
+)  # fmt: skip
+
+
+def test_filing_import_help_describes_both_protected_input_modes() -> None:
+    result = invoke_cached_cli((*_IMPORT_ARGS, "--help"))
+    assert result.exit_code == 0
+    assert "--secrets-stdin" in result.output
+    assert "--secrets-fd" in result.output
+    assert "evidence_reference_id" in result.output
+    assert "casilla_values" in result.output
+    assert "--evidence-id" not in result.output
+    assert "--set" not in result.output
+
+
+@pytest.mark.parametrize("option", ["--evidence-id", "--set"])
+@pytest.mark.parametrize("attached", [False, True])
+def test_filing_import_rejects_retired_argv_inputs_without_echo(option: str, attached: bool) -> None:
+    secret = "01=987654.32" if option == "--set" else _REFERENCE
+    arguments = (f"{option}={secret}",) if attached else (option, secret)
+    refused = invoke_cached_cli((*_IMPORT_ARGS, *arguments))
+    assert refused.exit_code != 0
+    assert secret not in refused.output
+
+
+def test_filing_import_refuses_a_shared_profile_and_command_stdin() -> None:
+    refused = invoke_cached_cli(
+        ("--profile", "synthetic", "--profile-secrets-stdin", *_IMPORT_ARGS, "--secrets-stdin"),
+        input=json.dumps({"evidence_reference_id": _REFERENCE, "casilla_values": "01=987654.32"}),
+    )
+    assert refused.exit_code != 0
+    assert "Standard input cannot carry both" in refused.output
+    assert _REFERENCE not in refused.output
+    assert "987654.32" not in refused.output
 
 
 @pytest.mark.parametrize(

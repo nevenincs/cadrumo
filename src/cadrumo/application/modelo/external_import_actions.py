@@ -189,7 +189,6 @@ def _source_action_arguments(source: ExternalFilingBaselineSource) -> dict[str, 
     """Return the import arguments a source already states, so the refusal asks only for the rest."""
     return {
         "evidence_kind": source.evidence_kind.value,
-        "evidence_reference_id": source.evidence_reference_id,
     }
 
 
@@ -981,7 +980,6 @@ def _validated_external_reference[CasillaKey](
         raise external_import_refusal(
             FilingImportRefusalCause.SOURCE_VALUES,
             translated_message="application.modelo.errors.external_filing_no_casilla_values",
-            action_arguments={"evidence_reference_id": cleaned_reference} if cleaned_reference else None,
         )
     if not cleaned_reference:
         raise external_import_refusal(
@@ -1016,7 +1014,6 @@ def require_bound_justificante_artifact(
             FilingImportRefusalCause.TAXPAYER_TAX_ID,
             translated_message="application.modelo.errors.external_import_tax_id_missing",
             context={
-                "evidence_reference_id": evidence_reference_id,
                 "evidence_kind": evidence_kind.value,
             },
         )
@@ -1026,7 +1023,6 @@ def require_bound_justificante_artifact(
             FilingImportRefusalCause.JUSTIFICANTE_ARTIFACT,
             translated_message="application.modelo.errors.external_import_justificante_missing",
             context={
-                "evidence_reference_id": evidence_reference_id,
                 "evidence_kind": evidence_kind.value,
             },
         )
@@ -1041,12 +1037,11 @@ def require_bound_justificante_artifact(
             FilingImportRefusalCause.JUSTIFICANTE_TARGET,
             translated_message="application.modelo.errors.external_import_justificante_mismatch",
             context={
-                "evidence_reference_id": evidence_reference_id,
                 "modelo": modelo,
                 "filing_year": str(filing_year),
                 "period": period.registry_token,
             },
-            action_arguments={"evidence_kind": evidence_kind.value, "evidence_reference_id": evidence_reference_id},
+            action_arguments={"evidence_kind": evidence_kind.value},
         )
 
 

@@ -8,7 +8,9 @@ from pathlib import Path
 from uuid import UUID
 
 import typer
+from pydantic import ValidationError
 
+from cadrumo_client.commands.errors import CliRefusedBoundaryError
 from cadrumo_client.commands.profile_binding import bound_profile_client
 from cadrumo_client.commands.registered_operation import run_registered_operation
 from cadrumo_client.commands.registered_operation_contracts import RegisteredOperationCompletion
@@ -30,7 +32,7 @@ from ...core.operations import (
 from ...core.period import Period
 from ...domain.modelos.filing_record import ExternalEvidenceKind, FilingDeclarationKind
 from .filing_chain_payloads import filing_reconciliation_payload
-from .modelo_results import FilingRecordImportResult, ModeloRecordPayload
+from .modelo_results import FilingRecordImportResult
 
 
 def import_modelo_filing_record(
@@ -58,16 +60,21 @@ def import_modelo_filing_record(
 
     client = bound_profile_client(ctx)
     source_path = str(source_file.resolve()) if source_file is not None else None
-    request = ModeloFilingRecordImportRequest(
-        profile_id=client.profile_id,
-        work_unit_id=work_unit_id,
-        evidence_kind=evidence_kind,
-        evidence_reference_id=evidence_reference_id,
-        declared_kind=declared_kind,
-        actor=actor,
-        casilla_values=direct_values,
-        source_path=source_path,
-    )
+    try:
+        request = ModeloFilingRecordImportRequest(
+            profile_id=client.profile_id,
+            work_unit_id=work_unit_id,
+            evidence_kind=evidence_kind,
+            evidence_reference_id=evidence_reference_id,
+            declared_kind=declared_kind,
+            actor=actor,
+            casilla_values=direct_values,
+            source_path=source_path,
+        )
+    except ValidationError:
+        raise CliRefusedBoundaryError(
+            translated_message="cli.app.modelo.filing_record.evidence_reference_id_help"
+        ) from None
     completed = run_registered_operation(
         client,
         request,
@@ -82,7 +89,7 @@ def import_modelo_filing_record(
     if not isinstance(projection, ModeloFilingRecordImportProjection):
         raise invalid_completion_error(completed)
     return _project_filing_import_result(
-        completed, projection, client.profile_id, source_file, evidence_kind, evidence_reference_id
+        completed, projection, client.profile_id, source_file, evidence_kind, request.evidence_reference_id
     )
 
 
@@ -122,27 +129,24 @@ def _project_filing_import_result(
     """Correlate filing import before adapting its bounded existing CLI payload."""
     try:
         reconciliation = projection.reconciliation.to_result()
+        evidence = projection.record.external_evidence
         if (
             _filing_import_terminal_invalid(completed, reconciliation, source_file)
             or projection.profile_id != profile_id
             or projection.record.bucket_id != str(profile_id)
-            or projection.record.external_evidence is None
-            or (projection.record.external_evidence.kind is not evidence_kind)
-            or (projection.record.external_evidence.reference_id != evidence_reference_id)
+            or evidence is None
+            or evidence.kind is not evidence_kind
+            or evidence.reference_id != evidence_reference_id
         ):
             raise ValueError("filing import receipt or profile does not match its request")
-        record = ModeloRecordPayload.model_validate(
-            projection.record.model_dump(mode="python")
-            | {
+        result = FilingRecordImportResult.model_validate(
+            {
+                **projection.record.model_dump(mode="python", exclude={"aeat_register", "external_evidence"}),
                 "period": Period.from_year_and_code(
                     projection.record.filing_year,
                     projection.record.period,
-                )
-            }
-        )
-        result = FilingRecordImportResult.model_validate(
-            {
-                **record.model_dump(mode="python"),
+                ),
+                "external_evidence": evidence.model_dump(mode="python", exclude={"reference_id"}),
                 "reconciliation": filing_reconciliation_payload(reconciliation),
             }
         )
@@ -164,5 +168,4 @@ def _filing_import_cli_payload_mismatch(
         result.bucket_id != str(profile_id)
         or result.filing_record_id != reconciliation.filing_record_id
         or result.work_unit_id != projection.record.work_unit_id
-        or (result.external_evidence is None)
     )
