@@ -543,6 +543,11 @@ def _select_preflight_channels(
         profile_secrets_fd=source.descriptor,
     )
     leaf = _leaf_selection(spec, arguments)
+    activity_asset_create = spec.key == "app_ledger_actividad_asset_create"
+    if activity_asset_create and arguments.get("asset_stdin") is not True:
+        from cadrumo_client.commands.errors import CliRefusedBoundaryError
+
+        raise CliRefusedBoundaryError(translated_message="cli.app.ledger.actividad_asset.create_input_refused")
     invoice_figures_stdin = spec.key == "app_ledger_invoice_update" and arguments.get("figures_stdin") is True
     if invoice_figures_stdin and any(
         arguments.get(name) is not None
@@ -559,6 +564,7 @@ def _select_preflight_channels(
             "app_ledger_invoice_import_stream",
         }
         or invoice_figures_stdin
+        or activity_asset_create
     ):
         preflight_sources(root=root, leaf=MachineSecretSelection(channel=MachineSecretChannel.STDIN))
     else:

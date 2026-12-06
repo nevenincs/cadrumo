@@ -22,7 +22,13 @@ from cadrumo.domain.calculations.registry.authority import bundled_indexed_autho
 from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from cadrumo.entrypoints.ledger_action_composition import compose_ledger_action_ports
 
-from .actividad_asset_acquisition_support import MACHINE_PAID, cli_result, machine_purchase, machine_revision
+from .actividad_asset_acquisition_support import (
+    MACHINE_PAID,
+    cli_result,
+    create_asset,
+    machine_purchase,
+    machine_revision,
+)
 from .cli_runner import invoke_cached_cli
 from .runtime_profile_backend import runtime_cli_profile
 from .test_actividad_asset_accelerated_da18_cli import seed_direct_normal_profile
@@ -53,12 +59,7 @@ def test_a_split_of_an_asset_acquisition_refuses_naming_the_asset(tmp_path: Path
     with runtime_cli_profile(tmp_path=tmp_path, label="split guard") as profile:
         seed_direct_normal_profile(profile.storage_root, profile.bucket_id)
         payment = machine_purchase(tmp_path, acquired_on=_ACQUIRED_ON)
-        cli_result(
-            [
-                *("app", "ledger", "actividad-asset", "create", "--name", _NAME),
-                machine_revision(_ASSET_ID, payment, in_service=_ACQUIRED_ON),
-            ]
-        )
+        create_asset(machine_revision(_ASSET_ID, payment, in_service=_ACQUIRED_ON), name=_NAME)
 
         refused = invoke_cached_cli(["--format", "json", "--language", "es", *_split_arguments(payment)])
         assert refused.exit_code == get_error_exit_code(ErrorCategory.REFUSED), refused.output
@@ -78,12 +79,7 @@ def test_an_asset_naming_an_already_split_payment_shows_a_stale_acquisition(tmp_
     with runtime_cli_profile(tmp_path=tmp_path, label="split stale") as profile:
         seed_direct_normal_profile(profile.storage_root, profile.bucket_id)
         payment = machine_purchase(tmp_path, acquired_on=_ACQUIRED_ON)
-        cli_result(
-            [
-                *("app", "ledger", "actividad-asset", "create", "--name", _NAME),
-                machine_revision(_ASSET_ID, payment, in_service=_ACQUIRED_ON),
-            ]
-        )
+        create_asset(machine_revision(_ASSET_ID, payment, in_service=_ACQUIRED_ON), name=_NAME)
         assert _stale_acquisitions() == 0
 
         # A register written before the guard: the payment was split while the asset kept naming it.

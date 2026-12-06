@@ -36,6 +36,11 @@ cli:
           (JSON).
         create_help: Eszköz létrehozása az első, megváltoztathatatlan változatából
           (JSON).
+        create_input_help: Egy JSON-objektumot olvas az átirányított szabványos bemenetről,
+          benne az eszköz változatával (`revision`) és leíró adataival (`descriptor`).
+        create_input_refused: A --asset-stdin kapcsolóval adjon meg egyetlen érvényes,
+          legfeljebb 8192 bájtos UTF-8 JSON-objektumot, benne a `revision` és a `descriptor`
+          objektummal.
         describe_help: Rögzíti egy elem nevét, sorozatszámát és nyilvántartási adatait;
           egyetlen számítás sem változik.
         disposal_calculate_help: 'Helyben kiszámítja a kivezetés számadatait: a kapcsolókban

@@ -378,8 +378,21 @@ def _emit_click_exception(exc: BaseException) -> NoReturn:
     exit_code = int(getattr(exc, "exit_code", _ABORTED_EXIT_CODE))
     from cadrumo_client.commands.profile_authentication_notice import drain_profile_authentication_notices
 
+    as_json = _json_requested_for(exc)
+    command = _resolved_command_identifier(exc)
+    if command == "app.ledger.actividad_asset.create":
+        from typer._click.exceptions import UsageError
+
+        from ...core.i18n.render import tr
+
+        # Older callers may still pass the private revision in argv. Click's
+        # generic usage errors can quote rejected arguments verbatim.
+        exc = UsageError(
+            tr("cli.app.ledger.actividad_asset.create_input_refused", locale=_parse_time_output_language()),
+            ctx=getattr(exc, "ctx", None),
+        )
     authentication_notices = drain_profile_authentication_notices()
-    if _json_requested_for(exc):
+    if as_json:
         from .errors import write_stderr
 
         boundary = _build_parse_time_refusal(exc)
@@ -390,7 +403,7 @@ def _emit_click_exception(exc: BaseException) -> NoReturn:
                 # must not discover profile, sandbox, custody, or storage state
                 # merely to decorate its transport envelope.
                 active_profile=None,
-                command=_resolved_command_identifier(exc),
+                command=command,
                 notices=authentication_notices,
             ),
         )

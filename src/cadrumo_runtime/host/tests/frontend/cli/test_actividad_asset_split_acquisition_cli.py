@@ -22,7 +22,7 @@ from cadrumo.core.i18n.render import tr
 from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from cadrumo.tests.pdf_fixtures import text_pdf_bytes
 
-from .actividad_asset_acquisition_support import cli_result, machine_revision
+from .actividad_asset_acquisition_support import cli_result, create_asset, machine_revision
 from .cli_runner import invoke_cached_cli
 from .runtime_profile_backend import runtime_cli_profile
 from .test_actividad_asset_accelerated_da18_cli import seed_direct_normal_profile
@@ -80,12 +80,7 @@ def test_a_purchase_of_two_elements_feeds_two_elements(tmp_path: Path) -> None:
     with runtime_cli_profile(tmp_path=tmp_path, label="split acquisition") as profile:
         seed_direct_normal_profile(profile.storage_root, profile.bucket_id)
         purchase = _two_tool_purchase(tmp_path)
-        cli_result(
-            [
-                *("app", "ledger", "actividad-asset", "create", "--name", "Taladro"),
-                machine_revision("taladro", purchase, in_service=_BOUGHT_ON, basis_amount=_BASE),
-            ]
-        )
+        create_asset(machine_revision("taladro", purchase, in_service=_BOUGHT_ON, basis_amount=_BASE), name="Taladro")
         assert purchase not in _candidates()
 
         split = cli_result(
@@ -127,11 +122,8 @@ def test_a_purchase_of_two_elements_feeds_two_elements(tmp_path: Path) -> None:
             assert part["deduction_fact_kind"] == "domestic_current", part
             assert part["purchase_invoice_evidence_id"] == purchase_evidence, part
 
-        cli_result(
-            [
-                *("app", "ledger", "actividad-asset", "create", "--name", "Lijadora"),
-                machine_revision("lijadora", sander_part, in_service=_BOUGHT_ON, basis_amount=_SANDER[1]),
-            ]
+        create_asset(
+            machine_revision("lijadora", sander_part, in_service=_BOUGHT_ON, basis_amount=_SANDER[1]), name="Lijadora"
         )
         rows = cli_result(["app", "ledger", "actividad-asset", "list"])["rows"]
         assert sorted(row["asset_id"] for row in rows) == ["lijadora", "taladro"]
@@ -142,12 +134,7 @@ def test_an_element_left_on_a_split_purchase_moves_onto_the_part_it_keeps(tmp_pa
     with runtime_cli_profile(tmp_path=tmp_path, label="split acquisition kept later") as profile:
         seed_direct_normal_profile(profile.storage_root, profile.bucket_id)
         purchase = _two_tool_purchase(tmp_path)
-        cli_result(
-            [
-                *("app", "ledger", "actividad-asset", "create", "--name", "Taladro"),
-                machine_revision("taladro", purchase, in_service=_BOUGHT_ON, basis_amount=_BASE),
-            ]
-        )
+        create_asset(machine_revision("taladro", purchase, in_service=_BOUGHT_ON, basis_amount=_BASE), name="Taladro")
         # The ledger splits first and the drill moves onto its part after: a cost above what its part
         # paid refuses that move, so the split stays and the drill still names the whole purchase.
         refused = invoke_cached_cli(

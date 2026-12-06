@@ -45,7 +45,7 @@ from cadrumo.entrypoints.cli.tests.ordinary_m303_scenarios import joint_return_o
 from cadrumo.tests.cli_envelope import unwrap_schema_envelope
 from cadrumo.tests.pdf_fixtures import text_pdf_bytes
 
-from .actividad_asset_acquisition_support import acquisition_lineage
+from .actividad_asset_acquisition_support import acquisition_lineage, create_asset
 from .cli_runner import invoke_cached_cli
 from .runtime_profile_backend import runtime_cli_profile
 
@@ -294,7 +294,7 @@ def _register_machine(transaction_id: str) -> None:
         },
         separators=(",", ":"),
     )
-    created = _result(["app", "ledger", "actividad-asset", "create", "--name", _ASSET_ID, revision])
+    created = create_asset(revision, name=_ASSET_ID)
     revisions = created.get("revisions")
     assert isinstance(revisions, list)
     assert revisions[0]["asset_id"] == _ASSET_ID

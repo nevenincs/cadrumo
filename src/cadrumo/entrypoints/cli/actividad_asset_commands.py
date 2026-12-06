@@ -2,9 +2,14 @@
 
 from __future__ import annotations
 
+import json
+
 import typer
-from pydantic import BaseModel, TypeAdapter, ValidationError
+from pydantic import BaseModel, Field, TypeAdapter, ValidationError, field_validator
 from pydantic_core import InitErrorDetails
+
+from cadrumo_client.commands.errors import CliRefusedBoundaryError
+from cadrumo_client.commands.secure_input import MachineSecretPayload, read_protected_json_stdin
 
 from ...application.actividad_asset.activity_asset_contracts import (
     ActivityAssetAcquisitionPart,
@@ -53,6 +58,25 @@ _SUPERSEDING_CLAIMS = TypeAdapter(tuple[ActivityAssetSupersedingClaim, ...])
 _ACQUISITION_PARTS = TypeAdapter(tuple[ActivityAssetAcquisitionPart, ...])
 
 
+class _ActivityAssetCreateInput(MachineSecretPayload):
+    """The typed revision and its descriptor in one protected stdin object."""
+
+    revision: ActivityAssetRevision = Field(repr=False)
+    descriptor: ActivityAssetDescriptorFacts = Field(repr=False)
+
+    @field_validator("revision", mode="before")
+    @classmethod
+    def _parse_revision(cls, value: object) -> ActivityAssetRevision:
+        # The protected reader checks every object for duplicate keys before
+        # these models apply their strict JSON rules for dates, enums and decimals.
+        return ActivityAssetRevision.model_validate_json(json.dumps(value))
+
+    @field_validator("descriptor", mode="before")
+    @classmethod
+    def _parse_descriptor(cls, value: object) -> ActivityAssetDescriptorFacts:
+        return ActivityAssetDescriptorFacts.model_validate_json(json.dumps(value))
+
+
 def _descriptor(
     name: str,
     serial_number: str | None,
@@ -75,29 +99,14 @@ def _descriptor(
 
 def actividad_asset_create(
     ctx: typer.Context,
-    revision_json: str,
-    name: str,
-    serial_number: str | None = None,
-    description: str | None = None,
-    document_kind: str | None = None,
-    document_number: str | None = None,
-    supplier_name: str | None = None,
-    supplier_tax_id: str | None = None,
+    asset_stdin: bool = False,
 ) -> None:
-    """Create an activity asset from a typed JSON revision and its descriptive facts."""
-    result = create_activity_asset(
-        ctx,
-        revision=ActivityAssetRevision.model_validate_json(revision_json),
-        descriptor=_descriptor(
-            name,
-            serial_number,
-            description,
-            document_kind,
-            document_number,
-            supplier_name,
-            supplier_tax_id,
-        ),
-    )
+    """Create an activity asset from one protected JSON input object."""
+    refusal_key = "cli.app.ledger.actividad_asset.create_input_refused"
+    if not asset_stdin:
+        raise CliRefusedBoundaryError(translated_message=refusal_key)
+    payload = read_protected_json_stdin(_ActivityAssetCreateInput, refusal_message=refusal_key)
+    result = create_activity_asset(ctx, revision=payload.revision, descriptor=payload.descriptor)
     if result.history is None:
         raise InternalInvariantError("successful activity-asset creation omitted its history")
     history = result.history.to_domain()
