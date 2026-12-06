@@ -173,6 +173,7 @@ class FieldEditScreen(ModalScreen[str | None]):
         self.query_one("#edit-label", Label).update(self._prompt)
         if self.query("#edit-help"):
             self.query_one("#edit-help", Static).update(field_help_text(self._field))
+        if self.query("#edit-help-fold"):
             self.query_one("#edit-help-fold", DisclosureGroup).title = tr("flows.manager.help.about")
         if self._field.choices:
             options = self.query_one("#edit-options", OptionList)
@@ -344,14 +345,17 @@ def _field_edit_content(screen: FieldEditScreen) -> ComposeResult:
         ),
         "flows.progress.required" if screen._field.required else "flows.progress.optional",
     )
+    help_text = field_help_text(screen._field)
+    show_help_before_entry = screen._field.path == "auth.numero_soporte"
+    if help_text and show_help_before_entry:
+        yield Static(help_text, id="edit-help", markup=False)
     yield from _field_editor_input(screen)
     yield Static(id="edit-refusal")
     if screen._box_hides_a_value:
         yield localized(
             Static(tr("flows.manager.edit.masked_kept"), id="edit-masked-note"), "flows.manager.edit.masked_kept"
         )
-    help_text = field_help_text(screen._field)
-    if help_text:
+    if help_text and not show_help_before_entry:
         yield DisclosureGroup(
             Static(help_text, id="edit-help", markup=False),
             title=tr("flows.manager.help.about"),

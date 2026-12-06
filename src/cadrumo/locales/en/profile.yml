@@ -296,10 +296,10 @@ profile:
         fecha_validez:
           label: Validity date
         numero_soporte:
-          format: 'On a foreigner identity card (TIE) or residence permit: E followed
-            by 8 digits; if your card shows fewer, add zeros after the E (E00235566).
-            On an EU citizen registration certificate: C followed by up to 8 digits
-            (C01234567 or C1234567).'
+          format: Use C for an EU citizen registration certificate. Use E for a foreigner
+            identity card (TIE) or residence permit. Enter the letter and digits.
+            If there are fewer than eight digits, Cadrumo adds zeros immediately after
+            the letter.
           label: Support number
         provider:
           label: Authentication method

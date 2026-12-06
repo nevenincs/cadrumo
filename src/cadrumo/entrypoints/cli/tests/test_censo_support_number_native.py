@@ -82,7 +82,7 @@ def test_cli_saves_reads_back_and_refuses_a_nie_support_number(tmp_path: Path, m
         profile.observe_failures(observations.append)
         profile.register(label="native-censo-support", facts=facts)
 
-        typed.append("E235566")
+        typed.append("235566")
         refused = _invoke(profile, "config", "profile", "censo", "pull", "--configure-auth")
         assert refused.exit_code != 0, (refused.output, observations)
         # The product says what the support number takes; the value typed is never echoed.
@@ -91,12 +91,14 @@ def test_cli_saves_reads_back_and_refuses_a_nie_support_number(tmp_path: Path, m
             tr("profile.schema.field.auth.numero_soporte.format", locale=language) in refused.output
             for language in SUPPORTED_OUTPUT_LANGUAGES
         ), refused.output
-        assert "E235566" not in refused.output
+        assert "235566" not in refused.output
         assert not _support(seen[-1])
 
-        typed.append("E00235566")
+        typed.append("E235566")
         saved = _invoke(profile, "config", "profile", "censo", "pull", "--configure-auth")
         assert saved.exit_code != 0, (saved.output, observations)
+        assert tr("profile.schema.field.auth.numero_soporte.format", locale="en") in saved.output
+        assert "E235566" not in saved.output
         assert "E00235566" not in saved.output
         # Read back by the worker from the encrypted profile: the support number is now held.
         reread = _invoke(profile, "config", "profile", "censo", "pull")

@@ -462,9 +462,9 @@ test("the access dialog has one way to cancel and drops the method requirement o
 
 /** The format the product says a NIE support number takes, in English. */
 const SUPPORT_FORMAT =
-  "On a foreigner identity card (TIE) or residence permit: E followed by 8 digits; if your card shows fewer, add zeros after the E (E00235566). On an EU citizen registration certificate: C followed by up to 8 digits (C01234567 or C1234567).";
+  "Use C for an EU citizen registration certificate. Use E for a foreigner identity card (TIE) or residence permit. Enter the letter and digits. If there are fewer than eight digits, Cadrumo adds zeros immediately after the letter.";
 
-test("the NIE support number is asked with the format AEAT prints it in", async ({
+test("the NIE support number shows document and padding guidance before entry", async ({
   page,
 }) => {
   await open(page, "censo-nie");
@@ -478,7 +478,7 @@ test("the NIE support number is asked with the format AEAT prints it in", async 
   const support = editor.getByLabel("Support number", { exact: true });
   // The format is the input's own description, not a note somewhere in the dialog.
   await expect(support).toHaveAccessibleDescription(SUPPORT_FORMAT);
-  await support.fill("E00235566");
+  await support.fill("E235566");
   await save(editor).click();
   await expect(editor).toHaveCount(0);
   await expect(band(page)).not.toContainText(
@@ -497,8 +497,10 @@ test("the support number's own detail says the format it takes", async ({
     name: "Support number",
     exact: true,
   });
-  await dialog.getByText(label("desktop.profile.field_help")).click();
-  await expect(dialog).toContainText(SUPPORT_FORMAT);
+  await expect(dialog.getByText(SUPPORT_FORMAT)).toBeVisible();
+  await expect(
+    dialog.getByLabel("Support number", { exact: true }),
+  ).toHaveAccessibleDescription(SUPPORT_FORMAT);
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
 });
@@ -519,7 +521,7 @@ test("a refused support number is told in the application's words, not a generic
     (words) => window.__scenarioProfile!.refuse(words),
     served,
   );
-  await editor.getByLabel("Support number", { exact: true }).fill("E235566");
+  await editor.getByLabel("Support number", { exact: true }).fill("235566");
   await save(editor).click();
   const alerts = editor.getByRole("alert");
   await expect(alerts).toHaveCount(1);

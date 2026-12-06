@@ -293,10 +293,10 @@ profile:
         fecha_validez:
           label: Érvényességi dátum
         numero_soporte:
-          format: 'Külföldi személyazonosító kártyán (TIE) vagy tartózkodási engedélyen:
-            E, majd 8 számjegy; ha a kártyádon kevesebb szerepel, írj nullákat az
-            E után (E00235566). Uniós polgár nyilvántartási igazolásán: C, majd legfeljebb
-            8 számjegy (C01234567 vagy C1234567).'
+          format: Az uniós polgár regisztrációs igazolásához a C betűt használd. A
+            külföldi személyazonosító kártyához (TIE) vagy a tartózkodási engedélyhez
+            az E betűt használd. Add meg a betűt és a számjegyeket. Ha nyolcnál kevesebb
+            a számjegy, a Cadrumo közvetlenül a betű után szúr be nullákat.
           label: Támogatási szám
         provider:
           label: Hitelesítési mód

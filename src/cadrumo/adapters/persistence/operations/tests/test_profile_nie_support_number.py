@@ -163,14 +163,12 @@ def test_a_nie_holder_sets_reads_back_and_is_refused_a_malformed_support_number(
             offered = {view.path: view for section in overview.sections for view in section.fields}
             assert offered[_SUPPORT].help == (tr("profile.schema.field.auth.numero_soporte.format"),)
 
-            # A TIE number and an EU certificate number with fewer printed digits both save and read back.
-            for value in ("E00235566", "C1234567"):
+            for value, normalized in (("E235566", "E00235566"), ("C1234567", "C01234567")):
                 saved = door.write(_SUPPORT, value)
                 assert saved.terminal_condition is OperationTerminalCondition.SUCCEEDED
-                assert record_to_path_values(_current(profile_id, authority))[_SUPPORT] == value
+                assert record_to_path_values(_current(profile_id, authority))[_SUPPORT] == normalized
 
-            # A TIE number short of its zeros, and the card's machine-readable prefix, are refused with the reason.
-            for malformed in ("E235566", "IXESPE00235566", "e00235566"):
+            for malformed in ("235566", "IXESPE00000019", "e00000018", "E123456789"):
                 before = _current(profile_id, authority)
                 detail = _refusal(door.write(_SUPPORT, malformed), operands)
                 assert detail.message_key == "application.user_profile.errors.profile_value_format"
@@ -179,7 +177,7 @@ def test_a_nie_holder_sets_reads_back_and_is_refused_a_malformed_support_number(
                 assert malformed not in str(detail.model_dump())
                 after = _current(profile_id, authority)
                 assert after.content_digest == before.content_digest
-                assert record_to_path_values(after)[_SUPPORT] == "C1234567"
+                assert record_to_path_values(after)[_SUPPORT] == "C01234567"
 
 
 def test_a_dni_holder_is_not_offered_nor_admitted_a_support_number(tmp_path: Path) -> None:

@@ -105,12 +105,9 @@ class ProfileFieldCodeList(StrEnum):
 class ProfileFieldValueFormat(StrEnum):
     """Closed catalogue of printed-document formats a text field's value must take."""
 
-    #: The número de soporte of a NIE document, as AEAT's Cl@ve registration
-    #: guide states it ("Cl@ve - Asistencia en Oficinas de Registro", section
-    #: 2.1.6): on a Tarjeta de Identidad de Extranjero or a residence permit an
-    #: E followed by 8 digits, zero-filled after the E when fewer are printed;
-    #: on a Certificado de Registro de Ciudadano de la Unión a C followed by 8
-    #: digits, or by the digits printed when there are fewer.
+    #: AEAT takes E for a TIE or residence permit and C for an EU citizen
+    #: registration certificate, followed by eight digits. The stored format
+    #: also accepts previously saved C numbers with fewer digits.
     NIE_NUMERO_SOPORTE = "nie_numero_soporte"
 
 
@@ -118,6 +115,18 @@ _VALUE_FORMAT_SHAPES: Final[Mapping[ProfileFieldValueFormat, re.Pattern[str]]] =
     ProfileFieldValueFormat.NIE_NUMERO_SOPORTE: re.compile(r"^(?:E[0-9]{8}|C[0-9]{1,8})$"),
 }
 """The shape each declared format accepts, exhaustive over :class:`ProfileFieldValueFormat`."""
+
+_NIE_SUPPORT_ENTRY = re.compile(r"[CE][0-9]{1,8}")
+
+
+def normalize_nie_support_number(value: str) -> str:
+    """Pad a support number with an explicit document prefix for Cl@ve.
+
+    Other inputs pass through to the format validator for a redacted refusal.
+    """
+    if _NIE_SUPPORT_ENTRY.fullmatch(value) is None:
+        return value
+    return value[0] + value[1:].zfill(8)
 
 
 class ProfileSnapshotPolicy(StrEnum):

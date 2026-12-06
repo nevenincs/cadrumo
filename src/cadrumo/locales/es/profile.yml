@@ -296,10 +296,10 @@ profile:
         fecha_validez:
           label: Fecha de validez
         numero_soporte:
-          format: 'En la tarjeta de identidad de extranjero (TIE) o el permiso de
-            residencia: E seguida de 8 cifras; si tu tarjeta muestra menos, añade
-            ceros tras la E (E00235566). En el certificado de registro de ciudadano
-            de la Unión: C seguida de hasta 8 cifras (C01234567 o C1234567).'
+          format: Usa C para el certificado de registro de ciudadano de la Unión Europea.
+            Usa E para la tarjeta de identidad de extranjero (TIE) o el permiso de
+            residencia. Introduce la letra y las cifras. Si hay menos de ocho cifras,
+            Cadrumo añade ceros justo después de la letra.
           label: Número de soporte
         provider:
           label: Método de autenticación

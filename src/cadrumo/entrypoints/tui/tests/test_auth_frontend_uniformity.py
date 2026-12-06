@@ -6,7 +6,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
-from textual.widgets import Input
+from textual.widgets import Input, Static
 
 from ....adapters.persistence.storage.tests.secure_sql import isolated_profile_storage_root
 from ....application.auth.operation_definitions import (
@@ -23,6 +23,7 @@ from ....application.user_profile.profile_record_repository import ProfileRecord
 from ....application.user_profile.registration import register_profile_with_credentials
 from ....core.auth_provider import AuthProviderKind
 from ....core.bucket_pointer import require_active_bucket_id
+from ....core.i18n.render import tr
 from ....core.operations import OperationTerminalCondition, profile_operation_subject
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from ...operation_composition import compose_operation_dependencies
@@ -62,6 +63,9 @@ async def test_sensitive_profile_input_hides_values_while_typing(profile_operati
         await settle(pilot)
         entry = dialog.query_one("#edit-input", Input)
         assert entry.password
+        assert tr("profile.schema.field.auth.numero_soporte.format") in str(
+            dialog.query_one("#edit-help", Static).render()
+        )
         entry.value = "SYNTHETIC-CONTRAST-INPUT"
         await settle(pilot)
         assert entry.password

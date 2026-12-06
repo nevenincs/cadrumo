@@ -27,6 +27,7 @@ from ...core.logging import get_logger
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.time.utc import parse_iso_datetime, validate_utc_aware
 from ...domain.calculations.registry.tax_id_runtime import validate_runtime_identity, validate_runtime_spanish_tax_id
+from ...domain.user_profile.schema import normalize_nie_support_number
 from ...domain.user_profile.values import ProfileSetupState
 from ..auth_credentials import ActiveCertificateCredentials
 from ..workflow.persistence import workflow_state_repository
@@ -663,12 +664,7 @@ def _normalise_tax_identity(value: object) -> str:
 
 
 def _normalise_credential(value: object) -> str:
-    """Strip a credential without case-folding it.
-
-    A DNI/NIE is canonically upper-case, but a numero de soporte is
-    transcribed from the document exactly as printed, so only surrounding
-    whitespace is removed here.
-    """
+    """Unwrap a credential and remove surrounding whitespace."""
     if isinstance(value, SecretStr):
         value = value.get_secret_value()
     return str(value or "").strip()
@@ -803,14 +799,15 @@ def resolve_clave_credentials(
     # representation is refused and the identity guard refuses any divergence.
     # So the profile's tax identifier IS the Cl@ve identity, its single source.
     profile_dni_nie = facts.tax_id
+    profile_numero_soporte = normalize_nie_support_number(facts.numero_soporte)
     return ClaveCredentials(
         provider_kind=provider_kind,
         dni_nie=profile_dni_nie or settings_dni_nie,
-        numero_soporte=facts.numero_soporte or settings_numero_soporte,
+        numero_soporte=profile_numero_soporte or normalize_nie_support_number(settings_numero_soporte),
         fecha_validez=facts.fecha_validez or settings_fecha_validez,
         profile_tax_id=facts.tax_id,
         profile_dni_nie=profile_dni_nie,
-        profile_numero_soporte=facts.numero_soporte,
+        profile_numero_soporte=profile_numero_soporte,
         profile_fecha_validez=facts.fecha_validez,
     )
 
@@ -1037,11 +1034,9 @@ def bind_clave_credentials_to_settings(
 
     The outbound providers read their credentials from :class:`Settings`,
     so a value the profile holds is inert until it is bound here. When the
-    profile carries nothing the caller's settings are returned unchanged,
-    which keeps the environment-configured path byte-identical. A profile
-    that never chose a Cl@ve Movil route therefore keeps the settings route,
-    whose default is :data:`~core.auth_provider.DEFAULT_CLAVE_MOVIL_ROUTE`;
-    only an explicit profile choice overrides it.
+    settings provide a short support number, bind its padded form here too.
+    An explicit profile route overrides the settings route, whose default
+    is :data:`~core.auth_provider.DEFAULT_CLAVE_MOVIL_ROUTE`.
     """
     overrides: dict[str, object] = {}
     if credentials.profile_dni_nie:
@@ -1056,6 +1051,10 @@ def bind_clave_credentials_to_settings(
             overrides["cadrumo_clave_prefer_non_qr"] = route is ClaveMovilRoute.APP_REQUEST
         if credentials.profile_numero_soporte:
             overrides["cadrumo_clave_movil_nie_soporte"] = SecretStr(credentials.profile_numero_soporte)
+        elif credentials.reads_numero_soporte and credentials.numero_soporte != _normalise_credential(
+            settings.cadrumo_clave_movil_nie_soporte
+        ):
+            overrides["cadrumo_clave_movil_nie_soporte"] = SecretStr(credentials.numero_soporte)
         if credentials.profile_fecha_validez:
             # The DNI contraste setting is a plain ``str`` the page flow types
             # verbatim into the AEAT form, so it is bound unwrapped.
