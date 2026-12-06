@@ -130,6 +130,8 @@ def _prompt_field(client: FrontendClient, path: str) -> None:
         "",
     )
     # Credential inputs never become prompt defaults or get echoed to stdout.
+    if path == "auth.numero_soporte":
+        write_stderr(tr("profile.schema.field.auth.numero_soporte.format"))
     value = prompt_secret_no_echo(tr("cli.censo_auth.field", field=path))
     if value:
         try:

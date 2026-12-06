@@ -181,7 +181,8 @@ def test_an_unchosen_route_without_a_contraste_names_the_missing_contraste(
     }
 
 
-def test_profile_numero_soporte_reaches_the_non_qr_contraste_setting() -> None:
+@pytest.mark.parametrize(("stored", "expected"), [(_SOPORTE, _SOPORTE), ("C1234567", "C01234567")])
+def test_profile_numero_soporte_reaches_the_non_qr_contraste_setting(stored: str, expected: str) -> None:
     """The numero de soporte is the contraste the non-QR form types in.
 
     It is read from :class:`Settings` by the page flow, so a profile-borne
@@ -191,7 +192,7 @@ def test_profile_numero_soporte_reaches_the_non_qr_contraste_setting() -> None:
     _register_profile(
         **{
             "identity.tax_id": _NIE,
-            "auth.numero_soporte": _SOPORTE,
+            "auth.numero_soporte": stored,
             "auth.clave_movil_route": ClaveMovilRoute.APP_REQUEST.value,
         },
     )
@@ -207,7 +208,7 @@ def test_profile_numero_soporte_reaches_the_non_qr_contraste_setting() -> None:
         )
 
     assert bound.cadrumo_clave_movil_nie_soporte is not None
-    assert bound.cadrumo_clave_movil_nie_soporte.get_secret_value() == _SOPORTE
+    assert bound.cadrumo_clave_movil_nie_soporte.get_secret_value() == expected
 
 
 def test_rebinding_the_settings_preserves_every_other_secret() -> None:
@@ -590,7 +591,7 @@ def test_the_profile_tax_id_wins_over_a_differing_setting(provider: AuthProvider
     assert bound_identity.get_secret_value() == _TAX_ID
 
 
-@pytest.mark.parametrize("support_number", ["E235566", "IXESPE00235566", "e00235566"])
+@pytest.mark.parametrize("support_number", ["235566", "IXESPE00235566", "e00235566", "C123456789"])
 def test_an_environment_support_number_outside_the_printed_format_is_refused_as_a_profile_one_is(
     support_number: str,
 ) -> None:
@@ -627,14 +628,17 @@ def test_an_environment_support_number_outside_the_printed_format_is_refused_as_
     assert support_number not in repr(context)
 
 
-def test_an_environment_support_number_in_the_printed_format_reaches_the_form() -> None:
-    """A well-formed fallback passes the check and is the value the provider reads."""
+@pytest.mark.parametrize(
+    ("entered", "expected"), [(_SOPORTE, _SOPORTE), ("E235566", "E00235566"), ("C1234567", "C01234567")]
+)
+def test_an_environment_support_number_reaches_the_form_padded(entered: str, expected: str) -> None:
+    """The provider reads the normalized fallback after the format check."""
     _register_profile(
         **{"identity.tax_id": _NIE, "auth.clave_movil_route": ClaveMovilRoute.APP_REQUEST.value},
     )
     with override_settings(
         cadrumo_clave_movil_dni_nie=SecretStr(_NIE),
-        cadrumo_clave_movil_nie_soporte=SecretStr(_SOPORTE),
+        cadrumo_clave_movil_nie_soporte=SecretStr(entered),
     ) as settings:
         bound, expected_identity = prepare_clave_auth(
             settings,
@@ -645,7 +649,7 @@ def test_an_environment_support_number_in_the_printed_format_reaches_the_form() 
 
     assert expected_identity == _NIE
     assert bound.cadrumo_clave_movil_nie_soporte is not None
-    assert bound.cadrumo_clave_movil_nie_soporte.get_secret_value() == _SOPORTE
+    assert bound.cadrumo_clave_movil_nie_soporte.get_secret_value() == expected
 
 
 def test_a_dni_holder_is_not_refused_for_a_support_number_the_form_never_types() -> None:
@@ -653,7 +657,7 @@ def test_a_dni_holder_is_not_refused_for_a_support_number_the_form_never_types()
     _register_profile(**{"auth.clave_movil_route": ClaveMovilRoute.APP_REQUEST.value})
     with override_settings(
         cadrumo_clave_movil_dni_nie=SecretStr(_TAX_ID),
-        cadrumo_clave_movil_nie_soporte=SecretStr("E235566"),
+        cadrumo_clave_movil_nie_soporte=SecretStr("235566"),
         cadrumo_clave_movil_dni_fecha=_FECHA_VALIDEZ,
     ) as settings:
         _bound, expected_identity = prepare_clave_auth(

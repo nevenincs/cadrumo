@@ -143,6 +143,15 @@ async def test_method_specific_editor_saves_then_reopens_stored_fields_and_hides
         assert secret.display is (provider is not AuthProviderKind.CLAVE_MOVIL)
         assert screen.query_one("#aeat-auth-route").display is (provider is AuthProviderKind.CLAVE_MOVIL)
         assert screen.query_one("#aeat-auth-path").display is (provider is AuthProviderKind.CERTIFICATE)
+        support_hint = screen.query_one("#aeat-auth-support-hint", Static)
+        assert support_hint.display is (provider is AuthProviderKind.CLAVE_MOVIL)
+        if support_hint.display:
+            assert tr("profile.schema.field.auth.numero_soporte.format") in str(support_hint.render())
+            routes.value = ClaveMovilRoute.QR.value
+            await settle(pilot)
+            assert not support_hint.display
+            routes.value = ClaveMovilRoute.APP_REQUEST.value
+            await settle(pilot)
         if secret.display:
             secret.value = "private-password-sentinel"
         save = screen.query_one("#aeat-auth-save", Button)

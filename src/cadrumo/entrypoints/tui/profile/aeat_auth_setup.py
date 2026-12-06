@@ -116,16 +116,25 @@ class AeatAuthSetupScreen(Screen[tuple[ProfileOverview, AuthSyncReadiness] | Non
                 allow_blank=False,
                 id="aeat-auth-route",
             )
+            yield localized(
+                Static(tr("tui.aeat_auth.document_hint"), id="aeat-auth-document-hint", markup=False),
+                "tui.aeat_auth.document_hint",
+            )
             for index, path in enumerate(_FACT_PATHS):
                 yield localized(
                     Static(tr(f"profile.schema.field.{path}.label"), id=f"aeat-auth-label-{index}", markup=False),
                     f"profile.schema.field.{path}.label",
                 )
+                if path == "auth.numero_soporte":
+                    yield localized(
+                        Static(
+                            tr("profile.schema.field.auth.numero_soporte.format"),
+                            id="aeat-auth-support-hint",
+                            markup=False,
+                        ),
+                        "profile.schema.field.auth.numero_soporte.format",
+                    )
                 yield Input(id=f"aeat-auth-field-{index}")
-            yield localized(
-                Static(tr("tui.aeat_auth.document_hint"), id="aeat-auth-document-hint", markup=False),
-                "tui.aeat_auth.document_hint",
-            )
             yield localized(
                 Static(tr("tui.aeat_auth.certificate_path"), id="aeat-auth-path-label", markup=False),
                 "tui.aeat_auth.certificate_path",
@@ -176,15 +185,17 @@ class AeatAuthSetupScreen(Screen[tuple[ProfileOverview, AuthSyncReadiness] | Non
         route = cast("Select[str]", self.query_one("#aeat-auth-route", Select)).value
         movil = method == AuthProviderKind.CLAVE_MOVIL.value
         certificate = method == AuthProviderKind.CERTIFICATE.value
+        app_request = movil and route == ClaveMovilRoute.APP_REQUEST.value
         for selector in ("#aeat-auth-route", "#aeat-auth-route-label"):
             self.query_one(selector).display = movil
-        self.query_one("#aeat-auth-document-hint").display = movil and route == ClaveMovilRoute.APP_REQUEST.value
+        for selector in ("#aeat-auth-document-hint", "#aeat-auth-support-hint"):
+            self.query_one(selector).display = app_request
         for index in range(len(_FACT_PATHS)):
             visible = _fact_visible(
                 index,
                 certificate=certificate,
                 method_selected=method is not Select.NULL,
-                app_request=movil and route == ClaveMovilRoute.APP_REQUEST.value,
+                app_request=app_request,
             )
             self.query_one(f"#aeat-auth-field-{index}").display = visible
             self.query_one(f"#aeat-auth-label-{index}").display = visible

@@ -332,6 +332,7 @@ def judge_manager_profile_field_mutation(
     profile_decode_context: ProfileDecodeContext,
 ) -> JudgedProfileFactChanges:
     """Judge the manager's one-field trim-or-clear change against the current record, writing nothing."""
+    from ...domain.user_profile.schema import normalize_nie_support_number
     from .profile_record_repository import ProfileRecordRepository
 
     current = ProfileRecordRepository.for_current_session(
@@ -347,10 +348,13 @@ def judge_manager_profile_field_mutation(
             expected_content_digest=expected_content_digest,
             field_paths=(path,) if path in profile_decode_context.schema.field_paths else (),
         )
+    value = value.strip()
+    if path == "auth.numero_soporte":
+        value = normalize_nie_support_number(value)
     return judge_profile_fact_changes(
         profile_id=profile_id,
         current=current,
-        changes=(UserProfileFact(path=path, value=value.strip() or None),),
+        changes=(UserProfileFact(path=path, value=value or None),),
         schema=profile_decode_context.schema,
     )
 

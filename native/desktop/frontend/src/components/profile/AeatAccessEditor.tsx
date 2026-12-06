@@ -459,6 +459,11 @@ export function AeatAccessEditor({
                 <FieldLabel htmlFor={`${id}-fact-${index}`}>
                   {field.label}
                 </FieldLabel>
+                {help && (
+                  <FieldDescription id={`${id}-fact-${index}-help`}>
+                    {help}
+                  </FieldDescription>
+                )}
                 <ProfileValueEditor
                   field={field}
                   id={`${id}-fact-${index}`}
@@ -482,11 +487,6 @@ export function AeatAccessEditor({
                     setFacts({ ...facts, [field.path]: value });
                   }}
                 />
-                {help && (
-                  <FieldDescription id={`${id}-fact-${index}-help`}>
-                    {help}
-                  </FieldDescription>
-                )}
                 <FieldError id={`${id}-fact-${index}-refused`}>
                   {refusal !== null &&
                     t("desktop.editor.date.refused", { raw: refusal })}

@@ -295,10 +295,10 @@ profile:
         fecha_validez:
           label: Data de validesa
         numero_soporte:
-          format: 'A la targeta d''identitat d''estranger (TIE) o el permís de residència:
-            E seguida de 8 xifres; si la teva targeta en mostra menys, afegeix zeros
-            després de la E (E00235566). Al certificat de registre de ciutadà de la
-            Unió: C seguida de fins a 8 xifres (C01234567 o C1234567).'
+          format: Fes servir C per al certificat de registre de ciutadà de la Unió
+            Europea. Fes servir E per a la targeta d’identitat d’estranger (TIE) o
+            el permís de residència. Introdueix la lletra i les xifres. Si hi ha menys
+            de vuit xifres, Cadrumo afegeix zeros just després de la lletra.
           label: Número de suport
         provider:
           label: Mètode d'autenticació

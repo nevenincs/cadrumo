@@ -206,12 +206,21 @@ export function ProfileEditor({
               const text = unread(field);
               const refusal =
                 text !== null && told.has(field.path) ? text : null;
+              const supportHelp =
+                field.path === "auth.numero_soporte"
+                  ? field.help?.join(" ")
+                  : undefined;
               return (
                 <Field key={field.path} data-invalid={refusal !== null}>
                   <FieldLabel htmlFor={`${id}-${index}`}>
                     {field.label}
                     {field.required && <span aria-hidden="true"> *</span>}
                   </FieldLabel>
+                  {supportHelp && (
+                    <FieldDescription id={`${id}-${index}-help`}>
+                      {supportHelp}
+                    </FieldDescription>
+                  )}
                   {field.choices.length && field.multiple ? (
                     <ul
                       id={`${id}-${index}`}
@@ -312,7 +321,7 @@ export function ProfileEditor({
                       {t("desktop.profile.aeat.saved_value")}
                     </FieldDescription>
                   )}
-                  {field.help && (
+                  {field.help && !supportHelp && (
                     <details
                       id={`${id}-${index}-help`}
                       className="grid gap-1 text-sm text-muted-foreground"
