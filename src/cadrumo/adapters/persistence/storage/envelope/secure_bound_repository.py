@@ -97,6 +97,7 @@ class SecureBoundRepository[T: BaseModel]:
     sensitivity: ClassVar[SensitivityClass]
     schema_version: ClassVar[int]
     payload_type: ClassVar[type[BaseModel]]
+    log_saved_identifier: ClassVar[bool] = True
 
     def __init__(
         self,
@@ -293,7 +294,7 @@ class SecureBoundRepository[T: BaseModel]:
         _log.debug(
             "secure-bound: saved %s/%s",
             self.namespace,
-            identifier,
+            identifier if self.log_saved_identifier else "<redacted>",
         )
 
     def to_secure_object_write(

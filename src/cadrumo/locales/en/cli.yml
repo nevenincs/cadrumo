@@ -1089,11 +1089,12 @@ cli:
       justificante:
         app_help: 'AEAT justificante captures (read-only): pull a receipt for a submitted
           declaration and reconcile against it.'
-        import_csv_help: The expected secure verification code (CSV), checked against
-          the PDF.
+        import_csv_help: Supply a valid verification code (CSV) in the JSON string
+          field csv through --secrets-stdin or --secrets-fd.
         import_file_help: The held AEAT filing receipt PDF to store in encrypted custody.
         import_help: Store a held filing receipt PDF locally without contacting the
-          AEAT.
+          AEAT. Send the expected verification code (CSV) as the sole string field
+          named csv in a JSON object through --secrets-stdin or --secrets-fd.
         list_help: List persisted justificante captures in the active profile.
         pull_help: Pull the AEAT justificante for a submitted period and save it as
           official evidence.

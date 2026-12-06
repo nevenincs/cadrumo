@@ -3372,12 +3372,13 @@ application:
       external_import_justificante_mismatch: A(z) %{evidence_reference_id} külső bevallásimport-bizonyíték
         nem egyezik a Modelo %{modelo} nyomtatvánnyal, a(z) %{filing_year} bevallási
         évvel és a(z) %{period} időszakkal.
-      external_import_justificante_missing: A külső bevallás %{evidence_reference_id}
-        (%{evidence_kind}) bizonyítéka nincs igazolásként elmentve. Mentsd a meglévő
-        PDF-et az `aeat app live justificante import --modelo MODELO --year YEAR --period
-        PERIOD --file PATH --csv CSV` paranccsal, vagy töltsd le az igazolást az `aeat
-        app live justificante pull --modelo MODELO --year YEAR --period PERIOD` paranccsal.
-        Ezután a CSV legyen a bizonyíték azonosítója.
+      external_import_justificante_missing: A külső benyújtás %{evidence_reference_id}
+        (%{evidence_kind}) bizonyítéka nincs igazolásként mentve. Mentsd a meglévő
+        igazolást az `aeat app live justificante import --modelo MODELO --year YEAR
+        --period PERIOD --file PATH --secrets-stdin` paranccsal, a várt kódot a JSON-objektum
+        csv nevű szövegmezőjében megadva, vagy töltsd le az igazolást az `aeat app
+        live justificante pull --modelo MODELO --year YEAR --period PERIOD` paranccsal.
+        Ezután használd a CSV-t a bizonyíték azonosítójaként.
       external_import_m303_filing_evidence_required: A Modelo 303 külső importjához
         teljes, típusos bevallási bizonyíték szükséges; ez nem következtethető ki
         a mezőértékekből.

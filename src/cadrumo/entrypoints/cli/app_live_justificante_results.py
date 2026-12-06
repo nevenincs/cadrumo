@@ -21,17 +21,8 @@ from ...core.modelo import Modelo
 from .app_live_payloads_support import JustificantePeriodToken
 
 
-class JustificanteCaptureResult(OutputSchema):
-    """Result envelope for a persisted :class:`JustificanteCaptureSnapshot`.
-
-    The pull command stores the signed receipt PDF through
-    :class:`JustificanteCaptureSnapshotService` and reports both the
-    content-addressed ``pdf_sha256`` snapshot identity inputs and the
-    best-effort local enrolment outcome from :class:`JustificanteCaptureOutcome`.
-    ``filing_evidence_stamped`` is false when no current local filing record
-    exists; the live capture remains persisted and can still back calendar
-    evidence once metadata parses.
-    """
+class JustificanteImportResult(OutputSchema):
+    """Report the original PDF digest and the local filing evidence outcomes."""
 
     bucket_id: BucketId
     snapshot_id: SnapshotId
@@ -39,7 +30,6 @@ class JustificanteCaptureResult(OutputSchema):
     filing_year: FilingYear
     period: JustificantePeriodToken
     expediente_id: AeatExpedienteId | None = None
-    csv: AeatCsv
     pdf_sha256: ContentDigest
     source_kind: ObservationSourceKind
     state: SnapshotLifecycleState
@@ -49,6 +39,12 @@ class JustificanteCaptureResult(OutputSchema):
     modelo_filing_record_required: bool
     filing_evidence_stamped: bool
     filing_record_id: FilingRecordId | None = None
+
+
+class JustificanteCaptureResult(JustificanteImportResult):
+    """Report the same evidence outcomes plus the CSV acquired by a live pull."""
+
+    csv: AeatCsv
 
 
 class JustificanteSnapshotSummaryPayload(OutputSchema):
@@ -106,6 +102,7 @@ class JustificanteViewResult(OutputSchema):
 
 __all__ = [
     "JustificanteCaptureResult",
+    "JustificanteImportResult",
     "JustificanteListResult",
     "JustificanteSnapshotSummaryPayload",
     "JustificanteViewResult",

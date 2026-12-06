@@ -633,6 +633,12 @@ def test_live_specs_own_policy_schema_and_localised_parameter_contracts() -> Non
             assert spec.result_schema.identity is not None
             assert spec.result_schema.identity.startswith("app.live.")
         for parameter in spec.parameters:
+            if spec.key == "app_live_justificante_import" and parameter.name in {"secrets_stdin", "secrets_fd"}:
+                assert isinstance(parameter, OptionSpec)
+                assert parameter.machine_secret_channel is not None
+                assert parameter.help_key is not None
+                assert parameter.help_key.value == f"cli.config.custody.{parameter.name}_help"
+                continue
             assert parameter.help_key is None or parameter.help_key.value.startswith("cli.app.live.")
 
 

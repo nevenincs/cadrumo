@@ -1143,12 +1143,13 @@ cli:
       justificante:
         app_help: 'AEAT-igazolás-rögzítések (csak olvasható): töltsd le egy benyújtott
           bevallás igazolását, és egyeztesd vele.'
-        import_csv_help: A várt biztonságos ellenőrző kód (CSV), amelyet a PDF tartalmával
-          összevetünk.
+        import_csv_help: Adj meg érvényes biztonságos ellenőrző kódot a JSON-objektum
+          csv nevű szövegmezőjében a --secrets-stdin vagy a --secrets-fd kapcsolóval.
         import_file_help: A titkosított tárolóba mentendő AEAT benyújtási igazolás
           PDF.
         import_help: Meglévő benyújtási igazolás PDF helyi mentése az AEAT megkeresése
-          nélkül.
+          nélkül. A várt biztonságos ellenőrző kódot a JSON-objektum egyetlen, csv
+          nevű szövegmezőjében add meg a --secrets-stdin vagy a --secrets-fd kapcsolóval.
         list_help: Listázd az aktív profil mentett igazolás-rögzítéseit.
         pull_help: Letölti az AEAT igazolást egy benyújtott időszakra, és hivatalos
           bizonyítékként menti.

@@ -3,22 +3,31 @@
 from __future__ import annotations
 
 import json
+import os
+import sys
+from collections.abc import Generator
+from contextlib import contextmanager, suppress
 from hashlib import sha256
 from pathlib import Path
+from typing import Any
 
 import pytest
+from click.testing import CliRunner, Result
 
 from cadrumo.adapters.inbound.justificante.parser import parse_justificante
 from cadrumo.adapters.persistence.profile.tests.profile_registration import register_cli_profile
+from cadrumo.adapters.persistence.storage.master_key.active_session import close_active_bucket_session
 from cadrumo.adapters.persistence.storage.tests.secure_sql import (
     isolated_cli_backend,
 )
+from cadrumo.core.config import load_settings
 from cadrumo.tests.cli_envelope import unwrap_envelope_notices, unwrap_schema_envelope
 from cadrumo.tests.inventory import FIXTURES_DIR
 from cadrumo.tests.pdf_fixtures import multi_page_text_pdf_bytes, text_pdf_bytes
+from cadrumo_runtime.host.tests.native_commands.runtime_profile_cli_fixture import native_cli_profile_scope
 
 from ...native_profile_facts import native_general_iva_facts
-from .cli_runner import invoke_cached_cli
+from .cli_runner import cadrumo_click_command, invoke_cached_cli, semantic_cli_output, structured_result_channel
 
 __all__ = ["isolated_cli_backend"]
 
@@ -221,18 +230,68 @@ def _held_receipt(tax_id: str, *, period: str = "1T", modelo: str = "130") -> by
     )
 
 
-def _store_receipt(source: Path, *, csv: str = _HELD_CSV):
-    return invoke_cached_cli(
-        [
-            "--format", "json", "--language", "en",
-            "app", "live", "justificante", "import",
-            "--modelo", "130", "--year", _receipt_year(), "--period", "1T",
-            "--file", str(source), "--csv", csv,
-        ],
+def _receipt_import_args(source: Path) -> tuple[str, ...]:
+    return (
+        "app", "live", "justificante", "import",
+        "--modelo", "130", "--year", _receipt_year(), "--period", "1T",
+        "--file", str(source),
     )  # fmt: skip
 
 
-def test_held_zero_receipt_is_stored_locally_and_can_back_a_filed_record(tmp_path: Path) -> None:
+@contextmanager
+def _protected_input(payload: str) -> Generator[int]:
+    reader, writer = os.pipe()
+    try:
+        with os.fdopen(writer, "wb") as stream:
+            stream.write(payload.encode("utf-8"))
+        yield reader
+    finally:
+        # A selected descriptor is closed by the CLI after reading it.
+        with suppress(OSError):
+            os.close(reader)
+
+
+def _store_receipt(
+    source: Path,
+    *,
+    csv: str = _HELD_CSV,
+    label: str = "operator",
+    passphrase: str | None = None,
+    output_format: str = "json",
+    csv_on_stdin: bool = False,
+) -> Result:
+    if passphrase is None:
+        passphrase = load_settings().cadrumo_dev_test_database_password.get_secret_value()
+    with (
+        _protected_input(json.dumps({"profile_passphrase": passphrase})) as profile_fd,
+        _protected_input(json.dumps({"csv": csv})) as csv_fd,
+    ):
+        args = (
+            "--format", output_format, "--language", "en", "--profile", label,
+            "--profile-secrets-fd", str(profile_fd), *_receipt_import_args(source),
+        )  # fmt: skip
+        if csv_on_stdin:
+            with os.fdopen(os.dup(csv_fd), "rb") as stream:
+                arguments = (*args, "--secrets-stdin")
+                invoked = CliRunner().invoke(cadrumo_click_command(), arguments, input=stream)
+                result = structured_result_channel(invoked, arguments)
+        else:
+            result = invoke_cached_cli((*args, "--secrets-fd", str(csv_fd)))
+    assert passphrase not in result.stdout + result.stderr
+    assert csv not in result.stdout + result.stderr
+    assert _HELD_CSV not in result.stdout + result.stderr
+    return result
+
+
+def _list_receipts() -> dict[str, Any]:
+    listed = invoke_cached_cli(["--format", "json", "app", "live", "justificante", "list"])
+    assert listed.exit_code == 0, listed.output
+    return unwrap_schema_envelope(listed.output)
+
+
+def test_held_zero_receipt_is_stored_locally_and_can_back_a_filed_record(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
     tax_id = parse_justificante(_RECEIPT).tax_id
     _create_profile(tax_id)
     work_unit_id = _create_work("130")
@@ -246,6 +305,7 @@ def test_held_zero_receipt_is_stored_locally_and_can_back_a_filed_record(tmp_pat
     assert stored.exit_code == 0, stored.output
     payload = unwrap_schema_envelope(stored.output)
     assert payload["source_kind"] == "aeat_sede_justificante", stored.output
+    assert "csv" not in payload
     assert payload["expediente_id"] is None, stored.output
     assert payload["pdf_sha256"] == sha256(content).hexdigest(), stored.output
     assert payload["justificante_metadata_registered"] is True, stored.output
@@ -253,6 +313,9 @@ def test_held_zero_receipt_is_stored_locally_and_can_back_a_filed_record(tmp_pat
     repeated = _store_receipt(source)
     assert repeated.exit_code == 0, repeated.output
     assert unwrap_schema_envelope(repeated.output)["snapshot_id"] == payload["snapshot_id"]
+    assert _list_receipts()["count"] == 1
+    leaking_loggers = [record.name for record in caplog.records if _HELD_CSV in record.getMessage()]
+    assert not leaking_loggers, leaking_loggers
     viewed = invoke_cached_cli(["--format", "json", "app", "live", "justificante", "view", payload["snapshot_id"]])
     assert viewed.exit_code == 0, viewed.output
     assert unwrap_schema_envelope(viewed.output)["source_kind"] == "aeat_sede_justificante"
@@ -271,7 +334,9 @@ def test_held_zero_receipt_is_stored_locally_and_can_back_a_filed_record(tmp_pat
 
 
 @pytest.mark.parametrize("mismatch", ["csv", "taxpayer", "period", "modelo"])
-def test_a_held_receipt_with_wrong_identity_leaves_no_capture(tmp_path: Path, mismatch: str) -> None:
+def test_a_held_receipt_with_wrong_identity_leaves_no_capture(
+    tmp_path: Path, mismatch: str, caplog: pytest.LogCaptureFixture
+) -> None:
     tax_id = parse_justificante(_RECEIPT).tax_id
     _create_profile(tax_id)
     source = tmp_path / "wrong-receipt.pdf"
@@ -284,14 +349,18 @@ def test_a_held_receipt_with_wrong_identity_leaves_no_capture(tmp_path: Path, mi
         )
     )
 
-    refused = _store_receipt(source, csv="WRONGCSV1234" if mismatch == "csv" else _HELD_CSV)
+    assert _list_receipts()["count"] == 0
+    expected_csv = "WRONGCSV1234" if mismatch == "csv" else _HELD_CSV
+    refused = _store_receipt(source, csv=expected_csv)
 
     assert refused.exit_code != 0, refused.output
     error = json.loads(refused.output)["error"]
     assert error["code"] == "REFUSED_APPLICATION_LIVE_INPUT", refused.output
-    listed = invoke_cached_cli(["--format", "json", "app", "live", "justificante", "list"])
-    assert listed.exit_code == 0, listed.output
-    assert unwrap_schema_envelope(listed.output)["count"] == 0, listed.output
+    if mismatch == "csv":
+        assert "does not match the expected CSV" in error["message"]
+    assert expected_csv not in caplog.text
+    assert _HELD_CSV not in caplog.text
+    assert _list_receipts()["count"] == 0
 
 
 def test_missing_receipt_record_names_both_live_and_local_capture_doors() -> None:
@@ -309,6 +378,8 @@ def test_missing_receipt_record_names_both_live_and_local_capture_doors() -> Non
     assert imported.exit_code != 0, imported.output
     message = json.loads(imported.output)["error"]["message"]
     assert "aeat app live justificante import" in message, imported.output
+    assert "--secrets-stdin" in message
+    assert "--csv" not in message
     assert "aeat app live justificante pull" in message, imported.output
 
 
@@ -317,12 +388,87 @@ def test_unreadable_held_receipt_is_refused_before_any_capture(tmp_path: Path) -
     source = tmp_path / "not-a-receipt.pdf"
     source.write_bytes(text_pdf_bytes(("A declaration copy with no filing receipt",)))
 
+    assert _list_receipts()["count"] == 0
     imported = _store_receipt(source)
 
     assert imported.exit_code != 0, imported.output
     error = json.loads(imported.output)["error"]
     assert error["code"] == "REFUSED_RECONCILIATION_EVIDENCE_INVALID", imported.output
     assert "No receipt has been stored" in error["message"], imported.output
-    listed = invoke_cached_cli(["--format", "json", "app", "live", "justificante", "list"])
-    assert listed.exit_code == 0, listed.output
-    assert unwrap_schema_envelope(listed.output)["count"] == 0, listed.output
+    assert _list_receipts()["count"] == 0
+
+
+def test_held_receipt_import_help_and_legacy_option_do_not_echo_the_code(tmp_path: Path) -> None:
+    args = ("--language", "en", *_receipt_import_args(tmp_path / "held.pdf"))
+    help_result = invoke_cached_cli((*args, "--help"))
+    assert help_result.exit_code == 0, help_result.output
+    help_text = semantic_cli_output(help_result)
+    assert "--secrets-stdin" in help_text
+    assert "--secrets-fd" in help_text
+    assert "field named csv" in " ".join(help_text.split())
+    assert "--csv" not in help_text
+
+    for legacy_args in (("--csv", _HELD_CSV), (f"--csv={_HELD_CSV}",)):
+        legacy = invoke_cached_cli((*args, *legacy_args))
+        assert legacy.exit_code != 0
+        assert _HELD_CSV not in legacy.output
+
+
+def test_held_receipt_import_refuses_shared_stdin_before_reading_it(tmp_path: Path) -> None:
+    result = invoke_cached_cli(
+        (
+            "--format", "json", "--language", "en", "--profile", "operator", "--profile-secrets-stdin",
+            *_receipt_import_args(tmp_path / "held.pdf"), "--secrets-stdin",
+        ),
+        input=json.dumps({"csv": _HELD_CSV}),
+    )  # fmt: skip
+    assert result.exit_code != 0
+    assert "Standard input cannot carry both" in result.output
+    assert _HELD_CSV not in result.output
+
+
+def test_held_receipt_import_requires_the_protected_csv_payload(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    _create_profile(parse_justificante(_RECEIPT).tax_id)
+    assert _list_receipts()["count"] == 0
+    args = ("--language", "en", *_receipt_import_args(tmp_path / "held.pdf"))
+
+    missing = invoke_cached_cli(("--format", "json", *args))
+    assert missing.exit_code != 0
+    assert "--secrets-stdin or --secrets-fd" in json.loads(missing.output)["error"]["message"]
+
+    refused = _store_receipt(tmp_path / "held.pdf", csv=f"{_HELD_CSV}!")
+    assert refused.exit_code != 0
+    assert "Supply a valid verification code" in json.loads(refused.output)["error"]["message"]
+    assert _HELD_CSV not in caplog.text
+    assert _list_receipts()["count"] == 0
+
+
+@pytest.mark.windows_only
+@pytest.mark.skipif(sys.platform != "win32", reason="requires native Windows profile workers")
+def test_native_held_receipt_import_uses_distinct_profile_and_csv_channels(tmp_path: Path) -> None:
+    tax_id = parse_justificante(_RECEIPT).tax_id
+    content = _held_receipt(tax_id)
+    source = tmp_path / "native-held-receipt.pdf"
+    source.write_bytes(content)
+    with native_cli_profile_scope(tmp_path) as profile:
+        label = "native-held-receipt"
+        profile.register(label=label, facts={**native_general_iva_facts(), "identity.tax_id": tax_id})
+        close_active_bucket_session()
+        stored = _store_receipt(source, label=label, passphrase=profile.passphrase, csv_on_stdin=True)
+        assert stored.exit_code == 0, stored.output
+        payload = unwrap_schema_envelope(stored.output)
+        assert payload["pdf_sha256"] == sha256(content).hexdigest()
+        assert payload["justificante_metadata_registered"] is True
+        assert "csv" not in payload
+
+        repeated = _store_receipt(
+            source, label=label, passphrase=profile.passphrase, output_format="text", csv=f" {_HELD_CSV.lower()} "
+        )
+        assert repeated.exit_code == 0, repeated.output
+        assert payload["snapshot_id"] in repeated.output
+
+        refused = _store_receipt(source, label=label, passphrase=profile.passphrase, csv="WRONGCSV1234")
+        assert refused.exit_code != 0, refused.output
+        assert json.loads(refused.output)["error"]["code"] == "REFUSED_APPLICATION_LIVE_INPUT"

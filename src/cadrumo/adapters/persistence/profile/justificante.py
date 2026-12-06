@@ -45,6 +45,7 @@ class JustificanteRepository(SecureBoundRepository[Justificante]):
     namespace: ClassVar[str] = JUSTIFICANTE_METADATA_NAMESPACE.namespace
     sensitivity: ClassVar[SensitivityClass] = JUSTIFICANTE_METADATA_NAMESPACE.sensitivity
     schema_version: ClassVar[int] = JUSTIFICANTE_METADATA_NAMESPACE.schema_version
+    log_saved_identifier: ClassVar[bool] = False  # The natural key grants access to the receipt through AEAT cotejo.
 
     @override
     @classmethod

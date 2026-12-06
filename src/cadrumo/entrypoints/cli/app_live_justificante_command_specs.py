@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from cadrumo_client.commands.parameters import ArgumentSpec, OptionSpec
+from cadrumo_client.commands.secret_contracts import MachineSecretFieldSpec, MachineSecretSpec, MachineSecretVariantSpec
+from cadrumo_client.commands.secret_parameters import MACHINE_SECRET_FD_OPTION, MACHINE_SECRET_STDIN_OPTION
 from cadrumo_client.commands.shared_contracts import (
     PATH_VALUE,
     DeferredTarget,
@@ -67,13 +69,8 @@ LIVE_JUSTIFICANTE_COMMAND_SPECS: tuple[CommandSpec, ...] = (
                 transport_shape=TransportShape.FILE,
                 transport_role=TransportRole.PRIMARY,
             ),
-            OptionSpec(
-                name="csv",
-                declarations=("--csv",),
-                value=ValueContract(DeferredTarget("builtins", "str")),
-                default=ParameterDefault.required(),
-                help_key=translation_key("cli.app.live.justificante.import_csv_help"),
-            ),
+            MACHINE_SECRET_STDIN_OPTION,
+            MACHINE_SECRET_FD_OPTION,
         ),
         policy=MODEL_WRITE,
         handler=LazyBinding.available(
@@ -81,8 +78,17 @@ LIVE_JUSTIFICANTE_COMMAND_SPECS: tuple[CommandSpec, ...] = (
         ),
         result_schema=ResultSchemaSpec(
             SchemaState.TARGET,
-            target=DeferredTarget(".app_live_justificante_results", "JustificanteCaptureResult", __package__),
+            target=DeferredTarget(".app_live_justificante_results", "JustificanteImportResult", __package__),
             identity="app.live.justificante.import",
+        ),
+        machine_secret=MachineSecretSpec(
+            (
+                MachineSecretVariantSpec(
+                    "receipt",
+                    (MachineSecretFieldSpec("csv"),),
+                    DeferredTarget(".app_live_justificante_commands", "JustificanteImportSecrets", __package__),
+                ),
+            ),
         ),
     ),
     CommandSpec(

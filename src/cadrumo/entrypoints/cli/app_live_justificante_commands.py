@@ -1,8 +1,8 @@
 """Behavior handlers for exact-profile live justificante operations.
 
-Pull uses the registered capture worker; list and view use registered local
-snapshot reads. The emitted payloads are :class:`JustificanteCaptureResult`,
-:class:`JustificanteListResult`, and :class:`JustificanteViewResult`.
+Pull uses the registered capture operation, and import takes its expected code
+on the local import operation's protected input. List and view read persisted
+snapshots through their registered operations.
 """
 
 from __future__ import annotations
@@ -10,13 +10,33 @@ from __future__ import annotations
 from pathlib import Path
 
 import typer
+from pydantic import SecretStr
 
+from cadrumo_client.commands.errors import CliRefusedBoundaryError
 from cadrumo_client.commands.profile_binding import bound_profile_client
+from cadrumo_client.commands.secure_input import (
+    MachineSecretPayload,
+    read_machine_secret_payload,
+    select_machine_secret_channel,
+)
 
+from ...application.live.justificante_capture_operation import (
+    JustificanteCapturePublicResultV1,
+    JustificanteImportPublicResultV1,
+)
+from ...core.aeat_csv import is_aeat_csv, normalise_aeat_csv
 from ...core.modelo import Modelo
 from ...core.period import Period, PeriodError
 from .common import emit_envelope
-from .operation_justificante_capture import capture_justificante_for_cli
+from .operation_justificante_capture import capture_justificante_for_cli, import_justificante_for_cli
+
+_IMPORT_CSV_HELP = "cli.app.live.justificante.import_csv_help"
+
+
+class JustificanteImportSecrets(MachineSecretPayload):
+    """Expected CSV supplied separately from the profile's authentication."""
+
+    csv: SecretStr
 
 
 def _period_option(period: str, *, year: int) -> Period:
@@ -33,45 +53,55 @@ def justificante_pull(
     period: str,
 ) -> None:
     """Pull one signed AEAT receipt through the exact-profile worker."""
-    _capture_receipt(ctx, modelo=modelo, year=year, period=period)
-
-
-def justificante_import(ctx: typer.Context, modelo: str, year: int, period: str, file: Path, csv: str) -> None:
-    """Import a held receipt through the same guarded capture operation."""
-    _capture_receipt(ctx, modelo=modelo, year=year, period=period, source_path=str(file.absolute()), csv=csv)
-
-
-def _capture_receipt(
-    ctx: typer.Context,
-    *,
-    modelo: str,
-    year: int,
-    period: str,
-    source_path: str | None = None,
-    csv: str | None = None,
-) -> None:
-    from ...core.aeat_csv import normalise_aeat_csv
-    from .app_live_justificante_results import JustificanteCaptureResult
-
-    profile_id = bound_profile_client(ctx).profile_id
-    bucket_id = str(profile_id)
     persisted = capture_justificante_for_cli(
         ctx,
-        profile_id=profile_id,
+        profile_id=bound_profile_client(ctx).profile_id,
         modelo=modelo,
         year=year,
         period=_period_option(period, year=year),
-        source_path=source_path,
-        expected_csv=normalise_aeat_csv(csv) if csv is not None else None,
     ).projection
-    result = JustificanteCaptureResult(
+    _emit_capture(ctx, persisted)
+
+
+def justificante_import(
+    ctx: typer.Context,
+    modelo: str,
+    year: int,
+    period: str,
+    file: Path,
+    secrets_stdin: bool = False,
+    secrets_fd: int | None = None,
+) -> None:
+    """Import a held receipt after reading its expected CSV on a protected channel."""
+    selection = select_machine_secret_channel(secrets_stdin=secrets_stdin, secrets_fd=secrets_fd)
+    if selection is None:
+        raise CliRefusedBoundaryError(translated_message=_IMPORT_CSV_HELP)
+    payload = read_machine_secret_payload(JustificanteImportSecrets, selection=selection)
+    csv = normalise_aeat_csv(payload.csv.get_secret_value())
+    if not is_aeat_csv(csv):
+        raise CliRefusedBoundaryError(translated_message=_IMPORT_CSV_HELP)
+    persisted = import_justificante_for_cli(
+        ctx,
+        profile_id=bound_profile_client(ctx).profile_id,
+        modelo=modelo,
+        period=_period_option(period, year=year),
+        source_path=str(file.absolute()),
+        expected_csv=csv,
+    )
+    _emit_capture(ctx, persisted)
+
+
+def _emit_capture(ctx: typer.Context, persisted: JustificanteImportPublicResultV1) -> None:
+    from .app_live_justificante_results import JustificanteCaptureResult, JustificanteImportResult
+
+    bucket_id = str(persisted.bucket_id)
+    summary = JustificanteImportResult(
         bucket_id=bucket_id,
         snapshot_id=persisted.snapshot_id,
         modelo=Modelo(persisted.modelo),
         filing_year=persisted.filing_year,
         period=persisted.period,
         expediente_id=persisted.expediente_id,
-        csv=persisted.csv,
         pdf_sha256=persisted.pdf_sha256,
         source_kind=persisted.source_kind,
         state=persisted.state,
@@ -99,15 +129,17 @@ def _capture_receipt(
     ]
     if persisted.filing_record_id is not None:
         lines.append(f"filing_record_id\t{persisted.filing_record_id}")
-    else:
+    elif isinstance(persisted, JustificanteCapturePublicResultV1):
         lines.append(
             "modelo_filing_record_import\t"
-            "aeat app modelo filing-record import WORK_UNIT_ID --evidence-kind "
-            f"{'aeat_justificante_pdf' if source_path is not None else 'aeat_live_capture'} "
+            "aeat app modelo filing-record import WORK_UNIT_ID --evidence-kind aeat_live_capture "
             f"--evidence-id {persisted.csv} --set CASILLA=VALUE",
         )
-    command = "app.live.justificante.import" if source_path is not None else "app.live.justificante.pull"
-    emit_envelope(ctx, command=command, result=result, lines=lines)
+    if isinstance(persisted, JustificanteCapturePublicResultV1):
+        result = JustificanteCaptureResult(**summary.model_dump(), csv=persisted.csv)
+        emit_envelope(ctx, command="app.live.justificante.pull", result=result, lines=lines)
+    else:
+        emit_envelope(ctx, command="app.live.justificante.import", result=summary, lines=lines)
 
 
 def justificante_list(ctx: typer.Context) -> None:
@@ -186,4 +218,10 @@ def justificante_view(
     emit_envelope(ctx, command="app.live.justificante.view", result=result, lines=lines)
 
 
-__all__ = ["justificante_import", "justificante_list", "justificante_pull", "justificante_view"]
+__all__ = [
+    "JustificanteImportSecrets",
+    "justificante_import",
+    "justificante_list",
+    "justificante_pull",
+    "justificante_view",
+]

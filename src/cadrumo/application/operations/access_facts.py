@@ -303,6 +303,7 @@ _LOCAL_WRITES: Final = (
     "ledger.update",
     "ledger.update.batch",
     "live.borrador.100.import",
+    "live.justificante.import",
     "modelo.036.record",
     "modelo.aggregate.capture_received_invoice_retencion",
     # The next seven, the workbench reads and the workbench generation, declare
