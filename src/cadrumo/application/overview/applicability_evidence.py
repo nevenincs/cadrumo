@@ -1,13 +1,13 @@
-"""Per-filing-year evidence the overview applicability verdicts are decided on.
+"""Effective-dated profile and filing-year records for overview applicability.
 
-The calendar decides each obligation for its own filing year, and two of its
-inputs vary by year:
+The calendar decides each obligation at its own filing period:
 
 * the profile answers, because effective-dated sections such as the filing
   obligation thresholds may answer differently for different years. They are
   read through :func:`~cadrumo.application.user_profile.projections.projection_for_taxpayer`
-  as of the last day of the year, the "año natural correspondiente" RGAT
-  arts. 32.c and 33.1 judge the Modelo 347 threshold over;
+  as of the end of the period. For an annual declaration this is the last day
+  of the year, the "año natural correspondiente" RGAT arts. 32.c and 33.1 judge
+  the Modelo 347 threshold over;
 * what the taxpayer's own records show about a payer fact. The payer-fact
   catalogue in force for the year declares, per fact, the modelo filing whose
   declared-record count answers it; that filing's own resolver computes the
@@ -16,8 +16,8 @@ inputs vary by year:
   second reader. A fact no ledger holds is declared instead as answered by
   the records the taxpayer states, and is derived from those statements.
 
-The composition root binds both to its stores once per read; the builders only
-ask for the years they evaluate, and each year is derived at most once.
+The composition root binds both to its stores once per read. Profile projections
+are reused by date, and record derivations are reused by filing year.
 
 Core types: :class:`~cadrumo.domain.deadlines.models.TaxpayerProfile`.
 """
@@ -86,12 +86,15 @@ class FilingYearApplicabilityEvidence:
         modelo_202_instalment_facts: What the read's stores know about one
             Modelo 202 instalment's ingreso; ``None`` when the read is bound to
             no such stores, so the instalment stays undecided.
+        profile_for_period: The taxpayer profile in force at a calendar
+            period's end, when the profile has effective-dated answers.
     """
 
     profile_for_year: Callable[[int], TaxpayerProfile]
     ledger_payer_facts_for_year: Callable[[int], Mapping[str, LedgerPayerFactDerivation]]
     modelo_202_instalment_facts: Modelo202InstalmentFactsReader | None = None
     records_derivation_notes_for_year: Callable[[int], Mapping[str, str]] = lambda _year: NO_RECORDS_DERIVATION_NOTES
+    profile_for_period: Callable[[Period], TaxpayerProfile] | None = None
 
 
 class _CatalogueReadOnce:
@@ -142,13 +145,13 @@ def loaded_invoice_source_ports(catalogue: InvoiceCatalogue | None) -> InvoiceSo
     return InvoiceSourceResolverPorts(catalogue_reader=_CatalogueAlreadyRead(catalogue))
 
 
-def _memoized[T](derive: Callable[[int], T]) -> Callable[[int], T]:
-    derived: dict[int, T] = {}
+def _memoized[K, T](derive: Callable[[K], T]) -> Callable[[K], T]:
+    derived: dict[K, T] = {}
 
-    def lookup(filing_year: int) -> T:
-        if filing_year not in derived:
-            derived[filing_year] = derive(filing_year)
-        return derived[filing_year]
+    def lookup(key: K) -> T:
+        if key not in derived:
+            derived[key] = derive(key)
+        return derived[key]
 
     return lookup
 
@@ -164,7 +167,7 @@ def bind_filing_year_applicability_evidence(
     modelo_202_instalment_facts: Modelo202InstalmentFactsReader | None = None,
     related_party_records: Modelo232RelatedPartyReader | None = None,
 ) -> FilingYearApplicabilityEvidence:
-    """Bind the per-year profile projection and ledger derivation to one read's stores.
+    """Bind effective-dated profile projections and per-year ledger derivations to one read's stores.
 
     Args:
         record: The active profile record.
@@ -188,10 +191,13 @@ def bind_filing_year_applicability_evidence(
     """
     ports = InvoiceSourceResolverPorts(catalogue_reader=_CatalogueReadOnce(invoice_source_ports.catalogue_reader))
 
-    def profile_for_year(filing_year: int) -> TaxpayerProfile:
-        return projection_for_taxpayer(
-            record, schema=schema, as_of=date(filing_year, 12, 31), withhold_unanswered_iva_block=True
-        )
+    def project_profile(as_of: date) -> TaxpayerProfile:
+        return projection_for_taxpayer(record, schema=schema, as_of=as_of, withhold_unanswered_iva_block=True)
+
+    profile_at = _memoized(project_profile)
+
+    def profile_for_period(period: Period) -> TaxpayerProfile:
+        return profile_at(period.end_date if period.has_date_span() else date(period.filing_year, 12, 31))
 
     def ledger_for_year(filing_year: int) -> tuple[Mapping[str, LedgerPayerFactDerivation], Mapping[str, str]]:
         records_notes: dict[str, str] = {}
@@ -209,11 +215,13 @@ def bind_filing_year_applicability_evidence(
         return derived, records_notes
 
     derivations_for_year = _memoized(ledger_for_year)
+    has_dated_facts = any(fact.valid_from is not None or fact.valid_to is not None for fact in record.facts)
     return FilingYearApplicabilityEvidence(
-        profile_for_year=_memoized(profile_for_year),
+        profile_for_year=lambda year: profile_at(date(year, 12, 31)),
         ledger_payer_facts_for_year=lambda filing_year: derivations_for_year(filing_year)[0],
         modelo_202_instalment_facts=modelo_202_instalment_facts,
         records_derivation_notes_for_year=lambda filing_year: derivations_for_year(filing_year)[1],
+        profile_for_period=profile_for_period if has_dated_facts else None,
     )
 
 
