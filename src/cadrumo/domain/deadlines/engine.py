@@ -16,7 +16,7 @@ gives its effective close, whatever the filing year.
 from __future__ import annotations
 
 from collections import OrderedDict
-from collections.abc import Generator, Iterator, Mapping
+from collections.abc import Callable, Generator, Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import date
@@ -58,6 +58,7 @@ from .filing_window_projection import (
 from .models import (
     ModeloDeadline,
     ModeloEnrollment,
+    ModeloIVAProfile,
     ObligationStatus,
     Recovery,
     Schedule,
@@ -280,6 +281,7 @@ class DeadlineEngine:
         *,
         due_soon_days: int = DEFAULT_DUE_SOON_DAYS,
         authority: PinnedAuthorityOperation | None = None,
+        profile_for_period: Callable[[Period], TaxpayerProfile] | None = None,
     ) -> None:
         """Construct an engine.
 
@@ -288,6 +290,8 @@ class DeadlineEngine:
                 ``DUE_SOON``. Must be ``>= 0``.
             authority: Optional generation-pinned authority operation. When
                 omitted, one indexed operation is opened per public query.
+            profile_for_period: Optional projection of the facts in force for
+                each period when computing a schedule.
 
         Raises:
             DeadlineValidationError: If ``due_soon_days`` is negative.
@@ -297,6 +301,7 @@ class DeadlineEngine:
             raise DeadlineValidationError(f"due_soon_days must be >= 0, got {due_soon_days}")
         self.due_soon_days = due_soon_days
         self._authority = authority
+        self._profile_for_period = profile_for_period
 
     def compute(
         self,
@@ -376,7 +381,8 @@ class DeadlineEngine:
         obligations: list[ModeloDeadline] = []
         undetermined: list[UndeterminedObligation] = []
         for modelo, revision, window in windows:
-            deciding = unanswered_deciding_paths(profile, revision, window)
+            window_profile = profile if self._profile_for_period is None else self._profile_for_period(window.period)
+            deciding = unanswered_deciding_paths(window_profile, revision, window)
             outcomes = [
                 self._obligation_for_window(
                     profile=candidate,
@@ -386,7 +392,7 @@ class DeadlineEngine:
                     reference_today=reference_today,
                     operation=operation,
                 )
-                for candidate in _answer_candidates(profile, deciding)
+                for candidate in _answer_candidates(window_profile, deciding)
             ]
             owed = [outcome for outcome in outcomes if outcome is not None]
             if outcomes and len(owed) == len(outcomes):
@@ -841,9 +847,9 @@ DECLARED_YES_NO_PROFILE_FACTS: Final[frozenset[str]] = frozenset(
 
 
 def _unanswered_iva_paths(profile: TaxpayerProfile, fields: tuple[str, ...]) -> tuple[str, ...]:
-    if not profile.iva_block_unanswered_paths:
-        return ()
     if profile.iva is None:
+        if not profile.iva_block_unanswered_paths:
+            return ()
         # No block was built, so every block-owned fact the window reads is unknown.
         from ..calculations.registry.schedules import resolve_profile_fact
 
@@ -852,7 +858,17 @@ def _unanswered_iva_paths(profile: TaxpayerProfile, fields: tuple[str, ...]) -> 
             for field in fields
             if field in MODELO_IVA_BLOCK_CLAIMING_PATHS and resolve_profile_fact(profile, field) is None
         )
-    return tuple(field for field in fields if field in profile.iva_block_unanswered_paths)
+    return tuple(
+        field
+        for field in fields
+        if field in profile.iva_block_unanswered_paths
+        or (field in _DECLARED_YES_NO_IVA_FACTS and getattr(profile.iva, field.removeprefix(_IVA_PREFIX)) is None)
+    )
+
+
+_DECLARED_YES_NO_IVA_FACTS: Final[frozenset[str]] = frozenset(
+    f"{_IVA_PREFIX}{name}" for name, info in ModeloIVAProfile.model_fields.items() if info.annotation == (bool | None)
+)
 
 
 def _answer_candidates(profile: TaxpayerProfile, deciding: tuple[str, ...]) -> tuple[TaxpayerProfile, ...]:

@@ -50,7 +50,7 @@ from ....domain.invoices.models import Invoice, InvoiceLine, derive_invoice_id
 from ....domain.iva.schema import InvoiceKind
 from ....domain.user_profile.values import ProfileSetupState, UserProfileFact, create_user_profile_record
 from ...invoices.source_resolver_ports import InvoiceSourcePersistenceError, InvoiceSourceResolverPorts
-from ...user_profile.projections import projection_for_taxpayer
+from ...user_profile.projections import projection_for_taxpayer, record_to_path_values
 from ..agenda import build_overview_agenda
 from ..applicability_evidence import (
     FilingYearApplicabilityEvidence,
@@ -58,7 +58,7 @@ from ..applicability_evidence import (
     derive_ledger_payer_facts,
 )
 from ..calendar import build_overview_calendar
-from ..calendar_models import OverviewCalendarEntry, OverviewCalendarRange
+from ..calendar_models import OverviewCalendarEntry, OverviewCalendarRange, OverviewPeriodState
 from ..explain import build_overview_explain
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application, pytest.mark.usefixtures("operation")]
@@ -510,6 +510,55 @@ def test_calendar_reads_the_threshold_answer_for_each_filing_year(operation: Pin
 
     assert _m347_years(undated.entries) == {2024, 2025}
     assert _m347_years(per_year.entries) == {2025}
+
+
+def test_calendar_requires_a_cadence_answer_for_each_modelo_349_period(operation: PinnedAuthorityOperation) -> None:
+    cadence = "iva.intracommunity_operations_exceed_50000_eur"
+    record = create_user_profile_record(
+        context=operation.profile_create_context(),
+        profile_id=_BUCKET_ID,
+        facts=(
+            *tuple(fact for fact in _AUTONOMO_FACTS if fact.path not in {cadence, "iva.does_intracomunitario"}),
+            UserProfileFact(path="iva.does_intracomunitario", value=True),
+            UserProfileFact(path=cadence, value=False, valid_to=date(_FILING_YEAR, 3, 31)),
+            UserProfileFact(
+                path=cadence, value=False, valid_from=date(_FILING_YEAR, 7, 1), valid_to=date(_FILING_YEAR, 9, 30)
+            ),
+        ),
+        setup_state=ProfileSetupState.COMPLETE,
+    )
+    schema = operation.profile_schema()
+    evidence = bind_filing_year_applicability_evidence(
+        record=record,
+        schema=schema,
+        bucket_id=_BUCKET_ID,
+        invoice_source_ports=_ports(),
+        operation=operation,
+        today=_AFTER_YEAR_END,
+    )
+    calendar = build_overview_calendar(
+        projection_for_taxpayer(record, schema=schema),
+        OverviewCalendarRange(from_date=date(_FILING_YEAR, 4, 1), to_date=_AFTER_YEAR_END),
+        today=_AFTER_YEAR_END,
+        operation=operation,
+        raw_values=record_to_path_values(record),
+        show_suppressed=True,
+        applicability_evidence=evidence,
+    )
+
+    assert {
+        entry.period.registry_token: entry.user_state
+        for entry in calendar.entries
+        if entry.modelo == "349" and entry.period.filing_year == _FILING_YEAR
+    } == {"1T": OverviewPeriodState.LATE, "3T": OverviewPeriodState.LATE}
+    assert {
+        row.period.registry_token
+        for row in calendar.suppressed_entries
+        if row.modelo == "349"
+        and row.period.filing_year == _FILING_YEAR
+        and row.verdict is ApplicabilityVerdict.INCOMPLETE
+    } >= {"2T", "4T"}
+    assert any(warning.code == cadence and "349" in warning.affected_modelos for warning in calendar.warnings)
 
 
 def test_the_ledger_derivation_of_a_filing_year_records_its_phase_once_per_year(

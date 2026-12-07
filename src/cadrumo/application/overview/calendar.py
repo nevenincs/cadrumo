@@ -650,6 +650,7 @@ def _schedules_for_calendar_range(
     today: date,
     engine: ScheduleProducer | None,
     operation: PinnedAuthorityOperation,
+    applicability_evidence: FilingYearApplicabilityEvidence | None,
 ) -> tuple[ScheduleProducer, list[Schedule], list[int]]:
     """Return the deadline engine, per-year schedules and unresolved years for ``calendar_range``.
 
@@ -664,7 +665,10 @@ def _schedules_for_calendar_range(
     ``ScheduleComputationError`` and must propagate, mirroring the graceful
     degradation ``overview explain`` applies via the same narrow catch.
     """
-    deadline_engine = engine if engine is not None else DeadlineEngine(authority=operation)
+    period_projection = None if applicability_evidence is None else applicability_evidence.profile_for_period
+    deadline_engine = (
+        engine if engine is not None else DeadlineEngine(authority=operation, profile_for_period=period_projection)
+    )
     schedules: list[Schedule] = []
     unresolved_years: list[int] = []
     # The prior year that ``covered_years`` adds for late-opening windows can
@@ -686,17 +690,27 @@ def _schedules_for_calendar_range(
 
 
 def _obligation_applicability(
-    obligation: ModeloDeadline,
+    modelo: str,
+    period: Period,
     profile: TaxpayerProfile,
     applicability_evidence: FilingYearApplicabilityEvidence | None,
     operation: PinnedAuthorityOperation,
 ) -> ModeloApplicability:
-    """Derive the obligation's applicability from the profile and ledger facts of its filing year."""
-    filing_year = obligation.period.filing_year
+    """Judge this filing period using its profile and the filing year's record evidence."""
+    filing_year = period.filing_year
+    reference_date = date(filing_year, 12, 31)
+    if applicability_evidence is not None:
+        period_projection = applicability_evidence.profile_for_period
+        if period_projection is None:
+            profile = applicability_evidence.profile_for_year(filing_year)
+        else:
+            profile = period_projection(period)
+            if period.has_date_span():
+                reference_date = period.end_date
     return derive_modelo_applicability(
-        profile if applicability_evidence is None else applicability_evidence.profile_for_year(filing_year),
-        obligation.modelo,
-        reference_date=date(filing_year, 12, 31),
+        profile,
+        modelo,
+        reference_date=reference_date,
         operation=operation,
         ledger_payer_facts=(
             {} if applicability_evidence is None else applicability_evidence.ledger_payer_facts_for_year(filing_year)
@@ -781,7 +795,9 @@ def _calendar_obligation_projection(
         operation=operation,
         started_by=started_by,
     )
-    applicability = _obligation_applicability(obligation, profile, applicability_evidence, operation)
+    applicability = _obligation_applicability(
+        obligation.modelo, obligation.period, profile, applicability_evidence, operation
+    )
     disagreeing_modelo = (
         obligation.modelo if applicability.evidence_disagreement is not None and intersects_range else None
     )
@@ -847,7 +863,7 @@ def _entries_and_suppressed_from_schedules(
     ``_SEED_COVERAGE_NOTICE``).
 
     With ``applicability_evidence``, each obligation is decided on the profile
-    as of its own filing year and on the ledger derivations for that year. The
+    in force for its filing period and on the ledger derivations for its year. The
     fourth result names the modelos whose in-range rows carry a disagreement
     between the profile answer and the ledger, the fifth those whose
     in-range rows wait on an unstated art. 40.3 election, and the sixth the
@@ -958,29 +974,26 @@ def _undetermined_verdicts(
     profile: TaxpayerProfile,
     *,
     operation: PinnedAuthorityOperation,
-) -> dict[tuple[str, int], ApplicabilityVerdict]:
-    """Judge each undecided window's modelo once per filing year, as an obligation of that year is judged.
+    applicability_evidence: FilingYearApplicabilityEvidence | None,
+) -> dict[tuple[str, Period], ApplicabilityVerdict]:
+    """Judge each undecided window's modelo on the facts of its filing period.
 
     A window whose modelo the profile confidently excludes is not owed under
     any answer, so the open question does not concern it.
     """
-    verdicts: dict[tuple[str, int], ApplicabilityVerdict] = {}
+    verdicts: dict[tuple[str, Period], ApplicabilityVerdict] = {}
     for item in undetermined:
-        key = (str(item.modelo), item.period.filing_year)
+        key = (str(item.modelo), item.period)
         if key not in verdicts:
-            verdicts[key] = derive_modelo_applicability(
-                profile, str(item.modelo), reference_date=date(key[1], 12, 31), operation=operation
-            ).verdict
+            verdicts[key] = _obligation_applicability(*key, profile, applicability_evidence, operation).verdict
     return verdicts
 
 
 def _owed_undetermined(
     undetermined: tuple[UndeterminedObligation, ...],
-    verdicts: Mapping[tuple[str, int], ApplicabilityVerdict],
+    verdicts: Mapping[tuple[str, Period], ApplicabilityVerdict],
 ) -> tuple[UndeterminedObligation, ...]:
-    return tuple(
-        item for item in undetermined if verdicts[(str(item.modelo), item.period.filing_year)] not in EXCLUDING_VERDICTS
-    )
+    return tuple(item for item in undetermined if verdicts[(str(item.modelo), item.period)] not in EXCLUDING_VERDICTS)
 
 
 def _undeclared_fact_sentence(fact: TaxpayerModelFact) -> str:
@@ -1105,6 +1118,7 @@ def build_overview_calendar(
         today=today,
         engine=engine,
         operation=operation,
+        applicability_evidence=applicability_evidence,
     )
     due_soon_days = deadline_engine.due_soon_days
     (
@@ -1150,7 +1164,9 @@ def build_overview_calendar(
     )
     completeness, warnings = build_completeness_and_warnings(raw_values, entries_tuple, operation=operation)
     all_undetermined = tuple(item for schedule in schedules for item in schedule.undetermined)
-    undetermined_verdicts = _undetermined_verdicts(all_undetermined, profile, operation=operation)
+    undetermined_verdicts = _undetermined_verdicts(
+        all_undetermined, profile, operation=operation, applicability_evidence=applicability_evidence
+    )
     owed_undetermined = _owed_undetermined(all_undetermined, undetermined_verdicts)
     undetermined = _owed_undetermined(
         _undetermined_in_range(schedules, calendar_range, operation=operation, started_by=started_by),
