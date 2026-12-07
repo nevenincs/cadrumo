@@ -3391,6 +3391,14 @@ cli:
           aislado y descartable.
       sessions:
         help: Enumera las sesiones actuales de este perfil en el entorno local.
+      set_effective:
+        completed: Se guardó el dato del perfil en la revisión %{revision}.
+        fact_stdin_help: Lee un JSON con `path`, una cadena `value` y `effective_window`
+          con `valid_from` y `valid_to` (AAAA-MM-DD).
+        help: Establece un dato del perfil para un intervalo de fechas inclusivo.
+        input_refused: Usa --fact-stdin con un objeto JSON válido que contenga `path`,
+          `value` y un `effective_window` con las fechas en orden.
+        unchanged: El dato del perfil ya está establecido en la revisión %{revision}.
       show:
         summary_invalid:
           one: 'El registro del perfil no es válido: %{count} incidencia bloqueante.'

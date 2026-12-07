@@ -456,6 +456,8 @@ COMMAND_OPERATION_ROWS: Final[tuple[tuple[tuple[str, ...], str | None], ...]] = 
     (("config", "profile", "posicion", "remove"), "user-profile.view"),
     (("config", "profile", "remove-row"), "user-profile.repeatable-row-remove"),
     (("config", "profile", "remove-row"), "user-profile.view"),
+    (("config", "profile", "set-effective"), "user-profile.field-mutation"),
+    (("config", "profile", "set-effective"), "user-profile.view"),
     (("config", "profile", "status"), "user-profile.view"),
     (("config", "profile", "validate"), "user-profile.view"),
     (("config", "profile", "view"), "user-profile.view"),

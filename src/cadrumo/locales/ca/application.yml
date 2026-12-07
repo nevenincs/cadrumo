@@ -5629,6 +5629,9 @@ application:
       profile_field_identity_document: '%{field} només figura en un document d''identitat
         diferent del que indica el teu NIF/NIE, així que no s''ha desat. Revisa la
         teva identificació fiscal o deixa aquest camp buit.'
+      profile_field_interval_unsupported: Aquest camp del perfil no admet un interval
+        de vigència personalitzat.
+      profile_field_interval_value_required: Indica un valor per a l'interval de vigència.
       profile_field_needs_ejercicio: El camp %{field} es declara per exercici; indica
         a quin exercici correspon aquesta resposta.
       profile_password_contains_surrogate: La contrasenya del perfil conté un valor

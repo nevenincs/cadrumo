@@ -363,6 +363,7 @@ PROFILE_CONNECTION_KEYS = frozenset(
         "config_profile_plantilla_media_list",
         "config_profile_plantilla_media_remove",
         "config_profile_edit",
+        "config_profile_set_effective",
         "config_profile_add_row",
         "config_profile_edit_row",
         "config_profile_remove_row",
@@ -543,11 +544,14 @@ def _select_preflight_channels(
         profile_secrets_fd=source.descriptor,
     )
     leaf = _leaf_selection(spec, arguments)
-    activity_asset_create = spec.key == "app_ledger_actividad_asset_create"
-    if activity_asset_create and arguments.get("asset_stdin") is not True:
+    required_stdin = {
+        "app_ledger_actividad_asset_create": ("asset_stdin", "cli.app.ledger.actividad_asset.create_input_refused"),
+        "config_profile_set_effective": ("fact_stdin", "cli.config.profile.set_effective.input_refused"),
+    }.get(spec.key)
+    if required_stdin is not None and arguments.get(required_stdin[0]) is not True:
         from cadrumo_client.commands.errors import CliRefusedBoundaryError
 
-        raise CliRefusedBoundaryError(translated_message="cli.app.ledger.actividad_asset.create_input_refused")
+        raise CliRefusedBoundaryError(translated_message=required_stdin[1])
     invoice_figures_stdin = spec.key == "app_ledger_invoice_update" and arguments.get("figures_stdin") is True
     if invoice_figures_stdin and any(
         arguments.get(name) is not None
@@ -564,7 +568,7 @@ def _select_preflight_channels(
             "app_ledger_invoice_import_stream",
         }
         or invoice_figures_stdin
-        or activity_asset_create
+        or required_stdin is not None
     ):
         preflight_sources(root=root, leaf=MachineSecretSelection(channel=MachineSecretChannel.STDIN))
     else:

@@ -3360,6 +3360,14 @@ cli:
           profilban; minden parancs ebben az elkülönített, eldobható tárolóban fut.
       sessions:
         help: A profil aktuális helyi futtatókörnyezeti munkameneteinek listázása.
+      set_effective:
+        completed: A profiladat mentve a(z) %{revision}. verzióban.
+        fact_stdin_help: JSON beolvasása `path`, szöveges `value` és `effective_window`
+          mezőkkel, benne `valid_from` és `valid_to` (ÉÉÉÉ-HH-NN).
+        help: Beállít egy profiladatot a két határnapot is magában foglaló időszakra.
+        input_refused: A --fact-stdin kapcsolóhoz adjon meg egy érvényes JSON-objektumot
+          `path`, `value` és időrendben megadott `effective_window` mezőkkel.
+        unchanged: A profiladat már be van állítva a(z) %{revision}. verzióban.
       show:
         summary_invalid:
           one: 'A profil rekordja érvénytelen: %{count} blokkoló probléma.'

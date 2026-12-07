@@ -228,6 +228,22 @@ def new_profile_id() -> str:
     return str(uuid4())
 
 
+class ProfileFactEffectiveWindow(BaseModel):
+    """An inclusive, bounded interval for an operator's profile fact edit."""
+
+    model_config = STRICT_FROZEN_CONFIG
+
+    valid_from: date
+    valid_to: date
+
+    @model_validator(mode="after")
+    @pydantic_validation_boundary
+    def _validate_window(self) -> ProfileFactEffectiveWindow:
+        if self.valid_from > self.valid_to:
+            raise UserProfileValidationError("valid_from is after valid_to")
+        return self
+
+
 class UserProfileFact(BaseModel):
     """One effective-dated user-profile fact."""
 

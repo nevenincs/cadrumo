@@ -14,6 +14,7 @@ from ...core.identity.digest import ContentDigest
 from ...core.models import STRICT_FROZEN_CONFIG, STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 from ...core.operations import profile_operation_subject
 from ...domain.user_profile.plantilla_media import PlantillaMediaState
+from ...domain.user_profile.values import ProfileFactEffectiveWindow
 from ..operations.models import OperationTerminalReceipt
 from .ascendant_rows import ProfileAscendantRow
 from .bundle_export_contracts import (
@@ -108,7 +109,7 @@ PROFILE_BUNDLE_EXPORT_INPUT_KIND = "profile.bundle-export.passphrase"
 
 
 class ProfileFieldMutationOperationRequest(BaseModel):
-    """One manager-style scalar field replacement for the active profile."""
+    """One scalar field replacement, optionally bounded by inclusive effective dates."""
 
     model_config = STRICT_FROZEN_CONFIG
 
@@ -117,6 +118,7 @@ class ProfileFieldMutationOperationRequest(BaseModel):
     expected_content_digest: ContentDigest
     path: str = Field(min_length=1, max_length=256)
     value: str
+    effective_window: ProfileFactEffectiveWindow | None = None
 
 
 class ProfilePatchValue(BaseModel):
