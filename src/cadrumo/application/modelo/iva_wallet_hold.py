@@ -8,12 +8,15 @@ records nothing, so the hold and the refusal are the same judgement.
 
 from __future__ import annotations
 
+from contextlib import nullcontext
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from ...core.authority_grade import RegistryAuthorityGrade
+from ...core.time.clock import now
 from ...domain.calculations.registry.form_codes import form_for_role
 from ...domain.calculations.registry.iva_wallet_carry_targets import iva_wallet_owned_binding_ids_for_revision
+from ...domain.modelos.work_unit import WorkUnitState, derive_work_unit_id
 from ..user_profile.projections import record_to_path_values
 from .calculation_helpers import resolve_registry_snapshot_for_work_unit
 from .caller_context import caller_context_calculation_inputs, caller_context_of
@@ -22,13 +25,17 @@ from .iva_wallet_gate import resolve_iva_compensation_decision_for_calculation
 from .iva_wallet_prior_period import CataloguePriorModeloCalculations
 from .iva_wallet_refusal import ModeloIvaWalletReconciliationBlockedError, iva_wallet_door
 from .iva_wallet_values import taxpayer_nif_from_path_values
+from .work_addressing import ModeloVisibleFilingTarget
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping
     from datetime import datetime
 
     from ...core.period import Period
+    from ...domain.calculations.registry.schema import RegistrySnapshot
     from ...domain.iva_compensation.reconciliation import IvaCompensationReconciliationDecision
-    from ...domain.modelos.work_unit import WorkUnit
+    from ...domain.modelos.work_unit import WorkUnit, WorkUnitCatalogue
+    from ...domain.user_profile.values import UserProfileRecord
     from ..calculations.observations_repository import (
         CalculationObservationStorageProtocol,
         IvaWalletDecisionRepositoryProtocol,
@@ -80,19 +87,83 @@ def iva_wallet_calculation_refusal(
     snapshot = resolve_registry_snapshot_for_work_unit(
         work_unit, grade=RegistryAuthorityGrade.CALCULATION, operation=operation
     )
-    head_id = work_unit.current_calculation_revision_id
+    return _iva_wallet_calculation_refusal(
+        snapshot,
+        bucket_id=work_unit.bucket_id,
+        period=work_unit.period,
+        profile_values=record_to_path_values(profile.record),
+        ports=ports,
+        work_unit=work_unit,
+        work_units=ports.work_unit_repository.load(),
+        evaluated_at=evaluated_at,
+    )
+
+
+def iva_wallet_ready_for_calculation(
+    snapshot: RegistrySnapshot,
+    *,
+    bucket_id: str,
+    period: Period,
+    record: UserProfileRecord,
+    ports: CalculationActionPorts,
+) -> bool:
+    """Check the period's effective carry without creating work or writing a decision."""
+    profile_values = record_to_path_values(record)
+    if taxpayer_nif_from_path_values(profile_values) is None:
+        return False
+    work_units = ports.work_unit_repository.load()
+    work_unit = work_units.get(
+        derive_work_unit_id(
+            bucket_id=bucket_id,
+            modelo=snapshot.modelo.id,
+            filing_year=snapshot.filing_year,
+            period=period,
+            revision_id=snapshot.revision.id,
+        )
+    )
+    if work_unit is not None and work_unit.state is WorkUnitState.DESCARTADO:
+        work_unit = None
+    return (
+        _iva_wallet_calculation_refusal(
+            snapshot,
+            bucket_id=bucket_id,
+            period=period,
+            profile_values=profile_values,
+            ports=ports,
+            work_unit=work_unit,
+            work_units=work_units,
+            evaluated_at=now(),
+        )
+        is None
+    )
+
+
+def _iva_wallet_calculation_refusal(
+    snapshot: RegistrySnapshot,
+    *,
+    bucket_id: str,
+    period: Period,
+    profile_values: Mapping[str, str],
+    ports: CalculationActionPorts,
+    work_unit: WorkUnit | None,
+    work_units: WorkUnitCatalogue,
+    evaluated_at: datetime,
+) -> ModeloIvaWalletReconciliationBlockedError | None:
+    operation = ports.operation
+    modelo = snapshot.modelo.id
+    head_id = None if work_unit is None else work_unit.current_calculation_revision_id
     head = None if head_id is None else ports.calculation_repository.load(operation=operation).get(head_id)
     replay = caller_context_calculation_inputs(caller_context_of(head), revision=snapshot.revision)
-    owned = iva_wallet_owned_binding_ids_for_revision(modelo_id=str(work_unit.modelo), revision_id=snapshot.revision.id)
+    owned = iva_wallet_owned_binding_ids_for_revision(modelo_id=modelo, revision_id=snapshot.revision.id)
     if any(binding_id in replay.value_attestations for binding_id in owned):
         return None
-    profile_values = record_to_path_values(profile.record)
     casilla_inputs = dict(replay.casilla_inputs)
     binding_values = dict(replay.binding_values)
+    target = ModeloVisibleFilingTarget(modelo=modelo, filing_year=snapshot.filing_year, period=period)
     try:
-        with iva_wallet_door(work_unit.work_unit_id):
+        with nullcontext() if work_unit is None else iva_wallet_door(work_unit.work_unit_id):
             decision = resolve_iva_compensation_decision_for_calculation(
-                work_unit,
+                target,
                 evaluated_at=evaluated_at,
                 snapshot=snapshot,
                 supplied_decision=None,
@@ -106,16 +177,16 @@ def iva_wallet_calculation_refusal(
                 operation=operation,
                 profile_values=profile_values,
                 prior_calculations=CataloguePriorModeloCalculations(
-                    work_units=ports.work_unit_repository.load(),
+                    work_units=work_units,
                     calculation_repository=ports.calculation_repository,
                     operation=operation,
                 ),
             )
             apply_iva_compensation_decision_binding(
-                work_unit.modelo,
-                work_unit.filing_year,
-                work_unit.period,
-                bucket_id=work_unit.bucket_id,
+                modelo,
+                snapshot.filing_year,
+                period,
+                bucket_id=bucket_id,
                 revision=snapshot.revision,
                 taxpayer_nif=taxpayer_nif_from_path_values(profile_values),
                 casilla_inputs=casilla_inputs,
@@ -129,4 +200,4 @@ def iva_wallet_calculation_refusal(
     return None
 
 
-__all__ = ["iva_wallet_calculation_refusal"]
+__all__ = ["iva_wallet_calculation_refusal", "iva_wallet_ready_for_calculation"]

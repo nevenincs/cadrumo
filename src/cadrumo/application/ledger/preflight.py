@@ -1072,12 +1072,15 @@ def issues_for_transaction(
         TransactionDirection.OUTGOING,
     }:
         return ()
+    if transaction.business_classification in {
+        BusinessClassification.PERSONAL,
+        BusinessClassification.REVIEWED_EXCLUDED,
+    }:
+        return ()
 
     classification_issue = _missing_business_classification_issue(transaction)
     if classification_issue is not None:
         return (classification_issue,)
-    if transaction.business_classification is BusinessClassification.PERSONAL:
-        return ()
 
     if not paid_by_invoice:
         anomaly_issue = _non_declarable_iva_issue(transaction)

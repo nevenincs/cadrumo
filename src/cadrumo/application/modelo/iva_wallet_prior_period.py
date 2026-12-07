@@ -30,7 +30,7 @@ from ...domain.iva_compensation.reconciliation import (
     IvaCompensationReconciliationDecision,
 )
 from ...domain.modelos.calculation_revision import CalculationRevision, CalculationRevisionState
-from ...domain.modelos.work_unit import WorkUnit, WorkUnitCatalogue, WorkUnitState
+from ...domain.modelos.work_unit import WorkUnitCatalogue, WorkUnitState
 from ..calculations.binding_prefill import LocalIvaCompensationRecurrence
 from ..calculations.iva_compensation_history import is_stated_boundary_period
 from ..calculations.iva_compensation_history_ports import IvaCompensationHistoryRepositoryProtocol
@@ -369,7 +369,6 @@ def _local_calculation_carry_evidence(
 
 
 def prior_period_carry_evidence(
-    work_unit: WorkUnit,
     *,
     snapshot: RegistrySnapshot,
     operation: PinnedAuthorityOperation,

@@ -80,7 +80,7 @@ from ..core.hashing import content_hash_hex
 from ..core.logging import get_logger
 from ..core.period import Period
 from ..core.time.clock import today_madrid
-from ..domain.calculations.registry.ids import RevisionId
+from ..domain.calculations.registry.ids import BindingId, RevisionId
 from ..domain.deadlines.engine import DeadlineEngine, compute_obligation_schedule
 from ..domain.deadlines.models import Schedule, TaxpayerProfile
 from .auth.credentials import ActiveAuthProjectionSnapshot, active_auth_projection_span
@@ -424,8 +424,7 @@ def _evaluate_modelo_readiness(
     request: ModeloReadinessRequest,
     *,
     context: _ModeloReadinessContext,
-    usage_ratio_profile_loader: UsageRatioProfileLoader,
-    invoice_reader_for: StateProjectionInvoiceReaderFactory,
+    read_ports: StateProjectionReadPorts,
     operation: PinnedAuthorityOperation,
 ) -> _ModeloReadinessEvaluation:
     """Evaluate profile, registry, binding, and ledger axes for one request."""
@@ -442,8 +441,8 @@ def _evaluate_modelo_readiness(
         registry.snapshot,
         bucket_id=context.bucket_id,
         period=period,
-        usage_ratio_profile_loader=usage_ratio_profile_loader,
-        invoice_reader_for=invoice_reader_for,
+        usage_ratio_profile_loader=read_ports.usage_ratio_profile_loader,
+        invoice_reader_for=read_ports.invoice_reader_for,
         operation=operation,
     )
     missing_bindings = (
@@ -454,6 +453,7 @@ def _evaluate_modelo_readiness(
             ledger_sources_ready=ledger.ready is True,
             modelo=request.modelo,
             period=period,
+            read_ports=read_ports,
             operation=operation,
         )
         if registry.snapshot is not None
@@ -531,8 +531,7 @@ def build_modelo_readiness_reports(
             _evaluate_modelo_readiness(
                 request,
                 context=context,
-                usage_ratio_profile_loader=read_ports.usage_ratio_profile_loader,
-                invoice_reader_for=read_ports.invoice_reader_for,
+                read_ports=read_ports,
                 operation=operation,
             )
         )
@@ -657,10 +656,11 @@ def _missing_calculation_bindings_for_readiness(
     snapshot: RegistrySnapshot,
     *,
     bucket_id: str,
-    profile_record: object,
+    profile_record: UserProfileRecord,
     ledger_sources_ready: bool,
     modelo: str,
     period: Period,
+    read_ports: StateProjectionReadPorts,
     operation: PinnedAuthorityOperation,
 ) -> tuple[ProjectionModeloBindingRequirement, ...]:
     """Return registry bindings not available to calculation readiness.
@@ -682,11 +682,14 @@ def _missing_calculation_bindings_for_readiness(
 
     Previous-filing carries with no source period are already satisfied by
     design, as determined by :func:`previous_filing_has_no_source_period`.
+    Wallet-owned carries use the calculation's effective decision instead.
     """
     from cadrumo.application.modelo.profile_derived_facts import ProfileBindingResolutionError
 
+    from ..domain.calculations.registry.iva_wallet_carry_targets import iva_wallet_owned_binding_ids_for_revision
     from ..domain.calculations.registry.runtime_graph import enum_consumed_binding_ids, revision_date_binding_ids
     from .calculations.relation_prefill_m202 import relation_prefill_period_zero_default_binding_ids
+    from .modelo.iva_wallet_hold import iva_wallet_ready_for_calculation
     from .modelo.profile_binding import profile_resolved_binding_ids, resolve_profile_sourced_bindings
 
     revision = snapshot.revision
@@ -720,6 +723,18 @@ def _missing_calculation_bindings_for_readiness(
     else:
         profile_resolved = set(profile_resolved_binding_ids(profile_resolution))
 
+    wallet_binding_ids = iva_wallet_owned_binding_ids_for_revision(modelo_id=modelo, revision_id=revision.id)
+    wallet_ready = (
+        any(binding.id in wallet_binding_ids for binding in revision.bindings)
+        and (calculation_ports_for := read_ports.calculation_ports_for) is not None
+        and iva_wallet_ready_for_calculation(
+            snapshot,
+            bucket_id=bucket_id,
+            period=period,
+            record=profile_record,
+            ports=calculation_ports_for(bucket_id=bucket_id, operation=operation, profile_record=profile_record),
+        )
+    )
     return _build_missing_binding_requirements(
         revision,
         target_period=snapshot.period,
@@ -728,6 +743,8 @@ def _missing_calculation_bindings_for_readiness(
         period_zero_defaulted=period_zero_defaulted,
         profile_resolved=profile_resolved,
         ledger_sources_ready=ledger_sources_ready,
+        wallet_binding_ids=wallet_binding_ids,
+        wallet_ready=wallet_ready,
     )
 
 
@@ -740,6 +757,8 @@ def _build_missing_binding_requirements(
     period_zero_defaulted: set[str],
     profile_resolved: set[str],
     ledger_sources_ready: bool,
+    wallet_binding_ids: frozenset[BindingId],
+    wallet_ready: bool,
 ) -> tuple[ProjectionModeloBindingRequirement, ...]:
     """Project unresolved registry bindings in their canonical ID order."""
     from ..domain.calculations.registry.formula_initial_values import previous_filing_has_no_source_period
@@ -753,7 +772,10 @@ def _build_missing_binding_requirements(
             continue
         if binding_id in period_zero_defaulted:
             continue
-        if previous_filing_has_no_source_period(binding, target_period=target_period):
+        if binding_id in wallet_binding_ids:
+            if wallet_ready:
+                continue
+        elif previous_filing_has_no_source_period(binding, target_period=target_period):
             continue
         missing.append(
             ProjectionModeloBindingRequirement(
