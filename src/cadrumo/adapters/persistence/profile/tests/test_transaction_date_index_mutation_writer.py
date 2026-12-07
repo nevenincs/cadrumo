@@ -8,7 +8,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
-from sqlalchemy import delete
+from sqlalchemy import delete, event
 
 from .....core.time.clock import now
 from .....domain.transactions.models import TransactionCatalogue
@@ -127,3 +127,43 @@ def test_concurrent_convergence_rejects_prepared_baseline_then_reloads_without_a
         tracked._sync_date_index(catalogue)
         assert tracked.load_for_date_range(date(2026, 1, 1), date(2026, 3, 31)) == catalogue
     assert admissions == len(conflicts) == 1 and confirmed == 0
+
+
+@pytest.mark.parametrize("fail_routing", (False, True))
+def test_date_edit_is_atomic_and_never_opens_the_full_catalogue(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, fail_routing: bool
+) -> None:
+    with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET) as profile:
+        repo = TransactionCatalogueRepository(bucket_id=_BUCKET, objects=profile.repository)
+        catalogue = _catalogue()
+        repo.save(catalogue)
+        old = next(iter(catalogue))
+        new = dated_transaction(
+            provider_id="admitted-index",
+            filing_date=date(2026, 5, 5),
+            amount=Decimal("12.00"),
+            description="synthetic routing fixture",
+        )
+
+        def refuse_full_read():
+            raise AssertionError("a single edit loaded the full ledger")
+
+        monkeypatch.setattr(repo, "load", refuse_full_read)
+        if fail_routing:
+
+            def fault(_conn, _cursor, statement, _params, _context, _many):
+                if statement.startswith("INSERT INTO transaction_date_index"):
+                    raise RuntimeError("injected routing write failure")
+
+            event.listen(profile.repository.engine, "before_cursor_execute", fault)
+            try:
+                with pytest.raises(RuntimeError, match="injected routing"):
+                    repo.replace_if_current_with_secure_object_writes(old, new, ())
+            finally:
+                event.remove(profile.repository.engine, "before_cursor_execute", fault)
+        else:
+            repo.replace_if_current_with_secure_object_writes(old, new, ())
+        expected = old if fail_routing else new
+        assert repo.load_by_ids((old.transaction_id, new.transaction_id)).get(expected.transaction_id) == expected
+        result = repo.load_date_page(date(2026, 1, 1), date(2026, 12, 31), descending=False, offset=0, limit=1)
+        assert result == ((expected,), 1)

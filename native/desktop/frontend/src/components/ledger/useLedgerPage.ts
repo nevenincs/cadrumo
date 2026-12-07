@@ -165,13 +165,14 @@ export function useLedgerPage({
   const {
     window: periodWindow,
     reread,
+    readMore,
     readAll,
   } = useLedgerWindow(
     port,
     reader,
     period,
     movementsShown && periodResolved,
-    windowScope(period === null, movements, locale as OutputLanguage),
+    windowScope(movements, locale as OutputLanguage),
   );
   // A background job that applied or found changed a movement the window
   // shows reads the window again, once per newer revision.
@@ -262,11 +263,15 @@ export function useLedgerPage({
   };
   // What an import brought in, as the person asked to see it.
   const [shownImport, setShownImport] = useState<ImportedBatches | null>(null);
-  // Read with the page, so the period list never grows under the pointer.
+  // Read the year index when a surface that offers year selection opens.
   const { years, refresh: refreshYears } = useLedgerYears(
     port,
     reader,
-    readable,
+    shown &&
+      readable &&
+      (periodOpen ||
+        transfer !== null ||
+        ["rules", "registers", "assets", "health"].includes(section)),
   );
   // Where the period dropdown opens while every period is shown: the year
   // that holds today as served, else the calendar year the window is in.
@@ -619,6 +624,7 @@ export function useLedgerPage({
     movements,
     periodWindow,
     reread,
+    readMore,
     readAll,
     stage,
     registerMovements,

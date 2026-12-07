@@ -31,7 +31,7 @@ catalogue as arguments so it stays a pure decision surface, testable without sto
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from enum import StrEnum
 from typing import Self
 
@@ -129,7 +129,7 @@ def classify_evidence_reference(
     *,
     bucket_id: str,
     evidence_records: Iterable[PurchaseInvoiceEvidence],
-    invoices: InvoiceCatalogue,
+    invoices: InvoiceCatalogue | Callable[[], InvoiceCatalogue],
 ) -> EvidenceReference:
     """Resolve one ``purchase_invoice_evidence_id`` against both id spaces.
 
@@ -155,7 +155,8 @@ def classify_evidence_reference(
             outcome=EvidenceReferenceOutcome.PURCHASE_INVOICE_EVIDENCE,
             record=record,
         )
-    invoice = invoices.get(evidence_id)
+    catalogue = invoices if isinstance(invoices, InvoiceCatalogue) else invoices()
+    invoice = catalogue.get(evidence_id)
     if invoice is None:
         return EvidenceReference(evidence_id=evidence_id, outcome=EvidenceReferenceOutcome.UNRESOLVED)
     if invoice.bucket_id != bucket_id:

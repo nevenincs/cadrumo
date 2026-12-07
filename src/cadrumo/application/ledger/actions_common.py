@@ -9,7 +9,7 @@ finalized-modelo blockers for the public ledger action services.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from datetime import datetime
 from decimal import Decimal
 from types import MappingProxyType
@@ -493,7 +493,7 @@ def verify_evidence_references(
     transaction_id: str,
     invoice_repository: InvoiceCatalogueCoCommitWriterProtocol | None,
     attachment_store: AttachmentStoreProtocol | None,
-    evidence_records: tuple[PurchaseInvoiceEvidence, ...] = (),
+    evidence_records: Iterable[PurchaseInvoiceEvidence] = (),
 ) -> None:
     if command.purchase_invoice_evidence_id is not None:
         _verify_purchase_invoice_evidence(
@@ -516,7 +516,7 @@ def _verify_purchase_invoice_evidence(
     command: ManualLedgerTransactionCommand,
     *,
     invoice_repository: InvoiceCatalogueCoCommitWriterProtocol | None,
-    evidence_records: tuple[PurchaseInvoiceEvidence, ...] = (),
+    evidence_records: Iterable[PurchaseInvoiceEvidence] = (),
 ) -> None:
     """Refuse a purchase-invoice evidence reference that no id space accepts.
 
@@ -534,7 +534,7 @@ def _verify_purchase_invoice_evidence(
         evidence_id,
         bucket_id=command.bucket_id,
         evidence_records=evidence_records,
-        invoices=resolve_invoice_repository(bucket_id=command.bucket_id, repository=invoice_repository).load(),
+        invoices=lambda: resolve_invoice_repository(bucket_id=command.bucket_id, repository=invoice_repository).load(),
     )
     if reference.is_acceptable:
         return

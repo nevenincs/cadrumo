@@ -102,10 +102,10 @@ def list_manual_transactions(
             transaction.transaction_id,
         ),
     )
-    return tuple(_catalogue_member_result(bucket_id, transaction) for transaction in transactions)
+    return tuple(catalogue_member_result(bucket_id, transaction) for transaction in transactions)
 
 
-def _catalogue_member_result(bucket_id: str, transaction: Transaction) -> ManualLedgerTransactionResult:
+def catalogue_member_result(bucket_id: str, transaction: Transaction) -> ManualLedgerTransactionResult:
     """Wrap one catalogue member as a listing result without validating it again.
 
     Pydantic re-runs every ``Transaction`` model validator, including the

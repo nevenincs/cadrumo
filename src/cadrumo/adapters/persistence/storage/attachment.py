@@ -541,9 +541,17 @@ class AttachmentStore(BaseModel):
         ):
             envelope = _decode_manifest_envelope(record.payload)
             _assert_manifest_bound_to_row(envelope.payload, row_object_key=record.object_key)
-            self._assert_blob_present(envelope.payload)
             self._assert_manifest_bucket(envelope.payload, boundary="iterate")
             manifests.append(envelope.payload)
+        if manifests:
+            present = self._objects_repo().exists_many(
+                _ATTACHMENT_BLOB_NAMESPACE, (attachment.sha256 for attachment in manifests)
+            )
+            if any(attachment.sha256 not in present for attachment in manifests):
+                raise _attachment_validation_error(
+                    "attachment manifest references bytes that are not stored",
+                    violation="manifest_blob_missing",
+                )
         yield from sorted(manifests, key=lambda attachment: attachment.attachment_id)
 
 

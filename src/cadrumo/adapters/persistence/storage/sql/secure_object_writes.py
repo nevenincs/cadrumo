@@ -165,7 +165,9 @@ class SecureObjectWriteOperations:
         """Encrypt and upsert several payloads in one SQL unit of work."""
         self.apply_batch(writes)
 
-    def namespace_payload_hashes(self, namespace: str) -> dict[bytes, str | None]:
+    def namespace_payload_hashes(
+        self, namespace: str, *, digests: tuple[bytes, ...] | None = None
+    ) -> dict[bytes, str | None]:
         """Return ``{object_key_digest: payload_hash}`` for every row in ``namespace``.
 
         A decryption-free scan of the ``object_key`` (HMAC digest) and
@@ -175,17 +177,22 @@ class SecureObjectWriteOperations:
         rewritten. The digest is the same value
         :func:`secure_object_key_digest` produces for the entry's natural key,
         so a caller compares ``secure_object_key_digest(key)`` against these
-        keys without decrypting anything.
+        keys without decrypting anything. Pass digests to read only addressed
+        rows when reconciling one bucket in a shared namespace.
         """
         self._check_session_freshness(namespace)
+        columns = secure_objects_table.c
+        query = select(columns.object_key, columns.payload_hash).where(columns.namespace == namespace)
         with session_scope(self._engine) as session:
-            rows = session.execute(
-                select(
-                    secure_objects_table.c.object_key,
-                    secure_objects_table.c.payload_hash,
-                ).where(secure_objects_table.c.namespace == namespace),
-            ).all()
-        return {object_key: payload_hash for object_key, payload_hash in rows}
+            if digests is None:
+                return {key: value for key, value in session.execute(query)}
+            result: dict[bytes, str | None] = {}
+            for start in range(0, len(digests), OBJECT_KEY_SELECT_CHUNK):
+                chunk = digests[start : start + OBJECT_KEY_SELECT_CHUNK]
+                result.update(
+                    (key, value) for key, value in session.execute(query.where(columns.object_key.in_(chunk)))
+                )
+            return result
 
     def content_epoch(self, *, excluding: frozenset[str] = frozenset()) -> str:
         """Return a digest that changes whenever any stored object or date-index row of this store changes.
@@ -237,6 +244,7 @@ class SecureObjectWriteOperations:
         assertions: tuple[SecureObjectRevisionAssertion, ...] = (),
         expected_content_epoch: str | None = None,
         content_epoch_excluding: frozenset[str] = frozenset(),
+        update_routing: Callable[[Connection], None] | None = None,
     ) -> None:
         """Atomically upsert ``writes`` and remove ``deletions`` in one unit of work.
 
@@ -254,9 +262,12 @@ class SecureObjectWriteOperations:
         mutations and remain protected through commit. They never rewrite the
         authoritative source or advance its revision lineage.
         A content epoch also guards changes to row membership and the date index.
+        A supplied routing update commits or rolls back with the encrypted rows.
         """
         mutates = bool(writes or deletions)
         guarded = bool(assertions) or expected_content_epoch is not None
+        if update_routing is not None and not mutates:
+            raise ValueError("routing updates require a secure object mutation")
         if not (mutates or guarded):
             return
         for write in writes:
@@ -293,6 +304,8 @@ class SecureObjectWriteOperations:
                 self._assert_content_epoch(session, expected_content_epoch, content_epoch_excluding)
                 self._write_pending_in_session(session, pending)
                 self._delete_batch_rows(session, deletions)
+                if update_routing is not None:
+                    update_routing(session)
 
         if mutates:
             self._commit_prepared_mutation(commit)
@@ -309,25 +322,30 @@ class SecureObjectWriteOperations:
         self, session: Connection, assertions: tuple[SecureObjectRevisionAssertion, ...]
     ) -> None:
         """Check all source assertions inside the original serializable transaction before mutations."""
+        by_namespace: dict[str, list[tuple[bytes, str]]] = {}
         for assertion in assertions:
-            row = session.execute(
-                select(secure_objects_table.c.revision_id).where(
-                    secure_objects_table.c.namespace == assertion.namespace,
-                    secure_objects_table.c.object_key == secure_object_key_digest(assertion.object_key),
-                ),
-            ).one_or_none()
-            current_revision = row[0] if row is not None else None
-            matches = (
-                row is None
-                if assertion.expected_revision_id == ABSENT_SECURE_OBJECT_REVISION_ID
-                else row is not None and current_revision == assertion.expected_revision_id
+            by_namespace.setdefault(assertion.namespace, []).append(
+                (secure_object_key_digest(assertion.object_key), assertion.expected_revision_id)
             )
-            if not matches:
-                raise self._revision_conflict(
-                    namespace=assertion.namespace,
-                    expected_revision_id=assertion.expected_revision_id,
-                    current_revision_id=current_revision,
+        for namespace, checks in by_namespace.items():
+            for start in range(0, len(checks), OBJECT_KEY_SELECT_CHUNK):
+                chunk = checks[start : start + OBJECT_KEY_SELECT_CHUNK]
+                rows = session.execute(
+                    select(secure_objects_table.c.object_key, secure_objects_table.c.revision_id).where(
+                        secure_objects_table.c.namespace == namespace,
+                        secure_objects_table.c.object_key.in_([key for key, _ in chunk]),
+                    )
                 )
+                revisions = {bytes(key): revision for key, revision in rows}
+                for key, expected in chunk:
+                    if expected == ABSENT_SECURE_OBJECT_REVISION_ID:
+                        matches = key not in revisions
+                    else:
+                        matches = revisions.get(key) == expected
+                    if not matches:
+                        raise self._revision_conflict(
+                            namespace=namespace, expected_revision_id=expected, current_revision_id=revisions.get(key)
+                        )
 
     def _delete_batch_rows(self, session: Connection, deletions: tuple[SecureObjectDeletion, ...]) -> None:
         """Apply every digest-addressed CAS deletion in the same pending-write transaction."""

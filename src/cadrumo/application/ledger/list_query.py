@@ -20,6 +20,7 @@ Core types:
 from __future__ import annotations
 
 from collections.abc import Callable
+from datetime import date
 from typing import TYPE_CHECKING, Final, override
 
 from pydantic import BaseModel, NonNegativeInt
@@ -27,12 +28,13 @@ from pydantic import BaseModel, NonNegativeInt
 from ...core.ledger_sort import LedgerSortField, LedgerSortOrder
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...domain.buckets.event import BucketEventObjectType, BucketEventType
-from ..review.filter import LedgerReviewFilterSpec
+from ..review.filter import LedgerReviewFilterKey, LedgerReviewFilterSpec
 from .actions_common import resolve_transaction_repository
-from .manual_read import list_manual_transactions, query_ledger_review_rows
+from .manual_read import catalogue_member_result, list_manual_transactions
 from .models import ManualLedgerTransactionResult
-from .read_ports import LedgerReadPorts
+from .read_ports import DatedMovementPageReader, LedgerReadPorts
 from .review_filter import ledger_review_query_for_spec
+from .review_projection import filter_ledger_review_rows
 
 if TYPE_CHECKING:
     from ...domain.buckets.event import BucketEventHistoryCatalogue
@@ -235,12 +237,13 @@ def _filter_by_review_spec(
     """Apply the canonical review-filter projection when clauses are present."""
     if not query.spec.clauses:
         return results
-    matching = query_ledger_review_rows(
-        ledger_review_query_for_spec(query.spec, bucket_id=bucket_id),
-        ports=ports,
+    matching = filter_ledger_review_rows(
+        rows=tuple(catalogue.values()),
+        query=ledger_review_query_for_spec(query.spec, bucket_id=bucket_id),
+        bucket_event_repository=ports.bucket_event_repository,
         catalogue=catalogue,
     )
-    matching_ids = {row.id for row in matching.rows}
+    matching_ids = {row.transaction_id for row in matching}
     return tuple(item for item in results if item.transaction.transaction_id in matching_ids)
 
 
@@ -351,6 +354,58 @@ def _listing_catalogue(
     return repository.partition_by_date_range(period.start_date, period.end_date).in_window
 
 
+def _dated_page(
+    query: LedgerTransactionListQuery, bucket_id: str, ports: LedgerReadPorts
+) -> LedgerTransactionListPageV1 | None:
+    period = query.spec.period
+    if (
+        (period is not None and not period.has_date_span())
+        or (period is None and bool(query.spec.clauses))
+        or query.limit is None
+        or query.limit <= 0
+        or query.group is not None
+        or query.by_group
+        or query.exclude_llm_rejected
+        or any(
+            value is not None
+            for value in (
+                query.spec.status,
+                query.spec.issue,
+                query.spec.import_id,
+                query.spec.classification,
+                query.spec.text,
+                query.spec.direction,
+                query.spec.account,
+            )
+        )
+        or query.sort_by not in (None, LedgerSortField.DATE)
+        or any(
+            clause.key not in (LedgerReviewFilterKey.PERIOD, LedgerReviewFilterKey.YEAR)
+            for clause in query.spec.clauses
+        )
+    ):
+        return None
+    repository = resolve_transaction_repository(bucket_id=bucket_id, repository=ports.transaction_repository)
+    if not isinstance(repository, DatedMovementPageReader):
+        return None
+    page = repository.load_date_page(
+        period.start_date if period is not None else date.min,
+        period.end_date if period is not None else date.max,
+        descending=query.sort_by is LedgerSortField.DATE and query.sort_order is LedgerSortOrder.DESC,
+        offset=query.offset,
+        limit=query.limit,
+    )
+    if page is None:
+        return None
+    transactions, total = page
+    return LedgerTransactionListPageV1(
+        bucket_id=bucket_id,
+        results=tuple(catalogue_member_result(bucket_id, transaction) for transaction in transactions),
+        total=total,
+        truncated=query.offset > 0 or query.offset + len(transactions) < total,
+    )
+
+
 def query_ledger_transaction_list(
     query: LedgerTransactionListQuery,
     *,
@@ -373,6 +428,9 @@ def query_ledger_transaction_list(
         The selected window with its unfiltered total and truncation flag.
 
     """
+    dated = _dated_page(query, bucket_id, ports)
+    if dated is not None:
+        return dated
     # One read serves both the listing and the review filter; loading twice
     # decrypted and validated every stored row a second time per filtered list.
     catalogue = _listing_catalogue(query, bucket_id=bucket_id, ports=ports)

@@ -34,6 +34,7 @@ from ...core.time.clock import now
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.governed_fact_scope import validating_governed_facts
 from ...domain.invoices.catalogue import StoredInvoiceCatalogue
+from ...domain.invoices.models import Invoice
 from ...domain.iva.schema import InvoiceKind
 from ...domain.transactions.models import Transaction
 from ..ledger.read_access import resolve_ledger_read_access
@@ -244,6 +245,8 @@ class InvoiceCatalogueReadExecutor:
             catalogue = ports.invoices.load_authenticated()
             if any(bucket_id != profile for bucket_id in catalogue.attributed_bucket_ids()):
                 raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
+            if isinstance(payload, InvoiceListRequest) and not len(catalogue):
+                return InvoiceListResult(profile_id=payload.profile_id, kind=payload.kind, invoices=())
             documents = InvoiceDocumentIndex.read(ports.documents)
             movements = transaction_catalogue_repository(bucket_id=profile)
             if movements.bucket_id != profile:
@@ -285,14 +288,22 @@ def _capture_invoice_list(
     documents: InvoiceDocumentIndex,
     transactions: Mapping[str, Transaction],
 ) -> InvoiceListResult:
-    return InvoiceListResult(
-        profile_id=payload.profile_id,
-        kind=payload.kind,
-        invoices=tuple(
-            CatalogueInvoiceSnapshot.from_invoice(row, documents=documents, transactions=transactions)
-            for row in catalogue.values(kind=payload.kind)
-        ),
-    )
+    invoices = catalogue.values(kind=payload.kind)
+    reverse_links: dict[str, dict[str, Transaction]] = {}
+    for transaction_id, transaction in transactions.items():
+        if transaction.invoice_id is not None:
+            reverse_links.setdefault(transaction.invoice_id, {})[transaction_id] = transaction
+
+    def snapshot(invoice: Invoice) -> CatalogueInvoiceSnapshot:
+        linked = dict(reverse_links.get(invoice.invoice_id, {}))
+        for transaction_id in invoice.linked_transaction_ids:
+            if transaction_id in transactions:
+                linked[transaction_id] = transactions[transaction_id]
+        if invoice.payment_id is not None and invoice.payment_id in transactions:
+            linked[invoice.payment_id] = transactions[invoice.payment_id]
+        return CatalogueInvoiceSnapshot.from_invoice(invoice, documents=documents, transactions=linked)
+
+    return InvoiceListResult(profile_id=payload.profile_id, kind=payload.kind, invoices=tuple(map(snapshot, invoices)))
 
 
 def _capture_invoice_view(

@@ -165,6 +165,7 @@ export function MovementsSection({
   reader,
   period,
   periodWindow,
+  readMore,
   readAll,
   readiness,
   onCheckReadiness,
@@ -191,6 +192,7 @@ export function MovementsSection({
   reader: string;
   period: LedgerPeriod | null;
   periodWindow: LedgerWindow;
+  readMore: () => void;
   readAll: () => void;
   readiness: Readiness;
   /** Runs the period's readiness check again. */
@@ -256,7 +258,6 @@ export function MovementsSection({
   const rows = held.rows;
   const partial = rows.length < held.total;
   const complete = windowComplete(periodWindow) && !partial;
-  const allPeriods = period === null;
   const byId = useMemo(
     () => new Map(rows.map((row) => [idOf(row), row])),
     [rows],
@@ -267,7 +268,7 @@ export function MovementsSection({
   // The product's own filters: in the window's read where one read says
   // them, otherwise as reads of the movements they keep.
   const scopes = serverFilters(filters);
-  const inWindow = allPeriods && scopes.length === 1;
+  const inWindow = scopes.length === 1;
   const membership = useLedgerMembership(
     port,
     reader,
@@ -1191,6 +1192,7 @@ export function MovementsSection({
           )
         }
         onSelectAll={() => setSelection(new Set(rows.map(idOf)))}
+        readMore={readMore}
         readAll={readAll}
         onElsewhere={() => onPeriod(null)}
       />

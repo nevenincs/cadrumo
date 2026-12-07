@@ -1123,6 +1123,7 @@ export function sortCatalogue(
   invoices: readonly CatalogueInvoiceSnapshot[],
   sort: CatalogueSort,
 ): CatalogueInvoiceSnapshot[] {
+  const collator = new Intl.Collator(undefined, { numeric: true });
   const sign = sort.direction === "asc" ? 1 : -1;
   const compare = (
     left: CatalogueInvoiceSnapshot,
@@ -1135,16 +1136,13 @@ export function sortCatalogue(
     if (DECIMAL_KEYS.has(sort.key))
       order = compareDecimal(String(a), String(b));
     else if (typeof a === "number" && typeof b === "number") order = a - b;
-    else
-      order = String(a).localeCompare(String(b), undefined, { numeric: true });
+    else order = collator.compare(String(a), String(b));
     return order * sign;
   };
   return [...invoices].sort(
     (left, right) =>
       compare(left, right) ||
       right.issued_at.localeCompare(left.issued_at) ||
-      left.invoice_number.localeCompare(right.invoice_number, undefined, {
-        numeric: true,
-      }),
+      collator.compare(left.invoice_number, right.invoice_number),
   );
 }

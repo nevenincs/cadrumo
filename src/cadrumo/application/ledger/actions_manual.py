@@ -11,7 +11,7 @@ persistence.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
@@ -417,7 +417,7 @@ def event_payload(command: ManualLedgerTransactionCommand) -> dict[str, str]:
 def _invoice_evidence_provenance(
     command: ManualLedgerTransactionCommand,
     *,
-    evidence_records: tuple[PurchaseInvoiceEvidence, ...],
+    evidence_records: Iterable[PurchaseInvoiceEvidence],
 ) -> IvaDeductionClassificationProvenance | None:
     """Derive the deduction's evidence pointer from its linked purchase invoice.
 
@@ -492,7 +492,7 @@ def transaction_from_command(
     created_at: datetime | None = None,
     modified_at: datetime | None = None,
     currency_normalizer: CurrencyNormalizationService | None = None,
-    evidence_records: tuple[PurchaseInvoiceEvidence, ...] = (),
+    evidence_records: Iterable[PurchaseInvoiceEvidence] = (),
     predecessor: Transaction | None = None,
     classification_decided: bool = False,
 ) -> Transaction:

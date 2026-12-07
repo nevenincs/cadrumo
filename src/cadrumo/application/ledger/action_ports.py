@@ -6,6 +6,7 @@ for one bucket and passes its members to the public action it invokes.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Protocol
 
@@ -39,7 +40,7 @@ class LedgerActionPorts(LedgerReadPorts):
     usage_ratio_profile_loader: UsageRatioProfileLoader
     work_unit_repository: WorkUnitCatalogueRepositoryProtocol
     calculation_repository: CalculationRevisionCatalogueRepositoryProtocol
-    purchase_invoice_evidence_records: tuple[PurchaseInvoiceEvidence, ...]
+    purchase_invoice_evidence_records: Iterable[PurchaseInvoiceEvidence]
     #: The explicit full re-validation read of the transaction catalogue. The
     #: production composition always supplies it; a read that requires it
     #: refuses rather than falling back to the ordinary read.

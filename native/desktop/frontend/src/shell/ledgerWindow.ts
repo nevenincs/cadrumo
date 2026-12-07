@@ -40,6 +40,9 @@ export const LEDGER_OPEN_WINDOW_ROWS = 1_000;
  * it gives up. */
 const RESTART_LIMIT = 2;
 
+/** Maximum rows requested before the first selectable movement is shown. */
+export const LEDGER_VIEWPORT_ROWS = 50;
+
 /** Why the window could not be read. */
 export type LedgerReadFailure =
   | {
@@ -138,6 +141,7 @@ export type LedgerWindowEvent =
       scope?: LedgerWindowScope;
       /** Keep the window read whole on screen while it is read again. */
       hold?: boolean;
+      reuseComplete?: boolean;
     }
   | {
       type: "page";
@@ -200,6 +204,18 @@ export function reduceWindow(
       event.wanted,
       event.scope,
     );
+    if (
+      event.reuseComplete &&
+      windowComplete(current) &&
+      samePeriod(current.period, next.period) &&
+      scopeKey({
+        ...current.scope,
+        sort_by: next.scope.sort_by ?? "date",
+        sort_order: next.scope.sort_order ?? "asc",
+        by_group: next.scope.by_group ?? false,
+      }) === scopeKey(next.scope)
+    )
+      return { ...current, scope: next.scope };
     // Rows read under another scope are other rows: none is held for them.
     return event.hold !== false &&
       samePeriod(current.period, event.period) &&
@@ -219,7 +235,12 @@ export function reduceWindow(
     const done = current.total !== null && current.rows.length >= current.total;
     return done
       ? { ...current, wanted: event.wanted }
-      : { ...current, wanted: event.wanted, phase: "reading" };
+      : {
+          ...current,
+          wanted: event.wanted,
+          phase: "reading",
+          held: heldOf(current),
+        };
   }
   if (current.phase !== "reading" || event.offset !== current.rows.length)
     return current;
@@ -414,29 +435,40 @@ export function useLedgerWindow(
   const scoped = scopeKey(scope);
 
   const open = useCallback(
-    (hold: boolean) => {
+    (hold: boolean, reuseComplete = false) => {
       generation.current += 1;
       dispatch({
         type: "open",
         generation: generation.current,
         period: year === null || code === null ? null : { year, code },
+        wanted: LEDGER_VIEWPORT_ROWS,
         scope: scopeOfKey(scoped),
         hold,
+        reuseComplete,
       });
     },
     [year, code, scoped],
   );
   const reread = useCallback(() => open(true), [open]);
 
+  const priorScope = useRef(scoped);
   useEffect(() => {
+    const changedScope = priorScope.current !== scoped;
+    priorScope.current = scoped;
     const sameReader = lastReader.current === reader;
     lastReader.current = reader;
-    if (shown && reader !== null) open(sameReader);
+    if (shown && reader !== null) open(sameReader, sameReader && changedScope);
     else if (!sameReader) open(false);
-  }, [shown, reader, open]);
+  }, [shown, reader, open, scoped]);
 
   useEffect(() => {
-    if (!port || !shown || reader === null) return;
+    if (
+      !port ||
+      !shown ||
+      reader === null ||
+      state.generation !== generation.current
+    )
+      return;
     const request = nextPageRequest(state);
     if (!request) return;
     let active = true;
@@ -456,11 +488,11 @@ export function useLedgerWindow(
   }, [port, shown, reader, state]);
 
   const readMore = useCallback(
-    (rows = LEDGER_OPEN_WINDOW_ROWS) =>
+    () =>
       dispatch({
         type: "more",
         generation: state.generation,
-        wanted: state.wanted + rows,
+        wanted: state.wanted + LEDGER_VIEWPORT_ROWS,
       }),
     [state.generation, state.wanted],
   );

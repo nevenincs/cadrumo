@@ -3,13 +3,26 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Protocol
+from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
+    from datetime import date
+
     from ...domain.calculations.registry.authority import PinnedAuthorityOperation
-    from ...domain.transactions.models import TransactionCatalogue
+    from ...domain.transactions.models import Transaction, TransactionCatalogue
     from ..invoices.catalogue_reads_ports import InvoiceCatalogueReader
     from .protocols import BucketEventHistoryCoCommitWriterProtocol, TransactionCatalogueCoCommitWriterProtocol
+
+
+@runtime_checkable
+class DatedMovementPageReader(Protocol):
+    """Offer a bounded date-ordered page when the bucket's routing index is complete."""
+
+    def load_date_page(
+        self, start: date, end: date, *, descending: bool, offset: int, limit: int
+    ) -> tuple[tuple[Transaction, ...], int] | None:
+        """Return the requested rows and total, or None when routing needs the catalogue fallback."""
+        ...
 
 
 @dataclass(frozen=True)

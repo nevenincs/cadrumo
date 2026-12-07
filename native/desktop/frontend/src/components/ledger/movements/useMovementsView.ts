@@ -132,18 +132,12 @@ export function useMovementsView(
   };
 }
 
-/**
- * What the period window reads beside its period. "All periods" is read in
- * part, so the product sorts and partitions it, and applies its own filters
- * where one read can say them. A period is read whole and refined here.
- */
+/** Server-side order and filters for the first page of any period. */
 export function windowScope(
-  allPeriods: boolean,
   movements: Pick<MovementsView, "filters" | "sort" | "groupBy">,
   language: OutputLanguage,
 ): LedgerWindowScope {
   // The rows' served words are said in the window's language either way.
-  if (!allPeriods) return { output_language: language };
   const field = serverSortField(movements.sort.key);
   const scopes = serverFilters(movements.filters);
   return {

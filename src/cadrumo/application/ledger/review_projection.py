@@ -33,7 +33,7 @@ def project_ledger_review_query(
     The supplied :class:`TransactionCatalogue` provides the row set and lookup
     context for period, status, and classification filters.
     """
-    rows = _filter_ledger_review_rows(
+    rows = filter_ledger_review_rows(
         rows=tuple(catalogue.values()),
         query=query,
         catalogue=catalogue,
@@ -71,13 +71,14 @@ def ledger_transaction_review_status(transaction: Transaction) -> LedgerReviewSt
     return LedgerReviewStatus.PENDING
 
 
-def _filter_ledger_review_rows(
+def filter_ledger_review_rows(
     *,
     rows: tuple[Transaction, ...],
     query: LedgerReviewQuery,
     catalogue: TransactionCatalogue,
     bucket_event_repository: BucketEventHistoryCoCommitWriterProtocol,
 ) -> tuple[Transaction, ...]:
+    """Select the transactions matching a review query before rendering a page."""
     rows = _filter_review_rows_by_period(rows, query.period)
     rows = _filter_review_rows_by_status(rows, query.status)
     rows = _filter_review_rows_by_classification(rows, query.classification)
@@ -269,5 +270,6 @@ def _transaction_ids_for_review_event_filters(
 
 
 __all__ = [
+    "filter_ledger_review_rows",
     "ledger_transaction_review_status",
 ]

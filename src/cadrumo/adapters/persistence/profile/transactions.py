@@ -53,6 +53,7 @@ from .transaction_date_index_storage import (
     date_index_candidate_ids,
     date_index_ids_and_count,
     date_routing_unchanged,
+    replace_date_index_row,
     sync_date_index_rows,
 )
 from .transaction_date_projection import (
@@ -597,17 +598,15 @@ class TransactionCatalogueRepository:
             )
         held = figures_held_without_business(stored_row)
         drops = {new_id: (held, replacement.modified_at)} if held else {}
-        self._objects.apply_batch((*writes, *self._with_withheld_figure_trace(extra_writes, drops)), deletions)
-        try:
-            if date_routing_unchanged(current, replacement):
-                # Non-routing edits leave the derived date cache unchanged.
-                return
-            self._sync_date_index(self.load())
-        except Exception:
-            # The index is a rebuildable routing cache. The guarded financial
-            # and audit batch has committed; reporting a failed edit now would
-            # invite an unsafe retry of a successful replacement.
-            _log.warning("transaction date index refresh failed after committed edit bucket_id=%s", self._bucket_id)
+        batch = (*writes, *self._with_withheld_figure_trace(extra_writes, drops))
+        if date_routing_unchanged(current, replacement):
+            self._objects.apply_batch(batch, deletions)
+        else:
+            self._objects.apply_batch(
+                batch,
+                deletions,
+                update_routing=lambda session: replace_date_index_row(session, self._bucket_id, old_id, replacement),
+            )
 
     def _opened_stored_row(self, current: Transaction) -> tuple[Transaction, str]:
         """Return the stored row ``current`` was opened from and its revision, refusing a changed or absent row."""
@@ -700,7 +699,7 @@ class TransactionCatalogueRepository:
             return TransactionCatalogue.from_transactions([])
 
         candidate_ids = date_index_candidate_ids(self._objects, self._bucket_id, start, end)
-        if candidate_ids is None or not candidate_ids <= index_ids:
+        if candidate_ids is None or not candidate_ids <= index_ids or not self._date_index_complete(index_ids):
             # Missing, empty-for-a-nonempty-bucket, or drifted relative to the
             # authoritative membership index: fall back to the full encrypted
             # scan and filter in memory so correctness never depends on the
@@ -721,6 +720,41 @@ class TransactionCatalogueRepository:
             len(transactions),
         )
         return catalogue_from_loaded_transactions(transactions)
+
+    @translating_transaction_storage_failures
+    def load_date_page(
+        self, start: date, end: date, *, descending: bool, offset: int, limit: int
+    ) -> tuple[tuple[Transaction, ...], int] | None:
+        """Read a filing-date page, validating the existing index before trusting the selection."""
+        membership = self._load_index_ids()
+        if not self._date_index_complete(membership):
+            return None
+        columns = transaction_date_index_table.c
+        scope = (columns.bucket_id == self._bucket_id, columns.filing_date.between(start, end))
+        order = columns.filing_date.desc() if descending else columns.filing_date.asc()
+        with self._objects.guarded_session_scope() as session:
+            total = session.execute(select(func.count(columns.id)).where(*scope)).scalar_one()
+            selected = session.execute(
+                select(columns.transaction_id, columns.filing_date)
+                .where(*scope)
+                .order_by(order, columns.transaction_id)
+                .offset(offset)
+                .limit(limit)
+            ).all()
+        found = {
+            row.transaction_id: row
+            for row in self._load_transactions_by_ids(
+                (identity for identity, _ in selected), read_context="ledger page"
+            )
+        }
+        if len(selected) != min(limit, max(0, total - offset)) or any(
+            identity not in membership
+            or identity not in found
+            or transaction_filing_date(found[identity]) != filing_date
+            for identity, filing_date in selected
+        ):
+            return None
+        return tuple(found[identity] for identity, _ in selected), total
 
     @translating_transaction_storage_failures
     def load_by_ids(self, transaction_ids: Iterable[str]) -> TransactionCatalogue:
@@ -773,6 +807,10 @@ class TransactionCatalogueRepository:
             out_of_window_summary=OutOfWindowTransactionSummary.from_index_entries(out_of_window),
             index_complete=False,
         )
+
+    def _date_index_complete(self, membership: set[str]) -> bool:
+        ids, count = date_index_ids_and_count(self._objects, self._bucket_id)
+        return count == len(membership) and ids == membership
 
     def _partition_from_complete_index(self, start: date, end: date) -> LedgerDatePartition:
         """Partition through a complete plaintext date index and targeted decrypt.
@@ -895,8 +933,7 @@ class TransactionCatalogueRepository:
                 index_complete=True,
             )
 
-        index_row_ids, index_row_count = date_index_ids_and_count(self._objects, self._bucket_id)
-        if index_row_count != len(index_ids) or index_row_ids != index_ids:
+        if not self._date_index_complete(index_ids):
             # Stale, partially-synced, or missing index rows for this bucket:
             # fall back to a full decrypt scan and partition in memory so
             # correctness never depends on index freshness.
@@ -1095,10 +1132,16 @@ class TransactionCatalogueRepository:
         """Return each row whose serialised payload differs from its stored one, and whether it is stored."""
         from ..storage.crypto.encrypted_columns import secure_object_key_digest
 
-        stored_hashes = self._objects.namespace_payload_hashes(TRANSACTION_CATALOGUE_NAMESPACE.namespace)
+        digests = {
+            transaction_id: secure_object_key_digest(transaction_object_key(self._bucket_id, transaction_id))
+            for transaction_id in catalogue.transactions
+        }
+        stored_hashes = self._objects.namespace_payload_hashes(
+            TRANSACTION_CATALOGUE_NAMESPACE.namespace, digests=tuple(digests.values())
+        )
         changed: list[tuple[str, Transaction, bytes, bool]] = []
         for transaction_id, transaction in catalogue.transactions.items():
-            digest = secure_object_key_digest(transaction_object_key(self._bucket_id, transaction_id))
+            digest = digests[transaction_id]
             cached_hash = self._serialized_hash_cache.get(id(transaction))
             if cached_hash is not None and stored_hashes.get(digest) == cached_hash:
                 continue

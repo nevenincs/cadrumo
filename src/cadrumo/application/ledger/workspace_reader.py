@@ -112,7 +112,7 @@ def _evidence_pending_review(
     guessed.
     """
     queued = len(list_attachment_review_queue(ports.attachment_store))
-    records = ports.purchase_invoice_evidence_records
+    records = tuple(ports.purchase_invoice_evidence_records)
     if not records:
         return queued
     try:

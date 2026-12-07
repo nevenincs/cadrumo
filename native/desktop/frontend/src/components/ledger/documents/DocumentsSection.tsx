@@ -134,17 +134,21 @@ export function DocumentsSection({
       ),
     [queue.read.value],
   );
+  const reviewHasRows = (queue.read.value?.rows?.length ?? 0) > 0;
   const records = useLedgerRead(
     port,
     reader,
-    shown,
+    shown &&
+      ((tab === "review" && reviewHasRows) ||
+        tab === "records" ||
+        tab === "sent"),
     "ledger.evidence.list",
     {},
   );
   const invoices = useLedgerRead(
     port,
     reader,
-    shown && tab === "review",
+    shown && tab === "review" && reviewHasRows,
     "ledger.invoice.list",
     {},
   );
@@ -229,16 +233,22 @@ export function DocumentsSection({
     waiting.find((row) => row.evidence_reference === current) ??
     waiting[0] ??
     null;
-  const nameOf = (reference: string) => {
-    const found = recordList.find(
-      (found) =>
-        found.evidence_id === reference || found.attachment_id === reference,
-    );
-    if (found) return fileName(found.source_path);
+  const names = useMemo(() => {
+    const byReference = new Map<string, string>();
+    for (const record of recordList) {
+      const name = fileName(record.source_path);
+      for (const id of [record.evidence_id, record.attachment_id]) {
+        if (id && !byReference.has(id)) byReference.set(id, name);
+      }
+    }
+    return byReference;
+  }, [recordList]);
+  const nameOf = (reference: string, index?: number) => {
+    const found = names.get(reference);
+    if (found !== undefined) return found;
     // A document with no name is told apart by its place in the queue.
-    const place = waiting.findIndex(
-      (row) => row.evidence_reference === reference,
-    );
+    const place =
+      index ?? waiting.findIndex((row) => row.evidence_reference === reference);
     return t("desktop.ledger.documents.attachment_named", {
       n: place >= 0 ? place + 1 : waiting.length + 1,
     });
@@ -269,7 +279,10 @@ export function DocumentsSection({
   };
 
   let review;
-  if (queue.read.phase === "failed" || records.read.phase === "failed") {
+  if (
+    queue.read.phase === "failed" ||
+    ((reviewHasRows || tab === "records") && records.read.phase === "failed")
+  ) {
     review = (
       <EmptyState
         className="ledger-documents-failed"
@@ -283,7 +296,10 @@ export function DocumentsSection({
         </Button>
       </EmptyState>
     );
-  } else if (!queue.read.value || !records.read.value)
+  } else if (
+    !queue.read.value ||
+    ((reviewHasRows || tab === "records") && !records.read.value)
+  )
     review = (
       <EmptyState
         className="ledger-documents-loading"
@@ -349,8 +365,8 @@ export function DocumentsSection({
               className="ledger-review-queue min-h-0 flex-1 overflow-y-auto"
               aria-label={t("desktop.ledger.documents.queue")}
             >
-              {waiting.map((row) => {
-                const name = nameOf(row.evidence_reference);
+              {waiting.map((row, index) => {
+                const name = nameOf(row.evidence_reference, index);
                 const confirmedHere = done.has(row.evidence_reference);
                 // A row the backend says leaves fields a confirm needs unread
                 // is not ready, whatever its findings.

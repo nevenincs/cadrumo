@@ -656,16 +656,16 @@ class LedgerEvidenceReviewListExecutor:
             if len(document.drafts) > MAX_EVIDENCE_FOLLOWUP_READ_ROWS:
                 raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_DENIED)
             _require_bounded_draft_metadata(document)
-            settled = (
-                _confirmed_references(self._ports, bucket_id)
-                | _ledger_held_references(self._ports, bucket_id)
-                | _invoice_held_references(self._ports, bucket_id)
-            )
+            pending = {draft.evidence_reference for draft in document.drafts}
+            for held_references in (_confirmed_references, _ledger_held_references, _invoice_held_references):
+                if not pending:
+                    break
+                pending.difference_update(held_references(self._ports, bucket_id))
             with validating_governed_facts(context.authority_operation):
                 rows = tuple(
                     row
                     for stored in sorted(document.drafts, key=lambda item: item.evidence_reference)
-                    if stored.evidence_reference not in settled
+                    if stored.evidence_reference in pending
                     and (row := _review_row(stored, request=payload, operation=context)) is not None
                 )
             if len(rows) > MAX_EVIDENCE_FOLLOWUP_READ_ROWS:

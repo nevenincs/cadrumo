@@ -110,6 +110,27 @@ def write_date_index_rows(
         session.execute(insert(transaction_date_index_table), new_rows)
 
 
+def replace_date_index_row(session: Connection, bucket_id: str, old_id: str, replacement: Transaction) -> None:
+    """Replace the edited movement's routing row inside the encrypted mutation transaction."""
+    dates = IndexedTransactionDates.for_transaction(replacement)
+    session.execute(
+        delete(transaction_date_index_table).where(
+            transaction_date_index_table.c.bucket_id == bucket_id,
+            transaction_date_index_table.c.transaction_id.in_((old_id, replacement.transaction_id)),
+        )
+    )
+    session.execute(
+        insert(transaction_date_index_table).values(
+            bucket_id=bucket_id,
+            transaction_id=replacement.transaction_id,
+            filing_date=dates.filing_date,
+            filing_year=dates.filing_date.year,
+            eligible_from=dates.eligible_from,
+            eligible_to=dates.eligible_to,
+        )
+    )
+
+
 def date_routing_unchanged(current: Transaction, replacement: Transaction) -> bool:
     """Determine whether an edit leaves the routing projection intact."""
     return current.transaction_id == replacement.transaction_id and IndexedTransactionDates.for_transaction(

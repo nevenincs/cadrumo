@@ -1,4 +1,5 @@
 import { useId, useRef, useState } from "react";
+import { WindowedList } from "../editing/WindowedList";
 import { failureCode } from "../../../errors";
 import { NotesEditor } from "@/components/editors/NotesEditor";
 import { TypedField } from "@/components/editors/TypedField";
@@ -498,7 +499,7 @@ export function EvidenceRecords({
     records.find((found) => found.evidence_id === selected) ?? null;
   // A record's overview, asked from its item in the list, which takes the
   // focus back as it closes.
-  const list = useRef<HTMLUListElement>(null);
+  const list = useRef<HTMLDivElement>(null);
   const [overview, setOverview] = useState<string | null>(null);
   const [menu, setMenu] = useState<{ id: string; at: MenuAnchor } | null>(null);
   const overviewRecord = overview
@@ -578,7 +579,10 @@ export function EvidenceRecords({
 
   return (
     <div className="ledger-records flex min-h-0 flex-1">
-      <div className="flex min-h-0 w-1/3 shrink-0 flex-col border-r border-border">
+      <div
+        ref={list}
+        className="flex min-h-0 w-1/3 shrink-0 flex-col border-r border-border"
+      >
         <div className="flex items-center gap-2 p-2">
           <WriteHold>
             <Button
@@ -606,71 +610,69 @@ export function EvidenceRecords({
             {t("desktop.ledger.documents.no_records")}
           </p>
         ) : (
-          <ul
-            ref={list}
-            className="ledger-record-list min-h-0 flex-1 overflow-y-auto"
-            aria-label={t("desktop.ledger.documents.records")}
-          >
-            {records.map((found) => (
-              <li key={found.evidence_id}>
-                <button
-                  type="button"
-                  className="ledger-record-item grid w-full cursor-pointer gap-0.5 border-b border-border px-3 py-2 text-left hover-wash aria-[current=true]:bg-selected"
-                  aria-current={found.evidence_id === selected || undefined}
-                  aria-keyshortcuts={chordAria(OVERVIEW_CHORD)}
-                  data-evidence={found.evidence_id}
-                  onClick={() => onSelect(found.evidence_id)}
-                  onKeyDown={(event) => {
-                    if (OVERVIEW_CHORDS.some((c) => chordMatches(c, event))) {
-                      event.preventDefault();
-                      setOverview(found.evidence_id);
-                    } else if (
-                      (event.key === "ContextMenu" && !event.shiftKey) ||
-                      (event.key === "F10" && event.shiftKey)
-                    ) {
-                      event.preventDefault();
-                      const box = event.currentTarget.getBoundingClientRect();
-                      setMenu({
-                        id: found.evidence_id,
-                        at: { x: box.left, y: box.top, height: box.height },
-                      });
-                    }
-                  }}
-                  onContextMenu={(event) => {
+          <WindowedList
+            items={records}
+            keyOf={(found) => found.evidence_id}
+            label={t("desktop.ledger.documents.records")}
+            className="ledger-record-list min-h-0 flex-1"
+            render={(found) => (
+              <button
+                type="button"
+                className="ledger-record-item grid w-full cursor-pointer gap-0.5 border-b border-border px-3 py-2 text-left hover-wash aria-[current=true]:bg-selected"
+                aria-current={found.evidence_id === selected || undefined}
+                aria-keyshortcuts={chordAria(OVERVIEW_CHORD)}
+                data-evidence={found.evidence_id}
+                onClick={() => onSelect(found.evidence_id)}
+                onKeyDown={(event) => {
+                  if (OVERVIEW_CHORDS.some((c) => chordMatches(c, event))) {
                     event.preventDefault();
+                    setOverview(found.evidence_id);
+                  } else if (
+                    (event.key === "ContextMenu" && !event.shiftKey) ||
+                    (event.key === "F10" && event.shiftKey)
+                  ) {
+                    event.preventDefault();
+                    const box = event.currentTarget.getBoundingClientRect();
                     setMenu({
                       id: found.evidence_id,
-                      at: { x: event.clientX, y: event.clientY },
+                      at: { x: box.left, y: box.top, height: box.height },
                     });
-                  }}
-                >
-                  <span className="flex min-w-0 items-center gap-2">
-                    <Icon
-                      name={found.media_kind === "image" ? "image" : "page"}
-                      size="xs"
-                    />
-                    <span className="min-w-0 flex-1 truncate font-medium">
-                      {fileName(found.source_path)}
-                    </span>
-                    {inReview.has(found.evidence_id) && (
-                      <Badge variant="warning">
-                        {t("desktop.ledger.documents.in_review")}
-                      </Badge>
-                    )}
+                  }
+                }}
+                onContextMenu={(event) => {
+                  event.preventDefault();
+                  setMenu({
+                    id: found.evidence_id,
+                    at: { x: event.clientX, y: event.clientY },
+                  });
+                }}
+              >
+                <span className="flex min-w-0 items-center gap-2">
+                  <Icon
+                    name={found.media_kind === "image" ? "image" : "page"}
+                    size="xs"
+                  />
+                  <span className="min-w-0 flex-1 truncate font-medium">
+                    {fileName(found.source_path)}
                   </span>
-                  <span className="truncate text-sm text-muted-foreground">
-                    {facts(t, [
-                      found.supplier,
-                      found.invoice_number,
-                      found.invoice_date
-                        ? formatDay(locale, found.invoice_date)
-                        : null,
-                    ]) || t("desktop.ledger.documents.nothing_stated")}
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
+                  {inReview.has(found.evidence_id) && (
+                    <Badge variant="warning">
+                      {t("desktop.ledger.documents.in_review")}
+                    </Badge>
+                  )}
+                </span>
+                <span className="truncate text-sm text-muted-foreground">
+                  {facts(t, [
+                    found.supplier,
+                    found.invoice_number,
+                    found.invoice_date
+                      ? formatDay(locale, found.invoice_date)
+                      : null,
+                  ]) || t("desktop.ledger.documents.nothing_stated")}
+                </span>
+              </button>
+            )}
+          />
         )}
       </div>
       <div className="min-h-0 min-w-0 flex-1 overflow-y-auto">

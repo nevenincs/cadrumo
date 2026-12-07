@@ -6,7 +6,8 @@ Core types:
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Iterator, Mapping
+from functools import cached_property
 from typing import TYPE_CHECKING
 
 from ..application.ledger.action_ports import LedgerActionPorts
@@ -19,6 +20,24 @@ from ..domain.usage_ratios.model import UsageRatioProfile
 
 if TYPE_CHECKING:
     from ..adapters.persistence.storage.sql.secure_objects import SecureObjectRepository
+    from ..application.ledger.evidence import PurchaseInvoiceEvidence
+
+
+class _ActionEvidenceRecords:
+    """Open evidence on first use and share that snapshot within one action."""
+
+    def __init__(self, bucket_id: str) -> None:
+        self._bucket_id = bucket_id
+
+    @cached_property
+    def _records(self) -> tuple[PurchaseInvoiceEvidence, ...]:
+        from .adapter_composition_work_ports import build_ledger_evidence_ports
+
+        repository = build_ledger_evidence_ports(bucket_id=self._bucket_id).evidence_repository
+        return repository.load(bucket_id=self._bucket_id)
+
+    def __iter__(self) -> Iterator[PurchaseInvoiceEvidence]:
+        return iter(self._records)
 
 
 def compose_ledger_read_ports(*, bucket_id: str, operation: PinnedAuthorityOperation) -> LedgerReadPorts:
@@ -57,7 +76,6 @@ def compose_ledger_action_ports(
     from ..adapters.persistence.storage.attachment import AttachmentStore
     from ..adapters.persistence.storage.runtime_repository import secure_object_repository_for_bucket
     from ..core.config import load_settings
-    from .adapter_composition_work_ports import build_ledger_evidence_ports
     from .calculation_revision_composition import bind_calculation_revision_persistence_from_profile
 
     settings = load_settings()
@@ -67,9 +85,6 @@ def compose_ledger_action_ports(
         objects=objects,
         operation=operation,
     )
-    evidence_records = build_ledger_evidence_ports(
-        bucket_id=bucket_id,
-    ).evidence_repository.load(bucket_id=bucket_id)
 
     def load_pinned_usage_ratios(
         *,
@@ -96,7 +111,7 @@ def compose_ledger_action_ports(
         usage_ratio_profile_loader=load_pinned_usage_ratios,
         work_unit_repository=WorkUnitCatalogueRepository(bucket_id=bucket_id),
         calculation_repository=calculation_persistence.calculation_repository(),
-        purchase_invoice_evidence_records=evidence_records,
+        purchase_invoice_evidence_records=_ActionEvidenceRecords(bucket_id),
         fully_validated_transaction_reader=transaction_repository,
         rental_profile_facts=load_profile_facts,
         activity_asset_history=ActividadAssetHistoryRepository(bucket_id=bucket_id, objects=objects),

@@ -55,6 +55,7 @@ export function LedgerPageBody({
     movements,
     periodWindow,
     reread,
+    readMore,
     readAll,
     stage,
     registerMovements,
@@ -262,6 +263,7 @@ export function LedgerPageBody({
             reader={reader}
             period={period}
             periodWindow={periodWindow}
+            readMore={readMore}
             readAll={readAll}
             readiness={readiness}
             onCheckReadiness={recheckReadiness}

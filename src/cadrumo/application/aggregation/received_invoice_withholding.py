@@ -298,12 +298,18 @@ class MovementWithholding:
     held_back: ReceivedInvoiceWithholdingFindingKind | None
 
 
-def states_received_retencion(invoices: InvoiceCatalogue, *, bucket_id: str) -> bool:
-    """Return whether any received invoice of ``bucket_id`` states a retención; if none, no movement carries one.
-
-    ``invoices`` is the :class:`InvoiceCatalogue` it uses.
-    """
-    return any(_states_retencion(invoice) and invoice.bucket_id in (None, bucket_id) for invoice in invoices.values())
+def page_has_received_retencion(
+    invoices: InvoiceCatalogue, movements: tuple[Transaction, ...], *, bucket_id: str
+) -> bool:
+    """Check links in both directions before opening the other payments of a listed movement."""
+    listed = {movement.transaction_id for movement in movements}
+    named = {movement.invoice_id for movement in movements if movement.invoice_id is not None}
+    return any(
+        _states_retencion(invoice)
+        and invoice.bucket_id in (None, bucket_id)
+        and (invoice.invoice_id in named or not listed.isdisjoint(invoice.linked_transaction_ids))
+        for invoice in invoices.values()
+    )
 
 
 def received_invoice_movement_withholding(
@@ -326,17 +332,19 @@ def received_invoice_movement_withholding(
     by_movement: dict[str, list[MovementWithholding]] = {}
     for invoice, payments in _stated_invoices(invoices, live, bucket_id=bucket_id):
         assessment = _assess_invoice(invoice, payments)
+        recognised = {row.payment_id: row for row in assessment.recognitions}
         for payment in payments:
-            entry = _movement_entry(assessment, payment)
+            entry = _movement_entry(assessment, payment, recognised.get(payment.transaction_id))
             if entry is not None:
                 by_movement.setdefault(payment.transaction_id, []).append(entry)
     return {transaction_id: tuple(rows) for transaction_id, rows in by_movement.items()}
 
 
-def _movement_entry(assessment: _Assessment, payment: Transaction) -> MovementWithholding | None:
+def _movement_entry(
+    assessment: _Assessment, payment: Transaction, recognised: _Recognition | None
+) -> MovementWithholding | None:
     """Return what ``assessment`` leaves on ``payment``, or ``None`` where it leaves nothing."""
     invoice, finding = assessment.invoice, assessment.finding
-    recognised = next((row for row in assessment.recognitions if row.payment_id == payment.transaction_id), None)
     if finding is not None:
         return MovementWithholding(
             transaction_id=payment.transaction_id,
@@ -632,9 +640,9 @@ __all__ = [
     "ReceivedInvoiceWithholdingFinding",
     "ReceivedInvoiceWithholdingFindingKind",
     "captured_invoice_ids",
+    "page_has_received_retencion",
     "received_invoice_movement_withholding",
     "received_invoice_withholding",
     "recipient_tax_regime",
-    "states_received_retencion",
     "withholding_subjectness",
 ]

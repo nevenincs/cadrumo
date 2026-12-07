@@ -21,8 +21,8 @@ from ...domain.transactions.models import Transaction
 from ..aggregation.iva_ledger_classification import is_received_outside_iva_scope, iva_category_by_spending_category
 from ..aggregation.received_invoice_withholding import (
     MovementWithholding,
+    page_has_received_retencion,
     received_invoice_movement_withholding,
-    states_received_retencion,
 )
 from ..operations.access_resolution import OperationAccessContext, ResolvedOperationAccess
 from ..operations.capabilities import RECORDED_IDEMPOTENT_SECURE_INPUT_READ_CAPABILITIES
@@ -146,11 +146,11 @@ def listed_movement_withholding(
 
     Core type: :class:`~cadrumo.domain.invoices.catalogue.InvoiceCatalogue`.
 
-    The whole movement catalogue is read only when some received invoice states
+    The whole movement catalogue is read only when a listed movement pays a received invoice stating
     a retención, because an invoice's retención is shared among all its payments
     and a payment outside the listed window changes each one's share.
     """
-    if not states_received_retencion(invoices, bucket_id=bucket_id):
+    if not page_has_received_retencion(invoices, transactions, bucket_id=bucket_id):
         return dict[str, tuple[MovementWithholding, ...]]()
     listed = {transaction.transaction_id for transaction in transactions}
     found = received_invoice_movement_withholding(invoices, ports.transaction_repository.load(), bucket_id=bucket_id)
@@ -255,9 +255,16 @@ class LedgerListExecutor:
             )
             if page.bucket_id != bucket_id:
                 raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
-            invoices = ports.invoice_repository.load()
-            withholding = listed_movement_withholding(
-                tuple(item.transaction for item in page.results), bucket_id=bucket_id, ports=ports, invoices=invoices
+            invoices = ports.invoice_repository.load() if page.results else None
+            withholding = (
+                listed_movement_withholding(
+                    tuple(item.transaction for item in page.results),
+                    bucket_id=bucket_id,
+                    ports=ports,
+                    invoices=invoices,
+                )
+                if invoices is not None
+                else {}
             )
             return LedgerListProjection(
                 profile_id=payload.profile_id,

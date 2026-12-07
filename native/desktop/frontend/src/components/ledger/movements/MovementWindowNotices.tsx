@@ -26,6 +26,7 @@ export function MovementWindowNotices({
   onShowHidden,
   onKeepVisible,
   onSelectAll,
+  readMore,
   readAll,
   onElsewhere,
 }: {
@@ -54,6 +55,7 @@ export function MovementWindowNotices({
   onShowHidden: () => void;
   onKeepVisible: () => void;
   onSelectAll: () => void;
+  readMore: () => void;
   readAll: () => void;
   onElsewhere: () => void;
 }) {
@@ -112,6 +114,9 @@ export function MovementWindowNotices({
           className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground"
         >
           {t("desktop.ledger.search.loaded", { found, loaded })}
+          <Button variant="link" size="xs" onClick={readMore}>
+            {t("desktop.operations.show_more")}
+          </Button>
           <Button variant="link" size="xs" onClick={readAll}>
             {t("desktop.ledger.search.load_all", { total })}
           </Button>
@@ -134,6 +139,9 @@ export function MovementWindowNotices({
           className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground"
         >
           {t("desktop.ledger.window.partial")}
+          <Button variant="link" size="xs" onClick={readMore}>
+            {t("desktop.operations.show_more")}
+          </Button>
           <Button variant="link" size="xs" onClick={readAll}>
             {t("desktop.ledger.search.load_all", { total })}
           </Button>

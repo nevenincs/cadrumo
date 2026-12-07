@@ -131,6 +131,43 @@ def _normalise_sql(statement: str) -> str:
     return " ".join(statement.lower().split())
 
 
+@pytest.mark.parametrize("descending", [True, False])
+def test_date_page_decodes_only_its_window(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, descending: bool) -> None:
+    rows = [
+        dated_transaction(
+            provider_id=f"page-{i}",
+            filing_date=date(2024, 1, 1 + i // 4),
+            amount=Decimal(i + 1),
+            description=f"expense {i}",
+        )
+        for i in range(24)
+    ]
+    with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
+        repo = TransactionCatalogueRepository(bucket_id=profile.bucket_id)
+        repo.save(TransactionCatalogue.from_transactions(rows))
+        decode = repo._decode_targeted_row
+        decoded = []
+
+        def observe(payload: bytes, *, read_context: str):
+            envelope = decode(payload, read_context=read_context)
+            decoded.append(envelope.payload.transaction_id)
+            return envelope
+
+        monkeypatch.setattr(repo, "_decode_targeted_row", observe)
+        start, end = date(2024, 1, 2), date(2024, 1, 5)
+        expected = sorted(
+            (row for row in rows if start <= row.raw.booked_date <= end),
+            key=lambda row: ((-1 if descending else 1) * row.raw.booked_date.toordinal(), row.transaction_id),
+        )
+        result = repo.load_date_page(start, end, descending=descending, offset=3, limit=5)
+        assert result is not None
+        page, total = result
+        assert total == len(expected)
+        expected_ids = [row.transaction_id for row in expected[3:8]]
+        assert [row.transaction_id for row in page] == expected_ids
+        assert sorted(decoded) == sorted(expected_ids)
+
+
 def test_date_index_table_carries_only_non_sensitive_routing_columns(
     tmp_path: Path,
 ) -> None:

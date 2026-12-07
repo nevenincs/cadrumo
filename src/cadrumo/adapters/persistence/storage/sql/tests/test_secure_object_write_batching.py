@@ -32,7 +32,11 @@ import pytest
 from sqlalchemy import event
 
 from ......core.classification.policies import SensitivityClass
-from ......core.secure_object_write import SecureObjectWrite
+from ......core.secure_object_write import (
+    ABSENT_SECURE_OBJECT_REVISION_ID,
+    SecureObjectRevisionAssertion,
+    SecureObjectWrite,
+)
 from ...errors import DecryptionError, SecureObjectRevisionConflictError
 from .secure_objects_support import ephemeral_secure_repo
 
@@ -227,3 +231,20 @@ def test_batch_written_row_refuses_tampered_ciphertext(tmp_path: Path) -> None:
                 expected_class=SensitivityClass.FINANCIAL,
                 max_supported_version=1,
             )
+
+
+def test_revision_assertions_check_1001_sources_in_three_indexed_reads(tmp_path: Path) -> None:
+    with ephemeral_secure_repo(tmp_path, "assertions.db") as (_, engine, repo):
+        assertions = tuple(
+            SecureObjectRevisionAssertion(
+                namespace=_NAMESPACE, object_key=f"absent-{i}", expected_revision_id=ABSENT_SECURE_OBJECT_REVISION_ID
+            )
+            for i in range(1001)
+        )
+        with _statement_log(engine) as statements:
+            repo.apply_batch((), assertions=assertions)
+        assert statements.count("SELECT") == 3
+        repo.save_many((_write("absent-1000", b"now present"),))
+        with pytest.raises(SecureObjectRevisionConflictError):
+            repo.apply_batch((_write("cannot-commit", b"value"),), assertions=assertions)
+        assert not repo.exists(_NAMESPACE, "cannot-commit")

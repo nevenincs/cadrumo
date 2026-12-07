@@ -204,6 +204,34 @@ test("all periods stops at a bound, says how much it shows, and reads on", () =>
   expect(windowComplete(window)).toBe(true);
 });
 
+test("ordering a complete list reuses its rows while partial lists and changed filters query again", () => {
+  const all = rows(300);
+  const complete = readAll(openWindow(1, Q3), all);
+  const partial = readAll(openWindow(1, Q3, LEDGER_PAGE_SIZE), all);
+  const reorder = {
+    type: "open",
+    generation: 2,
+    period: Q3,
+    wanted: LEDGER_PAGE_SIZE,
+    scope: { sort_by: "date", sort_order: "desc", by_group: true },
+    reuseComplete: true,
+  } as const;
+  const local = reduceWindow(complete, reorder);
+  expect(local.rows).toBe(complete.rows);
+  expect(nextPageRequest(local)).toBeNull();
+  expect(nextPageRequest(reduceWindow(partial, reorder))).toMatchObject({
+    offset: 0,
+    limit: LEDGER_PAGE_SIZE,
+    sort_order: "desc",
+    by_group: true,
+  });
+  const filtered = reduceWindow(local, {
+    ...reorder,
+    scope: { ...reorder.scope, filters: ["status=pending"] },
+  });
+  expect(nextPageRequest(filtered)?.filters).toContain("status=pending");
+});
+
 test("reading the same period again holds the whole window until the new one is whole", () => {
   const all = rows(300);
   const first = readAll(openWindow(1, Q3), all);
