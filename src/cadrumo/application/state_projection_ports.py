@@ -12,12 +12,15 @@ Core types:
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Protocol
+from typing import TYPE_CHECKING, Protocol
 
 from ..core.errors.hierarchy import CadrumoError
 from ..domain.user_profile.values import UserProfileRecord
 from .invoices.catalogue_reads_ports import InvoiceCatalogueReader
 from .ledger.usage_ratio_repository import UsageRatioProfileLoader
+
+if TYPE_CHECKING:
+    from .modelo.calculation_action_ports import CalculationActionPortsFactory
 
 
 @dataclass(frozen=True, slots=True)
@@ -87,6 +90,7 @@ class StateProjectionReadPorts:
     #: The ledger preflight reads the bucket's invoices: the invoice is the IVA
     #: source, so readiness reads it exactly as calculation does.
     invoice_reader_for: StateProjectionInvoiceReaderFactory
+    calculation_ports_for: CalculationActionPortsFactory | None = None
 
 
 __all__ = [

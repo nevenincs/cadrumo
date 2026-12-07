@@ -21,6 +21,7 @@ from typing import cast
 import pytest
 from click.testing import Result
 
+from cadrumo.domain.calculations.registry.iva_wallet_carry_targets import MODELO_303_IVA_COMPENSATION_BINDING_ID
 from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope
 
 from .cli_runner import invoke_cached_cli
@@ -92,6 +93,93 @@ def _attest(work_unit_id: str, amount: str) -> Result:
         ],
         env=_ENGLISH,
     )  # fmt: skip
+
+
+def _readiness(filing_year: int, period: str) -> dict[str, object]:
+    result = invoke_cached_cli(
+        [
+            "--format", "json",
+            "app", "modelo", "readiness",
+            "--modelo", "303", "--year", str(filing_year), "--period", period,
+        ],
+        env=_ENGLISH,
+    )  # fmt: skip
+    assert result.exit_code in {0, 2}, result.output
+    return _result_payload(result)
+
+
+def _missing_binding_ids(readiness: dict[str, object]) -> set[str]:
+    missing = readiness["missing_bindings"]
+    assert isinstance(missing, list)
+    return {binding["binding_id"] for binding in missing}
+
+
+@pytest.mark.parametrize("amount", ("0.00", _SEEDED))
+def test_readiness_uses_the_saved_opening_balance_before_work_exists(tmp_path: Path, amount: str) -> None:
+    floor = filing_year_envelope().floor
+    with runtime_cli_profile(tmp_path=tmp_path) as profile:
+        seed_full_autonomo_profile_for_guidance(profile.bucket_id, activity_start=date(floor - 2, 1, 1))
+        pending = _readiness(floor, "1T")
+        seeded = invoke_cached_cli(
+            [
+                "app", "modelo", "iva-wallet", "seed",
+                "--filing-year", str(floor - 1), "--period", "4T", "--amount", amount, "--confirm",
+            ],
+            env=_ENGLISH,
+        )  # fmt: skip
+        assert seeded.exit_code == 0, seeded.output
+        if amount != "0.00":
+            assert MODELO_303_IVA_COMPENSATION_BINDING_ID in _missing_binding_ids(_readiness(floor, "1T"))
+            override = invoke_cached_cli(
+                [
+                    "app", "modelo", "iva-wallet", "override", "--filing-year", str(floor), "--period", "1T",
+                    "--amount", amount, "--reason", "Confirm synthetic opening credit",
+                    "--evidence-locator", "operator-note:synthetic-opening-credit", "--confirm",
+                ],
+                env=_ENGLISH,
+            )  # fmt: skip
+            assert override.exit_code == 0, override.output
+        resolved = _readiness(floor, "1T")
+
+    assert pending["profile_ready"] is True
+    assert pending["binding_ready"] is False
+    pending_bindings = _missing_binding_ids(pending)
+    assert MODELO_303_IVA_COMPENSATION_BINDING_ID in pending_bindings
+    assert _missing_binding_ids(resolved) == pending_bindings - {MODELO_303_IVA_COMPENSATION_BINDING_ID}
+
+
+def test_readiness_lists_only_the_movement_still_waiting_for_classification(tmp_path: Path) -> None:
+    floor = filing_year_envelope().floor
+    with runtime_cli_profile(tmp_path=tmp_path) as profile:
+        seed_full_autonomo_profile_for_guidance(profile.bucket_id)
+        transaction_ids = []
+        for day in (1, 2):
+            added = invoke_cached_cli(
+                [
+                    "--format", "json", "app", "ledger", "add",
+                    "--date", date(floor, 2, day).isoformat(), "--amount", "20.00",
+                    "--direction", "OUTGOING", "--description", "Synthetic movement",
+                ],
+                env=_ENGLISH,
+            )  # fmt: skip
+            assert added.exit_code == 0, added.output
+            transaction_id = _result_payload(added)["transaction_id"]
+            assert isinstance(transaction_id, str)
+            transaction_ids.append(transaction_id)
+        excluded = invoke_cached_cli(
+            ["app", "ledger", "exclude", transaction_ids[0], "--reason", "Personal movement", "--yes"],
+            env=_ENGLISH,
+        )
+        assert excluded.exit_code == 0, excluded.output
+        readiness = _readiness(floor, "1T")
+
+    issues = readiness["ledger_issues"]
+    assert isinstance(issues, list)
+    assert [(issue["transaction_id"], issue["reason"]) for issue in issues] == [
+        (transaction_ids[1], "missing_business_classification")
+    ]
+    assert readiness["ledger_ready"] is False
+    assert MODELO_303_IVA_COMPENSATION_BINDING_ID not in _missing_binding_ids(readiness)
 
 
 def test_the_app_overview_lists_every_command_the_modelo_group_mounts() -> None:

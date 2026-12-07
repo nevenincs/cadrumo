@@ -68,6 +68,7 @@ from ..calculations.observations_repository import (
 from ..user_profile.projections import profile_path_values_for_bucket
 from .iva_wallet_binding import M303_PRIOR_COMPENSATION_BINDING_ID
 from .iva_wallet_decision_authority import (
+    IvaWalletTarget,
     decision_has_concrete_zero_authority,
     decision_is_first_period_zero,
     decision_is_missing_local_authority,
@@ -208,7 +209,7 @@ def _require_no_other_stated_carry(
 
 
 def _resolve_caller_supplied_prior_compensation(
-    work_unit: WorkUnit,
+    work_unit: IvaWalletTarget,
     *,
     snapshot: RegistrySnapshot,
     operation: PinnedAuthorityOperation,
@@ -292,7 +293,7 @@ def _accept_only_zero_supplied_amounts(
 
 
 def resolve_iva_compensation_decision_for_calculation(
-    work_unit: WorkUnit,
+    work_unit: IvaWalletTarget,
     *,
     snapshot: RegistrySnapshot,
     operation: PinnedAuthorityOperation,
@@ -310,8 +311,7 @@ def resolve_iva_compensation_decision_for_calculation(
 ) -> object | None:
     """Resolve the Modelo 303 IVA wallet decision that may feed calculation bindings.
 
-    The :class:`~WorkUnit` fixes the bucket, taxpayer profile
-    lookup, target period, and registry revision; the
+    The filing coordinate fixes the model and period. The
     :class:`~cadrumo.domain.calculations.registry.schema.RegistrySnapshot` is passed to the
     lazy reconciliation path when no caller-supplied or persisted wallet decision
     exists. A supplied decision must match the persisted
@@ -386,18 +386,16 @@ def resolve_iva_compensation_decision_for_calculation(
 
 
 def require_persisted_iva_compensation_decision_for_work_unit(
-    work_unit: WorkUnit,
+    work_unit: IvaWalletTarget,
     *,
     supplied_decision: object,
-    snapshot: RegistrySnapshot | None = None,
+    snapshot: RegistrySnapshot,
     repository: IvaWalletDecisionRepositoryProtocol,
     profile_values: Mapping[str, str] | None,
 ) -> object:
     """Require a supplied Modelo 303 wallet decision to match the persisted decision.
 
-    The optional :class:`~cadrumo.domain.calculations.registry.schema.RegistrySnapshot`
-    grounds first-period-zero decisions; when omitted, the function resolves the
-    snapshot from the supplied :class:`~WorkUnit`. This check
+    The selected registry snapshot grounds first-period-zero decisions. This check
     prevents a transient or stale
     :class:`~cadrumo.domain.iva_compensation.reconciliation.IvaCompensationReconciliationDecision`
     from feeding calculation values unless the repository contains the same
@@ -417,9 +415,7 @@ def require_persisted_iva_compensation_decision_for_work_unit(
             translated_message="application.modelo.errors.iva_wallet_not_seeded",
             evidence_values={"persisted_decision_present": False},
             carry_period=work_unit.period,
-            carry_revision=(
-                snapshot or registry_snapshot_for_work_unit(work_unit, subject_leaf_key="modelo.work.calculate")
-            ).revision,
+            carry_revision=snapshot.revision,
         )
     if persisted != supplied_decision:
         raise_iva_wallet_precondition(
@@ -431,11 +427,7 @@ def require_persisted_iva_compensation_decision_for_work_unit(
     if decision_is_first_period_zero(persisted):
         return require_first_period_zero_decision_grounded(
             work_unit,
-            snapshot
-            or registry_snapshot_for_work_unit(
-                work_unit,
-                subject_leaf_key="modelo.work.calculate",
-            ),
+            snapshot,
             persisted,
             subject_leaf_key="modelo.work.calculate",
             profile_values=profile_values,

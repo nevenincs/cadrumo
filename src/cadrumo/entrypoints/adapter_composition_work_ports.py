@@ -120,6 +120,7 @@ def build_state_projection_read_ports(
         profile=projection_adapter,
         usage_ratio_profile_loader=load_usage_ratios,
         invoice_reader_for=InvoiceCatalogueRepository,
+        calculation_ports_for=build_calculation_action_ports,
     )
 
 

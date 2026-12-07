@@ -16,7 +16,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal
-from typing import TYPE_CHECKING, Final
+from typing import TYPE_CHECKING, Final, Protocol
 
 from ...core.errors.hierarchy import InternalInvariantError
 from ...core.period import Period
@@ -57,8 +57,22 @@ cannot be missed by the other.
 """
 
 
+class IvaWalletTarget(Protocol):
+    """The filing coordinate used by the wallet before or after creating work."""
+
+    @property
+    def modelo(self) -> str:
+        """Return the model at this filing coordinate."""
+        ...
+
+    @property
+    def period(self) -> Period:
+        """Return the target filing period."""
+        ...
+
+
 def persisted_decision_for_calculation(
-    work_unit: WorkUnit,
+    work_unit: IvaWalletTarget,
     *,
     snapshot: RegistrySnapshot,
     operation: PinnedAuthorityOperation,
@@ -106,7 +120,7 @@ def persisted_decision_for_calculation(
 
 
 def load_persisted_iva_compensation_decision_for_work_unit(
-    work_unit: WorkUnit,
+    work_unit: IvaWalletTarget,
     *,
     repository: IvaWalletDecisionRepositoryProtocol,
     profile_values: Mapping[str, str] | None,
@@ -187,7 +201,7 @@ def decision_is_first_period_zero(decision: object) -> bool:
 
 
 def refresh_local_iva_compensation_decision_if_evidence_changed(
-    work_unit: WorkUnit,
+    work_unit: IvaWalletTarget,
     *,
     snapshot: RegistrySnapshot,
     operation: PinnedAuthorityOperation,
@@ -361,7 +375,7 @@ def save_iva_compensation_decision(
 
 
 def require_first_period_zero_decision_grounded(
-    work_unit: WorkUnit,
+    work_unit: IvaWalletTarget,
     snapshot: RegistrySnapshot,
     decision: IvaCompensationReconciliationDecision,
     *,
@@ -460,7 +474,7 @@ def _wallet_evidence_from_decision(
 
 
 def reconcile_local_iva_compensation(
-    work_unit: WorkUnit,
+    work_unit: IvaWalletTarget,
     *,
     snapshot: RegistrySnapshot,
     operation: PinnedAuthorityOperation,
@@ -486,7 +500,6 @@ def reconcile_local_iva_compensation(
     from ..calculations.iva_wallet_reconciliation import reconcile_modelo_303_iva_compensation
 
     evidence = prior_period_carry_evidence(
-        work_unit,
         snapshot=snapshot,
         operation=operation,
         repository=observation_repository,
