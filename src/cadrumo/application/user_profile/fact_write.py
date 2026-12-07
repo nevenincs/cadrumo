@@ -13,14 +13,19 @@ event payload.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 from enum import StrEnum
 from typing import TYPE_CHECKING
 
 from ...domain.buckets.event import BucketEventType
 from ...domain.user_profile.errors import ProfileSchemaValidationError
 from ...domain.user_profile.setup_answers import EJERCICIO_STATED_PROFILE_PATHS, PROFILE_OUTPUT_LANGUAGE_PATH
-from ...domain.user_profile.values import ProfileSetupState, UserProfileFact, UserProfileRecord
+from ...domain.user_profile.values import (
+    ProfileFactEffectiveWindow,
+    ProfileSetupState,
+    UserProfileFact,
+    UserProfileRecord,
+)
 
 if TYPE_CHECKING:
     from ...domain.calculations.registry.authority_artifact import ProfileDecodeContext
@@ -156,6 +161,7 @@ class JudgedProfileFactChanges:
 
     current: UserProfileRecord
     changes: tuple[UserProfileFact, ...]
+    facts: tuple[UserProfileFact, ...]
 
 
 def judge_profile_fact_changes(
@@ -173,18 +179,53 @@ def judge_profile_fact_changes(
         ProfileSchemaValidationError: An undated change to a path stated per
             ejercicio, or a blocking schema issue the change opens.
     """
+    changes = _undated_changes_with_effect(current, changes)
+    return _judge_candidate(profile_id, current, changes, _facts_after(current.facts, changes), schema=schema)
+
+
+def _judge_candidate(
+    profile_id: str,
+    current: UserProfileRecord,
+    changes: tuple[UserProfileFact, ...],
+    facts: tuple[UserProfileFact, ...],
+    *,
+    schema: ProfileSchemaDefinition,
+) -> JudgedProfileFactChanges:
     from .validation import reject_invalid_profile_facts
 
-    changes = _undated_changes_with_effect(current, changes)
     reject_invalid_profile_facts(
         profile_id,
-        _facts_after(tuple(current.facts), changes),
+        facts,
         require_complete=current.setup_state is not ProfileSetupState.INCOMPLETE,
         schema=schema,
         changed_paths=frozenset(fact.path for fact in changes),
         current_facts=current.facts,
     )
-    return JudgedProfileFactChanges(current=current, changes=changes)
+    return JudgedProfileFactChanges(current=current, changes=changes, facts=facts)
+
+
+def _replace_effective_window(
+    current: tuple[UserProfileFact, ...],
+    change: UserProfileFact,
+    window: ProfileFactEffectiveWindow,
+) -> tuple[UserProfileFact, ...]:
+    from .projections import in_window_order
+
+    start, end = window.valid_from, window.valid_to
+    unaffected = tuple(fact for fact in current if fact.path != change.path)
+    remaining: list[UserProfileFact] = []
+    # Keep the original precedence when multiple overlapping facts resume on the same day.
+    for fact in in_window_order(tuple(fact for fact in current if fact.path == change.path)):
+        if (fact.valid_to is not None and fact.valid_to < start) or (
+            fact.valid_from is not None and fact.valid_from > end
+        ):
+            remaining.append(fact)
+            continue
+        if start > date.min and (fact.valid_from is None or fact.valid_from < start):
+            remaining.append(fact.model_copy(update={"valid_to": start - timedelta(days=1)}))
+        if end < date.max and (fact.valid_to is None or fact.valid_to > end):
+            remaining.append(fact.model_copy(update={"valid_from": end + timedelta(days=1)}))
+    return (*unaffected, *in_window_order((*remaining, change)))
 
 
 def publish_profile_fact_changes(
@@ -218,7 +259,7 @@ def _publish_judged(
         profile_decode_context=profile_decode_context,
     )
     current = judged.current
-    next_facts = _facts_after(tuple(current.facts), judged.changes)
+    next_facts = judged.facts
     # A write that changes nothing is not a write. Publishing it anyway bumped
     # the revision and appended a profile.values.updated event, so the evidence
     # chain recorded changes that never happened -- and a caller submitting a
@@ -329,6 +370,7 @@ def judge_manager_profile_field_mutation(
     value: str,
     expected_revision: int | None = None,
     expected_content_digest: str | None = None,
+    effective_window: ProfileFactEffectiveWindow | None = None,
     profile_decode_context: ProfileDecodeContext,
 ) -> JudgedProfileFactChanges:
     """Judge the manager's one-field trim-or-clear change against the current record, writing nothing."""
@@ -339,6 +381,7 @@ def judge_manager_profile_field_mutation(
         profile_id,
         profile_decode_context=profile_decode_context,
     ).load(profile_id)
+    schema = profile_decode_context.schema
     if expected_revision is not None and expected_content_digest is not None:
         from .edit_baseline import require_profile_edit_baseline
 
@@ -346,16 +389,47 @@ def judge_manager_profile_field_mutation(
             current,
             expected_revision=expected_revision,
             expected_content_digest=expected_content_digest,
-            field_paths=(path,) if path in profile_decode_context.schema.field_paths else (),
+            field_paths=(path,) if path in schema.field_paths else (),
         )
     value = value.strip()
     if path == "auth.numero_soporte":
         value = normalize_nie_support_number(value)
+    if effective_window is not None:
+        return _judge_bounded_field_change(profile_id, current, path, value, effective_window, schema=schema)
     return judge_profile_fact_changes(
         profile_id=profile_id,
         current=current,
         changes=(UserProfileFact(path=path, value=value or None),),
-        schema=profile_decode_context.schema,
+        schema=schema,
+    )
+
+
+def _judge_bounded_field_change(
+    profile_id: str,
+    current: UserProfileRecord,
+    path: str,
+    value: str,
+    window: ProfileFactEffectiveWindow,
+    *,
+    schema: ProfileSchemaDefinition,
+) -> JudgedProfileFactChanges:
+    if (
+        path not in schema.field_paths
+        or not schema.field(path).effective_dated
+        or path in EJERCICIO_STATED_PROFILE_PATHS
+    ):
+        raise ProfileSchemaValidationError(
+            "this profile field does not support a bounded effective interval",
+            translated_message="application.user_profile.errors.profile_field_interval_unsupported",
+        )
+    if not value:
+        raise ProfileSchemaValidationError(
+            "a bounded effective interval requires a stated value",
+            translated_message="application.user_profile.errors.profile_field_interval_value_required",
+        )
+    change = UserProfileFact(path=path, value=value, valid_from=window.valid_from, valid_to=window.valid_to)
+    return _judge_candidate(
+        profile_id, current, (change,), _replace_effective_window(current.facts, change, window), schema=schema
     )
 
 

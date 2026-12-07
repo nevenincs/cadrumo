@@ -178,6 +178,7 @@ class ProfileFieldMutationOperationExecutor:
                 value=value,
                 expected_revision=payload.expected_revision,
                 expected_content_digest=payload.expected_content_digest,
+                effective_window=payload.effective_window,
                 profile_decode_context=decode,
             ),
             context,

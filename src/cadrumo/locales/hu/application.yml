@@ -5574,6 +5574,9 @@ application:
       profile_field_identity_document: A(z) %{field} csak más személyazonosító okmányon
         szerepel, mint amelyet az adóazonosítód jelöl, ezért nem lett mentve. Ellenőrizd
         az adóazonosítódat, vagy hagyd üresen ezt a mezőt.
+      profile_field_interval_unsupported: Ehhez a profilmezőhöz nem adható meg egyéni
+        érvényességi időszak.
+      profile_field_interval_value_required: Adjon meg értéket az érvényességi időszakra.
       profile_field_needs_ejercicio: A(z) %{field} mezőt adóévenként kell megadni;
         add meg, melyik adóévre vonatkozik ez a válasz.
       profile_password_contains_surrogate: A profiljelszó olyan értéket tartalmaz,

@@ -3373,6 +3373,14 @@ cli:
           i descartable.
       sessions:
         help: Enumera les sessions actuals d'aquest perfil a l'entorn local.
+      set_effective:
+        completed: S'ha desat la dada del perfil a la revisió %{revision}.
+        fact_stdin_help: Llegeix un JSON amb `path`, una cadena `value` i `effective_window`
+          amb `valid_from` i `valid_to` (AAAA-MM-DD).
+        help: Estableix una dada del perfil per a un interval de dates inclusiu.
+        input_refused: Fes servir --fact-stdin amb un objecte JSON vàlid que contingui
+          `path`, `value` i un `effective_window` amb les dates ordenades.
+        unchanged: La dada del perfil ja està establerta a la revisió %{revision}.
       show:
         summary_invalid:
           one: 'El registre del perfil no és vàlid: %{count} incidència bloquejant.'

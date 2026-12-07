@@ -3318,6 +3318,7 @@
         "cadrumo.entrypoints.cli.config.profile_command_specs",
         "cadrumo.entrypoints.cli.config.profile_commands",
         "cadrumo.entrypoints.cli.config.profile_delete_commands",
+        "cadrumo.entrypoints.cli.config.profile_effective_commands",
         "cadrumo.entrypoints.cli.config.profile_history_commands",
         "cadrumo.entrypoints.cli.config.profile_inspect_commands",
         "cadrumo.entrypoints.cli.config.profile_inventory_specs",

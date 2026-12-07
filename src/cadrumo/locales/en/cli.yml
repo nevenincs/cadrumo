@@ -3169,6 +3169,14 @@ cli:
           a real profile; every command runs against this isolated, discardable bucket.
       sessions:
         help: List this profile's current runtime sessions.
+      set_effective:
+        completed: Saved the effective profile fact in revision %{revision}.
+        fact_stdin_help: Read JSON with `path`, a string `value`, and `effective_window`
+          containing `valid_from` and `valid_to` (YYYY-MM-DD).
+        help: Set one profile fact for an inclusive date interval.
+        input_refused: Use --fact-stdin with one valid JSON object containing `path`,
+          `value`, and an ordered `effective_window`.
+        unchanged: The effective profile fact is already set in revision %{revision}.
       show:
         summary_invalid:
           one: 'Profile record is invalid: %{count} blocking issue.'
