@@ -5,7 +5,7 @@ tags:
 date: '2026-12-08'
 modified: '2026-12-08'
 body_schema: 'body-v2'
-body_hash: 'sha256:883bbc5ea9422404040fcb776d11f059c2b9f085e7282288a13c79f9d92bf73e'
+body_hash: 'sha256:a4c5f336bef166ab31387066e4e032d2788f9d676053e9046c68140139c8c48f'
 related:
   - "[[2026-12-08-external-agent-mcp-plan]]"
 ---
@@ -238,6 +238,22 @@ related:
 - `S86` `M` `dev/mcp_eval/door_ladder/verdicts.py`
 - `S86` `M` `dev/mcp_eval/door_ladder/ladder.py`
 - `S86` `M` `dev/mcp_eval/tests/test_door_ladder_evaluation.py`
+- `S90` `D` `docs/technical/articles/198-gnome-native-login-observation.md`
+- `S90` `M` `docs/technical/articles/005-local-runtime-clients-and-native-os-bindings.md`
+- `S90` `M` `docs/technical/articles/174-installed-runtime-profile-host-and-worker-authority.md`
+- `S90` `M` `docs/technical/articles/183-runtime-tui-access-workbench-and-secret-entry-flows.md`
+- `S90` `M` `docs/technical/articles/catalogue.md`
+- `S90` `M` `docs/technical/architecture.md`
+- `S90` `M` `docs/technical/reading-guide.md`
+- `S90` `M` `docs/technical/manifest.json`
+- `S90` `M` `docs/technical/topics/bundled-knowledge-and-localization.md`
+- `S90` `M` `docs/technical/topics/external-integrations-and-local-runtime.md`
+- `S90` `M` `native/CONTRACT.md`
+- `S90` `M` `native/manager/src/macos/activity.rs`
+- `S90` `M` `native/manager/src/macos/login.rs`
+- `S90` `verify:` `uv run --no-sync python -m dev.docs.build --single-page technical` -> `pass`
+- `S90` `verify:` `screen-lock wording grep over docs, native/CONTRACT.md and READMEs` -> `pass`
+- `S90` `verify:` `rustfmt --edition 2024 --check native/manager/src/macos/activity.rs native/manager/src/macos/login.rs` -> `pass`
 
 ## Notes
 
@@ -255,3 +271,4 @@ related:
 - `S88` Test disposition, rewritten from lock to logout: `src/cadrumo_runtime/host/tests/test_receipt_login.py,` `test_worker_loss_receipt.py,` `test_connection_cues.py,` `test_installation_door.py,` `test_installation_runtime.py,` `test_lifecycle_notices.py,` `test_login_observation.py,` `test_lifecycle_wake.py,` `test_sign_in_status.py;` `src/cadrumo_runtime/application/tests/test_session_authority_recovery.py;` `dev/docs/sequences/tests/test_runner.py;` `src/cadrumo_runtime/adapters/tests/test_linux_login.py,` `test_macos_login.py,` `test_windows_login.py,` `test_windows_login_inventory.py,` `test_windows_login_inventory_native.py.`
 - `S88` Test disposition, inverted to assert a lock changes nothing: `src/cadrumo/application/user_profile/tests/test_access_policy.py,` `test_access_refusal_door.py;` `src/cadrumo_runtime/application/tests/test_session_authority.py;` `src/cadrumo_runtime/adapters/tests/test_windows_session_notifications.py.` Every other test file in the commit only dropped the lock argument from a fixture or constructor.
 - `S88` Pre-existing failures and why each is unrelated: 9 to 10 locale test failures concern desktop settings, justificante import, invoice and ledger keys, modelo reconciliation field keys and casilla translation, none a key this Step removed, and parity shows no missing or extra lock key; check-style and check-format failures are in untouched ledger and modelo files; the import gate's one load failure is `dev.measure.encrypted_list_seek` missing sqlcipher3, a module newer than the previous metadata regeneration; `test_sign_in_status` setup failures come from the Windows capsule durability fence (MoveFileExW write-through, errno 5), vary between runs and pass on rerun; the 29 CLI and runtime failures fail identically on the unchanged parent tree.
+- `S90` The technical collection is English-only and has no index generator; catalogue, topic toctree, counts and manifest entry were edited directly.

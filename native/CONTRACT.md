@@ -2286,7 +2286,7 @@ hint and missing stable entry. Update gaps and unknown evidence remain observati
 
 Before private `StopIfIdle` admission, the runtime queues a coalesced
 `lifecycle_notice` / `upgrade_pending` E-frame for opted-in connections whose
-native login witness remains active and unlocked, including pre-login connections.
+native login witness remains active, including pre-login connections.
 One notice is retained per connection; taking it from the queue does not prove
 delivery. The sole connection writer records delivery only after its frame write
 succeeds. Waiting shares the existing bounded stop deadline; an unflushed attended

@@ -4,7 +4,7 @@
 
 > This page describes the analyzed source snapshot. Its findings and limitations are not a certification of the current branch.
 
-The 204 articles are grouped by their original topic assignments. Each article retains its scope, mechanisms, findings, qualifications, and coverage appendix. Report identifiers preserve correspondence with the original analysis.
+The 203 articles are grouped by their original topic assignments. Each article retains its scope, mechanisms, findings, qualifications, and coverage appendix. Report identifiers preserve correspondence with the original analysis.
 
 ## Operator interfaces: command graph and principal workflows
 
@@ -290,7 +290,6 @@ The 204 articles are grouped by their original topic assignments. Each article r
 - [Worked-example reference oracles](195-worked-example-reference-oracles.md)
 - [AEAT practical-manual corpus](196-aeat-practical-manual-corpus.md)
 - [Normative reference corpus](197-normative-reference-corpus.md)
-- [GNOME native login observation](198-gnome-native-login-observation.md)
 - [AEAT official manual corpus text](199-aeat-official-manual-corpus-text.md)
 - [EU VAT reference text](200-eu-vat-reference-text.md)
 - [AEAT manuals, extracted text](201-aeat-manuals-extracted-text.md)

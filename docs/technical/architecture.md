@@ -240,7 +240,7 @@ Taxpayer facts, family and business records, transactions, deadlines, filing rev
 
 Source corpora, declarative knowledge, terminology, translations, and their review limits.
 
-19 detailed articles.
+18 detailed articles.
 :::
 
 ::::
