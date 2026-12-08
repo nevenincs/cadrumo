@@ -51,6 +51,7 @@ from cadrumo_client.contracts.access_vocabulary import (
     OperationAccessPolicy,
     OperationAccessRequest,
 )
+from cadrumo_client.contracts.service_access import PeerClass
 from cadrumo_client.contracts.sign_in_outcomes import ProfileLoginOutcome
 
 from ..session_authority import ProfileSessionAuthority
@@ -162,6 +163,7 @@ class _Host:
                     ),
                 ),
                 private_work_available=True,
+                peer_class=PeerClass.LOCAL_CLIENT,
             ),
         )
 

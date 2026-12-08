@@ -5,7 +5,7 @@ tags:
 date: '2026-12-08'
 modified: '2026-12-09'
 body_schema: 'body-v2'
-body_hash: 'sha256:9bcc413a10730c34b861b3fcc9f63ad12d840fab1d7d11e1d7c6da8349417786'
+body_hash: 'sha256:251685caaf1a2226c376bde5ced4cdb2f6f2400d4ae12be6413970b7a7b17f6b'
 related:
   - "[[2026-12-08-external-agent-mcp-plan]]"
 ---
@@ -367,6 +367,9 @@ related:
 - `S03` `verify:` `ruff check and ruff format --check on touched files` -> `pass`
 - `S03` `verify:` `pytest dev/quality/tests/test_no_screen_lock_input.py` -> `pass`
 - `S03` `verify:` `python -m dev.mcp_eval.door_ladder` -> `pass`
+- `S03` `M` `src/cadrumo_runtime/application/tests/test_session_scope_lease.py`
+- `S03` `verify:` `pytest src/cadrumo_runtime/application/tests` -> `pass`
+- `S03` `verify:` `ty check src dev, no peer_class diagnostic` -> `pass`
 
 ## Notes
 
@@ -410,3 +413,4 @@ related:
 - `S03` Deferred: no key, switch, bind, port, clock or session act is registered yet, so the desktop-only row is empty; key-admitted sessions and runtime scope description read listed operations only, so an all-eligible scope fails closed there until it is resolved on those paths.
 - `S03` Ladder: every rung `not_reachable` or `not_run,` none failed; S86 open, so run without --expect-green.
 - `S03` S04 `test_session_scope_lease.py:148` must pass the required peer class; left to S04, which owns that uncommitted file.
+- `S03` Follow-up: the session scope lease test's host context passes `LOCAL_CLIENT,` the class of a connection with no verified evidence; no other construction lacked the required peer class.
