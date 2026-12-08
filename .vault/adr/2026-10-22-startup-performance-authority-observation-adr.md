@@ -5,7 +5,7 @@ tags:
 date: '2026-10-22'
 modified: '2026-12-08'
 body_schema: 'body-v2'
-body_hash: 'sha256:c760bfa0e1ae439e205ca13fbc0dc3d8170381fab6e25816a988cab583262988'
+body_hash: 'sha256:04626a0a71b85b949b563d37ad9c4a11a9cfd09c52b849b69fd95217b05fc9ea'
 related:
   - "[[2026-10-22-startup-performance-request-path-audit]]"
   - "[[2026-10-16-idle-churn-adr]]"
@@ -57,5 +57,7 @@ The re-check exists to see a change published by someone else. The OS already an
 - Tests must show that a publication by another process invalidates the observation before the next check, that an unwatchable directory falls back to per-check reads, and that a raising read is not cached.
 
 Accepted 2026-10-22 under the operator's instruction in this session: "fix the roots causes. if you have to refactor everything." The operator did not answer the follow-up question offering this option within five minutes; it is recorded as accepted on that instruction and is open to the operator's veto.
+
+Amended 2026-10-22 on a measurement from a concurrent session: a caller-owned runtime whose owner also held a batch or service logon re-read the whole logon inventory on every check, about 0.9 s per profile save, because such a logon disabled holding the observation. The re-read condition was narrowed so that a logon of that kind no longer forces a re-read by itself.
 
 Rewritten 2026-12-08 under `2026-12-08-external-agent-mcp-adr` (constraints 46 and 51), accepted on the operator's ruling of 2026-12-08 that a system screen lock has no bearing on access.

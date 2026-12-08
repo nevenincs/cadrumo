@@ -5,7 +5,7 @@ tags:
 date: '2026-12-08'
 modified: '2026-12-08'
 body_schema: 'body-v2'
-body_hash: 'sha256:69338c80da984f6419293d2b0f16fbf01aaccae9a8f260b3e07e651791f36f95'
+body_hash: 'sha256:9e6fc6ce1b0a6eef5a11c2ddfe5a5fc70a322f71deba70cd167281fa2fc856b9'
 related:
   - "[[2026-12-08-external-agent-mcp-plan]]"
 ---
@@ -67,3 +67,4 @@ related:
 - `S87` `verify:` `correction of the earlier five-record verify row: application-sign-in still let a positive OS lock end authority; rewritten to positive OS logout` -> `pass`
 - `S87` `verify:` `c.46 extended to the screen-lock sentences of runtime-manager-architecture, runtime-manager-architecture-supervisor-contract, startup-performance-authority-observation and desktop-tui-decoupling; each rewritten with its dated line` -> `pass`
 - `S87` `verify:` `grep of all 565 accepted ADRs and of .vaultspec rules, skills and agents for screen, OS, desktop, WTS, GNOME and logind lock wording: no sentence lets a screen lock end, revoke, pause or refuse anything` -> `pass`
+- `S87` `verify:` `verifier note N4: the 2026-10-22 amendment line restored with its measurement (concurrent session, caller-owned runtime with a batch or service owner logon, whole logon inventory re-read per check, about 0.9 s per profile save) and no screen-lock wording; grep of the record shows only the profile custody lock` -> `pass`
