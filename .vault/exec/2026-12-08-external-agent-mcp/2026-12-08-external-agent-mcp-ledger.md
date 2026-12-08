@@ -5,7 +5,7 @@ tags:
 date: '2026-12-08'
 modified: '2026-12-08'
 body_schema: 'body-v2'
-body_hash: 'sha256:a4c5f336bef166ab31387066e4e032d2788f9d676053e9046c68140139c8c48f'
+body_hash: 'sha256:3b919705b66c0aa274f744fe40aa7b040af34c1aa0ee9590ad82c0d4b69ba549'
 related:
   - "[[2026-12-08-external-agent-mcp-plan]]"
 ---
@@ -254,6 +254,10 @@ related:
 - `S90` `verify:` `uv run --no-sync python -m dev.docs.build --single-page technical` -> `pass`
 - `S90` `verify:` `screen-lock wording grep over docs, native/CONTRACT.md and READMEs` -> `pass`
 - `S90` `verify:` `rustfmt --edition 2024 --check native/manager/src/macos/activity.rs native/manager/src/macos/login.rs` -> `pass`
+- `S91` `A` `dev/quality/tests/test_no_screen_lock_input.py`
+- `S91` `verify:` `pytest dev/quality/tests/test_no_screen_lock_input.py (33: tree passes; each name and interface fixture fails; allow_os_lock, profile_lock_state, discard filter, lock-down, own session lock, manager instance lock pass)` -> `pass`
+- `S91` `verify:` `ruff check, ruff format --check, ty, pyrefly on the new file` -> `pass`
+- `S91` `verify:` `pytest no_git_cli, year_literals, lint_scope, production_scan_surface` -> `pass`
 
 ## Notes
 
@@ -272,3 +276,6 @@ related:
 - `S88` Test disposition, inverted to assert a lock changes nothing: `src/cadrumo/application/user_profile/tests/test_access_policy.py,` `test_access_refusal_door.py;` `src/cadrumo_runtime/application/tests/test_session_authority.py;` `src/cadrumo_runtime/adapters/tests/test_windows_session_notifications.py.` Every other test file in the commit only dropped the lock argument from a fixture or constructor.
 - `S88` Pre-existing failures and why each is unrelated: 9 to 10 locale test failures concern desktop settings, justificante import, invoice and ledger keys, modelo reconciliation field keys and casilla translation, none a key this Step removed, and parity shows no missing or extra lock key; check-style and check-format failures are in untouched ledger and modelo files; the import gate's one load failure is `dev.measure.encrypted_list_seek` missing sqlcipher3, a module newer than the previous metadata regeneration; `test_sign_in_status` setup failures come from the Windows capsule durability fence (MoveFileExW write-through, errno 5), vary between runs and pass on rerun; the 29 CLI and runtime failures fail identically on the unchanged parent tree.
 - `S90` The technical collection is English-only and has no index generator; catalogue, topic toctree, counts and manifest entry were edited directly.
+- `S91` Closed before S86: the goal ladder gate does not yet apply to this close.
+- `S91` `lock_state` is matched as a Python identifier only, the login context's field; the AEAT acquisition lock's diagnostic key `'lock_state'` is string data and stays.
+- `S91` The test surface is not scanned: runtime tests post the Windows lock codes to prove they are discarded.
