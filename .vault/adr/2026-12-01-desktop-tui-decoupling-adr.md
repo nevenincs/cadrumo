@@ -3,9 +3,9 @@ tags:
   - '#adr'
   - '#desktop-tui-decoupling'
 date: '2026-12-01'
-modified: '2026-12-02'
+modified: '2026-12-08'
 body_schema: 'body-v2'
-body_hash: 'sha256:355ead891e6ce3798d93ba3ffbcf5988dff1cc93a516236ead211d278fa15097'
+body_hash: 'sha256:c6cb21741c280a5a64bc31c3c285c4aa736daf606197d4d0e1a499926bd05856'
 related:
   - "[[2026-10-04-desktop-shell-adr]]"
   - "[[2026-10-04-application-sign-in-adr]]"
@@ -77,7 +77,7 @@ Replacing the doors before removing the pane keeps every capability the operator
 - The desktop has no embedded TUI; Linux persons sign in through the desktop, and installation work has a desktop screen.
 - About 40 window specs that use the TUI pane as a focus target are rewritten; saved layouts that name the pane degrade to the default.
 - Sign-in staleness: the pane's exit no longer re-reads the sign-in status; external CLI sign-outs must reach the window through runtime cues.
-- Reconsider if the Linux sign-in cannot positively observe login and lock, or if an installation act cannot be expressed through a served, confirmation-gated form.
+- Reconsider if the Linux sign-in cannot positively observe login, or if an installation act cannot be expressed through a served, confirmation-gated form.
 
 ## Implementation notes 2026-12-02
 
@@ -86,3 +86,5 @@ Recorded by Step `S06` of `2026-12-01-desktop-tui-decoupling-plan`. These correc
 - The TUI's command is `aeat app tui`. No `cadrumo-runtime tui` command exists; Constraint 2 names the same TUI.
 - The recovery-code read-back hypothesis was replaced (choice A). The command line hands the code over on its existing descriptor pair, which moved to the client package so both executables share one preflight. The host passes the helper two inherited pipes: the code arrives once on the first, the window shows it, and the person's typed copy goes back on the second, or the host closes it to decline. The copy never travels on the helper's standard input.
 - The CLI-side packaged smoke runs in Windows package verification: it starts the module `aeat app tui` launches with its headless self-test flag and requires exit 0.
+
+Rewritten 2026-12-08 under `2026-12-08-external-agent-mcp-adr` (constraints 46 and 51), accepted on the operator's ruling of 2026-12-08 that a system screen lock has no bearing on access.

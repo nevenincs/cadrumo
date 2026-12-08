@@ -5,7 +5,7 @@ tags:
 date: '2026-12-08'
 modified: '2026-12-08'
 body_schema: 'body-v2'
-body_hash: 'sha256:3b3d29fc0ed581e385644ddece0c9e72acfa3388e9e4c43983e56f1b20e80ea7'
+body_hash: 'sha256:69338c80da984f6419293d2b0f16fbf01aaccae9a8f260b3e07e651791f36f95'
 related:
   - "[[2026-12-08-external-agent-mcp-plan]]"
 ---
@@ -58,3 +58,12 @@ related:
 - `S87` `verify:` `no rule or reference copy holds the desktop-locking sentence (grep)` -> `pass`
 - `S87` `verify:` `five records read for a surviving screen-lock sentence that ends, revokes or refuses anything` -> `pass`
 - `S87` `verify:` `vaultspec-core vault check all: no finding on touched records` -> `pass`
+- `S87` `M` `.vault/adr/2026-10-04-runtime-manager-architecture-adr.md`
+- `S87` `M` `.vault/adr/2026-10-04-runtime-manager-architecture-supervisor-contract-adr.md`
+- `S87` `M` `.vault/adr/2026-10-22-startup-performance-authority-observation-adr.md`
+- `S87` `M` `.vault/adr/2026-12-01-desktop-tui-decoupling-adr.md`
+- `S87` `M` `.vault/adr/2026-12-08-external-agent-mcp-adr.md`
+- `S87` `M` `.vault/plan/2026-12-08-external-agent-mcp-plan.md`
+- `S87` `verify:` `correction of the earlier five-record verify row: application-sign-in still let a positive OS lock end authority; rewritten to positive OS logout` -> `pass`
+- `S87` `verify:` `c.46 extended to the screen-lock sentences of runtime-manager-architecture, runtime-manager-architecture-supervisor-contract, startup-performance-authority-observation and desktop-tui-decoupling; each rewritten with its dated line` -> `pass`
+- `S87` `verify:` `grep of all 565 accepted ADRs and of .vaultspec rules, skills and agents for screen, OS, desktop, WTS, GNOME and logind lock wording: no sentence lets a screen lock end, revoke, pause or refuse anything` -> `pass`

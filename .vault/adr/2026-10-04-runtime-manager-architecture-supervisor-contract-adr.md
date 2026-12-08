@@ -3,9 +3,9 @@ tags:
   - '#adr'
   - '#runtime-manager-architecture'
 date: '2026-10-04'
-modified: '2026-10-31'
+modified: '2026-12-08'
 body_schema: 'body-v2'
-body_hash: 'sha256:6e766f2d202510d8c8d79c2f6e659e73e615859c9cf2c43c5a0aac6e7c06e2b7'
+body_hash: 'sha256:234c79159972198fc945f437e3fc48afa92ad4a0295c03ab3bb127508fead985'
 related:
   - "[[2026-10-04-runtime-manager-architecture-adr]]"
   - "[[2026-10-04-runtime-manager-architecture-requirements-research]]"
@@ -106,7 +106,7 @@ Unconfirmed work keeps its lease until normal expiry. The settle must fit inside
 
 ### 2026-10-09 authorized admission amendment
 
-The user explicitly removed desktop/logon launch-context admission. Earlier requirements to reject Session 0, missing desktop witnesses, or elevated launch contexts are superseded within Windows manager/runtime operation. A verified same-account native process and its actual token logon may authenticate without a desktop. Desktop lock observation remains applicable when a desktop is positively bound; a native non-desktop logon has no screen-lock surface. Passwords, receipts and approved exact-profile MCP grants remain required. Native peer identity, executable verification, storage ownership, credential revocation and process ownership are unchanged. Runtime recovery follows the owning manager lifetime until explicit stop or session-end, rather than requiring an active WTS desktop. Evidence and implementation: `2026-10-09-runtime-process-lifecycle-plan`.
+The user explicitly removed desktop/logon launch-context admission. Earlier requirements to reject Session 0, missing desktop witnesses, or elevated launch contexts are superseded within Windows manager/runtime operation. A verified same-account native process and its actual token logon may authenticate without a desktop. A system screen lock has no bearing on access: sign-in, sessions, keys, the door, hosted agents and consoles follow only Cadrumo's own sign-in, expiry and profile state. Passwords, receipts and approved exact-profile MCP grants remain required. Native peer identity, executable verification, storage ownership, credential revocation and process ownership are unchanged. Runtime recovery follows the owning manager lifetime until explicit stop or session-end, rather than requiring an active WTS desktop. Evidence and implementation: `2026-10-09-runtime-process-lifecycle-plan`.
 
 ### 2026-10-10 authorized Windows optional-installation amendment
 
@@ -192,3 +192,5 @@ The accepted cost "Interrupted work at session end may stay leased for up to 10 
 - stream rewiring breaks a dependency that needs fd 1 or fd 2
 - the settle cannot fit the platform budget
 - the follow-on decisions remove the need for the boot record's policy field or for witness-loss restarts
+
+Rewritten 2026-12-08 under `2026-12-08-external-agent-mcp-adr` (constraints 46 and 51), accepted on the operator's ruling of 2026-12-08 that a system screen lock has no bearing on access.

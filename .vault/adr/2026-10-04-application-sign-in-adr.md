@@ -5,7 +5,7 @@ tags:
 date: '2026-10-04'
 modified: '2026-12-08'
 body_schema: 'body-v2'
-body_hash: 'sha256:c9e32751cdd913bb0f39851d32beeb45d129c83cc0f577feb1975825a77ee401'
+body_hash: 'sha256:1a5ff31d65ebfc00974dc072f9379131be872b2e3e2573792abc82804ce70e80'
 related:
   - "[[2026-10-04-application-sign-in-reference]]"
   - "[[2026-09-26-mcp-purpose-authentication-profile-access-adr]]"
@@ -286,7 +286,7 @@ Amended 2026-10-12 on the owner's first-hand ruling "i followw your recommedatio
 
 ## Authorized active-use lifetime amendment 2026-10-15
 
-Accepted under the user's requirement that a live profile must not time out while the person works, followed by explicit authorization to keep digging and fixing. Evidence is recorded in `2026-10-15-session-lifetime-repair-reference`. This supersedes the fixed original-login absolute cap under Lifetime only for actively renewed human sign-in. Explicit keyboard, pointer, scroll and assistant-send input on admitted person frontends extends the idle deadline at a bounded rate. Status polling, service traffic, assistant calls and scripts do not. The runtime checks the native nonhuman-peer fence as well as the frontend and live human session. Idle expiry, positive OS lock/logout, explicit sign-out, profile replacement, runtime stop and generation revocation still end authority. Expired or retired leases cannot be renewed.
+Accepted under the user's requirement that a live profile must not time out while the person works, followed by explicit authorization to keep digging and fixing. Evidence is recorded in `2026-10-15-session-lifetime-repair-reference`. This supersedes the fixed original-login absolute cap under Lifetime only for actively renewed human sign-in. Explicit keyboard, pointer, scroll and assistant-send input on admitted person frontends extends the idle deadline at a bounded rate. Status polling, service traffic, assistant calls and scripts do not. The runtime checks the native nonhuman-peer fence as well as the frontend and live human session. Idle expiry, positive OS logout, explicit sign-out, profile replacement, runtime stop and generation revocation still end authority. Expired or retired leases cannot be renewed.
 
 Renewal extends existing live human roots of the same profile and originating login, preserving their identities and original issuance for descendant compatibility. Existing attended descendants retain their own bounded deadlines and may be freshly issued through their existing approval. API leases and grant windows are unchanged. The worker retains only the supplied or minted receipt-sealing key while human custody is live, reseals the existing receipt with current generation and exact identity checks, and wipes the key when human custody ends. Receipt persistence failure is reported separately from live in-memory authority.
 
