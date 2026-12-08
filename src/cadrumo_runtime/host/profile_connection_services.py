@@ -15,6 +15,7 @@ from cadrumo_client.contracts.contracts import ByteChannel, RefusalCode, Refusal
 from cadrumo_client.contracts.profile_access import ProfileLogin
 from cadrumo_client.contracts.service_access import (
     InstalledServiceDescriptor,
+    PeerClass,
     ServiceAdmission,
     ServiceAdmissionStatusQuery,
     ServiceConnect,
@@ -136,6 +137,7 @@ class ProfileConnectionServicesMixin:
                 OperationFrontendProjection.INSTALLED_SERVICE,
                 method="service",
                 requested_scope=descriptor.operation_scope,
+                peer_class=PeerClass.SERVICE,
             )
             self._logins[login.login_id] = login
             self._services[context.connection_id] = ServiceConnection(descriptor, peer, channel)
@@ -461,10 +463,18 @@ class ProfileConnectionServicesMixin:
         )
 
     def _nonhuman_peer(self: RuntimeProfileConnections, context, channel) -> bool:
+        return self._nonhuman_peer_class(context, channel) is not None
+
+    def _nonhuman_peer_class(
+        self: RuntimeProfileConnections, context: ConnectionContext, channel: ByteChannel
+    ) -> PeerClass | None:
+        """Return the service class this peer verifies as, or ``None`` for a peer that is neither."""
         if self._service_tree_owner(context, channel) is not None:
-            return True
-        return any(
+            return PeerClass.SERVICE_TREE
+        if any(
             descriptor.service_id != "desktop-session"
             and self._service_verifier.verify_service(context, channel, descriptor) is not None
             for descriptor in self._service_descriptors.values()
-        )
+        ):
+            return PeerClass.SERVICE
+        return None

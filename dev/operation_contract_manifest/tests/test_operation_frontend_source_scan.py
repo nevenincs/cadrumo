@@ -90,13 +90,6 @@ _ALLOWED_FUNCTIONS: Mapping[tuple[str, str], str] = {
         "ProfileWorkerOperationAuthority.execution_caller",
     ): "keeps an execution attributed to the automation session that submitted it when another session re-enters it",
     (
-        "src/cadrumo/application/user_profile/operation_access_policy.py",
-        "_persons_act_refusal",
-    ): (
-        "refuses an automation an operation that needs a secret or administers keys, which are the person's acts "
-        "under 2026-10-12-external_client-parity-automation-inside-the-signed-in-profile-adr, constraints 1 and 2"
-    ),
-    (
         "src/cadrumo_runtime/host/profile_connection_person_acts.py",
         "ProfileConnectionPersonActMixin._require_persons_frontend",
     ): (
@@ -126,10 +119,6 @@ _ALLOWED_FUNCTIONS: Mapping[tuple[str, str], str] = {
         "src/cadrumo_runtime/host/operation_authority.py",
         "ProfileWorkerOperationAuthority.sede_view_session",
     ): "rechecks that a running Sede view stays bound to the desktop person session whose window shows it",
-    (
-        "src/cadrumo_runtime/host/profile_connection_operations.py",
-        "ProfileConnectionOperationMixin._view_target",
-    ): "only the desktop window attaches to a Sede view's stream, as no other frontend consumes it",
     (
         "src/cadrumo_runtime/host/profile_connection_operations.py",
         "ProfileConnectionOperationMixin._operation_secret",

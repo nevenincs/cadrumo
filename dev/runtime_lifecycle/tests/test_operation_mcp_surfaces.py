@@ -51,6 +51,7 @@ from cadrumo_client.contracts.access_vocabulary import (
     OperationAccessPolicy,
     OperationAccessRequest,
 )
+from cadrumo_client.contracts.service_access import PeerClass
 from cadrumo_mcp.mcp.access_scope import surface_scope
 from cadrumo_mcp.mcp.protocol_contract import MCP_TOOL_NAMES
 from cadrumo_mcp.mcp.surfaces import MCP_SURFACES, McpSurfaceName
@@ -225,6 +226,7 @@ def operation_connection_context() -> AccessEvaluationContext:
             ),
         ),
         private_work_available=True,
+        peer_class=PeerClass.LOCAL_CLIENT,
     )
 
 
@@ -237,15 +239,19 @@ def _answer(
     frontend: OperationFrontendProjection = _MCP,
     parent_surface: McpSurfaceName | None = None,
     delegated: bool = False,
+    human: bool = False,
 ) -> str:
     """Put one access to the real policy and name what it answered.
 
     ``resolved`` is the action set the operation's policy document holds.
     ``delegated`` evaluates an admitted child that inherits its parent's generic
-    operation/effect ceiling, narrowed by ``parent_surface``.
+    operation/effect ceiling, narrowed by ``parent_surface``. ``human`` puts
+    the access to an independent ``HUMAN`` session instead of the key session.
     """
     contract = mcp_operation_registry().lookup_public_contract(definition_id)
     session = operation_api_lease(surface, parent_session_id=_PARENT_SESSION if delegated else None)
+    if human:
+        session = human_lease(session)
     ancestors: tuple[AccessSession, ...] = ()
     if delegated:
         ancestors = (operation_api_lease(parent_surface, session_id=_PARENT_SESSION, connection_id=_PARENT_CONNECTION),)
@@ -286,16 +292,17 @@ def _evaluate(
     ancestors: tuple[AccessSession, ...],
     registry: OperationRegistry,
 ) -> str:
-    """Evaluate one access under the synthetic key session and name the answer."""
+    """Evaluate one access under the synthetic session and name the answer; a human session holds no key."""
     disclosures = policy.disclosures
+    keyed = session.kind is not SessionKind.HUMAN
     decision = evaluate_operation_access(
         request=request,
         policy=policy,
         registry=registry,
         session=session,
         ancestors=ancestors,
-        grant=operation_api_grant(disclosures),
-        key=operation_api_key(disclosures),
+        grant=operation_api_grant(disclosures) if keyed else None,
+        key=operation_api_key(disclosures) if keyed else None,
         profile=operation_profile_record(disclosures),
         context=operation_connection_context(),
     )
@@ -504,16 +511,22 @@ def test_a_read_only_surface_refuses_the_commit_section_and_a_submission_that_co
         assert submitted == _SCOPE_DENIED, definition_id
 
 
-def test_the_persons_acts_are_refused_to_mcp_on_every_surface_and_admitted_to_the_command_line() -> None:
-    """An operation that needs a secret or administers keys is the person's, whatever surface an automation names."""
+def test_the_persons_acts_are_refused_to_a_key_session_on_every_frontend_and_admitted_to_the_person() -> None:
+    """An operation that needs a secret or administers keys is the person's, whatever surface or frontend is named.
+
+    The policy decides on the session's kind and the connection's verified
+    class, so a key session naming the command line is refused as it is under
+    any other name, and the person's own session on a local client is admitted.
+    """
     persons = [definition_id for definition_id in _definition_ids() if _is_persons_act(definition_id)]
     assert persons, "no registered operation is the person's act; the denominator is empty"
+    refused = {AccessDenialCode.PERSON_ACT_REQUIRED.value}
     for definition_id in persons:
         for surface in (None, _FULL, _READ_ONLY_LOCAL):
-            assert _answers(definition_id, surface) == {AccessDenialCode.PERSON_ACT_REQUIRED.value}, definition_id
-        assert _answer(definition_id, None, frontend=OperationFrontendProjection.CLI) == ALLOWED_OPERATION_ACCESS, (
-            definition_id
-        )
+            assert _answers(definition_id, surface) == refused, definition_id
+        for frontend in OperationFrontendProjection:
+            assert _answer(definition_id, None, frontend=frontend) in refused, (definition_id, frontend)
+        assert _answer(definition_id, None, human=True) == ALLOWED_OPERATION_ACCESS, definition_id
 
 
 def test_a_lease_that_names_no_surface_is_held_to_the_surface_its_parent_named() -> None:

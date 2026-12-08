@@ -34,6 +34,7 @@ from cadrumo_client.contracts.automation_codes import AutomationCustodyCode, Aut
 from cadrumo_client.contracts.contracts import Peer, RefusalCode, RefusalError
 from cadrumo_client.contracts.enrollment_access import EnrollmentPrepared
 from cadrumo_client.contracts.installation import Installation
+from cadrumo_client.contracts.service_access import PeerClass
 from cadrumo_client.contracts.transport import ConnectionContext
 from cadrumo_client.contracts.worker_identity import ProfileWorkerIdentity
 from cadrumo_client.transport.windows_owned_process import WindowsOwnedProcess
@@ -374,6 +375,7 @@ def _offer(host: RuntimeProfileHost, context: ConnectionContext) -> RuntimeEnrol
         host.store.binding.profile_id,
         OperationFrontendProjection.EXTERNAL_CLIENT,
         method="enrollment",
+        peer_class=PeerClass.LOCAL_CLIENT,
     )
     return RuntimeEnrollmentOffer(
         prepared=EnrollmentPrepared(

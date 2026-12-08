@@ -32,6 +32,7 @@ from cadrumo_client.contracts.automation_codes import AutomationCustodyCode, Aut
 from cadrumo_client.contracts.automation_lifecycle import AutomationResumeRequest, HumanSignInRevocationResult
 from cadrumo_client.contracts.contracts import Peer
 from cadrumo_client.contracts.enrollment_access import EnrollmentPrepared
+from cadrumo_client.contracts.service_access import PeerClass
 from cadrumo_client.contracts.transport import ConnectionContext
 
 from ...application.automation_lifecycle_service import (
@@ -125,6 +126,7 @@ def test_prepared_offer_refuses_after_canonical_lock_and_password_resume(tmp_pat
             subject.store.binding.profile_id,
             OperationFrontendProjection.EXTERNAL_CLIENT,
             method="enrollment",
+            peer_class=PeerClass.LOCAL_CLIENT,
         )
         host = RuntimeProfileHost(
             store=subject.store,

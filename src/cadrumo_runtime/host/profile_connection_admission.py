@@ -27,6 +27,7 @@ from cadrumo_client.contracts.contracts import ByteChannel, RefusalCode, Refusal
 from cadrumo_client.contracts.enrollment_access import EnrollmentPrepare
 from cadrumo_client.contracts.installation import Installation
 from cadrumo_client.contracts.profile_access import ProfileLogin, ProfileStatus
+from cadrumo_client.contracts.service_access import PeerClass
 from cadrumo_client.contracts.transport import ConnectionContext
 from cadrumo_client.transport.installation import installation
 
@@ -170,15 +171,19 @@ class ProfileConnectionAdmissionMixin:
         request: ProfileLogin,
     ) -> tuple[ProfileConnection, RuntimeProfileHost]:
         self.validate_login_request(request)
-        if self._nonhuman_peer(context, channel) and is_persons_frontend(request.frontend):
+        service_class = self._nonhuman_peer_class(context, channel)
+        if service_class is not None and is_persons_frontend(request.frontend):
             raise RefusalError(RefusalCode.PEER_UNTRUSTED, check="nonhuman_peer_person_frontend")
         if request.method in {"password", "receipt"}:
             self._require_persons_frontend(request.frontend)
+        peer_class = service_class or PeerClass.LOCAL_CLIENT
         if request.frontend is OperationFrontendProjection.DESKTOP:
+            # Only the holder evidence raises the class; the frontend the client names alone never does.
             self._verify_desktop_holder(context, channel, request)
+            peer_class = PeerClass.DESKTOP_APPLICATION
         if request.frontend is OperationFrontendProjection.INSTALLED_SERVICE:
             raise RefusalError(RefusalCode.INVALID_FRAME)
-        connection = self._existing_or_captured_connection(context, channel, request)
+        connection = self._existing_or_captured_connection(context, channel, request, peer_class)
         host = self._host(request.profile_id, context)
         with host.guard:
             self._prepare_profile_login(connection, host, context, request)
@@ -203,6 +208,7 @@ class ProfileConnectionAdmissionMixin:
         context: ConnectionContext,
         channel: ByteChannel,
         request: ProfileLogin,
+        peer_class: PeerClass,
     ) -> ProfileConnection:
         with self._guard:
             previous = self._connections.get(context.connection_id)
@@ -221,7 +227,13 @@ class ProfileConnectionAdmissionMixin:
         if not observed.active or observed.os_owner_id != context.peer.os_owner_id:
             raise RefusalError(RefusalCode.PEER_UNTRUSTED, check="login_owner_inactive_or_mismatch")
         return ProfileConnection(
-            context, login, uuid4(), request.profile_id, request.frontend, requested_scope=request.scope
+            context,
+            login,
+            uuid4(),
+            request.profile_id,
+            request.frontend,
+            requested_scope=request.scope,
+            peer_class=peer_class,
         )
 
     def _prepare_profile_login(
@@ -323,7 +335,16 @@ class ProfileConnectionAdmissionMixin:
         if not observed.active or observed.os_owner_id != context.peer.os_owner_id:
             raise RefusalError(RefusalCode.PEER_UNTRUSTED, check="automation_login_inactive_or_mismatch")
         host = self._host(request.profile_id, context)
-        connection = ProfileConnection(context, login, uuid4(), request.profile_id, request.frontend, method=method)
+        # A service or service-tree peer was refused above, and no holder evidence is taken here.
+        connection = ProfileConnection(
+            context,
+            login,
+            uuid4(),
+            request.profile_id,
+            request.frontend,
+            method=method,
+            peer_class=PeerClass.LOCAL_CLIENT,
+        )
         with host.guard, self._guard:
             if not self._admitting():
                 raise RefusalError(RefusalCode.DRAINING)

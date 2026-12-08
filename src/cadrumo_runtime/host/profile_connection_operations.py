@@ -13,7 +13,6 @@ from uuid import UUID
 
 from cadrumo.application.operations.frontend_requests import OperationObservationSuccessV1
 from cadrumo.application.operations.models import OperationId
-from cadrumo.application.operations.person_acts import operation_is_persons_act
 from cadrumo.application.user_profile.access_errors import ProfileAccessRefusedError
 from cadrumo.core.diagnostic_log import diagnostic_error_fields, diagnostic_event
 from cadrumo.core.logging import get_logger
@@ -42,6 +41,7 @@ from cadrumo_client.contracts.operation_access import (
     OperationSubmitted,
 )
 from cadrumo_client.contracts.profile_access import AccessRefusal, ProfileStatus, SecretReady
+from cadrumo_client.contracts.service_access import PeerClass
 from cadrumo_client.contracts.session_events import OperationChanged, ProfileRecordsChanged
 from cadrumo_client.contracts.submission_payload import (
     SUBMISSION_PAYLOAD_TIMEOUT_SECONDS,
@@ -662,11 +662,8 @@ class ProfileConnectionOperationMixin:
         status = self._contract_scope(connection, host, request)
         contract = description.contract
         _require_scope_admits(connection, contract.definition_id)
-        if operation_is_persons_act(
-            contract.definition_id, ephemeral_secret_required=contract.ephemeral_secret_required
-        ):
-            # The access policy refuses it at submission too; it is not described to an automation either.
-            self._require_persons_frontend(connection.frontend)
+        # The access policy refuses it at submission too; it is not described to an automation either.
+        self._require_operation_policy(contract, connection, host, request.session_id)
         reply = OperationContractReply(
             request_id=request.request_id,
             runtime_boot_id=self.boot,
@@ -820,7 +817,8 @@ class ProfileConnectionOperationMixin:
     ) -> tuple[ProfileConnection, RuntimeProfileHost]:
         """Require the exact desktop person connection, its profile and its current session."""
         connection = self._request_connection(context, channel, request)
-        if connection.frontend is not OperationFrontendProjection.DESKTOP:
+        if connection.peer_class is not PeerClass.DESKTOP_APPLICATION:
+            # The class proven at admission, not the frontend the connection names.
             raise ProfileAccessRefusedError(AccessDenialCode.FRONTEND_DENIED)
         with self._guard:
             host = self._profiles.get(connection.profile_id)

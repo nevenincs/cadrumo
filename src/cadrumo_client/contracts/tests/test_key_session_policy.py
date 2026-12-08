@@ -30,6 +30,7 @@ from cadrumo_client.contracts.access_refusals import (
     DoorGateFacts,
 )
 from cadrumo_client.contracts.access_vocabulary import AccessAction, AccessScope, Availability
+from cadrumo_client.contracts.service_access import PeerClass
 from cadrumo_client.contracts.session_policy import (
     KeyAdmittedSession,
     KeySessionAllowed,
@@ -137,6 +138,7 @@ def admitted() -> KeyCase:
             authenticated_client_id=uuid4(),
             login_contexts=(),
             private_work_available=True,
+            peer_class=PeerClass.LOCAL_CLIENT,
         ),
         requested_scope=scope(READ),
     )

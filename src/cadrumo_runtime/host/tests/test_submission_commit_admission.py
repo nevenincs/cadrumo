@@ -59,6 +59,7 @@ from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperat
 from cadrumo_client.contracts.access_refusals import AccessDenialCode, AccessDenied
 from cadrumo_client.contracts.access_vocabulary import AccessAction, AccessScope, AuthorityState, Availability
 from cadrumo_client.contracts.automation_codes import AutomationCustodyCode, AutomationCustodyError
+from cadrumo_client.contracts.service_access import PeerClass
 from cadrumo_client.contracts.worker_identity import ProfileWorkerIdentity
 from cadrumo_runtime.contracts.worker_authorization import WorkerAuthorityRequest
 
@@ -168,6 +169,7 @@ def _caller(identity: ProfileWorkerIdentity, *, actions: frozenset[AccessAction]
                 ),
             ),
             private_work_available=True,
+            peer_class=PeerClass.LOCAL_CLIENT,
         ),
     )
 

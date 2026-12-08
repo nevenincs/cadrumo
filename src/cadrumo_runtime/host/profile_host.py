@@ -554,6 +554,7 @@ class RuntimeProfileHost:
                 authenticated_client_id=connection.client_id,
                 login_contexts=tuple(login.observe(credential_facilities=available) for login in logins),
                 private_work_available=self._admitting(),
+                peer_class=connection.peer_class,
             ),
         )
 

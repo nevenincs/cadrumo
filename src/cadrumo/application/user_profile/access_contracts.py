@@ -15,12 +15,9 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field, model_validator
 
-from cadrumo_client.contracts.access_vocabulary import (
-    AccessScope,
-    AuthorityState,
-    Availability,
-)
+from cadrumo_client.contracts.access_vocabulary import AccessScope, AuthorityState, Availability
 from cadrumo_client.contracts.enrollment_proposal import GrantLabel
+from cadrumo_client.contracts.service_access import PeerClass
 
 from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 from ...core.time.utc import UtcInstant
@@ -268,6 +265,8 @@ class AccessEvaluationContext(BaseModel):
     ``clock_rollback_detected`` remains latched by the lifecycle owner until fresh
     admission. ``private_work_available`` is the suspend/shutdown admission fence.
     Login observations never derive from automation-supplied claims or manager state.
+    ``peer_class`` is the class the runtime proved for the connection when it
+    admitted it; no frontend a client names and no request field sets it.
     """
 
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
@@ -280,6 +279,7 @@ class AccessEvaluationContext(BaseModel):
     authenticated_client_id: UUID
     login_contexts: tuple[OsLoginContext, ...]
     private_work_available: bool
+    peer_class: PeerClass
 
     @model_validator(mode="after")
     def _unique_logins(self) -> AccessEvaluationContext:

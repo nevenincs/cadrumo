@@ -23,6 +23,7 @@ from cadrumo.core.operations import OperationFrontendProjection
 from cadrumo_client.contracts.access_vocabulary import Availability
 from cadrumo_client.contracts.contracts import Peer
 from cadrumo_client.contracts.login import LoginInventory
+from cadrumo_client.contracts.service_access import PeerClass
 from cadrumo_client.contracts.transport import ConnectionContext
 from cadrumo_client.contracts.worker_identity import ProfileWorkerIdentity
 from cadrumo_client.transport.native_wake import NativeWake
@@ -143,6 +144,7 @@ def test_native_signal_failure_retries_partial_fanout_without_duplicate_cues(
             profile_id=identity.binding.profile_id,
             frontend=OperationFrontendProjection.DESKTOP,
             session_id=session_id,
+            peer_class=PeerClass.DESKTOP_APPLICATION,
         )
         profiles._operation_watches[context.connection_id] = {"c" * 64: session_id}
         contexts.append(context)

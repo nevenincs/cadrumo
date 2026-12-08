@@ -30,6 +30,7 @@ from cadrumo_client.contracts.bootstrap_delete import (
 )
 from cadrumo_client.contracts.contracts import ByteChannel, RefusalCode, RefusalError, ShutdownIncompleteError
 from cadrumo_client.contracts.profile_access import AccessRefusal
+from cadrumo_client.contracts.service_access import PeerClass
 from cadrumo_client.contracts.transport import ConnectionContext
 from cadrumo_client.transport.frame_io import write_document
 
@@ -192,6 +193,8 @@ class RuntimeBootstrapDeleteMixin:
                 request.profile_id,
                 request.frontend,
                 method="bootstrap-delete",
+                # A service or service-tree peer was refused as taking a person's act.
+                peer_class=PeerClass.LOCAL_CLIENT,
             )
 
             def require_login() -> None:

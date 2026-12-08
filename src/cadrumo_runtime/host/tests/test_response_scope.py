@@ -55,6 +55,7 @@ from cadrumo_client.contracts.access_vocabulary import (
     OperationAccessPolicy,
     OperationAccessRequest,
 )
+from cadrumo_client.contracts.service_access import PeerClass
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_entrypoint]
 
@@ -217,6 +218,7 @@ def response_case() -> ResponseCase:
             ),
         ),
         private_work_available=True,
+        peer_class=PeerClass.LOCAL_CLIENT,
     )
     return ResponseCase(registry, resolution.request, resolution.policy, profile, session, grant, key, context)
 

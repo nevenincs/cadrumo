@@ -18,6 +18,7 @@ from cadrumo_client.contracts.access_vocabulary import (
     OperationAccessPolicy,
     OperationAccessRequest,
 )
+from cadrumo_client.contracts.service_access import PeerClass
 
 from ...core.operations import OperationFrontendProjection
 from ..operations.access_resolution import ResolvedOperationAccess
@@ -95,11 +96,13 @@ def build_access_authority(
     allow_os_lock: bool = False,
     login_id: str = "synthetic-login",
     client_id: UUID | None = None,
+    peer_class: PeerClass = PeerClass.LOCAL_CLIENT,
 ) -> AccessAuthority:
     """Build an active authority; scopes default to ``grant_scope``.
 
     ``human`` makes the session a human login session instead of an API-key session;
     the grant and key are still built so a caller can evaluate the other kind.
+    ``peer_class`` stands for the class the runtime would have proved for the connection.
     """
     client = client_id if client_id is not None else uuid4()
     grant = AutomationGrant(
@@ -174,6 +177,7 @@ def build_access_authority(
                 ),
             ),
             private_work_available=True,
+            peer_class=peer_class,
         ),
         human=human,
     )

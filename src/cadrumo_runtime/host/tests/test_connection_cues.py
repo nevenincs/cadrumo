@@ -31,7 +31,12 @@ from cadrumo_client.contracts.access_vocabulary import AccessScope, Availability
 from cadrumo_client.contracts.contracts import ByteChannel, Peer
 from cadrumo_client.contracts.login import LoginEvidence, LoginInventory
 from cadrumo_client.contracts.operation_access import OperationObserve, OperationObserved
-from cadrumo_client.contracts.service_access import InstalledServiceDescriptor, ServiceLease, VerifiedServicePeer
+from cadrumo_client.contracts.service_access import (
+    InstalledServiceDescriptor,
+    PeerClass,
+    ServiceLease,
+    VerifiedServicePeer,
+)
 from cadrumo_client.contracts.session_events import (
     AttendanceChanged,
     OperationChanged,
@@ -104,6 +109,7 @@ def _person(profiles: RuntimeProfileConnections, profile_id: UUID) -> Connection
         profile_id=profile_id,
         frontend=OperationFrontendProjection.DESKTOP,
         session_id=uuid4(),
+        peer_class=PeerClass.DESKTOP_APPLICATION,
     )
     return context
 

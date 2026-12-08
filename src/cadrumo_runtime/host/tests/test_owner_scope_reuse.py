@@ -19,6 +19,7 @@ from cadrumo.core.operations import OperationFrontendProjection
 from cadrumo.entrypoints.operation_composition import build_production_operation_registry
 from cadrumo_client.contracts.automation_codes import AutomationCustodyCode, AutomationCustodyError
 from cadrumo_client.contracts.contracts import Peer
+from cadrumo_client.contracts.service_access import PeerClass
 from cadrumo_client.contracts.transport import ConnectionContext
 
 from ..profile_connection import ProfileConnection
@@ -43,6 +44,7 @@ def owner_scope_reuse_host(tmp_path: Path) -> tuple[RuntimeProfileHost, ProfileC
         uuid4(),
         binding.profile_id,
         OperationFrontendProjection.TUI,
+        peer_class=PeerClass.LOCAL_CLIENT,
     )
     host = RuntimeProfileHost(
         store=AutomationControlStore(root=tmp_path, binding=binding, secrets_store=MemoryNativePort()),

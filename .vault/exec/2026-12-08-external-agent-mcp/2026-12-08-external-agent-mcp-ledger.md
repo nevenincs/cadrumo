@@ -5,7 +5,7 @@ tags:
 date: '2026-12-08'
 modified: '2026-12-09'
 body_schema: 'body-v2'
-body_hash: 'sha256:6090b30a2e9e96bcb7b8f4e7a0705f5b28cf02a06f66b798e9ac562d10cc5fff'
+body_hash: 'sha256:9bcc413a10730c34b861b3fcc9f63ad12d840fab1d7d11e1d7c6da8349417786'
 related:
   - "[[2026-12-08-external-agent-mcp-plan]]"
 ---
@@ -322,6 +322,51 @@ related:
 - `S01` `verify:` `product-identity prose set against _PROSE_KEYS per locale: no S01 key missing or extra; remaining failure of test_committed_catalogues_follow_contextual_product_identity_contract is the pre-existing desktop.settings.archive_file_filter, font_default, language, language_help and profile.schema.field.auth.numero_soporte.format (review correction)` -> `fail`
 - `S01` `verify:` `uv run --no-sync python -m dev.quality.types --full (exit 0, no diagnostic in a touched file, review correction)` -> `pass`
 - `S01` `verify:` `ruff check and ruff format --check on touched Python files (review correction)` -> `pass`
+- `S03` `M` `dev/operation_contract_manifest/tests/test_google_stored_record_reads_external_access.py`
+- `S03` `M` `dev/operation_contract_manifest/tests/test_operation_frontend_source_scan.py`
+- `S03` `M` `dev/runtime_lifecycle/tests/test_operation_mcp_surfaces.py`
+- `S03` `M` `src/cadrumo_client/contracts/access_vocabulary.py`
+- `S03` `M` `src/cadrumo_client/contracts/service_access.py`
+- `S03` `M` `src/cadrumo_client/contracts/tests/test_door_access.py`
+- `S03` `M` `src/cadrumo_client/contracts/tests/test_key_session_policy.py`
+- `S03` `M` `src/cadrumo_runtime/adapters/tests/test_worker_progress_delivery.py`
+- `S03` `M` `src/cadrumo_runtime/host/bootstrap_delete.py`
+- `S03` `M` `src/cadrumo_runtime/host/profile_connection_admission.py`
+- `S03` `M` `src/cadrumo_runtime/host/profile_connection_attendance.py`
+- `S03` `M` `src/cadrumo_runtime/host/profile_connection_operations.py`
+- `S03` `M` `src/cadrumo_runtime/host/profile_connection_person_acts.py`
+- `S03` `M` `src/cadrumo_runtime/host/profile_connection_services.py`
+- `S03` `M` `src/cadrumo_runtime/host/profile_connection.py`
+- `S03` `M` `src/cadrumo_runtime/host/profile_host.py`
+- `S03` `M` `src/cadrumo_runtime/host/tests/test_connection_cues.py`
+- `S03` `M` `src/cadrumo_runtime/host/tests/test_enrollment_lifecycle.py`
+- `S03` `M` `src/cadrumo_runtime/host/tests/test_login_scope_binding.py`
+- `S03` `M` `src/cadrumo_runtime/host/tests/test_owner_scope_reuse.py`
+- `S03` `M` `src/cadrumo_runtime/host/tests/test_profile_binding_retirement.py`
+- `S03` `M` `src/cadrumo_runtime/host/tests/test_profile_language_events.py`
+- `S03` `M` `src/cadrumo_runtime/host/tests/test_response_scope.py`
+- `S03` `M` `src/cadrumo_runtime/host/tests/test_submission_commit_admission.py`
+- `S03` `M` `src/cadrumo_runtime/host/tests/test_view_stream_relay.py`
+- `S03` `M` `src/cadrumo_runtime/host/tests/test_worker_construction_cleanup.py`
+- `S03` `M` `src/cadrumo/adapters/persistence/storage/custody/tests/enrollment_support.py`
+- `S03` `M` `src/cadrumo/application/auth/tests/test_passphrase_operation_access.py`
+- `S03` `M` `src/cadrumo/application/auth/tests/test_session_acquire_operation_access.py`
+- `S03` `M` `src/cadrumo/application/operations/person_acts.py`
+- `S03` `A` `src/cadrumo/application/operations/tests/test_operation_policy_rows.py`
+- `S03` `M` `src/cadrumo/application/tests/access_authority_support.py`
+- `S03` `M` `src/cadrumo/application/user_profile/access_contracts.py`
+- `S03` `M` `src/cadrumo/application/user_profile/access_policy.py`
+- `S03` `M` `src/cadrumo/application/user_profile/operation_access_policy.py`
+- `S03` `A` `src/cadrumo/application/user_profile/tests/test_all_eligible_scope.py`
+- `S03` `A` `src/cadrumo/entrypoints/tests/test_operation_policy_table.py`
+- `S03` `verify:` `pytest focused access, operations, contracts, runtime host and adapters, policy table, mcp surfaces` -> `pass`
+- `S03` `verify:` `pytest person act frontend matrix and installation door through the real host` -> `pass`
+- `S03` `verify:` `python -m dev.operation_contract_manifest.generate --check` -> `pass`
+- `S03` `verify:` `python -m dev.quality.types --full` -> `pass`
+- `S03` `verify:` `lint-imports --config .importlinter --no-cache` -> `pass`
+- `S03` `verify:` `ruff check and ruff format --check on touched files` -> `pass`
+- `S03` `verify:` `pytest dev/quality/tests/test_no_screen_lock_input.py` -> `pass`
+- `S03` `verify:` `python -m dev.mcp_eval.door_ladder` -> `pass`
 
 ## Notes
 
@@ -359,3 +404,9 @@ related:
 - `S02` Review F1/F2 fixed in be3115a88f: key custody compares `profile_id,` `installation_id,` `os_owner_id` and `dek_epoch,` not `custody_generation` (password change now in the change-nothing facts); NOW built without a filing-century year. Tests ran on a HEAD snapshot because another lane's uncommitted `peer_class` change to `access_contracts.py` and this test file is in the worktree; its two lines in the test file were left uncommitted.
 - `S01` Review correction: the earlier note 'none on a key this Step added' was wrong. The `clock_untrusted,` `door_switched_off` and `door_unavailable` texts name Cadrumo in prose and were missing from `_PROSE_KEYS` in `dev/locales/tests/test_audit.py;` they are now listed (3 each in es, en, ca; 2 in hu, whose `door_unavailable` declines the name as Cadrumót). The product-identity test no longer has a cause from this Step.
 - `S01` Review correction: the door-frame verify line overclaimed, since the runtime writes no refusal frame and the test only saw a RefusalError. The test now asserts the runtime's `runtime_connection_refused` diagnostic carries reason `invalid_frame` and `refusal_check` `door_frame_not_served.` The connection diagnostic merged `diagnostic_error_fields` after the refusal code, so the error chain's reason (the check name) overwrote the code; the explicit code and check now win, as the handler's comment says.
+- `S03` Path additions beyond the Step: `access_vocabulary.py` and `access_contracts.py` (scope mode, verified peer class), `profile_connection*.py` and `profile_host.py` (peer class set once at admission), `bootstrap_delete.py` (passes `LOCAL_CLIENT);` the listed tests only pass the now required peer class.
+- `S03` `test_door_access.py:` the PeerClass test now asserts the closed set door, `desktop_application,` service, `service_tree,` `local_client,` because the policy table decides on the verified peer class and needs those classes.
+- `S03` Pre-existing failures, reproduced at HEAD: `test_command_operation_join.py,` `test_sign_in_status.py` (custody durability fence), `test_worker_startup_import_graph.py` (763 modules at HEAD, encodings.cp1252). Custody suite fails only under parallel load.
+- `S03` Deferred: no key, switch, bind, port, clock or session act is registered yet, so the desktop-only row is empty; key-admitted sessions and runtime scope description read listed operations only, so an all-eligible scope fails closed there until it is resolved on those paths.
+- `S03` Ladder: every rung `not_reachable` or `not_run,` none failed; S86 open, so run without --expect-green.
+- `S03` S04 `test_session_scope_lease.py:148` must pass the required peer class; left to S04, which owns that uncommitted file.

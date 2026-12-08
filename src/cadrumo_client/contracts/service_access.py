@@ -202,6 +202,17 @@ class PeerClass(StrEnum):
 
     DOOR = "door"
     """The network door the running desktop started and registered: it may verify keys and nothing else."""
+    DESKTOP_APPLICATION = "desktop_application"
+    """The desktop application, proven at sign-in by its holder identity and parentage."""
+    SERVICE = "service"
+    """A process matching one of the installed service descriptors."""
+    SERVICE_TREE = "service_tree"
+    """A process the runtime found inside a hosted agent service tree."""
+    LOCAL_CLIENT = "local_client"
+    """A same-account process with no further verified identity, such as the command line or the TUI.
+
+    A connection that only names a frontend is this class: no label raises it.
+    """
 
 
 class ApplicationAttach(BaseModel):

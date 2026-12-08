@@ -163,8 +163,15 @@ def test_a_door_connection_reports_only_the_door_class(peer_class: str) -> None:
         Reply.model_validate_json(canonical_json_bytes(document))
 
 
-def test_the_door_is_the_only_peer_class() -> None:
-    assert [member.value for member in PeerClass] == ["door"]
+def test_the_peer_classes_are_a_closed_set() -> None:
+    """The policy table decides on exactly these classes; a new one needs its own rows."""
+    assert [member.value for member in PeerClass] == [
+        "door",
+        "desktop_application",
+        "service",
+        "service_tree",
+        "local_client",
+    ]
 
 
 def _switch(**members: Any) -> dict[str, Any]:
