@@ -5,7 +5,7 @@ tags:
 date: '2026-12-08'
 modified: '2026-12-08'
 body_schema: 'body-v2'
-body_hash: 'sha256:3b919705b66c0aa274f744fe40aa7b040af34c1aa0ee9590ad82c0d4b69ba549'
+body_hash: 'sha256:f0f67be57337220d97874adbb0e363faf0ddd36e41bd6ae84a6ea3bce51574dc'
 related:
   - "[[2026-12-08-external-agent-mcp-plan]]"
 ---
@@ -258,6 +258,8 @@ related:
 - `S91` `verify:` `pytest dev/quality/tests/test_no_screen_lock_input.py (33: tree passes; each name and interface fixture fails; allow_os_lock, profile_lock_state, discard filter, lock-down, own session lock, manager instance lock pass)` -> `pass`
 - `S91` `verify:` `ruff check, ruff format --check, ty, pyrefly on the new file` -> `pass`
 - `S91` `verify:` `pytest no_git_cli, year_literals, lint_scope, production_scan_surface` -> `pass`
+- `S90` `M` `docs/technical/articles/007-windows-login-process-containment-and-worker-authority.md`
+- `S90` `verify:` `rustfmt --edition 2024 --check native/manager/src/macos/login.rs native/manager/src/macos/activity.rs` -> `pass`
 
 ## Notes
 
@@ -279,3 +281,4 @@ related:
 - `S91` Closed before S86: the goal ladder gate does not yet apply to this close.
 - `S91` `lock_state` is matched as a Python identifier only, the login context's field; the AEAT acquisition lock's diagnostic key `'lock_state'` is string data and stays.
 - `S91` The test surface is not scanned: runtime tests post the Windows lock codes to prove they are discarded.
+- `S90` S90 review follow-up: comments and docs only
