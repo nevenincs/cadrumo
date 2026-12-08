@@ -29,7 +29,7 @@ from cadrumo.adapters.persistence.storage.custody.tests.enrollment_support impor
 )
 from cadrumo.adapters.persistence.storage.master_key.active_session import close_active_bucket_session
 from cadrumo.adapters.persistence.storage.tests.profile_capsule_runtime import profile_authority_contexts
-from cadrumo.application.user_profile.access_contracts import AccessSession, OsLockState
+from cadrumo.application.user_profile.access_contracts import AccessSession, LoginEligibility
 from cadrumo.application.user_profile.login_session import authenticate_profile_candidate
 from cadrumo.core.operations import OperationFrontendProjection
 from cadrumo.core.profile_session import ProfileSessionRefusalReason
@@ -55,10 +55,16 @@ from cadrumo_client.transport.windows import WindowsEndpoint
 
 from ...adapters.tests.profile_worker_support import owner_id
 from ...adapters.tests.retained_server import RetainedRuntimeTransportServer
+from ...adapters.windows_session_notifications import WindowsSessionNotifications
 from ..profile_connections import RuntimeProfileConnections
 from ..session_owner import ProfileWorkerSessionOwner
 from .served_runtime import connect_verified
 from .test_profile_connections import LoginObservation
+
+# The message and reason codes Windows sends a window registered for session changes.
+_WM_WTSSESSION_CHANGE = 0x02B1
+_WTS_SESSION_LOCK = 0x7
+_WTS_SESSION_UNLOCK = 0x8
 
 pytestmark = [
     pytest.mark.integration,
@@ -237,22 +243,52 @@ def _relock_and_resume_again(
     return second_human_id, retired_notice
 
 
-def _observe_lock_down_without_revocation(rig: _ReceiptRig) -> None:
+def _observe_logout_without_revocation(rig: _ReceiptRig) -> None:
     host = rig.profiles._profiles[rig.profile_id]
     native_login = rig.native_login
     with host.guard:
-        native_login.lock_state = OsLockState.UNKNOWN
-        assert host.observe_human_lock_down() == ()
+        # An unknown state is no evidence of logout.
+        native_login.active, native_login.unattended = False, LoginEligibility.UNKNOWN
+        assert host.observe_human_logout() == ()
         assert rig.receipt_path.read_bytes() == rig.original_receipt
-        native_login.lock_state = OsLockState.UNLOCKED
+        native_login.active, native_login.unattended = True, None
         original_logins = host._logins
-        unrelated = LoginObservation(owner_id(), login_id="other-login", lock_state=OsLockState.LOCKED)
+        unrelated = LoginObservation(owner_id(), login_id="other-login", active=False)
         host._logins = lambda: (unrelated,)
         try:
-            assert host.observe_human_lock_down() == ()
+            assert host.observe_human_logout() == ()
             assert rig.receipt_path.read_bytes() == rig.original_receipt
         finally:
             host._logins = original_logins
+
+
+def _screen_lock_changes_nothing(
+    rig: _ReceiptRig, api: VerifiedConnection, holder: VerifiedConnection, api_id: UUID, human_id: UUID
+) -> None:
+    """Windows reports a lock and an unlock while lifecycle passes run; no session, sign-in or key moves."""
+    import win32gui
+
+    changes = rig.profiles._login_changes
+    notifications = WindowsSessionNotifications(rig.profiles.os_session_changed)
+    assert notifications.start(), "this logon refused session notifications"
+    try:
+        for reason in (_WTS_SESSION_LOCK, _WTS_SESSION_UNLOCK):
+            win32gui.PostMessage(notifications._window, _WM_WTSSESSION_CHANGE, reason, 1)
+            rig.profiles.poll()
+        time.sleep(0.5)
+        rig.profiles.poll()
+    finally:
+        notifications.close()
+    assert rig.profiles._login_changes == changes, "a screen lock or unlock woke a lifecycle pass"
+    for client, session_id in ((holder, human_id), (api, api_id)):
+        status = _session(client, rig.profile_id, session_id, "session_status")
+        assert isinstance(status, ProfileStatus) and status.status.denial is None, status
+        assert status.status.session_id == session_id
+    assert rig.receipt_path.read_bytes() == rig.original_receipt
+    presence = holder.sign_in_status(
+        SignInStatusRequest(request_id=uuid4(), profile_id=rig.profile_id), deadline=time.monotonic() + 5
+    )
+    assert isinstance(presence, SignInStatusReply) and presence.status.presence is SignInPresence.PRESENT
 
 
 def _revoke_by_sign_out(rig: _ReceiptRig, stranger: VerifiedConnection, second_human_id: UUID) -> None:
@@ -265,15 +301,15 @@ def _revoke_by_sign_out(rig: _ReceiptRig, stranger: VerifiedConnection, second_h
     assert revoked.automation_access_remains is True
 
 
-def _revoke_by_positive_lock(rig: _ReceiptRig, second_human_id: UUID) -> None:
+def _revoke_by_logout(rig: _ReceiptRig, second_human_id: UUID) -> None:
     host = rig.profiles._profiles[rig.profile_id]
     with host.guard:
-        rig.native_login.lock_state = OsLockState.LOCKED
-        retired = host.observe_human_lock_down()
+        rig.native_login.active = False
+        retired = host.observe_human_logout()
         assert second_human_id in retired
-        assert host.observe_human_lock_down() == ()
+        assert host.observe_human_logout() == ()
         rig.profiles._retired(retired)
-        rig.native_login.lock_state = OsLockState.UNLOCKED
+        rig.native_login.active = True
 
 
 def _revoke_and_refuse_stale_proof(
@@ -291,7 +327,7 @@ def _revoke_and_refuse_stale_proof(
         if revocation == "sign_out":
             _revoke_by_sign_out(rig, stranger, second_human_id)
         else:
-            _revoke_by_positive_lock(rig, second_human_id)
+            _revoke_by_logout(rig, second_human_id)
         assert retired_notice.wait(5), "idle client must receive retirement on its verified stream"
         assert not rig.receipt_path.exists()
         stale = _login(human, profile_id, "receipt", stale_proof)
@@ -319,7 +355,7 @@ def _refuse_retired_and_api_upgrade(
     assert isinstance(api_upgrade, AccessRefusal)
 
 
-@pytest.mark.parametrize("revocation", ["sign_out", "positive_lock"])
+@pytest.mark.parametrize("revocation", ["sign_out", "logout"])
 def test_receipt_proof_reenters_without_password_or_api_promotion(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, revocation: str
 ) -> None:
@@ -393,7 +429,8 @@ def test_receipt_proof_reenters_without_password_or_api_promotion(
                     second_human_id, retired_notice = _relock_and_resume_again(
                         rig, api, human, stranger, api_id, accepted
                     )
-                    _observe_lock_down_without_revocation(rig)
+                    _screen_lock_changes_nothing(rig, api, stranger, api_id, second_human_id)
+                    _observe_logout_without_revocation(rig)
                     _revoke_and_refuse_stale_proof(
                         rig, api, human, stranger, api_id, second_human_id, retired_notice, revocation
                     )
@@ -472,8 +509,8 @@ def test_password_login_mints_its_receipt_only_after_publication(
         close_active_bucket_session()
         native_login = LoginObservation(owner_id())
 
-        def lock_login() -> None:
-            native_login.lock_state = OsLockState.LOCKED
+        def log_out() -> None:
+            native_login.active = False
 
         stop, boot = Event(), uuid4()
         profiles = RuntimeProfileConnections(
@@ -502,20 +539,20 @@ def test_password_login_mints_its_receipt_only_after_publication(
                 assert server.ready.wait(3)
 
                 # Publication refused after binding: no capture, no receipt.
-                after_bind.append(lock_login)
+                after_bind.append(log_out)
                 refused = password_login()
                 assert isinstance(refused, AccessRefusal), refused
                 assert captured == [] and not receipt_path.exists()
                 assert sign_in.observe().current is None
-                native_login.lock_state = OsLockState.UNLOCKED
+                native_login.active = True
 
                 # Retired between publication and mint: the generation exists, the receipt does not.
-                after_capture.append(lock_login)
+                after_capture.append(log_out)
                 retired = password_login()
                 assert isinstance(retired, AccessRefusal), retired
                 assert len(captured) == 1 and captured[0] is not None
                 assert not receipt_path.exists()
-                native_login.lock_state = OsLockState.UNLOCKED
+                native_login.active = True
 
                 # A sign-out generation advance between publication and mint: the session
                 # stays published, but no receipt carries the revoked generation.

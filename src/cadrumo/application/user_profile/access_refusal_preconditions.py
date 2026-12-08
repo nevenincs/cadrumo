@@ -67,12 +67,11 @@ _SAFETY_REASONS: Final[frozenset[AccessDenialCode]] = frozenset(
 )
 
 # Reasons the person resolves outside any catalogued action: waiting for the
-# holder of a busy subject, unlocking the operating-system session, renewing a
-# grant or key, approving automation, or acting in person.
+# holder of a busy subject, signing back in to the operating-system session,
+# renewing a grant or key, approving automation, or acting in person.
 _DECISION_REASONS: Final[frozenset[AccessDenialCode]] = frozenset(
     {
         AccessDenialCode.SUBJECT_BUSY,
-        AccessDenialCode.OS_LOCKED,
         AccessDenialCode.OS_SESSION_UNAVAILABLE,
         AccessDenialCode.AUTOMATION_SUSPENDED,
         AccessDenialCode.GRANT_INACTIVE,

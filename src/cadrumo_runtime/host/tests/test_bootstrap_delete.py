@@ -154,7 +154,7 @@ def _refused_before_prepare(
 
 
 def _refuse_while_login_state_unknown(run: _DeleteRun, wire: VerifiedConnection, request: ProfileDelete) -> None:
-    run.login.locked = True
+    run.login.unobserved = True
     refused = wire.delete_profile(request, deadline=time.monotonic() + 30)
     assert isinstance(refused, AccessRefusal)
     assert refused.code.value == "needs_user"

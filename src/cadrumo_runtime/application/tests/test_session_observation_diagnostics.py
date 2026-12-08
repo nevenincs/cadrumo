@@ -8,7 +8,7 @@ from typing import Any
 import pytest
 
 from cadrumo.adapters.persistence.storage.custody.tests.enrollment_support import changed
-from cadrumo.application.user_profile.access_contracts import AccessSession, LoginEligibility, OsLockState
+from cadrumo.application.user_profile.access_contracts import AccessSession, LoginEligibility
 from cadrumo_client.contracts.access_refusals import AccessDenialCode, AccessDenied
 
 from .. import session_authority_core, session_login_observation
@@ -28,7 +28,7 @@ pytestmark = [
         ("private_work", "private_work_unavailable"),
         ("absent", "originating_login_absent"),
         ("inactive", "originating_login_inactive"),
-        ("unknown", "originating_lock_unknown"),
+        ("unknown", "originating_login_inactive"),
     ],
 )
 def test_unavailable_observation_reason_classifies_current_facts(
@@ -46,7 +46,7 @@ def test_unavailable_observation_reason_classifies_current_facts(
         login = (
             changed(login, active=False)
             if observation == "inactive"
-            else changed(login, lock_state=OsLockState.UNKNOWN, unattended=LoginEligibility.UNKNOWN)
+            else changed(login, active=False, unattended=LoginEligibility.UNKNOWN)
         )
         context = changed(context, login_contexts=(login,))
     facts = SessionAuthorityFacts(subject.owner.current.profile, context)
@@ -59,7 +59,7 @@ def test_unknown_observation_emits_only_safe_reason_and_does_not_retire(
     human = subject.authority.admit_human(connection_id=subject.connection)
     assert isinstance(human, AccessSession)
     context = subject.owner.current.context
-    login = changed(context.login_contexts[0], lock_state=OsLockState.UNKNOWN, unattended=LoginEligibility.UNKNOWN)
+    login = changed(context.login_contexts[0], active=False, unattended=LoginEligibility.UNKNOWN)
     subject.owner.current = SessionAuthorityFacts(
         subject.owner.current.profile, changed(context, login_contexts=(login,))
     )
@@ -75,7 +75,7 @@ def test_unknown_observation_emits_only_safe_reason_and_does_not_retire(
     assert isinstance(result, AccessDenied) and result.code is AccessDenialCode.OS_SESSION_UNAVAILABLE
     assert events and all(
         event == "runtime_session_observation_unavailable"
-        and fields == {"reason_code": "originating_lock_unknown"}
+        and fields == {"reason_code": "originating_login_inactive"}
         and level == logging.DEBUG
         for event, fields, level in events
     )

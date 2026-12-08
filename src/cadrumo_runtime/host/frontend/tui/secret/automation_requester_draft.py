@@ -62,7 +62,6 @@ class RequesterDraftMixin:
             expires_at=expiry,
             key_expires_at=key_expiry,
             unattended=self.query_one("#automation-request-unattended", Checkbox).value,
-            os_lock=self.query_one("#automation-request-os-lock", Checkbox).value,
             target_grant_id=self._optional_uuid(self.query_one("#automation-request-grant", Input).value),
             target_key_id=self._optional_uuid(self.query_one("#automation-request-key", Input).value),
             credential_reference=reference,

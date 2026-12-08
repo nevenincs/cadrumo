@@ -17,7 +17,7 @@ from cadrumo.adapters.persistence.storage.custody.sign_in_generation import Sign
 from cadrumo.adapters.persistence.storage.custody.tests.enrollment_support import PROFILE_INPUT, administration_subject
 from cadrumo.adapters.persistence.storage.master_key.active_session import close_active_bucket_session
 from cadrumo.application.user_profile import recovery_custody
-from cadrumo.application.user_profile.access_contracts import OsLockState, OsLoginContext
+from cadrumo.application.user_profile.access_contracts import LoginEligibility, OsLoginContext
 from cadrumo.application.user_profile.custody_ports import (
     ProfileCustodyRecoveryMaterialPort,
     ProfileCustodyRecoveryUnlockPort,
@@ -48,12 +48,13 @@ pytestmark = [
 
 
 class MutableLogin(SyntheticLogin):
-    locked = False
+    unobserved = False
 
     @override
     def observe(self, *, credential_facilities: Availability) -> OsLoginContext:
         observed = super().observe(credential_facilities=credential_facilities)
-        return observed.model_copy(update={"lock_state": OsLockState.UNKNOWN}) if self.locked else observed
+        unknown = {"active": False, "unattended": LoginEligibility.UNKNOWN}
+        return observed.model_copy(update=unknown) if self.unobserved else observed
 
 
 @pytest.mark.parametrize("case", ["wrong-proof", "reset-and-replay", "unknown-at-commit", "publication-failure"])
@@ -78,7 +79,7 @@ def test_runtime_bootstrap_reset_keeps_proof_and_replay_fences(
             material: ProfileCustodyRecoveryMaterialPort, *, recovery_secret: str
         ) -> ProfileCustodyRecoveryUnlockPort:
             proven = original_unlock(material, recovery_secret=recovery_secret)
-            login.locked = True
+            login.unobserved = True
             return proven
 
         monkeypatch.setattr(recovery_custody, "unlock_profile_custody_recovery", lose_observation)

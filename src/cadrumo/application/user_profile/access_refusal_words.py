@@ -31,7 +31,6 @@ _REFUSAL_LOCALE_KEYS: Final[dict[AccessDenialCode, str]] = {
     AccessDenialCode.KEY_INACTIVE: "errors.refused.profile_access_key_inactive",
     AccessDenialCode.KEY_EXPIRED: "errors.refused.profile_access_key_expired",
     AccessDenialCode.OS_SESSION_UNAVAILABLE: "errors.refused.profile_access_os_session_unavailable",
-    AccessDenialCode.OS_LOCKED: "errors.refused.profile_access_os_locked",
     AccessDenialCode.STORAGE_UNAVAILABLE: "errors.refused.profile_access_storage_unavailable",
     AccessDenialCode.CUSTODY_UNAVAILABLE: "errors.refused.profile_access_custody_unavailable",
     AccessDenialCode.CUSTODY_RECOVERING: "errors.refused.profile_access_custody_recovering",

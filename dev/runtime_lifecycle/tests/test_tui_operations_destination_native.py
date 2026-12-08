@@ -38,7 +38,7 @@ from cadrumo.application.operations.frontend_projection import OperationPublicPr
 from cadrumo.application.operations.frontend_requests import OperationObservationSuccessV1
 from cadrumo.application.operations.registry import OperationRegistry
 from cadrumo.application.search.workbench import WorkbenchDestinationAdmissionState
-from cadrumo.application.user_profile.access_contracts import LoginEligibility, OsLockState, OsLoginContext
+from cadrumo.application.user_profile.access_contracts import LoginEligibility, OsLoginContext
 from cadrumo.application.user_profile.view_operation import ProfileViewOperationRequest, ProfileViewPageKind
 from cadrumo.core.config import override_settings
 from cadrumo.core.i18n.render import tr
@@ -103,12 +103,14 @@ _SETTLE_SECONDS = 180
 class _LoginObservation:
     login_id = "tui-operations-destination-native-login"
 
+    # Logout is pushed, as for a Windows desktop session, so nothing is observed on an interval.
+    logout_pushed = True
+
     def observe(self, *, credential_facilities: Availability) -> OsLoginContext:
         return OsLoginContext(
             login_id=self.login_id,
             os_owner_id=owner_id(),
             active=True,
-            lock_state=OsLockState.UNLOCKED,
             unattended=LoginEligibility.ELIGIBLE,
             credential_facilities=credential_facilities,
         )

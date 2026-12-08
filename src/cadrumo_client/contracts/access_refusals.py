@@ -40,7 +40,6 @@ class AccessDenialCode(StrEnum):
     KEY_INACTIVE = "key_inactive"
     KEY_EXPIRED = "key_expired"
     OS_SESSION_UNAVAILABLE = "os_session_unavailable"
-    OS_LOCKED = "os_locked"
     STORAGE_UNAVAILABLE = "storage_unavailable"
     CUSTODY_UNAVAILABLE = "custody_unavailable"
     CUSTODY_RECOVERING = "custody_recovering"

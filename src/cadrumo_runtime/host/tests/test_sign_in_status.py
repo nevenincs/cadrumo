@@ -17,7 +17,7 @@ from cadrumo.adapters.persistence.storage.custody.capsule import (
 from cadrumo.adapters.persistence.storage.custody.records import ProfileCustodyEnvelope
 from cadrumo.adapters.persistence.storage.custody.sign_in_generation import SignInGenerationCustody
 from cadrumo.adapters.persistence.storage.custody.tests.receipt_sign_in import RECEIPT_LOGIN_ID, publish_sign_in_custody
-from cadrumo.application.user_profile.access_contracts import LoginEligibility, OsLockState, OsLoginContext
+from cadrumo.application.user_profile.access_contracts import LoginEligibility, OsLoginContext
 from cadrumo.core.base64_codec import b64_encode
 from cadrumo.core.hashing import prefixed_digest
 from cadrumo.core.time.clock import now
@@ -50,8 +50,9 @@ class _Keyring:
     [
         ("present", SignInPresence.PRESENT),
         ("expired", SignInPresence.ABSENT),
-        ("locked", SignInPresence.ABSENT),
-        ("unknown", SignInPresence.UNKNOWN),
+        # A login still active reads present whatever else of it is unknown; a screen lock is not observed.
+        ("unknown_eligibility", SignInPresence.PRESENT),
+        ("unobserved", SignInPresence.UNKNOWN),
         ("generation_advanced", SignInPresence.ABSENT),
         ("generation_unreadable", SignInPresence.UNKNOWN),
         ("login_mismatch", SignInPresence.ABSENT),
@@ -59,7 +60,7 @@ class _Keyring:
         ("sign_out_delete_failure", SignInPresence.ABSENT),
         ("sign_out_retirement_failure", SignInPresence.ABSENT),
         ("sign_out_keyring_unavailable", SignInPresence.ABSENT),
-        ("sweep_locked", SignInPresence.ABSENT),
+        ("sweep_logged_out", SignInPresence.ABSENT),
         ("sweep_unknown", SignInPresence.UNKNOWN),
         ("sweep_custody_changed", SignInPresence.ABSENT),
         ("sweep_absent_complete", SignInPresence.ABSENT),
@@ -138,19 +139,17 @@ def test_status_never_reads_keychain_or_changes_receipt(
         custody.advance()
     elif case == "generation_unreadable":
         custody.path.write_bytes(b"unreadable synthetic generation")
-    lock_state = {
-        "locked": OsLockState.LOCKED,
-        "unknown": OsLockState.UNKNOWN,
-        "sweep_locked": OsLockState.LOCKED,
-        "sweep_unknown": OsLockState.UNKNOWN,
-        "sweep_custody_changed": OsLockState.UNKNOWN,
-    }.get(case, OsLockState.UNLOCKED)
+    active, unattended = {
+        "unknown_eligibility": (True, LoginEligibility.UNKNOWN),
+        "unobserved": (False, LoginEligibility.UNKNOWN),
+        "sweep_logged_out": (False, LoginEligibility.INELIGIBLE),
+        "sweep_unknown": (False, LoginEligibility.UNKNOWN),
+    }.get(case, (True, LoginEligibility.ELIGIBLE))
     login = OsLoginContext(
         login_id="other-login" if case == "login_mismatch" else RECEIPT_LOGIN_ID,
         os_owner_id=custody.binding.os_owner_id,
-        active=True,
-        lock_state=lock_state,
-        unattended=LoginEligibility.ELIGIBLE,
+        active=active,
+        unattended=unattended,
         credential_facilities=Availability.UNAVAILABLE,
     )
     if case.startswith("sweep_"):
@@ -180,7 +179,7 @@ def test_status_never_reads_keychain_or_changes_receipt(
             logins=() if case.startswith("sweep_absent") else (login,),
             inventory_complete=case != "sweep_absent_incomplete",
         )
-        revoked = case in {"sweep_locked", "sweep_absent_complete", "sweep_custody_changed"}
+        revoked = case in {"sweep_logged_out", "sweep_absent_complete", "sweep_custody_changed"}
         assert retired == ((profile_id,) if revoked else ())
         assert (custody.observe().current != prior_generation) is revoked
         monkeypatch.setattr(acceleration_keychain, "acceleration_keychain_keyring", forbidden_keychain)
@@ -196,7 +195,7 @@ def test_status_never_reads_keychain_or_changes_receipt(
         "sign_out",
         "sign_out_retirement_failure",
         "sign_out_keyring_unavailable",
-        "sweep_locked",
+        "sweep_logged_out",
         "sweep_absent_complete",
         "sweep_custody_changed",
     }:

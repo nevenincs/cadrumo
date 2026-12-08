@@ -16,7 +16,6 @@ import pytest
 from cadrumo.application.operations.models import OperationId
 from cadrumo.application.user_profile.access_contracts import (
     LoginEligibility,
-    OsLockState,
     OsLoginContext,
     ProfileAccessBinding,
 )
@@ -53,12 +52,14 @@ pytestmark = [
 class _Login:
     login_id = "synthetic-progress-login"
 
+    # Logout is pushed, as for a Windows desktop session, so nothing is observed on an interval.
+    logout_pushed = True
+
     def observe(self, *, credential_facilities: Availability) -> OsLoginContext:
         return OsLoginContext(
             login_id=self.login_id,
             os_owner_id=owner_id(),
             active=True,
-            lock_state=OsLockState.UNLOCKED,
             unattended=LoginEligibility.ELIGIBLE,
             credential_facilities=credential_facilities,
         )

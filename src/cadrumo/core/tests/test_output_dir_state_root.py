@@ -50,7 +50,6 @@ DERIVED_OUTPUT_SUBPATHS: Final[dict[StorageCategory, str]] = {
     StorageCategory.TEMPORARY_FILES: "tmp",
     StorageCategory.CONNECTION_SOCKETS: "runtime",
     StorageCategory.PLAYWRIGHT_BROWSERS: "components/playwright",
-    StorageCategory.GNOME_EXTENSIONS: "integrations/gnome/extensions",
     StorageCategory.CHROMIUM_DATA: "chromium-data",
     StorageCategory.TOKENS: "tokens",
     StorageCategory.SECRETS: "secrets",

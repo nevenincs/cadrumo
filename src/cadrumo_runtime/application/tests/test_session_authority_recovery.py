@@ -17,7 +17,6 @@ from cadrumo.adapters.persistence.storage.custody.tests.enrollment_support impor
 from cadrumo.application.user_profile.access_contracts import (
     AccessSession,
     LoginEligibility,
-    OsLockState,
     SessionKind,
 )
 from cadrumo.application.user_profile.access_errors import ProfileAccessRefusedError
@@ -34,7 +33,7 @@ from .session_authority_support import (
     Recovery,
     Subject,
     attended_tree,
-    lock_native_login,
+    log_out_native_login,
     read_guard,
     session_published,
 )
@@ -159,7 +158,7 @@ def test_unknown_native_observation_denies_activity_without_retirement_and_recov
     assert isinstance(human, AccessSession)
     subject.advance(60)
     before = subject.owner.current.context
-    uncertain = changed(before.login_contexts[0], lock_state=OsLockState.UNKNOWN, unattended=LoginEligibility.UNKNOWN)
+    uncertain = changed(before.login_contexts[0], active=False, unattended=LoginEligibility.UNKNOWN)
     subject.owner.current = SessionAuthorityFacts(
         subject.owner.current.profile, changed(before, login_contexts=(uncertain,))
     )
@@ -186,7 +185,7 @@ def test_unknown_native_observation_denies_activity_without_retirement_and_recov
     )
     assert isinstance(renewed, AccessSession) and renewed.expires_at > human.expires_at
     assert subject.owner.login_calls == 1
-    lock_native_login(subject)
+    log_out_native_login(subject)
     refused = subject.authority.note_human_activity(
         connection_id=subject.connection, session_id=human.session_id, idle_window=human.expires_at - human.issued_at
     )
@@ -448,18 +447,16 @@ def test_another_connection_cannot_sign_out_a_suspended_session(subject: Subject
     assert raised.value.reason is AccessDenialCode.HUMAN_AUTHORITY_REQUIRED
 
 
-def test_positive_os_lock_during_suspension_ends_the_session_with_no_rebind(
-    subject: Subject, recovery: Recovery
-) -> None:
+def test_os_logout_during_suspension_ends_the_session_with_no_rebind(subject: Subject, recovery: Recovery) -> None:
     human = subject.authority.admit_human(connection_id=subject.connection)
     assert isinstance(human, AccessSession)
     recovery.lose_worker()
 
     assert subject.authority.retire_human_sessions(
-        reason=AccessDenialCode.OS_LOCKED, kind=SessionRetirementKind.REVOKED
+        reason=AccessDenialCode.OS_SESSION_UNAVAILABLE, kind=SessionRetirementKind.REVOKED
     ) == (human.session_id,)
 
-    assert [item.reason for item in recovery.retired] == [AccessDenialCode.OS_LOCKED]
+    assert [item.reason for item in recovery.retired] == [AccessDenialCode.OS_SESSION_UNAVAILABLE]
     fresh = subject.authority.admit_human(connection_id=subject.connection)
     assert isinstance(fresh, AccessSession) and fresh.session_id != human.session_id
 

@@ -12,7 +12,7 @@ from typing import cast
 
 import pytest
 
-from cadrumo.application.user_profile.access_contracts import LoginEligibility, OsLockState
+from cadrumo.application.user_profile.access_contracts import LoginEligibility
 from cadrumo.tests.log_records import delivered_records
 from cadrumo_client.contracts.access_vocabulary import Availability
 from cadrumo_client.contracts.contracts import RefusalCode, RefusalError
@@ -209,7 +209,7 @@ def native(monkeypatch: pytest.MonkeyPatch) -> _Native:
 
 
 @pytest.mark.parametrize(("state", "flags"), [(0, 0), (0, 1), (4, 0), (4, 1)])
-def test_locked_and_disconnected_owner_login_remains_a_positive_witness(
+def test_owner_login_remains_a_positive_witness_whatever_its_lock_flags_or_connection(
     native: _Native, state: int, flags: int
 ) -> None:
     native.state, native.flags = state, flags
@@ -224,7 +224,6 @@ def test_locked_and_disconnected_owner_login_remains_a_positive_witness(
     for facilities in (Availability.AVAILABLE, Availability.UNAVAILABLE):
         observed = binding.observe(credential_facilities=facilities)
         assert observed.active and observed.unattended is LoginEligibility.ELIGIBLE
-        assert observed.lock_state is (OsLockState.LOCKED if flags == 0 else OsLockState.UNLOCKED)
         assert observed.credential_facilities is facilities and observed.login_id == binding.login_id
     assert not native.allocations and len(native.freed) == native.query_reads
 
@@ -241,10 +240,11 @@ def test_native_noninteractive_logon_needs_no_desktop(
 
     monkeypatch.setattr(windows_login, "current_windows_desktop_logon", no_desktop)
     binding = capture_windows_login(42, expected_owner=_OWNER)
-    assert binding == WindowsLoginBinding(_OWNER, 101, 0, _TICKS, desktop_bound=False)
+    assert binding == WindowsLoginBinding(_OWNER, 101, 0, _TICKS, desktop_bound=False, session_reported=False)
+    # No session notification reports this logon's end, so it is observed on an interval.
+    assert not binding.logout_pushed
     observed = binding.observe(credential_facilities=Availability.AVAILABLE)
-    assert observed.active and observed.unlocked
-    assert observed.lock_state is OsLockState.NOT_APPLICABLE
+    assert observed.active and observed.unattended is LoginEligibility.ELIGIBLE
     inventory = windows_login_inventory(expected_owner=_OWNER)
     assert inventory.logins == (binding,) and not inventory.complete
     assert inventory.eligibility is LoginEligibility.ELIGIBLE
@@ -256,7 +256,7 @@ def test_native_noninteractive_logon_needs_no_desktop(
     assert not binding.observe(credential_facilities=Availability.AVAILABLE).active
 
 
-def test_native_logon_in_another_process_session_retains_its_real_lock_surface(
+def test_native_logon_in_another_process_session_keeps_its_pushed_logoff_and_ignores_lock_flags(
     native: _Native, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     native.peer_session = 0
@@ -267,9 +267,10 @@ def test_native_logon_in_another_process_session_retains_its_real_lock_surface(
     monkeypatch.setattr(windows_login, "current_windows_desktop_logon", no_process_desktop)
     binding = capture_windows_login(42, expected_owner=_OWNER)
     assert binding == WindowsLoginBinding(_OWNER, 101, 1, _TICKS, desktop_bound=False)
-    assert binding.observe(credential_facilities=Availability.AVAILABLE).lock_state is OsLockState.UNLOCKED
+    assert binding.logout_pushed
+    assert binding.observe(credential_facilities=Availability.AVAILABLE).active
     native.flags = 0
-    assert binding.observe(credential_facilities=Availability.AVAILABLE).lock_state is OsLockState.LOCKED
+    assert binding.observe(credential_facilities=Availability.AVAILABLE).active
     with pytest.raises(RefusalError) as refused:
         capture_windows_login(42, expected_owner=_OTHER)
     assert refused.value.reason is RefusalCode.PEER_UNTRUSTED
@@ -342,7 +343,7 @@ def test_retained_lsa_cannot_bind_another_owners_reused_desktop(native: _Native)
     assert not result.logins and not result.complete
     assert result.eligibility is LoginEligibility.UNKNOWN
     observed = original.observe(credential_facilities=Availability.AVAILABLE)
-    assert not observed.active and observed.lock_state is OsLockState.UNKNOWN
+    assert not observed.active
     assert observed.unattended is LoginEligibility.INELIGIBLE
     assert observed.login_id == original.login_id
     assert original == WindowsLoginBinding(_OWNER, 101, 1, _TICKS)
@@ -386,7 +387,7 @@ def test_changed_logon_sid_at_current_witness_bookends_is_not_trusted(native: _N
 
     native.current_witness_reads = 0
     observed = original.observe(credential_facilities=Availability.AVAILABLE)
-    assert not observed.active and observed.lock_state is OsLockState.UNKNOWN
+    assert not observed.active
     assert observed.unattended is LoginEligibility.UNKNOWN
     assert observed.login_id == original.login_id
     assert native.current_witness_reads >= 2
@@ -415,7 +416,7 @@ def test_missing_lsa_time_refuses_capture_and_makes_observation_unknown(native: 
     assert caught.value.reason is RefusalCode.UNAVAILABLE
     assert native.tokens_closed == [77]
     observed = original.observe(credential_facilities=Availability.AVAILABLE)
-    assert not observed.active and observed.lock_state is OsLockState.UNKNOWN
+    assert not observed.active
     assert observed.unattended is LoginEligibility.UNKNOWN
     assert observed.login_id == original.login_id == f"windows:65:1:{_TICKS}"
     assert original == WindowsLoginBinding(_OWNER, 101, 1, _TICKS)
@@ -428,7 +429,7 @@ def test_new_wts_generation_is_captured_but_old_peer_is_refused(native: _Native)
     captured = capture_windows_login(55, expected_owner=_OWNER)
     observed = original.observe(credential_facilities=Availability.AVAILABLE)
     assert captured == WindowsLoginBinding(_OWNER, 101, 1, _TICKS + 10)
-    assert not observed.active and observed.lock_state is OsLockState.UNKNOWN
+    assert not observed.active
     assert observed.unattended is LoginEligibility.INELIGIBLE
     assert observed.login_id == original.login_id
     assert not native.allocations and len(native.freed) == native.query_reads
@@ -464,7 +465,7 @@ def test_same_account_peer_uses_current_desktop_but_old_binding_expires(native: 
     assert capture_windows_login(55, expected_owner=_OWNER) == WindowsLoginBinding(_OWNER, 202, 1, _TICKS)
     observed = original.observe(credential_facilities=Availability.AVAILABLE)
     inventory = windows_login_inventory(expected_owner=_OWNER)
-    assert not observed.active and observed.lock_state is OsLockState.UNKNOWN
+    assert not observed.active
     assert observed.unattended is LoginEligibility.INELIGIBLE
     assert observed.login_id == original.login_id
     assert inventory.logins == (WindowsLoginBinding(_OWNER, 202, 1, _TICKS),)

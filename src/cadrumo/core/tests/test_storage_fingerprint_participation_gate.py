@@ -64,10 +64,6 @@ class ExclusionExpectation(NamedTuple):
 
 EXPECTED_EXCLUSIONS: Final[tuple[ExclusionExpectation, ...]] = (
     ExclusionExpectation(
-        StorageCategory.GNOME_EXTENSIONS,
-        "Published integration code is an executable resource, independent of profile facts.",
-    ),
-    ExclusionExpectation(
         StorageCategory.CONNECTION_SOCKETS,
         "Runtime endpoints and locks represent process ownership rather than taxpayer facts.",
     ),

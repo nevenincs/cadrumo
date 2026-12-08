@@ -53,7 +53,6 @@ def grant_detail(item: AutomationGrantProjection) -> str:
             *scope(item.scope),
             _detail("unattended", item.unattended),
             *((tr("tui.automation_inventory.unattended_notice"),) if item.unattended else ()),
-            _detail("os_lock", item.allow_os_lock),
         )
     )
 
@@ -93,6 +92,5 @@ def request_detail(item: AutomationReviewProjection) -> str:
             *scope(item.proposal.scope),
             _detail("unattended", item.proposal.unattended),
             *((tr("tui.automation_inventory.unattended_notice"),) if item.proposal.unattended else ()),
-            _detail("os_lock", item.proposal.allow_os_lock),
         )
     )

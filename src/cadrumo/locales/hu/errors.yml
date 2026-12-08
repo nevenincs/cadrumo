@@ -1581,8 +1581,6 @@ errors:
       engedélyezett, ezért elutasítottuk.
     profile_access_operation_unavailable: Ez a művelet jelenleg nem érhető el. Próbáld
       újra később.
-    profile_access_os_locked: A számítógép zárolva van. Told fel a zárolást, majd
-      próbáld újra.
     profile_access_os_session_unavailable: A számítógép felhasználói munkamenete nem
       érhető el, ezért a hozzáférés nem ellenőrizhető. Jelentkezz be a számítógépre,
       majd próbáld újra.

@@ -13,7 +13,7 @@ from uuid import uuid4
 
 import pytest
 
-from cadrumo.application.user_profile.access_contracts import LoginEligibility, OsLockState, OsLoginContext
+from cadrumo.application.user_profile.access_contracts import LoginEligibility, OsLoginContext
 from cadrumo_client.contracts.access_vocabulary import Availability
 from cadrumo_client.contracts.contracts import ByteChannel, ChannelWake, ClientHello, RefusalCode, RefusalError
 from cadrumo_client.contracts.login import LoginEvidence, LoginInventory
@@ -117,12 +117,14 @@ def test_an_idle_connection_waits_once_and_stop_ends_it_promptly(tmp_path: Path)
 class _Login:
     login_id: str = "synthetic-native-login"
 
+    # Logout is pushed, as for a Windows desktop session, so nothing is observed on an interval.
+    logout_pushed = True
+
     def observe(self, *, credential_facilities: Availability) -> OsLoginContext:
         return OsLoginContext(
             login_id=self.login_id,
             os_owner_id="synthetic-owner",
             active=True,
-            lock_state=OsLockState.UNLOCKED,
             unattended=LoginEligibility.ELIGIBLE,
             credential_facilities=credential_facilities,
         )

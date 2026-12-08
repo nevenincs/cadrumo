@@ -1697,8 +1697,6 @@ errors:
       actual, per això s'ha rebutjat.
     profile_access_operation_unavailable: Aquesta operació no és disponible ara mateix.
       Torna-ho a provar més tard.
-    profile_access_os_locked: L'ordinador està bloquejat. Desbloqueja'l i torna-ho
-      a provar.
     profile_access_os_session_unavailable: La sessió d'usuari de l'ordinador no és
       disponible, per això no es pot comprovar l'accés. Entra al teu compte de l'ordinador
       i torna-ho a provar.

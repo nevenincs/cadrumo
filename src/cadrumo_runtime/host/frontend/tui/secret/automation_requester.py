@@ -132,7 +132,6 @@ class RuntimeAutomationRequesterScreen(
                 with Vertical(id="automation-request-custom-access"):
                     yield Checkbox(tr("tui.automation_request.unattended"), id="automation-request-unattended")
                     yield Static(tr("tui.automation_inventory.unattended_notice"), markup=False)
-                    yield Checkbox(tr("tui.automation_request.os_lock"), id="automation-request-os-lock")
                 yield Input(placeholder=tr("tui.automation_request.target_grant"), id="automation-request-grant")
                 yield Input(placeholder=tr("tui.automation_request.target_key"), id="automation-request-key")
                 yield Input(

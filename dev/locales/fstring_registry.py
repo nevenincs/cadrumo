@@ -308,7 +308,6 @@ def _automation_inventory_registration() -> FStringKeyRegistration:
             "delegation",
             "period_independent",
             "unattended",
-            "os_lock",
             "grant_expires",
             "key_expires",
             "target_grant",

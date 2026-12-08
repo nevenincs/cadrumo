@@ -124,11 +124,11 @@ def test_only_exact_successful_write_acknowledges_notice_and_retries_coalesce() 
 
 
 @pytest.mark.parametrize(
-    ("opted_in", "unlocked"),
+    ("opted_in", "active"),
     [(True, True), (False, True), (True, False)],
-    ids=["opted-in-attended", "not-opted-in", "opted-in-locked"],
+    ids=["opted-in-attended", "not-opted-in", "opted-in-logged-out"],
 )
-def test_idle_stop_waits_only_for_attended_opted_in_connections(tmp_path: Path, opted_in: bool, unlocked: bool) -> None:
+def test_idle_stop_waits_only_for_attended_opted_in_connections(tmp_path: Path, opted_in: bool, active: bool) -> None:
     # A connection carries no frontend here: every frontend's client opts in, and only the offer counts.
     stop = RuntimeStop()
     context = _context(capable=opted_in)
@@ -137,15 +137,13 @@ def test_idle_stop_waits_only_for_attended_opted_in_connections(tmp_path: Path, 
     )
     login = cast(
         LoginEvidence,
-        SimpleNamespace(
-            observe=lambda **_: SimpleNamespace(active=True, unlocked=unlocked, os_owner_id=context.peer.os_owner_id)
-        ),
+        SimpleNamespace(observe=lambda **_: SimpleNamespace(active=active, os_owner_id=context.peer.os_owner_id)),
     )
     profiles._capture = lambda _: login
     wake = _WriterWake()
     profiles.connect_events(context, cast(ByteChannel, SimpleNamespace(peer=context.peer)), queued=wake)
     assert not profiles._connections  # No profile login or session is required for presentation.
-    if not (opted_in and unlocked):
+    if not (opted_in and active):
         # Nothing waits for a flush: a stop that waited would refuse at the deadline instead.
         assert profiles.stop_if_idle(ExitReason.SUPERVISOR_STOP, timeout=_SETTLED)
         assert stop.is_set()
@@ -183,7 +181,7 @@ def test_slow_native_observation_is_bounded_retained_and_cannot_publish_late(
             calls.append(1)
             entered.set()
             assert release.wait(_SETTLED)
-        return SimpleNamespace(active=True, unlocked=True, os_owner_id=context.peer.os_owner_id)
+        return SimpleNamespace(active=True, os_owner_id=context.peer.os_owner_id)
 
     def observation_clock() -> float:
         # The first attempt's thread may start after its short deadline under load and then skip the query;

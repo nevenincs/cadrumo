@@ -214,26 +214,13 @@ class LoginEligibility(StrEnum):
     UNKNOWN = "unknown"
 
 
-class OsLockState(StrEnum):
-    """Native screen-lock observation of one login.
-
-    ``LOCKED`` is positive evidence that the login was locked. ``UNKNOWN``
-    covers observer errors and incomplete transitions. ``NOT_APPLICABLE``
-    identifies a verified native non-desktop logon with no screen-lock surface.
-    """
-
-    LOCKED = "locked"
-    UNLOCKED = "unlocked"
-    NOT_APPLICABLE = "not_applicable"
-    UNKNOWN = "unknown"
-
-
 class OsLoginContext(BaseModel):
     """Fresh native observations supplied only by the trusted lifecycle owner.
 
     Login IDs identify non-reused login incarnations. The owner permanently
-    invalidates dependent sessions on logout/attended lock; a later observation
-    cannot reactivate them. Manager presence is deliberately absent.
+    invalidates dependent sessions on logout; a later observation cannot
+    reactivate them. A screen lock is not observed. Manager presence is
+    deliberately absent.
     """
 
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
@@ -241,14 +228,8 @@ class OsLoginContext(BaseModel):
     login_id: Annotated[str, Field(min_length=1, max_length=256)]
     os_owner_id: Annotated[str, Field(min_length=1, max_length=256)]
     active: bool
-    lock_state: OsLockState
     unattended: LoginEligibility
     credential_facilities: Availability
-
-    @property
-    def unlocked(self) -> bool:
-        """Admit an unlocked desktop or a verified native logon without a lock surface."""
-        return self.lock_state in (OsLockState.UNLOCKED, OsLockState.NOT_APPLICABLE)
 
 
 class AccessEvaluationContext(BaseModel):

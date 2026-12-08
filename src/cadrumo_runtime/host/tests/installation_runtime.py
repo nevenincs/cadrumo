@@ -18,7 +18,7 @@ from uuid import uuid4
 from cadrumo.adapters.persistence.storage.custody.automation_store_composition import installed_automation_secret_store
 from cadrumo.adapters.persistence.storage.profile_persistence_composition import composed_profile_persistence_ports
 from cadrumo.application.storage_management.errors import StorageReclaimUnconfirmedError
-from cadrumo.application.user_profile.access_contracts import LoginEligibility, OsLockState, OsLoginContext
+from cadrumo.application.user_profile.access_contracts import LoginEligibility, OsLoginContext
 from cadrumo.application.user_profile.automation_custody_port import AutomationSecretStore
 from cadrumo.application.user_profile.recovery_custody import ProfileRecoveryEnrollment, enroll_profile_recovery
 from cadrumo_client.contracts.access_vocabulary import Availability
@@ -55,9 +55,12 @@ class InstallationLogin:
 
     login_id = "synthetic-installation-login"
 
-    def __init__(self, *, owner: str, lock_state: OsLockState = OsLockState.UNLOCKED, active: bool = True) -> None:
+    def __init__(self, *, owner: str, active: bool = True) -> None:
         """Start as the given account's observation."""
-        self.owner, self.lock_state, self.active = owner, lock_state, active
+        self.owner, self.active = owner, active
+
+    # Logout is pushed, as for a Windows desktop session, so nothing is observed on an interval.
+    logout_pushed = True
 
     def observe(self, *, credential_facilities: Availability) -> OsLoginContext:
         """Return the observation as it stands now."""
@@ -65,7 +68,6 @@ class InstallationLogin:
             login_id=self.login_id,
             os_owner_id=self.owner,
             active=self.active,
-            lock_state=self.lock_state,
             unattended=LoginEligibility.ELIGIBLE,
             credential_facilities=credential_facilities,
         )

@@ -41,7 +41,7 @@ from cadrumo.application.operations.frontend_requests import (
     OperationReviewProjectionRequestV1,
 )
 from cadrumo.application.operations.persistence.journal import OperationPersistedSnapshot
-from cadrumo.application.user_profile.access_contracts import LoginEligibility, OsLockState, OsLoginContext
+from cadrumo.application.user_profile.access_contracts import LoginEligibility, OsLoginContext
 from cadrumo.application.user_profile.automation_lifecycle import AutomationDenial, AutomationDenialKind
 from cadrumo.application.user_profile.login_session import authenticate_profile_for_invocation
 from cadrumo.application.user_profile.profile_operation_contracts import (
@@ -108,15 +108,16 @@ class LoginObservation:
     owner: str
     login_id: str = "synthetic-native-login"
     active: bool = True
-    lock_state: OsLockState = OsLockState.UNLOCKED
     unattended: LoginEligibility | None = None
+
+    # Logout is pushed, as for a Windows desktop session, so nothing is observed on an interval.
+    logout_pushed = True
 
     def observe(self, *, credential_facilities: Availability) -> OsLoginContext:
         return OsLoginContext(
             login_id=self.login_id,
             os_owner_id=self.owner,
             active=self.active,
-            lock_state=self.lock_state,
             unattended=self.unattended or (LoginEligibility.ELIGIBLE if self.active else LoginEligibility.INELIGIBLE),
             credential_facilities=credential_facilities,
         )
@@ -248,7 +249,7 @@ def _lose_native_dependency(
     assert isinstance(still_human, ProfileStatus) and still_human.status.denial is None
     independent = login(other, profile, "password", PROFILE_INPUT.encode())
     assert isinstance(independent, ProfileStatus) and independent.status.denial is None
-    native_login.lock_state = OsLockState.LOCKED
+    native_login.active = False
     retired = _session_status(human, profile, human_id)
     assert isinstance(retired, AccessRefusal) or (
         isinstance(retired, ProfileStatus) and retired.status.denial is not None
@@ -832,7 +833,7 @@ def test_uncertain_native_status_recovers_on_same_connection_but_logout_does_not
                 admitted = login(client, profile, "password", PROFILE_INPUT.encode())
                 assert isinstance(admitted, ProfileStatus) and admitted.status.session_id is not None
                 session_id = admitted.status.session_id
-                native_login.lock_state = OsLockState.UNKNOWN
+                native_login.active = False
                 native_login.unattended = LoginEligibility.UNKNOWN
                 uncertain = client.session(
                     SessionRequest(
@@ -868,7 +869,7 @@ def test_uncertain_native_status_recovers_on_same_connection_but_logout_does_not
                     assert attach_refusal().code is AccessDenialCode.OS_SESSION_UNAVAILABLE
                 finally:
                     connection.frontend = OperationFrontendProjection.CLI
-                native_login.lock_state = OsLockState.UNLOCKED
+                native_login.active = True
                 native_login.unattended = LoginEligibility.ELIGIBLE
                 recovered = client.session(
                     SessionRequest(

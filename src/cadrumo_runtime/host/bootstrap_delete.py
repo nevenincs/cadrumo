@@ -82,7 +82,7 @@ def require_delete_login(
     observed = connection.login.observe(credential_facilities=Availability.UNAVAILABLE)
     if not admitting():
         raise RefusalError(RefusalCode.DRAINING)
-    if not observed.active or not observed.unlocked or observed.os_owner_id != context.peer.os_owner_id:
+    if not observed.active or observed.os_owner_id != context.peer.os_owner_id:
         raise AutomationCustodyError(AutomationCustodyCode.NEEDS_USER)
 
 

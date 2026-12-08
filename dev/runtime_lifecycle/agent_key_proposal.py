@@ -42,8 +42,7 @@ def agent_key_proposal(
     """Propose the first enrollment of an agent key, bound to the runtime-minted destination.
 
     API-key admission needs an unattended grant, which the person approves on
-    the protected channel; it never continues while the OS is locked. The grant
-    and its key run for the default validity.
+    the protected channel. The grant and its key run for the default validity.
     """
     expires_at = now + GRANT_DEFAULT_VALIDITY
     return EnrollmentProposal(

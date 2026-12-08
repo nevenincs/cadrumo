@@ -27,7 +27,7 @@ import pytest
 from cadrumo.adapters.persistence.storage.custody.tests.test_windows_automation_secret_store_native import (
     require_selected_normal_desktop,
 )
-from cadrumo.application.user_profile.access_contracts import LoginEligibility, OsLockState
+from cadrumo.application.user_profile.access_contracts import LoginEligibility
 from cadrumo_client.contracts.access_vocabulary import Availability
 from cadrumo_client.contracts.contracts import RefusalError
 from cadrumo_client.contracts.login import LoginInventory
@@ -110,7 +110,6 @@ def _current_binding(facts: dict[str, object]) -> WindowsLoginBinding:
         facts["pre_capture_lsa_wts_session_equal"] = actual_logon.session == desktop.session_id
         facts["pre_capture_wts_time_present"] = desktop.logon_time > 0
         facts["pre_capture_wts_state"] = desktop.state
-        facts["pre_capture_wts_flags"] = desktop.flags
         facts["pre_capture_lsa_minus_wts_microseconds"] = None
         facts["pre_capture_lsa_wts_time_equal"] = None
         if actual_logon.logon_time is not None:
@@ -221,13 +220,9 @@ def test_normal_desktop_current_login_is_a_fresh_inventory_witness() -> None:
 
         altered = replace(binding, desktop_logon_time=binding.desktop_logon_time + 1)
         refused = altered.observe(credential_facilities=Availability.UNAVAILABLE)
-        facts["altered_generation_refused"] = (
-            not refused.active
-            and refused.lock_state is OsLockState.UNKNOWN
-            and refused.unattended is LoginEligibility.INELIGIBLE
-        )
+        facts["altered_generation_refused"] = not refused.active and refused.unattended is LoginEligibility.INELIGIBLE
         facts["altered_binding_not_recaptured"] = refused.login_id == altered.login_id != binding.login_id
-        assert not refused.active and refused.lock_state is OsLockState.UNKNOWN
+        assert not refused.active
         assert refused.unattended is LoginEligibility.INELIGIBLE
         assert refused.login_id == altered.login_id != binding.login_id
 

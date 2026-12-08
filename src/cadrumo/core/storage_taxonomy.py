@@ -217,7 +217,6 @@ class StorageCategory(StrEnum):
     TEMPORARY_FILES = "temporary-files"
     CONNECTION_SOCKETS = "runtime-sockets"
     PLAYWRIGHT_BROWSERS = "playwright-browsers"
-    GNOME_EXTENSIONS = "gnome-extensions"
     SECRETS = "secrets"
     BLOBS = "blobs"
     LIVE_STATE = "live-state"

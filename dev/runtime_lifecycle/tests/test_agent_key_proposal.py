@@ -70,7 +70,7 @@ def test_the_proposal_grants_every_agent_operation_and_each_category_to_the_mint
     assert proposal.scope.periods is None
     assert proposal.scope.allow_period_independent is True
     assert proposal.scope.allow_delegation is False
-    # A key is admitted with nobody signed in only on an unattended grant; it never runs while the OS is locked.
+    # A key is admitted with nobody signed in only on an unattended grant; the screen-lock permission stays unset.
     assert proposal.unattended is True
     assert proposal.allow_os_lock is False
     assert proposal.expires_at == issued + GRANT_DEFAULT_VALIDITY

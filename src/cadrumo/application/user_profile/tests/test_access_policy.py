@@ -32,7 +32,6 @@ from cadrumo.application.user_profile.access_contracts import (
     ApiKeyRecord,
     AutomationGrant,
     LoginEligibility,
-    OsLockState,
     ProfileAccessState,
     SessionKind,
     SessionState,
@@ -569,13 +568,6 @@ def test_attended_expiry_and_independent_password_access(scenario: Scenario) -> 
         grant=changed(scenario.grant, unattended=False, allow_os_lock=False),
     )
     assert isinstance(attended_subject.evaluate(), AccessAllowed)
-    native_login = changed(scenario.context.login_contexts[0], lock_state=OsLockState.NOT_APPLICABLE)
-    native_context = changed(scenario.context, login_contexts=(native_login,))
-    assert isinstance(replace(attended_subject, context=native_context).evaluate(), AccessAllowed)
-    assert_denied(
-        replace(attended_subject, context=native_context, ancestors=(changed(human, state=SessionState.REVOKED),)),
-        AccessDenialCode.SESSION_INACTIVE,
-    )
     assert_denied(
         replace(attended_subject, ancestors=(changed(human, expires_at=NOW + timedelta(minutes=1)),)),
         AccessDenialCode.PRIVILEGE_EXPANSION,
@@ -584,18 +576,22 @@ def test_attended_expiry_and_independent_password_access(scenario: Scenario) -> 
         replace(attended_subject, ancestors=(changed(human, state=SessionState.REVOKED),)),
         AccessDenialCode.SESSION_INACTIVE,
     )
-    # An unknown lock state never admits attended or lock-sensitive work.
-    for lock_state in (OsLockState.LOCKED, OsLockState.UNKNOWN):
-        login = changed(scenario.context.login_contexts[0], lock_state=lock_state)
-        locked = changed(scenario.context, login_contexts=(login,))
-        assert isinstance(replace(scenario, context=locked).evaluate(), AccessAllowed)
-        expected = (
-            AccessDenialCode.OS_SESSION_UNAVAILABLE if lock_state is OsLockState.UNKNOWN else AccessDenialCode.OS_LOCKED
+    # A screen lock is no input: a present, active originating login admits whatever the
+    # login's eligibility, and the stored screen-lock permission is never read.
+    for eligibility in LoginEligibility:
+        login = changed(scenario.context.login_contexts[0], unattended=eligibility)
+        observed = changed(scenario.context, login_contexts=(login,))
+        assert isinstance(replace(attended_subject, context=observed).evaluate(), AccessAllowed)
+    for allow_os_lock in (False, True):
+        assert isinstance(
+            replace(scenario, grant=changed(scenario.grant, allow_os_lock=allow_os_lock)).evaluate(), AccessAllowed
         )
-        assert_denied(replace(attended_subject, context=locked), expected)
+    # Only a login that is no longer active refuses, and never as a lock.
+    for eligibility in LoginEligibility:
+        login = changed(scenario.context.login_contexts[0], active=False, unattended=eligibility)
         assert_denied(
-            replace(scenario, context=locked, grant=changed(scenario.grant, allow_os_lock=False)),
-            AccessDenialCode.OS_LOCKED,
+            replace(attended_subject, context=changed(scenario.context, login_contexts=(login,))),
+            AccessDenialCode.OS_SESSION_UNAVAILABLE,
         )
     assert_denied(
         replace(scenario, context=changed(scenario.context, private_work_available=False)),

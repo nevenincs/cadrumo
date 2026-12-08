@@ -9408,7 +9408,6 @@ tui:
     no_periods: No filing periods
     not_applicable: Not applicable
     operations: Operations
-    os_lock: Allowed while OS locked
     period_independent: Period independent
     periods: Periods
     profile: Profile
@@ -9438,7 +9437,6 @@ tui:
     key_expiry: Key expiry (ISO date and time)
     kind: Request type
     operations: Operations
-    os_lock: Allow use while OS is locked
     period_add: Add period
     period_code: Period code
     period_independent: Allow period-independent operations

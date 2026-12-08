@@ -26,7 +26,7 @@ from cadrumo.adapters.persistence.storage.tests.profile_session_setup import res
 from cadrumo.application.operations.registry import OperationRegistry
 from cadrumo.application.user_profile.access_contracts import (
     AccessSession,
-    OsLockState,
+    LoginEligibility,
     SessionKind,
 )
 from cadrumo.application.user_profile.automation_enrollment import AdministrationFacts
@@ -300,11 +300,11 @@ def lifecycle(subject: Subject, human: AccessSession) -> AutomationLifecycleServ
     )
 
 
-def lock_native_login(subject: Subject) -> None:
+def log_out_native_login(subject: Subject) -> None:
     before = subject.owner.current.context
-    locked = changed(before.login_contexts[0], lock_state=OsLockState.LOCKED)
+    logged_out = changed(before.login_contexts[0], active=False, unattended=LoginEligibility.INELIGIBLE)
     subject.owner.current = SessionAuthorityFacts(
-        subject.owner.current.profile, changed(before, login_contexts=(locked,))
+        subject.owner.current.profile, changed(before, login_contexts=(logged_out,))
     )
 
 

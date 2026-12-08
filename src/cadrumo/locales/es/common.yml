@@ -9631,7 +9631,6 @@ tui:
     no_periods: Ningún periodo de declaración
     not_applicable: No aplicable
     operations: Operaciones
-    os_lock: Permitido con el sistema bloqueado
     period_independent: Independiente del periodo
     periods: Periodos
     profile: Perfil
@@ -9664,7 +9663,6 @@ tui:
     key_expiry: Caducidad de la clave (fecha y hora ISO)
     kind: Tipo de solicitud
     operations: Operaciones
-    os_lock: Permitir uso con el sistema operativo bloqueado
     period_add: Añadir período
     period_code: Código de período
     period_independent: Permitir operaciones independientes del período

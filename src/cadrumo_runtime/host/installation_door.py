@@ -242,7 +242,7 @@ class InstallationActExchange:
         observed = self._login.observe(credential_facilities=Availability.UNAVAILABLE)
         if not self._owner._admitting():
             raise RefusalError(RefusalCode.DRAINING)
-        if not observed.active or not observed.unlocked or observed.os_owner_id != self._context.peer.os_owner_id:
+        if not observed.active or observed.os_owner_id != self._context.peer.os_owner_id:
             raise AutomationCustodyError(AutomationCustodyCode.NEEDS_USER)
 
     def receive_secret[SecretT: BaseModel](self, document: type[SecretT]) -> SecretT:

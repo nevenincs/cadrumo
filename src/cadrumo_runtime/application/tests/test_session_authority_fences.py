@@ -26,7 +26,7 @@ from cadrumo.adapters.persistence.storage.custody.tests.portable_password_custod
 from cadrumo.application.operations.registry import OperationRegistry
 from cadrumo.application.user_profile.access_contracts import (
     AccessSession,
-    OsLockState,
+    LoginEligibility,
 )
 from cadrumo.application.user_profile.access_errors import ProfileAccessRefusedError
 from cadrumo.application.user_profile.automation_lifecycle import (
@@ -60,7 +60,7 @@ from .session_authority_support import (
     AdmissionOwner,
     Subject,
     lifecycle,
-    lock_native_login,
+    log_out_native_login,
     retry_incomplete_cleanup_then_close,
     session_published,
 )
@@ -543,7 +543,7 @@ def test_refused_publication_leaves_no_receipt(subject: Subject) -> None:
         @override
         def bind_human(self, session: AccessSession) -> None:
             super().bind_human(session)
-            lock_native_login(subject)
+            log_out_native_login(subject)
 
     owner = LockingOwner(subject.enrollment)
     owner.persist_receipt = True
@@ -561,7 +561,7 @@ def test_refused_publication_leaves_no_receipt(subject: Subject) -> None:
 
 def test_session_retired_before_mint_leaves_no_receipt(subject: Subject) -> None:
     subject.owner.persist_receipt = True
-    subject.owner.after_capture = lambda _session_id: lock_native_login(subject)
+    subject.owner.after_capture = lambda _session_id: log_out_native_login(subject)
 
     result = subject.authority.admit_human(connection_id=subject.connection)
 
@@ -666,7 +666,8 @@ def test_refused_profile_recovery_preserves_sign_in_generation(subject: Subject,
             changed(
                 facts.context,
                 login_contexts=tuple(
-                    changed(login, lock_state=OsLockState.UNKNOWN) for login in facts.context.login_contexts
+                    changed(login, active=False, unattended=LoginEligibility.UNKNOWN)
+                    for login in facts.context.login_contexts
                 ),
             ),
         )

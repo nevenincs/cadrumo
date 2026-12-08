@@ -1548,7 +1548,6 @@ errors:
       access, so it was refused.
     profile_access_operation_unavailable: This operation is not available right now.
       Try again later.
-    profile_access_os_locked: The computer is locked. Unlock it and try again.
     profile_access_os_session_unavailable: The computer's user session is not available,
       so access cannot be checked. Sign in to the computer and try again.
     profile_access_parent_invalid: The access this request was delegated from is no

@@ -82,12 +82,7 @@ def revoke_reset_sign_in(
 ) -> HumanSignInRevocationResult:
     """Reobserve native authority without acquiring the connection-map guard."""
     observed = connection.login.observe(credential_facilities=Availability.UNAVAILABLE)
-    if (
-        not admitting()
-        or not observed.active
-        or not observed.unlocked
-        or observed.os_owner_id != context.peer.os_owner_id
-    ):
+    if not admitting() or not observed.active or observed.os_owner_id != context.peer.os_owner_id:
         raise AutomationCustodyError(AutomationCustodyCode.NEEDS_USER)
     deletion, _ = host.revoke_human_sign_in(kind=SessionRetirementKind.REVOKED)
     return HumanSignInRevocationResult(

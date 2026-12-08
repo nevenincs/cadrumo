@@ -17,7 +17,7 @@ from uuid import uuid4
 import pytest
 
 from cadrumo.adapters.persistence.storage.custody.tests.automation_support import MemoryNativePort
-from cadrumo.application.user_profile.access_contracts import LoginEligibility, OsLockState, OsLoginContext
+from cadrumo.application.user_profile.access_contracts import LoginEligibility, OsLoginContext
 from cadrumo_client.contracts.access_vocabulary import Availability
 from cadrumo_client.contracts.login import LoginInventory
 from cadrumo_runtime.host import profile_connections
@@ -29,7 +29,9 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_entrypoint]
 @dataclass
 class _Logon:
     login_id: str
-    lock_state: OsLockState = OsLockState.UNLOCKED
+    # Logout is pushed by default, as for a Windows desktop session.
+    logout_pushed: bool = True
+    unknown: bool = False
     observed: list[Availability] = field(default_factory=list)
 
     def observe(self, *, credential_facilities: Availability) -> OsLoginContext:
@@ -37,9 +39,8 @@ class _Logon:
         return OsLoginContext(
             login_id=self.login_id,
             os_owner_id="synthetic-owner",
-            active=True,
-            lock_state=self.lock_state,
-            unattended=LoginEligibility.ELIGIBLE,
+            active=not self.unknown,
+            unattended=LoginEligibility.UNKNOWN if self.unknown else LoginEligibility.ELIGIBLE,
             credential_facilities=credential_facilities,
         )
 
@@ -123,9 +124,9 @@ def test_an_observation_a_lifecycle_interval_old_is_taken_again(tmp_path: Path, 
     assert inventory.taken == 2
 
 
-def test_a_logon_without_a_lock_surface_is_held_for_one_lifecycle_interval(tmp_path: Path, clock: _Clock) -> None:
+def test_a_logon_whose_logout_is_not_pushed_is_held_for_one_lifecycle_interval(tmp_path: Path, clock: _Clock) -> None:
     """A batch or service logon changes only by ending, which the lifecycle pass observes at this interval too."""
-    inventory = _Inventory((_Logon("desktop"), _Logon("service", lock_state=OsLockState.NOT_APPLICABLE)))
+    inventory = _Inventory((_Logon("desktop"), _Logon("service", logout_pushed=False)))
     service = _service(tmp_path, inventory, pushed=True)
     service._login_contexts()
     for _ in range(3):
@@ -136,14 +137,11 @@ def test_a_logon_without_a_lock_surface_is_held_for_one_lifecycle_interval(tmp_p
     assert inventory.taken == 2
 
 
-@pytest.mark.parametrize(
-    ("pushed", "lock_state"),
-    [(False, OsLockState.UNLOCKED), (True, OsLockState.UNKNOWN)],
-)
+@pytest.mark.parametrize(("pushed", "unknown"), [(False, False), (True, True)])
 def test_a_logon_no_notification_reports_is_observed_at_every_check(
-    tmp_path: Path, clock: _Clock, pushed: bool, lock_state: OsLockState
+    tmp_path: Path, clock: _Clock, pushed: bool, unknown: bool
 ) -> None:
-    inventory = _Inventory((_Logon("service", lock_state=lock_state),))
+    inventory = _Inventory((_Logon("service", unknown=unknown),))
     service = _service(tmp_path, inventory, pushed=pushed)
     service._login_contexts()
     for _ in range(3):

@@ -13,7 +13,7 @@ from uuid import UUID, uuid4
 
 import pytest
 
-from cadrumo.application.user_profile.access_contracts import LoginEligibility, OsLockState, OsLoginContext
+from cadrumo.application.user_profile.access_contracts import LoginEligibility, OsLoginContext
 from cadrumo_client.contracts.access_vocabulary import Availability
 from cadrumo_client.contracts.login import LoginEvidence, LoginInventory
 
@@ -25,7 +25,10 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_entrypoint]
 
 @dataclass
 class _Login:
-    lock_state: OsLockState = OsLockState.UNLOCKED
+    # Logout is pushed by default, as for a Windows desktop session.
+    logout_pushed: bool = True
+    active: bool = True
+    unattended: LoginEligibility = LoginEligibility.ELIGIBLE
     login_id: str = "synthetic-native-login"
     observations: int = 0
 
@@ -34,9 +37,8 @@ class _Login:
         return OsLoginContext(
             login_id=self.login_id,
             os_owner_id="synthetic-owner",
-            active=True,
-            lock_state=self.lock_state,
-            unattended=LoginEligibility.ELIGIBLE,
+            active=self.active,
+            unattended=self.unattended,
             credential_facilities=credential_facilities,
         )
 
@@ -89,11 +91,15 @@ def test_an_os_session_change_calls_for_a_pass_at_once(tmp_path: Path) -> None:
     assert login.observations > observed
 
 
-@pytest.mark.parametrize("lock_state", [OsLockState.NOT_APPLICABLE, OsLockState.UNKNOWN])
-def test_a_login_no_session_notification_reports_is_observed_on_an_interval(
-    tmp_path: Path, lock_state: OsLockState
-) -> None:
-    profiles = _runtime(tmp_path, _Login(lock_state))
+@pytest.mark.parametrize(
+    "login",
+    [
+        pytest.param(_Login(logout_pushed=False), id="logout-not-pushed"),
+        pytest.param(_Login(active=False, unattended=LoginEligibility.UNKNOWN), id="unknown"),
+    ],
+)
+def test_a_login_no_session_notification_reports_is_observed_on_an_interval(tmp_path: Path, login: _Login) -> None:
+    profiles = _runtime(tmp_path, login)
     profiles.session_changes_pushed(True)
     profiles.poll()
     due = profiles.lifecycle_due_in()
@@ -103,7 +109,7 @@ def test_a_login_no_session_notification_reports_is_observed_on_an_interval(
 class _Host:
     """A profile whose checks all pass, counting how often its next lapse is asked for.
 
-    ``observe`` stands for the login observation the real lock-down check and
+    ``observe`` stands for the login observation the real logout check and
     each session's revalidation make through the profile's facts.
     """
 
@@ -129,7 +135,7 @@ class _Host:
         # No worker incarnation of this profile was ever lost.
         return None
 
-    def observe_human_lock_down(self) -> tuple[UUID, ...]:
+    def observe_human_logout(self) -> tuple[UUID, ...]:
         self._observe()
         return ()
 
@@ -219,7 +225,8 @@ def test_a_login_change_the_sweep_rate_limit_held_back_is_swept_once_the_limit_p
     host = _Host(due=time.monotonic() + 60, observe=profiles._login_contexts)
     profiles._profiles[host.profile_id] = cast(RuntimeProfileHost, host)
     profiles.poll()
-    login.lock_state = OsLockState.LOCKED
+    # A new logon incarnation replaces the one the pass saw.
+    login.login_id = "synthetic-later-login"
     # A request's revalidation observes the change before the limit passes.
     profiles._login_contexts()
     due = profiles.lifecycle_due_in()

@@ -87,13 +87,13 @@ def test_a_request_waiting_on_the_guard_names_the_code_holding_it(
         assert holding.wait(5)
         Timer(4 * _SLOW, release.set).start()
         # The host's own observation takes the guard on this thread, as an admitted request's would.
-        host.observe_human_lock_down()
+        host.observe_human_logout()
         holder.join(5)
 
     events = {event.threadName: event.__dict__ for event in _guard_events(caplog)}
     assert set(events) == {"MainThread", "synthetic-stalled-holder"}
     waiter = events["MainThread"]
-    assert waiter["call_name"].startswith(f"{profile_host.__name__}:RuntimeProfileHost.observe_human_lock_down")
+    assert waiter["call_name"].startswith(f"{profile_host.__name__}:RuntimeProfileHost.observe_human_logout")
     assert waiter["wait_seconds"] >= 2 * _SLOW
     assert waiter["held_call_name"].startswith(f"{__name__}:_hold_the_guard")
     assert events["synthetic-stalled-holder"]["hold_seconds"] >= 3 * _SLOW

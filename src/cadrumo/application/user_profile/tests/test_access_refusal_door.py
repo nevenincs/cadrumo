@@ -39,7 +39,6 @@ _SAFETY = (
 )
 _DECISION = (
     AccessDenialCode.SUBJECT_BUSY,
-    AccessDenialCode.OS_LOCKED,
     AccessDenialCode.OS_SESSION_UNAVAILABLE,
     AccessDenialCode.AUTOMATION_SUSPENDED,
     AccessDenialCode.GRANT_INACTIVE,

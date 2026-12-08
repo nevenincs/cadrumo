@@ -88,15 +88,6 @@ orphan the file member nested inside it.
 
 _ROOT_LOCATIONS: Final[tuple[StorageLocation, ...]] = (
     _location(
-        StorageCategory.GNOME_EXTENSIONS,
-        "integrations/gnome/extensions",
-        consumer_module="cadrumo_runtime/adapters/linux_gnome_lock.py",
-        materialised=True,
-        lifecycle=StorageLifecycle.UNBOUNDED_BY_DESIGN,
-        grouping=StorageGrouping.STATE,
-        fingerprint_participation=FingerprintParticipation.EXCLUDED,
-    ),
-    _location(
         StorageCategory.TEMPORARY_FILES,
         TEMPORARY_FILES_SUBPATH,
         consumer_module="adapters/persistence/storage/custody/kdf_worker_supervision.py",

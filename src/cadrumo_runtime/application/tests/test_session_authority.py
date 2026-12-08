@@ -29,7 +29,7 @@ from cadrumo.application.user_profile.access_administration import (
 from cadrumo.application.user_profile.access_contracts import (
     ACCESS_LEASE_MAXIMUM,
     AccessSession,
-    OsLockState,
+    LoginEligibility,
     SessionKind,
 )
 from cadrumo.application.user_profile.access_errors import ProfileAccessRefusedError
@@ -305,15 +305,36 @@ def test_attended_logout_is_irreversible_and_does_not_revoke_independent_api(sub
     assert not isinstance(status, AccessDenied) and not status.credential_authenticated
 
 
-@pytest.mark.parametrize("lock_state", [OsLockState.LOCKED, OsLockState.UNKNOWN])
-def test_attended_login_without_unlocked_evidence_retires_human_but_not_api(
-    subject: Subject, lock_state: OsLockState
+@pytest.mark.parametrize("unattended", list(LoginEligibility))
+def test_active_login_keeps_human_and_api_sessions_whatever_else_is_known(
+    subject: Subject, unattended: LoginEligibility
 ) -> None:
+    """A screen lock is no input: only whether the originating login is active is read."""
     api = subject.admit()
     human = subject.authority.admit_human(connection_id=subject.connection)
     assert isinstance(api, AccessSession) and isinstance(human, AccessSession)
     before = subject.owner.current.context
-    observed = changed(before.login_contexts[0], lock_state=lock_state)
+    observed = changed(before.login_contexts[0], unattended=unattended)
+    subject.owner.current = SessionAuthorityFacts(
+        subject.owner.current.profile, changed(before, login_contexts=(observed,))
+    )
+    status = subject.authority.status(
+        connection_id=subject.connection,
+        session_id=human.session_id,
+        published_authority=Availability.AVAILABLE,
+        provider=Availability.NOT_REQUIRED,
+    )
+    assert isinstance(status, ProfileAccessStatus) and status.credential_authenticated
+    assert human.session_id in subject.owner.active
+    assert not subject.owner.retired
+
+
+def test_logged_out_login_retires_human_but_not_api(subject: Subject) -> None:
+    api = subject.admit()
+    human = subject.authority.admit_human(connection_id=subject.connection)
+    assert isinstance(api, AccessSession) and isinstance(human, AccessSession)
+    before = subject.owner.current.context
+    observed = changed(before.login_contexts[0], active=False, unattended=LoginEligibility.INELIGIBLE)
     subject.owner.current = SessionAuthorityFacts(
         subject.owner.current.profile, changed(before, login_contexts=(observed,))
     )

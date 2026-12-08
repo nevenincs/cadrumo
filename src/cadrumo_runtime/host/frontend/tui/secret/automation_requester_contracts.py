@@ -48,7 +48,6 @@ class ProposalDraft:
     expires_at: datetime
     key_expires_at: datetime | None
     unattended: bool
-    os_lock: bool
     target_grant_id: UUID | None
     target_key_id: UUID | None
     credential_reference: UUID | None
@@ -72,7 +71,8 @@ class ProposalDraft:
             expires_at=self.expires_at,
             key_expires_at=self.key_expires_at,
             unattended=self.unattended,
-            allow_os_lock=self.os_lock,
+            # A screen lock has no bearing on access, so the stored permission is never set.
+            allow_os_lock=False,
             target_grant_id=self.target_grant_id,
             target_key_id=self.target_key_id,
         )

@@ -9572,7 +9572,6 @@ tui:
     no_periods: Nincs bevallási időszak
     not_applicable: Nem alkalmazható
     operations: Műveletek
-    os_lock: Zárolt rendszeren engedélyezett
     period_independent: Időszaktól független
     periods: Időszakok
     profile: Profil
@@ -9605,7 +9604,6 @@ tui:
     key_expiry: Kulcs lejárata (ISO dátum és idő)
     kind: Kérelem típusa
     operations: Műveletek
-    os_lock: Használat engedélyezése zárolt operációs rendszer mellett
     period_add: Időszak hozzáadása
     period_code: Időszakkód
     period_independent: Időszaktól független műveletek engedélyezése

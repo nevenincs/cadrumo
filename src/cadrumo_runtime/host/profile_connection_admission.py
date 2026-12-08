@@ -235,7 +235,7 @@ class ProfileConnectionAdmissionMixin:
             raise RefusalError(RefusalCode.DRAINING)
         rebinding = self._retire_invalid_prior_session(connection, host, context, request)
         observation = connection.login.observe(credential_facilities=Availability.UNAVAILABLE)
-        if not observation.active or (request.method in {"password", "receipt"} and not observation.unlocked):
+        if not observation.active:
             raise AutomationCustodyError(AutomationCustodyCode.NEEDS_USER)
         connection.method = request.method
         connection.persist_human_receipt = request.persist_receipt
@@ -320,8 +320,8 @@ class ProfileConnectionAdmissionMixin:
                 raise AutomationCustodyError(AutomationCustodyCode.CONFLICT)
         login = self._capture(channel)
         observed = login.observe(credential_facilities=Availability.UNAVAILABLE)
-        if not observed.active or not observed.unlocked or observed.os_owner_id != context.peer.os_owner_id:
-            raise RefusalError(RefusalCode.PEER_UNTRUSTED, check="automation_login_locked_or_mismatch")
+        if not observed.active or observed.os_owner_id != context.peer.os_owner_id:
+            raise RefusalError(RefusalCode.PEER_UNTRUSTED, check="automation_login_inactive_or_mismatch")
         host = self._host(request.profile_id, context)
         connection = ProfileConnection(context, login, uuid4(), request.profile_id, request.frontend, method=method)
         with host.guard, self._guard:

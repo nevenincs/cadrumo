@@ -19,25 +19,18 @@ from uuid import UUID, uuid4
 
 import pytest
 
-from cadrumo.application.user_profile.access_contracts import LoginEligibility, OsLockState
+from cadrumo.application.user_profile.access_contracts import LoginEligibility
 from cadrumo_client.contracts.access_vocabulary import Availability
 from cadrumo_client.contracts.contracts import RefusalCode, RefusalError
 
 from .. import linux_login, linux_login_models, linux_logind_bus, linux_logind_native
-from ..linux_gnome_lock import (
-    GnomeLockBinding,
-    GnomeLockState,
-    gnome_user_bus_path,
-    require_gnome_login_producer,
-    sample_gnome_lock,
-)
 from ..linux_login import LinuxLoginBinding, capture_linux_login
 from ..linux_login_models import LinuxSessionObservation
 
 pytestmark = [pytest.mark.hex_outbound_adapter]
 
 _BOOT = UUID("11111111-1111-4111-8111-111111111111")
-_SESSION = LinuxSessionObservation("c42", 1000, 500_000, "user", "wayland", "online", False)
+_SESSION = LinuxSessionObservation("c42", 1000, 500_000, "user", "wayland", "online")
 
 
 class _NativeFixture:
@@ -80,8 +73,9 @@ def test_capture_binds_login_incarnation_and_observes_without_retaining_the_proc
     available = binding.observe(credential_facilities=Availability.AVAILABLE)
     unavailable = binding.observe(credential_facilities=Availability.UNAVAILABLE)
     assert available.active and unavailable.active
-    assert available.unattended is unavailable.unattended is LoginEligibility.UNKNOWN
-    assert available.lock_state is unavailable.lock_state is OsLockState.UNKNOWN
+    # The verified logind session itself makes the login eligible; no screen-lock producer is consulted.
+    assert available.unattended is unavailable.unattended is LoginEligibility.ELIGIBLE
+    assert not binding.logout_pushed
     assert available.login_id == unavailable.login_id == binding.login_id
     assert available.credential_facilities is Availability.AVAILABLE
     assert unavailable.credential_facilities is Availability.UNAVAILABLE
@@ -90,16 +84,15 @@ def test_capture_binds_login_incarnation_and_observes_without_retaining_the_proc
 
 
 @pytest.mark.unit
-def test_both_lock_hint_values_preserve_lifetime_without_claiming_lock_integration(native: _NativeFixture) -> None:
+def test_online_and_foreground_session_states_are_the_same_eligible_login(native: _NativeFixture) -> None:
     binding = capture_linux_login(17, expected_owner="1000")
-    native.observation = replace(_SESSION, locked_hint=True, state="online")
-    locked = binding.observe(credential_facilities=Availability.AVAILABLE)
-    assert locked.active and locked.lock_state is OsLockState.UNKNOWN and locked.unattended is LoginEligibility.UNKNOWN
+    native.observation = replace(_SESSION, state="online")
+    background = binding.observe(credential_facilities=Availability.AVAILABLE)
+    assert background.active and background.unattended is LoginEligibility.ELIGIBLE
     native.observation = replace(_SESSION, state="active")
     foreground = binding.observe(credential_facilities=Availability.AVAILABLE)
-    assert foreground.active and foreground.lock_state is OsLockState.UNKNOWN
-    assert foreground.unattended is LoginEligibility.UNKNOWN
-    assert foreground.login_id == locked.login_id
+    assert foreground.active and foreground.unattended is LoginEligibility.ELIGIBLE
+    assert foreground.login_id == background.login_id
 
 
 @pytest.mark.parametrize(
@@ -113,7 +106,7 @@ def test_changed_or_closing_login_cannot_reactivate_the_binding(
     binding = capture_linux_login(17, expected_owner="1000")
     native.observation = changed
     refused = binding.observe(credential_facilities=Availability.AVAILABLE)
-    assert not refused.active and refused.lock_state is OsLockState.UNKNOWN
+    assert not refused.active
     assert refused.unattended is LoginEligibility.INELIGIBLE
     assert refused.login_id == binding.login_id
 
@@ -125,7 +118,7 @@ def test_boot_change_invalidates_login_without_sampling_a_new_boot_session(
     binding = capture_linux_login(17, expected_owner="1000")
     monkeypatch.setattr(linux_logind_native, "boot_id", lambda: UUID("22222222-2222-4222-8222-222222222222"))
     result = binding.observe(credential_facilities=Availability.AVAILABLE)
-    assert not result.active and result.lock_state is OsLockState.UNKNOWN
+    assert not result.active
     assert result.unattended is LoginEligibility.INELIGIBLE
     assert native.session_calls == ["c42"]
 
@@ -139,7 +132,7 @@ def test_native_missing_or_ambiguous_evidence_is_unknown(
     binding = capture_linux_login(17, expected_owner="1000")
     native.failure = failure
     result = binding.observe(credential_facilities=facilities)
-    assert not result.active and result.lock_state is OsLockState.UNKNOWN
+    assert not result.active
     assert result.unattended is LoginEligibility.UNKNOWN
     assert result.credential_facilities is facilities
 
@@ -179,7 +172,6 @@ def test_capture_requires_live_pidfd_before_and_after_snapshot(
         {"session_type": "tty"},
         {"session_type": "unspecified"},
         {"state": "unknown"},
-        {"locked_hint": 0},
         {"uid": True},
         {"created_monotonic_usec": 0},
         {"session_id": "../other"},
@@ -257,7 +249,6 @@ def _properties() -> list[tuple[bytes, bytes, object]]:
         (b"Type", b"s", b"wayland"),
         (b"State", b"s", b"online"),
         (b"Remote", b"b", 0),
-        (b"LockedHint", b"b", 0),
     ]
 
 
@@ -270,17 +261,17 @@ def test_atomic_native_property_cursor_produces_only_supported_typed_evidence() 
 
 
 @pytest.mark.parametrize(
-    "defect", ["missing_lock", "wrong_lock_type", "invalid_boolean", "duplicate", "wrong_generation_type"]
+    "defect", ["missing_remote", "wrong_remote_type", "invalid_boolean", "duplicate", "wrong_generation_type"]
 )
 @pytest.mark.unit
 def test_native_property_cursor_refuses_missing_duplicate_or_mistyped_evidence(defect: str) -> None:
     properties = _properties()
-    if defect == "missing_lock":
+    if defect == "missing_remote":
         properties.pop()
-    elif defect == "wrong_lock_type":
-        properties[-1] = (b"LockedHint", b"s", b"false")
+    elif defect == "wrong_remote_type":
+        properties[-1] = (b"Remote", b"s", b"false")
     elif defect == "invalid_boolean":
-        properties[-1] = (b"LockedHint", b"b", 2)
+        properties[-1] = (b"Remote", b"b", 2)
     elif defect == "duplicate":
         properties.append(properties[0])
     else:
@@ -547,9 +538,6 @@ def test_native_current_process_capture_requires_an_actual_supported_desktop() -
     with _current_peer_pidfd() as pidfd:
         _require_native_desktop(native, pidfd)
         session_id, uid = native.peer_session(pidfd)
-        prerequisite = _native_gnome_prerequisite(native, session_id=session_id, uid=uid)
-        if prerequisite is not None and prerequisite[1].eligibility is not LoginEligibility.ELIGIBLE:
-            pytest.skip("verified GNOME producer is currently in an incomplete lock transition")
         from cadrumo_client.transport.posix_channel import PosixChannel
 
         from ..login import capture_runtime_login
@@ -565,59 +553,12 @@ def test_native_current_process_capture_requires_an_actual_supported_desktop() -
         assert isinstance(binding, LinuxLoginBinding)
         assert (binding.session_id, binding.os_owner_id) == (session_id, str(uid))
         assert native.peer_session(pidfd) == (session_id, uid)
-        if prerequisite is None:
-            # No independently verified same-session producer: keep the strict refusal oracle.
-            assert _native_gnome_prerequisite(native, session_id=session_id, uid=uid) is None
-            assert binding.gnome_lock is None
-            assert result.active and result.lock_state is OsLockState.UNKNOWN
-            assert result.unattended is LoginEligibility.UNKNOWN
-        else:
-            expected_binding, expected_state = prerequisite
-            assert binding.gnome_lock == expected_binding
-            fresh = _native_gnome_prerequisite(native, session_id=session_id, uid=uid, expected=expected_binding)
-            assert fresh is not None
-            assert fresh == prerequisite
-            assert result.active and result.unattended is LoginEligibility.ELIGIBLE
-            expected_lock = OsLockState.LOCKED if expected_state.safely_locked else OsLockState.UNLOCKED
-            assert result.lock_state is expected_lock
+        assert result.active and result.unattended is LoginEligibility.ELIGIBLE
         assert result.credential_facilities is Availability.UNAVAILABLE
         assert result.login_id == binding.login_id
         with pytest.raises(RefusalError) as refused:
             capture_linux_login(pidfd, expected_owner=str(uid + 1))
         assert refused.value.reason is RefusalCode.PEER_UNTRUSTED
-
-
-def _native_gnome_prerequisite(
-    native: linux_logind_native.NativeLogin,
-    *,
-    session_id: str,
-    uid: int,
-    expected: GnomeLockBinding | None = None,
-) -> tuple[GnomeLockBinding, GnomeLockState] | None:
-    """Verify the actual producer independently of capture/observe's best-effort path.
-
-    An unavailable prerequisite selects only the fail-closed branch. A verified
-    producer must remain the same complete native snapshot across the test.
-    """
-    try:
-        require_gnome_login_producer(uid)
-        path = gnome_user_bus_path(uid)
-        socket_identity = path.lstat()
-        with linux_logind_bus.SessionBus(native.library, path=path, peer_uid=uid) as bus:
-            observed = sample_gnome_lock(
-                bus, uid=uid, session_id=session_id, peer_session=native.peer_session, expected=expected
-            )
-            require_gnome_login_producer(uid)
-            if gnome_user_bus_path(uid) != path or path.lstat() != socket_identity:
-                raise RefusalError(RefusalCode.UNAVAILABLE)
-            bus.remaining_usec()
-            return observed
-    except RefusalError as error:
-        if error.reason is not RefusalCode.UNAVAILABLE:
-            raise
-    except (OSError, AttributeError):
-        pass
-    return None
 
 
 def _require_native_desktop(native: linux_logind_native.NativeLogin, pidfd: int) -> None:
@@ -767,12 +708,10 @@ class _InventoryPort:
         )
         self.tables: deque[tuple[linux_login_models.SessionReference, ...]] = deque()
         self.records = {
-            "c42": linux_login_models.SessionRecord("c42", 1000, 500_000, "user", "wayland", "online", False, False)
+            "c42": linux_login_models.SessionRecord("c42", 1000, 500_000, "user", "wayland", "online", False)
         }
         self.later: dict[str, linux_login_models.SessionRecord] = {}
         self.calls: list[str] = []
-        self.producer = "c42"
-        self.locked = False
         self.expire = False
         self.change_owner = False
         self.failure = False
@@ -814,6 +753,8 @@ class _InventoryPort:
     ) -> linux_login_models.SessionRecord:
         assert expected_path.endswith(session_id.encode())
         self.calls.append(session_id)
+        if self.expire:
+            self.clock = self.deadline
         if self.failure:
             raise OSError(errno.EACCES, "synthetic native denial")
         if self.calls.count(session_id) > 1 and session_id in self.later:
@@ -837,21 +778,7 @@ def inventory_port(monkeypatch: pytest.MonkeyPatch) -> _InventoryPort:
         port.deadline = deadline
         return port
 
-    def sample(
-        _native: object, session_id: str, uid: int, *, deadline: float
-    ) -> tuple[GnomeLockBinding, GnomeLockState]:
-        assert uid == 1000 and deadline == port.deadline == 101.0
-        if port.expire:
-            port.clock = deadline
-        if session_id != port.producer:
-            raise RefusalError(RefusalCode.UNAVAILABLE)
-        return (
-            GnomeLockBinding(b"a" * 32, b":1.9", 42, _BOOT),
-            GnomeLockState(_BOOT, 1, port.locked, port.locked, "unlock-dialog" if port.locked else "user"),
-        )
-
     monkeypatch.setattr(linux_logind_bus, "SessionBus", open_bus)
-    monkeypatch.setattr(linux_login, "gnome_observation", sample)
     return port
 
 
@@ -883,17 +810,11 @@ def test_owner_inventory_proves_absence_only_from_complete_native_facts(
 
 
 @pytest.mark.unit
-@pytest.mark.parametrize("locked", [False, True])
-def test_owner_inventory_returns_exact_desktop_and_verified_lock_producer(
-    inventory_port: _InventoryPort, locked: bool
-) -> None:
+def test_owner_inventory_returns_the_exact_desktop_without_a_lock_producer(inventory_port: _InventoryPort) -> None:
     port = inventory_port
-    port.locked = locked
     result = linux_login.linux_login_inventory(expected_owner="1000")
     assert result.complete and result.eligibility is LoginEligibility.ELIGIBLE
-    assert result.logins == (
-        LinuxLoginBinding("1000", _BOOT, "c42", 500_000, GnomeLockBinding(b"a" * 32, b":1.9", 42, _BOOT)),
-    )
+    assert result.logins == (LinuxLoginBinding("1000", _BOOT, "c42", 500_000),)
     assert port.calls == ["c42", "c42"] and port.closed
 
 
@@ -905,7 +826,6 @@ def test_owner_inventory_returns_exact_desktop_and_verified_lock_producer(
         "unknown_type",
         "unknown_state",
         "unknown_class_with_tty",
-        "producer",
         "native",
         "reuse",
         "table",
@@ -928,8 +848,6 @@ def test_owner_inventory_uncertain_native_rows_or_incarnations_never_prove_absen
             port.records["c42"] = replace(port.records["c42"], session_type="future")
         else:
             port.records["c42"] = replace(port.records["c42"], state="future")
-    elif defect == "producer":
-        port.producer = "other-login"
     elif defect == "native":
         port.failure = True
     elif defect == "reuse":
@@ -951,17 +869,17 @@ def test_owner_inventory_uncertain_native_rows_or_incarnations_never_prove_absen
 
 
 @pytest.mark.unit
-def test_owner_inventory_does_not_assign_one_shell_producer_to_another_desktop(inventory_port: _InventoryPort) -> None:
+def test_owner_inventory_returns_every_verified_desktop_of_the_owner(inventory_port: _InventoryPort) -> None:
     port = inventory_port
     port.table += (linux_login_models.SessionReference("c43", 1000, b"/org/freedesktop/login1/session/c43"),)
     port.records["c43"] = replace(port.records["c42"], session_id="c43", created_monotonic_usec=600_000)
     result = linux_login.linux_login_inventory(expected_owner="1000")
-    assert not result.complete and result.eligibility is LoginEligibility.ELIGIBLE
-    assert (
-        len(result.logins) == 1
-        and result.logins[0].login_id == LinuxLoginBinding("1000", _BOOT, "c42", 500_000).login_id
+    assert result.complete and result.eligibility is LoginEligibility.ELIGIBLE
+    assert result.logins == (
+        LinuxLoginBinding("1000", _BOOT, "c42", 500_000),
+        LinuxLoginBinding("1000", _BOOT, "c43", 600_000),
     )
-    assert port.calls == ["c42", "c42", "c43"] and port.closed
+    assert port.calls == ["c42", "c42", "c43", "c43"] and port.closed
 
 
 def _session_table_events(rows: tuple[tuple[bytes, int, bytes], ...]) -> list[tuple[object, ...]]:

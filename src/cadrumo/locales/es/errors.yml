@@ -1677,8 +1677,6 @@ errors:
       actual, así que se ha rechazado.
     profile_access_operation_unavailable: Esta operación no está disponible ahora
       mismo. Inténtalo de nuevo más tarde.
-    profile_access_os_locked: El equipo está bloqueado. Desbloquea el equipo y vuelve
-      a intentarlo.
     profile_access_os_session_unavailable: La sesión de usuario del equipo no está
       disponible, así que no se puede comprobar el acceso. Entra en tu cuenta del
       equipo y vuelve a intentarlo.

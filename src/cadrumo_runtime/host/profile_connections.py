@@ -19,7 +19,6 @@ from cadrumo.application.operations.models import OperationId
 from cadrumo.application.operations.registry import OperationRegistry
 from cadrumo.application.user_profile.access_contracts import (
     AccessSession,
-    OsLockState,
     OsLoginContext,
     SessionKind,
 )
@@ -62,7 +61,7 @@ from .login_inventory_reading import (
     HeldLogin,
     LoginObservation,
     has_eligible_login,
-    has_unknown_login_lock,
+    has_uncertain_login,
     has_unreported_login,
     login_witness_loss_fields,
     read_login_inventory,
@@ -189,7 +188,7 @@ class RuntimeProfileConnections(
         # View stream legs, bound to the exact session that submitted each running view.
         self._views = ViewStreamRelay(runtime_boot_id=runtime_boot_id, holds_session=self._holds_session)
         self._sign_in_watchers: set[UUID] = set()
-        self._observed_logins: frozenset[tuple[str, bool, OsLockState]] = frozenset()
+        self._observed_logins: frozenset[tuple[str, bool]] = frozenset()
         self._language_observations: dict[UUID, tuple[UUID, str | None]] = {}
         self._language_hints = BucketOutputLanguageHintReader(storage_root=storage_root)
         self._service_descriptors = {
@@ -213,7 +212,7 @@ class RuntimeProfileConnections(
         self._last_poll = 0.0
         self._last_sign_in_sweep = 0.0
         # What the last sweep was given: logins seen, inventory completeness and hosted profiles.
-        self._swept: tuple[frozenset[tuple[str, bool, OsLockState]], bool, frozenset[UUID]] | None = None
+        self._swept: tuple[frozenset[tuple[str, bool]], bool, frozenset[UUID]] | None = None
         # A pass runs when this is set, at the earliest deadline, or when one
         # that could not finish is owed; never on a timer while nothing changes.
         self._lifecycle = NativeWake()
@@ -389,9 +388,9 @@ class RuntimeProfileConnections(
         """Return the logons an authority check reads, from the last observation while it still stands.
 
         It stands only while OS session notifications are registered and no
-        observed logon's lock state is unknown. A logon with no lock surface
-        changes only by ending, which the lifecycle pass observes at the same
-        interval. It is taken afresh after the OS reports a session change,
+        observed logon's state is unknown. A logon whose logout no notification
+        reports changes only by ending, which the lifecycle pass observes at the
+        same interval. It is taken afresh after the OS reports a session change,
         when the logons held for connections change, and once it is a
         lifecycle interval old.
         """
@@ -401,7 +400,7 @@ class RuntimeProfileConnections(
         if (
             held is not None
             and self._session_changes_pushed
-            and not held.unknown_lock
+            and not held.uncertain
             and held.changes == self._login_changes
             and held.peers == peers
             and time.monotonic() - held.observed_at < _LIFECYCLE_INTERVAL_SECONDS
@@ -410,7 +409,7 @@ class RuntimeProfileConnections(
         return self._login_contexts()
 
     def _claim_sign_in_sweep(
-        self, logins_seen: frozenset[tuple[str, bool, OsLockState]], complete: bool, eligible: bool
+        self, logins_seen: frozenset[tuple[str, bool]], complete: bool, eligible: bool
     ) -> tuple[bool, bool, float]:
         with self._guard:
             sweep = (logins_seen, complete, frozenset(self._profiles) if eligible else frozenset())
@@ -441,7 +440,7 @@ class RuntimeProfileConnections(
             elif self._eligible_login_seen:
                 # Losing every positive witness also retires custody when
                 # absence is UNKNOWN. This availability choice does not prove
-                # logout or change grants; positive locked witnesses survive.
+                # logout or change grants.
                 # The existing server owns bounded drain and custody release.
                 diagnostic_event(
                     _LOGGER,
@@ -463,8 +462,8 @@ class RuntimeProfileConnections(
         inventory, logins, observed = reading.inventory, reading.logins, reading.observed
         inventory_started = reading.started
         inventory_elapsed_ms, observation_elapsed_ms = reading.inventory_elapsed_ms, reading.observation_elapsed_ms
-        # A sign-in status reads its peer's login and lock state, so a change there moves it too.
-        logins_seen = frozenset((login.login_id, login.active, login.lock_state) for login in observed)
+        # A sign-in status reads its peer's login, so a change there moves it too.
+        logins_seen = frozenset((login.login_id, login.active) for login in observed)
         with self._guard:
             logins_moved, self._observed_logins = logins_seen != self._observed_logins, logins_seen
         if logins_moved:
@@ -476,8 +475,8 @@ class RuntimeProfileConnections(
             self._sweep_sign_ins(observed, complete=inventory.complete, include_hosted=not eligible)
         elif held_back:
             self._owe_lifecycle_pass(last_sweep + 1.0)
-        # A logon without a lock surface, or one in an unknown state, changes with no session notification.
-        self._unreported_logins = has_unreported_login(observed)
+        # A logon whose logout is not pushed, or one in an unknown state, changes with no session notification.
+        self._unreported_logins = has_unreported_login(logins, observed)
         self._record_login_availability(
             eligible, inventory, peers, observed, inventory_elapsed_ms, observation_elapsed_ms
         )
@@ -488,7 +487,7 @@ class RuntimeProfileConnections(
                 inventory_started,
                 frozenset(login.login_id for login in peers),
                 held,
-                has_unknown_login_lock(observed),
+                has_uncertain_login(observed),
             )
         return logins
 
@@ -640,7 +639,7 @@ class RuntimeProfileConnections(
         self._lifecycle.set()
 
     def os_session_changed(self) -> None:
-        """Call for a pass now: the OS reported a logon, logoff, lock, unlock, connect or disconnect.
+        """Call for a pass now: the OS reported a logon, logoff, connect or disconnect.
 
         This runs in the window procedure Windows calls, so it takes no lock
         another thread may hold through long work.
@@ -687,7 +686,7 @@ class RuntimeProfileConnections(
             self._remove_retired_host(host)
             return None
         host.approvals.expire()
-        self._retired(host.observe_human_lock_down())
+        self._retired(host.observe_human_logout())
         self._retired(host.authority.revalidate_sessions())
         if host.owner.lost:
             host.close()

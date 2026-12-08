@@ -35,7 +35,6 @@ from cadrumo.application.operations.registry import (
 from cadrumo.application.user_profile.access_contracts import (
     AccessEvaluationContext,
     AccessSession,
-    OsLockState,
     ProfileAccessBinding,
     ProfileAccessState,
     SessionKind,
@@ -94,7 +93,7 @@ from ..application.session_authority_contracts import SessionAuthorityFacts
 from ..application.session_authority_core import CustodyRecoveryPolicy
 from .automation_owner import RuntimeAutomationAdministrationOwner, RuntimeAutomationInventoryOwner
 from .profile_connection import ProfileConnection
-from .profile_lock_observation import locked_login_ids
+from .profile_logout_observation import logged_out_login_ids
 from .profile_scope import delegated_profile_scope, person_profile_scope
 from .session_owner import ProfileWorkerSessionOwner
 
@@ -148,7 +147,7 @@ class RuntimeProfileHost:
         )
         self._lock_fence: ProfileGlobalLockState | None = None
         self._password_rotation: OperationIdentity | None = None
-        self._locked_logins: set[str] = set()
+        self._logged_out_logins: set[str] = set()
         self._retired_event = retired
         self._operations_advanced = operations_advanced
         self._model_runs = model_runs
@@ -605,8 +604,8 @@ class RuntimeProfileHost:
             finally:
                 self._sign_in_generation = None
 
-    def observe_human_lock_down(self) -> tuple[UUID, ...]:
-        """Revoke on newly positive lock/logout evidence; unknown preserves the receipt."""
+    def observe_human_logout(self) -> tuple[UUID, ...]:
+        """Revoke on newly positive logout evidence; an unknown state preserves the receipt."""
         with self.guard:
             observed = tuple(login.observe(credential_facilities=Availability.UNAVAILABLE) for login in self._logins())
             relevant = self.authority.human_login_ids()
@@ -616,18 +615,13 @@ class RuntimeProfileHost:
                 )
             except (OSError, ValueError, StorageError, ProfileCustodyRecordError):
                 receipt = None
-            positive = locked_login_ids(observed, relevant, self.store.binding.os_owner_id, receipt)
-            unlocked = {login.login_id for login in observed if login.active and login.unlocked}
-            self._locked_logins.difference_update(unlocked)
-            if positive <= self._locked_logins:
+            positive = logged_out_login_ids(observed, relevant, self.store.binding.os_owner_id, receipt)
+            if positive <= self._logged_out_logins:
                 return ()
-            reason = (
-                AccessDenialCode.OS_LOCKED
-                if any(login.login_id in positive and login.lock_state is OsLockState.LOCKED for login in observed)
-                else AccessDenialCode.OS_SESSION_UNAVAILABLE
+            _, retired = self.revoke_human_sign_in(
+                reason=AccessDenialCode.OS_SESSION_UNAVAILABLE, kind=SessionRetirementKind.REVOKED
             )
-            _, retired = self.revoke_human_sign_in(reason=reason, kind=SessionRetirementKind.REVOKED)
-            self._locked_logins.update(positive)
+            self._logged_out_logins.update(positive)
             return retired
 
     @contextmanager
