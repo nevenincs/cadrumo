@@ -5,7 +5,7 @@ tags:
 date: '2026-12-08'
 modified: '2026-12-08'
 body_schema: 'body-v2'
-body_hash: 'sha256:8fb8f3489b478786fb484791d218f657d980cf5395a873ad655ae7d12eb4314c'
+body_hash: 'sha256:a06dd3e72ab8ad5f118310ff6f843e2ff56955a0d1e83dc89c3125bfdb155404'
 related:
   - "[[2026-12-08-external-agent-mcp-plan]]"
 ---
@@ -214,6 +214,27 @@ related:
 - `S89` `verify:` `ruff check and ruff format --check on touched Python files` -> `pass`
 - `S89` `verify:` `rustfmt --check --edition 2024 on touched Rust files` -> `pass`
 - `S89` `verify:` `uv run --no-sync python -m dev.quality.types` -> `fail`
+- `S86` `A` `dev/mcp_eval/door_ladder/__init__.py`
+- `S86` `A` `dev/mcp_eval/door_ladder/__main__.py`
+- `S86` `A` `dev/mcp_eval/door_ladder/agent_probe.py`
+- `S86` `A` `dev/mcp_eval/door_ladder/catalogue.py`
+- `S86` `A` `dev/mcp_eval/door_ladder/door_client.py`
+- `S86` `A` `dev/mcp_eval/door_ladder/evaluation.py`
+- `S86` `A` `dev/mcp_eval/door_ladder/harness.py`
+- `S86` `A` `dev/mcp_eval/door_ladder/key_requester.py`
+- `S86` `A` `dev/mcp_eval/door_ladder/ladder.py`
+- `S86` `A` `dev/mcp_eval/door_ladder/parts.py`
+- `S86` `A` `dev/mcp_eval/door_ladder/planted_defect.py`
+- `S86` `A` `dev/mcp_eval/door_ladder/probe.py`
+- `S86` `A` `dev/mcp_eval/door_ladder/product_facts.py`
+- `S86` `A` `dev/mcp_eval/door_ladder/service_tree.py`
+- `S86` `A` `dev/mcp_eval/door_ladder/stand_in_launcher.py`
+- `S86` `A` `dev/mcp_eval/door_ladder/stand_in_provider.py`
+- `S86` `A` `dev/mcp_eval/door_ladder/verdicts.py`
+- `S86` `A` `dev/mcp_eval/tests/test_door_ladder_evaluation.py`
+- `S86` `A` `dev/mcp_eval/tests/test_door_ladder_transcripts.py`
+- `S86` `A` `dev/mcp_eval/tests/test_door_ladder_tree.py`
+- `S86` `verify:` `pytest dev/mcp_eval/tests/test_door_ladder_evaluation.py dev/mcp_eval/tests/test_door_ladder_transcripts.py dev/mcp_eval/tests/test_door_ladder_tree.py -m 'unit or integration'` -> `pass`
 
 ## Notes
 

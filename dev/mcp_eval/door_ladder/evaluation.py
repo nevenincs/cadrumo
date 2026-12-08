@@ -1,0 +1,155 @@
+"""Turn the catalogue, the product's facts, the run's inputs and the rung checks into verdicts.
+
+The order is fixed: a rung whose input the run lacks is ``not_run``; one with
+a missing part is ``not_reachable`` and names every missing part; only then
+does its check run, and its state is ``pass`` or ``fail``. A sub-check is
+judged on its own input and parts: missing ones keep it ``not_reachable``
+without touching the rung, and once present it must be evaluated by the check,
+whose failure fails the rung.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field
+from types import MappingProxyType
+
+from .catalogue import Rung, RunInput, SubCheck
+from .parts import missing_parts
+from .product_facts import ProductFacts
+from .verdicts import RungState, RungVerdict, SubCheckVerdict
+
+
+class DriverMissingError(Exception):
+    """Every part of a rung is in the product, but the ladder cannot yet drive the capability.
+
+    The rung is then ``fail``: a capability that has landed is driven by the
+    ladder in the change that lands it, and is never reported as not built.
+    """
+
+    def __init__(self, capability: str) -> None:
+        """Name the capability the ladder has no driver for."""
+        super().__init__(capability)
+        self.capability = capability
+
+
+class LadderCheckError(AssertionError):
+    """A rung's check observed an outcome that contradicts its pass condition; the message is value-free."""
+
+
+@dataclass(frozen=True, slots=True)
+class CheckOutcome:
+    """A rung check's result and the results of the sub-checks it evaluated."""
+
+    state: RungState
+    detail: str = ""
+    sub_checks: Mapping[str, tuple[RungState, str]] = field(default_factory=lambda: MappingProxyType({}))
+
+
+type RungCheck = Callable[[Rung, frozenset[str]], CheckOutcome]
+"""Run one rung given the names of its sub-checks that are reachable on this run."""
+
+
+def _dedupe(*groups: tuple[str, ...]) -> tuple[str, ...]:
+    seen: list[str] = []
+    for group in groups:
+        seen.extend(item for item in group if item not in seen)
+    return tuple(seen)
+
+
+def _not_given(needs: RunInput) -> str:
+    return f"not given: {needs.value}"
+
+
+def _sub_check_missing(sub_check: SubCheck, facts: ProductFacts) -> tuple[str, ...]:
+    return missing_parts(sub_check.parts, facts)
+
+
+def _unreached_sub_checks(
+    rung: Rung, facts: ProductFacts, inputs: frozenset[RunInput], rung_missing: tuple[str, ...], state: RungState
+) -> tuple[SubCheckVerdict, ...]:
+    verdicts: list[SubCheckVerdict] = []
+    for sub_check in rung.sub_checks:
+        if sub_check.needs is not None and sub_check.needs not in inputs:
+            verdicts.append(
+                SubCheckVerdict(name=sub_check.name, state=RungState.NOT_RUN, detail=_not_given(sub_check.needs))
+            )
+            continue
+        missing = _dedupe(rung_missing, _sub_check_missing(sub_check, facts))
+        verdicts.append(SubCheckVerdict(name=sub_check.name, state=state, missing=missing))
+    return tuple(verdicts)
+
+
+def _run_check(check: RungCheck | None, rung: Rung, reachable: frozenset[str]) -> CheckOutcome:
+    if check is None:
+        return CheckOutcome(RungState.FAIL, "the ladder has no check for this rung")
+    try:
+        return check(rung, reachable)
+    except DriverMissingError as error:
+        return CheckOutcome(RungState.FAIL, f"the ladder has no driver for: {error.capability}")
+    except LadderCheckError as error:
+        return CheckOutcome(RungState.FAIL, str(error))
+    except Exception as error:  # every other failure of a reachable rung is its fail, named by type only
+        return CheckOutcome(RungState.FAIL, f"check raised {type(error).__name__}")
+
+
+def evaluate_rung(
+    rung: Rung,
+    facts: ProductFacts,
+    inputs: frozenset[RunInput],
+    check: RungCheck | None,
+    extra_missing: tuple[str, ...] = (),
+) -> RungVerdict:
+    """Return one rung's verdict; ``extra_missing`` names parts read from another source, such as a package."""
+    if rung.needs is not None and rung.needs not in inputs:
+        return RungVerdict(
+            id=rung.id,
+            slug=rung.slug,
+            state=RungState.NOT_RUN,
+            detail=_not_given(rung.needs),
+            sub_checks=tuple(
+                SubCheckVerdict(name=item.name, state=RungState.NOT_RUN, detail=_not_given(rung.needs))
+                for item in rung.sub_checks
+            ),
+        )
+    missing = _dedupe(missing_parts(rung.parts, facts), extra_missing)
+    if missing:
+        return RungVerdict(
+            id=rung.id,
+            slug=rung.slug,
+            state=RungState.NOT_REACHABLE,
+            missing=missing,
+            sub_checks=_unreached_sub_checks(rung, facts, inputs, missing, RungState.NOT_REACHABLE),
+        )
+    reachable = frozenset(
+        item.name
+        for item in rung.sub_checks
+        if (item.needs is None or item.needs in inputs) and not _sub_check_missing(item, facts)
+    )
+    outcome = _run_check(check, rung, reachable)
+    sub_checks: list[SubCheckVerdict] = []
+    for item in rung.sub_checks:
+        if item.name not in reachable:
+            sub_checks.extend(
+                _unreached_sub_checks(Rung(rung.id, rung.slug, (), (item,)), facts, inputs, (), RungState.NOT_REACHABLE)
+            )
+            continue
+        state, detail = outcome.sub_checks.get(item.name, (RungState.FAIL, "not evaluated by the rung's check"))
+        if outcome.state is RungState.FAIL and item.name not in outcome.sub_checks:
+            state, detail = RungState.FAIL, "the rung failed before this sub-check"
+        sub_checks.append(SubCheckVerdict(name=item.name, state=state, detail=detail))
+    failed_sub_check = any(item.state is RungState.FAIL for item in sub_checks)
+    state = RungState.FAIL if outcome.state is RungState.FAIL or failed_sub_check else outcome.state
+    return RungVerdict(id=rung.id, slug=rung.slug, state=state, detail=outcome.detail, sub_checks=tuple(sub_checks))
+
+
+def evaluate(
+    rungs: tuple[Rung, ...],
+    facts: ProductFacts,
+    inputs: frozenset[RunInput],
+    checks: Mapping[str, RungCheck],
+    extra_missing: Mapping[str, tuple[str, ...]] | None = None,
+) -> tuple[RungVerdict, ...]:
+    """Return every rung's verdict in catalogue order."""
+    extra = extra_missing or {}
+    return tuple(evaluate_rung(item, facts, inputs, checks.get(item.slug), extra.get(item.slug, ())) for item in rungs)
