@@ -326,11 +326,10 @@ def attended_tree(subject: Subject) -> tuple[AccessSession, AccessSession, Acces
     assert isinstance(human, AccessSession)
     recipient = uuid4()
     subject.owner.connections[recipient] = api.client_id
-    child = subject.authority.delegate(
+    child = subject.authority.attend(
         connection_id=subject.connection,
         parent_session_id=human.session_id,
         recipient_connection_id=recipient,
-        grant_id=api.grant_id,
         scope=human.scope,
     )
     assert isinstance(child, AccessSession) and child.kind is SessionKind.ATTENDED

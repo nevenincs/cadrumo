@@ -5,7 +5,7 @@ tags:
 date: '2026-12-08'
 modified: '2026-12-09'
 body_schema: 'body-v2'
-body_hash: 'sha256:08567474e1b7a5bab428b58886ccb3c9aa5c6ff9235c3839da4472cf18a953cd'
+body_hash: 'sha256:6c51462cf2b5a5b715b54aeb47a2d3579739a9824baead17c4ed0afd3f526b8c'
 related:
   - "[[2026-12-08-external-agent-mcp-plan]]"
 ---
@@ -304,6 +304,14 @@ related:
 - `S01` `verify:` `uv run --no-sync pytest src/cadrumo_client/contracts/tests (699 passed, correction)` -> `pass`
 - `S01` `verify:` `uv run --no-sync python -m dev.quality.types --full (exit 0, same 7 pre-existing advisories, correction)` -> `pass`
 - `S01` `verify:` `uv run --no-sync python -m dev.operation_contract_manifest.generate --check (correction)` -> `pass`
+- `S04` `M` `src/cadrumo_runtime/application/session_authority_delegation.py`
+- `S04` `M` `src/cadrumo_runtime/application/tests/session_authority_support.py`
+- `S04` `M` `src/cadrumo_runtime/application/tests/test_session_authority.py`
+- `S04` `M` `src/cadrumo_runtime/application/tests/test_session_scope_lease.py`
+- `S04` `verify:` `pytest -m '' src/cadrumo_runtime/application/tests` -> `pass`
+- `S04` `verify:` `grep for delegate callers in src dev native docs: none` -> `pass`
+- `S04` `verify:` `ruff check, ruff format --check, ty on touched files` -> `pass`
+- `S04` `verify:` `pytest dev/quality/tests/test_no_screen_lock_input.py` -> `pass`
 
 ## Notes
 
@@ -336,3 +344,5 @@ related:
 - `S02` A key with no expiry cannot be expressed by `AccessAllowed.expires_at` or `KeyVerified.expires_at,` both required instants; the key-session policy returns its own KeySessionAllowed with `key_expires_at` None for such a key, and the wire field needs correcting before the runtime serves key verification.
 - `S02` The per-operation scope condition is the optional `requested_scope` argument; wiring it at private submission is left to the runtime Steps.
 - `S01` Correction (ADR c.11/c.14): `KeyVerified.expires_at` became `key_expires_at,` the key's own expiry, optional (None = key with no expiry), matching KeySessionAllowed; a key-admitted session has no lease. AccessAllowed unchanged: key sessions are decided as KeySessionAllowed, AccessAllowed serves only the existing lineage kinds.
+- `S04` Ladder gate does not apply: S86 open.
+- `S04` Full `src/cadrumo_runtime` run while another lane had host files mid-edit: 31 host native CLI tests failed (an environment input-source refusal and a load flake that passes alone), none reaching delegate or attend; dev.quality.types exit 1 only on `src/cadrumo/application/ledger/list_operation.py,` outside this Step.

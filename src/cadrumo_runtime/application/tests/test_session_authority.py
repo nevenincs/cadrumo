@@ -198,20 +198,20 @@ def test_revoked_key_and_lost_boot_refuse_refresh(subject: Subject) -> None:
 
 
 def test_child_scope_and_budget_are_narrowed_and_disconnect_cascades(subject: Subject) -> None:
-    parent = subject.admit()
-    assert isinstance(parent, AccessSession) and parent.grant_id is not None
+    parent = subject.authority.admit_human(connection_id=subject.connection)
+    assert isinstance(parent, AccessSession) and parent.kind is SessionKind.HUMAN
     recipient = uuid4()
     subject.owner.connections[recipient] = parent.client_id
     subject.advance(60)
-    child = subject.authority.delegate(
+    child = subject.authority.attend(
         connection_id=subject.connection,
         parent_session_id=parent.session_id,
         recipient_connection_id=recipient,
-        grant_id=parent.grant_id,
         scope=changed(parent.scope, allow_delegation=False, actions=frozenset()),
     )
     assert isinstance(child, AccessSession)
-    assert child.parent_session_id == parent.session_id and child.expires_at == parent.expires_at
+    assert child.parent_session_id == parent.session_id
+    assert child.expires_at == min(parent.expires_at, child.issued_at + ACCESS_LEASE_MAXIMUM)
     assert not child.scope.actions and not child.scope.allow_delegation
     subject.authority.disconnect(subject.connection)
     assert not subject.owner.active
@@ -375,20 +375,21 @@ def test_cross_connection_lookup_cannot_disclose_or_retire_victims_session(subje
 
 
 def test_child_expiry_clips_to_remaining_monotonic_parent_budget(subject: Subject) -> None:
-    parent = subject.admit()
-    assert isinstance(parent, AccessSession) and parent.grant_id is not None
+    parent = subject.authority.admit_human(connection_id=subject.connection)
+    assert isinstance(parent, AccessSession) and parent.kind is SessionKind.HUMAN
     recipient = uuid4()
     subject.owner.connections[recipient] = parent.client_id
+    # The wall clock barely moves while the monotonic clock spends all but five seconds of the parent's budget.
+    spent = (parent.expires_at - parent.issued_at).total_seconds() - 5
     context = subject.owner.current.context
     subject.owner.current = SessionAuthorityFacts(
         subject.owner.current.profile,
-        changed(context, now=context.now + timedelta(seconds=1), monotonic_now=context.monotonic_now + 295),
+        changed(context, now=context.now + timedelta(seconds=1), monotonic_now=context.monotonic_now + spent),
     )
-    child = subject.authority.delegate(
+    child = subject.authority.attend(
         connection_id=subject.connection,
         parent_session_id=parent.session_id,
         recipient_connection_id=recipient,
-        grant_id=parent.grant_id,
         scope=parent.scope,
     )
     assert isinstance(child, AccessSession)
