@@ -501,9 +501,20 @@ def _stored_key_refusal(
         return AccessDenialCode.KEY_INACTIVE
     if session.binding.profile_id != profile.binding.profile_id:
         return AccessDenialCode.PROFILE_MISMATCH
-    if session.binding != profile.binding or key.binding != profile.binding:
+    # A key holds its own wrap of the profile DEK, so a password change (custody
+    # generation) leaves it usable; only another installation, owner or DEK does not.
+    if not (_same_key_custody(session.binding, profile.binding) and _same_key_custody(key.binding, profile.binding)):
         return AccessDenialCode.CUSTODY_CHANGED
     return _key_expiry_refusal(key, gate, context)
+
+
+def _same_key_custody(held: ProfileAccessBinding, current: ProfileAccessBinding) -> bool:
+    return (
+        held.profile_id == current.profile_id
+        and held.installation_id == current.installation_id
+        and held.os_owner_id == current.os_owner_id
+        and held.dek_epoch == current.dek_epoch
+    )
 
 
 def _key_expiry_refusal(

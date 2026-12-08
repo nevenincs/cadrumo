@@ -41,7 +41,7 @@ from cadrumo_client.contracts.session_policy import (
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
-NOW = datetime(2026, 12, 8, 12, tzinfo=UTC)
+NOW = datetime(1980, 10, 10, 12, tzinfo=UTC)
 READ = "user-profile.read"
 WRITE = "user-profile.field-mutation"
 
@@ -179,15 +179,17 @@ def _profile(**updates: object) -> Flip:
     return lambda case: replace(case, profile=changed(case.profile, **updates))
 
 
-def _other_custody(case: KeyCase) -> KeyCase:
+def _password_changed(case: KeyCase) -> KeyCase:
     moved = changed(case.profile.binding, custody_generation=case.profile.binding.custody_generation + 1)
     return replace(case, profile=changed(case.profile, binding=moved))
 
 
-def _key_of_other_custody(case: KeyCase) -> KeyCase:
-    assert case.key is not None
-    moved = changed(case.key.binding, dek_epoch=uuid4())
-    return replace(case, key=changed(case.key, binding=moved))
+def _key_binding(**updates: object) -> Flip:
+    def flip(case: KeyCase) -> KeyCase:
+        assert case.key is not None
+        return replace(case, key=changed(case.key, binding=changed(case.key.binding, **updates)))
+
+    return flip
 
 
 def _other_profile(case: KeyCase) -> KeyCase:
@@ -227,8 +229,9 @@ NECESSARY_CONDITIONS: dict[str, tuple[Flip, AccessDenialCode]] = {
         _gate(key_store=KeyStoreState.KEY_STORE_UNAVAILABLE),
         AccessDenialCode.KEY_STORE_UNAVAILABLE,
     ),
-    "profile custody changed": (_other_custody, AccessDenialCode.CUSTODY_CHANGED),
-    "key bound to other custody": (_key_of_other_custody, AccessDenialCode.CUSTODY_CHANGED),
+    "key wraps another DEK epoch": (_key_binding(dek_epoch=uuid4()), AccessDenialCode.CUSTODY_CHANGED),
+    "key of another installation": (_key_binding(installation_id=uuid4()), AccessDenialCode.CUSTODY_CHANGED),
+    "key of another OS owner": (_key_binding(os_owner_id="owner-b"), AccessDenialCode.CUSTODY_CHANGED),
     "session of another profile": (_other_profile, AccessDenialCode.PROFILE_MISMATCH),
     "profile storage unavailable": (_profile(storage=Availability.UNAVAILABLE), AccessDenialCode.STORAGE_UNAVAILABLE),
     "another runtime boot": (_context(runtime_boot_id=uuid4()), AccessDenialCode.RUNTIME_CHANGED),
@@ -272,6 +275,7 @@ IRRELEVANT_FACTS: dict[str, Flip] = {
     "private-work fence closed": _context(private_work_available=False),
     "another authenticated client": _context(authenticated_client_id=uuid4()),
     "monotonic clock reset": _context(monotonic_now=0.0),
+    "password changed (custody generation moved)": _password_changed,
     "clock untrusted for a key with no expiry": lambda case: _gate(clock=ClockState.CLOCK_UNTRUSTED)(
         _key(expires_at=None)(case)
     ),
