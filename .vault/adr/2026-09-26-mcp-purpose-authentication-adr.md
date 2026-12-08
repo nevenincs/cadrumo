@@ -17,9 +17,9 @@ related:
   - "[[2026-10-04-runtime-manager-architecture-adr]]"
 supersedes:
   - '2026-10-27-mcp-purpose-authentication-worker-loss-recovery-adr'
-modified: '2026-10-28'
+modified: '2026-12-08'
 body_schema: 'body-v2'
-body_hash: 'sha256:0184a9d001ead03ce38da49e71d9f2dd0883d83845e95e5b58abfc1dbbd1f7df'
+body_hash: 'sha256:f7b6e42c0444f270304059576a2a09f4043875ef8eac36507147ca8525506c45'
 ---
 # `mcp-purpose-authentication` adr: local runtime ownership and replacement MCP harness | (**status:** `accepted`)
 
@@ -137,10 +137,10 @@ Profile worker loss suspends rather than retires. A worker that is positively lo
 
 - A human lease rebinds when the same native connection that held it (boot, peer process, frontend and connection id) presents the profile password or the stored receipt proof, valid for the current sign-in generation and originating OS login. The lease keeps its session id and original deadlines and is not renewed. A receipt is minted only under the post-publication mint rule. The same proof on any other connection is an ordinary sign-in under a new id.
 - Attended children present no proof. When their parent rebinds, each child whose own native connection is still open is re-admitted under its existing id, bounded by the parent's scope and remaining expiry. A child whose connection closed retires, and children of a parent that does not rebind retire with it.
-- An API-key lease rebinds only when its client presents the API key again on the same native connection within the window. The grant's validity, scope and unattended/OS-lock policy are rechecked at that point. The runtime keeps no copy of the key.
+- An API-key lease rebinds only when its client presents the API key again on the same native connection within the window. The grant's validity and scope are rechecked at that point; a system screen lock has no bearing on it. The runtime keeps no copy of the key.
 - The desktop presents its stored receipt proof automatically, once per loss, when it observes its own human lease suspended. If the receipt is refused, it asks for the password for the rest of the window. The agent service and MCP children never present the receipt; they wait for their parent.
 
-At the end of the window, every lease not rebound retires as `CUSTODY_UNAVAILABLE`. A lease whose own deadline passes during the window retires at that deadline. A second loss of the profile's worker within 10 minutes of a previous loss retires every lease of the profile immediately and opens no window. Sign-out, positive OS lock, originating OS logout, revocation and sign-in generation advance apply immediately during a suspension, and nothing rebinds the leases they retire. Rebinding never resumes work that was in flight at the loss; that work stays `UNKNOWN` until reconciled.
+At the end of the window, every lease not rebound retires as `CUSTODY_UNAVAILABLE`. A lease whose own deadline passes during the window retires at that deadline. A second loss of the profile's worker within 10 minutes of a previous loss retires every lease of the profile immediately and opens no window. Sign-out, originating OS logout, revocation and sign-in generation advance apply immediately during a suspension, and nothing rebinds the leases they retire. Rebinding never resumes work that was in flight at the loss; that work stays `UNKNOWN` until reconciled.
 
 Runtime loss invalidates live access leases; a replacement preserves supported durable state and refuses unknown private formats. Current-only schema changes follow the existing no-legacy regime, including zero affected nonterminal operations before breaking operation-contract cutover. They do not silently translate unknown grants or jobs. Bounded resource usage and redacted diagnostics remain runtime obligations. Upgrade orchestration and restart policy belong to the per-user manager in `2026-10-04-runtime-manager-architecture-adr`.
 
@@ -209,3 +209,5 @@ It is not a security sandbox for arbitrary code already running as the same OS a
 Accepted 2026-10-18 under `2026-10-18-runtime-authority-boundary-adr`, on the user's ruling of that day: "ensure there's no runtime management code in the cadrumo/ src".
 
 The wording "Profile-session and admitted-work inspection remain application capabilities." above is kept as accepted history. It now reads together with this ruling: Profile-session authority is the runtime's, implemented in `src/cadrumo_runtime`. Admitted-work inspection remains an application capability of the tax package, hosted by the runtime.
+
+Rewritten 2026-12-08 under `2026-12-08-external-agent-mcp-adr` (constraints 46 and 51), accepted on the operator's ruling of 2026-12-08 that a system screen lock has no bearing on access.

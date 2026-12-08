@@ -3,9 +3,9 @@ tags:
   - '#adr'
   - '#idle-churn'
 date: '2026-10-16'
-modified: '2026-11-20'
+modified: '2026-12-08'
 body_schema: 'body-v2'
-body_hash: 'sha256:3141bcc17189463dbe4e4a8fcfa0c6e2f1eea14b0c5efa4c97d403517f90fe01'
+body_hash: 'sha256:50e50515fc9c855bbdc478d9d05194bb0f9498cc5630909923dc3f244d713788'
 related:
   - "[[2026-10-04-application-sign-in-adr]]"
   - "[[2026-10-04-desktop-shell-adr]]"
@@ -48,14 +48,14 @@ With the desktop open and idle, Cadrumo uses about 1.2 cores. The runtime alone 
 We will remove every idle polling loop named in `2026-10-16-idle-churn-audit` and replace each with an event source.
 
 - **Cues.** Connection events gain `sign_in_changed` for sign-in watchers, `service_lease_changed` for a service connection, and `attendance_changed` for a profile's person connections. The language cue is published when an operation completes for the profile, not by re-reading the hint file on every transport turn.
-- **Sign-in watch.** A `sign_in_status` request may ask to watch. The runtime then publishes `sign_in_changed` to that connection on human login, sign-out, retirement, held sign-in disconnect, host retirement, and any change in the observed OS login or lock state.
+- **Sign-in watch.** A `sign_in_status` request may ask to watch. The runtime then publishes `sign_in_changed` to that connection on human login, sign-out, retirement, held sign-in disconnect, host retirement, and any change in the observed OS login. On Windows, logon and logoff are pushed; a lock or unlock of the screen wakes nothing.
 - **Desktop.** The shell starts one `cadrumo-runtime session watch` child per window. It writes one JSON line for each change in presence, profile label, private profile id or runtime availability, and re-reads on a cue, on a pointer-directory change notification, and at the earliest status deadline. The sign-in view, the language host and the agent host all consume that one observation over Tauri channels and an in-process watch channel. Profile id resolution no longer spawns a child. Language and attendance refresh on event lines from the shared session hold, and the window receives attendance changes on a channel.
 - **Agent service.** It blocks on one queue fed by its connection's events, its stdin lifetime and a disconnect. It claims on start and after a cue, and keeps the generations it observed until a cue or its own write invalidates them.
 - **Runtime.** It verifies a service image once per connection and rechecks the kernel incarnation on every later request. Lifecycle observation wakes on deadlines, explicit wakes and, on Windows, WTS session notifications. The accept wait also wakes on those, instead of turning every 0.2 s.
 - **Worker.** Custody expiry waits for the earliest lease deadline or a custody change.
 - **Transport.** Idle connection loops block on the channel and a wake handle instead of peeking every 1-50 ms.
 
-Hypotheses that may change within the constraints: the cue names and fields; the `session watch` line shape; whether an OS lock-state change is detected by notification or by a re-observation at the next wake on platforms without WTS; the exact wait primitive on each platform.
+Hypotheses that may change within the constraints: the cue names and fields; the `session watch` line shape; whether an OS login change is detected by notification or by a re-observation at the next wake on platforms without WTS; the exact wait primitive on each platform.
 
 ## Rationale
 
@@ -79,3 +79,5 @@ Accepted under the user's explicit signal/slot-only orchestration ruling, record
 ## Amendment 2026-11-20: background-task cues name an opaque job
 
 Basis: `2026-11-20-ledger-classify-queue-adr`, constraint 7, on the operator's requirement of 2026-11-20. A window cue for a background job may name an opaque job identifier and the backend's opaque revision, so the window knows which job to re-read. It still carries no authority, no private fact and no deadline, and one typed re-read follows it. The status of this record is unchanged.
+
+Rewritten 2026-12-08 under `2026-12-08-external-agent-mcp-adr` (constraints 46 and 51), accepted on the operator's ruling of 2026-12-08 that a system screen lock has no bearing on access.

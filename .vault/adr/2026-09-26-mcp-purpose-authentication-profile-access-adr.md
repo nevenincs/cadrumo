@@ -3,9 +3,9 @@ tags:
   - '#adr'
   - '#mcp-purpose-authentication'
 date: '2026-09-26'
-modified: '2026-10-25'
+modified: '2026-12-08'
 body_schema: 'body-v2'
-body_hash: 'sha256:8f1481d61b57544ac52c88c0edb3c3ac1c8e53a37d38a0b292a8828852d58015'
+body_hash: 'sha256:1bc90287409c45ba23b45b74caffcd1bbd28813449f8c56356475840818446bd'
 related:
   - "[[2026-09-26-mcp-purpose-authentication-reference]]"
   - "[[2026-09-26-mcp-purpose-authentication-research]]"
@@ -53,7 +53,7 @@ The established CLI action envelope remains the machine contract under 2026-08-1
 
 One OS user plus canonical storage root owns a local runtime boundary. Ephemeral OS login-session provenance is distinct from application-session identity and is not part of durable grant binding. A profile has an immutable internal identity independent of its display label. Multiple password-protected profiles may share an OS account; this does not provide isolation against hostile code running as that same OS user.
 
-An automation grant binds an immutable profile, installation and OS owner, enrolled client identity, allowed operation scopes, allowed data projections and disclosure destination, optional tax-period constraints, unattended/OS-lock policy, explicit validity interval, and revocation/custody generations. No ambient active-profile or all-profiles default applies.
+An automation grant binds an immutable profile, installation and OS owner, enrolled client identity, allowed operation scopes, allowed data projections and disclosure destination, optional tax-period constraints, unattended policy, explicit validity interval, and revocation/custody generations. No ambient active-profile or all-profiles default applies.
 
 An API key is a high-entropy opaque authentication secret for that grant. It is neither a DEK, profile password, OAuth access token nor an AEAT credential. The server retains a verifier and protected grant state; the enrolled local client retains the secret in an approved secret store. A non-secret key identifier supports inventory and revocation.
 
@@ -83,7 +83,7 @@ Effective permission is the intersection of grant, child/session restrictions, c
 1. A new adapter or machine client can connect without an unlocked profile and inspect non-private status. Requesting private work with neither a matching key nor a live sign-in to resume returns an authorization-required result.
 2. (On MCP this request is not made by the agent: the agent never requests its own credential, and the person issues a key from a signed-in human session and configures it by reference in the MCP launch configuration. To issue a key, the person supplies the whole enrollment proposal, including the data categories the key may read, to `cadrumo-runtime config profile automation create` over stdin, and the runtime enrollment binds the disclosure destination to the key itself: results in those categories are released to whichever local MCP client presents that key. Amended 2026-10-12 on the owner's ruling "i followw your recommedation", recorded in `2026-10-12-mcp-parity-agent-inside-the-signed-in-profile-adr`; before that the agent's not requesting its own credential was pending the owner's confirmation, and the record did not say how a person-issued key names its use or where its results are released, so a CLI-issued key carried no disclosure.) Cadrumo creates a bounded single-use request binding the requesting connection, enrolled-client candidate, exact profile, requested scopes, output destination and duration. A pending request ID is safe to show; it is not authorization.
 3. The user, in a human-kind session on the CLI, the TUI or the desktop, inspects that request and proves the profile password through that frontend's dedicated secret channel. An MCP session never approves a request and carries no password. A password login elsewhere does not approve a waiting request. (Amended 2026-10-12 under `2026-10-12-mcp-parity-agent-inside-the-signed-in-profile-adr`. Earlier that day, under `2026-10-11-mcp-parity-full-parity-adr`, a human-kind session on any frontend could, with MCP carrying the password as a typed secret; before that only the CLI or TUI could.)
-4. The user approves attended access or explicitly enables unattended access, including whether it may continue during OS lock. Approval binds the exact request and reviewed permissions. Decline, expiry, mismatch and cancellation leave no active grant.
+4. The user approves attended access or explicitly enables unattended access. Approval binds the exact request and reviewed permissions. Decline, expiry, mismatch and cancellation leave no active grant.
 5. For unattended enrollment, Cadrumo stages the grant, verifier and separately protected profile unlock material. The API key is delivered directly into the enrolled client's approved secret store, or through an explicit one-time protected channel. Normal results contain only a credential reference.
 6. Activation occurs only when enrollment and protected delivery are consistent. Request identity provides idempotency. Delivery failure rolls back or leaves a non-usable recoverable enrollment; it must not expose an active orphan credential.
 7. The client proves possession to the authenticated local runtime. Grant identity, target profile, OS/installation binding, scope, expiry, revocation and custody generations are checked before data access. The runtime then issues a fresh session.
@@ -157,7 +157,7 @@ Access sessions are short, with a five-minute maximum lease, clipped to parent/g
 | Lock this profile everywhere | Invalidate all profile sessions, advance the human sign-in generation and delete the human receipt, and suspend every automation unlock until fresh password-authorized resume |
 | Resume a globally locked profile | Fresh password proof; show and explicitly select automation grants to reactivate within their original scope/end date |
 | Password rotation/reset, recovery reset or profile deletion | Revoke all automation grants/unlock material; require re-enrollment if the profile remains |
-| OS lock | End attended access; on positive lock evidence also advance the human sign-in generation and delete the human receipt; continue unattended work only if its enrollment explicitly permits it |
+| System screen lock | No effect: it ends, revokes, pauses and replaces no session, grant or sign-in |
 | Originating OS logout | Invalidate dependent human/attended sessions and descendants; do not revoke independent API grants |
 | Unattended login eligibility or required credential facilities unavailable/unknown | Fence dependent work; another login or surviving user manager is insufficient |
 | Last eligible logout | Fence private admission/effects, bounded runtime shutdown and custody release; no permanent grant revocation or profile-global suspension |
@@ -228,3 +228,5 @@ The authorized active-use amendment in `2026-10-04-application-sign-in-adr` repl
 Accepted 2026-10-18 under `2026-10-18-runtime-authority-boundary-adr`, on the user's ruling of that day: "ensure there's no runtime management code in the cadrumo/ src".
 
 The wording "AEAT retains direct human profile login, logout and creation" above is kept as accepted history. It now reads together with this ruling: AEAT retains those doors as presentation only. Their authentication, custody and session effects run in `src/cadrumo_runtime`, reached through the client contract. The "one serialized application owner" of automation control updates is the runtime's.
+
+Rewritten 2026-12-08 under `2026-12-08-external-agent-mcp-adr` (constraints 46 and 51), accepted on the operator's ruling of 2026-12-08 that a system screen lock has no bearing on access.
