@@ -5,7 +5,7 @@ tags:
 date: '2026-12-08'
 modified: '2026-12-08'
 body_schema: 'body-v2'
-body_hash: 'sha256:f0f67be57337220d97874adbb0e363faf0ddd36e41bd6ae84a6ea3bce51574dc'
+body_hash: 'sha256:843a709f23917298cf0b520802b185042d0ad7334bdcef7328b3397939c5fbf4'
 related:
   - "[[2026-12-08-external-agent-mcp-plan]]"
 ---
@@ -260,6 +260,9 @@ related:
 - `S91` `verify:` `pytest no_git_cli, year_literals, lint_scope, production_scan_surface` -> `pass`
 - `S90` `M` `docs/technical/articles/007-windows-login-process-containment-and-worker-authority.md`
 - `S90` `verify:` `rustfmt --edition 2024 --check native/manager/src/macos/login.rs native/manager/src/macos/activity.rs` -> `pass`
+- `S91` `M` `dev/quality/tests/test_no_screen_lock_input.py`
+- `S91` `verify:` `pytest dev/quality/tests/test_no_screen_lock_input.py (45: review fixes F2 and F3; lock_state string key, getattr and TS lockState fail; acquisition_lock.py passes; discard filter else, elif, one-code-twice and widened test fail)` -> `pass`
+- `S91` `verify:` `ruff check, ruff format --check, ty, pyrefly, basedpyright on the gate; pytest test_no_git_cli` -> `pass`
 
 ## Notes
 
@@ -282,3 +285,6 @@ related:
 - `S91` `lock_state` is matched as a Python identifier only, the login context's field; the AEAT acquisition lock's diagnostic key `'lock_state'` is string data and stays.
 - `S91` The test surface is not scanned: runtime tests post the Windows lock codes to prove they are discarded.
 - `S90` S90 review follow-up: comments and docs only
+- `S91` Review F2: `lock_state` and lockState are now matched as whole names in any form; only `src/cadrumo/application/auth/acquisition_lock.py` may say `lock_state` (the AEAT acquisition lock's state key).
+- `S91` Review F3: the discard filter's allowance is read from the syntax tree: only the int constant definitions and one not-in test naming both distinct codes with no else or elif pass.
+- `S91` Review F1, known limit: the removed Windows reader took the lock from the WTSINFOEX session flags; the gate guards that only by the removed names, and the runtime behaviour tests own the property. Production code unchanged.
