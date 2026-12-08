@@ -1668,6 +1668,9 @@ errors:
     profile_access_clock_invalid: El rellotge de l'ordinador no és prou fiable per
       comprovar aquest accés, per això s'ha rebutjat. Corregeix l'hora del sistema
       i torna-ho a provar.
+    profile_access_clock_untrusted: El rellotge de l'ordinador marca una hora anterior
+      a la que Cadrumo espera, així que s'ha rebutjat aquest accés. Confirma el rellotge
+      a Cadrumo i torna-ho a provar.
     profile_access_connection_mismatch: Aquesta sol·licitud ha arribat per una connexió
       diferent de l'admesa, per això s'ha rebutjat.
     profile_access_custody_changed: La custòdia protegida del perfil ha canviat des
@@ -1679,6 +1682,10 @@ errors:
       ara mateix. Torna-ho a provar d'aquí a una estona.
     profile_access_disclosure_denied: El teu accés actual no permet mostrar aquestes
       dades, per això s'ha rebutjat la sol·licitud.
+    profile_access_door_switched_off: Cadrumo no accepta ara connexions d'aplicacions
+      externes, així que s'ha rebutjat aquesta sol·licitud.
+    profile_access_door_unavailable: Les connexions d'aplicacions externes no estan
+      disponibles ara. Obre Cadrumo en aquest ordinador i torna-ho a provar.
     profile_access_fresh_password_required: Aquesta operació necessita la teva contrasenya
       de nou. Torna a iniciar la sessió amb la contrasenya.
     profile_access_frontend_denied: Aquesta operació no està permesa des d'aquesta
@@ -1693,6 +1700,9 @@ errors:
       Emet una clau nova en persona i torna-ho a provar.
     profile_access_key_inactive: La clau d'accés d'aquesta sol·licitud no és activa.
       Emet una clau nova en persona i torna-ho a provar.
+    profile_access_key_store_unavailable: Ara no es pot llegir el magatzem de credencials
+      del sistema, així que s'ha rebutjat aquest accés. Desbloqueja'l i torna-ho a
+      provar.
     profile_access_operation_denied: Aquesta operació no està permesa amb el teu accés
       actual, per això s'ha rebutjat.
     profile_access_operation_unavailable: Aquesta operació no és disponible ara mateix.

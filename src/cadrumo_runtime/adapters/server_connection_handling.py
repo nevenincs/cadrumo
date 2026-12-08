@@ -70,7 +70,16 @@ from cadrumo_client.contracts.profile_selection import (
     LoginTargetReply,
     LoginTargetRequest,
 )
-from cadrumo_client.contracts.service_access import ServiceAdmission, ServiceAdmissionStatusQuery, ServiceConnect
+from cadrumo_client.contracts.service_access import (
+    ApplicationAttach,
+    DoorConnect,
+    DoorRegistration,
+    DoorTicketRequest,
+    KeyVerification,
+    ServiceAdmission,
+    ServiceAdmissionStatusQuery,
+    ServiceConnect,
+)
 from cadrumo_client.contracts.sign_in import HumanSignedOut, SignInStatusReply, SignInStatusRequest
 from cadrumo_client.contracts.transport import ConnectionContext
 from cadrumo_client.contracts.view_stream import ViewAttachRequest, ViewConnect
@@ -257,6 +266,11 @@ class RuntimeConnectionHandling:
                 self.profiles.view_connect(context, channel, request)
                 return
             first = False
+            if isinstance(
+                request, ApplicationAttach | DoorRegistration | DoorConnect | DoorTicketRequest | KeyVerification
+            ):
+                # The door's frames are part of the protocol before this runtime serves them.
+                raise RefusalError(RefusalCode.INVALID_FRAME, check="door_frame_not_served")
             status = self._dispatch_profile_request(channel, context, request)
             if self.profiles is not None:
                 # What the request changed may move a lease's deadline or end one.

@@ -17,7 +17,15 @@ import pytest
 from cadrumo.tests.process_support import runtime_namespace_base
 from cadrumo_client.contracts.contracts import ClientHello, RefusalCode, RefusalError
 from cadrumo_client.contracts.deadline_budget import exchange_deadline
-from cadrumo_client.contracts.profile_access import SessionRequest
+from cadrumo_client.contracts.profile_access import Reply, SessionRequest
+from cadrumo_client.contracts.service_access import (
+    ApplicationAttach,
+    DoorConnect,
+    DoorRegistration,
+    DoorTicketRequest,
+    KeyVerification,
+)
+from cadrumo_client.transport.frame_io import read_document, write_document
 from cadrumo_client.transport.framing import VerifiedConnection
 from cadrumo_client.transport.posix_endpoint import PosixEndpoint
 from cadrumo_client.transport.windows import WindowsEndpoint
@@ -213,3 +221,31 @@ def test_accept_tick_is_absent_before_serving(tmp_path: Path) -> None:
     host = RetainedRuntimeTransportServer(endpoint, product_version="test-cohort", stop=Event())
     assert host.accept_tick_age() is None
     assert host.open_connection_count() == 0
+
+
+_UNSERVED_DOOR_FRAMES = (
+    ApplicationAttach(request_id=uuid4()),
+    DoorRegistration(request_id=uuid4(), process_id=4242, process_born=1),
+    DoorConnect(request_id=uuid4(), credential="ticket"),
+    DoorTicketRequest(request_id=uuid4()),
+    KeyVerification(request_id=uuid4(), key_id=uuid4()),
+)
+
+
+@pytest.mark.parametrize("frame", _UNSERVED_DOOR_FRAMES, ids=lambda frame: frame.action)
+def test_a_door_frame_this_runtime_does_not_serve_ends_only_its_connection(server, frame) -> None:
+    _host, endpoint = server
+    channel = endpoint.connect(timeout=2)
+    VerifiedConnection(
+        channel,
+        expected=ClientHello(product_version="test-cohort", storage_identity=endpoint.storage_identity),
+        deadline=exchange_deadline(),
+    )
+    try:
+        write_document(channel, frame, deadline=time.monotonic() + 2)
+        with pytest.raises(RefusalError):
+            read_document(channel, Reply, deadline=time.monotonic() + 2)
+    finally:
+        channel.close()
+    accepted = connect(endpoint)
+    accepted.close()

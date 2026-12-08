@@ -27,6 +27,36 @@ from ...core.time.utc import UtcInstant
 
 ACCESS_LEASE_MAXIMUM = timedelta(minutes=5)
 KEY_ROTATION_MAXIMUM_OVERLAP = timedelta(seconds=60)
+DOOR_ADMISSION_SECRET_VALIDITY = timedelta(seconds=30)
+"""How long a door registration secret or a connection ticket can be presented, once."""
+DOOR_ADMISSION_SECRET_BYTES = 32
+"""The length of a door registration secret and of a connection ticket."""
+
+
+class KeyState(StrEnum):
+    """Whether a stored key admits; an expired key is refused exactly as an absent one."""
+
+    USABLE = "usable"
+    EXPIRED = "expired"
+
+
+class ClockState(StrEnum):
+    """Whether key expiry can be judged against the wall clock of this storage root.
+
+    ``clock_untrusted`` holds while the clock reads behind the latest instant this
+    root has seen beyond the tolerance, until the signed-in person accepts the
+    present clock. It is distinct from the rollback latch of an evaluation.
+    """
+
+    TRUSTED = "trusted"
+    CLOCK_UNTRUSTED = "clock_untrusted"
+
+
+class KeyStoreState(StrEnum):
+    """Whether the OS store that holds the keys' wrap keys can be read; unavailable is never "no keys"."""
+
+    AVAILABLE = "available"
+    KEY_STORE_UNAVAILABLE = "key_store_unavailable"
 
 
 class ProfileAccessBinding(BaseModel):

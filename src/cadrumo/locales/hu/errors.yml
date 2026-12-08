@@ -1553,6 +1553,9 @@ errors:
     profile_access_clock_invalid: A számítógép órája nem elég megbízható a hozzáférés
       ellenőrzéséhez, ezért elutasítottuk. Javítsd ki a rendszeridőt, majd próbáld
       újra.
+    profile_access_clock_untrusted: A számítógép órája korábbi időt mutat, mint amire
+      a Cadrumo számít, ezért ezt a hozzáférést elutasította. Erősítsd meg az órát
+      a Cadrumóban, és próbáld újra.
     profile_access_connection_mismatch: Ez a kérés más kapcsolaton érkezett, mint
       amelyet engedélyeztünk, ezért elutasítottuk.
     profile_access_custody_changed: A profil védett tárolása megváltozott, mióta bejelentkeztél.
@@ -1563,6 +1566,10 @@ errors:
       el. Próbáld újra egy kis idő múlva.
     profile_access_disclosure_denied: A jelenlegi hozzáféréseddel ezek az adatok nem
       jeleníthetők meg, ezért a kérést elutasítottuk.
+    profile_access_door_switched_off: A Cadrumo most nem fogad kapcsolatot külső alkalmazásoktól,
+      ezért ezt a kérést elutasította.
+    profile_access_door_unavailable: A külső alkalmazások kapcsolatai most nem érhetők
+      el. Nyisd meg a Cadrumót ezen a számítógépen, és próbáld újra.
     profile_access_fresh_password_required: Ehhez a művelethez újra szükség van a
       jelszavadra. Jelentkezz be újra a jelszavaddal.
     profile_access_frontend_denied: Ez a művelet ebből a felületből nem engedélyezett,
@@ -1577,6 +1584,9 @@ errors:
       ki személyesen új kulcsot, majd próbáld újra.
     profile_access_key_inactive: Ennek a kérésnek a hozzáférési kulcsa nem aktív.
       Állíts ki személyesen új kulcsot, majd próbáld újra.
+    profile_access_key_store_unavailable: A rendszer hitelesítőadat-tárolója most
+      nem olvasható, ezért ezt a hozzáférést elutasította. Oldd fel a zárolását, és
+      próbáld újra.
     profile_access_operation_denied: Ez a művelet a jelenlegi hozzáféréseddel nem
       engedélyezett, ezért elutasítottuk.
     profile_access_operation_unavailable: Ez a művelet jelenleg nem érhető el. Próbáld

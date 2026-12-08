@@ -50,6 +50,9 @@ _DECISION = (
     AccessDenialCode.TRANSACTION_AUTHORITY_REQUIRED,
     AccessDenialCode.HUMAN_AUTHORITY_REQUIRED,
     AccessDenialCode.PERSON_ACT_REQUIRED,
+    AccessDenialCode.DOOR_UNAVAILABLE,
+    AccessDenialCode.DOOR_SWITCHED_OFF,
+    AccessDenialCode.CLOCK_UNTRUSTED,
 )
 _UNAVAILABLE = (
     AccessDenialCode.STORAGE_UNAVAILABLE,
@@ -57,6 +60,7 @@ _UNAVAILABLE = (
     AccessDenialCode.OPERATION_UNAVAILABLE,
     AccessDenialCode.BACKEND_UNAVAILABLE,
     AccessDenialCode.AUTHORITY_UNAVAILABLE,
+    AccessDenialCode.KEY_STORE_UNAVAILABLE,
 )
 _NO_ACTION = (
     *((code, NoRecoveryOutcome.SAFETY) for code in _SAFETY),

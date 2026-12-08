@@ -5,7 +5,7 @@ tags:
 date: '2026-12-08'
 modified: '2026-12-08'
 body_schema: 'body-v2'
-body_hash: 'sha256:843a709f23917298cf0b520802b185042d0ad7334bdcef7328b3397939c5fbf4'
+body_hash: 'sha256:88e2da41ac4b53d79e85089b6d4822b53ae2c50165bbf343b173c28611de9916'
 related:
   - "[[2026-12-08-external-agent-mcp-plan]]"
 ---
@@ -263,6 +263,34 @@ related:
 - `S91` `M` `dev/quality/tests/test_no_screen_lock_input.py`
 - `S91` `verify:` `pytest dev/quality/tests/test_no_screen_lock_input.py (45: review fixes F2 and F3; lock_state string key, getattr and TS lockState fail; acquisition_lock.py passes; discard filter else, elif, one-code-twice and widened test fail)` -> `pass`
 - `S91` `verify:` `ruff check, ruff format --check, ty, pyrefly, basedpyright on the gate; pytest test_no_git_cli` -> `pass`
+- `S01` `M` `src/cadrumo_client/contracts/service_access.py`
+- `S01` `M` `src/cadrumo_client/contracts/profile_access.py`
+- `S01` `M` `src/cadrumo_client/contracts/access_refusals.py`
+- `S01` `M` `src/cadrumo/application/user_profile/access_contracts.py`
+- `S01` `M` `src/cadrumo/application/user_profile/access_refusal_words.py`
+- `S01` `M` `src/cadrumo/application/user_profile/access_refusal_preconditions.py`
+- `S01` `M` `src/cadrumo/locales/ca/errors.yml`
+- `S01` `M` `src/cadrumo/locales/en/errors.yml`
+- `S01` `M` `src/cadrumo/locales/es/errors.yml`
+- `S01` `M` `src/cadrumo/locales/hu/errors.yml`
+- `S01` `M` `src/cadrumo_runtime/adapters/server_connection_handling.py`
+- `S01` `M` `src/cadrumo_runtime/adapters/tests/test_server.py`
+- `S01` `M` `src/cadrumo/application/user_profile/tests/test_access_refusal_door.py`
+- `S01` `A` `src/cadrumo/application/user_profile/tests/test_key_state_contracts.py`
+- `S01` `A` `src/cadrumo_client/contracts/tests/test_door_access.py`
+- `S01` `A` `src/cadrumo_client/contracts/tests/test_access_decision_records.py`
+- `S01` `verify:` `pytest test_door_access, test_access_decision_records, test_key_state_contracts (110: round trip and malformed refusal of every added part; absent, removed, wrong-secret and expired keys get one outward answer)` -> `pass`
+- `S01` `verify:` `pytest test_access_refusal_door, test_access_refusal_words (249)` -> `pass`
+- `S01` `verify:` `pytest test_server door frames (5: each door frame still ends only its connection with INVALID_FRAME)` -> `pass`
+- `S01` `verify:` `pytest -n 8 src/cadrumo_client src/cadrumo/application/user_profile src/cadrumo_mcp dev/quality/tests/test_no_screen_lock_input.py src/cadrumo/locales dev/locales/tests (6076 passed, 10 failed)` -> `fail`
+- `S01` `verify:` `pytest src/cadrumo_runtime/adapters/tests (836 passed, 1 failed)` -> `fail`
+- `S01` `verify:` `pytest dev/quality/tests/test_no_screen_lock_input.py (45)` -> `pass`
+- `S01` `verify:` `uv run --no-sync python -m dev.quality.types --full (7 diagnostics, all pre-existing, none in a touched file)` -> `pass`
+- `S01` `verify:` `uv run --no-sync python -m dev.operation_contract_manifest.generate --check (no operation schema changed)` -> `pass`
+- `S01` `verify:` `uv run --no-sync lint-imports --config .importlinter --no-cache (31 kept)` -> `pass`
+- `S01` `verify:` `just check-import-boundaries (2 hard findings in dev/mcp_eval/door_ladder and stale dev load metadata)` -> `fail`
+- `S01` `verify:` `ruff check and ruff format --check on touched Python files` -> `pass`
+- `S01` `verify:` `python -m dev.mcp_eval.door_ladder (windows, harness: R01-R20 not_reachable, none fail; registration, ticket and key-verification parts now detected; R21-R23 and K1-K3 not_run without a package or starter)` -> `pass`
 
 ## Notes
 
@@ -288,3 +316,7 @@ related:
 - `S91` Review F2: `lock_state` and lockState are now matched as whole names in any form; only `src/cadrumo/application/auth/acquisition_lock.py` may say `lock_state` (the AEAT acquisition lock's state key).
 - `S91` Review F3: the discard filter's allowance is read from the syntax tree: only the int constant definitions and one not-in test naming both distinct codes with no else or elif pass.
 - `S91` Review F1, known limit: the removed Windows reader took the lock from the WTSINFOEX session flags; the gate guards that only by the removed names, and the runtime behaviour tests own the property. Production code unchanged.
+- `S01` Files forced by the contract beyond the Step's four: refusal words, refusal recovery classification and its test, four errors catalogues through dev.locales set-batch, and a runtime dispatch guard with its test that keeps the door frames refused with `INVALID_FRAME` until later Steps serve them (the unions now parse them).
+- `S01` Pre-existing failures, not caused by this Step: 10 locale tests (justificante keys, ledger and invoice extras, desktop chrome, casilla orthography, finding facts), none on a key this Step added; `test_server::test_connection_identity_and_disconnect_are_independent` expects an AccessRefusal field set that lacks `holder_started_at` and `holder_releases_by;` check-import-boundaries hard findings in `dev/mcp_eval/door_ladder` probe.py and `product_facts.py` and stale dev import-load metadata.
+- `S01` Naming choices where the ADR leaves names open: PeerClass.DOOR; frames `application_attach,` `door_registration` `(process_id,` `process_born),` `door_connect` (credential registration|ticket), `door_ticket,` `key_verification` `(key_id,` optional `session_id);` replies `application_attached,` `door_registered,` `door_connected,` `door_ticket_issued` (announces a runtime-to-door secret frame), `key_verified;` DoorSwitch (on, bind, address, port 1024-65535 per c.21, revision); KeyState, ClockState, KeyStoreState; KeyVerificationOutcome with `door_answer;` AccessDecisionRecord with DoorGateFacts and ServiceTreeOrigin; ConsoleHelperAttribution `(package_path,` `image_digest);` `DOOR_ADMISSION_SECRET_VALIDITY` 30 s and `DOOR_ADMISSION_SECRET_BYTES` 32.
+- `S01` Discovery ran without semantic search; vaultspec-rag was unavailable. Linux-only and macOS-only tests were not run on this Windows host.

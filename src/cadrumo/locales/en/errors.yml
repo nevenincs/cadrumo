@@ -1520,6 +1520,8 @@ errors:
       the one that was admitted, so it was refused.
     profile_access_clock_invalid: The computer clock is not reliable enough to check
       this access, so it was refused. Correct the system time and try again.
+    profile_access_clock_untrusted: The computer clock reads earlier than Cadrumo
+      expects, so this access was refused. Confirm the clock in Cadrumo and try again.
     profile_access_connection_mismatch: This request came over a different connection
       than the one that was admitted, so it was refused.
     profile_access_custody_changed: The profile's protected storage changed since
@@ -1530,6 +1532,10 @@ errors:
       right now. Try again in a moment.
     profile_access_disclosure_denied: Your current access does not allow this data
       to be shown, so the request was refused.
+    profile_access_door_switched_off: Cadrumo is not accepting connections from outside
+      applications right now, so this request was refused.
+    profile_access_door_unavailable: Connections from outside applications are not
+      available right now. Open Cadrumo on this computer and try again.
     profile_access_fresh_password_required: This operation needs your password again.
       Sign in again with your password.
     profile_access_frontend_denied: This operation is not allowed from this interface,
@@ -1544,6 +1550,8 @@ errors:
       a new key in person and try again.
     profile_access_key_inactive: The access key behind this request is not active.
       Issue a new key in person and try again.
+    profile_access_key_store_unavailable: The system credential store cannot be read
+      right now, so this access was refused. Unlock it and try again.
     profile_access_operation_denied: This operation is not permitted with your current
       access, so it was refused.
     profile_access_operation_unavailable: This operation is not available right now.
