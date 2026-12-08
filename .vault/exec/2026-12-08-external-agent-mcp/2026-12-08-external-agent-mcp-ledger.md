@@ -5,7 +5,7 @@ tags:
 date: '2026-12-08'
 modified: '2026-12-09'
 body_schema: 'body-v2'
-body_hash: 'sha256:731e6b654eaf14cf4b83edd113dd1342ad3fc4b35626115761a695067a112fde'
+body_hash: 'sha256:08567474e1b7a5bab428b58886ccb3c9aa5c6ff9235c3839da4472cf18a953cd'
 related:
   - "[[2026-12-08-external-agent-mcp-plan]]"
 ---
@@ -300,6 +300,10 @@ related:
 - `S02` `verify:` `ruff check and ruff format --check on touched files` -> `pass`
 - `S02` `verify:` `python -m dev.operation_contract_manifest.generate --check (matches)` -> `pass`
 - `S02` `verify:` `python -m dev.mcp_eval.door_ladder (exit 0; 26 rungs: 20 not_reachable, 6 not_run; no expect-green set, ladder Step not closed)` -> `pass`
+- `S01` `M` `src/cadrumo_client/contracts/tests/test_door_access.py`
+- `S01` `verify:` `uv run --no-sync pytest src/cadrumo_client/contracts/tests (699 passed, correction)` -> `pass`
+- `S01` `verify:` `uv run --no-sync python -m dev.quality.types --full (exit 0, same 7 pre-existing advisories, correction)` -> `pass`
+- `S01` `verify:` `uv run --no-sync python -m dev.operation_contract_manifest.generate --check (correction)` -> `pass`
 
 ## Notes
 
@@ -331,3 +335,4 @@ related:
 - `S01` Discovery ran without semantic search; vaultspec-rag was unavailable. Linux-only and macOS-only tests were not run on this Windows host.
 - `S02` A key with no expiry cannot be expressed by `AccessAllowed.expires_at` or `KeyVerified.expires_at,` both required instants; the key-session policy returns its own KeySessionAllowed with `key_expires_at` None for such a key, and the wire field needs correcting before the runtime serves key verification.
 - `S02` The per-operation scope condition is the optional `requested_scope` argument; wiring it at private submission is left to the runtime Steps.
+- `S01` Correction (ADR c.11/c.14): `KeyVerified.expires_at` became `key_expires_at,` the key's own expiry, optional (None = key with no expiry), matching KeySessionAllowed; a key-admitted session has no lease. AccessAllowed unchanged: key sessions are decided as KeySessionAllowed, AccessAllowed serves only the existing lineage kinds.

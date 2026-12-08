@@ -77,7 +77,17 @@ _REPLIES: tuple[tuple[type[BaseModel], dict[str, Any]], ...] = (
             **_ids(),
             "profile_id": str(uuid4()),
             "session_id": str(uuid4()),
-            "expires_at": "2026-12-08T10:05:00Z",
+            "key_expires_at": "2027-06-08T00:00:00Z",
+        },
+    ),
+    (
+        KeyVerified,
+        {
+            "kind": "key_verified",
+            **_ids(),
+            "profile_id": str(uuid4()),
+            "session_id": str(uuid4()),
+            "key_expires_at": None,
         },
     ),
 )
@@ -125,6 +135,25 @@ _MALFORMED_REQUESTS: tuple[dict[str, Any], ...] = (
 def test_a_malformed_door_request_is_refused(document: dict[str, Any]) -> None:
     with pytest.raises(ValidationError):
         Request.model_validate_json(canonical_json_bytes(document))
+
+
+def _key_verified(**members: Any) -> dict[str, Any]:
+    return {"kind": "key_verified", **_ids(), "profile_id": str(uuid4()), "session_id": str(uuid4()), **members}
+
+
+@pytest.mark.parametrize(
+    "document",
+    [
+        _key_verified(),
+        _key_verified(expires_at="2026-12-08T10:05:00Z"),
+        _key_verified(key_expires_at=None, expires_at="2026-12-08T10:05:00Z"),
+        _key_verified(key_expires_at="2027-06-08T00:00:00"),
+    ],
+    ids=["no-key-expiry-stated", "session-lease", "lease-beside-key-expiry", "naive-instant"],
+)
+def test_a_key_verified_reply_states_only_the_keys_expiry(document: dict[str, Any]) -> None:
+    with pytest.raises(ValidationError):
+        Reply.model_validate_json(canonical_json_bytes(document))
 
 
 @pytest.mark.parametrize("peer_class", ["service", "desktop", "human", ""])

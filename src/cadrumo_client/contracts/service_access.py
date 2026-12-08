@@ -310,7 +310,11 @@ class KeyVerification(BaseModel):
 
 
 class KeyVerified(BaseModel):
-    """The presented secret matched and every gate of the key-admitted session holds."""
+    """The presented secret matched and every gate of the key-admitted session holds.
+
+    A key-admitted session has no lease: it lasts while the key is unexpired,
+    the runtime boot lives and the door connection stays open.
+    """
 
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
     kind: Literal["key_verified"] = "key_verified"
@@ -319,7 +323,8 @@ class KeyVerified(BaseModel):
     connection_id: UUID
     profile_id: UUID
     session_id: UUID
-    expires_at: UtcInstant
+    key_expires_at: UtcInstant | None
+    """The key's own expiry; ``None`` for a key added with no expiry."""
 
 
 class DoorBind(StrEnum):
