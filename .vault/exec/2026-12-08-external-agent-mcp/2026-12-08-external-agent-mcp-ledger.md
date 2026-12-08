@@ -3,9 +3,9 @@ tags:
   - '#exec'
   - '#external-agent-mcp'
 date: '2026-12-08'
-modified: '2026-12-08'
+modified: '2026-12-09'
 body_schema: 'body-v2'
-body_hash: 'sha256:88e2da41ac4b53d79e85089b6d4822b53ae2c50165bbf343b173c28611de9916'
+body_hash: 'sha256:731e6b654eaf14cf4b83edd113dd1342ad3fc4b35626115761a695067a112fde'
 related:
   - "[[2026-12-08-external-agent-mcp-plan]]"
 ---
@@ -291,6 +291,15 @@ related:
 - `S01` `verify:` `just check-import-boundaries (2 hard findings in dev/mcp_eval/door_ladder and stale dev load metadata)` -> `fail`
 - `S01` `verify:` `ruff check and ruff format --check on touched Python files` -> `pass`
 - `S01` `verify:` `python -m dev.mcp_eval.door_ladder (windows, harness: R01-R20 not_reachable, none fail; registration, ticket and key-verification parts now detected; R21-R23 and K1-K3 not_run without a package or starter)` -> `pass`
+- `S02` `M` `src/cadrumo_client/contracts/session_policy.py`
+- `S02` `A` `src/cadrumo_client/contracts/tests/test_key_session_policy.py`
+- `S02` `verify:` `pytest src/cadrumo_client/contracts/tests/test_key_session_policy.py (37 passed)` -> `pass`
+- `S02` `verify:` `pytest user_profile/tests, cadrumo_client/contracts/tests, cadrumo_runtime/application/tests, dev/quality/tests/test_no_screen_lock_input.py (2198 passed)` -> `pass`
+- `S02` `verify:` `python -m dev.quality.types --full (exit 0; 7 advisory diagnostics, none in touched files)` -> `pass`
+- `S02` `verify:` `lint-imports --config .importlinter --no-cache (31 kept, 0 broken)` -> `pass`
+- `S02` `verify:` `ruff check and ruff format --check on touched files` -> `pass`
+- `S02` `verify:` `python -m dev.operation_contract_manifest.generate --check (matches)` -> `pass`
+- `S02` `verify:` `python -m dev.mcp_eval.door_ladder (exit 0; 26 rungs: 20 not_reachable, 6 not_run; no expect-green set, ladder Step not closed)` -> `pass`
 
 ## Notes
 
@@ -320,3 +329,5 @@ related:
 - `S01` Pre-existing failures, not caused by this Step: 10 locale tests (justificante keys, ledger and invoice extras, desktop chrome, casilla orthography, finding facts), none on a key this Step added; `test_server::test_connection_identity_and_disconnect_are_independent` expects an AccessRefusal field set that lacks `holder_started_at` and `holder_releases_by;` check-import-boundaries hard findings in `dev/mcp_eval/door_ladder` probe.py and `product_facts.py` and stale dev import-load metadata.
 - `S01` Naming choices where the ADR leaves names open: PeerClass.DOOR; frames `application_attach,` `door_registration` `(process_id,` `process_born),` `door_connect` (credential registration|ticket), `door_ticket,` `key_verification` `(key_id,` optional `session_id);` replies `application_attached,` `door_registered,` `door_connected,` `door_ticket_issued` (announces a runtime-to-door secret frame), `key_verified;` DoorSwitch (on, bind, address, port 1024-65535 per c.21, revision); KeyState, ClockState, KeyStoreState; KeyVerificationOutcome with `door_answer;` AccessDecisionRecord with DoorGateFacts and ServiceTreeOrigin; ConsoleHelperAttribution `(package_path,` `image_digest);` `DOOR_ADMISSION_SECRET_VALIDITY` 30 s and `DOOR_ADMISSION_SECRET_BYTES` 32.
 - `S01` Discovery ran without semantic search; vaultspec-rag was unavailable. Linux-only and macOS-only tests were not run on this Windows host.
+- `S02` A key with no expiry cannot be expressed by `AccessAllowed.expires_at` or `KeyVerified.expires_at,` both required instants; the key-session policy returns its own KeySessionAllowed with `key_expires_at` None for such a key, and the wire field needs correcting before the runtime serves key verification.
+- `S02` The per-operation scope condition is the optional `requested_scope` argument; wiring it at private submission is left to the runtime Steps.
