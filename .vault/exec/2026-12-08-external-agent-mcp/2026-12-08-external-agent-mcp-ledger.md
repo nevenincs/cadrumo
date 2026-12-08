@@ -5,7 +5,7 @@ tags:
 date: '2026-12-08'
 modified: '2026-12-09'
 body_schema: 'body-v2'
-body_hash: 'sha256:6c51462cf2b5a5b715b54aeb47a2d3579739a9824baead17c4ed0afd3f526b8c'
+body_hash: 'sha256:b72132226085e9c8ed8454567f5d0c8db715bb369873d8d05a5b901b63fa5fd6'
 related:
   - "[[2026-12-08-external-agent-mcp-plan]]"
 ---
@@ -312,6 +312,10 @@ related:
 - `S04` `verify:` `grep for delegate callers in src dev native docs: none` -> `pass`
 - `S04` `verify:` `ruff check, ruff format --check, ty on touched files` -> `pass`
 - `S04` `verify:` `pytest dev/quality/tests/test_no_screen_lock_input.py` -> `pass`
+- `S02` `M` `src/cadrumo_client/contracts/tests/test_key_session_policy.py`
+- `S02` `verify:` `review fix be3115a88f: pytest test_key_session_policy.py, user_profile test_access_policy.py, runtime test_session_authority.py and test_session_scope_lease.py on a HEAD snapshot (113 passed)` -> `pass`
+- `S02` `verify:` `ty check --python .venv and ruff check/format on touched files` -> `pass`
+- `S02` `verify:` `python -m dev.quality.year_literals (64 new, none in touched files; was 65)` -> `pass`
 
 ## Notes
 
@@ -346,3 +350,4 @@ related:
 - `S01` Correction (ADR c.11/c.14): `KeyVerified.expires_at` became `key_expires_at,` the key's own expiry, optional (None = key with no expiry), matching KeySessionAllowed; a key-admitted session has no lease. AccessAllowed unchanged: key sessions are decided as KeySessionAllowed, AccessAllowed serves only the existing lineage kinds.
 - `S04` Ladder gate does not apply: S86 open.
 - `S04` Full `src/cadrumo_runtime` run while another lane had host files mid-edit: 31 host native CLI tests failed (an environment input-source refusal and a load flake that passes alone), none reaching delegate or attend; dev.quality.types exit 1 only on `src/cadrumo/application/ledger/list_operation.py,` outside this Step.
+- `S02` Review F1/F2 fixed in be3115a88f: key custody compares `profile_id,` `installation_id,` `os_owner_id` and `dek_epoch,` not `custody_generation` (password change now in the change-nothing facts); NOW built without a filing-century year. Tests ran on a HEAD snapshot because another lane's uncommitted `peer_class` change to `access_contracts.py` and this test file is in the worktree; its two lines in the test file were left uncommitted.
