@@ -10,6 +10,7 @@ from __future__ import annotations
 from dataclasses import replace
 
 import pytest
+from pydantic import ValidationError
 
 from dev.mcp_eval.door_ladder.catalogue import RUNGS, Rung, RunInput, rung
 from dev.mcp_eval.door_ladder.evaluation import CheckOutcome, DriverMissingError, evaluate, evaluate_rung
@@ -17,6 +18,7 @@ from dev.mcp_eval.door_ladder.parts import KEY_PATH, PARTS, missing_parts
 from dev.mcp_eval.door_ladder.product_facts import ProductFacts
 from dev.mcp_eval.door_ladder.verdicts import (
     LadderReport,
+    PackageComparison,
     RungState,
     RungVerdict,
     UnknownRungError,
@@ -178,3 +180,13 @@ def test_evaluate_reports_every_rung_in_catalogue_order() -> None:
 
     assert tuple(item.slug for item in verdicts) == tuple(item.slug for item in RUNGS)
     assert {item.state for item in verdicts} == {RungState.NOT_REACHABLE, RungState.NOT_RUN}
+
+
+def test_the_report_names_the_package_checkout_comparison_and_refuses_another_value() -> None:
+    compared = _report().model_copy(update={"package": PackageComparison(checkout="mismatch", differing_modules=3)})
+
+    assert compared.package is not None
+    assert compared.package.checkout == "mismatch"
+    assert _report().package is None
+    with pytest.raises(ValidationError):
+        PackageComparison(checkout="unknown", differing_modules=0)

@@ -51,6 +51,15 @@ class RungVerdict(BaseModel):
     detail: str = ""
 
 
+class PackageComparison(BaseModel):
+    """Whether the package the keep-green rungs ran on carries the checkout's first-party modules."""
+
+    model_config = _FROZEN
+
+    checkout: str = Field(pattern=r"^(match|mismatch)$")
+    differing_modules: int = Field(ge=0)
+
+
 class LadderReport(BaseModel):
     """Every rung of the catalogue as one run found it, on one system and in one mode."""
 
@@ -59,6 +68,7 @@ class LadderReport(BaseModel):
     system: str = Field(pattern=r"^(windows|linux|macos)$")
     mode: str = Field(pattern=r"^(harness|attach)$")
     rungs: tuple[RungVerdict, ...]
+    package: PackageComparison | None = None
 
     def slugs(self) -> tuple[str, ...]:
         """Return the catalogue's slugs in report order."""

@@ -5,7 +5,7 @@ tags:
 date: '2026-12-08'
 modified: '2026-12-08'
 body_schema: 'body-v2'
-body_hash: 'sha256:a06dd3e72ab8ad5f118310ff6f843e2ff56955a0d1e83dc89c3125bfdb155404'
+body_hash: 'sha256:883bbc5ea9422404040fcb776d11f059c2b9f085e7282288a13c79f9d92bf73e'
 related:
   - "[[2026-12-08-external-agent-mcp-plan]]"
 ---
@@ -235,6 +235,9 @@ related:
 - `S86` `A` `dev/mcp_eval/tests/test_door_ladder_transcripts.py`
 - `S86` `A` `dev/mcp_eval/tests/test_door_ladder_tree.py`
 - `S86` `verify:` `pytest dev/mcp_eval/tests/test_door_ladder_evaluation.py dev/mcp_eval/tests/test_door_ladder_transcripts.py dev/mcp_eval/tests/test_door_ladder_tree.py -m 'unit or integration'` -> `pass`
+- `S86` `M` `dev/mcp_eval/door_ladder/verdicts.py`
+- `S86` `M` `dev/mcp_eval/door_ladder/ladder.py`
+- `S86` `M` `dev/mcp_eval/tests/test_door_ladder_evaluation.py`
 
 ## Notes
 

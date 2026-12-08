@@ -16,7 +16,7 @@ from .evaluation import RungCheck, evaluate
 from .probe import DoorRun, door_checks
 from .product_facts import ProductFacts, gather_product_facts
 from .service_tree import PackageInput, ServiceTreeRun, package_missing_parts, read_package, service_tree_checks
-from .verdicts import LadderReport
+from .verdicts import LadderReport, PackageComparison
 
 
 def this_system() -> str:
@@ -66,4 +66,12 @@ def run_ladder(
             resources.callback(tree.close)
             checks.update(service_tree_checks(tree))
         verdicts = evaluate(rungs, facts, frozenset(inputs), checks, extra_missing)
-    return LadderReport(system=this_system(), mode=request.mode, rungs=verdicts)
+    comparison = (
+        None
+        if package is None
+        else PackageComparison(
+            checkout="match" if package.matches_checkout else "mismatch",
+            differing_modules=package.differing_modules,
+        )
+    )
+    return LadderReport(system=this_system(), mode=request.mode, rungs=verdicts, package=comparison)
