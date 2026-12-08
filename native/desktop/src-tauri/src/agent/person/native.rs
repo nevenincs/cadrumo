@@ -421,7 +421,6 @@ impl NativeSession {
                             | "session_inactive"
                             | "session_expired"
                             | "profile_locked"
-                            | "os_locked"
                     ) =>
             {
                 self.refuse(

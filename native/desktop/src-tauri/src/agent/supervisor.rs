@@ -3,9 +3,10 @@
 //!
 //! The launcher starts when the canonical sign-in status reads present, with
 //! the runtime available and a profile selected. It stops, by closing its
-//! standard input, when any of that changes: sign-out, a lock, idle or
-//! absolute expiry, an unknown or unreadable status, another active profile,
-//! the runtime becoming unavailable, or the window closing. A verified installed
+//! standard input, when any of that changes: sign-out, the profile lock-down,
+//! idle or absolute expiry, an unknown or unreadable status, another active
+//! profile, the runtime becoming unavailable, or the window closing. A system
+//! screen lock changes none of these and stops nothing. A verified installed
 //! runtime child holds the exact person session; this host retains its pipe and
 //! nonsecret identity. Provider keys cross only a bounded service exchange.
 

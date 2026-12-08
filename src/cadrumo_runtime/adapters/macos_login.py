@@ -111,7 +111,7 @@ def _require_current_process_version(payload: bytes) -> str:
 
 @dataclass(frozen=True, slots=True)
 class MacosSessionObservation:
-    """Security framework session facts; graphic access is not unlocked proof."""
+    """Security framework session facts; graphic access is not unattended eligibility."""
 
     session_id: int
     attributes: int
@@ -141,7 +141,7 @@ def session_observation(session_id: int, status: int, observed: int, attributes:
     """Return the macOS session observation, None when no session, or refuse when inconsistent."""
     # SessionGetInfo forwards audit session flags, including bsm/audit.h's
     # console-access (0x2000) and authenticated (0x4000) facts. Neither is
-    # proof of an unlocked desktop or unattended eligibility.
+    # proof of unattended eligibility.
     if status == -60500:
         return None
     if status != 0 or observed != session_id or attributes & ~0x7031:

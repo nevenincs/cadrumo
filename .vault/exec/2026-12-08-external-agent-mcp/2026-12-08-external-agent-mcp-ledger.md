@@ -5,7 +5,7 @@ tags:
 date: '2026-12-08'
 modified: '2026-12-08'
 body_schema: 'body-v2'
-body_hash: 'sha256:a7b10504873e503680d56229e21a90aeff5207e18bf852f86709620ce2ec79b8'
+body_hash: 'sha256:8fb8f3489b478786fb484791d218f657d980cf5395a873ad655ae7d12eb4314c'
 related:
   - "[[2026-12-08-external-agent-mcp-plan]]"
 ---
@@ -198,6 +198,22 @@ related:
 - `S88` `verify:` `just check-style` -> `fail`
 - `S88` `verify:` `just check-format` -> `fail`
 - `S88` `verify:` `just check-import-boundaries` -> `fail`
+- `S89` `M` `native/desktop/src-tauri/src/agent/person/native.rs`
+- `S89` `M` `native/desktop/src-tauri/src/agent/supervisor.rs`
+- `S89` `M` `native/desktop/src-tauri/src/agent/supervisor/tests/live.rs`
+- `S89` `M` `src/cadrumo_agent_service/providers/persistence/store.py`
+- `S89` `M` `src/cadrumo_runtime/host/installation_door.py`
+- `S89` `M` `src/cadrumo_runtime/adapters/macos_login.py`
+- `S89` `M` `src/cadrumo_runtime/host/tests/test_receipt_login.py`
+- `S89` `verify:` `grep os_locked over src, native, dev (excluding build output)` -> `pass`
+- `S89` `verify:` `cmake --build --preset debug --target desktop-host-unit-test (1186 passed, 0 failed)` -> `pass`
+- `S89` `verify:` `desktop-host-unit-test filtered to agent::supervisor (44 passed, includes a_sign_in_that_stays_present_keeps_the_service_and_its_tree_read_after_read)` -> `pass`
+- `S89` `verify:` `pytest -m '' src/cadrumo_agent_service (1395 passed; the 16 tests needing the agent checkout and hosted root rerun with both set: 16 passed)` -> `pass`
+- `S89` `verify:` `pytest -m '' src/cadrumo_runtime/host/tests/test_receipt_login.py (6 passed: sign_out, logout, lock_down legs)` -> `pass`
+- `S89` `verify:` `mutation: logout revocation reason changed to authentication_required fails test_receipt_login at the reason assertion` -> `pass`
+- `S89` `verify:` `ruff check and ruff format --check on touched Python files` -> `pass`
+- `S89` `verify:` `rustfmt --check --edition 2024 on touched Rust files` -> `pass`
+- `S89` `verify:` `uv run --no-sync python -m dev.quality.types` -> `fail`
 
 ## Notes
 
@@ -205,3 +221,13 @@ related:
 - `S88` 29 CLI and runtime tests fail identically on the unchanged HEAD tree; pre-existing, not caused by this Step.
 - `S88` Linux-only and macOS-only native tests were not run on this Windows host.
 - `S88` Discovery ran without semantic search; vaultspec-rag was unavailable.
+- `S89` Type harness: 9 diagnostics, all in files this Step does not touch `(dev/mcp_eval/door_ladder,` dev/registry tests, dev/measure, state projection test, ledger list operation); none in a touched file.
+- `S89` No generated contract type or contract manifest carried the token, so nothing was regenerated.
+- `S89` The supervisor's single input, sign-in presence, is proven through the real runtime in Python across a delivered Windows lock and unlock notification (presence stays PRESENT, sessions live), sign-out, logout (reason `OS_SESSION_UNAVAILABLE,` kind revoked) and the profile lock-down (reason and kind `profile_locked);` the supervisor's response to that input is proven through real launcher processes in Rust (present read after read keeps the tree; leaving present stops it). The end-to-end case spanning a packaged runtime, the real agent service and a real system lock is S60's, run against a package.
+- `S89` Corrections of S88 folded in: installation door docstring says an active login; macOS session wording names unattended eligibility only; the logout leg now asserts the delivered retirement reason and an unknown observation delivers nothing.
+- `S89` The 16 agent service tests that need `CADRUMO_DEV_AGENT_CHECKOUT` or `CADRUMO_DEV_AGENT_HOSTED_ROOT` fail without them; environmental, not caused by this Step.
+- `S89` Linux-only and macOS-only tests were not run on this Windows host. Discovery ran without semantic search; vaultspec-rag was unavailable.
+- `S88` Test disposition, deleted: `src/cadrumo_runtime/adapters/tests/test_macos_console.py` (18 tests), `src/cadrumo_runtime/adapters/tests/test_linux_gnome_lock.py` (10), `dev/packaging/tests/test_linux_gnome_installation.py` (7), `dev/packaging/tests/test_gnome_login_observer.py` (5), `test_wheel_content_boundary::test_wheel_ships_exact_local_runtime_assets,` `test_macos_login::test_active_session_propagates_console_lock_state` and `::test_inactive_session_never_observes_console,` `test_installation_door::test_a_verified_login_with_no_lock_surface_is_admitted;` each tested only a removed lock observer or lock input.
+- `S88` Test disposition, rewritten from lock to logout: `src/cadrumo_runtime/host/tests/test_receipt_login.py,` `test_worker_loss_receipt.py,` `test_connection_cues.py,` `test_installation_door.py,` `test_installation_runtime.py,` `test_lifecycle_notices.py,` `test_login_observation.py,` `test_lifecycle_wake.py,` `test_sign_in_status.py;` `src/cadrumo_runtime/application/tests/test_session_authority_recovery.py;` `dev/docs/sequences/tests/test_runner.py;` `src/cadrumo_runtime/adapters/tests/test_linux_login.py,` `test_macos_login.py,` `test_windows_login.py,` `test_windows_login_inventory.py,` `test_windows_login_inventory_native.py.`
+- `S88` Test disposition, inverted to assert a lock changes nothing: `src/cadrumo/application/user_profile/tests/test_access_policy.py,` `test_access_refusal_door.py;` `src/cadrumo_runtime/application/tests/test_session_authority.py;` `src/cadrumo_runtime/adapters/tests/test_windows_session_notifications.py.` Every other test file in the commit only dropped the lock argument from a fixture or constructor.
+- `S88` Pre-existing failures and why each is unrelated: 9 to 10 locale test failures concern desktop settings, justificante import, invoice and ledger keys, modelo reconciliation field keys and casilla translation, none a key this Step removed, and parity shows no missing or extra lock key; check-style and check-format failures are in untouched ledger and modelo files; the import gate's one load failure is `dev.measure.encrypted_list_seek` missing sqlcipher3, a module newer than the previous metadata regeneration; `test_sign_in_status` setup failures come from the Windows capsule durability fence (MoveFileExW write-through, errno 5), vary between runs and pass on rerun; the 29 CLI and runtime failures fail identically on the unchanged parent tree.
