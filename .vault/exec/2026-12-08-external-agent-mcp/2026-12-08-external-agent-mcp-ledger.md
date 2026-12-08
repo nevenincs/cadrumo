@@ -5,7 +5,7 @@ tags:
 date: '2026-12-08'
 modified: '2026-12-09'
 body_schema: 'body-v2'
-body_hash: 'sha256:b72132226085e9c8ed8454567f5d0c8db715bb369873d8d05a5b901b63fa5fd6'
+body_hash: 'sha256:6090b30a2e9e96bcb7b8f4e7a0705f5b28cf02a06f66b798e9ac562d10cc5fff'
 related:
   - "[[2026-12-08-external-agent-mcp-plan]]"
 ---
@@ -316,6 +316,12 @@ related:
 - `S02` `verify:` `review fix be3115a88f: pytest test_key_session_policy.py, user_profile test_access_policy.py, runtime test_session_authority.py and test_session_scope_lease.py on a HEAD snapshot (113 passed)` -> `pass`
 - `S02` `verify:` `ty check --python .venv and ruff check/format on touched files` -> `pass`
 - `S02` `verify:` `python -m dev.quality.year_literals (64 new, none in touched files; was 65)` -> `pass`
+- `S01` `M` `dev/locales/tests/test_audit.py`
+- `S01` `verify:` `uv run --no-sync pytest src/cadrumo_runtime/adapters/tests/test_server.py -k door_frame (5: each door frame ends only its connection and the runtime records runtime_connection_refused with reason invalid_frame and refusal_check door_frame_not_served, review correction)` -> `pass`
+- `S01` `verify:` `uv run --no-sync pytest src/cadrumo_runtime/adapters/tests/test_server.py test_server_cleanup.py (47 passed, 1 failed: pre-existing test_connection_identity_and_disconnect_are_independent, review correction)` -> `fail`
+- `S01` `verify:` `product-identity prose set against _PROSE_KEYS per locale: no S01 key missing or extra; remaining failure of test_committed_catalogues_follow_contextual_product_identity_contract is the pre-existing desktop.settings.archive_file_filter, font_default, language, language_help and profile.schema.field.auth.numero_soporte.format (review correction)` -> `fail`
+- `S01` `verify:` `uv run --no-sync python -m dev.quality.types --full (exit 0, no diagnostic in a touched file, review correction)` -> `pass`
+- `S01` `verify:` `ruff check and ruff format --check on touched Python files (review correction)` -> `pass`
 
 ## Notes
 
@@ -351,3 +357,5 @@ related:
 - `S04` Ladder gate does not apply: S86 open.
 - `S04` Full `src/cadrumo_runtime` run while another lane had host files mid-edit: 31 host native CLI tests failed (an environment input-source refusal and a load flake that passes alone), none reaching delegate or attend; dev.quality.types exit 1 only on `src/cadrumo/application/ledger/list_operation.py,` outside this Step.
 - `S02` Review F1/F2 fixed in be3115a88f: key custody compares `profile_id,` `installation_id,` `os_owner_id` and `dek_epoch,` not `custody_generation` (password change now in the change-nothing facts); NOW built without a filing-century year. Tests ran on a HEAD snapshot because another lane's uncommitted `peer_class` change to `access_contracts.py` and this test file is in the worktree; its two lines in the test file were left uncommitted.
+- `S01` Review correction: the earlier note 'none on a key this Step added' was wrong. The `clock_untrusted,` `door_switched_off` and `door_unavailable` texts name Cadrumo in prose and were missing from `_PROSE_KEYS` in `dev/locales/tests/test_audit.py;` they are now listed (3 each in es, en, ca; 2 in hu, whose `door_unavailable` declines the name as Cadrumót). The product-identity test no longer has a cause from this Step.
+- `S01` Review correction: the door-frame verify line overclaimed, since the runtime writes no refusal frame and the test only saw a RefusalError. The test now asserts the runtime's `runtime_connection_refused` diagnostic carries reason `invalid_frame` and `refusal_check` `door_frame_not_served.` The connection diagnostic merged `diagnostic_error_fields` after the refusal code, so the error chain's reason (the check name) overwrote the code; the explicit code and check now win, as the handler's comment says.

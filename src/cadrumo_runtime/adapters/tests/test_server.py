@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import struct
 import sys
 import tempfile
@@ -14,6 +15,7 @@ from uuid import uuid4
 
 import pytest
 
+from cadrumo.tests.log_records import delivered_records
 from cadrumo.tests.process_support import runtime_namespace_base
 from cadrumo_client.contracts.contracts import ClientHello, RefusalCode, RefusalError
 from cadrumo_client.contracts.deadline_budget import exchange_deadline
@@ -233,7 +235,9 @@ _UNSERVED_DOOR_FRAMES = (
 
 
 @pytest.mark.parametrize("frame", _UNSERVED_DOOR_FRAMES, ids=lambda frame: frame.action)
-def test_a_door_frame_this_runtime_does_not_serve_ends_only_its_connection(server, frame) -> None:
+def test_a_door_frame_this_runtime_does_not_serve_ends_only_its_connection(
+    server, frame, caplog: pytest.LogCaptureFixture
+) -> None:
     _host, endpoint = server
     channel = endpoint.connect(timeout=2)
     VerifiedConnection(
@@ -241,11 +245,30 @@ def test_a_door_frame_this_runtime_does_not_serve_ends_only_its_connection(serve
         expected=ClientHello(product_version="test-cohort", storage_identity=endpoint.storage_identity),
         deadline=exchange_deadline(),
     )
-    try:
-        write_document(channel, frame, deadline=time.monotonic() + 2)
-        with pytest.raises(RefusalError):
-            read_document(channel, Reply, deadline=time.monotonic() + 2)
-    finally:
-        channel.close()
+    with caplog.at_level(logging.INFO, logger=_CONNECTION_LOGGER):
+        try:
+            write_document(channel, frame, deadline=time.monotonic() + 2)
+            with pytest.raises(RefusalError):
+                read_document(channel, Reply, deadline=time.monotonic() + 2)
+        finally:
+            channel.close()
+        # The runtime writes no refusal frame, so its own diagnostic is where the code shows.
+        deadline = time.monotonic() + 5
+        while not (refusals := _door_frame_refusals(caplog)) and time.monotonic() < deadline:
+            time.sleep(0.05)
+    assert [(vars(record)["reason"], vars(record)["refusal_check"]) for record in refusals] == [
+        (RefusalCode.INVALID_FRAME.value, "door_frame_not_served")
+    ]
     accepted = connect(endpoint)
     accepted.close()
+
+
+_CONNECTION_LOGGER = "cadrumo_runtime.adapters.server_connection_handling"
+
+
+def _door_frame_refusals(caplog: pytest.LogCaptureFixture) -> list[logging.LogRecord]:
+    return [
+        record
+        for record in delivered_records(caplog, _CONNECTION_LOGGER)
+        if record.getMessage() == "runtime_connection_refused"
+    ]
