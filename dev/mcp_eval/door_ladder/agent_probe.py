@@ -268,7 +268,7 @@ def user_temporary_root() -> Path:
     directory is created with mode 0700.
     """
     if sys.platform == "win32":
-        local = os.environ.get("LOCALAPPDATA")
+        local = os.environ.get("LOCALAPPDATA", "")
         if not local:
             raise RuntimeError("the agent probe needs LOCALAPPDATA to find the person's own temporary directory")
         return Path(local) / "Temp"
