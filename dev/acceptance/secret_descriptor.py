@@ -28,7 +28,6 @@ from contextlib import suppress
 from pathlib import Path
 
 from cadrumo.core.type_guards import is_str_keyed_dict
-from cadrumo.tests.audited_process import run_audited_process
 
 #: The descriptor number a Windows child sees the secret pipe on: the first after stdin, stdout and stderr.
 WINDOWS_CHILD_DESCRIPTOR = 3
@@ -73,6 +72,10 @@ def run_with_secret_descriptor(
                 env=env,
                 timeout=timeout,
             )
+        # The test tree is not installed, and installed children import this module through
+        # the acceptance CLI helpers; keep that parent-only dependency out of their import graph.
+        from cadrumo.tests.audited_process import run_audited_process
+
         completed = run_audited_process(
             build_argv(feed.read_end),
             capture_output=True,
