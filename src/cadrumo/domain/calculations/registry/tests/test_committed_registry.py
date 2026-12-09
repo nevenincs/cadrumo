@@ -65,7 +65,7 @@ def test_committed_modelo_130_registry_snapshot_is_calculable(
         enum_binding_values={"modelo-130-estimacion-directa-modalidad": "directa_normal"},
     )
 
-    covering = revision_covering("130", _YEAR)
+    covering = revision_serving_period("130", _YEAR, "1T")
     assert snapshot.revision.id == covering.id
     assert snapshot.revision.period_selector.year_from == revision_first_exercise("130", str(covering.id))
     assert {entry.target_casilla_id for entry in result.entries} == {

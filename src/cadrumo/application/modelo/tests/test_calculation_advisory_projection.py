@@ -26,7 +26,7 @@ from cadrumo.core.aggregation import BindingSourceKind
 from cadrumo.core.period import Period
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.domain.calculations.registry.schema_references import RegistrySnapshotRef
-from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope, revision_covering
+from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope, revision_serving_period
 from cadrumo.domain.deadlines.festivos import DeadlineHolidayCoverage
 from cadrumo.domain.modelos.calculation_revision import (
     CalculationRevision,
@@ -39,7 +39,7 @@ from cadrumo.domain.modelos.work_unit import WorkUnit, derive_work_unit_id
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
 _YEAR = filing_year_envelope().horizon
-_M130_REVISION = str(revision_covering("130", _YEAR).id)
+_M130_REVISION = str(revision_serving_period("130", _YEAR, "4T").id)
 
 
 def _diagnostic() -> CalculationSourceDiagnostic:

@@ -69,7 +69,10 @@ from cadrumo.core.retencion_soportada import RetencionSoportadaClase
 from cadrumo.domain.calculations.registry.binding_targets import revision_bindings_by_id
 from cadrumo.domain.calculations.registry.bindings import resolve_available_bound_inputs_by_casilla_id
 from cadrumo.domain.calculations.registry.formula_runtime import RegistryCalculationResult, calculate_registry_snapshot
-from cadrumo.domain.calculations.registry.tests.authored_editions import newest_authored_edition, revision_covering
+from cadrumo.domain.calculations.registry.tests.authored_editions import (
+    newest_authored_edition,
+    revision_serving_period,
+)
 from cadrumo.domain.calculations.registry.tests.modelo_100_registry_support import M100_NO_LET_PROPERTY_BINDINGS
 from cadrumo.domain.calculations.registry.tests.published_authority import (
     published_snapshot,
@@ -334,7 +337,7 @@ def test_modelo_project_no_revisions_guides_natural_m130_calculation(
         modelo="130",
         filing_year=_FILING_YEAR,
         period="1T",
-        revision=str(revision_covering("130", _FILING_YEAR).id),
+        revision=str(revision_serving_period("130", _FILING_YEAR, "1T").id),
     )
 
     result = invoke_cached_cli(
@@ -384,7 +387,7 @@ def test_modelo_project_uses_revision_declared_default_bindings(
         modelo="130",
         filing_year=filing_year,
         period="1T",
-        revision=str(revision_covering("130", filing_year).id),
+        revision=str(revision_serving_period("130", filing_year, "1T").id),
     )
     calc_result = invoke_cached_cli(
         [
@@ -493,7 +496,7 @@ def _calculate_four_quarters(runtime_profile: TestRuntimeProfile) -> None:
             modelo="130",
             filing_year=_FILING_YEAR,
             period=period,
-            revision=str(revision_covering("130", _FILING_YEAR).id),
+            revision=str(revision_serving_period("130", _FILING_YEAR, period).id),
         )
         calc_args = [
             "--format", "json",

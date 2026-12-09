@@ -29,7 +29,7 @@ from .....application.storage.calc_sheets.records import (
 )
 from .....application.storage.calc_sheets.theme import StyleRole
 from .....core.period import Period
-from .....domain.calculations.registry.tests.authored_editions import filing_year_envelope, revision_covering
+from .....domain.calculations.registry.tests.authored_editions import filing_year_envelope, revision_serving_period
 from ...workbook.calc_sheets_xlsx import materialize_export_plan
 from ..calc_sheets_apply_formatting import (
     build_base_font_requests,
@@ -213,7 +213,7 @@ def test_derived_guide_content_cannot_be_erased_by_a_merge() -> None:
     data = dict(_plan())
     data["metadata"] = SheetExportMetadata(
         modelo_id="130",
-        revision_id=revision_covering("130", _YEAR).id,
+        revision_id=revision_serving_period("130", _YEAR, "4T").id,
         filing_year=_YEAR,
         period=Period.from_year_and_code(_YEAR, "4T"),
         engine_version="test",

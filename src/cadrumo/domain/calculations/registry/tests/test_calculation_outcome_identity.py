@@ -37,7 +37,7 @@ from ..bindings import CasillaObservation, RegistryModeloObservation
 from ..formula_runtime import RegistryCalculationResult, RegistryCalculationUnresolvedOutcome
 from ..formula_runtime_ops import RegistryUnresolvedOutcomeReason
 from ..ids import LegalRefId, SourceRefId
-from .authored_editions import filing_year_envelope, revision_covering
+from .authored_editions import filing_year_envelope, revision_serving_period
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
 
@@ -48,7 +48,7 @@ _LEGAL_REFS: tuple[LegalRefId, ...] = ("ley-37-1992:art-21",)
 _SOURCE_REFS: tuple[SourceRefId, ...] = ("aeat-iva-2025",)
 
 _EXERCISE = filing_year_envelope().horizon
-_REVISION = str(revision_covering("130", _EXERCISE).id)
+_REVISION = str(revision_serving_period("130", _EXERCISE, "1T").id)
 
 _EARLIER_VALUE = Decimal("1")
 _LATER_VALUE = Decimal("999")
