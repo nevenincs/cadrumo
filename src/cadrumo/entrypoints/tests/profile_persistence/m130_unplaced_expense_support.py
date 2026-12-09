@@ -38,6 +38,7 @@ SALE_BASE = Decimal("2000.00")
 PRIOR_NET_INCOME = Decimal("13000")
 PRIOR_NET_INCOME_BINDING = "irpf.previous_year_economic_activity_net_income"
 EXPENSES_BINDING = "modelo-130-actividad-economica-gastos-cumulative"
+UNPLACED_EXPENSES_CASILLA = "gastos-deducibles-previos"
 
 
 def accrual_criterion(year: int) -> UserProfileFact:

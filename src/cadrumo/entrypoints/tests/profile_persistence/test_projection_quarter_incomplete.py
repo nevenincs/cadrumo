@@ -18,6 +18,8 @@ from cadrumo.application.modelo.projection import (
     ModeloProjectQuarterIncompleteError,
     project_modelo_100_from_m130,
 )
+from cadrumo.application.modelo.work_form_field_vocabulary import address_key
+from cadrumo.application.modelo.work_form_service import load_modelo_work_form
 from cadrumo.application.operations.error_detail import OperationErrorDetailV1, build_operation_error_detail
 from cadrumo.application.operations.next_step import OperationOpenWorkStepV1
 from cadrumo.core.config import override_settings
@@ -27,7 +29,12 @@ from cadrumo.domain.calculations.registry.tests.authored_editions import newest_
 from cadrumo.entrypoints.adapter_composition import profile_adapter_composition
 from cadrumo.entrypoints.tests.modelo_operator_work_storage import SeededOperatorWork, seeded_operator_work
 
-from .m130_unplaced_expense_support import SALE_BASE, accrual_criterion, keep_unplaced_expense_quarter
+from .m130_unplaced_expense_support import (
+    SALE_BASE,
+    UNPLACED_EXPENSES_CASILLA,
+    accrual_criterion,
+    keep_unplaced_expense_quarter,
+)
 from .projection_m130_seeding_support import QuarterSeeding, run_projection
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_entrypoint]
@@ -41,8 +48,37 @@ def _served(refusal: BaseException, language: str) -> OperationErrorDetailV1:
     return detail
 
 
-def _refused_in(work: SeededOperatorWork, language: str) -> OperationErrorDetailV1:
-    """The refusal the estimate raises when asked in ``language``, as the supervisor publishes it."""
+def _expenses_label(work: SeededOperatorWork, language: str) -> str:
+    """The label the quarter's own form gives the expenses the records could not place, in ``language``."""
+    unit = work.work_unit
+    ports = work.ports
+    loaded = load_modelo_work_form(
+        unit.bucket_id,
+        unit.modelo,
+        unit.filing_year,
+        unit.period,
+        operation=work.operation,
+        work_unit_repository=ports.work_unit_repository,
+        calculation_repository=ports.calculation_repository,
+        verification_repository=ports.verification_repository,
+        admission=None,
+        language=OutputLanguage(language),
+        borrador_snapshots=ports.borrador_snapshot_repository,
+        bucket_events=ports.bucket_event_repository,
+        activity_assets=ports.activity_asset_history_repository,
+        credit_resolutions=ports.credit_resolution_reader,
+    )
+    (field,) = (
+        field for field in loaded.form.fields() if address_key(field.address) == ("casilla", UNPLACED_EXPENSES_CASILLA)
+    )
+    assert field.box is None
+    return field.label.text
+
+
+def _refused_in(
+    work: SeededOperatorWork, language: str
+) -> tuple[ModeloProjectQuarterIncompleteError, OperationErrorDetailV1]:
+    """The refusal the estimate raises when asked in ``language``, and how the supervisor publishes it."""
     with override_settings(cadrumo_output_language=language):
         with pytest.raises(ModeloProjectQuarterIncompleteError) as refused:
             project_modelo_100_from_m130(
@@ -52,7 +88,7 @@ def _refused_in(work: SeededOperatorWork, language: str) -> OperationErrorDetail
                 ports=work.ports,
                 operation=work.operation,
             )
-        return _served(refused.value, language)
+        return refused.value, _served(refused.value, language)
 
 
 def test_a_quarter_whose_expenses_cannot_be_placed_is_refused_naming_what_is_open(tmp_path: Path) -> None:
@@ -76,7 +112,11 @@ def test_a_quarter_whose_expenses_cannot_be_placed_is_refused_naming_what_is_ope
         words: dict[str, str] = {}
         offers: dict[str, str] = {}
         for language in SUPPORTED_OUTPUT_LANGUAGES:
-            detail = _refused_in(quarter, language)
+            refusal, detail = _refused_in(quarter, language)
+            # It names exactly the box a person still has to give, in the form's words: the expenses the records
+            # could not place, and none of the boxes that failed only because that one did.
+            assert refusal.context is not None
+            assert refusal.context["inputs"] == _expenses_label(quarter, language)
             assert detail.error_code == "REFUSED_MODELO_PROJECT_QUARTER_INCOMPLETE"
             assert detail.message_key == "application.modelo.projection_words.quarter_incomplete"
             sentence = detail.refusal_words

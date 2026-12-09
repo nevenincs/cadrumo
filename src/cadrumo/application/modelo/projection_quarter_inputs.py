@@ -7,9 +7,10 @@ which values they read, so the estimate's refusal names those boxes from that
 form, in the language of the refusal's words, and never repeats a figure.
 
 A box counts as open when the form asks the filer for it, or when the
-calculation could not produce it and it reads a value that no field of the form
-holds: a value that is missing at its source, not a box that failed only
-because another did.
+calculation could not produce it and none of the boxes it reads failed too: it
+failed at its source, not only because another box did. A box that failed while
+reading a figure some other box could not produce is left to that box, which
+the sentence names instead.
 """
 
 from __future__ import annotations
@@ -35,18 +36,19 @@ _INPUT_LOCALE_KEY = "application.modelo.projection_words.quarter_input"
 _INPUT_SEPARATOR = ", "
 
 
-def _reads_a_value_no_field_holds(field: ModeloFormField, held: frozenset[str]) -> bool:
-    return any(operand not in held for operand in field.formula_operands)
-
-
 def _open_fields(fields: tuple[ModeloFormField, ...]) -> tuple[ModeloFormField, ...]:
-    """The fields that name what is missing: asked of the filer, or failed on a value nothing holds."""
-    held = frozenset(address_key(field.address)[1] for field in fields)
+    """The fields that name what is missing: asked of the filer, or failed without reading another failed box."""
+    failed = frozenset(
+        address_key(field.address)[1] for field in fields if field.origin is ModeloFormOrigin.CALCULATION_FAILED
+    )
     return tuple(
         field
         for field in fields
         if field.origin is ModeloFormOrigin.NEEDS_INPUT
-        or (field.origin is ModeloFormOrigin.CALCULATION_FAILED and _reads_a_value_no_field_holds(field, held))
+        or (
+            field.origin is ModeloFormOrigin.CALCULATION_FAILED
+            and not any(operand in failed for operand in field.formula_operands)
+        )
     )
 
 
