@@ -314,7 +314,8 @@ def test_import_refuses_a_pdf_below_the_profile_coverage_minimum(tmp_path: Path)
         assert refused.exit_code != 0, refused.output
         error = require_error_document(refused.output)["error"]
         assert error["code"] == "FAIL_BORRADOR_PARSE"
-        assert error["context"]["reason"] == "FAIL_BORRADOR_PARSE"
+        # The parser's own refusal: two of the profile's five target casillas.
+        assert error["context"]["coverage"] == str(Decimal(len(kept)) / 5), error
         assert error["context"]["effect"] == "none"
 
         listed = _invoke(profile, "app", "live", "borrador", "100", "list", "--state", "all")
