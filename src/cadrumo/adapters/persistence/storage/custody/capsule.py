@@ -45,7 +45,6 @@ from .capsule_filesystem import (
     rename_directory_noreplace,
     rename_windows_directory_by_handle,
     windows_stage_snapshot,
-    write_through_windows_publication_fence,
 )
 from .capsule_records import (
     PROFILE_CUSTODY_COMMIT_MAX_BYTES,
@@ -127,6 +126,8 @@ class ProfileCustodyCapsuleSummaryWitness:
     capsule_path: Path
     commit: ProfileCustodyCommit
     label: ProfileCustodyCapsuleLabel
+    publication_unconfirmed: bool = False
+    """The capsule is published but no durability fence has yet succeeded for it."""
 
     def __post_init__(self) -> None:
         """Refuse a witness pairing a commit and a label from different capsules.
@@ -325,17 +326,20 @@ def rename_profile_custody_capsule_for_deletion(
                 destination_name=destination.name,
             )
             os.fsync(parent_fd)
-        return destination
-    with ExitStack() as anchors:
-        root_handle = anchor_directory(anchors, source.parent, final_access=0x80000000)
-        source_handle = anchor_directory(anchors, source, final_access=0x00010000)
-        if root_handle is None or source_handle is None:
-            raise ProfileCustodyRecordError("profile deletion rename requires Windows identity anchors")
-        rename_windows_directory_by_handle(source_handle, destination, root_handle=root_handle)
-        # A deletion tombstone is already a complete committed capsule.  Its
-        # durable fence is the existing marker; a no-op MoveFileEx fence is a
-        # publication-only operation and fails on some local Windows volumes.
-        fsync_windows_published_commit(destination)
+    else:
+        with ExitStack() as anchors:
+            root_handle = anchor_directory(anchors, source.parent, final_access=0x80000000)
+            source_handle = anchor_directory(anchors, source, final_access=0x00010000)
+            if root_handle is None or source_handle is None:
+                raise ProfileCustodyRecordError("profile deletion rename requires Windows identity anchors")
+            rename_windows_directory_by_handle(source_handle, destination, root_handle=root_handle)
+            # A deletion tombstone is already a complete committed capsule.  Its
+            # durable fence is the existing marker; a no-op MoveFileEx fence is a
+            # publication-only operation and fails on some local Windows volumes.
+            fsync_windows_published_commit(destination)
+    # The capsule is no longer published, so whether its publication was
+    # confirmed no longer describes anything.
+    _remove_publication_unconfirmed_marker(_publication_unconfirmed_marker(source.parent, profile_id))
     return destination
 
 
@@ -380,7 +384,7 @@ def remove_profile_custody_deletion_tombstone(
         )
 
 
-def publish_profile_custody_capsule(
+def stage_profile_custody_capsule(
     *,
     profile_id: UUID,
     transaction_id: UUID,
@@ -391,14 +395,13 @@ def publish_profile_custody_capsule(
     settings: Settings | None = None,
     root: Path | None = None,
     published_at: datetime | None = None,
-    stage_only: bool = False,
     stage_initializer: Callable[[Path], None] | None = None,
 ) -> Path:
-    """Build a complete sibling staging capsule and optionally publish it with one rename.
+    """Build one complete, durable, transaction-named sibling staging capsule.
 
-    ``stage_only`` is the transaction-owner seam: it leaves the exact durable,
-    transaction-named sibling stage in place for journal verification before the
-    sole final rename.  It is not a second publication API.
+    The stage stays in place for the transaction owner to verify against its
+    journal; :func:`publish_staged_profile_custody_capsule` is the sole rename
+    that publishes it.  A stage that could not be completed is removed.
     """
     validate_publication_identity(
         profile_id=profile_id,
@@ -412,9 +415,8 @@ def publish_profile_custody_capsule(
     capsules_root = destination.parent
     ensure_real_directory(capsules_root)
     if os.name != "nt":
-        return _publish_profile_custody_capsule_posix(
+        return _stage_profile_custody_capsule_posix(
             capsules_root=capsules_root,
-            destination_name=destination.name,
             profile_id=profile_id,
             transaction_id=transaction_id,
             publication_kind=publication_kind,
@@ -422,7 +424,6 @@ def publish_profile_custody_capsule(
             sentinel=sentinel,
             data_files=data_files,
             published_at=published_at,
-            stage_only=stage_only,
             stage_initializer=stage_initializer,
         )
     staging = profile_custody_staging_path(
@@ -431,13 +432,11 @@ def publish_profile_custody_capsule(
         settings=settings,
         root=root,
     )
-    published = False
     retained_stage = False
     staging_handle: int | None = None
     stage_snapshot: dict[str, tuple[int, int, bool]] | None = None
-    staging_handle: int | None = None
     with ExitStack() as root_anchors:
-        root_handle = anchor_directory(root_anchors, capsules_root, final_access=0x80000000)
+        anchor_directory(root_anchors, capsules_root, final_access=0x80000000)
         staging_anchors = ExitStack()
         content_anchors = ExitStack()
         try:
@@ -470,36 +469,14 @@ def publish_profile_custody_capsule(
             write_exclusive_fsynced(staging / PROFILE_CUSTODY_COMMIT_FILENAME, commit.canonical_json_bytes())
             fsync_directory(staging)
             stage_snapshot = windows_stage_snapshot(staging)
-            if stage_only:
-                retained_stage = True
-                return staging
-            # Child handles intentionally deny delete while staged.  They must
-            # be released before Windows grants DELETE for the exact stage
-            # handle's atomic rename, while the stage/root identities remain
-            # anchored throughout.
-            content_anchors.close()
-            rename_directory_noreplace(
-                staging,
-                destination,
-                root_handle=root_handle,
-                staging_handle=staging_handle,
-            )
-            staging_anchors.close()
-            staging_handle = None
-            # The rename is the publication: from here the capsule is kept
-            # whatever the fence reports.
-            published = True
-            try:
-                write_through_windows_publication_fence(destination, root_handle=root_handle)
-            except ProfileCustodyRecordError as exc:
-                raise _unfenced_publication() from exc
-            return destination
+            retained_stage = True
+            return staging
         except OSError as exc:
-            raise ProfileCustodyRecordError("profile capsule could not be atomically published") from exc
+            raise ProfileCustodyRecordError("profile capsule stage could not be completed") from exc
         finally:
             content_anchors.close()
             try:
-                if not published and not retained_stage and staging_handle is not None:
+                if not retained_stage and staging_handle is not None:
                     remove_windows_unpublished_staging(
                         staging,
                         staging_handle=staging_handle,
@@ -509,10 +486,9 @@ def publish_profile_custody_capsule(
                 staging_anchors.close()
 
 
-def _publish_profile_custody_capsule_posix(
+def _stage_profile_custody_capsule_posix(
     *,
     capsules_root: Path,
-    destination_name: str,
     profile_id: UUID,
     transaction_id: UUID,
     publication_kind: ProfilePublicationKindValue,
@@ -520,10 +496,9 @@ def _publish_profile_custody_capsule_posix(
     sentinel: ProfileCustodySentinelRecord,
     data_files: Mapping[str, bytes],
     published_at: datetime | None,
-    stage_only: bool,
     stage_initializer: Callable[[Path], None] | None,
 ) -> Path:
-    """Publish through descriptor-relative POSIX operations only."""
+    """Stage through descriptor-relative POSIX operations only."""
     staging_name = f".{profile_id}.staging-{transaction_id}"
     with posix_directory_fd(capsules_root) as root_fd:
         try:
@@ -534,7 +509,6 @@ def _publish_profile_custody_capsule_posix(
             raise ProfileCustodyRecordError("profile capsule staging directory cannot be created") from exc
         stage_fd = posix_open_child_directory(root_fd, staging_name)
         stage_identity = os.fstat(stage_fd)
-        published = False
         retained_stage = False
         try:
             custody_fd = posix_mkdir_child_directory(stage_fd, "custody")
@@ -560,26 +534,13 @@ def _publish_profile_custody_capsule_posix(
             )
             write_exclusive_fsynced_fd(stage_fd, PROFILE_CUSTODY_COMMIT_FILENAME, commit.canonical_json_bytes())
             os.fsync(stage_fd)
-            if stage_only:
-                retained_stage = True
-                return capsules_root / staging_name
-            rename_noreplace_at(
-                source_fd=root_fd,
-                source_name=staging_name,
-                destination_fd=root_fd,
-                destination_name=destination_name,
-            )
-            published = True
-            try:
-                os.fsync(root_fd)
-            except OSError as exc:
-                raise _unfenced_publication() from exc
-            return capsules_root / destination_name
+            retained_stage = True
+            return capsules_root / staging_name
         except OSError as exc:
-            raise ProfileCustodyRecordError("profile capsule could not be atomically published") from exc
+            raise ProfileCustodyRecordError("profile capsule stage could not be completed") from exc
         finally:
             os.close(stage_fd)
-            if not published and not retained_stage:
+            if not retained_stage:
                 remove_posix_staging_if_same(root_fd, staging_name, stage_identity)
 
 
@@ -632,7 +593,7 @@ def publish_staged_profile_custody_capsule(
             if root_handle is None or stage_handle is None:
                 raise ProfileCustodyRecordError("profile custody staged publication requires Windows identity anchors")
             rename_directory_noreplace(stage, destination, root_handle=root_handle, staging_handle=stage_handle)
-    _fence_publication(destination)
+    _fence_publication(destination, profile_id=profile_id)
     return destination
 
 
@@ -652,15 +613,59 @@ def refence_published_profile_custody_capsule(
     destination = recognize_current_profile_capsule(profile_id, settings=settings, root=root)
     if destination is None:
         raise ProfileCustodyRecordError("profile capsule is not committed")
-    _fence_publication(destination)
+    _fence_publication(destination, profile_id=profile_id)
     return destination
 
 
-def _fence_publication(destination: Path) -> None:
+def profile_custody_publication_unconfirmed(
+    profile_id: UUID,
+    *,
+    settings: Settings | None = None,
+    root: Path | None = None,
+) -> bool:
+    """Whether a committed capsule's publication still lacks a successful durability fence.
+
+    A pure read of one sibling marker beside the capsules: it never fences,
+    writes or repairs anything, so a listing may ask it.
+    """
+    capsule = profile_custody_path(profile_id, StorageCategory.PROFILE_CAPSULE_COMMIT, settings=settings, root=root)
+    return os.path.lexists(_publication_unconfirmed_marker(capsule.parent.parent, profile_id))
+
+
+def _publication_unconfirmed_marker(capsules_root: Path, profile_id: UUID) -> Path:
+    """Name the marker beside the capsules; discovery ignores every non-UUID name."""
+    return capsules_root / f".{profile_id}.publication-unconfirmed"
+
+
+def _fence_publication(destination: Path, *, profile_id: UUID) -> None:
+    """Fence a published capsule, keeping its unconfirmed marker exactly while the fence fails."""
+    marker = _publication_unconfirmed_marker(destination.parent, profile_id)
     try:
         fence_published_capsule(destination)
     except ProfileCustodyRecordError as exc:
+        if not os.path.lexists(marker):
+            try:
+                write_exclusive_fsynced(marker, _PUBLICATION_UNCONFIRMED_MARKER_BYTES)
+            except ProfileCustodyRecordError as marker_exc:
+                raise _unfenced_publication() from marker_exc
         raise _unfenced_publication() from exc
+    _remove_publication_unconfirmed_marker(marker)
+
+
+def _remove_publication_unconfirmed_marker(marker: Path) -> None:
+    if not os.path.lexists(marker):
+        return
+    if is_link_like(marker) or not marker.is_file():
+        raise ProfileCustodyRecordError("profile capsule publication marker is not a regular file")
+    try:
+        marker.unlink()
+    except FileNotFoundError:
+        return
+    except OSError as exc:
+        raise ProfileCustodyRecordError("profile capsule publication marker cannot be removed") from exc
+
+
+_PUBLICATION_UNCONFIRMED_MARKER_BYTES = b"publication durability unconfirmed\n"
 
 
 def _unfenced_publication() -> ProfileCustodyCapsuleUnfencedError:
@@ -768,6 +773,9 @@ def _summary_witness_from_anchored_commit(
         capsule_path=observation.capsule_path,
         commit=cast(ProfileCustodyCommit, observation.commit),
         label=label,
+        publication_unconfirmed=os.path.lexists(
+            _publication_unconfirmed_marker(observation.capsule_path.parent, observation.profile_id)
+        ),
     )
 
 
@@ -1275,13 +1283,14 @@ __all__ = [
     "open_committed_profile_archive_database",
     "parse_profile_custody_commit",
     "profile_custody_deletion_path",
+    "profile_custody_publication_unconfirmed",
     "profile_custody_staging_path",
-    "publish_profile_custody_capsule",
     "recognize_current_profile_capsule",
     "refence_published_profile_custody_capsule",
     "remove_committed_profile_custody_recovery_envelope",
     "remove_profile_custody_deletion_tombstone",
     "rename_profile_custody_capsule_for_deletion",
+    "stage_profile_custody_capsule",
     "verify_profile_custody_deletion_marker",
     "verify_profile_custody_deletion_tombstone",
     "write_profile_custody_deletion_marker",

@@ -54,6 +54,12 @@ class ProfileSummary(BaseModel):
     label_revision: int
     published_at: datetime
     publication_kind: ProfilePublicationKindValue
+    publication_unconfirmed: bool = False
+    """The capsule is published, but the disk has not yet confirmed its publication is durable.
+
+    Read from the capsule adapter's own marker, not from custody: opening the
+    profile fences it again and clears this.
+    """
 
 
 class ProfileSummaryInventory(BaseModel):
@@ -139,6 +145,7 @@ class ProfileListingRow(BaseModel):
     name: ProfileLabel
     bucket_id: ProfileId
     active: bool
+    publication_unconfirmed: bool = False
 
 
 class ProfileListingResult(BaseModel):
@@ -168,7 +175,10 @@ class ProfileListing(BaseModel):
         """
         rows = tuple(
             ProfileListingRow(
-                name=summary.label, bucket_id=summary.profile_id, active=summary.profile_id == self.active_profile_id
+                name=summary.label,
+                bucket_id=summary.profile_id,
+                active=summary.profile_id == self.active_profile_id,
+                publication_unconfirmed=summary.publication_unconfirmed,
             )
             for summary in sorted(self.inventory.summaries, key=lambda item: (item.label.casefold(), item.profile_id))
         )
@@ -232,6 +242,7 @@ def _summary_of(witness: ProfileCustodyCapsuleSummaryWitnessPort) -> ProfileSumm
         label_revision=witness.label.label_revision,
         published_at=parse_iso_datetime(witness.commit.published_at).astimezone(UTC),
         publication_kind=witness.commit.publication_kind,
+        publication_unconfirmed=witness.publication_unconfirmed,
     )
 
 

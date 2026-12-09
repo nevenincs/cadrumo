@@ -659,7 +659,9 @@ DECLARED_ERROR_CODES: tuple[tuple[str, ErrorCode], ...] = (
             category=ErrorCategory.FAIL,
             message_key="errors.fail.fail_profile_custody_publication_unconfirmed",
             # Not retryable: the capsule is already published, so repeating the
-            # creation meets its own label. Opening the profile repeats the fence.
+            # creation meets its own label. Custody records the state on the
+            # create journal and receipt instead of failing; opening the
+            # profile repeats the fence and clears it.
             retryable=False,
             runbook_id=None,
         ),

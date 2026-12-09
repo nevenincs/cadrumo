@@ -32,7 +32,6 @@ from ..capsule import (
     install_committed_profile_custody_recovery_envelope,
     inventory_committed_profile_custody_capsule,
     profile_custody_deletion_path,
-    publish_profile_custody_capsule,
     recognize_current_profile_capsule,
     remove_profile_custody_deletion_tombstone,
     rename_profile_custody_capsule_for_deletion,
@@ -45,6 +44,7 @@ from ..errors import ProfileCustodyRecordError
 from ..records import ProfileCustodyKdfParameters
 from ..recovery import create_profile_custody_recovery_envelope
 from ..sentinel import create_profile_custody_sentinel
+from .committed_capsule import publish_committed_profile_custody_capsule
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_persistence_adapter]
 
@@ -87,7 +87,7 @@ def _publish(tmp_path: Path) -> Settings:
         kdf=_kdf(),
         settings=settings,
     )
-    publish_profile_custody_capsule(
+    publish_committed_profile_custody_capsule(
         profile_id=_PROFILE_ID,
         transaction_id=_TRANSACTION_ID,
         publication_kind=ProfilePublicationKind.ENROLL,

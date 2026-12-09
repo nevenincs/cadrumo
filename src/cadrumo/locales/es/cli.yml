@@ -3277,6 +3277,9 @@ cli:
           revisa el almacenamiento de perfiles.'
       lock:
         all_help: Bloquea el perfil en todas partes y suspende todas las concesiones
+        publication_unconfirmed_line: '{profile} está guardado, pero el disco no ha
+          confirmado que el guardado sea duradero. Al abrir el perfil se vuelve a
+          confirmar.'
           automatizadas.
         help: Bloquea esta sesión o, con --all, todo el perfil.
         selector_conflict: Elige --session o --all, pero no ambos.

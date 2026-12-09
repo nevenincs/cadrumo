@@ -92,8 +92,8 @@ from .custody.capsule import (
     load_staged_profile_custody_label_record,
     open_committed_profile_archive_database,
     profile_custody_deletion_path,
+    profile_custody_publication_unconfirmed,
     profile_custody_staging_path,
-    publish_profile_custody_capsule,
     publish_staged_profile_custody_capsule,
     recognize_current_profile_capsule,
     refence_published_profile_custody_capsule,
@@ -101,6 +101,7 @@ from .custody.capsule import (
     remove_profile_custody_deletion_tombstone,
     rename_profile_custody_capsule_for_deletion,
     replace_committed_profile_custody_envelope,
+    stage_profile_custody_capsule,
     verify_profile_custody_deletion_marker,
     verify_profile_custody_deletion_tombstone,
     write_profile_custody_deletion_marker,
@@ -531,7 +532,7 @@ class _PersistenceProfileCustody:
         published_at: datetime,
         stage_initializer: Callable[[Path], None] | None,
     ) -> Path:
-        return publish_profile_custody_capsule(
+        return stage_profile_custody_capsule(
             profile_id=profile_id,
             transaction_id=transaction_id,
             publication_kind=publication_kind,
@@ -547,7 +548,6 @@ class _PersistenceProfileCustody:
             },
             root=root,
             published_at=published_at,
-            stage_only=True,
             stage_initializer=stage_initializer,
         )
 
@@ -573,6 +573,9 @@ class _PersistenceProfileCustody:
             )
         except ProfileCustodyCapsuleUnfencedError as exc:
             raise ProfileCustodyPublicationUnconfirmedError(str(exc)) from exc
+
+    def publication_unconfirmed(self, profile_id: UUID, *, root: Path) -> bool:
+        return profile_custody_publication_unconfirmed(profile_id, root=root)
 
     def refence_committed(self, profile_id: UUID, *, root: Path) -> None:
         try:

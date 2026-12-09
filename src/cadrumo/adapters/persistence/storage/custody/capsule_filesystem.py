@@ -38,12 +38,6 @@ was, so waiting cannot publish twice or expose a partial capsule. Sized for a
 stage of several freshly written files scanned one after another, rather than
 the single leaf the local-record replacement budget waits out. An exhausted
 budget refuses the publication exactly as before.
-
-The write-through fence that follows the rename is the same same-volume move
-of the same directory, onto its own name, so the same scan blocks it. The fence
-waits under a budget of this length of its own, started once the rename has
-succeeded, so a publication can wait up to twice this long in all; retrying it
-cannot change what was published.
 """
 
 _CAPSULE_PUBLICATION_CONTENTION_POLL_SECONDS: Final = 0.025
@@ -81,8 +75,8 @@ def fsync_directory(path: Path) -> None:
     """Flush a directory's metadata to disk where the platform supports it."""
     if os.name == "nt":
         # Windows does not expose a directory FlushFileBuffers contract. Every
-        # staged file is already fsynced; publication uses MoveFileEx
-        # WRITE_THROUGH below as the mandatory metadata durability fence.
+        # staged file is already fsynced; publication flushes the published
+        # commit record as its durability fence (fence_published_capsule).
         return
     descriptor: int
     try:
@@ -176,39 +170,6 @@ def rename_windows_directory_by_handle(staging_handle: int, destination: Path, *
                 )
             time.sleep(_CAPSULE_PUBLICATION_CONTENTION_POLL_SECONDS)
     raise ProfileCustodyRecordError("handle-relative profile capsule publication is not available on this platform")
-
-
-def write_through_windows_publication_fence(destination: Path, *, root_handle: int | None) -> None:
-    """Commit the prior handle-relative rename through Windows' supported fence.
-
-    The ``sys.platform == "win32"`` block, rather than a guard at the call
-    site or an early return, is what establishes the platform for the Windows
-    API below: it is the only guard shape every checker this project runs
-    narrows on, so those references resolve when the tree is analysed for a
-    platform that does not ship them.
-    """
-    if root_handle is None:
-        raise ProfileCustodyRecordError("profile capsule root is not identity-anchored for durability")
-    if sys.platform == "win32":
-        import ctypes
-        from ctypes import wintypes
-
-        move_file = ctypes.WinDLL("kernel32", use_last_error=True).MoveFileExW
-        move_file.argtypes = [ctypes.c_wchar_p, ctypes.c_wchar_p, wintypes.DWORD]
-        move_file.restype = wintypes.BOOL
-        deadline = time.monotonic() + CAPSULE_PUBLICATION_CONTENTION_BUDGET_SECONDS
-        while not move_file(str(destination), str(destination), 0x00000008):
-            error = ctypes.get_last_error()
-            if error == 109:  # ERROR_BROKEN_PIPE from a mapped/server volume.
-                fsync_windows_published_commit(destination)
-                return
-            if error not in WINDOWS_CONTENDED_ACCESS_ERRORS or time.monotonic() >= deadline:
-                raise ProfileCustodyRecordError("profile capsule root durability fence failed") from OSError(
-                    error, "MoveFileExW(MOVEFILE_WRITE_THROUGH)"
-                )
-            time.sleep(_CAPSULE_PUBLICATION_CONTENTION_POLL_SECONDS)
-        return
-    raise ProfileCustodyRecordError("the Windows publication durability fence is not available on this platform")
 
 
 def fence_published_capsule(destination: Path) -> None:

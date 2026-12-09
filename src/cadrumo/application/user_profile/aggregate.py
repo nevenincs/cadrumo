@@ -74,6 +74,8 @@ class CommittedProfileView(BaseModel):
     label_content_digest: PrefixedContentDigest
     label_self_digest: PrefixedContentDigest
     label_source_witness: PrefixedContentDigest
+    publication_unconfirmed: bool = False
+    """The capsule is published and readable, but no durability fence has yet succeeded for it."""
     fact_summary: ProfileFactSummary = Field(default_factory=LockedProfileFactSummary)
 
 

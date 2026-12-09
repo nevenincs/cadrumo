@@ -3247,6 +3247,9 @@ cli:
           ellenőrizd a profiltárolót.'
       lock:
         all_help: A profil mindenhol zárolása és az összes automatizálási jogosultság
+        publication_unconfirmed_line: A(z) {profile} profil mentése megtörtént, de
+          a lemez nem erősítette meg, hogy a mentés tartós. A profil megnyitásakor
+          a megerősítés újra lefut.
           felfüggesztése.
         help: A munkamenet zárolása, vagy a teljes profil zárolása a --all kapcsolóval.
         selector_conflict: Válaszd a --session vagy a --all kapcsolót, de ne mindkettőt.

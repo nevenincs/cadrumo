@@ -263,6 +263,8 @@ class ProfileListRow(BaseModel):
     name: ProfileLabel
     bucket_id: ProfileId
     active: bool
+    publication_unconfirmed: bool = False
+    """The profile is saved, but the disk has not yet confirmed the save is durable."""
 
 
 class ProfileListReply(InstallationCompleted):

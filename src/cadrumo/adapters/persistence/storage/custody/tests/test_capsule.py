@@ -26,7 +26,6 @@ from ..capsule import (
     list_current_profile_custody_capsule_summary_witnesses,
     load_committed_profile_password_material,
     load_committed_profile_recovery_material,
-    publish_profile_custody_capsule,
     recognize_current_profile_capsule,
     remove_committed_profile_custody_recovery_envelope,
 )
@@ -39,6 +38,7 @@ from ..errors import (
     ProfileCustodyRefusal,
     ProfileCustodyRefusedError,
 )
+from ..filesystem_primitives import PROFILE_CUSTODY_COMMIT_FILENAME
 from ..kdf_supervision import unlock_profile_custody
 from ..paths import profile_custody_path
 from ..records import ProfileCustodyEnvelope, ProfileCustodyKdfParameters, ProfileCustodyWrappedDek
@@ -52,6 +52,7 @@ from ..recovery import (
 )
 from ..sentinel import PROFILE_CUSTODY_SENTINEL_FILENAME, create_profile_custody_sentinel
 from ..sentinel_contract import verify_profile_custody_sentinel
+from .committed_capsule import publish_committed_profile_custody_capsule
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_persistence_adapter]
 
@@ -118,7 +119,7 @@ def _publish_supervised_capsule(settings: Settings) -> Path:
         kdf=_kdf(),
         settings=settings,
     )
-    return publish_profile_custody_capsule(
+    return publish_committed_profile_custody_capsule(
         profile_id=_PROFILE_ID,
         transaction_id=uuid4(),
         publication_kind=ProfilePublicationKind.ENROLL,
@@ -326,7 +327,7 @@ def test_committed_capsule_is_published_once_with_immutable_marker_and_password_
     sentinel = create_profile_custody_sentinel(envelope=envelope, dek=_DEK)
     published_at = datetime(2026, 8, 13, 12, 34, 56, 123456, tzinfo=UTC)
 
-    capsule = publish_profile_custody_capsule(
+    capsule = publish_committed_profile_custody_capsule(
         profile_id=_PROFILE_ID,
         transaction_id=UUID("4f28d1c4-e466-4a08-a25a-ea5925146f36"),
         publication_kind=ProfilePublicationKind.ENROLL,
@@ -399,7 +400,7 @@ def test_capsule_summary_witness_observes_only_validated_commit_and_uuid_bound_l
     envelope = _password_envelope()
     sentinel = create_profile_custody_sentinel(envelope=envelope, dek=_DEK)
     label = ProfileCustodyCapsuleLabel.create(profile_id=_PROFILE_ID, label="Summary profile")
-    capsule = publish_profile_custody_capsule(
+    capsule = publish_committed_profile_custody_capsule(
         profile_id=_PROFILE_ID,
         transaction_id=UUID("60a1e2f8-eeb3-4256-b04d-0aaccc49c43d"),
         publication_kind=ProfilePublicationKind.ENROLL,
@@ -430,7 +431,7 @@ def test_capsule_summary_witness_refuses_foreign_or_linked_label_provenance(tmp_
     envelope = _password_envelope()
     sentinel = create_profile_custody_sentinel(envelope=envelope, dek=_DEK)
     label = ProfileCustodyCapsuleLabel.create(profile_id=_PROFILE_ID, label="Summary profile")
-    capsule = publish_profile_custody_capsule(
+    capsule = publish_committed_profile_custody_capsule(
         profile_id=_PROFILE_ID,
         transaction_id=UUID("5f274feb-21c8-4f16-b049-bff720e699c4"),
         publication_kind=ProfilePublicationKind.ENROLL,
@@ -464,7 +465,7 @@ def test_summary_discovery_reuses_each_anchored_commit_observation_once(tmp_path
     }
     for profile_id, label in labels.items():
         envelope = _password_envelope(profile_id=profile_id)
-        publish_profile_custody_capsule(
+        publish_committed_profile_custody_capsule(
             profile_id=profile_id,
             transaction_id=uuid4(),
             publication_kind=ProfilePublicationKind.ENROLL,
@@ -496,7 +497,7 @@ def test_summary_discovery_refuses_unbound_label_after_its_single_marker_parse(t
     """A marker alone cannot become a reusable summary observation."""
     settings = _settings(tmp_path)
     envelope = _password_envelope()
-    capsule = publish_profile_custody_capsule(
+    capsule = publish_committed_profile_custody_capsule(
         profile_id=_PROFILE_ID,
         transaction_id=uuid4(),
         publication_kind=ProfilePublicationKind.ENROLL,
@@ -520,7 +521,7 @@ def test_summary_discovery_refuses_a_malformed_label_without_repairing_it(tmp_pa
     """A malformed label remains an explicit durable failure, never a repair input."""
     settings = _settings(tmp_path)
     envelope = _password_envelope()
-    capsule = publish_profile_custody_capsule(
+    capsule = publish_committed_profile_custody_capsule(
         profile_id=_PROFILE_ID,
         transaction_id=uuid4(),
         publication_kind=ProfilePublicationKind.ENROLL,
@@ -549,7 +550,7 @@ def test_summary_discovery_refuses_a_real_permission_denial_without_mutating_the
     settings = _settings(tmp_path)
     label = ProfileCustodyCapsuleLabel.create(profile_id=_PROFILE_ID, label="Denied summary")
     envelope = _password_envelope()
-    capsule = publish_profile_custody_capsule(
+    capsule = publish_committed_profile_custody_capsule(
         profile_id=_PROFILE_ID,
         transaction_id=uuid4(),
         publication_kind=ProfilePublicationKind.ENROLL,
@@ -573,7 +574,7 @@ def test_summary_discovery_keeps_one_anchored_generation_during_a_real_directory
     original_label = ProfileCustodyCapsuleLabel.create(profile_id=_PROFILE_ID, label="Original summary")
     replacement_label = ProfileCustodyCapsuleLabel.create(profile_id=_PROFILE_ID, label="Replacement summary")
     original_envelope = _password_envelope()
-    original_capsule = publish_profile_custody_capsule(
+    original_capsule = publish_committed_profile_custody_capsule(
         profile_id=_PROFILE_ID,
         transaction_id=UUID("7a3d6e8a-d2f7-4bf8-9e16-cc7d7b3594f6"),
         publication_kind=ProfilePublicationKind.ENROLL,
@@ -583,7 +584,7 @@ def test_summary_discovery_keeps_one_anchored_generation_during_a_real_directory
         settings=settings,
     )
     replacement_envelope = _password_envelope()
-    replacement_capsule = publish_profile_custody_capsule(
+    replacement_capsule = publish_committed_profile_custody_capsule(
         profile_id=_PROFILE_ID,
         transaction_id=UUID("2f57e4d6-f3a7-48bd-bce7-2b73126bf7bb"),
         publication_kind=ProfilePublicationKind.ENROLL,
@@ -652,7 +653,7 @@ def test_uncommitted_or_identity_mixed_capsules_are_not_usable(tmp_path: Path) -
 def test_password_read_opens_marker_once_and_detects_a_changed_identity_on_next_call(tmp_path: Path) -> None:
     settings = _settings(tmp_path)
     envelope = _password_envelope()
-    capsule = publish_profile_custody_capsule(
+    capsule = publish_committed_profile_custody_capsule(
         profile_id=_PROFILE_ID,
         transaction_id=uuid4(),
         publication_kind=ProfilePublicationKind.ENROLL,
@@ -685,7 +686,7 @@ def test_password_read_keeps_one_generation_during_a_real_directory_swap(tmp_pat
     replacement_envelope = _password_envelope(dek_epoch=base64.b64encode(b"r" * 16).decode("ascii"))
 
     def publish(target: Settings, envelope: ProfileCustodyEnvelope) -> Path:
-        return publish_profile_custody_capsule(
+        return publish_committed_profile_custody_capsule(
             profile_id=_PROFILE_ID,
             transaction_id=uuid4(),
             publication_kind=ProfilePublicationKind.ENROLL,
@@ -755,7 +756,7 @@ def test_absent_capsule_ancestry_is_not_committed_but_linked_ancestry_is_refused
         load_committed_profile_password_material(_PROFILE_ID, settings=settings)
 
     envelope = _password_envelope()
-    published = publish_profile_custody_capsule(
+    published = publish_committed_profile_custody_capsule(
         profile_id=_PROFILE_ID,
         transaction_id=uuid4(),
         publication_kind=ProfilePublicationKind.ENROLL,
@@ -938,7 +939,7 @@ def test_a_current_store_with_live_keystore_sidecars_is_not_refused(tmp_path: Pa
     """
     settings = _settings(tmp_path)
     envelope = _password_envelope()
-    publish_profile_custody_capsule(
+    publish_committed_profile_custody_capsule(
         profile_id=_PROFILE_ID,
         transaction_id=uuid4(),
         publication_kind=ProfilePublicationKind.ENROLL,
@@ -973,7 +974,7 @@ def test_committed_capsule_enumeration_refuses_linked_candidate_and_unsafe_root_
     settings = _settings(tmp_path)
     envelope = _password_envelope()
     sentinel = create_profile_custody_sentinel(envelope=envelope, dek=_DEK)
-    published = publish_profile_custody_capsule(
+    published = publish_committed_profile_custody_capsule(
         profile_id=_PROFILE_ID,
         transaction_id=uuid4(),
         publication_kind=ProfilePublicationKind.ENROLL,
@@ -1036,7 +1037,7 @@ def test_publication_refuses_traversal_and_leaves_no_staging_capsule(tmp_path: P
     sentinel = create_profile_custody_sentinel(envelope=envelope, dek=_DEK)
 
     with pytest.raises(ProfileCustodyRecordError, match="escapes its staging root"):
-        publish_profile_custody_capsule(
+        publish_committed_profile_custody_capsule(
             profile_id=_PROFILE_ID,
             transaction_id=uuid4(),
             publication_kind=ProfilePublicationKind.ENROLL,
@@ -1066,7 +1067,7 @@ def test_publication_refuses_a_real_directory_reparse_point_at_the_capsules_root
     os.symlink(outside, capsules_root, target_is_directory=True)
 
     with pytest.raises(ProfileCustodyRecordError, match="root must not be a link"):
-        publish_profile_custody_capsule(
+        publish_committed_profile_custody_capsule(
             profile_id=_PROFILE_ID,
             transaction_id=uuid4(),
             publication_kind=ProfilePublicationKind.ENROLL,
@@ -1078,7 +1079,8 @@ def test_publication_refuses_a_real_directory_reparse_point_at_the_capsules_root
     assert not (outside / "profile.commit.v1.json").exists()
 
 
-def test_publication_collision_refuses_replacement_and_safely_removes_own_stage(tmp_path: Path) -> None:
+def test_publication_collision_refuses_replacement_and_keeps_the_verified_stage(tmp_path: Path) -> None:
+    """The stage stays for its create journal to resolve; the occupied destination is never replaced."""
     settings = _settings(tmp_path)
     envelope = create_profile_custody_password_envelope(
         profile_id=_PROFILE_ID,
@@ -1094,7 +1096,7 @@ def test_publication_collision_refuses_replacement_and_safely_removes_own_stage(
     transaction_id = uuid4()
 
     with pytest.raises(ProfileCustodyRecordError, match="destination already exists"):
-        publish_profile_custody_capsule(
+        publish_committed_profile_custody_capsule(
             profile_id=_PROFILE_ID,
             transaction_id=transaction_id,
             publication_kind=ProfilePublicationKind.ENROLL,
@@ -1105,8 +1107,9 @@ def test_publication_collision_refuses_replacement_and_safely_removes_own_stage(
         )
 
     assert destination.is_dir()
-    assert not os.path.lexists(
-        profile_custody_path(
-            _PROFILE_ID, StorageCategory.PROFILE_CAPSULE_COMMIT, settings=settings
-        ).parent.parent.joinpath(f".{_PROFILE_ID}.staging-{transaction_id}")
+    assert not (destination / PROFILE_CUSTODY_COMMIT_FILENAME).exists()
+    assert (
+        profile_custody_path(_PROFILE_ID, StorageCategory.PROFILE_CAPSULE_COMMIT, settings=settings)
+        .parent.parent.joinpath(f".{_PROFILE_ID}.staging-{transaction_id}")
+        .is_dir()
     )

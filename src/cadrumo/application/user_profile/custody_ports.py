@@ -597,6 +597,10 @@ class ProfileCustodyPort(Protocol):
         """
         ...
 
+    def publication_unconfirmed(self, profile_id: UUID, *, root: Path) -> bool:
+        """Whether a committed capsule is published but no durability fence has yet succeeded for it."""
+        ...
+
     def refence_committed(self, profile_id: UUID, *, root: Path) -> None:
         """Repeat the durability fence of a committed capsule, keeping it whatever the outcome.
 

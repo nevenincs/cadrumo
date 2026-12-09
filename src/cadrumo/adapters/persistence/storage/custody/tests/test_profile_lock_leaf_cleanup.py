@@ -10,9 +10,11 @@ from uuid import UUID, uuid4
 
 import pytest
 
-from cadrumo.adapters.persistence.storage.custody.capsule import publish_profile_custody_capsule
 from cadrumo.adapters.persistence.storage.custody.capsule_records import ProfileCustodyCapsuleLabel
 from cadrumo.adapters.persistence.storage.custody.sentinel import create_profile_custody_sentinel
+from cadrumo.adapters.persistence.storage.custody.tests.committed_capsule import (
+    publish_committed_profile_custody_capsule,
+)
 from cadrumo.adapters.persistence.storage.tests.registered_bucket import registration_envelope
 from cadrumo.application.evidence.profile_legal_hold import LegalHoldCaseAuthority
 from cadrumo.application.filing.retention import FilingRetentionAuthority
@@ -52,7 +54,7 @@ def _lock_leaves(root: Path) -> set[str]:
 
 def _publish_capsule(root: Path, profile_id: UUID) -> Path:
     envelope = registration_envelope(profile_id)
-    return publish_profile_custody_capsule(
+    return publish_committed_profile_custody_capsule(
         profile_id=profile_id,
         transaction_id=uuid4(),
         publication_kind=ProfilePublicationKind.ENROLL,

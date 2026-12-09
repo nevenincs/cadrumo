@@ -83,6 +83,11 @@ class ProfileCustodyCapsuleSummaryWitnessPort(Protocol):
         """The UUID-bound label provenance observed under the same anchor."""
         ...
 
+    @property
+    def publication_unconfirmed(self) -> bool:
+        """Whether the capsule is published but no durability fence has yet succeeded for it."""
+        ...
+
 
 class ProfileCustodyLabelHeadPort(Protocol):
     """Authenticated head of one committed profile-label lineage."""

@@ -25,9 +25,9 @@ from uuid import UUID, uuid4
 from .....core.config import Settings
 from .....core.profile_publication import ProfilePublicationKind
 from ..bucket.directory_layout import bucket_paths
-from ..custody.capsule import publish_profile_custody_capsule
 from ..custody.records import ProfileCustodyEnvelope, ProfileCustodyKdfParameters, ProfileCustodyWrappedDek
 from ..custody.sentinel import create_profile_custody_sentinel
+from ..custody.tests.committed_capsule import publish_committed_profile_custody_capsule
 
 #: The data key the published sentinel is bound to. Tests that only need the
 #: bucket to *exist* may bind any session key they like; tests that go on to
@@ -74,7 +74,7 @@ def publish_registration_capsule(root: Path, bucket_id: str) -> None:
     """
     profile_id = UUID(bucket_id)
     envelope = registration_envelope(profile_id)
-    publish_profile_custody_capsule(
+    publish_committed_profile_custody_capsule(
         profile_id=profile_id,
         transaction_id=uuid4(),
         publication_kind=ProfilePublicationKind.ENROLL,

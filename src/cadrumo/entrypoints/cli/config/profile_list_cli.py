@@ -29,7 +29,10 @@ def profile_list_lines(listing: ProfileListingResult) -> list[str]:
     if not listing.profiles:
         lines.append("profiles\t<none>")
         return lines
-    lines.extend(f"{'*' if row.active else ' '}\t{row.name}" for row in listing.profiles)
+    for row in listing.profiles:
+        lines.append(f"{'*' if row.active else ' '}\t{row.name}")
+        if row.publication_unconfirmed:
+            lines.append(f" \t{tr('cli.config.profile.list.publication_unconfirmed_line', profile=row.name)}")
     return lines
 
 

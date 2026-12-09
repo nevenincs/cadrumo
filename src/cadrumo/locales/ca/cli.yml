@@ -3256,6 +3256,8 @@ cli:
           revisa l''emmagatzematge de perfils.'
       lock:
         all_help: Bloqueja el perfil arreu i suspèn totes les concessions automatitzades.
+        publication_unconfirmed_line: '{profile} està desat, però el disc no ha confirmat
+          que el desament sigui durador. En obrir el perfil es torna a confirmar.'
         help: Bloqueja aquesta sessió o, amb --all, tot el perfil.
         selector_conflict: Tria --session o --all, però no tots dos.
         session_help: UUID de la sessió que es revocarà sense bloquejar el perfil.

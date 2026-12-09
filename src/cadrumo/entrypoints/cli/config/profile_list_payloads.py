@@ -31,6 +31,8 @@ class ProfilePointerPayload(OutputSchema):
     name: ProfileLabel
     bucket_id: BucketId
     active: bool
+    publication_unconfirmed: bool = False
+    """The profile is saved, but the disk has not yet confirmed the save is durable."""
 
 
 class ConfigListResult(OutputSchema):

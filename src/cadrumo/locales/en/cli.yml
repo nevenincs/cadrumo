@@ -3063,6 +3063,8 @@ cli:
           profile storage.'
       lock:
         all_help: Lock the profile everywhere and suspend all automation grants.
+        publication_unconfirmed_line: '{profile} is saved, but the disk has not confirmed
+          the save is durable. Opening the profile confirms it again.'
         help: Lock this session, or lock the whole profile with --all.
         selector_conflict: Choose either --session or --all.
         session_help: Session UUID to revoke without locking the profile.
