@@ -6162,7 +6162,6 @@ desktop:
     always_dark: Siempre oscuro
     app_font: Fuente de la aplicación
     app_text_size: Tamaño del texto de la aplicación
-    appearance: Apariencia
     archive_file_filter: Archivo de copia de seguridad de Cadrumo
     archive_format_verified: Formato del archivo verificado.
     clear_search: Borrar búsqueda
@@ -6192,7 +6191,6 @@ desktop:
     language: Idioma de Cadrumo
     language_failed: No se ha podido cambiar el idioma.
     language_help: También cambia el idioma de los resultados de Cadrumo.
-    layout_reset: Disposición restablecida
     light: Claro
     list_storage_areas: Listar áreas
     match_appearance: Según la apariencia
@@ -6233,7 +6231,6 @@ desktop:
     verify_data_archive: Verificar archivo de datos
     verify_data_archive_help: Comprueba el formato del archivo antes de importarlo.
     verify_pdf: Verificar PDF
-    window: Ventana
   setup:
     action:
       check_again: Volver a comprobar

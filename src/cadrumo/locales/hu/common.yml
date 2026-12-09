@@ -6133,7 +6133,6 @@ desktop:
     always_dark: Mindig sötét
     app_font: Az alkalmazás betűtípusa
     app_text_size: Az alkalmazás szövegmérete
-    appearance: Megjelenés
     archive_file_filter: Cadrumo biztonsági mentés
     archive_format_verified: Az archívum formátuma érvényes.
     clear_search: Keresés törlése
@@ -6163,7 +6162,6 @@ desktop:
     language: A Cadrumo nyelve
     language_failed: Nem sikerült módosítani a nyelvet.
     language_help: Ez a Cadrumo kimenetének nyelvét is módosítja.
-    layout_reset: Elrendezés visszaállítva
     light: Világos
     list_storage_areas: Területek listázása
     match_appearance: Megjelenés követése
@@ -6204,7 +6202,6 @@ desktop:
     verify_data_archive: Adatarchívum ellenőrzése
     verify_data_archive_help: Importálás előtt ellenőrzi az archívum formátumát.
     verify_pdf: PDF ellenőrzése
-    window: Ablak
   setup:
     action:
       check_again: Újraellenőrzés

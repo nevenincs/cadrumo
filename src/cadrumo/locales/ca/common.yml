@@ -6155,7 +6155,6 @@ desktop:
     always_dark: Sempre fosc
     app_font: Lletra de l’aplicació
     app_text_size: Mida del text de l’aplicació
-    appearance: Aparença
     archive_file_filter: Fitxer de còpia de seguretat del Cadrumo
     archive_format_verified: Format del fitxer verificat.
     clear_search: Esborra la cerca
@@ -6185,7 +6184,6 @@ desktop:
     language: Idioma del Cadrumo
     language_failed: No s'ha pogut canviar l'idioma.
     language_help: També canvia l’idioma dels resultats de Cadrumo.
-    layout_reset: Disposició restablerta
     light: Clar
     list_storage_areas: Llista les àrees
     match_appearance: Segons l’aparença
@@ -6226,7 +6224,6 @@ desktop:
     verify_data_archive: Verifica el fitxer de dades
     verify_data_archive_help: Comprova el format del fitxer abans d’importar-lo.
     verify_pdf: Verifica el PDF
-    window: Finestra
   setup:
     action:
       check_again: Torna a comprovar

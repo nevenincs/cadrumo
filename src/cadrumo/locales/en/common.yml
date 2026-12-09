@@ -6039,7 +6039,6 @@ desktop:
     always_dark: Always dark
     app_font: App font
     app_text_size: App text size
-    appearance: Appearance
     archive_file_filter: Cadrumo backup archive
     archive_format_verified: Archive format verified.
     clear_search: Clear search
@@ -6068,7 +6067,6 @@ desktop:
     language: Cadrumo language
     language_failed: The language could not be changed.
     language_help: This also changes the language of Cadrumo output.
-    layout_reset: Layout reset
     light: Light
     list_storage_areas: List areas
     match_appearance: Match appearance
@@ -6109,7 +6107,6 @@ desktop:
     verify_data_archive: Verify data archive
     verify_data_archive_help: Checks the archive format before import.
     verify_pdf: Verify PDF
-    window: Window
   setup:
     action:
       check_again: Check again
