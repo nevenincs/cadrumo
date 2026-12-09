@@ -43,6 +43,7 @@ from ..calculations.m303_regimen_simplificado_annual_summary import (
 )
 from ..calculations.verification_report_gate import require_verification_report_coordinates_current
 from ..ledger.persistence_ports import LedgerPersistenceConflictError
+from ..operator_actions.invariant_verdicts import internal_invariant_verdict
 from ..wizard.status import taxpayer_profile_from_record
 from ..workflow.engine import WorkflowEngine
 from ..workflow.run_models import WorkflowPurpose
@@ -63,6 +64,7 @@ from .lifecycle_clock_gate import (
     require_lifecycle_clock_not_before,
     verification_ordering_instants,
 )
+from .lifecycle_view_refusal_doors import no_active_profile_verdict
 from .m123_count_authority_gate import Modelo123CountAuthorityStage, require_modelo_123_count_authority
 from .m303_regimen_simplificado_scope import (
     m303_regimen_simplificado_annual_summary_applies_to_profile,
@@ -222,6 +224,7 @@ def _prepare_verification_profile(
         raise ModeloProfileReadinessError(
             translated_message="application.modelo.errors.profile_readiness_profile_missing",
             context={"bucket_id": work_unit.bucket_id},
+            profile_precondition_verdict=no_active_profile_verdict("profile_readiness_profile"),
         )
     validate_m303_regimen_simplificado_annual_summary_target_revision(
         target_work_unit=work_unit,
@@ -492,7 +495,10 @@ def _finish_verification(
         if outcome is None:
             raise publication_conflict
     if outcome is None:
-        raise InternalInvariantError("verification publication returned without a result")
+        raise InternalInvariantError(
+            "verification publication returned without a result",
+            precondition_verdict=internal_invariant_verdict("verification_publication.outcome_settled"),
+        )
     return outcome
 
 

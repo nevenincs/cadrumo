@@ -17,13 +17,20 @@ import sys
 
 import pytest
 
-from cadrumo.application.modelo.action_errors import ModeloOperationSubjectNotWorkUnitError, ModeloRecordNotFoundError
+from cadrumo.application.modelo.action_errors import (
+    ModeloEditPreflightBlockedError,
+    ModeloEditPriorValueSourceHeldError,
+    ModeloOperationSubjectNotWorkUnitError,
+    ModeloRecordNotFoundError,
+    ModeloWorkflowGateError,
+)
 from cadrumo.application.modelo.credit_resolution_repository import CreditResolutionRefusedError
 from cadrumo.application.operations.next_step import OperationNextStepWording
 from cadrumo.core.errors.error_codes import get_registered_error_code
 from dev.quality.refusal_shape import (
     GOVERNED_TREES,
     Site,
+    class_default_door,
     class_keys_its_words,
     doorless_site_ids,
     free_text_site_ids,
@@ -138,6 +145,15 @@ def test_a_positional_reason_to_a_class_that_words_itself_is_not_free_text() -> 
 
     (site,) = scan_source(_KEYED_INITIALIZER_FIXTURE, path=_FIXTURE_PATH, module="synthetic_tree.holder")
     assert not site.free_text
+
+
+def test_a_class_that_needs_its_facts_carries_only_the_door_its_initializer_builds() -> None:
+    """A class that cannot be built bare has a door only when its initializer builds one for every construction."""
+    assert class_default_door(ModeloEditPriorValueSourceHeldError)
+    # Forwards a caller's verdict, which may be None.
+    assert not class_default_door(ModeloWorkflowGateError)
+    # Hands its base no door at all.
+    assert not class_default_door(ModeloEditPreflightBlockedError)
 
 
 _CANONICAL_KEY_FIXTURE = """
