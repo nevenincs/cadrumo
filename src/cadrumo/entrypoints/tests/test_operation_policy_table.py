@@ -65,6 +65,11 @@ def _persons_acts() -> list[str]:
     return [definition_id for definition_id, row in sorted(table.items()) if row is not OperationPolicyRow.OPEN]
 
 
+def _acts_of(row: OperationPolicyRow) -> list[str]:
+    table = operation_policy_table(_registry())
+    return [definition_id for definition_id, item in sorted(table.items()) if item is row]
+
+
 def _scope(operations: frozenset[str], mode: OperationsMode = OperationsMode.LISTED) -> AccessScope:
     return AccessScope(
         operations=operations,
@@ -142,13 +147,32 @@ def test_the_secret_and_sede_view_operations_are_the_persons_acts() -> None:
         assert table[definition_id] is not OperationPolicyRow.OPEN, definition_id
 
 
+def test_the_sede_view_is_the_desktop_persons_act() -> None:
+    """The person drives the Sede view in the desktop window alone, so no command-line peer takes it."""
+    assert operation_policy_table(_registry())[SEDE_VIEW_DEFINITION_ID] is OperationPolicyRow.DESKTOP_PERSONS_ACT
+
+
 @pytest.mark.parametrize("peer", [PeerClass.DESKTOP_APPLICATION, PeerClass.LOCAL_CLIENT])
 def test_the_persons_own_session_on_a_persons_peer_takes_every_persons_act(peer: PeerClass) -> None:
-    persons = _persons_acts()
+    persons = _acts_of(OperationPolicyRow.PERSONS_ACT)
     assert persons
     authority = _authority(human=True, peer=peer, scope=_scope(frozenset(_registered())))
     refused = {item: _answer(authority, item, OperationFrontendProjection.CLI) for item in persons}
     assert {item: answer for item, answer in refused.items() if answer != _ALLOWED} == {}
+
+
+@pytest.mark.parametrize("frontend", [OperationFrontendProjection.CLI, OperationFrontendProjection.DESKTOP])
+def test_only_the_desktop_application_takes_a_desktop_persons_act(frontend: OperationFrontendProjection) -> None:
+    """A command-line person is refused a desktop act even when it names the desktop."""
+    desktop = _acts_of(OperationPolicyRow.DESKTOP_PERSONS_ACT)
+    assert SEDE_VIEW_DEFINITION_ID in desktop
+    scope = _scope(frozenset(_registered()))
+    on_desktop = _authority(human=True, peer=PeerClass.DESKTOP_APPLICATION, scope=scope)
+    on_command_line = _authority(human=True, peer=PeerClass.LOCAL_CLIENT, scope=scope)
+    for definition_id in desktop:
+        assert _answer(on_desktop, definition_id, frontend) == _ALLOWED, definition_id
+        answer = _answer(on_command_line, definition_id, frontend)
+        assert answer == AccessDenialCode.PERSON_ACT_REQUIRED.value, definition_id
 
 
 @pytest.mark.parametrize("peer", [PeerClass.DOOR, PeerClass.SERVICE, PeerClass.SERVICE_TREE])

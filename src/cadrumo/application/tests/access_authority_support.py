@@ -193,6 +193,7 @@ def scoped_policy_decision(
     all_periods: bool = True,
     operations: frozenset[str] | None = None,
     human: bool = False,
+    peer_class: PeerClass = PeerClass.LOCAL_CLIENT,
 ) -> AccessDecision:
     """Evaluate ``resolved`` for a session whose scope is exactly the request's operation and action."""
     scope = AccessScope(
@@ -208,6 +209,7 @@ def scoped_policy_decision(
         now=now,
         grant_scope=scope,
         human=human,
+        peer_class=peer_class,
     )
     return authority.evaluate(registry=registry, request=resolved.request, policy=resolved.policy)
 

@@ -5,7 +5,7 @@ tags:
 date: '2026-12-08'
 modified: '2026-12-09'
 body_schema: 'body-v2'
-body_hash: 'sha256:251685caaf1a2226c376bde5ced4cdb2f6f2400d4ae12be6413970b7a7b17f6b'
+body_hash: 'sha256:d03ff31645f0ab8a8b4ab42951c52b6947eb77f58efa1f9687c949aaa4795496'
 related:
   - "[[2026-12-08-external-agent-mcp-plan]]"
 ---
@@ -370,6 +370,11 @@ related:
 - `S03` `M` `src/cadrumo_runtime/application/tests/test_session_scope_lease.py`
 - `S03` `verify:` `pytest src/cadrumo_runtime/application/tests` -> `pass`
 - `S03` `verify:` `ty check src dev, no peer_class diagnostic` -> `pass`
+- `S03` `M` `src/cadrumo/entrypoints/tests/test_operation_policy_table.py`
+- `S03` `M` `src/cadrumo/application/live/tests/test_sede_view_operation.py`
+- `S03` `M` `src/cadrumo/application/live/tests/borrador_100_operation_support.py`
+- `S03` `verify:` `pytest test_operation_policy_table test_operation_policy_rows test_sede_view_operation test_person_act_frontend_matrix test_view_stream_relay test_operation_frontend_source_scan test_operation_scope_resolution (159)` -> `pass`
+- `S03` `verify:` `ruff check, ruff format, ty on touched files` -> `pass`
 
 ## Notes
 
@@ -414,3 +419,4 @@ related:
 - `S03` Ladder: every rung `not_reachable` or `not_run,` none failed; S86 open, so run without --expect-green.
 - `S03` S04 `test_session_scope_lease.py:148` must pass the required peer class; left to S04, which owns that uncommitted file.
 - `S03` Follow-up: the session scope lease test's host context passes `LOCAL_CLIENT,` the class of a connection with no verified evidence; no other construction lacked the required peer class.
+- `S03` Review F1: the Sede view takes the desktop-only row from `PERSON_DRIVEN_OPERATIONS,` so the table refuses a command-line person whatever frontend it names; the Sede resolver and `sede_view_session` keep their label checks as defence in depth. F3: planning vocabulary removed from `person_acts.py.`

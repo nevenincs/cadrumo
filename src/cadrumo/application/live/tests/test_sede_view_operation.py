@@ -19,6 +19,7 @@ from pydantic import BaseModel
 from cadrumo.tests.aeat_literal_fixtures import VIEW_PRIVATE_URL_CANARY
 from cadrumo_client.contracts.access_refusals import AccessAllowed, AccessDenialCode, AccessDenied
 from cadrumo_client.contracts.access_vocabulary import AccessAction, Availability
+from cadrumo_client.contracts.service_access import PeerClass
 from cadrumo_client.contracts.view_stream import (
     SEDE_VIEW_DEFINITION_ID,
     ViewClipboardSelection,
@@ -401,7 +402,7 @@ def test_sede_view_access_refuses_every_frontend_but_the_desktop(
     assert refused.value.reason is AccessDenialCode.FRONTEND_DENIED
 
 
-def test_sede_view_access_admits_the_person_on_the_desktop_and_refuses_an_automation(
+def test_sede_view_access_admits_the_person_on_the_desktop_and_refuses_an_automation_and_the_command_line(
     authority_operation: PinnedAuthorityOperation,
 ) -> None:
     registry = _registry()
@@ -420,10 +421,17 @@ def test_sede_view_access_admits_the_person_on_the_desktop_and_refuses_an_automa
     )
     resolved = module.resolve_sede_view_access(public, context)
     assert resolved.policy.requires_human
-    human = policy_decision(resolved, registry, disclosures=resolved.policy.disclosures, human=True)
-    automation = policy_decision(resolved, registry, disclosures=resolved.policy.disclosures)
+    disclosures = resolved.policy.disclosures
+    human = policy_decision(
+        resolved, registry, disclosures=disclosures, human=True, peer_class=PeerClass.DESKTOP_APPLICATION
+    )
+    automation = policy_decision(resolved, registry, disclosures=disclosures, peer_class=PeerClass.DESKTOP_APPLICATION)
+    # The label names the desktop, but the table decides on the class the connection proved.
+    command_line = policy_decision(resolved, registry, disclosures=disclosures, human=True)
     assert isinstance(human, AccessAllowed)
     assert isinstance(automation, AccessDenied)
+    assert isinstance(command_line, AccessDenied)
+    assert command_line.code is AccessDenialCode.PERSON_ACT_REQUIRED
 
 
 @pytest.mark.asyncio

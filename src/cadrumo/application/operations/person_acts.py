@@ -32,7 +32,8 @@ ACCESS_ADMINISTRATION_OPERATIONS: Final = frozenset(
 PERSON_DRIVEN_OPERATIONS: Final = frozenset({SEDE_VIEW_DEFINITION_ID})
 """The registered operations the person drives with their own hands, by definition id.
 
-No delegated client discovers, submits or runs them: the person's input is the operation.
+No delegated client discovers, submits or runs them: the person's input is the
+operation, and only the desktop window displays and drives it.
 """
 
 
@@ -64,8 +65,8 @@ DESKTOP_PERSONS_ACTS: Final = frozenset[str]()
 """The key, switch, bind, port, clock and session acts, by definition id.
 
 Each is the signed-in person's act in the desktop application alone: it exists
-on no command line, in no TUI and on no agent surface. The Steps that register
-these operations name them here.
+on no command line, in no TUI and on no agent surface. Each such act is named
+here when it is registered.
 """
 
 
@@ -95,7 +96,7 @@ def operation_policy_row(contract: OperationPublicDefinitionContractV1) -> Opera
     registry holds has exactly one, including one an upgrade adds, which is
     open unless it is a person's act.
     """
-    if contract.definition_id in DESKTOP_PERSONS_ACTS:
+    if contract.definition_id in DESKTOP_PERSONS_ACTS or contract.definition_id in PERSON_DRIVEN_OPERATIONS:
         return OperationPolicyRow.DESKTOP_PERSONS_ACT
     if operation_is_persons_act(contract.definition_id, ephemeral_secret_required=contract.ephemeral_secret_required):
         return OperationPolicyRow.PERSONS_ACT
