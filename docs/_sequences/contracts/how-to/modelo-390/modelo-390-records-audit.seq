@@ -4,5 +4,5 @@
 @expect result.include_superseded == false
 @expect exit_code == 0
 @step Import an external filing record from official supporting documents.
-@static aeat app modelo filing-record import <work-unit-id> --evidence-kind aeat_justificante_pdf --evidence-id <justificante-or-capture-id> --set <casilla>=<value>
-@blocked operator-artifact Needs a real AEAT justificante PDF and its evidence id; no local chain produces one and it must not be fabricated as a committed fixture.
+@static aeat app modelo filing-record import <work-unit-id> --evidence-kind aeat_justificante_pdf --secrets-stdin
+@blocked operator-artifact Needs a real AEAT justificante PDF and its evidence id, sent with the casilla values as protected strings on standard input; no local chain produces one and it must not be fabricated as a committed fixture.
