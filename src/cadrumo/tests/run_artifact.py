@@ -226,9 +226,9 @@ def _publish_entry(
         shutil.rmtree(staging, ignore_errors=True)
 
 
-def _rename_when_released(source: Path, target: Path) -> None:
-    """Rename a directory, waiting out a Windows handle another process holds on a file inside it."""
-    deadline = time.monotonic() + _RENAME_RELEASE_SECONDS
+def _rename_when_released(source: Path, target: Path, *, release_seconds: float = _RENAME_RELEASE_SECONDS) -> None:
+    """Rename a directory, waiting up to ``release_seconds`` for another process to close a file inside it."""
+    deadline = time.monotonic() + release_seconds
     while True:
         try:
             source.rename(target)
@@ -250,10 +250,16 @@ def _claimed(entry: Path, *, wait_seconds: float) -> bool:
     return True
 
 
-def _discard(entry: Path) -> None:
-    """Move ``entry`` off its name at once and remove it; a file still open elsewhere is left for later."""
+def _discard(entry: Path, *, release_seconds: float = _RENAME_RELEASE_SECONDS) -> None:
+    """Move ``entry`` off its name and remove what is no longer open elsewhere.
+
+    The move waits up to ``release_seconds`` for another process to close a
+    file inside the entry and raises the refusal after that. Once the entry is
+    off its name, a file still open elsewhere is left under the retired name
+    for a later retirement to remove.
+    """
     retired = entry.with_name(f"{_RETIRED_PREFIX}{entry.name}-{os.getpid()}")
-    _rename_when_released(entry, retired)
+    _rename_when_released(entry, retired, release_seconds=release_seconds)
     shutil.rmtree(retired, ignore_errors=True)
 
 
@@ -286,11 +292,17 @@ def _retire(kind_root: Path, *, current: Path, retain: int) -> None:
 
 
 def _retire_unused(entry: Path, *, unused_since: float) -> None:
-    """Retire ``entry`` unless it was used after ``unused_since`` or another process holds it now."""
+    """Retire ``entry`` unless it was used after ``unused_since`` or another process holds it now.
+
+    Another process holds it when its lock is taken or a file inside it is
+    open. The entry is then left for a later retirement rather than waited on:
+    this runs under the lock of the entry just published, so waiting would
+    stall that publication on a stale entry nobody needs.
+    """
     try:
         with exclusive_file_lock(entry, timeout=0, retry_backoff=_POLL_SECONDS, log_events=False):
             if entry.stat().st_mtime >= unused_since:
                 return
-            _discard(entry)
+            _discard(entry, release_seconds=0)
     except (LockAcquisitionError, OSError):
         return

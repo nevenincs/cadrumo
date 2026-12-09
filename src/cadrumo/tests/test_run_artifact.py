@@ -388,3 +388,23 @@ def test_an_entry_unused_for_longer_than_a_run_is_retired_and_a_holder_learns_it
     again = run_artifact("kind", "aaaa", publish=_counting_publisher(calls), verify=_verify, cache_root=tmp_path)
     assert again.published_by_this_call
     assert len(calls) == 3
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="only Windows refuses to rename a directory over an open entry")
+def test_a_stale_entry_with_a_file_held_open_is_left_for_later_without_stalling_the_publication(
+    tmp_path: Path,
+) -> None:
+    calls: list[Path] = []
+    old = run_artifact("kind", "aaaa", publish=_counting_publisher(calls), verify=_verify, cache_root=tmp_path)
+    long_ago = time.time() - 2 * 24 * 60 * 60
+    os.utime(old.root, (long_ago, long_ago))
+
+    with (old.root / "payload").open("rb"):
+        started = time.monotonic()
+        run_artifact("kind", "bbbb", publish=_counting_publisher(calls), verify=_verify, cache_root=tmp_path, retain=1)
+        waited = time.monotonic() - started
+        assert _verify(old.root), "the held stale entry was moved while a file inside it was open"
+
+    assert waited < 5.0, "retirement waited on a stale entry while holding the new entry's lock"
+    run_artifact("kind", "cccc", publish=_counting_publisher(calls), verify=_verify, cache_root=tmp_path, retain=1)
+    assert not old.root.exists()
