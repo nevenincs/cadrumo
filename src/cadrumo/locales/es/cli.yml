@@ -1486,14 +1486,17 @@ cli:
         bucket_id_help: Filtrar por perfil
         evidence_kind_help: Tipo de evidencia importada (aeat_justificante_pdf, aeat_csv_register,
           aeat_live_capture)
-        evidence_reference_id_help: Proporciona el campo JSON de texto evidence_reference_id mediante --secrets-stdin o --secrets-fd. Sin --file, proporciona también casilla_values como texto JSON con una entrada CASILLA_ID=DECIMAL por línea.
+        evidence_reference_id_help: Proporciona el campo JSON de texto evidence_reference_id
+          mediante --secrets-stdin o --secrets-fd. Sin --file, proporciona también
+          casilla_values como texto JSON con una entrada CASILLA_ID=DECIMAL por línea.
         export_button: Exportar presentación seleccionada (XLSX)
         export_help: Exportar la presentación histórica seleccionada como libro de
           revisión del cálculo guardado.
         export_missing: El cálculo histórico seleccionado ya no se conserva; la exportación
           no puede usar el cálculo actual.
         filing_record_id_help: Identificador estable de un registro de presentación
-        import_casilla_help: Proporciona al menos una entrada CASILLA_ID=DECIMAL por línea, sin repetir casillas, en el campo protegido casilla_values.
+        import_casilla_help: Proporciona al menos una entrada CASILLA_ID=DECIMAL por
+          línea, sin repetir casillas, en el campo protegido casilla_values.
         import_declared_kind_help: Tipo de declaración que la AEAT registra para esta
           presentación (`original`, `complementaria`, `sustitutiva`, `rectificativa`);
           obligatorio cuando la AEAT ya tiene una declaración confirmada del periodo
@@ -1502,7 +1505,8 @@ cli:
         import_help: Guarda una declaración presentada fuera de Cadrumo como registro
           de presentación base, con evidencia oficial importada de la AEAT. Envía
           evidence_reference_id como texto JSON por --secrets-stdin o --secrets-fd.
-          Sin --file, incluye el texto casilla_values con una entrada CASILLA_ID=DECIMAL por línea.
+          Sin --file, incluye el texto casilla_values con una entrada CASILLA_ID=DECIMAL
+          por línea.
         include_superseded_help: Incluir los registros de presentación superados (excluidos
           por defecto)
         list_help: Listar los registros de presentación guardados
@@ -4101,9 +4105,9 @@ cli:
         registros.
       evidence_negative_amount_is_rectificativa: 'El valor de %{label} (%{raw}) es
         negativo. Un documento de compra con un importe negativo es una factura rectificativa,
-        no una justificación: regístrala con app ledger invoice add --kind received
-        --invoice-class RECTIFICATIVA, indica la factura que rectifica con --rectifies-invoice-number,
-        da sus importes sin signo menos e indica la minoración con --rectification-direction.'
+        no una justificación: regístrala en el catálogo de facturas como factura rectificativa
+        recibida, indica la factura que rectifica, da sus importes sin signo menos
+        e indica la minoración como su sentido de rectificación.'
       invalid_decimal: 'Valor decimal no válido para %{label}: %{raw}. Usa el punto
         como separador decimal y sin separador de miles, p. ej. 1234.56.'
       irpf_category_unknown: 'Categoría IRPF desconocida ''%{value}''. Identificadores

@@ -1477,23 +1477,26 @@ cli:
         bucket_id_help: Filtrar per perfil
         evidence_kind_help: Tipus d'evidència importada (aeat_justificante_pdf, aeat_csv_register,
           aeat_live_capture)
-        evidence_reference_id_help: Proporciona el camp JSON de text evidence_reference_id amb --secrets-stdin o --secrets-fd. Sense --file, proporciona també casilla_values com a text JSON amb una entrada CASILLA_ID=DECIMAL per línia.
+        evidence_reference_id_help: Proporciona el camp JSON de text evidence_reference_id
+          amb --secrets-stdin o --secrets-fd. Sense --file, proporciona també casilla_values
+          com a text JSON amb una entrada CASILLA_ID=DECIMAL per línia.
         export_button: Exporta la presentació seleccionada (XLSX)
         export_help: Exportar la presentació històrica seleccionada com a llibre de
           revisió del càlcul desat.
         export_missing: El càlcul històric seleccionat ja no es conserva; l'exportació
           no pot usar el càlcul actual.
         filing_record_id_help: Identificador estable d'un registre de presentació
-        import_casilla_help: Proporciona almenys una entrada CASILLA_ID=DECIMAL per línia, sense repetir caselles, al camp protegit casilla_values.
+        import_casilla_help: Proporciona almenys una entrada CASILLA_ID=DECIMAL per
+          línia, sense repetir caselles, al camp protegit casilla_values.
         import_declared_kind_help: Tipus de declaració que l'AEAT registra per a aquesta
           presentació (`original`, `complementaria`, `sustitutiva`, `rectificativa`);
           obligatori quan l'AEAT ja té una declaració confirmada del període
         import_file_help: Camí a un manifest de caselles CSV o XLSX exportat des de
           la font de la declaració externa
         import_help: Desa una declaració presentada fora de Cadrumo com a registre
-          de presentació base, amb evidència oficial importada de l'AEAT. Envia
-          evidence_reference_id com a text JSON per --secrets-stdin o --secrets-fd.
-          Sense --file, inclou el text casilla_values amb una entrada CASILLA_ID=DECIMAL per línia.
+          de presentació base, amb evidència oficial importada de l'AEAT. Envia evidence_reference_id
+          com a text JSON per --secrets-stdin o --secrets-fd. Sense --file, inclou
+          el text casilla_values amb una entrada CASILLA_ID=DECIMAL per línia.
         include_superseded_help: Incloure els registres de presentació superats (exclosos
           per defecte)
         list_help: Llistar els registres de presentació
@@ -4085,9 +4088,9 @@ cli:
         teus registres.
       evidence_negative_amount_is_rectificativa: 'El valor de %{label} (%{raw}) és
         negatiu. Un document de compra amb un import negatiu és una factura rectificativa,
-        no una justificació: registra-la amb app ledger invoice add --kind received
-        --invoice-class RECTIFICATIVA, indica la factura que rectifica amb --rectifies-invoice-number,
-        dona''n els imports sense signe menys i indica la minoració amb --rectification-direction.'
+        no una justificació: registra-la al catàleg de factures com a factura rectificativa
+        rebuda, indica la factura que rectifica, dona''n els imports sense signe menys
+        i indica la minoració com el seu sentit de rectificació.'
       invalid_decimal: 'Valor decimal no vàlid per a %{label}: %{raw}. Utilitza el
         punt com a separador decimal i sense separador de milers, p. ex. 1234.56.'
       irpf_category_unknown: 'Categoria IRPF desconeguda ''%{value}''. Identificadors

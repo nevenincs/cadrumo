@@ -1465,14 +1465,18 @@ cli:
         bucket_id_help: Szűrés profil szerint.
         evidence_kind_help: Importált bizonyíték típusa (aeat_justificante_pdf, aeat_csv_register,
           aeat_live_capture).
-        evidence_reference_id_help: Az evidence_reference_id JSON-szövegmezőt a --secrets-stdin vagy a --secrets-fd kapcsolóval add meg. A --file nélkül add meg a casilla_values JSON-szövegmezőt is, soronként egy CASILLA_ID=DECIMAL bejegyzéssel.
+        evidence_reference_id_help: Az evidence_reference_id JSON-szövegmezőt a --secrets-stdin
+          vagy a --secrets-fd kapcsolóval add meg. A --file nélkül add meg a casilla_values
+          JSON-szövegmezőt is, soronként egy CASILLA_ID=DECIMAL bejegyzéssel.
         export_button: Kiválasztott benyújtás exportálása (XLSX)
         export_help: A kiválasztott korábbi bevallás exportálása a mentett számítás
           áttekintő munkafüzeteként.
         export_missing: A kiválasztott korábbi számítás már nem érhető el; az export
           nem használhatja az aktuális számítást.
         filing_record_id_help: Stabil benyújtási rekord-azonosító.
-        import_casilla_help: Adj meg legalább egy CASILLA_ID=DECIMAL bejegyzést a védett casilla_values mezőben, soronként egyet, ismétlődő mezőazonosítók nélkül.
+        import_casilla_help: Adj meg legalább egy CASILLA_ID=DECIMAL bejegyzést a
+          védett casilla_values mezőben, soronként egyet, ismétlődő mezőazonosítók
+          nélkül.
         import_declared_kind_help: Az AEAT által erre a benyújtásra rögzített bevallásfajta
           (`original`, `complementaria`, `sustitutiva`, `rectificativa`); kötelező,
           ha az AEAT-nál már van megerősített bevallás az időszakra
@@ -1480,8 +1484,8 @@ cli:
           elérési útja.
         import_help: Cadrumón kívül benyújtott bevallás mentése alap-benyújtási rekordként,
           importált AEAT-igazolt bizonyítékkal. Az evidence_reference_id JSON-szövegmezőt
-          a --secrets-stdin vagy a --secrets-fd kapcsolóval add meg. A --file nélkül add meg
-          a casilla_values mezőt is, soronként egy CASILLA_ID=DECIMAL bejegyzéssel.
+          a --secrets-stdin vagy a --secrets-fd kapcsolóval add meg. A --file nélkül
+          add meg a casilla_values mezőt is, soronként egy CASILLA_ID=DECIMAL bejegyzéssel.
         include_superseded_help: Felváltott benyújtási rekordok bevonása (alapértelmezés
           szerint kizárva).
         list_help: Regisztrált benyújtási rekordok listázása.
@@ -4050,10 +4054,9 @@ cli:
         művelet megerősítéséhez.
       evidence_negative_amount_is_rectificativa: 'A(z) %{label} értéke (%{raw}) negatív.
         A negatív összegű beszerzési bizonylat helyesbítő számla (factura rectificativa),
-        nem igazolás: rögzítsd az app ledger invoice add --kind received --invoice-class
-        RECTIFICATIVA paranccsal, a helyesbített számlát add meg a --rectifies-invoice-number
-        kapcsolóval, az összegeit mínuszjel nélkül add meg, a csökkentést pedig a
-        --rectification-direction kapcsolóval jelöld.'
+        nem igazolás: rögzítsd a számlakatalógusban kapott helyesbítő számlaként,
+        add meg a helyesbített számlát, az összegeit mínuszjel nélkül add meg, a csökkentést
+        pedig a helyesbítés irányaként jelöld.'
       invalid_decimal: 'Érvénytelen tizedes érték a(z) %{label} mezőhöz: %{raw}. Használj
         tizedespontot ezreselválasztó nélkül, pl. 1234.56.'
       irpf_category_unknown: 'Ismeretlen IRPF-kategória: ''%{value}''. Elfogadott

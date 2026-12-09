@@ -1392,22 +1392,25 @@ cli:
         bucket_id_help: Filter by profile
         evidence_kind_help: Kind of imported evidence (aeat_justificante_pdf, aeat_csv_register,
           aeat_live_capture)
-        evidence_reference_id_help: Supply a JSON string named evidence_reference_id through --secrets-stdin or --secrets-fd. Without --file, also supply casilla_values as a JSON string with one CASILLA_ID=DECIMAL entry per line.
+        evidence_reference_id_help: Supply a JSON string named evidence_reference_id
+          through --secrets-stdin or --secrets-fd. Without --file, also supply casilla_values
+          as a JSON string with one CASILLA_ID=DECIMAL entry per line.
         export_button: Export selected filing (XLSX)
         export_help: Export the selected historical filing as a saved calculation
           review workbook.
         export_missing: The selected historical calculation is no longer retained;
           export cannot use the current calculation.
         filing_record_id_help: Stable filing-record identifier
-        import_casilla_help: Supply at least one unique CASILLA_ID=DECIMAL entry per line in the protected casilla_values string.
+        import_casilla_help: Supply at least one unique CASILLA_ID=DECIMAL entry per
+          line in the protected casilla_values string.
         import_declared_kind_help: Declaration type AEAT records for this presentation
           (`original`, `complementaria`, `sustitutiva`, `rectificativa`); required
           when AEAT already holds a confirmed declaration for the period
         import_file_help: Path to a CSV or XLSX casilla manifest exported from the
           external filing source
         import_help: Store a return filed outside Cadrumo as a baseline filing record
-          carrying imported AEAT-attested evidence. Send evidence_reference_id as a JSON
-          string through --secrets-stdin or --secrets-fd. Without --file, include
+          carrying imported AEAT-attested evidence. Send evidence_reference_id as
+          a JSON string through --secrets-stdin or --secrets-fd. Without --file, include
           the casilla_values string with one CASILLA_ID=DECIMAL entry per line.
         include_superseded_help: Include superseded filing records (excluded by default)
         list_help: List registered filing records
@@ -3832,10 +3835,10 @@ cli:
       confirm_required: Pass --yes to confirm this destructive operation on your records.
       evidence_negative_amount_is_rectificativa: 'The value for %{label} (%{raw})
         is negative. A purchase document with a negative amount is a rectifying invoice
-        (factura rectificativa), not evidence: record it with app ledger invoice add
-        --kind received --invoice-class RECTIFICATIVA, name the invoice it rectifies
-        with --rectifies-invoice-number, give its amounts without a minus sign and
-        state the reduction with --rectification-direction.'
+        (factura rectificativa), not evidence: record it in the invoice catalogue
+        as a received rectifying invoice, name the invoice it rectifies, give its
+        amounts without a minus sign and state the reduction as its rectification
+        direction.'
       invalid_decimal: 'Invalid decimal value for %{label}: %{raw}. Use a dot decimal
         separator with no thousands grouping, e.g. 1234.56.'
       irpf_category_unknown: 'Unknown IRPF category ''%{value}''. Accepted ids: %{accepted}.'
