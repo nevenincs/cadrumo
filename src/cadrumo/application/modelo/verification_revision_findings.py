@@ -41,7 +41,6 @@ from .m210_convenio_lob_advisory import m210_convenio_lob_advisory_finding
 from .minimo_descendientes_advisory_support import descendant_minimum_not_computed_findings
 from .objective_estimation_advisory import objective_estimation_exclusion_advisory_findings
 from .preconditions import ModeloPreconditionFailure
-from .projection_words import casilla_reason_locale_key
 from .shared_casilla_cells_findings import append_shared_casilla_cells_findings
 from .trabajo_income_findings import trabajo_income_findings
 from .verification_finding_contracts import (
@@ -558,7 +557,11 @@ def _m130_territorial_verification_finding(
         kind=ModeloVerificationFindingKind.BLOCKING_RULE,
         severity=ModeloVerificationFindingSeverity.BLOCKING,
         casilla_id=box,
-        message_locale_key=casilla_reason_locale_key(reason.value),
+        message_locale_key=(
+            "application.modelo.projection_words.casilla_reason.m130_territorial_payment_allocation_unresolved"
+            if reason is RegistryUnresolvedOutcomeReason.M130_TERRITORIAL_PAYMENT_ALLOCATION_UNRESOLVED
+            else "application.modelo.projection_words.casilla_reason.m130_territorial_provision_evidence_unavailable"
+        ),
         message_facts={"reason": reason.value},
         legal_refs=outcome.legal_refs if outcome else requirement.legal_refs,
         source_refs=outcome.source_refs if outcome else requirement.source_refs,
