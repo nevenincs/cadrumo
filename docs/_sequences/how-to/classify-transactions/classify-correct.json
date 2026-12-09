@@ -153,6 +153,7 @@
             "purchase_invoice_evidence_id": null,
             "recargo_amount": null,
             "recargo_amount_eur": null,
+            "regularized_year": null,
             "source_jurisdiction": null,
             "statement_reference": "ALT-MAT-01",
             "taxable_base": null,

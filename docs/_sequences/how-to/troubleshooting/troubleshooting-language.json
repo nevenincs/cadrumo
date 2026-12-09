@@ -19,8 +19,8 @@
         "notices": [],
         "result": {
           "authority_grade": "filing",
-          "binding_count": 55,
-          "bound_casilla_count": 55,
+          "binding_count": 58,
+          "bound_casilla_count": 58,
           "cadence": "quarterly",
           "casilla_count": 236,
           "code": "303",
@@ -34,7 +34,7 @@
             "orden-eha-3786-2008:art-1",
             "orden-eha-3786-2008:art-7"
           ],
-          "manual_casilla_count": 74,
+          "manual_casilla_count": 71,
           "official_name": "Modelo 303. Value Added Tax. Self-assessment.",
           "operation": "modelo.describe",
           "period": null,

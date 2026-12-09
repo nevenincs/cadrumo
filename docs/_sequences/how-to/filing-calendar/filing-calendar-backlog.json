@@ -911,7 +911,8 @@
                 },
                 "argument_bindings": []
               },
-              "message": "cli.overview.warning.bienes_extranjero_unset"
+              "message": "cli.overview.warning.bienes_extranjero_unset",
+              "profile_field_path": "obligations.bienes_extranjero_above_threshold"
             },
             {
               "affected_modelos": [
@@ -932,7 +933,8 @@
                 },
                 "argument_bindings": []
               },
-              "message": "cli.overview.warning.administracion_publica_unset"
+              "message": "cli.overview.warning.administracion_publica_unset",
+              "profile_field_path": "censo.public_administration_budget_gt_6000000"
             },
             {
               "affected_modelos": [
@@ -953,7 +955,8 @@
                 },
                 "argument_bindings": []
               },
-              "message": "cli.overview.warning.monedas_virtuales_extranjero_unset"
+              "message": "cli.overview.warning.monedas_virtuales_extranjero_unset",
+              "profile_field_path": "obligations.monedas_virtuales_extranjero_above_threshold"
             },
             {
               "affected_modelos": [
@@ -974,7 +977,8 @@
                 },
                 "argument_bindings": []
               },
-              "message": "cli.overview.warning.patrimonio_umbral_unset"
+              "message": "cli.overview.warning.patrimonio_umbral_unset",
+              "profile_field_path": "obligations.patrimonio_declaration_threshold_met"
             },
             {
               "affected_modelos": [
@@ -996,7 +1000,8 @@
                 },
                 "argument_bindings": []
               },
-              "message": "cli.overview.warning.retencion_no_residentes_unset"
+              "message": "cli.overview.warning.retencion_no_residentes_unset",
+              "profile_field_path": "withholding.pays_non_resident_income_with_retencion"
             },
             {
               "affected_modelos": [
@@ -1017,7 +1022,8 @@
                 },
                 "argument_bindings": []
               },
-              "message": "cli.overview.warning.premio_loteria_unset"
+              "message": "cli.overview.warning.premio_loteria_unset",
+              "profile_field_path": "obligations.premio_loteria_gravamen_especial_sin_retencion"
             },
             {
               "affected_modelos": [
@@ -1038,7 +1044,8 @@
                 },
                 "argument_bindings": []
               },
-              "message": "cli.overview.warning.premio_loteria_trimestres_unset"
+              "message": "cli.overview.warning.premio_loteria_trimestres_unset",
+              "profile_field_path": "obligations.premio_loteria_gravamen_especial_trimestres"
             }
           ]
         },

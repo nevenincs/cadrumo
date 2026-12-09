@@ -24,7 +24,9 @@
         "--taxable-base",
         "1000",
         "--iva-rate",
-        "21"
+        "21",
+        "--iva-category",
+        "domestic_general"
       ],
       "captures": [
         {
@@ -62,7 +64,7 @@
           "invoice_id": "2b6237542aa294492059353aa5dd85f6d66cf47004a9333de946a5b26250764d",
           "invoice_number": "FAC-2026-001",
           "issued_at": "2026-02-15",
-          "iva_category": null,
+          "iva_category": "domestic_general",
           "iva_total": "210.00",
           "iva_total_eur": "210.00",
           "kind": "issued",
@@ -144,7 +146,7 @@
           "invoice_id": "2b6237542aa294492059353aa5dd85f6d66cf47004a9333de946a5b26250764d",
           "invoice_number": "FAC-2026-001",
           "issued_at": "2026-02-15",
-          "iva_category": null,
+          "iva_category": "domestic_general",
           "iva_total": "210.00",
           "iva_total_eur": "210.00",
           "kind": "issued",

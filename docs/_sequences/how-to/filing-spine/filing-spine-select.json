@@ -11,7 +11,7 @@
     {"argv":["aeat","app","ledger","attach","c866d7043d518f43f8d261b5c7d6437f1363d6dc16be0d68184bc64e5b0a9860","--purchase-invoice-evidence-id","0021fb5b1e7a777c"],"captures":[],"envelope":null,"envelope_source":null,"exit_code":0,"kind":"setup","stderr_text":null,"text":null},
     {"argv":["aeat","--format","json","app","modelo","work","create","--modelo","303","--year","2026","--period","1T"],"captures":[],"envelope":null,"envelope_source":null,"exit_code":0,"kind":"setup","stderr_text":null,"text":null},
     {"argv":["aeat","app","ledger","add","--date","2026-03-20","--amount","121","--direction","INCOMING","--description","Selector transition sale","--classification","BUSINESS","--taxable-base","100","--iva-rate","0.21","--iva-amount","21","--iva-category","domestic_general","--idempotency-key","filing-spine-selector-transition"],"captures":[],"envelope":null,"envelope_source":null,"exit_code":0,"kind":"setup","stderr_text":null,"text":null},
-    {"argv":["aeat","--format","json","app","modelo","work","calculate","--modelo","303","--year","2026","--period","1T","--no-joint-return-elected"],"captures":[{"json_path":"result.calculation_revision_id","name":"selected_revision_id","value":"24f65ae40e0043d294aa36fd8ff0ad13376e2e50cad3b16c2433a68047551a28"}],"envelope":null,"envelope_source":null,"exit_code":0,"kind":"setup","stderr_text":null,"text":null},
+    {"argv":["aeat","--format","json","app","modelo","work","calculate","--modelo","303","--year","2026","--period","1T","--no-joint-return-elected"],"captures":[{"json_path":"result.calculation_revision_id","name":"selected_revision_id","value":"416ed5aa75b497534b19efd62c44ba2c487ebcf9aa242dfeac1d58c2c620796f"}],"envelope":null,"envelope_source":null,"exit_code":0,"kind":"setup","stderr_text":null,"text":null},
     {
       "argv": [
         "aeat",
@@ -46,7 +46,10 @@
         "result": {
           "binding_overrides": {
             "modelo-303-bienes-inversion-regularizacion-casilla-43": "0",
+            "modelo-303-casilla-120-no-sujetas-reglas-localizacion-base": "0",
             "modelo-303-casilla-122-inversion-sujeto-pasivo-base": "0",
+            "modelo-303-casilla-123-no-sujetas-ventanilla-unica-base": "0",
+            "modelo-303-casilla-42-compensaciones-reagp-cuota": "0",
             "modelo-303-casilla-59-entregas-intracomunitarias-base": "0",
             "modelo-303-casilla-60-exportaciones-base": "0",
             "modelo-303-compensacion-pendiente-anteriores": "0",
@@ -100,7 +103,7 @@
             "modelo-303-recargo-equivalencia-reducido-cuota": "0",
             "modelo-303-recargo-equivalencia-super-reducido-cuota": "0"
           },
-          "calculation_revision_id": "24f65ae40e0043d294aa36fd8ff0ad13376e2e50cad3b16c2433a68047551a28",
+          "calculation_revision_id": "416ed5aa75b497534b19efd62c44ba2c487ebcf9aa242dfeac1d58c2c620796f",
           "casilla_values": {
             "01": "0.00",
             "02": "0",
@@ -282,7 +285,9 @@
           "filed_at": null,
           "filed_by": null,
           "input_values_by_casilla_id": {
+            "120": "0",
             "122": "0",
+            "123": "0",
             "153": "0",
             "165": "0",
             "170": "0",
@@ -294,6 +299,7 @@
             "36": "0",
             "38": "0",
             "39": "0",
+            "42": "0",
             "43": "0",
             "44": "0",
             "59": "0",
@@ -361,7 +367,7 @@
             {"absent_by_design":false,"casilla_id":"12","formula_id":"modelo-303-dr303-12-projection","legal_refs":["ley-37-1992:art-84","rd-1624-1992:art-71","orden-eha-3786-2008:art-1"],"op":"value","operand_casilla_refs":["iva.autorepercutido.interior.devengado.base"],"operand_refs":["iva.autorepercutido.interior.devengado.base"],"operand_values":["0"],"source_refs":["aeat-dr-303-2024-early","aeat-modelo-303-procedure","boe-modelo-303-2008-form"],"value":"0.00"},
             {"absent_by_design":false,"casilla_id":"120","formula_id":null,"legal_refs":["ley-37-1992:art-69","rd-1624-1992:art-71","orden-eha-3786-2008:art-1"],"op":null,"operand_casilla_refs":[],"operand_refs":[],"operand_values":[],"source_refs":["aeat-dr-303-2026"],"value":"0"},
             {"absent_by_design":false,"casilla_id":"122","formula_id":null,"legal_refs":["ley-37-1992:art-84","rd-1624-1992:art-71","orden-eha-3786-2008:art-1"],"op":null,"operand_casilla_refs":[],"operand_refs":[],"operand_values":[],"source_refs":["aeat-dr-303-2026"],"value":"0"},
-            {"absent_by_design":false,"casilla_id":"123","formula_id":null,"legal_refs":["ley-37-1992:art-88","ley-37-1992:art-92","rd-1624-1992:art-71","orden-eha-3786-2008:art-1"],"op":null,"operand_casilla_refs":[],"operand_refs":[],"operand_values":[],"source_refs":["aeat-dr-303-2026"],"value":"0"},
+            {"absent_by_design":false,"casilla_id":"123","formula_id":null,"legal_refs":["ley-37-1992:art-68","ley-37-1992:art-70","ley-37-1992:art-163-duovicies","rd-1624-1992:art-71","orden-eha-3786-2008:art-1"],"op":null,"operand_casilla_refs":[],"operand_refs":[],"operand_values":[],"source_refs":["aeat-dr-303-2026"],"value":"0"},
             {"absent_by_design":false,"casilla_id":"124","formula_id":null,"legal_refs":["ley-37-1992:art-88","ley-37-1992:art-92","rd-1624-1992:art-71","orden-eha-3786-2008:art-1"],"op":null,"operand_casilla_refs":[],"operand_refs":[],"operand_values":[],"source_refs":["aeat-dr-303-2026"],"value":"0"},
             {"absent_by_design":false,"casilla_id":"125","formula_id":null,"legal_refs":["rd-1624-1992:art-71","orden-eha-3786-2008:art-1"],"op":null,"operand_casilla_refs":[],"operand_refs":[],"operand_values":[],"source_refs":["aeat-dr-303-2026","aeat-modelo-303-procedure"],"value":"0"},
             {"absent_by_design":false,"casilla_id":"126","formula_id":null,"legal_refs":["rd-1624-1992:art-71","orden-eha-3786-2008:art-1"],"op":null,"operand_casilla_refs":[],"operand_refs":[],"operand_values":[],"source_refs":["aeat-dr-303-2026","aeat-modelo-303-procedure"],"value":"0"},
@@ -411,7 +417,7 @@
             {"absent_by_design":false,"casilla_id":"39","formula_id":null,"legal_refs":["ley-37-1992:art-92","ley-37-1992:art-94","ley-37-1992:art-95","ley-37-1992:art-108","rd-1624-1992:art-71","orden-eha-3786-2008:art-1"],"op":null,"operand_casilla_refs":[],"operand_refs":[],"operand_values":[],"source_refs":["aeat-dr-303-2026"],"value":"0"},
             {"absent_by_design":false,"casilla_id":"40","formula_id":"modelo-303-iva-rectificacion-deducciones-base","legal_refs":["ley-37-1992:art-80","ley-37-1992:art-99","ley-37-1992:art-92","ley-37-1992:art-94","ley-37-1992:art-95","rd-1624-1992:art-71","orden-eha-3786-2008:art-1"],"op":"add","operand_casilla_refs":["iva.rectificacion-deducciones.interiores.base","iva.rectificacion-deducciones.importaciones.base","iva.rectificacion-deducciones.inversion-sujeto-pasivo.base"],"operand_refs":["iva.rectificacion-deducciones.interiores.base","iva.rectificacion-deducciones.importaciones.base","iva.rectificacion-deducciones.inversion-sujeto-pasivo.base"],"operand_values":["0","0","0"],"source_refs":["aeat-dr-303-2024-early","aeat-modelo-303-procedure","boe-modelo-303-2008-form"],"value":"0.00"},
             {"absent_by_design":false,"casilla_id":"41","formula_id":"modelo-303-iva-rectificacion-deducciones-cuota","legal_refs":["ley-37-1992:art-80","ley-37-1992:art-99","ley-37-1992:art-92","ley-37-1992:art-94","ley-37-1992:art-95","rd-1624-1992:art-71","orden-eha-3786-2008:art-1"],"op":"add","operand_casilla_refs":["iva.rectificacion-deducciones.interiores","iva.rectificacion-deducciones.importaciones","iva.rectificacion-deducciones.inversion-sujeto-pasivo"],"operand_refs":["iva.rectificacion-deducciones.interiores","iva.rectificacion-deducciones.importaciones","iva.rectificacion-deducciones.inversion-sujeto-pasivo"],"operand_values":["0","0","0"],"source_refs":["aeat-dr-303-2024-early","aeat-modelo-303-procedure","boe-modelo-303-2008-form"],"value":"0.00"},
-            {"absent_by_design":false,"casilla_id":"42","formula_id":null,"legal_refs":["ley-37-1992:art-92","ley-37-1992:art-94","ley-37-1992:art-95","rd-1624-1992:art-71","orden-eha-3786-2008:art-1"],"op":null,"operand_casilla_refs":[],"operand_refs":[],"operand_values":[],"source_refs":["aeat-dr-303-2026"],"value":"0"},
+            {"absent_by_design":false,"casilla_id":"42","formula_id":null,"legal_refs":["ley-37-1992:art-130","ley-37-1992:art-134","ley-37-1992:art-92","ley-37-1992:art-94","ley-37-1992:art-95","rd-1624-1992:art-71","orden-eha-3786-2008:art-1"],"op":null,"operand_casilla_refs":[],"operand_refs":[],"operand_values":[],"source_refs":["aeat-dr-303-2026"],"value":"0"},
             {"absent_by_design":false,"casilla_id":"43","formula_id":null,"legal_refs":["ley-37-1992:art-107","ley-37-1992:art-108","ley-37-1992:art-109","ley-37-1992:art-110","rd-1624-1992:art-71","orden-eha-3786-2008:art-1"],"op":null,"operand_casilla_refs":[],"operand_refs":[],"operand_values":[],"source_refs":["aeat-dr-303-2026"],"value":"0.00"},
             {"absent_by_design":false,"casilla_id":"44","formula_id":null,"legal_refs":["ley-37-1992:art-104","ley-37-1992:art-105","ley-37-1992:art-92","ley-37-1992:art-94","ley-37-1992:art-95","rd-1624-1992:art-71","orden-eha-3786-2008:art-1"],"op":null,"operand_casilla_refs":[],"operand_refs":[],"operand_values":[],"source_refs":["aeat-dr-303-2026"],"value":"0.00"},
             {"absent_by_design":false,"casilla_id":"45","formula_id":"modelo-303-dr303-45-projection","legal_refs":["ley-37-1992:art-92","ley-37-1992:art-94","ley-37-1992:art-95","rd-1624-1992:art-71","orden-eha-3786-2008:art-1"],"op":"value","operand_casilla_refs":["iva.cuota-deducible-total"],"operand_refs":["iva.cuota-deducible-total"],"operand_values":["105.00"],"source_refs":["aeat-dr-303-2024-early","aeat-modelo-303-procedure","boe-modelo-303-2008-form"],"value":"105.00"},
@@ -806,7 +812,10 @@
         "result": {
           "binding_overrides": {
             "modelo-303-bienes-inversion-regularizacion-casilla-43": "0",
+            "modelo-303-casilla-120-no-sujetas-reglas-localizacion-base": "0",
             "modelo-303-casilla-122-inversion-sujeto-pasivo-base": "0",
+            "modelo-303-casilla-123-no-sujetas-ventanilla-unica-base": "0",
+            "modelo-303-casilla-42-compensaciones-reagp-cuota": "0",
             "modelo-303-casilla-59-entregas-intracomunitarias-base": "0",
             "modelo-303-casilla-60-exportaciones-base": "0",
             "modelo-303-compensacion-pendiente-anteriores": "0",
@@ -860,7 +869,7 @@
             "modelo-303-recargo-equivalencia-reducido-cuota": "0",
             "modelo-303-recargo-equivalencia-super-reducido-cuota": "0"
           },
-          "calculation_revision_id": "24f65ae40e0043d294aa36fd8ff0ad13376e2e50cad3b16c2433a68047551a28",
+          "calculation_revision_id": "416ed5aa75b497534b19efd62c44ba2c487ebcf9aa242dfeac1d58c2c620796f",
           "casilla_values": {
             "01": "0.00",
             "02": "0",
@@ -1042,7 +1051,9 @@
           "filed_at": null,
           "filed_by": null,
           "input_values_by_casilla_id": {
+            "120": "0",
             "122": "0",
+            "123": "0",
             "153": "0",
             "165": "0",
             "170": "0",
@@ -1054,6 +1065,7 @@
             "36": "0",
             "38": "0",
             "39": "0",
+            "42": "0",
             "43": "0",
             "44": "0",
             "59": "0",
@@ -1121,7 +1133,7 @@
             {"absent_by_design":false,"casilla_id":"12","formula_id":"modelo-303-dr303-12-projection","legal_refs":["ley-37-1992:art-84","rd-1624-1992:art-71","orden-eha-3786-2008:art-1"],"op":"value","operand_casilla_refs":["iva.autorepercutido.interior.devengado.base"],"operand_refs":["iva.autorepercutido.interior.devengado.base"],"operand_values":["0"],"source_refs":["aeat-dr-303-2024-early","aeat-modelo-303-procedure","boe-modelo-303-2008-form"],"value":"0.00"},
             {"absent_by_design":false,"casilla_id":"120","formula_id":null,"legal_refs":["ley-37-1992:art-69","rd-1624-1992:art-71","orden-eha-3786-2008:art-1"],"op":null,"operand_casilla_refs":[],"operand_refs":[],"operand_values":[],"source_refs":["aeat-dr-303-2026"],"value":"0"},
             {"absent_by_design":false,"casilla_id":"122","formula_id":null,"legal_refs":["ley-37-1992:art-84","rd-1624-1992:art-71","orden-eha-3786-2008:art-1"],"op":null,"operand_casilla_refs":[],"operand_refs":[],"operand_values":[],"source_refs":["aeat-dr-303-2026"],"value":"0"},
-            {"absent_by_design":false,"casilla_id":"123","formula_id":null,"legal_refs":["ley-37-1992:art-88","ley-37-1992:art-92","rd-1624-1992:art-71","orden-eha-3786-2008:art-1"],"op":null,"operand_casilla_refs":[],"operand_refs":[],"operand_values":[],"source_refs":["aeat-dr-303-2026"],"value":"0"},
+            {"absent_by_design":false,"casilla_id":"123","formula_id":null,"legal_refs":["ley-37-1992:art-68","ley-37-1992:art-70","ley-37-1992:art-163-duovicies","rd-1624-1992:art-71","orden-eha-3786-2008:art-1"],"op":null,"operand_casilla_refs":[],"operand_refs":[],"operand_values":[],"source_refs":["aeat-dr-303-2026"],"value":"0"},
             {"absent_by_design":false,"casilla_id":"124","formula_id":null,"legal_refs":["ley-37-1992:art-88","ley-37-1992:art-92","rd-1624-1992:art-71","orden-eha-3786-2008:art-1"],"op":null,"operand_casilla_refs":[],"operand_refs":[],"operand_values":[],"source_refs":["aeat-dr-303-2026"],"value":"0"},
             {"absent_by_design":false,"casilla_id":"125","formula_id":null,"legal_refs":["rd-1624-1992:art-71","orden-eha-3786-2008:art-1"],"op":null,"operand_casilla_refs":[],"operand_refs":[],"operand_values":[],"source_refs":["aeat-dr-303-2026","aeat-modelo-303-procedure"],"value":"0"},
             {"absent_by_design":false,"casilla_id":"126","formula_id":null,"legal_refs":["rd-1624-1992:art-71","orden-eha-3786-2008:art-1"],"op":null,"operand_casilla_refs":[],"operand_refs":[],"operand_values":[],"source_refs":["aeat-dr-303-2026","aeat-modelo-303-procedure"],"value":"0"},
@@ -1171,7 +1183,7 @@
             {"absent_by_design":false,"casilla_id":"39","formula_id":null,"legal_refs":["ley-37-1992:art-92","ley-37-1992:art-94","ley-37-1992:art-95","ley-37-1992:art-108","rd-1624-1992:art-71","orden-eha-3786-2008:art-1"],"op":null,"operand_casilla_refs":[],"operand_refs":[],"operand_values":[],"source_refs":["aeat-dr-303-2026"],"value":"0"},
             {"absent_by_design":false,"casilla_id":"40","formula_id":"modelo-303-iva-rectificacion-deducciones-base","legal_refs":["ley-37-1992:art-80","ley-37-1992:art-99","ley-37-1992:art-92","ley-37-1992:art-94","ley-37-1992:art-95","rd-1624-1992:art-71","orden-eha-3786-2008:art-1"],"op":"add","operand_casilla_refs":["iva.rectificacion-deducciones.interiores.base","iva.rectificacion-deducciones.importaciones.base","iva.rectificacion-deducciones.inversion-sujeto-pasivo.base"],"operand_refs":["iva.rectificacion-deducciones.interiores.base","iva.rectificacion-deducciones.importaciones.base","iva.rectificacion-deducciones.inversion-sujeto-pasivo.base"],"operand_values":["0","0","0"],"source_refs":["aeat-dr-303-2024-early","aeat-modelo-303-procedure","boe-modelo-303-2008-form"],"value":"0.00"},
             {"absent_by_design":false,"casilla_id":"41","formula_id":"modelo-303-iva-rectificacion-deducciones-cuota","legal_refs":["ley-37-1992:art-80","ley-37-1992:art-99","ley-37-1992:art-92","ley-37-1992:art-94","ley-37-1992:art-95","rd-1624-1992:art-71","orden-eha-3786-2008:art-1"],"op":"add","operand_casilla_refs":["iva.rectificacion-deducciones.interiores","iva.rectificacion-deducciones.importaciones","iva.rectificacion-deducciones.inversion-sujeto-pasivo"],"operand_refs":["iva.rectificacion-deducciones.interiores","iva.rectificacion-deducciones.importaciones","iva.rectificacion-deducciones.inversion-sujeto-pasivo"],"operand_values":["0","0","0"],"source_refs":["aeat-dr-303-2024-early","aeat-modelo-303-procedure","boe-modelo-303-2008-form"],"value":"0.00"},
-            {"absent_by_design":false,"casilla_id":"42","formula_id":null,"legal_refs":["ley-37-1992:art-92","ley-37-1992:art-94","ley-37-1992:art-95","rd-1624-1992:art-71","orden-eha-3786-2008:art-1"],"op":null,"operand_casilla_refs":[],"operand_refs":[],"operand_values":[],"source_refs":["aeat-dr-303-2026"],"value":"0"},
+            {"absent_by_design":false,"casilla_id":"42","formula_id":null,"legal_refs":["ley-37-1992:art-130","ley-37-1992:art-134","ley-37-1992:art-92","ley-37-1992:art-94","ley-37-1992:art-95","rd-1624-1992:art-71","orden-eha-3786-2008:art-1"],"op":null,"operand_casilla_refs":[],"operand_refs":[],"operand_values":[],"source_refs":["aeat-dr-303-2026"],"value":"0"},
             {"absent_by_design":false,"casilla_id":"43","formula_id":null,"legal_refs":["ley-37-1992:art-107","ley-37-1992:art-108","ley-37-1992:art-109","ley-37-1992:art-110","rd-1624-1992:art-71","orden-eha-3786-2008:art-1"],"op":null,"operand_casilla_refs":[],"operand_refs":[],"operand_values":[],"source_refs":["aeat-dr-303-2026"],"value":"0.00"},
             {"absent_by_design":false,"casilla_id":"44","formula_id":null,"legal_refs":["ley-37-1992:art-104","ley-37-1992:art-105","ley-37-1992:art-92","ley-37-1992:art-94","ley-37-1992:art-95","rd-1624-1992:art-71","orden-eha-3786-2008:art-1"],"op":null,"operand_casilla_refs":[],"operand_refs":[],"operand_values":[],"source_refs":["aeat-dr-303-2026"],"value":"0.00"},
             {"absent_by_design":false,"casilla_id":"45","formula_id":"modelo-303-dr303-45-projection","legal_refs":["ley-37-1992:art-92","ley-37-1992:art-94","ley-37-1992:art-95","rd-1624-1992:art-71","orden-eha-3786-2008:art-1"],"op":"value","operand_casilla_refs":["iva.cuota-deducible-total"],"operand_refs":["iva.cuota-deducible-total"],"operand_values":["105.00"],"source_refs":["aeat-dr-303-2024-early","aeat-modelo-303-procedure","boe-modelo-303-2008-form"],"value":"105.00"},
@@ -1541,7 +1553,7 @@
         "modelo",
         "work",
         "revision",
-        "24f65ae40e0043d294aa36fd8ff0ad13376e2e50cad3b16c2433a68047551a28"
+        "416ed5aa75b497534b19efd62c44ba2c487ebcf9aa242dfeac1d58c2c620796f"
       ],
       "captures": [],
       "envelope": {
@@ -1559,7 +1571,10 @@
         "result": {
           "binding_overrides": {
             "modelo-303-bienes-inversion-regularizacion-casilla-43": "0",
+            "modelo-303-casilla-120-no-sujetas-reglas-localizacion-base": "0",
             "modelo-303-casilla-122-inversion-sujeto-pasivo-base": "0",
+            "modelo-303-casilla-123-no-sujetas-ventanilla-unica-base": "0",
+            "modelo-303-casilla-42-compensaciones-reagp-cuota": "0",
             "modelo-303-casilla-59-entregas-intracomunitarias-base": "0",
             "modelo-303-casilla-60-exportaciones-base": "0",
             "modelo-303-compensacion-pendiente-anteriores": "0",
@@ -1613,7 +1628,7 @@
             "modelo-303-recargo-equivalencia-reducido-cuota": "0",
             "modelo-303-recargo-equivalencia-super-reducido-cuota": "0"
           },
-          "calculation_revision_id": "24f65ae40e0043d294aa36fd8ff0ad13376e2e50cad3b16c2433a68047551a28",
+          "calculation_revision_id": "416ed5aa75b497534b19efd62c44ba2c487ebcf9aa242dfeac1d58c2c620796f",
           "casilla_values": {
             "01": "0.00",
             "02": "0",
@@ -1795,7 +1810,9 @@
           "filed_at": "2026-04-01T09:00:00+00:00",
           "filed_by": "docs-sequence-sandbox",
           "input_values_by_casilla_id": {
+            "120": "0",
             "122": "0",
+            "123": "0",
             "153": "0",
             "165": "0",
             "170": "0",
@@ -1807,6 +1824,7 @@
             "36": "0",
             "38": "0",
             "39": "0",
+            "42": "0",
             "43": "0",
             "44": "0",
             "59": "0",
@@ -1874,7 +1892,7 @@
             {"absent_by_design":false,"casilla_id":"12","formula_id":"modelo-303-dr303-12-projection","legal_refs":["ley-37-1992:art-84","rd-1624-1992:art-71","orden-eha-3786-2008:art-1"],"op":"value","operand_casilla_refs":["iva.autorepercutido.interior.devengado.base"],"operand_refs":["iva.autorepercutido.interior.devengado.base"],"operand_values":["0"],"source_refs":["aeat-dr-303-2024-early","aeat-modelo-303-procedure","boe-modelo-303-2008-form"],"value":"0.00"},
             {"absent_by_design":false,"casilla_id":"120","formula_id":null,"legal_refs":["ley-37-1992:art-69","rd-1624-1992:art-71","orden-eha-3786-2008:art-1"],"op":null,"operand_casilla_refs":[],"operand_refs":[],"operand_values":[],"source_refs":["aeat-dr-303-2026"],"value":"0"},
             {"absent_by_design":false,"casilla_id":"122","formula_id":null,"legal_refs":["ley-37-1992:art-84","rd-1624-1992:art-71","orden-eha-3786-2008:art-1"],"op":null,"operand_casilla_refs":[],"operand_refs":[],"operand_values":[],"source_refs":["aeat-dr-303-2026"],"value":"0"},
-            {"absent_by_design":false,"casilla_id":"123","formula_id":null,"legal_refs":["ley-37-1992:art-88","ley-37-1992:art-92","rd-1624-1992:art-71","orden-eha-3786-2008:art-1"],"op":null,"operand_casilla_refs":[],"operand_refs":[],"operand_values":[],"source_refs":["aeat-dr-303-2026"],"value":"0"},
+            {"absent_by_design":false,"casilla_id":"123","formula_id":null,"legal_refs":["ley-37-1992:art-68","ley-37-1992:art-70","ley-37-1992:art-163-duovicies","rd-1624-1992:art-71","orden-eha-3786-2008:art-1"],"op":null,"operand_casilla_refs":[],"operand_refs":[],"operand_values":[],"source_refs":["aeat-dr-303-2026"],"value":"0"},
             {"absent_by_design":false,"casilla_id":"124","formula_id":null,"legal_refs":["ley-37-1992:art-88","ley-37-1992:art-92","rd-1624-1992:art-71","orden-eha-3786-2008:art-1"],"op":null,"operand_casilla_refs":[],"operand_refs":[],"operand_values":[],"source_refs":["aeat-dr-303-2026"],"value":"0"},
             {"absent_by_design":false,"casilla_id":"125","formula_id":null,"legal_refs":["rd-1624-1992:art-71","orden-eha-3786-2008:art-1"],"op":null,"operand_casilla_refs":[],"operand_refs":[],"operand_values":[],"source_refs":["aeat-dr-303-2026","aeat-modelo-303-procedure"],"value":"0"},
             {"absent_by_design":false,"casilla_id":"126","formula_id":null,"legal_refs":["rd-1624-1992:art-71","orden-eha-3786-2008:art-1"],"op":null,"operand_casilla_refs":[],"operand_refs":[],"operand_values":[],"source_refs":["aeat-dr-303-2026","aeat-modelo-303-procedure"],"value":"0"},
@@ -1924,7 +1942,7 @@
             {"absent_by_design":false,"casilla_id":"39","formula_id":null,"legal_refs":["ley-37-1992:art-92","ley-37-1992:art-94","ley-37-1992:art-95","ley-37-1992:art-108","rd-1624-1992:art-71","orden-eha-3786-2008:art-1"],"op":null,"operand_casilla_refs":[],"operand_refs":[],"operand_values":[],"source_refs":["aeat-dr-303-2026"],"value":"0"},
             {"absent_by_design":false,"casilla_id":"40","formula_id":"modelo-303-iva-rectificacion-deducciones-base","legal_refs":["ley-37-1992:art-80","ley-37-1992:art-99","ley-37-1992:art-92","ley-37-1992:art-94","ley-37-1992:art-95","rd-1624-1992:art-71","orden-eha-3786-2008:art-1"],"op":"add","operand_casilla_refs":["iva.rectificacion-deducciones.interiores.base","iva.rectificacion-deducciones.importaciones.base","iva.rectificacion-deducciones.inversion-sujeto-pasivo.base"],"operand_refs":["iva.rectificacion-deducciones.interiores.base","iva.rectificacion-deducciones.importaciones.base","iva.rectificacion-deducciones.inversion-sujeto-pasivo.base"],"operand_values":["0","0","0"],"source_refs":["aeat-dr-303-2024-early","aeat-modelo-303-procedure","boe-modelo-303-2008-form"],"value":"0.00"},
             {"absent_by_design":false,"casilla_id":"41","formula_id":"modelo-303-iva-rectificacion-deducciones-cuota","legal_refs":["ley-37-1992:art-80","ley-37-1992:art-99","ley-37-1992:art-92","ley-37-1992:art-94","ley-37-1992:art-95","rd-1624-1992:art-71","orden-eha-3786-2008:art-1"],"op":"add","operand_casilla_refs":["iva.rectificacion-deducciones.interiores","iva.rectificacion-deducciones.importaciones","iva.rectificacion-deducciones.inversion-sujeto-pasivo"],"operand_refs":["iva.rectificacion-deducciones.interiores","iva.rectificacion-deducciones.importaciones","iva.rectificacion-deducciones.inversion-sujeto-pasivo"],"operand_values":["0","0","0"],"source_refs":["aeat-dr-303-2024-early","aeat-modelo-303-procedure","boe-modelo-303-2008-form"],"value":"0.00"},
-            {"absent_by_design":false,"casilla_id":"42","formula_id":null,"legal_refs":["ley-37-1992:art-92","ley-37-1992:art-94","ley-37-1992:art-95","rd-1624-1992:art-71","orden-eha-3786-2008:art-1"],"op":null,"operand_casilla_refs":[],"operand_refs":[],"operand_values":[],"source_refs":["aeat-dr-303-2026"],"value":"0"},
+            {"absent_by_design":false,"casilla_id":"42","formula_id":null,"legal_refs":["ley-37-1992:art-130","ley-37-1992:art-134","ley-37-1992:art-92","ley-37-1992:art-94","ley-37-1992:art-95","rd-1624-1992:art-71","orden-eha-3786-2008:art-1"],"op":null,"operand_casilla_refs":[],"operand_refs":[],"operand_values":[],"source_refs":["aeat-dr-303-2026"],"value":"0"},
             {"absent_by_design":false,"casilla_id":"43","formula_id":null,"legal_refs":["ley-37-1992:art-107","ley-37-1992:art-108","ley-37-1992:art-109","ley-37-1992:art-110","rd-1624-1992:art-71","orden-eha-3786-2008:art-1"],"op":null,"operand_casilla_refs":[],"operand_refs":[],"operand_values":[],"source_refs":["aeat-dr-303-2026"],"value":"0.00"},
             {"absent_by_design":false,"casilla_id":"44","formula_id":null,"legal_refs":["ley-37-1992:art-104","ley-37-1992:art-105","ley-37-1992:art-92","ley-37-1992:art-94","ley-37-1992:art-95","rd-1624-1992:art-71","orden-eha-3786-2008:art-1"],"op":null,"operand_casilla_refs":[],"operand_refs":[],"operand_values":[],"source_refs":["aeat-dr-303-2026"],"value":"0.00"},
             {"absent_by_design":false,"casilla_id":"45","formula_id":"modelo-303-dr303-45-projection","legal_refs":["ley-37-1992:art-92","ley-37-1992:art-94","ley-37-1992:art-95","rd-1624-1992:art-71","orden-eha-3786-2008:art-1"],"op":"value","operand_casilla_refs":["iva.cuota-deducible-total"],"operand_refs":["iva.cuota-deducible-total"],"operand_values":["105.00"],"source_refs":["aeat-dr-303-2024-early","aeat-modelo-303-procedure","boe-modelo-303-2008-form"],"value":"105.00"},
@@ -2318,7 +2336,10 @@
         "result": {
           "binding_overrides": {
             "modelo-303-bienes-inversion-regularizacion-casilla-43": "0",
+            "modelo-303-casilla-120-no-sujetas-reglas-localizacion-base": "0",
             "modelo-303-casilla-122-inversion-sujeto-pasivo-base": "0",
+            "modelo-303-casilla-123-no-sujetas-ventanilla-unica-base": "0",
+            "modelo-303-casilla-42-compensaciones-reagp-cuota": "0",
             "modelo-303-casilla-59-entregas-intracomunitarias-base": "0",
             "modelo-303-casilla-60-exportaciones-base": "0",
             "modelo-303-compensacion-pendiente-anteriores": "0",
@@ -2372,7 +2393,7 @@
             "modelo-303-recargo-equivalencia-reducido-cuota": "0",
             "modelo-303-recargo-equivalencia-super-reducido-cuota": "0"
           },
-          "calculation_revision_id": "24f65ae40e0043d294aa36fd8ff0ad13376e2e50cad3b16c2433a68047551a28",
+          "calculation_revision_id": "416ed5aa75b497534b19efd62c44ba2c487ebcf9aa242dfeac1d58c2c620796f",
           "casilla_values": {
             "01": "0.00",
             "02": "0",
@@ -2554,7 +2575,9 @@
           "filed_at": "2026-04-01T09:00:00+00:00",
           "filed_by": "docs-sequence-sandbox",
           "input_values_by_casilla_id": {
+            "120": "0",
             "122": "0",
+            "123": "0",
             "153": "0",
             "165": "0",
             "170": "0",
@@ -2566,6 +2589,7 @@
             "36": "0",
             "38": "0",
             "39": "0",
+            "42": "0",
             "43": "0",
             "44": "0",
             "59": "0",
@@ -2633,7 +2657,7 @@
             {"absent_by_design":false,"casilla_id":"12","formula_id":"modelo-303-dr303-12-projection","legal_refs":["ley-37-1992:art-84","rd-1624-1992:art-71","orden-eha-3786-2008:art-1"],"op":"value","operand_casilla_refs":["iva.autorepercutido.interior.devengado.base"],"operand_refs":["iva.autorepercutido.interior.devengado.base"],"operand_values":["0"],"source_refs":["aeat-dr-303-2024-early","aeat-modelo-303-procedure","boe-modelo-303-2008-form"],"value":"0.00"},
             {"absent_by_design":false,"casilla_id":"120","formula_id":null,"legal_refs":["ley-37-1992:art-69","rd-1624-1992:art-71","orden-eha-3786-2008:art-1"],"op":null,"operand_casilla_refs":[],"operand_refs":[],"operand_values":[],"source_refs":["aeat-dr-303-2026"],"value":"0"},
             {"absent_by_design":false,"casilla_id":"122","formula_id":null,"legal_refs":["ley-37-1992:art-84","rd-1624-1992:art-71","orden-eha-3786-2008:art-1"],"op":null,"operand_casilla_refs":[],"operand_refs":[],"operand_values":[],"source_refs":["aeat-dr-303-2026"],"value":"0"},
-            {"absent_by_design":false,"casilla_id":"123","formula_id":null,"legal_refs":["ley-37-1992:art-88","ley-37-1992:art-92","rd-1624-1992:art-71","orden-eha-3786-2008:art-1"],"op":null,"operand_casilla_refs":[],"operand_refs":[],"operand_values":[],"source_refs":["aeat-dr-303-2026"],"value":"0"},
+            {"absent_by_design":false,"casilla_id":"123","formula_id":null,"legal_refs":["ley-37-1992:art-68","ley-37-1992:art-70","ley-37-1992:art-163-duovicies","rd-1624-1992:art-71","orden-eha-3786-2008:art-1"],"op":null,"operand_casilla_refs":[],"operand_refs":[],"operand_values":[],"source_refs":["aeat-dr-303-2026"],"value":"0"},
             {"absent_by_design":false,"casilla_id":"124","formula_id":null,"legal_refs":["ley-37-1992:art-88","ley-37-1992:art-92","rd-1624-1992:art-71","orden-eha-3786-2008:art-1"],"op":null,"operand_casilla_refs":[],"operand_refs":[],"operand_values":[],"source_refs":["aeat-dr-303-2026"],"value":"0"},
             {"absent_by_design":false,"casilla_id":"125","formula_id":null,"legal_refs":["rd-1624-1992:art-71","orden-eha-3786-2008:art-1"],"op":null,"operand_casilla_refs":[],"operand_refs":[],"operand_values":[],"source_refs":["aeat-dr-303-2026","aeat-modelo-303-procedure"],"value":"0"},
             {"absent_by_design":false,"casilla_id":"126","formula_id":null,"legal_refs":["rd-1624-1992:art-71","orden-eha-3786-2008:art-1"],"op":null,"operand_casilla_refs":[],"operand_refs":[],"operand_values":[],"source_refs":["aeat-dr-303-2026","aeat-modelo-303-procedure"],"value":"0"},
@@ -2683,7 +2707,7 @@
             {"absent_by_design":false,"casilla_id":"39","formula_id":null,"legal_refs":["ley-37-1992:art-92","ley-37-1992:art-94","ley-37-1992:art-95","ley-37-1992:art-108","rd-1624-1992:art-71","orden-eha-3786-2008:art-1"],"op":null,"operand_casilla_refs":[],"operand_refs":[],"operand_values":[],"source_refs":["aeat-dr-303-2026"],"value":"0"},
             {"absent_by_design":false,"casilla_id":"40","formula_id":"modelo-303-iva-rectificacion-deducciones-base","legal_refs":["ley-37-1992:art-80","ley-37-1992:art-99","ley-37-1992:art-92","ley-37-1992:art-94","ley-37-1992:art-95","rd-1624-1992:art-71","orden-eha-3786-2008:art-1"],"op":"add","operand_casilla_refs":["iva.rectificacion-deducciones.interiores.base","iva.rectificacion-deducciones.importaciones.base","iva.rectificacion-deducciones.inversion-sujeto-pasivo.base"],"operand_refs":["iva.rectificacion-deducciones.interiores.base","iva.rectificacion-deducciones.importaciones.base","iva.rectificacion-deducciones.inversion-sujeto-pasivo.base"],"operand_values":["0","0","0"],"source_refs":["aeat-dr-303-2024-early","aeat-modelo-303-procedure","boe-modelo-303-2008-form"],"value":"0.00"},
             {"absent_by_design":false,"casilla_id":"41","formula_id":"modelo-303-iva-rectificacion-deducciones-cuota","legal_refs":["ley-37-1992:art-80","ley-37-1992:art-99","ley-37-1992:art-92","ley-37-1992:art-94","ley-37-1992:art-95","rd-1624-1992:art-71","orden-eha-3786-2008:art-1"],"op":"add","operand_casilla_refs":["iva.rectificacion-deducciones.interiores","iva.rectificacion-deducciones.importaciones","iva.rectificacion-deducciones.inversion-sujeto-pasivo"],"operand_refs":["iva.rectificacion-deducciones.interiores","iva.rectificacion-deducciones.importaciones","iva.rectificacion-deducciones.inversion-sujeto-pasivo"],"operand_values":["0","0","0"],"source_refs":["aeat-dr-303-2024-early","aeat-modelo-303-procedure","boe-modelo-303-2008-form"],"value":"0.00"},
-            {"absent_by_design":false,"casilla_id":"42","formula_id":null,"legal_refs":["ley-37-1992:art-92","ley-37-1992:art-94","ley-37-1992:art-95","rd-1624-1992:art-71","orden-eha-3786-2008:art-1"],"op":null,"operand_casilla_refs":[],"operand_refs":[],"operand_values":[],"source_refs":["aeat-dr-303-2026"],"value":"0"},
+            {"absent_by_design":false,"casilla_id":"42","formula_id":null,"legal_refs":["ley-37-1992:art-130","ley-37-1992:art-134","ley-37-1992:art-92","ley-37-1992:art-94","ley-37-1992:art-95","rd-1624-1992:art-71","orden-eha-3786-2008:art-1"],"op":null,"operand_casilla_refs":[],"operand_refs":[],"operand_values":[],"source_refs":["aeat-dr-303-2026"],"value":"0"},
             {"absent_by_design":false,"casilla_id":"43","formula_id":null,"legal_refs":["ley-37-1992:art-107","ley-37-1992:art-108","ley-37-1992:art-109","ley-37-1992:art-110","rd-1624-1992:art-71","orden-eha-3786-2008:art-1"],"op":null,"operand_casilla_refs":[],"operand_refs":[],"operand_values":[],"source_refs":["aeat-dr-303-2026"],"value":"0.00"},
             {"absent_by_design":false,"casilla_id":"44","formula_id":null,"legal_refs":["ley-37-1992:art-104","ley-37-1992:art-105","ley-37-1992:art-92","ley-37-1992:art-94","ley-37-1992:art-95","rd-1624-1992:art-71","orden-eha-3786-2008:art-1"],"op":null,"operand_casilla_refs":[],"operand_refs":[],"operand_values":[],"source_refs":["aeat-dr-303-2026"],"value":"0.00"},
             {"absent_by_design":false,"casilla_id":"45","formula_id":"modelo-303-dr303-45-projection","legal_refs":["ley-37-1992:art-92","ley-37-1992:art-94","ley-37-1992:art-95","rd-1624-1992:art-71","orden-eha-3786-2008:art-1"],"op":"value","operand_casilla_refs":["iva.cuota-deducible-total"],"operand_refs":["iva.cuota-deducible-total"],"operand_values":["105.00"],"source_refs":["aeat-dr-303-2024-early","aeat-modelo-303-procedure","boe-modelo-303-2008-form"],"value":"105.00"},

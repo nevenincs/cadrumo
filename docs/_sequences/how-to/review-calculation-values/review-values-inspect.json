@@ -16,7 +16,7 @@
       "exit_code": 0,
       "kind": "command",
       "stderr_text": null,
-      "text": "Modelo\t130\nTitle\tIRPF instalment payment, direct assessment\nOfficial name\tPersonal Income Tax. Business activities under direct assessment. Instalment payment.\nTax domain\tirpf\nCadence\tquarterly\nRevision\t2019-y-siguientes\nRevision ids\t2019-y-siguientes\nPeriods\t1T, 2T, 3T, 4T\nCasillas\t23\nBox sources\t9\nFormulas\t14\n"
+      "text": "Modelo\t130\nTitle\tIRPF instalment payment, direct assessment\nOfficial name\tPersonal Income Tax. Business activities under direct assessment. Instalment payment.\nTax domain\tirpf\nCadence\tquarterly\nRevision\t2019-y-siguientes\nRevision ids\t2019-y-siguientes, 2026-4t\nPeriods\t1T, 2T, 3T, 4T\nCasillas\t23\nBox sources\t9\nFormulas\t14\n"
     },
     {
       "argv": [
@@ -949,51 +949,6 @@
                   {
                     "args": [
                       {
-                        "args": [],
-                        "binding": "irpf.previous_year_economic_activity_net_income",
-                        "casilla_id": null,
-                        "date_binding": null,
-                        "dispatch_table": null,
-                        "literal": null,
-                        "op": null,
-                        "parameter": null,
-                        "text_literal": null
-                      },
-                      {
-                        "args": [],
-                        "binding": null,
-                        "casilla_id": null,
-                        "date_binding": null,
-                        "dispatch_table": null,
-                        "literal": "9000",
-                        "op": null,
-                        "parameter": null,
-                        "text_literal": null
-                      }
-                    ],
-                    "binding": null,
-                    "casilla_id": null,
-                    "date_binding": null,
-                    "dispatch_table": null,
-                    "literal": null,
-                    "op": "less_equal",
-                    "parameter": null,
-                    "text_literal": null
-                  },
-                  {
-                    "args": [],
-                    "binding": null,
-                    "casilla_id": null,
-                    "date_binding": null,
-                    "dispatch_table": null,
-                    "literal": "100",
-                    "op": null,
-                    "parameter": null,
-                    "text_literal": null
-                  },
-                  {
-                    "args": [
-                      {
                         "args": [
                           {
                             "args": [],
@@ -1012,7 +967,7 @@
                             "casilla_id": null,
                             "date_binding": null,
                             "dispatch_table": null,
-                            "literal": "10000",
+                            "literal": "9000",
                             "op": null,
                             "parameter": null,
                             "text_literal": null
@@ -1033,7 +988,7 @@
                         "casilla_id": null,
                         "date_binding": null,
                         "dispatch_table": null,
-                        "literal": "75",
+                        "literal": "100",
                         "op": null,
                         "parameter": null,
                         "text_literal": null
@@ -1059,7 +1014,7 @@
                                 "casilla_id": null,
                                 "date_binding": null,
                                 "dispatch_table": null,
-                                "literal": "11000",
+                                "literal": "10000",
                                 "op": null,
                                 "parameter": null,
                                 "text_literal": null
@@ -1080,7 +1035,7 @@
                             "casilla_id": null,
                             "date_binding": null,
                             "dispatch_table": null,
-                            "literal": "50",
+                            "literal": "75",
                             "op": null,
                             "parameter": null,
                             "text_literal": null
@@ -1106,7 +1061,7 @@
                                     "casilla_id": null,
                                     "date_binding": null,
                                     "dispatch_table": null,
-                                    "literal": "12000",
+                                    "literal": "11000",
                                     "op": null,
                                     "parameter": null,
                                     "text_literal": null
@@ -1127,19 +1082,76 @@
                                 "casilla_id": null,
                                 "date_binding": null,
                                 "dispatch_table": null,
-                                "literal": "25",
+                                "literal": "50",
                                 "op": null,
                                 "parameter": null,
                                 "text_literal": null
                               },
                               {
-                                "args": [],
+                                "args": [
+                                  {
+                                    "args": [
+                                      {
+                                        "args": [],
+                                        "binding": "irpf.previous_year_economic_activity_net_income",
+                                        "casilla_id": null,
+                                        "date_binding": null,
+                                        "dispatch_table": null,
+                                        "literal": null,
+                                        "op": null,
+                                        "parameter": null,
+                                        "text_literal": null
+                                      },
+                                      {
+                                        "args": [],
+                                        "binding": null,
+                                        "casilla_id": null,
+                                        "date_binding": null,
+                                        "dispatch_table": null,
+                                        "literal": "12000",
+                                        "op": null,
+                                        "parameter": null,
+                                        "text_literal": null
+                                      }
+                                    ],
+                                    "binding": null,
+                                    "casilla_id": null,
+                                    "date_binding": null,
+                                    "dispatch_table": null,
+                                    "literal": null,
+                                    "op": "less_equal",
+                                    "parameter": null,
+                                    "text_literal": null
+                                  },
+                                  {
+                                    "args": [],
+                                    "binding": null,
+                                    "casilla_id": null,
+                                    "date_binding": null,
+                                    "dispatch_table": null,
+                                    "literal": "25",
+                                    "op": null,
+                                    "parameter": null,
+                                    "text_literal": null
+                                  },
+                                  {
+                                    "args": [],
+                                    "binding": null,
+                                    "casilla_id": null,
+                                    "date_binding": null,
+                                    "dispatch_table": null,
+                                    "literal": "0",
+                                    "op": null,
+                                    "parameter": null,
+                                    "text_literal": null
+                                  }
+                                ],
                                 "binding": null,
                                 "casilla_id": null,
                                 "date_binding": null,
                                 "dispatch_table": null,
-                                "literal": "0",
-                                "op": null,
+                                "literal": null,
+                                "op": "if_then_else",
                                 "parameter": null,
                                 "text_literal": null
                               }
@@ -1172,6 +1184,17 @@
                     "op": "if_then_else",
                     "parameter": null,
                     "text_literal": null
+                  },
+                  {
+                    "args": [],
+                    "binding": null,
+                    "casilla_id": null,
+                    "date_binding": null,
+                    "dispatch_table": null,
+                    "literal": "0",
+                    "op": null,
+                    "parameter": null,
+                    "text_literal": null
                   }
                 ],
                 "binding": null,
@@ -1179,7 +1202,7 @@
                 "date_binding": null,
                 "dispatch_table": null,
                 "literal": null,
-                "op": "if_then_else",
+                "op": "unless_unresolved",
                 "parameter": null,
                 "text_literal": null
               },

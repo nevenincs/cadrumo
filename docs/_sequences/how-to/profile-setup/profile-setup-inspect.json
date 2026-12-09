@@ -81,7 +81,7 @@
             "context": {
               "binding_ready": "false",
               "ledger_ready": "true",
-              "missing_bindings": "4"
+              "missing_bindings": "3"
             },
             "message": "Your records passed this period's checks, but the declaration still lacks values from some sources. Review the missing values before calculating.",
             "severity": "info"
@@ -95,7 +95,7 @@
           }
         ],
         "result": {
-          "authority_generation": "b949ea7daf1c9deea56764b8aa0904d3976175807b672b0381f0b6a1a49eea6c",
+          "authority_generation": "bba51898a77457896915c30e42e6ecfa4bf530dca9e6f8082ee6af5ba086b0c1",
           "binding_ready": false,
           "filing_year": 2026,
           "ledger_checked_transaction_count": 0,
@@ -117,11 +117,6 @@
               "binding_id": "modelo-303-bienes-inversion-regularizacion-casilla-43",
               "input_channel": "decimal",
               "source": "bienes_inversion_regularizacion"
-            },
-            {
-              "binding_id": "modelo-303-compensacion-pendiente-anteriores",
-              "input_channel": "decimal",
-              "source": "previous_filing"
             },
             {
               "binding_id": "modelo-303-prorrata-regularizacion-casilla-44",

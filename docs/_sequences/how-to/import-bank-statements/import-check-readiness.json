@@ -88,7 +88,7 @@
       "exit_code": 0,
       "kind": "command",
       "stderr_text": null,
-      "text": "bucket\t<profile-id>\nperiod\t2026 1T\nchecked\t2\nissues\t0\nready\ttrue\nnotice\tconfig.login.session_not_persisted\tProfile authentication supplied to this command applies to this process only; supply it again to the next process.\n"
+      "text": "bucket\t<profile-id>\nperiod\t2026 1T\nchecked\t2\nissues\t1\nready\tfalse\nissue\t1703f84035f8f1b9e95d99784e08d3a3fd56d526fb555e3d71d59887f5082e3e\tmissing_deduction_invoice\tThis expense has no invoice attached or linked, so its IVA cuota is left out of the deductible IVA. Attach or link its invoice to deduct it.\nnotice\tconfig.login.session_not_persisted\tProfile authentication supplied to this command applies to this process only; supply it again to the next process.\n"
     },
     {
       "argv": [
@@ -129,9 +129,21 @@
             "code": "1T",
             "filing_year": 2026
           },
-          "readiness_issue_count": 0,
-          "readiness_issues": [],
-          "ready": true,
+          "readiness_issue_count": 1,
+          "readiness_issues": [
+            {
+              "business_classification": "BUSINESS",
+              "category_id": "material_oficina",
+              "detail": "This expense has no invoice attached or linked, so its IVA cuota is left out of the deductible IVA. Attach or link its invoice to deduct it.",
+              "iva_amount": "105",
+              "iva_rate": "0.21",
+              "reason": "missing_deduction_invoice",
+              "taxable_base": "500",
+              "transaction_id": "1703f84035f8f1b9e95d99784e08d3a3fd56d526fb555e3d71d59887f5082e3e",
+              "transaction_present": true
+            }
+          ],
+          "ready": false,
           "reviewed_count": 2,
           "skipped_count": 0,
           "split_count": 0,

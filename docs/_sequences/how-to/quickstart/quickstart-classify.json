@@ -85,6 +85,8 @@
         "0.21",
         "--iva-amount",
         "105",
+        "--deduction-kind",
+        "domestic_current",
         "--purchase-invoice-evidence-id",
         "7e97611149e2fb25",
         "--idempotency-key",
