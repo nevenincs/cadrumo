@@ -97,6 +97,7 @@ _DEDUCIBLE_CUOTA_IDS: tuple[CasillaId, ...] = tuple(
     for raw in (
         "35",
         "39",
+        "42",
         "iva.soportado.interiores",
         "iva.autorepercutido.interior.deducible",
         "iva.autorepercutido.intracomunitaria.deducible",
