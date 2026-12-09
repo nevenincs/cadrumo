@@ -83,7 +83,7 @@ def snapshot_printed_boxes(operation: PinnedAuthorityOperation, snapshot: Regist
         :class:`~cadrumo.domain.calculations.registry.schema.RegistrySnapshot`
             The pinned registry snapshot supplying the selected modelo revision.
     """
-    return printed_boxes(snapshot.revision, operation.form_layout(snapshot.modelo.id, snapshot.revision.id))
+    return printed_boxes(snapshot.revision, operation.snapshot_form_layout(snapshot))
 
 
 def first_printed_dependent(snapshot: RegistrySnapshot, binding_id: BindingId) -> CasillaId | None:

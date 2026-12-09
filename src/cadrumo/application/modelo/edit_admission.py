@@ -579,7 +579,7 @@ def admit_modelo_edit_baseline(
     surface = _permitted_surface(
         snapshot,
         period=work_unit.period.registry_token,
-        layout=operation.form_layout(str(work_unit.modelo), snapshot.revision.id),
+        layout=operation.snapshot_form_layout(snapshot),
         attestable_binding_ids=_offered_attestable_binding_ids(
             snapshot,
             operation=operation,

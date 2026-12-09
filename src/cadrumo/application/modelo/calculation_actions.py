@@ -1027,7 +1027,7 @@ def _override_admitted_for(
         snapshot,
         binding_id,
         period=work_unit.period.registry_token,
-        layout=ports.operation.form_layout(str(work_unit.modelo), snapshot.revision.id),
+        layout=ports.operation.snapshot_form_layout(snapshot),
     )
 
 

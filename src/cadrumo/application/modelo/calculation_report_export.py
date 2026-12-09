@@ -316,7 +316,7 @@ def build_modelo_calculation_report_for_revision(
         work_unit=work_unit,
         form=report_form_reading(
             snapshot,
-            operation.form_layout(str(work_unit.modelo), snapshot.revision.id),
+            operation.snapshot_form_layout(snapshot),
             language=report_language,
             ejercicio=work_unit.period.filing_year,
         ),

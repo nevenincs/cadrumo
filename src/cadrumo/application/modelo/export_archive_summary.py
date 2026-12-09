@@ -155,7 +155,7 @@ def export_archive_summary(
     casillas = build_modelo_work_review_casillas(snapshot=snapshot, revision=revision, operation=operation)
     form = report_form_reading(
         snapshot,
-        operation.form_layout(modelo, snapshot.revision.id),
+        operation.snapshot_form_layout(snapshot),
         language=language,
         ejercicio=work_unit.period.filing_year,
     )
