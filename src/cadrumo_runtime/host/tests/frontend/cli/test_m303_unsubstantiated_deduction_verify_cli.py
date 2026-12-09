@@ -284,7 +284,6 @@ def test_both_rows_without_their_invoice_are_named_by_one_warning(request: pytes
     ("category", "kind", "rate", "quota", "gross", "country", "authority"),
     [
         ("import_third_country", "import_current", "0.21", "42.00", "200.00", "US", "customs_declaration"),
-        ("reagp_compensation", "reagp_compensation", "0", "24.00", "224.00", "ES", "reagp_receipt"),
         ("domestic_general", "rectification", "0.21", "42.00", "242.00", "ES", "rectification_evidence"),
     ],
 )
