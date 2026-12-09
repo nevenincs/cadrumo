@@ -193,6 +193,8 @@ REVIEWED_SPANISH_SPELLINGS: frozenset[str] = frozenset(
         "recalcula",
         "introdúcelo",
         "tributación",
+        # Sentence-initial in the wizard's taxation-type choices:
+        "Tributación",
         "contrafirmado",
         "intracomunitarias",
         "preadoptivo",

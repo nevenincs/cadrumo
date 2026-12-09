@@ -406,10 +406,28 @@ REVIEWED_ENGLISH_SPELLINGS: frozenset[str] = frozenset(
         "PDFs",
         # The ledger's action that takes a row's mark off again:
         "Unmark",
+        # Sentence-initial form of the reviewed unlink, in ledger refusals
+        # and the operation that takes a link off again:
+        "Unlink",
+        "unlinks",
         # AEAT's own names for the declaration kinds:
         "Complementaria",
         "Rectificativa",
         "Sustitutiva",
+        "sustitutiva",
+        # AEAT's own names, retained beside the English text: the representative
+        # role, the notification document kinds, the home-office use share
+        # (LIRPF art. 30.2.5.b), the increase of LIVA art. 80, and the tab title
+        # the calculation workbook writes in Spanish.
+        # https://sede.agenciatributaria.gob.es/Sede/notificaciones.html
+        # https://www.boe.es/buscar/act.php?id=BOE-A-2006-20764
+        # https://www.boe.es/buscar/act.php?id=BOE-A-1992-28740
+        "Apoderado",
+        "liquidación",
+        "sanción",
+        "afectación",
+        "aumento",
+        "Guía",
         # LIS art. 12.3 names these entities in Spanish:
         "sociedades",
         "laborales",
@@ -459,6 +477,13 @@ REVIEWED_ENGLISH_SPELLINGS: frozenset[str] = frozenset(
         # English legal, business and technical forms in the same catalogue.
         "usufruct",
         "Usufruct",
+        # https://www.merriam-webster.com/dictionary/usufructuary
+        # https://dictionary.cambridge.org/dictionary/english/telecom
+        # https://www.merriam-webster.com/dictionary/automation
+        "Usufructuary",
+        "telecom",
+        "automations",
+        "Automations",
         "investee",
         "mutuals",
         "Computable",

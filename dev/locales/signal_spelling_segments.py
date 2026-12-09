@@ -207,7 +207,10 @@ _HUNGARIAN_STRUCTURAL_SUFFIX_PATTERNS = tuple(
     for pattern in (
         r"(?<!`)(?P<stem>``[^`\r\n]+``|`[^`\r\n]+`)-(?:ból|ből|tól|től|ig|vel|nek|et|on|ra|tel|re|nak)",
         r"(?P<stem>IVA)-(?:jának|jával)",
-        r"(?P<stem>PDF)-(?:jét|jének|jével|ekről)",
+        r"(?P<stem>PDF)-(?:jét|jének|jével|ekről|jéből)",
+        # The catalogue writes the tax as ÁFA; endings join it with a hyphen.
+        # https://www.helyesiras.mta.hu/helyesiras/default/akh12
+        r"(?P<stem>ÁFA)-(?:jának|val)",
         r"(?P<stem>CSV)-(?:je|jével)",
         r"(?P<stem>JSON)-ját",
         r"(?P<stem>DEK)-jével",
@@ -231,8 +234,9 @@ _HUNGARIAN_STRUCTURAL_SUFFIX_PATTERNS = tuple(
         r"(?P<stem>Model[ \t]+Context[ \t]+Protocol)t",
         r"(?P<stem>Modelo[ \t]+\d{1,4}|\*\*Modelo[ \t]+\d{1,4}\*\*)-(?:et|ban)",
         r"(?P<stem>\d{4}-\d{2}-\d{2})-tól",
-        r"(?P<stem>1)-jén",
+        r"(?P<stem>1)-(?:jén|jétől)",
         r"(?P<stem>\{expected\})-nek",
+        r"(?P<stem>\{modelo\})-es",
     )
 )
 

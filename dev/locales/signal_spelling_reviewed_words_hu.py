@@ -410,6 +410,17 @@ REVIEWED_HUNGARIAN_SPELLINGS: frozenset[str] = frozenset(
         "contingencia",
         "denominación",
         "rústico",
+        # AEAT's own names retained in parentheses beside the Hungarian text:
+        # the representative role, the notification document kinds and the
+        # home-office use share (LIRPF art. 30.2.5.b), plus the Spanish tab
+        # title the calculation workbook writes.
+        # https://sede.agenciatributaria.gob.es/Sede/notificaciones.html
+        # https://www.boe.es/buscar/act.php?id=BOE-A-2006-20764
+        "apoderado",
+        "liquidación",
+        "sanción",
+        "afectación",
+        "Guía",
         # Hungarian equivalents and their used inflections in contribution,
         # filing and export guidance. The pinned dictionary lacks these forms.
         "alkulcs",

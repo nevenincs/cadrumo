@@ -160,7 +160,12 @@ TRANSLATION_SPANISH_AUTHORITY_RE: Final[re.Pattern[str]] = re.compile(
     # Retained proper names in profile adoption guidance and the ROI, REDEME
     # and REBECA guides. Only the complete names change dictionary ownership.
     r"Registro (?:Civil|de Operadores Intracomunitarios|de Devolución Mensual|"
-    r"Especial de Buques y Empresas Navieras de Canarias))\b"
+    r"Especial de Buques y Empresas Navieras de Canarias)|"
+    # LIVA art. 79.Once names the central bank whose exchange rate applies,
+    # and the ledger names the Social Security treasury as a public payee.
+    # https://www.boe.es/buscar/act.php?id=BOE-A-1992-28740
+    # https://www.seg-social.es/wps/portal/wss/internet/Conocenos/QuienesSomos/29413
+    r"Banco de España|Tesorería General de la Seguridad Social)\b"
 )
 
 
@@ -208,7 +213,20 @@ TRANSLATION_SPANISH_TAX_TERM_RE: Final[re.Pattern[str]] = re.compile(
     r"declaración (?:tributaria|censal|de la renta)|"
     r"justificante de presentación|retenciones (?:del trabajo|de alquiler)|"
     r"atribución de rentas|impuesto sobre sociedades|"
-    r"operaciones (?:vinculadas|intracomunitarias|con terceros)|"
+    r"operaciones (?:vinculadas|intracomunitarias|con terceros)|operación vinculada|"
+    # Retained IVA labels in the invoice, rectification and ledger guidance:
+    # the special regime's title (LIVA Title IX, chapter IV), the error of law
+    # and the self-assessment return of LIVA arts. 89.Cinco and 164, the
+    # rectifying invoices of RD 1619/2012 art. 15, and Modelo 349's operation
+    # key field.
+    # https://www.boe.es/buscar/act.php?id=BOE-A-1992-28740
+    # https://www.boe.es/buscar/act.php?id=BOE-A-2012-14696
+    # https://sede.agenciatributaria.gob.es/Sede/ayuda/consultas-informaticas/presentacion-declaraciones-ayuda-tecnica/modelo-349.html
+    r"régimen especial de los bienes usados|error fundado de derecho|declaración-liquidación|"
+    r"facturas rectificativas|clave de operación|"
+    # Modelo 111's prize section, named after the withholding category.
+    # https://sede.agenciatributaria.gob.es/Sede/procedimientoini/GH01.shtml
+    r"(?<=Modelo 111 )premios|"
     r"sede electrónica|cuenta corriente tributaria|domiciliación bancaria|"
     r"autoliquidación conjunta|referencia catastral|situación catastral|"
     # AEAT uses both number forms and sentence-initial capitalization.
@@ -275,7 +293,7 @@ TRANSLATION_SPANISH_TAX_TERM_RE: Final[re.Pattern[str]] = re.compile(
     # only the Spanish term; lookarounds require a precise register cue without
     # sending surrounding English words to the Spanish dictionary.
     r"(?:(?<=record )|(?<=change )|(?<=remove )|(?<=correct )|(?<=the )|(?<=a )|"
-    r"(?<=this )|(?<=its )|(?<=element's ))baja(?=\b)|"
+    r"(?<=this )|(?<=its )|(?<=element's )|(?<=asset's ))baja(?=\b)|"
     r"baja(?= (?:date|figures|of|updated|recorded|is|was)\b)|"
     r"(?:(?<=record )|(?<=replace )|(?<=correct )|(?<=forecast )|"
     r"(?<=without a )|(?<=without the )|(?<=years without a )|"
