@@ -27,6 +27,8 @@ from .refusal_door_verdicts import (
 )
 
 _STORED = ActionEvidenceProvenance.PERSISTED_STATE
+# The evidence the verification-report list reads its calculation revision from.
+_CALCULATION_REVISION_ADDRESSING_EVIDENCE_ID = "workflow.calculation_revision.addressing"
 
 
 def _unit_action(action_id: str, reason: str, work_unit_id: str | None) -> PreconditionVerdict:
@@ -118,6 +120,7 @@ def verification_reports_verdict(reason: str, calculation_revision_id: str) -> P
         facts={"reason": reason, "calculation_revision_id": calculation_revision_id, "present": False},
         arguments={"calculation_revision_id": calculation_revision_id},
         provenance=_STORED,
+        evidence_id=_CALCULATION_REVISION_ADDRESSING_EVIDENCE_ID,
     )
 
 
