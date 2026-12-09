@@ -15,7 +15,7 @@ orden_aplicabilidad = ["orden-eha-672-2007:art-1"]
 legal_refs = ["rd-439-2007:art-110", "orden-eha-672-2007:art-1", "ley-35-2006:art-99", "rd-439-2007:art-95", "ley-35-2006:da-64", "ley-35-2006:da-67", "ley-35-2006:da-57-2026"]
 source_refs = ["boe-2015-1656-modelos-130-131-form", "aeat-dr-130-2019-v12", "aeat-modelo-130-instructions", "boe-lirpf-da-64-2026", "boe-lirpf-da-67-2026", "boe-lirpf-da-57-2026"]
 review_status = "pending_review"
-scoped_families = ["export_layouts", "verification_expectations", "workbook_parity_refs"]
+scoped_families = ["export_layouts", "verification_expectations", "workbook_parity_refs", "completeness_manifest"]
 
 [[revisions."2026-4t".casilla_overrides]]
 selector = { revision = "2019-y-siguientes", id = "rendimiento-neto-reducible-art-32-1" }
@@ -24,82 +24,6 @@ fields = { legal_refs = ["ley-35-2006:art-32"], constraints = { legal_refs = ["l
 [[revisions."2026-4t".casilla_overrides]]
 selector = { revision = "2019-y-siguientes", id = "provisiones-gastos-dificil-justificacion" }
 fields = { legal_refs = ["rd-439-2007:art-30", "ley-35-2006:art-30", "ley-35-2006:da-67", "rd-439-2007:art-110"] }
-
-[[revisions."2026-4t".family_removals]]
-family = "deadline_windows"
-selector = { revision = "2019-y-siguientes", id = "modelo-130-2024-1t" }
-
-[[revisions."2026-4t".family_removals]]
-family = "deadline_windows"
-selector = { revision = "2019-y-siguientes", id = "modelo-130-2024-2t" }
-
-[[revisions."2026-4t".family_removals]]
-family = "deadline_windows"
-selector = { revision = "2019-y-siguientes", id = "modelo-130-2024-3t" }
-
-[[revisions."2026-4t".family_removals]]
-family = "deadline_windows"
-selector = { revision = "2019-y-siguientes", id = "modelo-130-2024-4t" }
-
-[[revisions."2026-4t".family_removals]]
-family = "deadline_windows"
-selector = { revision = "2019-y-siguientes", id = "modelo-130-2025-1t" }
-
-[[revisions."2026-4t".family_removals]]
-family = "deadline_windows"
-selector = { revision = "2019-y-siguientes", id = "modelo-130-2025-2t" }
-
-[[revisions."2026-4t".family_removals]]
-family = "deadline_windows"
-selector = { revision = "2019-y-siguientes", id = "modelo-130-2025-3t" }
-
-[[revisions."2026-4t".family_removals]]
-family = "deadline_windows"
-selector = { revision = "2019-y-siguientes", id = "modelo-130-2025-4t" }
-
-[[revisions."2026-4t".family_removals]]
-family = "deadline_windows"
-selector = { revision = "2019-y-siguientes", id = "modelo-130-2026-1t" }
-
-[[revisions."2026-4t".family_removals]]
-family = "deadline_windows"
-selector = { revision = "2019-y-siguientes", id = "modelo-130-2026-2t" }
-
-[[revisions."2026-4t".family_removals]]
-family = "deadline_windows"
-selector = { revision = "2019-y-siguientes", id = "modelo-130-2026-3t" }
-
-[[revisions."2026-4t".family_removals]]
-family = "deadline_windows"
-selector = { revision = "2019-y-siguientes", id = "modelo-130-2022-1t" }
-
-[[revisions."2026-4t".family_removals]]
-family = "deadline_windows"
-selector = { revision = "2019-y-siguientes", id = "modelo-130-2022-2t" }
-
-[[revisions."2026-4t".family_removals]]
-family = "deadline_windows"
-selector = { revision = "2019-y-siguientes", id = "modelo-130-2022-3t" }
-
-[[revisions."2026-4t".family_removals]]
-family = "deadline_windows"
-selector = { revision = "2019-y-siguientes", id = "modelo-130-2022-4t" }
-
-[[revisions."2026-4t".family_removals]]
-family = "deadline_windows"
-selector = { revision = "2019-y-siguientes", id = "modelo-130-2023-1t" }
-
-[[revisions."2026-4t".family_removals]]
-family = "deadline_windows"
-selector = { revision = "2019-y-siguientes", id = "modelo-130-2023-2t" }
-
-[[revisions."2026-4t".family_removals]]
-family = "deadline_windows"
-selector = { revision = "2019-y-siguientes", id = "modelo-130-2023-3t" }
-
-[[revisions."2026-4t".family_removals]]
-family = "deadline_windows"
-selector = { revision = "2019-y-siguientes", id = "modelo-130-2023-4t" }
 
 [[revisions."2026-4t".family_overrides]]
 family = "filing_schedules"
@@ -426,7 +350,7 @@ family = "formulas"
 selector = { revision = "2019-y-siguientes", id = "modelo-130-provisiones-gastos-dificil-justificacion" }
 # Positive activity earnings cannot exceed total income. Each signed component
 # must also be at or below its positive total, allowing for losses in that group.
-fields = { expression = { op = "if_then_else", args = [
+fields = { expression = {  args = [
     { op = "text_equal", args = [{ binding = "modelo-130-estimacion-directa-modalidad" }, { text_literal = "directa_simplificada" }] },
     { op = "if_then_else", args = [
         { op = "if_then_else", args = [
@@ -583,10 +507,14 @@ sequence_removals = { legal_refs = [2] }
 family = "parameters"
 selector = { revision = "2019-y-siguientes", id = "irpf.art-30-2-provision-rate" }
 sequence_removals = { values = [0, 1, 2], legal_refs = [1], source_refs = [1], source_citations = [1] }
-sequence_additions = { values = [{ value = "10", date_axis = "filing_period", valid_from = 2026-10-01, valid_to = 2026-12-31 }], legal_refs = ["ley-35-2006:da-67"], source_refs = ["boe-lirpf-da-67-2026"] }
+sequence_additions = { values = [{ value = "10", date_axis = "filing_period", valid_from = 2026-10-01, valid_to = 2026-12-31}], legal_refs = ["ley-35-2006:da-67"], source_refs = ["boe-lirpf-da-67-2026"] }
 
 [[revisions."2026-4t".family_overrides]]
 family = "parameters"
 selector = { revision = "2019-y-siguientes", id = "irpf.art-30-2-provision-annual-cap" }
 sequence_removals = { values = [0] }
-sequence_additions = { values = [{ value = "3000", date_axis = "filing_period", valid_from = 2026-10-01, valid_to = 2026-12-31 }], legal_refs = ["ley-35-2006:da-67"], source_refs = ["boe-lirpf-da-67-2026"] }
+sequence_additions = { values = [{ value = "3000", date_axis = "filing_period", valid_from = 2026-10-01, valid_to = 2026-12-31}], legal_refs = ["ley-35-2006:da-67"], source_refs = ["boe-lirpf-da-67-2026"] }
+[[revisions."2026-4t".family_overrides]]
+family = "completeness_manifest"
+selector = {revision = "2019-y-siguientes", id = "aeat-dr-130-2019-v12"}
+sequence_additions = {casillas = [{casilla_id = "rentas-territoriales-art-68-4", number = "rentas-territoriales-art-68-4"}, {casilla_id = "neto-positivo-ceuta", number = "neto-positivo-ceuta"}, {casilla_id = "neto-positivo-melilla-la-palma", number = "neto-positivo-melilla-la-palma"}, {casilla_id = "neto-positivo-ordinario", number = "neto-positivo-ordinario"}, {casilla_id = "neto-con-signo-territorial", number = "neto-con-signo-territorial"}]}
