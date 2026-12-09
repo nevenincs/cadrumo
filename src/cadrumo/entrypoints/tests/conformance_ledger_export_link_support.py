@@ -46,10 +46,10 @@ from .conformance_family_contract import (
     RegisteredExecutorConformanceCase,
 )
 from .conformance_ledger_seed_support import (
-    LEDGER_EXPORT_LANGUAGE,
     SEED_ACTOR,
     ledger_action_ports,
     ledger_export_heading,
+    ledger_export_language,
     read_ledger_export_csv,
     seed_manual_transaction,
 )
@@ -131,7 +131,7 @@ def _prepare_export(context: ConformanceFamilyContext) -> ConformancePreparation
             profile_id=context.profile_id,
             output_path=str(output_path),
             period=PublicPeriod.from_period(_FIRST_QUARTER),
-            output_language=LEDGER_EXPORT_LANGUAGE,
+            output_language=ledger_export_language(),
         ),
         verify=verify,
     )

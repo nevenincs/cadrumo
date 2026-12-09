@@ -56,14 +56,20 @@ from .conformance_family_contract import (
 )
 
 SEED_ACTOR = "registered-executor-conformance"
-#: The ledger export is written for a person: headings are the grid's column
-#: words, figures are in the file's language, and no internal id is written.
-LEDGER_EXPORT_LANGUAGE = OutputLanguage.ES
+
+
+def ledger_export_language() -> OutputLanguage:
+    """The language the conformance ledger exports are written in.
+
+    The ledger export is written for a person: headings are the grid's column
+    words, figures are in the file's language, and no internal id is written.
+    """
+    return OutputLanguage.ES
 
 
 def ledger_export_heading(key: str) -> str:
-    """The export heading the grid's catalogue ``key`` gives in :data:`LEDGER_EXPORT_LANGUAGE`."""
-    return tr(key, locale=LEDGER_EXPORT_LANGUAGE.value)
+    """The export heading the grid's catalogue ``key`` gives in :func:`ledger_export_language`."""
+    return tr(key, locale=ledger_export_language().value)
 
 
 def read_ledger_export_csv(payload: bytes) -> tuple[tuple[str, ...], list[dict[str, str]]]:
@@ -175,7 +181,7 @@ def _retained_ledger_prepare(context: ConformanceFamilyContext) -> ConformancePr
                 profile_id=context.profile_id,
                 output_path=str(context.input_root / "ledger.csv"),
                 actor="conformance",
-                output_language=LEDGER_EXPORT_LANGUAGE,
+                output_language=ledger_export_language(),
             )
         else:
             invoice = Invoice.model_validate(
