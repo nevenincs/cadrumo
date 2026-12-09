@@ -1172,12 +1172,6 @@ application:
           es ambiguo; coincide con: %{candidates}.'
         empty_invoice_patch: Una corrección de factura debe indicar al menos un campo
           a modificar.
-        figure_correction_linked_invoice: 'No se pueden corregir las cifras de la
-          factura %{invoice_id}: la nombran %{linked_transaction_count} movimientos
-          y %{document_count} documentos por su identificador actual, y corregir sus
-          cifras le da uno nuevo. Si la factura se emitió así, corrígela con una factura
-          rectificativa; si fue un error al anotarla, desvincula antes sus movimientos
-          con `aeat app ledger unlink`.'
         figure_correction_needs_one_line: 'No se pueden corregir las cifras de la
           factura %{invoice_id}: tiene %{line_count} líneas o una cantidad distinta
           de uno, y las cifras solo se corrigen en una factura anotada con una base
@@ -3415,12 +3409,12 @@ application:
       external_import_justificante_mismatch: El justificante proporcionado no coincide
         con el modelo %{modelo}, ejercicio %{filing_year}, periodo %{period}.
       external_import_justificante_missing: La evidencia (%{evidence_kind}) de la
-        presentación externa no está guardada como justificante.
-        Guarda un justificante que ya tienes con `aeat app live justificante import
-        --modelo MODELO --year YEAR --period PERIOD --file PATH --secrets-stdin`,
-        con el código esperado en el campo de texto csv del objeto JSON, u obtén el
-        justificante con `aeat app live justificante pull --modelo MODELO --year YEAR
-        --period PERIOD`. Después usa su CSV como identificador de la evidencia.
+        presentación externa no está guardada como justificante. Guarda un justificante
+        que ya tienes con `aeat app live justificante import --modelo MODELO --year
+        YEAR --period PERIOD --file PATH --secrets-stdin`, con el código esperado
+        en el campo de texto csv del objeto JSON, u obtén el justificante con `aeat
+        app live justificante pull --modelo MODELO --year YEAR --period PERIOD`. Después
+        usa su CSV como identificador de la evidencia.
       external_import_m303_filing_evidence_required: La importación externa del Modelo
         303 requiere pruebas tipadas completas de la instancia de declaración; no
         puede deducirlas de los valores de las casillas.
@@ -3454,8 +3448,7 @@ application:
       external_import_target_mismatch: La evidencia presentada no corresponde al perfil,
         declaración o período seleccionado.
       external_import_tax_id_missing: La evidencia de importación externa (%{evidence_kind})
-        requiere el NIF del contribuyente antes de asociarse a
-        un registro de justificante.
+        requiere el NIF del contribuyente antes de asociarse a un registro de justificante.
       external_import_unknown_casillas: 'La importación de una declaración presentada
         fuera de Cadrumo contiene ids de casilla que las definiciones del modelo %{modelo}
         no declaran para el ejercicio %{filing_year}, periodo %{period}: %{casillas}.'

@@ -1106,12 +1106,6 @@ application:
           it matches: %{candidates}.'
         empty_invoice_patch: An invoice correction must state at least one field to
           change.
-        figure_correction_linked_invoice: 'The figures of invoice %{invoice_id} cannot
-          be corrected: %{linked_transaction_count} movements and %{document_count}
-          documents name it by its current id, and correcting its figures gives it
-          a new one. If the invoice was issued this way, correct it with a factura
-          rectificativa; if it was entered wrongly, first unlink its movements with
-          `aeat app ledger unlink`.'
         figure_correction_needs_one_line: 'The figures of invoice %{invoice_id} cannot
           be corrected: it has %{line_count} lines or a quantity other than one, and
           its figures are corrected only on an invoice entered as one base at one
@@ -3262,14 +3256,14 @@ application:
         is recorded from the file presented to the AEAT, because only that file states
         the declaration type; a box spreadsheet does not. Import the filed file, or
         supply the filed figures in the protected casilla_values string without --file.
-      external_import_justificante_mismatch: The supplied receipt does not match
-        modelo %{modelo}, filing year %{filing_year}, period %{period}.
-      external_import_justificante_missing: External-filing import evidence
-        (%{evidence_kind}) is not saved as a justificante record. Store a held receipt
-        with `aeat app live justificante import --modelo MODELO --year YEAR --period
-        PERIOD --file PATH --secrets-stdin`, with the expected code in the JSON string
-        field csv, or fetch it with `aeat app live justificante pull --modelo MODELO
-        --year YEAR --period PERIOD`. Then use its CSV as the evidence identifier.
+      external_import_justificante_mismatch: The supplied receipt does not match modelo
+        %{modelo}, filing year %{filing_year}, period %{period}.
+      external_import_justificante_missing: External-filing import evidence (%{evidence_kind})
+        is not saved as a justificante record. Store a held receipt with `aeat app
+        live justificante import --modelo MODELO --year YEAR --period PERIOD --file
+        PATH --secrets-stdin`, with the expected code in the JSON string field csv,
+        or fetch it with `aeat app live justificante pull --modelo MODELO --year YEAR
+        --period PERIOD`. Then use its CSV as the evidence identifier.
       external_import_m303_filing_evidence_required: Modelo 303 external import requires
         complete typed filing-instance evidence and cannot infer it from casilla values.
       external_import_registry_root_missing: The published authority generation %{missing_path}
@@ -3299,8 +3293,8 @@ application:
       external_import_target_mismatch: The filing evidence does not belong to the
         selected profile, declaration or period.
       external_import_tax_id_missing: External-filing import evidence (%{evidence_kind})
-        requires the filing taxpayer tax id before it can be tied
-        to a justificante record.
+        requires the filing taxpayer tax id before it can be tied to a justificante
+        record.
       external_import_unknown_casillas: 'The import of a return submitted outside
         Cadrumo carries box ids that the modelo definitions do not declare for modelo
         %{modelo}, filing year %{filing_year}, period %{period}: %{casillas}.'

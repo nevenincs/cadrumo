@@ -1156,12 +1156,6 @@ application:
           több találat: %{candidates}.'
         empty_invoice_patch: A számla javításához legalább egy módosítandó mezőt meg
           kell adni.
-        figure_correction_linked_invoice: 'A(z) %{invoice_id} számla összegei nem
-          javíthatók: %{linked_transaction_count} mozgás és %{document_count} dokumentum
-          a jelenlegi azonosítójával hivatkozik rá, az összegek javítása pedig újat
-          ad neki. Ha a számlát így állították ki, javítsd helyesbítő számlával (factura
-          rectificativa); ha rögzítési hiba volt, előbb bontsd a mozgások kapcsolatát
-          az `aeat app ledger unlink` paranccsal.'
         figure_correction_needs_one_line: 'A(z) %{invoice_id} számla összegei nem
           javíthatók: %{line_count} tétele van, vagy a mennyiség nem egy, az összegek
           pedig csak egy adóalappal és egy kulccsal rögzített számlán javíthatók.
@@ -3368,17 +3362,18 @@ application:
       external_import_filed_header_requires_fichero: A benyújtott {modelo}-es nyomtatványt
         ({period}) az AEAT-nak benyújtott fájlból rögzítjük, mert csak az a fájl adja
         meg a bevallás típusát; egy mezőtáblázat nem. Importáld a benyújtott fájlt,
-        vagy add meg a benyújtott összegeket a védett casilla_values mezőben, a --file kapcsoló nélkül.
+        vagy add meg a benyújtott összegeket a védett casilla_values mezőben, a --file
+        kapcsoló nélkül.
       external_import_justificante_mismatch: A megadott igazolás nem egyezik a Modelo
-        %{modelo} nyomtatvánnyal, a(z) %{filing_year} bevallási
-        évvel és a(z) %{period} időszakkal.
-      external_import_justificante_missing: A külső benyújtás (%{evidence_kind})
-        bizonyítéka nincs igazolásként mentve. Mentsd a meglévő
-        igazolást az `aeat app live justificante import --modelo MODELO --year YEAR
-        --period PERIOD --file PATH --secrets-stdin` paranccsal, a várt kódot a JSON-objektum
-        csv nevű szövegmezőjében megadva, vagy töltsd le az igazolást az `aeat app
-        live justificante pull --modelo MODELO --year YEAR --period PERIOD` paranccsal.
-        Ezután használd a CSV-t a bizonyíték azonosítójaként.
+        %{modelo} nyomtatvánnyal, a(z) %{filing_year} bevallási évvel és a(z) %{period}
+        időszakkal.
+      external_import_justificante_missing: A külső benyújtás (%{evidence_kind}) bizonyítéka
+        nincs igazolásként mentve. Mentsd a meglévő igazolást az `aeat app live justificante
+        import --modelo MODELO --year YEAR --period PERIOD --file PATH --secrets-stdin`
+        paranccsal, a várt kódot a JSON-objektum csv nevű szövegmezőjében megadva,
+        vagy töltsd le az igazolást az `aeat app live justificante pull --modelo MODELO
+        --year YEAR --period PERIOD` paranccsal. Ezután használd a CSV-t a bizonyíték
+        azonosítójaként.
       external_import_m303_filing_evidence_required: A Modelo 303 külső importjához
         teljes, típusos bevallási bizonyíték szükséges; ez nem következtethető ki
         a mezőértékekből.
@@ -3410,8 +3405,7 @@ application:
       external_import_target_mismatch: A bevallás bizonyítéka nem a kiválasztott profilhoz,
         bevalláshoz vagy időszakhoz tartozik.
       external_import_tax_id_missing: A külső bevallásimport bizonyítéka (%{evidence_kind})
-        megköveteli a bevalló adóazonosítóját, mielőtt igazolásrekordhoz
-        rendelhető.
+        megköveteli a bevalló adóazonosítóját, mielőtt igazolásrekordhoz rendelhető.
       external_import_unknown_casillas: 'A Cadrumón kívül benyújtott bevallás importja
         olyan rovat-azonosítókat tartalmaz, amelyeket a Modelo %{modelo} nyomtatvány
         definíciói nem deklarálnak a(z) %{filing_year} adóévre és %{period} időszakra:

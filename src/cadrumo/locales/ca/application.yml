@@ -1165,12 +1165,6 @@ application:
           és ambigu; coincideix amb: %{candidates}.'
         empty_invoice_patch: Una correcció de factura ha d'indicar almenys un camp
           a modificar.
-        figure_correction_linked_invoice: 'No es poden corregir les xifres de la factura
-          %{invoice_id}: l''anomenen %{linked_transaction_count} moviments i %{document_count}
-          documents pel seu identificador actual, i corregir-ne les xifres li dona
-          un de nou. Si la factura es va emetre així, corregeix-la amb una factura
-          rectificativa; si va ser un error en anotar-la, desvincula abans els seus
-          moviments amb `aeat app ledger unlink`.'
         figure_correction_needs_one_line: 'No es poden corregir les xifres de la factura
           %{invoice_id}: té %{line_count} línies o una quantitat diferent d''u, i
           les xifres només es corregeixen en una factura anotada amb una base i un
@@ -3416,13 +3410,13 @@ application:
         al camp protegit casilla_values sense fer servir --file.
       external_import_justificante_mismatch: El justificant proporcionat no coincideix
         amb el model %{modelo}, exercici %{filing_year}, període %{period}.
-      external_import_justificante_missing: L’evidència (%{evidence_kind})
-        de la presentació externa no està desada com a justificant. Desa un justificant
-        que ja tens amb `aeat app live justificante import --modelo MODELO --year
-        YEAR --period PERIOD --file PATH --secrets-stdin`, amb el codi esperat al
-        camp de text csv de l’objecte JSON, o obtén el justificant amb `aeat app live
-        justificante pull --modelo MODELO --year YEAR --period PERIOD`. Després fes
-        servir el CSV com a identificador de l’evidència.
+      external_import_justificante_missing: L’evidència (%{evidence_kind}) de la presentació
+        externa no està desada com a justificant. Desa un justificant que ja tens
+        amb `aeat app live justificante import --modelo MODELO --year YEAR --period
+        PERIOD --file PATH --secrets-stdin`, amb el codi esperat al camp de text csv
+        de l’objecte JSON, o obtén el justificant amb `aeat app live justificante
+        pull --modelo MODELO --year YEAR --period PERIOD`. Després fes servir el CSV
+        com a identificador de l’evidència.
       external_import_m303_filing_evidence_required: La importació externa del model
         303 requereix evidència tipada completa de la instància de declaració i no
         la pot inferir dels valors de caselles.
@@ -3456,8 +3450,7 @@ application:
       external_import_target_mismatch: L'evidència presentada no correspon al perfil,
         declaració o període seleccionat.
       external_import_tax_id_missing: L'evidència d'importació externa (%{evidence_kind})
-        requereix el NIF del contribuent abans d'associar-se a
-        un registre de justificant.
+        requereix el NIF del contribuent abans d'associar-se a un registre de justificant.
       external_import_unknown_casillas: 'La importació d''una declaració presentada
         fora de Cadrumo conté ids de casella que les definicions del model %{modelo}
         no declaren per a l''exercici %{filing_year}, període %{period}: %{casillas}.'
