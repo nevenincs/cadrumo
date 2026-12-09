@@ -689,6 +689,12 @@ and pins the root to the command line's default.
 The agent's names are read from the contract and from the installed agent, never
 spelled in the probe.
 
+`bundle.secret-descriptor` is opt-in (`external_tool`, run by `verify-native-live`). It runs
+the staged `aeat` launcher with `config profile create NAME --secrets-fd N` and a
+synthetic `{}` secret on an inherited descriptor, and requires the CLI behind the launcher
+to refuse it for its missing passphrase fields; the same launch naming a descriptor the
+child was never given must be refused for that descriptor.
+
 `bundle.release-image-scan` runs on a Release package only. It refuses a package whose
 product-owned files spell a storage variable the declaration retired, the development
 `var/storage` default, the path of the checkout the build ran in or the builder's home

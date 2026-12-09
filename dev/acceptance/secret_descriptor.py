@@ -18,6 +18,7 @@ interpreter it starts.
 
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 import sys
@@ -26,10 +27,17 @@ from collections.abc import Callable, Mapping, Sequence
 from contextlib import suppress
 from pathlib import Path
 
+from cadrumo.core.type_guards import is_str_keyed_dict
 from cadrumo.tests.audited_process import run_audited_process
 
 #: The descriptor number a Windows child sees the secret pipe on: the first after stdin, stdout and stderr.
 WINDOWS_CHILD_DESCRIPTOR = 3
+
+#: Far past the descriptors any launcher in the chain holds open, so the child was never given it.
+UNGIVEN_DESCRIPTOR_OFFSET = 40
+
+#: The refusal's machine code when the CLI rejects what it read at its boundary.
+_BOUNDARY_REFUSAL = "REFUSED_CLI_BOUNDARY"
 
 
 def run_with_secret_descriptor(
@@ -83,6 +91,51 @@ def run_with_secret_descriptor(
         )
     finally:
         feed.finish()
+
+
+def launcher_secret_refusal(
+    launcher: Path,
+    *,
+    descriptor_offset: int,
+    cwd: Path,
+    env: Mapping[str, str],
+    timeout: float,
+) -> dict[str, object]:
+    """Run ``launcher config profile create --secrets-fd`` with a ``{}`` secret and return its refusal's context.
+
+    The command reads its descriptor before anything else needs a runtime, so
+    the refusal says whether the CLI behind the launcher read the secret or
+    could not reach the descriptor at all. The secret is a well-formed object
+    without the passphrase fields, so the command refuses either way and
+    creates no profile. ``descriptor_offset`` is added to the descriptor the
+    child is given; :data:`UNGIVEN_DESCRIPTOR_OFFSET` names one it never holds,
+    which is what a launcher that dropped the descriptor would leave the CLI.
+    """
+    completed = run_with_secret_descriptor(
+        lambda descriptor: [
+            str(launcher),
+            "--format",
+            "json",
+            "config",
+            "profile",
+            "create",
+            "Synthetic launcher subject",
+            "--secrets-fd",
+            str(descriptor + descriptor_offset),
+        ],
+        secret=b"{}",
+        input_text="",
+        cwd=cwd,
+        env=env,
+        timeout=timeout,
+    )
+    if completed.returncode != 2:
+        raise AssertionError(f"the launcher did not refuse at the CLI boundary: {completed}")
+    error = json.loads(completed.stderr)["error"]
+    context: object = error["context"]
+    if error["code"] != _BOUNDARY_REFUSAL or not is_str_keyed_dict(context):
+        raise AssertionError(f"the launcher refused with another error: {error}")
+    return context
 
 
 class _SecretFeed:

@@ -327,6 +327,14 @@ if(BUILD_TESTING)
       "${CADRUMO_PATH_STAGE}/$<CONFIG>/app/${entrypoint_directory}/${entrypoint}${CMAKE_EXECUTABLE_SUFFIX}" --help)
     set_tests_properties(bundle.entrypoint.${entrypoint} PROPERTIES RESOURCE_LOCK package_inventory)
   endforeach()
+  # The staged aeat launcher must hand an inherited secret descriptor to the CLI it starts.
+  add_test(NAME bundle.secret-descriptor COMMAND "${CADRUMO_DEV_PYTHON}" -B -m
+    dev.packaging.native.secret_descriptor_smoke
+    --launcher "${CADRUMO_PATH_STAGE}/$<CONFIG>/app/${entrypoint_directory}/aeat${CMAKE_EXECUTABLE_SUFFIX}"
+    --work "${CADRUMO_PATH_TESTING}/$<CONFIG>/secret-descriptor"
+    --storage-variable "${CADRUMO_STORAGE_ROOT_VARIABLE}")
+  set_tests_properties(bundle.secret-descriptor PROPERTIES RESOURCE_LOCK package_inventory
+    WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}" TIMEOUT 600 LABELS external_tool)
 endif()
 if(BUILD_TESTING AND WIN32)
   # Exercise the assembled clients and real supervisor through the existing harness.

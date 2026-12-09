@@ -879,6 +879,7 @@
         "dev.packaging.native.release",
         "dev.packaging.native.release_image_scan",
         "dev.packaging.native.runtime_exit_reasons",
+        "dev.packaging.native.secret_descriptor_smoke",
         "dev.packaging.native.service_descriptors",
         "dev.packaging.native.stable_output",
         "dev.packaging.native.stage_reuse",

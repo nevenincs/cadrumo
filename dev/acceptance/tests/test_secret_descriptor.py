@@ -14,18 +14,15 @@ from pathlib import Path
 
 import pytest
 
-from cadrumo.core.type_guards import is_str_keyed_dict
 from cadrumo.tests.subprocess_cli import subprocess_cli_env
 
 from ..installed_cli import InstalledCli
-from ..secret_descriptor import run_with_secret_descriptor
+from ..secret_descriptor import UNGIVEN_DESCRIPTOR_OFFSET, launcher_secret_refusal, run_with_secret_descriptor
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_entrypoint]
 
 #: A cold CLI start behind its launcher, on a busy host.
 _LAUNCHER_TIMEOUT_SECONDS = 180
-#: Far past the descriptors any launcher in the chain holds open.
-_UNGIVEN_DESCRIPTOR_OFFSET = 40
 
 #: The child runs the CLI's own channel preflight and descriptor reader, then
 #: answers with an envelope naming the passphrase's digest, never its text.
@@ -153,31 +150,14 @@ def test_the_installed_console_script_hands_the_descriptor_to_the_cli_it_starts(
     )
 
     def refusal(descriptor_offset: int) -> dict[str, object]:
-        completed = run_with_secret_descriptor(
-            lambda descriptor: [
-                str(executable),
-                "--format",
-                "json",
-                "config",
-                "profile",
-                "create",
-                "Synthetic launcher subject",
-                "--secrets-fd",
-                str(descriptor + descriptor_offset),
-            ],
-            secret=b"{}",
-            input_text="",
+        return launcher_secret_refusal(
+            executable,
+            descriptor_offset=descriptor_offset,
             cwd=tmp_path,
             env=environment,
             timeout=_LAUNCHER_TIMEOUT_SECONDS,
         )
-        assert completed.returncode == 2, completed
-        error = json.loads(completed.stderr)["error"]
-        assert error["code"] == "REFUSED_CLI_BOUNDARY", error
-        context: object = error["context"]
-        assert is_str_keyed_dict(context), error
-        return context
 
     assert refusal(0) == {"expected_fields": "passphrase, passphrase_confirmation"}
     # The same launch naming a descriptor the child was not given: what a launcher that drops it would produce.
-    assert set(refusal(_UNGIVEN_DESCRIPTOR_OFFSET)) == {"descriptor"}
+    assert set(refusal(UNGIVEN_DESCRIPTOR_OFFSET)) == {"descriptor"}
