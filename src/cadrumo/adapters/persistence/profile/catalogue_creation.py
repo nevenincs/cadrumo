@@ -66,6 +66,9 @@ from .percepciones_observations import PercepcionObservationRepositoryAdapter
 from .retencion_observations import RetencionObservationRepositoryAdapter
 from .transactions import TransactionCatalogueRepository
 
+_COMMIT_RETRY_ATTEMPTS = 4
+"""How often a revision-guarded invoice commit is tried before its conflict is reported."""
+
 
 class _InvoiceAuditRepository(Protocol):
     """Concrete co-commit operations the audit adapter needs from invoices."""
@@ -327,11 +330,11 @@ class CatalogueCorrectionCommitAdapter:
 
     def __call__(self, plan: InvoiceCorrectionPlan, /) -> InvoiceCorrection:
         """Retry a rejected batch against fresh sources and the same operator baseline."""
-        for attempt in range(4):
+        for attempt in range(_COMMIT_RETRY_ATTEMPTS):
             try:
                 return self._commit(plan)
             except LedgerPersistenceConflictError as exc:
-                if attempt == 3:
+                if attempt == _COMMIT_RETRY_ATTEMPTS - 1:
                     raise CatalogueInvoicePersistenceError("invoice_catalogue_and_event_commit_conflict") from exc
             except (InvoicePersistenceError, BucketEventHistoryPersistenceError, StorageError, OSError) as exc:
                 raise CatalogueInvoicePersistenceError("invoice_catalogue_and_event_commit") from exc
@@ -414,7 +417,7 @@ class CatalogueDocumentAssociationAdapter:
 
     def __call__(self, attachment_id: ContentDigest, invoice_id: str, /) -> bool:
         """Return whether the exact association already existed when committed."""
-        for attempt in range(4):
+        for attempt in range(_COMMIT_RETRY_ATTEMPTS):
             catalogue, revision = self.invoices.load_revisioned()
             invoice = catalogue.get(invoice_id)
             if invoice is None or invoice.bucket_id not in (None, self.invoices.bucket_id):
@@ -434,7 +437,7 @@ class CatalogueDocumentAssociationAdapter:
                 else:
                     self.objects.apply_batch((write,), assertions=assertions)
             except SecureObjectRevisionConflictError:
-                if attempt == 3:
+                if attempt == _COMMIT_RETRY_ATTEMPTS - 1:
                     raise
             else:
                 return already
