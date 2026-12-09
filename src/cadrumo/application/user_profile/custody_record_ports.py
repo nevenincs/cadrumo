@@ -358,6 +358,10 @@ class ProfileCustodyLocalRecordStore(Protocol):
         """Remove one lock leaf only while no holder has it; report whether it was removed."""
         ...
 
+    def hold_if_unheld(self, root: Path, leaf: Path, *, timeout_seconds: float) -> AbstractContextManager[bool]:
+        """Take the root lock then ``leaf`` unless either stays held past ``timeout_seconds``; yield whether taken."""
+        ...
+
     def entry_names(self, directory: Path) -> frozenset[str]:
         """Return the entry names directly inside one custody directory."""
         ...

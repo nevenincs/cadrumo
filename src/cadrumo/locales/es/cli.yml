@@ -3536,6 +3536,7 @@ cli:
           ha creado ninguno.
         help: Crea todos los directorios declarados conservando lo que ya exista
       labels:
+        abandoned_profile_creations: Creaciones de perfil abandonadas
         already_present: Ya presentes
         area: Área
         areas: Áreas
@@ -3557,10 +3558,14 @@ cli:
         removed_entries: Entradas eliminadas
         resolved_paths: Rutas resueltas
         retained_entries: Entradas conservadas
+        started_at: Iniciada
         storage_root: Raíz de almacenamiento
         targets: Destinos
         'yes': sí
       list:
+        abandoned_profile_creations: '%{count} creaciones de perfil se detuvieron
+          antes de terminar y siguen en el disco. Al recuperar el área de estado se
+          eliminan, solo ellas, cuando lo confirmes.'
         area_help: Muestra la ocupación y el espacio agregado de cada área de almacenamiento
         relocation_is_manual: Para mover el árbol, detén la aplicación, cópialo tú
           mismo y luego apunta %{variable} a la nueva ubicación. Ningún comando lo

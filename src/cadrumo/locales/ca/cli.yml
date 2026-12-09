@@ -3517,6 +3517,7 @@ cli:
           creat cap.
         help: Crea tots els directoris declarats conservant el que ja hi hagi
       labels:
+        abandoned_profile_creations: Creacions de perfil abandonades
         already_present: Ja presents
         area: Àrea
         areas: Àrees
@@ -3538,10 +3539,14 @@ cli:
         removed_entries: Entrades eliminades
         resolved_paths: Rutes resoltes
         retained_entries: Entrades conservades
+        started_at: Iniciada
         storage_root: Arrel d'emmagatzematge
         targets: Destinacions
         'yes': sí
       list:
+        abandoned_profile_creations: '%{count} creacions de perfil es van aturar abans
+          d''acabar i continuen al disc. En recuperar l''àrea d''estat s''eliminen,
+          només elles, quan ho confirmis.'
         area_help: Mostra l'ocupació i l'espai agregat de cada àrea d'emmagatzematge
         relocation_is_manual: Per moure l'arbre, atura l'aplicació, copia'l tu mateix
           i després apunta %{variable} a la nova ubicació. Cap ordre no el mou, perquè

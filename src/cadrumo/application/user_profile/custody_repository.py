@@ -89,6 +89,16 @@ class ProfileCustodyTransactionRepository:
                 raise ProfileCustodyTransactionConflictError("custody transaction journal is absent") from None
             self._write_replace(path, journal.canonical_json_bytes(), "custody transaction journal")
 
+    def remove_journal(self, transaction_id: UUID) -> None:
+        """Remove one transaction journal; the caller has proved nothing it records remains to recover."""
+        self._ensure_root(self._journal_root, "custody transaction journal")
+        path = self.journal_path(transaction_id)
+        with self._adapters.lock(self._journal_root / f".{path.name}.lock"):
+            try:
+                self._adapters.clear(path)
+            except Exception as exc:
+                raise ProfileCustodyTransactionCorruptError("custody transaction journal cannot be removed") from exc
+
     def write_receipt(self, receipt: ProfileCustodyTransactionReceipt) -> ProfileCustodyTransactionReceipt:
         """Write or confirm an application-local receipt."""
         self._ensure_root(self._receipt_root, "custody receipt")
@@ -213,6 +223,32 @@ def profile_custody_transaction_lock(root: Path, profile_id: UUID) -> Generator[
         profile_target = capsules_root / _profile_lock_name(profile_id)
         with adapters.lock(profile_target):
             yield
+
+
+_UNHELD_PROBE_SECONDS = 0.05
+"""How long a probe waits for a custody lock before treating it as held by a transaction in progress."""
+
+
+@contextmanager
+def unheld_profile_custody_transaction_lock(root: Path, profile_id: UUID) -> Generator[bool]:
+    """Take the root then profile lock only if neither is held now; yield whether both were taken.
+
+    The same locks and order as :func:`profile_custody_transaction_lock`, but a
+    held lock is an answer rather than a wait: every custody transaction holds
+    both for its whole span, so a held lock means work is in progress that a
+    caller deciding to discard state must leave alone.
+    """
+    adapters = default_profile_custody_local_record_store()
+    storage_root = effective_storage_root(root)
+    capsules_root = storage_root / storage_location(StorageCategory.BUCKETS).relative_path()
+    try:
+        adapters.ensure_directory(capsules_root)
+    except Exception as exc:
+        raise ProfileCustodyTransactionCorruptError("profile custody lock root cannot be anchored") from exc
+    with adapters.hold_if_unheld(
+        storage_root, capsules_root / _profile_lock_name(profile_id), timeout_seconds=_UNHELD_PROBE_SECONDS
+    ) as taken:
+        yield taken
 
 
 _PROFILE_LOCK_PREFIX = ".profile-custody-"

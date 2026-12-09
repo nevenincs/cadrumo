@@ -352,34 +352,58 @@ def remove_profile_custody_deletion_tombstone(
 ) -> None:
     """Remove only a matching transaction tombstone without following links."""
     release_bucket_file_handles(profile_id)
-    tombstone = profile_custody_deletion_path(
-        profile_id=profile_id,
-        transaction_id=transaction_id,
-        settings=settings,
-        root=root,
+    _remove_unpublished_custody_directory(
+        profile_custody_deletion_path(
+            profile_id=profile_id,
+            transaction_id=transaction_id,
+            settings=settings,
+            root=root,
+        ),
+        subject="profile deletion tombstone",
     )
+
+
+def remove_profile_custody_abandoned_stage(
+    *,
+    profile_id: UUID,
+    transaction_id: UUID,
+    root: Path | None = None,
+) -> None:
+    """Remove the stage a create left before publishing it, without following links.
+
+    The caller owns the decision that the stage is abandoned; this removes only
+    the one journal-addressed stage directory, never a committed capsule.
+    """
+    _remove_unpublished_custody_directory(
+        profile_custody_staging_path(profile_id=profile_id, transaction_id=transaction_id, root=root),
+        subject="abandoned profile capsule stage",
+    )
+
+
+def _remove_unpublished_custody_directory(directory: Path, *, subject: str) -> None:
+    """Remove one unpublished custody directory beneath its pinned parent; an absent one is already gone."""
     if os.name != "nt":
-        with posix_directory_fd(tombstone.parent) as parent_fd:
+        with posix_directory_fd(directory.parent) as parent_fd:
             try:
-                metadata = os.stat(tombstone.name, dir_fd=parent_fd, follow_symlinks=False)
+                metadata = os.stat(directory.name, dir_fd=parent_fd, follow_symlinks=False)
             except FileNotFoundError:
                 return
             except OSError as exc:
-                raise ProfileCustodyRecordError("profile deletion tombstone cannot be inspected") from exc
+                raise ProfileCustodyRecordError(f"{subject} cannot be inspected") from exc
             if not stat.S_ISDIR(metadata.st_mode):
-                raise ProfileCustodyRecordError("profile deletion tombstone is not a real directory")
-            remove_posix_tree(parent_fd, tombstone.name)
+                raise ProfileCustodyRecordError(f"{subject} is not a real directory")
+            remove_posix_tree(parent_fd, directory.name)
             os.fsync(parent_fd)
         return
     with ExitStack() as anchors:
-        anchor_directory(anchors, tombstone.parent, final_access=0x80000000)
-        if not os.path.lexists(tombstone):
+        anchor_directory(anchors, directory.parent, final_access=0x80000000)
+        if not os.path.lexists(directory):
             return
-        tombstone_handle = anchor_directory(anchors, tombstone, final_access=0x00010000)
-        snapshot = windows_stage_snapshot(tombstone)
+        directory_handle = anchor_directory(anchors, directory, final_access=0x00010000)
+        snapshot = windows_stage_snapshot(directory)
         remove_windows_unpublished_staging(
-            tombstone,
-            staging_handle=tombstone_handle,
+            directory,
+            staging_handle=directory_handle,
             snapshot=snapshot,
         )
 
@@ -1288,6 +1312,7 @@ __all__ = [
     "recognize_current_profile_capsule",
     "refence_published_profile_custody_capsule",
     "remove_committed_profile_custody_recovery_envelope",
+    "remove_profile_custody_abandoned_stage",
     "remove_profile_custody_deletion_tombstone",
     "rename_profile_custody_capsule_for_deletion",
     "stage_profile_custody_capsule",

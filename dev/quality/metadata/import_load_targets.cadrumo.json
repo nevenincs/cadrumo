@@ -2047,6 +2047,7 @@
         "cadrumo.application.transactions.import_classification",
         "cadrumo.application.transactions.import_diagnostics",
         "cadrumo.application.user_profile",
+        "cadrumo.application.user_profile.abandoned_creations",
         "cadrumo.application.user_profile.access_administration",
         "cadrumo.application.user_profile.access_contracts",
         "cadrumo.application.user_profile.access_errors",

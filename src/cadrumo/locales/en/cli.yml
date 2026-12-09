@@ -3301,6 +3301,7 @@ cli:
           created.
         help: Create every declared directory, preserving everything already there
       labels:
+        abandoned_profile_creations: Abandoned profile creations
         already_present: Already present
         area: Area
         areas: Areas
@@ -3322,10 +3323,14 @@ cli:
         removed_entries: Removed entries
         resolved_paths: Resolved paths
         retained_entries: Retained entries
+        started_at: Started
         storage_root: Storage root
         targets: Targets
         'yes': 'yes'
       list:
+        abandoned_profile_creations: '%{count} profile creations stopped before they
+          finished and are kept on disk. Reclaiming the state area removes them, and
+          only them, once you confirm.'
         area_help: Show aggregate occupancy and footprint for every storage area
         relocation_is_manual: To move the tree, stop the application, copy it yourself,
           then point %{variable} at the new location. No command moves it, because

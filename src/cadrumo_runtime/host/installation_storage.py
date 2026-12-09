@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING
 
 from pydantic import BaseModel
 
+from cadrumo.adapters.persistence.storage.profile_persistence_composition import composed_profile_persistence_ports
 from cadrumo_client.contracts.installation_requests import (
     StorageCheckReply,
     StorageCheckRequest,
@@ -37,10 +38,11 @@ def _members(document: BaseModel) -> dict[str, object]:
 
 
 def _serve_inventory(request: StorageInventoryRequest, exchange: InstallationActExchange) -> StorageInventoryReply:
+    # The inventory and reclaim read custody journals to find profile creations a crash abandoned.
     from cadrumo.application.storage_management.documents import ConfigStorageListResult, ConfigStorageViewResult
     from cadrumo.application.storage_management.service import collect_storage_area_inventory
 
-    with exchange.served_settings():
+    with exchange.served_settings(), composed_profile_persistence_ports(automation_secrets_store=None):
         report = collect_storage_area_inventory()
     document = (
         ConfigStorageListResult.from_report(report)
@@ -77,7 +79,7 @@ def _serve_reclaim(request: StorageReclaimRequest, exchange: InstallationActExch
     from cadrumo.application.storage_management.service import reclaim_storage_area
 
     exchange.require_login()
-    with exchange.served_settings():
+    with exchange.served_settings(), composed_profile_persistence_ports(automation_secrets_store=None):
         if request.confirmed:
             # An unconfirmed reclaim deletes nothing: the service refuses it with what a confirmed one would remove.
             exchange.changes_begin()

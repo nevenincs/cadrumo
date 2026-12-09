@@ -3502,6 +3502,7 @@ cli:
           létre.
         help: Létrehozza az összes deklarált könyvtárat, megőrizve a meglévő tartalmat
       labels:
+        abandoned_profile_creations: Félbehagyott profillétrehozások
         already_present: Már jelen van
         area: Terület
         areas: Területek
@@ -3523,10 +3524,14 @@ cli:
         removed_entries: Eltávolított bejegyzések
         resolved_paths: Feloldott útvonalak
         retained_entries: Megőrzött bejegyzések
+        started_at: Indítva
         storage_root: Tárolási gyökér
         targets: Célok
         'yes': igen
       list:
+        abandoned_profile_creations: '%{count} profillétrehozás leállt, mielőtt befejeződött
+          volna, és a lemezen maradt. Az állapotterület felszabadítása törli őket,
+          és csak őket, ha megerősíted.'
         area_help: Megjeleníti minden tárolóterület összesített foglaltságát és méretét
         relocation_is_manual: A fa áthelyezéséhez állítsd le az alkalmazást, másold
           át saját magad, majd irányítsd a(z) %{variable} változót az új helyre. Egyetlen

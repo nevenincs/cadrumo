@@ -15,6 +15,7 @@ them here, hiding the tree's internal topology.
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Self
 
 from pydantic import NonNegativeInt
@@ -24,6 +25,7 @@ from ...core.json_contract import OutputSchema
 from ...core.storage_taxonomy import StorageArea
 from ...core.text_bounds import NonEmptyStr
 from .models import (
+    AbandonedProfileCreationItem,
     StorageAreaDisposition,
     StorageAreaInventoryReport,
     StorageAreaInventoryRow,
@@ -61,15 +63,30 @@ class StorageAreaPayload(OutputSchema):
         )
 
 
+class AbandonedProfileCreationPayload(OutputSchema):
+    """A profile creation a crash stopped before it finished, kept on disk until reclaimed."""
+
+    started_at: datetime
+    footprint_bytes: NonNegativeInt = 0
+
+    @classmethod
+    def from_item(cls, item: AbandonedProfileCreationItem) -> Self:
+        """Project one abandoned creation without its internal identifiers."""
+        return cls(started_at=item.started_at, footprint_bytes=item.footprint_bytes)
+
+
 class ConfigStorageListResult(OutputSchema):
     """JSON envelope for ``aeat config storage list``.
 
     The operator's answer to "where is my data": every declared location, its
-    resolved path, and whether it currently holds anything.
+    resolved path, and whether it currently holds anything. A profile creation
+    a crash abandoned is listed apart, because reclaiming ``state`` removes it
+    and nothing else in that area.
     """
 
     storage_root: NonEmptyStr
     areas: list[StorageAreaPayload] = []
+    abandoned_profile_creations: list[AbandonedProfileCreationPayload] = []
 
     @classmethod
     def from_report(cls, report: StorageAreaInventoryReport) -> Self:
@@ -77,6 +94,9 @@ class ConfigStorageListResult(OutputSchema):
         return cls(
             storage_root=str(report.storage_root),
             areas=[StorageAreaPayload.from_row(row) for row in report.rows],
+            abandoned_profile_creations=[
+                AbandonedProfileCreationPayload.from_item(item) for item in report.abandoned_profile_creations
+            ],
         )
 
 
@@ -195,6 +215,7 @@ class ConfigStorageReclaimResult(OutputSchema):
 
 
 __all__ = [
+    "AbandonedProfileCreationPayload",
     "ConfigStorageCheckResult",
     "ConfigStorageInitResult",
     "ConfigStorageListResult",

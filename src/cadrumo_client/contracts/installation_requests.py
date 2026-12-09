@@ -49,7 +49,11 @@ from pydantic import (
 from cadrumo.application.config_reset_documents import ConfigResetOperationPayload
 from cadrumo.application.diagnostics_repair_documents import RepairProfileDocument, RepairReportDocument
 from cadrumo.application.operations.error_detail import OperationErrorDetailV1
-from cadrumo.application.storage_management.documents import StorageAreaIssuePayload, StorageAreaPayload
+from cadrumo.application.storage_management.documents import (
+    AbandonedProfileCreationPayload,
+    StorageAreaIssuePayload,
+    StorageAreaPayload,
+)
 from cadrumo.core.errors.hierarchy import InternalInvariantError
 from cadrumo.core.hex import Hex64Str
 from cadrumo.core.identity.bucket import BucketId
@@ -176,17 +180,21 @@ class StorageInventoryReply(InstallationCompleted):
     storage_root: NonEmptyStr
     areas: list[StorageAreaPayload] | None = None
     area: StorageAreaPayload | None = None
+    abandoned_profile_creations: list[AbandonedProfileCreationPayload] | None = None
+    """Present with ``areas`` only, as in the listing command's result."""
 
     @model_validator(mode="after")
     def _one_shape(self) -> Self:
         if (self.areas is None) == (self.area is None):
             raise ValueError("a storage inventory reply lists every area or reports one")
+        if self.area is not None and self.abandoned_profile_creations is not None:
+            raise ValueError("a storage inventory reply for one area lists no abandoned profile creations")
         return self
 
     @model_serializer(mode="wrap")
     def _omit_the_shape_not_asked_for(self, handler: SerializerFunctionWrapHandler) -> dict[str, object]:
         document: dict[str, object] = {str(name): value for name, value in handler(self).items()}
-        for name in ("areas", "area"):
+        for name in ("areas", "area", "abandoned_profile_creations"):
             if document.get(name) is None:
                 document.pop(name, None)
         return document

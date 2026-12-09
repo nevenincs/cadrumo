@@ -10,7 +10,7 @@ from __future__ import annotations
 import base64
 import os
 from collections.abc import Callable, Generator, Iterable, Mapping
-from contextlib import AbstractContextManager, closing, contextmanager
+from contextlib import AbstractContextManager, ExitStack, closing, contextmanager
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING, NoReturn
@@ -98,6 +98,7 @@ from .custody.capsule import (
     recognize_current_profile_capsule,
     refence_published_profile_custody_capsule,
     remove_committed_profile_custody_recovery_envelope,
+    remove_profile_custody_abandoned_stage,
     remove_profile_custody_deletion_tombstone,
     rename_profile_custody_capsule_for_deletion,
     replace_committed_profile_custody_envelope,
@@ -111,6 +112,7 @@ from .custody.envelope import create_profile_custody_password_envelope
 from .custody.errors import (
     ProfileCustodyCapsuleUnfencedError,
     ProfileCustodyConcurrentCapsuleChangeError,
+    ProfileCustodyLockContendedError,
     ProfileCustodyPasswordError,
     ProfileCustodyRecordError,
     ProfileCustodyRecoverySecretError,
@@ -224,6 +226,17 @@ class _PersistenceProfileCustodyLocalRecordStore:
 
     def clear_unheld_lock(self, path: Path) -> bool:
         return clear_unheld_profile_custody_local_lock(path)
+
+    @contextmanager
+    def hold_if_unheld(self, root: Path, leaf: Path, *, timeout_seconds: float) -> Generator[bool]:
+        with ExitStack() as stack:
+            try:
+                stack.enter_context(profile_custody_root_lock(root, timeout_seconds=timeout_seconds))
+                stack.enter_context(profile_custody_local_lock(leaf, timeout_seconds=timeout_seconds))
+            except ProfileCustodyLockContendedError:
+                yield False
+                return
+            yield True
 
     def entry_names(self, directory: Path) -> frozenset[str]:
         return profile_custody_local_entry_names(directory)
@@ -641,6 +654,9 @@ class _PersistenceProfileCustody:
             transaction_id=transaction_id,
             root=root,
         )
+
+    def remove_abandoned_stage(self, *, profile_id: UUID, transaction_id: UUID, root: Path) -> None:
+        remove_profile_custody_abandoned_stage(profile_id=profile_id, transaction_id=transaction_id, root=root)
 
     def bucket_storage(self) -> ProfileBucketStoragePort:
         return _PersistenceProfileBucketStorage()

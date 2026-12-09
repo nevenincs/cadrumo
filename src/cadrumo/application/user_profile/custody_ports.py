@@ -650,6 +650,10 @@ class ProfileCustodyPort(Protocol):
         """Remove only the transaction-owned, previously verified tombstone."""
         ...
 
+    def remove_abandoned_stage(self, *, profile_id: UUID, transaction_id: UUID, root: Path) -> None:
+        """Remove only the transaction-addressed stage a create left unpublished."""
+        ...
+
     def bucket_storage(self) -> ProfileBucketStoragePort:
         """Return canonical bucket path and lock operations."""
         ...
