@@ -258,10 +258,11 @@ def test_only_the_registry_declared_target_of_the_projection_offers_it(tmp_path:
 def test_each_box_says_where_its_edit_is_submitted(tmp_path: Path) -> None:
     """Box 05 carries the instalments of earlier declarations; replacing it is an override of that binding.
 
-    Box 06 is a value the filer types, edited at the box itself. Neither holds an
+    A second quarter is read, because a first quarter has no earlier quarter and its box 05 is a
+    proven zero. Box 06 is a value the filer types, edited at the box itself. Neither holds an
     assumed value, so neither is confirmable, and the form's envelope carries all three.
     """
-    with seeded_operator_work(tmp_path) as work:
+    with seeded_operator_work(tmp_path, period_code="2T") as work:
         fresh = _load(work, work.admit())
 
     carried = _field(fresh.form, "05")
@@ -294,7 +295,8 @@ def test_the_form_asks_for_exactly_what_the_real_verification_finds_missing(tmp_
     """Verification is the authority on what the filer owes, so the two never disagree.
 
     The operator supplies the previous Renta's economic-activity income,
-    without entering a box. Box 06 is a box the filer types
+    without entering a box; a first quarter's earlier-quarter carries are a
+    proven zero, so nothing is stated for them. Box 06 is a box the filer types
     and sits in the calculation closure the completeness manifest lists; the
     form used to ask for every empty box of that closure, 06 included, while
     verification, which follows the registry's required flag, never asks for
@@ -309,11 +311,7 @@ def test_the_form_asks_for_exactly_what_the_real_verification_finds_missing(tmp_
                     kind=ModeloEditBindingIntentKind.SET_OVERRIDE_VALUE,
                     value=value,
                 )
-                for binding_id, value in (
-                    ("irpf.previous_year_economic_activity_net_income", "13000"),
-                    ("modelo-130-resultados-negativos-anteriores", "0"),
-                    ("modelo-130-pagos-fraccionados-anteriores", "0"),
-                )
+                for binding_id, value in (("irpf.previous_year_economic_activity_net_income", "13000"),)
             )
         )
         assert applied.refusal is None

@@ -1,13 +1,15 @@
 """A first-quarter Modelo 130 can be given the earlier-filing answer its calculation needs, through its own form.
 
-The quarter calculated without the previous year's activity income cannot
-work out box 13, so box 19 stays open. Its earlier-quarter carries (boxes 05
-and 15) are a proven zero, as no earlier quarter of the year exists, so the
-form never asks for them. Its layout prints no field for the income, so the
-form serves it among its answers. Driven over real encrypted storage through
-the production calculation and edit executors and read back through the form
-loading service: the answer the form serves is submitted at the edit address
-its field names, and after a recalculation boxes 13, 15 and 19 hold figures.
+The quarter calculated without the previous year's activity income leaves box
+13's reduction out (RIRPF art. 110.3.c applies it only on that income), so
+box 13 takes the fallback the registry declares and box 19 is worked out. Its
+earlier-quarter carries (boxes 05 and 15) are a proven zero, as no earlier
+quarter of the year exists, so the form never asks for them. Its layout prints
+no field for the income, so the form serves it among its answers, open for the
+filer to state. Driven over real encrypted storage through the production
+calculation and edit executors and read back through the form loading service:
+the answer the form serves is submitted at the edit address its field names,
+and after a recalculation boxes 13, 15 and 19 hold figures.
 """
 
 from __future__ import annotations
@@ -101,15 +103,16 @@ def _intent(field: ModeloFormField, value: str) -> ModeloBindingEditIntentV1:
     )
 
 
-def test_the_quarter_serves_the_answers_its_open_boxes_need_as_editable_fields(tmp_path: Path) -> None:
+def test_the_quarter_serves_the_answer_box_13_was_worked_out_without_as_an_editable_field(tmp_path: Path) -> None:
     with _bare_quarter(tmp_path) as quarter:
         form = _form(quarter)
 
-        # Box 13 waits on its answer; a first quarter's box 15 is the zero its formula
-        # proves whatever box 14 holds, so it calculates.
-        assert _boxed(form, "13").origin is ModeloFormOrigin.CALCULATION_FAILED
+        # Box 13 leaves its reduction out while the income is unstated; a first quarter's
+        # box 15 is the zero its formula proves whatever box 14 holds, so it calculates.
+        assert _boxed(form, "13").origin is ModeloFormOrigin.CALCULATED
+        assert quarter.require_head().casilla_values["13"] == Decimal("0")
         assert _boxed(form, "15").origin is ModeloFormOrigin.CALCULATED
-        assert "19" not in quarter.require_head().casilla_values
+        assert "19" in quarter.require_head().casilla_values
         assert all(
             field.address != ModeloFormBindingAddressV1(binding_id=_EARLIER_NEGATIVE_RESULTS) for field in form.answers
         )
@@ -122,7 +125,8 @@ def test_the_quarter_serves_the_answers_its_open_boxes_need_as_editable_fields(t
             }
             assert answer.edit_address == answer.address
             assert answer.value is None
-            assert answer.standing is ModeloFormStanding.NEEDS_YOU
+            # Stating it is optional: without it the payment is never lowered.
+            assert answer.standing is ModeloFormStanding.DONE
 
 
 def test_answering_through_the_form_lets_the_quarter_work_out_its_result(tmp_path: Path) -> None:
