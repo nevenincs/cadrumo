@@ -130,6 +130,34 @@ def _store_ready_profile_record(*, activity_start_date: str | None = None) -> No
     )
 
 
+def _store_ready_attribution_entity_record_without_activity_start() -> None:
+    """Store a complete comunidad de bienes in the general IVA regime that states no alta date.
+
+    An entity under the régimen de atribución de rentas owes the Modelo 390,
+    and its profile is complete without ``censo.activity_start_date``.
+    """
+    seed_test_profile_record(
+        create_user_profile_record(
+            setup_state=ProfileSetupState.COMPLETE,
+            profile_id=_BUCKET_ID,
+            facts=persona_facts_beneath(
+                (
+                    UserProfileFact(path="taxpayer_type.entity_type", value="attribution_entity"),
+                    UserProfileFact(path="identity.tax_id", value=str(workflow_profile().tax_id)),
+                    UserProfileFact(path="identity.name", value="Test"),
+                    UserProfileFact(path="identity.surnames", value="Operator"),
+                    UserProfileFact(path="activities.description", value="design"),
+                    UserProfileFact(path="iva.regime", value=IVARegime("GENERAL").value),
+                ),
+                without=("censo.activity_start_date",),
+            ),
+            created_at=_CLOCK,
+            updated_at=_CLOCK,
+            context=profile_creation_context_for_test(),
+        ),
+    )
+
+
 def _persist_390_draft(
     *,
     work_unit_repository: WorkUnitCatalogueRepository,
@@ -612,17 +640,18 @@ def test_verify_fails_closed_when_profile_records_no_activity_start_date(tmp_pat
     filing. When an evidence-missing cross-period dependency blocks, the gate
     surfaces a BLOCKING finding prompting the operator to record the date, rather
     than silently opening. The grant stays refused.
+
+    Verification reads the taxpayer from the stored record, so the record is a
+    filer whose complete profile owes no alta date: a comunidad de bienes.
     """
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
-        _store_ready_profile_record()
+        _store_ready_attribution_entity_record_without_activity_start()
         objects = profile.repository
         work_units, calculations, filings, reports, observations, events = _fixture_repositories(objects)
         revision_id = _persist_390_draft(
             work_unit_repository=work_units,
             calculation_repository=calculations,
         )
-        no_activity_profile = workflow_profile()
-        assert no_activity_profile.activity_start_date is None
 
         report = _verify_with_fixture_repositories(
             revision_id,
@@ -632,7 +661,7 @@ def test_verify_fails_closed_when_profile_records_no_activity_start_date(tmp_pat
             reports=reports,
             observations=observations,
             events=events,
-            taxpayer=no_activity_profile,
+            taxpayer=workflow_profile(),
         )
 
     assert report.granted_verificado_completo is False
