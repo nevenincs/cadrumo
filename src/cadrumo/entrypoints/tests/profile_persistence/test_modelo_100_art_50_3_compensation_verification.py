@@ -63,6 +63,7 @@ from ....core.period import Period
 from ....domain.calculations.registry.authority import bundled_indexed_authority
 from ....domain.calculations.registry.ids import BindingId, RelationId
 from ....domain.calculations.registry.relations import relation_prefill_bindings_for_period
+from ....domain.calculations.registry.runtime_graph import enum_consumed_binding_ids
 from ....domain.calculations.registry.tests.modelo_100_registry_support import M100_NO_PENDING_SAVINGS_BALANCES
 from ....domain.calculations.registry.tests.registry_observations import registry_grounded_modelo_observation
 from ....domain.modelos.calculation_revision import CalculationRevision
@@ -203,12 +204,17 @@ def _seed_prior_return(filing_year: int, carried: Mapping[CasillaId, Decimal]) -
 
 
 def _operator_zeros(filing_year: int) -> tuple[dict[BindingId, Decimal], dict[RelationId, Decimal]]:
-    """Zero every operator-owned channel except the withholding register and the prior-year carries."""
+    """Zero every operator-owned channel except the withholding register and the prior-year carries.
+
+    A binding the formulas read as a string is answered on that channel or not at all, never as a Decimal zero.
+    """
     snapshot = published_authority_operation().reading_snapshot(_MODELO, filing_year=filing_year, period=_PERIOD)
+    string_read = enum_consumed_binding_ids(snapshot.revision)
     binding_values = {
         binding.id: Decimal("0")
         for binding in snapshot.revision.bindings
-        if binding.source != "profile"
+        if binding.id not in string_read
+        and binding.source != "profile"
         and binding.source not in BUCKET_AGGREGATION_LOCK_SOURCES
         and binding.provider.kind not in {"retencion_soportada", "previous_filing"}
     }
