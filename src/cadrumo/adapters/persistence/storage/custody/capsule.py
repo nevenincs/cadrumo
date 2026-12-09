@@ -1175,8 +1175,7 @@ def open_committed_profile_archive_database(
 ) -> Generator[tuple[ProfileCustodyPasswordMaterial, BinaryIO, int]]:
     """Snapshot the canonical database under the same capsule anchor as its password material."""
     # The snapshot is plaintext profile data, so it stays under the storage root, never in process temp.
-    temporary_root = effective_storage_root(root) / storage_location(StorageCategory.TEMPORARY_FILES).relative_path()
-    with archive_snapshot_directory(temporary_root) as directory:
+    with archive_snapshot_directory(effective_storage_root(root)) as directory:
         target = directory / "snapshot.sqlite"
         material, size = _capture_committed_profile_archive_database(
             profile_id, target=target, maximum_database_bytes=maximum_database_bytes, root=root

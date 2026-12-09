@@ -46,9 +46,9 @@ _NO_INHERIT: Final[int] = os.O_NOINHERIT if sys.platform == "win32" else os.O_CL
 
 
 @contextmanager
-def archive_snapshot_directory(temporary_root: Path) -> Generator[Path]:
-    """Yield a new private directory under ``temporary_root``, removing it and any abandoned snapshot directory."""
-    ensure_storage_root(temporary_root)
+def archive_snapshot_directory(storage_root: Path) -> Generator[Path]:
+    """Yield a new private directory under ``storage_root``'s temporary location, removing it and any abandoned one."""
+    temporary_root = ensure_storage_root(_temporary_root(storage_root))
     with exclusive_file_lock(temporary_root / _CREATION_LOCK_NAME):
         _remove_abandoned_snapshots(temporary_root)
         hold, directory = _hold_new_directory(temporary_root)
@@ -69,12 +69,17 @@ def sweep_abandoned_archive_snapshots(storage_root: Path) -> int:
 
     Returns how many were removed. A root without a temporary location is left as it is: nothing is created.
     """
-    temporary_root = storage_root / storage_location(StorageCategory.TEMPORARY_FILES).relative_path()
+    temporary_root = _temporary_root(storage_root)
     if not temporary_root.exists() and not is_link_like(temporary_root):
         return 0
     ensure_storage_root(temporary_root)
     with exclusive_file_lock(temporary_root / _CREATION_LOCK_NAME):
         return _remove_abandoned_snapshots(temporary_root)
+
+
+def _temporary_root(storage_root: Path) -> Path:
+    """The storage root's temporary location, where snapshots are written and swept."""
+    return storage_root / storage_location(StorageCategory.TEMPORARY_FILES).relative_path()
 
 
 def _hold_path(directory: Path) -> Path:

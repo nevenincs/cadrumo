@@ -36,7 +36,7 @@ from pathlib import Path
 from cadrumo.adapters.persistence.storage.custody.archive_snapshot_scratch import archive_snapshot_directory
 with archive_snapshot_directory(Path(sys.argv[1])) as directory:
     (directory / "snapshot.sqlite").write_bytes(b"synthetic decrypted profile pages")
-    print(directory.name, flush=True)
+    print(directory, flush=True)
     os._exit(0)
 """
 
@@ -45,18 +45,19 @@ def _temporary_root(root: Path) -> Path:
     return root / storage_location(StorageCategory.TEMPORARY_FILES).relative_path()
 
 
-async def _crash_left_snapshot(temporary_root: Path) -> Path:
+async def _crash_left_snapshot(root: Path) -> Path:
     process = await asyncio.create_subprocess_exec(
         str(native_python()),
         "-c",
         _CRASHING_EXPORT,
-        str(temporary_root),
+        str(root),
         env=fixture_environment(),
         stdout=asyncio.subprocess.PIPE,
     )
     output, _ = await asyncio.wait_for(process.communicate(), timeout=120)
     assert process.returncode == 0
-    left = temporary_root / output.decode("ascii").strip()
+    left = Path(output.decode("utf-8").strip())
+    assert left.parent == _temporary_root(root)
     assert (left / "snapshot.sqlite").read_bytes() == _SNAPSHOT_BYTES
     return left
 
@@ -72,12 +73,10 @@ async def _boot_and_stop(root: Path) -> None:
 
 @pytest.mark.asyncio
 async def test_boot_removes_a_crashed_exports_snapshot_and_spares_a_running_one(tmp_path: Path) -> None:
-    temporary_root = _temporary_root(tmp_path)
-
-    with archive_snapshot_directory(temporary_root) as running:
+    with archive_snapshot_directory(tmp_path) as running:
         (running / "snapshot.sqlite").write_bytes(_SNAPSHOT_BYTES)
         # Taken after the running export's own sweep, so only the boot can remove it.
-        left = await _crash_left_snapshot(temporary_root)
+        left = await _crash_left_snapshot(tmp_path)
         await _boot_and_stop(tmp_path)
 
         assert not left.exists()
