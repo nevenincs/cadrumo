@@ -7,15 +7,24 @@ import json
 import os
 import subprocess
 import sys
+import sysconfig
 import time
 from pathlib import Path
 
 import pytest
 
+from cadrumo.core.type_guards import is_str_keyed_dict
+from cadrumo.tests.subprocess_cli import subprocess_cli_env
+
 from ..installed_cli import InstalledCli
 from ..secret_descriptor import run_with_secret_descriptor
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_entrypoint]
+
+#: A cold CLI start behind its launcher, on a busy host.
+_LAUNCHER_TIMEOUT_SECONDS = 180
+#: Far past the descriptors any launcher in the chain holds open.
+_UNGIVEN_DESCRIPTOR_OFFSET = 40
 
 #: The child runs the CLI's own channel preflight and descriptor reader, then
 #: answers with an envelope naming the passphrase's digest, never its text.
@@ -81,3 +90,54 @@ def test_a_child_that_outlives_its_timeout_is_stopped_and_reported(tmp_path: Pat
             timeout=3,
         )
     assert time.monotonic() - started < 60
+
+
+def _console_script(name: str) -> Path:
+    return Path(sysconfig.get_path("scripts")) / (f"{name}.exe" if sys.platform == "win32" else name)
+
+
+def test_the_installed_console_script_hands_the_descriptor_to_the_cli_it_starts(tmp_path: Path) -> None:
+    """The ``aeat`` console script is a launcher, not the interpreter; the descriptor must survive it.
+
+    ``config profile create --secrets-fd`` reads its descriptor before anything
+    else needs a runtime, so its refusal says whether the CLI behind the
+    launcher read the secret or could not reach the descriptor at all. The
+    secret is a well-formed object without the passphrase fields, so the command
+    refuses either way and creates no profile.
+    """
+    executable = _console_script("aeat")
+    assert executable.is_file(), executable
+    environment = subprocess_cli_env(
+        strip_prefixes=("AEAT_", "PYTEST_", "CADRUMO_"),
+        extra={"CADRUMO_STORAGE_ROOT": str(tmp_path / "storage"), "CADRUMO_OUTPUT_LANGUAGE": "en"},
+    )
+
+    def refusal(descriptor_offset: int) -> dict[str, object]:
+        completed = run_with_secret_descriptor(
+            lambda descriptor: [
+                str(executable),
+                "--format",
+                "json",
+                "config",
+                "profile",
+                "create",
+                "Synthetic launcher subject",
+                "--secrets-fd",
+                str(descriptor + descriptor_offset),
+            ],
+            secret=b"{}",
+            input_text="",
+            cwd=tmp_path,
+            env=environment,
+            timeout=_LAUNCHER_TIMEOUT_SECONDS,
+        )
+        assert completed.returncode == 2, completed
+        error = json.loads(completed.stderr)["error"]
+        assert error["code"] == "REFUSED_CLI_BOUNDARY", error
+        context: object = error["context"]
+        assert is_str_keyed_dict(context), error
+        return context
+
+    assert refusal(0) == {"expected_fields": "passphrase, passphrase_confirmation"}
+    # The same launch naming a descriptor the child was not given: what a launcher that drops it would produce.
+    assert set(refusal(_UNGIVEN_DESCRIPTOR_OFFSET)) == {"descriptor"}
