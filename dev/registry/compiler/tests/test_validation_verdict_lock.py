@@ -48,8 +48,12 @@ _CHILD = textwrap.dedent(
         # sibling ever inspected the verdict.
         needs_validation = not is_validated(key)
         checked.touch()
-        deadline = time.monotonic() + 5.0
-        while len(list(checked.parent.glob("checked-*"))) < 2 and time.monotonic() < deadline:
+        # Publishing before the sibling has observed would measure scheduling, not
+        # the race, so a sibling that never observes fails this run instead.
+        deadline = time.monotonic() + 60.0
+        while len(list(checked.parent.glob("checked-*"))) < 2:
+            if time.monotonic() >= deadline:
+                sys.exit("the sibling never observed the verdict")
             time.sleep(0.05)
         if needs_validation:
             with validations.open("a", encoding="utf-8") as sink:
