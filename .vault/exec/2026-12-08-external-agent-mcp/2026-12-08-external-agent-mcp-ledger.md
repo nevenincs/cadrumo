@@ -5,7 +5,7 @@ tags:
 date: '2026-12-08'
 modified: '2026-12-09'
 body_schema: 'body-v2'
-body_hash: 'sha256:88cc77b82e41150a6243b4c2cb105c5a6c431d31b93bbb7ed4783d8deb2c0c32'
+body_hash: 'sha256:321cc9d5440272c8f5640c7a61d06001335813760a1c37d3c114fdcf79edb8c0'
 related:
   - "[[2026-12-08-external-agent-mcp-plan]]"
 ---
@@ -655,6 +655,9 @@ related:
 - `S86` `verify:` `door-ladder[windows] legacy.stdio-key` -> `pass`
 - `S86` `verify:` `python -m dev.mcp_eval.door_ladder.planted_defect --package (K1 fail on the outside admission; planted copy and run directory removed)` -> `pass`
 - `S86` `verify:` `native credential listing after the package runs equals its capture before them (211 targets)` -> `pass`
+- `S03` `M` `src/cadrumo_runtime/host/tests/test_profile_connections.py`
+- `S03` `M` `src/cadrumo_runtime/host/tests/native_commands/test_runtime_automation_list_native.py`
+- `S03` `verify:` `uv run --no-sync pytest test_profile_connections.py test_runtime_automation_list_native.py test_operation_frontend_parity.py test_operation_policy_table.py` -> `pass`
 
 ## Notes
 
@@ -713,3 +716,4 @@ related:
 - `S86` just check-import-boundaries exits 7 with 0 hard findings and 31/31 contracts kept: the graph-authority and loadability components report unavailable, an operational status unchanged from the earlier close. Discovery ran without semantic search.
 - `S86` Re-review F2 residual: any differing first-party module under src (cadrumo included) and any native image or native build input that differs from the checkout, or that no build record vouches for, now makes the package stale. The gate row is re-recorded above; the Step stays closed.
 - `S86` K3 now compares only its own root's anchor and wrap targets and its key's client credential with their capture, so credentials other lanes add meanwhile cannot redden it. The planted run creates and removes its own run directory.
+- `S03` Follow-up S03 regressions, 387 passed: `api_key` inventory read now refused `PERSON_ACT_REQUIRED` (table decides first; word and es/ca/en/hu text present; all `human_authority_required` tests pass). View attach refusal was `FRONTEND_DENIED` from `_view_target` `(profile_connection_operations.py:820)` for a `LOCAL_CLIENT` peer relabelled DESKTOP, not the Sede row; test now reaches `OS_SESSION_UNAVAILABLE` via a `DESKTOP_APPLICATION` connection and asserts `FRONTEND_DENIED` for the label-only case.
