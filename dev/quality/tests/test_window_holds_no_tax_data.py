@@ -37,10 +37,16 @@ contracts, the classifications from their enum. Ten rules:
     request literal (``{ subtotal: a * b }``, a template that computes, a
     computed local) or by assignment to a member (``o.grand_total = a * b``). A
     value taken from the preview's answer or the text the person typed passes.
-    A figure name that is also an integer field of a contract the window reads
-    as a count (``total`` rows of a ledger page) fires only when its value
-    carries a decimal: a fractional or bigint number, decimal text or a
-    multiplying method.
+    A figure name is read as a count only where the object literal it sits in is
+    typed by a count contract: every key of the literal is a field of one
+    contract that types that name as a whole number, and the literal names at
+    least one other of its fields. The count contracts are those the window
+    reads (``LedgerListProjection``, whose ``total`` is a ledger page's rows)
+    and the file's own type literals that type the name ``number`` (a progress
+    ``{ done: number; total: number }``). Even there, a value carrying a decimal
+    (a fractional or bigint number, decimal text or a multiplying method) fires.
+    A bare ``{ total: base * rate }``, a shorthand ``{ total }`` and a member
+    assignment ``o.total = ...`` say nothing of their contract and stay figures.
 ``classification``
     A stored classification the person decides compared (``===``, ``!==``,
     ``==``, ``!=``), switched on, looked up (``includes``, ``has``, a ``Set``, a
@@ -188,8 +194,8 @@ _INVOICE_CONTRACTS: Final[tuple[type[BaseModel], ...]] = (
     CatalogueInvoiceSnapshot,
     InvoiceLineSnapshot,
 )
-#: Contracts the window reads whose integer fields are counts. A figure key that is also one of their
-#: integer fields names a count in the window (``total`` rows of a ledger page), not an invoice figure.
+#: Contracts the window reads whose integer fields are counts (``total`` rows of a ledger page). An object
+#: literal typed by one of them, told by its other keys, holds a count under a figure's name.
 _WINDOW_COUNT_CONTRACTS: Final[tuple[type[BaseModel], ...]] = (LedgerListProjection,)
 _CLASSIFICATIONS: Final = frozenset(state.value for state in CLASSIFIED_STATES)
 
@@ -203,13 +209,21 @@ _PENDING: Final[dict[tuple[str, str], str]] = {}
 
 
 @dataclass(frozen=True)
+class CountContract:
+    """The fields of a contract an object literal may be typed by, and those of them it types as counts."""
+
+    fields: frozenset[str]
+    counts: frozenset[str]
+
+
+@dataclass(frozen=True)
 class Facts:
     """What the registry and the invoice contracts serve, which the window must not hold."""
 
     vocabularies: dict[str, frozenset[str]]
     rates: frozenset[Decimal]
     figure_keys: frozenset[str]
-    count_keys: frozenset[str]
+    count_contracts: tuple[CountContract, ...]
     modelos: frozenset[str]
     years: frozenset[int]
     rate_words: frozenset[str]
@@ -232,10 +246,14 @@ def _identity_tokens() -> frozenset[str]:
     )
 
 
-def window_count_keys() -> frozenset[str]:
-    """The integer fields of the contracts the window reads as counts, read from the models themselves."""
-    return frozenset(
-        name for model in _WINDOW_COUNT_CONTRACTS for name, info in model.model_fields.items() if info.annotation is int
+def window_count_contracts() -> tuple[CountContract, ...]:
+    """The contracts the window reads with their integer (count) fields, read from the models themselves."""
+    return tuple(
+        CountContract(
+            frozenset(model.model_fields),
+            frozenset(name for name, info in model.model_fields.items() if info.annotation is int),
+        )
+        for model in _WINDOW_COUNT_CONTRACTS
     )
 
 
@@ -274,7 +292,7 @@ def read_facts() -> Facts:
         {name: frozenset(tokens) for name, tokens in vocabularies.items()},
         frozenset(rates),
         invoice_figure_keys(),
-        invoice_figure_keys() & window_count_keys(),
+        window_count_contracts(),
         modelos,
         frozenset(years),
         frozenset(
@@ -899,8 +917,7 @@ _DECIMAL_TEXT: Final = re.compile(r"-?\d+\.\d+")
 def _carries_decimal(span: list[Token]) -> bool:
     """Whether the tokens carry a decimal amount: a fractional or exact (bigint) number, or decimal text.
 
-    A key the window also reads as a count (``total``) is a figure only when its value is one of these;
-    a count is a whole number.
+    A count is a whole number, so even a literal typed by a count contract fires when its value is one of these.
     """
     for token in span:
         if token.kind == "num" and ("." in token.text or token.text.endswith("n")):
@@ -916,9 +933,66 @@ def _carries_decimal(span: list[Token]) -> bool:
     return False
 
 
+def _object_members(tokens: list[Token]) -> dict[int, dict[str, int]]:
+    """The direct keys of every ``{`` (object or type literal), each with the index of its name token.
+
+    A key is a name or string after ``{``, ``,`` or ``;`` and before ``:``, ``?:`` or, as a shorthand,
+    before ``,`` or ``}``. A spread adds none.
+    """
+    members: dict[int, dict[str, int]] = {}
+    for index, token in enumerate(tokens):
+        parent = token.parent
+        if parent < 0 or tokens[parent].text != "{" or token.kind not in {"id", "str"} or index + 1 >= len(tokens):
+            continue
+        if tokens[index - 1].text not in {"{", ",", ";"}:
+            continue
+        after = tokens[index + 1].text
+        if after in {":", ",", "}"} or (after == "?" and index + 2 < len(tokens) and tokens[index + 2].text == ":"):
+            members.setdefault(parent, {})[token.text] = index
+    return members
+
+
+def declared_count_contracts(tokens: list[Token], members: dict[int, dict[str, int]]) -> tuple[CountContract, ...]:
+    """The file's own type literals that type a member as a plain ``number``: those members are counts.
+
+    A tax figure on the wire is a ``PublicDecimal``; a ``number`` the window declares is a count.
+    """
+    contracts: list[CountContract] = []
+    for keys in members.values():
+        counts = set()
+        for name, at in keys.items():
+            colon = at + 1 if tokens[at + 1].text == ":" else at + 2
+            typed = tokens[colon + 1] if colon + 1 < len(tokens) else None
+            closing = tokens[colon + 2] if colon + 2 < len(tokens) else None
+            if (
+                tokens[colon].text == ":"
+                and typed is not None
+                and typed.kind == "id"
+                and typed.text == "number"
+                and closing is not None
+                and closing.text in {";", ",", "}"}
+            ):
+                counts.add(name)
+        if counts:
+            contracts.append(CountContract(frozenset(keys), frozenset(counts)))
+    return tuple(contracts)
+
+
+def _typed_as_count(name: str, keys: Mapping[str, int] | None, contracts: tuple[CountContract, ...]) -> bool:
+    """Whether an object literal with ``keys`` is typed by a contract that types ``name`` as a count.
+
+    The literal must name another field of that contract beside ``name`` and no key outside it.
+    """
+    if keys is None or len(keys) < 2:
+        return False
+    return any(name in contract.counts and keys.keys() <= contract.fields for contract in contracts)
+
+
 def figure_hits(tokens: list[Token], facts: Facts) -> list[Hit]:
     """A request literal, or an assignment to a wire member, that sets a figure from a computation."""
     computed = computed_names(tokens)
+    members = _object_members(tokens)
+    contracts = facts.count_contracts + declared_count_contracts(tokens, members)
     declared: dict[str, list[list[Token]]] = {}
     for name, span in _declared_spans(tokens):
         declared.setdefault(name, []).append(span)
@@ -926,19 +1000,15 @@ def figure_hits(tokens: list[Token], facts: Facts) -> list[Hit]:
     for index, token in enumerate(tokens):
         if token.text not in facts.figure_keys or token.kind not in {"id", "str"}:
             continue
-        counted = token.text in facts.count_keys
         equals = _member_assignment(tokens, index)
         if equals is not None:
             assigned = _assigned_value(tokens, equals)
-            if (
-                assigned
-                and (_computes(assigned, computed) or (len(assigned) == 1 and assigned[0].kind == "num"))
-                and (not counted or _carries_decimal(assigned))
-            ):
+            if assigned and (_computes(assigned, computed) or (len(assigned) == 1 and assigned[0].kind == "num")):
                 hits.append(Hit("figures", token.line, f"{token.text} is assigned a computation"))
             continue
         if token.parent < 0 or tokens[token.parent].text != "{":
             continue
+        counted = _typed_as_count(token.text, members.get(token.parent), contracts)
         after = tokens[index + 1] if index + 1 < len(tokens) else None
         before = tokens[index - 1]
         if after is not None and after.text == ":":
@@ -1391,20 +1461,47 @@ def test_the_figure_keys_come_from_the_invoice_contracts(facts: Facts) -> None:
     assert not {"description", "invoice_number", "counterparty_name"} & facts.figure_keys
 
 
-def test_only_a_figure_key_the_window_also_reads_as_a_count_is_a_count_key(facts: Facts) -> None:
-    assert "total" in window_count_keys()
+def test_the_count_contracts_are_read_from_the_models_the_window_reads(facts: Facts) -> None:
+    (page,) = window_count_contracts()
+    assert page.fields == frozenset(LedgerListProjection.model_fields)
+    assert "total" in page.counts
     assert "total" in facts.figure_keys
-    assert facts.count_keys == facts.figure_keys & window_count_keys()
-    assert facts.count_keys == {"total"}
+    assert facts.count_contracts == window_count_contracts()
 
 
-def test_a_count_named_like_a_figure_passes(facts: Facts) -> None:
-    assert "figures" not in _fired("const held = shown ?? { rows: [], total: 0 };\n", facts)
-    assert "figures" not in _fired("set({ kind: 'applying', done: 0, total: 1 });\n", facts)
-    assert "figures" not in _fired(
-        "const total = values.reduce((sum, n) => sum + n, 0);\nreturn { done: total - left, total };\n", facts
-    )
-    assert "figures" not in _fired("function f(o: P) {\n  o.total = a + b;\n  return o;\n}\n", facts)
+#: The window's three counts named ``total``, as the ledger page, the import dialog and the classify jobs write them.
+_REAL_COUNT_SITES: Final = (
+    "const held = shownRows(periodWindow) ?? { rows: [], total: 0 };\n",
+    "type Progress = {\n  kind: 'reading' | 'applying';\n  done: number;\n  total: number;\n} | null;\n"
+    "setProgress({ kind: 'applying', done: 0, total: 1 });\n",
+    "export function jobProgress(job: Job): {\n  done: number;\n  total: number;\n} {\n"
+    "  const counts = job.counts;\n"
+    "  const total = Object.values(counts).reduce((sum, count) => sum + count, 0);\n"
+    "  return {\n    done: total - counts.pending - counts.running,\n    total,\n  };\n}\n",
+)
+
+
+@pytest.mark.parametrize("source", _REAL_COUNT_SITES)
+def test_a_count_typed_by_a_count_contract_passes(source: str, facts: Facts) -> None:
+    assert "figures" not in _fired(source, facts)
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "const r = { total: base * rate };\n",
+        "const r = { total: base + cuota };\n",
+        "await updateInvoice({ total: base * rate });\n",
+        "const total = lines.reduce((s, l) => s + l.amount, 0);\nsend({ total });\n",
+        "function f(o: P) {\n  o.total = a + b;\n  return o;\n}\n",
+        "const r = { subtotal: line.subtotal, total: base + cuota };\n",
+        "setProgress({ kind: 'applying', done: 0, total: base + cuota });\n",
+        "type Wire = { note: string; total: PublicDecimal };\nsend({ note: '', total: base * rate });\n",
+        "type Progress = { done: number; total: number };\nset({ done: 0, total: base * 1.21 });\n",
+    ],
+)
+def test_a_computed_total_no_count_contract_types_fails(source: str, facts: Facts) -> None:
+    assert "figures" in _fired(source, facts)
 
 
 def test_a_money_field_named_like_a_count_fails_when_it_carries_a_decimal(facts: Facts) -> None:
@@ -1520,10 +1617,8 @@ def test_a_shorthand_figure_that_is_computed_fails_the_figures_rule(facts: Facts
 
 def test_every_contract_figure_computed_in_a_request_fails_the_figures_rule(facts: Facts) -> None:
     missed = sorted(
-        key
-        for key in facts.figure_keys - facts.count_keys
-        if "figures" not in _fired(f"const r = {{ {key}: a * b }};\n", facts)
-    ) + sorted(key for key in facts.count_keys if "figures" not in _fired(f"const r = {{ {key}: a * 1.21 }};\n", facts))
+        key for key in facts.figure_keys if "figures" not in _fired(f"const r = {{ {key}: a * b }};\n", facts)
+    )
     assert missed == []
 
 
