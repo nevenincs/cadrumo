@@ -82,10 +82,29 @@ def negative_receipt_result_casilla_id(modelo: str) -> CasillaId | None:
     in one result box, so a negative receipt without a payment block states no
     amount. A declared box must be one of the modelo's result boxes.
     """
-    casilla_id = _declared_result_part_casilla_id(modelo, "negative_receipt_results")
-    if casilla_id is None:
+    if not has_result_disposition_spec(modelo):
         return None
-    result_ids = result_disposition_casilla_ids(modelo) or ()
+    token = negative_receipt_result_declarations().get(modelo)
+    return None if token is None else negative_receipt_result(modelo, token)
+
+
+def negative_receipt_result_declarations() -> Mapping[str, str]:
+    """Return the box each modelo's negative receipt is declared to print its zero in, keyed by modelo."""
+    return resolve_form_codes(_RESULT_CASILLAS_FACT).under("negative_receipt_results")
+
+
+def negative_receipt_result(modelo: str, token: str) -> CasillaId:
+    """Return ``token`` as ``modelo``'s negative receipt result box, refusing a box that is not one of its results.
+
+    The registry build applies this to every declaration, so a parse never meets a malformed one.
+    """
+    result_ids = result_disposition_casilla_ids(modelo)
+    if result_ids is None:
+        raise RegistryValidationError(
+            f"fact {_RESULT_CASILLAS_FACT!r} names a negative receipt result for modelo {modelo!r}, "
+            "which declares no result boxes"
+        )
+    casilla_id = validated_casilla_id(token, surface=_RESULT_CASILLAS_FACT)
     if casilla_id not in result_ids:
         raise RegistryValidationError(
             f"fact {_RESULT_CASILLAS_FACT!r} names {casilla_id!r} as the negative receipt result of "
@@ -161,7 +180,9 @@ def _reject_non_result_casilla_values(
 __all__ = [
     "canonical_result_amount",
     "derive_result_disposition",
+    "negative_receipt_result",
     "negative_receipt_result_casilla_id",
+    "negative_receipt_result_declarations",
     "result_disposition_casilla_ids",
     "settlement_casilla_role",
     "settlement_remainder_casilla_ids",
