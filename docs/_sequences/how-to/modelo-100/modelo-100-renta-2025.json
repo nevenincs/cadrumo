@@ -253,7 +253,7 @@
         {
           "json_path": "result.calculation_revision_id",
           "name": "calculation_revision_id",
-          "value": "dc8f01bd21d74f78ae2e51d0048433711bcb45fc4c765a8572e7b61eee559508"
+          "value": "9d757a691f43b8ebc329b9d7fbf45786585d821c807eee03c68994e0bedd7946"
         }
       ],
       "envelope": {
@@ -533,7 +533,7 @@
             "renta-saldo-negativo-rcm-ahorro-em3-pendiente-inicio": "0",
             "renta-saldo-negativo-rcm-ahorro-em4-pendiente-inicio": "0"
           },
-          "calculation_revision_id": "dc8f01bd21d74f78ae2e51d0048433711bcb45fc4c765a8572e7b61eee559508",
+          "calculation_revision_id": "9d757a691f43b8ebc329b9d7fbf45786585d821c807eee03c68994e0bedd7946",
           "casilla_values": {
             "0002": "0",
             "0003": "24000",
@@ -5766,7 +5766,7 @@
             {"casilla_id":"0586","label":"Increased net regional tax liability","role":"key_figure","value":"1256.27"}
           ],
           "saved": true,
-          "saved_confirmation": "Saved as draft calculation revision dc8f01bd21d74f78ae2e51d0048433711bcb45fc4c765a8572e7b61eee559508 (state: draft). It is persisted and can be resumed later.",
+          "saved_confirmation": "Saved as draft calculation revision 9d757a691f43b8ebc329b9d7fbf45786585d821c807eee03c68994e0bedd7946 (state: draft). It is persisted and can be resumed later.",
           "source_provenance": [
             {"contributor_binding_source":"retencion_soportada","contributor_source_kind":"retencion_soportada","dependency_treatment":"","fingerprint":null,"lineage_role":"primary","parent_source_ref":null,"resolved_binding_source":"retencion_soportada","resolver_id":"retencion_soportada","source_ref":"retencion-soportada:2025:trabajo:03db3aff10f31f9bc6be483d4dae776ac1f39a4bc8b5139b29a5592c96bf7e47"},
             {"contributor_binding_source":"retencion_soportada","contributor_source_kind":"retencion_soportada","dependency_treatment":"","fingerprint":null,"lineage_role":"primary","parent_source_ref":null,"resolved_binding_source":"retencion_soportada","resolver_id":"retencion_soportada","source_ref":"profile:<profile-id>:taxpayer_type.irpf_income_categories:2025:capital_mobiliario"},
@@ -5855,7 +5855,7 @@
         {
           "json_path": "result.calculation_revision_id",
           "name": "stated_revision_id",
-          "value": "39a2455a7d2e6f76a9ab7e955ed9492633df9a20dece3c48dc8e8778e34810bb"
+          "value": "ef3af5f7e513b783bca16680f6ae0dcdbfb451f73d8b5f5b12db666b602bf506"
         }
       ],
       "envelope": {
@@ -5873,11 +5873,11 @@
         "result": {
           "applied": true,
           "bucket_id": "<bucket-id>",
-          "calculation_revision_id": "39a2455a7d2e6f76a9ab7e955ed9492633df9a20dece3c48dc8e8778e34810bb",
+          "calculation_revision_id": "ef3af5f7e513b783bca16680f6ae0dcdbfb451f73d8b5f5b12db666b602bf506",
           "filing_year": 2025,
           "findings": [],
           "modelo": "100",
-          "receipt_id": "6f1830a008435ee6314e00abda9ae2c62d231d86f8369a6c6ce68058208d5532",
+          "receipt_id": "4b2c888f6c5146ff30a14e3c76c36e55b9009114ee2fd405eef6d10d238da623",
           "statements": [
             {
               "action_words": "I have no employer contributions or protected-estate contributions to state",
@@ -5912,7 +5912,7 @@
         "modelo",
         "work",
         "verify",
-        "39a2455a7d2e6f76a9ab7e955ed9492633df9a20dece3c48dc8e8778e34810bb"
+        "ef3af5f7e513b783bca16680f6ae0dcdbfb451f73d8b5f5b12db666b602bf506"
       ],
       "captures": [],
       "envelope": {
@@ -6070,7 +6070,7 @@
           }
         ],
         "result": {
-          "calculation_revision_id": "39a2455a7d2e6f76a9ab7e955ed9492633df9a20dece3c48dc8e8778e34810bb",
+          "calculation_revision_id": "ef3af5f7e513b783bca16680f6ae0dcdbfb451f73d8b5f5b12db666b602bf506",
           "completeness_status": "complete",
           "findings": [
             {
@@ -6164,7 +6164,7 @@
           },
           "resolved_casilla_ids": [],
           "run_at": "2026-04-01T09:00:00+00:00",
-          "verification_report_id": "e146bab5ac6a1541898a6318efca67f9f9c9fb6266102adc6ec96c310fade702",
+          "verification_report_id": "c46e8643c05debc7dd748905cb101ab52a8255555ac1632cb36a2ef52ab55cf3",
           "verified_by": "docs-sequence-sandbox"
         },
         "schema_version": "2",
