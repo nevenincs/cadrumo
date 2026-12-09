@@ -28,8 +28,16 @@ use std::{
     collections::VecDeque,
     path::{Path, PathBuf},
     sync::{Arc, Mutex, MutexGuard, OnceLock, TryLockError, mpsc},
-    time::Duration,
+    time::{Duration, Instant},
 };
+
+/// How long one wait for the writer's answer lasts before its progress is looked at.
+const DRAIN_SLICE: Duration = Duration::from_secs(1);
+/// How long a process-ending path waits for a writer that completes nothing and enters no
+/// stage. Windows ends the process on its own after a session end or a console close, but
+/// nothing does after Ctrl+C or an expired close deadline, so a hung writer must not hold
+/// those endings without bound.
+const ENDING_STALL: Duration = Duration::from_secs(5);
 
 #[derive(Clone, Copy, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -265,6 +273,28 @@ impl Diagnostics {
     /// Attempt delivery within a caller-supplied shutdown or test bound.
     pub fn flush_logs(&self, timeout: Duration) -> bool {
         self.writer.get().is_none_or(|writer| writer.flush(timeout))
+    }
+
+    /// Waits until the writer has delivered everything recorded before the call, for as
+    /// long as it keeps working: a writer on a busy machine is slow, not wrong. Returns
+    /// false only once it has completed nothing and entered no stage for `stall`.
+    pub fn drain_logs(&self, stall: Duration) -> bool {
+        let mut seen = self.log_delivery_status();
+        let mut moved = Instant::now();
+        while !self.flush_logs(DRAIN_SLICE.min(stall)) {
+            let now = self.log_delivery_status();
+            if now.completed != seen.completed
+                || now.stage != seen.stage
+                || now.stage_micros < seen.stage_micros
+            {
+                moved = Instant::now();
+            }
+            if moved.elapsed() >= stall {
+                return false;
+            }
+            seen = now;
+        }
+        true
     }
 
     /// Delivery health is independent of file and event-ring locks.
@@ -557,10 +587,14 @@ impl Diagnostics {
     /// Records the host's final outcome by `path` and drains the log at once, for a
     /// path the process may not return from: the platform can end it before the
     /// host's own close finishes.
+    ///
+    /// The process ends as soon as this returns, so returning before the record is
+    /// delivered can only lose it. The wait therefore lasts as long as the writer keeps
+    /// working, and ends early only for a writer that looks hung.
     pub fn host_ending(&self, path: ExitPath, code: i32) {
         self.exit_by(path);
         self.host_stopped(code);
-        let _ = self.flush_logs(Duration::from_millis(250));
+        let _ = self.drain_logs(ENDING_STALL);
     }
     pub fn desktop_diagnostic(&self, fact: desktop::DesktopDiagnostic) {
         self.record(
