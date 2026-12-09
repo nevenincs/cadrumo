@@ -91,8 +91,21 @@ def _transaction(
     # cent when both are populated; derive it rather than hardcoding a value
     # that could silently drift from the base/IVA pair under test.
     gross = (taxable_base or Decimal("0")) + (iva_amount or Decimal("0")) if taxable_base is not None else None
+    # A received row that holds its purchase invoice also states its deduction
+    # kind, with the provenance that invoice mints; readiness names it otherwise.
+    deduction: dict[str, object] = {}
+    if purchase_invoice_evidence_id is not None and direction is TransactionDirection.OUTGOING:
+        deduction = {
+            "deduction_fact_kind": "domestic_current",
+            "deduction_provenance": {
+                "authority": "invoice_evidence",
+                "source_locator": purchase_invoice_evidence_id,
+                "evidence_digest": "d" * 64,
+            },
+        }
     return Transaction.model_validate(
         {
+            **deduction,
             "raw": _raw(provider_id, booked_date=booked_date, amount=gross or Decimal("100.00")),
             "direction": direction,
             "group_label": None,
