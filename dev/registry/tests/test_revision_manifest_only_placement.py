@@ -58,6 +58,8 @@ _LEGAL_REF = "ley-58-2003:art-29"
 #: can write a well-formed value for whichever field the marker enrols.
 _FIELD_LITERALS: dict[str, str] = {
     "authority_grade": '"calculation"',
+    "calculation_effective_legal_ref": f'"{_LEGAL_REF}"',
+    "operator_review_required_for_filing": "true",
     "legal_refs": f'["{_LEGAL_REF}"]',
     "orden_aplicabilidad": f'["{_ORDEN_REF}"]',
     "casilla_source_refs": '["aeat-manual"]',
@@ -250,6 +252,7 @@ def test_the_manifest_only_set_is_exactly_todays_marked_fields() -> None:
         "application_link_source_refs",
         "authority_grade",
         "binding_source_refs",
+        "calculation_effective_legal_ref",
         "casilla_overrides",
         "casilla_positions",
         "casilla_removals",
@@ -271,6 +274,7 @@ def test_the_manifest_only_set_is_exactly_todays_marked_fields() -> None:
         "legal_refs",
         "live_cross_reference_source_refs",
         "lineage_attestations",
+        "operator_review_required_for_filing",
         "orden_aplicabilidad",
         "parameter_source_refs",
         "predecessor",

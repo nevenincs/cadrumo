@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 import pytest
 
 from cadrumo.domain.calculations.registry.errors import RegistryValidationError
@@ -29,7 +31,7 @@ def test_validator_rejects_deadline_window_legal_ref_without_legal_authority() -
 
     with pytest.raises(
         RegistryValidationError,
-        match=r"deadline window modelo-130-2024-1t legal ref .* is not legal authority",
+        match=rf"deadline window {re.escape(window.id)} legal ref .* is not legal authority",
     ):
         committed_registry_validator(mutated_catalogues).validate_modelo(modelo)
 
@@ -45,7 +47,7 @@ def test_validator_rejects_deadline_window_without_official_guidance_source() ->
 
     with pytest.raises(
         RegistryValidationError,
-        match=r"deadline window modelo-130-2024-1t requires official_source_guidance source evidence",
+        match=rf"deadline window {re.escape(window.id)} requires official_source_guidance source evidence",
     ):
         committed_registry_validator(catalogues).validate_modelo(
             with_revision(modelo, mutated_revision),
@@ -64,7 +66,7 @@ def test_validator_rejects_deadline_condition_legal_ref_without_legal_authority(
 
     with pytest.raises(
         RegistryValidationError,
-        match=r"deadline condition for modelo-130-2024-1t legal ref .* is not legal authority",
+        match=rf"deadline condition for {re.escape(window.id)} legal ref .* is not legal authority",
     ):
         committed_registry_validator(mutated_catalogues).validate_modelo(modelo)
 
@@ -82,7 +84,7 @@ def test_validator_rejects_deadline_condition_without_official_guidance_source()
 
     with pytest.raises(
         RegistryValidationError,
-        match=r"deadline condition for modelo-130-2024-1t requires official_source_guidance source evidence",
+        match=rf"deadline condition for {re.escape(window.id)} requires official_source_guidance source evidence",
     ):
         committed_registry_validator(catalogues).validate_modelo(
             with_revision(modelo, mutated_revision),

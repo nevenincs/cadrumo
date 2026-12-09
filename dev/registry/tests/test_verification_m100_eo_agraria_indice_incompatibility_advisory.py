@@ -41,6 +41,7 @@ from functools import cache
 
 import pytest
 
+from cadrumo.application.modelo.finding_message_text import BOX_LIST_SEPARATOR
 from cadrumo.application.modelo.tests.verification_substance_fixtures import workflow_profile
 from cadrumo.application.modelo.verification_predicates import evaluate_verification_predicates
 from cadrumo.core.casilla_id import CasillaId, validated_casilla_id
@@ -173,8 +174,12 @@ def test_medios_ajenos_personal_asalariado_both_positive_fires_advisory() -> Non
     assert findings[0].kind is ModeloVerificationFindingKind.ADVISORY
     assert findings[0].severity is ModeloVerificationFindingSeverity.WARNING
     assert "orden-hac-1347-2024:anexo-i-instruccion-2-3" in findings[0].legal_refs
-    assert findings[0].message_locale_key == "application.modelo.findings.registry_advisory_predicate_fired"
-    assert dict(findings[0].message_facts) == {"predicate_id": _AB_PREDICATE_ID}
+    assert findings[0].casilla_id == _CASILLA_1540_MEDIOS_AJENOS
+    assert findings[0].message_locale_key == "application.modelo.findings.advisory_only_one_box_applies"
+    assert dict(findings[0].message_facts) == {
+        "predicate_id": _AB_PREDICATE_ID,
+        "boxes": BOX_LIST_SEPARATOR.join((_CASILLA_1540_MEDIOS_AJENOS, _CASILLA_1541_PERSONAL_ASALARIADO)),
+    }
 
 
 def test_medios_ajenos_personal_asalariado_single_letra_holds() -> None:

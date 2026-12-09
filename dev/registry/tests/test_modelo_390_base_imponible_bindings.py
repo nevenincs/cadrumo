@@ -216,13 +216,16 @@ def test_annual_base_bindings_resolve_non_zero() -> None:
     # rows at all, so every tier of those families is legitimately absent here.
     # Nor does it carry a bien de inversión, an import or a rectification, so
     # the [50]/[54] investment bases, the [52] import base and the [639]
-    # rectification bases are absent for the same reason.
+    # rectification bases are absent for the same reason. It carries no supply
+    # the place-of-supply rules leave not subject either, so the [110] base and
+    # its one-stop-shop counterpart are absent too.
     _new_family_markers = (
         "-aic-",
         "-autorepercutido-interior-",
         "-bienes-inversion-",
         "-importaciones-",
         "-rectificacion-",
+        "-no-sujetas-",
     )
     base_bindings = {
         key: value

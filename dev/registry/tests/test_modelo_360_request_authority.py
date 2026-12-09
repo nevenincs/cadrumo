@@ -143,7 +143,7 @@ def test_calendar_advises_and_local_work_does_not_refuse_unknown_request(
         )
         assert (
             modelo_applicability_refusal(
-                record=record, bucket_id="test", modelo="360", filing_year=_EXERCISE, operation=operation
+                record=record, bucket_id="test", modelo="360", period=period, operation=operation
             )
             is None
         )
