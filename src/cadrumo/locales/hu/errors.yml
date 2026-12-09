@@ -2100,6 +2100,10 @@ errors:
       nyilvántartása nem ment át az ellenőrzésen.
     refused_profile_binding_resolution: A számításhoz szükséges profiladatot nem sikerült
       a megfelelő kötési csatornává feloldani.
+    refused_profile_creation_not_unresolved: Ennek a profilnak nincs befejezetlen
+      létrehozása. Semmi sem változott.
+    refused_profile_creation_selection_changed: A profilválasztás megváltozott, miközben
+      a létrehozás befejezése folyt, ezért semmi sem változott. Futtasd újra a parancsot.
     refused_profile_custody_kdf_resource_busy: A kulcslevezetés nem fejeződött be
       időben, mert a gép terhelt. Ez semmit nem mond a jelszavadról; próbáld újra
       egy kicsit később.

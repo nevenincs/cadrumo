@@ -3211,6 +3211,12 @@ cli:
         clear_help: Camp declarat que es buida explícitament; repeteix-lo si cal.
         help: Modifica una fila identificada d'una secció repetible del perfil.
         value_help: Camp de fila com CAMP=VALOR; repeteix-lo per cada camp que canvies.
+      finish_create:
+        finished: La creació de {profile} s'ha acabat i {profile} és ara el perfil
+          seleccionat.
+        help: Acaba de crear un perfil la creació del qual no es va acabar i selecciona'l.
+        name_help: Nom del perfil la creació del qual vols acabar, tal com apareix
+          a la llista de perfils.
       help: Gestionar valors de configuració del perfil actiu
       history:
         invalid_event_type: 'Tipus d''esdeveniment desconegut: {value}. Tipus d''esdeveniment
@@ -3253,9 +3259,9 @@ cli:
         row_help: Clau de fila de l'immoble, la que mostra `list`.
         value_help: Una dada FET=VALOR; repeteix l'opció per a diverses dades.
       list:
-        creation_unresolved_line: La creació de {profile} no va acabar. Inicia la
-          sessió al perfil per acabar-la; si continua sense acabar, la selecció de
-          perfil ha canviat des d'aleshores i necessita la teva atenció.
+        creation_unresolved_line: La creació de {profile} no es va acabar. Iniciar
+          sessió al perfil l'acaba; si la selecció de perfil ha canviat des d'aleshores,
+          només tu la pots acabar, perquè acabar-la selecciona {profile}.
         incoherent_observation_advisory: 'No s''ha pogut obtenir un llistat fiable
           de perfils (estat: {outcome}). Torna a executar l''ordre; si persisteix,
           revisa l''emmagatzematge de perfils.'

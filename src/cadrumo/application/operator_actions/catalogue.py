@@ -352,6 +352,17 @@ OPERATOR_ACTION_CATALOGUE = build_action_catalogue(
             target_command_key="config.profile.complete_setup",
         ),
         ActionCatalogueEntry(
+            action_id="operator.profile.finish_create",
+            target_command_key="config.profile.finish_create",
+            argument_specifications=(
+                ActionArgumentBindingSpecification(
+                    argument_name="name",
+                    source=ActionArgumentSource.VERDICT_CONTEXT,
+                    source_key="name",
+                ),
+            ),
+        ),
+        ActionCatalogueEntry(
             action_id="operator.profile.edit",
             target_command_key="config.profile.edit",
             argument_specifications=(

@@ -2050,6 +2050,10 @@ errors:
       record failed validation.
     refused_profile_binding_resolution: A profile fact required for the calculation
       could not be resolved into the correct binding channel.
+    refused_profile_creation_not_unresolved: This profile has no unfinished creation
+      to finish. Nothing was changed.
+    refused_profile_creation_selection_changed: The profile selection changed while
+      the creation was being finished, so nothing was changed. Run the command again.
     refused_profile_custody_kdf_resource_busy: Key derivation did not finish in time
       because the machine is busy. This says nothing about your password; try again
       in a moment.

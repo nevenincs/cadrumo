@@ -3202,6 +3202,12 @@ cli:
         clear_help: Kifejezetten törlendő deklarált sormező; szükség szerint ismételhető.
         help: Az ismételhető profilszakasz azonosított sorának módosítása.
         value_help: Sormező MEZŐ=ÉRTÉK alakban; ismételd meg minden módosítandó mezőhöz.
+      finish_create:
+        finished: A(z) {profile} profil létrehozása befejeződött, és most a(z) {profile}
+          a kiválasztott profil.
+        help: Befejezi egy félbemaradt létrehozású profil létrehozását, és kiválasztja.
+        name_help: Annak a profilnak a neve, amelynek létrehozását befejeznéd, ahogy
+          a profillistában szerepel.
       help: Aktív profilkonfigurációs értékek kezelése.
       history:
         invalid_event_type: 'Ismeretlen eseménytípus: {value}. Érvényes eseménytípusok:
@@ -3245,8 +3251,8 @@ cli:
         value_help: Egy TÉNY=ÉRTÉK adat; több adathoz ismételd az opciót.
       list:
         creation_unresolved_line: A(z) {profile} profil létrehozása nem fejeződött
-          be. Jelentkezz be a profilba a befejezéséhez; ha továbbra sem fejeződik
-          be, a profilválasztás azóta megváltozott, és a figyelmedet igényli.
+          be. A profilba való bejelentkezés befejezi; ha a profilválasztás azóta megváltozott,
+          csak te fejezheted be, mert a befejezés kiválasztja a(z) {profile} profilt.
         incoherent_observation_advisory: 'A profillista nem volt megbízhatóan beolvasható
           (állapot: {outcome}). Futtasd újra a parancsot; ha továbbra is fennáll,
           ellenőrizd a profiltárolót.'

@@ -5127,6 +5127,7 @@ application:
         profile_create: Crea un perfil
         profile_descendiente: Revisa els teus descendents
         profile_edit: Edita el teu perfil
+        profile_finish_create: Acaba de crear aquest perfil i selecciona'l
         profile_inmueble_add: Afegeix l'immoble
         profile_inmueble_edit: Corregeix l'immoble
         profile_list: Revisa els teus perfils

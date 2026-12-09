@@ -5075,6 +5075,8 @@ application:
         profile_create: Hozz létre egy profilt
         profile_descendiente: Nézd át a leszármazottaidat
         profile_edit: Szerkeszd a profilodat
+        profile_finish_create: Fejezd be ennek a profilnak a létrehozását, és válaszd
+          ki
         profile_inmueble_add: Add hozzá az ingatlant
         profile_inmueble_edit: Javítsd az ingatlant
         profile_list: Nézd át a profiljaidat

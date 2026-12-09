@@ -2235,6 +2235,10 @@ errors:
       per béns d'inversió no ha superat la validació.
     refused_profile_binding_resolution: Una dada del perfil necessària per al càlcul
       no s'ha pogut resoldre al canal de vincle correcte.
+    refused_profile_creation_not_unresolved: Aquest perfil no té cap creació sense
+      acabar. No s'ha canviat res.
+    refused_profile_creation_selection_changed: La selecció de perfil ha canviat mentre
+      s'acabava la creació, de manera que no s'ha canviat res. Torna a executar l'ordre.
     refused_profile_custody_kdf_resource_busy: La derivació de clau no ha acabat a
       temps perquè l'equip està ocupat. Això no diu res de la teva contrasenya; torna-ho
       a provar d'aquí a un moment.

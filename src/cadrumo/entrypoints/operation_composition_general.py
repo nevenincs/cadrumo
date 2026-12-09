@@ -503,6 +503,15 @@ def compose_user_profile_archive_operation(inputs: OperationCompositionInputs) -
     return built(definitions, build_profile_archive_operation_registrations(definitions))
 
 
+def compose_user_profile_creation_finish_operation(inputs: OperationCompositionInputs) -> OperationGroupBuild:
+    """Compose the operator's act of finishing an unresolved profile creation."""
+    from ..application.user_profile.creation_finish_operation import creation_finish_operation
+
+    del inputs
+    definition, registration = creation_finish_operation()
+    return built((definition,), (registration,))
+
+
 def compose_user_profile_recovery_status_operation(inputs: OperationCompositionInputs) -> OperationGroupBuild:
     """Compose user profile recovery status operation."""
     from ..application.user_profile.recovery_status_operation import (

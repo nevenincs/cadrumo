@@ -8607,6 +8607,11 @@ operation:
       complete-setup:
         description: Mark the profile setup as complete.
         name: Finish profile setup
+      creation:
+        finish:
+          description: Finish a profile creation that did not finish, and select the
+            profile.
+          name: Finish creating a profile
       descendants:
         description: Replace the descendants recorded in your profile.
         name: Descendants

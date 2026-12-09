@@ -3232,6 +3232,12 @@ cli:
           falta.
         help: Modifica una fila identificada de una sección repetible del perfil.
         value_help: Campo de fila como CAMPO=VALOR; repítelo para cada campo que cambies.
+      finish_create:
+        finished: La creación de {profile} ha terminado y {profile} es ahora el perfil
+          seleccionado.
+        help: Termina de crear un perfil cuya creación no terminó y selecciónalo.
+        name_help: Nombre del perfil cuya creación quieres terminar, tal como aparece
+          en el listado de perfiles.
       help: Gestionar valores de configuración del perfil activo
       history:
         invalid_event_type: 'Tipo de evento desconocido: {value}. Tipos de evento
@@ -3274,9 +3280,9 @@ cli:
         row_help: Clave de fila del inmueble, la que muestra `list`.
         value_help: Un dato HECHO=VALOR; repite la opción para varios datos.
       list:
-        creation_unresolved_line: La creación de {profile} no terminó. Inicia sesión
-          en el perfil para terminarla; si sigue sin terminar, la selección de perfil
-          cambió desde entonces y necesita tu atención.
+        creation_unresolved_line: La creación de {profile} no terminó. Iniciar sesión
+          en el perfil la termina; si la selección de perfil ha cambiado desde entonces,
+          solo tú puedes terminarla, porque terminarla selecciona {profile}.
         incoherent_observation_advisory: 'No se pudo obtener un listado fiable de
           perfiles (estado: {outcome}). Vuelve a ejecutar el comando; si persiste,
           revisa el almacenamiento de perfiles.'

@@ -8764,6 +8764,11 @@ operation:
       complete-setup:
         description: Befejezettnek jelöli a profil beállítását.
         name: Profilbeállítás befejezése
+      creation:
+        finish:
+          description: Befejezi egy félbemaradt profil létrehozását, és kiválasztja
+            a profilt.
+          name: Profil létrehozásának befejezése
       descendants:
         description: Lecseréli a profilodban rögzített leszármazottakat.
         name: Leszármazottak

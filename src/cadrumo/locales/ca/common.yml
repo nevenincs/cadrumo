@@ -8795,6 +8795,11 @@ operation:
       complete-setup:
         description: Marca com a completa la configuració del perfil.
         name: Acabar la configuració del perfil
+      creation:
+        finish:
+          description: Acaba una creació de perfil que no es va acabar i selecciona
+            el perfil.
+          name: Acabar de crear un perfil
       descendants:
         description: Substitueix els descendents anotats al teu perfil.
         name: Descendents

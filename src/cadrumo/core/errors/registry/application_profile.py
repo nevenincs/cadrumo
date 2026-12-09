@@ -543,6 +543,26 @@ DECLARED_ERROR_CODES: tuple[tuple[str, ErrorCode], ...] = (
         ),
     ),
     (
+        "cadrumo.application.user_profile.custody_service.ProfileCreationSelectionChangedError",
+        ErrorCode(
+            code="REFUSED_PROFILE_CREATION_SELECTION_CHANGED",
+            category=ErrorCategory.REFUSED,
+            message_key="errors.refused.refused_profile_creation_selection_changed",
+            retryable=True,
+            runbook_id=None,
+        ),
+    ),
+    (
+        "cadrumo.application.user_profile.custody_service.ProfileCreationNotUnresolvedError",
+        ErrorCode(
+            code="REFUSED_PROFILE_CREATION_NOT_UNRESOLVED",
+            category=ErrorCategory.REFUSED,
+            message_key="errors.refused.refused_profile_creation_not_unresolved",
+            retryable=False,
+            runbook_id=None,
+        ),
+    ),
+    (
         "cadrumo.application.user_profile.custody_transactions.ProfileCustodyTransactionRefusalError",
         ErrorCode(
             code="REFUSED_PROFILE_CUSTODY_TRANSACTION",

@@ -8813,6 +8813,11 @@ operation:
       complete-setup:
         description: Marca como completa la configuración del perfil.
         name: Terminar la configuración del perfil
+      creation:
+        finish:
+          description: Termina una creación de perfil que no terminó y selecciona
+            el perfil.
+          name: Terminar de crear un perfil
       descendants:
         description: Sustituye los descendientes anotados en tu perfil.
         name: Descendientes

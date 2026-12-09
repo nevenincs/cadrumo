@@ -433,6 +433,7 @@ COMMAND_OPERATION_ROWS: Final[tuple[tuple[tuple[str, ...], str | None], ...]] = 
     (("config", "profile", "edit"), "user-profile.view"),
     (("config", "profile", "edit-row"), "user-profile.repeatable-row-update"),
     (("config", "profile", "edit-row"), "user-profile.view"),
+    (("config", "profile", "finish-create"), "user-profile.creation.finish"),
     (("config", "profile", "history"), "profile.history"),
     (("config", "profile", "inmueble", "add"), "user-profile.repeatable-row-mutation"),
     (("config", "profile", "inmueble", "add"), "user-profile.view"),

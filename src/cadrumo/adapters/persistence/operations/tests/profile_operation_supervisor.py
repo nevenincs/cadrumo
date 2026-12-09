@@ -10,7 +10,7 @@ through the same supervisor every registered operation runs through.
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Generator, Sequence
+from collections.abc import Callable, Generator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import timedelta
@@ -141,26 +141,39 @@ class SupervisedProfile:
         return resolved.projection
 
 
+def register_subject(label: str = "Profile operation subject") -> UUID:
+    """Register one profile with :data:`PROFILE_INPUT` through the real registration door."""
+    create_context, decode_context = profile_authority_contexts()
+    # Registration judges the tax ID in a pinned generation, as the registration doors do.
+    with pinned_registry_scope():
+        enrolled = register_profile_with_credentials(
+            label=label,
+            passphrase=PROFILE_INPUT,
+            facts=(UserProfileFact(path="identity.tax_id", value="12345678Z"),),
+            profile_create_context=create_context,
+            profile_decode_context=decode_context,
+        )
+    return UUID(enrolled.profile_id)
+
+
 @contextmanager
 def supervised_profile(
     tmp_path: Path,
     composed: Sequence[tuple[OperationDefinition, OperationPublicDefinitionRegistrationV1]],
+    *,
+    register: Callable[[], UUID] = register_subject,
 ) -> Generator[SupervisedProfile]:
-    """Register and sign in to one profile, and compose the supervisor over ``composed``."""
-    create_context, decode_context = profile_authority_contexts()
+    """Register and sign in to one profile, and compose the supervisor over ``composed``.
+
+    ``register`` brings the subject profile into the isolated storage root and
+    returns its identity; a test whose subject needs a particular history, such
+    as a creation that never finished, supplies its own.
+    """
+    _create_context, decode_context = profile_authority_contexts()
     with isolated_profile_storage_root(tmp_path=tmp_path) as root:
-        # Registration judges the tax ID in a pinned generation, as the registration doors do.
-        with pinned_registry_scope():
-            enrolled = register_profile_with_credentials(
-                label="Profile operation subject",
-                passphrase=PROFILE_INPUT,
-                facts=(UserProfileFact(path="identity.tax_id", value="12345678Z"),),
-                profile_create_context=create_context,
-                profile_decode_context=decode_context,
-            )
-        profile_id = UUID(enrolled.profile_id)
+        profile_id = register()
         authenticate_profile_for_invocation(
-            name=enrolled.profile_id,
+            name=str(profile_id),
             passphrase_callback=lambda: PROFILE_INPUT,
             profile_decode_context=decode_context,
         )

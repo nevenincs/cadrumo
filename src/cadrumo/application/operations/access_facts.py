@@ -358,6 +358,7 @@ _LOCAL_WRITES: Final = (
     "user-profile.censo-certificate-import",
     "user-profile.censo-file-import",
     "user-profile.complete-setup",
+    "user-profile.creation.finish",
     "user-profile.descendants",
     "user-profile.field-mutation",
     "user-profile.imputation-election.set",

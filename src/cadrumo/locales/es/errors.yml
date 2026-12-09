@@ -2216,6 +2216,11 @@ errors:
       IVA por bienes de inversión no superó la validación.
     refused_profile_binding_resolution: Un dato del perfil necesario para el cálculo
       no se pudo resolver en el canal de vínculo correcto.
+    refused_profile_creation_not_unresolved: Este perfil no tiene ninguna creación
+      sin terminar. No se ha cambiado nada.
+    refused_profile_creation_selection_changed: La selección de perfil cambió mientras
+      se terminaba la creación, así que no se ha cambiado nada. Vuelve a ejecutar
+      el comando.
     refused_profile_custody_kdf_resource_busy: La derivación de clave no terminó a
       tiempo porque el equipo está ocupado. Esto no dice nada de tu contraseña; vuelve
       a intentarlo en un momento.

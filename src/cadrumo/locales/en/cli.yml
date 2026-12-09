@@ -3021,6 +3021,13 @@ cli:
         clear_help: Declared row field to clear explicitly; repeat as needed.
         help: Modify an identified row in a repeatable profile section.
         value_help: Row field as FIELD=VALUE; repeat for each field to change.
+      finish_create:
+        finished: Creating {profile} is finished, and {profile} is now the selected
+          profile.
+        help: Finish creating a profile whose creation did not finish, and select
+          it.
+        name_help: Name of the profile whose creation to finish, as the profile listing
+          shows it.
       help: Manage active profile configuration values
       history:
         invalid_event_type: 'Unknown event type: {value}. Valid event types: {valid}.'
@@ -3060,9 +3067,9 @@ cli:
         row_help: Row key of the property, as «list» shows it.
         value_help: One FACT=VALUE fact; repeat the option for several facts.
       list:
-        creation_unresolved_line: Creating {profile} did not finish. Sign in to the
-          profile to finish it; if it stays unfinished, the profile selection changed
-          since and it needs your attention.
+        creation_unresolved_line: Creating {profile} did not finish. Signing in to
+          it finishes it; if the profile selection has changed since, only you can
+          finish it, because finishing selects {profile}.
         incoherent_observation_advisory: 'The profile listing could not be read coherently
           (outcome: {outcome}). Run the command again; if it persists, inspect the
           profile storage.'

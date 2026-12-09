@@ -158,6 +158,13 @@ ACTION_TARGETS: Final[tuple[ActionTarget, ...]] = (
     ),
     ActionTarget("config.profile.create", ("config", "profile", "create"), "ConfigProfileCreateResult"),
     ActionTarget(
+        "config.profile.finish_create",
+        ("config", "profile", "finish-create"),
+        "ProfileCreationFinishResult",
+        required_inputs=("name",),
+        profile_bound_write=True,
+    ),
+    ActionTarget(
         "config.profile.arrendamiento.add",
         ("config", "profile", "arrendamiento", "add"),
         "ConfigProfileArrendamientoAddResult",
