@@ -4,53 +4,45 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from enum import StrEnum
+from functools import cache
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Final
 
 from cadrumo_client.contracts.service_access import PeerClass
-from cadrumo_client.contracts.view_stream import SEDE_VIEW_DEFINITION_ID
 
 from ...core.operations import OperationFrontendProjection
 from ..user_profile.access_contracts import SessionKind
+from .contract_manifest import load_operation_contract_manifest
 from .person_act_declaration import OperationPersonAct
 
 if TYPE_CHECKING:
     from .operation_definition import OperationDefinition
     from .registry import OperationRegistry
 
-ACCESS_ADMINISTRATION_OPERATIONS: Final = frozenset(
-    {
-        "user-profile.automation-approve",
-        "user-profile.automation-decline",
-        "user-profile.automation-inventory",
-        "user-profile.automation-renew",
-        "user-profile.automation-request",
-        "user-profile.automation-rotate",
-        "user-profile.automation-scope",
-    }
-)
-"""The registered operations that administer who may reach the profile, by definition id."""
 
-PERSON_DRIVEN_OPERATIONS: Final = frozenset({SEDE_VIEW_DEFINITION_ID})
-"""The registered operations the person drives with their own hands, by definition id.
+@cache
+def declared_persons_acts() -> frozenset[str]:
+    """Return every registered operation whose definition declares it a person's act, by definition id.
 
-No delegated client discovers, submits or runs them: the person's input is the
-operation, and only the desktop window displays and drives it.
-"""
+    Read from the shipped contract manifest, which records each definition's
+    declaration and is admitted only while the definitions reproduce it.
+    """
+    return frozenset(
+        entry.contract.definition_id
+        for entry in load_operation_contract_manifest().operations
+        if entry.person_act is not OperationPersonAct.NONE
+    )
 
 
 def operation_is_persons_act(definition_id: str, *, ephemeral_secret_required: bool) -> bool:
-    """Tell from its public contract alone whether an operation is the person's own act.
+    """Tell from its id, or its public contract, whether an operation is the person's own act.
 
-    A client that holds only public contracts uses this to leave such an act
-    out before asking. The runtime decides on the definition's declaration,
-    which covers every act this names.
+    A client that holds only public contracts uses this to leave such an act out
+    before asking. It reads the same declaration the runtime decides on, so
+    every act the runtime refuses to a delegated session is named here; an
+    operation that takes an ephemeral secret is always one.
     """
-    return (
-        ephemeral_secret_required
-        or definition_id in ACCESS_ADMINISTRATION_OPERATIONS
-        or definition_id in PERSON_DRIVEN_OPERATIONS
-    )
+    return ephemeral_secret_required or definition_id in declared_persons_acts()
 
 
 PERSONS_FRONTENDS: Final = frozenset(
@@ -129,10 +121,9 @@ def eligible_for_outside_agent(row: OperationPolicyRow) -> bool:
 
 
 __all__ = [
-    "ACCESS_ADMINISTRATION_OPERATIONS",
     "PERSONS_FRONTENDS",
-    "PERSON_DRIVEN_OPERATIONS",
     "OperationPolicyRow",
+    "declared_persons_acts",
     "eligible_for_outside_agent",
     "is_persons_frontend",
     "operation_is_persons_act",

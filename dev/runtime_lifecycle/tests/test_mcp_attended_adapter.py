@@ -27,7 +27,7 @@ import pytest
 
 from cadrumo.adapters.persistence.storage.custody.tests.enrollment_support import PROFILE_INPUT
 from cadrumo.application.auth.auth_read_contracts import AUTH_READ_OPERATION_DEFINITION_ID
-from cadrumo.application.operations.person_acts import ACCESS_ADMINISTRATION_OPERATIONS
+from cadrumo.application.operations.person_acts import declared_persons_acts
 from cadrumo.application.user_profile.profile_operation_contracts import PROFILE_BUNDLE_EXPORT_OPERATION_DEFINITION_ID
 from cadrumo.core.auth_provider import AuthProviderKind, ClaveMovilRoute
 from cadrumo.core.config import override_settings
@@ -117,7 +117,7 @@ async def _discovery_offers_no_persons_act(sdk: Any) -> None:
     """Search lists the session's operations without the person's acts; describing one is refused, typed."""
     listed = {row["definition_id"]: row for row in await _every_listed_operation(sdk)}
     assert AUTH_READ_OPERATION_DEFINITION_ID in listed
-    assert not ACCESS_ADMINISTRATION_OPERATIONS & listed.keys()
+    assert not declared_persons_acts() & listed.keys()
     assert PROFILE_BUNDLE_EXPORT_OPERATION_DEFINITION_ID not in listed
     assert not [identity for identity, row in listed.items() if row["ephemeral_secret_required"]]
     for persons_act in (PROFILE_BUNDLE_EXPORT_OPERATION_DEFINITION_ID, "user-profile.automation-inventory"):

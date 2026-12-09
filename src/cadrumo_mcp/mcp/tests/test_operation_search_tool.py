@@ -20,6 +20,7 @@ from cadrumo.application.ledger.attachment_mutation_operation import (
     build_ledger_detach_definition,
     build_ledger_detach_registration,
 )
+from cadrumo.application.operations.person_acts import declared_persons_acts
 from cadrumo.application.operations.registry import OperationPublicDefinitionDescriptionV1, OperationRegistry
 from cadrumo.core.operations import OperationFrontendProjection
 from cadrumo.core.time.clock import now
@@ -447,11 +448,13 @@ class _WideScopeClient(AdmittedClient):
 
 @pytest.mark.anyio
 async def test_a_search_that_names_no_limit_returns_a_page_of_ten_and_the_rest_by_cursor() -> None:
-    """The page is small by default and no operation in scope is out of reach."""
+    """The page is small by default and no operation in scope is out of reach, the person's acts excepted."""
     profile_id = uuid4()
-    in_scope = sorted(public_descriptions())
+    granted = sorted(public_descriptions())
+    in_scope = [definition_id for definition_id in granted if definition_id not in declared_persons_acts()]
+    assert in_scope != granted, "no person's act in scope; nothing shows it is left out"
     assert len(in_scope) > 10, "too few operations to fill more than one page"
-    client = _WideScopeClient(profile_id, in_scope)
+    client = _WideScopeClient(profile_id, granted)
     adapter = RuntimeMcpAdapter(profile_id=profile_id, client=cast(FrontendClient, client))
     listed: list[str] = []
     try:

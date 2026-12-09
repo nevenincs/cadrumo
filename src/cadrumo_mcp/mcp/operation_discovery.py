@@ -76,8 +76,8 @@ def search_operations(
     """
     status = require_exact_admitted_status(client, profile_id=profile_id, admission=admission)
     family = args.get("family", "").strip()
-    # An act known to be the person's by its id is not even asked about; one known only by its
-    # contract's secret is refused at its description and left out there.
+    # Every act declared the person's is known by its id and not even asked about; one this
+    # installation does not know is refused at its description and left out there.
     granted = sorted(
         item
         for item in status.effective_scope.operations

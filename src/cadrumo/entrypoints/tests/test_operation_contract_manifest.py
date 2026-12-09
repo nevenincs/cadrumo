@@ -26,6 +26,7 @@ from ...application.operations.contract_manifest import (
     OperationGroupBuild,
     load_operation_contract_manifest,
 )
+from ...application.operations.person_act_declaration import OperationPersonAct
 from ...core.errors.hierarchy import InternalInvariantError
 from ...core.resources.bundled_data import packaged_data
 from ..operation_composition import (
@@ -91,6 +92,17 @@ def test_a_manifest_recording_an_outdated_contract_refuses_composition() -> None
         update={"ephemeral_secret_required": not entry.contract.ephemeral_secret_required}
     )
     stale = _with_entry(manifest, entry.model_copy(update={"contract": stale_contract}))
+    registry = build_manifest_operation_registry(manifest=stale)
+    with pytest.raises(InternalInvariantError, match="no longer matches the contract manifest"):
+        registry.lookup(entry.contract.definition_id)
+
+
+def test_a_manifest_recording_another_person_act_refuses_composition() -> None:
+    """The public filter reads whose act an operation is from the manifest, so a stale record of it refuses."""
+    manifest = load_operation_contract_manifest()
+    entry = _entry_in(manifest, _GROUP)
+    others = [act for act in OperationPersonAct if act is not entry.person_act]
+    stale = _with_entry(manifest, entry.model_copy(update={"person_act": others[0]}))
     registry = build_manifest_operation_registry(manifest=stale)
     with pytest.raises(InternalInvariantError, match="no longer matches the contract manifest"):
         registry.lookup(entry.contract.definition_id)

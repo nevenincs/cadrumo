@@ -18,9 +18,8 @@ import pytest
 from cadrumo.application.operations.operation_definition import OperationDefinition
 from cadrumo.application.operations.person_act_declaration import OperationPersonAct
 from cadrumo.application.operations.person_acts import (
-    ACCESS_ADMINISTRATION_OPERATIONS,
-    PERSON_DRIVEN_OPERATIONS,
     OperationPolicyRow,
+    declared_persons_acts,
     operation_is_persons_act,
     operation_policy_row,
     operation_policy_table,
@@ -145,6 +144,20 @@ def _persons_acts_declared_open(definitions: tuple[OperationDefinition, ...]) ->
     )
 
 
+def _declared_acts_offered_to_agents(definitions: tuple[OperationDefinition, ...]) -> list[str]:
+    """Name each act a definition declares the person's that the public filter, given only its id, would offer.
+
+    The MCP submission and discovery and the agent service's scope ceiling leave
+    out exactly what this filter names; discovery asks by id alone.
+    """
+    return sorted(
+        definition.definition_id
+        for definition in definitions
+        if definition.person_act is not OperationPersonAct.NONE
+        and not operation_is_persons_act(definition.definition_id, ephemeral_secret_required=False)
+    )
+
+
 def _without_declaration(definition: OperationDefinition) -> OperationDefinition:
     fields = {name: getattr(definition, name) for name in OperationDefinition.model_fields if name != "person_act"}
     return OperationDefinition.model_construct(**fields)
@@ -176,11 +189,21 @@ def test_the_guard_finds_a_planted_persons_act_declared_open() -> None:
     assert _persons_acts_declared_open((*_registry().definitions, planted)) == ["user-profile.automation-approve"]
 
 
-def test_every_operation_the_table_names_by_id_is_registered() -> None:
-    """A named act that is no longer registered would hide a removal."""
-    registered = set(_registered())
-    named = ACCESS_ADMINISTRATION_OPERATIONS | PERSON_DRIVEN_OPERATIONS
-    assert sorted(named - registered) == []
+def test_every_act_declared_the_persons_is_left_out_of_every_agent_surface() -> None:
+    """Whatever its contract shows, an act the runtime refuses to an agent is never offered to one."""
+    assert _declared_acts_offered_to_agents(_registry().definitions) == []
+
+
+def test_the_reverse_guard_finds_a_planted_persons_act_the_filter_would_offer() -> None:
+    """An act declared the person's that the shipped manifest still records as open is found."""
+    check = _registry().lookup("ledger.check")
+    planted = check.model_copy(update={"person_act": OperationPersonAct.DESKTOP_PERSONS})
+    assert _declared_acts_offered_to_agents((*_registry().definitions, planted)) == ["ledger.check"]
+
+
+def test_the_public_filter_names_exactly_the_declared_persons_acts() -> None:
+    """The filter's id set is the declarations, read from the shipped manifest, and nothing else."""
+    assert sorted(declared_persons_acts()) == _persons_acts()
 
 
 def test_the_secret_and_sede_view_operations_are_the_persons_acts() -> None:

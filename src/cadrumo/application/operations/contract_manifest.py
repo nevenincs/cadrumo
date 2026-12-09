@@ -35,6 +35,7 @@ from ...core.type_guards import is_object_list, is_object_list_or_tuple, is_str_
 from ..operator_actions.models import ActionReference
 from .errors import OperationContractStaleError
 from .operation_definition import OperationDefinition
+from .person_act_declaration import OperationPersonAct
 from .registry import (
     OperationPublicContractSetV1,
     OperationPublicDefinitionContractV1,
@@ -62,12 +63,13 @@ OperationGroupBuilder = Callable[[str], OperationGroupBuild]
 
 
 class OperationContractManifestEntryV1(BaseModel):
-    """One registered operation: its contract and where its definition is composed."""
+    """One registered operation: its contract, whose act it is, and where its definition is composed."""
 
     model_config = STRICT_FROZEN_CONFIG
 
     group: str = Field(min_length=1)
     module: str = Field(min_length=1)
+    person_act: OperationPersonAct
     ephemeral_secret_lifetime_seconds: float | None = Field(default=None, gt=0, le=4096)
     contract: OperationPublicDefinitionContractV1
 
@@ -127,6 +129,7 @@ class OperationContractManifestV1(BaseModel):
                 OperationContractManifestEntryV1(
                     group=groups[definition.definition_id],
                     module=definition.executor_factory.executor_type.__module__,
+                    person_act=definition.person_act,
                     ephemeral_secret_lifetime_seconds=None if lifetime is None else lifetime.total_seconds(),
                     contract=registry.lookup_public_contract(definition.definition_id),
                 )
@@ -205,7 +208,11 @@ class ManifestOperationRegistry(OperationRegistry):
             entry = self._manifest.entries[definition_id]
             self._validate_public_registration(definition, registration)
             lifetime = definition.ephemeral_secret.lifetime if definition.ephemeral_secret is not None else None
-            if registration.contract != entry.contract or lifetime != _lifetime(entry):
+            if (
+                registration.contract != entry.contract
+                or lifetime != _lifetime(entry)
+                or definition.person_act is not entry.person_act
+            ):
                 raise OperationContractStaleError(
                     f"operation {definition_id!r} no longer matches the contract manifest; regenerate it"
                 )

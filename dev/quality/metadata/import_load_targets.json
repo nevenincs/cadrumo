@@ -1818,6 +1818,7 @@
         "cadrumo.application.operations.persistence.journal_snapshot_validation",
         "cadrumo.application.operations.persistence.leases",
         "cadrumo.application.operations.persistence.replay",
+        "cadrumo.application.operations.person_act_declaration",
         "cadrumo.application.operations.person_acts",
         "cadrumo.application.operations.profile_guard",
         "cadrumo.application.operations.projection_authority",
