@@ -5,7 +5,7 @@ tags:
 date: '2026-12-08'
 modified: '2026-12-09'
 body_schema: 'body-v2'
-body_hash: 'sha256:a8b49cfd7a59a9d6348ebfec1f57897f19a43cc4d1c8bd09237c77ce16684abb'
+body_hash: 'sha256:1912d84ab7dfd8896093ba66e9fa269f39f44d415575d336f3840b476bddb038'
 related:
   - "[[2026-12-08-external-agent-mcp-plan]]"
 ---
@@ -669,6 +669,21 @@ related:
 - `S86` `verify:` `python -m dev.mcp_eval.door_ladder --package stage app from snapshot 3d0141109c (checkout match) --expect-green inside.bundled-agent --expect-green legacy.stdio-key (exit 0; K1 pass, K3 pass)` -> `pass`
 - `S86` `verify:` `python -m dev.mcp_eval.door_ladder.planted_defect --package from snapshot 3d0141109c (exit 0; K1 fail on the outside admission; run directory removed)` -> `pass`
 - `S90` `verify:` `uv run --no-sync python -m dev.docs.build --single-page technical (exit 0, 6 warnings, none in docs/technical)` -> `pass`
+- `S03` `M` `src/cadrumo/application/operations/contract_manifest.py`
+- `S03` `M` `src/cadrumo/_data/operations/contract_manifest.json`
+- `S03` `M` `src/cadrumo_mcp/mcp/operation_discovery.py`
+- `S03` `M` `src/cadrumo/entrypoints/tests/test_operation_contract_manifest.py`
+- `S03` `M` `src/cadrumo_mcp/mcp/tests/test_operation_search_tool.py`
+- `S03` `M` `dev/runtime_lifecycle/tests/test_mcp_attended_adapter.py`
+- `S03` `M` `dev/quality/metadata/import_load_targets.json`
+- `S03` `M` `dev/quality/metadata/import_load_targets.cadrumo.json`
+- `S03` `verify:` `pytest policy table, contract manifest, MCP tests, discovery and surfaces, agent key proposal, service descriptors, sede view, session acquire, worker inventory, frontend parity, screen-lock gate (919 passed; the one failure, a search double describing a secret act, corrected: 34 passed); attended adapter (5 passed)` -> `pass`
+- `S03` `verify:` `operation_id to is_persons_act dump over 351 registered operations before and after: the contract-form filter is equal for all 351 (18 acts); the id-only form now names all 18, adding 10 secret-taking acts that discovery already left out at their refused description` -> `pass`
+- `S03` `verify:` `python -m dev.quality.types --full (exit 0; no diagnostic in touched files)` -> `pass`
+- `S03` `verify:` `lint-imports 31 kept, 0 broken; just check-import-boundaries 0 hard findings, one load failure in dev.measure.encrypted_list_seek (sqlcipher3 not installed, environment), import load targets regenerated` -> `pass`
+- `S03` `verify:` `ruff check and ruff format --check on touched files` -> `pass`
+- `S03` `verify:` `python -m dev.mcp_eval.door_ladder harness mode from snapshot 953f709f0b (exit 0; 20 not_reachable, 6 not_run, 0 fail)` -> `pass`
+- `S03` `verify:` `python -m dev.mcp_eval.door_ladder --package stage app from snapshot 953f709f0b (checkout match) --expect-green inside.bundled-agent --expect-green legacy.stdio-key (exit 0; K1 pass, K3 pass)` -> `pass`
 
 ## Notes
 
@@ -731,3 +746,4 @@ related:
 - `S86` P01 close review L5: Parallelization starts S86 once S88 is closed, beside the rest of P01, as a sequencing correction inside the approved scope; Verification states the commit-snapshot run, the K1 and K3 package run for Steps changing src or native, the planted-defect cadence and the first-green rule. Prose only, no structure.
 - `S86` P01 close review M5/M6: runtime.door-registration, runtime.connection-ticket and runtime.key-verification are read from a real runtime serving the frame, not the contracts; other name-pattern parts kept (no cheap behaviour probe). An unported keep-green probe is `not_run` with `platform.<system>;` K3 removes credentials by namespace and account. Windows-only still: the held session, the package interpreter location, grant-wrap identifiers and the listing comparison. Step stays closed; green set on Windows unchanged: K1, K3.
 - `S90` P01 close review L7: article 005 no longer lists the removed GNOME installer and screen-lock observer; its Linux paragraph states that unattended eligibility comes from the logind session alone and that a screen lock is not observed.
+- `S03` P01 close review M3: the contract manifest records each definition's `person_act` and refuses a composed group that declares otherwise; the public filter reads its acts from that record, so the two id sets are gone. A reverse guard holds every act declared not none out of the MCP submission, discovery and the service scope ceiling, and finds a planted one. The ceiling is computed at staging from the same filter; no packaged ceiling file needed regenerating. The review check left to S11, S14 and S15 is replaced by this guard. The Step stays closed. Planted defect not run: neither `dev/mcp_eval` nor service admission code changed.
