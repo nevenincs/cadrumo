@@ -29,7 +29,11 @@ from cadrumo.core.period import Period
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.domain.calculations.registry.errors import RegistryValidationError
 from cadrumo.domain.calculations.registry.schema_references import TemporalProjectionDirection
-from cadrumo.domain.calculations.registry.tests.authored_editions import newest_authored_edition, projected_exercise
+from cadrumo.domain.calculations.registry.tests.authored_editions import (
+    filing_year_envelope,
+    newest_authored_edition,
+    projected_exercise,
+)
 from cadrumo.domain.invoices.catalogue import InvoiceCatalogue
 from cadrumo.domain.usage_ratios.model import UsageRatioProfile
 
@@ -192,7 +196,7 @@ def test_readiness_of_the_newest_authored_year_resolves_unchanged(operation: Pin
 def test_modelo_130_readiness_reports_only_carries_with_source_periods(
     operation: PinnedAuthorityOperation, monkeypatch: pytest.MonkeyPatch, quarter: str
 ) -> None:
-    period = Period.from_year_and_code(2026, quarter)
+    period = Period.from_year_and_code(filing_year_envelope().horizon, quarter)
     revision = operation.reading_snapshot("130", filing_year=period.filing_year, period=quarter).revision
     profile = StateProjectionProfileRead(PROFILE_ID, profile_record(operation))
     ports = StateProjectionReadPorts(
