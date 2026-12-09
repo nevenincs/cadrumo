@@ -1235,7 +1235,7 @@ def test_an_unknown_lane_or_an_unreadable_catalogue_is_a_named_refusal(
     settings_service: tuple[LocalModelListService, Any],
 ) -> None:
     _models, exchange = settings_service
-    with pytest.raises(SetupStepRefusedError, match="local_model_add refused: unknown"):
+    with pytest.raises(SetupStepRefusedError, match="local_model_add refused: lane_not_served"):
         apply_window_settings(exchange, lane="no_such_lane", model=KEYLESS_TEXT_MODEL, placement=LocalPlacement.AUTO)
 
     models = LocalModelListService(
