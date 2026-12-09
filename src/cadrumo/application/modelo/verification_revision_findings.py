@@ -518,7 +518,7 @@ _M130_PAYMENT_FORMULA = "modelo-130-pago-fraccionado-directa"
 
 
 def _m130_territorial_blocked_box(target: CalculationRevision, revision: ModeloRevision) -> CasillaId | None:
-    """Name the first box the territorial evidence leaves uncalculated, as the revision's formulas place them.
+    """Name the first box the territorial evidence leaves uncalculated, as the :class:`ModeloRevision` formulas say.
 
     The provision feeds the expenses box and the payment is computed after it, so
     an unproven provision blocks the expenses and an unallocated payment blocks
