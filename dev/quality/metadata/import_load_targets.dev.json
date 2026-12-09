@@ -725,7 +725,6 @@
         "dev.mcp_eval.models",
         "dev.mcp_eval.runner",
         "dev.measure",
-        "dev.measure.encrypted_list_seek",
         "dev.measure.ledger_classification_speed",
         "dev.operation_contract_manifest",
         "dev.operation_contract_manifest.command_operation_derivation",
