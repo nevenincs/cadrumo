@@ -335,6 +335,29 @@ protocol, not any process environment: product identity, runtime transport, the
 runtime's exit-reason table and the manager's locale strings. A static test holds
 that list. The command line reads no packaging file, manifest or contract.
 
+The generator writes the contract in one of three provisioning modes
+(`--provisioning`), each into its own directory under the build tree,
+`build/<preset>/generated/`. Only the publisher contract (`native_contract`,
+directly in `generated/`) binds the publisher's client, and it is the only
+contract a package stages or a package image compiles; without the publisher's
+provisioning its generation refuses. The unprovisioned contract
+(`native_contract_unprovisioned`, `generated/unprovisioned/`) binds no
+package-fixed value. The desktop host's unit tests and lints compile it, and so
+do the application, manager and launch-guard crates' own tests
+(`application.rust`, `manager.rust`, `launch_guard.rust`), the application
+crate's lints, and the platform consumer that `platform.rust` runs. The
+synthetic contract (`native_contract_synthetic`,
+`generated/synthetic-provisioning/`) binds every package-fixed value to an
+obviously fake Google Desktop client generated at build time
+(`dev/packaging/native/synthetic_provisioning.py`). The platform crate's launch
+tests (`platform.resolver`) and the manager's supervision tests
+(`manager.supervision`) and its fixture-mode lint compile it, so they prove how
+package-fixed values reach every launch without the publisher's client. Neither
+test contract is packaged. Each test builds in a Cargo target directory of its
+own, so no shipped image is ever compiled from a test contract, and
+`just test-native` builds and runs these tests with no publisher provisioning at
+all.
+
 The file declares:
 
 - the environment names the package uses, each with a kind and a role (location,
