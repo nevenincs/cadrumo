@@ -88,7 +88,9 @@ _FORM_INPUT_PORTS = frozenset(
         "ledger",
         "reconciliation_sources",
         "observations",
+        "iva_wallet_refusal",
         "store_epoch",
+        "export_cited_values",
     }
 )
 """Every port a form is read through; each reads the one profile store ``store_epoch`` digests."""
