@@ -10,6 +10,7 @@ succeeded) are read the way a frontend in another process reads them.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterator
 from datetime import date
 from decimal import Decimal
@@ -465,9 +466,10 @@ def _distance_sale_document(path: Path, *, charged_spanish_iva: bool) -> Path:
         "</cac:Country></cac:PostalAddress><cac:PartyTaxScheme>"
         '<cbc:CompanyID schemeID="VA">FR00123456789</cbc:CompanyID>'
     )
+    xml, dated = re.subn(r"(?<=<cbc:IssueDate>)[^<]+(?=</cbc:IssueDate>)", on.isoformat(), xml, count=1)
+    assert dated == 1
     xml = (
-        xml.replace("2024-11-18", on.isoformat())
-        .replace('<cac:PartyTaxScheme>\n        <cbc:CompanyID schemeID="VA">ESX0001500M</cbc:CompanyID>', customer)
+        xml.replace('<cac:PartyTaxScheme>\n        <cbc:CompanyID schemeID="VA">ESX0001500M</cbc:CompanyID>', customer)
         .replace("<cbc:Note>Inversion del sujeto pasivo - art. 84.Uno.2 LIVA</cbc:Note>", "")
         .replace("<cbc:TaxExemptionReasonCode>VATEX-EU-AE</cbc:TaxExemptionReasonCode>", "")
         .replace("Ejecucion de obra de rehabilitacion", "Lámpara de mesa")

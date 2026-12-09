@@ -212,7 +212,7 @@ def test_local_receipt_does_not_replace_an_identical_authenticated_capture(tmp_p
             "csv": "ABCD1234EFGH5678",
             "pdf_bytes": _PDF_BYTES,
             "pdf_sha256": _PDF_SHA256,
-            "captured_at": datetime(2026, 7, 18, 10, 5, tzinfo=UTC),
+            "captured_at": datetime(_PERIOD_2T.filing_year, 7, 18, 10, 5, tzinfo=UTC),
         }
         live = service.capture(**arguments)
         local_arguments: _CaptureKwargs = {**arguments, "expediente_id": None}

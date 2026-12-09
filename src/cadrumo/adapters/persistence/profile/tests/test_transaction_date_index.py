@@ -29,6 +29,7 @@ import pytest
 from sqlalchemy import delete, event, select
 from sqlalchemy import inspect as sa_inspect
 
+from .....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from .....domain.iva.schema import IvaCashAccountingPaymentEvidence, IvaCashAccountingTreatment, IvaCategory
 from .....domain.transactions.enums import BusinessClassification, TransactionDirection
 from .....domain.transactions.models import Transaction, TransactionCatalogue
@@ -41,6 +42,7 @@ from ..transactions import TransactionCatalogueRepository
 pytestmark = [pytest.mark.unit, pytest.mark.hex_persistence_adapter, pytest.mark.usefixtures("authority_operation")]
 
 _BUCKET_ID = "44444444-4444-4444-8444-444444444444"
+_PAGE_YEAR = filing_year_envelope().horizon
 
 _NON_SENSITIVE_COLUMNS = frozenset(
     {
@@ -136,7 +138,7 @@ def test_date_page_decodes_only_its_window(tmp_path: Path, monkeypatch: pytest.M
     rows = [
         dated_transaction(
             provider_id=f"page-{i}",
-            filing_date=date(2024, 1, 1 + i // 4),
+            filing_date=date(_PAGE_YEAR, 1, 1 + i // 4),
             amount=Decimal(i + 1),
             description=f"expense {i}",
         )
@@ -154,7 +156,7 @@ def test_date_page_decodes_only_its_window(tmp_path: Path, monkeypatch: pytest.M
             return envelope
 
         monkeypatch.setattr(repo, "_decode_targeted_row", observe)
-        start, end = date(2024, 1, 2), date(2024, 1, 5)
+        start, end = date(_PAGE_YEAR, 1, 2), date(_PAGE_YEAR, 1, 5)
         expected = sorted(
             (row for row in rows if start <= row.raw.booked_date <= end),
             key=lambda row: ((-1 if descending else 1) * row.raw.booked_date.toordinal(), row.transaction_id),

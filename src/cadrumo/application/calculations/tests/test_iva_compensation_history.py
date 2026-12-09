@@ -11,6 +11,7 @@ from pydantic import ValidationError
 
 from ....core.period import Period, PeriodError
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ....domain.iva_compensation import balance, carry_forward
 from ....domain.iva_compensation.balance import build_iva_wallet_balance_report
 from ....domain.iva_compensation.carry_forward import (
@@ -28,6 +29,8 @@ from .iva_compensation_history_support import TAXPAYER_REF, m303_registry_snapsh
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application, pytest.mark.usefixtures("operation")]
 
 _HISTORY_BUCKET_ID = "30330300-0000-4000-8000-000000000305"
+# A supported exercise whose predecessor and successor are supported too.
+_WALLET_YEAR = filing_year_envelope().horizon - 1
 
 
 def _wallet_history(*states: IvaCompensationPeriodState) -> IvaCompensationHistoryRepositoryProtocol:
@@ -112,15 +115,16 @@ def test_iva_compensation_carry_forward_report_preserves_unallocated_application
 
 
 def test_wallet_reports_filed_closing_carry_when_opening_lots_are_missing(operation: PinnedAuthorityOperation) -> None:
+    year = _WALLET_YEAR
     filing = state(
-        filing_year=2025,
+        filing_year=year,
         period="1T",
         prior_pending=Decimal("1000.00"),
         applied=Decimal("105.00"),
         pending_for_later=Decimal("895.00"),
         available=Decimal("895.00"),
     )
-    report = query_iva_wallet_balance(as_of_year=2025, repository=_wallet_history(filing), operation=operation)
+    report = query_iva_wallet_balance(as_of_year=year, repository=_wallet_history(filing), operation=operation)
 
     observed = report.observed_carry
     assert observed is not None
@@ -135,10 +139,10 @@ def test_wallet_reports_filed_closing_carry_when_opening_lots_are_missing(operat
     assert report.next_expiry_year is None
 
     # With the dated source present the same closing amount is fully reconstructed.
-    source = state(filing_year=2024, period="4T", generated=Decimal("1000.00"))
-    future = state(filing_year=2026, period="1T", generated=Decimal("200.00"))
+    source = state(filing_year=year - 1, period="4T", generated=Decimal("1000.00"))
+    future = state(filing_year=year + 1, period="1T", generated=Decimal("200.00"))
     reconstructed = query_iva_wallet_balance(
-        as_of_year=2025, repository=_wallet_history(source, filing, future), operation=operation
+        as_of_year=year, repository=_wallet_history(source, filing, future), operation=operation
     )
     assert reconstructed.observed_carry is None
     assert reconstructed.total_balance == reconstructed.active_balance == observed.amount
@@ -148,8 +152,9 @@ def test_wallet_reports_filed_closing_carry_when_opening_lots_are_missing(operat
 
 
 def test_wallet_keeps_a_reported_closing_total_separate_from_dated_credit(operation: PinnedAuthorityOperation) -> None:
+    year = _WALLET_YEAR
     opening = state(
-        filing_year=2025,
+        filing_year=year,
         period="1T",
         prior_pending=Decimal("1000.00"),
         applied=Decimal("105.00"),
@@ -157,7 +162,7 @@ def test_wallet_keeps_a_reported_closing_total_separate_from_dated_credit(operat
         available=Decimal("895.00"),
     )
     later = state(
-        filing_year=2025,
+        filing_year=year,
         period="2T",
         prior_pending=Decimal("895.00"),
         applied=Decimal("0"),
@@ -166,7 +171,7 @@ def test_wallet_keeps_a_reported_closing_total_separate_from_dated_credit(operat
         available=Decimal("1095.00"),
     )
 
-    report = balance.build_iva_wallet_balance_from_history((opening, later), as_of_year=2025, operation=operation)
+    report = balance.build_iva_wallet_balance_from_history((opening, later), as_of_year=year, operation=operation)
 
     assert report.observed_carry is not None
     assert report.observed_carry.amount == Decimal("1095.00")

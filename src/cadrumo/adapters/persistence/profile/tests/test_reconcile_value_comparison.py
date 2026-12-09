@@ -35,6 +35,7 @@ from .....domain.calculations.registry.authority import (
     PinnedAuthorityOperation,
     bundled_indexed_authority,
 )
+from .....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from .....domain.justificante.schema import Justificante
 from .....domain.modelos.work_unit import WorkUnit
 from .....tests.inventory import FIXTURES_DIR
@@ -55,7 +56,9 @@ pytestmark = [pytest.mark.integration, pytest.mark.hex_persistence_adapter]
 
 MODELO_130_FIXTURE = FIXTURES_DIR / "justificantes" / "modelo_130_2026Q1.pdf"
 _PROFILE_TAX_ID = "00000000T"
-_CLOCK = datetime(2025, 4, 15, tzinfo=UTC)
+# The Modelo 131 exercise these receipts declare, and a clock after its first quarter closes.
+_M131_EXERCISE = filing_year_envelope().horizon - 1
+_CLOCK = datetime(_M131_EXERCISE + 1, 4, 15, tzinfo=UTC)
 
 
 def seed_work_unit(*, modelo: str, filing_year: int, period: str) -> WorkUnit:
@@ -73,13 +76,13 @@ def reconcile_value_comparison_persist_filed_revision(work_unit: WorkUnit, *, to
 
 
 def receipt_for_m131(*, total_ingresar: Decimal):
-    """A Modelo 131 / 2024 1T receipt derived from the real parsed 130 fixture."""
+    """A Modelo 131 first-quarter receipt derived from the real parsed 130 fixture."""
     parsed = parse_justificante(MODELO_130_FIXTURE)
     return parsed.model_copy(
         update={
             "modelo": "131",
-            "ejercicio": "2024",
-            "period": Period.from_year_and_code(2024, "1T"),
+            "ejercicio": str(_M131_EXERCISE),
+            "period": Period.from_year_and_code(_M131_EXERCISE, "1T"),
             "tax_id": _PROFILE_TAX_ID,
             "total_a_ingresar": total_ingresar,
             "total_a_devolver": None,
@@ -104,7 +107,7 @@ def _reconcile(
 
 
 def test_filed_total_matching_computed_result_reconciles_clean(operation: PinnedAuthorityOperation) -> None:
-    work_unit = seed_work_unit(modelo="131", filing_year=2024, period="1T")
+    work_unit = seed_work_unit(modelo="131", filing_year=_M131_EXERCISE, period="1T")
     reconcile_value_comparison_persist_filed_revision(work_unit, total_ingresar=Decimal("500.00"))
 
     report = _reconcile(work_unit, receipt_for_m131(total_ingresar=Decimal("500.00")), operation=operation)
@@ -119,7 +122,7 @@ def test_filed_amount_divergence_is_caught_as_typed_total_diff(operation: Pinned
     """A filed amount that differs from the computed result is CAUGHT and
     represented as a typed ``total`` diff with legal grounding — not a silent
     identity ``matches``, and not merely a count."""
-    work_unit = seed_work_unit(modelo="131", filing_year=2024, period="1T")
+    work_unit = seed_work_unit(modelo="131", filing_year=_M131_EXERCISE, period="1T")
     reconcile_value_comparison_persist_filed_revision(work_unit, total_ingresar=Decimal("500.00"))
 
     report = _reconcile(work_unit, receipt_for_m131(total_ingresar=Decimal("999.99")), operation=operation)
@@ -138,7 +141,7 @@ def test_filed_amount_divergence_is_caught_as_typed_total_diff(operation: Pinned
 
 def test_divergence_within_tolerance_does_not_flag(operation: PinnedAuthorityOperation) -> None:
     """The registry tolerance (0.01) is honoured: a one-cent gap is clean."""
-    work_unit = seed_work_unit(modelo="131", filing_year=2024, period="1T")
+    work_unit = seed_work_unit(modelo="131", filing_year=_M131_EXERCISE, period="1T")
     reconcile_value_comparison_persist_filed_revision(work_unit, total_ingresar=Decimal("500.00"))
 
     report = _reconcile(work_unit, receipt_for_m131(total_ingresar=Decimal("500.01")), operation=operation)
@@ -149,7 +152,7 @@ def test_divergence_within_tolerance_does_not_flag(operation: PinnedAuthorityOpe
 
 def test_no_persisted_revision_is_refused_not_a_false_green(operation: PinnedAuthorityOperation) -> None:
     """With no saved calculation the filed total has nothing to be compared with: refused, not ``matches``."""
-    work_unit = seed_work_unit(modelo="131", filing_year=2024, period="1T")
+    work_unit = seed_work_unit(modelo="131", filing_year=_M131_EXERCISE, period="1T")
     # No revision persisted.
     with pytest.raises(ReconciliationCalculationMissingError) as refusal:
         _reconcile(work_unit, receipt_for_m131(total_ingresar=Decimal("500.00")), operation=operation)
@@ -174,7 +177,7 @@ def test_undeclared_total_map_modelo_refuses_an_identity_only_match(operation: P
 
 
 def test_receipt_without_totals_cannot_match_a_saved_calculation(operation: PinnedAuthorityOperation) -> None:
-    work_unit = seed_work_unit(modelo="131", filing_year=2024, period="1T")
+    work_unit = seed_work_unit(modelo="131", filing_year=_M131_EXERCISE, period="1T")
     reconcile_value_comparison_persist_filed_revision(work_unit, total_ingresar=Decimal("500.00"))
     receipt = receipt_for_m131(total_ingresar=Decimal("500.00")).model_copy(update={"total_a_ingresar": None})
 
@@ -185,7 +188,7 @@ def test_receipt_without_totals_cannot_match_a_saved_calculation(operation: Pinn
 
 
 def test_history_persists_which_total_diverged_not_just_a_count(operation: PinnedAuthorityOperation) -> None:
-    work_unit = seed_work_unit(modelo="131", filing_year=2024, period="1T")
+    work_unit = seed_work_unit(modelo="131", filing_year=_M131_EXERCISE, period="1T")
     reconcile_value_comparison_persist_filed_revision(work_unit, total_ingresar=Decimal("500.00"))
     _reconcile(work_unit, receipt_for_m131(total_ingresar=Decimal("999.99")), operation=operation)
 

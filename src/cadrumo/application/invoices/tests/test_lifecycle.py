@@ -14,6 +14,7 @@ from typing import cast
 import pytest
 from pydantic import ValidationError
 
+from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from cadrumo.domain.invoices.tests.catalogue_support import build_invoice_catalogue
 
 from ....domain.invoices.business_premises import BusinessPremisesLease, SituacionInmueble
@@ -40,6 +41,7 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_application, pytest.mark.usefixt
 
 _BUCKET_ID = "20202020-2020-4202-8202-202020202020"
 _COUNTERPARTY_CIF = "B00010157"
+_ISSUED_AT = date(filing_year_envelope().horizon, 3, 10)
 
 
 class _FailOnUseTransactionCatalogueReader:
@@ -59,7 +61,7 @@ def _build(invoice_number: str) -> Invoice:
         counterparty_tax_id=_COUNTERPARTY_CIF,
         counterparty_country="ES",
         invoice_number=invoice_number,
-        issued_at=date(2026, 3, 10),
+        issued_at=_ISSUED_AT,
         taxable_base=Decimal("100.00"),
         iva_rate=Decimal("21"),
         currency="EUR",
@@ -164,7 +166,7 @@ def test_unrelated_invoice_update_preserves_the_nested_lease_and_stable_identity
         counterparty_tax_id=_COUNTERPARTY_CIF,
         counterparty_country="ES",
         invoice_number="LEASE-001",
-        issued_at=date(2026, 3, 10),
+        issued_at=_ISSUED_AT,
         taxable_base=Decimal("100.00"),
         iva_rate=Decimal("21"),
         currency="EUR",
@@ -340,7 +342,7 @@ def _build_printed(
         counterparty_tax_id=_COUNTERPARTY_CIF,
         counterparty_country="ES",
         invoice_number=invoice_number,
-        issued_at=date(2026, 3, 10),
+        issued_at=_ISSUED_AT,
         taxable_base=Decimal("11.12"),
         iva_rate=Decimal("21"),
         currency="EUR",

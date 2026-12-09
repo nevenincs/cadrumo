@@ -11,6 +11,7 @@ from ...core.identity_check_verdict import IdentityCheckVerdict
 from ...core.iva_compensation_provenance import IvaCompensationStateProvenance
 from ...core.period import Period
 from ...core.time.clock import now
+from ...domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ...domain.iva_compensation.carry_forward import IvaCompensationPeriodState
 from .registered_executor_payload_context import PayloadBuilder, PayloadContext, PayloadResult
 from .registered_executor_seeding_support import (
@@ -110,7 +111,7 @@ def _live_justificante_import(ctx: PayloadContext) -> PayloadResult:
         {
             "profile_id": ctx.profile_id,
             "modelo": "130",
-            "year": 2025,
+            "year": filing_year_envelope().horizon,
             "period": "1T",
             "source_path": str(ctx.tmp_path / "absent-justificante.pdf"),
         },
