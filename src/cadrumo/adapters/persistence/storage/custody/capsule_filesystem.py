@@ -38,6 +38,10 @@ was, so waiting cannot publish twice or expose a partial capsule. Sized for a
 stage of several freshly written files scanned one after another, rather than
 the single leaf the local-record replacement budget waits out. An exhausted
 budget refuses the publication exactly as before.
+
+The write-through fence that follows the rename is the same same-volume move
+of the same directory, onto its own name, so the same scan blocks it and the
+same budget applies; retrying it cannot change what was published.
 """
 
 _CAPSULE_PUBLICATION_CONTENTION_POLL_SECONDS: Final = 0.025
@@ -190,14 +194,17 @@ def write_through_windows_publication_fence(destination: Path, *, root_handle: i
         move_file = ctypes.WinDLL("kernel32", use_last_error=True).MoveFileExW
         move_file.argtypes = [ctypes.c_wchar_p, ctypes.c_wchar_p, wintypes.DWORD]
         move_file.restype = wintypes.BOOL
-        if not move_file(str(destination), str(destination), 0x00000008):
+        deadline = time.monotonic() + CAPSULE_PUBLICATION_CONTENTION_BUDGET_SECONDS
+        while not move_file(str(destination), str(destination), 0x00000008):
             error = ctypes.get_last_error()
             if error == 109:  # ERROR_BROKEN_PIPE from a mapped/server volume.
                 fsync_windows_published_commit(destination)
                 return
-            raise ProfileCustodyRecordError("profile capsule root durability fence failed") from OSError(
-                error, "MoveFileExW(MOVEFILE_WRITE_THROUGH)"
-            )
+            if error not in WINDOWS_CONTENDED_ACCESS_ERRORS or time.monotonic() >= deadline:
+                raise ProfileCustodyRecordError("profile capsule root durability fence failed") from OSError(
+                    error, "MoveFileExW(MOVEFILE_WRITE_THROUGH)"
+                )
+            time.sleep(_CAPSULE_PUBLICATION_CONTENTION_POLL_SECONDS)
         return
     raise ProfileCustodyRecordError("the Windows publication durability fence is not available on this platform")
 

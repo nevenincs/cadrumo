@@ -17,7 +17,7 @@ from pathlib import Path
 import pytest
 
 from .. import capsule_filesystem
-from ..capsule_filesystem import rename_windows_directory_by_handle
+from ..capsule_filesystem import rename_windows_directory_by_handle, write_through_windows_publication_fence
 from ..errors import ProfileCustodyRecordError
 from ..filesystem_primitives import anchor_directory
 
@@ -120,3 +120,43 @@ def test_an_occupied_destination_is_refused_at_once_whatever_the_budget(tmp_path
             rename_windows_directory_by_handle(stage_handle, destination, root_handle=root_handle)
 
     assert stage.is_dir()
+
+
+def test_the_write_through_fence_waits_out_a_handle_released_inside_the_budget(tmp_path: Path) -> None:
+    published = _stage(tmp_path)
+    holder = (published / "profile.commit.v1.json").open("rb")
+    release = threading.Timer(0.3, holder.close)
+    try:
+        with ExitStack() as anchors:
+            root_handle = anchor_directory(anchors, tmp_path, final_access=_GENERIC_READ)
+            started = time.monotonic()
+            release.start()
+            write_through_windows_publication_fence(published, root_handle=root_handle)
+            waited = time.monotonic() - started
+    finally:
+        release.join()
+        holder.close()
+
+    assert waited >= 0.25, "the fence succeeded while the competing handle was still open"
+    assert (published / "profile.commit.v1.json").read_bytes() == b"{}"
+
+
+def test_the_write_through_fence_refuses_a_handle_held_past_the_budget(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(capsule_filesystem, "CAPSULE_PUBLICATION_CONTENTION_BUDGET_SECONDS", 0.2)
+    published = _stage(tmp_path)
+    with (published / "profile.commit.v1.json").open("rb"), ExitStack() as anchors:
+        root_handle = anchor_directory(anchors, tmp_path, final_access=_GENERIC_READ)
+        started = time.monotonic()
+        with pytest.raises(
+            ProfileCustodyRecordError, match=r"^profile capsule root durability fence failed$"
+        ) as caught:
+            write_through_windows_publication_fence(published, root_handle=root_handle)
+        waited = time.monotonic() - started
+
+    cause = caught.value.__cause__
+    assert isinstance(cause, OSError)
+    assert cause.errno == _ERROR_ACCESS_DENIED
+    assert waited >= 0.2
+    assert (published / "profile.commit.v1.json").read_bytes() == b"{}"
