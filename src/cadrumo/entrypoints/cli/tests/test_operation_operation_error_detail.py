@@ -324,7 +324,10 @@ class _SettlingWire:
         return "modelo.work.calculate.ledger"
 
 
-def _calculate(wire: _SettlingWire, *, settlement_timeout: float | None = None) -> object:
+def _calculate(wire: _SettlingWire, *, settlement_timeout: float | None = None, timeout: float = 60.0) -> object:
+    # The exchange budget is wall-clock time that starts before the fake wire is
+    # reached, so only a settlement-wait test shortens it, and only to compare the
+    # two budgets: a busy host can spend a one-second budget before any exchange.
     return run_registered_operation(
         cast(FrontendClient, wire),
         ModeloWorkCalculateRequest(work_unit_id=_WORK_UNIT, actor="operator"),
@@ -333,7 +336,7 @@ def _calculate(wire: _SettlingWire, *, settlement_timeout: float | None = None) 
         result_type=ModeloWorkCalculatePublicResultV3,
         request_version=4,
         result_version=3,
-        timeout=1,
+        timeout=timeout,
         settlement_timeout=settlement_timeout,
         pending_check_command=f"aeat app modelo work revisions {_WORK_UNIT}",
     )
@@ -378,7 +381,7 @@ def test_an_operation_still_running_when_the_wait_ends_is_reported_unsettled_not
     """The command names the operation, an unknown effect and how to read its outcome later."""
     wire = _SettlingWire("running")
     with pytest.raises(CliOperationStillRunningError) as raised:
-        _calculate(wire, settlement_timeout=1.0)
+        _calculate(wire, settlement_timeout=1.0, timeout=1)
 
     context = raised.value.context
     _assert_still_running_context(context, effect=OperationEffect.UNKNOWN.value)
@@ -413,7 +416,7 @@ def test_an_operation_that_settled_while_the_wait_slept_is_reported_settled_not_
     # Running when first read, running once subscribed; the read after the wait ends finds it settled.
     wire = _SettlesUncuedWire("failed", settles_at_observation=3)
     with pytest.raises(CliRecordedOperationError) as raised:
-        _calculate(wire, settlement_timeout=1.0)
+        _calculate(wire, settlement_timeout=1.0, timeout=1)
 
     assert wire.observations == 3
     assert raised.value.context is not None
@@ -425,7 +428,7 @@ def test_a_missed_cue_costs_one_reread_interval_not_the_whole_settlement_wait() 
     wire = _SettlesUncuedWire("failed", settles_at_observation=3)
     started = time.monotonic()
     with pytest.raises(CliRecordedOperationError):
-        _calculate(wire, settlement_timeout=60.0)
+        _calculate(wire, settlement_timeout=60.0, timeout=1)
 
     assert wire.observations == 3
     assert time.monotonic() - started < 5.0
@@ -434,7 +437,7 @@ def test_a_missed_cue_costs_one_reread_interval_not_the_whole_settlement_wait() 
 def test_a_settlement_wait_shorter_than_one_exchange_is_refused_as_a_programming_error() -> None:
     """The wait bounds settlement; it can never be shorter than one exchange."""
     with pytest.raises(ValueError, match="settlement wait"):
-        _calculate(_SettlingWire("running"), settlement_timeout=0.5)
+        _calculate(_SettlingWire("running"), settlement_timeout=0.5, timeout=1)
 
 
 def test_a_record_fault_detail_keeps_the_outbound_payload_classification() -> None:
