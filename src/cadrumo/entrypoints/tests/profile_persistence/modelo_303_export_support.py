@@ -75,6 +75,9 @@ _OPERATOR_SCOPE_PORTS = build_operator_scope_ports()
 #: The quarterly Modelo 303 schedule needs the gran empresa condition (LIVA
 #: art. 121, RIVA art. 71) stated; these synthetic filers state it as a no.
 QUARTERLY_303_FILER_FACTS: dict[str, str] = {"censo.large_company": "false"}
+#: When the verified 2T revision's verification runs; a replay of the export
+#: freezes its clock just after it, so the captured wallet stays fresh.
+M303_SUPPORT_VERIFIED_AT = datetime(2026, 5, 21, 12, 2, tzinfo=UTC)
 
 
 def external_filing_observations(*, casilla_values, snapshot):
@@ -532,7 +535,7 @@ def calculate_and_verify_modelo_303_revision(
             actor="operator",
             workflow_profile=TaxpayerProfile(tax_id=taxpayer_nif, iva_regime=IVARegime("GENERAL")),
             settings=ready_clave_settings(taxpayer_nif),
-            clock=datetime(2026, 5, 21, 12, 2, tzinfo=UTC),
+            clock=M303_SUPPORT_VERIFIED_AT,
             operator_scope_ports=_OPERATOR_SCOPE_PORTS,
             operation=operation,
         ).report
