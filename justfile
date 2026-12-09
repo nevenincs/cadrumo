@@ -1668,6 +1668,11 @@ desktop-silent-controls *ARGS:
 aeat-request-capture *ARGS:
     uv run --no-sync python -m dev.acceptance.aeat_request_capture {{ARGS}}
 
+[doc('Climb the MCP door ladder against a runtime and write its JSON report (--expect-green gates named rungs).')]
+[group('test')]
+mcp-door-ladder *ARGS:
+    uv run --no-sync python -m dev.mcp_eval.door_ladder {{ARGS}}
+
 [doc('Run, render, diff and ratchet the persona table (run, render, check, diff, baseline); needs a private CADRUMO_AUTHORITY_ROOT.')]
 [group('test')]
 persona-table *ARGS:

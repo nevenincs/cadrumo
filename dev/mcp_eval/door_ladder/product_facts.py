@@ -23,6 +23,7 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import Final
 
+from dev.first_party_source import is_test_source
 from dev.packaging.command_execution import run_command
 
 _HELP_SECONDS: Final = 60.0
@@ -144,7 +145,7 @@ def _source_files(package: str) -> Iterator[Path]:
         raise RuntimeError(f"the product package {package} is not installed")
     for location in spec.submodule_search_locations:
         for path in sorted(Path(location).rglob("*.py")):
-            if "tests" not in path.relative_to(location).parts:
+            if not is_test_source(path, root=location):
                 yield path
 
 

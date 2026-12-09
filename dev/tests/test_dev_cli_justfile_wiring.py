@@ -25,6 +25,7 @@ _EXPECTED_WIRING: Final[dict[str, str]] = {
     "dev.identity": "check-identity",
     "dev.init": "init",
     "dev.locales": "check-locales",
+    "dev.mcp_eval.door_ladder": "mcp-door-ladder",
     "dev.release": "release-preview",
     "dev.registry.aeip": "report-registry-aeip",
     "dev.registry.conformance": "report-registry-conformance",

@@ -36,9 +36,9 @@ SERVER: Final = "cadrumo"
 """The configured name of the door in the client's configuration."""
 TOOL_PREFIX: Final = f"mcp__{SERVER}__"
 ALLOWED_TOOLS: Final = tuple(f"{TOOL_PREFIX}{name}" for name in ("status", "describe", "execute"))
-MODEL_VARIABLE: Final = "CADRUMO_AGENT_PROBE_MODEL"
+MODEL_VARIABLE: Final = "CADRUMO_PROBE_MODEL"
 """The model of the run, read from the environment; there is no default."""
-BUDGET_VARIABLE: Final = "CADRUMO_AGENT_PROBE_BUDGET_USD"
+BUDGET_VARIABLE: Final = "CADRUMO_PROBE_BUDGET_USD"
 """The spending cap of each invocation, read from the environment; there is no default."""
 KEY_VARIABLE: Final = "CADRUMO_PROBE_KEY"
 """The child's environment entry the configuration's bearer expands from."""
@@ -262,12 +262,16 @@ def user_temporary_root() -> Path:
     """Return the person's own temporary directory, never a redirected ``TEMP`` (which may lie in a checkout).
 
     On Windows it is the profile's local ``Temp`` directory, whose access list
-    admits only the person and the system; elsewhere the system's temporary
-    directory, in which the probe's directory is created with mode 0700.
+    admits only the person and the system, found from ``LOCALAPPDATA``; a
+    session without it is refused rather than guessed from the home directory.
+    Elsewhere it is the system's temporary directory, in which the probe's
+    directory is created with mode 0700.
     """
     if sys.platform == "win32":
         local = os.environ.get("LOCALAPPDATA")
-        return (Path(local) if local else Path.home() / "AppData" / "Local") / "Temp"
+        if not local:
+            raise RuntimeError("the agent probe needs LOCALAPPDATA to find the person's own temporary directory")
+        return Path(local) / "Temp"
     return Path(tempfile.gettempdir())
 
 
