@@ -158,8 +158,9 @@ def pinned_m130_periods(operation: PinnedAuthorityOperation) -> Callable[[int], 
     """
 
     def read(tax_year: int) -> tuple[str, ...]:
+        modelo = form_for_role("renta.direct_instalment", authority=operation)
         try:
-            directory = operation.modelo_directory("130")
+            directory = operation.modelo_directory(modelo)
         except RegistryError:
             return ()
         declared = dict.fromkeys(
