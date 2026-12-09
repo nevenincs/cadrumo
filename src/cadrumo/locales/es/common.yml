@@ -11163,7 +11163,7 @@ tui:
       confirming: Revisa la factura y regístrala.
       euro_rate_unavailable: No se encontró tipo de cambio a euros para {currency}
         en esa fecha. La factura se conserva, pero queda fuera de los totales en euros
-        hasta que se añada un tipo.
+        hasta que se añada un tipo. {action} para que entre en esos totales.
       failure: La factura no se ha registrado.
       field:
         arrendamiento_local_negocio: Arrendamiento de local de negocio

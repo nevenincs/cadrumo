@@ -11095,7 +11095,7 @@ tui:
       confirming: Ellenőrizd a számlát, majd rögzítsd.
       euro_rate_unavailable: Nem található euró árfolyam {currency} pénznemre erre
         a napra. A számla megmarad, de kimarad az eurós összesítésekből, amíg árfolyam
-        nem kerül hozzá.
+        nem kerül hozzá. {action}, hogy bekerüljön ezekbe az összesítésekbe.
       failure: A számla nem került rögzítésre.
       field:
         arrendamiento_local_negocio: Üzleti célú helyiség bérlete

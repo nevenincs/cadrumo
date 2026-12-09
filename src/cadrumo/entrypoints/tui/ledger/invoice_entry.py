@@ -10,6 +10,8 @@ from pydantic import ValidationError
 from textual.app import ComposeResult
 from textual.widgets import Button, Input, Select, Static
 
+from ....application.invoices.euro_rate_remedy import EURO_RATE_ACTION_ID
+from ....application.operator_actions.served_actions import ACTION_WORDS_LOCALE_KEYS
 from ....core.aggregation import IntracomOperationType
 from ....core.decimal.grammar import try_parse_canonical_decimal
 from ....core.errors.hierarchy import CadrumoError, InternalInvariantError
@@ -536,7 +538,14 @@ class LedgerInvoiceEntryScreen(LedgerConfirmationFlowScreen):
             )
             if result.euro_value_pending:
                 recorded = "\n".join(
-                    (recorded, tr("tui.ledger.invoice.euro_rate_unavailable", currency=result.currency))
+                    (
+                        recorded,
+                        tr(
+                            "tui.ledger.invoice.euro_rate_unavailable",
+                            currency=result.currency,
+                            action=tr(ACTION_WORDS_LOCALE_KEYS[EURO_RATE_ACTION_ID]),
+                        ),
+                    )
                 )
             status.update(recorded)
         again = self.query_one("#ledger-invoice-again", Button)

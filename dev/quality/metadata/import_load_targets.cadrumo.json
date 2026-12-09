@@ -918,6 +918,7 @@
         "cadrumo.application.invoices.creation_wizard",
         "cadrumo.application.invoices.document_attach_operation",
         "cadrumo.application.invoices.duplicate_check_operation",
+        "cadrumo.application.invoices.euro_rate_remedy",
         "cadrumo.application.invoices.figures_preview_contracts",
         "cadrumo.application.invoices.figures_preview_operation",
         "cadrumo.application.invoices.figures_preview_projection",

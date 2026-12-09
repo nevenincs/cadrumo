@@ -38,6 +38,7 @@ from ...application.invoices.catalogue_intake_contracts import (
 from ...application.invoices.catalogue_lifecycle import CatalogueInvoicePatch
 from ...application.invoices.catalogue_read_projection import CatalogueInvoiceSnapshot
 from ...application.invoices.catalogue_update_operation import InvoiceUpdatePatch, InvoiceUpdateResult
+from ...application.invoices.euro_rate_remedy import EURO_RATE_ACTION_ID, euro_value_pending_verdict
 from ...application.invoices.simplificada_advisory import (
     SimplificadaTaxIdAdvisory,
     resolve_simplificada_tax_id_advisory,
@@ -45,14 +46,12 @@ from ...application.invoices.simplificada_advisory import (
 )
 from ...application.invoices.source_observations import iva_category_for_operation_type
 from ...application.operations.public_scalar import PublicDecimal
-from ...application.operator_actions.models import ActionReference
 from ...application.operator_actions.served_actions import ACTION_WORDS_LOCALE_KEYS
 from ...core.aggregation import IntracomOperationType
 from ...core.errors.error_codes import resolve_error_message
 from ...core.external_constants import DEFAULT_CURRENCY
 from ...core.i18n.render import tr
-from ...core.json_contract import Notice, NoticeSeverity, ResolvedActionArgument
-from ...core.operator_action_enums import ActionArgumentSource, ActionArgumentStatus
+from ...core.json_contract import Notice, NoticeSeverity
 from ...core.period import Period
 from ...domain.invoices.enums import (
     InvoiceClass,
@@ -68,7 +67,7 @@ from .common import (
     active_bucket_id_or_refuse,
     bad,
     emit_envelope,
-    resolve_notice_action,
+    resolve_cli_precondition_action,
 )
 from .date_parsing import parse_iso_date
 from .decimal_parsing import parse_fraction, parse_optional_decimal_amount
@@ -178,10 +177,6 @@ def _parse_invoice_lines(raw_lines: Sequence[str]) -> tuple[InvoiceLine, ...]:
     return tuple(InvoiceLine.model_validate(payload) for payload in invoice_line_objects(raw_lines))
 
 
-_EURO_RATE_ACTION_ID: Final = "operator.ledger.invoice.update.fx_rate"
-"""The catalogue action that states a foreign invoice's exchange rate."""
-
-
 def _euro_value_pending_notices(
     invoice: Invoice | CatalogueInvoiceRecordPayload, *, pending: bool | None = None
 ) -> list[Notice]:
@@ -191,7 +186,8 @@ def _euro_value_pending_notices(
     stamped on it. Without this notice the first sign was a refusal at
     calculation, far from the capture that could have been corrected. The
     message names the remedy in the words its typed action is served under,
-    so the sentence and the control the operator acts on cannot drift apart.
+    so the sentence and the control the operator acts on cannot drift apart;
+    the action names the invoice and leaves the rate for the operator to give.
     """
     if pending is None:
         if not isinstance(invoice, Invoice):
@@ -207,19 +203,12 @@ def _euro_value_pending_notices(
                 "cli.app.ledger.invoice.euro_rate_unavailable_message",
                 currency=invoice.currency,
                 date=invoice.issued_at.isoformat(),
-                action=tr(ACTION_WORDS_LOCALE_KEYS[_EURO_RATE_ACTION_ID]),
+                action=tr(ACTION_WORDS_LOCALE_KEYS[EURO_RATE_ACTION_ID]),
             ),
-            action=resolve_notice_action(
-                action=ActionReference(action_id=_EURO_RATE_ACTION_ID),
-                argument_bindings=(
-                    ResolvedActionArgument(
-                        argument_name="invoice_id",
-                        status=ActionArgumentStatus.RESOLVED,
-                        value=invoice.invoice_id,
-                        source=ActionArgumentSource.VERDICT_CONTEXT,
-                        source_key="invoice_id",
-                    ),
-                ),
+            action=resolve_cli_precondition_action(
+                euro_value_pending_verdict(
+                    invoice_id=invoice.invoice_id, currency=invoice.currency, issued_at=invoice.issued_at
+                )
             ),
             context={
                 "invoice_id": invoice.invoice_id,

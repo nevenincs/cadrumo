@@ -2388,6 +2388,8 @@ cli:
     saved: Authentication settings saved.
     still_missing: '{field} is still missing.'
   common:
+    action_placeholder:
+      fx_rate: rate
     errors:
       blank_value: The value cannot be empty or blank.
       invalid_iso_date: 'Invalid date format for %{label}: %{raw}. ISO 8601 (YYYY-MM-DD)
@@ -3061,10 +3063,10 @@ cli:
         incoherent_observation_advisory: 'The profile listing could not be read coherently
           (outcome: {outcome}). Run the command again; if it persists, inspect the
           profile storage.'
-      lock:
-        all_help: Lock the profile everywhere and suspend all automation grants.
         publication_unconfirmed_line: '{profile} is saved, but the disk has not confirmed
           the save is durable. Opening the profile confirms it again.'
+      lock:
+        all_help: Lock the profile everywhere and suspend all automation grants.
         help: Lock this session, or lock the whole profile with --all.
         selector_conflict: Choose either --session or --all.
         session_help: Session UUID to revoke without locking the profile.

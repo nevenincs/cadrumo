@@ -8,7 +8,10 @@ from decimal import Decimal
 import pytest
 from textual.widgets import Button, Input, Static
 
+from .....application.invoices.euro_rate_remedy import EURO_RATE_ACTION_ID
+from .....application.operator_actions.served_actions import served_action_fields
 from .....core.config import override_settings
+from .....core.external_constants import OutputLanguage
 from .....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from ...components.host import ScreenHostApp
 from ...tests.settling import settle
@@ -65,3 +68,7 @@ async def test_the_entry_screen_shows_the_missing_rate_after_recording() -> None
             assert screen.flow_state is LedgerFlowState.SUCCEEDED
             status = str(screen.query_one("#ledger-flow-status", Static).render())
     assert "No euro exchange rate for USD" in status
+    words = served_action_fields(EURO_RATE_ACTION_ID, OutputLanguage("en"))["action_words"]
+    assert isinstance(words, str)
+    assert words in status, "the message names the action that states the rate, in its served words"
+    assert "{" not in status

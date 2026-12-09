@@ -2522,6 +2522,8 @@ cli:
     saved: Autenticació desada.
     still_missing: Encara falta {field}.
   common:
+    action_placeholder:
+      fx_rate: tipus
     errors:
       blank_value: El valor no pot estar buit ni en blanc.
       invalid_iso_date: 'Format de data invàlid per a %{label}: %{raw}. Es requereix
@@ -3254,10 +3256,10 @@ cli:
         incoherent_observation_advisory: 'No s''ha pogut obtenir un llistat fiable
           de perfils (estat: {outcome}). Torna a executar l''ordre; si persisteix,
           revisa l''emmagatzematge de perfils.'
-      lock:
-        all_help: Bloqueja el perfil arreu i suspèn totes les concessions automatitzades.
         publication_unconfirmed_line: '{profile} està desat, però el disc no ha confirmat
           que el desament sigui durador. En obrir el perfil es torna a confirmar.'
+      lock:
+        all_help: Bloqueja el perfil arreu i suspèn totes les concessions automatitzades.
         help: Bloqueja aquesta sessió o, amb --all, tot el perfil.
         selector_conflict: Tria --session o --all, però no tots dos.
         session_help: UUID de la sessió que es revocarà sense bloquejar el perfil.

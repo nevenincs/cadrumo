@@ -2540,6 +2540,8 @@ cli:
     saved: Autenticación guardada.
     still_missing: Sigue faltando {field}.
   common:
+    action_placeholder:
+      fx_rate: tipo
     errors:
       blank_value: El valor no puede estar vacío ni en blanco.
       invalid_iso_date: 'Formato de fecha inválido para %{label}: %{raw}. Se requiere
@@ -3275,11 +3277,11 @@ cli:
         incoherent_observation_advisory: 'No se pudo obtener un listado fiable de
           perfiles (estado: {outcome}). Vuelve a ejecutar el comando; si persiste,
           revisa el almacenamiento de perfiles.'
-      lock:
-        all_help: Bloquea el perfil en todas partes y suspende todas las concesiones
         publication_unconfirmed_line: '{profile} está guardado, pero el disco no ha
           confirmado que el guardado sea duradero. Al abrir el perfil se vuelve a
           confirmar.'
+      lock:
+        all_help: Bloquea el perfil en todas partes y suspende todas las concesiones
           automatizadas.
         help: Bloquea esta sesión o, con --all, todo el perfil.
         selector_conflict: Elige --session o --all, pero no ambos.

@@ -21,7 +21,8 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from functools import cache, partial
 from pathlib import Path
-from typing import TYPE_CHECKING, Protocol, cast
+from types import MappingProxyType
+from typing import TYPE_CHECKING, Final, Protocol, cast
 
 import click
 import typer
@@ -658,15 +659,75 @@ def powershell_action_token(token: str) -> str:
     return "'" + _POWERSHELL_SINGLE_QUOTE.sub(lambda quote: quote.group(0) * 2, token) + "'"
 
 
+#: The words a text ``next_action`` line shows in place of an argument only the
+#: operator can give, by argument name. An argument without words here is never
+#: given an invented value: its action is left out of the text lines instead.
+_MISSING_ARGUMENT_PLACEHOLDER_LOCALE_KEYS: Final = MappingProxyType(
+    {
+        "fx_rate": "cli.common.action_placeholder.fx_rate",
+    }
+)
+
+
+def _requires_arguments_action_line(action: ResolvedPreconditionAction) -> str | None:
+    """Render an action that waits on operator-given arguments, each as its option and named placeholder.
+
+    The line keeps every resolved argument as a literal and shows each missing
+    one as its option followed by the localized name of the value it takes. A
+    missing argument with no placeholder words, a positional one, or a target
+    outside this executable leaves the action out of the text lines.
+    """
+    from cadrumo_client.contracts.command_ports import ParameterKind
+
+    from ...application.operator_surface.verb_input_contracts import cli_argv_for
+    from ...core.operator_action_enums import ActionArgumentStatus
+    from ...core.product_identity import PRODUCT_IDENTITY
+
+    reference = action.action
+    if reference is None or reference.cli_path is None or reference.cli_path[0] != PRODUCT_IDENTITY.cli_executable:
+        return None
+    schema = _live_action_input_schema(reference.target_command_key)
+    parameters = {parameter.name: parameter for parameter in schema.parameters}
+    resolved = {
+        binding.argument_name: binding.value
+        for binding in action.argument_bindings
+        if binding.status is ActionArgumentStatus.RESOLVED
+    }
+    placeholders: list[str] = []
+    for name in action.missing_argument_names:
+        parameter = parameters.get(name)
+        key = _MISSING_ARGUMENT_PLACEHOLDER_LOCALE_KEYS.get(name)
+        if parameter is None or key is None or parameter.kind is ParameterKind.ARGUMENT or not parameter.cli_flag:
+            return None
+        placeholders.extend((parameter.cli_flag, f"<{tr(key)}>"))
+    argv = cli_argv_for(schema, resolved)[2:]
+    rendered = " ".join((*(powershell_action_token(token) for token in argv), *placeholders))
+    return f"next_action\t{PRODUCT_IDENTITY.cli_executable} {rendered}"
+
+
 def action_text_lines(notices: Sequence[Notice]) -> tuple[str, ...]:
-    """Derive executable text commands from the same resolved action DTOs as JSON."""
+    """Derive executable text commands from the same resolved action DTOs as JSON.
+
+    A fully resolved action renders as a runnable command. An action that
+    requires arguments only the operator can give renders with each missing
+    option followed by a named placeholder, never a value of its own.
+    """
     from ...application.operator_surface.verb_input_contracts import cli_argv_for
     from ...core.json_contract import ResolvedNoticeAction
+    from ...core.operator_action_enums import ActionConditionality
     from ...core.product_identity import PRODUCT_IDENTITY
 
     lines: list[str] = []
     for notice in notices:
         notice_action = notice.action
+        if (
+            isinstance(notice_action, ResolvedPreconditionAction)
+            and notice_action.conditionality is ActionConditionality.REQUIRES_ARGUMENTS
+        ):
+            line = _requires_arguments_action_line(notice_action)
+            if line is not None:
+                lines.append(line)
+            continue
         if not isinstance(notice_action, ResolvedNoticeAction):
             continue
         action = notice_action.action

@@ -2513,6 +2513,8 @@ cli:
     saved: Hitelesítési beállítások mentve.
     still_missing: '{field} még hiányzik.'
   common:
+    action_placeholder:
+      fx_rate: árfolyam
     errors:
       blank_value: Az érték nem lehet üres vagy csak szóközökből álló.
       invalid_iso_date: 'Érvénytelen dátumformátum a(z) %{label} mezőhöz: %{raw}.
@@ -3245,11 +3247,11 @@ cli:
         incoherent_observation_advisory: 'A profillista nem volt megbízhatóan beolvasható
           (állapot: {outcome}). Futtasd újra a parancsot; ha továbbra is fennáll,
           ellenőrizd a profiltárolót.'
-      lock:
-        all_help: A profil mindenhol zárolása és az összes automatizálási jogosultság
         publication_unconfirmed_line: A(z) {profile} profil mentése megtörtént, de
           a lemez nem erősítette meg, hogy a mentés tartós. A profil megnyitásakor
           a megerősítés újra lefut.
+      lock:
+        all_help: A profil mindenhol zárolása és az összes automatizálási jogosultság
           felfüggesztése.
         help: A munkamenet zárolása, vagy a teljes profil zárolása a --all kapcsolóval.
         selector_conflict: Válaszd a --session vagy a --all kapcsolót, de ne mindkettőt.
