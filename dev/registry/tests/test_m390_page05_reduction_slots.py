@@ -31,13 +31,16 @@ from decimal import Decimal
 
 import pytest
 
-from .....core.export_layout_format import ExportLayoutFormat
-from .....core.resources.bundled_data import bundled_path
-from ..fixed_width_codec import render_fixed_width_export_field
-from ..fixed_width_parser import parse_fixed_width_export_field
-from ..schema_exports import ExportFieldDefinition
-from .authored_editions import filing_grade_exercises
-from .published_authority import published_snapshot, published_source_reference
+from cadrumo.core.export_layout_format import ExportLayoutFormat
+from cadrumo.core.resources.bundled_data import bundled_path
+from cadrumo.domain.calculations.registry.fixed_width_codec import render_fixed_width_export_field
+from cadrumo.domain.calculations.registry.fixed_width_parser import parse_fixed_width_export_field
+from cadrumo.domain.calculations.registry.schema_exports import ExportFieldDefinition
+from cadrumo.domain.calculations.registry.tests.authored_editions import filing_grade_exercises
+from cadrumo.domain.calculations.registry.tests.published_authority import (
+    published_snapshot,
+    published_source_reference,
+)
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
 
