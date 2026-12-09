@@ -5,7 +5,7 @@ tags:
 date: '2026-12-08'
 modified: '2026-12-09'
 body_schema: 'body-v2'
-body_hash: 'sha256:321cc9d5440272c8f5640c7a61d06001335813760a1c37d3c114fdcf79edb8c0'
+body_hash: 'sha256:f09f96470ab3d38157eb51bd6aa8c16df640f63470b70ab1ccf6052390368a72'
 related:
   - "[[2026-12-08-external-agent-mcp-plan]]"
 ---
@@ -658,6 +658,16 @@ related:
 - `S03` `M` `src/cadrumo_runtime/host/tests/test_profile_connections.py`
 - `S03` `M` `src/cadrumo_runtime/host/tests/native_commands/test_runtime_automation_list_native.py`
 - `S03` `verify:` `uv run --no-sync pytest test_profile_connections.py test_runtime_automation_list_native.py test_operation_frontend_parity.py test_operation_policy_table.py` -> `pass`
+- `S86` `A` `dev/mcp_eval/door_ladder/served_frames.py`
+- `S86` `M` `dev/mcp_eval/door_ladder/parts.py`
+- `S86` `M` `dev/mcp_eval/door_ladder/native_custody.py`
+- `S86` `A` `dev/mcp_eval/tests/test_door_ladder_platform_and_frames.py`
+- `S86` `M` `dev/mcp_eval/tests/test_door_ladder_provisioning.py`
+- `S86` `verify:` `pytest dev/mcp_eval/tests/test_door_ladder_*.py (74 passed)` -> `pass`
+- `S86` `verify:` `ruff check, ruff format --check, ty check dev/mcp_eval, lint-imports (31 kept)` -> `pass`
+- `S86` `verify:` `python -m dev.mcp_eval.door_ladder harness mode from snapshot 3d0141109c (exit 0; 20 not_reachable, 6 not_run, 0 fail)` -> `pass`
+- `S86` `verify:` `python -m dev.mcp_eval.door_ladder --package stage app from snapshot 3d0141109c (checkout match) --expect-green inside.bundled-agent --expect-green legacy.stdio-key (exit 0; K1 pass, K3 pass)` -> `pass`
+- `S86` `verify:` `python -m dev.mcp_eval.door_ladder.planted_defect --package from snapshot 3d0141109c (exit 0; K1 fail on the outside admission; run directory removed)` -> `pass`
 
 ## Notes
 
@@ -717,3 +727,4 @@ related:
 - `S86` Re-review F2 residual: any differing first-party module under src (cadrumo included) and any native image or native build input that differs from the checkout, or that no build record vouches for, now makes the package stale. The gate row is re-recorded above; the Step stays closed.
 - `S86` K3 now compares only its own root's anchor and wrap targets and its key's client credential with their capture, so credentials other lanes add meanwhile cannot redden it. The planted run creates and removes its own run directory.
 - `S03` Follow-up S03 regressions, 387 passed: `api_key` inventory read now refused `PERSON_ACT_REQUIRED` (table decides first; word and es/ca/en/hu text present; all `human_authority_required` tests pass). View attach refusal was `FRONTEND_DENIED` from `_view_target` `(profile_connection_operations.py:820)` for a `LOCAL_CLIENT` peer relabelled DESKTOP, not the Sede row; test now reaches `OS_SESSION_UNAVAILABLE` via a `DESKTOP_APPLICATION` connection and asserts `FRONTEND_DENIED` for the label-only case.
+- `S86` P01 close review M5/M6: runtime.door-registration, runtime.connection-ticket and runtime.key-verification are read from a real runtime serving the frame, not the contracts; other name-pattern parts kept (no cheap behaviour probe). An unported keep-green probe is `not_run` with `platform.<system>;` K3 removes credentials by namespace and account. Windows-only still: the held session, the package interpreter location, grant-wrap identifiers and the listing comparison. Step stays closed; green set on Windows unchanged: K1, K3.
