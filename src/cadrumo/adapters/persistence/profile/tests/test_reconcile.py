@@ -46,7 +46,7 @@ pytestmark = [pytest.mark.integration, pytest.mark.hex_persistence_adapter]
 
 
 MODELO_130_FIXTURE = FIXTURES_DIR / "justificantes" / "modelo_130_2026Q1.pdf"
-# Modelo 111 declares the casilla its receipt total reconciles against; Modelo 130 declares none.
+# Modelo 111 declares the casilla its receipt total reconciles against.
 MODELO_111_FIXTURE = FIXTURES_DIR / "justificantes" / "modelo_111_2026Q1.pdf"
 MODELO_202_DECLARACION_FIXTURE = FIXTURES_DIR / "justificantes" / "202" / "2025-1P.pdf"
 _WORK_UNIT_TIMESTAMP = datetime(2026, 5, 28, 13, 25, 0, tzinfo=UTC)

@@ -72,7 +72,7 @@ from .reconciliation_persist_support import (
 pytestmark = [pytest.mark.unit, pytest.mark.hex_persistence_adapter, pytest.mark.usefixtures("authority_operation")]
 
 MODELO_130_FIXTURE = FIXTURES_DIR / "justificantes" / "modelo_130_2026Q1.pdf"
-# Modelo 111 declares the casilla its receipt total reconciles against; Modelo 130 declares none.
+# Modelo 111 declares the casilla its receipt total reconciles against.
 MODELO_111_FIXTURE = FIXTURES_DIR / "justificantes" / "modelo_111_2026Q1.pdf"
 _PROFILE_ID = "11111111-1111-4111-8111-111111111111"
 _WORK_UNIT_TIMESTAMP = datetime(2026, 5, 28, 13, 30, 0, tzinfo=UTC)

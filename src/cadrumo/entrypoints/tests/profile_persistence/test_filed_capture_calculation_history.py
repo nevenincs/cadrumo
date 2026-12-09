@@ -505,8 +505,9 @@ def test_filed_observation_capture_reconciles_a_matching_pending_filing_without_
     """A receipt alone cannot show that the pending local filing is what AEAT holds.
 
     The matching receipt is enrolled and reconciled with the in-force pending
-    filing; Modelo 130 declares no receipt-total comparison, so the filing stays
-    unconfirmed and the reconciliation is recorded as unverifiable.
+    filing; that filing's saved calculation holds no result casilla to compare the
+    receipt total with, so the filing stays unconfirmed and the reconciliation is
+    recorded as unverifiable.
     """
     with profile_backend(tmp_path, tax_id="00000000T") as bucket_id:
         store = FiledDeclaracionObservationStore(tmp_path / "filed-declarations")

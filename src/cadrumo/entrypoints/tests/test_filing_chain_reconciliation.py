@@ -763,9 +763,10 @@ def test_entry_without_content_leaves_the_pending_entry_unstamped(
     )
 
 
-def test_receipt_without_a_declared_total_map_is_unverifiable(
+def test_receipt_against_a_calculation_without_its_result_casilla_is_unverifiable(
     profile: _Profile, operation: PinnedAuthorityOperation
 ) -> None:
+    """Modelo 130 reconciles its receipt with casilla 19; a pending entry that never produced it cannot confirm."""
     work_unit = _work_unit(profile, operation)
     _seed_local_filing(profile, operation, work_unit, {_C01: Decimal("1500")}, at=_T1)
     receipt = _justificante("M130RECEIPT0001", modelo="130", total_a_ingresar=Decimal("1500"))
@@ -779,7 +780,7 @@ def test_receipt_without_a_declared_total_map_is_unverifiable(
 
     assert result.outcome is FilingReconciliationOutcome.UNVERIFIABLE
     assert [(notice.code, notice.context.get("reason")) for notice in result.notices] == [
-        (FilingReconciliationNoticeCode.RECEIPT_TOTALS_NOT_RECONCILED, "map_not_declared"),
+        (FilingReconciliationNoticeCode.RECEIPT_TOTALS_NOT_RECONCILED, "no_persisted_revision"),
     ]
     assert profile.ports.justificante_repository.load(receipt.csv) == receipt
 

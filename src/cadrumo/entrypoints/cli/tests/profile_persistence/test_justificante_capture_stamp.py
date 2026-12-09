@@ -142,8 +142,8 @@ def _current_filing(*, filing_year: int = _FIXTURE_YEAR, period: str = "1T"):
 def test_a_receipt_without_comparable_totals_does_not_confirm_a_pending_filing() -> None:
     """A receipt alone is not proof that the pending local filing is what AEAT holds.
 
-    Modelo 130 declares no receipt-total reconciliation map, so the receipt
-    cannot be compared with the local figures. The receipt is registered, the
+    The pending filing's saved calculation holds no result casilla, so the
+    receipt total cannot be compared with the local figures. The receipt is registered, the
     pending filing stays unconfirmed, and the reconciliation is recorded.
     """
     work_unit_id = seed_work_unit(modelo="130", filing_year=_FIXTURE_YEAR, period="1T")

@@ -6,10 +6,11 @@ no longer receipt-identity-only. Where a revision declares
 persisted calculation revision exists, the receipt's printed total is reconciled
 against the canonical ``revision.casilla_values`` result. A filed-amount
 divergence is caught as a typed ``total`` diff carrying the expectation's legal
-grounding — never hidden behind an identity ``matches``. Where no total map is
-declared (Modelo 130), an explicit ``totals_not_reconciled`` advisory discloses
-that the filed amount was not checked, so identity-only ``matches`` is never a
-silent false green.
+grounding — never hidden behind an identity ``matches``. Modelo 130 reconciles
+its real parsed receipt against casilla ``19``, the result its record design
+prints. Where no total map is declared, an explicit ``totals_not_reconciled``
+advisory discloses that the filed amount was not checked, so identity-only
+``matches`` is never a silent false green.
 """
 
 from __future__ import annotations
@@ -19,6 +20,7 @@ from decimal import Decimal
 
 import pytest
 
+from .....application.modelo.calculation_helpers import resolve_registry_snapshot_for_work_unit
 from .....application.modelo.reconciliation import (
     ReconciliationCalculationMissingError,
     ReconciliationEvidenceInvalidError,
@@ -35,6 +37,7 @@ from .....domain.calculations.registry.authority import (
     PinnedAuthorityOperation,
     bundled_indexed_authority,
 )
+from .....domain.calculations.registry.schema_verification import fold_reconciliation_total_casilla_ids
 from .....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from .....domain.justificante.schema import Justificante
 from .....domain.modelos.work_unit import WorkUnit
@@ -163,13 +166,81 @@ def test_no_persisted_revision_is_refused_not_a_false_green(operation: PinnedAut
     assert verdict.action.action_id == "operator.modelo.work.calculate"
 
 
+def _parsed_modelo_130_receipt():
+    return parse_justificante(MODELO_130_FIXTURE).model_copy(update={"tax_id": _PROFILE_TAX_ID})
+
+
+def _seed_modelo_130_work_unit(receipt: Justificante) -> WorkUnit:
+    return seed_work_unit(
+        modelo="130",
+        filing_year=receipt.period.filing_year,
+        period=receipt.period.registry_token,
+    )
+
+
+def test_modelo_130_receipt_reconciles_against_its_declared_result(operation: PinnedAuthorityOperation) -> None:
+    """The real Modelo 130 receipt compares its printed total with casilla 19."""
+    receipt = _parsed_modelo_130_receipt()
+    assert receipt.total_a_ingresar is not None
+    work_unit = _seed_modelo_130_work_unit(receipt)
+    persist_filed_revision(work_unit, casilla_values={"19": abs(receipt.total_a_ingresar)}, clock=_CLOCK)
+
+    report = _reconcile(work_unit, receipt, operation=operation)
+
+    assert report.verdict is ModeloReconciliationVerdict.MATCHES
+    assert not report.diffs
+    assert all(a.code != "totals_not_reconciled" for a in report.advisories)
+
+
+def test_modelo_130_receipt_disagreeing_with_its_result_is_a_typed_total_diff(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    receipt = _parsed_modelo_130_receipt()
+    assert receipt.total_a_ingresar is not None
+    printed = abs(receipt.total_a_ingresar)
+    computed = printed + Decimal("100.00")
+    work_unit = _seed_modelo_130_work_unit(receipt)
+    persist_filed_revision(work_unit, casilla_values={"19": computed}, clock=_CLOCK)
+
+    report = _reconcile(work_unit, receipt, operation=operation)
+
+    assert report.verdict is ModeloReconciliationVerdict.MISMATCHES
+    assert len(report.diffs) == 1
+    diff = report.diffs[0]
+    assert diff.diff_kind is ModeloReconciliationDiffKind.TOTAL
+    assert diff.kind == "total_ingresar_mismatch"
+    assert diff.work_unit_value == f"{computed:.2f}"
+    assert diff.evidence_value == f"{printed:.2f}"
+    assert "aeat-dr-130-2019-v12" in diff.source_refs
+
+
+def test_modelo_130_receipt_against_a_result_without_casilla_19_is_refused(
+    operation: PinnedAuthorityOperation,
+) -> None:
+    """A saved calculation that never produced the declared result casilla cannot confirm the receipt."""
+    receipt = _parsed_modelo_130_receipt()
+    work_unit = _seed_modelo_130_work_unit(receipt)
+    persist_filed_revision(work_unit, casilla_values={"17": Decimal("1.00")}, clock=_CLOCK)
+
+    with pytest.raises(ReconciliationEvidenceInvalidError) as refusal:
+        _reconcile(work_unit, receipt, operation=operation)
+    assert refusal.value.context is not None
+    assert refusal.value.context["reason"] == "no_persisted_revision"
+
+
+# A filing coordinate whose revision declares no reconciliation total.
+_UNDECLARED_TOTAL_MODELO = "303"
+
+
 def test_undeclared_total_map_modelo_refuses_an_identity_only_match(operation: PinnedAuthorityOperation) -> None:
-    """Modelo 130 declares no reconciliation_total_casilla_ids: the filed total
-    is disclosed as not reconciled, never silently passed."""
-    work_unit = seed_work_unit(modelo="130", filing_year=2026, period="1T")
+    """A revision without reconciliation_total_casilla_ids discloses the filed
+    total as not reconciled, never silently passed."""
+    work_unit = seed_work_unit(modelo=_UNDECLARED_TOTAL_MODELO, filing_year=_M131_EXERCISE, period="1T")
+    snapshot = resolve_registry_snapshot_for_work_unit(work_unit, operation=operation)
+    assert not fold_reconciliation_total_casilla_ids(snapshot.revision.verification_expectations)
     persist_filed_revision(work_unit, casilla_values={}, clock=_CLOCK)
 
-    receipt = parse_justificante(MODELO_130_FIXTURE).model_copy(update={"tax_id": _PROFILE_TAX_ID})
+    receipt = receipt_for_m131(total_ingresar=Decimal("500.00")).model_copy(update={"modelo": _UNDECLARED_TOTAL_MODELO})
     with pytest.raises(ReconciliationEvidenceInvalidError) as refusal:
         _reconcile(work_unit, receipt, operation=operation)
     assert refusal.value.context is not None
