@@ -6,6 +6,7 @@ from decimal import Decimal
 
 import pytest
 
+from .....tests.aeat_literal_fixtures import SEDE_ROOT_URL_FIXTURE
 from .....tests.pdf_fixtures import multi_page_text_pdf_bytes
 from ..parser import parse_justificante_bytes
 
@@ -35,7 +36,7 @@ def test_zero_requires_the_printed_m130_result_and_negative_disposition(
                 "NIF: 00000000T",
                 "Fecha y hora de presentacion: 2024-04-20 10:30:00",
                 "Codigo Seguro de Verificacion: SYNTHETIC130ZERO1",
-                "https://sede.agenciatributaria.gob.es/",
+                SEDE_ROOT_URL_FIXTURE,
                 f"Tipo de declaracion: {disposition}",
             ),
             (f"Resultado de la autoliquidacion ([17] - [18]) ........ {result}",),
