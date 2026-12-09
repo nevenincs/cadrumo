@@ -844,6 +844,7 @@ def _ledger_invoice_preview(ctx: PayloadContext) -> PayloadResult:
             "counterparty_country": "ES",
             "invoice_number": "CONFORMANCE-INVOICE-2025-PREVIEW",
             "issued_at": date(2025, 5, 1),
+            "iva_category": "domestic_general",
             "currency": "EUR",
             "lines": (
                 InvoiceFiguresPreviewLine(
