@@ -22,6 +22,8 @@ import pytest
 from click.testing import Result
 
 from cadrumo.adapters.persistence.storage.tests.profile_capsule_runtime import set_active_test_profile_facts
+from cadrumo.core.external_constants import OutputLanguage
+from cadrumo.core.i18n.render import tr
 from cadrumo.domain.user_profile.values import UserProfileFact
 
 from .ledger_validation_support import (
@@ -781,8 +783,9 @@ def test_mixed_row_with_business_pct_alone_is_not_preflight_ready(tmp_path: Path
     """A MIXED row classified with ``--business-pct`` alone fails preflight.
 
     Preflight reports ``missing_proportionality_reference`` because the row has
-    no ``usage_ratio_id``. This pins the design the doc must describe: a bare
-    percentage is not enough for a MIXED row to be ready.
+    no ``usage_ratio_id``, in words that ask for a usage proportion. This pins
+    the design the doc must describe: a bare percentage is not enough for a
+    MIXED row to be ready.
     """
     txn_id = add_eligible_mixed_expense()
 
@@ -810,10 +813,10 @@ def test_mixed_row_with_business_pct_alone_is_not_preflight_ready(tmp_path: Path
     assert preflight.exit_code == 0, preflight.output
     assert "ready\tfalse" in preflight.output, preflight.output
     assert "missing_proportionality_reference" in preflight.output, preflight.output
-    assert "aeat app ledger ratios list" in preflight.output, preflight.output
-    assert "aeat app ledger ratios eligible" in preflight.output, preflight.output
-    assert "aeat app ledger ratios set" in preflight.output, preflight.output
-    assert "--usage-ratio-id <category-id>" in preflight.output, preflight.output
+    # The issue is told in the person's words, naming no command or flag.
+    words = tr("application.ledger.preflight_detail.missing_proportionality_reference", locale=OutputLanguage.EN)
+    assert words in preflight.output, preflight.output
+    assert "--usage-ratio-id" not in preflight.output, preflight.output
 
 
 def test_documented_mixed_use_flow_leaves_only_the_invoice_owed(tmp_path: Path) -> None:
