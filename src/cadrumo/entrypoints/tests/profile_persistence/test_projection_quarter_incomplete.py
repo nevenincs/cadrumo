@@ -15,6 +15,8 @@ from pathlib import Path
 
 import pytest
 
+from cadrumo.application.ledger.manual_update import update_manual_transaction_fields
+from cadrumo.application.ledger.models import ManualLedgerTransactionPatch
 from cadrumo.application.modelo.edit_models import (
     ModeloBindingEditIntentV1,
     ModeloEditBindingAddressV1,
@@ -34,6 +36,7 @@ from cadrumo.core.external_constants import SUPPORTED_OUTPUT_LANGUAGES, OutputLa
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.domain.calculations.registry.tests.authored_editions import newest_filing_grade_exercise
 from cadrumo.entrypoints.adapter_composition import profile_adapter_composition
+from cadrumo.entrypoints.ledger_action_composition import compose_ledger_action_ports
 from cadrumo.entrypoints.tests.modelo_operator_work_storage import SeededOperatorWork, seeded_operator_work
 
 from .m130_unplaced_expense_support import (
@@ -97,12 +100,17 @@ def _estimate(work: SeededOperatorWork) -> ModeloProjectServiceResult:
 
 
 def _state_the_expense_accrual(work: SeededOperatorWork) -> None:
-    """Store the accrual date of the quarter's undocumented payment, the day it was paid, on its ledger row."""
+    """State the accrual date of the quarter's undocumented payment, the day it was paid, through the ledger edit."""
     catalogue = work.ports.transaction_repository.load()
     (expense,) = (row for row in catalogue.transactions.values() if row.raw.description == UNPLACED_PAYMENT)
-    stated = expense.model_copy(update={"accrual_date": expense.raw.booked_date})
-    work.ports.transaction_repository.save(
-        catalogue.model_copy(update={"transactions": {**catalogue.transactions, expense.transaction_id: stated}})
+    bucket_id = work.work_unit.bucket_id
+    update_manual_transaction_fields(
+        bucket_id=bucket_id,
+        transaction_id=expense.transaction_id,
+        patch=ManualLedgerTransactionPatch(accrual_date=expense.raw.booked_date),
+        actor="operator",
+        source_command="aeat app ledger update",
+        ports=compose_ledger_action_ports(bucket_id=bucket_id, operation=work.operation),
     )
 
 
