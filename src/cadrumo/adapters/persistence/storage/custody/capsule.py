@@ -36,6 +36,7 @@ from .capsule_discovery import (
     refuse_retired_profile_custody_paths,
 )
 from .capsule_filesystem import (
+    fence_published_capsule,
     fsync_directory,
     fsync_windows_published_commit,
     remove_posix_staging_if_same,
@@ -62,7 +63,12 @@ from .capsule_records import (
     parse_profile_custody_deletion_marker,
     validate_publication_identity,
 )
-from .errors import ProfileArchiveCustodyFailure, ProfileCustodyConcurrentCapsuleChangeError, ProfileCustodyRecordError
+from .errors import (
+    ProfileArchiveCustodyFailure,
+    ProfileCustodyCapsuleUnfencedError,
+    ProfileCustodyConcurrentCapsuleChangeError,
+    ProfileCustodyRecordError,
+)
 from .filesystem import (
     lexists,
     posix_child_exists,
@@ -480,8 +486,13 @@ def publish_profile_custody_capsule(
             )
             staging_anchors.close()
             staging_handle = None
-            write_through_windows_publication_fence(destination, root_handle=root_handle)
+            # The rename is the publication: from here the capsule is kept
+            # whatever the fence reports.
             published = True
+            try:
+                write_through_windows_publication_fence(destination, root_handle=root_handle)
+            except ProfileCustodyRecordError as exc:
+                raise _unfenced_publication() from exc
             return destination
         except OSError as exc:
             raise ProfileCustodyRecordError("profile capsule could not be atomically published") from exc
@@ -558,8 +569,11 @@ def _publish_profile_custody_capsule_posix(
                 destination_fd=root_fd,
                 destination_name=destination_name,
             )
-            os.fsync(root_fd)
             published = True
+            try:
+                os.fsync(root_fd)
+            except OSError as exc:
+                raise _unfenced_publication() from exc
             return capsules_root / destination_name
         except OSError as exc:
             raise ProfileCustodyRecordError("profile capsule could not be atomically published") from exc
@@ -611,16 +625,46 @@ def publish_staged_profile_custody_capsule(
             rename_noreplace_at(
                 source_fd=parent_fd, source_name=stage.name, destination_fd=parent_fd, destination_name=destination.name
             )
-            os.fsync(parent_fd)
-        return destination
-    with ExitStack() as anchors:
-        root_handle = anchor_directory(anchors, destination.parent, final_access=0x80000000)
-        stage_handle = anchor_directory(anchors, stage, final_access=0x00010000)
-        if root_handle is None or stage_handle is None:
-            raise ProfileCustodyRecordError("profile custody staged publication requires Windows identity anchors")
-        rename_directory_noreplace(stage, destination, root_handle=root_handle, staging_handle=stage_handle)
-        fsync_windows_published_commit(destination)
+    else:
+        with ExitStack() as anchors:
+            root_handle = anchor_directory(anchors, destination.parent, final_access=0x80000000)
+            stage_handle = anchor_directory(anchors, stage, final_access=0x00010000)
+            if root_handle is None or stage_handle is None:
+                raise ProfileCustodyRecordError("profile custody staged publication requires Windows identity anchors")
+            rename_directory_noreplace(stage, destination, root_handle=root_handle, staging_handle=stage_handle)
+    _fence_publication(destination)
     return destination
+
+
+def refence_published_profile_custody_capsule(
+    profile_id: UUID,
+    *,
+    settings: Settings | None = None,
+    root: Path | None = None,
+) -> Path:
+    """Repeat the durability fence of a committed capsule whose publication fence failed.
+
+    The capsule is complete at its final name; only the confirmation that its
+    rename reached the disk is missing.  Fencing again is idempotent, so a
+    caller retries it on each access until it succeeds, and never removes the
+    capsule because it failed.
+    """
+    destination = recognize_current_profile_capsule(profile_id, settings=settings, root=root)
+    if destination is None:
+        raise ProfileCustodyRecordError("profile capsule is not committed")
+    _fence_publication(destination)
+    return destination
+
+
+def _fence_publication(destination: Path) -> None:
+    try:
+        fence_published_capsule(destination)
+    except ProfileCustodyRecordError as exc:
+        raise _unfenced_publication() from exc
+
+
+def _unfenced_publication() -> ProfileCustodyCapsuleUnfencedError:
+    return ProfileCustodyCapsuleUnfencedError("profile capsule was published but its durability fence failed")
 
 
 def recognize_current_profile_capsule(
@@ -1234,6 +1278,7 @@ __all__ = [
     "profile_custody_staging_path",
     "publish_profile_custody_capsule",
     "recognize_current_profile_capsule",
+    "refence_published_profile_custody_capsule",
     "remove_committed_profile_custody_recovery_envelope",
     "remove_profile_custody_deletion_tombstone",
     "rename_profile_custody_capsule_for_deletion",

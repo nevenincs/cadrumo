@@ -38,6 +38,17 @@ class ProfileCustodyConcurrentChangeError(ProfileCustodyRecordIntegrityError):
     """
 
 
+class ProfileCustodyPublicationUnconfirmedError(CoreError):
+    """A capsule is published, but the disk has not confirmed its publication is durable.
+
+    The rename that publishes a capsule succeeded and the capsule is complete
+    and readable; the durability fence after it failed, so a power loss could
+    still undo the publication.  It is neither corruption nor a refusal: the
+    capsule is kept, and the fence is repeated on the next access until it
+    succeeds.
+    """
+
+
 class ProfileRecordEncryptedBlob(BaseModel):
     """Neutral encrypted-record shape exchanged across the application port."""
 

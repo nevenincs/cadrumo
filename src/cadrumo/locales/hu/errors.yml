@@ -539,6 +539,9 @@ errors:
       el. Várj néhány percet, és próbáld újra.
     fail_pattern_search_unavailable: A mintakeresést nem sikerült elindítani vagy
       értelmezni, ezért semmit sem kerestünk.
+    fail_profile_custody_publication_unconfirmed: A profilod mentése megtörtént, de
+      a lemez nem erősítette meg, hogy a mentés tartós. A profil megmarad, és amikor
+      megnyitod, a mentés megerősítése újra lefut.
     fail_review_source_load: A forrásfájl jelen van, de nem elemezhető.
     fail_sancion_arithmetic: A szankciós dokumentumon nyomtatott összegek nem egyeztethetők
       össze egymással.

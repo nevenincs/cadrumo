@@ -653,6 +653,18 @@ DECLARED_ERROR_CODES: tuple[tuple[str, ErrorCode], ...] = (
         ),
     ),
     (
+        "cadrumo.application.user_profile.custody_crypto_contracts.ProfileCustodyPublicationUnconfirmedError",
+        ErrorCode(
+            code="FAIL_PROFILE_CUSTODY_PUBLICATION_UNCONFIRMED",
+            category=ErrorCategory.FAIL,
+            message_key="errors.fail.fail_profile_custody_publication_unconfirmed",
+            # Not retryable: the capsule is already published, so repeating the
+            # creation meets its own label. Opening the profile repeats the fence.
+            retryable=False,
+            runbook_id=None,
+        ),
+    ),
+    (
         "cadrumo.application.user_profile.custody_crypto_contracts.ProfileCustodyConcurrentChangeError",
         ErrorCode(
             code="LOCKED_PROFILE_CUSTODY_PORT_CAPSULE_GENERATION",

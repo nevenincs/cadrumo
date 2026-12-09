@@ -576,6 +576,9 @@ errors:
       no disponible. Espera unos minutos y vuelve a intentarlo.
     fail_pattern_search_unavailable: La búsqueda de patrones no pudo iniciarse o entenderse,
       así que no se buscó nada.
+    fail_profile_custody_publication_unconfirmed: Tu perfil se ha guardado, pero el
+      disco no ha confirmado que el guardado sea duradero. El perfil se conserva y,
+      al abrirlo, se vuelve a confirmar el guardado.
     fail_review_source_load: El archivo de origen existe pero no se pudo interpretar.
     fail_sancion_arithmetic: Los importes impresos en el documento de sanción no cuadran
       entre sí.

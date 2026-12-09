@@ -16,9 +16,15 @@ from ...core.logging import get_logger
 from ...core.paths import effective_storage_root
 from ...core.profile_publication import ProfilePublicationKind, ProfilePublicationKindValue
 from ...core.time.clock import now as clock_utc_now
+from .custody_crypto_contracts import ProfileCustodyPublicationUnconfirmedError
 from .custody_hold import ProfileCustodyHoldAuthority
 from .custody_hold_models import ProfileCustodyRetentionOverride, hold_permits_local_deletion
 from .custody_ports import ProfileCustodyPort, profile_custody_port
+from .custody_publication_fence import (
+    UNCONFIRMED_CREATE_PUBLICATION_STATES,
+    confirm_create_publication,
+    record_unconfirmed_create_publication,
+)
 from .custody_record_ports import ProfileCustodyEnvelopePort, ProfileCustodySentinelPort
 from .custody_repository import (
     ProfileCustodyTransactionRepository,
@@ -356,6 +362,7 @@ class ProfileCustodyTransactionService:
         """
         if journal.state in {
             ProfileCustodyTransactionState.STAGE_VERIFIED,
+            ProfileCustodyTransactionState.CAPSULE_PUBLICATION_UNCONFIRMED,
             ProfileCustodyTransactionState.CAPSULE_PUBLISHED,
         }:
             return self._publish_verified_create(journal, instant)
@@ -424,12 +431,18 @@ class ProfileCustodyTransactionService:
 
         Selecting another capsule does not revoke its runtime-owned sign-in.
         Local key handover is settled by the session publication owner.
+
+        A published capsule whose durability fence failed is kept and its
+        journal records ``CAPSULE_PUBLICATION_UNCONFIRMED``; recovery fences it
+        again before the pointer may name it.
         """
         proposed_custody_digest_value = _staged(journal.proposed_custody_digest, field="proposed_custody_digest")
         if not label_checked_under_lock:
             self._refuse_duplicate_label_publication_under_root_lock(journal)
         stage = self._create_stage_path(journal)
         final = self._adapters.committed_capsule_path(journal.profile_id, root=self._root)
+        if journal.state is ProfileCustodyTransactionState.CAPSULE_PUBLICATION_UNCONFIRMED and final is None:
+            raise ProfileCustodyTransactionConflictError("unconfirmed create publication lost its final capsule")
         if os.path.lexists(stage) and final is None:
             inventory = ProfileCustodyInventoryWitness.from_inventory(
                 self._adapters.inventory_staged(
@@ -439,9 +452,13 @@ class ProfileCustodyTransactionService:
             if inventory.digest != proposed_custody_digest_value:
                 raise ProfileCustodyTransactionConflictError("verified create stage differs from its journal")
             self._verify_staged_create_label(journal)
-            self._adapters.publish_staged(
-                profile_id=journal.profile_id, transaction_id=journal.transaction_id, root=self._root
-            )
+            try:
+                self._adapters.publish_staged(
+                    profile_id=journal.profile_id, transaction_id=journal.transaction_id, root=self._root
+                )
+            except ProfileCustodyPublicationUnconfirmedError:
+                record_unconfirmed_create_publication(repository=self._repository, journal=journal, instant=instant)
+                raise
             published = journal.with_update(state=ProfileCustodyTransactionState.CAPSULE_PUBLISHED, updated_at=instant)
             self._repository.save_journal(published)
             journal = published
@@ -449,6 +466,16 @@ class ProfileCustodyTransactionService:
             inventory = self._current_create_inventory(journal)
             if inventory is None:
                 raise ProfileCustodyTransactionConflictError("verified create final capsule is absent")
+            if journal.state in UNCONFIRMED_CREATE_PUBLICATION_STATES:
+                # Renamed under this journal but never confirmed durable: a
+                # failed fence or a crash between the rename and the journal.
+                confirm_create_publication(
+                    custody=self._adapters,
+                    repository=self._repository,
+                    root=self._root,
+                    journal=journal,
+                    instant=instant,
+                )
             journal = journal.with_update(state=ProfileCustodyTransactionState.CAPSULE_PUBLISHED, updated_at=instant)
             self._repository.save_journal(journal)
         else:

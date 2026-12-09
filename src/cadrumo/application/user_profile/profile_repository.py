@@ -12,11 +12,17 @@ from pathlib import Path
 from uuid import UUID
 
 from ...core.paths import effective_storage_root
+from ...core.time.clock import now as clock_utc_now
 from ...core.time.utc import parse_iso_datetime
 from ...domain.user_profile.errors import ProfileNotFoundError
 from .aggregate import CommittedProfileView
-from .custody_crypto_contracts import ProfileCustodyConcurrentChangeError, ProfileCustodyRecordIntegrityError
-from .custody_ports import profile_custody_port
+from .custody_crypto_contracts import (
+    ProfileCustodyConcurrentChangeError,
+    ProfileCustodyPublicationUnconfirmedError,
+    ProfileCustodyRecordIntegrityError,
+)
+from .custody_ports import ProfileCustodyPort, profile_custody_port
+from .custody_publication_fence import UNCONFIRMED_CREATE_PUBLICATION_STATES, confirm_create_publication
 from .custody_record_ports import (
     ProfileCustodyCapsuleLabelPort,
     ProfileCustodyLabelHeadPort,
@@ -28,6 +34,7 @@ from .custody_transactions import (
     ProfileCustodyTransactionCorruptError,
     ProfileCustodyTransactionJournal,
     ProfileCustodyTransactionOperation,
+    ProfileCustodyTransactionState,
 )
 
 
@@ -92,11 +99,39 @@ def _load_current_custody_state(
         custody = profile_custody_port()
         material = custody.load_password_material(profile_id, root=root)
         label_record = custody.load_committed_capsule_label(profile_id, root=root)
-        journal = ProfileCustodyTransactionRepository(root=root).load_journal(material.commit.transaction_id)
+        repository = ProfileCustodyTransactionRepository(root=root)
+        journal = repository.load_journal(material.commit.transaction_id)
         _require_initial_label_witness(profile_id, journal)
         _require_initial_label_match(label_record, journal)
+        _confirm_unfenced_publication(custody=custody, repository=repository, root=root, journal=journal)
         head = _verify_label_head(root=root, label_record=label_record, source_witness=journal.self_digest)
     return material, label_record, head
+
+
+def _confirm_unfenced_publication(
+    *,
+    custody: ProfileCustodyPort,
+    repository: ProfileCustodyTransactionRepository,
+    root: Path,
+    journal: ProfileCustodyTransactionJournal,
+) -> None:
+    """Fence again a committed capsule whose publication was never confirmed durable.
+
+    The capsule is readable, so a fence that fails again does not refuse the
+    access: the unconfirmed state stays journalled and the next access retries.
+    A fence that succeeds clears it.  The create's pointer and receipt remain
+    the create transaction's own to finish.
+    """
+    if journal.state not in UNCONFIRMED_CREATE_PUBLICATION_STATES:
+        return
+    instant = clock_utc_now().astimezone(UTC)
+    try:
+        confirm_create_publication(custody=custody, repository=repository, root=root, journal=journal, instant=instant)
+    except ProfileCustodyPublicationUnconfirmedError:
+        return
+    repository.save_journal(
+        journal.with_update(state=ProfileCustodyTransactionState.CAPSULE_PUBLISHED, updated_at=instant)
+    )
 
 
 def _published_at(material: ProfileCustodyPasswordMaterialPort) -> datetime:

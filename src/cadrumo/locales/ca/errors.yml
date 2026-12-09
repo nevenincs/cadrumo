@@ -579,6 +579,9 @@ errors:
       temporalment. Espera uns minuts i torna-ho a provar.
     fail_pattern_search_unavailable: La cerca de patrons no s'ha pogut iniciar o entendre,
       així que no s'ha cercat res.
+    fail_profile_custody_publication_unconfirmed: El teu perfil s'ha desat, però el
+      disc no ha confirmat que el desament sigui durador. El perfil es conserva i,
+      en obrir-lo, es torna a confirmar el desament.
     fail_review_source_load: El fitxer d'origen existeix però no s'ha pogut interpretar.
     fail_sancion_arithmetic: Els imports impresos al document de sanció no quadren
       entre ells.

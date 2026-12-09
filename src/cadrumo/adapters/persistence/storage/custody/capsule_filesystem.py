@@ -211,6 +211,24 @@ def write_through_windows_publication_fence(destination: Path, *, root_handle: i
     raise ProfileCustodyRecordError("the Windows publication durability fence is not available on this platform")
 
 
+def fence_published_capsule(destination: Path) -> None:
+    """Confirm on disk that the rename which published ``destination`` is durable.
+
+    POSIX fsyncs the capsules root, the directory whose entry the rename
+    changed.  Windows has no directory flush, so it flushes the published
+    commit record, the fence staged publication and deletion rely on.  Running
+    it again on a capsule that is already durable changes nothing.
+    """
+    if os.name != "nt":
+        with posix_directory_fd(destination.parent) as parent_fd:
+            try:
+                os.fsync(parent_fd)
+            except OSError as exc:
+                raise ProfileCustodyRecordError("published profile capsule root could not be fsynced") from exc
+        return
+    fsync_windows_published_commit(destination)
+
+
 def fsync_windows_published_commit(destination: Path) -> None:
     """Use the server-backed commit record as the remote-volume durability fence.
 

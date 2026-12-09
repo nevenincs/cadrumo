@@ -71,6 +71,18 @@ class ProfileCustodyPathAbsentError(ProfileCustodyRecordError):
     """
 
 
+class ProfileCustodyCapsuleUnfencedError(ProfileCustodyRecordError):
+    """The capsule's publishing rename succeeded but its durability fence did not.
+
+    The capsule is already at its final name and complete: the rename either
+    moves the whole stage or nothing.  What failed is only the confirmation
+    that the rename has reached the disk, so a power loss could still undo it.
+    The capsule must therefore be kept, never removed as an unpublished stage,
+    and fenced again on a later access.  A subclass of the record error so
+    every caller that refuses on a custody record failure still refuses.
+    """
+
+
 class ProfileCustodyConcurrentCapsuleChangeError(ProfileCustodyRecordError):
     """Raised when a capsule changed generation between two anchored reads.
 
@@ -142,6 +154,7 @@ class WipeTypeError(StorageError):
 __all__ = [
     "ProfileArchiveCustodyFailure",
     "ProfileCustodyBusyRefusedError",
+    "ProfileCustodyCapsuleUnfencedError",
     "ProfileCustodyConcurrentCapsuleChangeError",
     "ProfileCustodyError",
     "ProfileCustodyPasswordError",

@@ -93,6 +93,8 @@ class ProfileCustodyTransactionState(StrEnum):
 
     PREPARED = "prepared"
     STAGE_VERIFIED = "stage_verified"
+    CAPSULE_PUBLICATION_UNCONFIRMED = "capsule_publication_unconfirmed"
+    """The capsule is at its final name, but its durability fence has not yet succeeded."""
     CAPSULE_PUBLISHED = "capsule_published"
     POINTER_PUBLISHED = "pointer_published"
     DELETE_PREPARED = "delete_prepared"

@@ -20,6 +20,7 @@ from ....application.user_profile.authentication import ProfilePasswordProofOper
 from ....application.user_profile.automation_custody_port import AutomationSecretStore
 from ....application.user_profile.custody_crypto_contracts import (
     ProfileCustodyConcurrentChangeError,
+    ProfileCustodyPublicationUnconfirmedError,
     ProfileCustodyRecordIntegrityError,
     ProfilePassphraseEncryptedRecord,
     ProfilePassphraseKdfParameters,
@@ -95,6 +96,7 @@ from .custody.capsule import (
     publish_profile_custody_capsule,
     publish_staged_profile_custody_capsule,
     recognize_current_profile_capsule,
+    refence_published_profile_custody_capsule,
     remove_committed_profile_custody_recovery_envelope,
     remove_profile_custody_deletion_tombstone,
     rename_profile_custody_capsule_for_deletion,
@@ -106,6 +108,7 @@ from .custody.capsule import (
 from .custody.capsule_records import PROFILE_CUSTODY_LABEL_FILENAME, ProfileCustodyCapsuleLabel
 from .custody.envelope import create_profile_custody_password_envelope
 from .custody.errors import (
+    ProfileCustodyCapsuleUnfencedError,
     ProfileCustodyConcurrentCapsuleChangeError,
     ProfileCustodyPasswordError,
     ProfileCustodyRecordError,
@@ -562,11 +565,20 @@ class _PersistenceProfileCustody:
         )
 
     def publish_staged(self, *, profile_id: UUID, transaction_id: UUID, root: Path) -> Path:
-        return publish_staged_profile_custody_capsule(
-            profile_id=profile_id,
-            transaction_id=transaction_id,
-            root=root,
-        )
+        try:
+            return publish_staged_profile_custody_capsule(
+                profile_id=profile_id,
+                transaction_id=transaction_id,
+                root=root,
+            )
+        except ProfileCustodyCapsuleUnfencedError as exc:
+            raise ProfileCustodyPublicationUnconfirmedError(str(exc)) from exc
+
+    def refence_committed(self, profile_id: UUID, *, root: Path) -> None:
+        try:
+            refence_published_profile_custody_capsule(profile_id, root=root)
+        except ProfileCustodyCapsuleUnfencedError as exc:
+            raise ProfileCustodyPublicationUnconfirmedError(str(exc)) from exc
 
     def write_deletion_marker(
         self,

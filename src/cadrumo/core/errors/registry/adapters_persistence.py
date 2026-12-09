@@ -378,6 +378,16 @@ DECLARED_ERROR_CODES: tuple[tuple[str, ErrorCode], ...] = (
         ),
     ),
     (
+        "cadrumo.adapters.persistence.storage.custody.errors.ProfileCustodyCapsuleUnfencedError",
+        ErrorCode(
+            code="FAIL_STORAGE_PROFILE_CUSTODY_CAPSULE_UNFENCED",
+            category=ErrorCategory.FAIL,
+            message_key="errors.fail.fail_profile_custody_publication_unconfirmed",
+            retryable=False,
+            runbook_id=None,
+        ),
+    ),
+    (
         "cadrumo.adapters.persistence.storage.custody.errors.ProfileCustodyPathAbsentError",
         ErrorCode(
             code="INTEGRITY_STORAGE_PROFILE_CUSTODY_PATH_ABSENT",

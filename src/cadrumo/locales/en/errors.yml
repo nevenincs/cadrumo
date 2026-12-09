@@ -533,6 +533,9 @@ errors:
       Wait a few minutes and try again.
     fail_pattern_search_unavailable: The pattern search could not be started or understood,
       so nothing was searched.
+    fail_profile_custody_publication_unconfirmed: Your profile was saved, but the
+      disk did not confirm that the save is durable. The profile is kept, and opening
+      it confirms the save again.
     fail_review_source_load: The source file is present but could not be parsed.
     fail_sancion_arithmetic: The printed amounts on the penalty document do not reconcile
       with each other.

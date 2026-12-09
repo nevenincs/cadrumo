@@ -590,7 +590,19 @@ class ProfileCustodyPort(Protocol):
         ...
 
     def publish_staged(self, *, profile_id: UUID, transaction_id: UUID, root: Path) -> Path:
-        """Atomically publish one verified transaction-owned stage."""
+        """Atomically publish one verified transaction-owned stage.
+
+        Raises ``ProfileCustodyPublicationUnconfirmedError`` when the stage was
+        published but its durability fence failed; the capsule is then kept.
+        """
+        ...
+
+    def refence_committed(self, profile_id: UUID, *, root: Path) -> None:
+        """Repeat the durability fence of a committed capsule, keeping it whatever the outcome.
+
+        Raises ``ProfileCustodyPublicationUnconfirmedError`` while the fence
+        still fails.
+        """
         ...
 
     def write_deletion_marker(
