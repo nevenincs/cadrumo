@@ -39,7 +39,10 @@ _PROJECTION = "issued_one_stop_shop_statement_required"
 
 
 def one_stop_shop_unregistered_on(record: UserProfileRecord | None) -> OneStopShopUnregisteredOn:
-    """Read the profile's effective-dated ``iva.oss_enrolled`` fact; only a stated ``false`` answers yes."""
+    """Read the profile's effective-dated ``iva.oss_enrolled`` fact; only a stated ``false`` answers yes.
+
+    ``record`` is the profile's :class:`UserProfileRecord`.
+    """
     if record is None:
         return _nothing_stated
 

@@ -182,6 +182,8 @@ class ReconciliationEvidenceParserPort(Protocol):
 
         Raises :class:`~cadrumo.domain.calculations.registry.errors.RegistryValidationError`
         when the layout cannot read the bytes.
+
+        ``registry_snapshot`` is the :class:`RegistrySnapshot` that supplies the layout.
         """
         ...
 

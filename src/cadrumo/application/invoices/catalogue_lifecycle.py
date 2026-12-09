@@ -1,6 +1,7 @@
 """Application lifecycle services for the rich catalogue :class:`Invoice`.
 
-Reads and mutates the :class:`InvoiceCatalogue` aggregate.
+Reads and mutates the :class:`InvoiceCatalogue` aggregate beside the
+:class:`TransactionCatalogue` it links to.
 
 The reconciliation catalogue gained ``create`` and ``list`` operator verbs but
 no way to inspect or delete a single record. Without a single-record read an

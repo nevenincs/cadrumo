@@ -78,7 +78,10 @@ def filter_ledger_review_rows(
     catalogue: TransactionCatalogue,
     bucket_event_repository: BucketEventHistoryCoCommitWriterProtocol,
 ) -> tuple[Transaction, ...]:
-    """Select the transactions matching a review query before rendering a page."""
+    """Select the transactions matching a review query before rendering a page.
+
+    ``catalogue`` is the :class:`TransactionCatalogue` the rows come from.
+    """
     rows = _filter_review_rows_by_period(rows, query.period)
     rows = _filter_review_rows_by_status(rows, query.status)
     rows = _filter_review_rows_by_classification(rows, query.classification)

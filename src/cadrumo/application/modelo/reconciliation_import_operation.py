@@ -401,7 +401,10 @@ class HandleVerifiedEvidenceParser(ReconciliationEvidenceParserPort):
         registry_snapshot: RegistrySnapshot,
         operation: PinnedAuthorityOperation,
     ) -> FiledFicheroObservation:
-        """Read fichero bytes the caller already holds through the composed parser."""
+        """Read fichero bytes the caller already holds through the composed parser.
+
+        ``registry_snapshot`` is the :class:`RegistrySnapshot` whose export layout reads them.
+        """
         return self._parser.read_filed_fichero_bytes(source, registry_snapshot=registry_snapshot, operation=operation)
 
 

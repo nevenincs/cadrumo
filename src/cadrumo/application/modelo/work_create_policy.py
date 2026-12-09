@@ -122,14 +122,20 @@ def project_work_taxpayer(
     period: Period,
     today: date,
 ) -> TaxpayerProfile:
-    """Project the profile facts in force for a work target."""
+    """Project the profile facts in force for a work target.
+
+    ``record`` is the profile's :class:`UserProfileRecord`.
+    """
     return projection_for_taxpayer(record, schema=schema, as_of=work_profile_as_of(period, today=today))
 
 
 def derive_work_applicability(
     taxpayer: TaxpayerProfile, modelo: str, *, period: Period, operation: PinnedAuthorityOperation
 ) -> ModeloApplicability:
-    """Decide on the work period, preserving the exercise anchor for event periods."""
+    """Decide on the work period, preserving the exercise anchor for event periods.
+
+    ``taxpayer`` is the projected :class:`TaxpayerProfile`.
+    """
     reference_date = period.end_date if period.has_date_span() else date(period.filing_year, 12, 31)
     return derive_modelo_applicability(taxpayer, modelo.strip(), reference_date=reference_date, operation=operation)
 

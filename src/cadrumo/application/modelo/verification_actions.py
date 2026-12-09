@@ -294,6 +294,9 @@ def verify_modelo_revision_with_preconditions(
     Direct callers have the same guarded batch through the repository bundle.
     ``workflow_profile`` and ``profile`` remain accepted for existing callers.
     Verification and the workflow derive their profile from the current record.
+
+    ``workflow_profile`` is a :class:`TaxpayerProfile`; the ledger is read as a
+    :class:`TransactionCatalogue`.
     """
     repos = verification_repositories
     revisions, _, target, work_unit = _load_verification_context(calculation_revision_id, repos, operation)

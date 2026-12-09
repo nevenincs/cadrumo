@@ -4,7 +4,9 @@ The application bundle exposes only domain catalogue values and application
 errors.  These wrappers bind the existing encrypted repositories and ECB
 provider to that contract, translating storage/upstream failures before they
 reach an application caller;
-:class:`CalculationRevision`, the saved calculation revision.
+:class:`CalculationRevision`, the saved calculation revision. The wrappers
+read through a :class:`SecureObjectRepository` and the
+:class:`TransactionCatalogueRepository`.
 """
 
 from __future__ import annotations

@@ -301,7 +301,10 @@ class MovementWithholding:
 def page_has_received_retencion(
     invoices: InvoiceCatalogue, movements: tuple[Transaction, ...], *, bucket_id: str
 ) -> bool:
-    """Check links in both directions before opening the other payments of a listed movement."""
+    """Check links in both directions before opening the other payments of a listed movement.
+
+    ``invoices`` is the :class:`InvoiceCatalogue` the links are read from.
+    """
     listed = {movement.transaction_id for movement in movements}
     named = {movement.invoice_id for movement in movements if movement.invoice_id is not None}
     return any(

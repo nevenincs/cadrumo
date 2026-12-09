@@ -107,7 +107,11 @@ def iva_wallet_ready_for_calculation(
     record: UserProfileRecord,
     ports: CalculationActionPorts,
 ) -> bool:
-    """Check the period's effective carry without creating work or writing a decision."""
+    """Check the period's effective carry without creating work or writing a decision.
+
+    ``snapshot`` is the period's pinned :class:`RegistrySnapshot` and ``record`` the profile's
+    :class:`UserProfileRecord`.
+    """
     profile_values = record_to_path_values(record)
     if taxpayer_nif_from_path_values(profile_values) is None:
         return False

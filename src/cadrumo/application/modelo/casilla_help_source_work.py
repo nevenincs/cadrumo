@@ -60,7 +60,10 @@ def with_source_declarations(
     catalogue: WorkUnitCatalogue,
     bucket_id: str,
 ) -> ModeloCasillaHelpCardV1:
-    """Name, on each outside figure read from exactly one earlier return, the profile's declaration of it."""
+    """Name, on each outside figure read from exactly one earlier return, the profile's declaration of it.
+
+    ``snapshot`` is the work's pinned :class:`RegistrySnapshot`.
+    """
     if not card.outside_figures:
         return card
     earlier = _earlier_returns(snapshot)
