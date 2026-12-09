@@ -252,14 +252,27 @@ def _initializer_builds_its_door(error_type: type) -> bool:
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "__init__"
     ]
     return bool(base_calls) and all(
-        any(
-            keyword.arg in _DOOR_KEYWORDS
-            and not (isinstance(keyword.value, ast.Constant) and keyword.value.value is None)
-            and not (isinstance(keyword.value, ast.Name) and keyword.value.id in parameters)
-            for keyword in call.keywords
-        )
+        any(keyword.arg in _DOOR_KEYWORDS and _always_built(keyword.value, parameters) for keyword in call.keywords)
         for call in base_calls
     )
+
+
+def _always_built(value: ast.expr, parameters: set[str]) -> bool:
+    """Whether a door value is one the initializer builds on every path, never ``None`` or a caller's value.
+
+    A call or a non-``None`` constant is built. A conditional is built when both branches are; an ``or`` when
+    its last operand is, since an earlier operand is taken only when it is truthy. A name, an attribute
+    (``self._door``), an ``and`` or anything else may carry ``None`` and is not.
+    """
+    if isinstance(value, ast.Constant):
+        return value.value is not None
+    if isinstance(value, ast.Call):
+        return not (isinstance(value.func, ast.Name) and value.func.id in parameters)
+    if isinstance(value, ast.IfExp):
+        return _always_built(value.body, parameters) and _always_built(value.orelse, parameters)
+    if isinstance(value, ast.BoolOp) and isinstance(value.op, ast.Or):
+        return _always_built(value.values[-1], parameters)
+    return False
 
 
 def _registry_words_win(code: ErrorCode) -> bool:
