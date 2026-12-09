@@ -65,8 +65,8 @@ async def test_apuntes_writes_each_figure_and_says_which_way_the_money_moved() -
 
     # The figures are written out by hand: Spanish grouping and decimal comma, then the euro sign the
     # desktop and the exports write, kept on the figure's line by a no-break space.
-    assert by_direction["outgoing"]["amount"] == "1.250,00 €"
-    assert by_direction["incoming"]["amount"] == "480,50 €"
+    assert by_direction["outgoing"]["amount"] == "1.250,00\u00a0€"
+    assert by_direction["incoming"]["amount"] == "480,50\u00a0€"
     assert by_direction["outgoing"]["direction"] == outgoing
     assert by_direction["incoming"]["direction"] == incoming
     assert incoming != outgoing
@@ -81,5 +81,5 @@ def test_an_amount_the_ledger_cannot_read_stays_as_stored() -> None:
 def test_a_figure_keeps_its_places_euros_take_the_sign_and_a_foreign_currency_keeps_its_code() -> None:
     with override_settings(cadrumo_output_language="es"):
         assert entry_amount_words("15.5", "USD") == "15,50 USD"
-        assert entry_amount_words("0.125", "EUR") == "0,125 €"
+        assert entry_amount_words("0.125", "EUR") == "0,125\u00a0€"
         assert entry_amount_words("15.5", None) == "15,50"

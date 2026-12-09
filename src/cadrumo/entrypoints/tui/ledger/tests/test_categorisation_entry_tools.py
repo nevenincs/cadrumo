@@ -124,7 +124,7 @@ async def test_a_split_whose_children_do_not_add_up_is_refused_before_anything_i
             await press(pilot, screen, "categorisation-split-review")
             assert screen.staged is None
             assert text(screen, "#ledger-refusal") == tr(
-                "tui.ledger.categorisation.split.unbalanced", children="1,200.00 €", parent="1,250.00 €"
+                "tui.ledger.categorisation.split.unbalanced", children="1,200.00\u00a0€", parent="1,250.00\u00a0€"
             )
             assert door.requests == []
 
