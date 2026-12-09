@@ -1107,7 +1107,7 @@ def test_hungarian_attested_native_technical_forms_keep_typo_checks() -> None:
 def test_retained_aeat_names_pass_only_in_the_phrase_they_are_quoted_in(monkeypatch: pytest.MonkeyPatch) -> None:
     dictionaries = load_dictionaries(REPO_ROOT)
     monkeypatch.setattr("dev.locales.signal_spelling.load_dictionaries", lambda repository: dictionaries)
-    quoted = {
+    quoted: dict[str, dict[str, object]] = {
         "en": {
             "kind": "Assessment (liquidación)",
             "penalty": "Penalty (sanción)",
@@ -1125,7 +1125,7 @@ def test_retained_aeat_names_pass_only_in_the_phrase_they_are_quoted_in(monkeypa
             "tab": "A Guía lap összefoglalja ezt az áttekintést.",
         },
     }
-    stray = {
+    stray: dict[str, dict[str, object]] = {
         "en": {
             "kind": "The liquidación arrived",
             "penalty": "Open the sanción notice",
