@@ -66,6 +66,7 @@ KEY_PATH_PRODUCT = replace(
     frame_actions=EMPTY.frame_actions | {"door_register", "connection_ticket", "key_verify"},
     frame_kinds=EMPTY.frame_kinds | {"secret_reply"},
     door_literals=EMPTY.door_literals | {"key_verify"},
+    served_frames=frozenset({"door_register", "connection_ticket", "key_verify"}),
 )
 """A product with every part a request with a key needs, and none that joins later."""
 

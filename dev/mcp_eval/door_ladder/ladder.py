@@ -8,7 +8,6 @@ its keep-green rungs are ``not_run`` with ``package.stale``, so an
 
 from __future__ import annotations
 
-import sys
 from contextlib import ExitStack
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -19,7 +18,7 @@ from uuid import uuid4
 from dev.temporary_output import prepare_temp_root
 
 from .catalogue import RUNGS, Rung, RunInput
-from .evaluation import RungCheck, evaluate, not_run_verdict
+from .evaluation import RungCheck, evaluate, not_run_verdict, this_system
 from .probe import DoorRun, door_checks
 from .product_facts import ProductFacts, gather_product_facts
 from .service_tree import (
@@ -34,13 +33,6 @@ from .verdicts import LadderReport, PackageComparison, RungVerdict
 
 _SHOWN: Final = 10
 """How many differing modules a stale verdict's detail names; the report's package section lists them all."""
-
-
-def this_system() -> str:
-    """Name the system the run is on."""
-    if sys.platform == "win32":
-        return "windows"
-    return "macos" if sys.platform == "darwin" else "linux"
 
 
 def default_run_directory() -> Path:
@@ -65,7 +57,7 @@ def run_ladder(
     request: LadderRequest, *, facts: ProductFacts | None = None, rungs: tuple[Rung, ...] = RUNGS
 ) -> LadderReport:
     """Evaluate every rung on the real product, starting only what a reachable rung needs."""
-    facts = gather_product_facts() if facts is None else facts
+    facts = gather_product_facts(request.run_directory) if facts is None else facts
     inputs: set[RunInput] = set()
     if request.mode == "attach":
         inputs.add(RunInput.ATTACH_MODE)

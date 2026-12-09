@@ -1,10 +1,11 @@
 """Read what the product offers, from the product itself, for capability detection.
 
-The facts come from three places only: the door entry's own help, the
+The facts come from four places only: the door entry's own help, the
 operation contract manifest the product ships (with each key operation's
-result schema), and the product's contract and door packages read as source
-(frame vocabulary, string literals, public names). Nothing here reads a plan,
-a ledger or a list of what has been built.
+result schema), the product's contract and door packages read as source
+(frame vocabulary, string literals, public names), and a real runtime of this
+environment asked which door frames it serves. Nothing here reads a plan, a
+ledger or a list of what has been built.
 """
 
 from __future__ import annotations
@@ -43,6 +44,8 @@ class ProductFacts:
     door_names: frozenset[str]
     redaction_names: frozenset[str]
     key_result_schemas: Mapping[str, str] = field(default_factory=lambda: MappingProxyType({}))
+    served_frames: frozenset[str] = frozenset()
+    """The door frame actions a real runtime answered with anything but its guard's refusal."""
 
 
 def operation_tokens(definition_id: str) -> frozenset[str]:
@@ -193,9 +196,16 @@ def key_result_schemas(operation_ids: frozenset[str]) -> Mapping[str, str]:
     return MappingProxyType(schemas)
 
 
-def gather_product_facts(entry: Path | None = None) -> ProductFacts:
-    """Ask the product in this environment for every fact the parts are detected from."""
+def gather_product_facts(run_directory: Path, entry: Path | None = None) -> ProductFacts:
+    """Ask the product in this environment for every fact the parts are detected from.
+
+    The served door frames are read from a runtime started on a fresh marked
+    root under ``run_directory``.
+    """
     from cadrumo.application.operations.contract_manifest import load_operation_contract_manifest
+
+    from .harness import environment_programs
+    from .served_frames import runtime_served_frames
 
     operation_ids = frozenset(load_operation_contract_manifest().entries)
     actions, kinds, names = contract_vocabulary()
@@ -210,4 +220,5 @@ def gather_product_facts(entry: Path | None = None) -> ProductFacts:
         door_names=door_names,
         redaction_names=redaction_rule_names(),
         key_result_schemas=key_result_schemas(operation_ids),
+        served_frames=runtime_served_frames(environment_programs(), run_directory / "served-frames"),
     )

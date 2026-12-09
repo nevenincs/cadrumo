@@ -31,6 +31,7 @@ DOOR_ONLY = ProductFacts(
     door_literals=frozenset({"status"}),
     door_names=frozenset({"DEFAULT_MCP_SURFACE"}),
     redaction_names=frozenset({"RedactionRule"}),
+    served_frames=frozenset({"door_register", "connection_ticket"}),
 )
 """A product with the door, its pipe, registration and ticket, and neither the switch nor any key act."""
 

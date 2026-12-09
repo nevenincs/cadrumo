@@ -716,6 +716,7 @@
         "dev.mcp_eval.door_ladder.planted_defect",
         "dev.mcp_eval.door_ladder.probe",
         "dev.mcp_eval.door_ladder.product_facts",
+        "dev.mcp_eval.door_ladder.served_frames",
         "dev.mcp_eval.door_ladder.service_tree",
         "dev.mcp_eval.door_ladder.stand_in_model_server",
         "dev.mcp_eval.door_ladder.tree_judgement",

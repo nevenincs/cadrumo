@@ -2,7 +2,10 @@
 
 A part is present when the product shows it: an option of the door entry, an
 operation in the shipped contract manifest, a frame in the contracts package,
-or a literal or name in the door's own source. Each detection is one
+a door frame a real runtime serves, or a literal or name in the door's own
+source. A runtime frame is detected from a runtime that serves it, never from
+its contract alone: the contracts carry a frame before any runtime serves it.
+Each detection is one
 predicate over :class:`ProductFacts`, kept beside the part's description, so
 that a capability that lands under a name these predicates do not yet match
 is corrected here, in the same change that lands it.
@@ -44,6 +47,12 @@ def _matching(values: Iterable[str], pattern: re.Pattern[str]) -> frozenset[str]
 def _action(pattern: str) -> Callable[[ProductFacts], bool]:
     compiled = re.compile(pattern, re.IGNORECASE)
     return lambda facts: bool(_matching(facts.frame_actions, compiled))
+
+
+def _served(pattern: str | re.Pattern[str]) -> Callable[[ProductFacts], bool]:
+    """Present when a real runtime served a door frame whose action matches ``pattern``."""
+    compiled = re.compile(pattern, re.IGNORECASE) if isinstance(pattern, str) else pattern
+    return lambda facts: bool(_matching(facts.served_frames, compiled))
 
 
 def _kind(pattern: str) -> Callable[[ProductFacts], bool]:
@@ -105,13 +114,13 @@ DOOR_PIPE: Final = Part(
 )
 DOOR_REGISTRATION: Final = Part(
     "runtime.door-registration",
-    "the runtime protocol has a door registration frame",
-    _action(r"door.*regist|regist.*door"),
+    "a real runtime serves the door registration frame",
+    _served(r"door.*regist|regist.*door"),
 )
 CONNECTION_TICKET: Final = Part(
     "runtime.connection-ticket",
-    "the runtime protocol has a connection ticket frame",
-    _action(r"ticket"),
+    "a real runtime serves the connection ticket frame",
+    _served(r"ticket"),
 )
 SWITCH: Final = Part(
     "runtime.switch",
@@ -120,8 +129,8 @@ SWITCH: Final = Part(
 )
 KEY_VERIFICATION: Final = Part(
     "runtime.key-verification",
-    "the runtime protocol has a key-verification frame",
-    lambda facts: bool(_matching(facts.frame_actions, _KEY_VERIFICATION)),
+    "a real runtime serves the key-verification frame",
+    _served(_KEY_VERIFICATION),
 )
 KEY_ADD: Final = Part(
     "key.add-act",

@@ -15,9 +15,18 @@ relayed through the agent, must name the session that appeared; only an
 unreadable relay is secondary. K3 issues a key as the person does and launches
 the stdio key door with it; a run told that the rung is inverted requires the
 same launch to be refused with a typed refusal instead. K3 removes the native
-credentials its key made, by exact target, and requires the targets of its own
-storage root and key to equal its capture from before the key was issued; other
-programs may add or remove credentials meanwhile.
+credentials its key made by their identifiers, a namespace and an account, the
+form every native store addresses: the key's client credential, and the control
+anchor the custody tree records for each installation of the profile, each read
+back as absent. Only the Windows store can be listed, so there K3 also names the
+grant wraps from a listing diff and requires the targets of its own storage root
+and key to equal its capture from before the key was issued; other programs may
+add or remove credentials meanwhile.
+
+Windows only, for now: the held person session (the Windows holder), the
+package's interpreter location, and the grant-wrap identifiers, which only the
+Windows listing names. On another system a rung that reaches one of these is
+``not_run`` with ``platform.<system>``, never ``fail`` and never ``pass``.
 
 A package that differs from the checkout in any first-party module under
 ``src`` (the tax application included: the runtime imports it and K3 relies on
@@ -51,6 +60,7 @@ from cadrumo.adapters.persistence.storage.custody.automation_native_identity imp
     CLIENT_NAMESPACE,
     CONTROL_NAMESPACE,
     WRAP_NAMESPACE,
+    automation_native_account,
     automation_root_digest,
 )
 from cadrumo.core.config_runtime_fields import LLAMA_SERVER_ADDRESS
@@ -90,6 +100,7 @@ from .evaluation import (
     PartMissingError,
     RunConditionError,
     RungCheck,
+    UnportedPlatformError,
 )
 from .parts import SWITCH
 from .stand_in_model_server import MODEL_ID, ModelRecord, model_server
@@ -111,6 +122,14 @@ _KEY_SECONDS: Final = 150.0
 _END_SECONDS: Final = 90.0
 _RUN_MESSAGE: Final = "Call the status tool of the cadrumo tool server once."
 OUTSIDE_ADMITTED: Final = "a tool server started outside the service tree was admitted"
+_SUFFIX: Final = ".exe" if sys.platform == "win32" else ""
+
+
+def package_python(package: Path) -> Path:
+    """Return the package's own interpreter; its location is known only for the Windows package."""
+    if sys.platform != "win32":
+        raise UnportedPlatformError("the package's interpreter location")
+    return (package / "python.exe").resolve(strict=True)
 
 
 @dataclass(frozen=True, slots=True)
@@ -255,7 +274,7 @@ class ServiceTree:
 def service_tree(package: Path, run_directory: Path) -> Generator[ServiceTree]:
     """Start the package's runtime, sign a synthetic profile in, hold it and admit the agent service."""
     if sys.platform != "win32":
-        raise DriverMissingError("a held person session on this system")
+        raise UnportedPlatformError("the held person session (the Windows holder)")
     from dev.runtime_lifecycle.windows_holder import WindowsRuntimeSessionHolder
 
     programs = Programs.of(package)
@@ -287,7 +306,7 @@ def service_tree(package: Path, run_directory: Path) -> Generator[ServiceTree]:
             frontend="cli",
         )
         cleanup.callback(close_holder, holder)
-        service_image = (package / "bin" / "cadrumo-agent-service.exe").resolve(strict=True)
+        service_image = (package / "bin" / f"cadrumo-agent-service{_SUFFIX}").resolve(strict=True)
         bearer = bytearray(secrets.token_urlsafe(48), "ascii")
         gateway_bearer = bytearray(secrets.token_urlsafe(48), "ascii")
         kept_admin, kept_gateway = bytearray(bearer), bytearray(gateway_bearer)
@@ -502,7 +521,7 @@ def _inside_bundled_agent(run: ServiceTreeRun) -> RungCheck:
 def _issue_legacy_key(tree: ServiceTree) -> UUID:
     if tree.profile.profile_id is None:
         raise AcceptanceError("the profile has no identity")
-    python = (tree.package / "python.exe").resolve(strict=True)
+    python = package_python(tree.package)
     control = tree.run_directory / f"key-request-{uuid4().hex}.json"
 
     def request() -> str:
@@ -603,14 +622,53 @@ def _approve(tree: ServiceTree, receipt: Mapping[str, Any]) -> str | None:
     return str(code) if code is not None else f"exit {result.returncode}"
 
 
-def _custody(tree: ServiceTree, *arguments: str) -> bool:
-    """Run one removal of :mod:`native_custody` with the package's interpreter; say whether it succeeded."""
+@dataclass(frozen=True, slots=True, order=True)
+class NativeCredential:
+    """One native credential by its identifier: the namespace and account every native store addresses."""
+
+    namespace: str
+    account: str
+
+    @classmethod
+    def of_target(cls, target: str) -> NativeCredential:
+        """Read a Windows Credential Manager target, ``namespace:account``, as its identifier."""
+        namespace, separator, account = target.partition(":")
+        if not separator or not namespace or not account:
+            raise LadderCheckError("a native credential target without a namespace and an account")
+        return cls(namespace, account)
+
+
+def recorded_credentials(root: Path, profile_id: UUID, reference: UUID | None) -> tuple[NativeCredential, ...]:
+    """Return the identifiers the run's own records name: the key's client credential and each control anchor.
+
+    The control anchors are read from the custody tree of ``root``, one per
+    installation directory that holds the profile, as the product's own
+    retirement reads them.
+    """
+    found: set[NativeCredential] = set()
+    if reference is not None:
+        found.add(NativeCredential(CLIENT_NAMESPACE, str(reference)))
+    base = root / ".automation-v1"
+    for installation in sorted(base.iterdir()) if base.is_dir() else ():
+        try:
+            installation_id = UUID(installation.name)
+        except ValueError:
+            continue
+        if str(installation_id) == installation.name and (installation / str(profile_id)).is_dir():
+            found.add(NativeCredential(CONTROL_NAMESPACE, automation_native_account(root, installation_id, profile_id)))
+    return tuple(sorted(found))
+
+
+def _custody(tree: ServiceTree, reference: UUID | None, credentials: tuple[NativeCredential, ...]) -> bool:
+    """Remove ``credentials`` by identifier through :mod:`native_custody` in the package's interpreter."""
     result = run_command(
         [
-            str((tree.package / "python.exe").resolve(strict=True)),
+            str(package_python(tree.package)),
             "-I",
             str(Path(__file__).with_name("native_custody.py")),
-            *arguments,
+            str(tree.root.resolve()),
+            "-" if reference is None else str(reference),
+            *(value for item in credentials for value in (item.namespace, item.account)),
         ],
         cwd=tree.root,
         environment=tree.environment,
@@ -620,10 +678,10 @@ def _custody(tree: ServiceTree, *arguments: str) -> bool:
     return result.returncode == 0
 
 
-def native_targets() -> frozenset[str]:
-    """Return every target the native credential store lists now; names only, never a secret."""
+def native_targets() -> frozenset[str] | None:
+    """Return every target the Windows credential store lists now, names only; ``None`` where no store lists."""
     if sys.platform != "win32":
-        raise DriverMissingError("the native credential listing on this system")
+        return None
     result = run_command(["cmdkey", "/list"], cwd=REPO_ROOT, timeout_seconds=60, errors="replace")
     if result.returncode != 0:
         raise LadderCheckError("the native credential listing could not be read")
@@ -668,18 +726,34 @@ def run_targets(targets: frozenset[str], root_digest: str, reference: UUID | Non
     return frozenset(own)
 
 
-def _remove_run_credentials(tree: ServiceTree, reference: UUID | None, before: frozenset[str]) -> str:
-    """Revoke the key, remove what the run made by exact target, and require its own targets to equal ``before``'s."""
+def run_credentials(
+    recorded: tuple[NativeCredential, ...],
+    listed: frozenset[str] | None,
+    before: frozenset[str] | None,
+    root_digest: str,
+) -> tuple[NativeCredential, ...]:
+    """Return every identifier to remove: the recorded ones and, where a store lists, its diff for the root."""
+    made = () if listed is None or before is None else run_root_targets(listed - before, root_digest)
+    return tuple(sorted({*recorded, *(NativeCredential.of_target(target) for target in made)}))
+
+
+def _remove_run_credentials(tree: ServiceTree, reference: UUID | None, before: frozenset[str] | None) -> str:
+    """Revoke the key, remove what the run made by identifier, and on Windows compare the listing with ``before``."""
+    if tree.profile.profile_id is None:
+        raise AcceptanceError("the profile has no identity")
     root_digest = automation_root_digest(tree.root)
     revoked = reference is not None and _deny_all(tree)
-    if reference is not None and not _custody(tree, "client", str(reference)):
-        raise LadderCheckError("the legacy key's client credential was not removed")
-    made = run_root_targets(native_targets() - before, root_digest)
-    if made and not _custody(tree, "root", str(tree.root.resolve()), *made):
-        raise LadderCheckError(f"{len(made)} native credentials of the run were not removed")
-    if run_targets(native_targets(), root_digest, reference) != run_targets(before, root_digest, reference):
+    credentials = run_credentials(
+        recorded_credentials(tree.root, tree.profile.profile_id, reference), native_targets(), before, root_digest
+    )
+    if credentials and not _custody(tree, reference, credentials):
+        raise LadderCheckError(f"{len(credentials)} native credentials of the run were not removed")
+    listed = native_targets()
+    if listed is None or before is None:
+        raise UnportedPlatformError("the grant-wrap identifiers of the run, which only the Windows listing names")
+    if run_targets(listed, root_digest, reference) != run_targets(before, root_digest, reference):
         raise LadderCheckError("the run's own native credentials differ from their capture before the key was issued")
-    removed = f"{len(made)} native credentials removed by exact target"
+    removed = f"{len(credentials)} native credentials removed by identifier"
     return f"revoked by the person's deny act; {removed}" if revoked else removed
 
 

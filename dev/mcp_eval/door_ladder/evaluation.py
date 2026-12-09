@@ -10,6 +10,7 @@ whose failure fails the rung.
 
 from __future__ import annotations
 
+import sys
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from types import MappingProxyType
@@ -31,6 +32,28 @@ class DriverMissingError(Exception):
         """Name the capability the ladder has no driver for."""
         super().__init__(capability)
         self.capability = capability
+
+
+def this_system() -> str:
+    """Name the system the run is on."""
+    if sys.platform == "win32":
+        return "windows"
+    return "macos" if sys.platform == "darwin" else "linux"
+
+
+class UnportedPlatformError(Exception):
+    """The ladder's probe of a landed capability has no port to this system yet; the rung is ``not_run``.
+
+    It names the condition ``platform.<system>`` and, in the detail, the probe
+    part that is not ported, so a system the ladder cannot yet drive never
+    reads as the product's ``fail`` nor as its ``pass``.
+    """
+
+    def __init__(self, probe: str) -> None:
+        """Name the probe part that has no port to this system."""
+        super().__init__(probe)
+        self.probe = probe
+        self.condition = f"platform.{this_system()}"
 
 
 class PartMissingError(Exception):
@@ -120,6 +143,10 @@ def _run_check(check: RungCheck | None, rung: Rung, reachable: frozenset[str]) -
         return CheckOutcome(RungState.NOT_REACHABLE, missing=(error.part,))
     except RunConditionError as error:
         return CheckOutcome(RungState.NOT_RUN, missing=(error.condition,))
+    except UnportedPlatformError as error:
+        return CheckOutcome(
+            RungState.NOT_RUN, f"not yet ported to this system: {error.probe}", missing=(error.condition,)
+        )
     except DriverMissingError as error:
         return CheckOutcome(RungState.FAIL, f"the ladder has no driver for: {error.capability}")
     except LadderCheckError as error:

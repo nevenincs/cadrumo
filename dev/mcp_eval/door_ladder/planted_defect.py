@@ -99,7 +99,7 @@ def _planted_verdict(package: Path, run_directory: Path) -> RungVerdict:
         try:
             verdict = evaluate_rung(
                 rung("inside.bundled-agent"),
-                gather_product_facts(),
+                gather_product_facts(run_directory),
                 frozenset({RunInput.PACKAGE}),
                 service_tree_checks(run)["inside.bundled-agent"],
             )
