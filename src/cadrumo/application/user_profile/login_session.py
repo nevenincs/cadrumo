@@ -46,6 +46,7 @@ from .custody_ports import (
 )
 from .custody_record_ports import ProfileCustodyPasswordMaterialPort
 from .custody_repository import profile_custody_transaction_lock
+from .custody_transactions import ProfileCustodyTransactionError
 from .language_resolver import refresh_active_profile_output_language
 from .login_session_port import (
     ProfileBucketSessionPort,
@@ -536,6 +537,7 @@ def _authenticate_unthrottled_candidate(
     if evaluation.throttled:
         raise ProfileLoginThrottledError(remaining_seconds=evaluation.remaining_seconds)
     _settle_password_replacement(UUID(bucket_id), storage_root=storage_root)
+    _settle_interrupted_create(UUID(bucket_id), storage_root=storage_root)
     candidate = _authenticate_candidate_or_record_failure(
         bucket_id=bucket_id,
         storage_root=storage_root,
@@ -565,6 +567,29 @@ def _settle_password_replacement(profile_id: UUID, *, storage_root: Path) -> Non
         return
     with profile_custody_transaction_lock(storage_root, profile_id):
         resolve_profile_custody_password_replacement(profile_id, root=storage_root)
+
+
+def _settle_interrupted_create(profile_id: UUID, *, storage_root: Path) -> None:
+    """Finish the create a crash left between publishing the capsule and its receipt.
+
+    The capsule is published and readable, so a create recovery cannot settle
+    does not refuse the sign-in: it is logged, the journal is left as it is,
+    and the profile listing reports the creation as unresolved.  Recovery never
+    moves a pointer that has changed since the create began.
+    """
+    # The custody service imports this module for its deletion effects, so the
+    # reverse import is taken at call time.
+    from .custody_service import ProfileCustodyTransactionService
+
+    try:
+        ProfileCustodyTransactionService(root=storage_root).settle_interrupted_create(profile_id)
+    except ProfileCustodyTransactionError as error:
+        diagnostic_event(
+            _log,
+            "profile_creation_unresolved",
+            fields={"profile_id": str(profile_id), **diagnostic_error_fields(error)},
+            level=logging.WARNING,
+        )
 
 
 def _resolve_login_password(callback: Callable[[], str] | None) -> str:

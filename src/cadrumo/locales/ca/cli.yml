@@ -3253,6 +3253,9 @@ cli:
         row_help: Clau de fila de l'immoble, la que mostra `list`.
         value_help: Una dada FET=VALOR; repeteix l'opció per a diverses dades.
       list:
+        creation_unresolved_line: La creació de {profile} no va acabar. Inicia la
+          sessió al perfil per acabar-la; si continua sense acabar, la selecció de
+          perfil ha canviat des d'aleshores i necessita la teva atenció.
         incoherent_observation_advisory: 'No s''ha pogut obtenir un llistat fiable
           de perfils (estat: {outcome}). Torna a executar l''ordre; si persisteix,
           revisa l''emmagatzematge de perfils.'

@@ -3244,6 +3244,9 @@ cli:
         row_help: Az ingatlan sorkulcsa, ahogy a `list` mutatja.
         value_help: Egy TÉNY=ÉRTÉK adat; több adathoz ismételd az opciót.
       list:
+        creation_unresolved_line: A(z) {profile} profil létrehozása nem fejeződött
+          be. Jelentkezz be a profilba a befejezéséhez; ha továbbra sem fejeződik
+          be, a profilválasztás azóta megváltozott, és a figyelmedet igényli.
         incoherent_observation_advisory: 'A profillista nem volt megbízhatóan beolvasható
           (állapot: {outcome}). Futtasd újra a parancsot; ha továbbra is fennáll,
           ellenőrizd a profiltárolót.'

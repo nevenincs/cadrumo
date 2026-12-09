@@ -139,7 +139,7 @@ def _observation(
 
 
 def profiles() -> dict[str, object]:
-    """The profiles on this computer as ``config profile list`` lists them: labels, selection and unconfirmed saves."""
+    """The profiles on this computer as ``config profile list`` lists them: labels, selection and unfinished saves."""
     from cadrumo.application.user_profile.profile_summary import profile_listing
     from cadrumo.core.errors.hierarchy import CadrumoError
 
@@ -148,7 +148,12 @@ def profiles() -> dict[str, object]:
     except (CadrumoError, OSError):
         return {"rows": [], "complete": False}
     rows = [
-        {"name": row.name, "active": row.active, "publication_unconfirmed": row.publication_unconfirmed}
+        {
+            "name": row.name,
+            "active": row.active,
+            "publication_unconfirmed": row.publication_unconfirmed,
+            "creation_unresolved": row.creation_unresolved,
+        }
         for row in listing.result().profiles
     ]
     return {"rows": rows, "complete": listing.inventory.recognized}

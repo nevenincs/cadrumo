@@ -33,6 +33,8 @@ class ProfilePointerPayload(OutputSchema):
     active: bool
     publication_unconfirmed: bool = False
     """The profile is saved, but the disk has not yet confirmed the save is durable."""
+    creation_unresolved: bool = False
+    """The profile is saved, but the creation that saved it never finished; signing in finishes it."""
 
 
 class ConfigListResult(OutputSchema):

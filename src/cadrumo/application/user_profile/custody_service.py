@@ -309,6 +309,31 @@ class ProfileCustodyTransactionService:
         if staged_label.label != label_value:
             raise ProfileCustodyTransactionConflictError("verified create stage label differs from its journal")
 
+    def settle_interrupted_create(
+        self,
+        profile_id: UUID,
+        *,
+        now: datetime | None = None,
+    ) -> ProfileCustodyTransactionReceipt | None:
+        """Finish the create that published this profile's capsule, when a crash left it unfinished.
+
+        The probe reads the committed capsule's transaction and its journal
+        without the profile lock, so a settled profile costs two bounded reads
+        and nothing is written.  An unfinished create is recovered under the
+        lock by :meth:`recover_create`.  A create recovery cannot settle raises,
+        and its journal is left as it was, for the listing to report.
+        """
+        transaction_id = self._adapters.load_password_material(profile_id, root=self._root).commit.transaction_id
+        if not os.path.lexists(self._repository.journal_path(transaction_id)):
+            return None
+        journal = self._repository.load_journal(transaction_id)
+        if (
+            journal.operation is not ProfileCustodyTransactionOperation.CREATE
+            or journal.state is ProfileCustodyTransactionState.COMPLETE
+        ):
+            return None
+        return self.recover_create(transaction_id, now=now)
+
     def recover_create(
         self,
         transaction_id: UUID,

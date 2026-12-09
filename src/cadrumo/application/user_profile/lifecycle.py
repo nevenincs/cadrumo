@@ -249,9 +249,5 @@ class ProfileCapsuleLifecycle:
         """Execute a confirmed profile deletion."""
         return self._transactions.execute_delete(confirmation)
 
-    def recover_create(self, transaction_id: UUID) -> ProfileCustodyTransactionReceipt | None:
-        """Recover a previously interrupted profile creation."""
-        return self._transactions.recover_create(transaction_id)
-
 
 __all__ = ["ProfileCapsuleLifecycle"]

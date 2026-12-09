@@ -22,6 +22,7 @@ from uuid import UUID
 
 import pytest
 
+from ......application.user_profile.custody_service import ProfileCustodyTransactionService
 from ......application.user_profile.custody_transactions import ProfileCustodyTransactionRefusalError
 from ......application.user_profile.lifecycle import ProfileCapsuleLifecycle
 from ......core.storage_taxonomy import StorageCategory
@@ -246,7 +247,7 @@ def test_crash_between_confirm_and_delete_leaves_an_intact_capsule_and_no_resuma
             ProfileCustodyTransactionRefusalError,
             match="does not name a custody create transaction",
         ):
-            lifecycle.recover_create(stale_transaction_id)
+            ProfileCustodyTransactionService(root=root).recover_create(stale_transaction_id)
 
         journal = lifecycle.prepare_delete(profile_id=_PROFILE_ID)
         confirmation = lifecycle.confirm_delete(journal)

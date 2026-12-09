@@ -3060,6 +3060,9 @@ cli:
         row_help: Row key of the property, as «list» shows it.
         value_help: One FACT=VALUE fact; repeat the option for several facts.
       list:
+        creation_unresolved_line: Creating {profile} did not finish. Sign in to the
+          profile to finish it; if it stays unfinished, the profile selection changed
+          since and it needs your attention.
         incoherent_observation_advisory: 'The profile listing could not be read coherently
           (outcome: {outcome}). Run the command again; if it persists, inspect the
           profile storage.'
