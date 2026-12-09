@@ -10274,7 +10274,6 @@
     "src/cadrumo/entrypoints/tests/test_lifecycle_clock_gate_amendment.py: year bound: filing_year=2026",
     "src/cadrumo/entrypoints/tests/test_lifecycle_clock_gate_amendment.py: year date: datetime(2026, 1, 15, 12, 0, tzinfo=UTC)",
     "src/cadrumo/entrypoints/tests/test_lifecycle_clock_gate_amendment.py: year date: datetime(2026, 1, 15, 13, 0, tzinfo=UTC)",
-    "src/cadrumo/entrypoints/tests/test_m303_calculate_operation_evidence.py: year date: datetime(2026, 1, 2, 10, tzinfo=UTC)",
     "src/cadrumo/entrypoints/tests/test_m347_ledger_verdict_parity.py: year bound: _FILING_YEAR=2025",
     "src/cadrumo/entrypoints/tests/test_m347_ledger_verdict_parity.py: year date: date(2020, 1, 1)",
     "src/cadrumo/entrypoints/tests/test_m347_ledger_verdict_parity.py: year date: datetime(2026, 1, 15, 9, 0, tzinfo=UTC)",
