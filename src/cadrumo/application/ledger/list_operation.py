@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from types import MappingProxyType
 from typing import Final
 from uuid import UUID
 
@@ -59,6 +60,7 @@ from .transaction_projection import (
 
 _CONCEPT_WORDS_PREFIX: Final = f"{ENTRY_OPTION_LABEL_PREFIX}gasto_capital_inmobiliario."
 """Where the words of a rental expense concept live; the entry options serve the same words."""
+_NO_LISTED_WITHHOLDING: Final = MappingProxyType[str, tuple[MovementWithholding, ...]]({})
 
 
 def rental_expense_concept_words(concept: GastoCapitalInmobiliario | None, language: OutputLanguage) -> str | None:
@@ -265,7 +267,7 @@ class LedgerListExecutor:
                     invoices=invoices,
                 )
                 if invoices is not None
-                else {}
+                else _NO_LISTED_WITHHOLDING
             )
             return LedgerListProjection(
                 profile_id=payload.profile_id,
