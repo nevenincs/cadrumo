@@ -558,10 +558,23 @@ def test_a_domestic_reverse_charge_kind_is_never_asked_for_a_tier() -> None:
             operation=_authority_operation_for_test,
             transaction_date=_ON_DATE,
         )
+        # An intra-community supply of goods to a registered business is exempt
+        # (LIVA art. 25) and never asked for a tier, while a sale to a consumer
+        # whose art. 73 position is unstated may yet be located in Spain
+        # (art. 68.Tres.b), so its tier is asked.
         assert not domestic_rate_tier_is_required(
             issuer_residency=IvaTerritorialScope.from_registry("es_mainland"),
             customer_residency=IvaTerritorialScope.from_registry("eu_member"),
             kind=TransactionKind("goods"),
+            customer_tax_status=CustomerTaxStatus.from_registry("b2b_iva_registered"),
+            operation=_authority_operation_for_test,
+            transaction_date=_ON_DATE,
+        )
+        assert domestic_rate_tier_is_required(
+            issuer_residency=IvaTerritorialScope.from_registry("es_mainland"),
+            customer_residency=IvaTerritorialScope.from_registry("eu_member"),
+            kind=TransactionKind("goods"),
+            customer_tax_status=CustomerTaxStatus.from_registry("b2c_consumer"),
             operation=_authority_operation_for_test,
             transaction_date=_ON_DATE,
         )
