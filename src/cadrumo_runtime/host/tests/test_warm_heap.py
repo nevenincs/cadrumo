@@ -8,6 +8,7 @@ each case restores the test session's own freeze afterwards.
 from __future__ import annotations
 
 import gc
+import weakref
 from collections.abc import Generator
 from pathlib import Path
 from typing import cast
@@ -45,19 +46,39 @@ def _host(warm_heap: WarmHeapFreeze | None) -> ProfileWorkerOperationHost:
     )
 
 
+class _Node:
+    """A weakly referenceable object that can sit in a reference cycle."""
+
+    def __init__(self) -> None:
+        self.peer: object = self
+
+
+def _collector_traverses(target: object) -> bool:
+    """Whether the cyclic collector still lists ``target``; a frozen object is not listed.
+
+    The freeze count is the live size of the permanent generation, so frozen
+    objects another thread frees lower it at any moment; membership is exact.
+    """
+    return any(candidate is target for candidate in gc.get_objects())
+
+
 def test_a_freeze_collects_first_and_a_release_returns_every_object() -> None:
     warm_heap = WarmHeapFreeze()
-    cycle: list[object] = []
-    cycle.append(cycle)
+    cycle = _Node()
+    garbage = weakref.ref(cycle)
     del cycle
+    survivor: list[object] = []
     epoch = warm_heap.epoch
     warm_heap.freeze(epoch)
-    frozen = gc.get_freeze_count()
-    assert warm_heap.frozen and frozen > 0
+    assert warm_heap.frozen and gc.get_freeze_count() > 0
+    assert garbage() is None
+    assert not _collector_traverses(survivor)
+    later: list[object] = []
     warm_heap.freeze(epoch)
-    assert gc.get_freeze_count() == frozen
+    assert _collector_traverses(later)
     warm_heap.release()
     assert not warm_heap.frozen and gc.get_freeze_count() == 0
+    assert _collector_traverses(survivor)
     warm_heap.release()
     assert gc.get_freeze_count() == 0
 
