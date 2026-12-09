@@ -65,10 +65,13 @@ _YEAR = 2025
 _T0 = datetime(2026, 8, 14, 9, 0, tzinfo=UTC)
 _T1 = datetime(2026, 8, 14, 10, 0, tzinfo=UTC)
 _SUMMARY = BindingSourceKind.M303_REGIMEN_SIMPLIFICADO_ANNUAL_SUMMARY
+# The general-regime totals, with the printed boxes [27] and [45] a filed 303 copies them into and the 390 reads.
 _GENERAL_REGIME_303_TOTALS = (
     "iva.cuota-devengada-total",
     "iva.cuota-deducible-total",
     "iva.resultado-regimen-general",
+    "27",
+    "45",
 )
 _PRORRATA_REGULARIZACION = validated_casilla_id("44")
 
