@@ -487,8 +487,8 @@ cli:
           leave both out.
         euro_rate_unavailable_message: No euro exchange rate for {currency} on {date}
           was found, so this invoice was recorded without a euro value and is left
-          out of euro totals until a rate is added. State the invoice's exchange rate
-          to bring it into those totals.
+          out of euro totals until a rate is added. {action} to bring it into those
+          totals.
         exercised_deduction_period_help: Period token of that declaracion-liquidacion
           (0A, 1T-4T, 01-12). Give it with the year; a combined calendar string is
           refused.

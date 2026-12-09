@@ -509,8 +509,8 @@ cli:
           vagy hagyd ki mindkettőt.
         euro_rate_unavailable_message: Nem található euró árfolyam {currency} pénznemre
           {date} napra, ezért a számla euróérték nélkül került rögzítésre, és kimarad
-          az eurós összesítésekből, amíg árfolyam nem kerül hozzá. Add meg a számla
-          árfolyamát, hogy bekerüljön ezekbe az összesítésekbe.
+          az eurós összesítésekből, amíg árfolyam nem kerül hozzá. {action}, hogy
+          bekerüljön ezekbe az összesítésekbe.
         exercised_deduction_period_help: Ennek a bevallásnak az időszak-tokenje (0A,
           1T-4T, 01-12). Add meg az évvel együtt; az összevont naptári írásmódot elutasítja.
         exercised_deduction_year_help: Annak a bevallásnak az éve, amelyben az eredeti

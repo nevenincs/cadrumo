@@ -18,7 +18,12 @@ from ....application.invoices.catalogue_add_contracts import (
     InvoiceAddResult,
 )
 from ....application.invoices.catalogue_creation import build_catalogue_invoice
+from ....application.invoices.catalogue_lifecycle import CatalogueInvoicePatch
 from ....application.invoices.catalogue_read_projection import CatalogueInvoiceSnapshot, InvoiceDocumentIndex
+from ....application.operator_actions.catalogue import lookup_action
+from ....application.operator_actions.served_actions import served_action_fields
+from ....core.config import override_settings
+from ....core.external_constants import SUPPORTED_OUTPUT_LANGUAGES, OutputLanguage
 from ....core.json_contract import Notice, ResolvedNoticeAction
 from ....core.operations import OperationEffect
 from ....domain.calculations.registry.authority import bundled_indexed_authority
@@ -26,6 +31,7 @@ from ....domain.invoices.models import Invoice
 from ....domain.iva.schema import InvoiceKind
 from ....tests.ecb_stub import ecb_csv_fetch
 from .. import ledger_business_invoice_commands as handler
+from ..verb_input_schema import build_verb_input_schema
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_entrypoint, pytest.mark.usefixtures("operation")]
 
@@ -34,6 +40,7 @@ _PROFILE = UUID("50505050-5050-4505-8505-505050505050")
 # explicitly reports no observations; the EUR case does not need a conversion.
 _OPERATION_ID = "e" * 64
 _RATELESS_PROVIDER = EcbReferenceRateProvider(fetch=ecb_csv_fetch({}))
+_RATE_ACTION_ID = "operator.ledger.invoice.update.fx_rate"
 
 
 def _invoice(currency: str, invoice_number: str) -> Invoice:
@@ -114,6 +121,68 @@ def test_the_missing_rate_notice_opens_the_invoice_update_that_states_a_rate(mon
     assert {binding.argument_name: binding.value for binding in action.argument_bindings} == {
         "invoice_id": notice.context["invoice_id"]
     }
+
+
+def _rate_notice(captured: dict[str, object]) -> Notice:
+    (notice,) = (
+        notice
+        for notice in cast(list[Notice], captured["notices"])
+        if notice.code == "ledger.invoice.euro_rate_unavailable"
+    )
+    return notice
+
+
+@pytest.mark.parametrize("language", SUPPORTED_OUTPUT_LANGUAGES)
+def test_the_missing_rate_notice_names_its_action_in_the_words_it_is_served_under(
+    monkeypatch: pytest.MonkeyPatch, language: str
+) -> None:
+    """The sentence says the remedy as the control the operator acts on says it, in every language."""
+    with override_settings(cadrumo_output_language=language):
+        notice = _rate_notice(_present_add_result(monkeypatch, currency="USD", invoice_number="FX-NO-RATE-003"))
+    words = served_action_fields(_RATE_ACTION_ID, OutputLanguage(language))["action_words"]
+
+    assert isinstance(words, str)
+    assert words in notice.message
+    assert "{" not in notice.message
+    assert isinstance(notice.action, ResolvedNoticeAction)
+    assert notice.action.action.action_id == _RATE_ACTION_ID
+
+
+def test_the_rate_the_notice_leaves_to_the_operator_reaches_the_update_as_its_declared_rate(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The action's unbound argument is a live input of its target, and that input states the rate."""
+    notice = _rate_notice(_present_add_result(monkeypatch, currency="USD", invoice_number="FX-NO-RATE-004"))
+    assert isinstance(notice.action, ResolvedNoticeAction)
+    assert notice.context is not None
+    bound = {binding.argument_name for binding in notice.action.argument_bindings}
+    declared = {spec.argument_name for spec in lookup_action(_RATE_ACTION_ID).argument_specifications}
+    operator_supplied = declared - bound
+    live = {parameter.name for parameter in build_verb_input_schema(notice.action.action.target_command_key).parameters}
+
+    assert operator_supplied == {"fx_rate"}
+    assert operator_supplied <= live
+
+    submitted: list[CatalogueInvoicePatch] = []
+
+    class _SubmittedError(Exception):
+        pass
+
+    def _capture(_ctx: object, _invoice_id: str, patch: CatalogueInvoicePatch, *, figures_stdin: bool) -> None:
+        submitted.append(patch)
+        raise _SubmittedError
+
+    monkeypatch.setattr(handler, "_submit_invoice_update", _capture)
+    with pytest.raises(_SubmittedError):
+        handler.invoice_update(
+            cast(typer.Context, cast(object, None)),
+            invoice_id=notice.context["invoice_id"],
+            fx_rate="0.9250",
+        )
+
+    (patch,) = submitted
+    assert patch.model_fields_set == {"declared_fx_rate"}
+    assert patch.declared_fx_rate == Decimal("0.9250")
 
 
 def test_a_euro_invoice_carries_no_rate_warning(monkeypatch: pytest.MonkeyPatch) -> None:

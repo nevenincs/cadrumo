@@ -46,6 +46,7 @@ from ...application.invoices.simplificada_advisory import (
 from ...application.invoices.source_observations import iva_category_for_operation_type
 from ...application.operations.public_scalar import PublicDecimal
 from ...application.operator_actions.models import ActionReference
+from ...application.operator_actions.served_actions import ACTION_WORDS_LOCALE_KEYS
 from ...core.aggregation import IntracomOperationType
 from ...core.errors.error_codes import resolve_error_message
 from ...core.external_constants import DEFAULT_CURRENCY
@@ -177,6 +178,10 @@ def _parse_invoice_lines(raw_lines: Sequence[str]) -> tuple[InvoiceLine, ...]:
     return tuple(InvoiceLine.model_validate(payload) for payload in invoice_line_objects(raw_lines))
 
 
+_EURO_RATE_ACTION_ID: Final = "operator.ledger.invoice.update.fx_rate"
+"""The catalogue action that states a foreign invoice's exchange rate."""
+
+
 def _euro_value_pending_notices(
     invoice: Invoice | CatalogueInvoiceRecordPayload, *, pending: bool | None = None
 ) -> list[Notice]:
@@ -184,7 +189,9 @@ def _euro_value_pending_notices(
 
     The invoice is kept and held back from every euro figure until a rate is
     stamped on it. Without this notice the first sign was a refusal at
-    calculation, far from the capture that could have been corrected.
+    calculation, far from the capture that could have been corrected. The
+    message names the remedy in the words its typed action is served under,
+    so the sentence and the control the operator acts on cannot drift apart.
     """
     if pending is None:
         if not isinstance(invoice, Invoice):
@@ -200,9 +207,10 @@ def _euro_value_pending_notices(
                 "cli.app.ledger.invoice.euro_rate_unavailable_message",
                 currency=invoice.currency,
                 date=invoice.issued_at.isoformat(),
+                action=tr(ACTION_WORDS_LOCALE_KEYS[_EURO_RATE_ACTION_ID]),
             ),
             action=resolve_notice_action(
-                action=ActionReference(action_id="operator.ledger.invoice.update.fx_rate"),
+                action=ActionReference(action_id=_EURO_RATE_ACTION_ID),
                 argument_bindings=(
                     ResolvedActionArgument(
                         argument_name="invoice_id",
