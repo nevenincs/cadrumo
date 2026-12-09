@@ -5,7 +5,7 @@ tags:
 date: '2026-12-08'
 modified: '2026-12-09'
 body_schema: 'body-v2'
-body_hash: 'sha256:d03ff31645f0ab8a8b4ab42951c52b6947eb77f58efa1f9687c949aaa4795496'
+body_hash: 'sha256:65d9d2e6ffc7da153e0c4d83cd45cf727aa88d1981131f436c28acb429738cc4'
 related:
   - "[[2026-12-08-external-agent-mcp-plan]]"
 ---
@@ -375,6 +375,31 @@ related:
 - `S03` `M` `src/cadrumo/application/live/tests/borrador_100_operation_support.py`
 - `S03` `verify:` `pytest test_operation_policy_table test_operation_policy_rows test_sede_view_operation test_person_act_frontend_matrix test_view_stream_relay test_operation_frontend_source_scan test_operation_scope_resolution (159)` -> `pass`
 - `S03` `verify:` `ruff check, ruff format, ty on touched files` -> `pass`
+- `S86` `M` `dev/mcp_eval/door_ladder/catalogue.py`
+- `S86` `M` `dev/mcp_eval/door_ladder/door_client.py`
+- `S86` `M` `dev/mcp_eval/door_ladder/evaluation.py`
+- `S86` `M` `dev/mcp_eval/door_ladder/probe.py`
+- `S86` `M` `dev/mcp_eval/door_ladder/product_facts.py`
+- `S86` `M` `dev/mcp_eval/door_ladder/service_tree.py`
+- `S86` `D` `dev/mcp_eval/door_ladder/stand_in_launcher.py`
+- `S86` `D` `dev/mcp_eval/door_ladder/stand_in_provider.py`
+- `S86` `A` `dev/mcp_eval/door_ladder/stand_in_model_server.py`
+- `S86` `A` `dev/mcp_eval/door_ladder/tree_judgement.py`
+- `S86` `M` `dev/mcp_eval/tests/test_door_ladder_tree.py`
+- `S86` `A` `dev/mcp_eval/tests/test_door_ladder_model_server.py`
+- `S86` `M` `dev/quality/metadata/import_load_targets.dev.json`
+- `S86` `M` `dev/quality/metadata/import_load_targets.json`
+- `S86` `verify:` `door-ladder[windows] inside.bundled-agent` -> `pass`
+- `S86` `verify:` `door-ladder[windows] legacy.stdio-key` -> `pass`
+- `S86` `verify:` `python -m dev.mcp_eval.door_ladder --package --expect-green inside.bundled-agent --expect-green legacy.stdio-key` -> `pass`
+- `S86` `verify:` `python -m dev.mcp_eval.door_ladder.planted_defect --package` -> `pass`
+- `S86` `verify:` `pytest dev/mcp_eval/tests door ladder (37 passed)` -> `pass`
+- `S86` `verify:` `lint-imports --config .importlinter --no-cache` -> `pass`
+- `S86` `verify:` `ruff check, ruff format --check, ty check on dev/mcp_eval` -> `pass`
+- `S86` `verify:` `just check-style` -> `fail`
+- `S86` `verify:` `just check-format` -> `fail`
+- `S86` `verify:` `just check-types` -> `fail`
+- `S86` `verify:` `just check-import-boundaries` -> `fail`
 
 ## Notes
 
@@ -420,3 +445,6 @@ related:
 - `S03` S04 `test_session_scope_lease.py:148` must pass the required peer class; left to S04, which owns that uncommitted file.
 - `S03` Follow-up: the session scope lease test's host context passes `LOCAL_CLIENT,` the class of a connection with no verified evidence; no other construction lacked the required peer class.
 - `S03` Review F1: the Sede view takes the desktop-only row from `PERSON_DRIVEN_OPERATIONS,` so the table refuses a command-line person whatever frontend it names; the Sede resolver and `sede_view_session` keep their label checks as defence in depth. F3: planning vocabulary removed from `person_acts.py.`
+- `S86` Green set on Windows is K1 and K3, measured on the package of c33fbbd742. K1 sub-checks session-origin and origin-record are `not_reachable;` K2 is `not_reachable` on package.console-helper; R01-R20 are `not_reachable` with parts named, R21-R23 `not_run.` The planted defect fails K1 on the outside tool server's admission.
+- `S86` check-style exit 1, check-format exit 1, check-types exit 1 and check-import-boundaries exit 7 (0 hard findings, 31 of 31 contracts kept, operational failures only): every finding lies outside `dev/mcp_eval,` in concurrent uncommitted src edits.
+- `S86` config profile sessions is not a session leak: three back-to-back calls keep the total at 3, each listing its own session; the previous call's session is gone at the next read.
