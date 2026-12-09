@@ -58,6 +58,16 @@ command = ["just", "_test-registry-seed"]
 after = ["authority", "desktop-frontend-setup"]
 exclusive = ["fixtures"]
 
+# The window projections the live desktop Playwright configuration requires
+# when the repository contracts evaluate it; the same producer, all of the
+# families the desktop frontend imports.
+[[node]]
+name = "window-seed"
+kind = "prerequisite"
+command = ["just", "fixtures-seed-window"]
+after = ["authority", "desktop-frontend-setup"]
+exclusive = ["fixtures"]
+
 # ── Long test populations ───────────────────────────────────────────────────
 
 [[node]]
@@ -108,13 +118,14 @@ weight = 6
 after = ["authority", "desktop-frontend-setup"]
 exclusive = ["fixtures", "cmake"]
 
+# `--no-deps`: the window seed is its own prerequisite node above.
 [[node]]
 name = "repository-contracts-parallel"
 kind = "pytest-parallel"
-command = ["just", "test-repository-contracts-parallel"]
+command = ["just", "--no-deps", "test-repository-contracts-parallel"]
 weight = 3
 workers = 3
-after = ["authority"]
+after = ["authority", "window-seed"]
 
 # ── Documentation ───────────────────────────────────────────────────────────
 

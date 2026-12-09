@@ -241,6 +241,7 @@ def test_prerequisites_precede_every_node_that_needs_them() -> None:
             "registry-collect",
             "registry-load",
             "registry-seed",
+            "window-seed",
             "registry-calculations",
             "registry-calculations-serial",
             "registry-conformance",
@@ -252,10 +253,11 @@ def test_prerequisites_precede_every_node_that_needs_them() -> None:
             "integration-parallel",
             "integration-serial",
         ),
-        "desktop-frontend-setup": ("registry-conformance", "registry-seed", "check-code"),
+        "desktop-frontend-setup": ("registry-conformance", "registry-seed", "window-seed", "check-code"),
         "registry-collect": ("registry-calculations", "registry-calculations-serial", "registry-conformance"),
         "registry-load": ("registry-calculations", "registry-calculations-serial", "registry-conformance"),
         "registry-seed": ("registry-conformance",),
+        "window-seed": ("repository-contracts-parallel",),
     }
     assert "docs-build" in graph.node("docs-strict-build-test").after
     waiting = sorted(node.name for node in graph.nodes if "docs-build" in node.after)
@@ -267,10 +269,28 @@ def test_prerequisites_precede_every_node_that_needs_them() -> None:
             assert waves[prerequisite] < waves[dependent]
 
 
+def test_the_repository_contracts_run_after_the_window_projections_are_seeded() -> None:
+    """The live desktop configuration they evaluate refuses without the seeded window projections.
+
+    In the gate the seed is its own exclusive node, so the population skips its
+    recipe's dependencies; run alone, the recipe seeds them itself.
+    """
+    graph = _graph()
+    contracts = graph.node("repository-contracts-parallel")
+    recipe, with_dependencies = _node_recipe(contracts)
+    seed_recipe, _ = _node_recipe(graph.node("window-seed"))
+
+    assert seed_recipe == "fixtures-seed-window"
+    assert seed_recipe in _dependencies(recipe)
+    assert not with_dependencies, "the population would seed again, outside the fixtures lock"
+    assert "window-seed" in contracts.after
+    assert _waves()["window-seed"] < _waves()["repository-contracts-parallel"]
+
+
 def test_writers_of_shared_output_never_run_together() -> None:
     graph = _graph()
     holders = {
-        "fixtures": {"registry-seed", "check-code", "fixtures-check"},
+        "fixtures": {"registry-seed", "window-seed", "check-code", "fixtures-check"},
         "cmake": {"check-code"},
         "docs-output": {"docs-build", "ci-contracts-parallel"},
         "distributions": {"build-distributions"},

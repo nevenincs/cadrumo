@@ -1350,9 +1350,11 @@ test-repository-contracts:
     @just test-repository-contracts-parallel
     @just test-repository-contracts-serial
 
-[doc('Run the parallel pass of the repository and developer-tool contract tests.')]
+# The desktop live-lane tests evaluate the live Playwright configuration, which
+# requires the seeded window projections, so they are seeded first.
+[doc('Seed the window projections, then run the parallel pass of the repository and developer-tool contract tests.')]
 [group('test')]
-test-repository-contracts-parallel:
+test-repository-contracts-parallel: fixtures-seed-window
     @uv run --no-sync pytest -v -n {{pytest_workers}} -m "(unit or integration) and not serial and not perf and not external_tool and not os_keychain and not windows_only and not native_package and not resident_service and not private_ingest_corpus and not google_publisher_client" dev/acceptance dev/mcp_eval/tests dev/audit/tests dev/corpus/tests dev/dependency_observation/tests dev/desktop_agent_live/tests dev/docs dev/env/tests dev/fixture_projections/tests dev/identity/tests dev/ingest_harness/tests dev/init/tests dev/locales/tests dev/measure/tests dev/operation_contract_manifest/tests dev/quality/tests dev/readme/tests dev/runtime_lifecycle/tests dev/sanitizer/tests dev/smoke/tests dev/tui/tests dev/tui/harness/tests {{harness_exclusions}} --ignore=dev/docs/tests --ignore=dev/docs/apidocs/tests --ignore=dev/docs/terminology/tests/test_sweep_live_service.py --ignore=dev/quality/tests/test_fixes.py --ignore=dev/quality/tests/test_ty_fix_boundary.py
 
 [doc('Run the serial pass of the repository and developer-tool contract tests.')]
