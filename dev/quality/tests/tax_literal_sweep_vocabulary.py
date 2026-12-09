@@ -572,6 +572,17 @@ def machine_unit_name(name: str) -> bool:
     return not (_limit_name(name) and name_words(name) & _AMBIGUOUS_UNIT_WORDS)
 
 
+_PROTECTED_INTAKE_CAPACITY_NAME: Final = re.compile(r"_?PROTECTED_[A-Z0-9_]+_MAX_(?:ROWS|COLUMNS|CELLS|MEMBERS)")
+
+"""A name declaring how much of an untrusted file a protected intake reads before it refuses the file, as in
+``_PROTECTED_WORKBOOK_MAX_ROWS``: a decompression-bomb capacity, not how many rows a form holds."""
+
+
+def protected_intake_capacity_name(name: str) -> bool:
+    """Whether ``name`` declares a protected intake's capacity, and says nothing of tax."""
+    return not tax_name(name) and _PROTECTED_INTAKE_CAPACITY_NAME.fullmatch(name) is not None
+
+
 def mechanic_name(name: str) -> bool:
     """A mechanic word or a lexical phrase speaks for a name unless the name also says tax."""
     if tax_name(name):

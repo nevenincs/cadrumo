@@ -112,6 +112,7 @@ from .tax_literal_sweep_vocabulary import (
     modelo_ids,
     name_words,
     period_codes,
+    protected_intake_capacity_name,
     reader_name,
     rounding_quantum,
     single_code_letter,
@@ -248,7 +249,35 @@ class _Sweep(BoundReader, ast.NodeVisitor):
             return True
         if number in {FIRST_YEAR, LAST_YEAR} and YEAR_NAME.search(name):
             return True
-        return self._only_cuts_a_sequence_short(name) or self._only_bounds_a_wire_length(name, number)
+        return (
+            self._only_cuts_a_sequence_short(name)
+            or self._only_bounds_a_wire_length(name, number)
+            or self._declares_protected_intake_capacity(name, number)
+        )
+
+    def _declares_protected_intake_capacity(self, name: str, number: float) -> bool:
+        """A protected intake's capacity refuses an untrusted file that exceeds it, and every read of it does that.
+
+        Only a whole count under a name that declares such a capacity is admitted, and only when each read is
+        the right side of a ``>`` that refuses what is over it; a capacity used any other way is a finding.
+        """
+        if not isinstance(number, int) or not protected_intake_capacity_name(name):
+            return False
+        reads = [
+            node
+            for node in ast.walk(self._tree)
+            if isinstance(node, ast.Name) and node.id == name and isinstance(node.ctx, ast.Load)
+        ]
+        return bool(reads) and all(self._is_exceeded_bound(read) for read in reads)
+
+    def _is_exceeded_bound(self, read: ast.Name) -> bool:
+        parent = self._parents.get(read)
+        return (
+            isinstance(parent, ast.Compare)
+            and len(parent.ops) == 1
+            and isinstance(parent.ops[0], ast.Gt)
+            and parent.comparators[0] is read
+        )
 
     @staticmethod
     def _names_its_calendar_unit(name: str, number: float) -> bool:

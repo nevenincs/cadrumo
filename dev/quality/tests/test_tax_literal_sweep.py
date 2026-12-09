@@ -31,7 +31,9 @@ sample, a freshness window), a calendar number stands under the unit it counts, 
 its module only cuts a sequence short and it counts no part of a form. A limit word alone speaks for
 no capacity, and the units ``S``, ``POINTS`` and ``VERSION`` do not speak for a limit word. A capacity
 is a power of two, or a round thousand whose every read is the ``max_length`` of a text, or a round ten
-thousand on a collection. A name can lie, so review keeps reading what a new name holds. A mapping
+thousand on a collection. A protected intake's capacity, a whole count under a name such as
+``_PROTECTED_WORKBOOK_MAX_ROWS`` whose every read refuses an untrusted file that exceeds it, is a
+decompression-bomb bound and stays. A name can lie, so review keeps reading what a new name holds. A mapping
 bound to a name that says it is keyed by a stored schema's version or by the transition that leaves one,
 as in ``_PATHS_BY_VERSION = MappingProxyType({15: ...})``, counts that schema's history in its integer
 keys, unless a tax word in the name says otherwise; a mapping nested inside it is read as any other.
@@ -761,6 +763,36 @@ def test_a_word_in_another_sense_is_not_a_finding(source: str) -> None:
 )
 def test_a_module_level_number_a_rule_admits_is_not_a_finding(source: str, owner: str) -> None:
     assert sweep_source(source, modelos=_FAKE_MODELOS, periods=_FAKE_PERIODS, owner=owner) == []
+
+
+_PROTECTED_INTAKE = (
+    "_PROTECTED_WORKBOOK_MAX_ROWS = 10_001\n"
+    "_PROTECTED_WORKBOOK_MAX_CELLS = 500_000\n"
+    "def read(row_number, cells):\n"
+    "    if row_number > _PROTECTED_WORKBOOK_MAX_ROWS or cells > _PROTECTED_WORKBOOK_MAX_CELLS:\n"
+    "        raise ValueError\n"
+)
+
+
+def test_a_protected_intake_capacity_is_admitted() -> None:
+    assert sweep_source(_PROTECTED_INTAKE, modelos=_FAKE_MODELOS, periods=_FAKE_PERIODS) == []
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        _PROTECTED_INTAKE + "_MAX_DEDUCTION = 301\n",
+        _PROTECTED_INTAKE + "def f(income):\n    return income > 12450\n",
+        _PROTECTED_INTAKE + "cap = Decimal('300.51')\n",
+        "_PROTECTED_WORKBOOK_MAX_ROWS = 10_001\nkept = rows[:_PROTECTED_WORKBOOK_MAX_ROWS]\n",
+        "_PROTECTED_WORKBOOK_MAX_ROWS = 10_001\nok = count <= _PROTECTED_WORKBOOK_MAX_ROWS\n",
+        "_PROTECTED_DEDUCTION_MAX_ROWS = 10_001\nok = count > _PROTECTED_DEDUCTION_MAX_ROWS\n",
+        "_WORKBOOK_MAX_ROWS = 10_001\nok = count > _WORKBOOK_MAX_ROWS\n",
+        "_PROTECTED_WORKBOOK_MAX_AMOUNT = 10_001\nok = count > _PROTECTED_WORKBOOK_MAX_AMOUNT\n",
+    ],
+)
+def test_a_protected_intake_capacity_admits_no_tax_literal_beside_it_and_nothing_else(source: str) -> None:
+    assert sweep_source(source, modelos=_FAKE_MODELOS, periods=_FAKE_PERIODS) != []
 
 
 def test_a_mechanics_owner_may_not_hold_a_decimal_tax_value() -> None:
