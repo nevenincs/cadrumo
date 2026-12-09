@@ -1,6 +1,7 @@
 """Run the whole catalogue once and report every rung, in one command on every system.
 
-A package whose keep-green modules differ from the checkout is not started:
+A package whose first-party modules or native images differ from the checkout
+is not started:
 its keep-green rungs are ``not_run`` with ``package.stale``, so an
 ``--expect-green`` naming them fails until the package is refreshed.
 """
@@ -12,6 +13,7 @@ from contextlib import ExitStack
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Final
 from uuid import uuid4
 
 from dev.temporary_output import prepare_temp_root
@@ -29,6 +31,9 @@ from .service_tree import (
     service_tree_checks,
 )
 from .verdicts import LadderReport, PackageComparison, RungVerdict
+
+_SHOWN: Final = 10
+"""How many differing modules a stale verdict's detail names; the report's package section lists them all."""
 
 
 def this_system() -> str:
@@ -107,7 +112,8 @@ def stale_keep_green_verdicts(
 ) -> tuple[RungVerdict, ...]:
     """Return every rung's verdict in catalogue order, a keep-green rung ``not_run`` on a stale package."""
     by_slug = {item.slug: item for item in evaluated}
-    detail = f"differing: {', '.join(stale)}"
+    shown = ", ".join(stale[:_SHOWN])
+    detail = f"{len(stale)} differing: {shown}" + (", ..." if len(stale) > _SHOWN else "")
     return tuple(
         not_run_verdict(item, (STALE_PACKAGE,), detail) if stale and item.keep_green else by_slug[item.slug]
         for item in rungs

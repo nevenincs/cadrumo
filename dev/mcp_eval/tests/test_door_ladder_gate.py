@@ -6,8 +6,11 @@ fixture listings or a temporary directory; no product process is started.
 
 from __future__ import annotations
 
+import hashlib
+import json
 from dataclasses import replace
 from pathlib import Path
+from uuid import UUID
 
 import pytest
 
@@ -17,17 +20,20 @@ from dev.mcp_eval.door_ladder.catalogue import RUNGS, Rung, RunInput, rung
 from dev.mcp_eval.door_ladder.evaluation import CheckOutcome, RunConditionError, evaluate, evaluate_rung
 from dev.mcp_eval.door_ladder.ladder import LadderRequest, stale_keep_green_verdicts
 from dev.mcp_eval.door_ladder.parts import KEY_PATH, SWITCH
-from dev.mcp_eval.door_ladder.planted_defect import PlantError, remove_copy
+from dev.mcp_eval.door_ladder.planted_defect import PlantError, remove_copy, remove_run_directory
 from dev.mcp_eval.door_ladder.product_facts import ProductFacts
 from dev.mcp_eval.door_ladder.service_tree import (
     ADDRESS_IN_USE,
     STALE_PACKAGE,
+    native_differences,
     parse_native_targets,
     run_root_targets,
-    stale_modules,
+    run_targets,
     typed_refusal,
 )
 from dev.mcp_eval.door_ladder.verdicts import LadderReport, RungState, RungVerdict, gate_exit_code
+from dev.packaging.native.build_fingerprint import declared_inventory
+from dev.packaging.native.build_stamp import RECORD_DIRECTORY, RECORD_SCHEMA, SETTLED
 from dev.paths import REPO_ROOT
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_entrypoint]
@@ -90,16 +96,78 @@ def test_every_repeated_expect_green_name_is_gated(arguments: list[str], code: i
     assert entry.main(["--run-dir", str(tmp_path), *arguments]) == code
 
 
-def test_only_differing_keep_green_modules_make_a_package_stale() -> None:
-    differing = ("cadrumo/application/x.py", "cadrumo_mcp/mcp/main.py", "cadrumo_runtime/host/y.py", "cadrumo_x/z.py")
+_IMAGE = "cadrumo-manager.exe"
 
-    assert stale_modules(differing) == ("cadrumo_mcp/mcp/main.py", "cadrumo_runtime/host/y.py")
-    assert stale_modules(("cadrumo/application/x.py",)) == ()
+
+def _staged_manager(
+    tmp_path: Path, inputs: dict[str, str], *, staged_to: str = "stage/Release/app", image: bytes = b"image"
+) -> Path:
+    """Lay out a binary directory whose manager record staged one image into its package, with ``inputs``."""
+    build = tmp_path / "build"
+    package = build / "stage" / "Release" / "app"
+    package.mkdir(parents=True)
+    (package / _IMAGE).write_bytes(image)
+    (build / "build-paths.json").write_text(json.dumps({"paths": {"generated": "generated"}}), encoding="utf-8")
+    records = build / "generated" / RECORD_DIRECTORY
+    records.mkdir(parents=True)
+    fingerprint = "0" * 64
+    head = {"schema": RECORD_SCHEMA, "component": "manager", "fingerprint": fingerprint}
+    (records / "manager.inputs.json").write_text(json.dumps({**head, "files": inputs}), encoding="utf-8")
+    staged = {"Release": {"package": staged_to, "artifacts": {_IMAGE: hashlib.sha256(b"image").hexdigest()}}}
+    record = {**head, "state": SETTLED, "inputs": "manager.inputs.json", "staged": staged}
+    (records / "manager.json").write_text(json.dumps(record), encoding="utf-8")
+    return package
+
+
+@pytest.fixture(scope="module")
+def manager_inputs() -> dict[str, str]:
+    """The checkout's own manager inputs, plus inputs that are not checkout files and are never compared."""
+    return {**declared_inventory("manager"), "@toolchain": "t", "<generated>/contract.h": "g", "C:/sdk/x.h": "s"}
+
+
+def test_a_package_whose_native_images_and_inputs_match_the_checkout_is_not_stale(
+    tmp_path: Path, manager_inputs: dict[str, str]
+) -> None:
+    assert native_differences(_staged_manager(tmp_path, manager_inputs)) == ()
+
+
+def test_a_changed_native_input_makes_the_package_stale(tmp_path: Path, manager_inputs: dict[str, str]) -> None:
+    key = next(key for key in manager_inputs if key.startswith("native/manager/"))
+
+    package = _staged_manager(tmp_path, {**manager_inputs, key: "f" * 64})
+
+    assert native_differences(package) == (f"{key} (manager)",)
+
+
+def test_a_native_input_the_build_never_read_makes_the_package_stale(
+    tmp_path: Path, manager_inputs: dict[str, str]
+) -> None:
+    key = next(key for key in manager_inputs if key.startswith("native/manager/"))
+    recorded = {name: value for name, value in manager_inputs.items() if name != key}
+
+    assert native_differences(_staged_manager(tmp_path, recorded)) == (f"{key} (manager, new)",)
+
+
+def test_a_native_image_that_is_not_the_recorded_one_makes_the_package_stale(
+    tmp_path: Path, manager_inputs: dict[str, str]
+) -> None:
+    package = _staged_manager(tmp_path, manager_inputs, image=b"another image")
+
+    assert native_differences(package) == (f"{_IMAGE} (manager image)",)
+
+
+def test_a_package_no_build_record_vouches_for_is_stale(tmp_path: Path, manager_inputs: dict[str, str]) -> None:
+    loose = tmp_path / "loose"
+    loose.mkdir()
+    elsewhere = _staged_manager(tmp_path, manager_inputs, staged_to="stage/Debug/app")
+
+    assert native_differences(loose) == ("native (no build records beside the package)",)
+    assert native_differences(elsewhere) == ("native (no native component recorded for the package)",)
 
 
 def test_on_a_stale_package_the_keep_green_rungs_are_not_run_and_fail_expect_green() -> None:
     evaluated = evaluate(tuple(item for item in RUNGS if not item.keep_green), NO_DOOR, frozenset(), {})
-    stale = ("cadrumo_mcp/mcp/main.py",)
+    stale = ("cadrumo/application/x.py", "cadrumo_mcp/mcp/main.py")
 
     verdicts = stale_keep_green_verdicts(evaluated, RUNGS, stale)
     report = LadderReport(system="windows", mode="harness", rungs=verdicts)
@@ -108,6 +176,7 @@ def test_on_a_stale_package_the_keep_green_rungs_are_not_run_and_fail_expect_gre
     assert report.slugs() == tuple(item.slug for item in RUNGS)
     assert k1.state is RungState.NOT_RUN
     assert k1.missing == (STALE_PACKAGE,)
+    assert "cadrumo/application/x.py" in k1.detail
     assert "cadrumo_mcp/mcp/main.py" in k1.detail
     assert gate_exit_code(report, ["inside.bundled-agent"]) == 1
     assert gate_exit_code(report, []) == 0
@@ -203,6 +272,20 @@ def test_the_native_listing_is_read_by_exact_target_and_only_the_runs_root_is_re
     assert run_root_targets(targets, "aaa") == ()
 
 
+def test_k3_compares_only_the_credentials_of_its_own_root_and_key() -> None:
+    reference = UUID(int=7)
+    own_key = f"cadrumo.automation.client-key.v1:{reference}"
+    other_key = f"cadrumo.automation.client-key.v1:{UUID(int=8)}"
+    targets = parse_native_targets(_LISTING) | {own_key, other_key}
+
+    assert run_targets(targets, "aaaa", reference) == {
+        "cadrumo.automation.control-anchor.v1:aaaa/i/p",
+        "cadrumo.automation.grant-wrap.v1:aaaa/i/p/w",
+        own_key,
+    }
+    assert run_targets(targets, "cccc", None) == frozenset()
+
+
 def test_the_planted_copy_is_removed_only_inside_its_run_directory(tmp_path: Path) -> None:
     run_directory = tmp_path / "run"
     copy = run_directory / "planted-package"
@@ -217,6 +300,18 @@ def test_the_planted_copy_is_removed_only_inside_its_run_directory(tmp_path: Pat
     with pytest.raises(PlantError):
         remove_copy(outside, run_directory)
     assert outside.is_dir()
+
+
+def test_the_planted_run_removes_its_own_run_directory(tmp_path: Path) -> None:
+    run_directory = tmp_path / "run"
+    (run_directory / "tree").mkdir(parents=True)
+    (run_directory / "tree" / "runtime.log").write_text("", encoding="utf-8")
+
+    remove_run_directory(run_directory)
+
+    assert not run_directory.exists()
+    with pytest.raises(PlantError):
+        remove_run_directory(run_directory)
 
 
 def test_the_agent_probe_runs_outside_the_checkout_without_memory_or_product_settings(

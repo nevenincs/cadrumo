@@ -5,7 +5,7 @@ tags:
 date: '2026-12-08'
 modified: '2026-12-09'
 body_schema: 'body-v2'
-body_hash: 'sha256:6ecb49d2e148276970cbc90f88080068ca6e03b15ecf8037035da752b7ff2b62'
+body_hash: 'sha256:88cc77b82e41150a6243b4c2cb105c5a6c431d31b93bbb7ed4783d8deb2c0c32'
 related:
   - "[[2026-12-08-external-agent-mcp-plan]]"
 ---
@@ -644,6 +644,17 @@ related:
 - `S86` `verify:` `door-ladder[windows] legacy.stdio-key` -> `pass`
 - `S86` `verify:` `python -m dev.mcp_eval.door_ladder.planted_defect --package (source 923f70d03a; K1 fail on the outside admission, planted copy removed)` -> `pass`
 - `S86` `verify:` `native credential listing after the package runs equals its capture before them (211 targets)` -> `pass`
+- `S86` `M` `dev/mcp_eval/tests/test_door_ladder_gate.py`
+- `S86` `verify:` `pytest dev/mcp_eval/tests -k door_ladder (59 passed)` -> `pass`
+- `S86` `verify:` `ruff check, ruff format --check, ty check (worktree and root venv) on the four files` -> `pass`
+- `S86` `verify:` `lint-imports --config .importlinter (31 kept, 0 broken)` -> `pass`
+- `S86` `verify:` `python -m dev.mcp_eval.door_ladder --package with read_package bound to a source differing only in cadrumo/.../automation_native_identity.py --expect-green inside.bundled-agent --expect-green legacy.stdio-key (K1-K3 not_run package.stale naming that module, exit 1 as required)` -> `pass`
+- `S86` `verify:` `the same with only native/manager/src/activation_probe.rs differing (package.stale naming it for manager and desktop, exit 1 as required)` -> `pass`
+- `S86` `verify:` `python -m dev.mcp_eval.door_ladder --package (source 923f70d03a; modules and native images and inputs match the checkout) --expect-green inside.bundled-agent --expect-green legacy.stdio-key (exit 0)` -> `pass`
+- `S86` `verify:` `door-ladder[windows] inside.bundled-agent` -> `pass`
+- `S86` `verify:` `door-ladder[windows] legacy.stdio-key` -> `pass`
+- `S86` `verify:` `python -m dev.mcp_eval.door_ladder.planted_defect --package (K1 fail on the outside admission; planted copy and run directory removed)` -> `pass`
+- `S86` `verify:` `native credential listing after the package runs equals its capture before them (211 targets)` -> `pass`
 
 ## Notes
 
@@ -700,3 +711,5 @@ related:
 - `S86` Two native credentials the review's package run left were deleted by exact full target from the diff of its captures; the listing then equalled its pre-run capture. No other target was touched.
 - `S86` Obligations left to later Steps: R07's before-any-protocol-byte comparison beyond the body, R04's no-verification-attempted and the R21-R23 attach-mode door and key-file inputs belong to S28 and S33. R20 is reconciled in the catalogue: reachable with the door and switch, admission with a key joins it as a sub-check.
 - `S86` just check-import-boundaries exits 7 with 0 hard findings and 31/31 contracts kept: the graph-authority and loadability components report unavailable, an operational status unchanged from the earlier close. Discovery ran without semantic search.
+- `S86` Re-review F2 residual: any differing first-party module under src (cadrumo included) and any native image or native build input that differs from the checkout, or that no build record vouches for, now makes the package stale. The gate row is re-recorded above; the Step stays closed.
+- `S86` K3 now compares only its own root's anchor and wrap targets and its key's client credential with their capture, so credentials other lanes add meanwhile cannot redden it. The planted run creates and removes its own run directory.

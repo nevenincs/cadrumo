@@ -15,11 +15,14 @@ relayed through the agent, must name the session that appeared; only an
 unreadable relay is secondary. K3 issues a key as the person does and launches
 the stdio key door with it; a run told that the rung is inverted requires the
 same launch to be refused with a typed refusal instead. K3 removes the native
-credentials its key made, by exact target, and requires the native listing to
-equal its capture from before the key was issued.
+credentials its key made, by exact target, and requires the targets of its own
+storage root and key to equal its capture from before the key was issued; other
+programs may add or remove credentials meanwhile.
 
-A package whose runtime, door, agent service or client modules differ from the
-checkout cannot speak for the checkout: its keep-green rungs are ``not_run``.
+A package that differs from the checkout in any first-party module under
+``src`` (the tax application included: the runtime imports it and K3 relies on
+its custody declarations) or in any native image or native build input cannot
+speak for the checkout: its keep-green rungs are ``not_run``.
 """
 
 from __future__ import annotations
@@ -34,7 +37,7 @@ from collections.abc import Callable, Generator, Mapping
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Any, Final, Protocol
 from uuid import UUID, uuid4
 
@@ -45,6 +48,7 @@ from mcp.client import Client
 from mcp.client.stdio import StdioServerParameters
 
 from cadrumo.adapters.persistence.storage.custody.automation_native_identity import (
+    CLIENT_NAMESPACE,
     CONTROL_NAMESPACE,
     WRAP_NAMESPACE,
     automation_root_digest,
@@ -55,6 +59,9 @@ from cadrumo_agent_service.providers.domain.record import LocalEngine
 from cadrumo_runtime.application.development_root import mark_development_root
 from dev.desktop_agent_live.disposable_root import create_root, remove_root, temporary_parent
 from dev.packaging.command_execution import run_command
+from dev.packaging.native.build_fingerprint import COMPONENTS, declared_inventory
+from dev.packaging.native.build_stamp import read_inputs, read_record
+from dev.packaging.native.hashing import digest
 from dev.paths import REPO_ROOT
 from dev.runtime_lifecycle import agent_key_proposal
 from dev.runtime_lifecycle.agent_service_session import (
@@ -89,16 +96,14 @@ from .stand_in_model_server import MODEL_ID, ModelRecord, model_server
 from .tree_judgement import held_status, judge_relayed, origin_sub_check, relayed_status, tree_session
 from .verdicts import RungState
 
-SOURCE_ROOT: Final = REPO_ROOT / "src"
-"""The checkout's source tree a package is compared with."""
 STAND_IN_PART: Final = "harness.stand-in-model-server"
 """The harness part K1 drives the product through; named missing once the agent no longer accepts it."""
 ADDRESS_IN_USE: Final = "harness.address-in-use"
 """The run condition of another program holding the stand-in model server's address."""
 STALE_PACKAGE: Final = "package.stale"
-"""The condition of a package whose keep-green modules differ from the checkout."""
-KEEP_GREEN_PACKAGES: Final = ("cadrumo_runtime", "cadrumo_mcp", "cadrumo_agent_service", "cadrumo_client")
-"""The first-party packages the keep-green rungs exercise; a difference in any of them makes the package stale."""
+"""The condition of a package whose first-party modules or native images differ from the checkout."""
+BUILD_PATHS: Final = "build-paths.json"
+"""The file that marks a CMake binary directory, whose build records describe the packages it staged."""
 _LANE: Final = ("llamacpp", "api")
 _MOUNT_SECONDS: Final = 180.0
 _STATUS_SECONDS: Final = 90.0
@@ -110,29 +115,82 @@ OUTSIDE_ADMITTED: Final = "a tool server started outside the service tree was ad
 
 @dataclass(frozen=True, slots=True)
 class PackageInput:
-    """A verified package and whether its first-party modules equal the checkout's."""
+    """A verified package and whether its first-party modules and native images equal the checkout's."""
 
     root: Path
     manifest_digest: str
     matches_checkout: bool
     differing_modules: int
     stale_modules: tuple[str, ...] = ()
-    """The differing modules under :data:`KEEP_GREEN_PACKAGES`; the others are reported only."""
+    """Every differing first-party module and native image or input; any one makes the package stale."""
 
 
-def stale_modules(differing: tuple[str, ...]) -> tuple[str, ...]:
-    """Return the differing ``package/module`` labels that belong to a keep-green package."""
-    return tuple(label for label in differing if label.split("/", 1)[0] in KEEP_GREEN_PACKAGES)
+def _checkout_key(key: str) -> bool:
+    """Whether a recorded build input is a repository-relative checkout file, not a tool, setting or build member."""
+    return not key.startswith(("@", "<", "/")) and not PureWindowsPath(key).drive
 
 
-def read_package(root: Path) -> PackageInput:
-    """Verify ``root`` against its own manifest and compare its first-party modules with the checkout."""
-    identity = verify_package(root.resolve(strict=True))
-    comparison: CheckoutComparison = compare_with_checkout(Path(identity.root), SOURCE_ROOT)
-    differing = (*comparison.differing, *comparison.only_in_package, *comparison.only_in_checkout)
-    return PackageInput(
-        Path(identity.root), identity.manifest_digest, not differing, len(differing), stale_modules(differing)
+def _build_directory(package: Path) -> Path | None:
+    return next((parent for parent in package.parents if (parent / BUILD_PATHS).is_file()), None)
+
+
+def _component_differences(name: str, build: Path, package: Path, source: Path) -> tuple[str, ...] | None:
+    """Name what differs for one native component staged into ``package``; ``None`` when it staged nothing there."""
+    record = read_record(build, name)
+    staged = [] if record is None else [entry for entry in record["staged"].values() if entry.get("package")]
+    entries = [entry for entry in staged if (build / PurePosixPath(entry["package"])).resolve() == package]
+    if not entries:
+        return None
+    labels: list[str] = []
+    for entry in entries:
+        for artifact, checksum in entry["artifacts"].items():
+            image = package / PurePosixPath(artifact)
+            if not image.is_file() or digest(image) != checksum:
+                labels.append(f"{artifact} ({name} image)")
+    recorded = read_inputs(build, name)
+    if recorded is None:
+        return (*labels, f"{name} (no input inventory)")
+    for key, checksum in recorded.items():
+        if _checkout_key(key):
+            path = source / PurePosixPath(key)
+            if (digest(path) if path.is_file() else "missing") != checksum:
+                labels.append(f"{key} ({name})")
+    known = {os.path.normcase(key) for key in recorded}
+    labels.extend(
+        f"{key} ({name}, new)" for key in declared_inventory(name, root=source) if os.path.normcase(key) not in known
     )
+    return tuple(labels)
+
+
+def native_differences(package: Path, source: Path = REPO_ROOT) -> tuple[str, ...]:
+    """Name every native image of ``package`` or native build input that no longer matches the checkout ``source``.
+
+    The images and inputs are read from the build records of the binary
+    directory that staged the package. A package without such records, or
+    without a native component recorded for it, cannot be vouched for and is
+    reported as differing.
+    """
+    package = package.resolve(strict=True)
+    build = _build_directory(package)
+    if build is None:
+        return ("native (no build records beside the package)",)
+    found = [_component_differences(name, build, package, source) for name in COMPONENTS]
+    if all(item is None for item in found):
+        return ("native (no native component recorded for the package)",)
+    return tuple(sorted({label for item in found if item is not None for label in item}))
+
+
+def read_package(root: Path, source: Path = REPO_ROOT) -> PackageInput:
+    """Verify ``root`` against its own manifest; compare its modules and native images with the checkout ``source``."""
+    identity = verify_package(root.resolve(strict=True))
+    comparison: CheckoutComparison = compare_with_checkout(Path(identity.root), source / "src")
+    stale = (
+        *comparison.differing,
+        *comparison.only_in_package,
+        *comparison.only_in_checkout,
+        *native_differences(Path(identity.root), source),
+    )
+    return PackageInput(Path(identity.root), identity.manifest_digest, not stale, len(stale), stale)
 
 
 def _descriptors(package: Path) -> list[dict[str, Any]]:
@@ -602,16 +660,25 @@ def _deny_all(tree: ServiceTree) -> bool:
     return result.returncode == 0
 
 
+def run_targets(targets: frozenset[str], root_digest: str, reference: UUID | None) -> frozenset[str]:
+    """Return the targets that belong to this run: its own root's anchor and wrap, and its key's client credential."""
+    own = set(run_root_targets(targets, root_digest))
+    if reference is not None:
+        own.update(target for target in targets if target == f"{CLIENT_NAMESPACE}:{reference}")
+    return frozenset(own)
+
+
 def _remove_run_credentials(tree: ServiceTree, reference: UUID | None, before: frozenset[str]) -> str:
-    """Revoke the key, remove what the run made by exact target, and require the listing to equal ``before``."""
+    """Revoke the key, remove what the run made by exact target, and require its own targets to equal ``before``'s."""
+    root_digest = automation_root_digest(tree.root)
     revoked = reference is not None and _deny_all(tree)
     if reference is not None and not _custody(tree, "client", str(reference)):
         raise LadderCheckError("the legacy key's client credential was not removed")
-    made = run_root_targets(native_targets() - before, automation_root_digest(tree.root))
+    made = run_root_targets(native_targets() - before, root_digest)
     if made and not _custody(tree, "root", str(tree.root.resolve()), *made):
         raise LadderCheckError(f"{len(made)} native credentials of the run were not removed")
-    if native_targets() != before:
-        raise LadderCheckError("the native credential listing differs from its capture before the key was issued")
+    if run_targets(native_targets(), root_digest, reference) != run_targets(before, root_digest, reference):
+        raise LadderCheckError("the run's own native credentials differ from their capture before the key was issued")
     removed = f"{len(made)} native credentials removed by exact target"
     return f"revoked by the person's deny act; {removed}" if revoked else removed
 

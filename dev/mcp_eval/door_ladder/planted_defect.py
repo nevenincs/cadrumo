@@ -6,7 +6,8 @@ peer, runs K1 on the copy and exits 0 only when K1 fails because a tool server
 started outside the service tree was admitted. The copy no longer matches its
 manifest, so it is read without verification; it is a fixture and never a
 package, and it is removed once K1 has run, after its resolved path is checked
-to lie inside the run directory. Only the verdict is kept.
+to lie inside the run directory. The run directory, which the run creates,
+is removed at the end; the verdict is printed.
 """
 
 from __future__ import annotations
@@ -23,7 +24,7 @@ from .evaluation import evaluate_rung
 from .ladder import default_run_directory
 from .product_facts import gather_product_facts
 from .service_tree import OUTSIDE_ADMITTED, PackageInput, ServiceTreeRun, service_tree_checks
-from .verdicts import RungState
+from .verdicts import RungState, RungVerdict
 
 _MODULE: Final = Path("cadrumo_runtime") / "adapters" / "service_verification.py"
 _CHECK: Final = re.compile(r'(    def verify_descendant\(\n(?:.*\n)*?        """[^\n]*"""\n)', re.MULTILINE)
@@ -62,16 +63,38 @@ def remove_copy(copy: Path, run_directory: Path) -> None:
         raise PlantError("the planted copy could not be removed")
 
 
+def remove_run_directory(run_directory: Path) -> None:
+    """Remove the run's own directory, refusing a link or a path that is not a directory."""
+    if run_directory.is_symlink() or not run_directory.is_dir():
+        raise PlantError("the run directory is not a directory this run created")
+    shutil.rmtree(run_directory.resolve(strict=True))
+    if run_directory.exists():
+        raise PlantError("the run directory could not be removed")
+
+
 def main(arguments: list[str] | None = None) -> int:
     """Run K1 on a planted copy; exit 0 only when K1 fails on the outside tool server's admission."""
     parser = argparse.ArgumentParser(prog="python -m dev.mcp_eval.door_ladder.planted_defect", description=__doc__)
     parser.add_argument("--package", type=Path, required=True)
-    parser.add_argument("--run-dir", type=Path)
+    parser.add_argument("--run-dir", type=Path, help="a directory the run creates; it must not exist yet")
     options = parser.parse_args(arguments)
-    run_directory = default_run_directory() if options.run_dir is None else options.run_dir.resolve()
+    if options.run_dir is None:
+        run_directory = default_run_directory()
+    else:
+        run_directory = options.run_dir.resolve()
+        run_directory.mkdir(parents=True)
+    try:
+        verdict = _planted_verdict(options.package, run_directory)
+    finally:
+        remove_run_directory(run_directory)
+    sys.stdout.write(verdict.model_dump_json(indent=2) + "\n")
+    return 0 if verdict.state is RungState.FAIL and verdict.detail == OUTSIDE_ADMITTED else 1
+
+
+def _planted_verdict(package: Path, run_directory: Path) -> RungVerdict:
     destination = run_directory / "planted-package"
     try:
-        copy = plant(options.package.resolve(strict=True), destination)
+        copy = plant(package.resolve(strict=True), destination)
         run = ServiceTreeRun(PackageInput(copy, "", matches_checkout=False, differing_modules=0), run_directory)
         try:
             verdict = evaluate_rung(
@@ -84,10 +107,7 @@ def main(arguments: list[str] | None = None) -> int:
             run.close()
     finally:
         remove_copy(destination, run_directory)
-    rendered = verdict.model_dump_json(indent=2) + "\n"
-    (run_directory / "planted-verdict.json").write_text(rendered, encoding="utf-8")
-    sys.stdout.write(rendered)
-    return 0 if verdict.state is RungState.FAIL and verdict.detail == OUTSIDE_ADMITTED else 1
+    return verdict
 
 
 if __name__ == "__main__":
