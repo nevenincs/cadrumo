@@ -23,6 +23,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Final
 
+from .....core.errors.hierarchy import InternalInvariantError
 from .....core.link_safety import is_link_like
 from .....core.locks import exclusive_file_lock, release_lock, try_lock
 from .....core.logging import get_logger
@@ -72,7 +73,7 @@ def _hold_new_directory(temporary_root: Path) -> tuple[int, Path]:
         break
     try:
         if not try_lock(hold):
-            raise RuntimeError(f"a freshly created snapshot hold is already locked: {_hold_path(directory)}")
+            raise InternalInvariantError("a freshly created archive snapshot hold is already locked")
         directory.mkdir(mode=_PRIVATE_DIRECTORY_MODE)
     except BaseException:
         os.close(hold)
