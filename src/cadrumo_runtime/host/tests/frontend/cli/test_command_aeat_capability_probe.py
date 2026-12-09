@@ -55,10 +55,10 @@ from datetime import UTC, date, datetime
 from functools import cache
 from pathlib import Path
 from types import CodeType, FunctionType, ModuleType
-from typing import Final
+from typing import IO, Final
 
 import pytest
-from click.testing import Result
+from click.testing import CliRunner
 
 import cadrumo
 from cadrumo.application.live.notification_ports import NotificationsSnapshot, NotificationType, RemoteNotification
@@ -98,7 +98,7 @@ from cadrumo_runtime.commands.command_targets import resolve_deferred_target
 
 from .....commands.command_specs import RUNTIME_COMMAND_GRAPH
 from .....commands.tests.config.runtime_cli import invoke_runtime_cli
-from .cli_runner import invoke_uncached_typer_app
+from .cli_runner import cadrumo_click_command, invoke_uncached_typer_app, structured_result_channel
 from .command_drive_support import seeded_probe_runtime, synthetic_aeat_credentials
 from .portable_human_cli_runtime import PortableHumanCliRuntime
 
@@ -507,18 +507,27 @@ def _drive(key: str, tmp_path: Path, *, json_output: bool = False) -> tuple[Aeat
             seeder(runtime)
         with observe_aeat_contact(handler_code(handler.target, resolver=graph.resolver)) as observed:
             arguments = ["--format", "json", *argv] if json_output else argv
-            if (
+            if key in _STDIN_DOCUMENT_COMMANDS:
+                passphrase = load_settings().cadrumo_dev_test_database_password.get_secret_value()
+                with _secrets_descriptor(json.dumps({"profile_passphrase": passphrase})) as (descriptor, document):
+                    command = ["--profile", runtime.label, "--profile-secrets-fd", str(descriptor), *arguments]
+                    if graph is RUNTIME_COMMAND_GRAPH:
+                        result = invoke_runtime_cli(command, input=document)
+                    else:
+                        # Typer's runner takes only text; Click's reads the real pipe the gate compares.
+                        result = structured_result_channel(
+                            CliRunner().invoke(cadrumo_click_command(), command, input=document), command
+                        )
+                assert passphrase not in result.output
+            elif (
                 graph is RUNTIME_COMMAND_GRAPH
                 and spec.profile_authentication is ProfileAuthenticationPosture.RESUME_FALLBACK
             ):
                 passphrase = load_settings().cadrumo_dev_test_database_password.get_secret_value()
-                secrets = json.dumps({"profile_passphrase": passphrase})
-                if key in _STDIN_DOCUMENT_COMMANDS:
-                    result = _invoke_with_secrets_descriptor(runtime.label, arguments, secrets)
-                else:
-                    result = invoke_runtime_cli(
-                        ["--profile", runtime.label, "--profile-secrets-stdin", *arguments], input=secrets
-                    )
+                result = invoke_runtime_cli(
+                    ["--profile", runtime.label, "--profile-secrets-stdin", *arguments],
+                    input=json.dumps({"profile_passphrase": passphrase}),
+                )
                 assert passphrase not in result.output
             elif graph is RUNTIME_COMMAND_GRAPH:
                 result = invoke_runtime_cli(arguments)
@@ -527,8 +536,9 @@ def _drive(key: str, tmp_path: Path, *, json_output: bool = False) -> tuple[Aeat
     return observed, result.exit_code, result.output
 
 
-def _invoke_with_secrets_descriptor(label: str, arguments: Sequence[str], secrets: str) -> Result:
-    """Supply the profile secrets on a descriptor and an empty document on a distinct stdin pipe."""
+@contextmanager
+def _secrets_descriptor(secrets: str) -> Generator[tuple[int, IO[bytes]]]:
+    """Yield a descriptor holding the profile secrets and an empty document on a distinct stdin pipe."""
     secrets_reader, secrets_writer = os.pipe()
     document_reader, document_writer = os.pipe()
     os.close(document_writer)
@@ -536,9 +546,7 @@ def _invoke_with_secrets_descriptor(label: str, arguments: Sequence[str], secret
         with os.fdopen(secrets_writer, "wb") as stream:
             stream.write(secrets.encode("utf-8"))
         with os.fdopen(document_reader, "rb") as document:
-            return invoke_runtime_cli(
-                ["--profile", label, "--profile-secrets-fd", str(secrets_reader), *arguments], input=document
-            )
+            yield secrets_reader, document
     finally:
         with suppress(OSError):
             os.close(secrets_reader)
