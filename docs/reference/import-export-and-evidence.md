@@ -135,7 +135,7 @@ from AEAT as an AEAT receipt (justificante), filed-declaration history,
 verification record, or a filed copy read from AEAT.
 
 An export archive is a plain ZIP, written with `aeat app modelo export-archive
-build`; in the desktop app, use **Archivo de exportación** in the filing view.
+build`; in the desktop app, use **Export archive** in the filing view.
 It holds two things. The first is a summary text file in your language: the
 modelo, the period and the state of the work in words, the taxpayer, when the
 archive was prepared, every box with a value, and the movements or invoices

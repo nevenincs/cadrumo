@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: CADRUMO 0.2.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-01 02:37+0100\n"
+"POT-Creation-Date: 2026-12-09 11:35+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: hu\n"
@@ -215,23 +215,52 @@ msgstr ""
 
 #: ../../how-to/manage-invoices.md:91
 msgid ""
-"`invoice update` corrects the note, counterparty name and country, "
-"operation type and date, VAT category, withholding, invoice class, "
-"series, and the rectified invoice number. To correct the invoice number, "
-"date, tax id, currency, or totals, remove the invoice and record it "
-"again."
+"`invoice update` corrects invoice details and printed figures. A "
+"correction that changes the invoice ID carries its links forward. An "
+"invoice read by a sealed return requires a rectificativa for a change to "
+"its printed figures. The invoice number, issue date, counterparty tax ID,"
+" and currency are identity fields outside this command."
 msgstr ""
-"Az `invoice update` a megjegyzést, a partner nevét és országát, az "
-"ügylettípust és dátumot, az IVA-kategóriát, a levonást, a számlaosztályt "
-"és sorozatot, valamint a helyesbített számla számát javítja. A "
-"számlaszám, dátum, adóazonosító, pénznem vagy végösszeg javításához "
-"távolítsd el a számlát, majd rögzítsd újra."
+"Az `invoice update` a számla adatait és nyomtatott összegeit javítja. A "
+"számla azonosítóját módosító javítás megőrzi a kapcsolatait. Ha egy "
+"lezárt bevallás már beolvasta a számlát, nyomtatott összegeinek "
+"módosításához helyesbítő számla (rectificativa) kell. A számlaszám, a "
+"kiállítás dátuma, a partner adóazonosítója és a pénznem azonosító mezők, "
+"ezeket ez a parancs nem módosítja."
 
-#: ../../how-to/manage-invoices.md:96
+#: ../../how-to/manage-invoices.md:97
+msgid ""
+"Use `--figures-stdin` to send correction figures through redirected "
+"standard input. Supply one UTF-8 JSON object of up to 8,192 bytes with at"
+" least one of `taxable_base`, `iva_amount`, `total`, `retention_rate`, "
+"`retention_amount`, or `fx_rate`. Use decimal strings such as `\"11.12\"`"
+" and omit fields you want to leave unchanged. Close the input stream "
+"after the object. This option is mutually exclusive with the "
+"corresponding figure flags and `--profile-secrets-stdin`. A separate "
+"`--profile-secrets-fd` must identify a source the CLI can verify is "
+"distinct from standard input. A failed correction still reports its "
+"operation and error codes. Recorded failure details omit the protected "
+"figures."
+msgstr ""
+"A javítás összegeit a `--figures-stdin` kapcsolóval küldheted az "
+"átirányított szabványos bemeneten. Adj meg egyetlen, legfeljebb 8192 "
+"bájtos, UTF-8 kódolású JSON-objektumot, amely tartalmazza a "
+"`taxable_base`, `iva_amount`, `total`, `retention_rate`, "
+"`retention_amount` vagy `fx_rate` mezők legalább egyikét. Használj "
+"decimális karakterláncokat, például `\"11.12\"`, és hagyd ki azokat a "
+"mezőket, amelyeket nem akarsz módosítani. Az objektum után zárd le a "
+"bemenetet. Ez a kapcsoló nem használható együtt a megfelelő "
+"összegkapcsolókkal és a `--profile-secrets-stdin` kapcsolóval. Egy külön "
+"`--profile-secrets-fd` csak olyan forrást jelölhet meg, amelyről a CLI "
+"ellenőrizni tudja, hogy eltér a szabványos bemenettől. A sikertelen "
+"javítás is jelzi a műveletét és a hibakódjait. A rögzített hibarészletek "
+"nem tartalmazzák a védett összegeket."
+
+#: ../../how-to/manage-invoices.md:108
 msgid "Feed a calculation from the catalogue"
 msgstr "A számítás táplálása a katalógusból"
 
-#: ../../how-to/manage-invoices.md:98
+#: ../../how-to/manage-invoices.md:110
 msgid ""
 "Every invoice in the catalogue reaches a modelo calculation and can be "
 "linked to a bank transaction. The sequence records an intra-community "
@@ -245,7 +274,7 @@ msgstr ""
 "majd létrehozza és kiszámítja a Modelo 349 összesítő nyilatkozatot arra "
 "az időszakra, amelybe a számla esik:"
 
-#: ../../how-to/manage-invoices.md:107
+#: ../../how-to/manage-invoices.md:119
 msgid ""
 "For an intra-community operation, pass `--operation-type` so the invoice "
 "carries the classification the Modelo 349 calculation reads. Use `E`, "
@@ -262,7 +291,7 @@ msgstr ""
 "átszállítási kulcsa; a helyesbítő sorok külön mezőt használnak a "
 "helyesbített időszakra és az alapra."
 
-#: ../../how-to/manage-invoices.md:113
+#: ../../how-to/manage-invoices.md:125
 msgid ""
 "An invoice is counted in the period of the date you record with "
 "`--operation-date`, so record the accrual date that LIVA art. 75 sets. "
@@ -281,11 +310,11 @@ msgstr ""
 "szigorúan e dátum szerint olvassa a számlákat, a korábbi időszakokból "
 "való átvitel nélkül."
 
-#: ../../how-to/manage-invoices.md:121
+#: ../../how-to/manage-invoices.md:133
 msgid "Link a catalogue invoice to a transaction"
 msgstr "Katalógusszámla összekapcsolása egy tranzakcióval"
 
-#: ../../how-to/manage-invoices.md:123
+#: ../../how-to/manage-invoices.md:135
 msgid ""
 "Link a catalogue invoice to the bank transaction that paid or collected "
 "it. The example starts with one bank transaction and one issued invoice, "
@@ -296,7 +325,7 @@ msgstr ""
 "kiállított számlával indul, összekapcsolja őket, majd megerősíti a "
 "számlán a kapcsolatot:"
 
-#: ../../how-to/manage-invoices.md:131
+#: ../../how-to/manage-invoices.md:143
 msgid ""
 "Remove a catalogue invoice you created by mistake, confirming with "
 "`--yes`. If the invoice is still linked to a transaction, the removal is "
@@ -314,11 +343,11 @@ msgstr ""
 "(lásd: [Javítsd ki a hibákat a nyilvántartásaidban](correct-ledger-"
 "entries.md)). A példában egy kapcsolat nélküli számlát távolítasz el:"
 
-#: ../../how-to/manage-invoices.md:142
+#: ../../how-to/manage-invoices.md:154
 msgid "Which modelos read your invoices"
 msgstr "Mely nyomtatványok olvassák a számláidat?"
 
-#: ../../how-to/manage-invoices.md:144
+#: ../../how-to/manage-invoices.md:156
 msgid ""
 "Catalogue invoices feed **Modelo 349** (the recapitulative declaration of"
 " intra-community operations) through the operation type you stamp on them"
@@ -334,7 +363,7 @@ msgstr ""
 "számítások az egy bevételi vagy kiadási tranzakcióhoz kapcsolt számlát is"
 " olvassák, például a rajta feltüntetett levonást."
 
-#: ../../how-to/manage-invoices.md:150
+#: ../../how-to/manage-invoices.md:162
 msgid ""
 "Modelo 303 (quarterly VAT) and Modelo 390 (annual VAT summary) take their"
 " amounts from the transactions you have classified in your records, not "
@@ -353,7 +382,7 @@ msgstr ""
 "](classify-transactions.md)). Egy számla itteni rögzítése nem adja hozzá "
 "azt a Modelo 303-hoz."
 
-#: ../../how-to/manage-invoices.md:157
+#: ../../how-to/manage-invoices.md:169
 msgid ""
 "Cross-border B2C sales under the One-Stop-Shop scheme (Modelo 369) are a "
 "separate flow not yet reachable from `invoice add`; record those through "
@@ -364,28 +393,28 @@ msgstr ""
 "parancsból még nem érhető el; ezeket az OSS-specifikus munkafolyamaton "
 "keresztül rögzítsd."
 
-#: ../../how-to/manage-invoices.md:161
+#: ../../how-to/manage-invoices.md:173
 msgid "Where to go next"
 msgstr "Merre tovább"
 
-#: ../../how-to/manage-invoices.md:163
+#: ../../how-to/manage-invoices.md:175
 msgid "[Attach invoices and receipts to transactions](ledger-evidence.md)"
 msgstr "[Számlák és bizonylatok csatolása a tranzakciókhoz](ledger-evidence.md)"
 
-#: ../../how-to/manage-invoices.md:164
+#: ../../how-to/manage-invoices.md:176
 msgid "[Import and manage transactions](import-bank-statements.md)"
 msgstr "[Tranzakciók importálása és kezelése](import-bank-statements.md)"
 
-#: ../../how-to/manage-invoices.md:165
+#: ../../how-to/manage-invoices.md:177
 msgid "[Review and supply calculation inputs](review-calculation-values.md)"
 msgstr ""
 "[A számítási bemenetek áttekintése és megadása](review-calculation-"
 "values.md)"
 
-#: ../../how-to/manage-invoices.md:166
+#: ../../how-to/manage-invoices.md:178
 msgid "[Prepare a Modelo 303 VAT filing](modelo-303.md)"
 msgstr "[Modelo 303 IVA-benyújtás előkészítése](modelo-303.md)"
 
-#: ../../how-to/manage-invoices.md:167
+#: ../../how-to/manage-invoices.md:179
 msgid "[CLI reference](../cli/index.rst)"
 msgstr "[Parancssori referencia](../cli/index.rst)"

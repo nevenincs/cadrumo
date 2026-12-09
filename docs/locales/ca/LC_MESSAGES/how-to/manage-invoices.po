@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: CADRUMO 0.2.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-01 02:37+0100\n"
+"POT-Creation-Date: 2026-12-09 11:35+0100\n"
 "PO-Revision-Date: 2026-07-18 13:10+0200\n"
 "Last-Translator: Cadrumo translation team\n"
 "Language: ca\n"
@@ -211,23 +211,51 @@ msgstr ""
 
 #: ../../how-to/manage-invoices.md:91
 msgid ""
-"`invoice update` corrects the note, counterparty name and country, "
-"operation type and date, VAT category, withholding, invoice class, "
-"series, and the rectified invoice number. To correct the invoice number, "
-"date, tax id, currency, or totals, remove the invoice and record it "
-"again."
+"`invoice update` corrects invoice details and printed figures. A "
+"correction that changes the invoice ID carries its links forward. An "
+"invoice read by a sealed return requires a rectificativa for a change to "
+"its printed figures. The invoice number, issue date, counterparty tax ID,"
+" and currency are identity fields outside this command."
 msgstr ""
-"`invoice update` corregeix la nota, el nom i el país de la contrapart, el"
-" tipus i la data de l'operació, la categoria d'IVA, la retenció, la "
-"classe de factura, la sèrie i el número de la factura rectificada. Per "
-"corregir el número de la factura, la data, el NIF, la moneda o els "
-"totals, elimina la factura i torna-la a registrar."
+"`invoice update` corregeix les dades de la factura i les seves xifres "
+"impreses. Una correcció que canvia l'ID de la factura en conserva els "
+"vincles. Una factura que ja ha llegit una declaració tancada exigeix una "
+"rectificativa per canviar-ne les xifres impreses. El número de factura, "
+"la data d'expedició, el NIF de la contrapart i la moneda són camps "
+"d'identitat que aquesta ordre no canvia."
 
-#: ../../how-to/manage-invoices.md:96
+#: ../../how-to/manage-invoices.md:97
+msgid ""
+"Use `--figures-stdin` to send correction figures through redirected "
+"standard input. Supply one UTF-8 JSON object of up to 8,192 bytes with at"
+" least one of `taxable_base`, `iva_amount`, `total`, `retention_rate`, "
+"`retention_amount`, or `fx_rate`. Use decimal strings such as `\"11.12\"`"
+" and omit fields you want to leave unchanged. Close the input stream "
+"after the object. This option is mutually exclusive with the "
+"corresponding figure flags and `--profile-secrets-stdin`. A separate "
+"`--profile-secrets-fd` must identify a source the CLI can verify is "
+"distinct from standard input. A failed correction still reports its "
+"operation and error codes. Recorded failure details omit the protected "
+"figures."
+msgstr ""
+"Fes servir `--figures-stdin` per enviar les xifres de la correcció per "
+"l'entrada estàndard redirigida. Proporciona un únic objecte JSON UTF-8 de"
+" fins a 8192 bytes amb almenys un de `taxable_base`, `iva_amount`, "
+"`total`, `retention_rate`, `retention_amount` o `fx_rate`. Fes servir "
+"cadenes decimals com ara `\"11.12\"` i omet els camps que vulguis deixar "
+"sense canvis. Tanca l'entrada després de l'objecte. Aquesta opció és "
+"incompatible amb les opcions de xifres corresponents i amb `--profile-"
+"secrets-stdin`. Un `--profile-secrets-fd` a part ha d'indicar un origen "
+"que la CLI pugui comprovar que és diferent de l'entrada estàndard. Una "
+"correcció fallida continua informant de la seva operació i dels seus "
+"codis d'error. Els detalls de la fallada que es registren ometen les "
+"xifres protegides."
+
+#: ../../how-to/manage-invoices.md:108
 msgid "Feed a calculation from the catalogue"
 msgstr "Alimenta un càlcul des del catàleg"
 
-#: ../../how-to/manage-invoices.md:98
+#: ../../how-to/manage-invoices.md:110
 msgid ""
 "Every invoice in the catalogue reaches a modelo calculation and can be "
 "linked to a bank transaction. The sequence records an intra-community "
@@ -241,7 +269,7 @@ msgstr ""
 "calcula la declaració recapitulativa del Modelo 349 per al període en què"
 " cau la factura:"
 
-#: ../../how-to/manage-invoices.md:107
+#: ../../how-to/manage-invoices.md:119
 msgid ""
 "For an intra-community operation, pass `--operation-type` so the invoice "
 "carries the classification the Modelo 349 calculation reads. Use `E`, "
@@ -258,7 +286,7 @@ msgstr ""
 " de reserva; les files de rectificació utilitzen camps separats de "
 "període rectificat i de base."
 
-#: ../../how-to/manage-invoices.md:113
+#: ../../how-to/manage-invoices.md:125
 msgid ""
 "An invoice is counted in the period of the date you record with "
 "`--operation-date`, so record the accrual date that LIVA art. 75 sets. "
@@ -276,11 +304,11 @@ msgstr ""
 "factura la substitueix. El Modelo 349 llegeix les factures estrictament "
 "per aquesta data, sense arrossegar res de períodes anteriors."
 
-#: ../../how-to/manage-invoices.md:121
+#: ../../how-to/manage-invoices.md:133
 msgid "Link a catalogue invoice to a transaction"
 msgstr "Vincula una factura del catàleg a un moviment"
 
-#: ../../how-to/manage-invoices.md:123
+#: ../../how-to/manage-invoices.md:135
 msgid ""
 "Link a catalogue invoice to the bank transaction that paid or collected "
 "it. The example starts with one bank transaction and one issued invoice, "
@@ -290,7 +318,7 @@ msgstr ""
 "cobrar. L'exemple parteix d'un moviment bancari i una factura emesa, els "
 "vincula i confirma el vincle a la factura:"
 
-#: ../../how-to/manage-invoices.md:131
+#: ../../how-to/manage-invoices.md:143
 msgid ""
 "Remove a catalogue invoice you created by mistake, confirming with "
 "`--yes`. If the invoice is still linked to a transaction, the removal is "
@@ -308,11 +336,11 @@ msgstr ""
 "[Corregeix els errors dels teus registres](correct-ledger-entries.md)). "
 "L'exemple elimina una factura que no té cap vincle:"
 
-#: ../../how-to/manage-invoices.md:142
+#: ../../how-to/manage-invoices.md:154
 msgid "Which modelos read your invoices"
 msgstr "Quins models llegeixen les teves factures"
 
-#: ../../how-to/manage-invoices.md:144
+#: ../../how-to/manage-invoices.md:156
 msgid ""
 "Catalogue invoices feed **Modelo 349** (the recapitulative declaration of"
 " intra-community operations) through the operation type you stamp on them"
@@ -328,7 +356,7 @@ msgstr ""
 "Modelo 100 també llegeixen la factura vinculada a un moviment d'ingrés o "
 "de despesa, per exemple la retenció que hi consta."
 
-#: ../../how-to/manage-invoices.md:150
+#: ../../how-to/manage-invoices.md:162
 msgid ""
 "Modelo 303 (quarterly VAT) and Modelo 390 (annual VAT summary) take their"
 " amounts from the transactions you have classified in your records, not "
@@ -346,7 +374,7 @@ msgstr ""
 "(consulta [Classifica els moviments](classify-transactions.md)). "
 "Registrar una factura aquí no l'afegeix a un Modelo 303."
 
-#: ../../how-to/manage-invoices.md:157
+#: ../../how-to/manage-invoices.md:169
 msgid ""
 "Cross-border B2C sales under the One-Stop-Shop scheme (Modelo 369) are a "
 "separate flow not yet reachable from `invoice add`; record those through "
@@ -356,26 +384,26 @@ msgstr ""
 "(Modelo 369) segueixen un flux a part, encara no accessible des "
 "d'`invoice add`; registra-les mitjançant el flux específic d'OSS."
 
-#: ../../how-to/manage-invoices.md:161
+#: ../../how-to/manage-invoices.md:173
 msgid "Where to go next"
 msgstr "On anar després"
 
-#: ../../how-to/manage-invoices.md:163
+#: ../../how-to/manage-invoices.md:175
 msgid "[Attach invoices and receipts to transactions](ledger-evidence.md)"
 msgstr "[Adjunta factures i rebuts als moviments](ledger-evidence.md)"
 
-#: ../../how-to/manage-invoices.md:164
+#: ../../how-to/manage-invoices.md:176
 msgid "[Import and manage transactions](import-bank-statements.md)"
 msgstr "[Importa i gestiona els moviments](import-bank-statements.md)"
 
-#: ../../how-to/manage-invoices.md:165
+#: ../../how-to/manage-invoices.md:177
 msgid "[Review and supply calculation inputs](review-calculation-values.md)"
 msgstr "[Revisa i aporta entrades de càlcul](review-calculation-values.md)"
 
-#: ../../how-to/manage-invoices.md:166
+#: ../../how-to/manage-invoices.md:178
 msgid "[Prepare a Modelo 303 VAT filing](modelo-303.md)"
 msgstr "[Prepara una presentació d'IVA del Modelo 303](modelo-303.md)"
 
-#: ../../how-to/manage-invoices.md:167
+#: ../../how-to/manage-invoices.md:179
 msgid "[CLI reference](../cli/index.rst)"
 msgstr "[Referència de la CLI](../cli/index.rst)"

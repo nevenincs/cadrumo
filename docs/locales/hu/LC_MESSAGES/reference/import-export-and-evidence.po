@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: CADRUMO 0.2.1\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-01 14:39+0100\n"
+"POT-Creation-Date: 2026-12-09 11:35+0100\n"
 "PO-Revision-Date: 2026-07-18 13:20+0200\n"
 "Last-Translator: Cadrumo hu docs <docs@cadrumo>\n"
 "Language: hu\n"
@@ -553,28 +553,27 @@ msgstr ""
 #: ../../reference/import-export-and-evidence.md:137
 msgid ""
 "An export archive is a plain ZIP, written with `aeat app modelo export-"
-"archive build`; in the desktop app, use **Archivo de exportación** in the"
-" filing view. It holds two things. The first is a summary text file in "
-"your language: the modelo, the period and the state of the work in words,"
-" the taxpayer, when the archive was prepared, every box with a value, and"
-" the movements or invoices those values rest on. The second is the "
-"official filing file for the AEAT. It carries no checksum manifest, no "
-"internal identifiers and no signature. The archive is not encrypted and "
-"not signed. It is yours to keep, to open, or to send wherever you decide;"
-" Cadrumo makes no assumption about where it goes."
+"archive build`; in the desktop app, use **Export archive** in the filing "
+"view. It holds two things. The first is a summary text file in your "
+"language: the modelo, the period and the state of the work in words, the "
+"taxpayer, when the archive was prepared, every box with a value, and the "
+"movements or invoices those values rest on. The second is the official "
+"filing file for the AEAT. It carries no checksum manifest, no internal "
+"identifiers and no signature. The archive is not encrypted and not "
+"signed. It is yours to keep, to open, or to send wherever you decide; "
+"Cadrumo makes no assumption about where it goes."
 msgstr ""
 "Az exportarchívum egyszerű ZIP, amelyet az `aeat app modelo export-"
 "archive build` paranccsal írsz; az asztali alkalmazásban használd a "
-"benyújtási nézet **Archivo de exportación** (exportarchívum) funkcióját. "
-"Két dolgot tartalmaz. Az első egy összefoglaló szövegfájl a saját "
-"nyelveden: a nyomtatvány, az időszak és a munka állapota szavakkal, az "
-"adózó, az archívum elkészítésének ideje, minden értékkel rendelkező "
-"rovat, valamint azok a mozgások vagy számlák, amelyekre ezek az értékek "
-"épülnek. A második az AEAT-nak szánt hivatalos benyújtási fájl. Nincs "
-"benne ellenőrzőösszeg-jegyzék, belső azonosító vagy aláírás. Az archívum "
-"nem titkosított és nem aláírt. A tiéd: megőrizheted, megnyithatod vagy "
-"elküldheted, ahová csak akarod; a Cadrumo nem tesz feltevést arról, hová "
-"kerül."
+"benyújtási nézet **Exportarchívum** funkcióját. Két dolgot tartalmaz. Az "
+"első egy összefoglaló szövegfájl a saját nyelveden: a nyomtatvány, az "
+"időszak és a munka állapota szavakkal, az adózó, az archívum "
+"elkészítésének ideje, minden értékkel rendelkező rovat, valamint azok a "
+"mozgások vagy számlák, amelyekre ezek az értékek épülnek. A második az "
+"AEAT-nak szánt hivatalos benyújtási fájl. Nincs benne ellenőrzőösszeg-"
+"jegyzék, belső azonosító vagy aláírás. Az archívum nem titkosított és nem"
+" aláírt. A tiéd: megőrizheted, megnyithatod vagy elküldheted, ahová csak "
+"akarod; a Cadrumo nem tesz feltevést arról, hová kerül."
 
 #: ../../reference/import-export-and-evidence.md:147
 msgid ""
@@ -650,7 +649,7 @@ msgstr "Annak bemutatása, mi lett benyújtva"
 msgid "To keep a readable copy of a calculation, write an export archive."
 msgstr "Egy számítás olvasható másolatának megőrzéséhez írj exportarchívumot."
 
-#: ../../reference/import-export-and-evidence.md:179
+#: ../../reference/import-export-and-evidence.md:176
 msgid ""
 "To show that a return was actually filed, you need the official AEAT "
 "receipt (justificante) or the captured filed copy. To show what facts, "
@@ -663,11 +662,11 @@ msgstr ""
 "és számítások hozták létre, használd az exportarchívumot és az igazoló "
 "dokumentumaidat. Az archívum nem helyettesíti az igazolást."
 
-#: ../../reference/import-export-and-evidence.md:184
+#: ../../reference/import-export-and-evidence.md:181
 msgid "Important limitations"
 msgstr "Fontos korlátozások"
 
-#: ../../reference/import-export-and-evidence.md:186
+#: ../../reference/import-export-and-evidence.md:183
 msgid ""
 "Support is limited to Modelo and revision combinations backed by "
 "registered, authoritative layouts and real evidence. Consequently:"
@@ -676,7 +675,7 @@ msgstr ""
 "amelyeket bejegyzett, hiteles elrendezések és tényleges forrásanyag "
 "támaszt alá. Ennek következtében:"
 
-#: ../../reference/import-export-and-evidence.md:189
+#: ../../reference/import-export-and-evidence.md:186
 msgid ""
 "Import and export support must not be described as universal across all "
 "Modelos and periods."
@@ -684,13 +683,13 @@ msgstr ""
 "Az import- és exporttámogatás nem írható le úgy, mintha minden "
 "nyomtatványra és időszakra általánosan érvényes lenne."
 
-#: ../../reference/import-export-and-evidence.md:191
+#: ../../reference/import-export-and-evidence.md:188
 msgid "Filed return-PDF extraction requires an exact registered profile."
 msgstr ""
 "A benyújtott bevallási PDF feldolgozásához pontosan regisztrált profil "
 "szükséges."
 
-#: ../../reference/import-export-and-evidence.md:192
+#: ../../reference/import-export-and-evidence.md:189
 msgid ""
 "A local observation you supplied, local export, Google Sheet, or export "
 "archive cannot prove AEAT acceptance. A locally held AEAT receipt "
@@ -702,7 +701,7 @@ msgstr ""
 "tárolt AEAT-igazolás (justificante) hivatalos bizonyítékká válhat. "
 "Importáld az AEAT-igazolások munkafolyamatán keresztül."
 
-#: ../../reference/import-export-and-evidence.md:196
+#: ../../reference/import-export-and-evidence.md:193
 msgid ""
 "Supporting documents are encrypted in normal custody. An export archive "
 "is a deliberate plaintext export; where it goes afterwards is your "
@@ -712,7 +711,7 @@ msgstr ""
 "exportarchívum szándékos, titkosítatlan export; hogy utána hová kerül, a "
 "te döntésed."
 
-#: ../../reference/import-export-and-evidence.md:200
+#: ../../reference/import-export-and-evidence.md:196
 msgid ""
 "For storage, recovery, and external-access boundaries, see [Protect "
 "access to taxpayer data](../how-to/protect-data-access.md) and "
