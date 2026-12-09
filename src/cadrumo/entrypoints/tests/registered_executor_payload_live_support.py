@@ -101,6 +101,23 @@ def _live_justificante_capture(ctx: PayloadContext) -> PayloadResult:
     )
 
 
+def _live_justificante_import(ctx: PayloadContext) -> PayloadResult:
+    # A well-shaped verification code travels in the secret frame; the named
+    # receipt file does not exist, so the import refuses its evidence before
+    # reading the profile or writing anything.
+    return ctx.request(
+        ctx.profile_subject,
+        {
+            "profile_id": ctx.profile_id,
+            "modelo": "130",
+            "year": 2025,
+            "period": "1T",
+            "source_path": str(ctx.tmp_path / "absent-justificante.pdf"),
+        },
+        b"CONFORMANCE0CSV1",
+    )
+
+
 def _live_justificante_show(ctx: PayloadContext) -> PayloadResult:
     snapshot = seeded_justificante_snapshot(ctx.profile_id)
     return ctx.request(ctx.profile_subject, {"profile_id": ctx.profile_id, "snapshot_id": snapshot.snapshot_id})
@@ -242,6 +259,7 @@ LIVE_BUILDERS: dict[str, PayloadBuilder] = {
     "live.filed-discover": _live_profile_only,
     "live.justificante.list": _live_justificante_list,
     "live.justificante.capture": _live_justificante_capture,
+    "live.justificante.import": _live_justificante_import,
     "live.justificante.show": _live_justificante_show,
     "live.expedientes.list": _live_expedientes_seeded_profile_only,
     "live.expedientes.show": _live_expedientes_show,

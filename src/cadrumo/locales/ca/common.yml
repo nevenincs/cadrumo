@@ -8399,6 +8399,10 @@ operation:
         capture:
           description: Llegeix de l'AEAT el justificant d'una declaració presentada.
           name: Llegir un justificant de presentació
+        import:
+          description: Desa un justificant de presentació que ja tens, a partir del
+            seu PDF i del seu codi segur de verificació.
+          name: Importar un justificant de presentació
         list:
           description: Llista els justificants de presentació desats aquí.
           name: Justificants de presentació

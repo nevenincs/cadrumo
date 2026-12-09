@@ -8418,6 +8418,10 @@ operation:
         capture:
           description: Lee de la AEAT el justificante de una declaración presentada.
           name: Leer un justificante de presentación
+        import:
+          description: Guarda un justificante de presentación que ya tienes, a partir
+            de su PDF y su código seguro de verificación.
+          name: Importar un justificante de presentación
         list:
           description: Lista los justificantes de presentación guardados aquí.
           name: Justificantes de presentación

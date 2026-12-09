@@ -8218,6 +8218,10 @@ operation:
         capture:
           description: Read from AEAT the receipt of a filed declaration.
           name: Read a filing receipt
+        import:
+          description: Store a filing receipt you already hold, from its PDF and its
+            secure verification code.
+          name: Import a filing receipt
         list:
           description: List the filing receipts stored here.
           name: Filing receipts

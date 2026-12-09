@@ -8373,6 +8373,10 @@ operation:
         capture:
           description: Beolvassa az AEAT-tól egy beadott bevallás igazolását.
           name: Beadási igazolás beolvasása
+        import:
+          description: Elmenti a nálad lévő beadási igazolást a PDF-jéből és a biztonsági
+            ellenőrző kódjából.
+          name: Beadási igazolás importálása
         list:
           description: Listázza az itt tárolt beadási igazolásokat.
           name: Beadási igazolások
