@@ -45,7 +45,7 @@ All 19 assigned files were fully read at their manifest-specified line ranges:
 - `automation_execution.py` (`src/cadrumo_runtime/host/automation_execution.py`)
 - `bootstrap.py` (`src/cadrumo_runtime/host/bootstrap.py`)
 - `enrollment_connections.py` (`src/cadrumo_runtime/host/enrollment_connections.py`)
-- `gnome_login_observer.py` (`src/cadrumo_runtime/host/gnome_login_observer.py`)
+- `gnome_login_observer.py` — removed GNOME login observer; no screen lock is observed; snapshot coverage.
 - `linux_worker_guardian.py` (`src/cadrumo_runtime/host/linux_worker_guardian.py`)
 - `main.py` (`src/cadrumo_runtime/host/main.py`)
 - `operation_authority.py` (`src/cadrumo_runtime/host/operation_authority.py`)

@@ -5,7 +5,7 @@ tags:
 date: '2026-12-08'
 modified: '2026-12-09'
 body_schema: 'body-v2'
-body_hash: 'sha256:1912d84ab7dfd8896093ba66e9fa269f39f44d415575d336f3840b476bddb038'
+body_hash: 'sha256:00d7cef6023afbc3d131d435b4e62f956bae8dc18d15bb575646ec45a69ecd0a'
 related:
   - "[[2026-12-08-external-agent-mcp-plan]]"
 ---
@@ -684,6 +684,7 @@ related:
 - `S03` `verify:` `ruff check and ruff format --check on touched files` -> `pass`
 - `S03` `verify:` `python -m dev.mcp_eval.door_ladder harness mode from snapshot 953f709f0b (exit 0; 20 not_reachable, 6 not_run, 0 fail)` -> `pass`
 - `S03` `verify:` `python -m dev.mcp_eval.door_ladder --package stage app from snapshot 953f709f0b (checkout match) --expect-green inside.bundled-agent --expect-green legacy.stdio-key (exit 0; K1 pass, K3 pass)` -> `pass`
+- `S90` `verify:` `uv run --no-sync python -m dev.docs.build --single-page technical after the article 174 correction (exit 0, 6 warnings, none in docs/technical)` -> `pass`
 
 ## Notes
 
@@ -747,3 +748,4 @@ related:
 - `S86` P01 close review M5/M6: runtime.door-registration, runtime.connection-ticket and runtime.key-verification are read from a real runtime serving the frame, not the contracts; other name-pattern parts kept (no cheap behaviour probe). An unported keep-green probe is `not_run` with `platform.<system>;` K3 removes credentials by namespace and account. Windows-only still: the held session, the package interpreter location, grant-wrap identifiers and the listing comparison. Step stays closed; green set on Windows unchanged: K1, K3.
 - `S90` P01 close review L7: article 005 no longer lists the removed GNOME installer and screen-lock observer; its Linux paragraph states that unattended eligibility comes from the logind session alone and that a screen lock is not observed.
 - `S03` P01 close review M3: the contract manifest records each definition's `person_act` and refuses a composed group that declares otherwise; the public filter reads its acts from that record, so the two id sets are gone. A reverse guard holds every act declared not none out of the MCP submission, discovery and the service scope ceiling, and finds a planted one. The ceiling is computed at staging from the same filter; no packaged ceiling file needed regenerating. The review check left to S11, S14 and S15 is replaced by this guard. The Step stays closed. Planted defect not run: neither `dev/mcp_eval` nor service admission code changed.
+- `S90` S90 review O1: article 174's coverage list named `gnome_login_observer.py` as a live path; the entry now reads as a removed GNOME login observer with no screen lock observed.
