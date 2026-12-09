@@ -827,6 +827,7 @@ def _ledger_invoice_add(ctx: PayloadContext) -> PayloadResult:
             "issued_at": date(2025, 5, 1),
             "taxable_base": {"decimal": "100.00"},
             "iva_rate": {"decimal": "21"},
+            "iva_category": "domestic_general",
             "currency": "EUR",
         },
     )
