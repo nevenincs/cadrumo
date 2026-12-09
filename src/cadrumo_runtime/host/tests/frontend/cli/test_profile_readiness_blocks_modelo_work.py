@@ -175,6 +175,9 @@ def test_no_business_landlord_can_create_m100_while_quarterly_activity_modelos_r
             "renta_taxpayer.birth_date": "1952-02-12",
             "renta_taxpayer.marital_status": "3",
             "renta_family.situacion_familiar": "soltero",
+            # Without dependants is a statement: an unstated household leaves the
+            # mínimo por descendientes, and the cuota built on it, unworked.
+            "renta_family.descendientes_count": "0",
             # Stated, not defaulted: an unstated residence leaves the IRPF route,
             # and with it Modelo 130 applicability, undecided. An unstated
             # Art. 109 RIRPF coverage schedules no Modelo 130 quarter, and an
