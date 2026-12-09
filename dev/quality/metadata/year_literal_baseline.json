@@ -9703,8 +9703,6 @@
     "src/cadrumo/entrypoints/tests/profile_persistence/test_projection_compare.py: year date: datetime(2026, 6, 25, 9, 0, tzinfo=UTC)",
     "src/cadrumo/entrypoints/tests/profile_persistence/test_projection_compare.py: year list: (2025, 2026)",
     "src/cadrumo/entrypoints/tests/profile_persistence/test_projection_compare.py: year list: (2025, 2026)",
-    "src/cadrumo/entrypoints/tests/profile_persistence/test_projection_quarter_incomplete.py: year bound: _YEAR=2025",
-    "src/cadrumo/entrypoints/tests/profile_persistence/test_projection_quarter_incomplete.py: year text: '2025'",
     "src/cadrumo/entrypoints/tests/profile_persistence/test_prorrata_regularizacion_source_mesh_enrollment.py: year bound: _FILING_YEAR=2025",
     "src/cadrumo/entrypoints/tests/profile_persistence/test_prorrata_regularizacion_source_mesh_enrollment.py: year date: datetime(2026, 1, 20, 9, 0, tzinfo=UTC)",
     "src/cadrumo/entrypoints/tests/profile_persistence/test_pull_path_calculate_path_casilla_parity.py: year argument: m303_registry_snapshot_ref(2025, '4T')",
