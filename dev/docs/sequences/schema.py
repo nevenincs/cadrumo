@@ -14,8 +14,10 @@ The grammar these records model is a body of plain frame lines where a bare
 executed-but-collapsed setup frame, ``@result aeat ...`` the single terminal
 verification frame, ``@capture <name> <json-path>`` binds a value from the
 preceding frame's parsed envelope, ``@expect <json-path> == <literal>``
-attaches a semantic assertion to the preceding frame, ``@blocked <code>
-<detail>`` records WHY the preceding ``@static`` frame is not executed, and
+attaches a semantic assertion to the preceding frame, ``@stdin <json-object>``
+pipes a machine-secret payload to the preceding ``@setup`` frame's
+``--secrets-stdin`` channel, ``@blocked <code> <detail>`` records WHY the
+preceding ``@static`` frame is not executed, and
 ``@step <sentence>`` attaches a narration caption to the NEXT frame
 (render-side metadata only, never executed).
 """
@@ -94,6 +96,14 @@ StepSentence = Annotated[
 BlockedDetail = Annotated[
     str,
     StringConstraints(strip_whitespace=True, min_length=12, max_length=240),
+]
+
+#: The strict-JSON object a ``@stdin`` annotation pipes to its frame, in its
+#: compact canonical serialisation. Bounded well under the product's own
+#: machine-secret ceiling so an over-long payload is refused at parse time.
+StdinPayload = Annotated[
+    str,
+    StringConstraints(min_length=2, max_length=4096, pattern=r"^\{.*\}$"),
 ]
 
 #: A JSON literal on the right-hand side of an ``@expect`` assertion — a quoted
@@ -270,6 +280,11 @@ class SequenceFrame(BaseModel):
     :attr:`FrameKind.STATIC` frame and is ``None`` on every executed kind — the
     parser enforces both directions, so a static frame can never ship without a
     stated reason and an executed frame can never carry a stale one.
+    ``stdin`` is the ``@stdin`` payload piped to a :attr:`FrameKind.SETUP`
+    frame's ``--secrets-stdin`` channel, so a sequence states a secret through
+    the product's own input channel and never on argv; ``None`` on every frame
+    without one. It is input like a fixture file: never rendered, never golden
+    content, but part of the frame's executable identity.
     ``source`` and ``line_number`` locate the frame for diagnostics
     (``"body"`` or ``"seed:<name>"``).
     """
@@ -284,6 +299,7 @@ class SequenceFrame(BaseModel):
     placeholder_names: tuple[Identifier, ...] = Field(default=())
     step_description: StepSentence | None = None
     blocked: BlockedReason | None = None
+    stdin: StdinPayload | None = None
     source: Annotated[str, StringConstraints(min_length=1)]
     line_number: int = Field(ge=1)
 

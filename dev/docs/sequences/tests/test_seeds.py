@@ -14,6 +14,8 @@ from pathlib import Path
 import pytest
 
 from cadrumo.core.directory_scan import scan_directory
+from cadrumo.entrypoints.cli.command_specs import COMMAND_GRAPH
+from cadrumo_client.commands.parameters import ArgumentSpec
 
 from ..errors import SequenceParseError
 from ..parser import parse_sequence
@@ -162,8 +164,13 @@ def _profile_label_positional(argv: tuple[str, ...]) -> str | None:
 
     The label is the first positional token after the verb, skipping options
     and their space-separated values (an ``=``-joined value rides its option
-    token). Returns ``None`` for frames that do not address a profile.
+    token). Returns ``None`` for frames that do not address a profile: a verb
+    the command graph declares without a positional (``config profile
+    descendiente add`` acts on the open profile) names none.
     """
+    spec = COMMAND_GRAPH.resolve_invocation(argv[1:])
+    if spec is None or not any(isinstance(parameter, ArgumentSpec) for parameter in spec.parameters):
+        return None
     tokens = list(argv)
     try:
         anchor = next(

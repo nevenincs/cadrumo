@@ -3,15 +3,18 @@
 from __future__ import annotations
 
 import shlex
+from pathlib import Path
 
 import pytest
 
 from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.contribuyente.descendant_facts import parse_descendiente_flag
+from cadrumo.entrypoints.cli.ledger_account_commands import OwnAccountAddSecrets
 from cadrumo.tests.persona_types import PersonaDate
 
 from ..persona_profile import SANDBOX_PERSONA_ID, pinned_persona
 from ..seed_generator import check_seeds, parse_seed_header, render_seed, render_statement_fixture
+from ..seeds import SEED_SUFFIX, load_seed_frames
 
 pytestmark = [pytest.mark.integration, pytest.mark.hex_core, pytest.mark.docs]
 
@@ -54,6 +57,7 @@ def test_the_statement_fixture_carries_each_row_ref_as_its_bank_reference() -> N
         (":ledger: some", "':ledger:' takes only 'all'"),
         (":carry: 130", "':carry:' records only the Modelo 303"),
         (":household: ascendants", "':household:' states only 'descendants'"),
+        (":accounts: refund", "':accounts:' takes only 'all'"),
     ],
 )
 def test_an_unsupported_directive_value_is_refused(directive: str, refusal: str) -> None:
@@ -125,3 +129,36 @@ def test_a_generated_document_is_registered_from_its_fixture_and_attached_to_its
 def test_an_incomplete_header_is_refused(text: str, refusal: str) -> None:
     with pytest.raises(ValueError, match=refusal):
         parse_seed_header(text, name="probe")
+
+
+def test_an_accounts_region_registers_each_account_through_the_secret_channel_and_designates_it(
+    tmp_path: Path,
+) -> None:
+    text = ":persona: asalariada-familia\n:profile: tax-id\n:accounts: all\n" + _REGION
+    rendered = render_seed(text, name="probe")
+    with pinned_persona("asalariada-familia") as (persona, _envelope):
+        accounts = persona.own_accounts
+    (tmp_path / f"probe{SEED_SUFFIX}").write_text(rendered, encoding="utf-8")
+    builders, problems = load_seed_frames("probe", seeds_root=tmp_path)
+
+    assert problems == []
+    added = [builder for builder in builders if builder.argv[4:7] == ("ledger", "account", "add")]
+    designated = [builder for builder in builders if builder.argv[2:5] == ("ledger", "account", "designate")]
+    assert [builder.argv[7] for builder in added] == [account.label for account in accounts]
+    for builder, account in zip(added, accounts, strict=True):
+        assert account.iban not in builder.command_line
+        assert builder.stdin is not None
+        assert OwnAccountAddSecrets.model_validate_json(builder.stdin).iban.get_secret_value() == account.iban
+    expected_roles = [
+        (designation.role, designation.modelo) for account in accounts for designation in account.designations
+    ]
+    assert [
+        (builder.argv[builder.argv.index("--role") + 1], builder.argv[builder.argv.index("--modelo") + 1])
+        for builder in designated
+    ] == expected_roles
+
+
+def test_registering_the_accounts_of_a_persona_that_states_none_is_refused() -> None:
+    text = ":persona: sociedad-limitada\n:profile: tax-id\n:accounts: all\n" + _REGION
+    with pytest.raises(ValueError, match="states no own account"):
+        render_seed(text, name="probe")

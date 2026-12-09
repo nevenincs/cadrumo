@@ -13,6 +13,11 @@ Parses a directive body of plain frame lines into a strict
   parsed envelope; later frames interpolate it as ``{name}``.
 - ``@expect <json-path> == <literal>`` -- a semantic assertion on the preceding
   frame.
+- ``@stdin <json-object>`` -- the strict-JSON payload piped to the preceding
+  ``@setup`` frame, whose command must read it through its own
+  ``--secrets-stdin`` channel. A sequence thereby states a secret (an account
+  number) the way an operator's script does, never on argv. Setup frames only:
+  a visible frame never shows its piped input, so it must not depend on one.
 - ``@blocked <code> <detail>`` -- the MANDATORY reason a preceding ``@static``
   frame is not executed: a closed-set :class:`~dev.docs.sequences.schema.StaticBlocker`
   code a gate can cross-check against the frame's own argv, plus the specific
@@ -59,6 +64,7 @@ from .schema import (
     SequenceFrame,
     SequenceId,
     StaticBlocker,
+    StdinPayload,
     StepSentence,
     VerifySentence,
 )
@@ -99,6 +105,9 @@ _JSON_PATH_CONSTRAINTS = _string_constraints(JsonPath)
 _VERIFY_CONSTRAINTS = _string_constraints(VerifySentence)
 _STEP_CONSTRAINTS = _string_constraints(StepSentence)
 _BLOCKED_DETAIL_CONSTRAINTS = _string_constraints(BlockedDetail)
+_STDIN_CONSTRAINTS = _string_constraints(StdinPayload)
+#: The machine-secret channel option a ``@stdin`` payload is read through.
+_SECRETS_STDIN_OPTION: str = "--secrets-stdin"
 
 SEQUENCE_ID_RE = re.compile(_SEQUENCE_ID_CONSTRAINTS.pattern or "")
 IDENTIFIER_RE = re.compile(_IDENTIFIER_CONSTRAINTS.pattern or "")
@@ -138,6 +147,8 @@ class FrameBuilder:
     step_description: str | None = None
     #: The ``@blocked`` reason authored beneath this ``@static`` frame, if any.
     blocked: BlockedReason | None = None
+    #: The canonical ``@stdin`` payload authored beneath this ``@setup`` frame, if any.
+    stdin: str | None = None
 
     def build(self) -> SequenceFrame:
         return SequenceFrame(
@@ -149,6 +160,7 @@ class FrameBuilder:
             placeholder_names=self.placeholder_names,
             step_description=self.step_description,
             blocked=self.blocked,
+            stdin=self.stdin,
             source=self.source,
             line_number=self.line_number,
         )
@@ -670,17 +682,21 @@ def _parse_frame_line(raw_line: str, offset: int, source: str, state: _FrameLine
         _record_blocked_line(remainder, source, offset, state)
         return
 
+    if head == "@stdin":
+        _record_stdin_line(remainder, source, offset, state)
+        return
+
     if head.startswith("@"):
         state.problems.append(
             f"{_at(source, offset)}: unknown sigil {head!r}; expected "
-            "@setup, @result, @static, @capture, @expect, @blocked, or @step",
+            "@setup, @result, @static, @capture, @expect, @stdin, @blocked, or @step",
         )
         state.current = None
         return
 
     state.problems.append(
         f"{_at(source, offset)}: unrecognised line {line!r}; expected an "
-        f"{_EXECUTABLE_DESCRIPTION} command, @setup, @result, @static, @capture, @expect, @blocked, or @step",
+        f"{_EXECUTABLE_DESCRIPTION} command, @setup, @result, @static, @capture, @expect, @stdin, @blocked, or @step",
     )
     state.current = None
 
@@ -791,6 +807,61 @@ def _record_blocked_line(remainder: str, source: str, offset: int, state: _Frame
         return
     state.current.blocked = _parse_blocked(remainder, source, offset, state.problems)
     return
+
+
+def _refuse_duplicate_keys(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    """Build a JSON object, refusing a repeated key as the product's secret reader does."""
+    document: dict[str, object] = {}
+    for key, value in pairs:
+        if key in document:
+            raise ValueError(f"duplicate key {key!r}")
+        document[key] = value
+    return document
+
+
+def _parse_stdin_payload(rest: str, source: str, line_number: int, problems: list[str]) -> str | None:
+    """Parse an ``@stdin <json-object>`` body into its compact canonical serialisation."""
+    try:
+        value = json.loads(rest, object_pairs_hook=_refuse_duplicate_keys)
+    except ValueError as exc:
+        problems.append(f"{_at(source, line_number)}: @stdin must carry one strict JSON object ({exc}): {rest!r}")
+        return None
+    if not isinstance(value, dict):
+        problems.append(f"{_at(source, line_number)}: @stdin must carry a JSON object, got {rest!r}")
+        return None
+    canonical = json.dumps(value, ensure_ascii=False, separators=(",", ":"))
+    maximum = _STDIN_CONSTRAINTS.max_length
+    if maximum is not None and len(canonical) > maximum:
+        problems.append(f"{_at(source, line_number)}: the @stdin payload must be at most {maximum} characters")
+        return None
+    return canonical
+
+
+def _record_stdin_line(remainder: str, source: str, offset: int, state: _FrameLineState) -> None:
+    """Record stdin line."""
+    current = state.current
+    if current is None:
+        state.problems.append(f"{_at(source, offset)}: @stdin must follow a @setup frame")
+        return
+    if current.kind is not FrameKind.SETUP:
+        state.problems.append(
+            f"{_at(source, offset)}: @stdin cannot annotate a {current.kind.value} frame; a page "
+            "never shows piped input, so only a collapsed @setup frame may read it",
+        )
+        return
+    if _SECRETS_STDIN_OPTION not in current.argv:
+        state.problems.append(
+            f"{_at(source, offset)}: @stdin needs its frame to read it through {_SECRETS_STDIN_OPTION}; "
+            f"{current.command_line!r} would leave the payload unread",
+        )
+        return
+    if current.stdin is not None:
+        state.problems.append(
+            f"{_at(source, offset)}: a @setup frame takes one @stdin payload; the frame at "
+            f"{_at(current.source, current.line_number)} already carries one",
+        )
+        return
+    current.stdin = _parse_stdin_payload(remainder, source, offset, state.problems)
 
 
 def _append_seed_frames(

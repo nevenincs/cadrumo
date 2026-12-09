@@ -77,7 +77,7 @@ from cadrumo.core.models import STRICT_FROZEN_CONFIG
 from cadrumo.entrypoints.cli.command_schema import command_registration_for_node
 from cadrumo.entrypoints.cli.command_specs import COMMAND_GRAPH
 from cadrumo.entrypoints.cli.tests.cli_runner import semantic_cli_text
-from cadrumo.tests.cli_fixture_ports import ClickInvokeKwargs
+from cadrumo.tests.cli_fixture_ports import ClickInvokeKwargs, CliInvocation
 from cadrumo_client.contracts.command_ports import ProfileAuthenticationPosture
 from cadrumo_runtime.host.tests.frontend.cli.cli_runner import cadrumo_click_command
 from dev.temporary_output import prepare_temp_root
@@ -566,8 +566,11 @@ def _next_process_session_view() -> Generator[None]:
         yield
 
 
-def invoke_frame(args: tuple[str, ...], *, program: CommandProgram) -> Result:
+def invoke_frame(args: tuple[str, ...], *, program: CommandProgram, stdin: str | None = None) -> Result:
     """Invoke the cached CLI, retrying only on the transient registry-write race.
+
+    ``stdin`` is a frame's authored ``@stdin`` payload, piped to the command's
+    own ``--secrets-stdin`` channel.
 
     The race exists only during local development, where concurrent
     modification of the registry TOML tree mid-load produces these transient
@@ -584,7 +587,7 @@ def invoke_frame(args: tuple[str, ...], *, program: CommandProgram) -> Result:
     is_profile_delete = any(args[index : index + 3] == ("config", "profile", "delete") for index in range(len(args)))
     settings_context = override_settings(cadrumo_active_profile=None) if is_profile_delete else nullcontext()
     with settings_context, _next_process_session_view():
-        result = invoke_authenticated_frame(args, program=program)
+        result = invoke_authenticated_frame(args, program=program, stdin=stdin)
     if bool(os.environ.get("CI")):
         return result
     tries = 1
@@ -595,7 +598,7 @@ def invoke_frame(args: tuple[str, ...], *, program: CommandProgram) -> Result:
     ):
         time.sleep(2)
         dispose_engine()
-        result = invoke_authenticated_frame(args, program=program)
+        result = invoke_authenticated_frame(args, program=program, stdin=stdin)
         tries += 1
     return result
 
@@ -605,8 +608,13 @@ def invoke_cached_cli(args: Sequence[str], **kwargs: Unpack[ClickInvokeKwargs]) 
     return CliRunner().invoke(cadrumo_click_command(), list(args), **kwargs)
 
 
-def invoke_authenticated_frame(args: tuple[str, ...], *, program: CommandProgram) -> Result:
-    """Supply a fresh bounded password proof without replacing authored channels."""
+def invoke_authenticated_frame(args: tuple[str, ...], *, program: CommandProgram, stdin: str | None = None) -> Result:
+    """Supply a fresh bounded password proof without replacing authored channels.
+
+    An authored ``@stdin`` payload owns standard input, so it is piped as written
+    and a command that needs the profile passphrase receives it on its own
+    descriptor instead, as an operator's script supplies both.
+    """
     if program is CommandProgram.AUTHENTICATION:
         from cadrumo_runtime.commands.command_specs import RUNTIME_COMMAND_GRAPH
         from cadrumo_runtime.commands.tests.config.runtime_cli import invoke_runtime_cli
@@ -616,11 +624,11 @@ def invoke_authenticated_frame(args: tuple[str, ...], *, program: CommandProgram
     else:
         graph = COMMAND_GRAPH
         invoke = invoke_cached_cli
-    if _has_explicit_authentication(args):
+    if stdin is None and _has_explicit_authentication(args):
         return invoke(list(args))
     spec = graph.resolve_invocation(args)
     registration = None if spec is None else command_registration_for_node(graph.node(spec.key))
-    if spec is not None and spec.key == "config_login":
+    if stdin is None and spec is not None and spec.key == "config_login":
         password = load_settings().cadrumo_dev_test_database_password.get_secret_value()
         return invoke([*args, "--secrets-stdin"], input=json.dumps({"passphrase": password}))
     posture = (
@@ -630,21 +638,62 @@ def invoke_authenticated_frame(args: tuple[str, ...], *, program: CommandProgram
         if registration is None
         else registration.profile_authentication
     )
-    if posture is not ProfileAuthenticationPosture.RESUME_FALLBACK:
+    needs_proof = posture is ProfileAuthenticationPosture.RESUME_FALLBACK
+    if stdin is not None:
+        if needs_proof and not _has_explicit_profile_authentication(args):
+            return _invoke_with_profile_descriptor(invoke, args, stdin=stdin)
+        return invoke(list(args), input=stdin)
+    if not needs_proof:
         return invoke(list(args))
     password = load_settings().cadrumo_dev_test_database_password.get_secret_value()
     return invoke(["--profile-secrets-stdin", *args], input=json.dumps({"profile_passphrase": password}))
 
 
+def _invoke_with_profile_descriptor(invoke: CliInvocation, args: tuple[str, ...], *, stdin: str) -> Result:
+    """Give the authored payload and the profile passphrase one pipe each.
+
+    The product refuses a profile proof and a command secret whose sources it
+    cannot verify as distinct, and the in-process runner's standard input is a
+    memory buffer with no descriptor to compare. So the payload the frame pipes
+    to ``--secrets-stdin`` travels on its own descriptor through the equivalent
+    ``--secrets-fd`` channel, beside ``--profile-secrets-fd``. Like the proof, the
+    substitution happens here, after the frame's argv is recorded.
+    """
+    password = load_settings().cadrumo_dev_test_database_password.get_secret_value()
+    proof = _readable_pipe(json.dumps({"profile_passphrase": password}))
+    payload = _readable_pipe(stdin)
+    command = [
+        token
+        for argument in args
+        for token in (("--secrets-fd", str(payload)) if argument == "--secrets-stdin" else (argument,))
+    ]
+    # The product's one-shot readers own and close both descriptors. Closing them
+    # here as well could close whatever file the platform has since reissued the number to.
+    return invoke(["--profile-secrets-fd", str(proof), *command])
+
+
+def _readable_pipe(text: str) -> int:
+    """Return the read end of a pipe already holding ``text`` and closed for writing."""
+    reader, writer = os.pipe()
+    with os.fdopen(writer, "wb") as sink:
+        sink.write(text.encode())
+    return reader
+
+
+#: Root options through which an authored frame authenticates the profile itself.
+_PROFILE_AUTHENTICATION_OPTIONS = frozenset(
+    {"--profile-secrets-stdin", "--profile-secrets-fd", "--profile-credential-ref", "--profile-auth-method"}
+)
+#: A leaf's own machine-secret channels; ``config login`` reads its passphrase through them.
+_LEAF_SECRET_OPTIONS = frozenset({"--secrets-stdin", "--secrets-fd"})
+
+
+def _has_explicit_profile_authentication(args: tuple[str, ...]) -> bool:
+    return any(argument.split("=", 1)[0] in _PROFILE_AUTHENTICATION_OPTIONS for argument in args)
+
+
 def _has_explicit_authentication(args: tuple[str, ...]) -> bool:
-    explicit = {
-        "--profile-secrets-stdin",
-        "--profile-secrets-fd",
-        "--profile-credential-ref",
-        "--profile-auth-method",
-        "--secrets-stdin",
-        "--secrets-fd",
-    }
+    explicit = _PROFILE_AUTHENTICATION_OPTIONS | _LEAF_SECRET_OPTIONS
     return any(argument.split("=", 1)[0] in explicit for argument in args)
 
 
@@ -660,7 +709,7 @@ def _execute_frame(
     _record_frame_progress(sequence, frame, frame_index=frame_index, argv=argv)
     observer = FRAME_OBSERVER.get()
     with observer(frame_index) if observer is not None else nullcontext():
-        result = invoke_frame(argv[1:], program=frame.program)
+        result = invoke_frame(argv[1:], program=frame.program, stdin=frame.stdin)
     # The runner records the two streams separately: ``Result.output`` under
     # this Click version is the COMBINED capture, so read the split
     # ``stdout``/``stderr`` properties — a refusal's error document (which

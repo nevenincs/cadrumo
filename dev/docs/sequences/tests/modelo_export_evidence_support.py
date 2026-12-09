@@ -16,6 +16,7 @@ def changed_modelo_export_event(
     destination: str | None = None,
     actor: str = "docs-sequence-sandbox",
     unsupported: bool = False,
+    account: tuple[str, str] | None = None,
 ) -> str:
     """Use canonical domain derivation; public evidence alone is never sufficient for hidden branches."""
     frame = transcript.result_frame
@@ -62,6 +63,8 @@ def changed_modelo_export_event(
     if unsupported:
         payload["selected_account_role"] = "charge"
         payload["selected_own_account_id"] = "private-account-reference"
+    if account is not None:
+        payload["selected_account_role"], payload["selected_own_account_id"] = account
     return derive_bucket_event_id(
         bucket_id=transcript.profile_id,
         event_type=BucketEventType.MODELO_EXPORTED,

@@ -77,6 +77,55 @@
         "json",
         "app",
         "ledger",
+        "account",
+        "add",
+        "Cuenta nómina",
+        "--holding",
+        "titular",
+        "--secrets-stdin"
+      ],
+      "captures": [
+        {
+          "json_path": "result.own_account_id",
+          "name": "own_account_1",
+          "value": "acc-01"
+        }
+      ],
+      "envelope": null,
+      "envelope_source": null,
+      "exit_code": 0,
+      "kind": "setup",
+      "stderr_text": null,
+      "text": null
+    },
+    {
+      "argv": [
+        "aeat",
+        "app",
+        "ledger",
+        "account",
+        "designate",
+        "acc-01",
+        "--role",
+        "refund",
+        "--modelo",
+        "100"
+      ],
+      "captures": [],
+      "envelope": null,
+      "envelope_source": null,
+      "exit_code": 0,
+      "kind": "setup",
+      "stderr_text": null,
+      "text": null
+    },
+    {
+      "argv": [
+        "aeat",
+        "--format",
+        "json",
+        "app",
+        "ledger",
         "retencion-soportada",
         "record",
         "B00010009",
@@ -204,7 +253,7 @@
         {
           "json_path": "result.calculation_revision_id",
           "name": "calculation_revision_id",
-          "value": "a439e8a8b2462d50bbd2e8e15aed0bb4972b11b71e4def6a84f9f3f871e7fa3b"
+          "value": "dc8f01bd21d74f78ae2e51d0048433711bcb45fc4c765a8572e7b61eee559508"
         }
       ],
       "envelope": {
@@ -484,7 +533,7 @@
             "renta-saldo-negativo-rcm-ahorro-em3-pendiente-inicio": "0",
             "renta-saldo-negativo-rcm-ahorro-em4-pendiente-inicio": "0"
           },
-          "calculation_revision_id": "a439e8a8b2462d50bbd2e8e15aed0bb4972b11b71e4def6a84f9f3f871e7fa3b",
+          "calculation_revision_id": "dc8f01bd21d74f78ae2e51d0048433711bcb45fc4c765a8572e7b61eee559508",
           "casilla_values": {
             "0002": "0",
             "0003": "24000",
@@ -5717,7 +5766,7 @@
             {"casilla_id":"0586","label":"Increased net regional tax liability","role":"key_figure","value":"1256.27"}
           ],
           "saved": true,
-          "saved_confirmation": "Saved as draft calculation revision a439e8a8b2462d50bbd2e8e15aed0bb4972b11b71e4def6a84f9f3f871e7fa3b (state: draft). It is persisted and can be resumed later.",
+          "saved_confirmation": "Saved as draft calculation revision dc8f01bd21d74f78ae2e51d0048433711bcb45fc4c765a8572e7b61eee559508 (state: draft). It is persisted and can be resumed later.",
           "source_provenance": [
             {"contributor_binding_source":"retencion_soportada","contributor_source_kind":"retencion_soportada","dependency_treatment":"","fingerprint":null,"lineage_role":"primary","parent_source_ref":null,"resolved_binding_source":"retencion_soportada","resolver_id":"retencion_soportada","source_ref":"retencion-soportada:2025:trabajo:03db3aff10f31f9bc6be483d4dae776ac1f39a4bc8b5139b29a5592c96bf7e47"},
             {"contributor_binding_source":"retencion_soportada","contributor_source_kind":"retencion_soportada","dependency_treatment":"","fingerprint":null,"lineage_role":"primary","parent_source_ref":null,"resolved_binding_source":"retencion_soportada","resolver_id":"retencion_soportada","source_ref":"profile:<profile-id>:taxpayer_type.irpf_income_categories:2025:capital_mobiliario"},
@@ -5806,7 +5855,7 @@
         {
           "json_path": "result.calculation_revision_id",
           "name": "stated_revision_id",
-          "value": "788f9b6eb84654d01226482ada3c44295f8a36741ff0e82e46c8bdf449cb052f"
+          "value": "39a2455a7d2e6f76a9ab7e955ed9492633df9a20dece3c48dc8e8778e34810bb"
         }
       ],
       "envelope": {
@@ -5824,11 +5873,11 @@
         "result": {
           "applied": true,
           "bucket_id": "<bucket-id>",
-          "calculation_revision_id": "788f9b6eb84654d01226482ada3c44295f8a36741ff0e82e46c8bdf449cb052f",
+          "calculation_revision_id": "39a2455a7d2e6f76a9ab7e955ed9492633df9a20dece3c48dc8e8778e34810bb",
           "filing_year": 2025,
           "findings": [],
           "modelo": "100",
-          "receipt_id": "8aeb78a6219b8bc6ab5f55dacb3345967331e8bff2c0a05f49fe239ddecabc6a",
+          "receipt_id": "6f1830a008435ee6314e00abda9ae2c62d231d86f8369a6c6ce68058208d5532",
           "statements": [
             {
               "action_words": "I have no employer contributions or protected-estate contributions to state",
@@ -5863,7 +5912,7 @@
         "modelo",
         "work",
         "verify",
-        "788f9b6eb84654d01226482ada3c44295f8a36741ff0e82e46c8bdf449cb052f"
+        "39a2455a7d2e6f76a9ab7e955ed9492633df9a20dece3c48dc8e8778e34810bb"
       ],
       "captures": [],
       "envelope": {
@@ -6021,7 +6070,7 @@
           }
         ],
         "result": {
-          "calculation_revision_id": "788f9b6eb84654d01226482ada3c44295f8a36741ff0e82e46c8bdf449cb052f",
+          "calculation_revision_id": "39a2455a7d2e6f76a9ab7e955ed9492633df9a20dece3c48dc8e8778e34810bb",
           "completeness_status": "complete",
           "findings": [
             {
@@ -6115,7 +6164,7 @@
           },
           "resolved_casilla_ids": [],
           "run_at": "2026-04-01T09:00:00+00:00",
-          "verification_report_id": "fa05a473fa34541dbfa1d0234f0e6e28d4b8743e1d67a8695fc10975c489565e",
+          "verification_report_id": "e146bab5ac6a1541898a6318efca67f9f9c9fb6266102adc6ec96c310fade702",
           "verified_by": "docs-sequence-sandbox"
         },
         "schema_version": "2",
