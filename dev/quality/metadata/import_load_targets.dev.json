@@ -237,6 +237,7 @@
         "dev.acceptance.retenciones.scenario",
         "dev.acceptance.review",
         "dev.acceptance.review.installed_google_review_tui",
+        "dev.acceptance.secret_descriptor",
         "dev.acceptance.tui_pilot",
         "dev.acceptance.tui_pilot.causes",
         "dev.acceptance.tui_pilot.intake",

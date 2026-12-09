@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+
 from .scenario import (
     QUARTERS,
     activity_year,
@@ -69,14 +71,14 @@ class CarrySeedStage(SeedState):
                     self.receipt.identifiers[work_key],
                     "--evidence-kind",
                     "aeat_csv_register",
-                    "--evidence-id",
-                    f"CADRUMOSYNTHETIC{prior}M100",
+                    "--secrets-stdin",
                     "--file",
                     str(manifest),
                     "--by",
                     ACTOR,
                 ),
                 stage=f"{stage}.import",
+                stdin_payload=json.dumps({"evidence_reference_id": f"CADRUMOSYNTHETIC{prior}M100"}),
             )
             self._remember(f"filing-record:100:{prior}:0A", imported.get("filing_record_id", ""))
             self._complete(f"{stage}.import")

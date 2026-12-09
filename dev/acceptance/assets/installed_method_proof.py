@@ -249,15 +249,15 @@ def _cli_first(
     acquisition = _seed_acquisition(cli, label="cli-first-machine", invoice_directory=run_root / "invoices")
     command_result(
         cli.run(
-            (
-                "app",
-                "ledger",
-                "actividad-asset",
-                "create",
-                method_revision_json(acquisition=acquisition, in_service_year=_method_year(cli.authority_root)),
-                "--name",
-                "Acceptance element",
-            )
+            ("app", "ledger", "actividad-asset", "create", "--asset-stdin"),
+            stdin_payload=json.dumps(
+                {
+                    "revision": json.loads(
+                        method_revision_json(acquisition=acquisition, in_service_year=_method_year(cli.authority_root))
+                    ),
+                    "descriptor": {"name": "Acceptance element"},
+                }
+            ),
         )
     )
     forecast = command_result(

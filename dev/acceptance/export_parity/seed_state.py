@@ -29,8 +29,8 @@ class SeedState:
         #: The earliest seeded year; assets in service before it enter with their known opening history.
         self.first_year = first_year
 
-    def _result(self, args: Sequence[str], *, stage: str) -> dict[str, Any]:
-        document = self.cli.run(tuple(args), allow_error=True)
+    def _result(self, args: Sequence[str], *, stage: str, stdin_payload: str | None = None) -> dict[str, Any]:
+        document = self.cli.run(tuple(args), allow_error=True, stdin_payload=stdin_payload)
         if document.get("status") == "error":
             error = document.get("error") or {}
             code = str(error.get("code")) if isinstance(error, dict) else "unknown"

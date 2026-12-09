@@ -1,7 +1,8 @@
 """Shared fresh-process adapter for installed acceptance CLI journeys.
 
-The adapter owns only the isolated child environment, stdin-only profile
-credential delivery, envelope decoding, and sanitized command evidence.  Each
+The adapter owns only the isolated child environment, profile credential
+delivery (on stdin, or on its own inherited descriptor when stdin carries the
+command's document), envelope decoding, and sanitized command evidence.  Each
 acceptance package owns its scenario inputs, assertions, and receipt schema.
 """
 
@@ -23,6 +24,11 @@ from cadrumo.domain.calculations.registry.authority_store import (
 )
 from cadrumo_client.contracts.contracts import RefusalCode
 from dev.product_environment import clean_product_env
+
+from .secret_descriptor import run_with_secret_descriptor
+
+#: How long one installed command may run before the harness stops it.
+_COMMAND_TIMEOUT_SECONDS = 180
 
 
 class InstalledCliError(RuntimeError):
@@ -196,24 +202,40 @@ class InstalledCli:
         authenticated: bool,
         stdin_payload: str | None,
     ) -> subprocess.CompletedProcess[str]:
-        """Run one fresh child with the isolated environment and stdin-only credential."""
-        if authenticated and stdin_payload is not None:
-            raise ValueError("authenticated command cannot also supply a custom stdin payload")
+        """Run one fresh child with the isolated environment and the profile credential on its own channel.
+
+        The credential goes on stdin unless the command's own document needs
+        stdin; then it goes on ``--profile-secrets-fd`` through an inherited
+        pipe, because the CLI refuses two inputs on one stream.
+        """
         argv = [str(self.executable), *self.cli_argument_prefix, *global_options]
+        environment = build_installed_cli_environment(
+            storage_root=self.storage_root, authority_root=self.authority_root
+        )
+        credential = json.dumps({"profile_passphrase": self.passphrase}, separators=(",", ":"))
+        if authenticated and stdin_payload is not None:
+            return run_with_secret_descriptor(
+                lambda descriptor: [*argv, "--profile-secrets-fd", str(descriptor), *args],
+                secret=credential.encode("utf-8"),
+                input_text=stdin_payload,
+                cwd=self.storage_root,
+                env=environment,
+                timeout=_COMMAND_TIMEOUT_SECONDS,
+            )
         input_text = stdin_payload
         if authenticated:
             argv.append("--profile-secrets-stdin")
-            input_text = json.dumps({"profile_passphrase": self.passphrase}, separators=(",", ":"))
+            input_text = credential
         argv.extend(args)
         return subprocess.run(  # noqa: S603 - executable is an explicit acceptance input
             argv,
             check=False,
             capture_output=True,
             cwd=self.storage_root,
-            env=build_installed_cli_environment(storage_root=self.storage_root, authority_root=self.authority_root),
+            env=environment,
             input=input_text if input_text is not None else "",
             text=True,
-            timeout=180,
+            timeout=_COMMAND_TIMEOUT_SECONDS,
             encoding="utf-8",
         )
 

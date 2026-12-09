@@ -224,14 +224,14 @@ def _import_official_return(
             str(created["work_unit_id"]),
             "--evidence-kind",
             "aeat_csv_register",
-            "--evidence-id",
-            f"CADRUMOSYNTHETIC{year}M{modelo}{period}",
+            "--secrets-stdin",
             "--file",
             str(manifest),
             "--by",
             _ACTOR,
         ),
         allow_error=True,
+        stdin_payload=json.dumps({"evidence_reference_id": f"CADRUMOSYNTHETIC{year}M{modelo}{period}"}),
     )
     if imported.get("status") == "error":
         raise JourneyError(
