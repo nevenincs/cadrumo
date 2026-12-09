@@ -7,7 +7,7 @@ import json
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from threading import Event
 from uuid import UUID, uuid4
@@ -81,6 +81,7 @@ from cadrumo_client.contracts.profile_access import (
     SessionRequest,
     SessionsLocked,
 )
+from cadrumo_client.contracts.service_access import PeerClass
 from cadrumo_client.contracts.sign_in import HumanSignedOut
 from cadrumo_client.contracts.view_stream import ViewAttachRequest
 from cadrumo_client.transport.frame_io import write_document
@@ -860,15 +861,26 @@ def test_uncertain_native_status_recovers_on_same_connection_but_logout_does_not
                     assert isinstance(reply, AccessRefusal)
                     return reply
 
-                # Frontend refusal precedes the uncertain session status. Once
-                # the trusted host binding is desktop, that status still stops
-                # the request before any view worker leg is opened.
+                # The view door refuses a peer not proven to be the desktop
+                # before it reads the uncertain session status, and naming the
+                # desktop frontend does not promote a local client.
                 assert attach_refusal().code is AccessDenialCode.FRONTEND_DENIED
                 connection.frontend = OperationFrontendProjection.DESKTOP
                 try:
-                    assert attach_refusal().code is AccessDenialCode.OS_SESSION_UNAVAILABLE
+                    assert attach_refusal().code is AccessDenialCode.FRONTEND_DENIED
                 finally:
                     connection.frontend = OperationFrontendProjection.CLI
+                # For a connection admitted as the desktop application, the
+                # uncertain status still stops the request before any view
+                # worker leg is opened.
+                desktop = replace(
+                    connection, frontend=OperationFrontendProjection.DESKTOP, peer_class=PeerClass.DESKTOP_APPLICATION
+                )
+                profiles._connections[uncertain.connection_id] = desktop
+                try:
+                    assert attach_refusal().code is AccessDenialCode.OS_SESSION_UNAVAILABLE
+                finally:
+                    profiles._connections[uncertain.connection_id] = connection
                 native_login.active = True
                 native_login.unattended = LoginEligibility.ELIGIBLE
                 recovered = client.session(
