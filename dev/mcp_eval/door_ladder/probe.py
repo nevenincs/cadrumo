@@ -17,9 +17,10 @@ from pathlib import Path
 from typing import Final
 
 import anyio
+from mcp.types.version import LATEST_MODERN_VERSION
 
 from .catalogue import Rung
-from .door_client import LEGACY_ERA, MODERN_ERA, ProtocolEra, bearer, door_session, plain_post
+from .door_client import LEGACY_ERA, ProtocolEra, bearer, door_session, plain_post
 from .evaluation import CheckOutcome, DriverMissingError, LadderCheckError, RungCheck
 from .harness import DesktopStandIn, StartedDoor, development_runtime
 from .verdicts import RungState
@@ -210,7 +211,7 @@ def door_checks(run: DoorRun) -> Mapping[str, RungCheck]:
     }
     checks["http.no-bearer"] = _no_bearer(run)
     checks["mcp.handshake.legacy"] = _handshake(run, LEGACY_ERA)
-    checks["mcp.handshake.modern"] = _handshake(run, MODERN_ERA)
+    checks["mcp.handshake.modern"] = _handshake(run, LATEST_MODERN_VERSION)
     checks["mcp.tools"] = _tools(run)
     checks["hygiene.no-key"] = _hygiene(run)
     return checks

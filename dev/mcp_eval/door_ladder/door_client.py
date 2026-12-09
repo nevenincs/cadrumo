@@ -16,14 +16,13 @@ from typing import Any, Final
 import httpx2
 from mcp.client import Client
 from mcp.client.streamable_http import streamable_http_client
-from mcp.types.version import LATEST_HANDSHAKE_VERSION, LATEST_MODERN_VERSION
+from mcp.types.version import LATEST_HANDSHAKE_VERSION
 
 type ProtocolEra = str
 """A client connect mode: the handshake era (``initialize``) or a sessionless era's version (one request per POST)."""
 
 LEGACY_ERA: Final[ProtocolEra] = "legacy"
-MODERN_ERA: Final[ProtocolEra] = LATEST_MODERN_VERSION
-PROTOCOL_ERAS: Final[tuple[ProtocolEra, ...]] = (LEGACY_ERA, MODERN_ERA)
+"""The handshake era's connect mode; the sessionless era's is the SDK's latest modern version."""
 _TIMEOUT: Final = httpx2.Timeout(30, read=300)
 _PLAIN_SECONDS: Final = 30.0
 _INITIALIZE: Final = {

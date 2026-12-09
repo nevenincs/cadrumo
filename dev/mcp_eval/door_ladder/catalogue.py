@@ -122,7 +122,11 @@ RUNGS: Final = (
         "K1",
         "inside.bundled-agent",
         (),
-        (SubCheck("origin-record", (DECISION_RECORDS,)), SubCheck("screen-lock", needs=RunInput.SCREEN_LOCK)),
+        (
+            SubCheck("session-origin"),
+            SubCheck("origin-record", (DECISION_RECORDS,)),
+            SubCheck("screen-lock", needs=RunInput.SCREEN_LOCK),
+        ),
         RunInput.PACKAGE,
         keep_green=True,
     ),

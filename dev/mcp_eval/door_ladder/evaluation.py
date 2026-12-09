@@ -33,6 +33,21 @@ class DriverMissingError(Exception):
         self.capability = capability
 
 
+class PartMissingError(Exception):
+    """A part the check can only read at run time is absent; the rung is then ``not_reachable`` and names it.
+
+    For a part of the product under test that the facts read from source cannot
+    show, and for the harness part a check drives the product through: a
+    harness that no longer satisfies the product is reported as missing, never
+    as the product's fail.
+    """
+
+    def __init__(self, part: str) -> None:
+        """Name the missing part."""
+        super().__init__(part)
+        self.part = part
+
+
 class LadderCheckError(AssertionError):
     """A rung's check observed an outcome that contradicts its pass condition; the message is value-free."""
 
@@ -44,6 +59,9 @@ class CheckOutcome:
     state: RungState
     detail: str = ""
     sub_checks: Mapping[str, tuple[RungState, str]] = field(default_factory=lambda: MappingProxyType({}))
+    """Each evaluated sub-check's state and detail; a ``not_reachable`` one's detail is the part it lacks."""
+    missing: tuple[str, ...] = ()
+    """The parts a ``not_reachable`` outcome lacks."""
 
 
 type RungCheck = Callable[[Rung, frozenset[str]], CheckOutcome]
@@ -85,6 +103,8 @@ def _run_check(check: RungCheck | None, rung: Rung, reachable: frozenset[str]) -
         return CheckOutcome(RungState.FAIL, "the ladder has no check for this rung")
     try:
         return check(rung, reachable)
+    except PartMissingError as error:
+        return CheckOutcome(RungState.NOT_REACHABLE, missing=(error.part,))
     except DriverMissingError as error:
         return CheckOutcome(RungState.FAIL, f"the ladder has no driver for: {error.capability}")
     except LadderCheckError as error:
@@ -127,6 +147,14 @@ def evaluate_rung(
         if (item.needs is None or item.needs in inputs) and not _sub_check_missing(item, facts)
     )
     outcome = _run_check(check, rung, reachable)
+    if outcome.state is RungState.NOT_REACHABLE:
+        return RungVerdict(
+            id=rung.id,
+            slug=rung.slug,
+            state=RungState.NOT_REACHABLE,
+            missing=outcome.missing,
+            sub_checks=_unreached_sub_checks(rung, facts, inputs, outcome.missing, RungState.NOT_REACHABLE),
+        )
     sub_checks: list[SubCheckVerdict] = []
     for item in rung.sub_checks:
         if item.name not in reachable:
@@ -137,6 +165,9 @@ def evaluate_rung(
         state, detail = outcome.sub_checks.get(item.name, (RungState.FAIL, "not evaluated by the rung's check"))
         if outcome.state is RungState.FAIL and item.name not in outcome.sub_checks:
             state, detail = RungState.FAIL, "the rung failed before this sub-check"
+        if state is RungState.NOT_REACHABLE:
+            sub_checks.append(SubCheckVerdict(name=item.name, state=state, missing=(detail,)))
+            continue
         sub_checks.append(SubCheckVerdict(name=item.name, state=state, detail=detail))
     failed_sub_check = any(item.state is RungState.FAIL for item in sub_checks)
     state = RungState.FAIL if outcome.state is RungState.FAIL or failed_sub_check else outcome.state

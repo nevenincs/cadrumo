@@ -12,20 +12,15 @@ from __future__ import annotations
 import ast
 import importlib
 import importlib.util
-import inspect
 import json
-import pkgutil
 import re
 import sys
 import sysconfig
-import typing
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from types import MappingProxyType
 from typing import Final
-
-from pydantic import BaseModel
 
 from dev.packaging.command_execution import run_command
 
@@ -69,36 +64,74 @@ def door_help(entry: Path) -> str:
     return completed.stdout
 
 
-def _literal_values(annotation: object) -> Iterator[str]:
-    if typing.get_origin(annotation) is typing.Literal:
-        yield from (value for value in typing.get_args(annotation) if isinstance(value, str))
+def _literal_strings(node: ast.expr | None, aliases: Mapping[str, frozenset[str]]) -> frozenset[str]:
+    """Return the strings a ``Literal[...]`` annotation, or a name bound to one, admits."""
+    empty = frozenset[str]()
+    if isinstance(node, ast.Name):
+        return aliases.get(node.id, empty)
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.BitOr):
+        return _literal_strings(node.left, aliases) | _literal_strings(node.right, aliases)
+    if not isinstance(node, ast.Subscript):
+        return empty
+    head = node.value
+    if (isinstance(head, ast.Name) and head.id == "Literal") or (
+        isinstance(head, ast.Attribute) and head.attr == "Literal"
+    ):
+        items = node.slice.elts if isinstance(node.slice, ast.Tuple) else [node.slice]
+        return frozenset(
+            str(item.value) for item in items if isinstance(item, ast.Constant) and isinstance(item.value, str)
+        )
+    if isinstance(head, ast.Name) and head.id == "Annotated":
+        first = node.slice.elts[0] if isinstance(node.slice, ast.Tuple) else node.slice
+        return _literal_strings(first, aliases)
+    return empty
 
 
-def _contract_modules() -> Iterator[object]:
-    package = importlib.import_module(_CONTRACTS_PACKAGE)
-    for module in pkgutil.iter_modules(package.__path__):
-        yield importlib.import_module(f"{_CONTRACTS_PACKAGE}.{module.name}")
+def _literal_aliases(trees: Mapping[Path, ast.Module]) -> dict[str, frozenset[str]]:
+    """Return the package's module-level names bound to a ``Literal[...]`` of strings."""
+    aliases: dict[str, frozenset[str]] = {}
+    for tree in trees.values():
+        for node in tree.body:
+            if isinstance(node, ast.TypeAlias):
+                name, value = node.name.id, node.value
+            elif isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
+                name, value = node.targets[0].id, node.value
+            elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name) and node.value is not None:
+                name, value = node.target.id, node.value
+            else:
+                continue
+            found = _literal_strings(value, {})
+            if found:
+                aliases[name] = found
+    return aliases
 
 
 def contract_vocabulary() -> tuple[frozenset[str], frozenset[str], frozenset[str]]:
-    """Return the frame actions, the frame and reply kinds, and the class and module names of the contracts."""
+    """Return the frame actions, the frame and reply kinds, and the class and module names of the contracts.
+
+    The contracts are read as source: the strings each ``action`` and ``kind``
+    field's ``Literal`` annotation admits, directly or through a named alias of
+    the package, and every top-level class and module name.
+    """
+    trees = {path: ast.parse(path.read_text(encoding="utf-8")) for path in _source_files(_CONTRACTS_PACKAGE)}
+    aliases = _literal_aliases(trees)
     actions: set[str] = set()
     kinds: set[str] = set()
     names: set[str] = set()
-    for module in _contract_modules():
-        module_name = getattr(module, "__name__", "")
-        names.add(module_name.rsplit(".", 1)[-1])
-        for name, value in vars(module).items():
-            if not inspect.isclass(value) or value.__module__ != module_name:
+    for path, tree in trees.items():
+        if path.stem != "__init__":
+            names.add(path.stem)
+        for node in tree.body:
+            if not isinstance(node, ast.ClassDef):
                 continue
-            names.add(name)
-            if not issubclass(value, BaseModel):
-                continue
-            for field_name, field_info in value.model_fields.items():
-                if field_name == "action":
-                    actions.update(_literal_values(field_info.annotation))
-                elif field_name == "kind":
-                    kinds.update(_literal_values(field_info.annotation))
+            names.add(node.name)
+            for member in node.body:
+                if not isinstance(member, ast.AnnAssign) or not isinstance(member.target, ast.Name):
+                    continue
+                if member.target.id == "action":
+                    actions.update(_literal_strings(member.annotation, aliases))
+                elif member.target.id == "kind":
+                    kinds.update(_literal_strings(member.annotation, aliases))
     return frozenset(actions), frozenset(kinds), frozenset(names)
 
 

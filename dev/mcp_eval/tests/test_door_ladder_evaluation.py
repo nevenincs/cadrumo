@@ -7,15 +7,24 @@ that each case varies exactly one part, input or outcome.
 
 from __future__ import annotations
 
+import json
 from dataclasses import replace
 
 import pytest
 from pydantic import ValidationError
 
 from dev.mcp_eval.door_ladder.catalogue import RUNGS, Rung, RunInput, rung
-from dev.mcp_eval.door_ladder.evaluation import CheckOutcome, DriverMissingError, evaluate, evaluate_rung
+from dev.mcp_eval.door_ladder.evaluation import (
+    CheckOutcome,
+    DriverMissingError,
+    LadderCheckError,
+    PartMissingError,
+    evaluate,
+    evaluate_rung,
+)
 from dev.mcp_eval.door_ladder.parts import KEY_PATH, PARTS, missing_parts
 from dev.mcp_eval.door_ladder.product_facts import ProductFacts
+from dev.mcp_eval.door_ladder.tree_judgement import ORIGIN_PART, origin_sub_check, relayed_admission, tree_session
 from dev.mcp_eval.door_ladder.verdicts import (
     LadderReport,
     PackageComparison,
@@ -190,3 +199,91 @@ def test_the_report_names_the_package_checkout_comparison_and_refuses_another_va
     assert _report().package is None
     with pytest.raises(ValidationError):
         PackageComparison(checkout="unknown", differing_modules=0)
+
+
+def test_a_part_a_check_reads_at_run_time_makes_the_rung_not_reachable_and_names_it() -> None:
+    def check(rung: Rung, reachable: frozenset[str]) -> CheckOutcome:
+        raise PartMissingError("harness.stand-in-model-server")
+
+    verdict = evaluate_rung(rung("inside.bundled-agent"), EMPTY, frozenset({RunInput.PACKAGE}), check)
+
+    assert verdict.state is RungState.NOT_REACHABLE
+    assert verdict.missing == ("harness.stand-in-model-server",)
+    assert all(item.state is not RungState.PASSED for item in verdict.sub_checks)
+
+
+def test_a_sub_check_the_check_finds_unexposed_stays_not_reachable_and_names_its_part() -> None:
+    def check(rung: Rung, reachable: frozenset[str]) -> CheckOutcome:
+        return CheckOutcome(RungState.PASSED, sub_checks={"session-origin": (RungState.NOT_REACHABLE, ORIGIN_PART)})
+
+    verdict = evaluate_rung(rung("inside.bundled-agent"), EMPTY, frozenset({RunInput.PACKAGE}), check)
+    origin = {item.name: item for item in verdict.sub_checks}["session-origin"]
+
+    assert verdict.state is RungState.PASSED
+    assert origin.state is RungState.NOT_REACHABLE
+    assert origin.missing == (ORIGIN_PART,)
+
+
+_PERSON = {"session_id": "p", "profile_id": "x", "parent_session_id": None, "kind": "human"}
+_SERVICE = {
+    "session_id": "s",
+    "profile_id": "x",
+    "parent_session_id": "p",
+    "kind": "attended",
+    "scope": {"operations": ["a.read", "b.write"]},
+}
+
+
+def _tool_session(**changes: object) -> dict[str, object]:
+    session: dict[str, object] = {
+        "session_id": "t",
+        "profile_id": "x",
+        "parent_session_id": "s",
+        "kind": "attended",
+        "scope": {"operations": ["a.read"]},
+    }
+    session.update(changes)
+    return session
+
+
+def test_the_tool_servers_session_is_the_one_new_child_of_the_services_session() -> None:
+    lingering_cli = {**_PERSON, "session_id": "c2"}
+    during = [_PERSON, _SERVICE, _tool_session(), lingering_cli]
+
+    assert tree_session([_PERSON, _SERVICE], during)["session_id"] == "t"
+
+
+@pytest.mark.parametrize(
+    ("session", "before"),
+    [
+        (_tool_session(parent_session_id="p"), [_PERSON, _SERVICE]),
+        (_tool_session(scope={"operations": ["c.delete"]}), [_PERSON, _SERVICE]),
+        (_tool_session(scope={"operations": []}), [_PERSON, _SERVICE]),
+        (_tool_session(profile_id="y"), [_PERSON, _SERVICE]),
+        (_tool_session(), [_PERSON, _SERVICE, _tool_session()]),
+    ],
+    ids=["under-the-person", "wider-scope", "empty-scope", "other-profile", "there-before"],
+)
+def test_a_session_that_is_not_a_scoped_child_of_the_service_fails_the_rung(
+    session: dict[str, object], before: list[dict[str, object]]
+) -> None:
+    with pytest.raises(LadderCheckError):
+        tree_session(before, [_PERSON, _SERVICE, session])
+
+
+def test_the_origin_sub_check_waits_for_the_field_and_then_requires_the_hosted_agent() -> None:
+    assert origin_sub_check(_tool_session()) == (RungState.NOT_REACHABLE, ORIGIN_PART)
+    assert origin_sub_check(_tool_session(origin="hosted_agent"))[0] is RungState.PASSED
+    assert origin_sub_check(_tool_session(origin="console"))[0] is RungState.FAIL
+
+
+def test_the_relayed_status_is_read_from_the_tool_result_the_agent_sent_back() -> None:
+    admitted = {"structuredContent": {"status": {"session_id": "t"}}}
+    refused = {"structuredContent": {"authenticated": False}}
+
+    def relayed(content: object) -> str:
+        return json.dumps({"is_error": False, "content": json.dumps(content)})
+
+    assert relayed_admission([relayed(admitted)]) == "admitted"
+    assert relayed_admission([relayed(refused)]) == "not admitted"
+    assert relayed_admission(["not json"]) == "unreadable"
