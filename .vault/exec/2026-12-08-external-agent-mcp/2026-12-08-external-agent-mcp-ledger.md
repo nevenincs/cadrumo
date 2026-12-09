@@ -5,7 +5,7 @@ tags:
 date: '2026-12-08'
 modified: '2026-12-09'
 body_schema: 'body-v2'
-body_hash: 'sha256:e2b923911ee7b827642f8c98362e38b082671e4b529a03263e8269f18efeb404'
+body_hash: 'sha256:f82c14069081d3766b28200462bb11ec6a9191e31004fc6c5a460af692481618'
 related:
   - "[[2026-12-08-external-agent-mcp-plan]]"
 ---
@@ -619,6 +619,10 @@ related:
 - `S03` `verify:` `planted fixtures: undeclared definition refused at construction and given no row; person's act declared open found by the guard; default declaration mutation fails the construction test` -> `pass`
 - `S03` `verify:` `dev.quality.types --full exit 0, 7 advisory diagnostics, none in touched files` -> `pass`
 - `S03` `verify:` `lint-imports 31 kept; ruff check and format; operation contract manifest --check unchanged` -> `pass`
+- `S03` `M` `dev/operation_contract_manifest/tests/test_operation_frontend_parity.py`
+- `S03` `verify:` `pytest dev/operation_contract_manifest/tests/test_operation_frontend_parity.py (360)` -> `pass`
+- `S03` `verify:` `mutations: desktop act admitted to a local client fails the matrix test; a frontend-dependent refusal fails the parity test` -> `pass`
+- `S03` `verify:` `ruff check, ruff format, ty on the file` -> `pass`
 
 ## Notes
 
@@ -670,3 +674,4 @@ related:
 - `S03` Review F2: every OperationDefinition now declares `person_act` (none, persons, `desktop_persons)` with no default, as do `build_single_phase_definition,` `build_live_operation_definition` and the auth and user-profile definition helpers; the policy row is read from that declaration alone and an operation taking an ephemeral secret cannot be declared none. The declaration stays off the public contract, so the manifest and its digests are unchanged: the native contract parser takes a closed key set.
 - `S03` S11, S14 and S15 must declare `desktop_persons` for the key, switch, bind, port, clock and session acts they register. No family marker identifies those acts, so the F2(a) guard for them becomes a review check of those Steps.
 - `S03` Pre-existing since accfb5887d, reproduced at 75f8f35f0b: `test_operation_frontend_parity.py's` two frontend-label parity tests fail. `test_command_operation_join.py's` 3 failures are as before. Not run: the whole runtime host suite, which was stopped for low memory; one matrix test hit `KDF_RESOURCE_LIMIT` under that pressure and passed when rerun alone.
+- `S03` Correction: the two frontend-label parity failures started at accfb5887d, so they were an S03 regression, not pre-existing. The tests now assert that no frontend named changes an answer: an ordinary operation is admitted from every frontend to both session kinds, and a person's act gets one answer per connection whatever frontend is named. The person's-act matrix is session kind by verified peer class, with the admitting peers written out in the test, plus a check that every act the public contract shows as the person's is non-open in the table.
