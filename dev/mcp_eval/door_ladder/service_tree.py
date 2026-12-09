@@ -10,10 +10,16 @@ outside the tree, which must be refused, then begins one run on that lane
 through the gateway: the bundled agent mounts the same tool server and calls
 its status tool. While the turn is held open the probe reads the person's
 session inventory and the tool server's ancestry itself; once the tool server
-has ended it reads the inventory again. The agent's relayed tool result is secondary
-evidence only. K3 issues a key as the person does and launches the stdio key
-door with it; once the door entry no longer takes a key, the same launch must
-be refused instead.
+has ended it reads the inventory again. The tool server's own status reply,
+relayed through the agent, must name the session that appeared; only an
+unreadable relay is secondary. K3 issues a key as the person does and launches
+the stdio key door with it; a run told that the rung is inverted requires the
+same launch to be refused with a typed refusal instead. K3 removes the native
+credentials its key made, by exact target, and requires the native listing to
+equal its capture from before the key was issued.
+
+A package whose runtime, door, agent service or client modules differ from the
+checkout cannot speak for the checkout: its keep-green rungs are ``not_run``.
 """
 
 from __future__ import annotations
@@ -38,6 +44,11 @@ import psutil
 from mcp.client import Client
 from mcp.client.stdio import StdioServerParameters
 
+from cadrumo.adapters.persistence.storage.custody.automation_native_identity import (
+    CONTROL_NAMESPACE,
+    WRAP_NAMESPACE,
+    automation_root_digest,
+)
 from cadrumo.core.config_runtime_fields import LLAMA_SERVER_ADDRESS
 from cadrumo_agent_service.installed_client import SERVICE_ID
 from cadrumo_agent_service.providers.domain.record import LocalEngine
@@ -65,15 +76,29 @@ from dev.runtime_lifecycle.packaged_service_process import PackagedServiceProces
 from dev.runtime_lifecycle.proof_support import Profile, create_profile, identify_profile, login_profile, state_taxpayer
 
 from .catalogue import Rung
-from .evaluation import CheckOutcome, DriverMissingError, LadderCheckError, PartMissingError, RungCheck
+from .evaluation import (
+    CheckOutcome,
+    DriverMissingError,
+    LadderCheckError,
+    PartMissingError,
+    RunConditionError,
+    RungCheck,
+)
+from .parts import SWITCH
 from .stand_in_model_server import MODEL_ID, ModelRecord, model_server
-from .tree_judgement import held_status, origin_sub_check, relayed_admission, tree_session
+from .tree_judgement import held_status, judge_relayed, origin_sub_check, relayed_status, tree_session
 from .verdicts import RungState
 
 SOURCE_ROOT: Final = REPO_ROOT / "src"
 """The checkout's source tree a package is compared with."""
 STAND_IN_PART: Final = "harness.stand-in-model-server"
 """The harness part K1 drives the product through; named missing once the agent no longer accepts it."""
+ADDRESS_IN_USE: Final = "harness.address-in-use"
+"""The run condition of another program holding the stand-in model server's address."""
+STALE_PACKAGE: Final = "package.stale"
+"""The condition of a package whose keep-green modules differ from the checkout."""
+KEEP_GREEN_PACKAGES: Final = ("cadrumo_runtime", "cadrumo_mcp", "cadrumo_agent_service", "cadrumo_client")
+"""The first-party packages the keep-green rungs exercise; a difference in any of them makes the package stale."""
 _LANE: Final = ("llamacpp", "api")
 _MOUNT_SECONDS: Final = 180.0
 _STATUS_SECONDS: Final = 90.0
@@ -91,14 +116,23 @@ class PackageInput:
     manifest_digest: str
     matches_checkout: bool
     differing_modules: int
+    stale_modules: tuple[str, ...] = ()
+    """The differing modules under :data:`KEEP_GREEN_PACKAGES`; the others are reported only."""
+
+
+def stale_modules(differing: tuple[str, ...]) -> tuple[str, ...]:
+    """Return the differing ``package/module`` labels that belong to a keep-green package."""
+    return tuple(label for label in differing if label.split("/", 1)[0] in KEEP_GREEN_PACKAGES)
 
 
 def read_package(root: Path) -> PackageInput:
     """Verify ``root`` against its own manifest and compare its first-party modules with the checkout."""
     identity = verify_package(root.resolve(strict=True))
     comparison: CheckoutComparison = compare_with_checkout(Path(identity.root), SOURCE_ROOT)
-    differing = len(comparison.differing) + len(comparison.only_in_package) + len(comparison.only_in_checkout)
-    return PackageInput(Path(identity.root), identity.manifest_digest, differing == 0, differing)
+    differing = (*comparison.differing, *comparison.only_in_package, *comparison.only_in_checkout)
+    return PackageInput(
+        Path(identity.root), identity.manifest_digest, not differing, len(differing), stale_modules(differing)
+    )
 
 
 def _descriptors(package: Path) -> list[dict[str, Any]]:
@@ -360,7 +394,7 @@ def _inside_bundled_agent(run: ServiceTreeRun) -> RungCheck:
         tree = run.tree()
         model = tree.model
         if model is None:
-            raise LadderCheckError("another program holds the local model server's address")
+            raise RunConditionError(ADDRESS_IN_USE)
         if tree.agent_event.get("event") != "agent_ready":
             raise LadderCheckError(f"the agent did not start: {tree.agent_event.get('code')}")
         service = _service_process(tree.service_image)
@@ -370,7 +404,10 @@ def _inside_bundled_agent(run: ServiceTreeRun) -> RungCheck:
         if held_status(outside) is not None:
             raise LadderCheckError(OUTSIDE_ADMITTED)
         before = person_sessions(tree)
-        if _begin_run(tree) != 201 or not model.result_seen.wait(_MOUNT_SECONDS):
+        answered = _begin_run(tree)
+        if answered != 201:
+            raise LadderCheckError(f"the agent gateway answered the run with {answered}")
+        if not model.result_seen.wait(_MOUNT_SECONDS):
             if not any(item.get("path") == "/v1/chat/completions" for item in model.requests):
                 raise PartMissingError(STAND_IN_PART)
             raise LadderCheckError("the bundled agent called no status tool of a mounted tool server")
@@ -379,6 +416,7 @@ def _inside_bundled_agent(run: ServiceTreeRun) -> RungCheck:
             if len(mounts) != 1:
                 raise LadderCheckError(f"{len(mounts)} tool servers descend from the service tree")
             session = tree_session(before, person_sessions(tree))
+            relayed = judge_relayed(relayed_status(list(model.status_results)), session)
         finally:
             model.release.set()
         if not _ended(mounts[0]):
@@ -388,11 +426,15 @@ def _inside_bundled_agent(run: ServiceTreeRun) -> RungCheck:
             raise LadderCheckError("the tool server's session outlived the tool server")
         if len(after) != len(before):
             raise LadderCheckError("the person's session count did not return to its starting value")
-        sub_checks = {"session-origin": origin_sub_check(session)} if "session-origin" in reachable else {}
+        sub_checks: dict[str, tuple[RungState, str]] = {}
+        if "session-origin" in reachable:
+            sub_checks["session-origin"] = origin_sub_check(session)
+        if "switch-states" in reachable:
+            sub_checks["switch-states"] = (RungState.FAIL, f"the ladder has no driver for: {SWITCH.capability}")
         return CheckOutcome(
             RungState.PASSED,
             "refused outside the tree; a session under the service's appeared for the tree's one tool server "
-            f"and ended with it; relayed status: {relayed_admission(model.status_results)}",
+            f"and ended with it; {relayed}",
             sub_checks,
         )
 
@@ -503,59 +545,136 @@ def _approve(tree: ServiceTree, receipt: Mapping[str, Any]) -> str | None:
     return str(code) if code is not None else f"exit {result.returncode}"
 
 
-def _forget_legacy_key(tree: ServiceTree, reference: UUID) -> None:
-    script = (
-        "import sys\n"
-        "from cadrumo.adapters.persistence.storage.custody.automation_native_identity import CLIENT_NAMESPACE\n"
-        "from cadrumo.adapters.persistence.storage.custody.automation_store_composition import "
-        "installed_automation_secret_store\n"
-        "installed_automation_secret_store().delete(CLIENT_NAMESPACE, sys.argv[1])\n"
-    )
+def _custody(tree: ServiceTree, *arguments: str) -> bool:
+    """Run one removal of :mod:`native_custody` with the package's interpreter; say whether it succeeded."""
     result = run_command(
-        [str((tree.package / "python.exe").resolve(strict=True)), "-I", "-c", script, str(reference)],
+        [
+            str((tree.package / "python.exe").resolve(strict=True)),
+            "-I",
+            str(Path(__file__).with_name("native_custody.py")),
+            *arguments,
+        ],
         cwd=tree.root,
         environment=tree.environment,
         timeout_seconds=60,
         errors="replace",
     )
+    return result.returncode == 0
+
+
+def native_targets() -> frozenset[str]:
+    """Return every target the native credential store lists now; names only, never a secret."""
+    if sys.platform != "win32":
+        raise DriverMissingError("the native credential listing on this system")
+    result = run_command(["cmdkey", "/list"], cwd=REPO_ROOT, timeout_seconds=60, errors="replace")
     if result.returncode != 0:
-        raise LadderCheckError("the legacy key's native credential was not removed")
+        raise LadderCheckError("the native credential listing could not be read")
+    return parse_native_targets(result.stdout)
 
 
-def _legacy_stdio_key(run: ServiceTreeRun) -> RungCheck:
+def parse_native_targets(listing: str) -> frozenset[str]:
+    """Read the target names of a Credential Manager listing."""
+    targets: set[str] = set()
+    for line in listing.splitlines():
+        _, found, value = line.strip().partition("Target:")
+        if found:
+            _, marked, named = value.strip().partition("target=")
+            targets.add(named if marked else value.strip())
+    return frozenset(targets)
+
+
+def run_root_targets(targets: frozenset[str], root_digest: str) -> tuple[str, ...]:
+    """Return the control-anchor and grant-wrap targets whose account is of the run's own storage root."""
+    prefixes = tuple(f"{namespace}:{root_digest}/" for namespace in (CONTROL_NAMESPACE, WRAP_NAMESPACE))
+    return tuple(sorted(target for target in targets if target.startswith(prefixes)))
+
+
+def _deny_all(tree: ServiceTree) -> bool:
+    """Revoke every automated access of the profile by the person's own act; say whether it was accepted."""
+    result = run_command(
+        [str(tree.programs.runtime), "--format", "json", "config", "profile", "automation", "deny", "all"],
+        cwd=tree.root,
+        environment=tree.environment,
+        input_text="",
+        timeout_seconds=_KEY_SECONDS,
+        errors="replace",
+    )
+    return result.returncode == 0
+
+
+def _remove_run_credentials(tree: ServiceTree, reference: UUID | None, before: frozenset[str]) -> str:
+    """Revoke the key, remove what the run made by exact target, and require the listing to equal ``before``."""
+    revoked = reference is not None and _deny_all(tree)
+    if reference is not None and not _custody(tree, "client", str(reference)):
+        raise LadderCheckError("the legacy key's client credential was not removed")
+    made = run_root_targets(native_targets() - before, automation_root_digest(tree.root))
+    if made and not _custody(tree, "root", str(tree.root.resolve()), *made):
+        raise LadderCheckError(f"{len(made)} native credentials of the run were not removed")
+    if native_targets() != before:
+        raise LadderCheckError("the native credential listing differs from its capture before the key was issued")
+    removed = f"{len(made)} native credentials removed by exact target"
+    return f"revoked by the person's deny act; {removed}" if revoked else removed
+
+
+def typed_refusal(output: str) -> str | None:
+    """Return the registered code of the typed refusal a launch printed, or ``None`` when it printed none."""
+    for line in reversed(output.splitlines()):
+        try:
+            document = json.loads(line)
+        except ValueError:
+            continue
+        error = document.get("error") if isinstance(document, dict) else None
+        code = error.get("code") if isinstance(error, dict) else None
+        if code is None and isinstance(document, dict):
+            code = document.get("code")
+        if isinstance(code, str) and code:
+            return code
+    return None
+
+
+def _legacy_stdio_key(run: ServiceTreeRun, *, inverted: bool) -> RungCheck:
+    """K3: the stdio key door admits its key; told it is inverted, the same launch is refused with a typed code.
+
+    The inversion is an input of the run, never read from the door's help: a
+    regression that drops the option before the inversion is declared fails.
+    """
+
     def check(rung: Rung, reachable: frozenset[str]) -> CheckOutcome:
         tree = run.tree()
         door_help = run_command([str(tree.programs.mcp), "--help"], cwd=tree.root, errors="replace").stdout
+        if not inverted and "--credential-reference" not in door_help:
+            raise LadderCheckError("the stdio key door no longer takes a key and this run was not told K3 is inverted")
         arguments = ["--profile-id", str(tree.profile.profile_id)]
-        if "--credential-reference" not in door_help:
-            refused = run_command(
-                [str(tree.programs.mcp), *arguments, "--credential-reference", str(uuid4())],
-                cwd=tree.root,
-                environment=tree.environment,
-                timeout_seconds=60,
-                errors="replace",
-            )
-            if refused.returncode == 0:
-                raise LadderCheckError("the stdio key launch was not refused")
-            return CheckOutcome(RungState.PASSED, "inverted: the stdio key launch is refused")
-        before = len(person_sessions(tree))
-        reference = _issue_legacy_key(tree)
+        before_sessions = len(person_sessions(tree))
+        before = native_targets()
+        reference: UUID | None = None
         try:
-            content = anyio.run(
-                _stdio_status,
-                tree.programs.mcp,
-                [*arguments, "--credential-reference", str(reference)],
-                tree.environment,
-                tree.run_directory,
-            )
+            reference = _issue_legacy_key(tree)
+            launch = [*arguments, "--credential-reference", str(reference)]
+            if inverted:
+                refused = run_command(
+                    [str(tree.programs.mcp), *launch],
+                    cwd=tree.root,
+                    environment=tree.environment,
+                    input_text="",
+                    timeout_seconds=60,
+                    errors="replace",
+                )
+                code = typed_refusal(refused.stdout + "\n" + refused.stderr)
+                if refused.returncode in (0, 2) or code is None:
+                    raise LadderCheckError("the stdio key launch was not refused with a typed refusal")
+                outcome = f"inverted: the stdio key launch is refused with {code}"
+            else:
+                content = anyio.run(_stdio_status, tree.programs.mcp, launch, tree.environment, tree.run_directory)
+                held = held_status(content)
+                if held is None or held.get("profile_id") != str(tree.profile.profile_id):
+                    raise LadderCheckError("the stdio key door did not admit its key")
+                outcome = "the stdio key door admits its key"
         finally:
-            _forget_legacy_key(tree, reference)
-        held = held_status(content)
-        if held is None or held.get("profile_id") != str(tree.profile.profile_id):
-            raise LadderCheckError("the stdio key door did not admit its key")
-        if len(person_sessions(tree)) != before:
+            cleaned = _remove_run_credentials(tree, reference, before)
+        if len(person_sessions(tree)) != before_sessions:
             raise LadderCheckError("the person's session count did not return to its starting value")
-        return CheckOutcome(RungState.PASSED, "the stdio key door admits its key")
+        return CheckOutcome(RungState.PASSED, f"{outcome}; {cleaned}")
 
     return check
 
@@ -568,10 +687,10 @@ def _inside_console(run: ServiceTreeRun) -> RungCheck:
     return check
 
 
-def service_tree_checks(run: ServiceTreeRun) -> dict[str, RungCheck]:
-    """Return the keep-green rungs' checks, sharing one service tree."""
+def service_tree_checks(run: ServiceTreeRun, *, k3_inverted: bool = False) -> dict[str, RungCheck]:
+    """Return the keep-green rungs' checks, sharing one service tree; K3 is inverted only when the run says so."""
     return {
         "inside.bundled-agent": _inside_bundled_agent(run),
         "inside.console": _inside_console(run),
-        "legacy.stdio-key": _legacy_stdio_key(run),
+        "legacy.stdio-key": _legacy_stdio_key(run, inverted=k3_inverted),
     }

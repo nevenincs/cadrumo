@@ -1,7 +1,7 @@
 """The door rungs' checks, on the real runtime, the stand-in, the real door and the SDK client.
 
-The door and its keys are started once, by the first reachable rung that
-needs them, and shared by the rest of the run. A check reads only tool calls,
+The door and each stage of its provisioning are started once, by the first
+reachable rung whose parts include them, and shared by the rest of the run. A check reads only tool calls,
 tool results, HTTP status and body bytes; it never returns a key or a value
 of the profile in its detail.
 """
@@ -11,18 +11,20 @@ from __future__ import annotations
 import re
 from collections.abc import Callable, Iterable, Mapping
 from contextlib import ExitStack
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import partial
 from pathlib import Path
-from typing import Final
+from typing import Final, Protocol
 
 import anyio
 from mcp.types.version import LATEST_MODERN_VERSION
 
 from .catalogue import Rung
-from .door_client import LEGACY_ERA, ProtocolEra, bearer, door_session, plain_post
-from .evaluation import CheckOutcome, DriverMissingError, LadderCheckError, RungCheck
+from .door_client import LEGACY_ERA, TOOLS_LIST, ProtocolEra, bearer, door_session, plain_post
+from .evaluation import CheckOutcome, DriverMissingError, LadderCheckError, PartMissingError, RungCheck
 from .harness import DesktopStandIn, StartedDoor, development_runtime
+from .parts import DOOR_HTTP, DOOR_PIPE, DOOR_REGISTRATION, KEY_ADD, KEY_SECRET_REPLY, SWITCH, Part, missing_parts
+from .product_facts import ProductFacts
 from .verdicts import RungState
 
 REQUIRED_TOOLS: Final = frozenset({"status", "describe", "execute", "result_page"})
@@ -54,43 +56,149 @@ def files_holding(directory: Path, keys: Iterable[bytes | bytearray]) -> tuple[s
     return tuple(holding)
 
 
+class StandIn(Protocol):
+    """The starter's steps the ladder drives the door through; see :class:`DesktopStandIn`."""
+
+    @property
+    def profile_names(self) -> tuple[str, str]:
+        """Name the synthetic profile pair."""
+        ...
+
+    def spawn_door(self) -> StartedDoor:
+        """Spawn the door with its pipe."""
+        ...
+
+    def register_door(self, door: StartedDoor) -> None:
+        """Register the spawned door with the runtime."""
+        ...
+
+    def set_switch(self, *, on: bool) -> None:
+        """Turn the switch on or off."""
+        ...
+
+    def add_key(self, profile: str, *, label: str) -> bytearray:
+        """Add a key for ``profile`` and return it."""
+        ...
+
+
+type StandInFactory = Callable[[ExitStack, Path], StandIn]
+"""Open the runtime and the stand-in on the run's resources."""
+
+
+def desktop_stand_in(resources: ExitStack, run_directory: Path) -> StandIn:
+    """Start the runtime on a marked development root and attach the desktop stand-in to it."""
+    runtime = resources.enter_context(development_runtime(run_directory / "harness"))
+    stand_in = DesktopStandIn(runtime)
+    resources.callback(stand_in.close)
+    return stand_in
+
+
 @dataclass(slots=True)
 class _Door:
-    stand_in: DesktopStandIn
+    stand_in: StandIn
     started: StartedDoor
-    keys: dict[str, bytearray]
+    keys: dict[str, bytearray] = field(default_factory=dict)
+    registered: bool = False
+    switched_on: bool = False
 
 
 class DoorRun:
-    """Start the runtime, the stand-in and the door once, on the first rung that reaches them."""
+    """Start the runtime, the stand-in and the door once, then provision each stage a rung's parts include.
 
-    def __init__(self, run_directory: Path) -> None:
-        """Keep the run directory; nothing starts until a reachable rung asks."""
+    The stages are the door's start, its registration, the switch and a key
+    of each profile. A rung asks only for the stages its parts name, so a
+    rung that needs no key never depends on the key acts. A stage whose part
+    the product lacks raises :class:`PartMissingError` naming it; a stage the
+    product carries but the stand-in cannot drive raises the same
+    :class:`DriverMissingError` every time it is asked for.
+    """
+
+    def __init__(
+        self, run_directory: Path, facts: ProductFacts, open_stand_in: StandInFactory = desktop_stand_in
+    ) -> None:
+        """Keep the run directory and the product's facts; nothing starts until a reachable rung asks."""
         self.run_directory = run_directory
+        self.facts = facts
+        self._open = open_stand_in
         self._resources = ExitStack()
         self._door: _Door | None = None
-        self._failure: DriverMissingError | None = None
+        self._failures: dict[str, DriverMissingError] = {}
+
+    def _stage(self, name: str, parts: tuple[Part, ...], act: Callable[[], None]) -> None:
+        missing = missing_parts(parts, self.facts)
+        if missing:
+            raise PartMissingError(missing[0])
+        failure = self._failures.get(name)
+        if failure is not None:
+            raise failure
+        try:
+            act()
+        except DriverMissingError as error:
+            self._failures[name] = error
+            raise
 
     def door(self) -> _Door:
-        """Return the started door with a key of each profile; a step it cannot drive is raised every time."""
-        if self._failure is not None:
-            raise self._failure
+        """Return the started door: the runtime, the stand-in and the door spawned with its pipe."""
         if self._door is None:
-            try:
-                runtime = self._resources.enter_context(development_runtime(self.run_directory / "harness"))
-                stand_in = DesktopStandIn(runtime)
-                self._resources.callback(stand_in.close)
-                started = stand_in.start_door()
-                stand_in.set_switch(on=True)
-                first, second = runtime.profiles
-                keys = {"a": stand_in.add_key(first, label="ladder-a"), "b": stand_in.add_key(second, label="ladder-b")}
-            except DriverMissingError as error:
-                self._failure = error
-                raise
-            self._door = _Door(stand_in, started, keys)
-            for key in keys.values():
-                self._resources.callback(key.__setitem__, slice(None), bytes(len(key)))
+
+            def start() -> None:
+                stand_in = self._open(self._resources, self.run_directory)
+                self._door = _Door(stand_in, stand_in.spawn_door())
+
+            self._stage("door", (DOOR_HTTP, DOOR_PIPE), start)
+        if self._door is None:
+            raise DriverMissingError("the door's start")
         return self._door
+
+    def registered(self) -> _Door:
+        """Return the door, registered with the runtime as the desktop host registers it."""
+        door = self.door()
+        if not door.registered:
+
+            def register() -> None:
+                door.stand_in.register_door(door.started)
+                door.registered = True
+
+            self._stage("registered", (DOOR_REGISTRATION,), register)
+        return door
+
+    def switched(self) -> _Door:
+        """Return the door with the switch on."""
+        door = self.door()
+        if not door.switched_on:
+
+            def switch_on() -> None:
+                door.stand_in.set_switch(on=True)
+                door.switched_on = True
+
+            self._stage("switched", (SWITCH,), switch_on)
+        return door
+
+    def keyed(self) -> _Door:
+        """Return the door with a key of each profile, made by the real add act."""
+        door = self.door()
+        if not door.keys:
+
+            def add_keys() -> None:
+                first, second = door.stand_in.profile_names
+                for name, profile in (("a", first), ("b", second)):
+                    key = door.stand_in.add_key(profile, label=f"ladder-{name}")
+                    self._resources.callback(key.__setitem__, slice(None), bytes(len(key)))
+                    door.keys[name] = key
+
+            self._stage("keyed", (KEY_ADD, KEY_SECRET_REPLY), add_keys)
+        return door
+
+    def provision(self, rung: Rung) -> _Door:
+        """Start the door and provision exactly the stages ``rung``'s parts include."""
+        door = self.door()
+        if DOOR_REGISTRATION in rung.parts:
+            self.registered()
+        if SWITCH in rung.parts:
+            self.switched()
+        if KEY_ADD in rung.parts:
+            self.keyed()
+        return door
 
     def close(self) -> None:
         """End the door, the stand-in and the runtime, and wipe the keys."""
@@ -103,7 +211,7 @@ def _key(door: _Door, name: str) -> str:
 
 def _no_bearer(run: DoorRun) -> RungCheck:
     def check(rung: Rung, reachable: frozenset[str]) -> CheckOutcome:
-        door = run.door()
+        door = run.provision(rung)
         answer = anyio.run(plain_post, door.started.url)
         if answer.status != 401:
             raise LadderCheckError(f"a request with no Authorization got {answer.status}")
@@ -115,17 +223,23 @@ def _no_bearer(run: DoorRun) -> RungCheck:
 def _handshake(run: DoorRun, era: ProtocolEra) -> RungCheck:
     async def connect(url: str, key: str) -> str | None:
         async with door_session(url, key, era) as session:
-            if era != "legacy":
-                await session.tool_names()
+            if era != LEGACY_ERA:
+                # The sessionless era proves the per-request key binding by discovery and one call.
+                if "status" not in await session.tool_names():
+                    raise LadderCheckError("the sessionless client was not listed the status tool")
+                if (await session.call("status", {})).is_error:
+                    raise LadderCheckError("the sessionless client's status call was refused")
             return session.protocol_version
 
     def check(rung: Rung, reachable: frozenset[str]) -> CheckOutcome:
-        door = run.door()
+        door = run.provision(rung)
         if anyio.run(connect, door.started.url, _key(door, "a")) is None:
             raise LadderCheckError(f"the {era} client agreed no protocol version")
         refused = anyio.run(partial(plain_post, door.started.url, headers=bearer(_key(door, "a") + "x")))
         if refused.status != 401:
             raise LadderCheckError(f"a wrong key got {refused.status} before any protocol byte")
+        if b"jsonrpc" in refused.body:
+            raise LadderCheckError("a wrong key's refusal carried a protocol message")
         return CheckOutcome(RungState.PASSED)
 
     return check
@@ -137,7 +251,7 @@ def _tools(run: DoorRun) -> RungCheck:
             return await session.tool_names(), await session.tool_texts()
 
     def check(rung: Rung, reachable: frozenset[str]) -> CheckOutcome:
-        door = run.door()
+        door = run.provision(rung)
         names, listed = anyio.run(texts, door.started.url, _key(door, "a"))
         absent = REQUIRED_TOOLS - set(names)
         if absent:
@@ -145,6 +259,9 @@ def _tools(run: DoorRun) -> RungCheck:
         hits = surface_hits(listed, door.keys.values())
         if hits:
             raise LadderCheckError(f"the tool surface carries: {', '.join(hits)}")
+        unlisted = anyio.run(partial(plain_post, door.started.url, payload=TOOLS_LIST))
+        if unlisted.status != 401:
+            raise LadderCheckError(f"a tool listing with no key got {unlisted.status}")
         sub_checks: dict[str, tuple[RungState, str]] = {}
         if "surface-pin" in reachable:
             planted = surface_hits((*listed, "planted switch"), ())
@@ -158,7 +275,7 @@ def _tools(run: DoorRun) -> RungCheck:
 
 def _hygiene(run: DoorRun) -> RungCheck:
     def check(rung: Rung, reachable: frozenset[str]) -> CheckOutcome:
-        door = run.door()
+        door = run.provision(rung)
         holding = files_holding(run.run_directory, door.keys.values())
         if holding:
             raise LadderCheckError(f"{len(holding)} run files hold a key")
@@ -181,7 +298,7 @@ def _hygiene(run: DoorRun) -> RungCheck:
 
 def _undriven(run: DoorRun, capability: str) -> RungCheck:
     def check(rung: Rung, reachable: frozenset[str]) -> CheckOutcome:
-        run.door()
+        run.provision(rung)
         raise DriverMissingError(capability)
 
     return check

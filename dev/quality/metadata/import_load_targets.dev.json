@@ -710,6 +710,7 @@
         "dev.mcp_eval.door_ladder.harness",
         "dev.mcp_eval.door_ladder.key_requester",
         "dev.mcp_eval.door_ladder.ladder",
+        "dev.mcp_eval.door_ladder.native_custody",
         "dev.mcp_eval.door_ladder.parts",
         "dev.mcp_eval.door_ladder.planted_defect",
         "dev.mcp_eval.door_ladder.probe",

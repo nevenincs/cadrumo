@@ -7,10 +7,13 @@ never read. Each probe step is judged from those events (and, for the write,
 from the deterministic readback the caller supplies) as ``pass``,
 ``product_red`` or ``inconclusive``; an inconclusive step never passes.
 
-The runner writes the client configuration to an owner-only directory of the
-run, starts one invocation per step with every built-in tool removed and only
-the door's tools allowed, and deletes the configuration afterwards. The model
-is read from the environment at run time and is committed nowhere.
+The runner writes the client configuration to a fresh directory in the
+person's own temporary directory, outside any checkout (owner-only: created
+with mode 0700 on POSIX, and inside the per-user profile on Windows, whose
+access list admits only the person and the system), starts one invocation per
+step there with every built-in tool removed, only the door's tools allowed, and
+auto-memory and instruction files off, and deletes the directory afterwards.
+The model is read from the environment at run time and is committed nowhere.
 """
 
 from __future__ import annotations
@@ -18,7 +21,8 @@ from __future__ import annotations
 import json
 import os
 import shutil
-import stat
+import sys
+import tempfile
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from enum import StrEnum
@@ -26,6 +30,7 @@ from pathlib import Path
 from typing import Any, Final
 
 from dev.packaging.command_execution import run_command
+from dev.paths import REPO_ROOT
 
 SERVER: Final = "cadrumo"
 """The configured name of the door in the client's configuration."""
@@ -249,25 +254,55 @@ class StepRun:
     exit_code: int
 
 
-def run_step(run_directory: Path, url: str, key: bytearray, prompt: str) -> StepRun:
-    """Run one probe step; the configuration lives in an owner-only directory removed afterwards."""
+_ISOLATION: Final = {"CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1", "CLAUDE_CODE_DISABLE_CLAUDE_MDS": "1"}
+"""The client's own switches that keep the person's memory and instruction files out of the probe."""
+
+
+def user_temporary_root() -> Path:
+    """Return the person's own temporary directory, never a redirected ``TEMP`` (which may lie in a checkout).
+
+    On Windows it is the profile's local ``Temp`` directory, whose access list
+    admits only the person and the system; elsewhere the system's temporary
+    directory, in which the probe's directory is created with mode 0700.
+    """
+    if sys.platform == "win32":
+        local = os.environ.get("LOCALAPPDATA")
+        return (Path(local) if local else Path.home() / "AppData" / "Local") / "Temp"
+    return Path(tempfile.gettempdir())
+
+
+def probe_directory() -> Path:
+    """Make a fresh owner-only directory in the person's temporary directory, refusing one inside the checkout."""
+    directory = Path(tempfile.mkdtemp(prefix="cadrumo-agent-probe-", dir=user_temporary_root())).resolve()
+    if directory.is_relative_to(REPO_ROOT.resolve()):
+        shutil.rmtree(directory)
+        raise RuntimeError("the agent probe's directory would lie inside the checkout")
+    return directory
+
+
+def probe_environment(key: bytearray) -> dict[str, str]:
+    """Return the child's environment: no product settings, memory and instruction files off, the key."""
+    environment = {name: value for name, value in os.environ.items() if not name.upper().startswith("CADRUMO_")}
+    environment.update(_ISOLATION)
+    environment[KEY_VARIABLE] = bytes(key).decode("ascii")
+    return environment
+
+
+def run_step(url: str, key: bytearray, prompt: str) -> StepRun:
+    """Run one probe step; the configuration lives in an owner-only directory outside the checkout, removed after."""
     model = os.environ.get(MODEL_VARIABLE)
     budget = os.environ.get(BUDGET_VARIABLE)
     executable = shutil.which("claude")
     if model is None or budget is None or executable is None or "" in (model, budget):
         raise RuntimeError("the agent probe needs the client, a model and a budget from the environment")
-    directory = run_directory / "agent"
-    directory.mkdir(parents=True, exist_ok=False)
-    os.chmod(directory, stat.S_IRWXU)
+    directory = probe_directory()
     configuration = directory / "mcp.json"
     try:
         configuration.write_text(json.dumps(client_configuration(url)), encoding="utf-8")
         argv = invocation(prompt, model=model, budget=budget)
         argv[0] = executable
-        environment = {name: value for name, value in os.environ.items() if not name.upper().startswith("CADRUMO_")}
-        environment[KEY_VARIABLE] = bytes(key).decode("ascii")
         result = run_command(
-            argv, cwd=directory, environment=environment, timeout_seconds=_STEP_SECONDS, errors="replace"
+            argv, cwd=directory, environment=probe_environment(key), timeout_seconds=_STEP_SECONDS, errors="replace"
         )
     finally:
         shutil.rmtree(directory, ignore_errors=True)

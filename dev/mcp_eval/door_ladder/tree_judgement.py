@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Mapping
+from dataclasses import dataclass
 from typing import Any, Final
 
 from .evaluation import LadderCheckError
@@ -70,8 +71,16 @@ def origin_sub_check(session: Mapping[str, Any]) -> tuple[RungState, str]:
     return RungState.PASSED, "the tool server's session names the hosted agent as its origin"
 
 
-def relayed_admission(results: list[str]) -> str:
-    """Describe the status result the agent relayed; secondary evidence, never the judgment."""
+@dataclass(frozen=True, slots=True)
+class RelayedStatus:
+    """The status result the agent relayed: ``admitted``, ``not admitted`` or ``unreadable``, and its session."""
+
+    reading: str
+    session_id: str | None = None
+
+
+def relayed_status(results: list[str]) -> RelayedStatus:
+    """Read the status result the agent relayed from the tool server: whether it held a session, and which."""
     for text in results:
         try:
             relayed = json.loads(text)
@@ -79,6 +88,25 @@ def relayed_admission(results: list[str]) -> str:
         except (ValueError, KeyError, TypeError):
             continue
         structured = content.get("structuredContent") if isinstance(content, dict) else None
-        if isinstance(structured, dict):
-            return "admitted" if held_status(structured) is not None else "not admitted"
-    return "unreadable"
+        if not isinstance(structured, dict):
+            continue
+        held = structured.get("status")
+        session_id = held.get("session_id") if isinstance(held, dict) else None
+        if structured.get("authenticated") is True and isinstance(session_id, str):
+            return RelayedStatus("admitted", session_id)
+        return RelayedStatus("not admitted")
+    return RelayedStatus("unreadable")
+
+
+def judge_relayed(relayed: RelayedStatus, session: Mapping[str, Any]) -> str:
+    """Require a readable relay to name the session that appeared; an unreadable one stays secondary evidence.
+
+    The tool server's own status reply, carried back through the agent, is the
+    one fact that ties the session in the person's inventory to the mounted
+    tool server rather than to any other child the service may open.
+    """
+    if relayed.reading == "not admitted":
+        raise LadderCheckError("the tool server's own status reply held no session")
+    if relayed.reading == "admitted" and relayed.session_id != session.get("session_id"):
+        raise LadderCheckError("the tool server's own status reply holds another session than the one that appeared")
+    return "the tool server's status names that session" if relayed.reading == "admitted" else "relay unreadable"

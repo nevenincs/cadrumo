@@ -68,6 +68,7 @@ _RECORDS: Final = SubCheck("decision-record", (DECISION_RECORDS,))
 """Exactly one typed decision record per admission or refusal the rung caused."""
 
 _DOOR_STARTED: Final = (DOOR_HTTP, DOOR_PIPE)
+"""A door its starter can start; R20 needs only this and the switch, and admission with a key joins it later."""
 
 
 def _rung(identifier: str, slug: str, parts: tuple[Part, ...], *later: SubCheck, needs: RunInput | None = None) -> Rung:
@@ -111,8 +112,9 @@ RUNGS: Final = (
     _rung(
         "R20",
         "reach.non-loopback",
-        KEY_PATH,
-        SubCheck("remote-host", needs=RunInput.SECOND_HOST),
+        (*_DOOR_STARTED, SWITCH),
+        SubCheck("key-admitted", KEY_PATH),
+        SubCheck("remote-host", KEY_PATH, needs=RunInput.SECOND_HOST),
         SubCheck("conditions", (REACHABILITY,)),
     ),
     _rung("R21", "starter.desktop", KEY_PATH, needs=RunInput.ATTACH_MODE),
@@ -124,6 +126,7 @@ RUNGS: Final = (
         (),
         (
             SubCheck("session-origin"),
+            SubCheck("switch-states", (SWITCH,)),
             SubCheck("origin-record", (DECISION_RECORDS,)),
             SubCheck("screen-lock", needs=RunInput.SCREEN_LOCK),
         ),
@@ -131,7 +134,7 @@ RUNGS: Final = (
         keep_green=True,
     ),
     Rung("K2", "inside.console", (), (_RECORDS,), RunInput.PACKAGE, keep_green=True),
-    Rung("K3", "legacy.stdio-key", (), (), RunInput.PACKAGE, keep_green=True),
+    Rung("K3", "legacy.stdio-key", (), (_RECORDS,), RunInput.PACKAGE, keep_green=True),
 )
 """The closed catalogue, in report order."""
 

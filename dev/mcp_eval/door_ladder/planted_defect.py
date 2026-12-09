@@ -5,7 +5,8 @@ package into the run directory, makes the copy's descendant check accept every
 peer, runs K1 on the copy and exits 0 only when K1 fails because a tool server
 started outside the service tree was admitted. The copy no longer matches its
 manifest, so it is read without verification; it is a fixture and never a
-package.
+package, and it is removed once K1 has run, after its resolved path is checked
+to lie inside the run directory. Only the verdict is kept.
 """
 
 from __future__ import annotations
@@ -49,6 +50,18 @@ def plant(package: Path, destination: Path) -> Path:
     return destination
 
 
+def remove_copy(copy: Path, run_directory: Path) -> None:
+    """Remove the planted copy, refusing a resolved path outside ``run_directory`` or a link."""
+    if not copy.exists() and not copy.is_symlink():
+        return
+    resolved, parent = copy.resolve(strict=True), run_directory.resolve(strict=True)
+    if copy.is_symlink() or resolved == parent or not resolved.is_relative_to(parent):
+        raise PlantError("the planted copy is not a directory inside the run directory")
+    shutil.rmtree(resolved)
+    if resolved.exists():
+        raise PlantError("the planted copy could not be removed")
+
+
 def main(arguments: list[str] | None = None) -> int:
     """Run K1 on a planted copy; exit 0 only when K1 fails on the outside tool server's admission."""
     parser = argparse.ArgumentParser(prog="python -m dev.mcp_eval.door_ladder.planted_defect", description=__doc__)
@@ -56,18 +69,24 @@ def main(arguments: list[str] | None = None) -> int:
     parser.add_argument("--run-dir", type=Path)
     options = parser.parse_args(arguments)
     run_directory = default_run_directory() if options.run_dir is None else options.run_dir.resolve()
-    copy = plant(options.package.resolve(strict=True), run_directory / "planted-package")
-    run = ServiceTreeRun(PackageInput(copy, "", matches_checkout=False, differing_modules=0), run_directory)
+    destination = run_directory / "planted-package"
     try:
-        verdict = evaluate_rung(
-            rung("inside.bundled-agent"),
-            gather_product_facts(),
-            frozenset({RunInput.PACKAGE}),
-            service_tree_checks(run)["inside.bundled-agent"],
-        )
+        copy = plant(options.package.resolve(strict=True), destination)
+        run = ServiceTreeRun(PackageInput(copy, "", matches_checkout=False, differing_modules=0), run_directory)
+        try:
+            verdict = evaluate_rung(
+                rung("inside.bundled-agent"),
+                gather_product_facts(),
+                frozenset({RunInput.PACKAGE}),
+                service_tree_checks(run)["inside.bundled-agent"],
+            )
+        finally:
+            run.close()
     finally:
-        run.close()
-    sys.stdout.write(verdict.model_dump_json(indent=2) + "\n")
+        remove_copy(destination, run_directory)
+    rendered = verdict.model_dump_json(indent=2) + "\n"
+    (run_directory / "planted-verdict.json").write_text(rendered, encoding="utf-8")
+    sys.stdout.write(rendered)
     return 0 if verdict.state is RungState.FAIL and verdict.detail == OUTSIDE_ADMITTED else 1
 
 

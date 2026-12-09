@@ -48,6 +48,19 @@ class PartMissingError(Exception):
         self.part = part
 
 
+class RunConditionError(Exception):
+    """The run's own surroundings stopped a check, such as an address another program holds; the rung is ``not_run``.
+
+    It names the condition, never the product: an environment that keeps a
+    check from running says nothing about the capability under test.
+    """
+
+    def __init__(self, condition: str) -> None:
+        """Name the condition the run lacked."""
+        super().__init__(condition)
+        self.condition = condition
+
+
 class LadderCheckError(AssertionError):
     """A rung's check observed an outcome that contradicts its pass condition; the message is value-free."""
 
@@ -105,6 +118,8 @@ def _run_check(check: RungCheck | None, rung: Rung, reachable: frozenset[str]) -
         return check(rung, reachable)
     except PartMissingError as error:
         return CheckOutcome(RungState.NOT_REACHABLE, missing=(error.part,))
+    except RunConditionError as error:
+        return CheckOutcome(RungState.NOT_RUN, missing=(error.condition,))
     except DriverMissingError as error:
         return CheckOutcome(RungState.FAIL, f"the ladder has no driver for: {error.capability}")
     except LadderCheckError as error:
@@ -147,6 +162,8 @@ def evaluate_rung(
         if (item.needs is None or item.needs in inputs) and not _sub_check_missing(item, facts)
     )
     outcome = _run_check(check, rung, reachable)
+    if outcome.state is RungState.NOT_RUN:
+        return not_run_verdict(rung, outcome.missing, outcome.detail)
     if outcome.state is RungState.NOT_REACHABLE:
         return RungVerdict(
             id=rung.id,
@@ -172,6 +189,20 @@ def evaluate_rung(
     failed_sub_check = any(item.state is RungState.FAIL for item in sub_checks)
     state = RungState.FAIL if outcome.state is RungState.FAIL or failed_sub_check else outcome.state
     return RungVerdict(id=rung.id, slug=rung.slug, state=state, detail=outcome.detail, sub_checks=tuple(sub_checks))
+
+
+def not_run_verdict(rung: Rung, conditions: tuple[str, ...], detail: str = "") -> RungVerdict:
+    """Return a ``not_run`` verdict naming the conditions the run lacked, its sub-checks alike."""
+    return RungVerdict(
+        id=rung.id,
+        slug=rung.slug,
+        state=RungState.NOT_RUN,
+        missing=conditions,
+        detail=detail,
+        sub_checks=tuple(
+            SubCheckVerdict(name=item.name, state=RungState.NOT_RUN, missing=conditions) for item in rung.sub_checks
+        ),
+    )
 
 
 def evaluate(

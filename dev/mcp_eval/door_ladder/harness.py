@@ -106,9 +106,10 @@ class StartedDoor:
 class DesktopStandIn:
     """Do what the desktop host does for the door: attach, spawn the door with its pipe, register it.
 
-    Each method raises :class:`DriverMissingError` naming the host step the
-    product does not yet carry; once a rung's parts are all present, that is a
-    failure of the rung, and the stand-in is extended in the same change.
+    Each step is separate, so that a rung provisions only what its parts
+    include. A step raises :class:`DriverMissingError` naming the host step the
+    product carries but the stand-in cannot yet drive; the stand-in is
+    extended in the change that lands that step.
     """
 
     def __init__(self, runtime: DevelopmentRuntime) -> None:
@@ -116,21 +117,31 @@ class DesktopStandIn:
         self.runtime = runtime
         self._resources = ExitStack()
 
+    @property
+    def profile_names(self) -> tuple[str, str]:
+        """Name the synthetic profile pair the stand-in can make keys for."""
+        first, second = self.runtime.profiles
+        return first.name, second.name
+
     def attach(self) -> None:
         """Make the desktop's sessionless application attach to the runtime."""
         raise DriverMissingError("the desktop's application attach")
 
-    def start_door(self) -> StartedDoor:
-        """Spawn the door in HTTP mode with its pipe and register it as the desktop host does."""
+    def spawn_door(self) -> StartedDoor:
+        """Spawn the door in HTTP mode with its pipe, as the desktop host does."""
         self.attach()
-        raise DriverMissingError("the door's start from the starter pipe and its registration")
+        raise DriverMissingError("the door's start from the starter pipe")
+
+    def register_door(self, door: StartedDoor) -> None:
+        """Register the spawned door with the runtime as the desktop host does."""
+        raise DriverMissingError("the door's registration")
 
     def set_switch(self, *, on: bool) -> None:
         """Turn the switch on or off from the stand-in's desktop person session."""
         raise DriverMissingError("the switch act")
 
-    def add_key(self, profile: Profile, *, label: str) -> bytearray:
-        """Add a key for ``profile`` by the real add act and return it from the real secret reply."""
+    def add_key(self, profile: str, *, label: str) -> bytearray:
+        """Add a key for the profile named ``profile`` by the real add act and return it from the real secret reply."""
         raise DriverMissingError("the key add act and its secret reply")
 
     def close(self) -> None:

@@ -58,6 +58,8 @@ class PackageComparison(BaseModel):
 
     checkout: str = Field(pattern=r"^(match|mismatch)$")
     differing_modules: int = Field(ge=0)
+    stale_modules: tuple[str, ...] = ()
+    """The differing modules of the packages the keep-green rungs exercise; any one makes those rungs ``not_run``."""
 
 
 class LadderReport(BaseModel):

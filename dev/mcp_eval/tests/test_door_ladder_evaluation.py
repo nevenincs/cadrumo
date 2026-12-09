@@ -24,7 +24,14 @@ from dev.mcp_eval.door_ladder.evaluation import (
 )
 from dev.mcp_eval.door_ladder.parts import KEY_PATH, PARTS, missing_parts
 from dev.mcp_eval.door_ladder.product_facts import ProductFacts
-from dev.mcp_eval.door_ladder.tree_judgement import ORIGIN_PART, origin_sub_check, relayed_admission, tree_session
+from dev.mcp_eval.door_ladder.tree_judgement import (
+    ORIGIN_PART,
+    RelayedStatus,
+    judge_relayed,
+    origin_sub_check,
+    relayed_status,
+    tree_session,
+)
 from dev.mcp_eval.door_ladder.verdicts import (
     LadderReport,
     PackageComparison,
@@ -277,13 +284,25 @@ def test_the_origin_sub_check_waits_for_the_field_and_then_requires_the_hosted_a
     assert origin_sub_check(_tool_session(origin="console"))[0] is RungState.FAIL
 
 
-def test_the_relayed_status_is_read_from_the_tool_result_the_agent_sent_back() -> None:
-    admitted = {"structuredContent": {"status": {"session_id": "t"}}}
-    refused = {"structuredContent": {"authenticated": False}}
+def _relayed(content: object) -> str:
+    return json.dumps({"is_error": False, "content": json.dumps(content)})
 
-    def relayed(content: object) -> str:
-        return json.dumps({"is_error": False, "content": json.dumps(content)})
 
-    assert relayed_admission([relayed(admitted)]) == "admitted"
-    assert relayed_admission([relayed(refused)]) == "not admitted"
-    assert relayed_admission(["not json"]) == "unreadable"
+def test_the_relayed_status_is_read_with_the_session_the_tool_server_held() -> None:
+    admitted = {"structuredContent": {"authenticated": True, "status": {"session_id": "t"}}}
+    refused = {"structuredContent": {"authenticated": False, "status": None}}
+
+    assert relayed_status([_relayed(admitted)]) == RelayedStatus("admitted", "t")
+    assert relayed_status([_relayed(refused)]) == RelayedStatus("not admitted")
+    assert relayed_status(["not json"]) == RelayedStatus("unreadable")
+
+
+def test_a_readable_relay_must_name_the_session_that_appeared() -> None:
+    session = _tool_session()
+
+    assert "names that session" in judge_relayed(RelayedStatus("admitted", "t"), session)
+    assert judge_relayed(RelayedStatus("unreadable"), session) == "relay unreadable"
+    with pytest.raises(LadderCheckError):
+        judge_relayed(RelayedStatus("admitted", "other"), session)
+    with pytest.raises(LadderCheckError):
+        judge_relayed(RelayedStatus("not admitted"), session)

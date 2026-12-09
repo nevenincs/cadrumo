@@ -35,6 +35,8 @@ _INITIALIZE: Final = {
         "clientInfo": {"name": "door-ladder", "version": "1"},
     },
 }
+TOOLS_LIST: Final = {"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}}
+"""A tool listing request, for the refusal of a listing without a key."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -50,12 +52,14 @@ def bearer(key: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {key}"}
 
 
-async def plain_post(url: str, *, headers: Mapping[str, str] | None = None) -> PlainAnswer:
-    """POST an ``initialize`` request with exactly ``headers`` and return the door's status and body."""
+async def plain_post(
+    url: str, *, headers: Mapping[str, str] | None = None, payload: Mapping[str, object] = _INITIALIZE
+) -> PlainAnswer:
+    """POST ``payload`` (an ``initialize`` request by default) with exactly ``headers``; return status and body."""
     async with httpx2.AsyncClient(timeout=_PLAIN_SECONDS) as client:
         response = await client.post(
             url,
-            json=_INITIALIZE,
+            json=dict(payload),
             headers={"Accept": "application/json, text/event-stream", **(headers or {})},
         )
         return PlainAnswer(response.status_code, response.content)
