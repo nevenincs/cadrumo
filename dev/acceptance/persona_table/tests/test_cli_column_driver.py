@@ -317,7 +317,7 @@ def test_a_modelo_303_elects_no_joint_return_and_attests_the_annual_summary_only
         "--period",
         "2T",
         "--observed-at",
-        f"{_YEAR}-12-31T12:00Z",
+        f"{_YEAR + 1}-01-01T12:00Z",
         "--by",
         _ACTOR,
     )

@@ -478,7 +478,10 @@ def work_create_arguments(modelo: str, year: int, period: str, actor: str) -> tu
 
 
 def attestation_arguments(year: int, period: str, actor: str) -> tuple[str, ...]:
-    """The Modelo 390 exoneration attestation the last Modelo 303 period calculates with, observed at year end."""
+    """The Modelo 390 exoneration attestation the last Modelo 303 period calculates with.
+
+    It is observed at noon of the first day after the year closes, the first day the attestation admits.
+    """
     return (
         "app",
         "modelo",
@@ -489,7 +492,7 @@ def attestation_arguments(year: int, period: str, actor: str) -> tuple[str, ...]
         "--period",
         period,
         "--observed-at",
-        f"{year}-12-31T12:00:00+00:00",
+        f"{year + 1}-01-01T12:00:00+00:00",
         "--by",
         actor,
     )

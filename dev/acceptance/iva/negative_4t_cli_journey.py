@@ -471,7 +471,7 @@ def _calculate_negative_quarter(
                 "--period",
                 _PERIOD,
                 "--observed-at",
-                journey_year.noon_utc(12, 31),
+                journey_year.first_noon_utc_after_year_end(),
             ),
             result_keys=("attachment_id",),
         )

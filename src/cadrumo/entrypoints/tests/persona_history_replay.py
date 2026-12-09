@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from datetime import UTC, datetime
+from datetime import UTC, datetime, time
 
 from pydantic import BaseModel
 
@@ -31,6 +31,7 @@ from ...application.modelo.m303_attestation_operation import (
     ModeloWorkM303AttestationPublicResultV2,
     ModeloWorkM303AttestationRequest,
 )
+from ...application.modelo.m303_exonerado_390_applicability_attestation import modelo_390_attestation_first_day
 from ...application.modelo.m303_filing_answer_contracts import ModeloWorkCalculateOrdinaryM303EvidenceRequestV2
 from ...application.modelo.operation_shared import (
     MODELO_WORK_CALCULATE_OPERATION_DEFINITION_ID,
@@ -53,6 +54,7 @@ from ...application.modelo.work_filing_contracts import (
 )
 from ...application.modelo.work_verification_contracts import ModeloWorkVerifyPublicResultV2, ModeloWorkVerifyRequest
 from ...application.operations.public_period import PublicPeriod
+from ...core.period import Period
 from ...tests.persona_expectations import values_in_force
 from ...tests.persona_sections import filed_period_order
 from ...tests.persona_types import CalculatedReturns, FiledReturns, Persona, YearEnvelope
@@ -95,7 +97,10 @@ def _m303_evidence(
     attestation = ModeloWorkM303AttestationRequest(
         profile_id=world.profile_id,
         work_unit_id=work_unit_id,
-        observed_at=datetime(year, 12, 31, 12, tzinfo=UTC),
+        # Observed at noon of the first day the attestation admits: the day after the period closes.
+        observed_at=datetime.combine(
+            modelo_390_attestation_first_day(Period.from_year_and_code(year, period)), time(12), tzinfo=UTC
+        ),
         actor=PERSONA_ACTOR,
     )
     attested = run_operation(

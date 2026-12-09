@@ -384,11 +384,12 @@ def _create(world: PersonaWorld, plan: PlannedRow) -> str:
 def _answers(plan: PlannedRow, exports: Path) -> DialogAnswers:
     """What the persona answers in the workbench's dialogs, as the persona table states it.
 
-    No joint return, the Modelo 390 exemption observed at the year's end, and the file for the AEAT.
+    No joint return, the Modelo 390 exemption observed on the first day after the year closes, and the
+    file for the AEAT.
     """
     return DialogAnswers(
         m303_joint_return_elected=False,
-        m303_observed_at=datetime(plan.year, 12, 31, 12, tzinfo=UTC),
+        m303_observed_at=datetime(plan.year + 1, 1, 1, 12, tzinfo=UTC),
         export_artefact=ModeloExportArtefact.FICHERO_BOE,
         export_path=exports / f"{plan.persona}-{plan.modelo}-{plan.year}-{plan.period}.txt",
     )

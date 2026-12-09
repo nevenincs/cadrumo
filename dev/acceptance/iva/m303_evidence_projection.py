@@ -27,8 +27,11 @@ def text(value: object, *, label: str) -> str:
 
 
 def year_end_observed_at(year: int) -> str:
-    """The attestation observation instant: noon UTC on the last day of the filing year."""
-    return f"{year}-12-31T12:00:00+00:00"
+    """The attestation observation instant: noon UTC on the first day after the filing year closes.
+
+    The attestation is admitted only from the day after the period it answers for ends.
+    """
+    return f"{year + 1}-01-01T12:00:00+00:00"
 
 
 def resultado_matches_oracle(raw: object) -> bool:

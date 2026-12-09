@@ -73,6 +73,14 @@ class IvaJourneyYear:
         """Return an explicit observation instant at noon UTC on ``month``/``day`` of this filing year."""
         return f"{self.iso_date(month, day)}T12:00:00+00:00"
 
+    def first_noon_utc_after_year_end(self) -> str:
+        """Return noon UTC on the first day after this filing year closes.
+
+        The Modelo 390 applicability attestation of the year's last Modelo 303 period is
+        admitted only from the day after that period ends.
+        """
+        return f"{date(self.year + 1, 1, 1).isoformat()}T12:00:00+00:00"
+
 
 def require_journey_year(*, authority_root: Path, year: int, coordinates: Iterable[tuple[str, str]]) -> IvaJourneyYear:
     """Admit ``year`` only when every ``(modelo, period)`` resolves to a revision authored for it.
