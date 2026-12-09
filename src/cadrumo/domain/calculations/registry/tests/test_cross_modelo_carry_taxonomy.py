@@ -96,10 +96,13 @@ class _DirectCrossModeloCarry:
         return (self.modelo_id, self.revision_id, self.binding_id)
 
 
-_DIRECT_CROSS_MODELO_CARRIES: tuple[_DirectCrossModeloCarry, ...] = (
+#: An edition that inherits a carry from its storage baseline holds the same
+#: declaration, so each authored Modelo 130 edition is enumerated with the same
+#: argument; the stale-entry gate refuses an edition that stops carrying it.
+_DIRECT_CROSS_MODELO_CARRIES: tuple[_DirectCrossModeloCarry, ...] = tuple(
     _DirectCrossModeloCarry(
         modelo_id="130",
-        revision_id=_M130_REVISION,
+        revision_id=str(m130_revision.id),
         binding_id="irpf.previous_year_economic_activity_net_income",
         source_modelo="100",
         reason=(
@@ -122,7 +125,8 @@ _DIRECT_CROSS_MODELO_CARRIES: tuple[_DirectCrossModeloCarry, ...] = (
             "source-casilla axis, or Modelo 100 publishes a single box totalling the "
             "rendimiento neto of economic activities."
         ),
-    ),
+    )
+    for m130_revision in authored_revisions("130")
 )
 
 
