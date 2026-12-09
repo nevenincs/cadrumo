@@ -76,6 +76,7 @@ from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.binding_targets import casillas_by_binding
 from ....domain.calculations.registry.ids import BindingId
 from ....domain.calculations.registry.relations import relation_prefill_bindings_for_period
+from ....domain.calculations.registry.runtime_graph import enum_consumed_binding_ids
 from ....domain.calculations.registry.tests.authored_editions import (
     newest_authored_edition,
     projected_exercise,
@@ -184,7 +185,8 @@ def _filler_binding_values(
     """The operator's zero answers for every binding no profile fact, record or ledger owns.
 
     The prior-period fold slots are answered on the binding channel, as the
-    operator answers them, so the recorded operator layer replays them.
+    operator answers them, so the recorded operator layer replays them. A
+    binding the formulas read as a string is never answered as a Decimal zero.
     """
     snapshot = operation.snapshot("100", filing_year=year, period="0A", grade=RegistryAuthorityGrade.CALCULATION)
     revision = snapshot.revision
@@ -194,7 +196,7 @@ def _filler_binding_values(
     answers = {
         binding.id: Decimal("0")
         for binding in revision.bindings
-        if binding.id not in {_WORK_CREDIT, _RESIDENCE, *alternates}
+        if binding.id not in {_WORK_CREDIT, _RESIDENCE, *alternates, *enum_consumed_binding_ids(revision)}
         and binding.source != "profile"
         and binding.source not in BUCKET_AGGREGATION_LOCK_SOURCES
         and binding.provider.kind != "retencion_soportada"

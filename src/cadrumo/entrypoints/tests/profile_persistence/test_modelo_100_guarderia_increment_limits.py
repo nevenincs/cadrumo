@@ -49,6 +49,7 @@ from ....core.period import Period
 from ....domain.calculations.registry.authority import bundled_indexed_authority
 from ....domain.calculations.registry.ids import BindingId, RelationId
 from ....domain.calculations.registry.relations import relation_prefill_bindings_for_period
+from ....domain.calculations.registry.runtime_graph import enum_consumed_binding_ids
 from ....domain.calculations.registry.schema import RegistrySnapshot
 from ....domain.calculations.registry.tests.published_authority import published_supported_filing_years
 from ....domain.contribuyente.descendant import DescendantInfo
@@ -214,11 +215,16 @@ def _seed_profile(filing_year: int, stated: tuple[UserProfileFact, ...]) -> None
 
 
 def _operator_answers(snapshot: RegistrySnapshot) -> tuple[dict[BindingId, Decimal], dict[RelationId, Decimal]]:
-    """Zero the money and manual answers no profile fact, record or ledger owns, and state no pending stock."""
+    """Zero the money and manual answers no profile fact, record or ledger owns, and state no pending stock.
+
+    A binding the formulas read as a string is answered on that channel or not at all, never as a Decimal zero.
+    """
+    string_read = enum_consumed_binding_ids(snapshot.revision)
     answers = {
         binding.id: Decimal("0")
         for binding in snapshot.revision.bindings
-        if binding.source != "profile"
+        if binding.id not in string_read
+        and binding.source != "profile"
         and binding.source not in BUCKET_AGGREGATION_LOCK_SOURCES
         and binding.provider.kind != "previous_filing"
         and (binding.value.data_type == "money" or binding.source == "manual_input")

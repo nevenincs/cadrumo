@@ -35,7 +35,7 @@ from .....application.modelo.reconciliation_evidence_kind import ModeloReconcili
 from .....application.modelo.reconciliation_records import ModeloReconciliationVerdict
 from .reconciliation_persist_support import (
     modelo_reconcile,
-    persist_filed_revision,
+    persist_receipt_matching_revision,
     persist_work_unit,
     reconcile_parsed_justificante,
 )
@@ -46,6 +46,8 @@ pytestmark = [pytest.mark.integration, pytest.mark.hex_persistence_adapter]
 
 
 MODELO_130_FIXTURE = FIXTURES_DIR / "justificantes" / "modelo_130_2026Q1.pdf"
+# Modelo 111 declares the casilla its receipt total reconciles against; Modelo 130 declares none.
+MODELO_111_FIXTURE = FIXTURES_DIR / "justificantes" / "modelo_111_2026Q1.pdf"
 MODELO_202_DECLARACION_FIXTURE = FIXTURES_DIR / "justificantes" / "202" / "2025-1P.pdf"
 _WORK_UNIT_TIMESTAMP = datetime(2026, 5, 28, 13, 25, 0, tzinfo=UTC)
 
@@ -69,13 +71,20 @@ def _seed_work_unit(*, modelo: str, filing_year: int, period: str, revision_id: 
     )
 
 
-def _seed_calculated_work_unit(*, modelo: str, filing_year: int, period: str) -> str:
-    """Seed a work unit that carries a saved calculation, so a reconcile has a side to compare."""
+def _seed_calculated_work_unit(receipt_path: Path) -> str:
+    """Seed the receipt's work unit with a saved calculation its printed total compares equal with."""
+    receipt = parse_justificante(receipt_path)
+    filing_year = int(receipt.period.filing_year)
+    period = receipt.period.registry_token
     # A saved calculation must sit on the law-selected revision, or reading it back is refused as diverged.
     with bundled_indexed_authority().operation() as operation:
-        revision_id = str(operation.revision_for_context(modelo, filing_year=filing_year, period=period).id)
-    work_unit_id = _seed_work_unit(modelo=modelo, filing_year=filing_year, period=period, revision_id=revision_id)
-    persist_filed_revision(_stored_work_unit(work_unit_id), casilla_values={}, clock=_WORK_UNIT_TIMESTAMP)
+        revision_id = str(operation.revision_for_context(receipt.modelo, filing_year=filing_year, period=period).id)
+        work_unit_id = _seed_work_unit(
+            modelo=receipt.modelo, filing_year=filing_year, period=period, revision_id=revision_id
+        )
+        persist_receipt_matching_revision(
+            _stored_work_unit(work_unit_id), receipt, operation=operation, clock=_WORK_UNIT_TIMESTAMP
+        )
     return work_unit_id
 
 
@@ -86,16 +95,15 @@ def _stored_work_unit(work_unit_id: str) -> WorkUnit:
 
 
 def test_modelo_reconcile_matches_when_modelo_and_year_align(operation: PinnedAuthorityOperation) -> None:
-    """The modelo_130 fixture is modelo=130, ejercicio=2026, period=1T.
-    A work unit with matching modelo+filing_year yields MATCHES."""
+    """A work unit with the receipt's modelo, year and period, whose saved total equals the printed one, MATCHES."""
 
-    work_unit_id = _seed_calculated_work_unit(modelo="130", filing_year=_receipt_year(), period="1T")
+    work_unit_id = _seed_calculated_work_unit(MODELO_111_FIXTURE)
 
     report = modelo_reconcile(
         ModeloReconciliationCommand(
             work_unit_id=work_unit_id,
             source_kind=ModeloReconciliationEvidenceKind.JUSTIFICANTE,
-            source_path=MODELO_130_FIXTURE,
+            source_path=MODELO_111_FIXTURE,
         ),
         operation=operation,
     )
@@ -203,13 +211,13 @@ def test_modelo_reconcile_emits_modelo_reconciled_event(operation: PinnedAuthori
     verdict so downstream auditors can replay the reconciliation
     timeline without re-parsing the evidence."""
 
-    work_unit_id = _seed_calculated_work_unit(modelo="130", filing_year=_receipt_year(), period="1T")
+    work_unit_id = _seed_calculated_work_unit(MODELO_111_FIXTURE)
 
     modelo_reconcile(
         ModeloReconciliationCommand(
             work_unit_id=work_unit_id,
             source_kind=ModeloReconciliationEvidenceKind.JUSTIFICANTE,
-            source_path=MODELO_130_FIXTURE,
+            source_path=MODELO_111_FIXTURE,
         ),
         operation=operation,
     )
@@ -228,11 +236,11 @@ def test_modelo_reconcile_emits_modelo_reconciled_event(operation: PinnedAuthori
 def test_reconcile_preparation_leaves_the_atomic_write_for_the_commit_boundary(
     operation: PinnedAuthorityOperation,
 ) -> None:
-    work_unit_id = _seed_calculated_work_unit(modelo="130", filing_year=_receipt_year(), period="1T")
+    work_unit_id = _seed_calculated_work_unit(MODELO_111_FIXTURE)
     command = ModeloReconciliationCommand(
         work_unit_id=work_unit_id,
         source_kind=ModeloReconciliationEvidenceKind.JUSTIFICANTE,
-        source_path=MODELO_130_FIXTURE,
+        source_path=MODELO_111_FIXTURE,
     )
 
     prepared = prepare_modelo_reconcile(command, operation=operation)
@@ -260,10 +268,10 @@ def test_reconcile_records_its_event_for_an_evidence_path_longer_than_the_payloa
     complete path, and keep the informative tail (the filename) rather than the
     directory prefix.
     """
-    work_unit_id = _seed_calculated_work_unit(modelo="130", filing_year=_receipt_year(), period="1T")
-    parsed = parse_justificante(MODELO_130_FIXTURE)
+    work_unit_id = _seed_calculated_work_unit(MODELO_111_FIXTURE)
+    parsed = parse_justificante(MODELO_111_FIXTURE)
     long_directory = "/deeply/nested/" + "evidence-archive/" * 40
-    over_long_ref = f"{long_directory}modelo_130_2026Q1.pdf"
+    over_long_ref = f"{long_directory}{MODELO_111_FIXTURE.name}"
 
     # Premise guard: the reference must genuinely exceed the cap, or this test
     # proves nothing about the overflow it exists to cover.
@@ -289,7 +297,7 @@ def test_reconcile_records_its_event_for_an_evidence_path_longer_than_the_payloa
     recorded = matching[-1].payload["source_path"]
     assert len(recorded) <= 500
     assert recorded.startswith("...")
-    assert recorded.endswith("modelo_130_2026Q1.pdf")
+    assert recorded.endswith(MODELO_111_FIXTURE.name)
     # Every slot must fit, not only the one under test.
     assert all(len(value) <= 500 for value in matching[-1].payload.values())
 

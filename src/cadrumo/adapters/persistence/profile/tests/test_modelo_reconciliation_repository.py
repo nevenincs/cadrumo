@@ -64,7 +64,7 @@ from ..modelos_work_units import WorkUnitCatalogueRepository
 from .published_authority_support import published_authority_operation
 from .reconciliation_persist_support import (
     modelo_reconcile,
-    persist_filed_revision,
+    persist_receipt_matching_revision,
     persist_work_unit,
     reconcile_parsed_justificante,
 )
@@ -72,6 +72,8 @@ from .reconciliation_persist_support import (
 pytestmark = [pytest.mark.unit, pytest.mark.hex_persistence_adapter, pytest.mark.usefixtures("authority_operation")]
 
 MODELO_130_FIXTURE = FIXTURES_DIR / "justificantes" / "modelo_130_2026Q1.pdf"
+# Modelo 111 declares the casilla its receipt total reconciles against; Modelo 130 declares none.
+MODELO_111_FIXTURE = FIXTURES_DIR / "justificantes" / "modelo_111_2026Q1.pdf"
 _PROFILE_ID = "11111111-1111-4111-8111-111111111111"
 _WORK_UNIT_TIMESTAMP = datetime(2026, 5, 28, 13, 30, 0, tzinfo=UTC)
 _RECONCILED_AT = datetime(2026, 6, 1, 9, 15, 30, tzinfo=UTC)
@@ -116,11 +118,18 @@ def _seed_work_unit(*, modelo: str = "130", filing_year: int = 2026, period: str
 
 
 def _seed_calculated_work_unit() -> str:
-    """Seed a work unit with a saved calculation, so a matching receipt has a side to compare."""
-    work_unit_id = _seed_work_unit()
+    """Seed the receipt's work unit with a saved calculation its printed total compares equal with."""
+    receipt = parse_justificante(MODELO_111_FIXTURE)
+    work_unit_id = _seed_work_unit(
+        modelo=receipt.modelo,
+        filing_year=int(receipt.period.filing_year),
+        period=receipt.period.registry_token,
+    )
     work_unit = WorkUnitCatalogueRepository().load().get(work_unit_id)
     assert work_unit is not None
-    persist_filed_revision(work_unit, casilla_values={}, clock=_WORK_UNIT_TIMESTAMP)
+    persist_receipt_matching_revision(
+        work_unit, receipt, operation=published_authority_operation(), clock=_WORK_UNIT_TIMESTAMP
+    )
     return work_unit_id
 
 
@@ -140,7 +149,7 @@ def _reconcile(work_unit_id: str, *, operation: PinnedAuthorityOperation) -> Non
         ModeloReconciliationCommand(
             work_unit_id=work_unit_id,
             source_kind=ModeloReconciliationEvidenceKind.JUSTIFICANTE,
-            source_path=MODELO_130_FIXTURE,
+            source_path=MODELO_111_FIXTURE,
             actor="tester",
         ),
         operation=operation,

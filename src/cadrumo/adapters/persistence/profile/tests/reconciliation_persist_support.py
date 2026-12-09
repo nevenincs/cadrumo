@@ -6,6 +6,7 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
 
+from .....application.modelo.calculation_helpers import resolve_registry_snapshot_for_work_unit
 from .....application.modelo.reconciliation import (
     ModeloReconciliationCommand,
     ModeloReconciliationReport,
@@ -21,7 +22,9 @@ from .....core.casilla_id import validated_casilla_id
 from .....core.period import Period
 from .....core.time.clock import now
 from .....domain.calculations.registry.authority import PinnedAuthorityOperation
+from .....domain.calculations.registry.schema_base import SettlementDirection
 from .....domain.calculations.registry.schema_references import RegistrySnapshotRef
+from .....domain.calculations.registry.schema_verification import fold_reconciliation_total_casilla_ids
 from .....domain.calculations.registry.tests.registry_observations import registry_grounded_observations
 from .....domain.justificante.schema import Justificante
 from .....domain.modelos.calculation_repository import upsert_calculation_revision
@@ -41,6 +44,7 @@ from ..modelos_work_units import WorkUnitCatalogueRepository
 __all__ = [
     "modelo_reconcile",
     "persist_filed_revision",
+    "persist_receipt_matching_revision",
     "persist_work_unit",
     "reconcile_parsed_declaracion",
     "reconcile_parsed_justificante",
@@ -181,6 +185,31 @@ def persist_filed_revision(
             ),
         ),
     )
+
+
+def persist_receipt_matching_revision(
+    work_unit: WorkUnit,
+    receipt: Justificante,
+    *,
+    operation: PinnedAuthorityOperation,
+    clock: datetime,
+) -> None:
+    """Persist a filed revision whose declared total casilla carries the receipt's printed total.
+
+    A reconcile that can confirm only the receipt's identity is refused, so a matching
+    reconcile needs a saved calculation the receipt's total compares equal with. The
+    casilla is the one the work unit's revision declares for the receipt's settlement
+    direction, read through the canonical fold rather than restated.
+    """
+    if receipt.total_a_ingresar is not None:
+        direction, total = SettlementDirection.INGRESAR, abs(receipt.total_a_ingresar)
+    elif receipt.total_a_devolver is not None:
+        direction, total = SettlementDirection.DEVOLVER, abs(receipt.total_a_devolver)
+    else:
+        raise AssertionError("the receipt prints no total to compare")
+    snapshot = resolve_registry_snapshot_for_work_unit(work_unit, operation=operation)
+    totals = fold_reconciliation_total_casilla_ids(snapshot.revision.verification_expectations)
+    persist_filed_revision(work_unit, casilla_values={totals[direction]: total}, clock=clock)
 
 
 def synthetic_declaracion(
