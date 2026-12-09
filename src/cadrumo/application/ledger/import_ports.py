@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from datetime import date
 from enum import StrEnum
 from pathlib import Path
-from typing import Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 from pydantic import BaseModel, PositiveInt
 
@@ -27,7 +27,9 @@ from ...domain.transactions.errors import TransactionValidationError
 from ...domain.transactions.raw_transaction import RawTransaction
 from ..operator_actions.models import PreconditionVerdict
 from .preconditions import LedgerPreconditionErrorMixin
-from .protocols import FinancialProviderProtocol
+
+if TYPE_CHECKING:
+    from .protocols import FinancialProviderProtocol
 
 
 class ProtectedStatementProvider(StrEnum):
