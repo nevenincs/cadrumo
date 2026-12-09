@@ -49,7 +49,7 @@ from cadrumo_client.contracts.view_stream import SEDE_VIEW_DEFINITION_ID
 
 pytestmark = [pytest.mark.integration, pytest.mark.hex_entrypoint]
 
-_NOW = datetime(2026, 6, 1, 12, tzinfo=UTC)
+_NOW = datetime.now(UTC)
 _ALLOWED = "allowed"
 
 

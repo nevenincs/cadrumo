@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import uuid4
 
@@ -67,8 +68,16 @@ def test_each_new_denial_crosses_the_wire_as_a_refusal(code: str) -> None:
 _GATE = {"door_live": True, "switch_on": True, "clock": "trusted", "key_store": "available"}
 
 
+_FIRST_AT = datetime.now(UTC).replace(microsecond=0)
+
+
+def _instant(offset: timedelta = timedelta()) -> str:
+    """An instant as a record states it on the wire: whole seconds in UTC, ``offset`` from the first sighting."""
+    return (_FIRST_AT + offset).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
 def _record(**members: Any) -> dict[str, Any]:
-    return {"first_at": "2026-12-08T10:00:00Z", "last_at": "2026-12-08T10:00:00Z", **members}
+    return {"first_at": _instant(), "last_at": _instant(), **members}
 
 
 _KEY_ID = str(uuid4())
@@ -84,7 +93,7 @@ _RECORDS = (
         gate=_GATE,
         source_address="2001:db8::/64",
         count=40,
-        last_at="2026-12-08T10:00:09Z",
+        last_at=_instant(timedelta(seconds=9)),
     ),
     _record(kind="key_verification", key_outcome="key_mismatch", code="key_inactive", key_id=_KEY_ID, gate=_GATE),
     _record(
@@ -155,7 +164,7 @@ _MALFORMED = (
     _record(kind="service_tree_admitted", image_path="/x", origin="outside"),
     _record(kind="service_tree_refused", image_path="/x", origin="console"),
     _record(kind="service_tree_admitted", image_path="/x", origin="console", count=0),
-    _record(kind="service_tree_admitted", image_path="/x", origin="console", last_at="2026-12-08T09:59:59Z"),
+    _record(kind="service_tree_admitted", image_path="/x", origin="console", last_at=_instant(timedelta(seconds=-1))),
     _record(kind="service_tree_admitted", image_path="/x", origin="console", key="cadrumo-api-v2.x.y"),
     _record(kind="key_verification", key_outcome="verified", gate={**_GATE, "clock": "rotating"}),
     _record(kind="key_verification", key_outcome="verified", gate=_GATE, client_name="x" * 257),

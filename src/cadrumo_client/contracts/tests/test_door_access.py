@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import uuid4
 
@@ -37,6 +38,14 @@ def _ids() -> dict[str, str]:
     return {"request_id": str(uuid4()), "runtime_boot_id": str(uuid4()), "connection_id": str(uuid4())}
 
 
+_ISSUED_AT = datetime.now(UTC).replace(microsecond=0)
+
+
+def _instant(offset: timedelta, *, zone: str = "Z") -> str:
+    """An instant ``offset`` after issue as the frame writer states it: whole seconds, in UTC unless ``zone`` is empty."""
+    return (_ISSUED_AT + offset).strftime(f"%Y-%m-%dT%H:%M:%S{zone}")
+
+
 def _request(document: dict[str, Any]) -> dict[str, Any]:
     return {"request_id": str(uuid4()), **document}
 
@@ -68,7 +77,12 @@ _REPLIES: tuple[tuple[type[BaseModel], dict[str, Any]], ...] = (
     (DoorConnected, {"kind": "door_connected", **_ids(), "peer_class": "door", "control": False}),
     (
         DoorTicketIssued,
-        {"kind": "door_ticket_issued", **_ids(), "ticket_id": str(uuid4()), "expires_at": "2026-12-08T10:00:30Z"},
+        {
+            "kind": "door_ticket_issued",
+            **_ids(),
+            "ticket_id": str(uuid4()),
+            "expires_at": _instant(timedelta(seconds=30)),
+        },
     ),
     (
         KeyVerified,
@@ -77,7 +91,7 @@ _REPLIES: tuple[tuple[type[BaseModel], dict[str, Any]], ...] = (
             **_ids(),
             "profile_id": str(uuid4()),
             "session_id": str(uuid4()),
-            "key_expires_at": "2027-06-08T00:00:00Z",
+            "key_expires_at": _instant(timedelta(days=182)),
         },
     ),
     (
@@ -145,9 +159,9 @@ def _key_verified(**members: Any) -> dict[str, Any]:
     "document",
     [
         _key_verified(),
-        _key_verified(expires_at="2026-12-08T10:05:00Z"),
-        _key_verified(key_expires_at=None, expires_at="2026-12-08T10:05:00Z"),
-        _key_verified(key_expires_at="2027-06-08T00:00:00"),
+        _key_verified(expires_at=_instant(timedelta(minutes=5))),
+        _key_verified(key_expires_at=None, expires_at=_instant(timedelta(minutes=5))),
+        _key_verified(key_expires_at=_instant(timedelta(days=182), zone="")),
     ],
     ids=["no-key-expiry-stated", "session-lease", "lease-beside-key-expiry", "naive-instant"],
 )
