@@ -372,7 +372,7 @@ def _evidence_invalid_refusal(
 
 
 #: Receipt and declaration header fields a parse refusal can name, each worded by its own catalogue key.
-_UNREADABLE_FIELD_KEYS: dict[str, str] = {
+_UNREADABLE_FIELD_LOCALE_KEYS: dict[str, str] = {
     "csv": "application.modelo.reconcile.unreadable_field.csv",
     "ejercicio": "application.modelo.reconcile.unreadable_field.ejercicio",
     "form_edition": "application.modelo.reconcile.unreadable_field.form_edition",
@@ -410,7 +410,7 @@ def _unreadable_names(fields: tuple[str, ...], boxes: tuple[str, ...]) -> str:
     A field with no catalogue name is left out rather than shown by its
     internal id; with nothing left to name the refusal keeps its general text.
     """
-    words = [tr(_UNREADABLE_FIELD_KEYS[field]) for field in fields if field in _UNREADABLE_FIELD_KEYS]
+    words = [tr(_UNREADABLE_FIELD_LOCALE_KEYS[field]) for field in fields if field in _UNREADABLE_FIELD_LOCALE_KEYS]
     words.extend(tr("application.modelo.reconcile.unreadable_box", box=box) for box in boxes)
     return ", ".join(words)
 
