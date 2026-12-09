@@ -103,7 +103,7 @@ def _issue_line(operation: PinnedAuthorityOperation, year: int, diagnostic: Calc
     form = build_modelo_work_form(
         review=review,
         snapshot=snapshot,
-        layout=operation.form_layout(_MODELO, snapshot.revision.id),
+        layout=operation.snapshot_form_layout(snapshot),
         revision=None,
         permitted_surface=None,
         entered_casilla_ids=frozenset(),
