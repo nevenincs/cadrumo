@@ -121,6 +121,8 @@ _EXPECTED_SETUP_QUESTION_IDS = frozenset(
         "irpf-special-regime",
         "irpf-special-regime-start-date",
         "iva-cash-accounting-regime-enrolled",
+        "iva-distance-sales-art-73-destination-option",
+        "iva-distance-sales-art-73-threshold-exceeded",
         "iva-group-dominant-entity-enrolled",
         "iva-group-member-enrolled",
         "iva-hydrocarbon-deposit-advance-payment-deduction-entitled",
