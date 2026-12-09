@@ -14,6 +14,7 @@ from dev.env.llamacpp_pins import PINS_PATH, load_server_pins
 from dev.paths import REPO_ROOT
 
 from . import application_environment, environment_compile
+from .application_environment import ContractProvisioning
 from .build_directory import require_enrolled_output
 from .discovered_inputs import record_discovered_inputs
 from .environment_models import ApplicationEnvironment
@@ -232,14 +233,10 @@ def _entrypoint_names(layout: dict[str, object]) -> list[str]:
 
 
 def _build_contract(
-    root: Path, layout: dict[str, Any], channel: str, *, provisioned: bool
+    root: Path, layout: dict[str, Any], channel: str, *, provisioning: ContractProvisioning
 ) -> tuple[dict[str, Any], ApplicationEnvironment]:
     """Resolve authored build inputs and assemble the shared generated contract."""
-    declaration = (
-        application_environment.load_for_build(root)
-        if provisioned
-        else application_environment.load_unprovisioned(root)
-    )
+    declaration = application_environment.load_provisioned(root, provisioning)
     launch = environment_compile.compile_section(declaration, layout)
     release = identity(distribution_target(layout), channel, project_file=root / "pyproject.toml")
     build_channel = release.channel
@@ -348,17 +345,18 @@ def generate(
     *,
     target: str | None = None,
     manager_strings: Path | None = None,
-    provisioned: bool = True,
+    provisioning: ContractProvisioning = ContractProvisioning.PUBLISHER,
 ) -> None:
     """Write C, Rust and inspection projections from their authored owners in one run.
 
     ``channel`` is the release channel the identity projection validated for this build.
     ``manager_strings`` is a :func:`project_manager_strings` output; without it the
-    strings are projected in this process. An unprovisioned contract binds no
-    package-fixed value, so no package may embed it; host unit tests and lints use it.
+    strings are projected in this process. Only a ``PUBLISHER`` contract may be embedded
+    in a package: an unprovisioned one binds no package-fixed value, for host unit tests
+    and lints, and a synthetic one binds obviously fake values, for launch tests.
     """
     layout = load_layout(target, root=root)
-    contract, declaration = _build_contract(root, layout, channel, provisioned=provisioned)
+    contract, declaration = _build_contract(root, layout, channel, provisioning=provisioning)
     components, temporary = declaration.components, declaration.temporary_member
     version = contract["python"]
     launch = contract["application_environment"]
@@ -426,7 +424,11 @@ if __name__ == "__main__":
         "--project-manager-strings", action="store_true", help="write only the manager strings projection"
     )
     parser.add_argument(
-        "--unprovisioned", action="store_true", help="bind no package-fixed value: a contract no package embeds"
+        "--provisioning",
+        type=ContractProvisioning,
+        choices=tuple(ContractProvisioning),
+        default=ContractProvisioning.PUBLISHER,
+        help="the package-fixed values to bind; only a publisher contract may be embedded in a package",
     )
     args = parser.parse_args()
     record_discovered_inputs()
@@ -439,5 +441,5 @@ if __name__ == "__main__":
             args.channel,
             target=args.target,
             manager_strings=args.manager_strings,
-            provisioned=not args.unprovisioned,
+            provisioning=args.provisioning,
         )

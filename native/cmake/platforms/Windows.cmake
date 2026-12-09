@@ -125,16 +125,29 @@ add_dependencies(rust_platform_shared native_contract)
 cadrumo_build_step(step_comment rust_platform GROUP native
   SUMMARY "both Rust platform library forms")
 add_custom_target(rust_platform DEPENDS rust_platform_static rust_platform_shared COMMENT "${step_comment}")
-set(platform_consumer "${platform_dir}/platform-consumer${CMAKE_EXECUTABLE_SUFFIX}")
+# The consumer and the crate's own tests launch no package, so they never compile the package
+# contract. The consumer takes the contract that binds no package-fixed value; the crate's tests
+# take the one that binds an obviously fake client, so they prove how package-fixed values reach
+# every launch without the publisher's provisioning. Each builds in a target directory of its
+# own, so neither replaces the libraries the hosts link.
+cadrumo_cargo_command(platform_consumer_cargo
+  --env "CADRUMO_CONTRACT_RS=${CADRUMO_UNPROVISIONED_CONTRACT_DIR}/contract.rs"
+  --env "CADRUMO_CONTRACT_VECTORS_RS=${CADRUMO_UNPROVISIONED_CONTRACT_DIR}/contract_vectors.rs")
+cadrumo_cargo_command(platform_test_cargo
+  --env "CADRUMO_CONTRACT_RS=${CADRUMO_SYNTHETIC_CONTRACT_DIR}/contract.rs"
+  --env "CADRUMO_CONTRACT_VECTORS_RS=${CADRUMO_SYNTHETIC_CONTRACT_DIR}/contract_vectors.rs")
+set(platform_consumer_dir "${CADRUMO_PATH_CARGO}/platform-consumer")
+set(platform_consumer
+  "${platform_consumer_dir}/${CADRUMO_PIN_rust_target}/${rust_profile}/platform-consumer${CMAKE_EXECUTABLE_SUFFIX}")
 cadrumo_build_step(step_comment rust_platform_consumer GROUP verification
   SUMMARY "compile the Rust consumer that exercises the platform library" OUTPUTS "${platform_consumer}")
 add_custom_target(rust_platform_consumer
-  COMMAND ${platform_cargo} build --locked --bin platform-consumer
-    --manifest-path "${CMAKE_CURRENT_SOURCE_DIR}/platform/Cargo.toml"
+  COMMAND ${platform_consumer_cargo} build --locked --bin platform-consumer
+    --manifest-path "${CMAKE_CURRENT_SOURCE_DIR}/platform/Cargo.toml" --target-dir "${platform_consumer_dir}"
     --target "${CADRUMO_PIN_rust_target}" --profile "$<IF:$<CONFIG:Debug>,dev,release>"
   BYPRODUCTS "${platform_consumer}"
   WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}" COMMENT "${step_comment}" VERBATIM)
-add_dependencies(rust_platform_consumer native_contract)
+add_dependencies(rust_platform_consumer native_contract_unprovisioned)
 if(BUILD_TESTING)
   # Preserve the default test build while keeping either producer individually addressable.
   cadrumo_build_step(step_comment platform_test_binaries GROUP verification
@@ -247,10 +260,11 @@ if(BUILD_TESTING)
       "${CADRUMO_DEV_PYTHON}" -B -m native.tests.platform_consumer ${consumer_arguments})
     set_tests_properties(platform.${linkage} PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
   endforeach()
-  add_test(NAME platform.rust COMMAND "${platform_dir}/platform-consumer.exe")
+  add_test(NAME platform.rust COMMAND "${platform_consumer}")
   # Replays the generated storage-root vectors and probes the live Known Folder.
   add_test(NAME platform.resolver
-    COMMAND ${platform_cargo} test --locked --lib --manifest-path "${CMAKE_CURRENT_SOURCE_DIR}/platform/Cargo.toml"
+    COMMAND ${platform_test_cargo} test --locked --lib --target-dir "${CADRUMO_PATH_CARGO}/platform-tests"
+      --manifest-path "${CMAKE_CURRENT_SOURCE_DIR}/platform/Cargo.toml"
       --target "${CADRUMO_PIN_rust_target}" --profile "$<IF:$<CONFIG:Debug>,dev,release>")
   set_tests_properties(platform.resolver PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}" TIMEOUT 0)
 endif()

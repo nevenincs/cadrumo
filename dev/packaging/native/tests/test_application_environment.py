@@ -11,16 +11,18 @@ from pathlib import Path
 
 import pytest
 
+from cadrumo.core.config_google_client import decode_desktop_client
 from cadrumo.core.package_interpreter import ROLE_IMAGE_OPTION, isolated_interpreter_command
 from dev.packaging.google_oauth import GOOGLE_OAUTH_ENV
 from dev.paths import REPO_ROOT
 
-from ..application_environment import load_for_build, parse
+from ..application_environment import ContractProvisioning, load_for_build, parse
 from ..environment_compile import compile_section
 from ..environment_declaration_primitives import DECLARATION, ApplicationEnvironmentError
 from ..environment_reference import LaunchRefusedError, reference_define, reference_select
 from ..generate import generate
 from ..layout import load_layout
+from ..synthetic_provisioning import SYNTHETIC_CLIENT_ID
 from .google_identity import PUBLISHER_CLIENT_JSON
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_core]
@@ -374,7 +376,7 @@ def test_only_the_package_contract_requires_publisher_provisioning(
     root = _source_tree(tmp_path, _SOURCE)
     assert not (root / "env/.env").exists()
     unprovisioned = tmp_path / "unprovisioned"
-    generate(root, unprovisioned, target="windows-x86-64", provisioned=False)
+    generate(root, unprovisioned, target="windows-x86-64", provisioning=ContractProvisioning.NONE)
     contract = json.loads((unprovisioned / "contract.json").read_text(encoding="utf-8"))
     assert contract["application_environment"]["package_fixed"] == {}
     rust = (unprovisioned / "contract.rs").read_text(encoding="utf-8")
@@ -394,7 +396,7 @@ def test_the_unprovisioned_contract_binds_no_value_even_where_provisioning_exist
     monkeypatch.setenv(GOOGLE_OAUTH_ENV, PUBLISHER_CLIENT_JSON)
     root = _source_tree(tmp_path, _SOURCE)
     unprovisioned, package = tmp_path / "unprovisioned", tmp_path / "package"
-    generate(root, unprovisioned, target="windows-x86-64", provisioned=False)
+    generate(root, unprovisioned, target="windows-x86-64", provisioning=ContractProvisioning.NONE)
     generate(root, package, target="windows-x86-64")
     bound = json.loads((package / "contract.json").read_text(encoding="utf-8"))["application_environment"]
     assert bound["package_fixed"] == {GOOGLE_OAUTH_ENV: PUBLISHER_CLIENT_JSON}
@@ -403,6 +405,28 @@ def test_the_unprovisioned_contract_binds_no_value_even_where_provisioning_exist
     for name in ("contract.json", "contract.rs", "contract_vectors.rs"):
         assert client_id not in (unprovisioned / name).read_text(encoding="utf-8"), name
     assert (unprovisioned / "contract.h").read_bytes() == (package / "contract.h").read_bytes()
+
+
+def test_the_synthetic_contract_binds_a_fake_client_without_publisher_provisioning(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # No build environment value, no env/.env and no embedded client: only a release holds one.
+    monkeypatch.delenv(GOOGLE_OAUTH_ENV, raising=False)
+    root = _source_tree(tmp_path, _SOURCE)
+    synthetic, unprovisioned = tmp_path / "synthetic", tmp_path / "unprovisioned"
+    generate(root, synthetic, target="windows-x86-64", provisioning=ContractProvisioning.SYNTHETIC)
+    generate(root, unprovisioned, target="windows-x86-64", provisioning=ContractProvisioning.NONE)
+    bound = json.loads((synthetic / "contract.json").read_text(encoding="utf-8"))["application_environment"]
+    declared = {fixed.name for fixed in parse(_SOURCE).package_fixed}
+    assert declared and set(bound["package_fixed"]) == declared
+    client = decode_desktop_client(bound["package_fixed"][GOOGLE_OAUTH_ENV])
+    assert client is not None and client.client_id == SYNTHETIC_CLIENT_ID
+    rust = (synthetic / "contract.rs").read_text(encoding="utf-8")
+    assert SYNTHETIC_CLIENT_ID in _package_fixed_line(rust)
+    # Only the bound values differ from the contract that binds none.
+    assert (synthetic / "contract.h").read_bytes() == (unprovisioned / "contract.h").read_bytes()
+    with pytest.raises(ValueError, match=f"Set {GOOGLE_OAUTH_ENV} in the build environment or env/.env"):
+        generate(root, tmp_path / "package", target="windows-x86-64")
 
 
 _PROFILE_LINE = re.compile(r'^    LaunchProfile \{ name: "([^"]+)", image: "([^"]+)", (.*) \},$')

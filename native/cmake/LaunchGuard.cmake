@@ -34,9 +34,13 @@ if(BUILD_TESTING)
     set_tests_properties(launch_guard.${target} PROPERTIES
       WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}" TIMEOUT 0)
   endforeach()
+  # The crate's own tests launch no package, so they compile the contract no package embeds,
+  # in a target directory of their own so the linked library keeps the package contract.
+  cadrumo_cargo_command(launch_guard_test_cargo
+    --env "CADRUMO_NATIVE_CONTRACT=${CADRUMO_UNPROVISIONED_CONTRACT_DIR}/contract.json")
   add_test(NAME launch_guard.rust
-    COMMAND ${launch_guard_cargo} test --locked
-      --manifest-path "${launch_guard_source}/Cargo.toml"
+    COMMAND ${launch_guard_test_cargo} test --locked
+      --manifest-path "${launch_guard_source}/Cargo.toml" --target-dir "${CADRUMO_PATH_CARGO}/launch-guard-tests"
       --target "${CADRUMO_PIN_rust_target}" --profile "$<IF:$<CONFIG:Debug>,dev,release>")
   set_tests_properties(launch_guard.rust PROPERTIES
     WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}" TIMEOUT 0)

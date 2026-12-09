@@ -875,16 +875,19 @@ test-frontend CONFIGURATION="Debug": registry-publish-authority-if-authority-sta
     cmake --build --preset {{native_build_preset_prefix}}{{lowercase(CONFIGURATION)}} --target desktop-frontend-check
     cmake --build --preset {{native_build_preset_prefix}}{{lowercase(CONFIGURATION)}} --target desktop-frontend-test
 
-# The host's Rust unit tests are the CTest cases named `*.rust`; the bundle,
-# staged-package and external-tool cases stay with test-native-bundle. Of the
-# projections they read only the Modelo envelopes, so only that family is
+# The host's Rust unit tests are the CTest cases named `*.rust`, with the launch
+# tests of the platform crate and the manager's supervision; the bundle,
+# staged-package and external-tool cases stay with test-native-bundle. None of
+# them launches a package, so they compile the contract no package embeds, or
+# one binding an obviously fake client, and need no publisher provisioning. Of
+# the projections they read only the Modelo envelopes, so only that family is
 # seeded, into the host's build tree, and CMake names that directory to the
 # tests. Its producer runs from the frontend's packages, so they come first.
-[doc('Seed the Modelo envelopes, then run the native Rust unit tests (CTest cases ending in .rust) without building the bundle.')]
+[doc('Seed the Modelo envelopes, then run the native Rust unit and launch tests without building the bundle or needing publisher provisioning.')]
 [group('test')]
 test-native CONFIGURATION="Debug": setup-desktop-frontend (fixtures-seed "modelo-envelopes") (_native-configure CONFIGURATION)
-    cmake --build --preset {{native_build_preset_prefix}}{{lowercase(CONFIGURATION)}} --target native_contract native_metadata rust_application
-    ctest --preset {{native_build_preset_prefix}}{{lowercase(CONFIGURATION)}} -R '[.]rust$' --no-tests=error
+    cmake --build --preset {{native_build_preset_prefix}}{{lowercase(CONFIGURATION)}} --target native_contract_unprovisioned native_contract_synthetic rust_platform_consumer
+    ctest --preset {{native_build_preset_prefix}}{{lowercase(CONFIGURATION)}} -R '[.]rust$|^platform[.]resolver$|^manager[.]supervision$' --no-tests=error
 
 [doc('Run the existing frontend and Rust quality gates; requires the configured native toolchain and advisory network access.')]
 [group('check')]

@@ -82,10 +82,37 @@ if(BUILD_TESTING)
       --manifest-path "${manager_cargo_manifest}" --target "${CADRUMO_PIN_rust_target}" -- -D warnings
     WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}" COMMENT "${manager_comment}" VERBATIM)
   add_dependencies(check_manager_lifecycle native_contract)
+  # The tests launch no package, so they never compile the package contract: the crate's own
+  # tests take the contract that binds no package-fixed value, and the supervision tests the
+  # one that binds an obviously fake client, so they prove how package-fixed values reach the
+  # runtime without the publisher's provisioning. Each builds in a target directory of its
+  # own, so neither replaces the image the package stages; on Windows both embed the process
+  # manifest generated beside the unprovisioned contract.
+  set(manager_test_manifest)
+  if(WIN32)
+    set(manager_test_manifest --env
+      "CADRUMO_PROCESS_MANIFEST=${CADRUMO_UNPROVISIONED_CONTRACT_DIR}/process-$<IF:$<CONFIG:Debug>,development,release>.manifest")
+  endif()
+  foreach(variant IN ITEMS unit supervision)
+    if(variant STREQUAL "unit")
+      set(manager_test_contract "${CADRUMO_UNPROVISIONED_CONTRACT_DIR}/contract.rs")
+    else()
+      set(manager_test_contract "${CADRUMO_SYNTHETIC_CONTRACT_DIR}/contract.rs")
+    endif()
+    cadrumo_cargo_command(manager_${variant}_cargo --build-identity manager ${manager_test_manifest}
+      --env "CADRUMO_TEST_PYTHON=${CADRUMO_DEV_PYTHON}"
+      --env "CADRUMO_CONTRACT_RS=${manager_test_contract}"
+      --env "CADRUMO_ID_VERSION=${CADRUMO_ID_VERSION}"
+      --env "CADRUMO_ID_NAME=${CADRUMO_ID_NAME}"
+      --env "CADRUMO_ID_APPLICATION_ID=${CADRUMO_ID_APPLICATION_ID}"
+      --env "CADRUMO_ID_MANAGER_ID=${CADRUMO_ID_MANAGER_ID}"
+      --env "CADRUMO_ID_MANAGER_NAME=${CADRUMO_ID_MANAGER_NAME}")
+  endforeach()
   # Covers the projected names, --version, and on Windows the GUI subsystem, the
   # System32-only DependentLoadFlags and the version resource of the linked image.
   add_test(NAME manager.rust
-    COMMAND ${manager_cargo} test --locked --manifest-path "${manager_cargo_manifest}"
+    COMMAND ${manager_unit_cargo} test --locked --manifest-path "${manager_cargo_manifest}"
+      --target-dir "${CADRUMO_PATH_CARGO}/manager-tests"
       --target "${CADRUMO_PIN_rust_target}" --profile "${manager_profile}")
   set_tests_properties(manager.rust PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}" TIMEOUT 0)
   # Fixture supervision builds with the fixture feature into its own target directory, so it
@@ -93,7 +120,7 @@ if(BUILD_TESTING)
   # These Windows cases launch real processes against short timing bounds; avoid
   # imposing the fixture suite's own concurrent process load on those bounds.
   add_test(NAME manager.supervision
-    COMMAND ${manager_cargo} test --locked --features fixture-test-mode --profile dev
+    COMMAND ${manager_supervision_cargo} test --locked --features fixture-test-mode --profile dev
       --target-dir "${CADRUMO_PATH_CARGO}/manager-fixture" --manifest-path "${manager_cargo_manifest}"
       --target "${CADRUMO_PIN_rust_target}" -- --test-threads=1)
   set_tests_properties(manager.supervision PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}" TIMEOUT 0)
@@ -101,7 +128,7 @@ if(BUILD_TESTING)
     CLIPPY_CARGO manager_cargo CLIPPY_ARGS --profile "${manager_profile}")
   # Fixture mode is refused in release builds, so this lint always runs the dev profile, in the
   # directory the supervision tests build.
-  cadrumo_rust_clippy(manager.fixture MANIFEST "${manager_cargo_manifest}" CARGO manager_cargo
+  cadrumo_rust_clippy(manager.fixture MANIFEST "${manager_cargo_manifest}" CARGO manager_supervision_cargo
     ARGS --features fixture-test-mode,live-package-tests --profile dev
       --target-dir "${CADRUMO_PATH_CARGO}/manager-fixture")
 endif()
