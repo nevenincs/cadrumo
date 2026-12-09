@@ -106,6 +106,10 @@ def _save_observation(
     period: str,
     casilla_values: dict[CasillaId, Decimal],
 ) -> None:
+    # A filed return is grounded at the grade its edition reaches; an exceptional
+    # quarter's edition may sit below filing grade.
+    with bundled_indexed_authority().operation() as operation:
+        grade = operation.reachable_authority_grade(modelo, filing_year=filing_year, period=period)
     save_stamped_observation(
         obs_repo,
         RegistryModeloObservation(
@@ -117,6 +121,7 @@ def _save_observation(
                 filing_year=filing_year,
                 period=period,
                 casilla_values=casilla_values,
+                grade=grade,
             ),
         ),
         source_kind=APP_FILING_SOURCE_KIND,

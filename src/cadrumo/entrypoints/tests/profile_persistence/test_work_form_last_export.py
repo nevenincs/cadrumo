@@ -49,6 +49,7 @@ from cadrumo.core.period import Period
 from cadrumo.domain.buckets.event import BucketEventObjectType, BucketEventType
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation, bundled_indexed_authority
 from cadrumo.domain.calculations.registry.ids import BindingId
+from cadrumo.domain.calculations.registry.tests.authored_editions import newest_filing_grade_exercise
 from cadrumo.domain.deadlines.models import TaxpayerProfile
 from cadrumo.domain.modelos.calculation_revision import CalculationRevision, CalculationRevisionState
 from cadrumo.domain.modelos.codes import ModeloCode
@@ -61,7 +62,8 @@ __all__ = ["isolated_backend"]
 pytestmark = [pytest.mark.unit, pytest.mark.hex_entrypoint]
 _M130_RESULT_CASILLA = validated_casilla_id("19", surface="m130 last export test")
 
-_FILING_YEAR = 2026
+# The exported quarters need an edition that reaches filing grade.
+_FILING_YEAR = newest_filing_grade_exercise("130", "4T")
 _PERIOD_CODE = "4T"
 _PERIOD = Period.from_year_and_code(_FILING_YEAR, _PERIOD_CODE)
 _MODELO = ModeloCode("130")

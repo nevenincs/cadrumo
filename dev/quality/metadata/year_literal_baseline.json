@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "count": 11713,
+  "count": 11709,
   "occurrences": [
     "native/desktop/frontend/src/components/ledger/setup/CounterpartyFilingName.stories.tsx: date text: \"2026-11-10T09:30:00Z\"",
     "native/desktop/frontend/src/dev/fixtures/documentPage.ts: date text: \"2026-10-15\"",
@@ -7310,9 +7310,7 @@
     "src/cadrumo/domain/renta/tests/test_retencion_soportada_absence.py: year date: datetime(2026, 4, 2, 9, 0, tzinfo=UTC)",
     "src/cadrumo/domain/renta/tests/test_retencion_soportada_record.py: year bound: ejercicio=2025",
     "src/cadrumo/domain/renta/tests/test_retencion_soportada_record.py: year date: datetime(2026, 4, 2, 9, 0, tzinfo=UTC)",
-    "src/cadrumo/domain/renta/tests/test_retenciones_routing_integrity.py: edition id: '2019-y-siguientes'",
     "src/cadrumo/domain/renta/tests/test_retenciones_routing_integrity.py: year bound: _FILING_YEAR=2025",
-    "src/cadrumo/domain/renta/tests/test_retenciones_routing_integrity.py: year bound: filing_year=2026",
     "src/cadrumo/domain/renta/tests/test_retenciones_routing_integrity.py: year date: date(2025, 3, 31)",
     "src/cadrumo/domain/renta/tests/test_retenciones_routing_integrity.py: year date: date(2026, 9, 30)",
     "src/cadrumo/domain/renta/tests/test_seguro_cap_sums_both_limbs.py: year bound: profile_year=2025",
@@ -8987,7 +8985,6 @@
     "src/cadrumo/entrypoints/tests/profile_persistence/test_export_iva_wallet.py: year bound: filing_year=2026",
     "src/cadrumo/entrypoints/tests/profile_persistence/test_export_iva_wallet.py: year bound: filing_year=2026",
     "src/cadrumo/entrypoints/tests/profile_persistence/test_export_iva_wallet.py: year bound: filing_year=2026",
-    "src/cadrumo/entrypoints/tests/profile_persistence/test_export_m130_negative_result_disposition.py: year bound: _FILING_YEAR=2026",
     "src/cadrumo/entrypoints/tests/profile_persistence/test_export_output_paths.py: year argument: Period.from_year_and_code(2026, '2T')",
     "src/cadrumo/entrypoints/tests/profile_persistence/test_export_output_paths.py: year compared: provenance.target_year == 2026",
     "src/cadrumo/entrypoints/tests/profile_persistence/test_export_output_paths.py: year date: datetime(2026, 4, 15, 10, 3, tzinfo=UTC)",
@@ -9975,7 +9972,6 @@
     "src/cadrumo/entrypoints/tests/profile_persistence/test_work_addressing.py: year bound: modelo_year=2026",
     "src/cadrumo/entrypoints/tests/profile_persistence/test_work_addressing.py: year date: datetime(2026, 6, 5, 9, 0, 0, tzinfo=UTC)",
     "src/cadrumo/entrypoints/tests/profile_persistence/test_work_create_unanswered_iva_question.py: year date: datetime(2026, 4, 2, 9, 0, tzinfo=UTC)",
-    "src/cadrumo/entrypoints/tests/profile_persistence/test_work_form_last_export.py: year bound: _FILING_YEAR=2026",
     "src/cadrumo/entrypoints/tests/profile_persistence/test_work_missing_input_publication.py: year argument: Period.from_year_and_code(2025, '2T')",
     "src/cadrumo/entrypoints/tests/profile_persistence/test_work_missing_input_publication.py: year bound: YEAR=2025",
     "src/cadrumo/entrypoints/tests/profile_persistence/test_work_missing_input_publication.py: year bound: filing_year=2025",
