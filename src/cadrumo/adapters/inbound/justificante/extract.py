@@ -37,7 +37,7 @@ from ....core.period import Period, PeriodError
 from ....core.text_fold import fold_diacritics
 from ....core.time.clock import now
 from ....core.url_validation import ANY_HTTP_URL_ADAPTER
-from ....domain.calculations.registry.result_casillas import result_disposition_casilla_ids
+from ....domain.calculations.registry.result_casillas import negative_receipt_result_casilla_id
 from ....domain.justificante.errors import (
     JustificanteCsvNotFoundError,
     JustificanteParseError,
@@ -553,10 +553,10 @@ def _extract_totals(normalised: str, *, modelo: str) -> tuple[Decimal | None, De
     total_ingresar: Decimal | None = parse_decimal(ingresar_match.group(1)) if ingresar_match else None
     devolver_match = _TOTAL_DEVOLVER_RE.search(normalised)
     total_devolver: Decimal | None = parse_decimal(devolver_match.group(1)) if devolver_match else None
-    # A negative receipt may print no payment block. Its result section still
-    # states the modelo's registry-declared result box: require the actual
-    # printed zero as well as the negative disposition rather than treating a
-    # missing amount as zero.
+    # A negative receipt may print no payment block. Where the registry ties the
+    # modelo's negative return to a zero in one result box, the result section
+    # states that box: require the actual printed zero as well as the negative
+    # disposition rather than treating a missing amount as zero.
     if (
         total_ingresar is None
         and total_devolver is None
@@ -571,17 +571,18 @@ def _extract_totals(normalised: str, *, modelo: str) -> tuple[Decimal | None, De
 
 
 def _printed_result_re(modelo: str) -> re.Pattern[str] | None:
-    """Match the printed "Resultado de la autoliquidación" line of the modelo's result box.
+    """Match the printed "Resultado de la autoliquidación" line of the modelo's negative-return box.
 
-    The registry declares which box holds each modelo's result; a modelo it
-    declares none for has no printed result this reading can trust.
+    The registry declares the one result box a negative return of the modelo
+    states as zero; a modelo it declares none for has no printed result this
+    reading can trust.
     """
-    result_ids = result_disposition_casilla_ids(modelo)
-    if result_ids is None or not result_ids:
+    box = negative_receipt_result_casilla_id(modelo)
+    if box is None:
         return None
-    boxes = "|".join(rf"\[{re.escape(box)}\]|\b{re.escape(box)}\b" for box in result_ids)
     return re.compile(
-        rf"Resultado\s+de\s+la\s+autoliquidacion[^\n]{{0,100}}?(?:{boxes})[ \t]+(-?[0-9][0-9\.,]*)",
+        rf"Resultado\s+de\s+la\s+autoliquidacion[^\n]{{0,100}}?(?:\[{re.escape(box)}\]|\b{re.escape(box)}\b)"
+        rf"[ \t]+(-?[0-9][0-9\.,]*)",
         re.IGNORECASE,
     )
 

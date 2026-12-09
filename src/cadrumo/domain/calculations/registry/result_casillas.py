@@ -21,6 +21,7 @@ from ....core.result_disposition import (
     has_result_disposition_spec,
     result_disposition_for_amount,
 )
+from .errors import RegistryValidationError
 from .form_codes import resolve_form_codes
 
 _RESULT_CASILLAS_FACT = "modelo-result-casillas"
@@ -72,6 +73,25 @@ def settlement_remainder_casilla_ids(modelo: str) -> tuple[CasillaId, ...]:
         _declared_result_part_casilla_id(modelo, "settlement_waivers"),
     )
     return tuple(casilla_id for casilla_id in declared if casilla_id is not None)
+
+
+def negative_receipt_result_casilla_id(modelo: str) -> CasillaId | None:
+    """Return the result box a negative ``modelo`` receipt states as a printed zero.
+
+    ``None`` when the registry ties no negative return of ``modelo`` to a zero
+    in one result box, so a negative receipt without a payment block states no
+    amount. A declared box must be one of the modelo's result boxes.
+    """
+    casilla_id = _declared_result_part_casilla_id(modelo, "negative_receipt_results")
+    if casilla_id is None:
+        return None
+    result_ids = result_disposition_casilla_ids(modelo) or ()
+    if casilla_id not in result_ids:
+        raise RegistryValidationError(
+            f"fact {_RESULT_CASILLAS_FACT!r} names {casilla_id!r} as the negative receipt result of "
+            f"modelo {modelo!r}, which is not one of its result boxes"
+        )
+    return casilla_id
 
 
 def canonical_result_amount(modelo: str, casilla_values: Mapping[CasillaId, Decimal]) -> Decimal | None:
@@ -141,6 +161,7 @@ def _reject_non_result_casilla_values(
 __all__ = [
     "canonical_result_amount",
     "derive_result_disposition",
+    "negative_receipt_result_casilla_id",
     "result_disposition_casilla_ids",
     "settlement_casilla_role",
     "settlement_remainder_casilla_ids",

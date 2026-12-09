@@ -23,6 +23,13 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_inbound_adapter, pytest.mark.use
         ("130", "NEGATIVA", "19 50,00", None),
         ("130", "", "19 0,00", None),
         ("303", "NEGATIVA", "19 0,00", None),
+        # Each prints a zero in its own declared result box, but no official
+        # receipt layout ties its negative return to that printed zero.
+        ("303", "NEGATIVA", "[71] 0,00", None),
+        ("123", "NEGATIVA", "[14] 0,00", None),
+        ("123", "NEGATIVA", "[08] 0,00", None),
+        ("111", "NEGATIVA", "[30] 0,00", None),
+        ("100", "NEGATIVA", "[0670] 0,00", None),
     ],
 )
 def test_zero_requires_the_printed_m130_result_and_negative_disposition(
