@@ -53,6 +53,9 @@ ACTION_WORDS_LOCALE_KEYS: Final[Mapping[str, str]] = MappingProxyType(
         "operator.ledger.inventory.movement.claim": (
             "application.operator_actions.served.action.ledger_inventory_movement_claim"
         ),
+        "operator.ledger.invoice.update.fx_rate": (
+            "application.operator_actions.served.action.ledger_invoice_update_fx_rate"
+        ),
         "operator.ledger.invoice.update.operation_type": (
             "application.operator_actions.served.action.ledger_invoice_update_operation_type"
         ),

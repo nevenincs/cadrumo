@@ -5025,6 +5025,7 @@ application:
         ledger_counterparty_filing_name: Add meg a partner nevét a bevalláshoz
         ledger_evidence_review_list: Nézd át a függő dokumentumokat
         ledger_inventory_movement_claim: Rendeld a tételt a készletedhez
+        ledger_invoice_update_fx_rate: Add meg a számla átváltási árfolyamát
         ledger_invoice_update_operation_type: Add meg a számla ügylettípusát
         ledger_link: Kapcsold össze a számlát a kifizetésével
         ledger_preflight: Ellenőrizd az időszak nyilvántartását

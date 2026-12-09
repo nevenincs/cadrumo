@@ -19,7 +19,7 @@ from ....application.invoices.catalogue_add_contracts import (
 )
 from ....application.invoices.catalogue_creation import build_catalogue_invoice
 from ....application.invoices.catalogue_read_projection import CatalogueInvoiceSnapshot, InvoiceDocumentIndex
-from ....core.json_contract import Notice
+from ....core.json_contract import Notice, ResolvedNoticeAction
 from ....core.operations import OperationEffect
 from ....domain.calculations.registry.authority import bundled_indexed_authority
 from ....domain.invoices.models import Invoice
@@ -95,6 +95,25 @@ def test_a_foreign_invoice_recorded_without_a_rate_warns_at_capture(monkeypatch:
     assert captured["command"] == "ledger.invoice.add"
     notices = cast(list[Notice], captured["notices"])
     assert "ledger.invoice.euro_rate_unavailable" in {notice.code for notice in notices}
+
+
+def test_the_missing_rate_notice_opens_the_invoice_update_that_states_a_rate(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The notice names no command in its words; its typed action is the way to state the rate."""
+    captured = _present_add_result(monkeypatch, currency="USD", invoice_number="FX-NO-RATE-002")
+
+    (notice,) = (
+        notice
+        for notice in cast(list[Notice], captured["notices"])
+        if notice.code == "ledger.invoice.euro_rate_unavailable"
+    )
+    action = notice.action
+    assert isinstance(action, ResolvedNoticeAction)
+    assert notice.context is not None
+    assert action.action.action_id == "operator.ledger.invoice.update.fx_rate"
+    assert action.action.target_command_key == "ledger.invoice.update"
+    assert {binding.argument_name: binding.value for binding in action.argument_bindings} == {
+        "invoice_id": notice.context["invoice_id"]
+    }
 
 
 def test_a_euro_invoice_carries_no_rate_warning(monkeypatch: pytest.MonkeyPatch) -> None:

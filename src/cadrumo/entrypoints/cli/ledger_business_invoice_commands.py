@@ -45,11 +45,13 @@ from ...application.invoices.simplificada_advisory import (
 )
 from ...application.invoices.source_observations import iva_category_for_operation_type
 from ...application.operations.public_scalar import PublicDecimal
+from ...application.operator_actions.models import ActionReference
 from ...core.aggregation import IntracomOperationType
 from ...core.errors.error_codes import resolve_error_message
 from ...core.external_constants import DEFAULT_CURRENCY
 from ...core.i18n.render import tr
-from ...core.json_contract import Notice, NoticeSeverity
+from ...core.json_contract import Notice, NoticeSeverity, ResolvedActionArgument
+from ...core.operator_action_enums import ActionArgumentSource, ActionArgumentStatus
 from ...core.period import Period
 from ...domain.invoices.enums import (
     InvoiceClass,
@@ -65,6 +67,7 @@ from .common import (
     active_bucket_id_or_refuse,
     bad,
     emit_envelope,
+    resolve_notice_action,
 )
 from .date_parsing import parse_iso_date
 from .decimal_parsing import parse_fraction, parse_optional_decimal_amount
@@ -197,6 +200,18 @@ def _euro_value_pending_notices(
                 "cli.app.ledger.invoice.euro_rate_unavailable_message",
                 currency=invoice.currency,
                 date=invoice.issued_at.isoformat(),
+            ),
+            action=resolve_notice_action(
+                action=ActionReference(action_id="operator.ledger.invoice.update.fx_rate"),
+                argument_bindings=(
+                    ResolvedActionArgument(
+                        argument_name="invoice_id",
+                        status=ActionArgumentStatus.RESOLVED,
+                        value=invoice.invoice_id,
+                        source=ActionArgumentSource.VERDICT_CONTEXT,
+                        source_key="invoice_id",
+                    ),
+                ),
             ),
             context={
                 "invoice_id": invoice.invoice_id,

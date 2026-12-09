@@ -5076,6 +5076,7 @@ application:
         ledger_counterparty_filing_name: Indica el nom de la contrapart per a la declaració
         ledger_evidence_review_list: Revisa els documents pendents
         ledger_inventory_movement_claim: Assigna el moviment a les teves existències
+        ledger_invoice_update_fx_rate: Indica el tipus de canvi de la factura
         ledger_invoice_update_operation_type: Indica el tipus d'operació de la factura
         ledger_link: Vincula la factura amb el seu pagament
         ledger_preflight: Comprova els llibres d'aquest període

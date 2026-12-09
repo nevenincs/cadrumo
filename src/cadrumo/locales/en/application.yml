@@ -4837,6 +4837,7 @@ application:
         ledger_counterparty_filing_name: State the counterparty's name for the declaration
         ledger_evidence_review_list: Review the pending documents
         ledger_inventory_movement_claim: Assign the movement to your existencias
+        ledger_invoice_update_fx_rate: State the invoice's exchange rate
         ledger_invoice_update_operation_type: Set the invoice's operation type
         ledger_link: Link the invoice to its payment
         ledger_preflight: Check the ledger for this period

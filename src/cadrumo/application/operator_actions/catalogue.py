@@ -449,6 +449,22 @@ OPERATOR_ACTION_CATALOGUE = build_action_catalogue(
             ),
         ),
         ActionCatalogueEntry(
+            action_id="operator.ledger.invoice.update.fx_rate",
+            target_command_key="ledger.invoice.update",
+            argument_specifications=(
+                ActionArgumentBindingSpecification(
+                    argument_name="invoice_id",
+                    source=ActionArgumentSource.VERDICT_CONTEXT,
+                    source_key="invoice_id",
+                ),
+                ActionArgumentBindingSpecification(
+                    argument_name="fx_rate",
+                    source=ActionArgumentSource.REQUEST_CONTEXT,
+                    source_key="fx_rate",
+                ),
+            ),
+        ),
+        ActionCatalogueEntry(
             action_id="operator.ledger.counterparty.filing_name",
             target_command_key="ledger.counterparty.filing_name",
             argument_specifications=(

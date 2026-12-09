@@ -5080,6 +5080,7 @@ application:
           declaración
         ledger_evidence_review_list: Revisa los documentos pendientes
         ledger_inventory_movement_claim: Asigna el movimiento a tus existencias
+        ledger_invoice_update_fx_rate: Indica el tipo de cambio de la factura
         ledger_invoice_update_operation_type: Indica el tipo de operación de la factura
         ledger_link: Vincula la factura con su pago
         ledger_preflight: Comprueba los libros de este periodo
