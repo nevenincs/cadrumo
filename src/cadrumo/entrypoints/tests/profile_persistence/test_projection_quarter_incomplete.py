@@ -1,10 +1,11 @@
 """The real Modelo 100 estimate refuses a calculated quarter that cannot give its final result, and serves its step.
 
 A first-quarter Modelo 130 whose expenses the records cannot place is calculated and stored without box 02,
-and so without its final result, box 19: the estimate has nothing to read from it. Each case runs the
-production calculation or seeding and the production projection service over an isolated encrypted profile,
-and the refusal is published through the same error-detail builder the supervisor uses for a stopped
-operation.
+and so without its final result, box 19: the estimate has nothing to read from it. While several quarters
+lack a box, the refusal names the earliest; once the expense's accrual date is stated and the quarter is
+calculated again, the estimate runs and carries the quarter's own box 19. Each case runs the production
+calculation or seeding and the production projection service over an isolated encrypted profile, and the
+refusal is published through the same error-detail builder the supervisor uses for a stopped operation.
 """
 
 from __future__ import annotations
@@ -14,8 +15,14 @@ from pathlib import Path
 
 import pytest
 
+from cadrumo.application.modelo.edit_models import (
+    ModeloBindingEditIntentV1,
+    ModeloEditBindingAddressV1,
+    ModeloEditBindingIntentKind,
+)
 from cadrumo.application.modelo.projection import (
     ModeloProjectQuarterIncompleteError,
+    ModeloProjectServiceResult,
     project_modelo_100_from_m130,
 )
 from cadrumo.application.modelo.work_form_field_vocabulary import address_key
@@ -32,12 +39,16 @@ from cadrumo.entrypoints.tests.modelo_operator_work_storage import SeededOperato
 from .m130_unplaced_expense_support import (
     SALE_BASE,
     UNPLACED_EXPENSES_CASILLA,
+    UNPLACED_PAYMENT,
     accrual_criterion,
     keep_unplaced_expense_quarter,
 )
 from .projection_m130_seeding_support import QuarterSeeding, run_projection
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_entrypoint]
+
+#: The carries a later quarter reads from the year's earlier quarters (boxes 05 and 15).
+_EARLIER_QUARTER_CARRIES = ("modelo-130-resultados-negativos-anteriores", "modelo-130-pagos-fraccionados-anteriores")
 
 
 def _served(refusal: BaseException, language: str) -> OperationErrorDetailV1:
@@ -73,6 +84,41 @@ def _expenses_label(work: SeededOperatorWork, language: str) -> str:
     )
     assert field.box is None
     return field.label.text
+
+
+def _estimate(work: SeededOperatorWork) -> ModeloProjectServiceResult:
+    return project_modelo_100_from_m130(
+        year=work.work_unit.filing_year,
+        ccaa=None,
+        bucket_id=work.work_unit.bucket_id,
+        ports=work.ports,
+        operation=work.operation,
+    )
+
+
+def _state_the_expense_accrual(work: SeededOperatorWork) -> None:
+    """Store the accrual date of the quarter's undocumented payment, the day it was paid, on its ledger row."""
+    catalogue = work.ports.transaction_repository.load()
+    (expense,) = (row for row in catalogue.transactions.values() if row.raw.description == UNPLACED_PAYMENT)
+    stated = expense.model_copy(update={"accrual_date": expense.raw.booked_date})
+    work.ports.transaction_repository.save(
+        catalogue.model_copy(update={"transactions": {**catalogue.transactions, expense.transaction_id: stated}})
+    )
+
+
+def _answer_earlier_quarters(work: SeededOperatorWork) -> None:
+    """State a later quarter's carries from the earlier quarters of the year as none."""
+    applied = work.apply(
+        binding=tuple(
+            ModeloBindingEditIntentV1(
+                address=ModeloEditBindingAddressV1(binding_id=binding_id),
+                kind=ModeloEditBindingIntentKind.SET_OVERRIDE_VALUE,
+                value="0",
+            )
+            for binding_id in _EARLIER_QUARTER_CARRIES
+        )
+    )
+    assert applied.refusal is None
 
 
 def _refused_in(
@@ -136,6 +182,60 @@ def test_a_quarter_whose_expenses_cannot_be_placed_is_refused_naming_what_is_ope
         assert len(set(words.values())) == len(SUPPORTED_OUTPUT_LANGUAGES)
         assert len(set(offers.values())) == len(SUPPORTED_OUTPUT_LANGUAGES)
         assert all("projection failed" not in sentence.lower() for sentence in words.values())
+
+
+def test_the_refusal_names_the_earliest_quarter_that_lacks_a_box(tmp_path: Path) -> None:
+    year = newest_filing_grade_exercise("130", "1T")
+    with (
+        profile_adapter_composition(),
+        seeded_operator_work(
+            tmp_path,
+            modelo="130",
+            filing_year=year,
+            period_code="1T",
+            extra_facts=(accrual_criterion(year),),
+        ) as first,
+    ):
+        keep_unplaced_expense_quarter(first)
+        # The second quarter is calculated first, so storage order does not put the first quarter ahead.
+        second = first.sibling("2T")
+        _answer_earlier_quarters(second)
+        assert "19" not in second.recalculate().casilla_values
+        assert "19" not in first.recalculate().casilla_values
+
+        refusal, detail = _refused_in(first, "en")
+        assert refusal.context is not None
+        assert refusal.context["inputs"] == _expenses_label(first, "en")
+        step = detail.next_step
+        assert isinstance(step, OperationOpenWorkStepV1)
+        assert step.work_unit_id == first.work_unit_id != second.work_unit_id
+        assert "1st quarter" in step.words
+
+
+def test_stating_the_open_expense_lets_the_estimate_run(tmp_path: Path) -> None:
+    year = newest_filing_grade_exercise("130", "1T")
+    with (
+        profile_adapter_composition(),
+        seeded_operator_work(
+            tmp_path,
+            modelo="130",
+            filing_year=year,
+            period_code="1T",
+            extra_facts=(accrual_criterion(year),),
+        ) as quarter,
+    ):
+        keep_unplaced_expense_quarter(quarter)
+        quarter.recalculate()
+        with pytest.raises(ModeloProjectQuarterIncompleteError):
+            _estimate(quarter)
+
+        _state_the_expense_accrual(quarter)
+        head = quarter.recalculate()
+
+        result = _estimate(quarter)
+        assert result.quarters_filed == 1 and result.quarters_available == ("1T",)
+        # The quarter's own final result is the paid instalment the estimate carries, not a stand-in zero.
+        assert head.casilla_values["19"] == result.m130_accumulated.pagos_fraccionados
 
 
 def test_a_stored_quarter_whose_form_names_nothing_open_is_still_refused_with_the_step_that_opens_it(

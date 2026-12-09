@@ -39,6 +39,8 @@ PRIOR_NET_INCOME = Decimal("13000")
 PRIOR_NET_INCOME_BINDING = "irpf.previous_year_economic_activity_net_income"
 EXPENSES_BINDING = "modelo-130-actividad-economica-gastos-cumulative"
 UNPLACED_EXPENSES_CASILLA = "gastos-deducibles-previos"
+#: The description of the February payment no document dates.
+UNPLACED_PAYMENT = "pago-sin-documento"
 
 
 def accrual_criterion(year: int) -> UserProfileFact:
@@ -106,7 +108,7 @@ def keep_unplaced_expense_quarter(work: SeededOperatorWork) -> None:
         rate_provider=build_catalogue_creation_ports(bucket_id=bucket_id).rate_provider,
     )
     income = _movement("cobro-v-0210", date(year, 2, 10), Decimal("2420.00"), incoming=True)
-    expense = _movement("pago-sin-documento", date(year, 2, 12), Decimal("50.00"), incoming=False)
+    expense = _movement(UNPLACED_PAYMENT, date(year, 2, 12), Decimal("50.00"), incoming=False)
     linked = link_invoice_transaction_catalogues(
         InvoiceCatalogue.model_validate({"invoices": {sale.invoice_id: sale}}),
         TransactionCatalogue.from_transactions((income, expense)),
