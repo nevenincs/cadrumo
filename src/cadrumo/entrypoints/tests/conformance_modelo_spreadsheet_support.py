@@ -138,9 +138,11 @@ def _retained_modelo_reports_prepare_spreadsheet(context: ConformanceFamilyConte
             guide_values = {
                 str(cell.value) for row in workbook[TabName.GUIDE.value] for cell in row if cell.value is not None
             }
-            assert "130" in guide_values
-            assert str(snapshot.revision.id) in guide_values
-            assert "1T / 2025" in guide_values
+            # The guide is written for a person: it names the modelo and its
+            # period in words and carries no registry revision identifier.
+            period = _RETAINED_MODELO_REPORTS_PERIOD
+            assert f"Modelo 130 · {period.filing_year} · {period.code}" in guide_values
+            assert not any(str(snapshot.revision.id) in value for value in guide_values)
             assert workbook[TabName.PROVENANCE.value].max_row > 1
         finally:
             workbook.close()
