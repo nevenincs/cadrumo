@@ -27,7 +27,7 @@ from ...domain.calculations.registry.errors import RegistryError
 from ...domain.calculations.registry.form_codes import form_for_role
 from ...domain.calculations.registry.schema import ModeloRevision
 from ...domain.calculations.registry.schema_references import LegalReference, TemporalProjectionDirection
-from ...domain.calculations.registry.temporal import revision_temporal_resolution
+from ...domain.calculations.registry.temporal import revision_temporal_resolution, select_revision_metadata
 from ...domain.contribuyente.tax_residence import ResidenceTerritory
 from ...domain.renta.actividad_asset.claims import (
     AmortizationClaim,
@@ -151,14 +151,30 @@ def pinned_edition(operation: PinnedAuthorityOperation) -> Callable[[int], tuple
 
 
 def pinned_m130_periods(operation: PinnedAuthorityOperation) -> Callable[[int], tuple[str, ...]]:
-    """Read the Modelo 130 periods the registry serves for a filing year; none when it serves no edition."""
+    """Read the Modelo 130 periods the registry serves for a filing year; none when it serves no edition.
+
+    One year's quarters may be served by more than one edition, so each period any edition
+    declares for the year is kept only where the registry's own selection serves it.
+    """
 
     def read(tax_year: int) -> tuple[str, ...]:
         try:
-            revision = operation.revision_for_context("130", filing_year=tax_year, period="4T")
+            directory = operation.modelo_directory("130")
         except RegistryError:
             return ()
-        return tuple(str(period) for period in revision.period_selector.periods_for_year(tax_year))
+        declared = dict.fromkeys(
+            str(token)
+            for revision in directory.revisions
+            for token in revision.period_selector.periods_for_year(tax_year)
+        )
+        served: list[str] = []
+        for token in declared:
+            try:
+                select_revision_metadata(directory, filing_year=tax_year, period=token)
+            except RegistryError:
+                continue
+            served.append(token)
+        return tuple(served)
 
     return read
 
