@@ -2,7 +2,13 @@
 
 from __future__ import annotations
 
+import shlex
+
 import pytest
+
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
+from cadrumo.domain.contribuyente.descendant_facts import parse_descendiente_flag
+from cadrumo.tests.persona_types import PersonaDate
 
 from ..persona_profile import SANDBOX_PERSONA_ID, pinned_persona
 from ..seed_generator import check_seeds, parse_seed_header, render_seed, render_statement_fixture
@@ -47,12 +53,42 @@ def test_the_statement_fixture_carries_each_row_ref_as_its_bank_reference() -> N
     [
         (":ledger: some", "':ledger:' takes only 'all'"),
         (":carry: 130", "':carry:' records only the Modelo 303"),
+        (":household: ascendants", "':household:' states only 'descendants'"),
     ],
 )
 def test_an_unsupported_directive_value_is_refused(directive: str, refusal: str) -> None:
     text = f":persona: {SANDBOX_PERSONA_ID}\n:profile: activity-start-date\n{directive}\n{_REGION}"
     with pytest.raises(ValueError, match=refusal):
         parse_seed_header(text, name="probe")
+
+
+def _descendant_add(text: str) -> list[str]:
+    lines = [line for line in render_seed(text, name="probe").splitlines() if " descendiente add " in line]
+    assert len(lines) == 1
+    return shlex.split(lines[0].split(" descendiente add ", 1)[1])
+
+
+def test_a_household_region_states_each_descendant_as_a_row_the_add_command_parses() -> None:
+    arguments = _descendant_add(":persona: asalariada-familia\n:profile: tax-id\n:household: descendants\n" + _REGION)
+    with pinned_persona("asalariada-familia") as (persona, envelope):
+        births = [dict(member.leaves)["birth_date"] for member in persona.descendants]
+        expected_births = [birth.resolve(envelope) for birth in births if isinstance(birth, PersonaDate)]
+        nifs = [
+            persona.identities.role(member.identity).value
+            for member in persona.descendants
+            if member.identity is not None
+        ]
+    with bundled_indexed_authority().operation() as operation:
+        parsed = [parse_descendiente_flag(row, authority=operation) for row in arguments[1::2]]
+
+    assert arguments[0::2] == ["--descendiente"] * len(persona.descendants)
+    assert [info.birth_date for info in parsed] == expected_births
+    assert [info.nif for info in parsed] == nifs
+
+
+def test_a_household_the_persona_states_empty_is_stated_as_none() -> None:
+    text = ":persona: autonomo-fontanero\n:profile: tax-id\n:household: descendants\n" + _REGION
+    assert _descendant_add(text) == ["--none"]
 
 
 def test_filing_a_modelo_the_persona_never_owes_is_refused() -> None:

@@ -16,7 +16,12 @@ from functools import cache
 from cadrumo.core.capabilities import ServiceCapability
 from cadrumo.entrypoints.cli.command_specs import COMMAND_GRAPH
 from cadrumo.entrypoints.tests.persona_history_replay import preceding_quarter
-from cadrumo.entrypoints.tests.persona_replay_requests import classify_patch, household_leaves, party_name
+from cadrumo.entrypoints.tests.persona_replay_requests import (
+    DESCENDANT_FLAG_KEYS,
+    classify_patch,
+    household_leaves,
+    party_name,
+)
 from cadrumo.entrypoints.tests.persona_withholding_capture import WithholdingCapture
 from cadrumo.tests.persona_types import (
     FieldValue,
@@ -46,30 +51,6 @@ CLASSIFY_OPTIONS: Mapping[str, str] = {
     "recargo_amount": "--recargo-amount",
     "deduction_fact_kind": "--deduction-kind",
     "counterparty_country": "--counterparty-country",
-}
-
-#: The ``--descendiente`` flag key each canonical descendant leaf is given by.
-DESCENDANT_FLAG_KEYS: Mapping[str, str] = {
-    "birth_date": "NACIMIENTO",
-    "relacion": "RELACION",
-    "inscripcion_registro_civil": "INSCRIPCION",
-    "acogimiento_resolucion": "ACOGIMIENTO",
-    "fallecimiento": "FALLECIMIENTO",
-    "discapacidad": "DISCAPACIDAD",
-    "convivencia": "CONVIVENCIA",
-    "dependencia_economica": "DEPENDENCIA",
-    "custodia_compartida": "CUSTODIA",
-    "rentas_anuales": "RENTAS",
-    "declaracion_propia": "DECLARACION_PROPIA",
-    "prorrata_minimo": "PRORRATA",
-    "meses_madre_trabajo": "MESES_TRABAJO",
-    "alta_posterior_nacimiento_mes": "ALTA_POSTERIOR_MES",
-    "segundo_ciclo_infantil_inicio_mes": "SEGUNDO_CICLO_INFANTIL_INICIO_MES",
-    "gastos_guarderia": "GASTOS_GUARDERIA",
-    "gastos_guarderia_mensuales": "GASTOS_GUARDERIA_MENSUAL",
-    "cotizaciones_ss_madre": "COTIZACIONES_SS_MADRE",
-    "nif": "NIF",
-    "apellidos_nombre": "APELLIDOS_NOMBRE",
 }
 
 #: Profile schema paths the profile edit takes as a dedicated on/off option rather than as a wizard answer.
