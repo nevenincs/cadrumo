@@ -61,7 +61,8 @@ def _assert_m390_commands(commands: Sequence[SanitizedCommandReceipt]) -> None:
     ]
     assert len(attestations) == 1
     assert attestations[0].argv[attestations[0].argv.index("--period") + 1] == "4T"
-    assert sum("--m303-exonerado-390-attachment-id" in command.argv for command in commands) == 1
+    # Calculate reads the recorded attestation from the profile, so no command copies its identifiers.
+    assert not any("--m303-exonerado-390-attachment-id" in command.argv for command in commands)
     assert sum("--no-joint-return-elected" in command.argv for command in commands) == 4
     assert not any("--m303-filing-evidence" in command.argv for command in commands)
     assert any(
