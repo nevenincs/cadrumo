@@ -59,6 +59,15 @@ _NO_DEPS: Final = "--no-deps"
 _DOCS_RECIPE: Final = "docs-check-tests"
 _GATE_DOCS_SPLIT: Final = ("_gate-docs-tests", "_gate-docs-strict-build-test")
 
+#: The node that runs the calculation tests the parallel calculation node excludes.
+_CALCULATIONS_SERIAL_NODE: Final = "registry-calculations-serial"
+
+#: Test files as a future serial calculation test would sit, one per calculation root.
+_CALCULATION_TEST_FIXTURES: Final = (
+    "src/cadrumo/application/calculations/tests/test_serial_fixture.py",
+    "src/cadrumo/domain/calculations/registry/tests/test_serial_fixture.py",
+)
+
 
 @cache
 def _graph() -> GateGraph:
@@ -233,6 +242,7 @@ def test_prerequisites_precede_every_node_that_needs_them() -> None:
             "registry-load",
             "registry-seed",
             "registry-calculations",
+            "registry-calculations-serial",
             "registry-conformance",
             "docs-build",
             "docs-tests",
@@ -243,8 +253,8 @@ def test_prerequisites_precede_every_node_that_needs_them() -> None:
             "integration-serial",
         ),
         "desktop-frontend-setup": ("registry-conformance", "registry-seed", "check-code"),
-        "registry-collect": ("registry-calculations", "registry-conformance"),
-        "registry-load": ("registry-calculations", "registry-conformance"),
+        "registry-collect": ("registry-calculations", "registry-calculations-serial", "registry-conformance"),
+        "registry-load": ("registry-calculations", "registry-calculations-serial", "registry-conformance"),
         "registry-seed": ("registry-conformance",),
     }
     assert "docs-build" in graph.node("docs-strict-build-test").after
@@ -298,6 +308,32 @@ def test_the_cpu_budget_node_runs_last_and_alone() -> None:
     assert graph.nodes[-1] is perf, "the alone node must be declared last so nothing is held behind it"
     assert waves[-1] == (perf,)
     assert sum(len(wave) for wave in waves) == len(graph.nodes), "a node never started in the dry run"
+
+
+def test_a_serial_calculation_test_is_run_by_its_own_gate_node() -> None:
+    """A `serial` calculation test is selected by the serial node, not the parallel one."""
+    node = _graph().node(_CALCULATIONS_SERIAL_NODE)
+    recipe, _ = _node_recipe(node)
+    serial = _lanes_of(recipe)
+    parallel = _lanes_of(_node_recipe(_graph().node("registry-calculations"))[0])
+
+    for relative in _CALCULATION_TEST_FIXTURES:
+        assert _selects(serial, relative, frozenset({"unit", "serial"})), relative
+        assert not _selects(parallel, relative, frozenset({"unit", "serial"})), relative
+        assert not _selects(serial, relative, frozenset({"unit"})), relative
+        assert _selects(parallel, relative, frozenset({"unit"})), relative
+
+
+def test_the_serial_calculation_node_passes_an_empty_selection_on_every_platform() -> None:
+    """Pytest's exit 5 (nothing selected) passes; any other failure still fails the node."""
+    body = recipe_bodies(_justfile_text())[_node_recipe(_graph().node(_CALCULATIONS_SERIAL_NODE))[0]]
+    variants = body.split("#!pwsh")
+
+    assert len(variants) == 2, "the serial calculation recipe must carry one unix and one windows body"
+    for variant in variants:
+        assert variant.count("pytest") == 1, variant
+        assert "-ne 0" in variant, f"a failing serial pass would not fail the node:\n{variant}"
+        assert "-ne 5" in variant, f"an empty serial selection would fail the node:\n{variant}"
 
 
 def test_the_coverage_proof_detects_a_dropped_population(tmp_path: Path) -> None:

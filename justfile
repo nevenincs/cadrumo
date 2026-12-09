@@ -1280,6 +1280,28 @@ _test-registry-load:
 _test-registry-calculations-parallel:
     @uv run --no-sync pytest -v -n {{ pytest_workers }} -m "(unit or integration) and not serial and not perf and not external_tool and not os_keychain and not windows_only and not resident_service and not private_ingest_corpus and not google_publisher_client" src/cadrumo/application/calculations src/cadrumo/domain/calculations/registry/tests
 
+# The serial half of `test-calculations`, so the gate runs a serial-marked
+# calculation test the parallel lane excludes. The selection is empty today:
+# pytest's exit 5 means none is declared and passes, as in `test-calculations`.
+[private]
+[unix]
+_test-registry-calculations-serial:
+    #!/usr/bin/env bash
+    set -uo pipefail
+    uv run --no-sync pytest -v -n0 -m "(unit or integration) and serial and not perf and not external_tool and not os_keychain and not windows_only and not resident_service and not private_ingest_corpus and not google_publisher_client" src/cadrumo/application/calculations src/cadrumo/domain/calculations/registry/tests
+    status=$?
+    if [ "$status" -ne 0 ] && [ "$status" -ne 5 ]; then
+        exit "$status"
+    fi
+
+[private]
+[windows]
+_test-registry-calculations-serial:
+    #!pwsh
+    $ErrorActionPreference = 'Continue'
+    uv run --no-sync pytest -v -n0 -m "(unit or integration) and serial and not perf and not external_tool and not os_keychain and not windows_only and not resident_service and not private_ingest_corpus and not google_publisher_client" src/cadrumo/application/calculations src/cadrumo/domain/calculations/registry/tests
+    if ($LASTEXITCODE -ne 0 -and $LASTEXITCODE -ne 5) { exit $LASTEXITCODE }
+
 # The desktop request tests bundle frontend sources that import the generated
 # window projections; test processes never seed, so the lane produces the families
 # they read first. A current family is left unchanged.
@@ -1295,7 +1317,7 @@ _test-registry-conformance: _test-registry-seed
 [group('test')]
 [no-exit-message]
 test-registry: registry-publish-authority-if-authority-stale setup-desktop-frontend
-    @uv run --no-sync python -m dev.test_runs.command --family test-runs --label test-registry --signal pytest-summary --expected-lane _test-registry-collect --expected-lane _test-registry-load --expected-lane _test-registry-calculations-parallel --expected-lane _test-registry-conformance -- uv run --no-sync python -m dev.test_runs lanes --json-events --no-evidence --preflight-count 2 --lane-kind _test-registry-collect=collection --lane-kind _test-registry-load=load _test-registry-collect _test-registry-load _test-registry-calculations-parallel _test-registry-conformance
+    @uv run --no-sync python -m dev.test_runs.command --family test-runs --label test-registry --signal pytest-summary --expected-lane _test-registry-collect --expected-lane _test-registry-load --expected-lane _test-registry-calculations-parallel --expected-lane _test-registry-calculations-serial --expected-lane _test-registry-conformance -- uv run --no-sync python -m dev.test_runs lanes --json-events --no-evidence --preflight-count 2 --lane-kind _test-registry-collect=collection --lane-kind _test-registry-load=load _test-registry-collect _test-registry-load _test-registry-calculations-parallel _test-registry-calculations-serial _test-registry-conformance
 
 [doc('Run the tooling-owned test-policy, repository-contract, and CI-contract populations.')]
 [group('test')]

@@ -201,6 +201,14 @@ weight = 1
 workers = 1
 after = ["authority", "registry-collect", "registry-load"]
 
+# The calculation tests the parallel node excludes as `serial`; none is
+# declared today, and the recipe reads pytest's empty-selection exit as a pass.
+[[node]]
+name = "registry-calculations-serial"
+kind = "pytest-serial"
+command = ["just", "_test-registry-calculations-serial"]
+after = ["authority", "registry-collect", "registry-load"]
+
 [[node]]
 name = "integration-serial"
 kind = "pytest-serial"
