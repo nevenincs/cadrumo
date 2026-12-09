@@ -6,7 +6,7 @@ import json
 import os
 import sys
 from contextlib import suppress
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 import pytest
@@ -17,6 +17,7 @@ from cadrumo.application.user_profile.login_session import authenticate_profile_
 from cadrumo.application.user_profile.profile_record_repository import ProfileRecordRepository
 from cadrumo.application.user_profile.projections import record_to_path_values
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
+from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from cadrumo.tests.cli_envelope import unwrap_schema_envelope
 
 from ...native_commands.runtime_profile_cli_fixture import native_cli_profile_scope
@@ -30,6 +31,9 @@ pytestmark = [
 ]
 
 _PATH = "iva.intracommunity_operations_exceed_50000_eur"
+_VALID_FROM = date(filing_year_envelope().horizon, 3, 1)
+_VALID_TO = date(filing_year_envelope().horizon, 5, 31)
+_DAY = timedelta(days=1)
 
 
 def test_cli_sets_bounded_cadence_in_the_native_worker(
@@ -46,7 +50,7 @@ def test_cli_sets_bounded_cadence_in_the_native_worker(
             fact = {
                 "path": _PATH,
                 "value": "true",
-                "effective_window": {"valid_from": "2024-03-01", "valid_to": "2024-05-31"},
+                "effective_window": {"valid_from": _VALID_FROM.isoformat(), "valid_to": _VALID_TO.isoformat()},
             }
             with os.fdopen(input_writer, "wb") as stream:
                 stream.write(json.dumps(fact).encode("utf-8"))
@@ -88,7 +92,7 @@ def test_cli_sets_bounded_cadence_in_the_native_worker(
         finally:
             close_active_bucket_session()
         assert record.record_revision == receipt["record_revision"]
-        assert record_to_path_values(record, as_of=date(2024, 2, 29))[_PATH] == "false"
-        assert record_to_path_values(record, as_of=date(2024, 3, 1))[_PATH] == "true"
-        assert record_to_path_values(record, as_of=date(2024, 5, 31))[_PATH] == "true"
-        assert record_to_path_values(record, as_of=date(2024, 6, 1))[_PATH] == "false"
+        assert record_to_path_values(record, as_of=_VALID_FROM - _DAY)[_PATH] == "false"
+        assert record_to_path_values(record, as_of=_VALID_FROM)[_PATH] == "true"
+        assert record_to_path_values(record, as_of=_VALID_TO)[_PATH] == "true"
+        assert record_to_path_values(record, as_of=_VALID_TO + _DAY)[_PATH] == "false"

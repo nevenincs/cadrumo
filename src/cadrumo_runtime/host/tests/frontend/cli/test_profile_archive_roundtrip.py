@@ -50,6 +50,7 @@ from cadrumo.adapters.persistence.storage.tests.secure_sql import (
     isolated_profile_storage,
     isolated_profile_storage_root,
 )
+from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from cadrumo.tests.cli_envelope import unwrap_schema_envelope
 from cadrumo.tests.privacy_helpers import assert_public_profile_id_not_leaked
 from cadrumo_runtime.host.tests.native_commands.runtime_profile_cli_fixture import native_cli_profile_server
@@ -65,6 +66,7 @@ pytestmark = [
     pytest.mark.windows_only,
     pytest.mark.skipif(sys.platform != "win32", reason="archive export now uses native profile workers"),
 ]
+_BOOKED_YEAR = filing_year_envelope().horizon
 
 
 def _invoke(args: list[str]) -> Result:
@@ -117,7 +119,9 @@ def _restore_from(source: Path, *, label: str, json_format: bool = True) -> Resu
 def _write_bank_csv(csv_path: Path, *rows: int) -> None:
     csv_path.write_text(
         "Date,Payee,Payment reference,Amount (EUR),Currency,Transaction ID\n"
-        + "".join(f"2026-02-1{row},Client SL,Factura {row},60{row}.00,EUR,txn-archive-{row}\n" for row in rows),
+        + "".join(
+            f"{_BOOKED_YEAR}-02-1{row},Client SL,Factura {row},60{row}.00,EUR,txn-archive-{row}\n" for row in rows
+        ),
         encoding="utf-8",
     )
 

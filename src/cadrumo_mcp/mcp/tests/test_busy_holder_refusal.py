@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
@@ -21,8 +21,13 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_entrypoint]
 _HOLDER = "cd" * 32
 
 
-_STARTED = datetime(2001, 2, 3, 4, 5, 6, tzinfo=UTC)
-_RELEASED = datetime(2001, 2, 3, 4, 20, 6, tzinfo=UTC)
+_STARTED = datetime.now(UTC).replace(microsecond=0)
+_RELEASED = _STARTED + timedelta(minutes=15)
+
+
+def _written(instant: datetime) -> str:
+    """An instant as the refusal states it: whole seconds with an explicit UTC offset."""
+    return instant.strftime("%Y-%m-%dT%H:%M:%S+00:00")
 
 
 def test_a_busy_refusal_names_its_holder_to_the_agent() -> None:
@@ -44,8 +49,8 @@ def test_a_busy_refusal_tells_the_agent_when_its_holder_began_and_frees_the_subj
 
     assert refusal_facts(refused) == {
         "holder_operation_id": _HOLDER,
-        "holder_started_at": "2001-02-03T04:05:06+00:00",
-        "holder_releases_by": "2001-02-03T04:20:06+00:00",
+        "holder_started_at": _written(_STARTED),
+        "holder_releases_by": _written(_RELEASED),
         "message_key": "errors.refused.refused_runtime_subject_busy_bound",
     }
 
@@ -57,7 +62,7 @@ def test_a_busy_refusal_without_a_release_bound_keys_the_holder_sentence() -> No
 
     assert refusal_facts(refused) == {
         "holder_operation_id": _HOLDER,
-        "holder_started_at": "2001-02-03T04:05:06+00:00",
+        "holder_started_at": _written(_STARTED),
         "message_key": "errors.refused.refused_runtime_subject_busy_holder",
     }
 
