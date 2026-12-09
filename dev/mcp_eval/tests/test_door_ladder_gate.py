@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from dev.mcp_eval.door_ladder import __main__ as entry
+from dev.mcp_eval.door_ladder import command as entry
 from dev.mcp_eval.door_ladder.agent_probe import KEY_VARIABLE, probe_directory, probe_environment
 from dev.mcp_eval.door_ladder.catalogue import RUNGS, Rung, RunInput, rung
 from dev.mcp_eval.door_ladder.evaluation import CheckOutcome, RunConditionError, evaluate, evaluate_rung

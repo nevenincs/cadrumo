@@ -705,6 +705,7 @@
         "dev.mcp_eval.door_ladder.__main__",
         "dev.mcp_eval.door_ladder.agent_probe",
         "dev.mcp_eval.door_ladder.catalogue",
+        "dev.mcp_eval.door_ladder.command",
         "dev.mcp_eval.door_ladder.door_client",
         "dev.mcp_eval.door_ladder.evaluation",
         "dev.mcp_eval.door_ladder.harness",
