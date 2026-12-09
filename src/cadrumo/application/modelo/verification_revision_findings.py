@@ -12,7 +12,7 @@ from ...core.operator_action_enums import ActionEvidenceProvenance
 from ...domain.calculations.registry.binding_targets import revision_bindings_by_id
 from ...domain.calculations.registry.export_scheme_period import contradicts_scheme_period, scheme_period_value
 from ...domain.calculations.registry.formula_runtime_ops import RegistryUnresolvedOutcomeReason
-from ...domain.calculations.registry.schema import RegistrySnapshot
+from ...domain.calculations.registry.schema import ModeloRevision, RegistrySnapshot
 from ...domain.calculations.registry.schema_verification import VerificationFindingKind
 from ...domain.deadlines.models import TaxpayerProfile
 from ...domain.modelos.calculation_revision import (
@@ -512,18 +512,29 @@ def append_unresolved_outcome_findings(
 
 
 _M130_TERRITORIAL_STATEMENT = "modelo-130-rentas-territoriales-art-68-4"
+_M130_EXPENSES_FORMULA = "modelo-130-gastos"
+_M130_PROVISION_FORMULA = "modelo-130-provisiones-gastos-dificil-justificacion"
+_M130_PAYMENT_FORMULA = "modelo-130-pago-fraccionado-directa"
 
 
-def _m130_territorial_blocked_box(target: CalculationRevision) -> CasillaId | None:
+def _m130_territorial_blocked_box(target: CalculationRevision, revision: ModeloRevision) -> CasillaId | None:
+    """Name the first box the territorial evidence leaves uncalculated, as the revision's formulas place them.
+
+    The provision feeds the expenses box and the payment is computed after it, so
+    an unproven provision blocks the expenses and an unallocated payment blocks
+    the payment box.
+    """
+    target_box_by_formula = {str(formula.id): formula.target_casilla_id for formula in revision.formulas}
+    expenses_box = target_box_by_formula[_M130_EXPENSES_FORMULA]
     territorial_amounts = ("neto-positivo-ceuta", "neto-positivo-melilla-la-palma", "neto-con-signo-territorial")
     if target.binding_overrides.get(_M130_TERRITORIAL_STATEMENT) == "no" and any(
         target.casilla_values.get(box) for box in territorial_amounts
     ):
-        return "02"
+        return expenses_box
     formula_ids = {observation.formula_id for observation in target.observations}
-    if "modelo-130-pago-fraccionado-directa" in formula_ids:
+    if _M130_PAYMENT_FORMULA in formula_ids:
         return None
-    return "04" if "modelo-130-provisiones-gastos-dificil-justificacion" in formula_ids else "02"
+    return target_box_by_formula[_M130_PAYMENT_FORMULA] if _M130_PROVISION_FORMULA in formula_ids else expenses_box
 
 
 def _m130_territorial_verification_finding(
@@ -533,7 +544,7 @@ def _m130_territorial_verification_finding(
     requirement = revision_bindings_by_id(snapshot.revision).get(_M130_TERRITORIAL_STATEMENT)
     if requirement is None:
         return None
-    box = _m130_territorial_blocked_box(target)
+    box = _m130_territorial_blocked_box(target, snapshot.revision)
     if box is None:
         return None
     outcome = next(
