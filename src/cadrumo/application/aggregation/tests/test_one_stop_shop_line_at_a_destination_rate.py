@@ -5,7 +5,7 @@ place-of-supply rules (LIVA arts. 68 and 70) and is taxed in the Member State
 of consumption at that state's rate (art. 163 octiesdecies). Modelo 303 box 123
 declares its base ("Operaciones no sujetas por reglas de localización acogidas
 a los regímenes especiales de ventanilla única"), and Modelo 390 box 126 does
-over the year. The VAT the line charges is the destination state's, so it is
+over the year. The tax the line charges is the destination state's, so it is
 never a Spanish cuota: no repercutido box receives it, whatever rate it is
 printed at.
 
@@ -45,7 +45,7 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_application, pytest.mark.usefixt
 
 _YEARS = tuple(filing_year_envelope().years)
 _BASE = Decimal("500.00")
-_DESTINATION_VAT = Decimal("95.00")
+_DESTINATION_IVA_AMOUNT = Decimal("95.00")
 
 _BOX_120 = "modelo-303-casilla-120-no-sujetas-reglas-localizacion-base"
 _BOX_123 = "modelo-303-casilla-123-no-sujetas-ventanilla-unica-base"
@@ -72,7 +72,7 @@ def _sale_at_nineteen_percent(year: int, slot: str, tier: IvaRateKind) -> Invoic
         subtotal=_BASE,
         iva_rate=IvaRate.from_registry(slot),
         oss_rate_kind=tier,
-        iva_amount=_DESTINATION_VAT,
+        iva_amount=_DESTINATION_IVA_AMOUNT,
     )
     return Invoice.model_validate(
         {
@@ -84,8 +84,8 @@ def _sale_at_nineteen_percent(year: int, slot: str, tier: IvaRateKind) -> Invoic
             "counterparty_country": "DE",
             "counterparty_tax_id": "DE345678901",
             "base_total": _BASE,
-            "iva_total": _DESTINATION_VAT,
-            "grand_total": _BASE + _DESTINATION_VAT,
+            "iva_total": _DESTINATION_IVA_AMOUNT,
+            "grand_total": _BASE + _DESTINATION_IVA_AMOUNT,
             "currency": "EUR",
             "lines": (line,),
             "payment_status": PaymentStatus.PAID,
