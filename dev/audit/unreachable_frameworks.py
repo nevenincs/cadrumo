@@ -33,6 +33,7 @@ _INSTALLED_FRAMEWORK_MODULES: Final = (
     "textual.containers",
     "textual.dom",
     "textual.filter",
+    "textual.fuzzy",
     "textual.message",
     "textual.message_pump",
     "textual.screen",
