@@ -43,6 +43,7 @@ from ..adapters.login_policy import compose_runtime_login_policy
 from ..adapters.server import RuntimeTransportServer
 from ..adapters.windows_login import windows_login_inventory
 from ..adapters.windows_session_notifications import WindowsSessionNotifications
+from .archive_snapshot_sweep import sweep_archive_snapshots_at_boot
 from .caller_owned import CallerOwnedRuntime, configured_storage_root
 from .profile_connections import RuntimeProfileConnections
 from .shutdown import RuntimeShutdownEvent, RuntimeShutdownWatchdog, RuntimeStop, terminate_runtime
@@ -190,6 +191,8 @@ def _serve_runtime_endpoint(
             ),
         )
         attach = partial(supervision.attach, profiles=profiles, ready=ready, publish_boot_record=publication.publish)
+    with startup_phase(_LOGGER, "archive_snapshot_sweep"):
+        sweep_archive_snapshots_at_boot(root)
     with startup_phase(_LOGGER, "registry_prepare"):
         profiles.prepare_registry()
     with startup_phase(_LOGGER, "credential_prune"):

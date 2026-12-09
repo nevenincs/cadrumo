@@ -10,6 +10,9 @@ created and locked before its directory exists and released only after the
 directory is gone, and both steps run under one creation lock the removal takes
 as well. So a directory whose hold is missing, or whose hold can be locked,
 belongs to no running export: its process ended before removing it.
+
+The runtime also sweeps once at boot (:func:`sweep_abandoned_archive_snapshots`),
+so a crash's snapshot does not wait for the next export of that profile.
 """
 
 from __future__ import annotations
@@ -28,6 +31,8 @@ from .....core.link_safety import is_link_like
 from .....core.locks import exclusive_file_lock, release_lock, try_lock
 from .....core.logging import get_logger
 from .....core.storage_environment import ensure_storage_root
+from .....core.storage_taxonomy import StorageCategory
+from .....core.storage_taxonomy_locations import storage_location
 
 log = get_logger(__name__)
 
@@ -59,6 +64,19 @@ def archive_snapshot_directory(temporary_root: Path) -> Generator[Path]:
             _hold_path(directory).unlink(missing_ok=True)
 
 
+def sweep_abandoned_archive_snapshots(storage_root: Path) -> int:
+    """Remove every snapshot directory under ``storage_root``'s temporary location that no running export holds.
+
+    Returns how many were removed. A root without a temporary location is left as it is: nothing is created.
+    """
+    temporary_root = storage_root / storage_location(StorageCategory.TEMPORARY_FILES).relative_path()
+    if not temporary_root.exists() and not is_link_like(temporary_root):
+        return 0
+    ensure_storage_root(temporary_root)
+    with exclusive_file_lock(temporary_root / _CREATION_LOCK_NAME):
+        return _remove_abandoned_snapshots(temporary_root)
+
+
 def _hold_path(directory: Path) -> Path:
     return directory.with_name(directory.name + _HOLD_SUFFIX)
 
@@ -82,8 +100,13 @@ def _hold_new_directory(temporary_root: Path) -> tuple[int, Path]:
     return hold, directory
 
 
-def _remove_abandoned_snapshots(temporary_root: Path) -> None:
-    """Remove each snapshot directory, and each hold, that no running export holds."""
+def _remove_abandoned_snapshots(temporary_root: Path) -> int:
+    """Remove each snapshot directory, and each hold, that no running export holds; return how many directories.
+
+    Only a real directory that resolves to a direct child of ``temporary_root`` is removed; a link is left alone.
+    """
+    resolved_root = temporary_root.resolve(strict=True)
+    removed = 0
     for entry in temporary_root.glob(f"{_DIRECTORY_PREFIX}*"):
         directory = entry.with_name(entry.name.removesuffix(_HOLD_SUFFIX))
         if entry != directory and directory.exists():
@@ -92,11 +115,16 @@ def _remove_abandoned_snapshots(temporary_root: Path) -> None:
             if _is_held(_hold_path(directory)):
                 continue
             if directory.is_dir() and not is_link_like(directory):
+                if directory.resolve(strict=True).parent != resolved_root:
+                    continue
                 shutil.rmtree(directory)
+                removed += 1
             _hold_path(directory).unlink(missing_ok=True)
-        except OSError:
-            # The next snapshot tries again; an export is not refused for an earlier one's leftover.
-            log.warning("archive snapshot: could not remove an abandoned snapshot directory", exc_info=True)
+        except OSError as error:
+            # The next sweep tries again; an export is not refused for an earlier one's leftover. The
+            # error names a path under the storage root, so only its type is logged.
+            log.warning("archive snapshot: could not remove an abandoned snapshot directory (%s)", type(error).__name__)
+    return removed
 
 
 def _is_held(hold: Path) -> bool:
