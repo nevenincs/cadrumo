@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import shutil
 import sys
+import threading
 import time
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
@@ -123,6 +124,30 @@ def test_an_entry_that_fails_verification_is_removed_and_published_again(tmp_pat
     assert again.root == first.root
     assert (again.root / "payload").read_bytes() == _PAYLOAD
     assert not (again.root / "stray").exists()
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="only Windows refuses to rename a directory over an open entry")
+def test_a_file_held_open_inside_the_stage_delays_the_publication_but_does_not_fail_it(tmp_path: Path) -> None:
+    releases: list[threading.Timer] = []
+
+    def publish_and_hold(staging: Path) -> None:
+        (staging / "payload").write_bytes(_PAYLOAD)
+        holder = (staging / "payload").open("rb")
+        release = threading.Timer(0.3, holder.close)
+        releases.append(release)
+        release.start()
+
+    started = time.monotonic()
+    try:
+        artifact = run_artifact("kind", "key", publish=publish_and_hold, verify=_verify, cache_root=tmp_path)
+    finally:
+        for release in releases:
+            release.join()
+    waited = time.monotonic() - started
+
+    assert artifact.published_by_this_call
+    assert waited >= 0.25, "the entry was renamed while a file inside the stage was still open"
+    assert (artifact.root / "payload").read_bytes() == _PAYLOAD
 
 
 def test_a_publisher_that_raises_leaves_nothing_and_the_next_caller_publishes_cleanly(tmp_path: Path) -> None:
