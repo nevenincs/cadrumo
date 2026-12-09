@@ -152,7 +152,15 @@ def test_an_invoice_less_cuota_derived_from_its_category_is_named_on_the_row_and
         assert [(issue.transaction_id, issue.reason) for issue in readiness.issues] == [
             (charge.transaction_id, LedgerPreflightIssueReason.MISSING_DEDUCTION_INVOICE)
         ]
-        assert ledger_movements_to_fix(bucket_id=_BUCKET_ID, ports=ports, catalogue=tx_repo.load()) == 1
+        assert (
+            ledger_movements_to_fix(
+                bucket_id=_BUCKET_ID,
+                ports=ports,
+                catalogue=tx_repo.load(),
+                invoices=ports.invoice_repository.load(),
+            )
+            == 1
+        )
 
     stored = tx_repo.load().get(charge.transaction_id)
     assert stored is not None

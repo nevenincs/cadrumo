@@ -1055,7 +1055,9 @@ class SecureProfileWorkbenchGenerationReadDoorV1:
         from .ledger.whole_ledger_readiness import ledger_movements_to_fix
 
         try:
-            return ledger_movements_to_fix(bucket_id=self.profile_id, ports=ports, catalogue=sources[0])
+            return ledger_movements_to_fix(
+                bucket_id=self.profile_id, ports=ports, catalogue=sources[0], invoices=sources[1]
+            )
         except InternalInvariantError:
             raise
         except CadrumoError:
