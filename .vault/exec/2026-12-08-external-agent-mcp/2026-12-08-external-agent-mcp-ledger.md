@@ -5,7 +5,7 @@ tags:
 date: '2026-12-08'
 modified: '2026-12-09'
 body_schema: 'body-v2'
-body_hash: 'sha256:00d7cef6023afbc3d131d435b4e62f956bae8dc18d15bb575646ec45a69ecd0a'
+body_hash: 'sha256:b5e550fd30d3412eb76562eb38139a61d7bb938bc25e08a596780a4efb67986c'
 related:
   - "[[2026-12-08-external-agent-mcp-plan]]"
 ---
@@ -749,3 +749,5 @@ related:
 - `S90` P01 close review L7: article 005 no longer lists the removed GNOME installer and screen-lock observer; its Linux paragraph states that unattended eligibility comes from the logind session alone and that a screen lock is not observed.
 - `S03` P01 close review M3: the contract manifest records each definition's `person_act` and refuses a composed group that declares otherwise; the public filter reads its acts from that record, so the two id sets are gone. A reverse guard holds every act declared not none out of the MCP submission, discovery and the service scope ceiling, and finds a planted one. The ceiling is computed at staging from the same filter; no packaged ceiling file needed regenerating. The review check left to S11, S14 and S15 is replaced by this guard. The Step stays closed. Planted defect not run: neither `dev/mcp_eval` nor service admission code changed.
 - `S90` S90 review O1: article 174's coverage list named `gnome_login_observer.py` as a live path; the entry now reads as a removed GNOME login observer with no screen lock observed.
+- `S03` P01 close review M3: the follow-up's pytest verify line carries the 3 earlier `test_command_operation_join.py` failures (selects its operation at run time), unchanged by 953f709f0b; it is not fully green.
+- `S03` P01 close review M3: 953f709f0b also modified `src/cadrumo/application/operations/person_acts.py` (the filter) and `src/cadrumo/entrypoints/tests/test_operation_policy_table.py` (the reverse guard); their S03 M rows already stand from the Step's original work, and the append-only verb does not repeat an identical row.

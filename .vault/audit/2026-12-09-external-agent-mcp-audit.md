@@ -5,7 +5,7 @@ tags:
 date: '2026-12-09'
 modified: '2026-12-09'
 body_schema: 'body-v2'
-body_hash: 'sha256:b12562b8ae63973257f7ae678d7fa339287726e72b29340a19f6baf5a4a157f0'
+body_hash: 'sha256:6386285289e6da162db16d525aa7db44397b16f9ef829b2aa5632d1e4a670ab4'
 related:
   - "[[2026-12-08-external-agent-mcp-plan]]"
   - "[[2026-12-08-external-agent-mcp-adr]]"
@@ -29,7 +29,7 @@ The binding phase-close review of `P01` over `0d69ea38d6..ef5892d60f` on `featur
 
 ### p01-close-persons-act-source | medium | M3: whose act an operation is has two sources, guarded in one direction only
 
-The runtime decides on the definition's `person_act` declaration (`src/cadrumo/application/operations/person_acts.py:99-105`); the MCP surface, discovery and the agent service's scope ceiling decide on `operation_is_persons_act` (`person_acts.py:42-53`, `src/cadrumo_mcp/mcp/admitted_operations.py:255`, `operation_discovery.py:84`, `dev/packaging/native/service_descriptors.py:36`). `_persons_acts_declared_open` (`src/cadrumo/entrypoints/tests/test_operation_policy_table.py:134-143`) checks only one direction, so a declared desktop act with no ephemeral secret and no id-set entry would be refused by the runtime yet stay in discovery, breaking c.19. Required change: the reverse guard (every definition declared other than none satisfies `operation_is_persons_act`, shown to fail on a planted one), or the public filter derived from the declarations. Must land before `S15`. Disposition: fixed in `953f709f0b` (ledger `c008cb2ffb`), pending its independent verification.
+The runtime decides on the definition's `person_act` declaration (`src/cadrumo/application/operations/person_acts.py:99-105`); the MCP surface, discovery and the agent service's scope ceiling decide on `operation_is_persons_act` (`person_acts.py:42-53`, `src/cadrumo_mcp/mcp/admitted_operations.py:255`, `operation_discovery.py:84`, `dev/packaging/native/service_descriptors.py:36`). `_persons_acts_declared_open` (`src/cadrumo/entrypoints/tests/test_operation_policy_table.py:134-143`) checks only one direction, so a declared desktop act with no ephemeral secret and no id-set entry would be refused by the runtime yet stay in discovery, breaking c.19. Required change: the reverse guard (every definition declared other than none satisfies `operation_is_persons_act`, shown to fail on a planted one), or the public filter derived from the declarations. Must land before `S15`. Disposition: fixed in `953f709f0b` (ledger `c008cb2ffb`) and independently verified: pass. The verification found two low ledger findings, both fixed under `S03`: a note names `person_acts.py` and `test_operation_policy_table.py` as modified by the follow-up (their identical `M` rows already stand from the Step's original work), and a note records that its verify line carries the three earlier `test_command_operation_join.py` failures.
 
 ### p01-close-input-desktop | medium | M4: the kept desktop-availability check reads the input desktop, which a locked Windows session refuses
 
