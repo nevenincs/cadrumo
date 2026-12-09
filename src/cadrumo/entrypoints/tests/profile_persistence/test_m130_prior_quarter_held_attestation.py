@@ -135,10 +135,8 @@ def test_a_figure_stated_over_a_locally_presented_quarter_names_it_and_binds_its
     bound = {item.argument_name: item for item in verdict.argument_bindings}
     assert bound["work_unit_id"].status is ActionArgumentStatus.RESOLVED
     assert bound["work_unit_id"].value == first.work_unit.work_unit_id
-    assert {name for name, item in bound.items() if item.status is ActionArgumentStatus.MISSING} == {
-        "evidence_kind",
-        "evidence_reference_id",
-    }
+    assert {name for name, item in bound.items() if item.status is ActionArgumentStatus.MISSING} == {"evidence_kind"}
+    assert "evidence_reference_id" not in bound
     # Nothing was recorded.
     assert head is None or _PRIOR_PAYMENTS not in head.binding_overrides
 
