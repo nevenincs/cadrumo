@@ -27,6 +27,7 @@ pytestmark = [
     pytest.mark.skipif(sys.platform != "win32", reason="the by-handle directory rename is the Windows publication"),
 ]
 
+_ERROR_FILE_NOT_FOUND = 2
 _ERROR_ACCESS_DENIED = 5
 _GENERIC_READ = 0x80000000
 _DELETE = 0x00010000
@@ -160,3 +161,23 @@ def test_the_write_through_fence_refuses_a_handle_held_past_the_budget(
     assert cause.errno == _ERROR_ACCESS_DENIED
     assert waited >= 0.2
     assert (published / "profile.commit.v1.json").read_bytes() == b"{}"
+
+
+def test_the_write_through_fence_refuses_a_failure_that_is_not_contention_at_once(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(capsule_filesystem, "CAPSULE_PUBLICATION_CONTENTION_BUDGET_SECONDS", 60.0)
+    absent = tmp_path / "absent-capsule"
+    with ExitStack() as anchors:
+        root_handle = anchor_directory(anchors, tmp_path, final_access=_GENERIC_READ)
+        started = time.monotonic()
+        with pytest.raises(
+            ProfileCustodyRecordError, match=r"^profile capsule root durability fence failed$"
+        ) as caught:
+            write_through_windows_publication_fence(absent, root_handle=root_handle)
+        waited = time.monotonic() - started
+
+    cause = caught.value.__cause__
+    assert isinstance(cause, OSError)
+    assert cause.errno == _ERROR_FILE_NOT_FOUND
+    assert waited < 5.0, "the fence waited on a failure that no other process can clear"

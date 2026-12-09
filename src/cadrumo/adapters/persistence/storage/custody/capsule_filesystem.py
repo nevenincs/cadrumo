@@ -40,8 +40,10 @@ the single leaf the local-record replacement budget waits out. An exhausted
 budget refuses the publication exactly as before.
 
 The write-through fence that follows the rename is the same same-volume move
-of the same directory, onto its own name, so the same scan blocks it and the
-same budget applies; retrying it cannot change what was published.
+of the same directory, onto its own name, so the same scan blocks it. The fence
+waits under a budget of this length of its own, started once the rename has
+succeeded, so a publication can wait up to twice this long in all; retrying it
+cannot change what was published.
 """
 
 _CAPSULE_PUBLICATION_CONTENTION_POLL_SECONDS: Final = 0.025
