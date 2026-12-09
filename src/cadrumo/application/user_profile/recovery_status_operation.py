@@ -30,6 +30,7 @@ from ..operations.models import (
 )
 from ..operations.operation_definition import OperationDefinition, build_single_phase_definition
 from ..operations.owner import OperationExecutorContext
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.profile_guard import require_operation_profile
 from ..operations.registry import (
     OperationPublicDefinitionRegistrationV1,
@@ -148,6 +149,7 @@ def project_recovery_status_result(result: BaseModel, receipt: OperationTerminal
 def build_recovery_status_definition() -> OperationDefinition:
     """Compose the canonical recovery-status read executor."""
     return build_single_phase_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=RECOVERY_STATUS_OPERATION_DEFINITION_ID,
         request_type=RecoveryStatusRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),

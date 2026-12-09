@@ -74,6 +74,8 @@ from cadrumo.core.operations import (
 )
 from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope
 
+from ......application.operations.person_act_declaration import OperationPersonAct
+
 pytestmark = [pytest.mark.integration, pytest.mark.hex_application]
 _YEAR = filing_year_envelope().horizon
 
@@ -167,6 +169,7 @@ def _supervisor(
     executor: BrowserOwningExecutor,
 ) -> OperationSupervisor:
     definition = OperationDefinition(
+        person_act=OperationPersonAct.NONE,
         definition_id=_DEFINITION_ID,
         request_type=ResourceRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),

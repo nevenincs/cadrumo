@@ -83,6 +83,7 @@ from cadrumo.core.operations import (
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
 from cadrumo.tests.aeat_literal_fixtures import REDACTION_TOKEN_QUERY_URL_CANARY
 
+from .....application.operations.person_act_declaration import OperationPersonAct
 from .....tests.log_records import delivered_records
 from .supervision_support import run_to_settlement
 
@@ -639,6 +640,7 @@ def _definition(
     stall_bound: timedelta | None = None,
 ) -> OperationDefinition:
     return OperationDefinition(
+        person_act=OperationPersonAct.NONE,
         definition_id="operation.supervisor.test",
         request_type=SupervisorRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),

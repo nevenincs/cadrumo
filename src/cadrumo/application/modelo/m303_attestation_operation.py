@@ -46,6 +46,7 @@ from ..operations.execution_actor import OperationExecutionCallerReader, executi
 from ..operations.models import CredentialFreeOperationRequest, OperationRequest
 from ..operations.operation_definition import OperationDefinition, OperationExecutorFactory
 from ..operations.owner import OperationExecutorContext
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.public_period import PublicPeriod
 from ..operations.registry import (
     OperationPublicDefinitionRegistrationV1,
@@ -232,6 +233,7 @@ def build_modelo_work_m303_attestation_definition(
         )
 
     return OperationDefinition(
+        person_act=OperationPersonAct.NONE,
         definition_id=MODELO_WORK_M303_ATTESTATION_OPERATION_DEFINITION_ID,
         request_type=ModeloWorkM303AttestationRequest,
         subject_reference=OperationSubjectReferenceV1.payload_field_or_profile("work_unit_id"),

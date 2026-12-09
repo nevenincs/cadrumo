@@ -35,6 +35,7 @@ from ..operations.models import (
 )
 from ..operations.operation_definition import OperationDefinition, OperationExecutorFactory
 from ..operations.owner import OperationExecutorContext
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.profile_guard import require_operation_profile
 from ..operations.public_period import PublicPeriod
 from ..operations.registry import (
@@ -300,6 +301,7 @@ def build_modelo_iva_wallet_balance_definition(
 ) -> OperationDefinition:
     """Declare a credential-free, recorded, nonmutating local balance read."""
     return OperationDefinition(
+        person_act=OperationPersonAct.NONE,
         definition_id=MODELO_IVA_WALLET_BALANCE_OPERATION_DEFINITION_ID,
         request_type=ModeloIvaWalletBalanceRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),

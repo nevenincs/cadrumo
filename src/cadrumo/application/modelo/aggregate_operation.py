@@ -68,6 +68,7 @@ from ..operations.capabilities import RECORDED_IDEMPOTENT_SECURE_INPUT_UPDATE_CA
 from ..operations.models import OperationRequest
 from ..operations.operation_definition import OperationDefinition, OperationExecutorFactory
 from ..operations.owner import OperationExecutorContext
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.profile_guard import require_access_request_profile_payload, require_operation_profile
 from ..operations.public_period import PublicPeriod
 from ..operations.public_scalar import PublicDecimal
@@ -589,6 +590,7 @@ def build_modelo_aggregate_operation_definition(
 ) -> OperationDefinition:
     """Declare exact-profile scope, confidential operands, and honest write effects."""
     return OperationDefinition(
+        person_act=OperationPersonAct.NONE,
         definition_id=MODELO_AGGREGATE_OPERATION_DEFINITION_ID,
         request_type=ModeloAggregateOperationRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),

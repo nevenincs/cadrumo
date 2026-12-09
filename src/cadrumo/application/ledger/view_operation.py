@@ -17,6 +17,7 @@ from ..operations.capabilities import RECORDED_IDEMPOTENT_JOURNALED_READ_CAPABIL
 from ..operations.models import CredentialFreeOperationRequest, OperationRequest
 from ..operations.operation_definition import OperationDefinition, build_single_phase_definition
 from ..operations.owner import OperationExecutorContext
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.profile_guard import require_profile_operation_identity
 from ..operations.read_capture import capture_read_result
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
@@ -122,6 +123,7 @@ class LedgerViewExecutor:
 def build_ledger_view_definition(ports: LedgerActionPortsFactory) -> OperationDefinition:
     """Declare one local read without COMMIT or external-provider capability."""
     return build_single_phase_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=LEDGER_VIEW_OPERATION_DEFINITION_ID,
         request_type=LedgerViewRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),

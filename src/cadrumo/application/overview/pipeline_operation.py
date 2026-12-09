@@ -32,6 +32,7 @@ from ..operations.capabilities import RECORDED_IDEMPOTENT_JOURNALED_READ_CAPABIL
 from ..operations.models import CredentialFreeOperationRequest, OperationRequest, OperationTerminalReceipt
 from ..operations.operation_definition import OperationDefinition, build_single_phase_definition
 from ..operations.owner import OperationExecutorContext
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.public_period import PublicPeriod
 from ..operations.read_capture import capture_read_result
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
@@ -257,6 +258,7 @@ def _reports_for_revision(
 def build_overview_pipeline_definition(factory: PipelineReadPortsFactory) -> OperationDefinition:
     """Register the read with honest no-effect and interruption semantics."""
     return build_single_phase_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=OVERVIEW_PIPELINE_OPERATION_DEFINITION_ID,
         request_type=OverviewPipelineRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),

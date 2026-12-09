@@ -64,6 +64,7 @@ from .operations.execution_actor import OperationExecutionCallerReader, executio
 from .operations.models import CredentialFreeOperationRequest, OperationRequest
 from .operations.operation_definition import OperationDefinition, build_single_phase_definition
 from .operations.owner import OperationExecutorContext
+from .operations.person_act_declaration import OperationPersonAct
 from .operations.profile_guard import require_access_request_profile_payload, require_operation_profile
 from .operations.registry import OperationPublicDefinitionRegistrationV1
 from .operations.subject_reference import OperationSubjectReferenceV1
@@ -373,6 +374,7 @@ def resolve_connectivity_probe_access(
 def build_repair_report_definition(factory: DiagnosticsPortsFactory) -> OperationDefinition:
     """Enroll the read-only diagnosis of the installation over one profile's open stores."""
     return build_single_phase_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=REPAIR_REPORT_OPERATION_DEFINITION_ID,
         request_type=RepairReportRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),
@@ -386,6 +388,7 @@ def build_repair_report_definition(factory: DiagnosticsPortsFactory) -> Operatio
 def build_secure_objects_check_definition(factory: DiagnosticsPortsFactory) -> OperationDefinition:
     """Enroll the read-only secure-object integrity sweep of one profile."""
     return build_single_phase_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=SECURE_OBJECTS_CHECK_OPERATION_DEFINITION_ID,
         request_type=SecureObjectsCheckRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),
@@ -399,6 +402,7 @@ def build_secure_objects_check_definition(factory: DiagnosticsPortsFactory) -> O
 def build_secure_objects_quarantine_definition(factory: DiagnosticsPortsFactory) -> OperationDefinition:
     """Enroll the quarantine of one profile's unreadable secure-object rows."""
     return build_single_phase_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=SECURE_OBJECTS_QUARANTINE_OPERATION_DEFINITION_ID,
         request_type=SecureObjectsQuarantineRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),
@@ -414,6 +418,7 @@ def build_workflow_progress_reset_definition(
 ) -> OperationDefinition:
     """Enroll the reset of one profile's saved interrupted-command progress."""
     return build_single_phase_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=WORKFLOW_PROGRESS_RESET_OPERATION_DEFINITION_ID,
         request_type=WorkflowProgressResetRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),
@@ -427,6 +432,7 @@ def build_workflow_progress_reset_definition(
 def build_connectivity_probe_definition(probe: ConnectivityProbePort) -> OperationDefinition:
     """Enroll the connectivity probe, which reaches the network and changes no record."""
     return build_single_phase_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=CONNECTIVITY_PROBE_OPERATION_DEFINITION_ID,
         request_type=ConnectivityProbeRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),

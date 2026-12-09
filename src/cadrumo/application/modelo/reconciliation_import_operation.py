@@ -41,6 +41,7 @@ from ..operations.models import (
 )
 from ..operations.operation_definition import OperationDefinition, OperationExecutorFactory
 from ..operations.owner import OperationExecutorContext
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.profile_guard import require_operation_profile
 from ..operations.registry import (
     OperationPublicDefinitionRegistrationV1,
@@ -529,6 +530,7 @@ def build_modelo_reconciliation_import_definition(
 ) -> OperationDefinition:
     """Declare an interrupt-on-restart, exact-profile local evidence import."""
     return OperationDefinition(
+        person_act=OperationPersonAct.NONE,
         definition_id=MODELO_RECONCILIATION_IMPORT_OPERATION_DEFINITION_ID,
         request_type=ModeloReconciliationImportRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),

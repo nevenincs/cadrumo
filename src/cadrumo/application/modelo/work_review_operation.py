@@ -21,6 +21,7 @@ from ..operations.models import (
 )
 from ..operations.operation_definition import OperationDefinition, build_single_phase_definition
 from ..operations.owner import OperationExecutorContext
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.profile_guard import require_access_request_work_unit_payload, require_operation_profile
 from ..operations.read_capture import capture_read_result
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
@@ -101,6 +102,7 @@ class ModeloWorkReviewExecutor:
 def build_modelo_work_review_definition(factory: ModeloHistoryPortsFactory) -> OperationDefinition:
     """Declare one recorded, encrypted exact-unit review read."""
     return build_single_phase_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=MODELO_WORK_REVIEW_OPERATION_DEFINITION_ID,
         request_type=ModeloWorkReviewRequest,
         subject_reference=OperationSubjectReferenceV1.payload_field("work_unit_id"),

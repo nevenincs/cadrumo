@@ -35,6 +35,7 @@ from ..operations.error_detail import operation_catalogue_refusal_words
 from ..operations.models import OperationRequest, OperationTerminalReceipt, require_succeeded_receipt_references
 from ..operations.operation_definition import OperationDefinition, build_single_phase_definition
 from ..operations.owner import OperationExecutorContext
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.profile_guard import (
     require_access_request_profile_payload,
     require_profile_operation_identity,
@@ -290,6 +291,7 @@ def _require_auth_diagnostic_report_request(
 def build_auth_diagnostic_report_definition(factory: AuthDiagnosticReportPortsFactory) -> OperationDefinition:
     """Declare the encrypted phone-state report as a real guarded mutation."""
     return build_single_phase_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=AUTH_DIAGNOSTIC_REPORT_OPERATION_DEFINITION_ID,
         request_type=AuthDiagnosticReportRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),

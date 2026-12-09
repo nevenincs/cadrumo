@@ -63,6 +63,7 @@ from ..operations.capabilities import EPHEMERAL_CREDENTIAL_FREE_READ_CAPABILITIE
 from ..operations.models import CredentialFreeOperationRequest, OperationRequest
 from ..operations.operation_definition import OperationDefinition
 from ..operations.owner import OperationExecutorContext
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
 from ..persistence_errors import PersistenceDegradationError
 from ..user_profile.access_errors import ProfileAccessRefusedError
@@ -455,6 +456,7 @@ class AeatSyncStatusExecutor:
 def build_aeat_sync_status_definition(ports_factory: AeatSyncStatusPortsFactory) -> OperationDefinition:
     """Declare the no-effect, no-network exact-profile status read."""
     return build_live_operation_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=LIVE_SYNC_STATUS_DEFINITION_ID,
         request_type=AeatSyncStatusRequest,
         result_type=AeatSyncStatusResultV1,

@@ -20,6 +20,7 @@ from ..operations.models import (
     require_terminal_receipt_match_any_effect,
 )
 from ..operations.operation_definition import OperationDefinition, OperationExecutorFactory
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.registry import OperationReconciliationPolicy
 from ..operations.subject_reference import OperationSubjectReferenceV1
 from ..operator_actions.models import ActionReference
@@ -34,6 +35,7 @@ def build_live_operation_definition[ExecutorT](
     build: Callable[[], ExecutorT],
     phase_codes: tuple[str, ...],
     capabilities: OperationCapabilities,
+    person_act: OperationPersonAct,
     action_reference: ActionReference | None = None,
 ) -> OperationDefinition:
     """Declare one non-interactive live operation offered on every frontend."""
@@ -51,6 +53,7 @@ def build_live_operation_definition[ExecutorT](
         # a generic authentication refusal cannot identify the appropriate remedy.
         public_error_detail=True,
         reconciliation_policy=OperationReconciliationPolicy.INTERRUPT,
+        person_act=person_act,
     )
 
 

@@ -26,6 +26,7 @@ from ..operations.models import (
 )
 from ..operations.operation_definition import OperationDefinition, OperationExecutorFactory
 from ..operations.owner import OperationExecutorContext
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.profile_guard import ProfileAccessPayload, require_access_request_profile_payload
 from ..operations.public_period import PublicPeriod
 from ..operations.registry import OperationReconciliationPolicy
@@ -90,6 +91,7 @@ def build_iva_wallet_mutation_definition(
 ) -> OperationDefinition:
     """Declare a durable, confidential, profile-bound local wallet mutation that serves its refusal's words."""
     return OperationDefinition(
+        person_act=OperationPersonAct.NONE,
         definition_id=definition_id,
         request_type=request_type,
         subject_reference=OperationSubjectReferenceV1.profile(),

@@ -50,6 +50,7 @@ from ..operations.capabilities import (
 from ..operations.models import CredentialFreeOperationRequest, OperationRequest, OperationTerminalReceipt
 from ..operations.operation_definition import OperationDefinition, build_single_phase_definition
 from ..operations.owner import OperationExecutorContext
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.profile_guard import require_operation_profile
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
 from ..operations.subject_reference import OperationSubjectReferenceV1
@@ -208,6 +209,7 @@ def project_borrador_100_compare_result(result: BaseModel, receipt: OperationTer
 def build_borrador_100_compare_definition(factory: Borrador100ComparisonPortsFactory) -> OperationDefinition:
     """Declare the exact-profile, no-effect comparison read."""
     return build_single_phase_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=BORRADOR_100_COMPARE_OPERATION_DEFINITION_ID,
         request_type=Borrador100CompareRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),

@@ -12,6 +12,7 @@ from ..operations.capabilities import EPHEMERAL_CREDENTIAL_FREE_READ_CAPABILITIE
 from ..operations.models import OperationRequest
 from ..operations.operation_definition import OperationDefinition, OperationExecutorFactory
 from ..operations.owner import OperationExecutorContext
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.registry import (
     OperationPublicDefinitionRegistrationV1,
     OperationReconciliationPolicy,
@@ -79,6 +80,7 @@ def build_record_groups_definition(
 ) -> OperationDefinition:
     """Declare the exact-profile read of the record groups over the three loaders it joins."""
     return OperationDefinition(
+        person_act=OperationPersonAct.NONE,
         definition_id=PROFILE_RECORD_GROUPS_OPERATION_DEFINITION_ID,
         request_type=ProfileRecordGroupsRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),

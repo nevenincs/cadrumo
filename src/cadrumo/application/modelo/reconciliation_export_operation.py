@@ -35,6 +35,7 @@ from ..operations.models import (
 )
 from ..operations.operation_definition import OperationDefinition, build_single_phase_definition
 from ..operations.owner import OperationExecutorContext
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.profile_guard import require_access_request_payload, require_operation_profile
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
 from ..operations.subject_reference import OperationSubjectReferenceV1
@@ -195,6 +196,7 @@ class ReconciliationExportXlsxExecutor:
 def build_reconciliation_export_xlsx_definition(factory: ReconciliationExportXlsxPortsFactory) -> OperationDefinition:
     """Enroll a guarded local export without remote reads or filing mutations."""
     return build_single_phase_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=RECONCILIATION_EXPORT_XLSX_OPERATION_DEFINITION_ID,
         request_type=ReconciliationExportXlsxRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),

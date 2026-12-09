@@ -71,6 +71,7 @@ from ..operations.persistence.journal import (
     OperationRecoveryInventoryDelta,
     OperationRecoveryInventoryDisposition,
 )
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.profile_guard import require_access_request_profile_payload, require_operation_profile
 from ..operations.provenance import OperationAdmissionProvenance
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
@@ -438,6 +439,7 @@ class OperationHistoryListExecutor:
 def build_operation_history_list_definition(factory: OperationHistoryPortsFactory) -> OperationDefinition:
     """Declare the no-effect, exact-profile history read."""
     return build_single_phase_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=OPERATIONS_HISTORY_LIST_DEFINITION_ID,
         request_type=OperationHistoryListRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),

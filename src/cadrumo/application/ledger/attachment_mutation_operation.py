@@ -55,6 +55,7 @@ from ..operations.models import (
 )
 from ..operations.operation_definition import OperationDefinition, build_single_phase_definition
 from ..operations.owner import OperationExecutorContext
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.profile_guard import require_operation_profile
 from ..operations.refusal_evidence import OperationRefusalEvidence
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
@@ -585,6 +586,7 @@ def _build_definition(
     if operation_id == LEDGER_ATTACH_OPERATION_DEFINITION_ID:
         permitted_effects.add(OperationEffect.PARTIAL)
     return build_single_phase_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=operation_id,
         request_type=request_type,
         subject_reference=OperationSubjectReferenceV1.profile(),

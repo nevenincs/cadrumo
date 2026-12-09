@@ -16,6 +16,7 @@ from ..operations.capabilities import RECORDED_IDEMPOTENT_JOURNALED_READ_CAPABIL
 from ..operations.models import CredentialFreeOperationRequest, OperationRequest
 from ..operations.operation_definition import OperationDefinition, build_single_phase_definition
 from ..operations.owner import OperationExecutorContext
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.read_capture import capture_read_result
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
 from ..operations.subject_reference import OperationSubjectReferenceV1
@@ -114,6 +115,7 @@ class ModeloWorkRevisionSnapshotExecutor:
 def build_modelo_work_revision_snapshot_definition(factory: VerificationRepositoryBundleFactory) -> OperationDefinition:
     """Declare the full-value read separately from metadata-only selection."""
     return build_single_phase_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=MODELO_WORK_REVISION_SNAPSHOT_OPERATION_DEFINITION_ID,
         request_type=ModeloWorkRevisionSnapshotRequest,
         subject_reference=OperationSubjectReferenceV1.stored_work_unit("calculation_revision_id"),

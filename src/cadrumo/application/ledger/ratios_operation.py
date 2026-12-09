@@ -42,6 +42,7 @@ from ..operations.execution_actor import OperationExecutionCallerReader, executi
 from ..operations.models import OperationRequest, OperationTerminalReceipt
 from ..operations.operation_definition import OperationDefinition, build_single_phase_definition
 from ..operations.owner import OperationExecutorContext
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.read_capture import capture_read_result
 from ..operations.refusal_evidence import OperationRefusalEvidence
 from ..operations.registry import (
@@ -425,6 +426,7 @@ def _definition(
         effects = effects | {OperationEffect.UPDATED}
     storage = OperationRequestStoragePolicy.for_private_request(sensitive_input)
     return build_single_phase_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=definition_id,
         request_type=request_type,
         subject_reference=OperationSubjectReferenceV1.profile(),

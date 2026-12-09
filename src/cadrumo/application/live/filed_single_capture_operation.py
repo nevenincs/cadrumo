@@ -24,6 +24,7 @@ from ..operations.capabilities import (
 from ..operations.models import OperationRequest, OperationTerminalReceipt
 from ..operations.operation_definition import OperationDefinition
 from ..operations.owner import OperationExecutorContext, retain_failed_operation_resources
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
 from .filed_data_capture import capture_filed_data
 from .filed_history_operation import (
@@ -287,6 +288,7 @@ def build_filed_single_capture_definition(
         return FiledSingleCaptureExecutor(composition_factory, browser_resources_factory, provider_preflight)
 
     return build_live_operation_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=FILED_SINGLE_CAPTURE_DEFINITION_ID,
         request_type=FiledSingleCaptureRequest,
         result_type=FiledDataCaptureReport,

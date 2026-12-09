@@ -68,6 +68,7 @@ from ..operations.models import OperationRequest
 from ..operations.operation_definition import OperationDefinition, OperationExecutorFactory
 from ..operations.owner import OperationExecutorContext, OperationResumeCheckpoint
 from ..operations.persistence.journal import serialize_operation_operand
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.registry import (
     OperationPublicDefinitionRegistrationV1,
     OperationReconciliationPolicy,
@@ -807,6 +808,7 @@ def build_censal_operation_definition(
         )
 
     return OperationDefinition(
+        person_act=OperationPersonAct.NONE,
         definition_id=CENSAL_OPERATION_DEFINITION_ID,
         public_error_detail=True,
         request_type=CensalOperationRequest,

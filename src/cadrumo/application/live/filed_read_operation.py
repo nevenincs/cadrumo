@@ -30,6 +30,7 @@ from ..operations.capabilities import (
 from ..operations.models import OperationRequest, OperationTerminalReceipt
 from ..operations.operation_definition import OperationDefinition
 from ..operations.owner import OperationExecutorContext, retain_failed_operation_resources
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
 from ..user_profile.access_errors import ProfileAccessRefusedError
 from .filed_capture_queries import list_filed_data, list_filed_data_bulk
@@ -328,6 +329,7 @@ def build_filed_list_definition(
         return FiledListExecutor(composition_factory, browser_resources_factory, provider_preflight)
 
     return build_live_operation_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=FILED_LIST_DEFINITION_ID,
         request_type=FiledListRequest,
         result_type=FiledListOperationReport,
@@ -352,6 +354,7 @@ def build_filed_discover_definition(
         )
 
     return build_live_operation_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=FILED_DISCOVER_DEFINITION_ID,
         request_type=FiledDiscoverRequest,
         result_type=FiledHistoryDiscoveryReport,

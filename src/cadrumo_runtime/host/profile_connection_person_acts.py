@@ -24,7 +24,6 @@ from cadrumo.application.operations.person_acts import (
     OperationPolicyRow,
     is_persons_frontend,
     operation_policy_admits,
-    operation_policy_row,
 )
 from cadrumo.application.user_profile.access_contracts import SessionKind
 from cadrumo.application.user_profile.access_errors import ProfileAccessRefusedError
@@ -67,7 +66,7 @@ class ProfileConnectionPersonActMixin:
         The session counts as ``HUMAN`` only when the session authority proves
         it from its live leases; the caller holds the profile's fence.
         """
-        row = operation_policy_row(contract)
+        row = host.operation_policy_row(contract.definition_id)
         if row is OperationPolicyRow.OPEN:
             return
         try:

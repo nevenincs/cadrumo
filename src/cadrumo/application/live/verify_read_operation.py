@@ -18,6 +18,7 @@ from ..operations.capabilities import RECORDED_IDEMPOTENT_SECURE_INPUT_READ_CAPA
 from ..operations.models import OperationRequest, OperationTerminalReceipt
 from ..operations.operation_definition import OperationDefinition
 from ..operations.owner import OperationExecutorContext
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.profile_guard import require_profile_operation_identity
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
 from ..operations.result_size import refuse_oversized_result
@@ -196,6 +197,7 @@ class VerifyLatestExecutor:
 def build_verify_list_definition(persistence_factory: VerifyObservationPersistenceFactory) -> OperationDefinition:
     """Declare encrypted exact-profile verify history with bounded output."""
     return build_live_operation_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=VERIFY_LIST_DEFINITION_ID,
         request_type=VerifyListRequest,
         result_type=VerifyListOperationReport,
@@ -209,6 +211,7 @@ def build_verify_list_definition(persistence_factory: VerifyObservationPersisten
 def build_verify_view_definition(persistence_factory: VerifyObservationPersistenceFactory) -> OperationDefinition:
     """Declare exact-profile detail lookup without releasing raw evidence locator."""
     return build_live_operation_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=VERIFY_VIEW_DEFINITION_ID,
         request_type=VerifyViewRequest,
         result_type=VerifyViewOperationReport,
@@ -222,6 +225,7 @@ def build_verify_view_definition(persistence_factory: VerifyObservationPersisten
 def build_verify_latest_definition(persistence_factory: VerifyObservationPersistenceFactory) -> OperationDefinition:
     """Declare exact-profile latest verify observation with a stable empty state."""
     return build_live_operation_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=VERIFY_LATEST_DEFINITION_ID,
         request_type=VerifyLatestRequest,
         result_type=VerifyLatestOperationReport,

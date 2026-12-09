@@ -41,6 +41,7 @@ from ..operations.capabilities import (
 from ..operations.models import OperationIdentity, OperationRequest
 from ..operations.operation_definition import OperationDefinition, OperationExecutorFactory
 from ..operations.owner import OperationExecutorContext
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.registry import (
     OperationPublicDefinitionRegistrationV1,
     OperationReconciliationPolicy,
@@ -473,11 +474,13 @@ def _definition(
     executor_type: type[object],
     build: Callable[[], object],
     phases: tuple[str, ...],
+    person_act: OperationPersonAct,
     secret_kind: str | None = None,
     request_storage: OperationRequestStoragePolicy = OperationRequestStoragePolicy.CREDENTIAL_FREE_JOURNAL,
     public_error_detail: bool = False,
 ) -> OperationDefinition:
     return OperationDefinition(
+        person_act=person_act,
         definition_id=definition_id,
         request_type=request_type,
         subject_reference=OperationSubjectReferenceV1.profile(),
@@ -540,6 +543,7 @@ def build_auth_operation_definitions(
     return (
         _definition(
             definition_id=AUTH_CREDENTIAL_SAVE_OPERATION_DEFINITION_ID,
+            person_act=OperationPersonAct.PERSONS,
             request_type=AuthCredentialSaveRequest,
             result_type=AuthCredentialSaveResult,
             executor_type=AuthCredentialSaveExecutor,
@@ -550,6 +554,7 @@ def build_auth_operation_definitions(
         ),
         _definition(
             definition_id=AUTH_CONFIGURE_OPERATION_DEFINITION_ID,
+            person_act=OperationPersonAct.NONE,
             request_type=AuthConfigureOperationRequest,
             result_type=AuthConfigureResult,
             executor_type=AuthConfigureOperationExecutor,
@@ -559,6 +564,7 @@ def build_auth_operation_definitions(
         ),
         _definition(
             definition_id=AUTH_SESSION_ACQUIRE_OPERATION_DEFINITION_ID,
+            person_act=OperationPersonAct.NONE,
             request_type=AuthSessionAcquireOperationRequest,
             result_type=AuthLoginResult,
             executor_type=AuthSessionAcquireOperationExecutor,
@@ -569,6 +575,7 @@ def build_auth_operation_definitions(
         ),
         _definition(
             definition_id=AUTH_LOGOUT_OPERATION_DEFINITION_ID,
+            person_act=OperationPersonAct.NONE,
             request_type=AuthTeardownOperationRequest,
             result_type=AuthLogoutResult,
             executor_type=AuthLogoutOperationExecutor,
@@ -578,6 +585,7 @@ def build_auth_operation_definitions(
         ),
         _definition(
             definition_id=AUTH_RESET_OPERATION_DEFINITION_ID,
+            person_act=OperationPersonAct.NONE,
             request_type=AuthTeardownOperationRequest,
             result_type=AuthResetResult,
             executor_type=AuthResetOperationExecutor,
@@ -587,6 +595,7 @@ def build_auth_operation_definitions(
         ),
         _definition(
             definition_id=PROFILE_ROTATION_OPERATION_DEFINITION_ID,
+            person_act=OperationPersonAct.PERSONS,
             request_type=ProfilePassphraseRotationOperationRequest,
             result_type=ProfilePassphraseRotationOutcome,
             executor_type=ProfilePassphraseRotationOperationExecutor,

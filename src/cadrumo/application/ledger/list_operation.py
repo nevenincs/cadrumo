@@ -29,6 +29,7 @@ from ..operations.capabilities import RECORDED_IDEMPOTENT_SECURE_INPUT_READ_CAPA
 from ..operations.models import OperationRequest
 from ..operations.operation_definition import OperationDefinition, build_single_phase_definition
 from ..operations.owner import OperationExecutorContext
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.profile_guard import require_profile_operation_identity
 from ..operations.read_capture import capture_read_result
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
@@ -290,6 +291,7 @@ class LedgerListExecutor:
 def build_ledger_list_definition(ports: LedgerReadPortsFactory) -> OperationDefinition:
     """Register a private-query read without commit or provider authority."""
     return build_single_phase_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=LEDGER_LIST_OPERATION_DEFINITION_ID,
         request_type=LedgerListRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),

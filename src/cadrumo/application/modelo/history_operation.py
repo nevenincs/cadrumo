@@ -27,6 +27,7 @@ from ..operations.capabilities import RECORDED_IDEMPOTENT_JOURNALED_READ_CAPABIL
 from ..operations.models import CredentialFreeOperationRequest, OperationRequest
 from ..operations.operation_definition import OperationDefinition, build_single_phase_definition
 from ..operations.owner import OperationExecutorContext
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.profile_guard import (
     WorkUnitAccessPayload,
     require_access_request_work_unit_payload,
@@ -180,6 +181,7 @@ class ModeloWorkHistoryExecutor:
 def build_modelo_work_history_definition(factory: ModeloHistoryPortsFactory) -> OperationDefinition:
     """Declare recorded, encrypted, nonmutating work history."""
     return build_single_phase_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=MODELO_WORK_HISTORY_OPERATION_DEFINITION_ID,
         request_type=ModeloWorkHistoryRequest,
         subject_reference=OperationSubjectReferenceV1.payload_field("work_unit_id"),

@@ -15,11 +15,14 @@ from uuid import uuid4
 
 import pytest
 
+from cadrumo.application.operations.operation_definition import OperationDefinition
+from cadrumo.application.operations.person_act_declaration import OperationPersonAct
 from cadrumo.application.operations.person_acts import (
     ACCESS_ADMINISTRATION_OPERATIONS,
-    DESKTOP_PERSONS_ACTS,
     PERSON_DRIVEN_OPERATIONS,
     OperationPolicyRow,
+    operation_is_persons_act,
+    operation_policy_row,
     operation_policy_table,
 )
 from cadrumo.application.operations.registry import OperationRegistry
@@ -121,17 +124,62 @@ def _answer(authority: AccessAuthority, definition_id: str, frontend: OperationF
     return decision.code.value if isinstance(decision, AccessDenied) else _ALLOWED
 
 
-def test_every_registered_operation_has_exactly_one_row() -> None:
-    """The table is read from the live registry, so an operation registered without a row cannot exist."""
-    table = operation_policy_table(_registry())
-    assert sorted(table) == _registered()
-    assert all(isinstance(row, OperationPolicyRow) for row in table.values())
+def _undeclared(definitions: tuple[OperationDefinition, ...]) -> list[str]:
+    """Name each definition that holds no declaration of whose act it is."""
+    return sorted(
+        definition.definition_id
+        for definition in definitions
+        if not isinstance(getattr(definition, "person_act", None), OperationPersonAct)
+    )
+
+
+def _persons_acts_declared_open(definitions: tuple[OperationDefinition, ...]) -> list[str]:
+    """Name each act a public contract shows to be the person's that its definition declares open."""
+    return sorted(
+        definition.definition_id
+        for definition in definitions
+        if definition.person_act is OperationPersonAct.NONE
+        and operation_is_persons_act(
+            definition.definition_id, ephemeral_secret_required=definition.ephemeral_secret is not None
+        )
+    )
+
+
+def _without_declaration(definition: OperationDefinition) -> OperationDefinition:
+    fields = {name: getattr(definition, name) for name in OperationDefinition.model_fields if name != "person_act"}
+    return OperationDefinition.model_construct(**fields)
+
+
+def test_every_registered_operation_declares_whose_act_it_is() -> None:
+    """Each row is read from a declaration, so the table holds every registered operation and opens none by omission."""
+    definitions = _registry().definitions
+    assert _undeclared(definitions) == []
+    assert sorted(operation_policy_table(_registry())) == _registered()
+
+
+def test_the_declaration_check_finds_a_planted_undeclared_operation() -> None:
+    """A definition that slipped through without a declaration is found, and gets no row rather than an open one."""
+    planted = _without_declaration(_registry().lookup("ledger.check"))
+    assert _undeclared((*_registry().definitions, planted)) == ["ledger.check"]
+    with pytest.raises(AttributeError):
+        operation_policy_row(planted)
+
+
+def test_every_act_a_public_contract_shows_as_the_persons_is_declared_so() -> None:
+    """A client holding only contracts and the runtime holding definitions must agree on the person's acts."""
+    assert _persons_acts_declared_open(_registry().definitions) == []
+
+
+def test_the_guard_finds_a_planted_persons_act_declared_open() -> None:
+    approve = _registry().lookup("user-profile.automation-approve")
+    planted = approve.model_copy(update={"person_act": OperationPersonAct.NONE})
+    assert _persons_acts_declared_open((*_registry().definitions, planted)) == ["user-profile.automation-approve"]
 
 
 def test_every_operation_the_table_names_by_id_is_registered() -> None:
     """A named act that is no longer registered would hide a removal."""
     registered = set(_registered())
-    named = ACCESS_ADMINISTRATION_OPERATIONS | PERSON_DRIVEN_OPERATIONS | DESKTOP_PERSONS_ACTS
+    named = ACCESS_ADMINISTRATION_OPERATIONS | PERSON_DRIVEN_OPERATIONS
     assert sorted(named - registered) == []
 
 

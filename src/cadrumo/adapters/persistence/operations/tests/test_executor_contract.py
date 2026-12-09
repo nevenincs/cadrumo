@@ -52,6 +52,7 @@ from cadrumo.core.operations import (
 )
 from cadrumo.core.operator_progress import OperatorProgress, emit_operator_progress
 
+from .....application.operations.person_act_declaration import OperationPersonAct
 from .supervision_support import run_to_settlement
 from .supervisor_test_support import operation_repositories, supervisor_capabilities
 
@@ -171,6 +172,7 @@ class OperatorProgressExecutor:
 def _definition(*, executor_type: type[object], build: Callable[[], object]) -> OperationDefinition:
     """Build one public registered operation definition with narrow declarations."""
     return OperationDefinition(
+        person_act=OperationPersonAct.NONE,
         definition_id=_DEFINITION_ID,
         request_type=ExecutorContractRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),

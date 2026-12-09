@@ -38,6 +38,7 @@ from ..operations.models import (
 )
 from ..operations.operation_definition import OperationDefinition, build_single_phase_definition
 from ..operations.owner import OperationExecutorContext
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.refusal_evidence import OperationRefusalEvidence
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
 from ..operations.subject_reference import OperationSubjectReferenceV1
@@ -217,6 +218,7 @@ def build_inventory_evidence_add_definition(
 ) -> OperationDefinition:
     """Declare one bounded exact-profile custody operation for a purchase document."""
     return build_single_phase_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=INVENTORY_EVIDENCE_ADD_OPERATION_DEFINITION_ID,
         request_type=InventoryEvidenceAddRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),

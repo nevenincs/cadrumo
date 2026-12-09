@@ -30,6 +30,7 @@ from ..operations.capabilities import RECORDED_IDEMPOTENT_SECURE_STORED_READ_CAP
 from ..operations.models import OperationRequest, OperationTerminalReceipt, require_terminal_receipt_match
 from ..operations.operation_definition import OperationDefinition, build_single_phase_definition
 from ..operations.owner import OperationExecutorContext
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.profile_guard import (
     require_access_request_profile_payload,
     require_profile_operation_identity,
@@ -377,6 +378,7 @@ def build_ledger_llm_diagnostics_definition(
 ) -> OperationDefinition:
     """Declare the existing diagnostics report as a read-only registered verb."""
     return build_single_phase_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=LEDGER_LLM_DIAGNOSTICS_OPERATION_DEFINITION_ID,
         request_type=LedgerLlmDiagnosticsRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),

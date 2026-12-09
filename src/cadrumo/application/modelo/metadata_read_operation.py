@@ -29,6 +29,7 @@ from ..operations.capabilities import RECORDED_IDEMPOTENT_JOURNALED_READ_CAPABIL
 from ..operations.models import CredentialFreeOperationRequest, OperationRequest
 from ..operations.operation_definition import OperationDefinition, build_single_phase_definition
 from ..operations.owner import OperationExecutorContext
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.profile_guard import require_access_request_profile_payload
 from ..operations.public_period import PublicPeriod
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
@@ -122,6 +123,7 @@ class ModeloWorkMetadataExecutor:
 def build_modelo_metadata_definition(factory: ActiveWorkLifecyclePortsFactory) -> OperationDefinition:
     """Declare one read using the existing operation journal and custody owner."""
     return build_single_phase_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=MODELO_WORK_METADATA_OPERATION_DEFINITION_ID,
         request_type=ModeloWorkMetadataRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),

@@ -35,6 +35,7 @@ from ..operations.host_path_name import host_path_file_name
 from ..operations.models import OperationRequest, OperationTerminalReceipt, require_terminal_receipt_match
 from ..operations.operation_definition import OperationDefinition, build_single_phase_definition
 from ..operations.owner import OperationExecutorContext
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.public_scalar import PublicDecimal
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
 from ..operations.subject_reference import OperationSubjectReferenceV1
@@ -348,6 +349,7 @@ class LedgerEvidencePageExecutor:
 def build_ledger_evidence_page_definition(ports: LedgerEvidencePagePorts) -> OperationDefinition:
     """Declare the exact-profile, no-effect page read."""
     return build_single_phase_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=LEDGER_EVIDENCE_PAGE_OPERATION_DEFINITION_ID,
         request_type=LedgerEvidencePageRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),

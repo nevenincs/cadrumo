@@ -16,6 +16,7 @@ from ..operations.capabilities import RECORDED_IDEMPOTENT_SECURE_INPUT_READ_CAPA
 from ..operations.models import OperationRequest
 from ..operations.operation_definition import OperationDefinition, build_single_phase_definition
 from ..operations.owner import OperationExecutorContext
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.profile_guard import require_profile_operation_identity
 from ..operations.read_capture import capture_read_result
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
@@ -159,6 +160,7 @@ class LedgerReviewExecutor:
 def build_ledger_review_definition(ports: LedgerActionPortsFactory) -> OperationDefinition:
     """Register private review input and output with no mutation permission."""
     return build_single_phase_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=LEDGER_REVIEW_OPERATION_DEFINITION_ID,
         request_type=LedgerReviewRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),

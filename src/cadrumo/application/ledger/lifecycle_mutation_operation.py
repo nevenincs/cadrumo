@@ -39,6 +39,7 @@ from ..operations.execution_actor import OperationExecutionCallerReader, executi
 from ..operations.models import OperationRequest
 from ..operations.operation_definition import OperationDefinition, build_single_phase_definition
 from ..operations.owner import OperationExecutorContext
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.refusal_evidence import OperationRefusalEvidence
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
 from ..operations.subject_reference import OperationSubjectReferenceV1
@@ -410,6 +411,7 @@ def _build_definition(
     execution_caller_reader: OperationExecutionCallerReader | None,
 ) -> OperationDefinition:
     return build_single_phase_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=operation_id,
         request_type=LedgerLifecycleMutationRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),

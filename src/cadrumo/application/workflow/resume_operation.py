@@ -27,6 +27,7 @@ from ..operations.capabilities import RECORDED_IDEMPOTENT_SECURE_INPUT_READ_CAPA
 from ..operations.models import OperationRequest, OperationTerminalReceipt
 from ..operations.operation_definition import OperationDefinition, build_single_phase_definition
 from ..operations.owner import OperationExecutorContext
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.public_period import PublicPeriod
 from ..operations.refusal_evidence import OperationRefusalEvidence
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
@@ -253,6 +254,7 @@ def build_workflow_resume_definition(
 ) -> OperationDefinition:
     """Declare recorded context capture with no domain or provider effects."""
     return build_single_phase_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=WORKFLOW_RESUME_OPERATION_DEFINITION_ID,
         request_type=WorkflowResumeRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),

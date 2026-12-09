@@ -45,6 +45,7 @@ from ..operations.capabilities import RECORDED_IDEMPOTENT_JOURNALED_READ_CAPABIL
 from ..operations.models import CredentialFreeOperationRequest, OperationRequest, OperationTerminalReceipt
 from ..operations.operation_definition import OperationDefinition, build_single_phase_definition
 from ..operations.owner import OperationExecutorContext
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.profile_guard import require_access_request_profile_payload, require_operation_profile
 from ..operations.public_period import PublicPeriod
 from ..operations.read_capture import capture_read_result
@@ -313,6 +314,7 @@ class ModeloDependencyExecutor:
 def build_modelo_dependency_definition(factory: DependencyReadPortsFactory) -> OperationDefinition:
     """Declare the registered read and its independent frontend projection."""
     return build_single_phase_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=MODELO_DEPENDENCY_OPERATION_DEFINITION_ID,
         request_type=ModeloDependencyRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),

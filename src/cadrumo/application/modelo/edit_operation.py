@@ -66,6 +66,7 @@ if TYPE_CHECKING:
     from ..operations.owner import OperationExecutorContext
 
 
+from ..operations.person_act_declaration import OperationPersonAct
 from .operation_shared import (
     MODELO_EDIT_APPLY_OPERATION_DEFINITION_ID,
     modelo_workspace_refresh_target_binding,
@@ -209,6 +210,7 @@ def build_modelo_edit_apply_definition(
         )
 
     return OperationDefinition(
+        person_act=OperationPersonAct.NONE,
         definition_id=MODELO_EDIT_APPLY_OPERATION_DEFINITION_ID,
         request_type=ModeloEditApplyOperationRequestV2,
         subject_reference=OperationSubjectReferenceV1.payload_field("work_unit_id"),

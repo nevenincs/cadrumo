@@ -20,6 +20,7 @@ from .financial_operand_contract import (
 )
 from .models import CredentialFreeOperationRequest, OperationDefinitionId, OperationFailureErrorCode
 from .owner import OperationExecutor, OperationResumableExecutor
+from .person_act_declaration import OperationPersonAct
 from .refusal_evidence import validate_refusal_code
 from .registry_schema_validation import strict_model_json_schema, validate_credential_free_schema
 from .secret_submission import OperationEphemeralSecretDeclaration
@@ -69,6 +70,9 @@ class OperationDefinition(BaseModel):
     interaction_kinds: frozenset[OperationInteractionKind]
     capabilities: OperationCapabilities
     reconciliation_policy: OperationReconciliationPolicy
+    #: Whose act the operation is. Required, so an operation cannot register
+    #: as open to every session merely by not saying it is the person's.
+    person_act: OperationPersonAct
     action_reference: ActionReference | None = None
     ephemeral_secret: OperationEphemeralSecretDeclaration | None = None
     transient_financial_operand: OperationTransientFinancialOperandDeclarationV1 | None = None
@@ -103,6 +107,7 @@ class OperationDefinition(BaseModel):
         require_declared_subject_path(self.request_type, self.subject_reference)
         self._validate_request_storage()
         self._validate_ephemeral_secret()
+        self._validate_person_act()
         self._validate_typed_financial_operand()
         self._validate_owner_loss_effect()
         self._validate_checkpoint_reconciliation()
@@ -160,6 +165,10 @@ class OperationDefinition(BaseModel):
         if OperationEffect.NONE not in self.capabilities.permitted_effects:
             raise ValueError("ephemeral secret operations must permit a pre-entry none effect")
 
+    def _validate_person_act(self) -> None:
+        if self.ephemeral_secret is not None and self.person_act is OperationPersonAct.NONE:
+            raise ValueError("an operation that takes an ephemeral secret is the person's act")
+
     def _validate_typed_financial_operand(self) -> None:
         if self.transient_financial_operand is None:
             return
@@ -194,6 +203,7 @@ def build_single_phase_definition(
     executor_type: type[object],
     build: Callable[[], object],
     capabilities: OperationCapabilities,
+    person_act: OperationPersonAct,
     action_reference: ActionReference | None = None,
     ephemeral_secret: OperationEphemeralSecretDeclaration | None = None,
     refusal_detail_codes: frozenset[OperationFailureErrorCode] = frozenset(),
@@ -216,6 +226,7 @@ def build_single_phase_definition(
         interaction_kinds=frozenset(),
         capabilities=capabilities,
         reconciliation_policy=OperationReconciliationPolicy.INTERRUPT,
+        person_act=person_act,
         action_reference=action_reference,
         ephemeral_secret=ephemeral_secret,
         transient_financial_operand=transient_financial_operand,

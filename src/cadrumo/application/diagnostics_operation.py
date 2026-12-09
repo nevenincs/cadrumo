@@ -48,6 +48,7 @@ from .operations.models import (
 )
 from .operations.operation_definition import OperationDefinition, OperationExecutorFactory
 from .operations.owner import OperationExecutorContext
+from .operations.person_act_declaration import OperationPersonAct
 from .operations.profile_guard import require_access_request_profile_payload, require_operation_profile
 from .operations.read_capture import capture_read_result
 from .operations.registry import (
@@ -181,6 +182,7 @@ def _capabilities() -> OperationCapabilities:
 def build_diagnostics_read_definition(factory: DiagnosticsReadPortsFactory) -> OperationDefinition:
     """Register canonical local report reads without a mutation boundary."""
     return OperationDefinition(
+        person_act=OperationPersonAct.NONE,
         definition_id=DIAGNOSTICS_READ_OPERATION_DEFINITION_ID,
         request_type=DiagnosticsReadRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),

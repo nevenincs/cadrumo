@@ -37,6 +37,7 @@ from ..operations.capabilities import RECORDED_IDEMPOTENT_JOURNALED_READ_CAPABIL
 from ..operations.models import CredentialFreeOperationRequest, OperationRequest
 from ..operations.operation_definition import OperationDefinition, build_single_phase_definition
 from ..operations.owner import OperationExecutorContext
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.profile_guard import require_profile_operation_identity
 from ..operations.read_capture import capture_read_result
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
@@ -314,6 +315,7 @@ class LedgerHistoryTypedExecutor:
 def build_ledger_history_definition(ports: LedgerReadPortsFactory) -> OperationDefinition:
     """Declare a recorded local read without COMMIT or provider effects."""
     return build_single_phase_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=LEDGER_HISTORY_OPERATION_DEFINITION_ID,
         request_type=LedgerHistoryRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),
@@ -327,6 +329,7 @@ def build_ledger_history_definition(ports: LedgerReadPortsFactory) -> OperationD
 def build_ledger_history_typed_definition(ports: LedgerReadPortsFactory) -> OperationDefinition:
     """Declare the typed read of the same lineage, without COMMIT or provider effects."""
     return build_single_phase_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=LEDGER_HISTORY_TYPED_OPERATION_DEFINITION_ID,
         request_type=LedgerHistoryRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),

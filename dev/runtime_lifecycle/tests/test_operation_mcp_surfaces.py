@@ -22,7 +22,11 @@ import pytest
 
 from cadrumo.application.operations.access_facts import operation_access_facts
 from cadrumo.application.operations.access_resolution import ResolvedOperationAccess
-from cadrumo.application.operations.person_acts import operation_is_persons_act
+from cadrumo.application.operations.person_acts import (
+    OperationPolicyRow,
+    operation_is_persons_act,
+    operation_policy_table,
+)
 from cadrumo.application.operations.registry import OperationRegistry
 from cadrumo.application.user_profile.access_contracts import (
     ACCESS_LEASE_MAXIMUM,
@@ -208,7 +212,7 @@ def operation_profile_record(disclosures: frozenset[DisclosurePermission] = froz
 
 
 @cache
-def operation_connection_context() -> AccessEvaluationContext:
+def operation_connection_context(peer: PeerClass = PeerClass.LOCAL_CLIENT) -> AccessEvaluationContext:
     return AccessEvaluationContext(
         now=_NOW,
         monotonic_now=100.0,
@@ -226,7 +230,7 @@ def operation_connection_context() -> AccessEvaluationContext:
             ),
         ),
         private_work_available=True,
-        peer_class=PeerClass.LOCAL_CLIENT,
+        peer_class=peer,
     )
 
 
@@ -240,6 +244,7 @@ def _answer(
     parent_surface: McpSurfaceName | None = None,
     delegated: bool = False,
     human: bool = False,
+    peer: PeerClass = PeerClass.LOCAL_CLIENT,
 ) -> str:
     """Put one access to the real policy and name what it answered.
 
@@ -281,6 +286,7 @@ def _answer(
         session=session,
         ancestors=ancestors,
         registry=mcp_operation_registry(),
+        peer=peer,
     )
 
 
@@ -291,6 +297,7 @@ def _evaluate(
     session: AccessSession,
     ancestors: tuple[AccessSession, ...],
     registry: OperationRegistry,
+    peer: PeerClass,
 ) -> str:
     """Evaluate one access under the synthetic session and name the answer; a human session holds no key."""
     disclosures = policy.disclosures
@@ -304,7 +311,7 @@ def _evaluate(
         grant=operation_api_grant(disclosures) if keyed else None,
         key=operation_api_key(disclosures) if keyed else None,
         profile=operation_profile_record(disclosures),
-        context=operation_connection_context(),
+        context=operation_connection_context(peer),
     )
     return decision.code.value if isinstance(decision, AccessDenied) else ALLOWED_OPERATION_ACCESS
 
@@ -516,8 +523,10 @@ def test_the_persons_acts_are_refused_to_a_key_session_on_every_frontend_and_adm
 
     The policy decides on the session's kind and the connection's verified
     class, so a key session naming the command line is refused as it is under
-    any other name, and the person's own session on a local client is admitted.
+    any other name. The person's own session on a local client is admitted to
+    a person's act, and only on the desktop application to a desktop act.
     """
+    desktop = operation_policy_table(mcp_operation_registry())
     persons = [definition_id for definition_id in _definition_ids() if _is_persons_act(definition_id)]
     assert persons, "no registered operation is the person's act; the denominator is empty"
     refused = {AccessDenialCode.PERSON_ACT_REQUIRED.value}
@@ -526,7 +535,15 @@ def test_the_persons_acts_are_refused_to_a_key_session_on_every_frontend_and_adm
             assert _answers(definition_id, surface) == refused, definition_id
         for frontend in OperationFrontendProjection:
             assert _answer(definition_id, None, frontend=frontend) in refused, (definition_id, frontend)
-        assert _answer(definition_id, None, human=True) == ALLOWED_OPERATION_ACCESS, definition_id
+        on_desktop = _answer(definition_id, None, human=True, peer=PeerClass.DESKTOP_APPLICATION)
+        assert on_desktop == ALLOWED_OPERATION_ACCESS, definition_id
+        on_local_client = _answer(definition_id, None, human=True)
+        expected = (
+            AccessDenialCode.PERSON_ACT_REQUIRED.value
+            if desktop[definition_id] is OperationPolicyRow.DESKTOP_PERSONS_ACT
+            else ALLOWED_OPERATION_ACCESS
+        )
+        assert on_local_client == expected, definition_id
 
 
 def test_a_lease_that_names_no_surface_is_held_to_the_surface_its_parent_named() -> None:

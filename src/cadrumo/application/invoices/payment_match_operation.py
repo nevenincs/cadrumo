@@ -49,6 +49,7 @@ from ..operations.models import (
 )
 from ..operations.operation_definition import OperationDefinition, build_single_phase_definition
 from ..operations.owner import OperationExecutorContext
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.profile_guard import require_operation_profile
 from ..operations.public_scalar import PublicDecimal, project_scalar
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
@@ -347,6 +348,7 @@ def _project_result(result: BaseModel, receipt: OperationTerminalReceipt, /) -> 
 def build_ledger_invoice_match_definition(factory: InvoiceInspectionReadPortsFactory) -> OperationDefinition:
     """Declare the exact-profile read of which movement settles which invoice."""
     return build_single_phase_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=LEDGER_INVOICE_MATCH_OPERATION_DEFINITION_ID,
         request_type=LedgerInvoiceMatchRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),

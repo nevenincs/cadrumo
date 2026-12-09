@@ -76,6 +76,7 @@ if TYPE_CHECKING:
     from .calculation_summary_pdf_ports import CalculationSummaryPdfWriter
 
 
+from ..operations.person_act_declaration import OperationPersonAct
 from .operation_shared import (
     MODELO_EXPORT_OPERATION_DEFINITION_ID,
     ModeloWorkVerifyProfileResolver,
@@ -377,6 +378,7 @@ def build_modelo_export_definition(
         )
 
     return OperationDefinition(
+        person_act=OperationPersonAct.NONE,
         definition_id=MODELO_EXPORT_OPERATION_DEFINITION_ID,
         request_type=ModeloExportRequest,
         subject_reference=OperationSubjectReferenceV1.stored_work_unit("calculation_revision_id"),

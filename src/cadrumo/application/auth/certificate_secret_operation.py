@@ -33,6 +33,7 @@ from ..operations.capabilities import RECORDED_IDEMPOTENT_SECURE_STORED_UPDATE_C
 from ..operations.models import OperationRequest, OperationTerminalReceipt
 from ..operations.operation_definition import OperationDefinition, OperationExecutorFactory
 from ..operations.owner import OperationExecutorContext
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.registry import (
     OperationPublicDefinitionRegistrationV1,
     OperationReconciliationPolicy,
@@ -195,6 +196,7 @@ def _definition(*, removing: bool, ports: CertificateSecretOperationPorts) -> Op
         else CERTIFICATE_CREDENTIAL_SET_OPERATION_DEFINITION_ID
     )
     return OperationDefinition(
+        person_act=OperationPersonAct.NONE if removing else OperationPersonAct.PERSONS,
         definition_id=definition_id,
         request_type=CertificateSecretMutationRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),

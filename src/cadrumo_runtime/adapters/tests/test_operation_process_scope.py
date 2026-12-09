@@ -29,6 +29,7 @@ from cadrumo.application.operations.persistence.leases import (
     OperationLeaseObservationDisposition,
     operation_conflict_scope_reference,
 )
+from cadrumo.application.operations.person_act_declaration import OperationPersonAct
 from cadrumo.application.operations.registry import (
     OperationPublicDefinitionRegistrationV1,
     OperationReconciliationPolicy,
@@ -119,6 +120,7 @@ class _ProcessExecutor:
 
 def _registry(executor: _ProcessExecutor) -> OperationRegistry:
     definition = OperationDefinition(
+        person_act=OperationPersonAct.NONE,
         definition_id=_DEFINITION,
         request_type=_Request,
         result_type=_Result,

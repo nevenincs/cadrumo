@@ -23,6 +23,7 @@ from ..operations.capabilities import RECORDED_IDEMPOTENT_JOURNALED_READ_CAPABIL
 from ..operations.models import CredentialFreeOperationRequest, OperationRequest, OperationTerminalReceipt
 from ..operations.operation_definition import OperationDefinition
 from ..operations.owner import OperationExecutorContext
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
 from ..operator_actions.catalogue import OPERATOR_ACTION_CATALOGUE
 from ..operator_actions.models import ActionReference
@@ -316,6 +317,7 @@ class NotificationsLatestExecutor:
 def build_notifications_list_definition(ports_factory: NotificationsPortsFactory) -> OperationDefinition:
     """Declare an exact-profile local notifications snapshot inventory."""
     return build_live_operation_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=NOTIFICATIONS_LIST_DEFINITION_ID,
         request_type=NotificationsListRequest,
         result_type=NotificationsListOperationReport,
@@ -332,6 +334,7 @@ def build_notifications_list_definition(ports_factory: NotificationsPortsFactory
 def build_notifications_show_definition(ports_factory: NotificationsPortsFactory) -> OperationDefinition:
     """Declare an exact-profile local notifications snapshot detail view."""
     return build_live_operation_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=NOTIFICATIONS_SHOW_DEFINITION_ID,
         request_type=NotificationsShowRequest,
         result_type=NotificationsShowOperationReport,
@@ -345,6 +348,7 @@ def build_notifications_show_definition(ports_factory: NotificationsPortsFactory
 def build_notifications_latest_definition(ports_factory: NotificationsPortsFactory) -> OperationDefinition:
     """Declare an exact-profile local latest-snapshot lookup."""
     return build_live_operation_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=NOTIFICATIONS_LATEST_DEFINITION_ID,
         request_type=NotificationsLatestRequest,
         result_type=NotificationsLatestOperationReport,

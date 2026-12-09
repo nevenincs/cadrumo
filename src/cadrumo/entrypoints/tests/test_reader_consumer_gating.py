@@ -109,6 +109,7 @@ from ...application.operations.contract_manifest import OperationContractManifes
 from ...application.operations.models import CredentialFreeOperationRequest, OperationRequest
 from ...application.operations.operation_definition import build_single_phase_definition
 from ...application.operations.owner import OperationExecutorContext
+from ...application.operations.person_act_declaration import OperationPersonAct
 from ...application.operations.registry import OperationPublicDefinitionRegistrationV1, OperationRegistry
 from ...application.operations.subject_reference import OperationSubjectReferenceV1
 from ...application.operator_actions.models import PreconditionVerdict
@@ -1094,6 +1095,7 @@ def _settle_fixture_read(tmp_path: Path, *, swallow: bool, publish: bool) -> tup
     """Settle the fixture operation through the real supervisor and read it back as another process does."""
     definition_id = "ledger.fixture-read"
     definition = build_single_phase_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=definition_id,
         request_type=_FixtureReadRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),

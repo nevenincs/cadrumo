@@ -37,6 +37,7 @@ from ..operations.capabilities import RECORDED_IDEMPOTENT_JOURNALED_READ_CAPABIL
 from ..operations.models import CredentialFreeOperationRequest, OperationRequest, OperationTerminalReceipt
 from ..operations.operation_definition import OperationDefinition
 from ..operations.owner import OperationExecutorContext
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.profile_guard import require_profile_operation_identity
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
 from ..user_profile.access_errors import ProfileAccessRefusedError
@@ -244,6 +245,7 @@ def build_justificante_list_definition(
 ) -> OperationDefinition:
     """Declare an encrypted, profile-bound local receipt inventory."""
     return build_live_operation_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=JUSTIFICANTE_LIST_DEFINITION_ID,
         request_type=JustificanteListRequest,
         result_type=JustificanteListOperationReport,
@@ -259,6 +261,7 @@ def build_justificante_show_definition(
 ) -> OperationDefinition:
     """Declare a local exact-profile detail read with a closed result projection."""
     return build_live_operation_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=JUSTIFICANTE_SHOW_DEFINITION_ID,
         request_type=JustificanteShowRequest,
         result_type=JustificanteShowOperationReport,

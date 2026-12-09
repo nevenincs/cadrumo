@@ -14,6 +14,7 @@ from ..operations.capabilities import RECORDED_IDEMPOTENT_JOURNALED_READ_CAPABIL
 from ..operations.models import CredentialFreeOperationRequest, OperationRequest
 from ..operations.operation_definition import OperationDefinition, build_single_phase_definition
 from ..operations.owner import OperationExecutorContext
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.profile_guard import require_profile_operation_identity
 from ..operations.public_period import PublicPeriod
 from ..operations.read_capture import capture_read_result
@@ -122,6 +123,7 @@ class LedgerPreflightExecutor:
 def build_ledger_preflight_definition(ports: LedgerActionPortsFactory) -> OperationDefinition:
     """Register a period-specific canonical read with no mutation authority."""
     return build_single_phase_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=LEDGER_PREFLIGHT_OPERATION_DEFINITION_ID,
         request_type=LedgerPreflightRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),

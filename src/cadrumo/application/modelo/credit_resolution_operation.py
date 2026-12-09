@@ -45,6 +45,7 @@ from ..operations.models import (
 )
 from ..operations.operation_definition import OperationDefinition, build_single_phase_definition
 from ..operations.owner import OperationExecutorContext
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.refusal_evidence import OperationRefusalEvidence
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
 from ..operations.subject_reference import OperationSubjectReferenceV1
@@ -417,6 +418,7 @@ def _definition(
 ) -> OperationDefinition:
     is_list = definition_id == MODELO_CREDIT_RESOLUTION_LIST_OPERATION_DEFINITION_ID
     return build_single_phase_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=definition_id,
         request_type=_REQUEST_TYPES[definition_id],
         subject_reference=OperationSubjectReferenceV1.stored_work_unit("calculation_revision_id"),

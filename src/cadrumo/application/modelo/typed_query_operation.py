@@ -22,6 +22,7 @@ from ..operations.access_resolution import OperationAccessContext, ResolvedOpera
 from ..operations.models import OperationRequest
 from ..operations.operation_definition import OperationDefinition, build_single_phase_definition
 from ..operations.owner import OperationExecutorContext
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
 from ..operations.subject_reference import OperationSubjectReferenceV1
 from ..operator_actions.preconditions import PROFILE_SETUP_DECLARED_COMPLETE_CONDITION
@@ -200,6 +201,7 @@ class ModeloReadinessSummaryExecutor:
 def build_modelo_bindings_resolve_typed_definition() -> OperationDefinition:
     """Define the validated typed binding preview."""
     return build_single_phase_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=MODELO_BINDINGS_RESOLVE_TYPED_OPERATION_DEFINITION_ID,
         request_type=ModeloBindingsResolveRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),
@@ -213,6 +215,7 @@ def build_modelo_bindings_resolve_typed_definition() -> OperationDefinition:
 def build_modelo_readiness_summary_definition(factory: ModeloQueryReadPortsFactory) -> OperationDefinition:
     """Define the typed readiness summary."""
     return build_single_phase_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=MODELO_READINESS_SUMMARY_OPERATION_DEFINITION_ID,
         request_type=ModeloReadinessOperationRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),

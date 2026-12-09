@@ -71,6 +71,7 @@ from ..models import OperationRequest
 from ..operation_definition import OperationDefinition, OperationExecutorFactory
 from ..owner import OperationExecutorContext
 from ..persistence.replay import OperationReplayStatus
+from ..person_act_declaration import OperationPersonAct
 from ..registry import (
     OperationPublicContractSetV1,
     OperationPublicDefinitionRegistrationV1,
@@ -123,6 +124,7 @@ def _projection_contract_set(
     cancellation: OperationCancellation = OperationCancellation.UNSUPPORTED,
 ) -> OperationPublicContractSetV1:
     definition = OperationDefinition(
+        person_act=OperationPersonAct.NONE,
         definition_id="operations.public.projection",
         request_type=SafeProjection,
         subject_reference=OperationSubjectReferenceV1.profile(),

@@ -21,6 +21,7 @@ from ..operations.execution_actor import OperationExecutionCallerReader, executi
 from ..operations.models import OperationRequest
 from ..operations.operation_definition import OperationDefinition, build_single_phase_definition
 from ..operations.owner import OperationExecutorContext
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.profile_guard import require_operation_profile
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
 from ..operations.subject_reference import OperationSubjectReferenceV1
@@ -173,6 +174,7 @@ def build_ledger_reset_definition(
 ) -> OperationDefinition:
     """Declare durable exact-profile reset with a bounded secure receipt."""
     return build_single_phase_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=LEDGER_RESET_OPERATION_DEFINITION_ID,
         request_type=LedgerResetRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),

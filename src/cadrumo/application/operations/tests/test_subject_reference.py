@@ -11,6 +11,7 @@ from ....core.models import STRICT_FROZEN_CONFIG
 from ..capabilities import RECORDED_IDEMPOTENT_SECURE_INPUT_UPDATE_CAPABILITIES
 from ..operation_definition import OperationDefinition, build_single_phase_definition
 from ..owner import OperationExecutorContext
+from ..person_act_declaration import OperationPersonAct
 from ..registry import (
     OperationPublicDefinitionContractV1,
     OperationPublicDefinitionRegistrationV1,
@@ -69,6 +70,7 @@ def _request(*, selected_work_unit_id: str | None = None) -> _Request:
 
 def _definition(subject_reference: OperationSubjectReferenceV1) -> OperationDefinition:
     return build_single_phase_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id="test.subject",
         request_type=_Request,
         subject_reference=subject_reference,

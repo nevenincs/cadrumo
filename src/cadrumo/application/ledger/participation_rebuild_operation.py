@@ -20,6 +20,7 @@ from ..operations.capabilities import RECORDED_IDEMPOTENT_JOURNALED_UPDATE_CAPAB
 from ..operations.models import CredentialFreeOperationRequest, OperationRequest
 from ..operations.operation_definition import OperationDefinition, build_single_phase_definition
 from ..operations.owner import OperationExecutorContext
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.registry import (
     OperationPublicDefinitionRegistrationV1,
     OperationSchemaBindingV1,
@@ -101,6 +102,7 @@ class LedgerParticipationRebuildExecutor:
 def build_ledger_participation_rebuild_definition(ports: ParticipationIndexRebuildPortsFactory) -> OperationDefinition:
     """Declare one guarded index replacement with interrupted effects retained honestly."""
     return build_single_phase_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=LEDGER_PARTICIPATION_REBUILD_OPERATION_DEFINITION_ID,
         request_type=LedgerParticipationRebuildRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),

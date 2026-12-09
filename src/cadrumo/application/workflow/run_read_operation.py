@@ -26,6 +26,7 @@ from ..operations.capabilities import RECORDED_IDEMPOTENT_JOURNALED_READ_CAPABIL
 from ..operations.models import CredentialFreeOperationRequest, OperationRequest, OperationTerminalReceipt
 from ..operations.operation_definition import OperationDefinition, build_single_phase_definition
 from ..operations.owner import OperationExecutorContext
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.public_period import PublicPeriod
 from ..operations.read_capture import capture_read_result
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
@@ -252,6 +253,7 @@ def _capabilities() -> OperationCapabilities:
 def build_workflow_run_read_definition(factory: WorkflowRunReadPortsFactory) -> OperationDefinition:
     """Declare one exact-run recorded read with a bounded optional period."""
     return build_single_phase_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=WORKFLOW_RUN_READ_OPERATION_DEFINITION_ID,
         request_type=WorkflowRunReadRequest,
         subject_reference=OperationSubjectReferenceV1.payload_field("run_id"),
@@ -265,6 +267,7 @@ def build_workflow_run_read_definition(factory: WorkflowRunReadPortsFactory) -> 
 def build_workflow_run_list_definition(factory: WorkflowRunReadPortsFactory) -> OperationDefinition:
     """Declare a complete exact-profile workflow inventory read."""
     return build_single_phase_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=WORKFLOW_RUN_LIST_OPERATION_DEFINITION_ID,
         request_type=WorkflowRunListRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),

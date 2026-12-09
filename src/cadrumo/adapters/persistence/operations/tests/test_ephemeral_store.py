@@ -43,6 +43,7 @@ from cadrumo.core.operations import (
     OperationTerminalCondition,
 )
 
+from .....application.operations.person_act_declaration import OperationPersonAct
 from ...storage.errors import RepositoryError
 from ..durability_router import DurabilityRoutedOperationPersistence
 from ..ephemeral_store import EphemeralOperationStore
@@ -80,6 +81,7 @@ class _Reader:
 
 def _registry(reader: _Reader) -> OperationRegistry:
     definition = OperationDefinition(
+        person_act=OperationPersonAct.NONE,
         definition_id=_DEFINITION,
         request_type=_Request,
         result_type=_Result,

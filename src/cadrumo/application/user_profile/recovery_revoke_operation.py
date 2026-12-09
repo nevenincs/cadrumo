@@ -43,6 +43,7 @@ from ..operations.capabilities import RECORDED_IDEMPOTENT_SECURE_STORED_UPDATE_C
 from ..operations.models import OperationRequest, OperationTerminalReceipt, require_terminal_receipt_match
 from ..operations.operation_definition import OperationDefinition, OperationExecutorFactory
 from ..operations.owner import OperationExecutorContext
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.profile_guard import require_access_request_profile_payload, require_operation_profile
 from ..operations.registry import OperationPublicDefinitionRegistrationV1, OperationReconciliationPolicy
 from ..operations.secret_submission import OperationEphemeralSecretDeclaration
@@ -189,6 +190,7 @@ def project_recovery_revoke_result(result: BaseModel, receipt: OperationTerminal
 def build_recovery_revoke_definition(*, revoke: RecoveryRevocation = revoke_profile_recovery) -> OperationDefinition:
     """Declare the revocation with its one-shot passphrase and its permitted effects."""
     return OperationDefinition(
+        person_act=OperationPersonAct.PERSONS,
         definition_id=RECOVERY_REVOKE_OPERATION_DEFINITION_ID,
         request_type=RecoveryRevokeRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),

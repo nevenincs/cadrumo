@@ -29,6 +29,7 @@ from cadrumo.adapters.persistence.storage.master_key.timed_lock import TimedRLoc
 from cadrumo.adapters.persistence.storage.profile_custody import build_profile_custody_port
 from cadrumo.application.auth.operation_definitions import PROFILE_ROTATION_OPERATION_DEFINITION_ID
 from cadrumo.application.operations.models import OperationId, OperationIdentity
+from cadrumo.application.operations.person_acts import OperationPolicyRow, operation_policy_row
 from cadrumo.application.operations.registry import (
     OperationRegistry,
 )
@@ -510,6 +511,10 @@ class RuntimeProfileHost:
             return self._registry.lookup_public_contract(definition_id).may_change_records()
         except KeyError:
             return False
+
+    def operation_policy_row(self, definition_id: str) -> OperationPolicyRow:
+        """Return the policy row the registered definition declares; an unregistered one raises ``KeyError``."""
+        return operation_policy_row(self._registry.lookup(definition_id))
 
     def facts(self, connection_id: UUID) -> SessionAuthorityFacts:
         """Observe committed profile fencing and native dependencies as their OS-invalidated observations stand."""

@@ -29,6 +29,7 @@ from ..operations.capabilities import RECORDED_NON_IDEMPOTENT_SECURE_INPUT_UPDAT
 from ..operations.models import OperationRequest
 from ..operations.operation_definition import OperationDefinition, OperationExecutorFactory
 from ..operations.owner import OperationExecutorContext
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.profile_guard import require_access_request_profile_payload, require_operation_profile
 from ..operations.registry import (
     OperationPublicDefinitionRegistrationV1,
@@ -239,6 +240,7 @@ def resolve_censal_file_import_operation_access(
 def build_censal_file_import_operation_definition() -> OperationDefinition:
     """Declare a secure-input, exact-profile local mutation operation."""
     return OperationDefinition(
+        person_act=OperationPersonAct.NONE,
         definition_id=CENSAL_FILE_IMPORT_OPERATION_DEFINITION_ID,
         request_type=CensalFileImportOperationRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),

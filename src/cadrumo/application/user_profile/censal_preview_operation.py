@@ -53,6 +53,7 @@ from ..operations.capabilities import (
 from ..operations.models import CredentialFreeOperationRequest, OperationRequest
 from ..operations.operation_definition import OperationDefinition, OperationExecutorFactory
 from ..operations.owner import OperationExecutorContext
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.profile_guard import require_operation_profile
 from ..operations.registry import (
     OperationPublicDefinitionRegistrationV1,
@@ -405,6 +406,7 @@ def build_censal_preview_operation_definition(
         )
 
     return OperationDefinition(
+        person_act=OperationPersonAct.NONE,
         definition_id=CENSAL_PREVIEW_OPERATION_DEFINITION_ID,
         public_error_detail=True,
         request_type=CensalPreviewOperationRequest,

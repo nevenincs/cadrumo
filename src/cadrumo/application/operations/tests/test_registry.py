@@ -60,6 +60,7 @@ from ..models import (
     OperationTerminalReceipt,
 )
 from ..operation_definition import OperationDefinition, OperationExecutorFactory
+from ..person_act_declaration import OperationPersonAct
 from ..registry import (
     OperationPublicContractSetV1,
     OperationPublicDefinitionContractV1,
@@ -410,6 +411,7 @@ def capabilities() -> OperationCapabilities:
 
 def definition(*, definition_id: str, action_id: str | None = None) -> OperationDefinition:
     return OperationDefinition(
+        person_act=OperationPersonAct.NONE,
         definition_id=definition_id,
         request_type=RequestPayload,
         subject_reference=OperationSubjectReferenceV1.profile(),
@@ -571,6 +573,7 @@ def test_definition_refuses_mismatched_factory_payload_and_factory_output() -> N
     )
     with pytest.raises(ValidationError, match="request type must match"):
         OperationDefinition(
+            person_act=OperationPersonAct.NONE,
             definition_id="profile.sync",
             request_type=RequestPayload,
             subject_reference=OperationSubjectReferenceV1.profile(),
@@ -1177,6 +1180,7 @@ def _result_projector(result: BaseModel, terminal_receipt: OperationTerminalRece
 
 def _no_interaction_definition(definition_id: str = "profile.sync.settled") -> OperationDefinition:
     return OperationDefinition(
+        person_act=OperationPersonAct.NONE,
         definition_id=definition_id,
         request_type=RequestPayload,
         subject_reference=OperationSubjectReferenceV1.profile(),

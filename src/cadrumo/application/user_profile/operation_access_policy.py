@@ -150,7 +150,7 @@ def _evaluate_operation_scope(
     contract = _registered_contract_or_refusal(request, policy, registry, session, context)
     if isinstance(contract, AccessDenied):
         return contract
-    scope = _effective_operation_scope(request, policy, contract, session, ancestors, grant, profile)
+    scope = _effective_operation_scope(request, policy, registry, session, ancestors, grant, profile)
     refusal = _scope_effect_refusal(request, policy, scope)
     if refusal is not None:
         return refusal
@@ -169,7 +169,7 @@ def _evaluate_operation_scope(
 def _effective_operation_scope(
     request: OperationAccessRequest,
     policy: OperationAccessPolicy,
-    contract: OperationPublicDefinitionContractV1,
+    registry: OperationRegistry,
     session: AccessSession,
     ancestors: tuple[AccessSession, ...],
     grant: AutomationGrant | None,
@@ -181,7 +181,7 @@ def _effective_operation_scope(
     decide as they would on the whole intersection, at a cost that does not
     grow with how many operations and disclosures the session lists. A scope of
     all eligible operations covers this one exactly when the policy table, read
-    from the registered contract now, opens it to an outside agent.
+    from the registered definition now, opens it to an outside agent.
     """
     scopes = (profile.scope, session.scope, *(item.scope for item in ancestors))
     if grant is not None and session.kind is not SessionKind.HUMAN:
@@ -191,7 +191,9 @@ def _effective_operation_scope(
         scopes,
         operations=named,
         disclosures=policy.disclosures,
-        eligible=named if eligible_for_outside_agent(operation_policy_row(contract)) else frozenset(),
+        eligible=named
+        if eligible_for_outside_agent(operation_policy_row(registry.lookup(request.definition_id)))
+        else frozenset(),
     )
 
 
@@ -223,7 +225,8 @@ def _registered_contract_or_refusal(
         return AccessDenied(code=AccessDenialCode.OPERATION_UNAVAILABLE)
     if policy.requires_human and session.kind is not SessionKind.HUMAN:
         return AccessDenied(code=AccessDenialCode.HUMAN_AUTHORITY_REQUIRED)
-    if not operation_policy_admits(operation_policy_row(contract), kind=session.kind, peer=context.peer_class):
+    row = operation_policy_row(registry.lookup(contract.definition_id))
+    if not operation_policy_admits(row, kind=session.kind, peer=context.peer_class):
         # Decided on the session's kind and the connection's verified class, never on the frontend it names.
         return AccessDenied(code=AccessDenialCode.PERSON_ACT_REQUIRED)
     return contract

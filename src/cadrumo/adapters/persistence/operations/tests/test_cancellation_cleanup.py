@@ -55,6 +55,7 @@ from cadrumo.core.operations import (
     OperationTerminalCondition,
 )
 
+from .....application.operations.person_act_declaration import OperationPersonAct
 from .supervision_support import run_to_settlement
 from .supervisor_test_support import operation_repositories, supervisor_capabilities
 
@@ -197,6 +198,7 @@ class PhaseGatedProcessExecutor:
 
 def _definition(executor: PhaseGatedProcessExecutor) -> OperationDefinition:
     return OperationDefinition(
+        person_act=OperationPersonAct.NONE,
         definition_id=_DEFINITION_ID,
         request_type=CancellationRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),

@@ -46,6 +46,7 @@ from ..operations.models import (
 )
 from ..operations.operation_definition import OperationDefinition, OperationExecutorFactory
 from ..operations.owner import OperationExecutorContext
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.registry import (
     OperationPublicDefinitionRegistrationV1,
     OperationReconciliationPolicy,
@@ -437,6 +438,7 @@ def build_automation_operation_definitions(
         )
         result.append(
             OperationDefinition(
+                person_act=OperationPersonAct.PERSONS,
                 definition_id=identity,
                 request_type=AutomationOperationRequest,
                 subject_reference=OperationSubjectReferenceV1.profile(),

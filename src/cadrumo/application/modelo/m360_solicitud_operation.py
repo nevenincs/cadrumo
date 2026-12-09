@@ -48,6 +48,7 @@ from ..operations.fenced_result import publish_fenced_result
 from ..operations.models import OperationRequest
 from ..operations.operation_definition import OperationDefinition, build_single_phase_definition
 from ..operations.owner import OperationExecutorContext
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.profile_guard import require_operation_profile
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
 from ..operations.subject_reference import OperationSubjectReferenceV1
@@ -373,6 +374,7 @@ def build_modelo_360_solicitud_definition(
 ) -> OperationDefinition:
     """Declare private input, a recorded result and honest mutation effects."""
     return build_single_phase_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=MODELO_360_SOLICITUD_OPERATION_DEFINITION_ID,
         request_type=Modelo360SolicitudRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),

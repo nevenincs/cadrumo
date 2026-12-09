@@ -32,6 +32,7 @@ from ..operations.execution_actor import OperationExecutionCallerReader, executi
 from ..operations.models import OperationRequest
 from ..operations.operation_definition import OperationDefinition, build_single_phase_definition
 from ..operations.owner import OperationExecutorContext
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.profile_guard import require_operation_profile
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
 from ..operations.subject_reference import OperationSubjectReferenceV1
@@ -239,6 +240,7 @@ def build_modelo_work_wizard_attempt_definition(
 ) -> OperationDefinition:
     """Record one secure calculation attempt with a typed interactive result."""
     return build_single_phase_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=MODELO_WORK_WIZARD_ATTEMPT_OPERATION_DEFINITION_ID,
         request_type=ModeloWorkWizardAttemptRequest,
         subject_reference=OperationSubjectReferenceV1.payload_field("calculation", "work_unit_id"),

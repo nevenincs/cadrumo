@@ -40,6 +40,7 @@ from ..operation_definition import OperationDefinition, OperationExecutorFactory
 from ..owner import OperationExecutorContext
 from ..persistence.events import OperationPhaseEvent
 from ..persistence.journal import OperationPersistedSnapshot
+from ..person_act_declaration import OperationPersonAct
 from ..refusal_evidence import OperationExecutorResult, OperationRefusalEvidence
 from ..registry import (
     OperationPublicDefinitionRegistrationV1,
@@ -128,6 +129,7 @@ def _definition(
     refusal_detail_codes: frozenset[OperationFailureErrorCode] = frozenset(),
 ) -> OperationDefinition:
     return OperationDefinition(
+        person_act=OperationPersonAct.NONE,
         definition_id="test.refusal.evidence",
         request_type=_RequestPayload,
         subject_reference=OperationSubjectReferenceV1.profile(),

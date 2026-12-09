@@ -16,6 +16,7 @@ from ..operations.capabilities import (
 )
 from ..operations.models import OperationRequest
 from ..operations.operation_definition import OperationDefinition, build_single_phase_definition
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.registry import OperationPublicDefinitionRegistrationV1, OperationResultProjector
 from ..operations.subject_reference import OperationSubjectReferenceV1
 from .contracts import (
@@ -90,6 +91,7 @@ def _capabilities(shape: _OperationShape) -> OperationCapabilities:
 def _definition(definition_id: str, ports_factory: PrevisionSocialPortsFactory) -> OperationDefinition:
     shape = _SHAPES[definition_id]
     return build_single_phase_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=definition_id,
         request_type=shape.request_type,
         subject_reference=OperationSubjectReferenceV1.profile(),

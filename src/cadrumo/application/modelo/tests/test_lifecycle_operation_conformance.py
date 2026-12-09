@@ -28,6 +28,7 @@ from ...operations.capabilities import OperationRequestStoragePolicy, OperationS
 from ...operations.models import CredentialFreeOperationRequest, OperationIdentity, OperationRequest
 from ...operations.operation_definition import OperationDefinition, OperationExecutorFactory
 from ...operations.persistence.journal import OperationPersistedSnapshot
+from ...operations.person_act_declaration import OperationPersonAct
 from ...operations.registry import (
     OperationPublicDefinitionRegistrationV1,
     OperationRegistry,
@@ -279,6 +280,7 @@ def _pending_superseded_invocation(
     current = _build(calculation_operation.build_modelo_work_calculate_definition)
     current_registration = calculation_operation.build_modelo_work_calculate_registration(current)
     legacy_definition = OperationDefinition(
+        person_act=OperationPersonAct.NONE,
         definition_id=current.definition_id,
         request_type=request_type,
         subject_reference=current.subject_reference,

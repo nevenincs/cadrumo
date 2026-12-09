@@ -12,9 +12,11 @@ from cadrumo_client.contracts.view_stream import SEDE_VIEW_DEFINITION_ID
 
 from ...core.operations import OperationFrontendProjection
 from ..user_profile.access_contracts import SessionKind
+from .person_act_declaration import OperationPersonAct
 
 if TYPE_CHECKING:
-    from .registry import OperationPublicDefinitionContractV1, OperationRegistry
+    from .operation_definition import OperationDefinition
+    from .registry import OperationRegistry
 
 ACCESS_ADMINISTRATION_OPERATIONS: Final = frozenset(
     {
@@ -38,7 +40,12 @@ operation, and only the desktop window displays and drives it.
 
 
 def operation_is_persons_act(definition_id: str, *, ephemeral_secret_required: bool) -> bool:
-    """Tell whether a registered operation is the person's own act and not an delegated client operation."""
+    """Tell from its public contract alone whether an operation is the person's own act.
+
+    A client that holds only public contracts uses this to leave such an act
+    out before asking. The runtime decides on the definition's declaration,
+    which covers every act this names.
+    """
     return (
         ephemeral_secret_required
         or definition_id in ACCESS_ADMINISTRATION_OPERATIONS
@@ -61,15 +68,6 @@ def is_persons_frontend(frontend: OperationFrontendProjection) -> bool:
     return frontend in PERSONS_FRONTENDS
 
 
-DESKTOP_PERSONS_ACTS: Final = frozenset[str]()
-"""The key, switch, bind, port, clock and session acts, by definition id.
-
-Each is the signed-in person's act in the desktop application alone: it exists
-on no command line, in no TUI and on no agent surface. Each such act is named
-here when it is registered.
-"""
-
-
 class OperationPolicyRow(StrEnum):
     """Who may run a registered operation, decided on session kind and verified peer class alone."""
 
@@ -89,27 +87,28 @@ _PERSONS_PEERS: Final[Mapping[OperationPolicyRow, frozenset[PeerClass]]] = Mappi
 )
 
 
-def operation_policy_row(contract: OperationPublicDefinitionContractV1) -> OperationPolicyRow:
-    """Return the one row of a registered operation, read from its public contract.
+_DECLARED_ROWS: Final[Mapping[OperationPersonAct, OperationPolicyRow]] = MappingProxyType(
+    {
+        OperationPersonAct.NONE: OperationPolicyRow.OPEN,
+        OperationPersonAct.PERSONS: OperationPolicyRow.PERSONS_ACT,
+        OperationPersonAct.DESKTOP_PERSONS: OperationPolicyRow.DESKTOP_PERSONS_ACT,
+    }
+)
 
-    A row is derived and never listed per operation, so every operation the
-    registry holds has exactly one, including one an upgrade adds, which is
-    open unless it is a person's act.
+
+def operation_policy_row(definition: OperationDefinition) -> OperationPolicyRow:
+    """Return the one row of a registered operation, read from its definition's declaration alone.
+
+    A definition cannot be built without the declaration, so every operation the
+    registry holds has exactly one row and none is open by omission.
     """
-    if contract.definition_id in DESKTOP_PERSONS_ACTS or contract.definition_id in PERSON_DRIVEN_OPERATIONS:
-        return OperationPolicyRow.DESKTOP_PERSONS_ACT
-    if operation_is_persons_act(contract.definition_id, ephemeral_secret_required=contract.ephemeral_secret_required):
-        return OperationPolicyRow.PERSONS_ACT
-    return OperationPolicyRow.OPEN
+    return _DECLARED_ROWS[definition.person_act]
 
 
 def operation_policy_table(registry: OperationRegistry) -> Mapping[str, OperationPolicyRow]:
     """Return the row of every operation the live registry holds, by definition id."""
     return MappingProxyType(
-        {
-            definition.definition_id: operation_policy_row(registry.lookup_public_contract(definition.definition_id))
-            for definition in registry.definitions
-        }
+        {definition.definition_id: operation_policy_row(definition) for definition in registry.definitions}
     )
 
 
@@ -131,7 +130,6 @@ def eligible_for_outside_agent(row: OperationPolicyRow) -> bool:
 
 __all__ = [
     "ACCESS_ADMINISTRATION_OPERATIONS",
-    "DESKTOP_PERSONS_ACTS",
     "PERSONS_FRONTENDS",
     "PERSON_DRIVEN_OPERATIONS",
     "OperationPolicyRow",

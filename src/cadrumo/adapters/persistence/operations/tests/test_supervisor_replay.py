@@ -30,6 +30,7 @@ from cadrumo.application.operations.supervisor import OperationSupervisor
 from cadrumo.application.operations.tests.authority_test_support import unread_authority_operation
 from cadrumo.core.models import STRICT_FROZEN_CONFIG
 
+from .....application.operations.person_act_declaration import OperationPersonAct
 from .supervision_support import run_to_settlement
 from .supervisor_test_support import supervisor_capabilities
 
@@ -77,6 +78,7 @@ class ReplayNoticeExecutor:
 def _registry() -> OperationRegistry:
     """Build the concrete registered operation that emits durable notice events."""
     definition = OperationDefinition(
+        person_act=OperationPersonAct.NONE,
         definition_id=_DEFINITION_ID,
         request_type=ReplayRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),

@@ -37,6 +37,7 @@ from ..operations.capabilities import RECORDED_IDEMPOTENT_SECURE_INPUT_READ_CAPA
 from ..operations.models import OperationRequest, OperationTerminalReceipt, require_terminal_receipt_match
 from ..operations.operation_definition import OperationDefinition, build_single_phase_definition
 from ..operations.owner import OperationExecutorContext
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.profile_guard import require_operation_profile
 from ..operations.registry import (
     OperationPublicDefinitionRegistrationV1,
@@ -222,6 +223,7 @@ class ProfileHistoryTimelineExecutor:
 def build_profile_history_definition(factory: ProfileHistoryReadPortsFactory) -> OperationDefinition:
     """Declare a read of all periods without COMMIT or provider effects."""
     return build_single_phase_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=PROFILE_HISTORY_OPERATION_DEFINITION_ID,
         request_type=ProfileHistoryRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),
@@ -235,6 +237,7 @@ def build_profile_history_definition(factory: ProfileHistoryReadPortsFactory) ->
 def build_profile_history_timeline_definition(factory: ProfileHistoryReadPortsFactory) -> OperationDefinition:
     """Declare the payload-free read of the same events, without COMMIT or provider effects."""
     return build_single_phase_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=PROFILE_HISTORY_TIMELINE_OPERATION_DEFINITION_ID,
         request_type=ProfileHistoryRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),

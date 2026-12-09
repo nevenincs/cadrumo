@@ -69,6 +69,7 @@ from ..operations.capabilities import (
 from ..operations.models import CredentialFreeOperationRequest, OperationRequest
 from ..operations.operation_definition import OperationDefinition, build_single_phase_definition
 from ..operations.owner import OperationExecutorContext
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.registry import (
     OperationPublicContractSetV1,
     OperationPublicDefinitionRegistrationV1,
@@ -1007,6 +1008,7 @@ def _definition(
     build: Callable[[], object],
 ) -> OperationDefinition:
     return build_single_phase_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=definition_id,
         request_type=request_type,
         subject_reference=subject_reference,

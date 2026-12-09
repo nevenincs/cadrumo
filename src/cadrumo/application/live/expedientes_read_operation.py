@@ -23,6 +23,7 @@ from ..operations.capabilities import RECORDED_IDEMPOTENT_JOURNALED_READ_CAPABIL
 from ..operations.models import CredentialFreeOperationRequest, OperationRequest, OperationTerminalReceipt
 from ..operations.operation_definition import OperationDefinition
 from ..operations.owner import OperationExecutorContext
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.profile_guard import require_profile_operation_identity
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
 from ..user_profile.access_errors import ProfileAccessRefusedError
@@ -289,6 +290,7 @@ class ExpedientesLatestExecutor:
 def build_expedientes_list_definition(ports_factory: ExpedientesPortsFactory) -> OperationDefinition:
     """Declare an encrypted, profile-bound local snapshot inventory."""
     return build_live_operation_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=EXPEDIENTES_LIST_DEFINITION_ID,
         request_type=ExpedientesListRequest,
         result_type=ExpedientesListOperationReport,
@@ -302,6 +304,7 @@ def build_expedientes_list_definition(ports_factory: ExpedientesPortsFactory) ->
 def build_expedientes_show_definition(ports_factory: ExpedientesPortsFactory) -> OperationDefinition:
     """Declare an encrypted, profile-bound declaration detail read."""
     return build_live_operation_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=EXPEDIENTES_SHOW_DEFINITION_ID,
         request_type=ExpedientesShowRequest,
         result_type=ExpedientesShowOperationReport,
@@ -315,6 +318,7 @@ def build_expedientes_show_definition(ports_factory: ExpedientesPortsFactory) ->
 def build_expedientes_latest_definition(ports_factory: ExpedientesPortsFactory) -> OperationDefinition:
     """Declare a local newest-snapshot read with an empty state."""
     return build_live_operation_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=EXPEDIENTES_LATEST_DEFINITION_ID,
         request_type=ExpedientesLatestRequest,
         result_type=ExpedientesLatestOperationReport,

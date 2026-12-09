@@ -29,6 +29,7 @@ from ..operations.capabilities import (
 )
 from ..operations.models import OperationRequest, OperationTerminalReceipt
 from ..operations.operation_definition import OperationDefinition, build_single_phase_definition
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.registry import (
     OperationPublicDefinitionRegistrationV1,
     OperationResultProjector,
@@ -220,6 +221,7 @@ def _definition(
         OperationSensitiveInputPolicy.SECURE_REFERENCE if sensitive_input else OperationSensitiveInputPolicy.NONE
     )
     return build_single_phase_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=definition_id,
         request_type=request_type,
         subject_reference=OperationSubjectReferenceV1.profile(),

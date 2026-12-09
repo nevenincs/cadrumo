@@ -34,6 +34,7 @@ from ..operations.execution_actor import OperationExecutionCallerReader, executi
 from ..operations.models import OperationRequest, OperationTerminalReceipt, require_succeeded_receipt_references
 from ..operations.operation_definition import OperationDefinition, build_single_phase_definition
 from ..operations.owner import OperationExecutorContext
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
 from ..operations.result_size import refuse_oversized_result
 from ..operations.subject_reference import OperationSubjectReferenceV1
@@ -589,6 +590,7 @@ def build_ledger_evidence_update_definition(
     execution, so an automation's update is recorded under its session's label.
     """
     return build_single_phase_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=LEDGER_EVIDENCE_UPDATE_OPERATION_DEFINITION_ID,
         request_type=LedgerEvidenceUpdateRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),
@@ -606,6 +608,7 @@ def build_ledger_evidence_remove_definition(
 ) -> OperationDefinition:
     """Declare exact-profile evidence removal with bounded result projection."""
     return build_single_phase_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=LEDGER_EVIDENCE_REMOVE_OPERATION_DEFINITION_ID,
         request_type=LedgerEvidenceRemoveRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),

@@ -38,6 +38,7 @@ from ..operations.capabilities import RECORDED_NON_IDEMPOTENT_REQUEST_BOUND_SECU
 from ..operations.models import OperationRequest
 from ..operations.operation_definition import OperationDefinition, build_single_phase_definition
 from ..operations.owner import OperationExecutorContext
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.profile_guard import require_access_request_profile_payload, require_operation_profile
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
 from ..operations.subject_reference import OperationSubjectReferenceV1
@@ -236,6 +237,7 @@ class ModeloMaritimePreviewExecutor:
 def build_modelo_maritime_preview_definition(factory: ModeloMaritimePreviewPortsFactory) -> OperationDefinition:
     """Enroll the profile-bound maritime exemption calculation."""
     return build_single_phase_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=MODELO_MARITIME_PREVIEW_OPERATION_DEFINITION_ID,
         request_type=ModeloMaritimePreviewRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),

@@ -23,6 +23,7 @@ from ..operations.access_resolution import OperationAccessContext, ResolvedOpera
 from ..operations.models import OperationRequest, OperationTerminalReceipt
 from ..operations.operation_definition import OperationDefinition, build_single_phase_definition
 from ..operations.owner import OperationExecutorContext
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.person_acts import is_persons_frontend
 from ..operations.profile_guard import require_operation_profile
 from ..operations.registry import (
@@ -240,6 +241,7 @@ def build_ledger_evidence_extract_definition(
 ) -> OperationDefinition:
     """Register on-host extraction and explicit per-invocation off-host reading."""
     return build_single_phase_definition(
+        person_act=OperationPersonAct.NONE,
         definition_id=LEDGER_EVIDENCE_EXTRACT_OPERATION_DEFINITION_ID,
         request_type=LedgerEvidenceExtractRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),

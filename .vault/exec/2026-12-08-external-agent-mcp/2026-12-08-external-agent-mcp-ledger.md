@@ -5,7 +5,7 @@ tags:
 date: '2026-12-08'
 modified: '2026-12-09'
 body_schema: 'body-v2'
-body_hash: 'sha256:65d9d2e6ffc7da153e0c4d83cd45cf727aa88d1981131f436c28acb429738cc4'
+body_hash: 'sha256:e2b923911ee7b827642f8c98362e38b082671e4b529a03263e8269f18efeb404'
 related:
   - "[[2026-12-08-external-agent-mcp-plan]]"
 ---
@@ -400,6 +400,225 @@ related:
 - `S86` `verify:` `just check-format` -> `fail`
 - `S86` `verify:` `just check-types` -> `fail`
 - `S86` `verify:` `just check-import-boundaries` -> `fail`
+- `S03` `A` `src/cadrumo/application/operations/person_act_declaration.py`
+- `S03` `M` `src/cadrumo/adapters/outbound/aeat/browser/tests/test_real_resource_lifecycle.py`
+- `S03` `M` `src/cadrumo/adapters/persistence/operations/tests/projection_services_support.py`
+- `S03` `M` `src/cadrumo/adapters/persistence/operations/tests/routed_operation_support.py`
+- `S03` `M` `src/cadrumo/adapters/persistence/operations/tests/supervisor_test_support.py`
+- `S03` `M` `src/cadrumo/adapters/persistence/operations/tests/test_cancellation_cleanup.py`
+- `S03` `M` `src/cadrumo/adapters/persistence/operations/tests/test_deadline_settlement.py`
+- `S03` `M` `src/cadrumo/adapters/persistence/operations/tests/test_ephemeral_secret_submission.py`
+- `S03` `M` `src/cadrumo/adapters/persistence/operations/tests/test_ephemeral_store.py`
+- `S03` `M` `src/cadrumo/adapters/persistence/operations/tests/test_executor_contract.py`
+- `S03` `M` `src/cadrumo/adapters/persistence/operations/tests/test_failure_custody_settlement.py`
+- `S03` `M` `src/cadrumo/adapters/persistence/operations/tests/test_observation.py`
+- `S03` `M` `src/cadrumo/adapters/persistence/operations/tests/test_restart_reconciliation.py`
+- `S03` `M` `src/cadrumo/adapters/persistence/operations/tests/test_supervisor_lifecycle.py`
+- `S03` `M` `src/cadrumo/adapters/persistence/operations/tests/test_supervisor_replay.py`
+- `S03` `M` `src/cadrumo/adapters/persistence/operations/tests/test_typed_financial_operation.py`
+- `S03` `M` `src/cadrumo/application/actividad_asset/registered_operations.py`
+- `S03` `M` `src/cadrumo/application/aeat_sync/status_operation.py`
+- `S03` `M` `src/cadrumo/application/auth/apoderado_operation.py`
+- `S03` `M` `src/cadrumo/application/auth/certificate_secret_operation.py`
+- `S03` `M` `src/cadrumo/application/auth/certificate_source_operation.py`
+- `S03` `M` `src/cadrumo/application/auth/diagnostic_report_operation.py`
+- `S03` `M` `src/cadrumo/application/auth/operation_definitions.py`
+- `S03` `M` `src/cadrumo/application/auth/read_operation.py`
+- `S03` `M` `src/cadrumo/application/bienes_inversion/registered_operation.py`
+- `S03` `M` `src/cadrumo/application/corpus_search/search_operation.py`
+- `S03` `M` `src/cadrumo/application/diagnostics_operation.py`
+- `S03` `M` `src/cadrumo/application/diagnostics_repair_operations.py`
+- `S03` `M` `src/cadrumo/application/export/calculation_review_xlsx_operation.py`
+- `S03` `M` `src/cadrumo/application/export/google_operation.py`
+- `S03` `M` `src/cadrumo/application/export/google_review_operation.py`
+- `S03` `M` `src/cadrumo/application/inventory/registered_claim_candidates_operation.py`
+- `S03` `M` `src/cadrumo/application/inventory/registered_evidence_operation.py`
+- `S03` `M` `src/cadrumo/application/inventory/registered_operation.py`
+- `S03` `M` `src/cadrumo/application/inventory/registered_options_operation.py`
+- `S03` `M` `src/cadrumo/application/invoices/catalogue_add_operation.py`
+- `S03` `M` `src/cadrumo/application/invoices/catalogue_intake_operation.py`
+- `S03` `M` `src/cadrumo/application/invoices/catalogue_read_operation.py`
+- `S03` `M` `src/cadrumo/application/invoices/catalogue_remove_operation.py`
+- `S03` `M` `src/cadrumo/application/invoices/catalogue_update_operation.py`
+- `S03` `M` `src/cadrumo/application/invoices/document_attach_operation.py`
+- `S03` `M` `src/cadrumo/application/invoices/duplicate_check_operation.py`
+- `S03` `M` `src/cadrumo/application/invoices/figures_preview_operation.py`
+- `S03` `M` `src/cadrumo/application/invoices/payment_match_operation.py`
+- `S03` `M` `src/cadrumo/application/invoices/presented_declarations_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/add_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/allocate_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/attachment_mutation_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/batch_update_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/bulk_classify_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/check_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/classification_job_apply_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/classification_job_consent_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/classification_job_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/classification_job_read_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/classification_job_run.py`
+- `S03` `M` `src/cadrumo/application/ledger/classify_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/counterparty_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/entry_options_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/evidence_add_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/evidence_followup_registration.py`
+- `S03` `M` `src/cadrumo/application/ledger/evidence_ingestion_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/evidence_mutation_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/evidence_page_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/evidence_probe_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/evidence_read_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/evidence_verify_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/export_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/history_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/import_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/import_stream_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/invoice_evidence_confirm_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/invoice_evidence_extract_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/known_values_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/lifecycle_mutation_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/link_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/list_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/llm_diagnostics_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/llm_review_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/merge_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/operator_iva_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/own_account_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/participation_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/participation_rebuild_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/preflight_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/purchase_evidence_release_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/ratios_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/remove_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/reset_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/review_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/rule_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/rule_remove_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/rule_trial_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/sealed_read_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/split_check_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/split_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/staged_check_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/status_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/track_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/unlink_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/update_operation.py`
+- `S03` `M` `src/cadrumo/application/ledger/view_operation.py`
+- `S03` `M` `src/cadrumo/application/live/borrador_100_comparison_operation.py`
+- `S03` `M` `src/cadrumo/application/live/borrador_100_operation.py`
+- `S03` `M` `src/cadrumo/application/live/expedientes_capture_operation.py`
+- `S03` `M` `src/cadrumo/application/live/expedientes_read_operation.py`
+- `S03` `M` `src/cadrumo/application/live/filed_bulk_capture_operation.py`
+- `S03` `M` `src/cadrumo/application/live/filed_history_operation.py`
+- `S03` `M` `src/cadrumo/application/live/filed_read_operation.py`
+- `S03` `M` `src/cadrumo/application/live/filed_single_capture_operation.py`
+- `S03` `M` `src/cadrumo/application/live/filed_source_capture_operation.py`
+- `S03` `M` `src/cadrumo/application/live/iva_remote_state_capture_operation.py`
+- `S03` `M` `src/cadrumo/application/live/iva_wallet_capture_operation.py`
+- `S03` `M` `src/cadrumo/application/live/iva_wallet_history_capture_operation.py`
+- `S03` `M` `src/cadrumo/application/live/iva_wallet_history_operation.py`
+- `S03` `M` `src/cadrumo/application/live/justificante_capture_operation.py`
+- `S03` `M` `src/cadrumo/application/live/justificante_read_operation.py`
+- `S03` `M` `src/cadrumo/application/live/live_operation_registration.py`
+- `S03` `M` `src/cadrumo/application/live/notification_document_capture_operation.py`
+- `S03` `M` `src/cadrumo/application/live/notification_document_read_operation.py`
+- `S03` `M` `src/cadrumo/application/live/notifications_capture_operation.py`
+- `S03` `M` `src/cadrumo/application/live/notifications_read_operation.py`
+- `S03` `M` `src/cadrumo/application/live/sede_view_operation.py`
+- `S03` `M` `src/cadrumo/application/live/verify_capture_operation.py`
+- `S03` `M` `src/cadrumo/application/live/verify_read_operation.py`
+- `S03` `M` `src/cadrumo/application/m232_related_party/registered_operation.py`
+- `S03` `M` `src/cadrumo/application/modelo/aggregate_operation.py`
+- `S03` `M` `src/cadrumo/application/modelo/amendment_context_operation.py`
+- `S03` `M` `src/cadrumo/application/modelo/calculation_operation.py`
+- `S03` `M` `src/cadrumo/application/modelo/calculation_report_verification_operation.py`
+- `S03` `M` `src/cadrumo/application/modelo/credit_resolution_operation.py`
+- `S03` `M` `src/cadrumo/application/modelo/declarations_list_operation.py`
+- `S03` `M` `src/cadrumo/application/modelo/dependency_operation.py`
+- `S03` `M` `src/cadrumo/application/modelo/edit_operation.py`
+- `S03` `M` `src/cadrumo/application/modelo/export_archive_operation.py`
+- `S03` `M` `src/cadrumo/application/modelo/export_operation.py`
+- `S03` `M` `src/cadrumo/application/modelo/filing_record_import_operation.py`
+- `S03` `M` `src/cadrumo/application/modelo/filing_record_list_operation.py`
+- `S03` `M` `src/cadrumo/application/modelo/filing_record_view_operation.py`
+- `S03` `M` `src/cadrumo/application/modelo/filing_selection_operation.py`
+- `S03` `M` `src/cadrumo/application/modelo/history_operation.py`
+- `S03` `M` `src/cadrumo/application/modelo/history_timeline_operation.py`
+- `S03` `M` `src/cadrumo/application/modelo/invoice_withholding_capture_operation.py`
+- `S03` `M` `src/cadrumo/application/modelo/iva_wallet_balance_operation.py`
+- `S03` `M` `src/cadrumo/application/modelo/iva_wallet_mutation.py`
+- `S03` `M` `src/cadrumo/application/modelo/lifecycle_history_operation.py`
+- `S03` `M` `src/cadrumo/application/modelo/local_observation_operation.py`
+- `S03` `M` `src/cadrumo/application/modelo/m036_operation.py`
+- `S03` `M` `src/cadrumo/application/modelo/m145_communication_operation.py`
+- `S03` `M` `src/cadrumo/application/modelo/m303_attestation_operation.py`
+- `S03` `M` `src/cadrumo/application/modelo/m360_solicitud_operation.py`
+- `S03` `M` `src/cadrumo/application/modelo/maritime_preview_operation.py`
+- `S03` `M` `src/cadrumo/application/modelo/metadata_read_operation.py`
+- `S03` `M` `src/cadrumo/application/modelo/modelo_spreadsheet_operation.py`
+- `S03` `M` `src/cadrumo/application/modelo/operation_definitions.py`
+- `S03` `M` `src/cadrumo/application/modelo/projection_operation.py`
+- `S03` `M` `src/cadrumo/application/modelo/query_read_operation.py`
+- `S03` `M` `src/cadrumo/application/modelo/quickfile_operation.py`
+- `S03` `M` `src/cadrumo/application/modelo/reconciliation_export_operation.py`
+- `S03` `M` `src/cadrumo/application/modelo/reconciliation_import_operation.py`
+- `S03` `M` `src/cadrumo/application/modelo/reconciliation_list_operation.py`
+- `S03` `M` `src/cadrumo/application/modelo/reconciliation_pull_operation.py`
+- `S03` `M` `src/cadrumo/application/modelo/revision_inventory_operation.py`
+- `S03` `M` `src/cadrumo/application/modelo/revision_selection_operation.py`
+- `S03` `M` `src/cadrumo/application/modelo/revision_snapshot_operation.py`
+- `S03` `M` `src/cadrumo/application/modelo/taxation_comparison_operation.py`
+- `S03` `M` `src/cadrumo/application/modelo/tests/test_lifecycle_operation_conformance.py`
+- `S03` `M` `src/cadrumo/application/modelo/typed_query_operation.py`
+- `S03` `M` `src/cadrumo/application/modelo/verification_report_read_operation.py`
+- `S03` `M` `src/cadrumo/application/modelo/wizard_attempt_operation.py`
+- `S03` `M` `src/cadrumo/application/modelo/wizard_context_operation.py`
+- `S03` `M` `src/cadrumo/application/modelo/work_create_operation.py`
+- `S03` `M` `src/cadrumo/application/modelo/work_inventory_operation.py`
+- `S03` `M` `src/cadrumo/application/modelo/work_review_operation.py`
+- `S03` `M` `src/cadrumo/application/modelo/workbench_operations.py`
+- `S03` `M` `src/cadrumo/application/operation_history/list_operation.py`
+- `S03` `M` `src/cadrumo/application/operations/operation_definition.py`
+- `S03` `M` `src/cadrumo/application/operations/tests/test_operation_definition.py`
+- `S03` `M` `src/cadrumo/application/operations/tests/test_public_contracts.py`
+- `S03` `M` `src/cadrumo/application/operations/tests/test_refusal_evidence.py`
+- `S03` `M` `src/cadrumo/application/operations/tests/test_registry.py`
+- `S03` `M` `src/cadrumo/application/operations/tests/test_subject_reference.py`
+- `S03` `M` `src/cadrumo/application/overview/pipeline_operation.py`
+- `S03` `M` `src/cadrumo/application/overview/read_operation.py`
+- `S03` `M` `src/cadrumo/application/prevision_social_contribution/registered_operation.py`
+- `S03` `M` `src/cadrumo/application/prorrata_register/registered_operations.py`
+- `S03` `M` `src/cadrumo/application/retencion_soportada_absence/registered_operation.py`
+- `S03` `M` `src/cadrumo/application/retencion_soportada_certificado/registered_operation.py`
+- `S03` `M` `src/cadrumo/application/review/read_registration.py`
+- `S03` `M` `src/cadrumo/application/search/declarations_search_operation.py`
+- `S03` `M` `src/cadrumo/application/search/ledger_search_operation.py`
+- `S03` `M` `src/cadrumo/application/user_profile/archive_operation.py`
+- `S03` `M` `src/cadrumo/application/user_profile/automation_operations.py`
+- `S03` `M` `src/cadrumo/application/user_profile/censal_certificate_operation.py`
+- `S03` `M` `src/cadrumo/application/user_profile/censal_file_import_operation.py`
+- `S03` `M` `src/cadrumo/application/user_profile/censal_operation.py`
+- `S03` `M` `src/cadrumo/application/user_profile/censal_prepare_operation.py`
+- `S03` `M` `src/cadrumo/application/user_profile/censal_preview_operation.py`
+- `S03` `M` `src/cadrumo/application/user_profile/google_configuration_operation.py`
+- `S03` `M` `src/cadrumo/application/user_profile/history_operation.py`
+- `S03` `M` `src/cadrumo/application/user_profile/imputation_election_operation.py`
+- `S03` `M` `src/cadrumo/application/user_profile/operations.py`
+- `S03` `M` `src/cadrumo/application/user_profile/record_group_operation.py`
+- `S03` `M` `src/cadrumo/application/user_profile/recovery_revoke_operation.py`
+- `S03` `M` `src/cadrumo/application/user_profile/recovery_status_operation.py`
+- `S03` `M` `src/cadrumo/application/workbench_generation_operation.py`
+- `S03` `M` `src/cadrumo/application/workflow/resume_operation.py`
+- `S03` `M` `src/cadrumo/application/workflow/run_read_operation.py`
+- `S03` `M` `src/cadrumo/entrypoints/tests/test_reader_consumer_gating.py`
+- `S03` `M` `src/cadrumo_runtime/adapters/tests/test_operation_process_scope.py`
+- `S03` `M` `src/cadrumo_runtime/host/tests/test_model_run_authority.py`
+- `S03` `M` `src/cadrumo_runtime/host/tests/test_operation_admitting_frontend_release.py`
+- `S03` `M` `src/cadrumo_runtime/host/tests/test_operation_scope_resolution.py`
+- `S03` `verify:` `operation policy row mapping before/after the declaration, 351 operations, identical (Sede view desktop_persons_act)` -> `pass`
+- `S03` `verify:` `pytest src/cadrumo/application/operations, adapters/persistence/operations, dev/operation_contract_manifest, every touched test file, policy table, Sede view, MCP surfaces and discovery` -> `pass`
+- `S03` `verify:` `pytest test_person_act_frontend_matrix, test_view_stream_relay, test_operation_scope_resolution (62)` -> `pass`
+- `S03` `verify:` `planted fixtures: undeclared definition refused at construction and given no row; person's act declared open found by the guard; default declaration mutation fails the construction test` -> `pass`
+- `S03` `verify:` `dev.quality.types --full exit 0, 7 advisory diagnostics, none in touched files` -> `pass`
+- `S03` `verify:` `lint-imports 31 kept; ruff check and format; operation contract manifest --check unchanged` -> `pass`
 
 ## Notes
 
@@ -448,3 +667,6 @@ related:
 - `S86` Green set on Windows is K1 and K3, measured on the package of c33fbbd742. K1 sub-checks session-origin and origin-record are `not_reachable;` K2 is `not_reachable` on package.console-helper; R01-R20 are `not_reachable` with parts named, R21-R23 `not_run.` The planted defect fails K1 on the outside tool server's admission.
 - `S86` check-style exit 1, check-format exit 1, check-types exit 1 and check-import-boundaries exit 7 (0 hard findings, 31 of 31 contracts kept, operational failures only): every finding lies outside `dev/mcp_eval,` in concurrent uncommitted src edits.
 - `S86` config profile sessions is not a session leak: three back-to-back calls keep the total at 3, each listing its own session; the previous call's session is gone at the next read.
+- `S03` Review F2: every OperationDefinition now declares `person_act` (none, persons, `desktop_persons)` with no default, as do `build_single_phase_definition,` `build_live_operation_definition` and the auth and user-profile definition helpers; the policy row is read from that declaration alone and an operation taking an ephemeral secret cannot be declared none. The declaration stays off the public contract, so the manifest and its digests are unchanged: the native contract parser takes a closed key set.
+- `S03` S11, S14 and S15 must declare `desktop_persons` for the key, switch, bind, port, clock and session acts they register. No family marker identifies those acts, so the F2(a) guard for them becomes a review check of those Steps.
+- `S03` Pre-existing since accfb5887d, reproduced at 75f8f35f0b: `test_operation_frontend_parity.py's` two frontend-label parity tests fail. `test_command_operation_join.py's` 3 failures are as before. Not run: the whole runtime host suite, which was stopped for low memory; one matrix test hit `KDF_RESOURCE_LIMIT` under that pressure and passed when rerun alone.

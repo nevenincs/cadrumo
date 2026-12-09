@@ -9,6 +9,7 @@ from ..operations.access_resolution import OperationAccessContext, ResolvedOpera
 from ..operations.capabilities import RECORDED_IDEMPOTENT_SECURE_INPUT_UPDATE_CAPABILITIES
 from ..operations.models import OperationRequest
 from ..operations.operation_definition import OperationDefinition, OperationExecutorFactory
+from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.registry import (
     OperationPublicDefinitionRegistrationV1,
     OperationReconciliationPolicy,
@@ -37,6 +38,7 @@ def build_modelo_invoice_withholding_capture_definition(
 ) -> OperationDefinition:
     """Declare secure storage, honest effects, and exact-profile mutation custody."""
     return OperationDefinition(
+        person_act=OperationPersonAct.NONE,
         definition_id=MODELO_INVOICE_WITHHOLDING_CAPTURE_OPERATION_DEFINITION_ID,
         request_type=ModeloInvoiceWithholdingCaptureRequest,
         subject_reference=OperationSubjectReferenceV1.profile(),
