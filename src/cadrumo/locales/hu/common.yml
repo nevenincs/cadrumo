@@ -447,7 +447,7 @@ aggregation:
         kerül adóévhez, de sem a tétel, sem a hozzá kapcsolt számla nem adja meg,
         mikor merült fel (RIRPF 7. cikk). Kapcsold hozzá a kapott számlát, vagy add
         meg a tétel felmerülési dátumát.
-      capital_subsidy_schedule_unknown: A tőkejellegű támogatás az általa finanszírozott
+      capital_subsidy_schedule_unknown: A tőke jellegű támogatás az általa finanszírozott
         eszköz értékcsökkenésével együtt kerül adóévhez, de nincs a nyilvántartásod
         egyetlen eszközéhez sem kapcsolva. Kapcsold ahhoz az eszközhöz.
       election_not_open: Az erre az adóévre megadott elszámolási elv a RIRPF 7.2.
@@ -4693,6 +4693,7 @@ desktop:
       whole: Teljes tevékenység
     public_payee:
       tesoreria_general_seguridad_social: Tesorería General de la Seguridad Social
+        (a spanyol társadalombiztosítási pénztár)
     ratios:
       censo_mismatch: 'Visszatartva: az arányok nem egyeznek a cenzussal.'
       change: Módosítás
@@ -4860,8 +4861,8 @@ desktop:
         nem derül ki, hogy IRPF-et vagy társasági adót (Impuesto sobre Sociedades)
         fizet.'
       received_invoice_rent_rate_unrecognised: 'Még nincs bevallva: a bérleti díj
-        levonása sem az általános bérleti levonási kulccsal, sem a Ceutára és Melillára
-        vonatkozó kulccsal nem egyezik az adott napon.'
+        levonása sem az általános bérleti levonási kulccsal, sem a Ceuta és Melilla
+        területére vonatkozó kulccsal nem egyezik az adott napon.'
     retry: Újra
     reveal:
       dismiss: Elrejtés
@@ -5833,8 +5834,8 @@ desktop:
           be ezzel: {method}, amikor egy AEAT-frissítéshez kell.'
         removes_certificates: 'Ha a tanúsítványt is visszaállítod: a profilhoz hozzáadott
           tanúsítványokat'
-        removes_clave_password: 'Ha a Cl@ve permanentét is visszaállítod: annak tárolt
-          jelszavát'
+        removes_clave_password: 'Ha a Cl@ve Permanente hozzáférést is visszaállítod:
+          annak tárolt jelszavát'
         removes_locks: A még folyamatban lévőként jelölt bejelentkezéseket
         removes_method: A választott bejelentkezési módot
         removes_passwords: 'Ha a tanúsítványt is visszaállítod: azok tárolt jelszavát,
@@ -7798,7 +7799,7 @@ operation:
             az értékcsökkenését.
           name: Eszköz kivezetése
         filing-handoff:
-          description: Megmutatja a 100-as és a 130-as Modelóba kerülő értékcsökkenést.
+          description: Megmutatja a 100-as és a 130-as nyomtatványba kerülő értékcsökkenést.
           name: Értékcsökkenés a bevallásokhoz
         forecast:
           description: Előre jelzi egy eszköz értékcsökkenését egy adott napig.
@@ -8174,7 +8175,7 @@ operation:
           name: Különleges arányosítás visszavonása
         seed:
           description: Átveszi a végleges arányt az előző évi 390-es vagy utolsó 303-as
-            Modelóból.
+            nyomtatványból.
           name: Előző évi arányosítás átvétele
         seed_sector:
           description: Átveszi egy elkülönült ágazat arányát a legutóbbi végleges
@@ -8309,10 +8310,12 @@ operation:
               tervezetét.
             name: Renta-tervezet importálása
           query:
-            description: A tárolt Renta-tervezeteket keresi, vagy egy év legutóbbiját.
+            description: A tárolt Renta-tervezeteket keresi, vagy egy év legutóbbi
+              tervezetét.
             name: Renta-tervezetek keresése
           read:
-            description: Megmutatja a tárolt Renta-tervezeteket, vagy egy év legutóbbiját.
+            description: Megmutatja a tárolt Renta-tervezeteket, vagy egy év legutóbbi
+              tervezetét.
             name: Renta-tervezetek
       expedientes:
         capture:
@@ -8490,7 +8493,7 @@ operation:
           description: Importálja egy Cadrumón kívül beadott bevallás bejegyzését.
           name: Beadási bejegyzés importálása
         list:
-          description: Listázza a rögzített beadásaidat, mindet vagy egy Modelóét.
+          description: Listázza a rögzített beadásaidat, mindet vagy egy nyomtatványét.
           name: Beadások
         view:
           description: Megmutat egy rögzített beadást és az igazolását.

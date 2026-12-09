@@ -404,8 +404,8 @@ aggregation:
         two decimals.'
   renta_gasto_ledger:
     missing_taxable_base: This business expense states no base imponible. If it bears
-      IVA, enter its base imponible; if it is not subject to IVA, like the Seguridad
-      Social cuota de autónomos, set its IVA category to not subject and the whole
+      IVA, enter its base imponible; if it is not subject to IVA, like the self-employed
+      Social Security contribution, set its IVA category to not subject and the whole
       payment counts as the expense.
     unclassified_invoice:
       no_movement: Received invoice %{number} accrues in this period and no movement
@@ -4626,6 +4626,7 @@ desktop:
       whole: Whole activity
     public_payee:
       tesoreria_general_seguridad_social: Tesorería General de la Seguridad Social
+        (the Spanish Social Security treasury)
     ratios:
       censo_mismatch: 'Withheld: the ratios don''t match the censo.'
       change: Change
@@ -4742,7 +4743,7 @@ desktop:
       invoice_rectificativa_period_needs_fact: The correction is known; its period
         depends on the cause and on your choice
       invoice_used_goods_margin_unmodelled: Enter the margin base and its cuota in
-        the devengado casillas for its rate
+        the output IVA casillas for its rate
       linked_movement_contradicts_invoice: Differs from its invoice
       missing_business_classification: Classification missing
       missing_category: Category missing
@@ -5743,7 +5744,7 @@ desktop:
           an AEAT update needs it.
         removes_certificates: 'If the certificate is reset: the certificates added
           to this profile'
-        removes_clave_password: 'If Cl@ve permanente is reset: its stored password'
+        removes_clave_password: 'If Cl@ve Permanente is reset: its stored password'
         removes_locks: Any sign-in still marked as in progress
         removes_method: The sign-in method you chose
         removes_passwords: 'If the certificate is reset: their stored passwords, and

@@ -5853,7 +5853,7 @@ desktop:
           una actualització des de l’AEAT ho necessita.
         removes_certificates: 'Si es restableix el certificat: els certificats afegits
           a aquest perfil'
-        removes_clave_password: 'Si es restableix Cl@ve permanente: la seva contrasenya
+        removes_clave_password: 'Si es restableix Cl@ve Permanente: la seva contrasenya
           desada'
         removes_locks: Qualsevol accés que encara consti com en curs
         removes_method: El mètode d’accés que vas triar

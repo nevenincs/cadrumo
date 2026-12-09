@@ -3261,7 +3261,7 @@ application:
       external_import_justificante_missing: External-filing import evidence (%{evidence_kind})
         is not saved as a justificante record. Store a held receipt with `aeat app
         live justificante import --modelo MODELO --year YEAR --period PERIOD --file
-        PATH --secrets-stdin`, with the expected code in the JSON string field csv,
+        PATH --secrets-stdin`, with the expected code in the JSON string field `csv`,
         or fetch it with `aeat app live justificante pull --modelo MODELO --year YEAR
         --period PERIOD`. Then use its CSV as the evidence identifier.
       external_import_m303_filing_evidence_required: Modelo 303 external import requires
@@ -3428,8 +3428,8 @@ application:
           the choice the law leaves you
         invoice_used_goods_margin_unmodelled: 'the margin base of a sale under the
           régimen especial de los bienes usados (art. 137) is not computed: enter
-          the margin base and its cuota in the Modelo 303 devengado casillas for its
-          rate yourself'
+          the margin base and its cuota in the Modelo 303 output IVA casillas for
+          its rate yourself'
         linked_movement_contradicts_invoice: its base or IVA amount differs from the
           invoice it pays
         missing_business_classification: it is not yet classified as business, personal
@@ -4035,7 +4035,7 @@ application:
         EUR above which you must declare it again.'
       household_unstated: Your profile neither records your descendants nor states
         that you have none, so the minimum for descendants and every box worked out
-        from it stay uncalculated, and the return has no result. The export would
+        from it cannot be calculated, and the return has no result. The export would
         refuse it until you state them.
       inventory_register_drift: The inventory behind this %{modelo} calculation changed
         since it was calculated (%{rows_recorded} rows recorded, %{rows_current} now,

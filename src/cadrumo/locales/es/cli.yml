@@ -519,7 +519,7 @@ cli:
         euro_rate_unavailable_message: No se encontró tipo de cambio a euros para
           {currency} el {date}, así que la factura se registró sin valor en euros
           y queda fuera de los totales en euros hasta que se añada un tipo. Indica
-          el tipo con app ledger invoice update --fx-rate.
+          el tipo de cambio de la factura para que entre en esos totales.
         exercised_deduction_period_help: Token de periodo de esa declaración-liquidación
           (0A, 1T-4T, 01-12). Indícalo junto con el ejercicio; una cadena de calendario
           combinada se rechaza.
@@ -631,11 +631,11 @@ cli:
         rectification_cause_help: Por qué la rectificativa modifica la base y la cuota,
           con una de las causas que el registro declara para la fecha de la factura
           (los apartados del art. 80 de la LIVA, error_fundado_de_derecho u otra_modificacion).
-        rectification_direction_help: Si la rectificación minora (minoracion) o aumenta
-          (aumento) la base y la cuota originales. Los totales siguen siendo positivos;
-          este dato indica el sentido.
+        rectification_direction_help: Si la rectificación minora (`minoracion`) o
+          aumenta (`aumento`) la base y la cuota originales. Los totales siguen siendo
+          positivos; este dato indica el sentido.
         rectification_method_help: 'Cómo expresa sus importes la factura rectificativa
-          (RD 1619/2012 art. 15.5): diferencia si son la rectificación misma, sustitucion
+          (RD 1619/2012 art. 15.5): `diferencia` si son la rectificación misma, `sustitucion`
           si son los importes tal como quedan tras ella.'
         rectifies_help: Número de la factura que corrige esta rectificativa.
         referencia_catastral_help: Referencia catastral del inmueble. Es pertinente
@@ -1162,12 +1162,13 @@ cli:
         app_help: 'Capturas de justificantes de la AEAT (solo lectura): descarga el
           justificante de una declaración presentada y concilia contra él.'
         import_csv_help: Proporciona un código seguro de verificación válido en el
-          campo de texto csv del objeto JSON mediante --secrets-stdin o --secrets-fd.
+          campo de texto `csv` del objeto JSON mediante --secrets-stdin o --secrets-fd.
         import_file_help: El justificante de presentación PDF de la AEAT que se guardará
           cifrado.
         import_help: Guarda un justificante de presentación PDF que ya tienes sin
           contactar con la AEAT. Envía el código seguro de verificación esperado como
-          único campo de texto csv de un objeto JSON mediante --secrets-stdin o --secrets-fd.
+          único campo de texto `csv` de un objeto JSON mediante --secrets-stdin o
+          --secrets-fd.
         list_help: Lista las capturas de justificantes guardadas en el perfil activo.
         pull_help: Descarga de la AEAT el justificante de un periodo presentado y
           lo guarda como evidencia oficial.

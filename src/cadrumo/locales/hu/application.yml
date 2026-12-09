@@ -1638,7 +1638,7 @@ application:
         módszer szerint értelmezendők (RD 1619/2012 15.5. cikk), és a cseréhez a lecserélt
         számla is kell.'
       invoice_rectificativa_period_needs_fact: A(z) %{number} számla helyesbítő számla,
-        és a módosítás időszaka az oldalától, az okától és a LIVA 89.Cinco. és 114.Dos.
+        és a módosítás időszaka az oldalától, az okától és a LIVA 89.Cinco és 114.Dos
         cikke szerinti választástól függ, amelyet a nyilvántartás még nem ad meg.
       invoice_used_goods_margin_unmodelled: A(z) %{number} kiállított számla a használt
         cikkek különleges rendszerébe (régimen especial de los bienes usados) tartozik,
@@ -2793,8 +2793,8 @@ application:
       withholding_invoice_rent_rate_unrecognised: A(z) {counterparty} által kiállított
         {invoice} számú kapott számla {amount} forrásadó-levonást (retención) tartalmaz
         egy bérleti díjra, amely sem az általános bérleti levonási kulcsnak, sem a
-        Ceutára és Melillára vonatkozó kulcsnak nem felel meg a számla napján. Ellenőrizd
-        a számla alapját és levonását.
+        Ceuta és Melilla területére vonatkozó kulcsnak nem felel meg a számla napján.
+        Ellenőrizd a számla alapját és levonását.
     calc_diagnostic_words:
       household_leaf:
         apellidos_nombre: vezetéknév és keresztnév
@@ -3370,7 +3370,7 @@ application:
       external_import_justificante_missing: A külső benyújtás (%{evidence_kind}) bizonyítéka
         nincs igazolásként mentve. Mentsd a meglévő igazolást az `aeat app live justificante
         import --modelo MODELO --year YEAR --period PERIOD --file PATH --secrets-stdin`
-        paranccsal, a várt kódot a JSON-objektum csv nevű szövegmezőjében megadva,
+        paranccsal, a várt kódot a JSON-objektum `csv` nevű szövegmezőjében megadva,
         vagy töltsd le az igazolást az `aeat app live justificante pull --modelo MODELO
         --year YEAR --period PERIOD` paranccsal. Ezután használd a CSV-t a bizonyíték
         azonosítójaként.
@@ -3494,7 +3494,7 @@ application:
         issuer_increase_election: melyik utat választottad az általad áthárított növelésre
         issuer_minoracion_election: melyik utat választottad az általad áthárított
           csökkentésre
-        issuer_minoracion_regularisation_period: melyik időszakban önellenőrzöd
+        issuer_minoracion_regularisation_period: melyik időszakban rendezed
         recipient_increase_period: melyik időszakban vonod le a növelést
         rectification_cause: miért helyesbíti az ügyletet
         rectification_direction: csökkenti vagy növeli-e az összegeket
@@ -3548,7 +3548,7 @@ application:
         invoice_used_goods_margin_unmodelled: 'a használt cikkek különleges rendszerében
           (régimen especial de los bienes usados) végzett értékesítés árrésalapját
           (art. 137) a program nem számítja ki: add meg magad az árrés adóalapját
-          és adóját a Modelo 303 kulcsához tartozó fizetendő áfa (devengado) mezőiben'
+          és adóját a Modelo 303 kulcsához tartozó fizetendő áfa mezőiben'
         linked_movement_contradicts_invoice: az adóalapja vagy az IVA-összege eltér
           a kifizetett számláétól
         missing_business_classification: még nincs besorolva üzleti, magán vagy vegyes

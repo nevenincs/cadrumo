@@ -1398,8 +1398,8 @@ errors:
     ledger_evidence_empty: A bizonylatfájl üres. Válaszd ki magát a dokumentumfájlt,
       és add hozzá újra.
     ledger_evidence_format_unrecognised: 'A fájl nem PDF, nem strukturált XML-számla
-      és nem kép: az első {header_search_bytes} bájtjában nincs PDF-fejléc, és más
-      olvasható formátumnak sem felel meg. Ezek egyikében add hozzá a dokumentumot.'
+      és nem kép: az első {header_search_bytes} bájtban nincs PDF-fejléc, és más olvasható
+      formátumnak sem felel meg. Ezek egyikében add hozzá a dokumentumot.'
     ledger_evidence_pdf_unopenable: 'A fájlnak van PDF-fejléce, de PDF-ként nem nyitható
       meg: sérült vagy hiányos lehet. Töltsd le vagy exportáld újra, és az új példányt
       add hozzá.'

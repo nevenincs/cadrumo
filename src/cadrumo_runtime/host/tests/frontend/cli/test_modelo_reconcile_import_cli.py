@@ -437,7 +437,7 @@ def test_held_receipt_import_help_and_legacy_option_do_not_echo_the_code(tmp_pat
     help_text = semantic_cli_output(help_result)
     assert "--secrets-stdin" in help_text
     assert "--secrets-fd" in help_text
-    assert "field named csv" in " ".join(help_text.split())
+    assert "field named `csv`" in " ".join(help_text.split())
     assert "--csv" not in help_text
 
     for legacy_args in (("--csv", _HELD_CSV), (f"--csv={_HELD_CSV}",)):

@@ -3412,7 +3412,7 @@ application:
         presentación externa no está guardada como justificante. Guarda un justificante
         que ya tienes con `aeat app live justificante import --modelo MODELO --year
         YEAR --period PERIOD --file PATH --secrets-stdin`, con el código esperado
-        en el campo de texto csv del objeto JSON, u obtén el justificante con `aeat
+        en el campo de texto `csv` del objeto JSON, u obtén el justificante con `aeat
         app live justificante pull --modelo MODELO --year YEAR --period PERIOD`. Después
         usa su CSV como identificador de la evidencia.
       external_import_m303_filing_evidence_required: La importación externa del Modelo

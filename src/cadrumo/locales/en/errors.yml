@@ -2288,9 +2288,9 @@ errors:
         so it is not the rate article 79.Once of the IVA law names. State the euro
         base and cuota yourself.
       recargo_rate_not_published: This movement carries a recargo de equivalencia
-        that is not the rate the law publishes for its IVA tipo on the devengo date,
-        so its euro recargo cannot be worked out. State the euro base, cuota and recargo
-        yourself.
+        that does not match the rate the law publishes alongside its IVA rate on the
+        devengo date, so its euro recargo cannot be worked out. State the euro base,
+        cuota and recargo yourself.
     import_source_invalid: the source is not a valid ledger document
     ledger_import_failed: 'The ledger file cannot be imported: {reason}'
     ledger_import_own_account_mismatch: The statement names a different account than

@@ -3413,7 +3413,7 @@ application:
       external_import_justificante_missing: L’evidència (%{evidence_kind}) de la presentació
         externa no està desada com a justificant. Desa un justificant que ja tens
         amb `aeat app live justificante import --modelo MODELO --year YEAR --period
-        PERIOD --file PATH --secrets-stdin`, amb el codi esperat al camp de text csv
+        PERIOD --file PATH --secrets-stdin`, amb el codi esperat al camp de text `csv`
         de l’objecte JSON, o obtén el justificant amb `aeat app live justificante
         pull --modelo MODELO --year YEAR --period PERIOD`. Després fes servir el CSV
         com a identificador de l’evidència.

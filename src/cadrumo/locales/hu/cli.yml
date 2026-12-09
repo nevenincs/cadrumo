@@ -509,8 +509,8 @@ cli:
           vagy hagyd ki mindkettőt.
         euro_rate_unavailable_message: Nem található euró árfolyam {currency} pénznemre
           {date} napra, ezért a számla euróérték nélkül került rögzítésre, és kimarad
-          az eurós összesítésekből, amíg árfolyam nem kerül hozzá. Add meg az árfolyamot
-          az app ledger invoice update --fx-rate paranccsal.
+          az eurós összesítésekből, amíg árfolyam nem kerül hozzá. Add meg a számla
+          árfolyamát, hogy bekerüljön ezekbe az összesítésekbe.
         exercised_deduction_period_help: Ennek a bevallásnak az időszak-tokenje (0A,
           1T-4T, 01-12). Add meg az évvel együtt; az összevont naptári írásmódot elutasítja.
         exercised_deduction_year_help: Annak a bevallásnak az éve, amelyben az eredeti
@@ -621,12 +621,12 @@ cli:
         rectification_cause_help: Miért helyesbíti a számla az adóalapot és az adót;
           a nyilvántartás által a számla dátumára meghirdetett jogalapok egyike (a
           LIVA 80. cikkének bekezdései, error_fundado_de_derecho vagy otra_modificacion).
-        rectification_direction_help: A helyesbítés csökkenti (minoracion) vagy növeli
-          (aumento) az eredeti adóalapot és adót. A végösszegek pozitívak maradnak;
-          ez az adat adja meg az irányt.
+        rectification_direction_help: A helyesbítés csökkenti (`minoracion`) vagy
+          növeli (`aumento`) az eredeti adóalapot és adót. A végösszegek pozitívak
+          maradnak; ez az adat adja meg az irányt.
         rectification_method_help: 'Hogyan adja meg az összegeit a helyesbítő számla
-          (factura rectificativa, RD 1619/2012 15.5. cikk): diferencia, ha magát a
-          helyesbítést, sustitucion, ha a helyesbítés utáni összegeket.'
+          (factura rectificativa, RD 1619/2012 15.5. cikk): `diferencia`, ha magát
+          a helyesbítést, `sustitucion`, ha a helyesbítés utáni összegeket.'
         rectifies_help: Annak a számlának a száma, amelyet ez a rectificativa javít.
         referencia_catastral_help: Az ingatlan kataszteri azonosítója. Az 1. és 2.
           fekvési kódnál releváns; a 3. vagy 4. kódhoz ne add meg.
@@ -666,10 +666,10 @@ cli:
           kapcsolói használhatók. Javításonként egy forrást válasszon.
         update_figures_stdin_help: A javítás számainak beolvasása decimális karakterláncként
           egy JSON-objektumból az átirányított szabványos bemenetről.
-        update_figures_stdin_refused: Adjon meg egy legfeljebb 8192 bájtos, UTF-8
-          kódolású JSON-objektumot az átirányított szabványos bemeneten. A taxable_base,
-          iva_amount, total, retention_rate, retention_amount vagy fx_rate mezők legalább
-          egyike tartalmazzon decimális karakterláncot.
+        update_figures_stdin_refused: Adj meg egy legfeljebb 8192 bájtos, UTF-8 kódolású
+          JSON-objektumot az átirányított szabványos bemeneten. A `taxable_base`,
+          `iva_amount`, `total`, `retention_rate`, `retention_amount` vagy `fx_rate`
+          mezők legalább egyike tartalmazzon decimális karakterláncot.
         update_help: Üzleti számla adatainak frissítése.
         update_taxable_base_help: Javított adóalap. Ha az áfa összege nincs megadva,
           a rendszer a tétel kulcsával számolja újra. A számla azonosítójának változásakor
@@ -1144,11 +1144,11 @@ cli:
         app_help: 'AEAT-igazolás-rögzítések (csak olvasható): töltsd le egy benyújtott
           bevallás igazolását, és egyeztesd vele.'
         import_csv_help: Adj meg érvényes biztonságos ellenőrző kódot a JSON-objektum
-          csv nevű szövegmezőjében a --secrets-stdin vagy a --secrets-fd kapcsolóval.
+          `csv` nevű szövegmezőjében a --secrets-stdin vagy a --secrets-fd kapcsolóval.
         import_file_help: A titkosított tárolóba mentendő AEAT benyújtási igazolás
           PDF.
         import_help: Meglévő benyújtási igazolás PDF helyi mentése az AEAT megkeresése
-          nélkül. A várt biztonságos ellenőrző kódot a JSON-objektum egyetlen, csv
+          nélkül. A várt biztonságos ellenőrző kódot a JSON-objektum egyetlen, `csv`
           nevű szövegmezőjében add meg a --secrets-stdin vagy a --secrets-fd kapcsolóval.
         list_help: Listázd az aktív profil mentett igazolás-rögzítéseit.
         pull_help: Letölti az AEAT igazolást egy benyújtott időszakra, és hivatalos
