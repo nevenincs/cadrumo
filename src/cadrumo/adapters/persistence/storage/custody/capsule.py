@@ -1098,7 +1098,10 @@ def open_committed_profile_archive_database(
     root: Path | None = None,
 ) -> Generator[tuple[ProfileCustodyPasswordMaterial, BinaryIO, int]]:
     """Snapshot the canonical database under the same capsule anchor as its password material."""
-    with TemporaryDirectory(prefix="cadrumo-archive-") as directory:
+    # The snapshot is plaintext profile data, so it stays under the storage root, never in process temp.
+    temporary_root = effective_storage_root(root) / storage_location(StorageCategory.TEMPORARY_FILES).relative_path()
+    temporary_root.mkdir(parents=True, exist_ok=True, mode=0o700)
+    with TemporaryDirectory(prefix="cadrumo-archive-", dir=temporary_root) as directory:
         target = Path(directory) / "snapshot.sqlite"
         material, size = _capture_committed_profile_archive_database(
             profile_id, target=target, maximum_database_bytes=maximum_database_bytes, root=root
