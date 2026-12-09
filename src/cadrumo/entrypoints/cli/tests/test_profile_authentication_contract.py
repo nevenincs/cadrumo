@@ -88,6 +88,7 @@ def test_live_root_click_contract_contains_each_profile_option_once() -> None:
 def test_leaf_machine_secret_inventory_remains_leaf_only_and_scope_disjoint() -> None:
     adopters = tuple(node for node in COMMAND_GRAPH.nodes() if node.spec.machine_secret is not None)
     assert {node.spec.result_schema.identity for node in adopters} == {
+        "app.live.justificante.import",
         "config.login",
         "config.logout",
         "config.profile.create",
@@ -100,6 +101,7 @@ def test_leaf_machine_secret_inventory_remains_leaf_only_and_scope_disjoint() ->
         "ledger.rule.trial",
         "ledger.split-check",
         "ledger.staged-check",
+        "modelo.filing_record.import",
         "modelo.m360.declare",
     }
     for node in adopters:

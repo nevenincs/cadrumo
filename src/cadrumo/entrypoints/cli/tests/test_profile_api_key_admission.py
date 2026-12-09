@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+import io
+import os
+import sys
+from collections.abc import Callable, Generator, Mapping
+from contextlib import contextmanager
 from typing import cast
 from uuid import uuid4
 
@@ -32,6 +36,33 @@ _API_AUTH_KEYS = (
     "cli.config.custody.errors.profile_secrets_api_key_inapplicable",
     "cli.config.custody.errors.profile_secrets_method_mismatch",
 )
+
+# These leaves read their own document from standard input, so the root key can
+# reach them only through a descriptor that is a different source; each one's
+# own stdin switch is set, as an operator invoking it must.
+_STDIN_DOCUMENT_LEAVES: Mapping[str, Mapping[str, object]] = {
+    "app_ledger_evidence_add_stream": {},
+    "app_ledger_import_stream": {},
+    "app_ledger_invoice_import_stream": {},
+    "app_ledger_actividad_asset_create": {"asset_stdin": True},
+    "config_profile_set_effective": {"fact_stdin": True},
+}
+
+
+@contextmanager
+def _distinct_key_descriptor() -> Generator[int]:
+    """Yield a root-key descriptor beside a standard input that is another real pipe; neither is read."""
+    key_reader, key_writer = os.pipe()
+    document_reader, document_writer = os.pipe()
+    document = os.fdopen(document_reader, "rb")
+    try:
+        with pytest.MonkeyPatch.context() as patch:
+            patch.setattr(sys, "stdin", io.TextIOWrapper(document))
+            yield key_reader
+    finally:
+        document.close()
+        for descriptor in (key_reader, key_writer, document_writer):
+            os.close(descriptor)
 
 
 @pytest.mark.parametrize("language", tuple(OutputLanguage))
@@ -121,7 +152,8 @@ def test_runtime_leaf_receives_explicit_api_method_before_local_session(
     # the invocation gets as far as runtime admission, which is the subject
     # here; neither value relaxes the authentication route under test.
     confirmations: Mapping[str, object] = {"confirmed": True, "apply": True}
-    for key in raw_key_leaves:
+    assert set(_STDIN_DOCUMENT_LEAVES) <= raw_key_leaves
+    for key in raw_key_leaves - set(_STDIN_DOCUMENT_LEAVES):
         spec = COMMAND_GRAPH.node(key).spec
         assert profile_authentication_posture(COMMAND_GRAPH.node(key)) is ProfileAuthenticationPosture.RESUME_FALLBACK
         profile_authentication_gate.preflight_parsed_leaf(
@@ -134,5 +166,23 @@ def test_runtime_leaf_receives_explicit_api_method_before_local_session(
             ),
         )
     assert events == [(ProfileSecretSelection(ProfileSecretChannel.STDIN), ProfileAuthenticationMethod.API_KEY)] * len(
-        raw_key_leaves
+        raw_key_leaves - set(_STDIN_DOCUMENT_LEAVES)
     )
+    for key, own_input in _STDIN_DOCUMENT_LEAVES.items():
+        events.clear()
+        with _distinct_key_descriptor() as descriptor:
+            profile_authentication_gate.preflight_parsed_leaf(
+                _context(ProfileSecretSourceOptions(descriptor=descriptor, method=ProfileAuthenticationMethod.API_KEY)),
+                graph=COMMAND_GRAPH,
+                spec=COMMAND_GRAPH.node(key).spec,
+                arguments={**confirmations, **own_input},
+                load_connection_activator=lambda: (
+                    lambda ctx, **kwargs: events.append((kwargs["root_selection"], kwargs["method"]))
+                ),
+            )
+        assert events == [
+            (
+                ProfileSecretSelection(ProfileSecretChannel.FILE_DESCRIPTOR, descriptor),
+                ProfileAuthenticationMethod.API_KEY,
+            )
+        ], key

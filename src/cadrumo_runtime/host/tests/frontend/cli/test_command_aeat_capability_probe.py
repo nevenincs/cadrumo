@@ -49,7 +49,7 @@ import os
 import socket
 import sys
 from collections.abc import Callable, Generator, Iterator, Mapping, Sequence
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
 from functools import cache
@@ -58,6 +58,7 @@ from types import CodeType, FunctionType, ModuleType
 from typing import Final
 
 import pytest
+from click.testing import Result
 
 import cadrumo
 from cadrumo.application.live.notification_ports import NotificationsSnapshot, NotificationType, RemoteNotification
@@ -123,6 +124,13 @@ _AEAT_ADAPTERS: Final = ("adapters", "outbound", "aeat")
 
 #: Optional parameters a command's own handler requires one of.
 _HANDLER_REQUIRED_OPTIONS: Final[dict[str, tuple[str, ...]]] = {}
+
+#: Commands that read their own document from standard input. The profile
+#: passphrase reaches them through a descriptor that is a different source, and
+#: their standard input is a real, empty pipe.
+_STDIN_DOCUMENT_COMMANDS: Final = frozenset(
+    {"app_ledger_evidence_add_stream", "app_ledger_import_stream", "app_ledger_invoice_import_stream"}
+)
 
 #: The quarterly self-assessment modelo the period-scoped live reads are asked
 #: for; any modelo the Sede register holds would do.
@@ -504,16 +512,36 @@ def _drive(key: str, tmp_path: Path, *, json_output: bool = False) -> tuple[Aeat
                 and spec.profile_authentication is ProfileAuthenticationPosture.RESUME_FALLBACK
             ):
                 passphrase = load_settings().cadrumo_dev_test_database_password.get_secret_value()
-                result = invoke_runtime_cli(
-                    ["--profile", runtime.label, "--profile-secrets-stdin", *arguments],
-                    input=json.dumps({"profile_passphrase": passphrase}),
-                )
+                secrets = json.dumps({"profile_passphrase": passphrase})
+                if key in _STDIN_DOCUMENT_COMMANDS:
+                    result = _invoke_with_secrets_descriptor(runtime.label, arguments, secrets)
+                else:
+                    result = invoke_runtime_cli(
+                        ["--profile", runtime.label, "--profile-secrets-stdin", *arguments], input=secrets
+                    )
                 assert passphrase not in result.output
             elif graph is RUNTIME_COMMAND_GRAPH:
                 result = invoke_runtime_cli(arguments)
             else:
                 result = runtime.invoke(arguments)
     return observed, result.exit_code, result.output
+
+
+def _invoke_with_secrets_descriptor(label: str, arguments: Sequence[str], secrets: str) -> Result:
+    """Supply the profile secrets on a descriptor and an empty document on a distinct stdin pipe."""
+    secrets_reader, secrets_writer = os.pipe()
+    document_reader, document_writer = os.pipe()
+    os.close(document_writer)
+    try:
+        with os.fdopen(secrets_writer, "wb") as stream:
+            stream.write(secrets.encode("utf-8"))
+        with os.fdopen(document_reader, "rb") as document:
+            return invoke_runtime_cli(
+                ["--profile", label, "--profile-secrets-fd", str(secrets_reader), *arguments], input=document
+            )
+    finally:
+        with suppress(OSError):
+            os.close(secrets_reader)
 
 
 def test_the_declared_sede_client_is_the_one_in_the_source_tree() -> None:

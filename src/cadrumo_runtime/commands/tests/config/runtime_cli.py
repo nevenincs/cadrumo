@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from functools import cache
-from typing import NotRequired, TypedDict, Unpack
+from typing import IO, NotRequired, TypedDict, Unpack
 
 import click
 from click.testing import CliRunner, Result
@@ -27,7 +27,7 @@ class RuntimeInvokeKwargs(TypedDict, total=False):
     env: NotRequired[dict[str, str | None] | None]
     color: NotRequired[bool]
     catch_exceptions: NotRequired[bool]
-    input: NotRequired[str | bytes | None]
+    input: NotRequired[str | bytes | IO[bytes] | None]
     obj: NotRequired[object]
 
 
