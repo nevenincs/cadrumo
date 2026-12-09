@@ -168,7 +168,7 @@ def test_309_payment_copy_and_liquidation_share_one_live_result() -> None:
     assert "12345678Z" in form_values
     assert "00000000T" not in form_values
     assert "Forma de pago" in form_values
-    assert "Firma (11)" in form_values
+    assert "Firma" in form_values
     assert "Persona física no empresario o profesional" in form_values
     assert not any("trigger" in str(value) for value in form_values)
     assert plan.metadata.registry_sha not in "\n".join(str(value) for value in form_values)

@@ -27,6 +27,7 @@ from cadrumo.domain.calculations.registry.formula_runtime_ops import UnresolvedF
 from cadrumo.domain.calculations.registry.governed_fact_scope import validating_governed_facts
 from cadrumo.domain.calculations.registry.schema_form_layouts import (
     FormContextFieldBlock,
+    FormLayoutReviewState,
     FormPageCondition,
     FormRepeatingGroupBlock,
 )
@@ -1063,7 +1064,12 @@ def test_current_registry_generates_form_geometry_and_xlsx(case: DemoCase) -> No
     assert plan.merged_ranges
     form_text = [str(cell.value) for cell in plan.value_cells if cell.address.tab == TabName.FORM]
     assert any("EJEMPLO FICTICIO" in value for value in form_text)
-    assert any("pendiente de revisión" in value for value in form_text)
+    layout_note = (
+        "application.storage.calc_sheets.form.layout_note_generated"
+        if snapshot.revision.form_layouts[0].review.state is FormLayoutReviewState.GENERATED
+        else "application.storage.calc_sheets.form.layout_note_reviewed"
+    )
+    assert lookup_translation(layout_note, locale="es") in form_text
     for page in snapshot.revision.form_layouts[0].pages:
         heading = lookup_translation(page.heading_key, locale="es") or page.official_heading
         if heading is not None and heading:
