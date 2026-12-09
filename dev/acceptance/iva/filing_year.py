@@ -25,6 +25,8 @@ from cadrumo.domain.calculations.registry.authority_store import AUTHORITY_DESCR
 from cadrumo.domain.calculations.registry.errors import RegistryError
 from cadrumo.domain.calculations.registry.schema_references import TemporalProjectionDirection
 
+from ..modelo_390_attestation import year_end_attestation_observed_at_text
+
 # The DP30300 header byte ranges each official Modelo 303 record design reserves for the
 # "Versión del Programa" and "NIF del desarrollador" fields, keyed by the SHA-256 of the
 # official design document that declares that record design.  Each entry is read from the
@@ -79,7 +81,7 @@ class IvaJourneyYear:
         The Modelo 390 applicability attestation of the year's last Modelo 303 period is
         admitted only from the day after that period ends.
         """
-        return f"{date(self.year + 1, 1, 1).isoformat()}T12:00:00+00:00"
+        return year_end_attestation_observed_at_text(self.year)
 
 
 def require_journey_year(*, authority_root: Path, year: int, coordinates: Iterable[tuple[str, str]]) -> IvaJourneyYear:

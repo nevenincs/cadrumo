@@ -22,7 +22,6 @@ import re
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, replace
-from datetime import UTC, datetime
 from pathlib import Path
 from typing import Final
 
@@ -67,6 +66,7 @@ from cadrumo.entrypoints.tui.modelo.workbench.tests.workbench_driver import (
 from cadrumo.tests.persona_types import Persona, PersonaCatalogueError
 from cadrumo.tests.personas import read_persona
 
+from ..modelo_390_attestation import year_end_attestation_observed_at
 from ..persona_table.frontend import DIFFERS, NOT_REACHED
 from ..persona_table.rows import PlannedRow, TableRow
 from .causes import CRASH_CAUSE, export_unavailable_note, file_stage_of, outcome, row_cause, unreported_cause
@@ -389,7 +389,7 @@ def _answers(plan: PlannedRow, exports: Path) -> DialogAnswers:
     """
     return DialogAnswers(
         m303_joint_return_elected=False,
-        m303_observed_at=datetime(plan.year + 1, 1, 1, 12, tzinfo=UTC),
+        m303_observed_at=year_end_attestation_observed_at(plan.year),
         export_artefact=ModeloExportArtefact.FICHERO_BOE,
         export_path=exports / f"{plan.persona}-{plan.modelo}-{plan.year}-{plan.period}.txt",
     )

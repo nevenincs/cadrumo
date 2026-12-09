@@ -14,6 +14,9 @@ from pathlib import Path
 
 import pytest
 
+from cadrumo.domain.calculations.registry.tests.authored_editions import filing_year_envelope
+
+from ...modelo_390_attestation import year_end_attestation_observed_at_text
 from ..cli_column.driver import (
     READ_BACK_WORKAROUND,
     CalculateMode,
@@ -38,7 +41,7 @@ from ..cli_column.world_report import (
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_entrypoint]
 
-_YEAR = 7
+_YEAR = filing_year_envelope().horizon
 _ACTOR = "operator:test"
 _Handler = Callable[[Sequence[str]], Mapping[str, object]]
 
@@ -201,7 +204,7 @@ def test_a_return_runs_create_calculate_verify_export_and_file_in_the_tables_ord
     assert calculate == ("app", "modelo", "work", "calculate", "wu-130-1T", "--by", _ACTOR)
     assert verify == ("app", "modelo", "work", "verify", "rev-wu-130-1T", "--by", _ACTOR)
     assert export[:5] == ("app", "modelo", "export", "wu-130-1T", "--output")
-    assert export[5].endswith("persona-x-130-7-1T.txt")
+    assert export[5].endswith(f"persona-x-130-{_YEAR}-1T.txt")
     assert file[:5] == ("app", "modelo", "work", "file", "rev-wu-130-1T")
     assert summary.written == (("130", _YEAR, "1T"),)
     (line,) = _lines(tmp_path)
@@ -317,7 +320,7 @@ def test_a_modelo_303_elects_no_joint_return_and_attests_the_annual_summary_only
         "--period",
         "2T",
         "--observed-at",
-        f"{_YEAR + 1}-01-01T12:00Z",
+        year_end_attestation_observed_at_text(_YEAR),
         "--by",
         _ACTOR,
     )
@@ -369,7 +372,7 @@ def test_an_unsettled_verify_stops_the_chain_and_sends_nothing_more(tmp_path: Pa
     assert "UNKNOWN effect, operation op-1" in str(first["reason"])
     for later in (second, third):
         assert (later["calculate"], later["verify"], later["export"]) == ("error", "not-reached", "not-reached")
-        assert "chain stopped after UNKNOWN at 130/7/1T" in str(later["reason"])
+        assert f"chain stopped after UNKNOWN at 130/{_YEAR}/1T" in str(later["reason"])
 
 
 def test_a_command_that_timed_out_is_not_retried(tmp_path: Path) -> None:
@@ -668,7 +671,7 @@ def test_an_unsettled_statement_stops_the_chain_and_nothing_more_is_sent(tmp_pat
     assert runner.keys() == ["work create", "work attest-prior-value"]
     first, second = _lines(tmp_path)
     assert first["calculate"] == "error"
-    assert "chain stopped after UNKNOWN at 130/7/1T" in str(second["reason"])
+    assert f"chain stopped after UNKNOWN at 130/{_YEAR}/1T" in str(second["reason"])
 
 
 def test_a_return_with_a_statement_no_command_says_is_left_out_and_named() -> None:

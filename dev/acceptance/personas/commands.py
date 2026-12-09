@@ -36,6 +36,8 @@ from cadrumo.tests.persona_types import (
 )
 from cadrumo_client.commands.parameters import OptionSpec
 
+from ..modelo_390_attestation import year_end_attestation_observed_at_text
+
 PROFILE_EDIT: tuple[str, ...] = ("config", "profile", "edit")
 DESCENDANT_ADD: tuple[str, ...] = ("config", "profile", "descendiente", "add")
 
@@ -473,7 +475,7 @@ def attestation_arguments(year: int, period: str, actor: str) -> tuple[str, ...]
         "--period",
         period,
         "--observed-at",
-        f"{year + 1}-01-01T12:00:00+00:00",
+        year_end_attestation_observed_at_text(year),
         "--by",
         actor,
     )
