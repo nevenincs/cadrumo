@@ -26,6 +26,8 @@ from collections.abc import Callable, Mapping, Sequence
 from contextlib import suppress
 from pathlib import Path
 
+from cadrumo.tests.audited_process import run_audited_process
+
 #: The descriptor number a Windows child sees the secret pipe on: the first after stdin, stdout and stderr.
 WINDOWS_CHILD_DESCRIPTOR = 3
 
@@ -42,9 +44,11 @@ def run_with_secret_descriptor(
     """Run ``build_argv(descriptor)`` with ``secret`` readable on ``descriptor`` and ``input_text`` on stdin.
 
     The secret is written whole and its write end closed before the child
-    starts, so the child reads it to end of stream. Output is decoded as UTF-8
-    with universal newlines, as :func:`subprocess.run` does in text mode, and a
-    child still running at ``timeout`` is terminated and reported with
+    starts, so the child reads it to end of stream. Stdin is fed while the
+    child runs, so a child that never reads it cannot hold the run past
+    ``timeout``. Output is decoded as UTF-8 with universal newlines, as
+    :func:`subprocess.run` does in text mode, and a child still running at
+    ``timeout`` is terminated and reported with
     :class:`subprocess.TimeoutExpired`.
     """
     read_end, write_end = os.pipe()
@@ -62,17 +66,20 @@ def run_with_secret_descriptor(
                 env=env,
                 timeout=timeout,
             )
-        return subprocess.run(  # noqa: S603 - the executable is an explicit acceptance input
-            list(build_argv(read_end)),
-            check=False,
+        completed = run_audited_process(
+            build_argv(read_end),
             capture_output=True,
             cwd=cwd,
-            env=dict(env),
-            input=input_text,
-            text=True,
-            encoding="utf-8",
+            env=env,
+            input=input_text.encode("utf-8"),
             timeout=timeout,
             pass_fds=(read_end,),
+        )
+        return subprocess.CompletedProcess(
+            completed.args,
+            completed.returncode,
+            _decode(_captured(completed.stdout)),
+            _decode(_captured(completed.stderr)),
         )
     finally:
         os.close(read_end)
@@ -84,6 +91,12 @@ def _write_all(descriptor: int, data: bytes) -> None:
         view = view[os.write(descriptor, view) :]
 
 
+def _captured(output: str | bytes | None) -> bytes:
+    if not isinstance(output, bytes):
+        raise TypeError("the child's output was not captured as bytes")
+    return output
+
+
 def _decode(data: bytes) -> str:
     return data.decode("utf-8").replace("\r\n", "\n").replace("\r", "\n")
 
@@ -91,6 +104,16 @@ def _decode(data: bytes) -> str:
 def _drain(descriptor: int, sink: list[bytes]) -> None:
     while chunk := os.read(descriptor, 65536):
         sink.append(chunk)
+
+
+def _feed(descriptor: int, data: bytes) -> None:
+    """Write ``data`` and close ``descriptor``, which this call owns."""
+    try:
+        # A child that exits or is stopped without reading its input breaks the pipe; its exit status tells why.
+        with suppress(OSError):
+            _write_all(descriptor, data)
+    finally:
+        os.close(descriptor)
 
 
 if sys.platform == "win32":
@@ -216,13 +239,7 @@ if sys.platform == "win32":
                 msvcrt.get_osfhandle(descriptor)
                 for descriptor in (stdin_read, stdout_write, stderr_write, secret_handle)
             ]
-            for handle in handles:
-                os.set_handle_inheritable(handle, True)
-            try:
-                process = _create_process(argv, handles=handles, cwd=cwd, env=env)
-            finally:
-                for handle in handles:
-                    os.set_handle_inheritable(handle, False)
+            process = _create_process(argv, handles=handles, cwd=cwd, env=env)
             for descriptor in (stdin_read, stdout_write, stderr_write):
                 _close(descriptor, open_ends)
             return _collect(
@@ -278,8 +295,12 @@ if sys.platform == "win32":
             environment = ctypes.create_unicode_buffer(block, len(block))
             command_line = ctypes.create_unicode_buffer(subprocess.list2cmdline(list(argv)))
             process = _ProcessInformation()
-            _check(
-                _KERNEL32.CreateProcessW(
+            # A handle list admits only inheritable handles, and while these are inheritable any other
+            # inheriting spawn in this process would receive them too; so they are inheritable for this call alone.
+            for handle in handles:
+                os.set_handle_inheritable(handle, True)
+            try:
+                created = _KERNEL32.CreateProcessW(
                     None,
                     command_line,
                     None,
@@ -291,7 +312,12 @@ if sys.platform == "win32":
                     ctypes.byref(startup),
                     ctypes.byref(process),
                 )
-            )
+                failure = ctypes.get_last_error()
+            finally:
+                for handle in handles:
+                    os.set_handle_inheritable(handle, False)
+            if not created:
+                raise ctypes.WinError(failure)
         finally:
             _KERNEL32.DeleteProcThreadAttributeList(attributes)
         _KERNEL32.CloseHandle(process.hThread)
@@ -308,26 +334,29 @@ if sys.platform == "win32":
         input_text: str,
         timeout: float,
     ) -> subprocess.CompletedProcess[str]:
-        """Feed stdin, drain both outputs and wait, terminating the child at ``timeout``."""
+        """Feed stdin and drain both outputs while waiting, terminating the child at ``timeout``.
+
+        Stdin is fed from its own thread, as :meth:`subprocess.Popen.communicate`
+        does: written here, a document larger than the pipe buffer would block
+        until the child read it, and the timeout would not start.
+        """
         stdout: list[bytes] = []
         stderr: list[bytes] = []
-        readers = [
+        threads = [
             threading.Thread(target=_drain, args=(stdout_read, stdout), daemon=True),
             threading.Thread(target=_drain, args=(stderr_read, stderr), daemon=True),
+            threading.Thread(target=_feed, args=(stdin_write, input_text.encode("utf-8")), daemon=True),
         ]
         try:
-            for reader in readers:
-                reader.start()
-            # A child that exits without reading its input breaks the pipe; its exit status tells why.
-            with suppress(OSError):
-                _write_all(stdin_write, input_text.encode("utf-8"))
-            _close(stdin_write, open_ends)
+            for thread in threads:
+                thread.start()
+            open_ends.discard(stdin_write)  # the feeding thread closes it
             timed_out = _KERNEL32.WaitForSingleObject(process.hProcess, int(timeout * 1000)) == _WAIT_TIMEOUT
             if timed_out:
                 _KERNEL32.TerminateProcess(process.hProcess, 1)
                 _KERNEL32.WaitForSingleObject(process.hProcess, _INFINITE)
-            for reader in readers:
-                reader.join()
+            for thread in threads:
+                thread.join()
             if timed_out:
                 raise subprocess.TimeoutExpired(list(argv), timeout, b"".join(stdout), b"".join(stderr))
             code = wintypes.DWORD()

@@ -7,6 +7,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -66,13 +67,17 @@ def test_an_authenticated_command_with_a_document_sends_the_passphrase_on_its_ow
     assert [(command.returncode, command.status) for command in cli.commands] == [(0, "success")]
 
 
-def test_a_child_that_outlives_its_timeout_is_stopped_and_reported(tmp_path: Path) -> None:
+@pytest.mark.parametrize("unread_input_bytes", [0, 1024**2], ids=["no-input", "input-larger-than-the-pipe"])
+def test_a_child_that_outlives_its_timeout_is_stopped_and_reported(tmp_path: Path, unread_input_bytes: int) -> None:
+    """A child that never reads stdin cannot hold the run past its timeout, however large the document."""
+    started = time.monotonic()
     with pytest.raises(subprocess.TimeoutExpired):
         run_with_secret_descriptor(
-            lambda descriptor: [sys.executable, "-c", "import time; time.sleep(60)", str(descriptor)],
+            lambda descriptor: [sys.executable, "-c", "import time; time.sleep(120)", str(descriptor)],
             secret=b"{}",
-            input_text="",
+            input_text="x" * unread_input_bytes,
             cwd=tmp_path,
             env=dict(os.environ),
             timeout=3,
         )
+    assert time.monotonic() - started < 60
