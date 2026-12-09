@@ -27,7 +27,6 @@ from textual.widgets import Static
 
 from ......adapters.persistence.profile.tests.modelo_export_ports_support import modelo_export_ports_for_test
 from ......adapters.persistence.profile.tests.modelo_export_support import (
-    export_taxpayer_profile,
     isolated_backend,
     seed_profile,
     seed_revision,
@@ -35,6 +34,7 @@ from ......adapters.persistence.profile.tests.modelo_export_support import (
 from ......application.modelo.export import export_modelo_revision
 from ......application.modelo.export_contracts import ModeloExportCommand
 from ......application.modelo.filing_revision_persistence import filed_calculation_revision
+from ......application.modelo.operation_shared import resolve_active_workflow_profile
 from ......application.modelo.work_form_declaration_facts import ModeloFormExport, ModeloFormExportMatch
 from ......application.modelo.work_form_models import ModeloWorkForm
 from ......application.modelo.work_form_wording import day_text
@@ -44,6 +44,7 @@ from ......core.external_constants import OutputLanguage
 from ......core.i18n.render import tr
 from ......domain.calculations.registry.authority import bundled_indexed_authority
 from ......domain.calculations.registry.ids import BindingId
+from ......domain.calculations.registry.tests.authored_editions import newest_filing_grade_exercise
 from ......domain.modelos.calculation_repository import upsert_calculation_revision
 from ......domain.modelos.calculation_revision import CalculationRevisionState
 from ......domain.modelos.repository import upsert_work_unit
@@ -133,8 +134,9 @@ async def test_each_file_state_reads_in_the_header_and_leads_f8_to_its_one_step(
             assert actions.exports == []
 
 
-_FILING_YEAR = 2026
 _PERIOD_CODE = "4T"
+# The newest exercise whose fourth quarter files: the export opens the revision at filing grade.
+_FILING_YEAR = newest_filing_grade_exercise("130", _PERIOD_CODE)
 _ACTIVITY_START = date(_FILING_YEAR, 10, 1)
 _SURFACE = "workbench export state test"
 _RESULT_BOX = validated_casilla_id("19", surface=_SURFACE)
@@ -157,7 +159,10 @@ def test_a_file_exported_for_real_reaches_the_header_through_the_installed_workb
     isolated_backend: None, tmp_path: Path, recorded: bool
 ) -> None:
     with bundled_indexed_authority().operation() as operation, override_settings(cadrumo_output_language="en"):
-        bucket_id = seed_profile()
+        # The file is made from the stored profile, which the workbench reads it back against.
+        bucket_id = seed_profile(
+            tax_id="12345678Z", profile_overrides={"censo.activity_start_date": _ACTIVITY_START.isoformat()}
+        )
         ports = modelo_export_ports_for_test(bucket_id=bucket_id)
         work_unit_id, revision_id = seed_revision(
             bucket_id=bucket_id,
@@ -183,10 +188,10 @@ def test_a_file_exported_for_real_reaches_the_header_through_the_installed_workb
         export_modelo_revision(
             ModeloExportCommand(
                 calculation_revision_id=revision_id,
-                output_path=tmp_path / "modelo-130-2026-4T.txt",
+                output_path=tmp_path / f"modelo-130-{_FILING_YEAR}-{_PERIOD_CODE}.txt",
                 actor="operator",
             ),
-            workflow_profile=export_taxpayer_profile().model_copy(update={"activity_start_date": _ACTIVITY_START}),
+            workflow_profile=resolve_active_workflow_profile(operation),
             export_ports=ports,
             clock=exported_at,
             operation=operation,

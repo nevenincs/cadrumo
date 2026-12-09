@@ -10473,7 +10473,6 @@
     "src/cadrumo/entrypoints/tui/modelo/workbench/tests/test_workbench_deadline_parity.py: year date: date(2025, 12, 31)",
     "src/cadrumo/entrypoints/tui/modelo/workbench/tests/test_workbench_deadline_parity.py: year date: date(2025, 4, 10)",
     "src/cadrumo/entrypoints/tui/modelo/workbench/tests/test_workbench_disagreements.py: year date: datetime(2026, 11, 12, 9, 30, tzinfo=UTC)",
-    "src/cadrumo/entrypoints/tui/modelo/workbench/tests/test_workbench_export_state.py: year bound: _FILING_YEAR=2026",
     "src/cadrumo/entrypoints/tui/modelo/workbench/tests/test_workbench_export_state.py: year date: datetime(2026, 4, 2, 9, 30, tzinfo=UTC)",
     "src/cadrumo/entrypoints/tui/modelo/workbench/tests/test_workbench_filing_gates.py: year date: datetime(2026, 4, 2, tzinfo=UTC)",
     "src/cadrumo/entrypoints/tui/modelo/workbench/tests/test_workbench_finding_words.py: date text: '2025-03-01'",
