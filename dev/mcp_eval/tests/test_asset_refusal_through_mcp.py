@@ -33,7 +33,8 @@ from cadrumo_client.transport.installed_client import open_installed_client
 from cadrumo_mcp.mcp.runtime_adapter import RuntimeMcpAdapter
 from cadrumo_mcp.mcp.server import build_server
 from cadrumo_mcp.mcp.tests.session import connected_server_and_client_session
-from cadrumo_runtime.host.tests.frontend.cli.cli_runner import bind_public_cli_runner, invoke_cached_cli
+from cadrumo_runtime.host.tests.frontend.cli.actividad_asset_acquisition_support import create_asset
+from cadrumo_runtime.host.tests.frontend.cli.cli_runner import bind_public_cli_runner
 from cadrumo_runtime.host.tests.frontend.cli.runtime_profile_backend import runtime_cli_profile
 from cadrumo_runtime.host.tests.frontend.cli.test_actividad_asset_accelerated_da18_cli import (
     electric_van,
@@ -120,14 +121,7 @@ def test_a_forecast_refusal_reaches_the_agent_with_its_reason_key_and_facts(
     ):
         seed_direct_normal_profile(profile.storage_root, profile.bucket_id)
         payment = van_payment(_ASSET_ID, _IN_SERVICE, tmp_path)
-        created = invoke_cached_cli(
-            [
-                *("--format", "json", "app", "ledger", "actividad-asset", "create"),
-                *("--name", _ASSET_ID),
-                electric_van(_ASSET_ID, _IN_SERVICE, payment),
-            ],
-        )
-        assert created.exit_code == 0, created.output
+        create_asset(electric_van(_ASSET_ID, _IN_SERVICE, payment), name=_ASSET_ID)
         executed = asyncio.run(_forecast_through_mcp(UUID(profile.bucket_id)))
 
     assert executed["outcome"] == "submitted", executed
