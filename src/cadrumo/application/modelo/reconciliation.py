@@ -823,11 +823,13 @@ def _identity_header_diffs(
             ),
         )
     if work_unit.period != evidence_period:
+        # The whole period is compared, so both values carry its year: a
+        # year-only difference must not read as two identical quarter codes.
         diffs.append(
             ModeloReconciliationDiff(
                 field_name="period",
-                work_unit_value=work_unit.period.registry_token,
-                evidence_value=evidence_period.registry_token,
+                work_unit_value=str(work_unit.period),
+                evidence_value=str(evidence_period),
                 kind="period_mismatch",
                 diff_kind=ModeloReconciliationDiffKind.HEADER_FIELD,
             ),

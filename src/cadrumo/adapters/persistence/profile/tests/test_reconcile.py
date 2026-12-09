@@ -178,11 +178,40 @@ def test_modelo_reconcile_mismatches_when_period_differs(operation: PinnedAuthor
         operation=operation,
     )
 
+    receipt_period = parse_justificante(MODELO_130_FIXTURE).period
     assert report.verdict is ModeloReconciliationVerdict.MISMATCHES
     period_diffs = [diff for diff in report.diffs if diff.field_name == "period"]
-    assert period_diffs
-    assert period_diffs[0].work_unit_value == "2T"
-    assert period_diffs[0].evidence_value == "1T"
+    assert len(period_diffs) == 1
+    assert period_diffs[0].work_unit_value == str(Period.from_year_and_code(receipt_period.filing_year, "2T"))
+    assert period_diffs[0].evidence_value == str(receipt_period)
+    assert not [diff for diff in report.diffs if diff.field_name == "ejercicio"]
+
+
+def test_modelo_reconcile_names_both_years_when_only_the_year_differs(operation: PinnedAuthorityOperation) -> None:
+    """A year-only difference is one ejercicio diff, and the period diff shows the two years apart."""
+    receipt_period = parse_justificante(MODELO_130_FIXTURE).period
+    earlier = Period.from_year_and_code(receipt_period.filing_year - 1, receipt_period.code)
+    work_unit_id = _seed_work_unit(modelo="130", filing_year=earlier.filing_year, period=earlier.registry_token)
+
+    report = modelo_reconcile(
+        ModeloReconciliationCommand(
+            work_unit_id=work_unit_id,
+            source_kind=ModeloReconciliationEvidenceKind.JUSTIFICANTE,
+            source_path=MODELO_130_FIXTURE,
+        ),
+        operation=operation,
+    )
+
+    assert report.verdict is ModeloReconciliationVerdict.MISMATCHES
+    ejercicio_diffs = [diff for diff in report.diffs if diff.field_name == "ejercicio"]
+    assert len(ejercicio_diffs) == 1
+    assert ejercicio_diffs[0].work_unit_value == str(earlier.filing_year)
+    assert ejercicio_diffs[0].evidence_value == str(receipt_period.filing_year)
+    period_diffs = [diff for diff in report.diffs if diff.field_name == "period"]
+    assert len(period_diffs) == 1
+    assert period_diffs[0].work_unit_value == str(earlier)
+    assert period_diffs[0].evidence_value == str(receipt_period)
+    assert period_diffs[0].work_unit_value != period_diffs[0].evidence_value
 
 
 def test_modelo_reconcile_mismatches_when_profile_tax_id_differs(operation: PinnedAuthorityOperation) -> None:
