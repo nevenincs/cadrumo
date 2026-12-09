@@ -1102,3 +1102,53 @@ def test_hungarian_attested_native_technical_forms_keep_typo_checks() -> None:
             assert not is_project_spelling(locale, form)
     for typo in ("ellenalairas", "imputaciohoz", "bajtokbol", "forovat", "szkriptelhetó"):
         assert not is_project_spelling("hu", typo)
+
+
+def test_retained_aeat_names_pass_only_in_the_phrase_they_are_quoted_in(monkeypatch: pytest.MonkeyPatch) -> None:
+    dictionaries = load_dictionaries(REPO_ROOT)
+    monkeypatch.setattr("dev.locales.signal_spelling.load_dictionaries", lambda repository: dictionaries)
+    quoted = {
+        "en": {
+            "kind": "Assessment (liquidación)",
+            "penalty": "Penalty (sanción)",
+            "title": "Apoderado",
+            "share": "but no afectación proportion to deduct them by",
+            "issued": "Which route you take for an issued aumento founded on a LIVA art. 80 ground",
+            "received": "Filing year you declare a received aumento in",
+            "tab": "The Guía tab summarises this review.",
+        },
+        "hu": {
+            "kind": "Adómegállapítás (liquidación)",
+            "penalty": "Bírság (sanción)",
+            "title": "Meghatalmazott (apoderado)",
+            "share": "nincs olyan használati arány (afectación), amellyel",
+            "tab": "A Guía lap összefoglalja ezt az áttekintést.",
+        },
+    }
+    stray = {
+        "en": {
+            "kind": "The liquidación arrived",
+            "penalty": "Open the sanción notice",
+            "title": "Apoderado settings",
+            "share": "the afectación share",
+            "issued": "the aumento of the deduction",
+            "received": "an aumento",
+            "tab": "a Guía for you",
+        },
+        "hu": {
+            "kind": "A liquidación megérkezett.",
+            "penalty": "A sanción összege.",
+            "title": "Az apoderado beállításai.",
+            "share": "Az afectación aránya.",
+            "tab": "Egy Guía neked.",
+        },
+    }
+    keys = {key for cells in quoted.values() for key in cells}
+    passed, _inventory, _findings = spellcheck_catalogues(keys, quoted, REPO_ROOT)
+    flagged, _inventory, _findings = spellcheck_catalogues(keys, stray, REPO_ROOT)
+
+    assert {cell: words for cell, words in passed.items() if words} == {}
+    retained = {"liquidación", "sanción", "Apoderado", "apoderado", "afectación", "aumento", "Guía"}
+    for locale, cells in stray.items():
+        for key in cells:
+            assert set(flagged[(locale, key)]) & retained, (locale, key, flagged.get((locale, key)))

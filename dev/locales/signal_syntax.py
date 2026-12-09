@@ -313,6 +313,21 @@ TRANSLATION_SPANISH_TAX_TERM_RE: Final[re.Pattern[str]] = re.compile(
     # Keep only the Spanish tax term inside these mixed-language collocations.
     r"(?:(?<=IRPF )|(?<=withholding \())retención(?=\b)|"
     r"retención(?= (?:fraction|withheld|rate|e ingresos)\b)|"
+    # AEAT's own names retained beside English and Hungarian text, each bound
+    # to the phrase it is quoted in so the bare word stays foreign elsewhere:
+    # the notification document kinds after their translation, the
+    # representative role as the profile panel's title, the home-office use
+    # share of LIRPF art. 30.2.5.b, the issued or received increase of LIVA
+    # art. 80, and the tab the calculation workbook titles in Spanish.
+    # https://sede.agenciatributaria.gob.es/Sede/notificaciones.html
+    # https://www.boe.es/buscar/act.php?id=BOE-A-2006-20764
+    # https://www.boe.es/buscar/act.php?id=BOE-A-1992-28740
+    r"(?:(?<=Assessment \()|(?<=Adómegállapítás \())liquidación(?=\))|"
+    r"(?:(?<=Penalty \()|(?<=Bírság \())sanción(?=\))|"
+    r"^Apoderado$|(?<=Meghatalmazott \()apoderado(?=\))|"
+    r"afectación(?= proportion\b)|(?<=arány \()afectación(?=\))|"
+    r"(?:(?<=an issued )|(?<=a received ))aumento(?= (?:founded|in)\b)|"
+    r"Guía(?= (?:tab|lap)\b)|"
     r"casillas?|modelos?|borrador(?:es)?|censos?|"
     r"expedientes?|justificantes?|prorratas?|prorrateo|renta)['’]?(?![\w'’])",
     re.IGNORECASE,

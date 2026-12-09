@@ -415,19 +415,6 @@ REVIEWED_ENGLISH_SPELLINGS: frozenset[str] = frozenset(
         "Rectificativa",
         "Sustitutiva",
         "sustitutiva",
-        # AEAT's own names, retained beside the English text: the representative
-        # role, the notification document kinds, the home-office use share
-        # (LIRPF art. 30.2.5.b), the increase of LIVA art. 80, and the tab title
-        # the calculation workbook writes in Spanish.
-        # https://sede.agenciatributaria.gob.es/Sede/notificaciones.html
-        # https://www.boe.es/buscar/act.php?id=BOE-A-2006-20764
-        # https://www.boe.es/buscar/act.php?id=BOE-A-1992-28740
-        "Apoderado",
-        "liquidación",
-        "sanción",
-        "afectación",
-        "aumento",
-        "Guía",
         # LIS art. 12.3 names these entities in Spanish:
         "sociedades",
         "laborales",
