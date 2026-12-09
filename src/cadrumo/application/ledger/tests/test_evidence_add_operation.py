@@ -198,6 +198,7 @@ async def test_add_effect_is_unknown_before_ingestion_and_updated_even_for_keyed
         bucket_id: str,
         source_path: str,
         source_directory: Path,
+        source_bytes: bytes | bytearray | None,
         supplier: str | None,
         invoice_number: str | None,
         invoice_date: str | None,
@@ -211,6 +212,8 @@ async def test_add_effect_is_unknown_before_ingestion_and_updated_even_for_keyed
         assert bucket_id == str(_PROFILE)
         assert source_path == "invoice.pdf"
         assert source_directory == tmp_path
+        # A path request streams no document, so the service reads the admitted file itself.
+        assert source_bytes is None
         assert supplier == "Supplier SL"
         assert invoice_number == "INV-2026-05"
         assert invoice_date == "2026-05-08"
