@@ -43,13 +43,14 @@ import functools
 from collections.abc import Callable, Iterable, Mapping
 from datetime import date, datetime
 from pathlib import Path
+from typing import Final
 
 from ...core.atomic_write import StagedPublication
 from ...core.identity.hex_ids import CalculationRevisionId
 from ...core.operator_action_enums import ActionEvidenceProvenance
 from ...core.period import Period
 from ...core.prior_domiciliation_election import PriorDomiciliationElection
-from ...core.result_disposition import ResultDisposition
+from ...core.result_disposition import ResultDisposition, result_disposition_offers_refund_election
 from ...core.time.clock import now as clock_utc_now
 from ...domain.buckets.event import BucketEvent, BucketEventObjectType, BucketEventType
 from ...domain.buckets.protocols import BucketEventHistoryRepositoryProtocol
@@ -418,15 +419,7 @@ def _export_result(
             else None
         ),
         refund_election=(
-            command.refund_election
-            if resolved_result_disposition
-            in {
-                ResultDisposition.COMPENSACION,
-                ResultDisposition.DEVOLUCION,
-                ResultDisposition.CUENTA_CORRIENTE_DEVOLUCION,
-                ResultDisposition.DEVOLUCION_TRANSFERENCIA_EXTRANJERO,
-            }
-            else None
+            command.refund_election if _reports_refund_election(work_unit.modelo, resolved_result_disposition) else None
         ),
         prior_domiciliation_election=prior_domiciliation_election,
         selected_account=selected_account,
@@ -584,6 +577,21 @@ def _export_value_overflow_refusal(
     )
 
 
+_NEGATIVE_RESULT_DISPOSITIONS: Final = frozenset(
+    {
+        ResultDisposition.COMPENSACION,
+        ResultDisposition.DEVOLUCION,
+        ResultDisposition.CUENTA_CORRIENTE_DEVOLUCION,
+        ResultDisposition.DEVOLUCION_TRANSFERENCIA_EXTRANJERO,
+    }
+)
+
+
+def _reports_refund_election(modelo: str, disposition: ResultDisposition | None) -> bool:
+    """Whether the export records the refund election: a negative result of a modelo that offers one."""
+    return disposition in _NEGATIVE_RESULT_DISPOSITIONS and result_disposition_offers_refund_election(modelo)
+
+
 def _emit_export_event(
     *,
     command: ModeloExportCommand,
@@ -629,12 +637,7 @@ def _emit_export_event(
         event_payload["payment_election"] = command.payment_election.value
         if command.instalment_election.splits:
             event_payload["instalment_election"] = command.instalment_election.value
-    if resolved_result_disposition in {
-        ResultDisposition.COMPENSACION,
-        ResultDisposition.DEVOLUCION,
-        ResultDisposition.CUENTA_CORRIENTE_DEVOLUCION,
-        ResultDisposition.DEVOLUCION_TRANSFERENCIA_EXTRANJERO,
-    }:
+    if _reports_refund_election(work_unit.modelo, resolved_result_disposition):
         event_payload["refund_election"] = command.refund_election.value
     event_payload["prior_domiciliation_election"] = prior_domiciliation_election.election.value
     if selected_account is not None:

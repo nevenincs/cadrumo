@@ -376,6 +376,19 @@ def result_disposition_declares(modelo: str, disposition: ResultDisposition) -> 
     return spec is not None and disposition in spec.declared
 
 
+def result_disposition_offers_refund_election(modelo: str) -> bool:
+    """Return whether ``modelo``'s diseño leaves a negative result to the filer's refund election.
+
+    The election chooses between carrying a credit forward (compensación,
+    ``C``) and asking for it back (devolución, ``D``), so it exists only where
+    the diseño declares both codes. A modelo whose negative result can only be
+    a devolución, such as Modelo 100, offers no election to make or report.
+    """
+    return result_disposition_declares(modelo, ResultDisposition.COMPENSACION) and result_disposition_declares(
+        modelo, ResultDisposition.DEVOLUCION
+    )
+
+
 def has_result_disposition_spec(modelo: str) -> bool:
     """Return whether ``modelo`` derives its disposition from a result amount."""
     return modelo in DISPOSITION_SPEC
@@ -412,5 +425,6 @@ __all__ = [
     "result_disposition_declares",
     "result_disposition_for_amount",
     "result_disposition_is_refund",
+    "result_disposition_offers_refund_election",
     "result_disposition_requires_bank_account",
 ]

@@ -28,7 +28,7 @@ from cadrumo.core.hex import Hex64Str
 from cadrumo.core.models import STRICT_FROZEN_CONFIG
 from cadrumo.core.payment_election import PaymentElection
 from cadrumo.core.refund_election import RefundElection
-from cadrumo.core.result_disposition import ResultDisposition
+from cadrumo.core.result_disposition import ResultDisposition, result_disposition_offers_refund_election
 from cadrumo.domain.buckets.event import BucketEventObjectType, BucketEventType, derive_bucket_event_id
 from cadrumo.domain.calculations.registry.ids import RevisionId
 from cadrumo.domain.modelos.work_unit import derive_work_unit_id
@@ -413,7 +413,7 @@ def _modelo_event_payload(evidence: ModeloExportEvidence, cited_values_digest: s
         ResultDisposition.DEVOLUCION,
         ResultDisposition.CUENTA_CORRIENTE_DEVOLUCION,
         ResultDisposition.DEVOLUCION_TRANSFERENCIA_EXTRANJERO,
-    }:
+    } and result_disposition_offers_refund_election(evidence.modelo):
         if evidence.refund_election is None:
             return None
         payload["refund_election"] = evidence.refund_election.value
