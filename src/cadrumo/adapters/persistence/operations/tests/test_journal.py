@@ -8,6 +8,7 @@ import multiprocessing
 import os
 import sys
 import threading
+from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from multiprocessing.queues import Queue
@@ -899,23 +900,43 @@ def test_the_event_loop_file_io_gate_detects_a_port_that_reads_on_the_loop(tmp_p
     assert any(access.startswith("open:") and access.endswith(f"{'a' * 64}.json") for access in loop_io), loop_io
 
 
-_ROOT_PREPARATION_CALLS: list[list[tuple[str, str]] | None] = [None]
+class _RootPreparationRecorder:
+    """An audit hook recording directory creation and mode changes while its test runs.
+
+    An audit hook cannot be removed: Python keeps calling it until the
+    interpreter has gone, including while module globals are being cleared at
+    shutdown. So it reads only its own attributes, and once its test has ended
+    it returns before reading anything else.
+    """
+
+    def __init__(self) -> None:
+        self.active = True
+        self.calls: list[tuple[str, str]] = []
+
+    def __call__(self, event: str, arguments: object) -> None:
+        if not self.active or event not in {"os.mkdir", "os.chmod"}:
+            return
+        if not isinstance(arguments, tuple) or not arguments:
+            return
+        target = arguments[0]
+        if isinstance(target, (str, os.PathLike)):
+            self.calls.append((event, os.path.normcase(os.fspath(target))))
 
 
-def _record_root_preparation(event: str, arguments: tuple[object, ...]) -> None:
-    recorded = _ROOT_PREPARATION_CALLS[0]
-    if recorded is None or event not in {"os.mkdir", "os.chmod"} or not arguments:
-        return
-    target = arguments[0]
-    if isinstance(target, (str, os.PathLike)):
-        recorded.append((event, os.path.normcase(os.fspath(target))))
+@pytest.fixture(name="root_preparation")
+def _root_preparation() -> Iterator[_RootPreparationRecorder]:
+    """A recorder installed for one test and made inert when it ends."""
+    recorder = _RootPreparationRecorder()
+    sys.addaudithook(recorder)
+    try:
+        yield recorder
+    finally:
+        recorder.active = False
 
 
-# An audit hook cannot be removed; outside a recording it returns at once.
-sys.addaudithook(_record_root_preparation)
-
-
-def test_journal_and_lease_transitions_prepare_the_shared_root_once_per_repository(tmp_path: Path) -> None:
+def test_journal_and_lease_transitions_prepare_the_shared_root_once_per_repository(
+    tmp_path: Path, root_preparation: _RootPreparationRecorder
+) -> None:
     """Many transitions create and restrict the operation-journal root once, not once per call."""
     storage_root = tmp_path / "state"
     journal_root = os.path.normcase(os.fspath(storage_root / "operation-journals"))
@@ -923,23 +944,20 @@ def test_journal_and_lease_transitions_prepare_the_shared_root_once_per_reposito
     leases = OperationLeaseFilesystemRepository(storage_root=storage_root)
     lease = journal_lease()
     snapshots = tuple(journal_snapshot(revision=revision, sequence=revision + 1) for revision in range(8))
-    recorded: list[tuple[str, str]] = []
-    _ROOT_PREPARATION_CALLS[0] = recorded
-    try:
 
-        async def transitions() -> None:
-            await leases.inspect(lease.scope_ref, lease.operation_id, observed_at=STARTED)
-            await leases.acquire(lease, observed_at=STARTED)
-            await journal.create(snapshots[0], lease=lease)
-            for expected_revision, snapshot in enumerate(snapshots[1:]):
-                await journal.commit(snapshot, expected_revision=expected_revision, lease=lease)
-            renewed = lease.model_copy(update={"expires_at": lease.expires_at + timedelta(minutes=1)})
-            await leases.compare_and_swap(lease, renewed, observed_at=STARTED)
-            await leases.release(renewed, observed_at=STARTED)
+    async def transitions() -> None:
+        await leases.inspect(lease.scope_ref, lease.operation_id, observed_at=STARTED)
+        await leases.acquire(lease, observed_at=STARTED)
+        await journal.create(snapshots[0], lease=lease)
+        for expected_revision, snapshot in enumerate(snapshots[1:]):
+            await journal.commit(snapshot, expected_revision=expected_revision, lease=lease)
+        renewed = lease.model_copy(update={"expires_at": lease.expires_at + timedelta(minutes=1)})
+        await leases.compare_and_swap(lease, renewed, observed_at=STARTED)
+        await leases.release(renewed, observed_at=STARTED)
 
-        asyncio.run(transitions())
-    finally:
-        _ROOT_PREPARATION_CALLS[0] = None
+    asyncio.run(transitions())
+    root_preparation.active = False
+    recorded = root_preparation.calls
 
     storage_root_key = os.path.normcase(os.fspath(storage_root))
     # One preparation each for the lease port and the journal port.
