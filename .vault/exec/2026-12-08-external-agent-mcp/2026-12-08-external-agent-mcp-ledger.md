@@ -5,7 +5,7 @@ tags:
 date: '2026-12-08'
 modified: '2026-12-09'
 body_schema: 'body-v2'
-body_hash: 'sha256:f82c14069081d3766b28200462bb11ec6a9191e31004fc6c5a460af692481618'
+body_hash: 'sha256:6ecb49d2e148276970cbc90f88080068ca6e03b15ecf8037035da752b7ff2b62'
 related:
   - "[[2026-12-08-external-agent-mcp-plan]]"
 ---
@@ -623,6 +623,27 @@ related:
 - `S03` `verify:` `pytest dev/operation_contract_manifest/tests/test_operation_frontend_parity.py (360)` -> `pass`
 - `S03` `verify:` `mutations: desktop act admitted to a local client fails the matrix test; a frontend-dependent refusal fails the parity test` -> `pass`
 - `S03` `verify:` `ruff check, ruff format, ty on the file` -> `pass`
+- `S86` `M` `dev/mcp_eval/door_ladder/__main__.py`
+- `S86` `A` `dev/mcp_eval/door_ladder/command.py`
+- `S86` `M` `dev/mcp_eval/door_ladder/agent_probe.py`
+- `S86` `M` `dev/mcp_eval/door_ladder/harness.py`
+- `S86` `A` `dev/mcp_eval/door_ladder/native_custody.py`
+- `S86` `M` `dev/mcp_eval/door_ladder/planted_defect.py`
+- `S86` `M` `dev/mcp_eval/door_ladder/tree_judgement.py`
+- `S86` `A` `dev/mcp_eval/tests/test_door_ladder_gate.py`
+- `S86` `A` `dev/mcp_eval/tests/test_door_ladder_provisioning.py`
+- `S86` `M` `.vault/plan/2026-12-08-external-agent-mcp-plan.md`
+- `S86` `verify:` `pytest dev/mcp_eval/tests/test_door_ladder_*.py (53 passed, 53 collected)` -> `pass`
+- `S86` `verify:` `ruff check, ruff format --check, ty check on dev/mcp_eval/door_ladder and the door-ladder tests` -> `pass`
+- `S86` `verify:` `lint-imports --config .importlinter (31 kept, 0 broken)` -> `pass`
+- `S86` `verify:` `python -m dev.mcp_eval.door_ladder (harness, R01-R20 not_reachable with parts named, none fail)` -> `pass`
+- `S86` `verify:` `python -m dev.mcp_eval.door_ladder --expect-green nonexistent --expect-green K1 (exit 2, every repeated name gated)` -> `pass`
+- `S86` `verify:` `python -m dev.mcp_eval.door_ladder --package (source 2edae742d7, stale against the checkout) --expect-green inside.bundled-agent --expect-green legacy.stdio-key (K1-K3 not_run package.stale, exit 1 as required)` -> `pass`
+- `S86` `verify:` `python -m dev.mcp_eval.door_ladder --package (source 923f70d03a, checkout match) --expect-green inside.bundled-agent --expect-green legacy.stdio-key (exit 0)` -> `pass`
+- `S86` `verify:` `door-ladder[windows] inside.bundled-agent` -> `pass`
+- `S86` `verify:` `door-ladder[windows] legacy.stdio-key` -> `pass`
+- `S86` `verify:` `python -m dev.mcp_eval.door_ladder.planted_defect --package (source 923f70d03a; K1 fail on the outside admission, planted copy removed)` -> `pass`
+- `S86` `verify:` `native credential listing after the package runs equals its capture before them (211 targets)` -> `pass`
 
 ## Notes
 
@@ -675,3 +696,7 @@ related:
 - `S03` S11, S14 and S15 must declare `desktop_persons` for the key, switch, bind, port, clock and session acts they register. No family marker identifies those acts, so the F2(a) guard for them becomes a review check of those Steps.
 - `S03` Pre-existing since accfb5887d, reproduced at 75f8f35f0b: `test_operation_frontend_parity.py's` two frontend-label parity tests fail. `test_command_operation_join.py's` 3 failures are as before. Not run: the whole runtime host suite, which was stopped for low memory; one matrix test hit `KDF_RESOURCE_LIMIT` under that pressure and passed when rerun alone.
 - `S03` Correction: the two frontend-label parity failures started at accfb5887d, so they were an S03 regression, not pre-existing. The tests now assert that no frontend named changes an answer: an ordinary operation is admitted from every frontend to both session kinds, and a person's act gets one answer per connection whatever frontend is named. The person's-act matrix is session kind by verified peer class, with the admitting peers written out in the test, plus a check that every act the public contract shows as the person's is non-open in the table.
+- `S86` Reopened after its review: the earlier 37-passed count was wrong (32 were collected), its verify lines used the wrong form, and its gate row gated K3 alone on a package that did not match the checkout. The green set on Windows is re-recorded here: K1 and K3, on a package matching the checkout.
+- `S86` Two native credentials the review's package run left were deleted by exact full target from the diff of its captures; the listing then equalled its pre-run capture. No other target was touched.
+- `S86` Obligations left to later Steps: R07's before-any-protocol-byte comparison beyond the body, R04's no-verification-attempted and the R21-R23 attach-mode door and key-file inputs belong to S28 and S33. R20 is reconciled in the catalogue: reachable with the door and switch, admission with a key joins it as a sub-check.
+- `S86` just check-import-boundaries exits 7 with 0 hard findings and 31/31 contracts kept: the graph-authority and loadability components report unavailable, an operational status unchanged from the earlier close. Discovery ran without semantic search.
