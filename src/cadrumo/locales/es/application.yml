@@ -3955,6 +3955,11 @@ application:
       value_presentation_data_type_undeclared: No se ha declarado cómo mostrar los
         valores del tipo de dato %{data_type}, así que la cifra no se muestra. Los
         datos incluidos están incompletos y nada de lo que has introducido lo causa.
+      verification_race_calculation_changed: El cálculo guardado cambió mientras se
+        comprobaba esta declaración; no se ha guardado nada. Vuelve a comprobarla.
+      verification_race_workflow_changed: Los datos en los que se basa la comprobación
+        cambiaron mientras se comprobaba esta declaración; no se ha guardado nada.
+        Vuelve a comprobarla.
       verification_report_not_found: No existe ningún informe de comprobación con
         id=%{verification_report_id}.
       withholding_order_number_above_form_ceiling: El número de orden %{order_number}

@@ -3954,6 +3954,11 @@ application:
       value_presentation_data_type_undeclared: No s'ha declarat com mostrar els valors
         del tipus de dada %{data_type}, així que la xifra no es mostra. Les dades
         incloses són incompletes i res del que has introduït ho causa.
+      verification_race_calculation_changed: El càlcul desat ha canviat mentre es
+        comprovava aquesta declaració; no s'ha desat res. Torna-la a comprovar.
+      verification_race_workflow_changed: Les dades en què es basa la comprovació
+        han canviat mentre es comprovava aquesta declaració; no s'ha desat res. Torna-la
+        a comprovar.
       verification_report_not_found: No s'ha trobat cap informe de comprovació amb
         id=%{verification_report_id}.
       withholding_order_number_above_form_ceiling: El número d'ordre %{order_number}

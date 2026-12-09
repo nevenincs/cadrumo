@@ -51,6 +51,7 @@ from .action_errors import (
     CalculationRevisionNotFoundError,
     CalculationRevisionStateError,
     ModeloProfileReadinessError,
+    ModeloVerificationRaceError,
     WorkUnitNotFoundError,
 )
 from .calculation_note_gate import require_work_unit_calculation_unblocked
@@ -73,6 +74,7 @@ from .m303_regimen_simplificado_scope import (
 from .modelo_bucket_events import build_modelo_bucket_event
 from .participation_writes import build_participation_writes
 from .preconditions import ModeloPreconditionFailure
+from .projection_next_steps import verify_work_step
 from .prorrata_seed_gate import require_filed_prorrata_seed_current
 from .registry_helpers import assert_revision_content_integrity
 from .required_binding_gate import (
@@ -522,7 +524,10 @@ def _prepare_publication(
     if existing is not None:
         return existing, None, revision_id
     if current != target:
-        raise LedgerPersistenceConflictError("calculation revision changed during verification")
+        raise ModeloVerificationRaceError(
+            translated_message="application.modelo.errors.verification_race_calculation_changed",
+            next_step=verify_work_step(work_unit),
+        )
 
     seal = None
     if report.granted_verificado_completo:
@@ -540,7 +545,10 @@ def _prepare_publication(
             if not workflow_current or refreshed_inputs.workflow_profile != inputs.workflow_profile:
                 # The earlier workflow also gates a grant. Its preparation
                 # and audit stay outside this write attempt.
-                raise LedgerPersistenceConflictError("workflow inputs changed during verification")
+                raise ModeloVerificationRaceError(
+                    translated_message="application.modelo.errors.verification_race_workflow_changed",
+                    next_step=verify_work_step(work_unit),
+                )
             seal = _verified_revision_writes(
                 target=target,
                 actor=report.verified_by,

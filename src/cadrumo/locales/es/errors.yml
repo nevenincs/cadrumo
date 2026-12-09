@@ -1347,6 +1347,8 @@ errors:
     locked_journal_busy: Otro programa mantuvo en uso un archivo de registro, así
       que no se pudo leer ni escribir. No se ha perdido nada; vuelve a intentarlo
       en un momento.
+    locked_modelo_verification_race: Otra operación modificó esta declaración mientras
+      se comprobaba; no se ha guardado nada. Vuelve a comprobarla.
     locked_storage_bucket_busy: El bucket de almacenamiento está en uso por otro proceso.
       Espera a que ese proceso termine y vuelve a intentarlo.
     locked_storage_bucket_session: Esta operación requiere un bucket de almacenamiento

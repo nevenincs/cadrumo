@@ -1233,6 +1233,8 @@ errors:
       is locked or unreachable. Unlock the keychain and try again.
     locked_journal_busy: A journal file stayed in use by another program, so it could
       not be read or written. Nothing was lost; try again in a moment.
+    locked_modelo_verification_race: Another operation changed this declaration while
+      it was being checked; nothing was saved. Check it again.
     locked_storage_bucket_busy: The storage bucket is in use by another process. Wait
       for that process to finish and try again.
     locked_storage_bucket_session: This operation requires an unlocked storage bucket.

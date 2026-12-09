@@ -3768,6 +3768,10 @@ application:
       value_presentation_data_type_undeclared: No way to show values of the data type
         %{data_type} is declared, so the figure is not shown. The bundled data is
         incomplete, and nothing you entered caused it.
+      verification_race_calculation_changed: The saved calculation changed while this
+        declaration was being checked; nothing was saved. Check it again.
+      verification_race_workflow_changed: The facts the check relies on changed while
+        this declaration was being checked; nothing was saved. Check it again.
       verification_report_not_found: No check report found with id=%{verification_report_id}.
       withholding_order_number_above_form_ceiling: The order number %{order_number}
         is above the highest order number the form allows. Use a lower number.

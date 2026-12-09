@@ -672,6 +672,16 @@ DECLARED_ERROR_CODES: tuple[tuple[str, ErrorCode], ...] = (
         ),
     ),
     (
+        "cadrumo.application.modelo.action_errors.ModeloVerificationRaceError",
+        ErrorCode(
+            code="LOCKED_MODELO_VERIFICATION_RACE",
+            category=ErrorCategory.LOCKED,
+            message_key="errors.locked.locked_modelo_verification_race",
+            retryable=True,
+            runbook_id=None,
+        ),
+    ),
+    (
         "cadrumo.application.modelo.action_errors.ModeloOperationSubjectNotWorkUnitError",
         ErrorCode(
             code="REFUSED_MODELO_OPERATION_SUBJECT_NOT_WORK_UNIT",

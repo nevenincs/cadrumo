@@ -3906,6 +3906,10 @@ application:
       value_presentation_data_type_undeclared: Nincs megadva, hogyan jelenjenek meg
         a(z) %{data_type} adattípus értékei, ezért az érték nem látható. A mellékelt
         adatok hiányosak, és semmi, amit megadtál, nem okozta.
+      verification_race_calculation_changed: A mentett számítás megváltozott a bevallás
+        ellenőrzése közben; semmi sem lett mentve. Ellenőrizd újra.
+      verification_race_workflow_changed: Az ellenőrzés alapjául szolgáló adatok megváltoztak
+        a bevallás ellenőrzése közben; semmi sem lett mentve. Ellenőrizd újra.
       verification_report_not_found: 'Nem található ellenőrzési jelentés ezzel az
         azonosítóval: %{verification_report_id}.'
       withholding_order_number_above_form_ceiling: A(z) %{order_number} sorszám meghaladja
