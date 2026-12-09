@@ -13,8 +13,8 @@ from typing import Any, Final
 import psutil
 
 from .lane_errors import UnavailableError
+from .lane_stage import TESTING
 
-_TESTING: Final = Path(__file__).resolve().parents[2] / "build" / "windows-x64" / "desktop" / "testing"
 _CLOSE_SECONDS: Final = 60.0
 _AMBIENT_EXCLUDED: Final = ("CADRUMO_", "PYTHON", "VIRTUAL_ENV", "UV_", "WEBVIEW2_")
 
@@ -97,7 +97,7 @@ def require_no_desktop() -> None:
     The desktop is one instance per account, so the run's own would only hand
     its window to the one already open.
     """
-    for desktop in classify_desktops(_desktop_processes(), _TESTING):
+    for desktop in classify_desktops(_desktop_processes(), TESTING):
         if not desktop.test_build:
             raise UnavailableError(
                 f"the Cadrumo desktop is open (process {desktop.pid}); close it, then run the lane again"

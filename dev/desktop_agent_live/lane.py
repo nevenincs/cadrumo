@@ -69,7 +69,7 @@ from .desktop_cleanup import Watch, desktop_exit_code, settle_desktop
 from .desktop_processes import person_environment, person_storage_root, require_no_desktop
 from .lane_diagnostics import ready_lanes, sign_in_failures
 from .lane_errors import UnavailableError
-from .lane_stage import TestHost, require_current, snapshot_report, stage_package, test_host
+from .lane_stage import BUILD, TestHost, require_current, snapshot_report, stage_package, test_host
 from .scans import (
     ScanResult,
     descendants,
@@ -84,9 +84,6 @@ if TYPE_CHECKING:
 
 _REPOSITORY: Final = Path(__file__).resolve().parents[2]
 _FRONTEND: Final = _REPOSITORY / "native" / "desktop" / "frontend"
-_BUILD: Final = _REPOSITORY / "build" / "windows-x64"
-_STAGE: Final = _BUILD / "stage"
-_TESTING: Final = _BUILD / "desktop" / "testing"
 _PACKAGED_ENTRY: Final = "http://tauri.localhost/index.html"
 _DEVTOOLS_SECONDS: Final = 120.0
 _RUNTIME_SECONDS: Final = 120.0
@@ -351,7 +348,7 @@ def live_configuration(results: Path) -> dict[str, Any]:
     if node is None:
         raise UnavailableError("node is not on PATH")
     environment = {name: value for name, value in os.environ.items() if not name.upper().startswith(_AMBIENT_EXCLUDED)}
-    environment["CADRUMO_CMAKE_BINARY_DIR"] = str(_BUILD)
+    environment["CADRUMO_CMAKE_BINARY_DIR"] = str(BUILD)
     environment["CADRUMO_DEV_DESKTOP_LIVE_RESULTS"] = str(results)
     outcome = run_command(
         [node, "--input-type=module", "-e", _CONFIGURATION_READER, _LIVE_CONFIGURATION.as_uri()],
@@ -406,7 +403,7 @@ def playwright_environment(
     """
     environment = {name: value for name, value in os.environ.items() if not name.upper().startswith(_AMBIENT_EXCLUDED)}
     environment |= {
-        "CADRUMO_CMAKE_BINARY_DIR": str(_BUILD),
+        "CADRUMO_CMAKE_BINARY_DIR": str(BUILD),
         "CADRUMO_DEV_DESKTOP_LIVE_ENDPOINT": endpoint,
         "CADRUMO_DEV_DESKTOP_LIVE_ENTRY": entry,
         "CADRUMO_DEV_DESKTOP_LIVE_RESULTS": str(results),
