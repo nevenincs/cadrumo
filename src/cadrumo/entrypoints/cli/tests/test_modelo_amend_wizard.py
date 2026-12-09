@@ -148,6 +148,11 @@ _M130_UNRECORDED_BINDINGS = {
     "modelo-130-volumen-ingresos-agrario": "0",
     "irpf.previous_year_economic_activity_net_income": "20000.00",
 }
+# Box 13 leaves its reduction out while last year's income is unstated (RIRPF art. 110.3.c), so the
+# recalculation states it when given and never refuses for it.
+_M130_REQUIRED_UNRECORDED_BINDINGS = frozenset(_M130_UNRECORDED_BINDINGS) - {
+    "irpf.previous_year_economic_activity_net_income"
+}
 
 # M303 casilla 07 is the régimen-general 21% base imponible; the authority-selected
 # revision declares no required-manual casillas, so a baseline carrying 07 alone is
@@ -634,10 +639,13 @@ def test_amend_m130_without_stated_bindings_refuses_naming_each_unrecorded_one(
     """
     work_unit_id = create_m130_work_unit()
     baseline_filing_id = _import_external_baseline(work_unit_id)
-    partial = dict(list(_M130_UNRECORDED_BINDINGS.items())[:2])
+    partial = {
+        binding_id: _M130_UNRECORDED_BINDINGS[binding_id]
+        for binding_id in sorted(_M130_REQUIRED_UNRECORDED_BINDINGS)[:2]
+    }
     for bindings, expected_missing in (
-        (None, set(_M130_UNRECORDED_BINDINGS)),
-        (partial, set(_M130_UNRECORDED_BINDINGS) - set(partial)),
+        (None, set(_M130_REQUIRED_UNRECORDED_BINDINGS)),
+        (partial, set(_M130_REQUIRED_UNRECORDED_BINDINGS) - set(partial)),
     ):
         result = _amend_via_shared_path(
             from_filing_record_id=baseline_filing_id,
