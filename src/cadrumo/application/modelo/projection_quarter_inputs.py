@@ -7,10 +7,10 @@ which values they read, so the estimate's refusal names those boxes from that
 form, in the language of the refusal's words, and never repeats a figure.
 
 A box counts as open when the form asks the filer for it, or when the
-calculation could not produce it and none of the boxes it reads failed too: it
+calculation could not produce it and none of the boxes it reads is open too: it
 failed at its source, not only because another box did. A box that failed while
-reading a figure some other box could not produce is left to that box, which
-the sentence names instead.
+reading a figure some other box could not produce, or one the filer has still
+to give, is left to that box, which the sentence names instead.
 """
 
 from __future__ import annotations
@@ -37,9 +37,11 @@ _INPUT_SEPARATOR = ", "
 
 
 def _open_fields(fields: tuple[ModeloFormField, ...]) -> tuple[ModeloFormField, ...]:
-    """The fields that name what is missing: asked of the filer, or failed without reading another failed box."""
-    failed = frozenset(
-        address_key(field.address)[1] for field in fields if field.origin is ModeloFormOrigin.CALCULATION_FAILED
+    """The fields that name what is missing: asked of the filer, or failed without reading another open box."""
+    unresolved = frozenset(
+        address_key(field.address)[1]
+        for field in fields
+        if field.origin in (ModeloFormOrigin.CALCULATION_FAILED, ModeloFormOrigin.NEEDS_INPUT)
     )
     return tuple(
         field
@@ -47,7 +49,7 @@ def _open_fields(fields: tuple[ModeloFormField, ...]) -> tuple[ModeloFormField, 
         if field.origin is ModeloFormOrigin.NEEDS_INPUT
         or (
             field.origin is ModeloFormOrigin.CALCULATION_FAILED
-            and not any(operand in failed for operand in field.formula_operands)
+            and not any(operand in unresolved for operand in field.formula_operands)
         )
     )
 
