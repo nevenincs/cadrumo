@@ -43,37 +43,37 @@ def run_with_secret_descriptor(
 ) -> subprocess.CompletedProcess[str]:
     """Run ``build_argv(descriptor)`` with ``secret`` readable on ``descriptor`` and ``input_text`` on stdin.
 
-    The secret is written whole and its write end closed before the child
-    starts, so the child reads it to end of stream. Stdin is fed while the
-    child runs, so a child that never reads it cannot hold the run past
-    ``timeout``. Output is decoded as UTF-8 with universal newlines, as
+    The parent's read end is closed as soon as the child exists, and the
+    secret is then written from its own thread, whose write end it closes, so
+    the child reads it to end of stream. Stdin is fed the same way. Written
+    before the launch, a secret larger than the pipe buffer would block with
+    no reader yet; fed while the child runs, neither input lets a child that
+    never reads it hold the run past ``timeout``. Output is decoded as UTF-8 with universal newlines, as
     :func:`subprocess.run` does in text mode, and a child still running at
     ``timeout`` is terminated and reported with
     :class:`subprocess.TimeoutExpired`.
     """
-    read_end, write_end = os.pipe()
+    feed = _SecretFeed(secret)
     try:
-        try:
-            _write_all(write_end, secret)
-        finally:
-            os.close(write_end)
         if sys.platform == "win32":
             return _run_windows(
                 build_argv(WINDOWS_CHILD_DESCRIPTOR),
-                secret_handle=read_end,
+                secret_handle=feed.read_end,
+                after_spawn=feed.start,
                 input_text=input_text,
                 cwd=cwd,
                 env=env,
                 timeout=timeout,
             )
         completed = run_audited_process(
-            build_argv(read_end),
+            build_argv(feed.read_end),
             capture_output=True,
             cwd=cwd,
             env=env,
             input=input_text.encode("utf-8"),
             timeout=timeout,
-            pass_fds=(read_end,),
+            pass_fds=(feed.read_end,),
+            after_spawn=lambda _process: feed.start(),
         )
         return subprocess.CompletedProcess(
             completed.args,
@@ -82,7 +82,40 @@ def run_with_secret_descriptor(
             _decode(_captured(completed.stderr)),
         )
     finally:
-        os.close(read_end)
+        feed.finish()
+
+
+class _SecretFeed:
+    """The secret's pipe: the child inherits its read end, and a thread writes it once the child exists."""
+
+    def __init__(self, secret: bytes) -> None:
+        self.read_end, self._write_end = os.pipe()
+        self._secret = secret
+        self._read_open = True
+        self._thread: threading.Thread | None = None
+
+    def start(self) -> None:
+        """Close the parent's read end, which the child now holds, and write the secret from its own thread.
+
+        With the parent's copy closed, a child that exits or is stopped without
+        reading breaks the pipe, which ends the writer.
+        """
+        self._close_read_end()
+        self._thread = threading.Thread(target=_feed, args=(self._write_end, self._secret), daemon=True)
+        self._thread.start()
+
+    def finish(self) -> None:
+        """Release both ends: the writer closes its own once started, otherwise it is closed unwritten here."""
+        self._close_read_end()
+        if self._thread is None:
+            os.close(self._write_end)
+        else:
+            self._thread.join()
+
+    def _close_read_end(self) -> None:
+        if self._read_open:
+            self._read_open = False
+            os.close(self.read_end)
 
 
 def _write_all(descriptor: int, data: bytes) -> None:
@@ -224,12 +257,16 @@ if sys.platform == "win32":
         argv: Sequence[str],
         *,
         secret_handle: int,
+        after_spawn: Callable[[], None],
         input_text: str,
         cwd: Path,
         env: Mapping[str, str],
         timeout: float,
     ) -> subprocess.CompletedProcess[str]:
-        """Start ``argv`` with an allowlisted HANDLE named as a C runtime descriptor, then collect it."""
+        """Start ``argv`` with an allowlisted HANDLE named as a C runtime descriptor, then collect it.
+
+        ``after_spawn`` runs once the child exists, before it is collected.
+        """
         stdin_read, stdin_write = os.pipe()
         stdout_read, stdout_write = os.pipe()
         stderr_read, stderr_write = os.pipe()
@@ -242,6 +279,7 @@ if sys.platform == "win32":
             process = _create_process(argv, handles=handles, cwd=cwd, env=env)
             for descriptor in (stdin_read, stdout_write, stderr_write):
                 _close(descriptor, open_ends)
+            after_spawn()
             return _collect(
                 argv,
                 process,

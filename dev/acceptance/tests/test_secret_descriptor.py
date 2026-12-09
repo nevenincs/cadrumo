@@ -8,6 +8,7 @@ import os
 import subprocess
 import sys
 import sysconfig
+import threading
 import time
 from pathlib import Path
 
@@ -90,6 +91,45 @@ def test_a_child_that_outlives_its_timeout_is_stopped_and_reported(tmp_path: Pat
             timeout=3,
         )
     assert time.monotonic() - started < 60
+
+
+#: Far past any OS pipe buffer, so a secret written before the child exists has no reader to drain it.
+_LARGE_SECRET_BYTES = 4 * 1024**2
+#: A child that reads its descriptor and exits does so in well under this.
+_LARGE_SECRET_CHILD_TIMEOUT_SECONDS = 60
+#: Past the child's own timeout, so only a launch that never returns outlasts it.
+_LARGE_SECRET_BOUND_SECONDS = 90
+
+_DESCRIPTOR_DIGEST = (
+    "import hashlib, os, sys\n"
+    "with os.fdopen(int(sys.argv[1]), 'rb') as secret:\n"
+    "    print(len(data := secret.read()), hashlib.sha256(data).hexdigest())\n"
+)
+
+
+def test_a_secret_larger_than_the_pipe_buffer_reaches_the_child_whole(tmp_path: Path) -> None:
+    """The secret is fed once the child exists, so its size cannot deadlock the launch."""
+    secret = bytes(range(256)) * (_LARGE_SECRET_BYTES // 256)
+    outcome: list[subprocess.CompletedProcess[str]] = []
+    run = threading.Thread(
+        target=lambda: outcome.append(
+            run_with_secret_descriptor(
+                lambda descriptor: [sys.executable, "-c", _DESCRIPTOR_DIGEST, str(descriptor)],
+                secret=secret,
+                input_text="",
+                cwd=tmp_path,
+                env=dict(os.environ),
+                timeout=_LARGE_SECRET_CHILD_TIMEOUT_SECONDS,
+            )
+        ),
+        daemon=True,
+    )
+    run.start()
+    run.join(_LARGE_SECRET_BOUND_SECONDS)
+    assert not run.is_alive(), "the launch did not return: the secret blocked with no reader"
+    [completed] = outcome
+    assert completed.returncode == 0, completed
+    assert completed.stdout.split() == [str(len(secret)), hashlib.sha256(secret).hexdigest()]
 
 
 def _console_script(name: str) -> Path:
