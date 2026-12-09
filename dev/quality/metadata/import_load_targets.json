@@ -350,6 +350,7 @@
         "cadrumo.adapters.persistence.storage.custody.acceleration_receipt_crypto",
         "cadrumo.adapters.persistence.storage.custody.acceleration_receipt_document",
         "cadrumo.adapters.persistence.storage.custody.acceleration_session_prune",
+        "cadrumo.adapters.persistence.storage.custody.archive_snapshot_scratch",
         "cadrumo.adapters.persistence.storage.custody.automation_client_credentials",
         "cadrumo.adapters.persistence.storage.custody.automation_control_projection",
         "cadrumo.adapters.persistence.storage.custody.automation_control_publication",

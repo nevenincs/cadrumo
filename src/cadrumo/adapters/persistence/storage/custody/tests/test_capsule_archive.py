@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import gzip
 import io
+import os
 import sqlite3
 import tarfile
 import tempfile
@@ -45,7 +46,9 @@ from cadrumo.application.user_profile.custody_ports import profile_custody_recov
 from cadrumo.application.user_profile.recovery_custody import enroll_profile_recovery
 from cadrumo.application.user_profile.registration import register_profile_with_credentials
 from cadrumo.core.hashing import canonical_json_bytes
+from cadrumo.core.locks import release_lock, try_lock
 from cadrumo.core.storage_taxonomy import StorageCategory
+from cadrumo.core.storage_taxonomy_locations import storage_path
 from cadrumo.domain.buckets.errors import BucketImportError
 from cadrumo.domain.user_profile.values import UserProfileFact
 
@@ -411,6 +414,37 @@ def test_archive_refusals_do_not_leave_snapshot_or_restore_buffers(
         with pytest.raises(BucketImportError), open_profile_capsule_archive(archive):
             pytest.fail("an archive without its full gzip checksum was accepted")
         assert not list(scratch.iterdir())
+
+
+def test_an_export_removes_the_plaintext_snapshots_a_crashed_export_left_and_spares_a_running_one(
+    tmp_path: Path,
+) -> None:
+    with isolated_profile_storage_root(tmp_path=tmp_path):
+        profile_id = _register()
+        temporary_root = storage_path(StorageCategory.TEMPORARY_FILES)
+        temporary_root.mkdir(parents=True, exist_ok=True)
+        crashed = temporary_root / "cadrumo-archive-crashed"
+        released = temporary_root / "cadrumo-archive-released"
+        running = temporary_root / "cadrumo-archive-running"
+        for directory in (crashed, released, running):
+            directory.mkdir()
+            (directory / "snapshot.sqlite").write_bytes(b"synthetic decrypted profile pages")
+        (temporary_root / "cadrumo-archive-released.held").touch()
+        (temporary_root / "cadrumo-archive-orphan.held").touch()
+        running_hold = os.open(temporary_root / "cadrumo-archive-running.held", os.O_RDWR | os.O_CREAT, 0o600)
+        try:
+            assert try_lock(running_hold)
+
+            export_profile_capsule_archive(profile_id=UUID(profile_id), target=tmp_path / "swept.cadrumo-bucket.tar.gz")
+
+            assert sorted(entry.name for entry in temporary_root.glob("cadrumo-archive-*")) == [
+                "cadrumo-archive-running",
+                "cadrumo-archive-running.held",
+            ]
+            assert (running / "snapshot.sqlite").read_bytes() == b"synthetic decrypted profile pages"
+        finally:
+            release_lock(running_hold)
+            os.close(running_hold)
 
 
 def test_the_recovery_slot_is_the_declared_constant_width() -> None:

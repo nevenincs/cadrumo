@@ -27,6 +27,7 @@ from ...core.identity.digest import ContentDigest
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.product_identity import PRODUCT_IDENTITY
 from ...core.profile_archive_limits import PROFILE_ARCHIVE_MAX_DATABASE_BYTES, PROFILE_ARCHIVE_MAX_METADATA_BYTES
+from ...core.storage_environment import ensure_storage_root
 from ...core.storage_taxonomy import StorageCategory
 from ...core.storage_taxonomy_locations import storage_path
 from ...core.time.clock import now as clock_now
@@ -171,8 +172,8 @@ def inspect_profile_capsule_archive(source: Path) -> ProfileCapsuleArchiveInspec
 def open_profile_capsule_archive(source: Path) -> Generator[ProfileCapsuleSource]:
     """Decode bounded ciphertext to a private file held through restore."""
     # The decoded database is plaintext profile data, so it stays under the storage root, never in process temp.
-    temporary_root = storage_path(StorageCategory.TEMPORARY_FILES, settings=load_settings())
-    temporary_root.mkdir(parents=True, exist_ok=True, mode=0o700)
+    # It is unnamed (unlinked on POSIX, delete-on-close on Windows), so a crash leaves nothing to sweep.
+    temporary_root = ensure_storage_root(storage_path(StorageCategory.TEMPORARY_FILES, settings=load_settings()))
     with (
         TemporaryFile(dir=temporary_root) as temporary,
         os.fdopen(temporary.fileno(), "r+b", closefd=False) as database,

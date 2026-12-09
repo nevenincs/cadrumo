@@ -1,0 +1,112 @@
+"""Private directories under the storage root's temporary location for plaintext profile snapshots.
+
+A snapshot of a profile database is decrypted profile data, so it is written
+under the storage root, never in process temp, and nothing may outlive the
+export that made it. A crashed export cannot clean up after itself, so the next
+snapshot removes what an earlier one left.
+
+Each directory has a hold file beside it (``<directory>.held``). The hold is
+created and locked before its directory exists and released only after the
+directory is gone, and both steps run under one creation lock the removal takes
+as well. So a directory whose hold is missing, or whose hold can be locked,
+belongs to no running export: its process ended before removing it.
+"""
+
+from __future__ import annotations
+
+import os
+import secrets
+import shutil
+import sys
+from collections.abc import Generator
+from contextlib import contextmanager
+from pathlib import Path
+from typing import Final
+
+from .....core.link_safety import is_link_like
+from .....core.locks import exclusive_file_lock, release_lock, try_lock
+from .....core.logging import get_logger
+from .....core.storage_environment import ensure_storage_root
+
+log = get_logger(__name__)
+
+_DIRECTORY_PREFIX: Final[str] = "cadrumo-archive-"
+_HOLD_SUFFIX: Final[str] = ".held"
+#: Serializes creating and releasing holds against removal; outside the directory prefix, so never swept.
+_CREATION_LOCK_NAME: Final[str] = "archive-snapshot-holds"
+_PRIVATE_DIRECTORY_MODE: Final[int] = 0o700
+_PRIVATE_FILE_MODE: Final[int] = 0o600
+_NO_INHERIT: Final[int] = os.O_NOINHERIT if sys.platform == "win32" else os.O_CLOEXEC
+
+
+@contextmanager
+def archive_snapshot_directory(temporary_root: Path) -> Generator[Path]:
+    """Yield a new private directory under ``temporary_root``, removing it and any abandoned snapshot directory."""
+    ensure_storage_root(temporary_root)
+    with exclusive_file_lock(temporary_root / _CREATION_LOCK_NAME):
+        _remove_abandoned_snapshots(temporary_root)
+        hold, directory = _hold_new_directory(temporary_root)
+    try:
+        try:
+            yield directory
+        finally:
+            shutil.rmtree(directory)
+    finally:
+        with exclusive_file_lock(temporary_root / _CREATION_LOCK_NAME):
+            release_lock(hold)
+            os.close(hold)
+            _hold_path(directory).unlink(missing_ok=True)
+
+
+def _hold_path(directory: Path) -> Path:
+    return directory.with_name(directory.name + _HOLD_SUFFIX)
+
+
+def _hold_new_directory(temporary_root: Path) -> tuple[int, Path]:
+    while True:
+        directory = temporary_root / f"{_DIRECTORY_PREFIX}{secrets.token_hex(8)}"
+        try:
+            hold = os.open(_hold_path(directory), os.O_RDWR | os.O_CREAT | os.O_EXCL | _NO_INHERIT, _PRIVATE_FILE_MODE)
+        except FileExistsError:
+            continue
+        break
+    try:
+        if not try_lock(hold):
+            raise RuntimeError(f"a freshly created snapshot hold is already locked: {_hold_path(directory)}")
+        directory.mkdir(mode=_PRIVATE_DIRECTORY_MODE)
+    except BaseException:
+        os.close(hold)
+        _hold_path(directory).unlink(missing_ok=True)
+        raise
+    return hold, directory
+
+
+def _remove_abandoned_snapshots(temporary_root: Path) -> None:
+    """Remove each snapshot directory, and each hold, that no running export holds."""
+    for entry in temporary_root.glob(f"{_DIRECTORY_PREFIX}*"):
+        directory = entry.with_name(entry.name.removesuffix(_HOLD_SUFFIX))
+        if entry != directory and directory.exists():
+            continue  # the directory's own entry decides for both
+        try:
+            if _is_held(_hold_path(directory)):
+                continue
+            if directory.is_dir() and not is_link_like(directory):
+                shutil.rmtree(directory)
+            _hold_path(directory).unlink(missing_ok=True)
+        except OSError:
+            # The next snapshot tries again; an export is not refused for an earlier one's leftover.
+            log.warning("archive snapshot: could not remove an abandoned snapshot directory", exc_info=True)
+
+
+def _is_held(hold: Path) -> bool:
+    try:
+        descriptor = os.open(hold, os.O_RDWR | _NO_INHERIT)
+    except FileNotFoundError:
+        return False
+    try:
+        if not try_lock(descriptor):
+            return True
+        release_lock(descriptor)
+        return False
+    finally:
+        os.close(descriptor)

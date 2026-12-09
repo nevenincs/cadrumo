@@ -9,7 +9,6 @@ from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from tempfile import TemporaryDirectory
 from typing import TYPE_CHECKING, cast
 from uuid import UUID
 
@@ -19,6 +18,7 @@ from .....core.paths import effective_storage_root
 from .....core.profile_publication import ProfilePublicationKindValue
 from .....core.storage_taxonomy import StorageCategory
 from .....core.storage_taxonomy_locations import storage_location
+from .archive_snapshot_scratch import archive_snapshot_directory
 from .capsule_data import (
     read_password_envelope,
     read_password_envelope_fd,
@@ -1100,9 +1100,8 @@ def open_committed_profile_archive_database(
     """Snapshot the canonical database under the same capsule anchor as its password material."""
     # The snapshot is plaintext profile data, so it stays under the storage root, never in process temp.
     temporary_root = effective_storage_root(root) / storage_location(StorageCategory.TEMPORARY_FILES).relative_path()
-    temporary_root.mkdir(parents=True, exist_ok=True, mode=0o700)
-    with TemporaryDirectory(prefix="cadrumo-archive-", dir=temporary_root) as directory:
-        target = Path(directory) / "snapshot.sqlite"
+    with archive_snapshot_directory(temporary_root) as directory:
+        target = directory / "snapshot.sqlite"
         material, size = _capture_committed_profile_archive_database(
             profile_id, target=target, maximum_database_bytes=maximum_database_bytes, root=root
         )
