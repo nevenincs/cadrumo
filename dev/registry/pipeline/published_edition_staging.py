@@ -56,12 +56,14 @@ def stage_published_modelo(
     The witness is staged in registry shape with the published authored facts
     and shared legal catalogues beside it, because loading a modelo validates
     its bindings against the governed facts and filing-year envelope of the
-    registry that holds it and refuses without them.
+    registry that holds it and refuses without them. A target with no
+    committed tree has nothing published to witness: its first publication
+    validates a fresh candidate instead of comparing against one.
     """
     source_registry_root = bundled_path("registry", "aeat")
     source_modelo_root = source_registry_root / "modelos" / modelo
     revisions = tuple((source_modelo_root / "revisions").iterdir())
-    if len(revisions) == 1:
+    if len(revisions) == 1 or not (source_modelo_root / "revisions" / revision / "export").is_dir():
         return None
     staged_registry_root = root / "published-registry" / "aeat"
     shutil.copytree(source_registry_root / "facts", staged_registry_root / "facts")

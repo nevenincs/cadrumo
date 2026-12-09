@@ -44,6 +44,7 @@ from ..edition_candidate_staging import stage_continuity_metadata
 from ..export_fragment_provenance import ExportFragmentTarget
 from ..export_tree import render_complete_export_tree
 from ..generated_tree_dispositions import GeneratedTreeRecordDriftDisposition, record_drift_dispositions
+from ..published_edition_staging import stage_published_modelo
 from ..render_check import (
     GeneratedExportBootstrapTransport,
     RenderComparison,
@@ -530,6 +531,21 @@ def test_a_single_revision_modelo_stages_no_witness(tmp_path: Path) -> None:
     (only_revision,) = [child.name for child in (single / "revisions").iterdir()]
 
     assert stage_continuity_metadata(single, tmp_path, revision=only_revision) is None
+
+
+def test_a_target_without_a_committed_tree_stages_no_published_witness(tmp_path: Path) -> None:
+    """A first publication has no published tree to witness, so nothing is staged for it."""
+    modelos_root = bundled_path("registry", "aeat", "modelos")
+    modelo, revision = next(
+        (root.name, child.name)
+        for root in sorted(modelos_root.iterdir())
+        if (root / "revisions").is_dir() and len(list((root / "revisions").iterdir())) > 1
+        for child in sorted((root / "revisions").iterdir())
+        if not (child / "export").is_dir()
+    )
+
+    assert stage_published_modelo(tmp_path, modelo=modelo, revision=revision) is None
+    assert not any(tmp_path.iterdir())
 
 
 def _publication_context_for_target(
