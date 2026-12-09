@@ -51,6 +51,7 @@ _REGISTRY_ROOT_FIELDS = frozenset(
         "authored_filing_year",
         "supported_filing_years",
         "revision_projection_direction",
+        "calculation_projection_digest",
         "period",
         "legal",
         "sources",
