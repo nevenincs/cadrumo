@@ -13,7 +13,7 @@ related:
   - '[[2026-12-01-runtime-manager-architecture-linux-session-binding-adr]]'
 modified: '2026-12-10'
 body_schema: body-v2
-body_hash: 'sha256:d47dbbf96c2e1e680905e1797e112c9653f10261a91a79fb372ba8785198ee3e'
+body_hash: 'sha256:e769e46f06c53094408968974ed23bdeab3e829930c3f0f17237e25f11b2c19b'
 ---
 
 <!-- RETIRED: P04, P05, P06, P07, P07a, P08, P09, P10, P11, P12, S08, S10, S11, S13, S14, S16, S17, S19, S21, S26, S27, S29, S30, S31, S32, S34, S36, S37, S38, S40, S41, S42, S43, S45, S46, S47, S48, S49, S50, S51, S52, S53, S54, S55, S56, S57, S58, S59, S60, S61, S62, S63, S64, S65, S66, S68, S69, S70, S71, S73, S74, S75, S76, S77, S78, S79, S80, S81, S82, S83, S84, S85, S92, S93, S94, S95, S96, S97 -->
@@ -86,7 +86,7 @@ The same connection from the real application: the desktop starts the door, and 
 - [x] `P03.S35` - Add token-checked desktop commands for the key acts and for switch, bind and port, decoded from generated contract types, holding a key only in a zeroized buffer; `native/desktop/src-tauri/src/shell/agent_access/mod.rs, native/desktop/src-tauri/src/shell/agent_access/wire.rs`.
 - [x] `P03.S18` - Render ready-made Claude Code, Codex and Cursor configurations in the backend from the key and an address, delivered only on the secret reply; `src/cadrumo/application/user_profile/ (new module)`.
 - [x] `P03.S44` - Build the external-applications settings section: switch, bind, port, door state, and add, list, display, copy and remove of keys and configurations, with its wording as locale keys in es, ca, en and hu through `dev.locales`; `native/desktop/frontend/src/components/settings/AgentAccess.tsx, native/desktop/frontend/src/shell/agentAccess.ts, src/cadrumo/locales/ (through dev.locales)`.
-- [ ] `P03.S98` - Demonstrate the goal: with the desktop application running and the switch on, Claude Code started outside Cadrumo connects with the copied configuration, lists the tools, reads profile data and makes one change on a synthetic profile; `dev/mcp_eval/door_ladder/ (run only)`.
+- [x] `P03.S98` - Demonstrate the goal: with the desktop application running and the switch on, Claude Code started outside Cadrumo connects with the copied configuration, lists the tools, reads profile data and makes one change on a synthetic profile; `dev/mcp_eval/door_ladder/ (run only)`.
 
 ## Parallelization
 

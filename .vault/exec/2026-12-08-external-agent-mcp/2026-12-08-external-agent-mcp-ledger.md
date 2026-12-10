@@ -5,7 +5,7 @@ tags:
 date: '2026-12-08'
 modified: '2026-12-10'
 body_schema: 'body-v2'
-body_hash: 'sha256:bfae80058283e81fcd4e9479950572028e7cfde3e48fb4475fb78770a252458a'
+body_hash: 'sha256:4470ee7512206b957bb9eba29a6f3f307fde773f11a7488fdd390e906e1c31ed'
 related:
   - "[[2026-12-08-external-agent-mcp-plan]]"
 ---
@@ -1053,6 +1053,11 @@ related:
 - `S35` `M` `src/cadrumo/application/user_profile/tests/api_key_secret_reply_vector_source.py`
 - `S35` `verify:` `lint-imports 31 kept 0 broken` -> `pass`
 - `S35` `verify:` `vector source --check fresh and pytest vectors 2` -> `pass`
+- `S98` `M` `native/desktop/tests/packaged/host.mjs`
+- `S98` `A` `native/desktop/tests/packaged/compiled-features.test.mjs`
+- `S98` `M` `native/desktop/tests/packaged-harness.test.mjs`
+- `S98` `verify:` `node --test native/desktop/tests/packaged/compiled-features.test.mjs` -> `pass`
+- `S98` `verify:` `packaged_probe` -> `pass`
 
 ## Notes
 
@@ -1159,3 +1164,6 @@ related:
 - `S28` Follow-up: a key session fills a left-out payload `profile_id` from its key's profile; describe shows it optional; door status names the profile id (status serves no display name)
 - `S28` lint-imports: one broken contract from an uncommitted file of another session `(user_profile/tests/api_key_secret_reply_vector_source.py),` not this change
 - `S35` Add and Show ended Unknown because the relay's closed `operation_projected` envelope refused the `secret_byte_count` member the runtime names before the secret frame; every Unknown now logs its cause, never the key; no desktop build or launch per coordinator
+- `S98` Packaged desktop built incrementally from the branch head: the switch is on by default, and the key was added and shown through the window with its Claude Code configuration; Claude Code outside Cadrumo connected with that configuration and ran status, user-profile.view, two field mutations and ledger.add on a synthetic profile, each read back
+- `S98` Test host read only the flat Cargo fingerprint layout; it now reads either layout
+- `S98` Windows only; Linux and macOS not run
