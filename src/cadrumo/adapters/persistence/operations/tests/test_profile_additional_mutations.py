@@ -208,9 +208,9 @@ def test_registered_row_update_and_remove_publish_exact_row_and_safe_projection(
                         "5" * 64,
                     )
                 )
-                assert stale_remove.terminal_condition is OperationTerminalCondition.FAILED
+                assert stale_remove.terminal_condition is OperationTerminalCondition.REFUSED
                 assert stale_remove.terminal_receipt is not None
-                assert stale_remove.terminal_receipt.failure_error_code == "FAIL_PROFILE_RECORD_CONFLICT"
+                assert stale_remove.terminal_receipt.refusal_ref == "REFUSED_PROFILE_STALE_REVISION"
                 assert (
                     record_to_path_values(_current(profile_id, authority))[f"activities.{row_key}.description"]
                     == "After"
@@ -286,9 +286,9 @@ def test_registered_complete_setup_requires_current_baseline_and_reports_noop(tm
                         "6" * 64,
                     )
                 )
-                assert stale_completion.terminal_condition is OperationTerminalCondition.FAILED
+                assert stale_completion.terminal_condition is OperationTerminalCondition.REFUSED
                 assert stale_completion.terminal_receipt is not None
-                assert stale_completion.terminal_receipt.failure_error_code == "FAIL_PROFILE_RECORD_CONFLICT"
+                assert stale_completion.terminal_receipt.refusal_ref == "REFUSED_PROFILE_STALE_REVISION"
                 assert _current(profile_id, authority).content_digest == result.content_digest
                 repeated = asyncio.run(
                     _settle(

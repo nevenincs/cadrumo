@@ -7799,7 +7799,12 @@ mcp:
         el mateix subjecte no s''ha acabat d''assentar, i holder_operation_id la nomena,
         amb holder_started_at i holder_releases_by quan el runtime sap quan va començar
         i l''últim instant en què allibera el subjecte; iniciar la sessió de nou no
-        canvia res, així que informa''n la persona amb aquest id en lloc de reintentar.
+        canvia res. Espera que aquesta operació s''assenti, després llegeix el subjecte
+        de nou i envia el canvi sobre el seu estat actual; si el subjecte continua
+        ocupat després de holder_releases_by, informa''n la persona amb aquest id.
+        Una escriptura rebutjada amb code REFUSED_PROFILE_STALE_REVISION ha perdut
+        davant d''una altra escriptura: el context del seu error_detail anomena current_revision,
+        així que llegeix el perfil de nou i repeteix el canvi sobre aquesta revisió.
         Una resposta enviada o sense resoldre porta page: la vista de l''espai de
         treball que mostra els registres de l''operació, amb url, un enllaç cadrumo://view
         perquè la persona l''obri; és navegació, no prova d''un canvi. Cada crida

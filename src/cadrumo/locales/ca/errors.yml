@@ -2312,6 +2312,10 @@ errors:
       autenticar aquest perfil.
     refused_profile_schema_validation: Les dades del perfil infringeixen el contracte
       de l'esquema. Corregeix els valors indicats.
+    refused_profile_stale_revision: 'Un altre canvi ha arribat abans a aquest perfil,
+      així que no s''ha desat res: el perfil és ara a la revisió %{current_revision},
+      no a la %{expected_revision}. Llegeix el perfil de nou i repeteix el canvi sobre
+      la revisió %{current_revision}.'
     refused_renta_date_required: Aquesta exempció depèn del que és vigent en l'exercici
       de la renda, així que el càlcul no fa servir la data d'avui. Indica l'exercici
       de presentació.

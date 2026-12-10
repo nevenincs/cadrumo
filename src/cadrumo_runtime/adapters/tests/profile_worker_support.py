@@ -354,7 +354,12 @@ def worker_profiles(
             close_active_bucket_session()
 
 
-def lease(identity: ProfileWorkerIdentity, *, seconds: float = 120) -> AccessSession:
+def lease(
+    identity: ProfileWorkerIdentity,
+    *,
+    seconds: float = 120,
+    operations: frozenset[str] = frozenset({"user-profile.field-mutation"}),
+) -> AccessSession:
     instant = now()
     return AccessSession(
         session_id=uuid4(),
@@ -366,7 +371,7 @@ def lease(identity: ProfileWorkerIdentity, *, seconds: float = 120) -> AccessSes
         kind=SessionKind.API_KEY,
         state=SessionState.ACTIVE,
         scope=AccessScope(
-            operations=frozenset({"user-profile.field-mutation"}),
+            operations=operations,
             actions=frozenset(AccessAction),
             disclosures=frozenset(),
             periods=None,

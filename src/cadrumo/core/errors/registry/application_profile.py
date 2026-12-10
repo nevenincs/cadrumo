@@ -727,6 +727,17 @@ DECLARED_ERROR_CODES: tuple[tuple[str, ErrorCode], ...] = (
         ),
     ),
     (
+        "cadrumo.application.user_profile.stale_revision.ProfileStaleRevisionError",
+        ErrorCode(
+            code="REFUSED_PROFILE_STALE_REVISION",
+            category=ErrorCategory.REFUSED,
+            message_key="errors.refused.refused_profile_stale_revision",
+            # The same request repeats the same stale revision; only a re-read and a new request succeed.
+            retryable=False,
+            runbook_id=None,
+        ),
+    ),
+    (
         "cadrumo.application.user_profile.capsule_record.ProfileRecordIntegrityError",
         ErrorCode(
             code="INTEGRITY_PROFILE_RECORD",

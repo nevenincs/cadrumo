@@ -157,9 +157,9 @@ def _assert_edit_applied(terminal) -> None:
 
 
 def _assert_edit_conflict_refused(terminal) -> None:
-    assert terminal.terminal_condition is OperationTerminalCondition.FAILED
+    assert terminal.terminal_condition is OperationTerminalCondition.REFUSED
     assert terminal.terminal_receipt is not None
-    assert terminal.terminal_receipt.failure_error_code == "FAIL_PROFILE_RECORD_CONFLICT"
+    assert terminal.terminal_receipt.refusal_ref == "REFUSED_PROFILE_STALE_REVISION"
     assert terminal.effect is OperationEffect.NONE
 
 
@@ -213,7 +213,7 @@ def test_separately_submitted_edits_cannot_overwrite_a_changed_profile(
                 # CLI tests configure the root logger. Capture this owner's
                 # diagnostics independently of that process-global setup.
                 logger = get_logger("cadrumo.application.user_profile.profile_operation_execution")
-                caplog.set_level(logging.WARNING, logger=logger.name)
+                caplog.set_level(logging.INFO, logger=logger.name)
                 monkeypatch.setattr(logger, "handlers", [caplog.handler])
                 monkeypatch.setattr(logger, "propagate", False)
 

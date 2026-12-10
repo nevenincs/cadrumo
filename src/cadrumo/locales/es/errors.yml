@@ -2293,6 +2293,10 @@ errors:
       pudo autenticar este perfil.
     refused_profile_schema_validation: Los datos del perfil infringen el contrato
       del esquema. Corrige los valores indicados.
+    refused_profile_stale_revision: 'Otro cambio llegó antes a este perfil, así que
+      no se guardó nada: el perfil está ahora en la revisión %{current_revision},
+      no en la %{expected_revision}. Lee el perfil de nuevo y repite el cambio sobre
+      la revisión %{current_revision}.'
     refused_renta_date_required: Esta exención depende de lo vigente en el ejercicio
       de la renta, así que el cálculo no usa la fecha de hoy. Indica el ejercicio
       de presentación.

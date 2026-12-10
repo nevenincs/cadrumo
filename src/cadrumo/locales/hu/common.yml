@@ -7787,24 +7787,29 @@ mcp:
         a definíciónak egy korábbi, ugyanazon a tárgyon végzett művelete még nem rendeződött,
         és a holder_operation_id megnevezi, a holder_started_at és holder_releases_by
         értékkel, ha a runtime tudja, mikor kezdődött, és mikor szabadítja fel legkésőbb
-        a tárgyat; az újbóli bejelentkezés nem változtat semmin, ezért jelezd a felhasználónak
-        ezzel az azonosítóval ahelyett, hogy újra próbálkoznál. A beküldött vagy feloldatlan
-        válasz page-et hordoz: azt a munkaterület-nézetet, amely a művelet rekordjait
-        mutatja, url-lel, egy cadrumo://view hivatkozással, amelyet a felhasználó
-        megnyithat; ez navigáció, nem bizonyíték változásra. Minden hívás új műveletet
-        küld be, ezért két azonos hívás kétszer fut le. Rövid munkához használd a
-        wait_seconds=2-t: a runtime jelzéseire vár, és a rendeződéskor tartalmazza
-        a completion-t (a jóváhagyott eredménykonvertet). Egyébként tartsd meg a nyugtát,
-        és kövesd a next_call-t; a függőben lévő emberi interakcióra soha nem válaszolnak
-        automatikusan. A várakozás a tétlen várakozást korlátozza, nem a folyamatban
-        lévő runtime-cserét. A start=false nem vár. Soha ne küldd be újra, hogy eredményt
-        kapj. Az idempotency_key opcionális, és megadása biztonságossá teszi az ismétlést:
-        az azonos kulccsal, művelettel és payload-dal történő ismétlés a már rögzített
-        művelettel válaszol, és nem küld be semmit. Az a válasz, amelynek kimenete
-        nem tisztázott, nem hiba: azt mondja, hogy a hatás nem ismert, és az unknown_outcome
-        tagja megmondja, hogyan olvasd ki a történteket. Ne ismételj meg egy ilyen
-        választ adó hívást, hacsak nem tartalmazott idempotency_key-t, és akkor is
-        csak ugyanazzal a kulccsal ismételd meg'
+        a tárgyat; az újbóli bejelentkezés nem változtat semmin. Várd meg, amíg az
+        a művelet rendeződik, aztán olvasd be újra a tárgyat, és küldd be a módosítást
+        az aktuális állapotához képest; ha a tárgy a holder_releases_by után is foglalt,
+        jelezd a felhasználónak ezzel az azonosítóval. A REFUSED_PROFILE_STALE_REVISION
+        code-dal elutasított írás elvesztette a versenyt egy másik írással szemben:
+        az error_detail kontextusa megnevezi a current_revision-t, ezért olvasd be
+        újra a profilt, és ismételd meg a módosítást arra a revízióra. A beküldött
+        vagy feloldatlan válasz page-et hordoz: azt a munkaterület-nézetet, amely
+        a művelet rekordjait mutatja, url-lel, egy cadrumo://view hivatkozással, amelyet
+        a felhasználó megnyithat; ez navigáció, nem bizonyíték változásra. Minden
+        hívás új műveletet küld be, ezért két azonos hívás kétszer fut le. Rövid munkához
+        használd a wait_seconds=2-t: a runtime jelzéseire vár, és a rendeződéskor
+        tartalmazza a completion-t (a jóváhagyott eredménykonvertet). Egyébként tartsd
+        meg a nyugtát, és kövesd a next_call-t; a függőben lévő emberi interakcióra
+        soha nem válaszolnak automatikusan. A várakozás a tétlen várakozást korlátozza,
+        nem a folyamatban lévő runtime-cserét. A start=false nem vár. Soha ne küldd
+        be újra, hogy eredményt kapj. Az idempotency_key opcionális, és megadása biztonságossá
+        teszi az ismétlést: az azonos kulccsal, művelettel és payload-dal történő
+        ismétlés a már rögzített művelettel válaszol, és nem küld be semmit. Az a
+        válasz, amelynek kimenete nem tisztázott, nem hiba: azt mondja, hogy a hatás
+        nem ismert, és az unknown_outcome tagja megmondja, hogyan olvasd ki a történteket.
+        Ne ismételj meg egy ilyen választ adó hívást, hacsak nem tartalmazott idempotency_key-t,
+        és akkor is csak ugyanazzal a kulccsal ismételd meg'
       title: Művelet futtatása
     observe:
       argument:

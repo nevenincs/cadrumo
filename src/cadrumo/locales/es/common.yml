@@ -7807,23 +7807,28 @@ mcp:
         una operación anterior de esta definición sobre el mismo sujeto no ha terminado
         de asentarse, y holder_operation_id la nombra, con holder_started_at y holder_releases_by
         cuando el runtime sabe cuándo empezó y el último instante en que libera el
-        sujeto; iniciar sesión de nuevo no cambia nada, así que informa de ello a
-        la persona con ese id en lugar de reintentar. Una respuesta enviada o sin
-        resolver lleva page: la vista del espacio de trabajo que muestra los registros
-        de la operación, con url, un enlace cadrumo://view para que la persona la
-        abra; es navegación, no prueba de un cambio. Cada llamada envía una operación
-        nueva, así que dos llamadas idénticas se ejecutan dos veces. Usa wait_seconds=2
-        para trabajos cortos: espera señales del runtime e incluye completion (el
-        sobre de resultado autorizado) cuando se asiente. En otro caso conserva el
-        recibo y sigue next_call; una interacción humana pendiente nunca se responde
-        automáticamente. La espera limita la espera ociosa, no un intercambio del
-        runtime en curso. start=false no espera. Nunca reenvíes para obtener un resultado.
-        idempotency_key es opcional, y darla hace segura una repetición: una repetición
-        con la misma clave, operación y payload responde con la operación ya registrada
-        y no envía nada. Una respuesta cuyo resultado no está resuelto no es un error:
-        dice que se desconoce el efecto, y su miembro unknown_outcome indica cómo
-        leer lo ocurrido. No repitas una llamada que respondió así a menos que llevara
-        una idempotency_key, y entonces repítela solo con esa misma clave'
+        sujeto; iniciar sesión de nuevo no cambia nada. Espera a que esa operación
+        se asiente, luego lee el sujeto de nuevo y envía el cambio sobre su estado
+        actual; si el sujeto sigue ocupado después de holder_releases_by, informa
+        de ello a la persona con ese id. Una escritura rechazada con code REFUSED_PROFILE_STALE_REVISION
+        perdió frente a otra escritura: el contexto de su error_detail nombra current_revision,
+        así que lee el perfil de nuevo y repite el cambio sobre esa revisión. Una
+        respuesta enviada o sin resolver lleva page: la vista del espacio de trabajo
+        que muestra los registros de la operación, con url, un enlace cadrumo://view
+        para que la persona la abra; es navegación, no prueba de un cambio. Cada llamada
+        envía una operación nueva, así que dos llamadas idénticas se ejecutan dos
+        veces. Usa wait_seconds=2 para trabajos cortos: espera señales del runtime
+        e incluye completion (el sobre de resultado autorizado) cuando se asiente.
+        En otro caso conserva el recibo y sigue next_call; una interacción humana
+        pendiente nunca se responde automáticamente. La espera limita la espera ociosa,
+        no un intercambio del runtime en curso. start=false no espera. Nunca reenvíes
+        para obtener un resultado. idempotency_key es opcional, y darla hace segura
+        una repetición: una repetición con la misma clave, operación y payload responde
+        con la operación ya registrada y no envía nada. Una respuesta cuyo resultado
+        no está resuelto no es un error: dice que se desconoce el efecto, y su miembro
+        unknown_outcome indica cómo leer lo ocurrido. No repitas una llamada que respondió
+        así a menos que llevara una idempotency_key, y entonces repítela solo con
+        esa misma clave'
       title: Ejecutar una operación
     observe:
       argument:

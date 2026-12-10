@@ -165,7 +165,7 @@ def _refuse_invalid_stale_and_foreign_patches(
             ),
             timeout=60,
         )
-    assert stale.value.reason == "FAIL_PROFILE_RECORD_CONFLICT"
+    assert stale.value.reason == "REFUSED_PROFILE_STALE_REVISION"
     assert _fact_values(client) == current
 
     with pytest.raises(FrontendRefusedError):

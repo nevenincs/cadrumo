@@ -2176,6 +2176,10 @@ errors:
       ezt a profilt.
     refused_profile_schema_validation: A profiladatok sértik a séma-szerződést. Javítsd
       a megjelenített értékeket.
+    refused_profile_stale_revision: 'Egy másik módosítás előbb érte el ezt a profilt,
+      ezért semmi sem lett mentve: a profil most a(z) %{current_revision}. revíziónál
+      tart, nem a(z) %{expected_revision}. revíziónál. Olvasd be újra a profilt, és
+      ismételd meg a módosítást a(z) %{current_revision}. revízióra.'
     refused_renta_date_required: Ez a mentesség a jövedelem adóévében hatályos szabályoktól
       függ, ezért a számítás nem a mai dátumot használja. Add meg az adóévet.
     refused_renta_maritime_exemption_inactive: A tengeri munkából származó jövedelem

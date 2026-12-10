@@ -10,6 +10,7 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack, contextmanager, suppress
 from datetime import timedelta
 from pathlib import Path
+from typing import Any
 from uuid import UUID, uuid4
 
 import pytest
@@ -26,13 +27,17 @@ from cadrumo.application.operations.models import OperationId, OperationRequest
 from cadrumo.application.user_profile.access_contracts import AccessSession, SessionKind, SessionState
 from cadrumo.application.user_profile.access_errors import ProfileAccessRefusedError
 from cadrumo.application.user_profile.login_session import authenticate_profile_for_invocation
-from cadrumo.application.user_profile.profile_operation_contracts import ProfileFieldMutationOperationRequest
+from cadrumo.application.user_profile.profile_operation_contracts import (
+    PROFILE_COMPLETE_SETUP_OPERATION_DEFINITION_ID,
+    ProfileCompleteSetupOperationRequest,
+    ProfileFieldMutationOperationRequest,
+)
 from cadrumo.application.user_profile.profile_pointer import active_profile_pointer_transaction
 from cadrumo.application.user_profile.profile_record_repository import ProfileRecordRepository
 from cadrumo.application.user_profile.projections import record_to_path_values
 from cadrumo.core.async_cleanup import close_async_resources
 from cadrumo.core.bucket_pointer import read_pointer
-from cadrumo.core.operations import OperationFrontendProjection, OperationTerminalCondition
+from cadrumo.core.operations import OperationEffect, OperationFrontendProjection, OperationTerminalCondition
 from cadrumo.core.time.clock import now
 from cadrumo.domain.user_profile.setup_answers import PROFILE_OUTPUT_LANGUAGE_PATH
 from cadrumo.tests.hang_guard import HANG_GUARD_SECONDS
@@ -137,7 +142,9 @@ def _record_snapshot(profile_id: UUID) -> tuple[int, str, dict[str, str]]:
         close_active_bucket_session()
 
 
-def _wait_for_terminal(worker: ProfileWorkerProcess, session_id: UUID, operation_id: OperationId):
+def _wait_for_terminal(
+    worker: ProfileWorkerProcess, session_id: UUID, operation_id: OperationId
+) -> OperationPublicProjectionV1:
     request = OperationObservationRequestV1(operation_id=operation_id, after_cursor=0, page_limit=32)
     deadline = time.monotonic() + HANG_GUARD_SECONDS
     while True:
@@ -371,8 +378,8 @@ def test_simultaneous_profile_operations_survive_human_switch_and_stale_revision
         stale = worker_a.submit(lease_a.session_id, stale_request, frontend=OperationFrontendProjection.EXTERNAL_CLIENT)
         worker_a.start(lease_a.session_id, stale.receipt.operation_id)
         stale_result = _wait_for_terminal(worker_a, lease_a.session_id, stale.receipt.operation_id)
-        assert stale_result.terminal_condition is OperationTerminalCondition.FAILED
-        assert stale_result.failure_error_code == "FAIL_PROFILE_RECORD_CONFLICT"
+        assert stale_result.terminal_condition is OperationTerminalCondition.REFUSED
+        assert stale_result.refusal_ref == _STALE_REVISION_REFUSAL
 
     observed_a = _record_snapshot(identity_a.binding.profile_id)
     observed_b = _record_snapshot(identity_b.binding.profile_id)
@@ -386,6 +393,99 @@ def test_simultaneous_profile_operations_survive_human_switch_and_stale_revision
         assert read_pointer(root).bucket_id == str(identity_b.binding.profile_id)
     finally:
         close_active_bucket_session()
+
+
+_STALE_REVISION_REFUSAL = "REFUSED_PROFILE_STALE_REVISION"
+
+
+def _complete_setup_request(
+    profile_id: UUID, *, revision: int, digest: str, idempotency_key: str
+) -> OperationRequest[ProfileCompleteSetupOperationRequest]:
+    return OperationRequest(
+        definition_id=PROFILE_COMPLETE_SETUP_OPERATION_DEFINITION_ID,
+        subject_ref=f"profile:{profile_id}",
+        payload=ProfileCompleteSetupOperationRequest(
+            profile_id=profile_id, expected_revision=revision, expected_content_digest=digest
+        ),
+        idempotency_key=idempotency_key,
+    )
+
+
+def _settle(
+    worker: ProfileWorkerProcess, session_id: UUID, request: OperationRequest[Any]
+) -> OperationPublicProjectionV1:
+    submitted = worker.submit(session_id, request, frontend=OperationFrontendProjection.EXTERNAL_CLIENT)
+    worker.start(session_id, submitted.receipt.operation_id)
+    return _wait_for_terminal(worker, session_id, submitted.receipt.operation_id)
+
+
+def _assert_stale_revision_refusal(projection: OperationPublicProjectionV1) -> None:
+    assert projection.terminal_condition is OperationTerminalCondition.REFUSED, _settlement_diagnostic(projection)
+    assert projection.refusal_ref == _STALE_REVISION_REFUSAL
+    assert projection.failure_error_code is None
+    assert projection.effect is OperationEffect.NONE
+
+
+def test_two_field_mutations_at_one_revision_leave_the_loser_a_stale_revision_refusal(profiles) -> None:
+    root, ((identity, key), _) = profiles
+    profile_id = identity.binding.profile_id
+    baseline = _record_snapshot(profile_id)
+    authority = AllowWorkerOperations()
+    with ExitStack() as cleanup:
+        worker = ProfileWorkerProcess(identity, storage_root=root, authorization=authority)
+        cleanup.callback(release_worker, worker)
+        session = lease(
+            identity,
+            operations=frozenset({"user-profile.field-mutation", PROFILE_COMPLETE_SETUP_OPERATION_DEFINITION_ID}),
+        )
+        install_lease(worker, session, bytearray(key))
+
+        winner = worker.submit(
+            session.session_id,
+            _field_request(profile_id, revision=baseline[0], digest=baseline[1], value="es", idempotency_key="winner"),
+            frontend=OperationFrontendProjection.EXTERNAL_CLIENT,
+        )
+        loser = _field_request(
+            profile_id, revision=baseline[0], digest=baseline[1], value="ca", idempotency_key="loser"
+        )
+        # While the winner is in flight nobody can know whether it will commit, so the
+        # loser is told the profile is busy and named the operation to wait for.
+        with pytest.raises(ProfileAccessRefusedError) as busy:
+            worker.submit(session.session_id, loser, frontend=OperationFrontendProjection.EXTERNAL_CLIENT)
+        assert busy.value.reason is AccessDenialCode.SUBJECT_BUSY
+        assert busy.value.holder_operation_id == winner.receipt.operation_id
+
+        worker.start(session.session_id, winner.receipt.operation_id)
+        won = _wait_for_terminal(worker, session.session_id, winner.receipt.operation_id)
+        assert won.terminal_condition is OperationTerminalCondition.SUCCEEDED, _settlement_diagnostic(won)
+        after_winner = _record_snapshot(profile_id)
+        assert after_winner[0] > baseline[0]
+
+        # Once the winner has settled the same request is refused as stale, with nothing written.
+        _assert_stale_revision_refusal(_settle(worker, session.session_id, loser))
+        _assert_stale_revision_refusal(
+            _settle(
+                worker,
+                session.session_id,
+                _complete_setup_request(
+                    profile_id, revision=baseline[0], digest=baseline[1], idempotency_key="stale-completion"
+                ),
+            )
+        )
+        assert _record_snapshot(profile_id)[:2] == after_winner[:2]
+
+        retried = _settle(
+            worker,
+            session.session_id,
+            _field_request(
+                profile_id, revision=after_winner[0], digest=after_winner[1], value="ca", idempotency_key="retry"
+            ),
+        )
+        assert retried.terminal_condition is OperationTerminalCondition.SUCCEEDED, _settlement_diagnostic(retried)
+
+    final = _record_snapshot(profile_id)
+    assert final[0] > after_winner[0]
+    assert final[2][PROFILE_OUTPUT_LANGUAGE_PATH] == "ca"
 
 
 class _WindowsBrowserAdmission(BaseModel):

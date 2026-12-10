@@ -2121,6 +2121,9 @@ errors:
       this profile.
     refused_profile_schema_validation: The profile data violates the schema contract.
       Correct the values shown.
+    refused_profile_stale_revision: 'Another change reached this profile first, so
+      nothing was saved: the profile is now at revision %{current_revision}, not %{expected_revision}.
+      Read the profile again and repeat the change against revision %{current_revision}.'
     refused_renta_date_required: This exemption depends on the rules in force in the
       tax year of the income, so the calculation does not use today's date. Supply
       the filing year.

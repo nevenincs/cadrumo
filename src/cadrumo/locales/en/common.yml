@@ -7624,22 +7624,27 @@ mcp:
         subject_busy means an earlier operation of this definition on the same subject
         has not settled, and holder_operation_id names it, with holder_started_at
         and holder_releases_by when the runtime knows when it began and the latest
-        instant it frees the subject; signing in again changes nothing, so report
-        it to the person with that id rather than retrying. A submitted or unresolved
-        reply carries page: the workspace view that shows the operation''s records,
-        with url, a cadrumo://view link for the person to open it; it is navigation,
-        not evidence of a change. Every call submits a new operation, so two identical
-        calls run twice. Use wait_seconds=2 for short work: wait on runtime cues and
-        include completion (the authorized result envelope) when settled. Otherwise
-        retain the receipt and follow next_call; pending human interaction is never
-        answered automatically. The wait bounds idle waiting, not an in-flight runtime
-        exchange. start=false does not wait. Never resubmit to obtain a result. idempotency_key
-        is optional, and giving one makes a repeat safe: a repeat with the same key,
-        operation and payload answers with the operation already recorded and submits
-        nothing. An answer whose outcome is unresolved is not an error: it says the
-        effect is not known, and its unknown_outcome member says how to read what
-        happened. Do not repeat a call that answered so unless it carried an idempotency_key,
-        and then repeat it only with that same key'
+        instant it frees the subject; signing in again changes nothing. Wait until
+        that operation settles, then read the subject again and submit the change
+        against its current state; if the subject is still busy after holder_releases_by,
+        report it to the person with that id. A write refused with code REFUSED_PROFILE_STALE_REVISION
+        lost to another write: its error_detail context names current_revision, so
+        read the profile again and repeat the change against that revision. A submitted
+        or unresolved reply carries page: the workspace view that shows the operation''s
+        records, with url, a cadrumo://view link for the person to open it; it is
+        navigation, not evidence of a change. Every call submits a new operation,
+        so two identical calls run twice. Use wait_seconds=2 for short work: wait
+        on runtime cues and include completion (the authorized result envelope) when
+        settled. Otherwise retain the receipt and follow next_call; pending human
+        interaction is never answered automatically. The wait bounds idle waiting,
+        not an in-flight runtime exchange. start=false does not wait. Never resubmit
+        to obtain a result. idempotency_key is optional, and giving one makes a repeat
+        safe: a repeat with the same key, operation and payload answers with the operation
+        already recorded and submits nothing. An answer whose outcome is unresolved
+        is not an error: it says the effect is not known, and its unknown_outcome
+        member says how to read what happened. Do not repeat a call that answered
+        so unless it carried an idempotency_key, and then repeat it only with that
+        same key'
       title: Run an operation
     observe:
       argument:

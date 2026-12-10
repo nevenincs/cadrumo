@@ -56,6 +56,7 @@ from .imputation_election_contracts import (
 )
 from .imputation_election_service import apply_imputation_election, read_imputation_election
 from .profile_operation_access import resolve_profile_mutation_access, resolve_profile_view_access
+from .stale_revision import profile_stale_revision_refusal
 
 
 def _require_active_profile_subject(
@@ -113,7 +114,15 @@ class ProfileImputationElectionSetExecutor:
                     record = await asyncio.to_thread(
                         apply_imputation_election, payload, authority_operation=context.authority_operation
                     )
-                except (ProfileRecordConflictError, WizardValidationError, WizardMissingFlagError):
+                except ProfileRecordConflictError as conflict:
+                    await context.events.effect(OperationEffect.NONE)
+                    raise await profile_stale_revision_refusal(
+                        conflict,
+                        profile_id=payload.profile_id,
+                        expected_revision=payload.expected_revision,
+                        profile_decode_context=context.authority_operation.profile_decode_context(),
+                    ) from conflict
+                except (WizardValidationError, WizardMissingFlagError):
                     await context.events.effect(OperationEffect.NONE)
                     raise
                 result = ProfileImputationElectionSetResult(
