@@ -153,6 +153,33 @@ class CatalogueCreationInvoiceRepositoryAdapter(CatalogueInvoiceRepositoryPort):
         except (InvoicePersistenceError, StorageError, OSError) as exc:
             raise CatalogueInvoicePersistenceError("invoice_catalogue_mutate") from exc
 
+    @override
+    def invoice_ids_with_prefix(self, prefix: str) -> tuple[str, ...]:
+        """Return the stored ids starting with ``prefix``, by index."""
+        try:
+            return self._repository.invoice_ids_with_prefix(prefix)
+        except (InvoicePersistenceError, StorageError, OSError) as exc:
+            raise CatalogueInvoicePersistenceError("invoice_catalogue_load") from exc
+
+    @override
+    def load_by_ids(self, invoice_ids: Iterable[str]) -> InvoiceCatalogue:
+        """Load the named invoices only, hiding storage-specific failure types."""
+        try:
+            return self._repository.load_by_ids(invoice_ids)
+        except (InvoicePersistenceError, StorageError, OSError) as exc:
+            raise CatalogueInvoicePersistenceError("invoice_catalogue_load") from exc
+
+    @override
+    def remove(self, opened: Invoice) -> bool:
+        """Remove the invoice's own row, guarded on the row as it was opened."""
+        try:
+            self._repository.remove_with_secure_object_writes(opened, ())
+        except SecureObjectRevisionConflictError:
+            return False
+        except (InvoicePersistenceError, StorageError, OSError) as exc:
+            raise CatalogueInvoicePersistenceError("invoice_catalogue_mutate") from exc
+        return True
+
 
 class CatalogueCreationEventRepositoryAdapter(CatalogueInvoiceEventRepositoryPort):
     """Translate the encrypted bucket-event repository to the creation port."""

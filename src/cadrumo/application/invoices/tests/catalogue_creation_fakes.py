@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from datetime import date
 from decimal import Decimal
 
@@ -31,6 +31,23 @@ class _InMemoryInvoiceRepository:
     def mutate(self, mutation: Callable[[InvoiceCatalogue], InvoiceCatalogue]) -> InvoiceCatalogue:
         self._catalogue = mutation(self._catalogue)
         return self._catalogue
+
+    def invoice_ids_with_prefix(self, prefix: str) -> tuple[str, ...]:
+        return tuple(sorted(key for key in self._catalogue.invoices if key.startswith(prefix)))
+
+    def load_by_ids(self, invoice_ids: Iterable[str]) -> InvoiceCatalogue:
+        named = set(invoice_ids)
+        return InvoiceCatalogue.model_validate(
+            {"invoices": {key: value for key, value in self._catalogue.invoices.items() if key in named}}
+        )
+
+    def remove(self, opened: Invoice) -> bool:
+        if self._catalogue.get(opened.invoice_id) != opened:
+            return False
+        self._catalogue = InvoiceCatalogue.model_validate(
+            {"invoices": {key: value for key, value in self._catalogue.invoices.items() if key != opened.invoice_id}}
+        )
+        return True
 
 
 class _InMemoryEventRepository:

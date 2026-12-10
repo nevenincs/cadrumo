@@ -56,9 +56,12 @@ from ...domain.modelos.work_unit import WorkUnit
 from ...domain.transactions.models import Transaction, TransactionCatalogue
 from ..aggregation.invoice_filing_fingerprint import invoice_row_fingerprint
 from ..ledger.actions_common import build_ledger_bucket_event, transaction_modelo_source_ids
+from .catalogue_creation_ports import CatalogueInvoicePersistenceError
 from .catalogue_lifecycle_ports import CatalogueLifecyclePorts, InvoiceCorrection
 from .catalogue_read_projection import CatalogueInvoiceSnapshot, InvoiceDocumentIndex
-from .catalogue_selection import select_catalogue_invoice_id
+from .catalogue_selection import select_catalogue_invoice_id, select_stored_invoice_id
+
+_REMOVE_ATTEMPTS: Final = 4
 
 
 class CatalogueInvoiceRemoveResult(BaseModel):
@@ -67,7 +70,6 @@ class CatalogueInvoiceRemoveResult(BaseModel):
     model_config = STRICT_FROZEN_CONFIG
 
     invoice: Invoice
-    catalogue: InvoiceCatalogue
 
 
 def resolve_catalogue_invoice(catalogue: InvoiceCatalogue, invoice_id: str) -> Invoice:
@@ -148,7 +150,7 @@ def remove_catalogue_invoice(
     invoice_id: str,
     ports: CatalogueLifecyclePorts,
 ) -> CatalogueInvoiceRemoveResult:
-    """Delete one rich catalogue invoice and return the updated catalogue.
+    """Delete one rich catalogue invoice, reading and writing only its own row.
 
     The id is resolved by full match or unambiguous prefix. An invoice that
     still carries ``linked_transaction_ids`` is refused: deleting it from the
@@ -159,11 +161,16 @@ def remove_catalogue_invoice(
     the required application-owned mutation capability; no parallel write path is
     introduced.
     """
-    resolved: list[Invoice] = []
-
-    def _remove(catalogue: InvoiceCatalogue) -> InvoiceCatalogue:
-        """Drop the resolved invoice, refusing one that still carries links."""
-        invoice = resolve_catalogue_invoice(catalogue, invoice_id)
+    repository = ports.invoice_repository
+    # The removal is guarded on the invoice's row as it was read. When the row
+    # changed meanwhile, the resolution and both refusals are judged again on
+    # what is stored now: a prefix that was unambiguous a moment ago may not be
+    # after a concurrent create, and a link may have been added.
+    for _ in range(_REMOVE_ATTEMPTS):
+        resolved_id = select_stored_invoice_id(repository, invoice_id)
+        invoice = repository.load_by_ids((resolved_id,)).get(resolved_id)
+        if invoice is None:
+            continue
         for citation in _sealed_citations(invoice.invoice_id, ports):
             _refuse_sealed_write(invoice.invoice_id, citation)
         if invoice.linked_transaction_ids:
@@ -172,21 +179,9 @@ def remove_catalogue_invoice(
                 translated_message="application.invoices.lifecycle.errors.remove_linked_invoice",
                 context={"invoice_id": invoice.invoice_id, "linked_transaction_ids": linked},
             )
-        resolved.clear()
-        resolved.append(invoice)
-        remaining = {key: value for key, value in catalogue.invoices.items() if key != invoice.invoice_id}
-        return InvoiceCatalogue.model_validate({"invoices": remaining})
-
-    # Guarded, because removing ONE invoice rewrites the whole singleton row: an
-    # invoice created while this removal was in flight would be discarded by it,
-    # silently and for an operator who was only deleting something else. The
-    # resolution and the linked-transaction refusal run inside the unit of work
-    # so a retry re-judges them against the catalogue the write lands on -- a
-    # prefix that was unambiguous a moment ago may not be after a concurrent
-    # create, and refusing then is correct where deleting the wrong invoice is
-    # not.
-    new_catalogue = ports.invoice_repository.mutate(_remove)
-    return CatalogueInvoiceRemoveResult(invoice=resolved[0], catalogue=new_catalogue)
+        if repository.remove(invoice):
+            return CatalogueInvoiceRemoveResult(invoice=invoice)
+    raise CatalogueInvoicePersistenceError("invoice_catalogue_remove_conflict")
 
 
 #: The printed figures a correction can state; any of them re-identifies the invoice.

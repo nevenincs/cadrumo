@@ -9,7 +9,7 @@ application layer.
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from datetime import date
 from typing import Protocol
@@ -54,6 +54,22 @@ class CatalogueInvoiceRepositoryPort(Protocol):
 
         Core types:
         :class:`~cadrumo.domain.invoices.catalogue.InvoiceCatalogue`.
+        """
+        ...
+
+    def invoice_ids_with_prefix(self, prefix: str) -> tuple[str, ...]:
+        """Return, in order, the stored invoice ids starting with ``prefix``."""
+        ...
+
+    def load_by_ids(self, invoice_ids: Iterable[str]) -> InvoiceCatalogue:
+        """Return the stored invoices among ``invoice_ids``, reading only those."""
+        ...
+
+    def remove(self, opened: Invoice) -> bool:
+        """Remove one invoice, reading and writing only its own row.
+
+        Returns ``False``, having removed nothing, when the invoice is no
+        longer stored as ``opened``.
         """
         ...
 

@@ -70,11 +70,13 @@ _BYPASSING_WRITE_PATHS = (
 #: ``mutate`` verb or -- when the write must land together with its audit
 #: event -- to the audit co-commit: ``mutate_with_event``, which retries under
 #: both revisions, or ``add_with_event``, which writes the one new invoice only
-#: while no row holds its identity. None loads and saves the catalogue itself.
+#: while no row holds its identity. A removal deletes the invoice's own row,
+#: guarded on the row as it was read. None loads and saves the catalogue itself.
 _GUARDED_SERVICE_SEAMS = (
     "invoice_repository.mutate(",
     "audit_commit.mutate_with_event(",
     "audit_commit.add_with_event(",
+    "repository.remove(",
 )
 
 #: Every public verb that mutates a profile singleton document in place.
