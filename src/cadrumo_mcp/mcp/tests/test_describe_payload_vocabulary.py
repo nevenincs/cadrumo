@@ -10,6 +10,7 @@ ones.
 
 from __future__ import annotations
 
+import json
 from contextlib import suppress
 from typing import Any, NoReturn, cast
 from uuid import UUID, uuid4
@@ -41,6 +42,7 @@ from cadrumo.domain.calculations.registry.errors import RegistryError
 from cadrumo_client.transport.frontend_client import FrontendClient
 
 from .. import payload_vocabulary as vocabulary_module
+from .. import runtime_adapter as runtime_adapter_module
 from ..admitted_operations import _KEY_PROFILE_NOTE, _Binding, _with_key_profile
 from ..operation_contract_cache import OperationContractCache
 from ..payload_vocabulary import payload_vocabulary
@@ -48,6 +50,7 @@ from ..protocol_contract import MCP_TOOL_CATALOGUE
 from ..runtime_adapter import RuntimeMcpAdapter
 from ..runtime_admission import McpAdmission
 from ..surfaces import DEFAULT_MCP_SURFACE, MCP_SURFACES
+from .admitted_lease import AdmittedLease
 
 pytestmark = [pytest.mark.integration, pytest.mark.hex_core]
 
@@ -130,18 +133,61 @@ async def test_a_key_session_is_shown_the_profile_read_without_a_required_profil
 
 @pytest.mark.parametrize("admission", [McpAdmission.KEY, McpAdmission.DOOR])
 def test_a_key_session_fills_only_a_missing_profile_id_from_its_key(admission: McpAdmission) -> None:
-    profile_id, other = uuid4(), uuid4()
+    profile_id, other, key_id = uuid4(), uuid4(), uuid4()
     description = _DescribingClient(profile_id).describe(PROFILE_VIEW_OPERATION_DEFINITION_ID, deadline=1)
     binding = _Binding(profile_id, OperationContractCache(), MCP_SURFACES[DEFAULT_MCP_SURFACE], admission)
     call = {"definition_id": PROFILE_VIEW_OPERATION_DEFINITION_ID, "payload": {"page_kind": "questions"}}
 
     filled = _with_key_profile(binding, description, call)
     named = {**call, "payload": {"page_kind": "questions", "profile_id": str(other)}}
+    # The id embedded in the key names the key, not its profile; given as one, it is not mistaken for it.
+    keyed = {**call, "payload": {"page_kind": "questions", "profile_id": str(key_id)}}
 
     assert filled["payload"] == {"page_kind": "questions", "profile_id": str(profile_id)}
     assert call["payload"] == {"page_kind": "questions"}
     # A different profile is passed on as given, for the runtime to refuse as profile_mismatch.
     assert _with_key_profile(binding, description, named) == named
+    assert _with_key_profile(binding, description, keyed) == keyed
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("admission", [McpAdmission.KEY, McpAdmission.DOOR])
+async def test_a_key_session_status_names_its_profile_and_nothing_of_the_key(
+    admission: McpAdmission, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    profile_id, key_id = uuid4(), uuid4()
+    lease = AdmittedLease(profile_id)
+    opened: list[UUID] = []
+
+    async def open_credential_client(*, credential_reference: UUID, **_binding: object) -> AdmittedLease:
+        opened.append(credential_reference)
+        return lease
+
+    monkeypatch.setattr(runtime_adapter_module, "open_installed_credential_client", open_credential_client)
+    if admission is McpAdmission.DOOR:
+        # The door is handed the client its key admitted, and never the key.
+        adapter = RuntimeMcpAdapter(profile_id=profile_id, client=cast(FrontendClient, lease), door=True)
+    else:
+        adapter = RuntimeMcpAdapter(profile_id=profile_id, client=None)
+        await adapter.bootstrap_reference(key_id)
+    try:
+        assert adapter.admission is admission
+        reply = await adapter.call("status", {})
+    finally:
+        await adapter.close()
+
+    assert opened == ([key_id] if admission is McpAdmission.KEY else [])
+    assert reply["outcome"] == "status" and reply["authenticated"] is True and reply["session"] == admission.value
+    # A door reply names the profile beside the session; a key reply names it in the runtime's own status.
+    named = reply["profile_id"] if admission is McpAdmission.DOOR else reply["status"]["profile_id"]
+    assert named == str(profile_id)
+    if admission is McpAdmission.DOOR:
+        assert "status" not in reply
+    else:
+        assert "profile_id" not in reply and reply["status"]["session_id"] == str(lease.session_id)
+    shown = json.dumps(reply)
+    assert str(key_id) not in shown
+    assert not {"key", "key_id", "credential_reference", "secret"} & set(reply)
 
 
 def test_an_attended_session_is_not_given_a_profile_id() -> None:
