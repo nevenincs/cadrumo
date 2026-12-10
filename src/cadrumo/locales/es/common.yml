@@ -8790,6 +8790,22 @@ operation:
           description: Busca palabras o una cita en las fuentes fiscales incluidas.
           name: Buscar en la biblioteca de referencia
     user-profile:
+      api-key:
+        add:
+          description: Añade una clave que permite a una aplicación fuera de Cadrumo
+            trabajar con este perfil.
+          name: Añadir una clave de aplicación externa
+        display:
+          description: Muestra una clave y las configuraciones que la usan.
+          name: Mostrar una clave
+        list:
+          description: Muestra las claves que permiten a aplicaciones fuera de Cadrumo
+            trabajar con este perfil.
+          name: Claves de aplicaciones externas
+        remove:
+          description: Elimina una clave, de modo que la aplicación que la usa ya
+            no puede conectarse.
+          name: Eliminar una clave
       ascendants:
         description: Sustituye los ascendientes anotados en tu perfil.
         name: Ascendientes
@@ -8843,6 +8859,15 @@ operation:
       descendants:
         description: Sustituye los descendientes anotados en tu perfil.
         name: Descendientes
+      door-switch:
+        read:
+          description: Indica si la puerta de red está activada, dónde escucha y en
+            qué puerto.
+          name: Puerta de red
+        set:
+          description: Activa o desactiva la puerta de red y fija dónde escucha y
+            su puerto.
+          name: Configurar la puerta de red
       field-mutation:
         description: Cambia un campo de tu perfil.
         name: Editar un campo del perfil

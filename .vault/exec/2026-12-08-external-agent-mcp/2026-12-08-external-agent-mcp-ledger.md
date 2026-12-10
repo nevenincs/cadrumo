@@ -5,7 +5,7 @@ tags:
 date: '2026-12-08'
 modified: '2026-12-10'
 body_schema: 'body-v2'
-body_hash: 'sha256:982f31fdf2e04f81b3d2c7e512b1660dc69c67636e7b777f99dd3dba6cc9333b'
+body_hash: 'sha256:8dfe87b8b698b89420766a5590ac172d27cb82c93a8b4374616c096b02bf0c6c'
 related:
   - "[[2026-12-08-external-agent-mcp-plan]]"
 ---
@@ -985,6 +985,9 @@ related:
 - `S44` `verify:` `playwright settings scenario specs` -> `pass`
 - `S44` `verify:` `dev.locales desktop chrome and navigation tests` -> `pass`
 - `S44` `verify:` `dev.locales test_audit production audit` -> `fail`
+- `S44` `verify:` `pytest dev/locales/tests/test_audit.py` -> `pass`
+- `S44` `verify:` `playwright agent-access spec` -> `pass`
+- `S44` `verify:` `tsc --noEmit` -> `pass`
 
 ## Notes
 

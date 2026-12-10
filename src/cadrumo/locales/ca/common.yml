@@ -8767,6 +8767,22 @@ operation:
           description: Cerca paraules o una cita a les fonts fiscals incloses.
           name: Cercar a la biblioteca de referència
     user-profile:
+      api-key:
+        add:
+          description: Afegeix una clau que permet a una aplicació fora de Cadrumo
+            treballar amb aquest perfil.
+          name: Afegir una clau d'aplicació externa
+        display:
+          description: Mostra una clau i les configuracions que la fan servir.
+          name: Mostrar una clau
+        list:
+          description: Mostra les claus que permeten a aplicacions fora de Cadrumo
+            treballar amb aquest perfil.
+          name: Claus d'aplicacions externes
+        remove:
+          description: Elimina una clau, de manera que l'aplicació que la fa servir
+            ja no s'hi pot connectar.
+          name: Eliminar una clau
       ascendants:
         description: Substitueix els ascendents anotats al teu perfil.
         name: Ascendents
@@ -8823,6 +8839,15 @@ operation:
       descendants:
         description: Substitueix els descendents anotats al teu perfil.
         name: Descendents
+      door-switch:
+        read:
+          description: Indica si la porta de xarxa està activada, on escolta i a quin
+            port.
+          name: Porta de xarxa
+        set:
+          description: Activa o desactiva la porta de xarxa i fixa on escolta i el
+            seu port.
+          name: Configurar la porta de xarxa
       field-mutation:
         description: Canvia un camp del teu perfil.
         name: Editar un camp del perfil

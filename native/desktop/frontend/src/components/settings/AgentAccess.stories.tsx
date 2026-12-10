@@ -43,8 +43,8 @@ const KEYS: AgentKey[] = [
   },
 ];
 
-/** A made-up key: the same text in every story. */
-const MADE_UP_KEY = "5e0c7b182d4a4f93b6a18c3d9e0f1a52".repeat(2);
+/** A made-up key in the served form: the same text in every story. */
+const MADE_UP_KEY = `cadrumo-api-v2.${KEYS[0]!.key_id}.Xq3vR8mT2kLp9wN4cB7yF1hJ6dG0sZ5aE-uQ_iOxVnM`;
 
 const meta = {
   title: "Shell/Settings/External applications",

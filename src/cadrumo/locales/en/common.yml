@@ -8587,6 +8587,21 @@ operation:
           description: Search the bundled tax sources for words or a citation.
           name: Search the reference library
     user-profile:
+      api-key:
+        add:
+          description: Add a key that lets an application outside Cadrumo work with
+            this profile.
+          name: Add a key for an external application
+        display:
+          description: Show a key and the configurations that use it.
+          name: Show a key
+        list:
+          description: List the keys that let applications outside Cadrumo work with
+            this profile.
+          name: Keys for external applications
+        remove:
+          description: Remove a key, so the application using it can no longer connect.
+          name: Remove a key
       ascendants:
         description: Replace the ascendants recorded in your profile.
         name: Ascendants
@@ -8640,6 +8655,15 @@ operation:
       descendants:
         description: Replace the descendants recorded in your profile.
         name: Descendants
+      door-switch:
+        read:
+          description: Read whether the network door is on, where it listens and on
+            which port.
+          name: Network door
+        set:
+          description: Turn the network door on or off, and set where it listens and
+            its port.
+          name: Set the network door
       field-mutation:
         description: Change one field of your profile.
         name: Edit a profile field

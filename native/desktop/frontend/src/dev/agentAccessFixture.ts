@@ -43,10 +43,15 @@ export function clientConfigurations(
   };
 }
 
-/** A made-up key string; never a real one. */
-function madeUpKey(): string {
+/** A made-up key in the form the product serves: `cadrumo-api-v2`, the key
+ * id, and 32 random bytes in unpadded URL-safe base64. Never a real one. */
+function madeUpKey(keyId: string): string {
   const bytes = crypto.getRandomValues(new Uint8Array(32));
-  return [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
+  const secret = btoa(String.fromCharCode(...bytes))
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=+$/, "");
+  return `cadrumo-api-v2.${keyId}.${secret}`;
 }
 
 export type AgentAccessFixtureSeed = {
@@ -83,7 +88,7 @@ export function agentAccessFixture({
   };
   const keys = new Map<string, { summary: AgentKey; key: string }>();
   const keep = (summary: AgentKey) =>
-    keys.set(summary.key_id, { summary, key: madeUpKey() });
+    keys.set(summary.key_id, { summary, key: madeUpKey(summary.key_id) });
   if (seed.keys !== "none") {
     keep({
       key_id: "3f9a1c2e-71b4-4d58-a9c0-6e2d8b14f7a3",

@@ -8742,6 +8742,22 @@ operation:
           description: Szavakat vagy hivatkozást keres a mellékelt adóügyi forrásokban.
           name: Keresés a referenciatárban
     user-profile:
+      api-key:
+        add:
+          description: Kulcsot ad hozzá, amellyel egy Cadrumón kívüli alkalmazás dolgozhat
+            ezzel a profillal.
+          name: Kulcs hozzáadása külső alkalmazáshoz
+        display:
+          description: Megjelenít egy kulcsot és az azt használó beállításokat.
+          name: Kulcs megjelenítése
+        list:
+          description: Felsorolja a kulcsokat, amelyekkel Cadrumón kívüli alkalmazások
+            dolgozhatnak ezzel a profillal.
+          name: Külső alkalmazások kulcsai
+        remove:
+          description: Eltávolít egy kulcsot, így az azt használó alkalmazás többé
+            nem tud csatlakozni.
+          name: Kulcs eltávolítása
       ascendants:
         description: Lecseréli a profilodban rögzített felmenőket.
         name: Felmenők
@@ -8795,6 +8811,15 @@ operation:
       descendants:
         description: Lecseréli a profilodban rögzített leszármazottakat.
         name: Leszármazottak
+      door-switch:
+        read:
+          description: Megmutatja, hogy a hálózati kapu be van-e kapcsolva, hol és
+            melyik porton figyel.
+          name: Hálózati kapu
+        set:
+          description: Be- vagy kikapcsolja a hálózati kaput, és beállítja, hol és
+            melyik porton figyel.
+          name: Hálózati kapu beállítása
       field-mutation:
         description: Módosítja a profilod egy mezőjét.
         name: Profilmező szerkesztése

@@ -64,6 +64,8 @@ _IDENTITY_HEADING_KEYS = {
 # key is an entry for three locales and not for the fourth.
 _PROSE_KEYS = {
     "ca": {
+        "operation.definition.user-profile.api-key.add.description",
+        "operation.definition.user-profile.api-key.list.description",
         "errors.refused.refused_door_switch",
         "desktop.external_apps.door_off",
         "desktop.external_apps.lead",
@@ -351,6 +353,8 @@ _PROSE_KEYS = {
         "workspace.modelo.write_hold.unresolved",
     },
     "en": {
+        "operation.definition.user-profile.api-key.add.description",
+        "operation.definition.user-profile.api-key.list.description",
         "errors.refused.refused_door_switch",
         "desktop.external_apps.door_off",
         "desktop.external_apps.lead",
@@ -636,6 +640,8 @@ _PROSE_KEYS = {
         "workspace.modelo.write_hold.unresolved",
     },
     "es": {
+        "operation.definition.user-profile.api-key.add.description",
+        "operation.definition.user-profile.api-key.list.description",
         "errors.refused.refused_door_switch",
         "desktop.external_apps.door_off",
         "desktop.external_apps.lead",
