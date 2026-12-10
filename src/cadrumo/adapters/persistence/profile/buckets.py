@@ -53,17 +53,23 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 
+from ....core.external_constants import UTF_8_ENCODING
 from ....core.logging import get_logger
 from ....core.secure_object_write import ABSENT_SECURE_OBJECT_REVISION_ID, SecureObjectWrite
-from ....domain.buckets.event import BucketEventHistoryCatalogue
+from ....core.time.clock import now
+from ....domain.buckets.errors import BucketEventValidationError
+from ....domain.buckets.event import BucketEvent, BucketEventHistoryCatalogue, verify_bucket_event_id
 from ....domain.buckets.event_repository import BucketEventHistoryPersistenceError
 from ..storage.secure_object_namespaces import BUCKET_EVENT_HISTORY_NAMESPACE
+from .bucket_event_segments import BucketEventHistorySegment, event_segment_id, event_segment_object_key
 from .secure_enveloped_document import ProfileEnvelopedModelSecurePersistence
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Iterator
+
+    from ..storage.sql.secure_object_records import SecureObjectRecord
 
     # pragma: no cover — import-cycle guard
     from ..storage.sql.secure_objects import SecureObjectRepository
@@ -135,16 +141,17 @@ class BucketEventHistoryRepository:
         return self._objects
 
     def exists(self) -> bool:
-        """Return whether a bucket-event-history catalogue has been persisted."""
-        return self._storage.exists()
+        """Return whether any bucket event has been persisted."""
+        if self._storage.exists():
+            return True
+        return any(True for _ in self._stored_objects())
 
     def load(self) -> BucketEventHistoryCatalogue:
-        """Return the persisted catalogue or an empty catalogue if absent.
+        """Return every persisted event, or an empty catalogue if none is stored.
 
         Returns:
-            The deserialised
-            :class:`~domain.buckets.event.BucketEventHistoryCatalogue`, or a fresh
-            empty instance when no database object is present.
+            The :class:`~domain.buckets.event.BucketEventHistoryCatalogue` of
+            the catalogue object and every appended segment.
 
         Raises:
             :class:`~domain.buckets.event_repository.BucketEventHistoryPersistenceError`: If
@@ -155,21 +162,58 @@ class BucketEventHistoryRepository:
         return catalogue
 
     def load_revisioned(self) -> tuple[BucketEventHistoryCatalogue, str]:
-        """Load the catalogue and the exact secure-object revision observed."""
-        from ..storage.envelope.contract import Envelope
+        """Load every persisted event and the revision of the catalogue object observed.
+
+        The revision guards a writer that stores the whole history back into
+        the catalogue object against another such writer. Appended segments
+        are objects of their own and need no such guard: nothing rewrites them.
+        """
+        from ..storage.crypto.encrypted_columns import secure_object_key_digest
+
+        catalogue_digest = secure_object_key_digest(_OBJECT_KEY)
+        base = BucketEventHistoryCatalogue()
+        revision_id = ABSENT_SECURE_OBJECT_REVISION_ID
+        segments: list[tuple[SecureObjectRecord, BucketEventHistorySegment]] = []
+        for record in self._stored_objects():
+            if bytes(record.object_key) == catalogue_digest:
+                base, revision_id = self._decode(record, BucketEventHistoryCatalogue), str(record.revision_id)
+            else:
+                segments.append((record, self._decode(record, BucketEventHistorySegment)))
+        if not segments:
+            return base, revision_id
+        events = dict(base.events)
+        # The earliest record of an event stands, as it does when an append meets a recorded event.
+        for _record, segment in sorted(segments, key=lambda item: (item[0].written_at, item[1].segment_id)):
+            for event_id, event in segment.events.items():
+                recorded = events.setdefault(event_id, event)
+                if recorded != event:
+                    _LOGGER.error(
+                        "bucket event recorded twice with different payload versions event_id=%s kept=%d other=%d",
+                        event_id,
+                        recorded.payload_version,
+                        event.payload_version,
+                    )
+        # Every member was validated when its object was decoded; the key-match invariant holds by construction.
+        return BucketEventHistoryCatalogue.model_construct(events=events), revision_id
+
+    def _stored_objects(self) -> Iterator[SecureObjectRecord]:
+        """Yield every stored object of the history, refusing one that cannot be read."""
         from ..storage.errors import ClassificationError, EnvelopeVersionError
-        from ..storage.schema_lineage import (
-            inner_envelope_classification_is_expected,
-            inner_envelope_version_is_current,
-        )
+        from ..storage.sql.secure_object_records import SecureObjectRecord
 
         try:
-            record = self._objects.load(
+            for item in self._objects.iter_records_with_failures(
                 _NAMESPACE,
-                _OBJECT_KEY,
                 expected_class=_CATALOGUE_SENSITIVITY,
                 max_supported_version=_CATALOGUE_VERSION,
-            )
+            ):
+                if not isinstance(item, SecureObjectRecord):
+                    _LOGGER.error("bucket-event-history object cannot be read kind=%s", item.kind.value)
+                    raise BucketEventHistoryPersistenceError(
+                        context={"namespace": _NAMESPACE, "unreadable": item.kind.value},
+                        translated_message="errors.integrity.integrity_storage_validation",
+                    )
+                yield item
         except (ClassificationError, EnvelopeVersionError) as exc:
             _LOGGER.error("bucket-event-history catalogue integrity error", exc_info=True)
             raise BucketEventHistoryPersistenceError(
@@ -177,10 +221,18 @@ class BucketEventHistoryRepository:
                 translated_message=getattr(exc, "translated_message", None)
                 or "errors.integrity.integrity_storage_validation",
             ) from exc
-        if record is None:
-            return BucketEventHistoryCatalogue(), ABSENT_SECURE_OBJECT_REVISION_ID
+
+    @staticmethod
+    def _decode[PayloadT: BaseModel](record: SecureObjectRecord, payload_type: type[PayloadT]) -> PayloadT:
+        """Decode one stored object of the history, refusing drift in its envelope or payload."""
+        from ..storage.envelope.contract import Envelope
+        from ..storage.schema_lineage import (
+            inner_envelope_classification_is_expected,
+            inner_envelope_version_is_current,
+        )
+
         try:
-            envelope = Envelope[BucketEventHistoryCatalogue].model_validate_json(record.payload)
+            envelope = Envelope[PayloadT].for_payload_type(payload_type).model_validate_json(record.payload)
         except ValidationError as exc:
             _LOGGER.error("bucket-event-history catalogue schema drift", exc_info=True)
             raise BucketEventHistoryPersistenceError(
@@ -218,7 +270,74 @@ class BucketEventHistoryRepository:
                 },
                 translated_message="errors.integrity.integrity_storage_envelope_version",
             )
-        return envelope.payload, record.revision_id
+        return envelope.payload
+
+    def append_write(self, events: tuple[BucketEvent, ...]) -> SecureObjectWrite:
+        """Return the write that appends ``events`` as one object of their own, without committing it.
+
+        The write reads nothing of the stored history: its cost is that of
+        the events it carries, however many are recorded. The object's key is
+        derived from the event ids, so the same events offered again address
+        the same object and are stored once; offered with a different payload
+        version they are refused, as an append to a loaded catalogue refuses
+        them. A new object is written only while no object has its key.
+        """
+        from ..storage.envelope.contract import Envelope
+
+        appended: dict[str, BucketEvent] = {}
+        for event in events:
+            verify_bucket_event_id(event)
+            self._require_same_record(appended.get(event.event_id), event)
+            appended[event.event_id] = event
+        segment = BucketEventHistorySegment(segment_id=event_segment_id(appended), events=appended)
+        object_key = event_segment_object_key(segment.segment_id)
+        stored = self._objects.load(
+            _NAMESPACE,
+            object_key,
+            expected_class=_CATALOGUE_SENSITIVITY,
+            max_supported_version=_CATALOGUE_VERSION,
+        )
+        expected_revision_id = ABSENT_SECURE_OBJECT_REVISION_ID
+        if stored is not None:
+            recorded = self._decode(stored, BucketEventHistorySegment).events
+            for event_id, event in appended.items():
+                self._require_same_record(recorded.get(event_id), event)
+            expected_revision_id = str(stored.revision_id)
+        envelope = Envelope[BucketEventHistorySegment](
+            schema_version=_CATALOGUE_VERSION,
+            written_at=now(),
+            classification=_CATALOGUE_SENSITIVITY,
+            payload=segment,
+        )
+        return SecureObjectWrite(
+            namespace=_NAMESPACE,
+            object_key=object_key,
+            classification=_CATALOGUE_SENSITIVITY,
+            schema_version=_CATALOGUE_VERSION,
+            written_at=envelope.written_at,
+            payload=envelope.model_dump_json().encode(UTF_8_ENCODING),
+            expected_revision_id=expected_revision_id,
+        )
+
+    def append_events(self, events: tuple[BucketEvent, ...]) -> None:
+        """Append ``events`` to the history as one committed unit, reading nothing of what is stored."""
+        if events:
+            self._write_many((self.append_write(events),))
+
+    @staticmethod
+    def _require_same_record(recorded: BucketEvent | None, offered: BucketEvent) -> None:
+        """Refuse an event whose id is already recorded with a different payload version."""
+        if recorded is None or recorded == offered:
+            return
+        raise BucketEventValidationError(
+            translated_message="errors.error.error_storage_bucket",
+            context={
+                "event_id": offered.event_id,
+                "recorded_payload_version": recorded.payload_version,
+                "offered_payload_version": offered.payload_version,
+                "payload_versions_agree": False,
+            },
+        )
 
     def save(self, catalogue: BucketEventHistoryCatalogue) -> None:
         """Persist ``catalogue`` atomically through the secure-object repository.

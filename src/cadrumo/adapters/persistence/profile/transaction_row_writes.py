@@ -13,7 +13,12 @@ from collections.abc import Callable, Iterable, Mapping
 from datetime import datetime
 from typing import TYPE_CHECKING
 
-from ....domain.buckets.event import BucketEventHistoryCatalogue, BucketEventObjectType, BucketEventType
+from ....domain.buckets.event import (
+    BucketEvent,
+    BucketEventHistoryCatalogue,
+    BucketEventObjectType,
+    BucketEventType,
+)
 from ....domain.buckets.event_repository import append_bucket_event, build_bucket_event
 from ....domain.transactions.models import Transaction, validate_stored_transaction_json
 from ....domain.transactions.repository import transaction_object_key
@@ -23,11 +28,13 @@ from ....domain.transactions.withheld_figures import (
     withheld_figures_event_entries,
 )
 from ..storage.secure_object_namespaces import BUCKET_EVENT_HISTORY_NAMESPACE, TRANSACTION_CATALOGUE_NAMESPACE
+from .bucket_event_segments import SEGMENT_KEY_PREFIX, BucketEventHistorySegment
 
 if TYPE_CHECKING:  # pragma: no cover — import-cycle guard
     from ....core.secure_object_write import SecureObjectWrite
     from ..storage.sql.secure_object_records import SecureObjectDeletion
     from ..storage.sql.secure_objects import SecureObjectRepository
+    from .buckets import BucketEventHistoryRepository
 
 
 type FigureDrop = tuple[Mapping[str, object], datetime]
@@ -138,33 +145,60 @@ def with_withheld_figure_trace(
     from .buckets import BucketEventHistoryRepository
 
     history = BucketEventHistoryRepository(objects=objects)
-    stored_history, stored_revision = history.load_revisioned()
     position = _event_history_write_position(extra_writes)
-    if position is None:
-        catalogue, expected_revision = stored_history, stored_revision
-    else:
-        catalogue, expected_revision = _composed_event_history(extra_writes[position])
-    named = _transactions_named_with_withheld_figures(catalogue, stored_history)
-    for transaction_id, (figures, occurred_at) in sorted(drops.items()):
-        if transaction_id in named:
-            continue
-        catalogue = append_bucket_event(
-            catalogue,
-            build_bucket_event(
-                bucket_id=bucket_id,
-                event_type=BucketEventType.LEDGER_TRANSACTION_UPDATED,
-                occurred_at=occurred_at,
-                actor=_STORED_ROW_WRITE_ACTOR,
-                object_type=BucketEventObjectType.LEDGER_TRANSACTION,
-                object_id=transaction_id,
-                payload={"mutation_kind": "withheld_figures_dropped", **withheld_figures_event_entries(figures)},
-                payload_version=_WITHHELD_FIGURE_EVENT_PAYLOAD_VERSION,
-            ),
-        )
-    trace = history.to_secure_object_write(catalogue, expected_revision_id=expected_revision)
+    if position is not None and not extra_writes[position].object_key.startswith(SEGMENT_KEY_PREFIX):
+        return _with_trace_in_composed_catalogue(history, bucket_id, extra_writes, position, drops)
+    appended = () if position is None else _appended_events(extra_writes[position])
+    named = _transactions_named_with_withheld_figures(appended)
+    traced = tuple(
+        _withheld_figure_event(bucket_id, transaction_id, figures, occurred_at)
+        for transaction_id, (figures, occurred_at) in sorted(drops.items())
+        if transaction_id not in named
+    )
+    if not traced:
+        return extra_writes
+    trace = history.append_write((*appended, *traced))
     if position is None:
         return (*extra_writes, trace)
     return (*extra_writes[:position], trace, *extra_writes[position + 1 :])
+
+
+def _with_trace_in_composed_catalogue(
+    history: BucketEventHistoryRepository,
+    bucket_id: str,
+    extra_writes: tuple[SecureObjectWrite, ...],
+    position: int,
+    drops: Mapping[str, FigureDrop],
+) -> tuple[SecureObjectWrite, ...]:
+    """Add the figure trace to a write that stores the whole history, keeping that write's revision guard."""
+    stored_history, _stored_revision = history.load_revisioned()
+    catalogue, expected_revision = _composed_event_history(extra_writes[position])
+    named = _transactions_named_with_withheld_figures(
+        event for event_id, event in catalogue.events.items() if event_id not in stored_history.events
+    )
+    for transaction_id, (figures, occurred_at) in sorted(drops.items()):
+        if transaction_id not in named:
+            catalogue = append_bucket_event(
+                catalogue, _withheld_figure_event(bucket_id, transaction_id, figures, occurred_at)
+            )
+    trace = history.to_secure_object_write(catalogue, expected_revision_id=expected_revision)
+    return (*extra_writes[:position], trace, *extra_writes[position + 1 :])
+
+
+def _withheld_figure_event(
+    bucket_id: str, transaction_id: str, figures: Mapping[str, object], occurred_at: datetime
+) -> BucketEvent:
+    """The event recording the figures a stored row loses on this write."""
+    return build_bucket_event(
+        bucket_id=bucket_id,
+        event_type=BucketEventType.LEDGER_TRANSACTION_UPDATED,
+        occurred_at=occurred_at,
+        actor=_STORED_ROW_WRITE_ACTOR,
+        object_type=BucketEventObjectType.LEDGER_TRANSACTION,
+        object_id=transaction_id,
+        payload={"mutation_kind": "withheld_figures_dropped", **withheld_figures_event_entries(figures)},
+        payload_version=_WITHHELD_FIGURE_EVENT_PAYLOAD_VERSION,
+    )
 
 
 def _event_history_write_position(extra_writes: tuple[SecureObjectWrite, ...]) -> int | None:
@@ -187,14 +221,17 @@ def _composed_event_history(composed: SecureObjectWrite) -> tuple[BucketEventHis
     return catalogue, composed.expected_revision_id
 
 
-def _transactions_named_with_withheld_figures(
-    catalogue: BucketEventHistoryCatalogue, stored_history: BucketEventHistoryCatalogue
-) -> set[str]:
+def _appended_events(composed: SecureObjectWrite) -> tuple[BucketEvent, ...]:
+    """The events a caller's composed append carries."""
+    from ..storage.envelope.contract import Envelope
+
+    return tuple(Envelope[BucketEventHistorySegment].model_validate_json(composed.payload).payload.events.values())
+
+
+def _transactions_named_with_withheld_figures(new_events: Iterable[BucketEvent]) -> set[str]:
     """The transactions a new ledger event of this batch already records withheld figures for."""
     return {
         event.object_id
-        for event_id, event in catalogue.events.items()
-        if event_id not in stored_history.events
-        and event.object_type is BucketEventObjectType.LEDGER_TRANSACTION
-        and WITHHELD_FIGURE_COUNT_KEY in event.payload
+        for event in new_events
+        if event.object_type is BucketEventObjectType.LEDGER_TRANSACTION and WITHHELD_FIGURE_COUNT_KEY in event.payload
     }

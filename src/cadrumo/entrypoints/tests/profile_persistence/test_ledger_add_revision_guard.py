@@ -1,10 +1,15 @@
-"""Manual ledger add preserves concurrent secure rows when its snapshot is stale."""
+"""A manual ledger add and a concurrent unrelated row are both stored.
+
+The add is guarded on its own row, so a row another writer stores between the
+add's preparation and its commit is neither erased nor a reason to refuse it.
+"""
 
 from __future__ import annotations
 
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -18,9 +23,8 @@ from ....adapters.persistence.storage.sql.secure_object_records import SecureObj
 from ....adapters.persistence.storage.tests.secure_sql import isolated_runtime_profile
 from ....application.ledger.action_ports import LedgerActionPorts
 from ....application.ledger.models import ManualLedgerTransactionCommand
-from ....application.ledger.persistence_ports import LedgerPersistenceConflictError
 from ....application.ledger.tests.manual_transaction_support import create_manual_transaction
-from ....core.secure_object_write import SecureObjectRevisionAssertion, SecureObjectWrite
+from ....core.secure_object_write import SecureObjectWrite
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.transactions.enums import BusinessClassification, TransactionDirection, TransactionLifecycleState
 from ....domain.transactions.models import Transaction, TransactionCatalogue
@@ -79,12 +83,12 @@ def _concurrent_row() -> Transaction:
     )
 
 
-def test_guarded_manual_add_conflicts_without_erasing_a_concurrent_secure_row(
+def test_guarded_manual_add_is_stored_beside_a_concurrent_unrelated_row(
     tmp_path: Path,
     operation: PinnedAuthorityOperation,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A concurrent unrelated secure-row addition survives the add CAS conflict."""
+    """A row stored between the add's preparation and its commit survives, and so does the add."""
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id="33333333-3333-4333-8333-333333333333") as profile:
         transactions = TransactionCatalogueRepository(bucket_id=profile.bucket_id, objects=profile.repository)
         events = BucketEventHistoryRepository(objects=profile.repository)
@@ -109,30 +113,29 @@ def test_guarded_manual_add_conflicts_without_erasing_a_concurrent_secure_row(
         original_apply_batch = profile.repository.apply_batch
         raced = False
 
-        def add_row_before_asserted_commit(
+        def add_row_before_commit(
             writes: tuple[SecureObjectWrite, ...],
             deletions: tuple[SecureObjectDeletion, ...] = (),
-            *,
-            assertions: tuple[SecureObjectRevisionAssertion, ...] = (),
+            **guards: Any,
         ) -> None:
             nonlocal raced
-            if assertions and not raced:
+            if not raced:
                 raced = True
                 transactions.save(TransactionCatalogue.from_transactions((concurrent,)))
-            original_apply_batch(writes, deletions, assertions=assertions)
+            original_apply_batch(writes, deletions, **guards)
 
-        monkeypatch.setattr(profile.repository, "apply_batch", add_row_before_asserted_commit)
-        with pytest.raises(LedgerPersistenceConflictError):
-            create_manual_transaction(
-                add_command,
-                ports=ports,
-                occurred_at=_NOW,
-                require_revision_guard=True,
-            )
+        monkeypatch.setattr(profile.repository, "apply_batch", add_row_before_commit)
+        created = create_manual_transaction(
+            add_command,
+            ports=ports,
+            occurred_at=_NOW,
+            require_revision_guard=True,
+        )
 
         saved = transactions.load()
         stored_events = events.load()
 
     assert raced
-    assert set(saved.transactions) == {concurrent.transaction_id}
-    assert stored_events == events_before
+    assert set(saved.transactions) == {concurrent.transaction_id, created.transaction.transaction_id}
+    added = [event for event_id, event in stored_events.events.items() if event_id not in events_before.events]
+    assert [event.object_id for event in added] == [created.transaction.transaction_id]

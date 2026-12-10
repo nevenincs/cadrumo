@@ -12,7 +12,7 @@ from collections.abc import Callable
 from typing import Protocol, override
 
 from ....core.secure_object_write import SecureObjectWrite
-from ....domain.buckets.event import BucketEventHistoryCatalogue
+from ....domain.buckets.event import BucketEvent, BucketEventHistoryCatalogue
 from ....domain.buckets.protocols import BucketEventHistoryRepositoryProtocol
 from .buckets import BucketEventHistoryRepository
 
@@ -58,6 +58,14 @@ class TranslatedBucketEventHistoryRepository(BucketEventHistoryRepositoryProtoco
             "bucket_event_history_append_guarded",
             lambda: self._repository.append_guarded(appender, attempts=attempts),
         )
+
+    def append_write(self, events: tuple[BucketEvent, ...]) -> SecureObjectWrite:
+        """Prepare the write appending ``events`` as an object of their own, for an atomic commit."""
+        return self._translate("bucket_event_history_prepare_append", lambda: self._repository.append_write(events))
+
+    def append_events(self, events: tuple[BucketEvent, ...]) -> None:
+        """Append ``events`` as one committed unit while translating storage failures."""
+        self._translate("bucket_event_history_append", lambda: self._repository.append_events(events))
 
     @override
     def save(self, catalogue: BucketEventHistoryCatalogue) -> None:

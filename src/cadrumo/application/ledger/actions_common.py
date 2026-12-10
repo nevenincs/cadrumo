@@ -36,6 +36,7 @@ from ...domain.buckets.event import (
     BucketEventType,
 )
 from ...domain.buckets.event_repository import append_bucket_event, build_bucket_event
+from ...domain.buckets.protocols import BucketEventAppendRepositoryProtocol
 from ...domain.invoices.catalogue import InvoiceCatalogue
 from ...domain.modelos.calculation_revision import SEALED_REVISION_STATES, CalculationRevisionState
 from ...domain.modelos.protocols import CalculationRevisionCatalogueRepositoryProtocol
@@ -1076,6 +1077,11 @@ def commit_with_guarded_events(
         LedgerPersistenceConflictError: Contention persisted across every
             attempt. Refusing beats the silent discard this replaced.
     """
+    if isinstance(event_repository, BucketEventAppendRepositoryProtocol):
+        # An append stored as its own object reads and rewrites nothing recorded,
+        # so there is no revision to lose a race on and nothing to re-run.
+        commit(event_repository.append_write(events))
+        return
     last_conflict: LedgerPersistenceConflictError | None = None
     for _attempt in range(attempts):
         event_catalogue, revision_id = event_repository.load_revisioned()

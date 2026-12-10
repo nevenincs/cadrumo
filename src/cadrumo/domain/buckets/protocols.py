@@ -17,7 +17,7 @@ from __future__ import annotations
 from typing import Protocol, runtime_checkable
 
 from ...core.secure_object_write import SecureObjectWrite
-from .event import BucketEventHistoryCatalogue
+from .event import BucketEvent, BucketEventHistoryCatalogue
 
 
 @runtime_checkable
@@ -66,4 +66,21 @@ class BucketEventHistoryRepositoryProtocol(Protocol):
         ...
 
 
-__all__ = ["BucketEventHistoryRepositoryProtocol"]
+@runtime_checkable
+class BucketEventAppendRepositoryProtocol(Protocol):
+    """Capability of a history repository that stores an append as an object of its own.
+
+    Such an append reads and rewrites nothing recorded, so its cost does not
+    grow with the history and no earlier event can be discarded by it.
+    """
+
+    def append_write(self, events: tuple[BucketEvent, ...]) -> SecureObjectWrite:
+        """Return the write storing ``events``, for the caller's own atomic commit."""
+        ...
+
+    def append_events(self, events: tuple[BucketEvent, ...]) -> None:
+        """Store ``events`` as one committed unit."""
+        ...
+
+
+__all__ = ["BucketEventAppendRepositoryProtocol", "BucketEventHistoryRepositoryProtocol"]

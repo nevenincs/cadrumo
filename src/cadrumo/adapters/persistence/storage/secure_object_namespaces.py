@@ -1083,7 +1083,11 @@ BUCKET_EVENT_HISTORY_NAMESPACE = SecureObjectNamespaceDefinition(
     owner="cadrumo.domain.buckets",
     sensitivity=SensitivityClass.FINANCIAL,
     schema_version=SECURE_OBJECT_SCHEMA_VERSION_V1,
-    object_key_grammar="catalogue",
+    # The history is append-only: each write that records events stores them as
+    # one segment:{segment_id} object. The catalogue object holds the events a
+    # profile recorded before appends had objects of their own, and whatever a
+    # writer of the whole history stores.
+    object_key_grammar="catalogue; segment:{segment_id}",
     default_object_key=SECURE_OBJECT_CATALOGUE_KEY,
     scope=StorageNamespaceScope.PROFILE_LOCAL,
     custody_disposition=StorageCustodyDisposition.FULL_CUSTODY_ONLY,

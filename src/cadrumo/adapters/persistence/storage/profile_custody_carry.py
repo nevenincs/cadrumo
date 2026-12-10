@@ -252,7 +252,13 @@ def _natural_key_resolvers(
         return CreditResolutionRepositoryAdapter(objects=secure_object_repository_for_bucket(bucket_id))
 
     resolvers["cadrumo.modelo.credit_resolution.records"] = _bound_resolver(_credit_resolution_repo)
-    resolvers["cadrumo.domain.buckets.event_history"] = _fixed_resolver(SECURE_OBJECT_CATALOGUE_KEY)
+
+    def _event_history_key(record: SecureObjectRecord, _bucket_id: str) -> str:
+        # An appended segment names itself in its payload; the catalogue object has no such member.
+        segment_id = json.loads(record.payload.decode(UTF_8_ENCODING))["payload"].get("segment_id")
+        return SECURE_OBJECT_CATALOGUE_KEY if segment_id is None else f"segment:{segment_id}"
+
+    resolvers["cadrumo.domain.buckets.event_history"] = _event_history_key
 
     def _justificante_metadata_repo() -> JustificanteRepository:
         return JustificanteRepository()
