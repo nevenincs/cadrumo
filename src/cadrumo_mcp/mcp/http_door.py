@@ -375,8 +375,13 @@ class DoorListener:
             await item.task
 
 
-KEY_IDLE_SECONDS: Final = 600.0
-"""How long a key's runtime connection is kept with no request of that key in flight."""
+KEY_IDLE_SECONDS: Final = 12 * 60 * 60.0
+"""How long a key's runtime connection, session and MCP sessions are kept with no request of that key in flight.
+
+A person works through a key all day, so its session stays warm that long; a
+removed key, a door switched off or any other runtime retirement still ends it
+at once.
+"""
 _KEY_FRAME_SECONDS: Final = 10.0
 _IDLE_SWEEP_SECONDS: Final = 30.0
 _BEARER: Final = b"bearer"
@@ -434,6 +439,8 @@ class _KeyBinding:
         self.manager = StreamableHTTPSessionManager(
             build_server(self.adapter),
             security_settings=TransportSecuritySettings(enable_dns_rebinding_protection=False),
+            # An MCP session lives as long as its key's binding, not the library's half hour.
+            session_idle_timeout=KEY_IDLE_SECONDS,
         )
         self.lock = asyncio.Lock()
         self.in_flight = 0
