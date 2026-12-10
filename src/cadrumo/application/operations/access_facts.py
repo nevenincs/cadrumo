@@ -178,7 +178,10 @@ _LOCAL_READS: Final = (
     "profile.history.timeline",
     # Builds its derived lexical index in the application cache on first use; no profile record changes.
     "reference.corpus.search",
+    "user-profile.api-key.display",
+    "user-profile.api-key.list",
     "user-profile.censo-prepare",
+    "user-profile.door-switch.read",
     "user-profile.imputation-election.read",
     "user-profile.record-groups",
     "user-profile.recovery.status",
@@ -345,6 +348,8 @@ _LOCAL_WRITES: Final = (
     # builds local objects only and opens no browser or session.
     "modelo.work.verify",
     "profile.archive.export",
+    "user-profile.api-key.add",
+    "user-profile.api-key.remove",
     "user-profile.ascendants",
     "user-profile.automation-approve",
     "user-profile.automation-decline",
@@ -360,6 +365,7 @@ _LOCAL_WRITES: Final = (
     "user-profile.complete-setup",
     "user-profile.creation.finish",
     "user-profile.descendants",
+    "user-profile.door-switch.set",
     "user-profile.field-mutation",
     "user-profile.imputation-election.set",
     "user-profile.patch",
