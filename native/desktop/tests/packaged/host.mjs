@@ -117,14 +117,32 @@ function sha256(file) {
   return createHash("sha256").update(readFileSync(file)).digest("hex");
 }
 
+/** The desktop binary's fingerprint files in either Cargo layout: the flat
+ * `.fingerprint/cadrumo-desktop-<hash>/` one, or the build-directory layout
+ * `build/cadrumo-desktop/<hash>/fingerprint/` that newer Cargo writes. */
+function desktopFingerprints(cargo, directory) {
+  const files = [];
+  const flat = resolve(cargo, directory, ".fingerprint");
+  if (existsSync(flat))
+    for (const entry of readdirSync(flat))
+      if (entry.startsWith("cadrumo-desktop-"))
+        files.push(resolve(flat, entry, `bin-${BINARY}.json`));
+  const unit = resolve(cargo, directory, "build", "cadrumo-desktop");
+  if (existsSync(unit))
+    for (const entry of readdirSync(unit))
+      files.push(resolve(unit, entry, "fingerprint", `bin-${BINARY}.json`));
+  return files.filter((file) => existsSync(file));
+}
+
 /** The features Cargo compiled the desktop binary with, from its fingerprint. */
-function compiledFeatures(cargo, directory) {
-  const fingerprints = resolve(cargo, directory, ".fingerprint");
+export function compiledFeatures(cargo, directory) {
+  const files = desktopFingerprints(cargo, directory);
+  if (files.length === 0)
+    throw new Error(
+      `No desktop build fingerprint was found under ${resolve(cargo, directory)}.`,
+    );
   const found = new Set();
-  for (const entry of readdirSync(fingerprints)) {
-    if (!entry.startsWith("cadrumo-desktop-")) continue;
-    const file = resolve(fingerprints, entry, `bin-${BINARY}.json`);
-    if (!existsSync(file)) continue;
+  for (const file of files) {
     const features = JSON.parse(
       JSON.parse(readFileSync(file, "utf8")).features,
     );
