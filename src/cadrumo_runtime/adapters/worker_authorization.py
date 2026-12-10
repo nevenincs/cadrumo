@@ -155,7 +155,9 @@ class WorkerAuthorizationServer:
                         raise
                     # A connection the worker just closed may not have handed back its slot yet.
                     # Every slot holder wakes on stop, so this wait also ends promptly then.
+                    accepted = time.monotonic()
                     if not self._slots.acquire(timeout=_FRAME_SECONDS):
+                        _log_unanswered_close("slot_wait", _FRAME_SECONDS, accepted, RefusalCode.TIMEOUT)
                         channel.close()
                         continue
                     if self._stop.is_set():
@@ -203,9 +205,21 @@ class WorkerAuthorizationServer:
         try:
             if not channel.wait_readable(self._stop) or self._stop.is_set():
                 return False
-            self._require_worker_incarnation(channel)
-            envelope = read_document(channel, WorkerAuthorityEnvelope, deadline=time.monotonic() + 5).root
         except RefusalError:
+            # The worker closed an idle connection; nothing was asked of the runtime.
+            return False
+        readable = time.monotonic()
+        try:
+            self._require_worker_incarnation(channel)
+        except RefusalError as error:
+            _log_unanswered_close("incarnation_check", None, readable, error.reason)
+            return False
+        try:
+            envelope = read_document(channel, WorkerAuthorityEnvelope, deadline=time.monotonic() + _FRAME_SECONDS).root
+        except RefusalError as error:
+            # An end of stream at a frame boundary is the worker closing between exchanges.
+            if error.reason is not RefusalCode.CONNECTION_CLOSED:
+                _log_unanswered_close("envelope_read", _FRAME_SECONDS, readable, error.reason)
             return False
         if isinstance(envelope, WorkerOperationsAdvanced):
             return self._operations_advanced(channel, envelope)
@@ -505,16 +519,22 @@ class WorkerAuthorizationServer:
             or channel.peer.os_owner_id != self.identity.binding.os_owner_id
             or not self._owns_process(self._pid)
         ):
+            _log_unanswered_close("handshake", None, time.monotonic(), RefusalCode.PEER_UNTRUSTED)
             raise RefusalError(RefusalCode.PEER_UNTRUSTED)
-        accept_connection_handshake(
-            channel,
-            identity=ServerHello(
-                product_version=installed_product_version(),
-                storage_identity=self._endpoint.storage_identity,
-                boot_id=self.identity.runtime_boot_id,
-            ),
-            deadline=time.monotonic() + 5,
-        )
+        started = time.monotonic()
+        try:
+            accept_connection_handshake(
+                channel,
+                identity=ServerHello(
+                    product_version=installed_product_version(),
+                    storage_identity=self._endpoint.storage_identity,
+                    boot_id=self.identity.runtime_boot_id,
+                ),
+                deadline=started + _FRAME_SECONDS,
+            )
+        except RefusalError as error:
+            _log_unanswered_close("handshake", _FRAME_SECONDS, started, error.reason)
+            raise
 
     def _held_permit(
         self,
@@ -597,6 +617,25 @@ class WorkerAuthorizationServer:
                 published=transition.published if transition is not None else False,
             )
         return reply
+
+
+def _log_unanswered_close(stage: str, bound_seconds: float | None, started: float, reason: RefusalCode) -> None:
+    """Record that the runtime closed a worker connection before any reply, naming where and after how long.
+
+    Nothing was admitted on the connection, so the worker sees only a closed
+    channel; this event is the runtime's only account of why.
+    """
+    diagnostic_event(
+        _LOGGER,
+        "profile_worker_authority_connection_closed",
+        fields={
+            "stage": stage,
+            "budget_seconds": bound_seconds,
+            "elapsed_seconds": round(time.monotonic() - started, 3),
+            "reason": reason.value,
+        },
+        level=logging.WARNING,
+    )
 
 
 def write_permit(
