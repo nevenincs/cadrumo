@@ -14,6 +14,7 @@ from uuid import UUID, uuid4
 from pydantic import BaseModel
 
 from cadrumo.application.user_profile.access_errors import ProfileAccessRefusedError
+from cadrumo.application.user_profile.automation_operations import AUTOMATION_INVENTORY_OPERATION_DEFINITION_ID
 from cadrumo.core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 from cadrumo_client.contracts.access_vocabulary import AccessAction
 from cadrumo_client.contracts.contracts import RefusalError
@@ -23,6 +24,7 @@ from cadrumo_runtime.contracts.worker_authorization import (
     WorkerAuthorizationAcknowledgement,
     WorkerAuthorizationReply,
     WorkerAuthorizationRequest,
+    WorkerAutomationInventoryRequest,
 )
 
 from ..worker_authorization import worker_authorization_namespace
@@ -44,6 +46,7 @@ type Mode = Literal[
     "foreign_peer",
     "abandoned_handshake",
     "idle_close",
+    "inventory_label",
 ]
 
 
@@ -95,6 +98,21 @@ async def _refused(root: Path, name: str, attempt: Awaitable[None]) -> None:
         _mark(root, name, f"refusal:{error.reason.value}")
         return
     _mark(root, name, "allowed")
+
+
+async def _inventory(client: WorkerAuthorizationClient, seed: ReuseSeed) -> None:
+    """Ask for the automation inventory under the seed's session, as the inventory operation does."""
+    definition_id = AUTOMATION_INVENTORY_OPERATION_DEFINITION_ID
+    await client.inventory(
+        WorkerAutomationInventoryRequest(
+            request_id=uuid4(),
+            connection_id=seed.request.connection_id,
+            session_id=seed.request.session_id,
+            operation_id=seed.request.operation_id,
+            request=seed.request.request.model_copy(update={"definition_id": definition_id}),
+            policy=seed.request.policy.model_copy(update={"definition_id": definition_id}),
+        )
+    )
 
 
 async def _model_run(client: WorkerAuthorizationClient, seed: ReuseSeed, answer_seconds: float) -> None:
@@ -157,6 +175,9 @@ async def exercise(root: Path, seed: ReuseSeed) -> int:
         await _stage(client, seed)
     elif mode in {"timeout", "secret"}:
         await _refused(root, "fault", _model_run(client, seed, 1.0 if mode == "timeout" else 30.0))
+        await _stage(client, seed)
+    elif mode == "inventory_label":
+        await _refused(root, "inventory", _inventory(client, seed))
         await _stage(client, seed)
     elif mode == "cancel":
         await _cancelled_stage(root, client, seed)

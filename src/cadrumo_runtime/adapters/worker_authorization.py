@@ -17,7 +17,7 @@ from pydantic import SecretBytes
 from cadrumo.application.user_profile.access_errors import ProfileAccessRefusedError
 from cadrumo.application.user_profile.automation_enrollment import AutomationInventory
 from cadrumo.core.diagnostic_log import diagnostic_error_fields, diagnostic_event
-from cadrumo.core.hashing import canonical_json_bytes, sha256_hex
+from cadrumo.core.hashing import sha256_hex
 from cadrumo.core.logging import get_logger
 from cadrumo.core.time.clock import wall_now
 from cadrumo_client.contracts.access_refusals import AccessAllowed, AccessDenialCode, OperationResponseScopeAllowed
@@ -32,7 +32,13 @@ from cadrumo_client.contracts.contracts import (
 )
 from cadrumo_client.contracts.profile_access import AccessRefusal
 from cadrumo_client.contracts.worker_identity import ProfileWorkerIdentity
-from cadrumo_client.transport.frame_io import read_document, read_secret, write_document, write_document_transfer
+from cadrumo_client.transport.frame_io import (
+    encode_canonical_document,
+    read_document,
+    read_secret,
+    write_document,
+    write_document_transfer,
+)
 from cadrumo_client.transport.native_wake import NativeWake
 from cadrumo_client.transport.product_version import installed_product_version
 from cadrumo_client.transport.protected_frames import read_secret_chunks, write_secret_chunks
@@ -81,7 +87,7 @@ def worker_authorization_namespace(worker_id: UUID) -> UUID:
 
 def require_inventory_ipc_budget(inventory: AutomationInventory) -> None:
     """Refuse a whole inventory that cannot fit a protected native response."""
-    size = len(canonical_json_bytes(inventory.model_dump(mode="json")))
+    size = len(encode_canonical_document(inventory))
     if size > WORKER_AUTOMATION_INVENTORY_MAX_BYTES:
         raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_UNAVAILABLE)
 
@@ -556,7 +562,7 @@ class WorkerAuthorizationServer:
                 expires_at=expires,
                 inventory=allowed.inventory,
             )
-            if len(canonical_json_bytes(permit.model_dump(mode="json"))) > WORKER_AUTOMATION_INVENTORY_PERMIT_MAX_BYTES:
+            if len(encode_canonical_document(permit)) > WORKER_AUTOMATION_INVENTORY_PERMIT_MAX_BYTES:
                 raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_UNAVAILABLE)
         elif isinstance(request, WorkerResponseScopeRequest):
             permit = WorkerResponseScopePermit(
@@ -648,7 +654,7 @@ def write_permit(
     if not isinstance(permit, WorkerAutomationInventoryPermit):
         write_document(channel, permit, deadline=deadline)
         return
-    payload = canonical_json_bytes(permit.model_dump(mode="json"))
+    payload = encode_canonical_document(permit)
     write_document(
         channel,
         WorkerAutomationInventoryTransfer(

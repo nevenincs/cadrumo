@@ -222,3 +222,18 @@ def test_login_status_preserves_full_scope_and_correlates_transfer(fault: str | 
     with pytest.raises(RefusalError):
         read_profile_status(channel, header, deadline=deadline)
     assert channel.closed
+
+
+def test_a_command_without_a_canonical_encoding_refuses_typed_before_any_frame() -> None:
+    command = _request("bind_human").root
+    assert isinstance(command, ProfileWorkerHumanBindingRequest)
+    # Validation refuses a lone surrogate, so only an unvalidated copy can carry one.
+    unencodable = command.model_copy(
+        update={"lease": command.lease.model_copy(update={"originating_login_id": "login \ud800"})}
+    )
+    channel = LeaseChannel()
+    with pytest.raises(RefusalError) as caught:
+        write_worker_lease(channel, ProfileWorkerRequest(unencodable), deadline=time.monotonic() + 5)
+    assert caught.value.reason is RefusalCode.INVALID_FRAME
+    assert caught.value.check == "document_not_canonical_json"
+    assert channel.closed and not channel.data and not channel.frame_sizes

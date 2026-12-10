@@ -151,7 +151,7 @@ def _unnamed_optional_members(document: BaseModel) -> set[str]:
     return {name for name in omitted if isinstance(name, str) and getattr(document, name) is None}
 
 
-def _canonical_document_bytes(document: BaseModel, *, exclude: set[str] | None = None) -> bytes:
+def encode_canonical_document(document: BaseModel, *, exclude: set[str] | None = None) -> bytes:
     """Encode a document as canonical UTF-8 JSON, refusing one that has no such encoding.
 
     A lone surrogate in a string member, a non-finite number or a value JSON
@@ -171,7 +171,7 @@ def document_frame(document: BaseModel) -> bytes:
     The whole frame is encoded before any caller writes it, so a document that
     cannot be framed refuses with nothing sent.
     """
-    payload = _canonical_document_bytes(document, exclude=_unnamed_optional_members(document))
+    payload = encode_canonical_document(document, exclude=_unnamed_optional_members(document))
     if not 0 < len(payload) <= MAXIMUM_FRAME_BYTES:
         raise RefusalError(RefusalCode.INVALID_FRAME)
     return encode_frame(DOCUMENT_FRAME_KIND, payload)
@@ -215,7 +215,7 @@ def _write_bounded_reply(
     *,
     deadline: float,
 ) -> None:
-    payload = _canonical_document_bytes(reply)
+    payload = encode_canonical_document(reply)
     if len(payload) <= MAXIMUM_FRAME_BYTES:
         write_document(channel, reply, deadline=deadline)
         return

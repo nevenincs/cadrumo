@@ -13,7 +13,7 @@ from cadrumo_client.contracts.submission_payload import (
     SubmissionPayloadChunk,
     SubmissionPayloadDescriptor,
 )
-from cadrumo_client.transport.frame_io import read_document, write_document
+from cadrumo_client.transport.frame_io import encode_canonical_document, read_document, write_document
 from cadrumo_runtime.contracts.profile_worker import (
     ProfileWorkerHumanBindingRequest,
     ProfileWorkerLeaseRequest,
@@ -26,8 +26,9 @@ def write_worker_lease(channel: ByteChannel, request: ProfileWorkerRequest, *, d
     """Send exactly one lease command before any separately framed secret."""
     if not isinstance(request.root, ProfileWorkerLeaseRequest | ProfileWorkerHumanBindingRequest):
         raise RefusalError(RefusalCode.INVALID_FRAME)
-    payload = canonical_json_bytes(request.model_dump(mode="json"))
     try:
+        # A command with no canonical encoding refuses as an invalid frame before any byte is written.
+        payload = encode_canonical_document(request)
         header = ProfileWorkerLeaseTransferRequest(
             request_id=request.root.request_id, byte_count=len(payload), payload_digest=sha256_hex(payload)
         )

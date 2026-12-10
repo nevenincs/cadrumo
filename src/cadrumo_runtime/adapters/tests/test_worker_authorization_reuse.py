@@ -21,11 +21,15 @@ import pytest
 
 from cadrumo.application.user_profile.access_contracts import ProfileAccessBinding
 from cadrumo.application.user_profile.access_errors import ProfileAccessRefusedError
+from cadrumo.application.user_profile.access_projections import PublicAutomationGrant
+from cadrumo.application.user_profile.automation_enrollment import AutomationInventory
 from cadrumo.core.operations import OperationFrontendProjection
 from cadrumo.core.time.clock import now
 from cadrumo_client.contracts.access_refusals import AccessAllowed, AccessDenialCode
 from cadrumo_client.contracts.access_vocabulary import (
     AccessAction,
+    AccessScope,
+    AuthorityState,
     Availability,
     OperationAccessPolicy,
     OperationAccessRequest,
@@ -36,6 +40,8 @@ from cadrumo_client.transport.windows_process import WindowsProcessScope
 from cadrumo_runtime.contracts.worker_authorization import (
     WorkerAuthorityRequest,
     WorkerAuthorizationRequest,
+    WorkerAutomationInventoryAllowed,
+    WorkerAutomationInventoryRequest,
     WorkerModelRun,
 )
 
@@ -65,6 +71,44 @@ class Owner(UnavailableApprovalAuthority):
         self.admitted: list[AccessAction] = []
         self.advanced: list[tuple[str, ...]] = []
         self.model_runs = 0
+        self.inventories = 0
+
+    @override
+    @contextmanager
+    def automation_inventory(
+        self, request: WorkerAutomationInventoryRequest
+    ) -> Generator[WorkerAutomationInventoryAllowed]:
+        """Admit the inventory with one grant whose stored label holds a lone surrogate."""
+        if self.seed.mode != "inventory_label":
+            raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_UNAVAILABLE)
+        with self.fence:
+            self.inventories += 1
+            issued = now()
+            grant = PublicAutomationGrant(
+                grant_id=uuid4(),
+                profile_id=request.request.profile_id,
+                client_id=uuid4(),
+                state=AuthorityState.ACTIVE,
+                scope=AccessScope(
+                    operations=frozenset({request.request.definition_id}),
+                    actions=frozenset({AccessAction.START}),
+                    disclosures=frozenset(),
+                    periods=None,
+                    allow_period_independent=True,
+                    allow_delegation=False,
+                ),
+                valid_from=issued,
+                expires_at=issued + timedelta(days=1),
+                unattended=False,
+                allow_os_lock=False,
+                label="synthetic key",
+            )
+            # Validation refuses a lone surrogate, so only an unvalidated copy can carry one.
+            unencodable = grant.model_copy(update={"label": "key \ud800"})
+            yield WorkerAutomationInventoryAllowed(
+                expires_at=issued + timedelta(seconds=300),
+                inventory=AutomationInventory(grants=(unencodable,), keys=(), requests=()),
+            )
 
     @contextmanager
     def authorize(self, request: WorkerAuthorityRequest) -> Generator[AccessAllowed]:
@@ -431,3 +475,17 @@ def test_the_live_worker_closing_an_idle_reused_connection_contains_nothing(tmp_
         assert worker.server.accepted == 2
         assert worker.owner.admitted == [AccessAction.START, AccessAction.START, AccessAction.START]
         assert worker.contained == 0
+
+
+def test_an_inventory_without_a_canonical_encoding_is_refused_and_the_connection_serves_on(tmp_path: Path) -> None:
+    """A grant label holding a lone surrogate refuses that inventory exchange alone; the next stage is served."""
+    with _worker(tmp_path, "inventory_label") as worker:
+        assert worker.wait("inventory") == "refusal:runtime_invalid_frame"
+        assert worker.opened() == 1
+        assert _exit_code(worker.handle) == 0
+        assert worker.owner.inventories == 1
+        # The refusal was answered before any permit frame, so the same connection served the following stage.
+        assert worker.server.accepted == 1
+        assert worker.owner.admitted == [AccessAction.START, AccessAction.START]
+        assert worker.contained == 0
+        worker.server.require_healthy()
