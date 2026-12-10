@@ -37,7 +37,6 @@ from cadrumo.core.hashing import canonical_json_bytes
 from cadrumo.core.resources.bundled_data import packaged_data
 from cadrumo_client.contracts.operation_access import OperationProjected
 from cadrumo_client.contracts.service_access import DOOR_PORT_DEFAULT
-from cadrumo_client.transport.frame_io import _unnamed_optional_members
 
 VECTORS_PATH = (
     Path(__file__).parents[5] / "native" / "application" / "tests" / "data" / "api-key-secret-reply-vectors.json"
@@ -91,7 +90,9 @@ def _vector(definition_id: str, success: type[BaseModel], projection: BaseModel)
         document=document.model_dump(mode="json"),
         secret_byte_count=len(secret),
     )
-    framed = canonical_json_bytes(projected.model_dump(mode="json", exclude=_unnamed_optional_members(projected)))
+    # As the frame writer does: a member the model omits while unset travels only when set.
+    unset = {name for name in OperationProjected.frame_omits_when_unset if getattr(projected, name) is None}
+    framed = canonical_json_bytes(projected.model_dump(mode="json", exclude=unset))
     return {
         "contract": contract,
         "projected": json.loads(framed),

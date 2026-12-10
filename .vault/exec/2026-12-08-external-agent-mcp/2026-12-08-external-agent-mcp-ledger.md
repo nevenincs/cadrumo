@@ -5,7 +5,7 @@ tags:
 date: '2026-12-08'
 modified: '2026-12-10'
 body_schema: 'body-v2'
-body_hash: 'sha256:92a0e87951e7859a04a101e96202bd9eee228872cf76868952aecfdb70041f8f'
+body_hash: 'sha256:bfae80058283e81fcd4e9479950572028e7cfde3e48fb4475fb78770a252458a'
 related:
   - "[[2026-12-08-external-agent-mcp-plan]]"
 ---
@@ -1050,6 +1050,9 @@ related:
 - `S35` `verify:` `desktop host tests agent_access 13 and agent::person 44 in a private target` -> `pass`
 - `S35` `verify:` `desktop clippy all-targets and application clippy platform` -> `pass`
 - `S35` `verify:` `pytest secret reply vectors, ruff, ty` -> `pass`
+- `S35` `M` `src/cadrumo/application/user_profile/tests/api_key_secret_reply_vector_source.py`
+- `S35` `verify:` `lint-imports 31 kept 0 broken` -> `pass`
+- `S35` `verify:` `vector source --check fresh and pytest vectors 2` -> `pass`
 
 ## Notes
 
