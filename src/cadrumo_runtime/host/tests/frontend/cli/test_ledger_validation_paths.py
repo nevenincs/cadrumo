@@ -24,6 +24,11 @@ from click.testing import Result
 from cadrumo.adapters.persistence.storage.tests.profile_capsule_runtime import set_active_test_profile_facts
 from cadrumo.core.external_constants import OutputLanguage
 from cadrumo.core.i18n.render import tr
+from cadrumo.domain.transactions.gross_validation import (
+    GROSS_DOES_NOT_RECONSTITUTE_LOCALE_KEY,
+    GROSS_RECARGO_NOT_RECORDED_LOCALE_KEY,
+    GROSS_WITHHOLDING_ABOVE_SUPPORTED_RATE_LOCALE_KEY,
+)
 from cadrumo.domain.user_profile.values import UserProfileFact
 
 from .ledger_validation_support import (
@@ -175,9 +180,14 @@ def test_ledger_add_gross_mismatch_surfaces_clean_refusal_not_pydantic_repr(
 
     assert result.exit_code != 0, result.output
     combined = result.output or ""
-    # The clean validator message is surfaced (Click's Rich box may wrap the
-    # line at the box border, so assert on a fragment that stays on one line).
-    assert "taxable_base + iva_amount + recargo_amount must equal the gross to the cent" in combined, combined
+    # A payment above its substrate is one a net-paid pair could settle, so the
+    # refusal is said from the catalogue and names the fields that would settle it.
+    flat = flatten_box(combined)
+    said = tr(GROSS_DOES_NOT_RECONSTITUTE_LOCALE_KEY, locale="en", reconstituted="150.00", expected="121.00")
+    assert said in flat, combined
+    assert all(token in flat for token in ("category_id", "irpf_category", "ledger.invoice.add", "ledger.link")), (
+        combined
+    )
     # ... and the raw pydantic model repr is NOT dumped to the operator.
     assert "RawTransaction(" not in combined, combined
     assert "RawProvenance(" not in combined, combined
@@ -188,14 +198,13 @@ def test_ledger_add_gross_mismatch_above_substrate_hints_recargo_amount(
     tmp_path: Path,
 ) -> None:
     """A cash movement above the declared base+IVA substrate, with no recargo
-    recorded, must hint ``--recargo-amount`` rather than a bare arithmetic
+    recorded, must name ``recargo_amount`` rather than a bare arithmetic
     mismatch.
 
-    ``gross_mismatch_detail`` (``domain/transactions/models.py``) names the
-    one field that would legitimately explain this direction of the gap: a
-    supply to or from a comerciante minorista under recargo de equivalencia
-    (LIVA art. 161) charges the surcharge on top of the cuota, so the cash the
-    operator recorded can legitimately exceed base+IVA alone.
+    The gross refusal names the one field that would legitimately explain this
+    direction of the gap: a supply to or from a comerciante minorista under
+    recargo de equivalencia (LIVA art. 161) charges the surcharge on top of the
+    cuota, so the cash the operator recorded can legitimately exceed base+IVA alone.
     """
     result = invoke(
         [
@@ -226,9 +235,12 @@ def test_ledger_add_gross_mismatch_above_substrate_hints_recargo_amount(
 
     assert result.exit_code != 0, result.output
     combined = result.output or ""
-    assert "taxable_base + iva_amount + recargo_amount must equal the gross to the cent" in combined, combined
-    assert "--recargo-amount" in combined, combined
-    assert "recargo de equivalencia" in combined, combined
+    flat = flatten_box(combined)
+    said = tr(GROSS_DOES_NOT_RECONSTITUTE_LOCALE_KEY, locale="en", reconstituted="121.00", expected="150.00")
+    assert said in flat, combined
+    assert tr(GROSS_RECARGO_NOT_RECORDED_LOCALE_KEY, locale="en", recargo_amount_field="recargo_amount") in flat, (
+        combined
+    )
 
 
 def test_ledger_classify_persists_professional_income_net_of_irpf_withholding(
@@ -338,7 +350,14 @@ def test_ledger_classify_refuses_activity_income_when_base_cash_would_be_iva_siz
     )
 
     assert classified.exit_code != 0
-    assert "inferred IRPF withholding exceeds" in classified.output
+    flat = flatten_box(classified.output)
+    gap_said = tr(
+        GROSS_WITHHOLDING_ABOVE_SUPPORTED_RATE_LOCALE_KEY,
+        locale="en",
+        inferred_withholding="420.00",
+        maximum_withholding="\x00",
+    ).split("\x00")[0]
+    assert gap_said in flat, classified.output
 
 
 def test_ledger_classify_persists_professional_service_paid_net_of_irpf_withholding(

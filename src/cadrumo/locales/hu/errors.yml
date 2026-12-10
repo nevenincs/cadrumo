@@ -404,6 +404,32 @@ errors:
       de equivalencia együtt {reconstituted}, az összeg viszont {expected}. Javítsd
       az alapot és az áfa összegét, vagy az összeget, hogy egyezzenek, majd mentsd
       újra.
+    ledger_gross_net_paid_pairs: 'Ha ezt a kifizetést IRPF-levonással csökkentett
+      nettó összegben egyenlítették ki, a különbség csak a(z) {category_id_field}
+      és {irpf_category_field} következő párosításainál fogadható el: {net_paid_pairs}.'
+    ledger_gross_recargo_not_recorded: 'A tényleges pénzmozgás meghaladja a megadott
+      adóalapot és az áfát. Ha ez kiskereskedőnek történő, vagy kiskereskedőtől származó,
+      recargo de equivalencia alá eső szállítás (LIVA art. 161), a pótlék a felszámított
+      összeg része: rögzítsd a(z) {recargo_amount_field} mezőben, hogy az összegek
+      egyezzenek.'
+    ledger_gross_self_assessed_base_mismatch: 'Olyan tételnél, amelynek áfáját te
+      magad vallod be (fordított adózás), az adóalapnak meg kell egyeznie a mozgatott
+      összeggel: az adóalap {taxable_base}, az összeg viszont {expected}. Javítsd
+      az adóalapot vagy az összeget, majd mentsd újra.'
+    ledger_gross_withholding_above_supported_rate: Az adóalap és az áfa összege, valamint
+      a tényleges pénzmozgás közötti különbség, {inferred_withholding}, nagyobb, mint
+      amekkora IRPF-levonást egy tevékenység kulcsa megenged, vagyis {maximum_withholding}.
+      Lehet, hogy az összeg a számla áfa nélküli adóalapja; ellenőrizd az összeget,
+      az adóalapot és az áfa összegét.
+    ledger_gross_withholding_category_accepted: 'Ezt a levonást (retención) a(z) {irpf_category_field}
+      mezőben add meg; ennél a tételnél a következő értékek fogadhatók el: {accepted_irpf_categories}.'
+    ledger_withholding_route: 'A főkönyvi tételen szereplő levonás (retención) önmagában
+      nem kerül be egyetlen bevallásba sem: a(z) {issued_invoice_modelos} Modelo esetén
+      a bejövő tételhez kapcsolt kiállított számlán, a(z) {received_invoice_modelos}
+      Modelo esetén a kifizetéshez kapcsolt befogadott számlán kell bevallani. Rögzítsd
+      a számlát a(z) {invoice_add_operation} művelettel ({kind_field} {issued_kind}
+      vagy {received_kind}, a(z) {retention_field} mezővel), és kapcsold a tételhez
+      a(z) {link_operation} művelettel.'
     m145_communication_record_not_found: Nincs olyan Modelo 145 helyi kommunikációs
       rekord, amely megfelelne a kért azonosítónak.
     m145_communication_service: A Modelo 145 helyi kommunikációs szolgáltatás egyik

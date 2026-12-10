@@ -396,6 +396,28 @@ errors:
     ledger_gross_does_not_reconstitute: The base, the IVA amount and any equivalence
       surcharge add up to {reconstituted}, but the amount is {expected}. Correct the
       base and the IVA amount, or the amount, so they agree, then save again.
+    ledger_gross_net_paid_pairs: 'If this payment was settled net of an IRPF withholding,
+      the gap is accepted only for these {category_id_field} and {irpf_category_field}
+      pairs: {net_paid_pairs}.'
+    ledger_gross_recargo_not_recorded: 'The money that moved is above the declared
+      base and IVA. If this is a supply to or from a retailer under recargo de equivalencia
+      (LIVA art. 161), the surcharge is part of what was charged: record it in {recargo_amount_field}
+      so the amounts agree.'
+    ledger_gross_self_assessed_base_mismatch: 'On a movement whose IVA you self-assess
+      (reverse charge), the base must equal the amount that moved: the base is {taxable_base},
+      but the amount is {expected}. Correct the base or the amount, then save again.'
+    ledger_gross_withholding_above_supported_rate: The gap between the base plus IVA
+      and the money that moved, {inferred_withholding}, is more than the largest IRPF
+      withholding an activity rate allows, {maximum_withholding}. The amount may be
+      the invoice base without IVA; check the amount, the base and the IVA amount.
+    ledger_gross_withholding_category_accepted: Declare that withholding in {irpf_category_field};
+      the values accepted for this movement are {accepted_irpf_categories}.
+    ledger_withholding_route: 'A retención on a ledger movement reaches no return
+      by itself: for Modelo {issued_invoice_modelos} it is declared on the issued
+      invoice linked to the incoming movement, and for Modelo {received_invoice_modelos}
+      on the received invoice linked to the payment. Record the invoice with {invoice_add_operation}
+      ({kind_field} {issued_kind} or {received_kind}, with {retention_field}) and
+      link it to the movement with {link_operation}.'
     m145_communication_record_not_found: No Modelo 145 local communication record
       matches the requested id.
     m145_communication_service: A Modelo 145 local communication service operation

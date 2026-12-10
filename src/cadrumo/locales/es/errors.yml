@@ -428,6 +428,30 @@ errors:
     ledger_gross_does_not_reconstitute: La base, la cuota de IVA y el recargo de equivalencia,
       si lo hay, suman {reconstituted}, pero el importe es {expected}. Corrige la
       base y la cuota, o el importe, para que coincidan y guarda otra vez.
+    ledger_gross_net_paid_pairs: 'Si este pago se liquidó neto de una retención de
+      IRPF, la diferencia solo se acepta para estos pares de {category_id_field} y
+      {irpf_category_field}: {net_paid_pairs}.'
+    ledger_gross_recargo_not_recorded: 'El dinero que se movió supera la base imponible
+      y el IVA declarados. Si se trata de una entrega a un minorista, o de un minorista,
+      sujeta al recargo de equivalencia (LIVA art. 161), el recargo forma parte de
+      lo cobrado: regístralo en {recargo_amount_field} para que los importes coincidan.'
+    ledger_gross_self_assessed_base_mismatch: 'En un movimiento cuyo IVA autoliquidas
+      (inversión del sujeto pasivo), la base imponible debe ser igual al importe que
+      se movió: la base es {taxable_base}, pero el importe es {expected}. Corrige
+      la base o el importe y guarda otra vez.'
+    ledger_gross_withholding_above_supported_rate: La diferencia entre la base imponible
+      más el IVA y el dinero que se movió, {inferred_withholding}, supera la mayor
+      retención de IRPF que permite el tipo de una actividad, {maximum_withholding}.
+      Es posible que el importe sea la base imponible de la factura sin IVA; revisa
+      el importe, la base y la cuota de IVA.
+    ledger_gross_withholding_category_accepted: Declara esa retención en {irpf_category_field};
+      los valores que se aceptan para este movimiento son {accepted_irpf_categories}.
+    ledger_withholding_route: 'Una retención en un movimiento del libro no llega por
+      sí sola a ninguna declaración: para el Modelo {issued_invoice_modelos} se declara
+      en la factura emitida vinculada al movimiento de entrada, y para el Modelo {received_invoice_modelos}
+      en la factura recibida vinculada al pago. Registra la factura con {invoice_add_operation}
+      ({kind_field} {issued_kind} o {received_kind}, con {retention_field}) y vincúlala
+      al movimiento con {link_operation}.'
     m145_communication_record_not_found: Ningún registro local de comunicación del
       Modelo 145 coincide con el id solicitado.
     m145_communication_service: Falló una operación del servicio local de comunicación

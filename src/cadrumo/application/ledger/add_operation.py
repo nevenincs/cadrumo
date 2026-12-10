@@ -99,7 +99,7 @@ class LedgerAddExecutor:
                 outcome="validation_error",
                 profile_id=payload.profile_id,
                 validation_code=code,
-                validation_messages=build_ledger_add_validation_messages(error),
+                validation_messages=build_ledger_add_validation_messages(error, locale=payload.output_language.value),
             )
             detail_ref = await context.operands.put(detail, written_at=now())
             return OperationRefusalEvidence(

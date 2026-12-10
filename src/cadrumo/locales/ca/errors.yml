@@ -431,6 +431,31 @@ errors:
     ledger_gross_does_not_reconstitute: La base, la quota d'IVA i el recàrrec d'equivalència,
       si n'hi ha, sumen {reconstituted}, però l'import és {expected}. Corregeix la
       base i la quota, o l'import, perquè coincideixin i torna a desar.
+    ledger_gross_net_paid_pairs: 'Si aquest pagament es va liquidar net d''una retenció
+      d''IRPF, la diferència només s''accepta per a aquests parells de {category_id_field}
+      i {irpf_category_field}: {net_paid_pairs}.'
+    ledger_gross_recargo_not_recorded: 'El diner que s''ha mogut supera la base imposable
+      i l''IVA declarats. Si es tracta d''un lliurament a un minorista, o d''un minorista,
+      subjecte al recàrrec d''equivalència (LIVA art. 161), el recàrrec forma part
+      del que s''ha cobrat: registra''l a {recargo_amount_field} perquè els imports
+      coincideixin.'
+    ledger_gross_self_assessed_base_mismatch: 'En un moviment l''IVA del qual autoliquides
+      (inversió del subjecte passiu), la base imposable ha de ser igual a l''import
+      que s''ha mogut: la base és {taxable_base}, però l''import és {expected}. Corregeix
+      la base o l''import i torna a desar.'
+    ledger_gross_withholding_above_supported_rate: La diferència entre la base imposable
+      més l'IVA i el diner que s'ha mogut, {inferred_withholding}, supera la retenció
+      d'IRPF més gran que permet el tipus d'una activitat, {maximum_withholding}.
+      És possible que l'import sigui la base imposable de la factura sense IVA; revisa
+      l'import, la base i la quota d'IVA.
+    ledger_gross_withholding_category_accepted: Declara aquesta retenció a {irpf_category_field};
+      els valors que s'accepten per a aquest moviment són {accepted_irpf_categories}.
+    ledger_withholding_route: 'Una retenció en un moviment del llibre no arriba per
+      si sola a cap declaració: per al Modelo {issued_invoice_modelos} es declara
+      a la factura emesa vinculada al moviment d''entrada, i per al Modelo {received_invoice_modelos}
+      a la factura rebuda vinculada al pagament. Registra la factura amb {invoice_add_operation}
+      ({kind_field} {issued_kind} o {received_kind}, amb {retention_field}) i vincula-la
+      al moviment amb {link_operation}.'
     m145_communication_record_not_found: Cap registre local de comunicació del Model
       145 coincideix amb l'id sol·licitat.
     m145_communication_service: Ha fallat una operació del servei local de comunicació
