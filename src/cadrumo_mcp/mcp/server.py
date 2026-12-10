@@ -14,12 +14,14 @@ from cadrumo.domain.calculations.registry.authority import release_bundled_index
 from .operation_guidance import operation_guidance
 from .progress_relay import ProgressSink, RelayedProgress, relayed_progress
 from .protocol_contract import (
-    MCP_TOOL_CATALOGUE,
     MCP_TOOL_HINTS,
     UNKNOWN_OUTCOME_MEMBER,
     has_refusal,
-    unknown_outcome_instruction,
+    mcp_tool_catalogue,
+    tool_title,
+    unknown_outcome_notice,
 )
+from .served_words import notice
 from .surfaces import DEFAULT_MCP_SURFACE, MCP_SURFACES, McpSurface
 
 if TYPE_CHECKING:
@@ -41,10 +43,10 @@ def build_server(adapter: RuntimeMcpAdapter) -> Server:
         ToolAnnotations,
     )
 
-    def annotations(name: str) -> ToolAnnotations:
+    def annotations(name: str, language: str) -> ToolAnnotations:
         hints = MCP_TOOL_HINTS[name]
         return ToolAnnotations(
-            title=hints.title,
+            title=tool_title(name, language),
             read_only_hint=hints.read_only,
             destructive_hint=hints.destructive,
             idempotent_hint=hints.idempotent,
@@ -52,15 +54,17 @@ def build_server(adapter: RuntimeMcpAdapter) -> Server:
         )
 
     async def list_tools(_context: object, _params: object) -> ListToolsResult:
+        # Before a session is held this reads nothing of the runtime: the settings default words the list.
+        language = await adapter.language()
         return ListToolsResult(
             tools=[
                 Tool(
                     name=name,
                     description=description,
                     input_schema=cast(dict[str, Any], schema),
-                    annotations=annotations(name),
+                    annotations=annotations(name, language),
                 )
-                for name, description, schema in MCP_TOOL_CATALOGUE
+                for name, description, schema in mcp_tool_catalogue(language)
                 if name in adapter.surface.tools
             ]
         )
@@ -68,9 +72,10 @@ def build_server(adapter: RuntimeMcpAdapter) -> Server:
     async def call_tool(context: ServerRequestContext[Any], params: CallToolRequestParams) -> CallToolResult:
         result = await adapter.call(params.name, params.arguments or {})
         await _relay_progress(context, params.name, result)
-        instruction = unknown_outcome_instruction(result)
-        if instruction is not None:
-            result = {**result, UNKNOWN_OUTCOME_MEMBER: instruction}
+        unknown = unknown_outcome_notice(result)
+        if unknown is not None:
+            which, values = unknown
+            result = {**result, UNKNOWN_OUTCOME_MEMBER: notice(which, await adapter.language(), **values)}
         result = operation_guidance(params.name, result, compact=(params.arguments or {}).get("compact") is True)
         # The text block repeats the document for a client that reads no structured content.
         return CallToolResult(

@@ -18,10 +18,11 @@ from cadrumo.core.async_cleanup import (
     await_cancellation_complete,
     close_async_resources,
 )
-from cadrumo.core.external_constants import DEFAULT_OUTPUT_LANGUAGE
+from cadrumo.core.i18n.render import output_language
 from cadrumo.core.logging import get_logger
 from cadrumo.core.operations import OperationFrontendProjection
 from cadrumo_client.contracts.access_refusals import AccessDenialCode
+from cadrumo_client.contracts.contracts import RefusalError
 from cadrumo_client.contracts.deadline_budget import DEFAULT_TIMEOUT_POLICY
 from cadrumo_client.contracts.profile_access import ProfileStatus
 from cadrumo_client.transport.credentials import open_installed_credential_client
@@ -37,16 +38,13 @@ from .corpus_query import corpus_query
 from .lifecycle_notices import LifecycleNoticeBoard
 from .operation_contract_cache import OperationContractCache
 from .protocol_contract import (
-    AEAT_ACCESS_SETUP_REMEDY,
-    AEAT_SIGN_IN_REMEDY,
     MCP_TOOL_NAMES,
     PERSON_ACT_DENIAL_CODES,
-    PERSON_ACT_REMEDY,
     has_refusal,
     public_value,
     refusal_code,
     refusal_facts,
-    sign_in_remedy,
+    sign_in_remedy_notice,
     validate_tool_arguments,
 )
 from .request_diagnostics import request_faults
@@ -64,6 +62,7 @@ from .runtime_cleanup import (
     preserve_cancellation_body_error,
     retain_cleanup_failure,
 )
+from .served_words import McpNotice, notice
 from .surfaces import DEFAULT_MCP_SURFACE, MCP_SURFACES, McpSurface
 from .view_register import view_register_query
 
@@ -97,24 +96,26 @@ def _served_aeat_setup(name: str, reply: dict[str, Any]) -> dict[str, Any] | Non
     return cast("dict[str, Any]", setup)
 
 
-def aeat_setup_step_hint(name: str, reply: dict[str, Any]) -> None:
+def aeat_setup_step_notice(name: str, reply: dict[str, Any]) -> McpNotice | None:
     """Follow the next step the backend served in an AEAT setup handoff, adding nothing the handoff did not name.
 
     ``configure_access`` sends the agent to the person and their access editor;
-    ``sign_in`` offers the one operation the handoff names; ``none`` needs nothing.
+    ``sign_in`` offers the one operation the handoff names, as ``next_call``;
+    ``none`` needs nothing. The remedy to word is returned.
     """
     setup = _served_aeat_setup(name, reply)
     if setup is None:
-        return
+        return None
     step = setup.get("next_step")
     if step == "configure_access":
-        reply["remedy"] = AEAT_ACCESS_SETUP_REMEDY
-    elif step == "sign_in" and isinstance(definition := setup.get("next_definition"), str):
-        reply["remedy"] = AEAT_SIGN_IN_REMEDY
+        return McpNotice.AEAT_ACCESS_SETUP_REMEDY
+    if step == "sign_in" and isinstance(definition := setup.get("next_definition"), str):
         reply["next_call"] = {
             "tool": "execute",
             "arguments": {"definition_id": definition, "payload": {}, "wait_seconds": 2},
         }
+        return McpNotice.AEAT_SIGN_IN_REMEDY
+    return None
 
 
 _STORED_ACCESS_REFUSAL_CODES: Final = frozenset(
@@ -228,6 +229,7 @@ class RuntimeMcpAdapter:
         self._retiring_resources: dict[int, AsyncCloseable] = {}
         self._notices = LifecycleNoticeBoard()
         self._key_reference: UUID | None = None
+        self._language: tuple[FrontendClient, str] | None = None
 
     async def bootstrap_reference(self, credential_reference: UUID) -> None:
         """Authenticate with the key the person configured at launch, keeping a refusal as this connection's denial.
@@ -490,9 +492,46 @@ class RuntimeMcpAdapter:
             raise (self._admission_denial or AdmissionDenial(AccessDenialCode.AUTHENTICATION_REQUIRED.value)).refusal()
         return self.client
 
-    def _label_language(self) -> str:
-        """The admitted profile's output language, in which view labels are answered."""
-        return (read_profile_language(self._admitted()).language or DEFAULT_OUTPUT_LANGUAGE).value
+    def served_language(self) -> str:
+        """The language this connection's words are served in, read on the calling thread.
+
+        A held session serves its profile's output language, read once for that
+        session through the registered profile view; a profile that stores none,
+        and a connection that holds no session, serve the settings default. A
+        read the runtime refuses words this reply in the default and is asked
+        again on the next.
+        """
+        client = self.client
+        if client is None:
+            return output_language()
+        held = self._language
+        if held is not None and held[0] is client:
+            return held[1]
+        try:
+            stored = read_profile_language(client).language
+        except (FrontendRefusedError, RefusalError, OSError, TimeoutError):
+            return output_language()
+        language = output_language() if stored is None else stored.value
+        self._language = (client, language)
+        return language
+
+    def _known_language(self) -> str:
+        """The served language as far as it is known without asking the runtime."""
+        held = self._language
+        return held[1] if held is not None and held[0] is self.client else output_language()
+
+    async def _reply_language(self) -> str:
+        """The served language, read off the event loop when the held session's is not known yet."""
+        client = self.client
+        held = self._language
+        if client is None or (held is not None and held[0] is client):
+            return self.served_language()
+        return await self._wire(self.served_language)
+
+    async def language(self) -> str:
+        """The served language, between calls: the tool list and a reply's added notices are worded in it."""
+        async with self._lock:
+            return await self._reply_language()
 
     async def call(self, name: str, args: dict[str, Any]) -> dict[str, Any]:
         """Serialize all blocking wire calls; cancellation waits for cleanup."""
@@ -500,19 +539,22 @@ class RuntimeMcpAdapter:
             _LOGGER.warning("MCP tool refused: reason=unknown_tool")
             return {"outcome": "refused", "code": "unknown_tool"}
         async with self._lock:
-            return self._settled(name, args, await self._answer(name, args))
+            return await self._settled(name, args, await self._answer(name, args))
 
-    def _settled(self, name: str, args: dict[str, Any], reply: dict[str, Any]) -> dict[str, Any]:
+    async def _settled(self, name: str, args: dict[str, Any], reply: dict[str, Any]) -> dict[str, Any]:
         """Add the remedy, log a refusal and annotate the notice of one answered call."""
         status = reply.get("status")
         denial = reply.get("denial") or (status.get("denial") if isinstance(status, dict) else None)
         code = reply.get("code") if reply.get("outcome") == "refused" else denial
+        remedy: McpNotice | None = None
         if code in PERSON_ACT_DENIAL_CODES:
-            self._person_act_remedy(name, args, reply)
-        aeat_setup_step_hint(name, reply)
+            remedy = self._person_act_remedy(name, args, reply)
+        remedy = aeat_setup_step_notice(name, reply) or remedy
         if self.profile_id is not None and stopped_for_stored_aeat_access(name, reply):
-            reply["remedy"] = PERSON_ACT_REMEDY
+            remedy = McpNotice.PERSON_ACT_REMEDY
             reply["next_call"] = _setup_read_call(self.profile_id)
+        if remedy is not None:
+            reply["remedy"] = notice(remedy, await self._reply_language())
         if code or has_refusal(reply):
             # These replies are protocol successes, so transport exception
             # logging cannot see them. Never log arguments or tool results.
@@ -520,15 +562,15 @@ class RuntimeMcpAdapter:
         self._notices.annotate(name, reply)
         return reply
 
-    def _person_act_remedy(self, name: str, args: dict[str, Any], reply: dict[str, Any]) -> None:
+    def _person_act_remedy(self, name: str, args: dict[str, Any], reply: dict[str, Any]) -> McpNotice:
         """Retain the person-owned remedy and its existing local authentication read."""
-        reply["remedy"] = PERSON_ACT_REMEDY
         if (
             self.profile_id is not None
             and name == "execute"
             and args.get("definition_id") in {"auth.provider.configure", "auth.credential.save"}
         ):
             reply["next_call"] = _setup_read_call(self.profile_id)
+        return McpNotice.PERSON_ACT_REMEDY
 
     async def _answer(self, name: str, args: dict[str, Any]) -> dict[str, Any]:
         """Serve one tool call, turning every failure into its stable refusal.
@@ -543,11 +585,11 @@ class RuntimeMcpAdapter:
             if name != "status":
                 self._admitted()
             if name == "authority":
-                return await self._wire(lambda: authority_query(args))
+                return await self._wire(lambda: authority_query(args, self.served_language()))
             if name == "corpus_search":
-                return await self._wire(lambda: corpus_query(args))
+                return await self._wire(lambda: corpus_query(args, self.served_language()))
             if name == "views":
-                return await self._wire(lambda: view_register_query(args, self._label_language()))
+                return await self._wire(lambda: view_register_query(args, self.served_language()))
             return await self._wire(lambda: call_admitted_operation(self, name, args))
         except Exception as error:
             return await self._refusal(name, error)
@@ -577,19 +619,20 @@ class RuntimeMcpAdapter:
                 # The runtime has ended the held session, whether or not its notice has arrived yet: let it
                 # go, so this answer sends the agent to the person and the next call asks the runtime again.
                 await self._release_lease(task_name="mcp-ended-session-close")
-        self._add_refusal_remedy(code, reply)
+        await self._add_refusal_remedy(code, reply)
         return reply
 
-    def _add_refusal_remedy(self, code: str, reply: dict[str, Any]) -> None:
+    async def _add_refusal_remedy(self, code: str, reply: dict[str, Any]) -> None:
         """Choose the refusal remedy after any ended lease has been released."""
         if code in PERSON_ACT_DENIAL_CODES:
             # The runtime refused the person's own act; the agent is told to ask the person.
-            reply["remedy"] = PERSON_ACT_REMEDY
-        elif (remedy := connection_unavailable_remedy(code)) is not None and remedy:
+            reply["remedy"] = notice(McpNotice.PERSON_ACT_REMEDY, await self._reply_language())
+        elif (remedy := connection_unavailable_remedy(code, locale=self._known_language())) is not None and remedy:
+            # The runtime is not there to read the profile's language from.
             reply["remedy"] = remedy
-        elif self.client is None and (told := sign_in_remedy(code, reply)) is not None:
+        elif self.client is None and (told := sign_in_remedy_notice(code, reply)) is not None:
             # Nothing admits this server: no live sign-in and no configured key.
-            reply["remedy"] = told
+            reply["remedy"] = notice(told, output_language())
 
     async def _hold_or_restore_session(self) -> None:
         if self._requests_attendance:

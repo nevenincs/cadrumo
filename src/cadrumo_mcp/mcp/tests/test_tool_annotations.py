@@ -24,12 +24,13 @@ from cadrumo.application.operations.frontend_requests import (
 from cadrumo.application.operations.registry import OperationPublicDefinitionDescriptionV1
 from cadrumo.application.operations.schema_identity import OperationSchemaIdentityV1
 from cadrumo.core.hashing import sha256_hex
+from cadrumo.core.i18n.render import output_language
 from cadrumo_client.contracts.operation_access import OperationObserve, OperationReview
 from cadrumo_client.contracts.projection_pages import ProjectionPageRequest
 from cadrumo_client.transport.frontend_client import FrontendClient
 from cadrumo_client.transport.frontend_client_contracts import FrontendRefusedError
 
-from ..protocol_contract import MCP_TOOL_CATALOGUE, MCP_TOOL_HINTS, MCP_TOOL_NAMES, ToolHints
+from ..protocol_contract import MCP_TOOL_CATALOGUE, MCP_TOOL_HINTS, MCP_TOOL_NAMES, ToolHints, tool_title
 from ..runtime_adapter import RuntimeMcpAdapter
 from ..server import build_server
 from ..surfaces import MCP_SURFACES, McpSurface
@@ -147,7 +148,7 @@ def _read_only_calls() -> dict[str, dict[str, object]]:
 
 def test_every_tool_in_the_catalogue_declares_its_hints_and_the_read_only_set_is_the_tools_that_only_read() -> None:
     assert set(MCP_TOOL_HINTS) == MCP_TOOL_NAMES == {name for name, _description, _schema in MCP_TOOL_CATALOGUE}
-    titles = [hints.title for hints in MCP_TOOL_HINTS.values()]
+    titles = [tool_title(name, "en") for name in MCP_TOOL_HINTS]
     assert all(title.strip() for title in titles) and len(set(titles)) == len(titles)
 
     assert {name for name, hints in MCP_TOOL_HINTS.items() if hints.read_only} == _READ_ONLY
@@ -155,9 +156,7 @@ def test_every_tool_in_the_catalogue_declares_its_hints_and_the_read_only_set_is
         if hints.read_only:
             # A tool that only reads destroys nothing and is harmless to repeat.
             reaches = name in _READS_THE_NETWORK
-            assert hints == ToolHints(
-                hints.title, read_only=True, destructive=False, idempotent=True, open_world=reaches
-            )
+            assert hints == ToolHints(read_only=True, destructive=False, idempotent=True, open_world=reaches)
         else:
             assert hints.idempotent is False, name
 
@@ -192,7 +191,14 @@ async def test_the_server_advertises_each_tools_hints_as_the_protocols_annotatio
             advertised.destructive_hint,
             advertised.idempotent_hint,
             advertised.open_world_hint,
-        ) == (hints.title, hints.read_only, hints.destructive, hints.idempotent, hints.open_world)
+        ) == (
+            # Before a session is held the list is worded in the settings default.
+            tool_title(tool.name, output_language()),
+            hints.read_only,
+            hints.destructive,
+            hints.idempotent,
+            hints.open_world,
+        )
 
 
 @pytest.mark.anyio

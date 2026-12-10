@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 from contextlib import suppress
+from types import SimpleNamespace
 from typing import Any, NoReturn, cast
 from uuid import UUID, uuid4
 
@@ -43,12 +44,13 @@ from cadrumo_client.transport.frontend_client import FrontendClient
 
 from .. import payload_vocabulary as vocabulary_module
 from .. import runtime_adapter as runtime_adapter_module
-from ..admitted_operations import _KEY_PROFILE_NOTE, _Binding, _with_key_profile
+from ..admitted_operations import _Binding, _with_key_profile
 from ..operation_contract_cache import OperationContractCache
 from ..payload_vocabulary import payload_vocabulary
-from ..protocol_contract import MCP_TOOL_CATALOGUE
+from ..protocol_contract import mcp_tool_catalogue
 from ..runtime_adapter import RuntimeMcpAdapter
 from ..runtime_admission import McpAdmission
+from ..served_words import McpNotice, notice
 from ..surfaces import DEFAULT_MCP_SURFACE, MCP_SURFACES
 from .admitted_lease import AdmittedLease
 
@@ -78,6 +80,10 @@ class _DescribingClient:
     def describe(self, definition_id: str, *, deadline: float) -> OperationPublicDefinitionDescriptionV1:
         assert deadline > 0
         return self._registry.describe_public_definition(definition_id)
+
+    def read_profile_view(self, page_kinds: tuple[object, ...]) -> SimpleNamespace:
+        # The profile's language, read through its registered read-only view, which stores none here.
+        return SimpleNamespace(items=lambda _kind: (), record_revision=1, content_digest="0" * 64)
 
     def close(self) -> None:
         return None
@@ -114,7 +120,8 @@ async def test_default_description_keeps_the_patch_schema_visible_without_dumpin
     # A key belongs to one profile, so its session is never asked for the profile's id.
     assert {"expected_revision", "expected_content_digest"} <= set(schema["required"])
     assert "profile_id" not in schema["required"]
-    assert schema["properties"]["profile_id"]["description"].endswith(_KEY_PROFILE_NOTE)
+    # The call was served under English settings, and a profile that stores no language takes them.
+    assert schema["properties"]["profile_id"]["description"].endswith(notice(McpNotice.KEY_PROFILE_NOTE, "en"))
 
 
 @pytest.mark.anyio
@@ -135,7 +142,7 @@ async def test_a_key_session_is_shown_the_profile_read_without_a_required_profil
 def test_a_key_session_fills_only_a_missing_profile_id_from_its_key(admission: McpAdmission) -> None:
     profile_id, other, key_id = uuid4(), uuid4(), uuid4()
     description = _DescribingClient(profile_id).describe(PROFILE_VIEW_OPERATION_DEFINITION_ID, deadline=1)
-    binding = _Binding(profile_id, OperationContractCache(), MCP_SURFACES[DEFAULT_MCP_SURFACE], admission)
+    binding = _Binding(profile_id, OperationContractCache(), MCP_SURFACES[DEFAULT_MCP_SURFACE], admission, lambda: "en")
     call = {"definition_id": PROFILE_VIEW_OPERATION_DEFINITION_ID, "payload": {"page_kind": "questions"}}
 
     filled = _with_key_profile(binding, description, call)
@@ -193,7 +200,9 @@ async def test_a_key_session_status_names_its_profile_and_nothing_of_the_key(
 def test_an_attended_session_is_not_given_a_profile_id() -> None:
     profile_id = uuid4()
     description = _DescribingClient(profile_id).describe(PROFILE_VIEW_OPERATION_DEFINITION_ID, deadline=1)
-    binding = _Binding(profile_id, OperationContractCache(), MCP_SURFACES[DEFAULT_MCP_SURFACE], McpAdmission.ATTENDED)
+    binding = _Binding(
+        profile_id, OperationContractCache(), MCP_SURFACES[DEFAULT_MCP_SURFACE], McpAdmission.ATTENDED, lambda: "en"
+    )
     call = {"definition_id": PROFILE_VIEW_OPERATION_DEFINITION_ID, "payload": {"page_kind": "questions"}}
 
     assert _with_key_profile(binding, description, call) is call
@@ -290,7 +299,7 @@ async def test_a_vocabulary_that_cannot_be_read_does_not_withhold_the_contract(
 
 
 def test_the_describe_tool_says_where_the_question_ids_are() -> None:
-    (described,) = [description for name, description, _schema in MCP_TOOL_CATALOGUE if name == "describe"]
+    (described,) = [description for name, description, _schema in mcp_tool_catalogue("en") if name == "describe"]
 
     assert "payload_vocabulary" in described and PROFILE_PATCH_OPERATION_DEFINITION_ID in described
 

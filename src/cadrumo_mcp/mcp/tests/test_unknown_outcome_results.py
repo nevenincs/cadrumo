@@ -26,13 +26,22 @@ from cadrumo.core.operations import OperationEffect, OperationLifecycle, Operati
 from cadrumo_client.contracts.contracts import RefusalCode
 from cadrumo_client.transport.frontend_client import FrontendClient
 
-from ..protocol_contract import MCP_TOOL_CATALOGUE, UNKNOWN_OUTCOME_MEMBER, has_refusal, unknown_outcome_instruction
+from ..protocol_contract import UNKNOWN_OUTCOME_MEMBER, has_refusal, mcp_tool_catalogue, unknown_outcome_notice
 from ..runtime_adapter import RuntimeMcpAdapter
+from ..served_words import McpNotice, notice
 from ..server import build_server
+from .notices import default_notice
 from .session import connected_server_and_client_session
 from .test_result_page_tool import ObservedClient, auth_registry, observed_operation_id
 
 pytestmark = [pytest.mark.integration, pytest.mark.hex_core]
+
+
+def _english_instruction(reply: dict[str, object]) -> str | None:
+    """The unknown-outcome instruction a reply is given, in the English source of its notice."""
+    found = unknown_outcome_notice(reply)
+    return None if found is None else notice(found[0], "en", **found[1])
+
 
 _DEADLINE = RefusalCode.TIMEOUT.value
 
@@ -72,8 +81,13 @@ class _UnsettledClient(ObservedClient):
 @pytest.mark.parametrize(
     ("lifecycle", "condition", "effect", "told"),
     [
-        (OperationLifecycle.SETTLING, None, OperationEffect.NONE, "is settling"),
-        (OperationLifecycle.TERMINAL, OperationTerminalCondition.INTERRUPTED, OperationEffect.UNKNOWN, "is not known"),
+        (OperationLifecycle.SETTLING, None, OperationEffect.NONE, McpNotice.SETTLING),
+        (
+            OperationLifecycle.TERMINAL,
+            OperationTerminalCondition.INTERRUPTED,
+            OperationEffect.UNKNOWN,
+            McpNotice.EFFECT_UNKNOWN,
+        ),
         (OperationLifecycle.TERMINAL, OperationTerminalCondition.SUCCEEDED, OperationEffect.NONE, None),
     ],
     ids=["settling", "effect-unknown", "settled"],
@@ -82,7 +96,7 @@ async def test_an_observation_of_an_unsettled_or_unknown_effect_says_so_and_is_n
     lifecycle: OperationLifecycle,
     condition: OperationTerminalCondition | None,
     effect: OperationEffect,
-    told: str | None,
+    told: McpNotice | None,
 ) -> None:
     profile_id = uuid4()
     client = _UnsettledClient(profile_id, auth_registry())
@@ -103,8 +117,9 @@ async def test_an_observation_of_an_unsettled_or_unknown_effect_says_so_and_is_n
     if told is None:
         assert UNKNOWN_OUTCOME_MEMBER not in document
     else:
-        instruction = str(document[UNKNOWN_OUTCOME_MEMBER])
-        assert told in instruction and "Do not submit it again" in instruction
+        # Worded in the language the connection serves, which a profile storing none takes from the settings.
+        assert document[UNKNOWN_OUTCOME_MEMBER] == default_notice(told)
+        assert "Do not submit it again" in notice(told, "en")
 
 
 @pytest.mark.anyio
@@ -148,7 +163,7 @@ async def test_compact_observation_keeps_terminal_truth_and_returns_an_executabl
 def test_every_unknown_outcome_is_no_refusal_and_says_not_to_repeat_and_what_to_read(
     reply: dict[str, object], reads_with: str
 ) -> None:
-    instruction = unknown_outcome_instruction(reply)
+    instruction = _english_instruction(reply)
 
     assert has_refusal(reply) is False
     assert instruction is not None and "not known" in instruction and "Do not repeat this call" in instruction
@@ -171,11 +186,11 @@ def test_every_unknown_outcome_is_no_refusal_and_says_not_to_repeat_and_what_to_
 )
 def test_a_refusal_is_still_an_error_and_carries_no_unknown_outcome(reply: dict[str, object]) -> None:
     assert has_refusal(reply) is True
-    assert unknown_outcome_instruction(reply) is None
+    assert _english_instruction(reply) is None
 
 
 def test_the_tools_that_can_answer_unresolved_say_it_is_no_error_and_what_makes_a_repeat_safe() -> None:
-    described = {name: description for name, description, _schema in MCP_TOOL_CATALOGUE}
+    described = {name: description for name, description, _schema in mcp_tool_catalogue("en")}
 
     for name in ("execute",):
         assert "unresolved is not an error" in described[name], name

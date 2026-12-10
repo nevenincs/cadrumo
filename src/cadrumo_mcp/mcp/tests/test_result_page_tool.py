@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import json
 from datetime import UTC, datetime
+from types import SimpleNamespace
 from typing import NoReturn, cast, override
 from uuid import UUID, uuid4
 
@@ -100,6 +101,10 @@ class _PageClient:
     ) -> dict[str, JsonValue]:
         assert deadline > 0
         return self.document
+
+    def read_profile_view(self, page_kinds: tuple[object, ...]) -> SimpleNamespace:
+        # The profile's language, read through its registered read-only view, which stores none here.
+        return SimpleNamespace(items=lambda _kind: (), record_revision=1, content_digest="0" * 64)
 
     def close(self) -> None:
         self.closed = True

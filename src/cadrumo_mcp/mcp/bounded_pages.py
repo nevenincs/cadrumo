@@ -16,6 +16,8 @@ from typing import Any, Final
 
 from cadrumo.core.hashing import canonical_json_bytes
 
+from .served_words import McpNotice, notice
+
 REPLY_BYTES: Final = 12_000
 """The most bytes a paged reply holds, counted as the compact JSON the wire carries."""
 
@@ -25,6 +27,16 @@ ROWS_MAX: Final = 100
 
 class CursorRefusedError(ValueError):
     """A cursor that names no row or character of the answer it was passed with."""
+
+    def __init__(self, which: McpNotice, **values: object) -> None:
+        """Keep the notice that says why, and the values it names, to word in the reply's language."""
+        super().__init__(which.value)
+        self.notice = which
+        self.values = values
+
+    def worded(self, language: str) -> str:
+        """Say why the cursor was refused, in ``language``."""
+        return notice(self.notice, language, **self.values)
 
 
 def encoded_size(value: object) -> int:
@@ -68,7 +80,7 @@ def _paging(
 def _served_from(cursor: int, total: int) -> int:
     """Admit a cursor that names a row or character, or the start of an answer that has none."""
     if cursor and cursor >= total:
-        raise CursorRefusedError(f"cursor {cursor} is past the end: the answer holds {total}")
+        raise CursorRefusedError(McpNotice.CURSOR_PAST_END, cursor=cursor, total=total)
     return cursor
 
 

@@ -41,7 +41,7 @@ from cadrumo.application.search.workbench import WorkbenchDestinationAdmissionSt
 from cadrumo.application.user_profile.access_contracts import LoginEligibility, OsLoginContext
 from cadrumo.application.user_profile.view_operation import ProfileViewOperationRequest, ProfileViewPageKind
 from cadrumo.core.config import override_settings
-from cadrumo.core.i18n.render import tr
+from cadrumo.core.i18n.render import output_language, tr
 from cadrumo.core.operations import OperationFrontendProjection, OperationLifecycle, profile_operation_subject
 from cadrumo.entrypoints.operation_composition import build_production_operation_registry
 from cadrumo.entrypoints.tui.components.host import ScreenHostApp
@@ -69,6 +69,7 @@ from cadrumo_client.contracts.contracts import RefusalCode, RefusalError
 from cadrumo_client.transport.frontend_client import FrontendClient
 from cadrumo_client.transport.installation import installation
 from cadrumo_client.transport.operation_controller import OperationController
+from cadrumo_client.transport.profile_language import read_profile_language
 from cadrumo_client.transport.windows import WindowsEndpoint
 from cadrumo_mcp.mcp.admitted_operations import call_admitted_operation
 from cadrumo_mcp.mcp.operation_contract_cache import OperationContractCache
@@ -198,6 +199,11 @@ class _McpConnection:
     def _admitted(self) -> FrontendClient:
         assert self.client is not None
         return self.client
+
+    def served_language(self) -> str:
+        """The held profile's output language, or the settings default when it stores none."""
+        stored = read_profile_language(self._admitted()).language
+        return output_language() if stored is None else stored.value
 
     def held_secret(self, reference: UUID) -> bytearray:
         """Answer as a connection that holds nothing under any reference."""

@@ -7627,7 +7627,7 @@ mcp:
       megadása a felhasználó saját cselekedete, és soha nem kérsz ilyet
     aeat_sign_in_remedy: A profil AEAT-hozzáférése teljes, de nincs érvényes AEAT-munkamenete.
       A next_call futtatásával elindíthatod az AEAT-bejelentkezést a felhasználó beállított
-      módszerével; a Cl@ve Movil bejelentkezés a felhasználó jóváhagyására vár a telefonján
+      módszerével; a Cl@ve Móvil bejelentkezés a felhasználó jóváhagyására vár a telefonján
     casillas_detail: 'A sorok összefoglalók: egyet teljes egészében a query=casilla,
       casilla=<casilla_id> és ugyanazon modelo, filing_year és period értékekkel olvass'
     cursor_citation_only: a cursor csak az olyan pontos hivatkozásra vonatkozik, amelynek
@@ -7864,9 +7864,9 @@ mcp:
         legfeljebb %{page_max}-ot: a következő laphoz add át a visszaadott next_cursor
         értéket cursor-ként, a family-vel pedig egy definíciócsaládra szűkíts. Ismert
         definition_id esetén közvetlenül a describe-ot részesítsd előnyben. A pontos
-        azonosítós lekérdezések és a mode=names rangsorolják az elfogadott neveket,
-        és csak a lap szerződéseit kérik le; a mode=semantic (alapértelmezett) a séma
-        szókincsében keres, és a kiválasztott család minden szerződését beolvashatja.
+        azonosítós lekérdezések és a ``mode=names`` rangsorolják az elfogadott neveket,
+        és csak a lap szerződéseit kérik le; a ``mode=semantic`` (alapértelmezett)
+        a séma szókincsében keres, és a kiválasztott család minden szerződését beolvashatja.
         A sorok ennek a munkamenetnek a hatókörét fedik le'
       title: Műveletek keresése
     status:

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from types import SimpleNamespace
 from typing import Any, cast
 from uuid import uuid4
 
@@ -27,6 +28,7 @@ from cadrumo_client.transport.frontend_client import FrontendClient
 from ..record_links import RECORD_VIEWS, record_link
 from ..runtime_adapter import RuntimeMcpAdapter
 from ..server import build_server
+from .notices import profile_view_storing_no_language
 from .session import connected_server_and_client_session
 
 pytestmark = [pytest.mark.integration, pytest.mark.hex_core]
@@ -122,6 +124,9 @@ class _SettledClient:
         self, result: OperationResultProjectionRequestV1, *, deadline: float
     ) -> dict[str, JsonValue]:
         return self.document
+
+    def read_profile_view(self, page_kinds: tuple[object, ...]) -> SimpleNamespace:
+        return profile_view_storing_no_language(page_kinds)
 
     def close(self) -> None:
         self.closed = True

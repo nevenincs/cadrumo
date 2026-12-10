@@ -30,12 +30,13 @@ from cadrumo.application.ledger.invoice_evidence_extract_operation import (
 )
 from cadrumo.core.config import override_settings
 from cadrumo.core.config_support import LLMProvider
+from cadrumo.core.i18n.render import output_language
 from cadrumo.core.operations import OperationFrontendProjection, profile_operation_subject
 from cadrumo_client.contracts.operation_access import OperationSubmit, OperationSubmitted
 from cadrumo_client.transport.frontend_client_contracts import FrontendRefusedError
 from cadrumo_client.transport.installed_client import open_installed_client
-from cadrumo_mcp.mcp.protocol_contract import PERSON_ACT_REMEDY
 from cadrumo_mcp.mcp.runtime_adapter import RuntimeMcpAdapter
+from cadrumo_mcp.mcp.served_words import McpNotice, notice
 from cadrumo_runtime.host.tests.stored_sign_in_runtime import stored_sign_in_runtime
 
 from .attended_mcp_support import attended_status, holding_person
@@ -90,7 +91,11 @@ async def test_an_agent_may_extract_on_this_machine_but_never_consents_to_an_off
             await adapter.close()
             await asyncio.to_thread(person.close)
 
-    assert off_host == {"outcome": "refused", "code": "person_act_required", "remedy": PERSON_ACT_REMEDY}, off_host
+    assert off_host == {
+        "outcome": "refused",
+        "code": "person_act_required",
+        "remedy": notice(McpNotice.PERSON_ACT_REMEDY, output_language()),
+    }, off_host
     assert on_machine["outcome"] == "submitted", on_machine
 
 

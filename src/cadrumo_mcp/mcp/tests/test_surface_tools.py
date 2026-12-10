@@ -40,6 +40,7 @@ from ..server import build_server
 from ..surfaces import DEFAULT_MCP_SURFACE, MCP_SURFACES, McpSurface, McpSurfaceName
 from .admitted_lease import admitted_access_status
 from .entry_point_support import run_entry_point
+from .notices import profile_view_storing_no_language
 from .session import connected_server_and_client_session
 
 pytestmark = [pytest.mark.integration, pytest.mark.hex_core]
@@ -105,6 +106,9 @@ class _AdmittedClient:
 
     def subscribe_lifecycle_notices(self, receive: object) -> None:
         """The runtime sends this double no lifecycle notice."""
+
+    def read_profile_view(self, page_kinds: tuple[object, ...]) -> SimpleNamespace:
+        return profile_view_storing_no_language(page_kinds)
 
     def close(self) -> None:
         return None
@@ -256,7 +260,7 @@ def test_the_entry_point_refuses_an_unknown_surface_before_serving(
 
     assert stopped.value.code == 2
     message = capsys.readouterr().err
-    assert f"unknown surface {unknown!r}" in message
+    assert repr(unknown) in message
     for name in McpSurfaceName:
         assert name.value in message
 

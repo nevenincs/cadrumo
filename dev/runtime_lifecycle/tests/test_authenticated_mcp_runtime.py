@@ -33,6 +33,7 @@ from cadrumo.application.operations.registry import (
     OperationPublicDefinitionContractV1,
 )
 from cadrumo.core.hashing import canonical_json_bytes
+from cadrumo.core.i18n.render import output_language
 from cadrumo.core.operations import (
     OperationEffect,
     OperationLifecycle,
@@ -46,8 +47,8 @@ from cadrumo_client.contracts.access_vocabulary import (
     DisclosurePermission,
 )
 from cadrumo_client.transport import credentials
-from cadrumo_mcp.mcp.protocol_contract import SIGN_IN_REMEDY
 from cadrumo_mcp.mcp.runtime_adapter import RuntimeMcpAdapter
+from cadrumo_mcp.mcp.served_words import McpNotice, notice
 from cadrumo_mcp.mcp.server import build_server
 from cadrumo_mcp.mcp.tests.session import connected_server_and_client_session
 from cadrumo_runtime.host.tests.frontend.cli.native_api_cli_support import NativeApiCliSession, native_api_cli_session
@@ -134,14 +135,14 @@ async def _assert_refuses_before_authentication(sdk: ClientSession, enrolled: Na
         "session": "none",
         "surface": "full",
         "denial": "authentication_required",
-        "remedy": SIGN_IN_REMEDY,
+        "remedy": notice(McpNotice.SIGN_IN_REMEDY, output_language()),
     }
     private_before_auth = await sdk.call_tool("observe", {"observation": {}})
     assert private_before_auth.is_error is True
     assert _structured(private_before_auth) == {
         "outcome": "refused",
         "code": "authentication_required",
-        "remedy": SIGN_IN_REMEDY,
+        "remedy": notice(McpNotice.SIGN_IN_REMEDY, output_language()),
     }
 
 

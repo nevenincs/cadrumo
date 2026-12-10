@@ -5,10 +5,9 @@ from __future__ import annotations
 import re
 from collections.abc import Sequence
 
-from pydantic import JsonValue
-
 from cadrumo.application.command_search.index import CommandDoc, build_command_index
 from cadrumo.application.operations.registry import OperationPublicDefinitionDescriptionV1
+from cadrumo.application.operations.request_schema_wording import worded_request_schema
 
 _IDENTIFIER_SEPARATORS = re.compile(r"[._-]+")
 
@@ -35,13 +34,13 @@ def rank_operation_names(query: str, definition_ids: Sequence[str]) -> tuple[str
 
 
 def rank_operations(
-    query: str, permitted: Sequence[OperationPublicDefinitionDescriptionV1]
+    query: str, permitted: Sequence[OperationPublicDefinitionDescriptionV1], *, language: str
 ) -> tuple[OperationPublicDefinitionDescriptionV1, ...]:
-    """Order already-admitted descriptions by the canonical command-search ranker."""
+    """Order already-admitted descriptions by the canonical command-search ranker, over their words in ``language``."""
     if not query.strip():
         return tuple(permitted)
     by_id = {description.contract.definition_id: description for description in permitted}
-    index = build_command_index(_operation_search_document(description) for description in permitted)
+    index = build_command_index(_operation_search_document(description, language) for description in permitted)
     try:
         hits = index.search(query, limit=len(permitted))
     finally:
@@ -49,11 +48,13 @@ def rank_operations(
     return tuple(by_id[hit.command_key] for hit in hits)
 
 
-def _operation_search_document(description: OperationPublicDefinitionDescriptionV1) -> CommandDoc:
+def _operation_search_document(description: OperationPublicDefinitionDescriptionV1, language: str) -> CommandDoc:
     """Project one registered public contract onto the ranker's weighted columns."""
     contract = description.contract
     definition_id = str(contract.definition_id)
-    prose, vocabulary = _schema_text(description.request_json_schema)
+    prose, vocabulary = _schema_text(
+        worded_request_schema(definition_id, description.request_json_schema, language=language)
+    )
     action = contract.action_reference
     return CommandDoc(
         command_key=definition_id,
@@ -65,11 +66,11 @@ def _operation_search_document(description: OperationPublicDefinitionDescription
     )
 
 
-def _schema_text(schema: JsonValue) -> tuple[tuple[str, ...], tuple[str, ...]]:
+def _schema_text(schema: object) -> tuple[tuple[str, ...], tuple[str, ...]]:
     """Collect a request schema's descriptions and its field and value vocabulary."""
     prose: list[str] = []
     vocabulary: list[str] = []
-    pending: list[JsonValue] = [schema]
+    pending: list[object] = [schema]
     while pending:
         node = pending.pop(0)
         if isinstance(node, list):
@@ -81,9 +82,7 @@ def _schema_text(schema: JsonValue) -> tuple[tuple[str, ...], tuple[str, ...]]:
     return tuple(prose), tuple(vocabulary)
 
 
-def _schema_node_text(
-    node: dict[str, JsonValue], prose: list[str], vocabulary: list[str], pending: list[JsonValue]
-) -> None:
+def _schema_node_text(node: dict[str, object], prose: list[str], vocabulary: list[str], pending: list[object]) -> None:
     """Collect this schema node's words and enqueue its children in field order."""
     for key, value in node.items():
         if key == "description" and isinstance(value, str):
@@ -97,7 +96,7 @@ def _schema_node_text(
             pending.append(value)
 
 
-def _literal_vocabulary(value: JsonValue) -> tuple[str, ...]:
+def _literal_vocabulary(value: object) -> tuple[str, ...]:
     """Split only string literals from a schema enum or const value."""
     values = value if isinstance(value, list) else [value]
     return tuple(_split_identifier(item) for item in values if isinstance(item, str))

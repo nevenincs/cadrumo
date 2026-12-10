@@ -7477,7 +7477,7 @@ mcp:
       passphrase is the person's act, and you never ask for one
     aeat_sign_in_remedy: The profile's AEAT access is complete but it holds no valid
       AEAT session. You may start the AEAT sign-in with the person's configured method
-      by running next_call; a Cl@ve Movil sign-in waits for the person's approval
+      by running next_call; a Cl@ve Móvil sign-in waits for the person's approval
       on their phone
     casillas_detail: 'Rows are summaries: read one in full with query=casilla, casilla=<casilla_id>
       and the same modelo, filing_year and period'
@@ -7694,10 +7694,10 @@ mcp:
         you pick. A page holds %{page_default} rows when limit is omitted and at most
         %{page_max}: pass a returned next_cursor as cursor for the next page, and
         family to narrow to one definition family. Prefer describe directly for a
-        known definition_id. Exact-id queries and mode=names rank the admitted names
-        and fetch only the page''s contracts; mode=semantic (default) searches schema
-        vocabulary and may read every contract in the selected family. The rows cover
-        this session''s scope'
+        known definition_id. Exact-id queries and ``mode=names`` rank the admitted
+        names and fetch only the page''s contracts; ``mode=semantic`` (default) searches
+        schema vocabulary and may read every contract in the selected family. The
+        rows cover this session''s scope'
       title: Find operations
     status:
       description: 'Current exact-profile authorization and availability. You work

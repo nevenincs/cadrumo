@@ -45,9 +45,10 @@ from cadrumo_client.contracts.operation_access import (
 )
 from cadrumo_client.transport.frontend_client import FrontendClient
 
-from ..protocol_contract import PERSON_ACT_REMEDY
 from ..runtime_adapter import RuntimeMcpAdapter
+from ..served_words import McpNotice
 from ..server import build_server
+from .notices import default_notice
 from .session import connected_server_and_client_session
 from .test_operation_search_tool import AdmittedClient
 
@@ -105,6 +106,9 @@ class AnsweringClient:
     def describe(self, definition_id: str, *, deadline: float) -> OperationPublicDefinitionDescriptionV1:
         return self._lease.describe(definition_id, deadline=deadline)
 
+    def read_profile_view(self, page_kinds: tuple[object, ...]) -> SimpleNamespace:
+        return self._lease.read_profile_view(page_kinds)
+
     def close(self) -> None:
         self._lease.close()
 
@@ -158,9 +162,8 @@ async def test_an_operation_that_requires_a_secret_is_the_persons_act_and_nothin
     assert called.structured_content == {
         "outcome": "refused",
         "code": AccessDenialCode.PERSON_ACT_REQUIRED.value,
-        "remedy": PERSON_ACT_REMEDY,
+        "remedy": default_notice(McpNotice.PERSON_ACT_REMEDY),
     }
-    assert "Ask the person to do this in Cadrumo" in PERSON_ACT_REMEDY
     assert client.exchanges == []
 
 

@@ -25,7 +25,7 @@ from cadrumo.domain.portals.registry import PORTAL_REGISTRY
 
 from ..authority_query import authority_query
 from ..bounded_pages import REPLY_BYTES, ROWS_MAX, encoded_size
-from ..protocol_contract import MCP_TOOL_CATALOGUE, validate_tool_arguments
+from ..protocol_contract import mcp_tool_catalogue, validate_tool_arguments
 from ..server import build_server
 from .admitted_lease import admitted_adapter
 from .session import connected_server_and_client_session
@@ -35,7 +35,7 @@ pytestmark = [pytest.mark.integration, pytest.mark.hex_core]
 
 def _pages(first: dict[str, Any]) -> Iterator[dict[str, Any]]:
     """Yield every page of ``first``'s answer by following each reply's own ``next_call``."""
-    reply = authority_query(first)
+    reply = authority_query(first, "en")
     while True:
         assert reply["outcome"] == "published", reply
         assert encoded_size(reply) <= REPLY_BYTES
@@ -45,7 +45,7 @@ def _pages(first: dict[str, Any]) -> Iterator[dict[str, Any]]:
             return
         assert paging["next_call"]["tool"] == "authority"
         assert paging["next_call"]["arguments"]["cursor"] == paging["next_cursor"] > paging["offset"]
-        reply = authority_query(paging["next_call"]["arguments"])
+        reply = authority_query(paging["next_call"]["arguments"], "en")
 
 
 def _rows(first: dict[str, Any], member: str) -> list[Any]:
@@ -82,7 +82,7 @@ _ONE_OF_EACH: tuple[dict[str, Any], ...] = (
 
 @pytest.mark.parametrize("arguments", _ONE_OF_EACH, ids=[arguments["query"] for arguments in _ONE_OF_EACH])
 def test_every_authority_query_answers_within_the_bound_by_default(arguments: dict[str, Any]) -> None:
-    reply = authority_query(arguments)
+    reply = authority_query(arguments, "en")
 
     assert reply["outcome"] == "published", reply
     assert encoded_size(reply) <= REPLY_BYTES
@@ -100,7 +100,7 @@ def test_no_modelo_answers_a_scoped_query_past_the_bound() -> None:
             if query == "bindings":
                 arguments["filing_year"] = filing_year_envelope().horizon
             try:
-                reply = authority_query(arguments)
+                reply = authority_query(arguments, "en")
             except RegistryError:
                 # A year that selects two revisions of one modelo is refused by the catalogue, whole or paged.
                 assert query == "bindings"
@@ -112,7 +112,7 @@ def test_no_modelo_answers_a_scoped_query_past_the_bound() -> None:
 
 
 def test_a_page_says_its_total_and_how_to_reach_the_next_and_the_detail() -> None:
-    first = authority_query({"query": "casillas", "modelo": "303", "period": "3T"})
+    first = authority_query({"query": "casillas", "modelo": "303", "period": "3T"}, "en")
 
     paging = first["paging"]
     assert paging["offset"] == 0 and paging["returned"] == len(first["report"]["rows"]) < paging["total"]
@@ -159,7 +159,9 @@ def test_a_casilla_read_gives_the_detail_a_summary_row_leaves_out() -> None:
     arguments = {"query": "casillas", "modelo": "303", "period": "3T", "casilla_number": "28"}
     (summary,) = _rows(arguments, "rows")
 
-    detail = authority_query({"query": "casilla", "modelo": "303", "period": "3T", "casilla": summary["casilla_id"]})
+    detail = authority_query(
+        {"query": "casilla", "modelo": "303", "period": "3T", "casilla": summary["casilla_id"]}, "en"
+    )
     expected = read_pinned_reference(
         lambda operation: catalogue.describe_casilla("303", summary["casilla_id"], period="3T", operation=operation)
     ).report.model_dump(mode="json")
@@ -188,7 +190,7 @@ def test_formulas_page_as_summaries_whose_expression_is_read_through_their_targe
     assert all("expression" not in row and "legal_refs" not in row for row in rows)
     for row, formula in zip(rows, expected, strict=True):
         detail = authority_query(
-            {"query": "casilla", "modelo": "303", "period": "3T", "casilla": row["target_casilla_id"]}
+            {"query": "casilla", "modelo": "303", "period": "3T", "casilla": row["target_casilla_id"]}, "en"
         )
         assert detail["report"]["formula_id"] == formula["formula_id"]
         assert detail["report"]["formula_expression"] == formula["expression"]
@@ -217,7 +219,7 @@ def test_limit_shortens_a_page_and_the_cursors_still_cover_every_row() -> None:
 )
 def test_every_other_list_pages_to_the_rows_the_catalogue_holds(arguments: dict[str, Any], member: str) -> None:
     rows = _rows(arguments, member)
-    first = authority_query(arguments)["report"]
+    first = authority_query(arguments, "en")["report"]
 
     assert rows
     if member == "modelos":
@@ -236,7 +238,7 @@ def test_support_unnarrowed_pages_one_summary_per_modelo_with_its_renames_counte
     assert [entry["modelo_id"] for entry in entries] == [entry.modelo_id for entry in full.entries]
     assert [entry["rename_count"] for entry in entries] == [len(entry.renames) for entry in full.entries]
     assert all("renames" not in entry for entry in entries)
-    assert "pass modelo" in authority_query({"query": "support"})["paging"]["detail"]
+    assert "pass modelo" in authority_query({"query": "support"}, "en")["paging"]["detail"]
 
 
 def test_support_narrowed_by_modelo_pages_that_modelos_renames() -> None:
@@ -255,13 +257,13 @@ def test_support_narrowed_by_modelo_pages_that_modelos_renames() -> None:
     served = [rename for page in pages for rename in page["report"]["renames"]]
     assert served == [rename.model_dump(mode="json") for rename in widest.renames]
 
-    small = authority_query({"query": "support", "modelo": " 303 "})
+    small = authority_query({"query": "support", "modelo": " 303 "}, "en")
     assert [entry["modelo_id"] for entry in small["report"]["entries"]] == ["303"]
     assert small["paging"]["next_cursor"] is None
 
 
 def test_support_for_a_modelo_the_matrix_lacks_is_refused_with_the_reason() -> None:
-    refused = authority_query({"query": "support", "modelo": "NOT-A-MODELO"})
+    refused = authority_query({"query": "support", "modelo": "NOT-A-MODELO"}, "en")
 
     assert refused["outcome"] == "refused" and refused["code"] == "invalid_request"
     assert "NOT-A-MODELO" in refused["message"]
@@ -277,14 +279,14 @@ def test_support_for_a_modelo_the_matrix_lacks_is_refused_with_the_reason() -> N
     ids=("past-the-last-row", "modelos-past-the-last-row", "a-casilla-that-fits-takes-no-cursor"),
 )
 def test_a_cursor_that_names_nothing_is_refused_not_answered_empty(arguments: dict[str, Any]) -> None:
-    refused = authority_query(arguments)
+    refused = authority_query(arguments, "en")
 
     assert refused["outcome"] == "refused" and refused["code"] == "invalid_request"
     assert "cursor" in refused["message"]
 
 
 def test_an_empty_list_is_one_empty_page_without_a_next() -> None:
-    reply = authority_query({"query": "casillas", "modelo": "303", "period": "3T", "casilla_number": "NO-SUCH"})
+    reply = authority_query({"query": "casillas", "modelo": "303", "period": "3T", "casilla_number": "NO-SUCH"}, "en")
 
     assert reply["report"]["rows"] == [] and reply["report"]["casilla_count"] == 0
     assert reply["paging"]["total"] == reply["paging"]["returned"] == 0
@@ -313,7 +315,7 @@ def test_a_formula_expression_too_long_for_one_reply_is_served_in_windows_that_j
 
 
 def test_the_tool_declares_how_to_page_and_its_schema_bounds_the_arguments() -> None:
-    tools = {name: (description, schema) for name, description, schema in MCP_TOOL_CATALOGUE}
+    tools = {name: (description, schema) for name, description, schema in mcp_tool_catalogue("en")}
     description, schema = tools["authority"]
 
     assert schema["properties"]["limit"] == {"type": "integer", "minimum": 1, "maximum": ROWS_MAX}
@@ -347,7 +349,7 @@ def test_a_query_that_is_not_a_list_takes_no_limit_and_a_whole_answer_takes_no_c
     arguments: dict[str, Any],
 ) -> None:
     with pytest.raises(ValueError, match="invalid authority query coordinates"):
-        authority_query(arguments)
+        authority_query(arguments, "en")
 
 
 @pytest.mark.anyio

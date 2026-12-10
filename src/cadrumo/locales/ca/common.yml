@@ -7642,7 +7642,7 @@ mcp:
       i mai en demanes cap
     aeat_sign_in_remedy: L'accés d'AEAT del perfil és complet, però no té cap sessió
       vàlida d'AEAT. Pots iniciar la sessió a AEAT amb el mètode configurat per la
-      persona executant next_call; un inici de sessió amb Cl@ve Movil espera l'aprovació
+      persona executant next_call; un inici de sessió amb Cl@ve Móvil espera l'aprovació
       de la persona al seu telèfon
     casillas_detail: 'Les files són resums: llegeix-ne una de completa amb query=casilla,
       casilla=<casilla_id> i els mateixos modelo, filing_year i period'
@@ -7875,10 +7875,10 @@ mcp:
         limit i com a màxim %{page_max}: passa un next_cursor retornat com a cursor
         per a la pàgina següent, i family per acotar a una família de definicions.
         Prefereix describe directament per a un definition_id conegut. Les consultes
-        d''id exacte i mode=names ordenen els noms admesos i només obtenen els contractes
-        de la pàgina; mode=semantic (per defecte) cerca al vocabulari de l''esquema
-        i pot llegir tots els contractes de la família seleccionada. Les files cobreixen
-        l''àmbit d''aquesta sessió'
+        d''id exacte i ``mode=names`` ordenen els noms admesos i només obtenen els
+        contractes de la pàgina; ``mode=semantic`` (per defecte) cerca al vocabulari
+        de l''esquema i pot llegir tots els contractes de la família seleccionada.
+        Les files cobreixen l''àmbit d''aquesta sessió'
       title: Cercar operacions
     status:
       description: 'Autorització i disponibilitat actuals del perfil exacte. Treballes

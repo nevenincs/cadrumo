@@ -33,8 +33,10 @@ from cadrumo_client.contracts.access_refusals import AccessDenialCode
 from cadrumo_client.contracts.operation_access import OperationSubmit
 from cadrumo_client.transport.frontend_client import FrontendClient
 
-from ..protocol_contract import AEAT_ACCESS_SETUP_REMEDY, AEAT_SIGN_IN_REMEDY, PERSON_ACT_REMEDY, public_value
-from ..runtime_adapter import RuntimeMcpAdapter, aeat_setup_step_hint
+from ..protocol_contract import public_value
+from ..runtime_adapter import RuntimeMcpAdapter, aeat_setup_step_notice
+from ..served_words import McpNotice
+from .notices import default_notice
 from .test_operation_search_tool import AdmittedClient
 
 pytestmark = [pytest.mark.integration, pytest.mark.hex_core]
@@ -139,9 +141,7 @@ def _setup_result(readiness: AuthSyncReadiness, *, session_valid: bool) -> dict[
 def test_a_sign_in_step_offers_exactly_the_operation_the_handoff_names() -> None:
     reply = _setup_result(_COMPLETE, session_valid=False)
 
-    aeat_setup_step_hint("result", reply)
-
-    assert reply["remedy"] == AEAT_SIGN_IN_REMEDY
+    assert aeat_setup_step_notice("result", reply) is McpNotice.AEAT_SIGN_IN_REMEDY
     assert reply["next_call"] == {
         "tool": "execute",
         "arguments": {"definition_id": AUTH_SESSION_ACQUIRE_OPERATION_DEFINITION_ID, "payload": {}, "wait_seconds": 2},
@@ -151,9 +151,7 @@ def test_a_sign_in_step_offers_exactly_the_operation_the_handoff_names() -> None
 def test_a_configure_step_sends_the_agent_to_the_person_and_offers_no_call() -> None:
     reply = _setup_result(_INCOMPLETE, session_valid=False)
 
-    aeat_setup_step_hint("result", reply)
-
-    assert reply["remedy"] == AEAT_ACCESS_SETUP_REMEDY
+    assert aeat_setup_step_notice("result", reply) is McpNotice.AEAT_ACCESS_SETUP_REMEDY
     assert "next_call" not in reply
     assert reply["document"]["projection"]["setup"]["url"] == "cadrumo://view/profile/aeat-access"
 
@@ -162,8 +160,7 @@ def test_a_valid_session_adds_nothing() -> None:
     reply = _setup_result(_COMPLETE, session_valid=True)
     before = dict(reply)
 
-    aeat_setup_step_hint("result", reply)
-
+    assert aeat_setup_step_notice("result", reply) is None
     assert reply == before
 
 
@@ -171,11 +168,11 @@ def test_an_inline_completion_of_execute_carries_the_same_hint() -> None:
     completed = _setup_result(_COMPLETE, session_valid=False)
     reply: dict[str, Any] = {"outcome": "submitted", "completion": completed}
 
-    aeat_setup_step_hint("execute", reply)
+    assert aeat_setup_step_notice("execute", reply) is McpNotice.AEAT_SIGN_IN_REMEDY
 
     assert reply["next_call"]["arguments"]["definition_id"] == AUTH_SESSION_ACQUIRE_OPERATION_DEFINITION_ID
     other: dict[str, Any] = {"outcome": "reply", "document": {"outcome": "success", "projection": {"kind": "status"}}}
-    aeat_setup_step_hint("result", other)
+    assert aeat_setup_step_notice("result", other) is None
     assert "next_call" not in other
 
 
@@ -212,7 +209,7 @@ async def _settle(name: str, reply: dict[str, Any]) -> dict[str, Any]:
     client = _RecordingClient()
     adapter = RuntimeMcpAdapter(profile_id=client.profile_id, client=cast(FrontendClient, client))
     try:
-        return adapter._settled(name, {}, reply)
+        return await adapter._settled(name, {}, reply)
     finally:
         await adapter.close()
 
@@ -228,7 +225,7 @@ async def test_an_acquisition_stopped_on_stored_access_points_to_the_setup_read(
     ):
         settled = await _settle(name, reply)
 
-        assert settled["remedy"] == PERSON_ACT_REMEDY
+        assert settled["remedy"] == default_notice(McpNotice.PERSON_ACT_REMEDY)
         assert settled["next_call"] == {
             "tool": "execute",
             "arguments": {

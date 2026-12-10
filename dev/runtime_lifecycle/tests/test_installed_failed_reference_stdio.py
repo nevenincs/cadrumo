@@ -14,9 +14,10 @@ from mcp import ClientSession
 from mcp.client.stdio import StdioServerParameters, stdio_client
 
 from cadrumo.adapters.persistence.storage.custody.automation_secret_store import native_automation_secret_store
+from cadrumo.core.i18n.render import output_language
 from cadrumo.domain.calculations.registry.authority_location import bundled_authority_descriptor_path
 from cadrumo_client.contracts.automation_codes import AutomationCustodyCode, AutomationCustodyError
-from cadrumo_mcp.mcp.protocol_contract import SIGN_IN_REMEDY
+from cadrumo_mcp.mcp.served_words import McpNotice, notice
 from cadrumo_runtime.host.tests.frontend.cli.native_api_cli_support import native_api_cli_session
 
 from .test_installed_authenticated_stdio import (
@@ -104,8 +105,12 @@ async def test_installed_missing_reference_keeps_public_stdio_and_fences_private
                 denial = status["denial"]
                 assert denial in expected_denials, f"{backend.value} denial was {denial!r}"
 
-                refused = {"outcome": "refused", "code": denial, "remedy": SIGN_IN_REMEDY}
-                assert status["remedy"] == SIGN_IN_REMEDY
+                refused = {
+                    "outcome": "refused",
+                    "code": denial,
+                    "remedy": notice(McpNotice.SIGN_IN_REMEDY, output_language()),
+                }
+                assert status["remedy"] == notice(McpNotice.SIGN_IN_REMEDY, output_language())
                 public = await client.call_tool("authority", {"query": "modelos"})
                 assert public.is_error is True
                 assert public.structured_content == refused

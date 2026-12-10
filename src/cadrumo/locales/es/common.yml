@@ -7653,7 +7653,7 @@ mcp:
       la persona, y nunca pides ninguno
     aeat_sign_in_remedy: El acceso de AEAT del perfil está completo, pero no tiene
       ninguna sesión válida de AEAT. Puedes iniciar sesión en AEAT con el método configurado
-      por la persona ejecutando next_call; un inicio de sesión con Cl@ve Movil espera
+      por la persona ejecutando next_call; un inicio de sesión con Cl@ve Móvil espera
       la aprobación de la persona en su teléfono
     casillas_detail: 'Las filas son resúmenes: lee una completa con query=casilla,
       casilla=<casilla_id> y los mismos modelo, filing_year y period'
@@ -7882,8 +7882,8 @@ mcp:
         se omite limit y como máximo %{page_max}: pasa un next_cursor devuelto como
         cursor para la página siguiente, y family para acotar a una familia de definiciones.
         Prefiere describe directamente para un definition_id conocido. Las consultas
-        de id exacto y mode=names ordenan los nombres admitidos y solo obtienen los
-        contratos de la página; mode=semantic (por defecto) busca en el vocabulario
+        de id exacto y ``mode=names`` ordenan los nombres admitidos y solo obtienen
+        los contratos de la página; ``mode=semantic`` (por defecto) busca en el vocabulario
         del esquema y puede leer todos los contratos de la familia seleccionada. Las
         filas cubren el ámbito de esta sesión'
       title: Buscar operaciones

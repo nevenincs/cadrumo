@@ -20,9 +20,11 @@ from cadrumo.application.auth.auth_read_contracts import AUTH_READ_OPERATION_DEF
 from cadrumo_client.contracts.operation_access import OperationControl, OperationSubmit
 from cadrumo_client.transport.frontend_client import FrontendClient
 
-from ..protocol_contract import MCP_TOOL_CATALOGUE, SIGN_IN_REMEDY
+from ..protocol_contract import MCP_TOOL_CATALOGUE
 from ..runtime_adapter import RuntimeMcpAdapter
+from ..served_words import McpNotice
 from ..server import build_server
+from .notices import default_notice
 from .session import connected_handshake_free_client, connected_server_and_client_session
 from .test_execute_typed_input_tool import AnsweringClient
 
@@ -146,7 +148,11 @@ async def test_a_read_tool_and_a_refusal_answer_a_handshake_free_client_as_they_
     assert status["session"] == "none" and len(text) == 1
     # A refusal is an error result on this revision too, and so is an argument the wire contract refuses.
     # With no session, search is refused as observe is: only status answers.
-    refused = {"outcome": "refused", "code": "authentication_required", "remedy": SIGN_IN_REMEDY}
+    refused = {
+        "outcome": "refused",
+        "code": "authentication_required",
+        "remedy": default_notice(McpNotice.SIGN_IN_REMEDY),
+    }
     assert modern["search"][:2] == (True, refused)
     assert modern["observe"][:2] == (True, refused)
     assert modern["mistyped"][:2] == (True, {"outcome": "refused", "code": "invalid_request"})

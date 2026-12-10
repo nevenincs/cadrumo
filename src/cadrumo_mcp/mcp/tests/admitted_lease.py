@@ -21,6 +21,7 @@ from cadrumo.application.user_profile.operations import (
     USER_PROFILE_OPERATION_DEFINITIONS,
     build_user_profile_operation_registrations,
 )
+from cadrumo.application.user_profile.view_operation import ProfileViewPageKind
 from cadrumo.core.operations import OperationFrontendProjection
 from cadrumo.core.time.clock import now
 from cadrumo_client.contracts.access_refusals import ProfileAccessStatus
@@ -78,6 +79,10 @@ class AdmittedLease:
     def status(self) -> SimpleNamespace:
         assert not self.closed
         return SimpleNamespace(status=self._status)
+
+    def read_profile_view(self, page_kinds: tuple[ProfileViewPageKind, ...]) -> SimpleNamespace:
+        """The profile's preferences, read through its registered view, which store no language here."""
+        return SimpleNamespace(items=lambda _kind: (), record_revision=1, content_digest="0" * 64)
 
     def subscribe_session_retirement(self, receive: object) -> None:
         """The runtime retires no lease of this double."""

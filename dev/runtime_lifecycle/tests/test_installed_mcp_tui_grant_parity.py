@@ -55,6 +55,7 @@ from cadrumo.application.user_profile.automation_enrollment import AutomationRec
 from cadrumo.core.async_cleanup import await_cancellation_complete, close_async_resources
 from cadrumo.core.config import override_settings
 from cadrumo.core.hashing import canonical_json_bytes
+from cadrumo.core.i18n.render import output_language
 from cadrumo.core.operations import (
     OperationEffect,
     OperationFrontendProjection,
@@ -79,7 +80,7 @@ from cadrumo_client.transport.credentials import open_installed_credential_clien
 from cadrumo_client.transport.enrollment_client import NativeEnrollmentClient
 from cadrumo_client.transport.installed_client import open_installed_client
 from cadrumo_client.transport.transport_cleanup import TransportCleanup
-from cadrumo_mcp.mcp.protocol_contract import SIGN_IN_REMEDY
+from cadrumo_mcp.mcp.served_words import McpNotice, notice
 from cadrumo_runtime.commands.tests.config.runtime_cli import invoke_runtime_cli
 from cadrumo_runtime.host.frontend.tui.profile.automation_inventory import RuntimeAutomationInventoryScreen
 from cadrumo_runtime.host.frontend.tui.secret.automation_decision import RuntimeAutomationDecisionScreen
@@ -793,13 +794,13 @@ async def test_installed_sdk_reconnects_tui_rotated_native_reference_and_cli_rev
                     assert search.is_error and record(search.structured_content) == {
                         "outcome": "refused",
                         "code": revoked["denial"],
-                        "remedy": SIGN_IN_REMEDY,
+                        "remedy": notice(McpNotice.SIGN_IN_REMEDY, output_language()),
                     }, search.structured_content
                     refused = await sdk.call_tool("observe", {"observation": {}})
                     assert refused.is_error and record(refused.structured_content) == {
                         "outcome": "refused",
                         "code": revoked["denial"],
-                        "remedy": SIGN_IN_REMEDY,
+                        "remedy": notice(McpNotice.SIGN_IN_REMEDY, output_language()),
                     }, refused.structured_content
         except BaseException as error:
             primary = error

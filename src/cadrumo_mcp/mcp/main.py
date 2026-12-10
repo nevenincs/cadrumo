@@ -12,36 +12,23 @@ from importlib.metadata import version
 from typing import BinaryIO, TextIO, cast
 from uuid import UUID
 
+from cadrumo.core.i18n.render import tr
 from cadrumo.core.pydantic_plugins import disable_pydantic_plugins
 
 
 def _argument_parser() -> argparse.ArgumentParser:
-    """Declare the profile, protected-reference and surface arguments of the MCP server."""
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--profile-id",
-        type=UUID,
-        help="the profile of the enrolled key; given alone, its sign-in is resumed only while it is selected",
-    )
+    """Declare the profile, protected-reference and surface arguments of the MCP server, in the output language."""
+    parser = argparse.ArgumentParser(description=tr("mcp.cli.description"))
+    parser.add_argument("--profile-id", type=UUID, help=tr("mcp.cli.profile_id_help"))
     parser.add_argument(
         "--credential-reference",
         type=lambda value: UUID(value) if value else None,
-        help="the protected reference of a key the person issued with config automation; requires --profile-id",
+        help=tr("mcp.cli.credential_reference_help"),
     )
-    parser.add_argument("--surface", help="the named surface to serve; every tool and operation when omitted")
-    door = parser.add_argument_group(
-        "HTTP door",
-        "serve over HTTP instead of stdio, as the desktop's child; the switch it holds chooses the bind and port",
-    )
-    door.add_argument("--http", action="store_true", help="serve the door over HTTP rather than stdio")
-    door.add_argument(
-        "--starter-pipe",
-        action="store_true",
-        help=(
-            "standard input is the desktop's pipe: 32-byte registration secrets, one per registration; "
-            "the door exits when it closes. Required with --http"
-        ),
-    )
+    parser.add_argument("--surface", help=tr("mcp.cli.surface_help"))
+    door = parser.add_argument_group(tr("mcp.cli.door_title"), tr("mcp.cli.door_help"))
+    door.add_argument("--http", action="store_true", help=tr("mcp.cli.http_help"))
+    door.add_argument("--starter-pipe", action="store_true", help=tr("mcp.cli.starter_pipe_help"))
     return parser
 
 
@@ -54,11 +41,9 @@ def _report(document: dict[str, object]) -> None:
 def _serve_door(parser: argparse.ArgumentParser, args: argparse.Namespace) -> None:
     """Serve the door from the desktop's pipe until the pipe closes."""
     if args.profile_id is not None or args.credential_reference is not None or args.surface is not None:
-        parser.error(
-            "--profile-id, --credential-reference and --surface belong to stdio; --http serves each key's profile"
-        )
+        parser.error(tr("mcp.cli.error.stdio_arguments_with_http"))
     if not args.starter_pipe:
-        parser.error("--http is started by the desktop with --starter-pipe")
+        parser.error(tr("mcp.cli.error.http_without_starter_pipe"))
     if sys.stdin is None:
         # No standard input at all is a pipe already closed: the door has no starter and exits.
         raise SystemExit(0)
@@ -86,12 +71,12 @@ def main() -> None:
     parser = _argument_parser()
     args = parser.parse_args()
     if args.starter_pipe and not args.http:
-        parser.error("--starter-pipe belongs to the HTTP door; add --http")
+        parser.error(tr("mcp.cli.error.starter_pipe_without_http"))
     if args.credential_reference is not None and args.profile_id is None:
-        parser.error("--credential-reference names the key of one profile; give that profile with --profile-id")
+        parser.error(tr("mcp.cli.error.credential_reference_without_profile"))
     required_version = os.environ.get("CADRUMO_MCP_REQUIRED_VERSION")
     if required_version is not None and version("cadrumo") != required_version:
-        parser.error("installed Cadrumo cohort does not match the required version")
+        parser.error(tr("mcp.cli.error.cohort_mismatch"))
     if args.http:
         _serve_door(parser, args)
     from .surfaces import DEFAULT_MCP_SURFACE, MCP_SURFACES, mcp_surface
@@ -100,7 +85,7 @@ def main() -> None:
         surface = mcp_surface(DEFAULT_MCP_SURFACE if args.surface is None else args.surface)
     except KeyError:
         known = ", ".join(sorted(MCP_SURFACES))
-        parser.error(f"unknown surface {args.surface!r}; the surfaces this version serves are: {known}")
+        parser.error(tr("mcp.cli.error.unknown_surface", surface=repr(args.surface), known=known))
     from cadrumo.core.logging import configure_logging, register_first_party_logger
 
     register_first_party_logger("cadrumo_mcp")
@@ -116,7 +101,7 @@ def main() -> None:
         if error.name != "mcp":
             raise
         # stderr's platform-dependent stdlib annotation includes Any; the text stream contract is stable.
-        cast(TextIO, sys.stderr).write("Cadrumo MCP requires the MCP SDK installed with cadrumo.\n")
+        cast(TextIO, sys.stderr).write(tr("mcp.cli.error.sdk_missing") + "\n")
         raise SystemExit(3) from None
 
 

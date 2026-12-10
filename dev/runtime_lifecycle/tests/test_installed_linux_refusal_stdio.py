@@ -31,11 +31,12 @@ from cadrumo.adapters.persistence.storage.profile_persistence_composition import
 from cadrumo.adapters.persistence.storage.tests.profile_capsule_runtime import publish_test_profile_capsule
 from cadrumo.adapters.persistence.storage.tests.secure_sql import isolated_profile_storage_root
 from cadrumo.application.user_profile.automation_custody_port import NativeSecretBackend
+from cadrumo.core.i18n.render import output_language
 from cadrumo_client.contracts.automation_codes import AutomationCustodyCode, AutomationCustodyError
 from cadrumo_client.transport.installation import installation
 from cadrumo_client.transport.posix import posix_owner_uid
 from cadrumo_client.transport.posix_endpoint import PosixEndpoint
-from cadrumo_mcp.mcp.protocol_contract import SIGN_IN_REMEDY
+from cadrumo_mcp.mcp.served_words import McpNotice, notice
 from cadrumo_runtime.host.tests.test_installed_runtime import connect, launch
 
 pytestmark = [
@@ -146,9 +147,13 @@ async def test_installed_linux_native_reference_refusal_preserves_public_stdio(t
                         "profile_id": str(profile_id),
                         "authenticated": False,
                         "denial": denial,
-                        "remedy": SIGN_IN_REMEDY,
+                        "remedy": notice(McpNotice.SIGN_IN_REMEDY, output_language()),
                     }
-                    refusal = {"outcome": "refused", "code": denial, "remedy": SIGN_IN_REMEDY}
+                    refusal = {
+                        "outcome": "refused",
+                        "code": denial,
+                        "remedy": notice(McpNotice.SIGN_IN_REMEDY, output_language()),
+                    }
                     for name, arguments in (
                         ("search", {"query": "auth.local-read"}),
                         ("describe", {"definition_id": "auth.local-read"}),

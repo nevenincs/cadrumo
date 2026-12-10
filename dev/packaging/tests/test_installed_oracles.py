@@ -1149,13 +1149,14 @@ def test_dev_installed_mcp_authenticate_fails_closed_for_an_unavailable_or_missi
     )
     from cadrumo.adapters.persistence.storage.tests.profile_capsule_runtime import publish_test_profile_capsule
     from cadrumo.adapters.persistence.storage.tests.secure_sql import isolated_profile_storage_root
+    from cadrumo.core.i18n.render import output_language
     from cadrumo_client.contracts.automation_codes import AutomationCustodyError
     from cadrumo_client.contracts.contracts import ClientHello, RefusalCode, RefusalError
     from cadrumo_client.transport.framing import VerifiedConnection
     from cadrumo_client.transport.installation import installation
     from cadrumo_client.transport.windows import WindowsEndpoint
     from cadrumo_client.transport.windows_process import WindowsProcessScope
-    from cadrumo_mcp.mcp.protocol_contract import SIGN_IN_REMEDY
+    from cadrumo_mcp.mcp.served_words import McpNotice, notice
 
     mcp_executable = Path(sysconfig.get_path("scripts")) / "cadrumo-mcp.exe"
     runtime_executable = Path(sysconfig.get_path("scripts")) / "cadrumo-runtime.exe"
@@ -1243,5 +1244,5 @@ def test_dev_installed_mcp_authenticate_fails_closed_for_an_unavailable_or_missi
             "session": "none",
             "surface": "full",
             "denial": expected_refusal,
-            "remedy": SIGN_IN_REMEDY,
+            "remedy": notice(McpNotice.SIGN_IN_REMEDY, output_language()),
         }

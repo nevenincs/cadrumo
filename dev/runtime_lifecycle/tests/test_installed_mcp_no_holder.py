@@ -30,13 +30,14 @@ from mcp.client.stdio import StdioServerParameters, stdio_client
 from cadrumo.adapters.persistence.storage.profile_persistence_composition import composed_profile_persistence_ports
 from cadrumo.adapters.persistence.storage.tests.profile_capsule_runtime import publish_test_profile_capsule
 from cadrumo.adapters.persistence.storage.tests.secure_sql import isolated_profile_storage_root
+from cadrumo.core.i18n.render import output_language
 from cadrumo.core.storage_environment import ChildEnvironmentProfile, child_environment
 from cadrumo_client.contracts.contracts import ClientHello, RefusalCode, RefusalError
 from cadrumo_client.transport.framing import VerifiedConnection
 from cadrumo_client.transport.installation import installation
 from cadrumo_client.transport.windows import WindowsEndpoint
 from cadrumo_client.transport.windows_process import WindowsProcessScope
-from cadrumo_mcp.mcp.protocol_contract import SIGN_IN_REMEDY
+from cadrumo_mcp.mcp.served_words import McpNotice, notice
 
 pytestmark = [pytest.mark.integration, pytest.mark.hex_entrypoint, pytest.mark.windows_only]
 
@@ -120,7 +121,7 @@ def test_a_fresh_server_process_with_no_key_and_no_holder_answers_authentication
                 time.sleep(0.05)
 
         # External attendance presents no human receipt; no holder means no private receipt facts.
-        refusal: dict[str, Any] = {"remedy": SIGN_IN_REMEDY}
+        refusal: dict[str, Any] = {"remedy": notice(McpNotice.SIGN_IN_REMEDY, output_language())}
         for arguments in (("--profile-id", str(profile_id)), ()):
             (status_error, status), (private_error, private) = asyncio.run(
                 _call_status_and_a_profile_tool(mcp_executable, arguments=arguments, storage_root=storage_root)

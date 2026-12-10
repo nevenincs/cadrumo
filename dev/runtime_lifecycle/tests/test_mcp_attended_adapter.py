@@ -20,6 +20,7 @@ import os
 import statistics
 import sys
 import time
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
@@ -33,13 +34,15 @@ from cadrumo.core.auth_provider import AuthProviderKind, ClaveMovilRoute
 from cadrumo.core.config import override_settings
 from cadrumo.core.external_constants import OutputLanguage
 from cadrumo.core.hashing import canonical_json_bytes
+from cadrumo.core.i18n.render import output_language
 from cadrumo.core.operations import OperationFrontendProjection
 from cadrumo_client.contracts.access_refusals import ProfileAccessStatus
 from cadrumo_client.transport.frontend_client import FrontendClient
 from cadrumo_client.transport.installed_client import open_installed_client
-from cadrumo_mcp.mcp.protocol_contract import PERSON_ACT_REMEDY, sign_in_remedy
+from cadrumo_mcp.mcp.protocol_contract import sign_in_remedy_notice
 from cadrumo_mcp.mcp.runtime_adapter import RuntimeMcpAdapter
 from cadrumo_mcp.mcp.runtime_admission import McpAdmission
+from cadrumo_mcp.mcp.served_words import McpNotice, notice
 from cadrumo_mcp.mcp.server import build_server
 from cadrumo_mcp.mcp.tests.agent_key_reads import edit_profile_and_read_back, tool_document
 from cadrumo_mcp.mcp.tests.session import connected_server_and_client_session
@@ -56,6 +59,13 @@ pytestmark = [
     pytest.mark.skipif(sys.platform != "win32", reason="requires native Windows worker and protected pipes"),
     pytest.mark.usefixtures("authority_operation"),
 ]
+
+
+def _sign_in_remedy(code: str, facts: Mapping[str, Any] | None = None) -> str | None:
+    """The remedy a connection nothing admits words for ``code``, in the settings default a fresh session serves."""
+    which = sign_in_remedy_notice(code, facts)
+    return None if which is None else notice(which, output_language())
+
 
 _PROFILE_CALL: tuple[str, dict[str, object]] = ("search", {"family": AUTH_READ_OPERATION_DEFINITION_ID})
 """A read of the profile's own operations, answered only under a session."""
@@ -126,7 +136,7 @@ async def _discovery_offers_no_persons_act(sdk: Any) -> None:
         assert described.structured_content == {
             "outcome": "refused",
             "code": "person_act_required",
-            "remedy": PERSON_ACT_REMEDY,
+            "remedy": notice(McpNotice.PERSON_ACT_REMEDY, output_language()),
         }, persons_act
 
 
@@ -218,7 +228,7 @@ async def test_a_declined_ask_leaves_only_status_and_sends_the_agent_to_the_pers
         finally:
             await asyncio.to_thread(holder.close)
 
-        remedy = sign_in_remedy("authentication_required")
+        remedy = _sign_in_remedy("authentication_required")
         assert status.is_error is False
         assert status.structured_content["session"] == "none"
         assert status.structured_content["authenticated"] is False
@@ -303,7 +313,7 @@ async def test_aeat_setup_handoff_through_admitted_mcp_measures_calls_and_keeps_
                 )
                 assert denied.is_error
                 assert denied.structured_content["code"] == "human_authority_required"
-                assert denied.structured_content["remedy"] == PERSON_ACT_REMEDY
+                assert denied.structured_content["remedy"] == notice(McpNotice.PERSON_ACT_REMEDY, output_language())
                 assert denied.structured_content["next_call"]["arguments"]["payload"]["kind"] == "setup"
                 editor = ProfileManagerClientComposition(
                     holder, profile_label="AEAT setup test", output_language=OutputLanguage.EN

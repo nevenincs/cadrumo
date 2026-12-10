@@ -26,8 +26,8 @@ from cadrumo_mcp.mcp.surfaces import DEFAULT_MCP_SURFACE, MCP_SURFACES
 
 from .. import runtime_adapter as mcp_runtime
 from ..lifecycle_notices import LifecycleNoticeBoard
-from ..protocol_contract import sign_in_remedy
 from ..runtime_adapter import RuntimeMcpAdapter
+from .notices import default_sign_in_remedy
 from .test_authentication_handover import Client
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_core]
@@ -182,4 +182,4 @@ async def test_a_key_session_the_runtime_ended_is_authenticated_anew_and_the_run
         # The runtime's own refusal is the answer, no session is held, and each call asked once.
         assert len(opened) == 1 and len(asked) == 3 and adapter.client is None
         assert status["session"] == "none" and status["denial"] == refusal
-        assert refused == {"outcome": "refused", "code": refusal, "remedy": sign_in_remedy(refusal)}
+        assert refused == {"outcome": "refused", "code": refusal, "remedy": default_sign_in_remedy(refusal)}

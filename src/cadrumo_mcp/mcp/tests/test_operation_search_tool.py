@@ -37,10 +37,11 @@ from cadrumo_mcp.mcp.surfaces import DEFAULT_MCP_SURFACE, MCP_SURFACES
 from .. import admitted_operations
 from .. import runtime_adapter as mcp_runtime
 from ..operation_contract_cache import OperationContractCache
-from ..protocol_contract import SIGN_IN_REMEDY
 from ..runtime_adapter import RuntimeMcpAdapter
+from ..served_words import McpNotice
 from ..server import build_server
 from .admitted_lease import admitted_access_status, public_descriptions
+from .notices import default_notice
 from .session import connected_server_and_client_session
 
 pytestmark = [pytest.mark.integration, pytest.mark.hex_core]
@@ -94,6 +95,10 @@ class AdmittedClient:
 
     def status(self) -> SimpleNamespace:
         return SimpleNamespace(status=self._status)
+
+    def read_profile_view(self, page_kinds: tuple[object, ...]) -> SimpleNamespace:
+        # The profile's language, read through its registered read-only view, which stores none here.
+        return SimpleNamespace(items=lambda _kind: (), record_revision=1, content_digest="0" * 64)
 
     def describe(self, definition_id: str, *, deadline: float) -> OperationPublicDefinitionDescriptionV1:
         assert deadline > 0
@@ -240,7 +245,11 @@ async def test_search_refuses_when_a_description_fails_for_a_reason_other_than_s
     finally:
         await adapter.close()
     # The session ended, so the answer sends the agent to the person.
-    assert result == {"outcome": "refused", "code": "session_expired", "remedy": SIGN_IN_REMEDY}
+    assert result == {
+        "outcome": "refused",
+        "code": "session_expired",
+        "remedy": default_notice(McpNotice.SIGN_IN_REMEDY),
+    }
 
 
 class _SlowConnectionClient(AdmittedClient):
@@ -446,7 +455,11 @@ async def test_search_still_fails_whole_when_the_session_is_refused_for_one_oper
     finally:
         await adapter.close()
     # The session ended, so the answer sends the agent to the person.
-    assert result == {"outcome": "refused", "code": "session_inactive", "remedy": SIGN_IN_REMEDY}
+    assert result == {
+        "outcome": "refused",
+        "code": "session_inactive",
+        "remedy": default_notice(McpNotice.SIGN_IN_REMEDY),
+    }
 
 
 @pytest.mark.anyio

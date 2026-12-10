@@ -26,11 +26,12 @@ from cadrumo.application.auth.auth_read_contracts import AUTH_READ_OPERATION_DEF
 from cadrumo.application.user_profile.profile_operation_contracts import PROFILE_BUNDLE_EXPORT_OPERATION_DEFINITION_ID
 from cadrumo.application.user_profile.profile_pointer import active_profile_pointer_transaction
 from cadrumo.application.user_profile.registration import register_profile_with_credentials
+from cadrumo.core.i18n.render import output_language
 from cadrumo.core.operations import OperationFrontendProjection
 from cadrumo_client.transport.installed_client import open_installed_client
-from cadrumo_mcp.mcp.protocol_contract import PERSON_ACT_REMEDY, PROFILE_CHANGED_REMEDY, SIGN_IN_REMEDY
 from cadrumo_mcp.mcp.runtime_adapter import RuntimeMcpAdapter
 from cadrumo_mcp.mcp.runtime_admission import McpAdmission
+from cadrumo_mcp.mcp.served_words import McpNotice, notice
 from cadrumo_runtime.host.tests.stored_sign_in_runtime import stored_sign_in_runtime
 
 from .attended_mcp_support import attended_status, holding_person
@@ -101,12 +102,20 @@ async def test_mcp_works_only_inside_the_profile_the_person_is_signed_in_to(
 
     assert inside["session"] == McpAdmission.ATTENDED.value, inside
     assert found["outcome"] == "found", found
-    assert persons_act == {"outcome": "refused", "code": "person_act_required", "remedy": PERSON_ACT_REMEDY}
+    assert persons_act == {
+        "outcome": "refused",
+        "code": "person_act_required",
+        "remedy": notice(McpNotice.PERSON_ACT_REMEDY, output_language()),
+    }
 
     assert signed_out["outcome"] == "refused", signed_out
-    assert signed_out["remedy"] == SIGN_IN_REMEDY, signed_out
+    assert signed_out["remedy"] == notice(McpNotice.SIGN_IN_REMEDY, output_language()), signed_out
     assert status_signed_out["session"] == "none" and status_signed_out["authenticated"] is False
     assert status_signed_out["profile_id"] == str(runtime.profile_id)
-    assert status_signed_out["remedy"] == SIGN_IN_REMEDY
+    assert status_signed_out["remedy"] == notice(McpNotice.SIGN_IN_REMEDY, output_language())
 
-    assert moved == {"outcome": "refused", "code": "profile_mismatch", "remedy": PROFILE_CHANGED_REMEDY}, moved
+    assert moved == {
+        "outcome": "refused",
+        "code": "profile_mismatch",
+        "remedy": notice(McpNotice.PROFILE_CHANGED_REMEDY, output_language()),
+    }, moved

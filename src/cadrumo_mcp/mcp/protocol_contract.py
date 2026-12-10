@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import Enum
+from functools import cache
 from types import MappingProxyType
 from typing import Any, Final, NotRequired, TypedDict, cast
 
@@ -38,6 +39,7 @@ from cadrumo_client.transport.frontend_client_contracts import (
 )
 
 from .bounded_pages import REPLY_BYTES, ROWS_MAX
+from .served_words import McpNotice, argument_description_key, notice, tool_word, tool_word_key
 from .view_register import VIEW_PAGE_MAX
 
 
@@ -70,9 +72,25 @@ def _schema(required: Mapping[str, _FieldSchema], optional: Mapping[str, _FieldS
     return {"type": "object", "additionalProperties": False, "properties": fields, "required": list(required)}
 
 
+def _without_words(value: object) -> Any:
+    """Drop a generated schema's descriptions and titles, which are words; the served schema words its own."""
+    if isinstance(value, dict):
+        return {
+            # Under properties and $defs a key is a name, never a word.
+            key: {name: _without_words(member) for name, member in cast(dict[str, object], item).items()}
+            if key in {"properties", "$defs"} and isinstance(item, dict)
+            else _without_words(item)
+            for key, item in cast(dict[str, object], value).items()
+            if key not in {"description", "title"}
+        }
+    if isinstance(value, list):
+        return [_without_words(item) for item in cast(list[object], value)]
+    return value
+
+
 def _observation_arguments_schema() -> _ToolSchema:
     """Expose the request fields and keep their JSON Schema references rooted at the tool."""
-    observation = OperationObservationRequestV1.model_json_schema()
+    observation = _without_words(OperationObservationRequestV1.model_json_schema())
     definitions = observation.pop("$defs", {})
     schema = _schema({"observation": cast(_FieldSchema, observation)}, {"compact": {"type": "boolean"}})
     return cast(_ToolSchema, {**schema, "$defs": definitions})
@@ -85,72 +103,18 @@ SEARCH_PAGE_DEFAULT = 10
 """How many operations a search page holds when the call names no limit: few, so a page is cheap to read."""
 SEARCH_PAGE_MAX = 200
 
-_SIGN_IN_REFUSAL: Final = (
-    "A call refused because the runtime would not sign this connection in answers with the runtime's code and, "
-    "where the runtime gave them, the facts the command line reports with it: sign_in_reason, why the sign-in "
-    "was refused (absent, expired_idle, throttled and so on); sign_in_binding, why a stored sign-in no longer "
-    "counts here (generation_changed after a sign-out or lock elsewhere, login_mismatch when it was made at "
-    "another login); sign_in_keychain, why this server's logon cannot use the protected credential store that "
-    "holds a stored sign-in (logon_without_credentials when the Windows logon holds no credentials; "
-    "no_backend; refused); and seconds, how long a throttled sign-in waits before the "
-    "password is tried again. status reports the same facts beside denial"
-)
-
-SIGN_IN_REMEDY: Final = (
-    "Nobody is signed in to Cadrumo for this profile, and no key the person configured admits this server. "
-    "Ask the person to sign in to Cadrumo, then call again. You cannot sign in, and you never ask for a password, "
-    "a key or any other secret"
-)
-"""What a call refused for want of a live sign-in or a configured key tells the agent to do."""
-
-KEYCHAIN_REMEDY: Final = (
-    "This server runs in a Windows logon without credentials, so it cannot use the protected credential store "
-    "and no sign-in can be followed from it. Ask the person to sign in at the desktop and run Cadrumo and this "
-    "agent from that desktop sign-in. You cannot change this, and you never ask for a password, a key or any "
-    "other secret"
-)
-"""What a refusal tells the agent when this server's logon cannot reach the store a stored sign-in needs."""
-
-PERSON_ACT_REMEDY: Final = (
-    "Ask the person to do this in Cadrumo. Signing in or out, locking, passwords, recovery, keys and their grants, "
-    "and anything outside this profile are the person's acts, and you never ask for a password, a key or any "
-    "other secret"
-)
-"""What a call refused as the person's own act tells the agent to do."""
-
-AEAT_ACCESS_SETUP_REMEDY: Final = (
-    "The profile's AEAT access is not complete. Ask the person to complete it in Cadrumo's access editor, at "
-    "the setup's url; the missing list names what it lacks. Entering a password, a numero de soporte or a "
-    "certificate passphrase is the person's act, and you never ask for one"
-)
-"""What a setup handoff whose next step is ``configure_access`` tells the agent to do."""
-
-AEAT_SIGN_IN_REMEDY: Final = (
-    "The profile's AEAT access is complete but it holds no valid AEAT session. You may start the AEAT sign-in "
-    "with the person's configured method by running next_call; a Cl@ve Movil sign-in waits for the person's "
-    "approval on their phone"
-)
-"""What a setup handoff whose next step is ``sign_in`` tells the agent to do."""
-
 PERSON_ACT_DENIAL_CODES: Final = frozenset(
     {AccessDenialCode.PERSON_ACT_REQUIRED.value, AccessDenialCode.HUMAN_AUTHORITY_REQUIRED.value}
 )
 """Denial codes that mean only the person's own act can proceed, and so share one remedy."""
-
-PROFILE_CHANGED_REMEDY: Final = (
-    "The person is now signed in to another profile than the one this agent session served, so this session is "
-    "over and nothing of either profile is reachable through it. Ask the person to start a new agent session "
-    "in Cadrumo"
-)
-"""What a call refused because the signed-in profile changed under a bound connection tells the agent to do."""
 
 _ADMISSION_REFUSALS: Final = frozenset(
     {*(code.value for code in AccessDenialCode), *(code.value for code in AutomationCustodyCode)}
 ) - {AccessDenialCode.PERSON_ACT_REQUIRED.value, AccessDenialCode.SUBJECT_BUSY.value}
 
 
-def sign_in_remedy(code: str, facts: Mapping[str, Any] | None = None) -> str | None:
-    """Return what to tell the agent when nothing admits the server and the runtime refused with ``code``.
+def sign_in_remedy_notice(code: str, facts: Mapping[str, Any] | None = None) -> McpNotice | None:
+    """Return the remedy to tell the agent when nothing admits the server and the runtime refused with ``code``.
 
     Only a refusal of admission sends the agent to the person; a runtime that
     is not running or is draining, or a malformed call, says something else.
@@ -158,25 +122,15 @@ def sign_in_remedy(code: str, facts: Mapping[str, Any] | None = None) -> str | N
     agent session, which only a new one started by the person replaces.
     """
     if code == AccessDenialCode.PROFILE_MISMATCH.value:
-        return PROFILE_CHANGED_REMEDY
+        return McpNotice.PROFILE_CHANGED_REMEDY
     if code in PERSON_ACT_DENIAL_CODES:
-        return PERSON_ACT_REMEDY
+        return McpNotice.PERSON_ACT_REMEDY
     if code == AccessDenialCode.PRIVILEGE_EXPANSION.value:
-        return (
-            "Cadrumo could not authorize this tool connection within its parent session. "
-            "This does not mean the person is signed out. Ask them to restart the agent; "
-            "if it persists, check Cadrumo's logs. Do not ask for credentials."
-        )
+        return McpNotice.PRIVILEGE_EXPANSION_REMEDY
     if (facts is not None and facts) and "sign_in_keychain" in facts:
         # No sign-in can be followed from this logon, so signing in again would change nothing.
-        return KEYCHAIN_REMEDY
-    return SIGN_IN_REMEDY if code in _ADMISSION_REFUSALS else None
-
-
-_UNKNOWN_OUTCOME: Final = (
-    "An answer whose outcome is unresolved is not an error: it says the effect is not known, and its "
-    "unknown_outcome member says how to read what happened. Do not repeat a call that answered so"
-)
+        return McpNotice.KEYCHAIN_REMEDY
+    return McpNotice.SIGN_IN_REMEDY if code in _ADMISSION_REFUSALS else None
 
 
 @dataclass(frozen=True, slots=True)
@@ -186,9 +140,9 @@ class ToolHints:
     They are hints for a host's own presentation and consent, and decide
     nothing here: the runtime admits or refuses every call on its own
     evidence. A tool is described by what it can do on the widest surface.
+    Its title is worded in the served language, by its catalogue key.
     """
 
-    title: str
     read_only: bool
     """No call changes a record, a session, a stored credential or a file, and none starts work that could."""
     destructive: bool
@@ -199,54 +153,24 @@ class ToolHints:
     """Some call can contact a host other than this machine."""
 
 
-def _reads(title: str) -> ToolHints:
+def _reads() -> ToolHints:
     """Hints for a tool that only reads what this machine holds."""
-    return ToolHints(title=title, read_only=True, destructive=False, idempotent=True, open_world=False)
+    return ToolHints(read_only=True, destructive=False, idempotent=True, open_world=False)
 
 
-def _acts(title: str, *, destructive: bool, open_world: bool) -> ToolHints:
+def _acts(*, destructive: bool, open_world: bool) -> ToolHints:
     """Hints for a tool some call of which changes something; no such tool promises that a repeat is harmless."""
-    return ToolHints(title=title, read_only=False, destructive=destructive, idempotent=False, open_world=open_world)
+    return ToolHints(read_only=False, destructive=destructive, idempotent=False, open_world=open_world)
 
 
-_DECLARED_TOOLS: Final[tuple[tuple[str, str, _ToolSchema, ToolHints], ...]] = (
+_DECLARED_TOOLS: Final[tuple[tuple[str, _ToolSchema, ToolHints], ...]] = (
     (
         "status",
-        "Current exact-profile authorization and availability. You work only inside the one profile the person "
-        "authorized. authenticated describes this connection; grant_required says whether an automation key "
-        "grant is needed. When grant_required is false, grant_valid=false is not a sign-in failure. "
-        "Provider and published-authority requirements are assessed for each operation, not by this status. "
-        "The profile is the one the person "
-        "signed in to in Cadrumo, or the one a key the person configured is for, and every tool but this one "
-        "needs that: with neither, each answers refused, and remedy says to ask the person to sign in to Cadrumo. "
-        "You never sign in, and never ask for a password, a key or any other secret. A notice member carries the "
-        "runtime's lifecycle notice: upgrade_pending says an update is ready and the runtime restarts for it once "
-        f"idle, after which the next call re-establishes the session. {_SIGN_IN_REFUSAL} "
-        "The status's effective_scope counts the disclosures the session may release: disclosure_count, "
-        "disclosure_summary with the count in each category, and disclosure_digest. For the entries themselves "
-        "pass disclosures, an object with offset, starting at 0, and expected_digest, the disclosure_digest: "
-        f"the reply then carries disclosure_page, with at most {DISCLOSURE_PAGE_ENTRIES} entries and a "
-        "next_offset to pass for the next page until it is null. A list that changed since its digest, or an "
-        "offset past its end, is refused with operation_unavailable; read status again and start over",
         _schema({}, {"disclosures": _DOC}),
-        _reads("Session and profile status"),
+        _reads(),
     ),
     (
         "authority",
-        "Read bundled public reference data from one pinned published tax authority generation, with the content "
-        "the command line prints as JSON. modelos lists the registry's modelos (filing_year and domain narrow it); "
-        "support is the per-modelo capability matrix (modelo narrows it to one and pages its renames); describe, "
-        "casillas, casilla (named by casilla) and formulas read one modelo: give period alone for its latest "
-        "revision, or filing_year with period to compose an exact one (as_of needs the exact form); casillas "
-        "narrows by input_kind, required, form_number and casilla_number; bindings lists a modelo's bindings for a "
-        "filing_year; categories lists the spending and IRPF category vocabularies; portals lists the AEAT portal "
-        "catalogue (narrow it by category or modelo, not both) and portal reads one by id; auth_providers lists "
-        "the sign-in providers; apoderado_scopes lists the representative scopes. A ceded autonomic tax such as "
-        "600 or 650 is answered with its regional redirect. A list is one page of at most "
-        f"{REPLY_BYTES // 1000} KB, never the whole: paging gives total and next_call, so pass next_cursor as "
-        "cursor for the next page, limit for a shorter one, and narrow before you page. casillas and formulas "
-        "rows are summaries; read one casilla whole with casilla. A formula expression too long for one reply "
-        "comes as formula_expression_json in windows, to join in order",
         _schema(
             {
                 "query": {
@@ -284,36 +208,18 @@ _DECLARED_TOOLS: Final[tuple[tuple[str, str, _ToolSchema, ToolHints], ...]] = (
                 "cursor": {"type": "integer", "minimum": 0},
             },
         ),
-        _reads("Read published tax reference data"),
+        _reads(),
     ),
     (
         "corpus_search",
-        "Search the bundled BOE/AEAT legal corpus and approved tax terminology; "
-        "an exact citation id resolves to its published verbatim text, in windows of at most "
-        f"{REPLY_BYTES // 1000} KB when it is longer: pass paging.next_cursor as cursor for the next window",
         _schema(
             {"query": _TEXT},
             {"limit": {"type": "integer", "minimum": 1, "maximum": 50}, "cursor": {"type": "integer", "minimum": 0}},
         ),
-        _reads("Search the bundled legal corpus"),
+        _reads(),
     ),
     (
         "views",
-        "Find the views of Cadrumo's window a link can open, and check a link before you "
-        "write one. A link is cadrumo://view/{id}, optionally with a query of the view's declared params and "
-        "prefer=gui, for example cadrumo://view/ledger/invoices?select={invoice id}: lowercase, at "
-        "most 512 characters, no profile, no fragment, no percent-encoding, each key once. A link only shows, "
-        "selects or focuses; it grants nothing. Pass query to search labels, keywords and ids; id for one view "
-        "exactly (not_found for an id that names none, including a retired one or one no surface implements yet); "
-        "link to check a whole link, "
-        "answered valid with its parts and opens (the surface and view it opens by the register's declared "
-        "surfaces, the fallback none or ancestor, whether its params are kept and whether the "
-        "person is told it opened other than asked) or invalid with the parser's reason, "
-        "or not_implemented when it opens nowhere; or nothing to list "
-        "every view. Each "
-        "view carries id, parent, surfaces (gui is the window), params (each name "
-        "with its value kind, alphabet and exact length), keywords and label in the profile's language, label_key "
-        "and the link that opens it. Copy the links operation results carry rather than composing record links",
         _schema(
             {},
             {
@@ -323,20 +229,10 @@ _DECLARED_TOOLS: Final[tuple[tuple[str, str, _ToolSchema, ToolHints], ...]] = (
                 "limit": {"type": "integer", "minimum": 1, "maximum": VIEW_PAGE_MAX},
             },
         ),
-        _reads("Find views and check links"),
+        _reads(),
     ),
     (
         "search",
-        "Rank currently permitted registered operations by relevance to a query; without one, list them. "
-        "Each row is a summary: the operation's definition_id, a one-line description, the kind of subject it "
-        "acts on, the effects it may have, the interactions it may ask for and whether it takes a secret, which "
-        "makes it the person's act and not one execute submits. "
-        "The contract and the request schema are not in a row: pass a small limit, then describe the operation "
-        f"you pick. A page holds {SEARCH_PAGE_DEFAULT} rows when limit is omitted and at most {SEARCH_PAGE_MAX}: "
-        "pass a returned next_cursor as cursor for the next page, and family to narrow to one definition "
-        "family. Prefer describe directly for a known definition_id. Exact-id queries and mode=names "
-        "rank the admitted names and fetch only the page's contracts; mode=semantic (default) searches "
-        "schema vocabulary and may read every contract in the selected family. The rows cover this session's scope",
         _schema(
             {},
             {
@@ -347,19 +243,10 @@ _DECLARED_TOOLS: Final[tuple[tuple[str, str, _ToolSchema, ToolHints], ...]] = (
                 "cursor": _TEXT,
             },
         ),
-        _reads("Find operations"),
+        _reads(),
     ),
     (
         "describe",
-        "Read one current registered operation contract and input schema. The contract's subject_reference says "
-        "what the operation's subject is: the admitted profile, the payload field its payload_path names, a fixed "
-        "literal, or the work unit that owns the stored record its payload_path names. A contract that declares "
-        "a transient_financial_operand is described with operator_input_json_schema, the typed input execute "
-        "submits for it. A contract whose payload names values its schema cannot enumerate is described with "
-        "payload_vocabulary: for user-profile.patch, use user-profile.view page_kind=questions for saved answers, "
-        "question_id, prompts and choices. The default description omits the catalogue to keep the schema small. "
-        "For optional vocabulary pages set vocabulary_limit (1–20), then vocabulary_cursor to next_cursor; "
-        "pages are byte-bounded. Keep logical_generation unchanged across pages",
         _schema(
             {"definition_id": _TEXT},
             {
@@ -367,39 +254,10 @@ _DECLARED_TOOLS: Final[tuple[tuple[str, str, _ToolSchema, ToolHints], ...]] = (
                 "vocabulary_cursor": {"type": "integer", "minimum": 0},
             },
         ),
-        _reads("Describe an operation"),
+        _reads(),
     ),
     (
         "execute",
-        "Submit one registered operation under current profile authority. Leave subject_ref out: it is derived "
-        "from the contract's subject_reference, the admitted profile and the payload. Only a stored_work_unit "
-        "operation needs it, as the id of the work unit that owns the record its payload_path names. "
-        "An operation whose contract says ephemeral_secret_required is the person's own act and is refused "
-        f"here: {PERSON_ACT_REMEDY}. An operation whose contract "
-        "declares a transient_financial_operand takes its typed operator input as payload, with subject_ref and "
-        "without idempotency_key. A payload the operation's request model refuses is answered refused with "
-        "code invalid, and faults names each reason by location, type and message: a missing field, a field "
-        "the request does not have, or the rule a value broke. The message is the validator's own, the text the "
-        "command line shows for the same refusal, with any guidance it gives, such as the values that are "
-        "accepted; it may quote the value it refused. A fault with an empty location and a registered error "
-        "code as its type refuses the whole request, with the message the command line prints for that error. "
-        "No fault attaches the refused input itself. "
-        "A refusal with code subject_busy means an earlier operation of this definition on the same subject has "
-        "not settled, and holder_operation_id names it, with holder_started_at and holder_releases_by when the "
-        "runtime knows when it began and the latest instant it frees the subject; signing in again changes "
-        "nothing, so report it to the "
-        "person with that id rather than retrying. "
-        "A submitted or unresolved reply carries page: the workspace view that shows the operation's records, "
-        "with url, a cadrumo://view link for the person to open it; it is navigation, not evidence of a change. "
-        "Every call submits a new operation, so two identical calls run twice. "
-        "Use wait_seconds=2 for short work: wait on runtime cues and include completion (the authorized "
-        "result envelope) when settled. Otherwise retain the receipt and follow next_call; pending human "
-        "interaction is never answered automatically. "
-        "The wait bounds idle waiting, not an in-flight runtime exchange. "
-        "start=false does not wait. Never resubmit to obtain a result. "
-        "idempotency_key is optional, and giving one makes a repeat safe: a repeat with the same key, operation "
-        f"and payload answers with the operation already recorded and submits nothing. {_UNKNOWN_OUTCOME} "
-        "unless it carried an idempotency_key, and then repeat it only with that same key",
         _schema(
             {"definition_id": _TEXT, "payload": _DOC},
             {
@@ -410,55 +268,31 @@ _DECLARED_TOOLS: Final[tuple[tuple[str, str, _ToolSchema, ToolHints], ...]] = (
             },
         ),
         # Some registered operation deletes records, and some reads a remote host.
-        _acts("Run an operation", destructive=True, open_world=True),
+        _acts(destructive=True, open_world=True),
     ),
     (
         "observe",
-        "Read a currently authorized operation observation. A read that a registered error stops, here or in "
-        "result, result_page, review or respond with action inspect, is answered refused with code invalid, and "
-        "faults carries that error's code as its type and the message the command line prints for it. "
-        "Use compact=true for routine progress: it omits the repeated definition, result_ref and historical "
-        "event page, retaining current state, effect, failures and pending interaction. A refused "
-        "operation's observation carries its refusal document as completion, the same reply result gives, "
-        "when its contract declares one, and then has no next_call. next_call gives the "
-        "exact read to make next; operation_id always comes from the submission receipt, never result_ref",
         _observation_arguments_schema(),
-        _reads("Observe an operation"),
+        _reads(),
     ),
     (
         "result",
-        "Read a settled registered result with fresh disclosure checks per page; "
-        "the result object needs only operation_id, and the runtime supplies the other identifying values. "
-        "An operation that settled refused or failed has no result: its document says operation_not_successful, "
-        "code beside it repeats that refusal token, and error_detail beside it carries what the operation "
-        "recorded about why, which is the registered error code, the message key, the context and any "
-        "precondition verdict the command line prints; "
-        "when that verdict names its recovery, recovery_action_id carries the action's identifier. "
-        "A succeeded result whose verdicts name a recovery, such as a batch that refused some of its items, "
-        "carries recovery_action_ids, each action once. A succeeded result that names exactly "
-        "one transaction or invoice carries record: its view, params with select, and link, the cadrumo://view "
-        "link that opens that record for the person",
         _schema({"result": _DOC}),
-        _reads("Read an operation's result"),
+        _reads(),
     ),
     (
         "result_page",
-        "Read one bounded settled result page with fresh disclosure checks; "
-        "the result object needs only operation_id, and the runtime supplies the other identifying values",
         _schema({"result": _DOC, "page": _DOC}),
-        _reads("Read one page of a result"),
+        _reads(),
     ),
     (
         "review",
-        "Read a currently authorized review projection",
         _schema({"review": _DOC}),
         # Reading a review applies nothing: the same projection read that serves a result.
-        _reads("Read a pending review"),
+        _reads(),
     ),
     (
         "respond",
-        "Inspect, apply, or reject a pending review owned by this admitted session. A review that a verified "
-        "person has claimed cannot be answered by MCP",
         _schema(
             {
                 "action": {"type": "string", "enum": ["inspect", "apply", "reject"]},
@@ -469,29 +303,81 @@ _DECLARED_TOOLS: Final[tuple[tuple[str, str, _ToolSchema, ToolHints], ...]] = (
             {"reason_code": _TEXT},
         ),
         # Applying lets the reviewed operation commit, whatever that operation does.
-        _acts("Answer a pending review", destructive=True, open_world=True),
+        _acts(destructive=True, open_world=True),
     ),
     (
         "control",
-        "Start, resume, cancel, or detach a registered operation",
         _schema(
             {"action": {"type": "string", "enum": ["start", "resume", "cancel", "detach"]}, "operation_id": _TEXT},
             {"expected_revision": {"type": "integer", "minimum": 0}},
         ),
         # Starting an operation lets it do whatever execute could have started.
-        _acts("Control an operation", destructive=True, open_world=True),
+        _acts(destructive=True, open_world=True),
     ),
 )
-MCP_TOOL_CATALOGUE = tuple((name, description, schema) for name, description, schema, _hints in _DECLARED_TOOLS)
-"""Each tool as it is advertised: its name, its description and the schema of its arguments."""
+MCP_TOOL_CATALOGUE: Final = tuple(
+    (name, tool_word_key(name, "description"), schema) for name, schema, _hints in _DECLARED_TOOLS
+)
+"""Each tool as it is declared: its name, its description's catalogue key and the schema of its arguments.
+
+What a client is served is :func:`mcp_tool_catalogue` of one language.
+"""
 
 MCP_TOOL_HINTS: Final[Mapping[str, ToolHints]] = MappingProxyType(
-    {name: hints for name, _description, _arguments, hints in _DECLARED_TOOLS}
+    {name: hints for name, _arguments, hints in _DECLARED_TOOLS}
 )
 """Each tool's hints, declared beside it in the catalogue."""
 
 _TOOL_SCHEMAS = {name: schema for name, _description, schema in MCP_TOOL_CATALOGUE}
 MCP_TOOL_NAMES = frozenset(_TOOL_SCHEMAS)
+
+MCP_ARGUMENT_DESCRIPTIONS: Final[Mapping[str, tuple[str, ...]]] = MappingProxyType({"observe": ("observation",)})
+"""The arguments, by dotted path in each tool's schema, whose description is worded in the served language."""
+
+
+def _description_values(name: str, language: str) -> dict[str, object]:
+    """The numbers and sentences a tool's description names, so none is spliced into its words."""
+    if name == "status":
+        return {"disclosure_page_entries": DISCLOSURE_PAGE_ENTRIES}
+    if name in {"authority", "corpus_search"}:
+        return {"reply_kb": REPLY_BYTES // 1000}
+    if name == "search":
+        return {"page_default": SEARCH_PAGE_DEFAULT, "page_max": SEARCH_PAGE_MAX}
+    if name == "execute":
+        return {"person_act_remedy": notice(McpNotice.PERSON_ACT_REMEDY, language)}
+    return {}
+
+
+def _worded_schema(name: str, schema: _ToolSchema, language: str) -> _ToolSchema:
+    """Return a tool's schema with each worded argument's description in ``language``."""
+    paths = MCP_ARGUMENT_DESCRIPTIONS.get(name, ())
+    if not paths:
+        return schema
+    properties = dict(schema["properties"])
+    for path in paths:
+        properties[path] = cast(
+            _FieldSchema,
+            {**properties[path], "description": tool_word(argument_description_key(name, path), language)},
+        )
+    return {**schema, "properties": properties}
+
+
+@cache
+def mcp_tool_catalogue(language: str) -> tuple[tuple[str, str, _ToolSchema], ...]:
+    """Each tool as it is advertised in ``language``: its name, its description and the schema of its arguments."""
+    return tuple(
+        (
+            name,
+            tool_word(description_key, language, **_description_values(name, language)),
+            _worded_schema(name, schema, language),
+        )
+        for name, description_key, schema in MCP_TOOL_CATALOGUE
+    )
+
+
+def tool_title(name: str, language: str) -> str:
+    """The title a host shows for one tool, in ``language``."""
+    return tool_word(tool_word_key(name, "title"), language)
 
 
 def _field_matches(kind: str, value: object, declaration: _FieldSchema) -> bool:
@@ -653,8 +539,8 @@ _EXECUTE_STEPS: Final = ("start", "completion")
 UNKNOWN_OUTCOME_MEMBER: Final = "unknown_outcome"
 """The member that tells the caller an effect is not known, not to repeat the call, and how to read it."""
 
-_NOT_KNOWN: Final = "The outcome is not known, which is not a failure: the effect may have been committed"
-_NEVER_REPEAT: Final = "Do not repeat this call"
+type UnknownOutcomeNotice = tuple[McpNotice, dict[str, object]]
+"""The notice that says what to do about an effect that is not known, and the values it names."""
 
 
 def _observed_projection(value: dict[str, Any]) -> dict[str, Any] | None:
@@ -664,58 +550,38 @@ def _observed_projection(value: dict[str, Any]) -> dict[str, Any] | None:
     return None if observation is None else _result_object(observation.get("projection"))
 
 
-def _unresolved_instruction(value: dict[str, Any]) -> str:
-    """Explain which retained identity can recover a reply whose effect is not known."""
+def _unresolved_notice(value: dict[str, Any]) -> UnknownOutcomeNotice:
+    """Name which retained identity can recover a reply whose effect is not known."""
     if "operation_id" in value:
-        return (
-            f"{_NOT_KNOWN}. {_NEVER_REPEAT}: read the operation named by operation_id with observe, and with "
-            "result once it has settled."
-        )
+        return McpNotice.UNRESOLVED_OPERATION, {}
     if "definition_id" in value:
-        return (
-            f"{_NOT_KNOWN}: the reply that carried the operation's id was lost, and request_id and "
-            f"definition_id identify what was sent. {_NEVER_REPEAT}, because a repeat submits a second "
-            "operation, unless it carried an idempotency_key: then a repeat with the same key, operation and "
-            "payload answers with the operation already recorded. Otherwise read the records the operation "
-            "writes to learn whether it ran, and tell the person the outcome is not known."
-        )
-    return f"{_NOT_KNOWN}. {_NEVER_REPEAT}, and tell the person the outcome is not known."
+        return McpNotice.UNRESOLVED_REQUEST, {}
+    return McpNotice.UNRESOLVED_UNIDENTIFIED, {}
 
 
-def unknown_outcome_instruction(value: dict[str, Any]) -> str | None:
-    """Say what to do about a reply whose effect is not known, or ``None`` where the reply settles it.
+def unknown_outcome_notice(value: dict[str, Any]) -> UnknownOutcomeNotice | None:
+    """Say which notice tells what to do about a reply whose effect is not known, or ``None`` where it is settled.
 
     A repeat of a call that may already have committed can commit it twice,
-    so each sentence names what the reply kept to read the outcome by
-    instead: the operation, or the request alone.
+    so each notice names what the reply kept to read the outcome by instead:
+    the operation, or the request alone.
     """
     if value.get("outcome") == "unresolved":
-        return _unresolved_instruction(value)
+        return _unresolved_notice(value)
     unsettled = [
         step
         for step in _EXECUTE_STEPS
         if (taken := _result_object(value.get(step))) is not None and taken.get("outcome") == "unresolved"
     ]
     if unsettled:
-        return (
-            f"The operation was recorded under receipt.operation_id; the outcome of {' and '.join(unsettled)} "
-            f"is not known. {_NEVER_REPEAT}, because a repeat submits a second operation: read this one "
-            "with observe, and with result once it has settled, before any control action."
-        )
+        return McpNotice.UNSETTLED_STEPS, {"steps": ", ".join(unsettled)}
     projection = _observed_projection(value)
     if projection is None:
         return None
     if projection.get("lifecycle") == OperationLifecycle.SETTLING.value:
-        return (
-            "The operation is settling and its outcome is not known yet. Do not submit it again: observe it "
-            "again until it is terminal, then read it with result."
-        )
+        return McpNotice.SETTLING, {}
     if projection.get("effect") == OperationEffect.UNKNOWN.value:
-        return (
-            "The operation recorded that the extent of its effect is not known, which is not a failure and not "
-            "proof that nothing changed. Do not submit it again: read the records it writes, and tell the person "
-            "the outcome is not known."
-        )
+        return McpNotice.EFFECT_UNKNOWN, {}
     return None
 
 

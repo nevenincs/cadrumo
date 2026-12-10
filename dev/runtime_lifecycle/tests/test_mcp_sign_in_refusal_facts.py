@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import sys
+from collections.abc import Mapping
 from datetime import timedelta
 from pathlib import Path
 from typing import Any
@@ -18,18 +19,15 @@ import pytest
 from cadrumo.adapters.persistence.storage.custody import acceleration_keychain
 from cadrumo.adapters.persistence.storage.custody.sign_in_generation import SignInGenerationCustody
 from cadrumo.core.config import override_settings
+from cadrumo.core.i18n.render import output_language
 from cadrumo.core.operations import OperationFrontendProjection
 from cadrumo.core.profile_session import ProfileSessionRefusalReason
 from cadrumo_client.contracts.sign_in_outcomes import ProfileReceiptRefusedError
 from cadrumo_client.transport.frontend_client import FrontendClient
 from cadrumo_client.transport.frontend_client_contracts import FrontendRefusedError
-from cadrumo_mcp.mcp.protocol_contract import (
-    KEYCHAIN_REMEDY,
-    SIGN_IN_REMEDY,
-    refusal_code,
-    sign_in_remedy,
-)
+from cadrumo_mcp.mcp.protocol_contract import refusal_code, sign_in_remedy_notice
 from cadrumo_mcp.mcp.runtime_adapter import RuntimeMcpAdapter
+from cadrumo_mcp.mcp.served_words import McpNotice, notice
 from cadrumo_runtime.host.tests.stored_sign_in_runtime import StoredSignInRuntime, stored_sign_in_runtime
 
 pytestmark = [
@@ -41,6 +39,12 @@ pytestmark = [
 ]
 
 
+def _sign_in_remedy(code: str, facts: Mapping[str, Any] | None = None) -> str | None:
+    """The remedy a connection nothing admits words for ``code``, in the settings default a fresh session serves."""
+    which = sign_in_remedy_notice(code, facts)
+    return None if which is None else notice(which, output_language())
+
+
 def _no_session(runtime: StoredSignInRuntime, denial: str, **facts: object) -> dict[str, object]:
     return {
         "outcome": "status",
@@ -50,7 +54,7 @@ def _no_session(runtime: StoredSignInRuntime, denial: str, **facts: object) -> d
         "surface": "full",
         "denial": denial,
         **facts,
-        "remedy": sign_in_remedy(denial),
+        "remedy": _sign_in_remedy(denial),
     }
 
 
@@ -76,7 +80,7 @@ async def _person_refusal_and_external_status(runtime: StoredSignInRuntime) -> t
             facts["sign_in_binding"] = error.binding.value
         if error.keychain is not None:
             facts["sign_in_keychain"] = error.keychain.value
-        refused = {"outcome": "refused", "code": code, **facts, "remedy": sign_in_remedy(code, facts)}
+        refused = {"outcome": "refused", "code": code, **facts, "remedy": _sign_in_remedy(code, facts)}
         status = await adapter.call("status", {})
     finally:
         await adapter.close()
@@ -101,7 +105,7 @@ async def test_a_sign_in_fenced_by_a_sign_out_elsewhere_says_so(
             "outcome": "refused",
             "code": "authentication_required",
             **facts,
-            "remedy": sign_in_remedy("authentication_required"),
+            "remedy": _sign_in_remedy("authentication_required"),
         }
         # External attendance has no held person and receives no receipt refusal facts.
         assert status == _no_session(runtime, "authentication_required")
@@ -123,7 +127,7 @@ async def test_a_sign_in_made_at_another_login_says_so(tmp_path: Path, monkeypat
             "code": "authentication_required",
             "sign_in_reason": "absent",
             "sign_in_binding": "login_mismatch",
-            "remedy": sign_in_remedy("authentication_required"),
+            "remedy": _sign_in_remedy("authentication_required"),
         }
         assert runtime.leases() == ()
 
@@ -144,7 +148,7 @@ async def test_a_sign_in_past_its_idle_deadline_says_it_expired(
             "outcome": "refused",
             "code": "session_expired",
             "sign_in_reason": "expired_idle",
-            "remedy": sign_in_remedy("session_expired"),
+            "remedy": _sign_in_remedy("session_expired"),
         }
         assert status == _no_session(runtime, "authentication_required")
         assert runtime.leases() == ()
@@ -189,8 +193,8 @@ async def test_a_logon_that_cannot_use_the_credential_store_says_so_and_sends_th
         assert refused["sign_in_keychain"] == "logon_without_credentials"
         assert status == _no_session(runtime, "authentication_required")
         # The person sees the keychain remedy; external attendance gets only its own no-holder refusal.
-        assert refused["remedy"] == KEYCHAIN_REMEDY
-        assert status["remedy"] == SIGN_IN_REMEDY
+        assert refused["remedy"] == notice(McpNotice.KEYCHAIN_REMEDY, output_language())
+        assert status["remedy"] == notice(McpNotice.SIGN_IN_REMEDY, output_language())
         expected = (
             {"code": "custody_unavailable", "sign_in_reason": "keyring_unavailable"}
             if signed_in
@@ -203,5 +207,9 @@ async def test_a_logon_that_cannot_use_the_credential_store_says_so_and_sends_th
 
 
 def test_a_refusal_without_the_keychain_fact_keeps_the_sign_in_remedy() -> None:
-    assert sign_in_remedy("authentication_required", {"sign_in_reason": "absent"}) == SIGN_IN_REMEDY
-    assert sign_in_remedy("authentication_required", {"sign_in_keychain": "no_backend"}) == KEYCHAIN_REMEDY
+    assert _sign_in_remedy("authentication_required", {"sign_in_reason": "absent"}) == notice(
+        McpNotice.SIGN_IN_REMEDY, output_language()
+    )
+    assert _sign_in_remedy("authentication_required", {"sign_in_keychain": "no_backend"}) == notice(
+        McpNotice.KEYCHAIN_REMEDY, output_language()
+    )

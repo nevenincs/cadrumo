@@ -15,6 +15,7 @@ returns are tested through a real one.
 from __future__ import annotations
 
 import json
+from types import SimpleNamespace
 from typing import Any, NoReturn, cast, override
 from uuid import UUID, uuid4
 
@@ -47,9 +48,10 @@ from cadrumo_client.contracts.operation_access import (
 from cadrumo_client.transport.frontend_client import FrontendClient
 from cadrumo_client.transport.frontend_client_contracts import FrontendRefusedError
 
-from ..protocol_contract import MCP_TOOL_CATALOGUE
+from ..protocol_contract import mcp_tool_catalogue
 from ..runtime_adapter import RuntimeMcpAdapter
 from ..server import build_server
+from .notices import profile_view_storing_no_language
 from .session import connected_server_and_client_session
 
 pytestmark = [pytest.mark.integration, pytest.mark.hex_core]
@@ -108,6 +110,9 @@ class _DecodingLease:
             connection_id=connection,
             receipt=OperationSubmissionReceiptV1(operation_id=new_operation_id(), secret_requirement=None),
         )
+
+    def read_profile_view(self, page_kinds: tuple[object, ...]) -> SimpleNamespace:
+        return profile_view_storing_no_language(page_kinds)
 
     def close(self) -> None:
         return None
@@ -230,7 +235,7 @@ async def test_a_refusal_of_any_tool_that_says_why_is_passed_on_with_its_faults(
 
 
 def test_the_execute_tool_says_what_faults_names() -> None:
-    (described,) = [description for name, description, _schema in MCP_TOOL_CATALOGUE if name == "execute"]
+    (described,) = [description for name, description, _schema in mcp_tool_catalogue("en") if name == "execute"]
 
     assert "faults names each reason by location, type and message" in described
     assert "The message is the validator's own, the text the command line shows for the same refusal" in described
