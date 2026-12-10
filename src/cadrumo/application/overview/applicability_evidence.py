@@ -56,6 +56,7 @@ from ..invoices.source_resolver_ports import (
     InvoiceSourcePersistenceError,
     InvoiceSourceResolverPorts,
 )
+from ..modelo.work_profile import ModeloWorkProfile
 from ..user_profile.projections import projection_for_taxpayer
 from .modelo202_instalment import Modelo202InstalmentFactsReader
 
@@ -190,6 +191,7 @@ def bind_filing_year_applicability_evidence(
     Parameter types: ``record`` (:class:`~cadrumo.domain.user_profile.values.UserProfileRecord`).
     """
     ports = InvoiceSourceResolverPorts(catalogue_reader=_CatalogueReadOnce(invoice_source_ports.catalogue_reader))
+    source_profile = ModeloWorkProfile(record=record, profile_decode_context=operation.profile_decode_context())
 
     def project_profile(as_of: date) -> TaxpayerProfile:
         return projection_for_taxpayer(record, schema=schema, as_of=as_of, withhold_unanswered_iva_block=True)
@@ -208,6 +210,7 @@ def bind_filing_year_applicability_evidence(
                 invoice_source_ports=ports,
                 operation=operation,
                 today=today,
+                profile=source_profile,
                 related_party_records=related_party_records,
                 records_notes=records_notes,
             )
@@ -232,6 +235,7 @@ def derive_ledger_payer_facts(
     invoice_source_ports: InvoiceSourceResolverPorts,
     operation: PinnedAuthorityOperation,
     today: date,
+    profile: ModeloWorkProfile | None = None,
     related_party_records: Modelo232RelatedPartyReader | None = None,
     records_notes: dict[str, str] | None = None,
 ) -> dict[str, LedgerPayerFactDerivation]:
@@ -250,6 +254,7 @@ def derive_ledger_payer_facts(
         invoice_source_ports: The invoice read capability.
         operation: The generation-pinned authority operation.
         today: The reference date deciding whether the year has ended.
+        profile: The exact record already authenticated for this read, if available.
         related_party_records: The reader of the stated Modelo 232 operations;
             a fact declared as answered by them is derived from it, and absent
             without one.
@@ -264,6 +269,10 @@ def derive_ledger_payer_facts(
         RegistryValidationError: The source modelo's revision for the year does
             not declare the source's record-count binding.
     """
+    if profile is not None and (
+        profile.record.profile_id != bucket_id or profile.profile_decode_context.generation != operation.generation
+    ):
+        raise ValueError("payer fact profile must serve the read's bucket and authority generation")
     resolver = InvoiceCatalogueSourceResolver(ports=invoice_source_ports)
     derived: dict[str, LedgerPayerFactDerivation] = {}
     if not operation.supported_filing_years().admits_filing_year(filing_year):
@@ -295,6 +304,7 @@ def derive_ledger_payer_facts(
                 bucket_id=bucket_id,
                 filing_year=filing_year,
                 operation=operation,
+                profile=profile,
                 year_ended=year_ended,
             )
             if derivation is not None:
@@ -336,6 +346,7 @@ def _ledger_source_derivation(
     bucket_id: str,
     filing_year: int,
     operation: PinnedAuthorityOperation,
+    profile: ModeloWorkProfile | None,
     year_ended: bool,
 ) -> LedgerPayerFactDerivation | None:
     """Derive a fact from its source modelo's resolved record count; ``None`` outside that modelo's supported years."""
@@ -356,6 +367,7 @@ def _ledger_source_derivation(
                 filing_year=filing_year,
                 period=Period.from_year_and_code(filing_year, source.period),
                 revision=revision,
+                profile=profile,
                 operation=operation,
             ),
         )

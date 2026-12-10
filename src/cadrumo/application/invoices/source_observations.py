@@ -332,15 +332,18 @@ def resolve_m347_filer(context: CalculationSourceContext) -> M347Filer:
     """
     if context.modelo != form_for_role("third_party.annual_operations"):
         return _UNSCOPED_M347_FILER
-    from ..modelo.profile_readiness_gate import load_modelo_work_profile
     from ..user_profile.projections import projection_for_taxpayer
 
     as_of = filing_period_date(context)
     with source_context_operation(context) as operation:
-        profile = context.profile or load_modelo_work_profile(
-            bucket_id=context.bucket_id,
-            profile_decode_context=operation.profile_decode_context(),
-        )
+        profile = context.profile
+        if profile is None:
+            from ..modelo.profile_readiness_gate import load_modelo_work_profile
+
+            profile = load_modelo_work_profile(
+                bucket_id=context.bucket_id,
+                profile_decode_context=operation.profile_decode_context(),
+            )
         if profile is None:
             return _UNSCOPED_M347_FILER
         taxpayer = projection_for_taxpayer(
