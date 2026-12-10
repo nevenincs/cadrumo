@@ -16,7 +16,7 @@ from cadrumo_client.commands.output import activate_subcommand_output_language
 
 from ....core.external_constants import OutputLanguage
 from ....core.i18n.render import tr
-from ..common import emit_envelope
+from ..common import emit_envelope, resolve_notice_action
 
 if TYPE_CHECKING:
     from ....application.user_profile.profile_summary import ProfileListingResult, ProfileSummaryInventory
@@ -57,23 +57,16 @@ def _incoherent_listing_notice(inventory: ProfileSummaryInventory) -> Notice:
 
 def _finish_create_notice(name: str) -> Notice:
     """Offer the operator the one act that finishes an unresolved creation: choosing that profile."""
-    from ....application.operator_actions.catalogue import lookup_action
-    from ....core.json_contract import (
-        Notice,
-        NoticeSeverity,
-        ResolvedActionArgument,
-        ResolvedActionReference,
-        ResolvedNoticeAction,
-    )
+    from ....application.operator_actions.models import ActionReference
+    from ....core.json_contract import Notice, NoticeSeverity, ResolvedActionArgument
     from ....core.operator_action_enums import ActionArgumentSource, ActionArgumentStatus
 
-    entry = lookup_action("operator.profile.finish_create")
     return Notice(
         severity=NoticeSeverity.WARNING,
         code="config.profile.list.creation_unresolved",
         message=tr("cli.config.profile.list.creation_unresolved_line", profile=name),
-        action=ResolvedNoticeAction(
-            action=ResolvedActionReference(action_id=entry.action_id, target_command_key=entry.target_command_key),
+        action=resolve_notice_action(
+            action=ActionReference(action_id="operator.profile.finish_create"),
             argument_bindings=(
                 ResolvedActionArgument(
                     argument_name="name",

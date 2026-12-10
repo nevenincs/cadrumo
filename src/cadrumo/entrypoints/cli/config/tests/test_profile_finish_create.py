@@ -135,6 +135,8 @@ def test_finishing_an_unresolved_create_selects_the_profile_and_writes_its_recei
     (notice,) = offered
     assert isinstance(notice.action, ResolvedNoticeAction)
     assert notice.action.action.target_command_key == "config.profile.finish_create"
+    # Resolved against the live command graph, which names the command it runs.
+    assert notice.action.action.cli_path == ("config", "profile", "finish-create")
     (argument,) = notice.action.argument_bindings
     assert (argument.argument_name, argument.status, argument.value) == (
         "name",
