@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import contextvars
 import json
 from collections.abc import Callable
-from typing import TYPE_CHECKING, Any, cast
+from types import TracebackType
+from typing import TYPE_CHECKING, Any, Protocol, Self, cast
 from uuid import UUID
 
 import anyio
@@ -27,6 +29,7 @@ from .surfaces import DEFAULT_MCP_SURFACE, MCP_SURFACES, McpSurface
 if TYPE_CHECKING:
     from mcp.server import Server
     from mcp.server.context import ServerRequestContext
+    from mcp.shared.message import SessionMessage
 
     from .runtime_adapter import RuntimeMcpAdapter
 
@@ -144,7 +147,7 @@ def serve(
             server = build_server(adapter)
             async with stdio_server() as (read_stream, write_stream):
                 await server.run(
-                    read_stream,
+                    ParseErrorAnsweringStream(read_stream, write_stream),
                     write_stream,
                     server.create_initialization_options(NotificationOptions(), experimental_capabilities={}),
                 )
@@ -152,6 +155,96 @@ def serve(
             await adapter.close()
 
     serve_until_orderly_shutdown(lambda: anyio.run(run))
+
+
+_PARSE_ERROR_MESSAGE = "Parse error"
+"""The JSON-RPC 2.0 wording for code -32700, as the SDK's HTTP door answers an unparseable body."""
+
+
+class _InboundItems(Protocol):
+    """What the stdio reader yields: a message, or the exception a line raised."""
+
+    last_context: contextvars.Context | None
+
+    async def receive(self) -> SessionMessage | Exception: ...
+    async def aclose(self) -> None: ...
+
+
+class _OutboundMessages(Protocol):
+    async def send(self, item: SessionMessage, /) -> None: ...
+
+
+class ParseErrorAnsweringStream:
+    """Relay a stdio read stream, answering each line that is not JSON with a JSON-RPC parse error.
+
+    The stdio reader puts the exception a line raised into the read stream,
+    and the server loop drops it unanswered, so a client would wait out its
+    timeout. JSON-RPC 2.0 answers an unparseable message with code -32700 and
+    a null id, since no id can be read from it.
+    """
+
+    __slots__ = ("_inner", "_write_stream")
+
+    def __init__(self, inner: _InboundItems, write_stream: _OutboundMessages) -> None:
+        """Relay ``inner``, writing each parse-error answer to ``write_stream``, the server's own output."""
+        self._inner = inner
+        self._write_stream = write_stream
+
+    @property
+    def last_context(self) -> contextvars.Context | None:
+        """The sender context the relayed stream carried with its last item."""
+        # The SDK's server loop restores the sender context of any stream that carries one.
+        return self._inner.last_context
+
+    async def receive(self) -> SessionMessage | Exception:
+        """Return the next item the server can serve, having answered every unparseable line before it."""
+        from mcp.shared.message import SessionMessage
+        from mcp.types import PARSE_ERROR, ErrorData, JSONRPCError
+
+        while True:
+            item = await self._inner.receive()
+            if not _is_unparseable(item):
+                return item
+            refusal = JSONRPCError(
+                jsonrpc="2.0", id=None, error=ErrorData(code=PARSE_ERROR, message=_PARSE_ERROR_MESSAGE)
+            )
+            await self._write_stream.send(SessionMessage(refusal))
+
+    async def aclose(self) -> None:
+        """Close the relayed stream."""
+        await self._inner.aclose()
+
+    def __aiter__(self) -> ParseErrorAnsweringStream:
+        """Iterate the relayed items."""
+        return self
+
+    async def __anext__(self) -> SessionMessage | Exception:
+        """Return the next relayed item; the end of input ends the iteration."""
+        try:
+            return await self.receive()
+        except anyio.EndOfStream:
+            raise StopAsyncIteration from None
+
+    async def __aenter__(self) -> Self:
+        """Enter as the stream itself."""
+        return self
+
+    async def __aexit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc_val: BaseException | None,
+        exc_tb: TracebackType | None,
+    ) -> bool | None:
+        """Close the relayed stream on leaving."""
+        await self.aclose()
+        return None
+
+
+def _is_unparseable(item: object) -> bool:
+    """Whether the stdio reader failed on a line because it is not JSON, rather than JSON of another shape."""
+    from pydantic import ValidationError
+
+    return isinstance(item, ValidationError) and all(error["type"] == "json_invalid" for error in item.errors())
 
 
 def serve_until_orderly_shutdown(serve_transport: Callable[[], object]) -> None:

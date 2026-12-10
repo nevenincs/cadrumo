@@ -8,16 +8,28 @@ with the remedy that tells the agent to ask the person to sign in to Cadrumo.
 
 from __future__ import annotations
 
+import json
+import os
 import sys
 import sysconfig
 from pathlib import Path
 from uuid import UUID, uuid4
 
+import anyio
 import pytest
+from anyio.streams.buffered import BufferedByteReceiveStream
 from mcp import ClientSession, MCPError
 from mcp.client import Client
 from mcp.client.stdio import StdioServerParameters, stdio_client
-from mcp.types import LATEST_PROTOCOL_VERSION, METHOD_NOT_FOUND
+from mcp.types import (
+    LATEST_PROTOCOL_VERSION,
+    METHOD_NOT_FOUND,
+    PARSE_ERROR,
+    ClientCapabilities,
+    Implementation,
+    InitializeRequestParams,
+    JSONRPCRequest,
+)
 
 from cadrumo.application.auth.auth_read_contracts import AUTH_READ_OPERATION_DEFINITION_ID
 from cadrumo.core.external_constants import OutputLanguage
@@ -173,3 +185,50 @@ async def test_installed_stdio_on_a_narrowed_surface_lists_its_tools_and_answers
     assert names == surface.tools
     assert found.is_error is True
     _assert_runtime_unavailable(found.structured_content, outcome="refused", code="runtime_unavailable")
+
+
+_UNPARSEABLE_LINES = (
+    b'{"jsonrpc": "2.0", "id": 7, "method": "ping"',
+    # Well-formed text, but a lone surrogate escape names no character, so the JSON parser refuses it.
+    rb'{"jsonrpc": "2.0", "id": 8, "method": "ping", "params": {"note": "\ud800"}}',
+)
+
+
+@pytest.mark.anyio
+async def test_installed_stdio_answers_an_unparseable_line_with_a_parse_error_and_keeps_serving(
+    tmp_path: Path,
+) -> None:
+    parameters = _installed_server(tmp_path, uuid4())
+    initialize = JSONRPCRequest(
+        jsonrpc="2.0",
+        id=1,
+        method="initialize",
+        params=InitializeRequestParams(
+            protocol_version=LATEST_PROTOCOL_VERSION,
+            capabilities=ClientCapabilities(),
+            client_info=Implementation(name="parse-error-probe", version="1"),
+        ).model_dump(mode="json", by_alias=True, exclude_none=True),
+    )
+    with (tmp_path / "server.stderr").open("w", encoding="utf-8") as error_log:
+        async with await anyio.open_process(
+            [parameters.command, *parameters.args],
+            cwd=parameters.cwd,
+            env={**os.environ, **(parameters.env or {})},
+            stderr=error_log,
+        ) as process:
+            assert process.stdin is not None and process.stdout is not None
+            for line in _UNPARSEABLE_LINES:
+                await process.stdin.send(line + b"\n")
+            await process.stdin.send(initialize.model_dump_json(by_alias=True, exclude_none=True).encode() + b"\n")
+            replies = BufferedByteReceiveStream(process.stdout)
+            with anyio.fail_after(45):
+                answers = [json.loads(await replies.receive_until(b"\n", 1 << 20)) for _ in range(3)]
+            await process.stdin.aclose()
+            with anyio.fail_after(45):
+                await process.wait()
+
+    refusal = {"jsonrpc": "2.0", "id": None, "error": {"code": PARSE_ERROR, "message": "Parse error"}}
+    assert answers[:2] == [refusal, refusal]
+    assert answers[2]["id"] == 1
+    assert "error" not in answers[2]
+    assert answers[2]["result"]["serverInfo"]["name"] == "cadrumo"
