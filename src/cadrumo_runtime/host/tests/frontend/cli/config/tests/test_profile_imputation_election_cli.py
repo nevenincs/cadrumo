@@ -120,7 +120,9 @@ def test_create_refuses_a_criterion_without_its_ejercicio_and_creates_nothing(tm
             input=json.dumps({"passphrase": CREDENTIAL_INPUT, "passphrase_confirmation": CREDENTIAL_INPUT}),
         )
         assert _refusal_code(refused) == "REFUSED_WIZARD_MISSING_FLAG"
-        assert _YEAR_FLAG in refused.output
+        # The refusal words are shared by every surface, so they name the year answer, not its flag.
+        assert _YEAR_FLAG.removeprefix("--") in refused.output
+        assert _YEAR_FLAG not in refused.output
         listed = invoke_cached_cli(("--format", "json", "config", "profile", "list"))
 
     assert "Undated" not in listed.output
@@ -167,7 +169,7 @@ def test_edit_refuses_a_criterion_without_its_ejercicio_naming_the_flag() -> Non
     refused = _edit(_CRITERION_FLAG, "devengo")
 
     assert _refusal_code(refused) == "REFUSED_WIZARD_MISSING_FLAG"
-    assert _YEAR_FLAG in refused.output
+    assert _YEAR_FLAG.removeprefix("--") in refused.output
     after = profile_persisted_record()
     assert after.record_revision == before.record_revision
     assert not _dated(after, _CRITERION_PATH)

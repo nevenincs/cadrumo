@@ -2,11 +2,21 @@
 
 from __future__ import annotations
 
+from datetime import date
+
 import pytest
 
 from ....core.i18n.render import tr
 from ....domain.calculations.registry.authority import bundled_indexed_authority
+from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
+from ....domain.user_profile.values import UserProfileFact
 from ...wizard.catalogue import build_setup_flow
+from ...wizard.imputation_election import (
+    ACCOUNTING_QUESTION_ID,
+    CRITERION_PROFILE_PATH,
+    CRITERION_QUESTION_ID,
+    YEAR_QUESTION_ID,
+)
 from ...wizard.models import iter_conditions
 from ..question_view import profile_question_items
 
@@ -50,3 +60,31 @@ def test_question_relevance_uses_saved_parent_answer_not_an_assumed_default() ->
             assert answer is not None
             rows = profile_question_items(flow, {parent.profile_key: answer})
             assert next(item for item in rows if item.question_id == child.id).visibility == expected
+
+
+def test_an_answer_stated_per_ejercicio_names_its_tax_year_question_and_what_it_states() -> None:
+    with bundled_indexed_authority().operation() as authority:
+        flow = build_setup_flow(authority)
+        year = filing_year_envelope().floor
+        stated = UserProfileFact.model_validate(
+            {
+                "path": CRITERION_PROFILE_PATH,
+                "value": "devengo",
+                "valid_from": date(year, 1, 1),
+                "valid_to": date(year, 12, 31),
+            }
+        )
+        items = {item.question_id: item for item in profile_question_items(flow, {}, (stated,))}
+    for question_id in (CRITERION_QUESTION_ID, ACCOUNTING_QUESTION_ID):
+        answer = items[question_id].ejercicio_answer
+        assert answer is not None
+        assert answer.question_id == question_id
+        assert answer.year_question_id == YEAR_QUESTION_ID
+    criterion = items[CRITERION_QUESTION_ID].ejercicio_answer
+    assert criterion is not None
+    assert [(statement.ejercicio, statement.value) for statement in criterion.statements] == [(year, "devengo")]
+    assert all(
+        item.ejercicio_answer is None
+        for key, item in items.items()
+        if key not in {CRITERION_QUESTION_ID, ACCOUNTING_QUESTION_ID}
+    )

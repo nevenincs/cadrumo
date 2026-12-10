@@ -2,14 +2,16 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from typing import Literal
 
 from pydantic import BaseModel
 
 from ...core.i18n.render import tr
 from ...core.models import STRICT_FROZEN_CONFIG
+from ...domain.user_profile.values import UserProfileFact
 from ..wizard.models import WizardFlow, WizardQuestion, WizardWidget, iter_conditions
+from .field_help import ProfileFieldEjercicioAnswer, profile_field_ejercicio_answers
 
 
 class ProfileQuestionChoice(BaseModel):
@@ -50,30 +52,45 @@ class ProfileViewQuestionItem(BaseModel):
     visibility: Literal["visible", "hidden", "unknown"]
     visible_when_any: tuple[ProfileQuestionCondition, ...]
     choices: tuple[ProfileQuestionChoice, ...]
+    ejercicio_answer: ProfileFieldEjercicioAnswer | None = None
+    """For an answer stated per ejercicio, the tax year question it is patched with and what it states so far.
+
+    Such an answer is never a value on its own: a profile patch carries it
+    together with ``year_question_id`` naming the ejercicio, and a patch that
+    leaves the year out is refused. ``None`` for a question holding one value.
+    """
 
 
-def profile_question_items(flow: WizardFlow, values: Mapping[str, str]) -> tuple[ProfileViewQuestionItem, ...]:
+def profile_question_items(
+    flow: WizardFlow, values: Mapping[str, str], facts: Iterable[UserProfileFact] = ()
+) -> tuple[ProfileViewQuestionItem, ...]:
     """Project only persisted non-secret setup questions using the same flow as profile patch.
 
     Unlike interactive setup, this read never inserts defaults. An unanswered
     parent leaves relevance unknown, so the agent can ask that parent first.
     Repeatable records and facts outside setup remain in the full profile view.
+    ``facts`` are the record's stored facts, read for what an answer stated per
+    ejercicio states for each year.
     """
     questions = {question.id: question for section in flow.sections for question in section.questions}
+    ejercicio_answers = profile_field_ejercicio_answers(flow, facts)
     answers = {
         key: values.get(question.profile_key) or None
         for key, question in questions.items()
         if question.profile_key is not None and question.widget is not WizardWidget.SECRET
     }
     return tuple(
-        _question_item(question, question.profile_key, answers)
+        _question_item(question, question.profile_key, answers, ejercicio_answers.get(question.profile_key))
         for question in questions.values()
         if question.profile_key is not None and question.widget is not WizardWidget.SECRET
     )
 
 
 def _question_item(
-    question: WizardQuestion, profile_path: str, answers: Mapping[str, str | None]
+    question: WizardQuestion,
+    profile_path: str,
+    answers: Mapping[str, str | None],
+    ejercicio_answer: ProfileFieldEjercicioAnswer | None,
 ) -> ProfileViewQuestionItem:
     conditions = tuple(
         ProfileQuestionCondition(
@@ -106,6 +123,7 @@ def _question_item(
         visibility=visibility,
         visible_when_any=conditions,
         choices=profile_question_choices(question),
+        ejercicio_answer=ejercicio_answer,
     )
 
 

@@ -386,7 +386,9 @@ def _build_page_source(
         value = record_to_path_values(record).get(PROFILE_OUTPUT_LANGUAGE_PATH)
         return () if value is None else (ProfileViewFactItem(path=PROFILE_OUTPUT_LANGUAGE_PATH, value=value),)
     if request.page_kind is ProfileViewPageKind.QUESTIONS:
-        return profile_question_items(build_setup_flow(authority_operation), record_to_path_values(record))
+        return profile_question_items(
+            build_setup_flow(authority_operation), record_to_path_values(record), record.facts
+        )
     if request.page_kind is ProfileViewPageKind.FAMILY_ROWS:
         return _build_family_source(request, record, authority_operation, common, schema)
     if request.page_kind in {ProfileViewPageKind.ISSUES, ProfileViewPageKind.READINESS_ISSUES}:

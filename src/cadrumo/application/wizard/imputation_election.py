@@ -110,12 +110,23 @@ def _election_questions(flow: WizardFlow) -> dict[str, WizardQuestion]:
 
 
 def _year_required(flow: WizardFlow) -> WizardMissingFlagError:
+    """Refuse an undated election answer, naming both ways to state it for a year.
+
+    The words are served to every surface, so they are filled only from context
+    the error record carries to another process: the flag form stays an
+    internal key, and the sentence names the tax year answer and the election
+    operation by their protocol tokens instead.
+    """
+    from ..user_profile.imputation_election_contracts import PROFILE_IMPUTATION_ELECTION_SET_OPERATION_DEFINITION_ID
+
     return WizardMissingFlagError(
         translated_message="application.wizard.errors.imputation_year_required",
         context={
             "flow_id": flow.id,
             "missing": (YEAR_QUESTION_ID,),
             "missing_flags": f"--{YEAR_QUESTION_ID}",
+            "year_question": YEAR_QUESTION_ID,
+            "election_operation": PROFILE_IMPUTATION_ELECTION_SET_OPERATION_DEFINITION_ID,
         },
         precondition_verdict=wizard_no_action_verdict(
             condition=WizardPreconditionCondition.REQUIRED_FLAGS_SUPPLIED,
