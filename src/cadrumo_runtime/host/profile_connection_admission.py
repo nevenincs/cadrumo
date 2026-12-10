@@ -27,10 +27,11 @@ from cadrumo_client.contracts.contracts import ByteChannel, RefusalCode, Refusal
 from cadrumo_client.contracts.enrollment_access import EnrollmentPrepare
 from cadrumo_client.contracts.installation import Installation
 from cadrumo_client.contracts.profile_access import ProfileLogin, ProfileStatus
-from cadrumo_client.contracts.service_access import PeerClass
+from cadrumo_client.contracts.service_access import ApplicationAttach, ApplicationAttached, PeerClass
 from cadrumo_client.contracts.transport import ConnectionContext
 from cadrumo_client.transport.installation import installation
 
+from .desktop_holder_identity import ApplicationAttachment, verify_application_attach
 from .profile_connection import ProfileConnection
 from .profile_host import RuntimeProfileHost
 
@@ -178,9 +179,8 @@ class ProfileConnectionAdmissionMixin:
             self._require_persons_frontend(request.frontend)
         peer_class = service_class or PeerClass.LOCAL_CLIENT
         if request.frontend is OperationFrontendProjection.DESKTOP:
-            # Only the holder evidence raises the class; the frontend the client names alone never does.
-            self._verify_desktop_holder(context, channel, request)
-            peer_class = PeerClass.DESKTOP_APPLICATION
+            # Only the desktop-window evidence raises the class; the frontend the client names alone never does.
+            peer_class = self._verify_desktop_holder(context, channel, request)
         if request.frontend is OperationFrontendProjection.INSTALLED_SERVICE:
             raise RefusalError(RefusalCode.INVALID_FRAME)
         connection = self._existing_or_captured_connection(context, channel, request, peer_class)
@@ -188,6 +188,48 @@ class ProfileConnectionAdmissionMixin:
         with host.guard:
             self._prepare_profile_login(connection, host, context, request)
         return connection, host
+
+    def application_attach(
+        self: RuntimeProfileConnections, context: ConnectionContext, channel: ByteChannel, request: ApplicationAttach
+    ) -> ApplicationAttached:
+        """Verify this connection as the desktop application and hold its process until the connection closes.
+
+        The attach grants no session, no profile and no sign-in. A connection
+        attaches once, and never after it holds a profile login or a service
+        registration; either is refused with its own check, which ends the
+        connection and so any attach it held.
+        """
+        if context.runtime_boot_id != self.boot or context.peer != channel.peer:
+            raise RefusalError(RefusalCode.PEER_UNTRUSTED, check="application_attach_context_rebound")
+        self._require_attach_unheld(context)
+        # Native process inspection can stall; it runs outside the connection guard.
+        attachment = verify_application_attach(
+            context, channel, self._service_descriptors.get("desktop-session"), self._service_verifier
+        )
+        with self._guard:
+            if not self._admitting():
+                raise RefusalError(RefusalCode.DRAINING)
+            self._require_attach_unheld(context)
+            self._application_attaches[context.connection_id] = attachment
+        return ApplicationAttached(
+            request_id=request.request_id, runtime_boot_id=self.boot, connection_id=context.connection_id
+        )
+
+    def _require_attach_unheld(self: RuntimeProfileConnections, context: ConnectionContext) -> None:
+        with self._guard:
+            if context.connection_id in self._application_attaches:
+                raise RefusalError(RefusalCode.INVALID_FRAME, check="application_attach_repeated")
+            if (
+                context.connection_id in self._connections
+                or context.connection_id in self._pending_logins
+                or context.connection_id in self._services
+            ):
+                raise RefusalError(RefusalCode.INVALID_FRAME, check="application_attach_after_login")
+
+    def application_attachment(self: RuntimeProfileConnections, connection_id: UUID) -> ApplicationAttachment | None:
+        """Return the desktop application the open connection ``connection_id`` attached as, if it did."""
+        with self._guard:
+            return self._application_attaches.get(connection_id)
 
     @staticmethod
     def validate_login_request(request: ProfileLogin) -> None:

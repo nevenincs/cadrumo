@@ -72,6 +72,7 @@ from cadrumo_client.contracts.profile_selection import (
 )
 from cadrumo_client.contracts.service_access import (
     ApplicationAttach,
+    ApplicationAttached,
     DoorConnect,
     DoorRegistration,
     DoorTicketRequest,
@@ -116,6 +117,7 @@ type _ProfileConnectionRequest = (
     | ModelRunFetchRequest
     | ModelRunCompleteRequest
     | ViewAttachRequest
+    | ApplicationAttach
 )
 
 
@@ -266,9 +268,7 @@ class RuntimeConnectionHandling:
                 self.profiles.view_connect(context, channel, request)
                 return
             first = False
-            if isinstance(
-                request, ApplicationAttach | DoorRegistration | DoorConnect | DoorTicketRequest | KeyVerification
-            ):
+            if isinstance(request, DoorRegistration | DoorConnect | DoorTicketRequest | KeyVerification):
                 # The door's frames are part of the protocol before this runtime serves them.
                 raise RefusalError(RefusalCode.INVALID_FRAME, check="door_frame_not_served")
             status = self._dispatch_profile_request(channel, context, request)
@@ -296,6 +296,7 @@ class RuntimeConnectionHandling:
         | AttendancePending
         | AttendanceInventory
         | AttendanceDecided
+        | ApplicationAttached
         | AccessRefusal
         | None
     ):
@@ -309,6 +310,8 @@ class RuntimeConnectionHandling:
             )
         if isinstance(request, ServiceConnect | ServiceAdmission | ServiceAdmissionStatusQuery):
             return self.profiles.service(context, channel, request)
+        if isinstance(request, ApplicationAttach):
+            return self.profiles.application_attach(context, channel, request)
         if isinstance(request, ProfileDeletePrepare | ProfileDelete):
             self.profiles.bootstrap_delete(context, channel, request)
             return None

@@ -13,7 +13,7 @@ related:
   - '[[2026-12-01-runtime-manager-architecture-linux-session-binding-adr]]'
 modified: '2026-12-10'
 body_schema: body-v2
-body_hash: 'sha256:d0a080169df99cf263e89aac6c918db3bac49ff18e1b1caf068b219ecd801634'
+body_hash: 'sha256:d09bf47e36a8323a98e6ce43dfab0f6b52b7a4dd54532d795ddd56279ac2be56'
 ---
 
 <!-- RETIRED: P04, P05, P06, P07, P07a, P08, P09, P10, P11, P12, S08, S10, S11, S13, S14, S16, S17, S19, S21, S26, S27, S29, S30, S31, S32, S34, S36, S37, S38, S40, S41, S42, S43, S45, S46, S47, S48, S49, S50, S51, S52, S53, S54, S55, S56, S57, S58, S59, S60, S61, S62, S63, S64, S65, S66, S68, S69, S70, S71, S73, S74, S75, S76, S77, S78, S79, S80, S81, S82, S83, S84, S85, S92, S93, S94, S95, S96, S97 -->
@@ -68,7 +68,7 @@ Complete. Took the system screen lock out of access and added the contracts, the
 
 Runtime, keys and door. Done when an MCP client outside Cadrumo connects to the door with a key made by the real add act and reads and writes that key's profile.
 
-- [ ] `P02.S05` - Admit the desktop application on a sessionless attach, verified by the existing desktop-window evidence, and hold its process identity; `src/cadrumo_runtime/host/desktop_holder_identity.py, src/cadrumo_runtime/host/profile_connection_admission.py`.
+- [x] `P02.S05` - Admit the desktop application on a sessionless attach, verified by the existing desktop-window evidence, and hold its process identity; `src/cadrumo_runtime/host/desktop_holder_identity.py, src/cadrumo_runtime/host/profile_connection_admission.py`.
 - [ ] `P02.S06` - Accept the door's registration on that attach, admit its further connections by one-time ticket, and revoke the door class and its sessions when the attach closes; include the development form for a package without installed descriptors on a marked development root; `src/cadrumo_runtime/host/ (new door-admission module), src/cadrumo_runtime/application/development_root.py`.
 - [ ] `P02.S07` - Add the switch record (on, bind, port), default off, changed only by the signed-in person on the desktop; `src/cadrumo_runtime/application/ (new module)`.
 - [x] `P02.S12` - Build the key store: key form, verifier, an encrypted copy the signed-in person can read again, and lookup by key id with nobody signed in, on the Credential Manager, the Secret Service and the login keychain; `src/cadrumo/adapters/persistence/storage/custody/ (key-store modules), src/cadrumo/application/user_profile/api_key_store_port.py`.

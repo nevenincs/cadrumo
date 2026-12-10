@@ -44,7 +44,13 @@ from cadrumo_client.contracts.profile_selection import (
     LoginTargetReply,
     LoginTargetRequest,
 )
-from cadrumo_client.contracts.service_access import ServiceAdmission, ServiceAdmissionStatusQuery, ServiceConnect
+from cadrumo_client.contracts.service_access import (
+    ApplicationAttach,
+    ApplicationAttached,
+    ServiceAdmission,
+    ServiceAdmissionStatusQuery,
+    ServiceConnect,
+)
 from cadrumo_client.contracts.session_events import ConnectionEvent
 from cadrumo_client.contracts.sign_in import HumanSignedOut, SignInStatusReply, SignInStatusRequest
 from cadrumo_client.contracts.transport import ConnectionContext
@@ -173,6 +179,12 @@ class ProfileHandler(Protocol):
         request: ServiceConnect | ServiceAdmission | ServiceAdmissionStatusQuery,
     ) -> None:
         """Register or human-admit an exact installed service peer."""
+        ...
+
+    def application_attach(
+        self, context: ConnectionContext, channel: ByteChannel, request: ApplicationAttach
+    ) -> ApplicationAttached:
+        """Verify the connection as the desktop application and hold its process while the connection is open."""
         ...
 
     def extension_record(

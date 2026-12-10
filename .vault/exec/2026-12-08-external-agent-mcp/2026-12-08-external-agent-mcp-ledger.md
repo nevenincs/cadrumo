@@ -5,7 +5,7 @@ tags:
 date: '2026-12-08'
 modified: '2026-12-10'
 body_schema: 'body-v2'
-body_hash: 'sha256:68fac6ac02857c2eed3608580f314798cfcb27aa63b54d4a6ad994653bd61073'
+body_hash: 'sha256:a8a6bfb24c5f42d8270e4dc1f86e68f9445553c36c1ccc381a4526e6ef42c9e8'
 related:
   - "[[2026-12-08-external-agent-mcp-plan]]"
 ---
@@ -709,6 +709,23 @@ related:
 - `S12` `verify:` `lint-imports (31 kept)` -> `pass`
 - `S12` `verify:` `error registry, retired codes, storage taxonomy and path agreement gates (59 passed)` -> `pass`
 - `S12` `verify:` `dev.quality.year_literals` -> `pass`
+- `S05` `M` `src/cadrumo_runtime/host/desktop_holder_identity.py`
+- `S05` `M` `src/cadrumo_runtime/host/profile_connection_admission.py`
+- `S05` `M` `src/cadrumo_runtime/host/profile_connection_services.py`
+- `S05` `M` `src/cadrumo_runtime/host/profile_connection_sessions.py`
+- `S05` `M` `src/cadrumo_runtime/host/profile_connections.py`
+- `S05` `M` `src/cadrumo_runtime/contracts/profile_host.py`
+- `S05` `M` `src/cadrumo_runtime/adapters/server_connection_handling.py`
+- `S05` `M` `src/cadrumo_runtime/adapters/tests/test_server.py`
+- `S05` `M` `src/cadrumo_runtime/host/tests/test_desktop_window_holder.py`
+- `S05` `M` `src/cadrumo_runtime/host/tests/test_desktop_window_holder_macos.py`
+- `S05` `A` `src/cadrumo_runtime/host/tests/test_application_attach.py`
+- `S05` `A` `src/cadrumo_runtime/host/tests/application_attach_peer.py`
+- `S05` `verify:` `pytest -n0 test_application_attach (9, real runtime, Windows) + desktop window/ancestry/server/refusal-logging/hold-report tests: 33 passed, 4 skipped (macOS-only)` -> `pass`
+- `S05` `verify:` `planted defect: hold child granted DESKTOP_APPLICATION fails the hold-child test` -> `pass`
+- `S05` `verify:` `ruff check + ruff format --check on touched files` -> `pass`
+- `S05` `verify:` `python -m dev.quality.types` -> `pass`
+- `S05` `verify:` `lint-imports --config .importlinter --no-cache: 31 kept` -> `pass`
 
 ## Notes
 
@@ -778,3 +795,5 @@ related:
 - `S20` bind and listener part; pipe start and registration follow once S06 exists
 - `S12` Ladder run and package build not run: Verification since the 2026-12-10 re-cut gates no single Step on the ladder.
 - `S12` Exclusion from export, review, backup and mirror holds by each owner's allowlist (named members or SQL namespaces); the evidence bundle has no producer; one test proves the backup archive carries no key record and the deletion inventory counts it.
+- `S05` Linux and macOS: the attach tests are written for every system but ran on Windows only; the hold-child and login-then-attach tests are Windows-only like the other profile-worker host tests.
+- `S05` A profile login after an attach on the same connection stays allowed; only attach-after-login and a second attach are refused.

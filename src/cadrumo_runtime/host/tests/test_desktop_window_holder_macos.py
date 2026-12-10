@@ -157,14 +157,14 @@ def test_the_socket_names_no_program_so_the_audit_token_names_the_peer_incarnati
 def test_a_desktop_image_the_runtime_did_not_start_is_the_window() -> None:
     with _accepted("detached") as channel:
         context = ConnectionContext(uuid4(), uuid4(), channel.peer)
-        assert desktop_window_peer(_Verifier(_image()), context, channel, _descriptor(_image()))
-        assert not desktop_window_peer(_Verifier(_image()), context, channel, _descriptor("/elsewhere/other"))
+        assert desktop_window_peer(_Verifier(_image()), context, channel, _descriptor(_image())) is not None
+        assert desktop_window_peer(_Verifier(_image()), context, channel, _descriptor("/elsewhere/other")) is None
 
 
 def test_a_process_this_runtime_started_is_never_the_window() -> None:
     with _accepted("child") as channel:
         context = ConnectionContext(uuid4(), uuid4(), channel.peer)
-        assert not desktop_window_peer(_Verifier(_image()), context, channel, _descriptor(_image()))
+        assert desktop_window_peer(_Verifier(_image()), context, channel, _descriptor(_image())) is None
 
 
 def test_the_kernel_reports_the_arguments_the_peer_was_started_with() -> None:

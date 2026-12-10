@@ -694,6 +694,9 @@ class ProfileConnectionSessionMixin:
 
     def disconnect(self: RuntimeProfileConnections, context: ConnectionContext) -> None:
         """Release only this connection's authority; keep native login provenance separate."""
+        with self._guard:
+            # The attach ends with its connection, before anything else of the connection is released.
+            self._application_attaches.pop(context.connection_id, None)
         self._cancel_connection_login(context)
         self._cancel_service_admissions(context.connection_id)
         self._events.disconnect(context)

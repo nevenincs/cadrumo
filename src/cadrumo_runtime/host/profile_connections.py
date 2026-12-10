@@ -89,6 +89,7 @@ from .shutdown import request_runtime_stop
 from .view_stream_relay import ViewStreamRelay
 
 if TYPE_CHECKING:
+    from .desktop_holder_identity import ApplicationAttachment
     from .installation_composition import InstallationActRegistry
 
 _LOGGER = get_logger(__name__)
@@ -197,6 +198,8 @@ class RuntimeProfileConnections(
         }
         self._service_verifier = InstalledNativeServiceVerifier() if service_verifier is None else service_verifier
         self._services: dict[UUID, ServiceConnection] = {}
+        # The desktop application each attached connection verified as, until that connection closes.
+        self._application_attaches: dict[UUID, ApplicationAttachment] = {}
         self._service_admissions: dict[UUID, PendingServiceAdmission] = {}
         self._service_admission_slots = BoundedSemaphore(4)
         # Worker model runs waiting for the service that was told about them, by run id.

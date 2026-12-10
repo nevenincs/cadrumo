@@ -21,7 +21,6 @@ from cadrumo_client.contracts.contracts import ClientHello, RefusalCode, Refusal
 from cadrumo_client.contracts.deadline_budget import exchange_deadline
 from cadrumo_client.contracts.profile_access import Reply, SessionRequest
 from cadrumo_client.contracts.service_access import (
-    ApplicationAttach,
     DoorConnect,
     DoorRegistration,
     DoorTicketRequest,
@@ -230,7 +229,6 @@ def test_accept_tick_is_absent_before_serving(tmp_path: Path) -> None:
 
 
 _UNSERVED_DOOR_FRAMES = (
-    ApplicationAttach(request_id=uuid4()),
     DoorRegistration(request_id=uuid4(), process_id=4242, process_born=1),
     DoorConnect(request_id=uuid4(), credential="ticket"),
     DoorTicketRequest(request_id=uuid4()),

@@ -451,8 +451,8 @@ class ProfileConnectionServicesMixin:
 
     def _verify_desktop_holder(
         self: RuntimeProfileConnections, context: ConnectionContext, channel: ByteChannel, request: ProfileLogin
-    ) -> None:
-        verify_desktop_holder(
+    ) -> PeerClass:
+        return verify_desktop_holder(
             context,
             channel,
             request,
