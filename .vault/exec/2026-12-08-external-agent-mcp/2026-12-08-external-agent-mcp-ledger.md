@@ -5,7 +5,7 @@ tags:
 date: '2026-12-08'
 modified: '2026-12-10'
 body_schema: 'body-v2'
-body_hash: 'sha256:15a9552496023f27f77e0f2fe0e5992e2e88de26e11ecd4af669c8570e8a478d'
+body_hash: 'sha256:9f2da3d77c585fe0a351fd17b1613e61cf7c7fe90c233fa32361ab7f6ccbc5dd'
 related:
   - "[[2026-12-08-external-agent-mcp-plan]]"
 ---
@@ -875,6 +875,9 @@ related:
 - `S09` `verify:` `pytest -m '' key sessions, runtime application, client contracts, server, application attach, profile worker operations, operation authority release, user_profile suites (2328 passed)` -> `pass`
 - `S09` `verify:` `dev.quality.types --full exit 0; its one advisory diagnostic is in api_key_administration.py from the configurations commit, not this Step` -> `pass`
 - `S09` `verify:` `ruff check, ruff format, venv ty and gate ty on touched files; lint-imports 31 kept` -> `pass`
+- `S15` `M` `src/cadrumo/application/operations/access_facts.py`
+- `S15` `verify:` `pytest -m '' access-facts coverage, access facts, surface facts (9 passed)` -> `pass`
+- `S15` `verify:` `operation_contract_manifest --check` -> `pass`
 
 ## Notes
 
@@ -961,3 +964,4 @@ related:
 - `S09` A wrong secret, an unreadable key store or an untrusted clock refuses the use and leaves the session; switch off, door loss, key removal or custody change retire it. Key removal is seen at the lifecycle sweep after the removal request, not by a call from the store.
 - `S09` The clock is taken as trusted: no record of the latest instant this root has seen exists yet. The key's own expiry is judged against the wall clock by the existing policy.
 - `S09` No test admits a key end to end through a registered door process; the runtime path is covered by the policy and held-session tests and the regression suites.
+- `S15` access facts for the api-key and door-switch acts were missing, so the runtime denied every submission; the coverage test is deselected by the default marker
