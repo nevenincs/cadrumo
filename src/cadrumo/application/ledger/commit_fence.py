@@ -6,7 +6,7 @@ import asyncio
 import contextlib
 import queue
 import threading
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Sequence
 from datetime import date
 
 from ...core.async_cleanup import await_cancellation_complete
@@ -19,6 +19,7 @@ from ..operations.owner import OperationExecutorContext
 from .persistence_ports import LedgerPersistenceConflictError
 from .protocols import (
     RevisionGuardedTransactionCatalogueCoCommitWriterProtocol,
+    RevisionGuardedTransactionRowWriterProtocol,
     TransactionCatalogueCoCommitWriterProtocol,
 )
 
@@ -267,6 +268,73 @@ class RevisionGuardedTrackedLedgerTransactionRepository(TrackedLedgerTransaction
                 extra_writes=extra_writes,
             )
         )
+
+
+class RowTrackedLedgerTransactionRepository(RevisionGuardedTrackedLedgerTransactionRepository):
+    """Expose one-row addressing and writes when the underlying port offers them."""
+
+    def __init__(
+        self,
+        repository: RevisionGuardedTransactionRowWriterProtocol,
+        tracker: LedgerCommitAttemptTracker,
+    ) -> None:
+        """Bind the row-writing port to the commit tracker."""
+        super().__init__(repository, tracker)
+        self._row_repository = repository
+
+    def transaction_ids_with_prefix(self, prefix: str) -> tuple[str, ...]:
+        """Read the id index without entering a write fence."""
+        return self._row_repository.transaction_ids_with_prefix(prefix)
+
+    def transaction_ids_superseding_prefix(self, prefix: str) -> tuple[str, ...]:
+        """Read the lineage index without entering a write fence."""
+        return self._row_repository.transaction_ids_superseding_prefix(prefix)
+
+    def replace_link_if_current_with_secure_object_writes(
+        self,
+        current: Transaction,
+        replacement: Transaction,
+        extra_writes: tuple[SecureObjectWrite, ...],
+    ) -> None:
+        """Fence a baseline-guarded invoice association change and its reciprocal write."""
+        self._tracker.call_writer(
+            lambda: self._row_repository.replace_link_if_current_with_secure_object_writes(
+                current, replacement, extra_writes
+            )
+        )
+
+    def replace_rows_if_current_with_secure_object_writes(
+        self,
+        opened: Sequence[Transaction],
+        written: Sequence[Transaction],
+        extra_writes: tuple[SecureObjectWrite, ...],
+    ) -> None:
+        """Fence a baseline-guarded change of several rows and its related-object writes."""
+        self._tracker.call_writer(
+            lambda: self._row_repository.replace_rows_if_current_with_secure_object_writes(
+                opened, written, extra_writes
+            )
+        )
+
+    def remove_if_current_with_secure_object_writes(
+        self,
+        current: Transaction,
+        extra_writes: tuple[SecureObjectWrite, ...],
+    ) -> None:
+        """Fence a baseline-guarded removal and its related-object writes."""
+        self._tracker.call_writer(
+            lambda: self._row_repository.remove_if_current_with_secure_object_writes(current, extra_writes)
+        )
+
+
+def tracked_revision_guarded_repository(
+    repository: RevisionGuardedTransactionCatalogueCoCommitWriterProtocol,
+    tracker: LedgerCommitAttemptTracker,
+) -> RevisionGuardedTrackedLedgerTransactionRepository:
+    """Fence ``repository`` behind ``tracker``, keeping its one-row capability when it has one."""
+    if isinstance(repository, RevisionGuardedTransactionRowWriterProtocol):
+        return RowTrackedLedgerTransactionRepository(repository, tracker)
+    return RevisionGuardedTrackedLedgerTransactionRepository(repository, tracker)
 
 
 def _final_attempt_effect(

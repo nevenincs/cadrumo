@@ -355,7 +355,7 @@ def link_manual_transaction_invoice(
     trimmed_actor = require_actor(actor, operation="ledger invoice linkage")
     trimmed_source_command = require_source_command(source_command, operation="ledger invoice linkage")
     repository = resolve_transaction_repository(bucket_id=bucket_id, repository=ports.transaction_repository)
-    current = require_transaction(repository.load(), transaction_id)
+    current = require_transaction(repository.load_by_ids((transaction_id,)), transaction_id)
     if not takes_changes(current.lifecycle_state) or not takes_invoice(current.direction):
         raise InvoiceLinkError(
             "only an active movement of money in or out can have an invoice linked",

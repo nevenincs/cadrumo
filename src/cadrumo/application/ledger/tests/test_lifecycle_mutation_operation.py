@@ -288,7 +288,7 @@ async def test_canonical_success_is_fenced_and_result_is_published_afterward(
         return SimpleNamespace(bucket_event_ids=(_EVENT_ID,))
 
     monkeypatch.setattr(operation_module, "require_active_bucket_id", lambda: str(_PROFILE))
-    monkeypatch.setattr(operation_module, "resolve_transaction_id", lambda _prefix, _ids: _TRANSACTION_ID)
+    monkeypatch.setattr(operation_module, "resolve_stored_transaction_id", lambda _prefix, _repository: _TRANSACTION_ID)
     monkeypatch.setattr(operation_module, method_name + "_manual_transaction", action, raising=False)
     if operation_id == LEDGER_EXCLUDE_OPERATION_DEFINITION_ID:
         monkeypatch.setattr(operation_module, "mark_transaction_reviewed_excluded", action)
@@ -341,7 +341,7 @@ async def test_prewrite_finalized_blocker_refusal_preserves_typed_recovery_facts
         )
 
     monkeypatch.setattr(operation_module, "require_active_bucket_id", lambda: str(_PROFILE))
-    monkeypatch.setattr(operation_module, "resolve_transaction_id", lambda _prefix, _ids: _TRANSACTION_ID)
+    monkeypatch.setattr(operation_module, "resolve_stored_transaction_id", lambda _prefix, _repository: _TRANSACTION_ID)
     monkeypatch.setattr(operation_module, "archive_manual_transaction", blocked)
     executor = operation_module.LedgerArchiveExecutor(_ports_factory(context))
 
@@ -381,7 +381,7 @@ async def test_validation_exception_after_writer_entry_remains_unknown(
         raise TransactionValidationError("writer reported uncertain outcome")
 
     monkeypatch.setattr(operation_module, "require_active_bucket_id", lambda: str(_PROFILE))
-    monkeypatch.setattr(operation_module, "resolve_transaction_id", lambda _prefix, _ids: _TRANSACTION_ID)
+    monkeypatch.setattr(operation_module, "resolve_stored_transaction_id", lambda _prefix, _repository: _TRANSACTION_ID)
     monkeypatch.setattr(operation_module, "archive_manual_transaction", uncertain)
     executor = operation_module.LedgerArchiveExecutor(_ports_factory(context))
 
@@ -405,7 +405,7 @@ async def test_prefix_refusal_happens_before_commit_and_publishes_none(
         raise TransactionIdPrefixError("transaction prefix is ambiguous")
 
     monkeypatch.setattr(operation_module, "require_active_bucket_id", lambda: str(_PROFILE))
-    monkeypatch.setattr(operation_module, "resolve_transaction_id", ambiguous)
+    monkeypatch.setattr(operation_module, "resolve_stored_transaction_id", ambiguous)
     executor = operation_module.LedgerArchiveExecutor(_ports_factory(context))
 
     completed = await executor.execute(_request(operation_id), context)

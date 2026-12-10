@@ -1215,6 +1215,61 @@ def replace_transaction_and_events(
     )
 
 
+def replace_transactions_and_events(
+    *,
+    transaction_repository: TransactionCatalogueCoCommitWriterProtocol,
+    event_repository: BucketEventHistoryCoCommitWriterProtocol,
+    opened: tuple[Transaction, ...],
+    written: tuple[Transaction, ...],
+    events: tuple[BucketEvent, ...],
+) -> None:
+    """Make the stored rows of ``opened`` those of ``written`` and record ``events`` as one unit.
+
+    A written row under an opened id replaces it, one under another id is
+    added, and an opened row not written is removed. A repository that writes
+    rows by key touches those rows alone, each guarded on what was opened. A
+    repository without that capability is written through its whole catalogue
+    under the revision it is read at here, after the opened rows are checked
+    against it.
+
+    Raises:
+        LedgerPersistenceConflictError: When an opened row is no longer the
+            stored one, or a row to add is already stored.
+    """
+    if isinstance(transaction_repository, TransactionRowWriterProtocol):
+        commit_with_guarded_events(
+            event_repository=event_repository,
+            events=events,
+            commit=lambda event_write: transaction_repository.replace_rows_if_current_with_secure_object_writes(
+                opened,
+                written,
+                (event_write,),
+            ),
+        )
+        return
+    if not isinstance(transaction_repository, RevisionGuardedTransactionCatalogueCoCommitWriterProtocol):
+        raise InternalInvariantError("a multi-row ledger write requires keyed or revision-guarded persistence")
+    catalogue, revision = transaction_repository.load_revisioned()
+    rows = dict(catalogue.transactions)
+    for row in opened:
+        if rows.pop(row.transaction_id, None) != row:
+            raise LedgerPersistenceConflictError("transaction changed since it was opened")
+    for row in written:
+        if row.transaction_id in rows:
+            raise LedgerPersistenceConflictError("a transaction to add is already stored")
+        rows[row.transaction_id] = row
+    updated = TransactionCatalogue.model_validate({"transactions": rows})
+    commit_with_guarded_events(
+        event_repository=event_repository,
+        events=events,
+        commit=lambda event_write: transaction_repository.save_if_revision_with_secure_object_writes(
+            updated,
+            expected_revision_id=revision,
+            extra_writes=(event_write,),
+        ),
+    )
+
+
 def remove_transaction_and_events(
     *,
     transaction_repository: TransactionCatalogueCoCommitWriterProtocol,

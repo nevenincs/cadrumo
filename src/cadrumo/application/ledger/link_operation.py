@@ -64,14 +64,14 @@ from .actions_common import (
 from .actions_manual import link_manual_transaction_invoice
 from .commit_fence import (
     LedgerCommitAttemptTracker,
-    RevisionGuardedTrackedLedgerTransactionRepository,
     run_with_ledger_commit_fence,
+    tracked_revision_guarded_repository,
 )
 from .export_link_operation_ports import (
     resolve_export_link_access,
     settle_export_link_failure,
 )
-from .id_resolution import resolve_transaction_id
+from .id_resolution import resolve_stored_transaction_id
 from .manual_read import ledger_transaction_result_payload
 from .transaction_projection import LedgerTransactionProjection
 
@@ -272,9 +272,9 @@ class LedgerLinkExecutor:
             bucket_id=profile_id,
             repository=ports.transaction_repository,
         )
-        repository = RevisionGuardedTrackedLedgerTransactionRepository(original, tracker)
+        repository = tracked_revision_guarded_repository(original, tracker)
         with validating_governed_facts(context.authority_operation):
-            transaction_id = resolve_transaction_id(payload.transaction_id, repository.load().transactions)
+            transaction_id = resolve_stored_transaction_id(payload.transaction_id, original)
             result = link_manual_transaction_invoice(
                 bucket_id=profile_id,
                 transaction_id=transaction_id,

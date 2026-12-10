@@ -116,6 +116,11 @@ _WRITES_WITHOUT_A_REVISION: dict[tuple[str, str], str] = {
     ): "the transaction catalogue arrives as a parameter; its EVENT side is guarded by commit_with_guarded_events",
     (
         "src/cadrumo/application/ledger/actions_common.py",
+        "remove_transaction_and_events",
+    ): "only for a repository that cannot remove one row by its key: the catalogue is read here and written "
+    "back whole without asserting that read; the keyed removal beside it is guarded on the opened row",
+    (
+        "src/cadrumo/application/ledger/actions_common.py",
         "save_transaction_catalogue_invoices_and_events",
     ): "transaction and invoice catalogues arrive as parameters; the event side is guarded",
     (

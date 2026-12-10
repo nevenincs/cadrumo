@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import weakref
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from datetime import date, datetime
 from typing import TYPE_CHECKING
 
@@ -25,7 +25,11 @@ from ....domain.transactions.date_partition import (
     OutOfWindowTransactionSummary,
 )
 from ....domain.transactions.dates import transaction_filing_date
-from ....domain.transactions.errors import LedgerStorageError, StoredTransactionDriftError
+from ....domain.transactions.errors import (
+    LedgerStorageError,
+    StoredTransactionDriftError,
+    TransactionValidationError,
+)
 from ....domain.transactions.models import (
     Transaction,
     TransactionCatalogue,
@@ -60,15 +64,19 @@ from .transaction_row_contracts import (
 )
 from .transaction_row_index import (
     bucket_holds_transactions,
+    build_lineage_index,
     day_counted_transaction_count,
     delete_index_rows,
     filing_date_page,
+    heirs_of_superseded_prefix,
     index_rows_unchanged,
     indexed_ids_in_filing_window,
     indexed_ids_with_prefix,
     indexed_transaction_count,
     indexed_transaction_ids,
     insert_index_rows,
+    lineage_index_built,
+    mark_lineage_built_while_unindexed,
     membership_digest,
     replace_index_rows,
     rewrite_bucket_index,
@@ -94,6 +102,8 @@ if TYPE_CHECKING:  # pragma: no cover — import-cycle guard
 
 _log = get_logger(__name__)
 _NAMESPACE = TRANSACTION_CATALOGUE_NAMESPACE.namespace
+#: Opened rows re-read per statement when a unit names many.
+_OPENED_ROW_CHUNK = 500
 
 
 def _secure_objects_for_bucket(bucket_id: str) -> SecureObjectRepository:
@@ -177,6 +187,7 @@ class TransactionCatalogueRepository:
         self._serialized_hash_cache: dict[int, str] = {}
         self._transaction_revision_cache: dict[str, tuple[str, Transaction]] = {}
         self._row_layout_ready = False
+        self._seen_unindexed = False
 
     @property
     def bucket_id(self) -> str:
@@ -608,6 +619,7 @@ class TransactionCatalogueRepository:
                     raise LedgerPersistenceConflictError("a transaction with this provider id is already stored")
 
         def index_rows(session: Connection) -> None:
+            self._mark_lineage_of_first_rows(session)
             insert_index_rows(session, self._bucket_id, transactions)
 
         try:
@@ -634,6 +646,31 @@ class TransactionCatalogueRepository:
         with the new identity, or a concurrent membership-index write therefore
         rolls the whole transaction and its audit event back.
         """
+        require_transaction_edit_link_identity(current, replacement)
+        self._replace_opened_row(current, replacement, extra_writes)
+
+    def replace_link_if_current_with_secure_object_writes(
+        self,
+        current: Transaction,
+        replacement: Transaction,
+        extra_writes: tuple[SecureObjectWrite, ...],
+    ) -> None:
+        """Atomically replace one opened row whose invoice association changes.
+
+        For the owner of the reciprocal link alone: ``extra_writes`` carries the
+        invoice side, so both sides land or neither does. The row keeps its
+        identity; the guards are those of an ordinary one-row replacement.
+        """
+        if replacement.transaction_id != current.transaction_id:
+            raise TransactionValidationError("an invoice association change cannot change the transaction identity")
+        self._replace_opened_row(current, replacement, extra_writes)
+
+    def _replace_opened_row(
+        self,
+        current: Transaction,
+        replacement: Transaction,
+        extra_writes: tuple[SecureObjectWrite, ...],
+    ) -> None:
         from ....application.ledger.persistence_ports import LedgerPersistenceConflictError
         from ....core.secure_object_write import ABSENT_SECURE_OBJECT_REVISION_ID
 
@@ -641,7 +678,6 @@ class TransactionCatalogueRepository:
         stored_row, old_revision = self._opened_stored_row(current)
         old_id = current.transaction_id
         new_id = replacement.transaction_id
-        require_transaction_edit_link_identity(current, replacement)
         writes: list[SecureObjectWrite] = [
             transaction_row_write(
                 bucket_id=self._bucket_id,
@@ -681,6 +717,24 @@ class TransactionCatalogueRepository:
         with self._objects.guarded_session_scope() as session:
             return indexed_ids_with_prefix(session, self._bucket_id, prefix)
 
+    def transaction_ids_superseding_prefix(self, prefix: str) -> tuple[str, ...]:
+        """Return, in order, the stored ids that carry a superseded id starting with ``prefix``.
+
+        Answered from the lineage table. A bucket whose rows were written
+        before that table existed has them read into it once, here.
+        """
+        self._ensure_row_layout()
+        with self._objects.guarded_session_scope() as session:
+            built = lineage_index_built(session, self._bucket_id)
+        if not built:
+            transactions = tuple(self._load_catalogue(authenticated=False).values())
+            self._objects.rebuild_routing(
+                _NAMESPACE,
+                lambda session: build_lineage_index(session, self._bucket_id, transactions),
+            )
+        with self._objects.guarded_session_scope() as session:
+            return heirs_of_superseded_prefix(session, self._bucket_id, prefix)
+
     @translating_transaction_storage_failures
     def remove_if_current_with_secure_object_writes(
         self,
@@ -713,6 +767,120 @@ class TransactionCatalogueRepository:
             update_routing=unindex,
         )
         _log.debug("removed transaction bucket_id=%s extra_writes=%d", self._bucket_id, len(extra_writes))
+
+    @translating_transaction_storage_failures
+    def replace_rows_if_current_with_secure_object_writes(
+        self,
+        opened: Sequence[Transaction],
+        written: Sequence[Transaction],
+        extra_writes: tuple[SecureObjectWrite, ...],
+    ) -> None:
+        """Atomically make the stored rows of ``opened`` those of ``written``, touching no other row.
+
+        Every opened row must still be the stored row. A written row under an
+        opened id replaces it under the revision it was opened at, or only
+        holds that revision when it is unchanged; a written row under another
+        id is written only while that id is absent; an opened row that is not
+        written is deleted under its revision. A concurrent change to any
+        opened row, or a row appearing under a new id, refuses the whole unit.
+        """
+        from ....application.ledger.persistence_ports import LedgerPersistenceConflictError
+        from ....core.secure_object_write import ABSENT_SECURE_OBJECT_REVISION_ID, SecureObjectRevisionAssertion
+
+        self._ensure_row_layout()
+        opened_rows = {row.transaction_id: row for row in opened}
+        written_rows = {row.transaction_id: row for row in written}
+        if len(opened_rows) != len(opened) or len(written_rows) != len(written):
+            raise ValueError("a row may be opened or written once in one unit")
+        stored = self._opened_stored_rows(opened_rows)
+        writes: list[SecureObjectWrite] = []
+        assertions: list[SecureObjectRevisionAssertion] = []
+        drops: dict[str, FigureDrop] = {}
+        unindexed: list[str] = []
+        indexed: list[Transaction] = []
+        for transaction_id, row in written_rows.items():
+            before = opened_rows.get(transaction_id)
+            if before is None:
+                expected_revision = ABSENT_SECURE_OBJECT_REVISION_ID
+                indexed.append(row)
+            else:
+                stored_row, expected_revision = stored[transaction_id]
+                if row == before:
+                    assertions.append(
+                        SecureObjectRevisionAssertion(
+                            namespace=_NAMESPACE,
+                            object_key=transaction_object_key(self._bucket_id, transaction_id),
+                            expected_revision_id=expected_revision,
+                        )
+                    )
+                    continue
+                require_transaction_edit_link_identity(before, row)
+                held = figures_held_without_business(stored_row)
+                if held:
+                    drops[transaction_id] = (held, row.modified_at)
+                if not index_rows_unchanged(before, row):
+                    unindexed.append(transaction_id)
+                    indexed.append(row)
+            writes.append(
+                transaction_row_write(
+                    bucket_id=self._bucket_id,
+                    transaction_id=transaction_id,
+                    written_at=row.modified_at,
+                    payload=self._serialise_transaction(row),
+                    expected_revision_id=expected_revision,
+                )
+            )
+        removed = sorted(opened_rows.keys() - written_rows.keys())
+        deletions = tuple(
+            transaction_row_deletion(
+                bucket_id=self._bucket_id, transaction_id=transaction_id, expected_revision_id=stored[transaction_id][1]
+            )
+            for transaction_id in removed
+        )
+        unindexed.extend(removed)
+
+        def reindex(session: Connection) -> None:
+            if delete_index_rows(session, self._bucket_id, sorted(unindexed)) != len(unindexed):
+                raise LedgerPersistenceConflictError("transaction membership changed during edit")
+            insert_index_rows(session, self._bucket_id, indexed)
+
+        try:
+            self._objects.apply_batch(
+                (*writes, *self._with_withheld_figure_trace(extra_writes, drops)),
+                deletions,
+                assertions=tuple(assertions),
+                update_routing=reindex if (unindexed or indexed) else None,
+            )
+        except IntegrityError as exc:
+            raise LedgerPersistenceConflictError("transaction membership changed during edit") from exc
+
+    def _opened_stored_rows(self, opened: Mapping[str, Transaction]) -> dict[str, tuple[Transaction, str]]:
+        """Return, by id, the stored row and revision of each opened row, refusing any changed or absent."""
+        from ....application.ledger.persistence_ports import LedgerPersistenceConflictError
+        from ..storage.envelope.contract import Envelope
+
+        stored: dict[str, tuple[Transaction, str]] = {}
+        transaction_ids = sorted(opened)
+        for start in range(0, len(transaction_ids), _OPENED_ROW_CHUNK):
+            for record in self._objects.load_many_current(
+                TRANSACTION_CATALOGUE_NAMESPACE.namespace,
+                tuple(
+                    transaction_object_key(self._bucket_id, transaction_id)
+                    for transaction_id in transaction_ids[start : start + _OPENED_ROW_CHUNK]
+                ),
+                expected_class=TRANSACTION_CATALOGUE_NAMESPACE.sensitivity,
+                current_version=TRANSACTION_CATALOGUE_NAMESPACE.schema_version,
+                refuse_legacy=self._refuse_targeted_implicit_migration,
+            ):
+                stored_row = validate_stored_transaction_json(Envelope[Transaction], record.payload).payload
+                stored[stored_row.transaction_id] = (stored_row, str(record.revision_id))
+        for transaction_id, row in opened.items():
+            held = stored.get(transaction_id)
+            if held is None:
+                raise LedgerPersistenceConflictError("opened transaction no longer exists")
+            if withhold_figures_without_business(held[0]) != row:
+                raise LedgerPersistenceConflictError("transaction changed since it was opened")
+        return stored
 
     def _opened_stored_row(self, current: Transaction) -> tuple[Transaction, str]:
         """Return the stored row ``current`` was opened from and its revision, refusing a changed or absent row."""
@@ -1090,6 +1258,7 @@ class TransactionCatalogueRepository:
             return tuple(writes), deletions, drops, None
 
         def update_index(session: Connection) -> None:
+            self._mark_lineage_of_first_rows(session)
             replace_index_rows(session, self._bucket_id, removed_ids=removed_ids, transactions=written)
 
         return tuple(writes), deletions, drops, update_index
@@ -1210,7 +1379,14 @@ class TransactionCatalogueRepository:
                 self._adopt_membership_list()
             else:
                 self._index_unlisted_rows()
+        self._seen_unindexed = not indexed
         self._row_layout_ready = True
+
+    def _mark_lineage_of_first_rows(self, session: Connection) -> None:
+        """Before the first rows of a bucket seen without any are indexed, record that its lineage is whole."""
+        if self._seen_unindexed:
+            mark_lineage_built_while_unindexed(session, self._bucket_id)
+            self._seen_unindexed = False
 
     def _index_unlisted_rows(self) -> None:
         """Write the index of a bucket whose transaction rows are stored without one.

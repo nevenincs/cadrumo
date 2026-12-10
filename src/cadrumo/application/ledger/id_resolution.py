@@ -287,8 +287,34 @@ def resolve_lineage_transaction(
         addressed = repository.load_by_ids((normalized,))
         if normalized in addressed:
             return normalized, addressed
+    if isinstance(repository, TransactionRowWriterProtocol):
+        resolved = _resolve_stored_lineage_transaction_id(prefix, normalized, repository)
+        return resolved, repository.load_by_ids((resolved,))
     catalogue = repository.load()
     return resolve_lineage_transaction_id(prefix, catalogue), catalogue
+
+
+def _resolve_stored_lineage_transaction_id(
+    prefix: str, normalized: str, repository: TransactionRowWriterProtocol
+) -> str:
+    """Resolve as :func:`resolve_lineage_transaction_id` does, from the repository's id and lineage indexes."""
+    try:
+        return _resolve_normalised_transaction_id(
+            prefix, normalized, repository.transaction_ids_with_prefix(normalized)
+        )
+    except TransactionIdPrefixError as live_error:
+        if live_error.translated_message != "application.ledger.errors.transaction_id_prefix_no_match":
+            raise
+        heirs = repository.transaction_ids_superseding_prefix(normalized)
+        if not heirs:
+            raise
+        heir, *others = heirs
+        if others:
+            raise TransactionIdPrefixError(
+                translated_message="application.ledger.errors.transaction_id_prefix_ambiguous",
+                context={"prefix": repr(prefix), "count": len(heirs), "matches": ", ".join(heirs)},
+            ) from live_error
+        return heir
 
 
 __all__ = [

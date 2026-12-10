@@ -20,6 +20,7 @@ formula re-implementation).
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from datetime import UTC, date, datetime
 from decimal import Decimal
 
@@ -45,7 +46,7 @@ from cadrumo.domain.transactions.enums import (
     TransactionDirection,
     TransactionLifecycleState,
 )
-from cadrumo.domain.transactions.models import TransactionCatalogue
+from cadrumo.domain.transactions.models import Transaction
 
 from .....application.ledger.tests.manual_transaction_support import create_manual_transaction
 from .split_test_support import BUCKET_ID, create_parent, repositories
@@ -282,9 +283,11 @@ def test_split_preserves_parent_amount_as_persisted_child_sum(secure_objects: Se
     assert persisted == set(amounts)
 
 
-def test_split_refuses_if_an_unrelated_row_changes_after_its_snapshot(
+@pytest.mark.parametrize("edited", ["another row", "the split row"])
+def test_split_is_refused_by_a_concurrent_change_to_the_row_it_splits_and_by_no_other(
     secure_objects: SecureObjectRepository,
     monkeypatch: pytest.MonkeyPatch,
+    edited: str,
 ) -> None:
     transaction_repository, event_repository = repositories(secure_objects)
     parent_result = create_parent(secure_objects, transaction_repository, event_repository)
@@ -307,42 +310,38 @@ def test_split_refuses_if_an_unrelated_row_changes_after_its_snapshot(
             ports=ports,
             occurred_at=datetime(2026, 5, 10, 9, 30, tzinfo=UTC),
         )
-
-        original_save = transaction_repository.save_if_revision_with_secure_object_writes
+        edited_id = (
+            parent_result.ref.transaction_id if edited == "the split row" else unrelated_result.ref.transaction_id
+        )
+        original_write = transaction_repository.replace_rows_if_current_with_secure_object_writes
         race_triggered = False
 
-        def update_unrelated_before_guarded_save(
-            catalogue: TransactionCatalogue,
-            *,
-            expected_revision_id: str,
+        def update_before_guarded_write(
+            opened: Sequence[Transaction],
+            written: Sequence[Transaction],
             extra_writes: tuple[SecureObjectWrite, ...],
         ) -> None:
             nonlocal race_triggered
             if not race_triggered:
                 race_triggered = True
-                current = transaction_repository.load()
                 updated = update_manual_transaction_fields(
                     bucket_id=BUCKET_ID,
-                    transaction_id=unrelated_result.ref.transaction_id,
+                    transaction_id=edited_id,
                     patch=ManualLedgerTransactionPatch(notes="concurrent note update"),
                     actor="operator-B",
                     source_command="test concurrent ledger update",
                     ports=ports,
-                    catalogue=current,
                 )
                 assert updated.transaction.notes == "concurrent note update"
-            original_save(
-                catalogue,
-                expected_revision_id=expected_revision_id,
-                extra_writes=extra_writes,
-            )
+            original_write(opened, written, extra_writes)
 
         monkeypatch.setattr(
             transaction_repository,
-            "save_if_revision_with_secure_object_writes",
-            update_unrelated_before_guarded_save,
+            "replace_rows_if_current_with_secure_object_writes",
+            update_before_guarded_write,
         )
-        with pytest.raises(LedgerPersistenceConflictError):
+
+        def split() -> None:
             split_transaction(
                 bucket_id=BUCKET_ID,
                 transaction_id=parent_result.ref.transaction_id,
@@ -354,9 +353,15 @@ def test_split_refuses_if_an_unrelated_row_changes_after_its_snapshot(
                 ports=ports,
             )
 
+        if edited == "the split row":
+            with pytest.raises(LedgerPersistenceConflictError):
+                split()
+        else:
+            split()
+
     catalogue = transaction_repository.load()
     saved_parent = catalogue.get(parent_result.ref.transaction_id)
-    saved_unrelated = catalogue.get(unrelated_result.ref.transaction_id)
+    saved_edited = catalogue.get(edited_id)
     split_events = tuple(
         event
         for event in event_repository.load().events.values()
@@ -364,7 +369,12 @@ def test_split_refuses_if_an_unrelated_row_changes_after_its_snapshot(
     )
     assert race_triggered
     assert saved_parent is not None
-    assert saved_parent.lifecycle_state is TransactionLifecycleState.ACTIVE
-    assert saved_unrelated is not None
-    assert saved_unrelated.notes == "concurrent note update"
-    assert split_events == ()
+    assert saved_edited is not None
+    if edited == "the split row":
+        assert saved_parent.lifecycle_state is TransactionLifecycleState.ACTIVE
+        assert saved_parent.notes == "concurrent note update"
+        assert split_events == ()
+    else:
+        assert saved_parent.lifecycle_state is TransactionLifecycleState.SPLIT
+        assert saved_edited.notes == "concurrent note update"
+        assert len(split_events) == 1

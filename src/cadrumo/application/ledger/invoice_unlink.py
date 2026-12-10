@@ -48,6 +48,7 @@ from .actions_common import (
 )
 from .models import LedgerRemovalBlocker
 from .persistence_ports import LedgerPersistenceConflictError
+from .protocols import TransactionRowWriterProtocol
 
 __all__ = [
     "InvoiceUnlinkCause",
@@ -149,7 +150,12 @@ def unlink_manual_transaction_invoice(
     invoices_repo = resolve_invoice_repository(bucket_id=bucket_id, repository=ports.invoice_repository)
     event_repository = resolve_bucket_event_repository(bucket_id=bucket_id, repository=ports.bucket_event_repository)
     invoices, invoice_revision_id = invoices_repo.load_revisioned()
-    transactions, transaction_revision_id = transactions_repo.load_revisioned()
+    keyed = transactions_repo if isinstance(transactions_repo, TransactionRowWriterProtocol) else None
+    if keyed is None:
+        transactions, transaction_revision_id = transactions_repo.load_revisioned()
+    else:
+        # The unlink changes one movement: read and written by its key, guarded on that row.
+        transactions, transaction_revision_id = transactions_repo.load_by_ids((transaction_id,)), ""
     current = _plan(
         transactions,
         invoices,
@@ -177,21 +183,35 @@ def unlink_manual_transaction_invoice(
             "mutation_kind": "invoice_unlinkage",
         },
     )
+    related_writes = (
+        invoices_repo.to_secure_object_write(updated_invoices, expected_revision_id=invoice_revision_id),
+        bucket_event_history_write(event_repository, (event,)),
+    )
     try:
-        transactions_repo.save_if_revision_with_secure_object_writes(
-            updated_transactions,
-            expected_revision_id=transaction_revision_id,
-            extra_writes=(
-                invoices_repo.to_secure_object_write(updated_invoices, expected_revision_id=invoice_revision_id),
-                bucket_event_history_write(event_repository, (event,)),
-            ),
-        )
+        if keyed is None:
+            transactions_repo.save_if_revision_with_secure_object_writes(
+                updated_transactions,
+                expected_revision_id=transaction_revision_id,
+                extra_writes=related_writes,
+            )
+        else:
+            # A link only the invoice cites leaves the movement as it is; writing
+            # it back unchanged still refuses when it changed since it was read.
+            keyed.replace_link_if_current_with_secure_object_writes(
+                current,
+                updated_transactions.transactions[current.transaction_id],
+                related_writes,
+            )
     except LedgerPersistenceConflictError as conflict:
         # The batch rolled back whole. Name what changed by re-deciding against
         # the stored state; a change the person's view still matches is a
         # concurrent write to the movement catalogue.
         fresh_invoices, _ = invoices_repo.load_revisioned()
-        fresh_transactions, _ = transactions_repo.load_revisioned()
+        fresh_transactions = (
+            transactions_repo.load_revisioned()[0]
+            if keyed is None
+            else transactions_repo.load_by_ids((transaction_id,))
+        )
         _plan(
             fresh_transactions,
             fresh_invoices,

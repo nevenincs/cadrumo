@@ -7,7 +7,7 @@ depends only on these protocol types, not on concrete adapter classes.
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterator, Mapping, Sequence
 from datetime import date
 from pathlib import Path
 from typing import Protocol, runtime_checkable
@@ -216,6 +216,41 @@ class TransactionRowWriterProtocol(Protocol):
         """Return, in order, the stored transaction ids that start with ``prefix``."""
         ...
 
+    def transaction_ids_superseding_prefix(self, prefix: str) -> tuple[str, ...]:
+        """Return, in order, the stored ids that carry a superseded id starting with ``prefix``."""
+        ...
+
+    def replace_link_if_current_with_secure_object_writes(
+        self,
+        current: Transaction,
+        replacement: Transaction,
+        extra_writes: tuple[SecureObjectWrite, ...],
+    ) -> None:
+        """Replace one opened row whose invoice association changes, with the invoice side in ``extra_writes``.
+
+        Refuses with
+        :class:`~cadrumo.application.ledger.persistence_ports.LedgerPersistenceConflictError`
+        when the stored row is no longer the one opened.
+        """
+        ...
+
+    def replace_rows_if_current_with_secure_object_writes(
+        self,
+        opened: Sequence[Transaction],
+        written: Sequence[Transaction],
+        extra_writes: tuple[SecureObjectWrite, ...],
+    ) -> None:
+        """Make the stored rows of ``opened`` those of ``written`` as one unit, touching no other row.
+
+        A written row under an opened id replaces it, one under another id is
+        added only while that id is absent, an opened row not written is
+        removed, and an opened row written back unchanged is only held to what
+        was read. Refuses with
+        :class:`~cadrumo.application.ledger.persistence_ports.LedgerPersistenceConflictError`
+        when any opened row is no longer the stored one.
+        """
+        ...
+
     def remove_if_current_with_secure_object_writes(
         self,
         current: Transaction,
@@ -228,6 +263,15 @@ class TransactionRowWriterProtocol(Protocol):
         when the stored row is no longer the one opened.
         """
         ...
+
+
+@runtime_checkable
+class RevisionGuardedTransactionRowWriterProtocol(
+    RevisionGuardedTransactionCatalogueCoCommitWriterProtocol,
+    TransactionRowWriterProtocol,
+    Protocol,
+):
+    """A revision-guarded catalogue port that also addresses and writes one stored row."""
 
 
 class InvoiceCatalogueCoCommitWriterProtocol(InvoiceCatalogueRepositoryProtocol, Protocol):
@@ -266,6 +310,7 @@ __all__ = [
     "ParsedLedgerRowProtocol",
     "ProviderValidationProtocol",
     "RevisionGuardedTransactionCatalogueCoCommitWriterProtocol",
+    "RevisionGuardedTransactionRowWriterProtocol",
     "TransactionCatalogueCoCommitWriterProtocol",
     "TransactionInsertWriterProtocol",
     "TransactionRowWriterProtocol",

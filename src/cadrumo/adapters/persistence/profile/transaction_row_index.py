@@ -18,11 +18,16 @@ from datetime import date
 from typing import TYPE_CHECKING, Any, cast
 
 from sqlalchemy import delete, func, insert, select, update
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.engine import CursorResult
 
 from ....core.hashing import sha256_hex
 from ....domain.transactions.models import Transaction
-from ..storage.sql.tables import ledger_transaction_day_count_table, ledger_transaction_index_table
+from ..storage.sql.tables import (
+    ledger_transaction_day_count_table,
+    ledger_transaction_index_table,
+    ledger_transaction_lineage_table,
+)
 from .transaction_date_projection import IndexedTransactionDates
 
 if TYPE_CHECKING:  # pragma: no cover — import-cycle guard
@@ -33,6 +38,9 @@ _ID_CHUNK = 500
 
 _INDEX = ledger_transaction_index_table
 _DAYS = ledger_transaction_day_count_table
+_LINEAGE = ledger_transaction_lineage_table
+#: The lineage row recording that a bucket's earlier rows have been read into the lineage table.
+_LINEAGE_BUILT = ""
 
 
 def provider_lookup_plaintext(bucket_id: str, provider_transaction_id: str) -> str:
@@ -56,6 +64,68 @@ def indexed_ids_with_prefix(session: Connection, bucket_id: str, prefix: str) ->
     if prefix:
         scope += [_INDEX.c.transaction_id >= prefix, _INDEX.c.transaction_id < f"{prefix}g"]
     statement = select(_INDEX.c.transaction_id).where(*scope).order_by(_INDEX.c.transaction_id)
+    return tuple(str(transaction_id) for transaction_id in session.execute(statement).scalars())
+
+
+def _lineage_rows(bucket_id: str, transactions: Iterable[Transaction]) -> list[dict[str, object]]:
+    """The lineage rows of ``transactions``: one per id each carried before an edit."""
+    return [
+        {"bucket_id": bucket_id, "superseded_transaction_id": superseded, "transaction_id": transaction.transaction_id}
+        for transaction in transactions
+        for superseded in sorted({entry.previous_transaction_id for entry in transaction.edit_lineage})
+        if superseded != transaction.transaction_id
+    ]
+
+
+def _insert_lineage_rows(session: Connection, rows: list[dict[str, object]]) -> None:
+    if rows:
+        session.execute(sqlite_insert(_LINEAGE).on_conflict_do_nothing(), rows)
+
+
+def lineage_index_built(session: Connection, bucket_id: str) -> bool:
+    """Return whether the bucket's rows written before the lineage table existed have been read into it."""
+    built = select(_LINEAGE.c.id).where(
+        _LINEAGE.c.bucket_id == bucket_id, _LINEAGE.c.superseded_transaction_id == _LINEAGE_BUILT
+    )
+    return session.execute(built.limit(1)).first() is not None
+
+
+def build_lineage_index(session: Connection, bucket_id: str, transactions: Iterable[Transaction]) -> None:
+    """Record the lineage of those of ``transactions`` the bucket still holds, and that it has been built.
+
+    The rows were read before this transaction began, so one removed since is
+    left out, and one written since already recorded its own lineage.
+    """
+    held = indexed_transaction_ids(session, bucket_id)
+    _insert_lineage_rows(
+        session,
+        [
+            *_lineage_rows(bucket_id, (row for row in transactions if row.transaction_id in held)),
+            {"bucket_id": bucket_id, "superseded_transaction_id": _LINEAGE_BUILT, "transaction_id": ""},
+        ],
+    )
+
+
+def mark_lineage_built_while_unindexed(session: Connection, bucket_id: str) -> None:
+    """Record the lineage as built when the bucket holds no rows yet: every row to come records its own."""
+    if not bucket_holds_transactions(session, bucket_id):
+        _insert_lineage_rows(
+            session, [{"bucket_id": bucket_id, "superseded_transaction_id": _LINEAGE_BUILT, "transaction_id": ""}]
+        )
+
+
+def heirs_of_superseded_prefix(session: Connection, bucket_id: str, prefix: str) -> tuple[str, ...]:
+    """Return, in order, the stored ids that carry a superseded id starting with the non-empty ``prefix``."""
+    statement = (
+        select(_LINEAGE.c.transaction_id)
+        .where(
+            _LINEAGE.c.bucket_id == bucket_id,
+            _LINEAGE.c.superseded_transaction_id >= prefix,
+            _LINEAGE.c.superseded_transaction_id < f"{prefix}g",
+        )
+        .distinct()
+        .order_by(_LINEAGE.c.transaction_id)
+    )
     return tuple(str(transaction_id) for transaction_id in session.execute(statement).scalars())
 
 
@@ -176,6 +246,12 @@ def delete_index_rows(session: Connection, bucket_id: str, transaction_ids: Sequ
         for filing_date in session.execute(select(_INDEX.c.filing_date).where(*scope)).scalars():
             removed[filing_date] -= 1
         session.execute(delete(_INDEX).where(*scope))
+        session.execute(
+            delete(_LINEAGE).where(
+                _LINEAGE.c.bucket_id == bucket_id,
+                _LINEAGE.c.transaction_id.in_(transaction_ids[start : start + _ID_CHUNK]),
+            )
+        )
     _adjust_day_counts(session, bucket_id, removed)
     return -sum(removed.values())
 
@@ -184,7 +260,8 @@ def insert_index_rows(session: Connection, bucket_id: str, transactions: Iterabl
     """Add the index rows of ``transactions``; a row already indexed violates the identity constraint."""
     rows: list[dict[str, object]] = []
     added: Counter[date] = Counter()
-    for transaction in transactions:
+    indexed = tuple(transactions)
+    for transaction in indexed:
         dates = IndexedTransactionDates.for_transaction(transaction)
         rows.append(
             {
@@ -200,6 +277,7 @@ def insert_index_rows(session: Connection, bucket_id: str, transactions: Iterabl
     if rows:
         session.execute(insert(_INDEX), rows)
         _adjust_day_counts(session, bucket_id, added)
+        _insert_lineage_rows(session, _lineage_rows(bucket_id, indexed))
 
 
 def replace_index_rows(
@@ -219,7 +297,12 @@ def rewrite_bucket_index(session: Connection, bucket_id: str, transactions: Sequ
     """Make the bucket's index and day counts exactly those of ``transactions``, whatever was there."""
     session.execute(delete(_INDEX).where(_INDEX.c.bucket_id == bucket_id))
     session.execute(delete(_DAYS).where(_DAYS.c.bucket_id == bucket_id))
+    session.execute(delete(_LINEAGE).where(_LINEAGE.c.bucket_id == bucket_id))
     insert_index_rows(session, bucket_id, transactions)
+    # Every row of the bucket was just indexed, so its lineage is complete.
+    _insert_lineage_rows(
+        session, [{"bucket_id": bucket_id, "superseded_transaction_id": _LINEAGE_BUILT, "transaction_id": ""}]
+    )
 
 
 def index_rows_unchanged(current: Transaction, replacement: Transaction) -> bool:
@@ -228,6 +311,8 @@ def index_rows_unchanged(current: Transaction, replacement: Transaction) -> bool
         current.transaction_id == replacement.transaction_id
         and current.raw.provider_transaction_id == replacement.raw.provider_transaction_id
         and IndexedTransactionDates.for_transaction(current) == IndexedTransactionDates.for_transaction(replacement)
+        and {entry.previous_transaction_id for entry in current.edit_lineage}
+        == {entry.previous_transaction_id for entry in replacement.edit_lineage}
     )
 
 

@@ -26,6 +26,7 @@ from ..ledger.actions_common import resolve_revision_guarded_transaction_reposit
 from ..ledger.protocols import (
     InvoiceCatalogueCoCommitWriterProtocol,
     TransactionCatalogueCoCommitWriterProtocol,
+    TransactionRowWriterProtocol,
 )
 
 
@@ -195,6 +196,23 @@ def link_invoice_transaction_repositories(
                 "invoice_bucket_id": invoice.bucket_id or "",
             },
         )
+    invoice_write_for = invoices_repo.to_secure_object_write
+    if isinstance(transactions_repo, TransactionRowWriterProtocol):
+        # The link changes one movement: it is read and written by its key,
+        # guarded on that row, so no other movement is read or contended with.
+        opened = transactions_repo.load_by_ids({transaction_id, transaction_id.strip().lower()})
+        result = link_invoice_transaction_catalogues(
+            invoice_catalogue,
+            opened,
+            invoice_id=invoice_id,
+            transaction_id=transaction_id,
+        )
+        transactions_repo.replace_link_if_current_with_secure_object_writes(
+            opened.transactions[result.transaction_id],
+            result.transactions.transactions[result.transaction_id],
+            (invoice_write_for(result.invoices, expected_revision_id=invoice_revision_id), *extra_writes),
+        )
+        return result
     transactions, transaction_revision_id = transactions_repo.load_revisioned()
     result = link_invoice_transaction_catalogues(
         invoice_catalogue,
@@ -206,7 +224,7 @@ def link_invoice_transaction_repositories(
         result.transactions,
         expected_revision_id=transaction_revision_id,
         extra_writes=(
-            invoices_repo.to_secure_object_write(result.invoices, expected_revision_id=invoice_revision_id),
+            invoice_write_for(result.invoices, expected_revision_id=invoice_revision_id),
             *extra_writes,
         ),
     )

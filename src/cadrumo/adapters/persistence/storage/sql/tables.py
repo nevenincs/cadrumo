@@ -113,6 +113,41 @@ Columns:
   it lets an add ask "is this provider id stored" as one index probe.
 """
 
+ledger_transaction_lineage_table = Table(
+    "ledger_transaction_lineage",
+    metadata,
+    Column("id", Integer, primary_key=True, autoincrement=True),
+    Column("bucket_id", String(64), nullable=False),
+    Column("superseded_transaction_id", String(64), nullable=False),
+    Column("transaction_id", String(64), nullable=False),
+    UniqueConstraint(
+        "bucket_id",
+        "superseded_transaction_id",
+        "transaction_id",
+        name="uq_ledger_transaction_lineage_identity",
+    ),
+    Index("ix_ledger_transaction_lineage_bucket_heir", "bucket_id", "transaction_id"),
+)
+"""Which stored ledger transaction now carries a superseded transaction id.
+
+An edit that changes an id-affecting fact gives the row a new id and records
+the old one in the row's own edit lineage, inside the encrypted row. This
+table repeats that fact in the clear so an id written down before the edit
+resolves to the row that replaced it by one index probe instead of a read of
+every row. It is maintained with ``ledger_transaction_index`` in the same
+transaction and can be rebuilt from the rows.
+
+Columns:
+
+- ``id``: Auto-increment primary key.
+- ``bucket_id``: Owning profile bucket.
+- ``superseded_transaction_id``: An id a stored transaction carried before an
+  edit. The one row with the empty string here, and an empty
+  ``transaction_id``, records that the bucket's rows written before this
+  table existed have been read into it.
+- ``transaction_id``: The stored transaction that now carries that content.
+"""
+
 ledger_transaction_day_count_table = Table(
     "ledger_transaction_day_count",
     metadata,
