@@ -44,9 +44,9 @@ def _check_cargo_members(build: Path, selected: Path) -> None:
             raise ValueError("Native Cargo target directory contains a linked member")
 
 
-def selected_target_directory(native: Path, command: list[str]) -> Path:
-    """Return the Cargo target directory the command selects, defaulting to ``native``."""
-    selected = native
+def selected_target_directory(default: Path, command: list[str]) -> Path:
+    """Return the Cargo target directory the command selects, defaulting to ``default``."""
+    selected = default
     for index, argument in enumerate(command):
         if argument == "--":
             break
@@ -66,13 +66,17 @@ def _cargo_directory(build: Path, command: list[str]) -> tuple[Path, Path]:
     if desktop is not None and (desktop.is_relative_to(native) or native.is_relative_to(desktop)):
         raise ValueError("Native Cargo invalidation requires a directory isolated from desktop Cargo outputs")
     exported = Path(os.environ.get("CARGO_TARGET_DIR", ""))
-    if not exported.is_absolute() or exported.resolve() != native:
+    if not exported.is_absolute() or exported.resolve().parent != native:
         raise ValueError("Native Cargo command requires its declared absolute target directory")
     # The exported directory is only checked against the build's own; every
     # path written below derives from the build layout.
-    selected = selected_target_directory(native, command)
+    selected = selected_target_directory(exported, command)
     if not selected.is_absolute() or not selected.resolve().is_relative_to(native):
         raise ValueError("Native Cargo target override escapes its owning binary directory")
+    # Cargo cleans only a target directory it created and tagged, and one target directory
+    # inside another would lose its outputs whenever the outer one is cleaned.
+    if selected.resolve().parent != native:
+        raise ValueError("Native Cargo target directory must be a direct member of the native Cargo directory")
     _check_cargo_members(build, selected)
     return selected.resolve(), paths["generated"]
 

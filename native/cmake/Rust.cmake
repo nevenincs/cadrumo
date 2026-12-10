@@ -38,9 +38,14 @@ list(JOIN rust_release_remaps " " rust_release_remaps)
 set(CADRUMO_RUST_RELEASE_REMAP "$<$<NOT:$<CONFIG:Debug>>:${rust_release_remaps}>")
 # CMake owns target/configuration/output selection; Cargo owns Rust dependency freshness.
 # Platform adapters supply compiler/linker environment facts, never a second target list.
+# Every Cargo target directory is a direct member of CADRUMO_PATH_CARGO and none contains
+# another: Cargo cleans only a directory it created and tagged, and cleaning one must never
+# remove a sibling's outputs. The package images that no other directory selects build here.
+set(CADRUMO_CARGO_COMPONENTS_DIR "${CADRUMO_PATH_CARGO}/components" CACHE INTERNAL
+  "Cargo target directory of the package components, a member of the native Cargo directory")
 function(cadrumo_cargo_command output)
   # Cargo combines this builder path with native separators for CARGO_TARGET_TMPDIR.
-  cmake_path(NATIVE_PATH CADRUMO_PATH_CARGO NORMALIZE cargo_directory)
+  cmake_path(NATIVE_PATH CADRUMO_CARGO_COMPONENTS_DIR NORMALIZE cargo_directory)
   # A command that builds a component's own images passes --build-identity <component>; only
   # that component's crate reads the identity, and an unchanged fingerprint changes no value.
   set(command ${CADRUMO_HELPER} run --build "${PROJECT_BINARY_DIR}" --config "$<CONFIG>"

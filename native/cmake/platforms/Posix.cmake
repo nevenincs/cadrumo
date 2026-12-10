@@ -62,7 +62,7 @@ if(APPLE)
 endif()
 cadrumo_cargo_command(platform_cargo --env "CADRUMO_CONTRACT_RS=${CONTRACT_DIR}/contract.rs"
   --env "CADRUMO_CONTRACT_VECTORS_RS=${CONTRACT_DIR}/contract_vectors.rs")
-set(platform_dir "${CADRUMO_PATH_CARGO}/${CADRUMO_PIN_rust_target}/${rust_profile}")
+set(platform_dir "${CADRUMO_CARGO_COMPONENTS_DIR}/${CADRUMO_PIN_rust_target}/${rust_profile}")
 set(platform_static "${platform_dir}/libcadrumo_platform.a")
 # Separate crate types let one native library be rebuilt without linking its sibling.
 cadrumo_build_step(step_comment rust_platform_static GROUP native

@@ -4,7 +4,7 @@
 include_guard(GLOBAL)
 set(launch_guard_source "${PROJECT_SOURCE_DIR}/native/launch_guard")
 set(launch_guard_library
-  "${CADRUMO_PATH_CARGO}/${CADRUMO_PIN_rust_target}/$<IF:$<CONFIG:Debug>,debug,release>/${CMAKE_STATIC_LIBRARY_PREFIX}cadrumo_launch_guard${CMAKE_STATIC_LIBRARY_SUFFIX}")
+  "${CADRUMO_CARGO_COMPONENTS_DIR}/${CADRUMO_PIN_rust_target}/$<IF:$<CONFIG:Debug>,debug,release>/${CMAKE_STATIC_LIBRARY_PREFIX}cadrumo_launch_guard${CMAKE_STATIC_LIBRARY_SUFFIX}")
 cadrumo_cargo_command(launch_guard_cargo
   --env "CADRUMO_NATIVE_CONTRACT=${CONTRACT_DIR}/contract.json")
 cadrumo_build_step(launch_guard_comment rust_launch_guard GROUP native

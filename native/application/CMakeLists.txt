@@ -3,7 +3,7 @@ cadrumo_cargo_command(application_cargo
   --env "CADRUMO_CONTRACT_RS=${CONTRACT_DIR}/contract.rs")
 set(application_manifest "${CMAKE_CURRENT_SOURCE_DIR}/Cargo.toml")
 set(application_profile "$<IF:$<CONFIG:Debug>,dev,release>")
-set(application_output "${CADRUMO_PATH_CARGO}/${CADRUMO_PIN_rust_target}/$<IF:$<CONFIG:Debug>,debug,release>/libcadrumo_application.rlib")
+set(application_output "${CADRUMO_CARGO_COMPONENTS_DIR}/${CADRUMO_PIN_rust_target}/$<IF:$<CONFIG:Debug>,debug,release>/libcadrumo_application.rlib")
 string(JSON application_layout_abi GET "${package_layout}" abi)
 cadrumo_cargo_command(application_artifact_probe
   --env "CADRUMO_CONTRACT_RS=${CONTRACT_DIR}/contract.rs"

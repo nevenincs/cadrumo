@@ -83,9 +83,12 @@ Cargo share the selected linker configuration; cross/sysroot builds require the
 reviewed `CADRUMO_RUST_LINKER` wrapper.
 Configured provisioning, product and build-tool actions execute the selected,
 hashed uv path; standalone commands may supply `--uv`. Native Cargo outputs live
-in `cargo/native`, separate from `cargo/desktop`. A changed native toolchain
-identity cleans only the admitted native target directory under an OS lock,
-then publishes its identity after a successful Cargo command. Debug and Release
+in `cargo/native`, separate from `cargo/desktop`. Each native Cargo target
+directory is a direct member of `cargo/native` and none contains another: the
+package components build in `cargo/native/components`, and each test, lint or
+separately built crate has its own sibling. A changed native toolchain identity
+cleans only the admitted target directory under an OS lock, then publishes its
+identity after a successful Cargo command. Debug and Release
 are the supported profiles; single-configuration generators require an explicit
 `CMAKE_BUILD_TYPE`.
 
@@ -128,8 +131,8 @@ behavior. Native code owns bootstrap before Python exists.
 | Concern | Authored owner | Generated output |
 | --- | --- | --- |
 | C interpreter host and CPython initialization | `native/interpreter/windows/`, `native/interpreter/posix/` and shared bridge | `<binary-dir>/bin/<Config>/` |
-| Shared Rust platform implementation and C ABI | `native/platform/` | `<binary-dir>/cargo/native/` |
-| Rust application library and compatibility probes | `native/application/` | `<binary-dir>/cargo/native/<rust-target>/<profile>/` |
+| Shared Rust platform implementation and C ABI | `native/platform/` | `<binary-dir>/cargo/native/components/` |
+| Rust application library and compatibility probes | `native/application/` | `<binary-dir>/cargo/native/components/<rust-target>/<profile>/` |
 | Shared package declarations and physical platform mappings | `native/package-layout.json`, `native/platforms/` | `<binary-dir>/generated/` |
 | Every packaged image's process environment: names and kinds, name groups, launch profiles, invocation tables, the storage-root rule and its vectors, package component locations, the native-host exit range | `native/application-environment.toml` | The `application_environment` section of the JSON contract, with matching Rust constants and C definitions |
 | Build-time contract projection | `dev/packaging/native/` | C header, Rust constants, JSON contract |

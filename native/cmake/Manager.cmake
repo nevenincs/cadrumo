@@ -10,7 +10,7 @@ include_guard(GLOBAL)
 if(NOT COMMAND cadrumo_cargo_command)
   message(FATAL_ERROR "Include Rust.cmake and the platform adapter before Manager.cmake")
 endif()
-foreach(required CADRUMO_PIN_rust_target CADRUMO_PATH_CARGO CADRUMO_HELPER CADRUMO_DEV_PYTHON CONTRACT_DIR
+foreach(required CADRUMO_PIN_rust_target CADRUMO_PATH_CARGO CADRUMO_CARGO_COMPONENTS_DIR CADRUMO_HELPER CADRUMO_DEV_PYTHON CONTRACT_DIR
     CADRUMO_ID_VERSION CADRUMO_ID_NAME CADRUMO_ID_APPLICATION_ID CADRUMO_ID_MANAGER_ID CADRUMO_ID_MANAGER_NAME)
   if(NOT DEFINED ${required} OR "${${required}}" STREQUAL "")
     message(FATAL_ERROR "Manager.cmake requires ${required}")
@@ -21,7 +21,7 @@ get_filename_component(manager_source "${CMAKE_CURRENT_LIST_DIR}/../manager" ABS
 set(manager_cargo_manifest "${manager_source}/Cargo.toml")
 set(manager_profile "$<IF:$<CONFIG:Debug>,dev,release>")
 set(CADRUMO_MANAGER_EXECUTABLE
-  "${CADRUMO_PATH_CARGO}/${CADRUMO_PIN_rust_target}/$<IF:$<CONFIG:Debug>,debug,release>/cadrumo-manager${CMAKE_EXECUTABLE_SUFFIX}")
+  "${CADRUMO_CARGO_COMPONENTS_DIR}/${CADRUMO_PIN_rust_target}/$<IF:$<CONFIG:Debug>,debug,release>/cadrumo-manager${CMAKE_EXECUTABLE_SUFFIX}")
 # The crate reads every name from these variables, and the runtime protocol from the generated
 # contract; it authors none of them itself. On Windows it embeds the rendered process manifest
 # that carries this build kind's package identity.
