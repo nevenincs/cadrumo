@@ -48,19 +48,30 @@ enum Settled {
     Unknown,
 }
 
+/// A change whose outcome the host cannot tell, logged with why: never with
+/// anything the result or its secret reply carried.
+fn unknown(definition: &str, cause: &str) -> Settled {
+    log::warn!("{definition}: outcome unknown: {cause}");
+    Settled::Unknown
+}
+
 /// What a lost answer means: a change may have happened, a read did not.
-fn lost(mutation: bool) -> Result<Settled> {
+fn lost(definition: &str, mutation: bool, cause: &str) -> Result<Settled> {
     if mutation {
-        Ok(Settled::Unknown)
+        Ok(unknown(definition, cause))
     } else {
+        log::warn!("{definition}: no answer: {cause}");
         Err(Failure::new("unavailable"))
     }
 }
 
 /// A submission the relay did not take, or whose answer it lost.
-fn not_submitted(failure: Failure) -> Result<Settled> {
+fn not_submitted(definition: &str, failure: Failure) -> Result<Settled> {
     match failure.code {
-        "unknown" => Ok(Settled::Unknown),
+        "unknown" => Ok(unknown(
+            definition,
+            "the relay lost the submission's answer",
+        )),
         "refused" if failure.reason.as_deref() == Some("unavailable") => {
             Err(Failure::new("unavailable"))
         }
@@ -72,16 +83,17 @@ fn not_submitted(failure: Failure) -> Result<Settled> {
     }
 }
 
-/// The settled result with the secret reply the runtime wrote after it.
+/// The settled result with the secret reply the runtime wrote after it, or
+/// why it could not be read: the relay's closed code.
 async fn secret_result(
     person: &HeldPerson,
     operation: String,
     definition: &'static str,
-) -> Result<(Value, SecretReply)> {
+) -> std::result::Result<(Value, SecretReply), String> {
     let person = person.clone();
     super::blocking(move || Ok(relay::lock(&person).secret_result(&operation, definition)))
-        .await?
-        .map_err(|_| protocol())
+        .await
+        .unwrap_or_else(|_| Err("the blocking read did not finish".to_owned()))
 }
 
 /// Submits `payload` for `definition` and follows it to its terminal
@@ -98,7 +110,7 @@ async fn settle(
     let subject = relay::subject(&relay::profile_of(person).await?);
     let operation = match relay::submit(person, definition, &subject, payload, mutation).await {
         Ok(operation) => operation,
-        Err(failure) => return not_submitted(failure),
+        Err(failure) => return not_submitted(definition, failure),
     };
     let relayed = relay::Relayed {
         person,
@@ -111,8 +123,16 @@ async fn settle(
         relay::follow(events, &relayed, |_| false),
     )
     .await;
-    let Ok(Ok(p)) = followed else {
-        return lost(mutation);
+    let p = match followed {
+        Ok(Ok(p)) => p,
+        Ok(Err(failure)) => {
+            return lost(
+                definition,
+                mutation,
+                &format!("following it failed: {}", failure.code),
+            );
+        }
+        Err(_) => return lost(definition, mutation, "it did not settle in time"),
     };
     if p["terminal_condition"] == "succeeded" {
         if secret {
@@ -121,16 +141,32 @@ async fn settle(
                     document["projection"].clone(),
                     Some(reply),
                 )),
-                Err(_) => lost(mutation),
+                Err(code) => lost(
+                    definition,
+                    mutation,
+                    &format!("its result with the secret reply was not read: {code}"),
+                ),
             };
         }
         return match relay::result(&relayed).await {
             Ok(document) => Ok(Settled::Succeeded(document["projection"].clone(), None)),
-            Err(_) => lost(mutation),
+            Err(failure) => lost(
+                definition,
+                mutation,
+                &format!(
+                    "its result was not read: {}",
+                    failure.reason.as_deref().unwrap_or(failure.code)
+                ),
+            ),
         };
     }
     if p["effect"] != "none" {
-        return Ok(Settled::Unknown);
+        let effect = p["effect"].as_str().unwrap_or("unnamed");
+        let condition = p["terminal_condition"].as_str().unwrap_or("unnamed");
+        return Ok(unknown(
+            definition,
+            &format!("it ended {condition} with effect {effect}"),
+        ));
     }
     let code = p["refusal_ref"]
         .as_str()
@@ -181,14 +217,26 @@ fn known<T>(settled: Settled, read: impl FnOnce(&Value) -> Option<T>) -> Result<
 /// it left, where it left one. A result that does not say what the change
 /// asked is unknown: the change did take effect.
 fn outcome<T>(
+    definition: &str,
     settled: Settled,
     read: impl FnOnce(&Value, Option<&[u8]>) -> Option<T>,
 ) -> Outcome<T> {
     match settled {
         Settled::Succeeded(projection, reply) => {
-            match read(&projection, reply.as_ref().map(|reply| &reply[..])) {
+            let secret = reply.as_ref().map(|reply| &reply[..]);
+            let length = secret.map(<[u8]>::len);
+            match read(&projection, secret) {
                 Some(result) => Outcome::Completed { result },
-                None => Outcome::Unknown,
+                None => {
+                    let reply = length.map_or("no secret reply".to_owned(), |length| {
+                        format!("a secret reply of {length} bytes")
+                    });
+                    unknown(
+                        definition,
+                        &format!("its result, with {reply}, did not read as the contract"),
+                    );
+                    Outcome::Unknown
+                }
             }
         }
         Settled::Refused { code, words } => Outcome::Refused { code, words },
@@ -249,7 +297,7 @@ pub async fn agent_key_add(
         "address": request.address,
     });
     let settled = run(&host, &profile, KEY_ADD, payload, true, true).await?;
-    Ok(outcome(settled, |projection, reply| {
+    Ok(outcome(KEY_ADD, settled, |projection, reply| {
         wire::added(projection, &profile, reply?)
     }))
 }
@@ -267,7 +315,7 @@ pub async fn agent_key_display(
     payload["address"] = json!(address);
     let key_id = key_id.to_ascii_lowercase();
     let settled = run(&host, &profile, KEY_DISPLAY, payload, true, true).await?;
-    Ok(outcome(settled, |projection, reply| {
+    Ok(outcome(KEY_DISPLAY, settled, |projection, reply| {
         wire::displayed(projection, &profile, &key_id, reply?)
     }))
 }
@@ -287,7 +335,7 @@ pub async fn agent_key_remove(
     }
     let key_id = key_id.to_ascii_lowercase();
     let settled = run(&host, &profile, KEY_REMOVE, payload, true, false).await?;
-    Ok(outcome(settled, |projection, _| {
+    Ok(outcome(KEY_REMOVE, settled, |projection, _| {
         wire::removed(projection, &profile, &key_id)
     }))
 }
@@ -327,7 +375,7 @@ pub async fn door_switch_set(
         "expected_revision": change.expected_revision,
     });
     let settled = run(&host, &profile, SWITCH_SET, payload, true, false).await?;
-    Ok(outcome(settled, |projection, _| {
+    Ok(outcome(SWITCH_SET, settled, |projection, _| {
         wire::switch(projection, &profile)
     }))
 }
@@ -348,9 +396,18 @@ pub async fn door_switch_off_attached(
 fn switched_off(switched: SwitchedOff) -> Result<Outcome<Switch>> {
     match switched {
         SwitchedOff::Switched(record) => Ok(serde_json::from_value(Value::Object(record))
-            .map_or(Outcome::Unknown, |result| Outcome::Completed { result })),
+            .map_or_else(
+                |_| {
+                    unknown("door switch-off", "the answer did not read as the switch");
+                    Outcome::Unknown
+                },
+                |result| Outcome::Completed { result },
+            )),
         SwitchedOff::Refused(code) => Ok(Outcome::Refused { code, words: None }),
-        SwitchedOff::Unheard => Ok(Outcome::Unknown),
+        SwitchedOff::Unheard => {
+            unknown("door switch-off", "the attach lost the answer");
+            Ok(Outcome::Unknown)
+        }
         SwitchedOff::NotAttached => Err(Failure::new("unavailable")),
     }
 }
@@ -378,11 +435,13 @@ mod tests {
         let read =
             |projection: &Value, reply: Option<&[u8]>| wire::added(projection, profile, reply?);
         assert_eq!(
-            serde_json::to_value(outcome(succeeded(projection.clone(), None), read)).unwrap(),
+            serde_json::to_value(outcome(KEY_ADD, succeeded(projection.clone(), None), read))
+                .unwrap(),
             json!({"kind": "unknown"})
         );
         assert_eq!(
-            serde_json::to_value(outcome(succeeded(projection, Some(b"{}")), read)).unwrap(),
+            serde_json::to_value(outcome(KEY_ADD, succeeded(projection, Some(b"{}")), read))
+                .unwrap(),
             json!({"kind": "unknown"})
         );
         let refused = Settled::Refused {
@@ -390,23 +449,87 @@ mod tests {
             words: None,
         };
         assert_eq!(
-            serde_json::to_value(outcome(refused, read)).unwrap(),
+            serde_json::to_value(outcome(KEY_ADD, refused, read)).unwrap(),
             json!({"kind": "refused", "code": "person_act_required", "words": null})
         );
     }
 
+    /// The key acts' settled results and secret frames exactly as the
+    /// runtime writes them to the window's connection, produced by its own
+    /// models; the key in them is synthetic.
+    const KEY_SECRET_VECTORS: &str =
+        include_str!("../../../../../application/tests/data/api-key-secret-reply-vectors.json");
+
+    #[test]
+    fn an_add_and_a_display_read_the_runtimes_own_result_and_secret_frame_as_completed() {
+        let vectors: Value = serde_json::from_str(KEY_SECRET_VECTORS).unwrap();
+        let profile = vectors["profile_id"].as_str().unwrap();
+        let settled = |act: &str| {
+            let vector = &vectors[act];
+            let secret = vector["secret"].as_str().unwrap().as_bytes();
+            assert_eq!(
+                vector["projected"]["secret_byte_count"].as_u64(),
+                Some(secret.len() as u64)
+            );
+            // As `settle` hands it on: the result document's projection.
+            succeeded(
+                vector["projected"]["document"]["projection"].clone(),
+                Some(secret),
+            )
+        };
+        let key_id = vectors["add"]["key_id"].as_str().unwrap();
+        let added = outcome(KEY_ADD, settled("add"), |projection, reply| {
+            wire::added(projection, profile, reply?)
+        });
+        let Outcome::Completed { result: added } = added else {
+            panic!("the add did not read as completed");
+        };
+        assert_eq!(added.key.key_id, key_id);
+        assert_eq!(added.secret.key_id, key_id);
+        assert!(added.secret.key.starts_with("cdk1_"));
+        assert!(
+            added
+                .secret
+                .configurations
+                .claude_code
+                .contains(&added.secret.key)
+        );
+        assert!(!added.secret.configurations.codex.is_empty());
+        assert!(
+            added
+                .secret
+                .configurations
+                .cursor
+                .contains(&added.secret.key)
+        );
+        let displayed = outcome(KEY_DISPLAY, settled("display"), |projection, reply| {
+            wire::displayed(projection, profile, key_id, reply?)
+        });
+        let Outcome::Completed { result: displayed } = displayed else {
+            panic!("the display did not read as completed");
+        };
+        assert_eq!(displayed.secret.key_id, key_id);
+        // The window's answer carries the key only inside its secret member.
+        let answered = serde_json::to_value(&displayed).unwrap();
+        assert_eq!(answered["secret"]["kind"], "api_key");
+        assert!(!format!("{displayed:?}").contains(&displayed.secret.key));
+    }
+
     #[test]
     fn a_lost_or_refused_read_is_no_answer_and_a_lost_change_is_unknown() {
-        assert_eq!(lost(false).err().unwrap().code, "unavailable");
-        assert!(matches!(lost(true), Ok(Settled::Unknown)));
+        assert_eq!(
+            lost(KEY_LIST, false, "lost").err().unwrap().code,
+            "unavailable"
+        );
+        assert!(matches!(lost(KEY_ADD, true, "lost"), Ok(Settled::Unknown)));
         let mut refusal = Failure::new("refused");
         refusal.reason = Some("person_act_required".into());
         assert!(matches!(
-            not_submitted(refusal),
+            not_submitted(KEY_ADD, refusal),
             Ok(Settled::Refused { code, .. }) if code == "person_act_required"
         ));
         assert!(matches!(
-            not_submitted(Failure::new("unknown")),
+            not_submitted(KEY_ADD, Failure::new("unknown")),
             Ok(Settled::Unknown)
         ));
     }

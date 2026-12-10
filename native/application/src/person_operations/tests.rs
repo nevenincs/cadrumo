@@ -2579,3 +2579,37 @@ fn a_secret_result_without_its_frame_or_not_yet_settled_or_of_another_act_is_ref
         assert_eq!(fake.sent().len(), 1);
     }
 }
+
+/// The key acts' settled results and secret frames as the runtime writes
+/// them on the person's desktop connection, produced by its own models.
+const KEY_SECRET_VECTORS: &str = include_str!("../../tests/data/api-key-secret-reply-vectors.json");
+
+#[test]
+fn a_key_acts_secret_result_reads_as_the_runtime_frames_it_with_its_announced_byte_count() {
+    let vectors: Value = serde_json::from_str(KEY_SECRET_VECTORS).unwrap();
+    for act in ["add", "display"] {
+        let vector = &vectors[act];
+        let contract = vector["contract"].clone();
+        let definition = contract["definition_id"].as_str().unwrap().to_owned();
+        let secret = vector["secret"].as_str().unwrap().as_bytes();
+        assert_eq!(
+            vector["projected"]["secret_byte_count"].as_u64(),
+            Some(secret.len() as u64)
+        );
+        let fake = Fake::new(vec![
+            reply(observed(succeeded(&operation(), &contract))),
+            reply(vector["projected"].clone()),
+        ]);
+        *fake.secret_reply.lock().unwrap() = Some(secret.to_vec());
+        let (document, read) = OperationRelay::new()
+            .secret_result(&fake, &session(), &operation(), &definition)
+            .unwrap_or_else(|failure| panic!("{act}: {failure:?}"));
+        assert_eq!(
+            Value::Object(document),
+            vector["projected"]["document"],
+            "{act}"
+        );
+        assert_eq!(&read[..], secret, "{act}");
+        assert!(fake.finished(), "{act}");
+    }
+}

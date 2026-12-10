@@ -276,9 +276,31 @@ pub(super) fn key_list(projection: &Value, profile: &str) -> Option<KeyList> {
 
 /// The secret reply for `key_id`, read from its frame's bytes. Anything but
 /// that one document is unreadable; nothing of it is kept or formatted.
+/// Why it was unreadable is logged by the error's category and position
+/// alone: serde's message can quote the text it read.
 pub(super) fn key_secret(frame: &[u8], key_id: &str) -> Option<KeySecret> {
-    let secret: KeySecret = serde_json::from_slice(frame).ok()?;
-    (secret.key_id == key_id && !secret.key.is_empty()).then_some(secret)
+    let secret: KeySecret = match serde_json::from_slice(frame) {
+        Ok(secret) => secret,
+        Err(error) => {
+            log::warn!(
+                "secret reply of {} bytes unreadable: {:?} error at line {} column {}",
+                frame.len(),
+                error.classify(),
+                error.line(),
+                error.column()
+            );
+            return None;
+        }
+    };
+    if secret.key_id != key_id {
+        log::warn!("secret reply names another key than the result");
+        return None;
+    }
+    if secret.key.is_empty() {
+        log::warn!("secret reply carries an empty key");
+        return None;
+    }
+    Some(secret)
 }
 
 /// `user-profile.api-key.add` for exactly `profile`, with its secret reply.

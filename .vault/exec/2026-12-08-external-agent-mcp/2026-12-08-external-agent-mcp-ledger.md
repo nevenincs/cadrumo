@@ -5,7 +5,7 @@ tags:
 date: '2026-12-08'
 modified: '2026-12-10'
 body_schema: 'body-v2'
-body_hash: 'sha256:7ff4d1f645f3c38f02733701e6e89c063dc7df75f51dc238d3e2cd239c35a552'
+body_hash: 'sha256:92a0e87951e7859a04a101e96202bd9eee228872cf76868952aecfdb70041f8f'
 related:
   - "[[2026-12-08-external-agent-mcp-plan]]"
 ---
@@ -1042,6 +1042,14 @@ related:
 - `S44` `verify:` `host-contract.mjs --module agent-access --check` -> `pass`
 - `S44` `verify:` `playwright scenarios agent-access.spec.ts (4)` -> `pass`
 - `S44` `verify:` `pytest dev/locales/tests` -> `pass`
+- `S35` `M` `native/application/src/person_operations/lifecycle.rs`
+- `S35` `A` `native/application/tests/data/api-key-secret-reply-vectors.json`
+- `S35` `A` `src/cadrumo/application/user_profile/tests/api_key_secret_reply_vector_source.py`
+- `S35` `A` `src/cadrumo/application/user_profile/tests/test_api_key_secret_reply_vectors.py`
+- `S35` `verify:` `cargo test application person_operations 46, vector test fails without the fix` -> `pass`
+- `S35` `verify:` `desktop host tests agent_access 13 and agent::person 44 in a private target` -> `pass`
+- `S35` `verify:` `desktop clippy all-targets and application clippy platform` -> `pass`
+- `S35` `verify:` `pytest secret reply vectors, ruff, ty` -> `pass`
 
 ## Notes
 
@@ -1147,3 +1155,4 @@ related:
 - `S20` R05, R06, R10-R15 driven on the key path; the stand-in holds one signed-in person, as the runtime does
 - `S28` Follow-up: a key session fills a left-out payload `profile_id` from its key's profile; describe shows it optional; door status names the profile id (status serves no display name)
 - `S28` lint-imports: one broken contract from an uncommitted file of another session `(user_profile/tests/api_key_secret_reply_vector_source.py),` not this change
+- `S35` Add and Show ended Unknown because the relay's closed `operation_projected` envelope refused the `secret_byte_count` member the runtime names before the secret frame; every Unknown now logs its cause, never the key; no desktop build or launch per coordinator
