@@ -73,7 +73,10 @@ class ProfileViewHouseholdDraft(BaseModel):
 
 
 class ProfileViewOperationRequest(CredentialFreeOperationRequest):
-    """Read one page, optionally pinned to a previously observed revision.
+    """Read one page; a later page echoes the first page's record_revision and content_digest.
+
+    Pinning keeps every page of one read on the same profile state: a continuation sends
+    them as ``expected_revision`` and ``expected_content_digest``.
 
     ``household_draft`` re-resolves which leaves one household row asks for answers that are
     not saved. It is read for that resolution alone: never stored, logged or echoed, and the
@@ -91,10 +94,24 @@ class ProfileViewOperationRequest(CredentialFreeOperationRequest):
         "setup asks of this profile with the answer each one states. "
         "Read actual facts before asking the user."
     )
-    cursor: NonNegativeInt = 0
+    cursor: NonNegativeInt = Field(
+        default=0,
+        description="Index of the first item to return. Leave it 0 for the first page. A continuation "
+        "(cursor above 0) passes the previous page's next_cursor and must also pin the profile with "
+        "expected_revision and expected_content_digest.",
+    )
     limit: int = Field(default=PROFILE_VIEW_MAX_ITEMS, ge=1, le=PROFILE_VIEW_MAX_ITEMS)
-    expected_revision: int | None = Field(default=None, ge=1)
-    expected_content_digest: ContentDigest | None = None
+    expected_revision: int | None = Field(
+        default=None,
+        ge=1,
+        description="Required when cursor is above 0: the record_revision the first page returned. "
+        "A continuation over a changed profile is refused as stale; read from cursor 0 again.",
+    )
+    expected_content_digest: ContentDigest | None = Field(
+        default=None,
+        description="Required when cursor is above 0: the content_digest the first page returned, "
+        "sent together with expected_revision.",
+    )
     output_language: OutputLanguage = OutputLanguage.ES
     household_draft: ProfileViewHouseholdDraft | None = Field(default=None, repr=False)
 
@@ -104,7 +121,10 @@ class ProfileViewOperationRequest(CredentialFreeOperationRequest):
         if (self.expected_revision is None) != (self.expected_content_digest is None):
             raise ValueError("profile view revision and digest must be pinned together")
         if self.cursor and self.expected_revision is None:
-            raise ValueError("a continuation requires its exact profile revision and digest")
+            raise ValueError(
+                "a continuation (cursor above 0) requires expected_revision and expected_content_digest "
+                "from the first page's record_revision and content_digest"
+            )
         if self.household_draft is not None and self.page_kind is not ProfileViewPageKind.FAMILY_ROWS:
             raise ValueError("a household draft is read through the family rows page")
         return self
@@ -447,13 +467,24 @@ class ProfileViewOperationResult(BaseModel):
     page_kind: ProfileViewPageKind
     outcome: Literal["page", "refused"]
     refusal_code: ProfileViewRefusalCode | None = None
-    record_revision: int = Field(ge=1)
-    content_digest: ContentDigest
+    record_revision: int = Field(
+        ge=1,
+        description="Profile revision this page was read at. Echo it as expected_revision when asking for "
+        "the next page.",
+    )
+    content_digest: ContentDigest = Field(
+        description="Profile content digest this page was read at. Echo it as expected_content_digest when "
+        "asking for the next page."
+    )
     setup_state: ProfileSetupState
     schema_version: int = Field(ge=1)
     valid: bool
     cursor: NonNegativeInt
-    next_cursor: NonNegativeInt | None = None
+    next_cursor: NonNegativeInt | None = Field(
+        default=None,
+        description="Cursor of the next page, or null when this is the last one. Pass it as cursor together "
+        "with expected_revision and expected_content_digest.",
+    )
     total_items: NonNegativeInt
     items: tuple[ProfileViewItem, ...] = ()
 
