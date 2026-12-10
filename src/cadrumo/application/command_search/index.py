@@ -127,7 +127,8 @@ class CommandIndex:
             self._connection = self._build_fts(self._docs)
 
     def _build_fts(self, docs: Sequence[CommandDoc]) -> sqlite3.Connection:
-        connection = sqlite3.connect(":memory:")
+        # A kept index may be searched from another thread; its owner serializes every use.
+        connection = sqlite3.connect(":memory:", check_same_thread=False)
         connection.execute(
             "CREATE TABLE commands(rowid INTEGER PRIMARY KEY, command_key TEXT NOT NULL, tool_name TEXT NOT NULL)"
         )

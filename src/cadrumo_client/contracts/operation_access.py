@@ -6,7 +6,7 @@ from collections.abc import Callable
 from typing import Annotated, ClassVar, Final, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, Field, JsonValue
+from pydantic import BaseModel, Field, JsonValue, model_validator
 
 from cadrumo.application.operations.frontend_requests import (
     OperationCancellationRequestV1,
@@ -137,13 +137,34 @@ OPERATION_CONTRACTS_MAXIMUM_DEFINITIONS: Final = 1024
 """The most definitions one description read names; every registered operation fits within it."""
 
 
+class OperationContractHeld(BaseModel):
+    """A description the asker already holds, named by its definition and its contract digest."""
+
+    model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
+    definition_id: OperationDefinitionId
+    definition_contract_digest: ContentDigest
+
+
 class OperationContracts(OperationTarget):
-    """Discover several permitted current registered definitions in one exchange, each as one read would."""
+    """Discover several permitted current registered definitions in one exchange, each as one read would.
+
+    ``held`` names descriptions the asker already has. A permitted definition
+    whose current contract digest is the one held is answered as unchanged
+    rather than described again; authorization is the same as for a description.
+    """
 
     action: Literal["operation_contracts"] = "operation_contracts"
     definition_ids: tuple[OperationDefinitionId, ...] = Field(
         min_length=1, max_length=OPERATION_CONTRACTS_MAXIMUM_DEFINITIONS
     )
+    held: tuple[OperationContractHeld, ...] = Field(default=(), max_length=OPERATION_CONTRACTS_MAXIMUM_DEFINITIONS)
+
+    @model_validator(mode="after")
+    def _held_among_asked(self) -> OperationContracts:
+        held = [item.definition_id for item in self.held]
+        if len(set(held)) != len(held) or not set(held) <= set(self.definition_ids):
+            raise ValueError("a held description must name a definition asked for, once")
+        return self
 
 
 class OperationResult(OperationTarget):
@@ -254,6 +275,8 @@ class OperationContractsReply(OperationReplyIdentity):
     kind: Literal["operation_contracts"] = "operation_contracts"
     descriptions: tuple[OperationPublicDefinitionDescriptionV1, ...]
     withheld: tuple[OperationContractWithheld, ...]
+    unchanged: tuple[OperationDefinitionId, ...] = ()
+    """Permitted definitions the asker holds at their current contract digest."""
 
 
 OPERATION_CONTRACTS_MAXIMUM_BYTES: Final = 8 * 1024 * 1024

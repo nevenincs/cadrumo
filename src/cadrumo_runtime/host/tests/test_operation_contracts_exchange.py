@@ -22,6 +22,7 @@ from cadrumo_client.contracts.access_refusals import AccessDenialCode
 from cadrumo_client.contracts.deadline_budget import exchange_deadline
 from cadrumo_client.contracts.operation_access import (
     OperationContract,
+    OperationContractHeld,
     OperationContractReply,
     OperationContracts,
     OperationContractsReply,
@@ -117,5 +118,29 @@ def test_one_exchange_describes_the_whole_scope_as_single_reads_do(
                 assert worker_reads == [_READ]
                 assert described[_READ].contract == single.contract
                 assert described[_READ].request_json_schema == single.request_json_schema
+
+                # Held at its digest a permitted description comes back unchanged; at another digest it is
+                # described again, and holding one grants nothing outside the scope.
+                digests = {key: item.contract.definition_contract_digest for key, item in described.items()}
+                other = next(digest for key, digest in digests.items() if digest != digests[_READ])
+                held = {**digests, _READ: other, outside: digests[_READ]}
+                again = client.operation(
+                    OperationContracts(
+                        request_id=uuid4(),
+                        profile_id=profile_id,
+                        session_id=session_id,
+                        definition_ids=(*sorted(scope), outside),
+                        held=tuple(
+                            OperationContractHeld(definition_id=key, definition_contract_digest=digest)
+                            for key, digest in sorted(held.items())
+                        ),
+                    ),
+                    deadline=exchange_deadline(),
+                )
+                assert isinstance(again, OperationContractsReply), again
+                assert [item.contract for item in again.descriptions] == [described[_READ].contract]
+                assert set(again.unchanged) == described.keys() - {_READ}
+                assert {item.definition_id: item.code for item in again.withheld} == withheld
+                assert worker_reads == [_READ]
             finally:
                 client.close()

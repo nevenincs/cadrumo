@@ -3,15 +3,17 @@
 from __future__ import annotations
 
 import time
+from collections.abc import Iterable
 from datetime import timedelta
 from types import SimpleNamespace
-from typing import NoReturn, cast, override
+from typing import Any, NoReturn, cast, override
 from uuid import UUID, uuid4
 
 import pytest
 
 from cadrumo.application.auth.auth_read_contracts import AUTH_READ_OPERATION_DEFINITION_ID
 from cadrumo.application.auth.read_operation import build_auth_read_definition, build_auth_read_registration
+from cadrumo.application.command_search.index import CommandDoc, CommandIndex
 from cadrumo.application.ledger.attachment_mutation_operation import (
     LEDGER_ATTACH_OPERATION_DEFINITION_ID,
     LEDGER_DETACH_OPERATION_DEFINITION_ID,
@@ -28,15 +30,19 @@ from cadrumo_client.contracts.access_refusals import AccessDenialCode
 from cadrumo_client.contracts.access_vocabulary import AccessScope
 from cadrumo_client.contracts.contracts import RefusalCode, RefusalError
 from cadrumo_client.contracts.deadline_budget import DEFAULT_TIMEOUT_POLICY
-from cadrumo_client.contracts.operation_access import OperationContractsReply, OperationContractWithheld
+from cadrumo_client.contracts.operation_access import (
+    OperationContractHeld,
+    OperationContractsReply,
+    OperationContractWithheld,
+)
 from cadrumo_client.transport.frontend_client import FrontendClient
 from cadrumo_client.transport.frontend_client_contracts import FrontendRefusedError
 from cadrumo_mcp.mcp.access_scope import surface_scope
 from cadrumo_mcp.mcp.surfaces import DEFAULT_MCP_SURFACE, MCP_SURFACES
 
-from .. import admitted_operations
+from .. import admitted_operations, operation_contract_cache, operation_search
 from .. import runtime_adapter as mcp_runtime
-from ..operation_contract_cache import OperationContractCache
+from ..operation_contract_cache import OperationContractCache, PublicOperationDescriptions
 from ..runtime_adapter import RuntimeMcpAdapter
 from ..served_words import McpNotice
 from ..server import build_server
@@ -86,6 +92,7 @@ class AdmittedClient:
         self.session_id = uuid4()
         self.registry = registry
         self.described: list[str] = []
+        self.held: list[tuple[OperationContractHeld, ...]] = []
         self.permitted_reads = 0
         self.closed = False
         operations = {definition.definition_id for definition in registry.definitions} | {_DENIED_DEFINITION_ID}
@@ -103,6 +110,9 @@ class AdmittedClient:
     def describe(self, definition_id: str, *, deadline: float) -> OperationPublicDefinitionDescriptionV1:
         assert deadline > 0
         self.described.append(definition_id)
+        return self._authorized(definition_id)
+
+    def _authorized(self, definition_id: str) -> OperationPublicDefinitionDescriptionV1:
         if self.failure is not None:
             raise FrontendRefusedError(self.failure)
         if definition_id == _DENIED_DEFINITION_ID:
@@ -111,27 +121,40 @@ class AdmittedClient:
             raise FrontendRefusedError(self.refusals[definition_id])
         return self.registry.describe_public_definition(definition_id)
 
-    def describe_each(self, definition_ids: tuple[str, ...], *, deadline: float) -> OperationContractsReply:
-        """Answer as the runtime's one-exchange read does: each definition described or withheld with its reason."""
+    def describe_each(
+        self, definition_ids: tuple[str, ...], *, deadline: float, held: tuple[OperationContractHeld, ...] = ()
+    ) -> OperationContractsReply:
+        """Answer as the runtime's one-exchange read does: each definition described, unchanged or withheld."""
         assert deadline > 0
         self.permitted_reads += 1
+        self.held.append(held)
+        digests = {item.definition_id: item.definition_contract_digest for item in held}
         descriptions: list[OperationPublicDefinitionDescriptionV1] = []
         withheld: list[OperationContractWithheld] = []
+        unchanged: list[str] = []
         for definition_id in definition_ids:
             try:
-                descriptions.append(AdmittedClient.describe(self, definition_id, deadline=deadline))
+                description = AdmittedClient._authorized(self, definition_id)
             except FrontendRefusedError as refused:
+                self.described.append(definition_id)
                 if self.failure is not None:
                     raise
                 withheld.append(
                     OperationContractWithheld(definition_id=definition_id, code=AccessDenialCode(refused.reason))
                 )
+                continue
+            if digests.get(definition_id) == description.contract.definition_contract_digest:
+                unchanged.append(definition_id)
+            else:
+                self.described.append(definition_id)
+                descriptions.append(description)
         return OperationContractsReply(
             request_id=uuid4(),
             runtime_boot_id=uuid4(),
             connection_id=uuid4(),
             descriptions=tuple(descriptions),
             withheld=tuple(withheld),
+            unchanged=tuple(unchanged),
         )
 
     def operation(self, request: object, *, deadline: float) -> NoReturn:
@@ -283,13 +306,15 @@ class _SlowConnectionClient(AdmittedClient):
         return super().describe(definition_id, deadline=deadline)
 
     @override
-    def describe_each(self, definition_ids: tuple[str, ...], *, deadline: float) -> OperationContractsReply:
+    def describe_each(
+        self, definition_ids: tuple[str, ...], *, deadline: float, held: tuple[OperationContractHeld, ...] = ()
+    ) -> OperationContractsReply:
         self._require_open()
         time.sleep(self.read_seconds)
         if time.monotonic() > deadline:
             self.cut.extend(definition_ids)
             raise RefusalError(RefusalCode.TIMEOUT)
-        return super().describe_each(definition_ids, deadline=deadline)
+        return super().describe_each(definition_ids, deadline=deadline, held=held)
 
 
 @pytest.mark.anyio
@@ -326,6 +351,14 @@ async def test_a_search_out_of_time_keeps_the_session_and_resumes_from_what_it_r
 _PERMITTED_IDS = sorted(
     (AUTH_READ_OPERATION_DEFINITION_ID, LEDGER_ATTACH_OPERATION_DEFINITION_ID, LEDGER_DETACH_OPERATION_DEFINITION_ID)
 )
+
+
+@pytest.fixture(autouse=True)
+def _process_descriptions(monkeypatch: pytest.MonkeyPatch) -> PublicOperationDescriptions:
+    """Give each test a process of its own, whose sessions share only what it read."""
+    descriptions = PublicOperationDescriptions()
+    monkeypatch.setattr(operation_contract_cache, "PROCESS_DESCRIPTIONS", descriptions)
+    return descriptions
 
 
 async def _all_pages(adapter: RuntimeMcpAdapter, args: dict[str, object]) -> list[dict[str, object]]:
@@ -586,6 +619,51 @@ async def test_reauthentication_starts_a_fresh_description_cache(monkeypatch: py
         await adapter.close()
     assert sorted(original.described) == sorted(replacement.described)
     assert sorted(set(replacement.described)) == sorted({*_PERMITTED_IDS, _DENIED_DEFINITION_ID})
+
+
+@pytest.mark.anyio
+async def test_a_reopened_session_searches_warm_and_is_served_only_what_its_runtime_session_permits(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A session opened after another retired names what the process holds; its runtime still decides each one."""
+    profile_id = uuid4()
+    registry = operation_search_tool_registry()
+    built: list[int] = []
+    build = operation_search.build_command_index
+
+    def counted(docs: Iterable[CommandDoc]) -> CommandIndex:
+        built.append(1)
+        return build(docs)
+
+    monkeypatch.setattr(operation_search, "build_command_index", counted)
+    monkeypatch.setattr(operation_search, "_INDEXES", operation_search._OperationIndexes())
+    retired = AdmittedClient(profile_id, registry)
+    narrower = AdmittedClient(
+        profile_id, registry, refusals={LEDGER_DETACH_OPERATION_DEFINITION_ID: "operation_denied"}
+    )
+    same = AdmittedClient(profile_id, registry)
+    found: list[dict[str, Any]] = []
+    for client in (retired, narrower, same):
+        adapter = RuntimeMcpAdapter(profile_id=profile_id, client=cast(FrontendClient, client))
+        try:
+            found.append(await adapter.call("search", {"query": "ledger"}))
+        finally:
+            await adapter.close()
+    first, narrowed, again = ([row["definition_id"] for row in page["operations"]] for page in found)
+    assert first == again
+    assert sorted(first) == [LEDGER_ATTACH_OPERATION_DEFINITION_ID, LEDGER_DETACH_OPERATION_DEFINITION_ID]
+    # The runtime withheld one the process holds, so it is not served though its description is at hand.
+    assert narrowed == [LEDGER_ATTACH_OPERATION_DEFINITION_ID]
+    digests = {item: registry.lookup_public_contract(item).definition_contract_digest for item in _PERMITTED_IDS}
+    for client in (narrower, same):
+        assert [{item.definition_id: item.definition_contract_digest for item in held} for held in client.held] == [
+            digests
+        ]
+    # Nothing held is sent again; the runtime only looked afresh at what it withheld.
+    assert same.described == [_DENIED_DEFINITION_ID]
+    assert narrower.described == [LEDGER_DETACH_OPERATION_DEFINITION_ID, _DENIED_DEFINITION_ID]
+    # The reopened session with the same permitted set ranks over the index already built.
+    assert len(built) == 2
 
 
 def test_contract_cache_is_not_shared_across_sessions_or_profiles() -> None:

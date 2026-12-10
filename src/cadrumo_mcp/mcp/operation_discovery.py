@@ -201,14 +201,18 @@ def _read_missing(client: FrontendClient, contracts: OperationContractCache, sco
 
     The runtime describes those this session may see and withholds the rest
     with the reason one read of it would give; the descriptions are remembered
-    as single reads are. Return the withheld reasons by definition.
+    as single reads are. One the process already holds is named by its digest
+    and, when the runtime answers it unchanged for this session, is served
+    without being sent again. Return the withheld reasons by definition.
     """
     missing = tuple(definition_id for definition_id in scope if contracts.remembered(client, definition_id) is None)
     if not missing:
         return {}
-    answered = client.describe_each(missing, deadline=time.monotonic() + _CONTRACT_READ_SECONDS)
+    held = contracts.held(client, missing)
+    answered = client.describe_each(missing, deadline=time.monotonic() + _CONTRACT_READ_SECONDS, held=held)
     for description in answered.descriptions:
         contracts.remember(client, description)
+    contracts.confirm(client, held, answered.unchanged)
     return {item.definition_id: item.code.value for item in answered.withheld}
 
 

@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import re
+import threading
+from collections import OrderedDict
 from collections.abc import Sequence
 
-from cadrumo.application.command_search.index import CommandDoc, build_command_index
+from cadrumo.application.command_search.index import CommandDoc, CommandHit, CommandIndex, build_command_index
 from cadrumo.application.operations.registry import OperationPublicDefinitionDescriptionV1
 from cadrumo.application.operations.request_schema_wording import worded_request_schema
 
@@ -40,12 +42,49 @@ def rank_operations(
     if not query.strip():
         return tuple(permitted)
     by_id = {description.contract.definition_id: description for description in permitted}
-    index = build_command_index(_operation_search_document(description, language) for description in permitted)
-    try:
-        hits = index.search(query, limit=len(permitted))
-    finally:
-        index.close()
+    hits = _INDEXES.search(query, permitted, language)
     return tuple(by_id[hit.command_key] for hit in hits)
+
+
+class _OperationIndexes:
+    """The ranker's indexes for the latest permitted sets, each by its language and its contracts' digests.
+
+    An index is words only, built from public descriptions that every session
+    asking with the same set may see, so a session reuses one built for
+    another; the set itself is the asking session's own permitted set.
+    """
+
+    _KEPT = 8
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._indexes: OrderedDict[tuple[str, tuple[tuple[str, str], ...]], CommandIndex] = OrderedDict()
+
+    def search(
+        self, query: str, permitted: Sequence[OperationPublicDefinitionDescriptionV1], language: str
+    ) -> tuple[CommandHit, ...]:
+        key = (
+            language,
+            tuple(
+                sorted(
+                    (str(item.contract.definition_id), item.contract.definition_contract_digest) for item in permitted
+                )
+            ),
+        )
+        # One lock covers building, searching and closing: an index is one in-memory connection.
+        with self._lock:
+            index = self._indexes.get(key)
+            if index is None:
+                index = build_command_index(_operation_search_document(item, language) for item in permitted)
+                self._indexes[key] = index
+                while len(self._indexes) > self._KEPT:
+                    self._indexes.popitem(last=False)[1].close()
+            else:
+                self._indexes.move_to_end(key)
+            return index.search(query, limit=len(permitted))
+
+
+_INDEXES = _OperationIndexes()
 
 
 def _operation_search_document(description: OperationPublicDefinitionDescriptionV1, language: str) -> CommandDoc:

@@ -91,8 +91,10 @@ class _AdmittedClient:
         self.described.append(definition_id)
         return self.registry.describe_public_definition(definition_id)
 
-    def describe_each(self, definition_ids: tuple[str, ...], *, deadline: float) -> OperationContractsReply:
-        """Describe each named definition in one exchange, as the runtime does for a scope that holds them all."""
+    def describe_each(
+        self, definition_ids: tuple[str, ...], *, deadline: float, held: tuple[object, ...] = ()
+    ) -> OperationContractsReply:
+        """Describe each named definition in one exchange, as a runtime that confirms no held description does."""
         return OperationContractsReply(
             request_id=uuid4(),
             runtime_boot_id=uuid4(),

@@ -732,8 +732,10 @@ class ProfileConnectionOperationMixin:
         release_guard.enter_context(host.guard)
         status = _admitted_status(self._status(connection, host, request.request_id, request.session_id))
         scope = status.status.effective_scope.operations
+        held = {item.definition_id: item.definition_contract_digest for item in request.held}
         descriptions = []
         withheld = []
+        unchanged = []
         for definition_id in sorted(set(request.definition_ids)):
             try:
                 if definition_id not in scope:
@@ -752,13 +754,17 @@ class ProfileConnectionOperationMixin:
                     raise
                 withheld.append(OperationContractWithheld(definition_id=definition_id, code=refused.reason))
                 continue
-            descriptions.append(description)
+            if held.get(definition_id) == description.contract.definition_contract_digest:
+                unchanged.append(definition_id)
+            else:
+                descriptions.append(description)
         reply = OperationContractsReply(
             request_id=request.request_id,
             runtime_boot_id=self.boot,
             connection_id=context.connection_id,
             descriptions=tuple(descriptions),
             withheld=tuple(withheld),
+            unchanged=tuple(unchanged),
         )
         return reply, status.status.session_expires_at
 
