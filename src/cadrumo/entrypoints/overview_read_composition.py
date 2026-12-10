@@ -39,6 +39,7 @@ from ..application.overview.read_payload import (
     OverviewReadPayload,
     OverviewStatusRead,
 )
+from ..application.overview.read_ports import OverviewReadProgress
 from ..application.overview.read_projection import (
     OverviewCalendarSurveySnapshot,
     OverviewDraftSnapshot,
@@ -210,14 +211,56 @@ def _modelo_202_instalment_facts(
     )
 
 
+class _StatusSteps:
+    """Count a status capture's sequential steps and report each one as it finishes."""
+
+    # Profile load and applicability evidence precede every status capture; a
+    # period status then reads its drafts, while the profile status builds the
+    # status report and the year's calendar.
+    _PERIOD_TOTAL = 3
+    _PROFILE_TOTAL = 4
+
+    def __init__(self, progress: OverviewReadProgress | None, total: int) -> None:
+        self._progress = progress
+        self._total = total
+        self._completed = 0
+        if progress is not None:
+            progress(completed=0, total=total)
+
+    @classmethod
+    def for_request(cls, request: OverviewReadRequest, progress: OverviewReadProgress | None) -> _StatusSteps:
+        """Report only for a status read, whose step count its period decides."""
+        if request.kind is not OverviewReadKind.STATUS:
+            return cls(None, 0)
+        return cls(progress, cls._PERIOD_TOTAL if request.period is not None else cls._PROFILE_TOTAL)
+
+    def finish(self) -> None:
+        """Record one more finished step."""
+        if self._progress is None:
+            return
+        self._completed += 1
+        self._progress(completed=self._completed, total=self._total)
+
+
 @dataclass(frozen=True, slots=True)
 class _OverviewReadPorts:
     bucket_id: str
 
-    def capture(self, request: OverviewReadRequest, *, operation: PinnedAuthorityOperation) -> OverviewReadPayload:
-        """Capture exactly one canonical report while retaining the caller's pin."""
+    def capture(
+        self,
+        request: OverviewReadRequest,
+        *,
+        operation: PinnedAuthorityOperation,
+        progress: OverviewReadProgress | None = None,
+    ) -> OverviewReadPayload:
+        """Capture exactly one canonical report while retaining the caller's pin.
+
+        A status capture reports each finished step to ``progress``; its steps
+        run for many seconds, and a polling client otherwise sees no movement.
+        """
         if self.bucket_id != str(request.profile_id) or require_active_bucket_id() != self.bucket_id:
             raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
+        steps = _StatusSteps.for_request(request, progress)
         with validating_governed_facts(operation):
             repository = ProfileRecordRepository.for_current_session(
                 self.bucket_id, profile_decode_context=operation.profile_decode_context()
@@ -230,10 +273,17 @@ class _OverviewReadPorts:
             # unanswered question is held back and named, not a failed read.
             taxpayer = projection_for_taxpayer(record, schema=schema, withhold_unanswered_iva_block=True)
             raw_values = record_to_values(record, schema=schema)
+            steps.finish()
             evidence = _filing_year_applicability_evidence(self.bucket_id, record, operation=operation)
+            steps.finish()
             if request.kind is OverviewReadKind.STATUS:
                 return self._status(
-                    request, operation=operation, raw_values=raw_values, taxpayer=taxpayer, evidence=evidence
+                    request,
+                    operation=operation,
+                    raw_values=raw_values,
+                    taxpayer=taxpayer,
+                    evidence=evidence,
+                    steps=steps,
                 )
             if request.kind is OverviewReadKind.CALENDAR:
                 return self._calendar(
@@ -264,6 +314,7 @@ class _OverviewReadPorts:
         raw_values: Mapping[str, object],
         taxpayer: TaxpayerProfile,
         evidence: FilingYearApplicabilityEvidence,
+        steps: _StatusSteps,
     ) -> OverviewStatusRead:
         from ..adapters.persistence.profile.filing_drafts import ModeloDraftRepository
         from ..adapters.persistence.storage.certificate_secret_backend import build_certificate_secret_backend
@@ -287,6 +338,7 @@ class _OverviewReadPorts:
                 if draft.period.filing_year == request.period.filing_year
                 and draft.period.registry_token == request.period.code
             )
+            steps.finish()
             return OverviewStatusRead(
                 period_report=OverviewPeriodStatusSnapshot(
                     period=request.period, drafts=selected, verbose=bool(request.verbose)
@@ -308,6 +360,7 @@ class _OverviewReadPorts:
             ),
             operation=operation,
         )
+        steps.finish()
         today = today_madrid()
         calendar = build_overview_calendar(
             taxpayer,
@@ -317,6 +370,7 @@ class _OverviewReadPorts:
             raw_values=raw_values,
             applicability_evidence=evidence,
         )
+        steps.finish()
         history = overview_no_aeat_history_notice(tax_route=derive_tax_route(taxpayer))
         return OverviewStatusRead(
             report=OverviewStatusSnapshot.from_report(report),

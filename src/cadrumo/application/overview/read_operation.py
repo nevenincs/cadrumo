@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from functools import partial
 
 from pydantic import BaseModel
@@ -24,7 +25,7 @@ from ..operations.read_capture import capture_read_result
 from ..operations.registry import OperationPublicDefinitionRegistrationV1
 from ..operations.subject_reference import OperationSubjectReferenceV1
 from ..user_profile.access_errors import ProfileAccessRefusedError
-from .read_ports import OverviewReadPortsFactory
+from .read_ports import OverviewReadPortsFactory, OverviewReadProgress
 from .read_request import (
     OVERVIEW_READ_DEFINITION_IDS,
     OverviewReadKind,
@@ -45,13 +46,15 @@ class OverviewReadExecutor:
         self._factory = factory
         self._definition_id = definition_id
 
-    def _capture(self, payload: OverviewReadRequest, operation: PinnedAuthorityOperation) -> OverviewReadResult:
+    def _capture(
+        self, payload: OverviewReadRequest, operation: PinnedAuthorityOperation, progress: OverviewReadProgress
+    ) -> OverviewReadResult:
         bucket_id = str(payload.profile_id)
         ports = self._factory(bucket_id=bucket_id, operation=operation)
         if ports.bucket_id != bucket_id:
             raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
         with override_settings(cadrumo_output_language=payload.output_language.value):
-            projection = ports.capture(payload, operation=operation)
+            projection = ports.capture(payload, operation=operation, progress=progress)
         return OverviewReadResult(profile_id=payload.profile_id, request=payload, payload=projection)
 
     async def execute(self, request: OperationRequest[OverviewReadRequest], context: OperationExecutorContext) -> str:
@@ -67,9 +70,16 @@ class OverviewReadExecutor:
         ):
             raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
         await context.events.phase(self._definition_id)
+        loop = asyncio.get_running_loop()
+
+        def progress(*, completed: int, total: int) -> None:
+            # The capture runs on a worker thread while the operation's events
+            # are journaled on this loop; waiting for each report keeps it
+            # ordered before the next step and before the no-effect declaration.
+            asyncio.run_coroutine_threadsafe(context.events.progress(completed=completed, total=total), loop).result()
 
         return await capture_read_result(
-            context, partial(self._capture, payload, context.authority_operation), task_name="overview-read"
+            context, partial(self._capture, payload, context.authority_operation, progress), task_name="overview-read"
         )
 
 
