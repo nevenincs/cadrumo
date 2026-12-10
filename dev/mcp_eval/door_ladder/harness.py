@@ -157,6 +157,7 @@ class _DoorChild:
 
     def __init__(self, command: tuple[str, ...], environment: dict[str, str], log: Path) -> None:
         self._loop = asyncio.new_event_loop()
+        self._unclaimed: list[dict[str, Any]] = []
         with log.open("ab") as errors:
             self.process = self._loop.run_until_complete(
                 asyncio.create_subprocess_exec(
@@ -178,7 +179,15 @@ class _DoorChild:
         self._loop.run_until_complete(stdin.drain())
 
     def await_state(self, name: str, value: str, *, seconds: float) -> dict[str, Any]:
-        """Return the first state line whose ``name`` is ``value``, or fail when none arrives in time."""
+        """Return the first state line not yet claimed whose ``name`` is ``value``, or fail when none arrives in time.
+
+        Lines read while awaiting another state stay for a later claim, since the
+        door reports its admission and its listener independently.
+        """
+        for document in self._unclaimed:
+            if document.get(name) == value:
+                self._unclaimed.remove(document)
+                return document
         stdout = self.process.stdout
         if stdout is None:
             raise AcceptanceError("the door's state lines were not piped")
@@ -191,8 +200,11 @@ class _DoorChild:
             if not line:
                 break
             document = json.loads(line)
-            if isinstance(document, dict) and document.get(name) == value:
+            if not isinstance(document, dict):
+                continue
+            if document.get(name) == value:
                 return document
+            self._unclaimed.append(document)
         raise AcceptanceError(f"the door reported no {name} {value!r}; door exit {self.process.returncode}")
 
     def end(self) -> int:

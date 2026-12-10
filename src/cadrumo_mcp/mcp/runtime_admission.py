@@ -22,10 +22,10 @@ from cadrumo_client.contracts.access_vocabulary import AccessAction
 from cadrumo_client.contracts.attendance import AttendancePending
 from cadrumo_client.contracts.contracts import ClientHello, RefusalCode, RefusalError
 from cadrumo_client.contracts.profile_access import status_admits_session
-from cadrumo_client.contracts.service_access import DoorCredential
+from cadrumo_client.contracts.service_access import DoorCredential, DoorSwitch
 from cadrumo_client.contracts.sign_in import SignInPresence
 from cadrumo_client.contracts.sign_in_outcomes import SignInRefusal
-from cadrumo_client.transport.door_admission import connect_door, request_door_ticket
+from cadrumo_client.transport.door_admission import connect_door, follow_door_switch, request_door_ticket
 from cadrumo_client.transport.framing import VerifiedConnection
 from cadrumo_client.transport.frontend_client import FrontendClient
 from cadrumo_client.transport.frontend_client_contracts import FrontendRefusedError
@@ -223,23 +223,22 @@ def open_runtime_connection(root: Path, *, deadline: float) -> VerifiedConnectio
         endpoint.close()
 
 
-def _ignore_event(_event: object) -> None:
-    """The control connection carries no event the door acts on yet; its loss is read separately."""
-
-
 class DoorAdmission:
     """The door's standing at the runtime: the control connection its registration opened, and its tickets.
 
     The runtime owns the door class: it ends the control connection, and with it
     every ticketed connection, when the desktop's attach closes, the desktop is
     gone or a new registration replaces this one. The door learns of it as the
-    control connection's loss and reports it through ``on_revoked``. Blocking
-    methods run off the event loop.
+    control connection's loss and reports it through ``on_revoked``. The runtime
+    pushes the switch record on the control connection at admission and on
+    every change; ``on_switch`` hears each. Both are called from the
+    connection's event reader. Blocking methods run off the event loop.
     """
 
-    def __init__(self, root: Path, *, on_revoked: Callable[[], None]) -> None:
-        """Admit against the runtime that owns ``root``; ``on_revoked`` hears the loss of the control connection."""
+    def __init__(self, root: Path, *, on_switch: Callable[[DoorSwitch], None], on_revoked: Callable[[], None]) -> None:
+        """Admit against the runtime that owns ``root``; the callbacks hear the switch and the control's loss."""
         self._root = root
+        self._on_switch = on_switch
         self._on_revoked = on_revoked
         self._lock = Lock()
         self._control: VerifiedConnection | None = None
@@ -299,7 +298,7 @@ class DoorAdmission:
         with self._lock:
             self._control = control
         try:
-            unsubscribe = control.subscribe_session_events(_ignore_event, disconnected=lost)
+            unsubscribe = follow_door_switch(control, self._on_switch, disconnected=lost)
         except RefusalError:
             lost()
             return False

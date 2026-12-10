@@ -16,6 +16,7 @@ import errno
 import ipaddress
 import socket
 from collections.abc import Callable, Coroutine
+from pathlib import Path
 from typing import Any
 
 import httpx
@@ -31,6 +32,7 @@ from ..http_door import (
     DoorBindResult,
     DoorBindState,
     DoorListener,
+    DoorProcess,
     bind_failure,
     door_application,
 )
@@ -296,3 +298,26 @@ def test_the_switch_record_chooses_the_bind() -> None:
     assert DoorBind.of(DoorSwitch(port=23000, revision=0)) == DoorBind(23000)
     with pytest.raises(ValueError):
         DoorBind.of(DoorSwitch(bind=DoorReach.ONE_ADDRESS, address="nowhere", port=23000, revision=1))
+
+
+def test_the_switch_alone_opens_rebinds_and_closes_the_door_listener(tmp_path: Path) -> None:
+    async def scenario() -> None:
+        reported: list[dict[str, object]] = []
+        door = DoorProcess(tmp_path, report=reported.append)
+        port, moved = _free_port(), _free_port()
+        on = DoorSwitch(on=True, bind=DoorReach.THIS_COMPUTER_ONLY, port=port, revision=1)
+        try:
+            assert (await door.follow_switch(on)).listening == ("127.0.0.1", "::1")
+            # No registration has admitted this door, so it is reached and answers 503.
+            assert (await _answer("::1", port)).status_code == 503
+            rebound = await door.follow_switch(on.model_copy(update={"port": moved, "revision": 2}))
+            assert rebound.port == moved
+            assert (await _answer("127.0.0.1", moved)).status_code == 503
+        finally:
+            closed = await door.follow_switch(on.model_copy(update={"on": False, "revision": 3}))
+        assert closed == DoorBindResult(DoorBindState.CLOSED)
+        with pytest.raises(httpx.ConnectError):
+            await _answer("127.0.0.1", moved)
+        assert [item["state"] for item in reported] == ["listening", "listening", "closed"]
+
+    _run(scenario)

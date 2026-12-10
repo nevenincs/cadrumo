@@ -417,10 +417,29 @@ class DoorProcess:
         """Admit against the runtime that owns ``root``; ``report`` hears every state, one document each."""
         self._report = report
         self._loop: asyncio.AbstractEventLoop | None = None
-        self._admission = DoorAdmission(root, on_revoked=self._revoked)
+        self._switches: asyncio.Queue[DoorSwitch] = asyncio.Queue()
+        self._admission = DoorAdmission(root, on_switch=self._switched, on_revoked=self._revoked)
         self._listener = DoorListener(
             door_application(lambda: self._admission.admitted), on_state=lambda state: report(asdict(state))
         )
+
+    def _switched(self, switch: DoorSwitch) -> None:
+        if self._loop is not None:
+            self._loop.call_soon_threadsafe(self._switches.put_nowait, switch)
+
+    async def _follow_switches(self) -> None:
+        followed: DoorSwitch | None = None
+        while True:
+            switch = await self._switches.get()
+            # A record that changes nothing the listener holds, such as a new revision alone, leaves it bound.
+            if (
+                followed is not None
+                and switch.model_copy(update={"revision": followed.revision}) == followed
+                and self._listener.state.state is not DoorBindState.BIND_FAILED
+            ):
+                continue
+            followed = switch
+            await self.follow_switch(switch)
 
     def _revoked(self) -> None:
         if self._loop is not None:
@@ -432,7 +451,7 @@ class DoorProcess:
         self._report({"admission": state.value})
 
     async def follow_switch(self, switch: DoorSwitch) -> DoorBindResult:
-        """Open, rebind or close the listener as the runtime's switch record says; the only caller of the listener."""
+        """Open, rebind or close the listener as the runtime's switch record says; the only driver of the listener."""
         if not switch.on:
             return await self._listener.close()
         try:
@@ -454,6 +473,7 @@ class DoorProcess:
             daemon=True,
         ).start()
         registering: asyncio.Task[None] | None = None
+        following = asyncio.create_task(self._follow_switches(), name="cadrumo-mcp-door-switch")
         try:
             while (secret := await secrets.get()) is not None:
                 if registering is not None:
@@ -464,6 +484,9 @@ class DoorProcess:
             if registering is not None:
                 self._admission.abort()
                 await registering
+            following.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await following
             if self._listener.state.state is not DoorBindState.CLOSED:
                 await self._listener.close()
             await asyncio.to_thread(self._admission.revoke)

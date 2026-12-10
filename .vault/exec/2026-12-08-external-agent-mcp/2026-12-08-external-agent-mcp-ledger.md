@@ -5,7 +5,7 @@ tags:
 date: '2026-12-08'
 modified: '2026-12-10'
 body_schema: 'body-v2'
-body_hash: 'sha256:60f420ca7a10df1ed519bd8b72f61b5037a255d14f3435404e78cd0d23dd5c69'
+body_hash: 'sha256:848a0ec19c88eb486523ead42f292240832e1958d89c892fc049c7aaa7e39dc3'
 related:
   - "[[2026-12-08-external-agent-mcp-plan]]"
 ---
@@ -837,6 +837,11 @@ related:
 - `S20` `verify:` `ruff check and format` -> `pass`
 - `S20` `verify:` `lint-imports (31 kept)` -> `pass`
 - `S20` `verify:` `dev.quality.types touched files (0 diagnostics)` -> `pass`
+- `S20` `M` `dev/mcp_eval/tests/test_door_ladder_starter.py`
+- `S20` `verify:` `pytest -m '' door bind+entry+ladder provisioning+real-runtime starter with the pushed switch (26 passed)` -> `pass`
+- `S20` `verify:` `ruff check and format` -> `pass`
+- `S20` `verify:` `lint-imports (31 kept)` -> `pass`
+- `S20` `verify:` `ty on touched files` -> `pass`
 
 ## Notes
 
