@@ -25,6 +25,7 @@ from cadrumo.core.i18n.render import tr
 from cadrumo.core.product_identity import PRODUCT_IDENTITY
 from cadrumo.domain.calculations.registry.authority_location import bundled_authority_descriptor_path
 
+from ..service_build import service_build
 from ..surfaces import MCP_SURFACES, McpSurfaceName
 
 pytestmark = [pytest.mark.integration, pytest.mark.hex_core]
@@ -97,6 +98,7 @@ def _status_without_a_runtime(profile_id: UUID) -> dict[str, object]:
         "authenticated": False,
         "session": "none",
         "surface": "full",
+        "build": service_build(),
         "denial": "runtime_unavailable",
     }
 

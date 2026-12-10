@@ -45,6 +45,7 @@ from ..runtime_adapter import RuntimeMcpAdapter
 from ..runtime_admission import McpAdmission, require_exact_admitted_status, selected_profile_id, status_on_surface
 from ..served_words import McpNotice
 from ..server import build_server
+from ..service_build import service_build
 from ..surfaces import MCP_SURFACES, McpSurface, McpSurfaceName
 from .admitted_lease import public_descriptions
 from .entry_point_support import run_entry_point
@@ -258,6 +259,7 @@ def _no_session(profile_id: UUID | None, denial: str, **facts: object) -> dict[s
         "authenticated": False,
         "session": "none",
         "surface": "full",
+        "build": service_build(),
         "denial": denial,
         **facts,
         **_told(denial),
@@ -373,6 +375,7 @@ async def test_a_connection_is_attended_once_and_then_held(tmp_path: Path, runti
             "grant_required": False,
             "session": "attended",
             "surface": "full",
+            "build": service_build(),
             "status": held.status().status.model_dump(mode="json"),
         }
         assert described["outcome"] == "described"

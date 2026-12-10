@@ -81,6 +81,7 @@ from .result_request import (
 )
 from .runtime_admission import NO_SESSION, AdmissionDenial, McpAdmission, status_on_surface
 from .served_words import McpNotice, notice
+from .service_build import service_build
 from .surfaces import McpSurface
 
 #: One tool call's budget: its exchanges may wait as long as the runtime's single-exchange maximum.
@@ -148,6 +149,7 @@ def _unauthenticated_status(connection: _AdmittedConnection) -> dict[str, Any]:
         "authenticated": False,
         "session": NO_SESSION,
         "surface": connection.surface.name.value,
+        "build": service_build(),
         "denial": "authentication_required" if denial is None else denial.code,
     }
     if denial is not None:
@@ -183,6 +185,7 @@ def _admitted_status(
             "grant_required": False,
             "session": admission.value,
             "surface": surface.name.value,
+            "build": service_build(),
         }
     status = status_on_surface(client.status().status, surface)
     reply: dict[str, Any] = {
@@ -192,6 +195,7 @@ def _admitted_status(
         "grant_required": admission is McpAdmission.KEY,
         "session": admission.value if status.denial is None else NO_SESSION,
         "surface": surface.name.value,
+        "build": service_build(),
         "status": public_value(status),
     }
     if "disclosures" in args:

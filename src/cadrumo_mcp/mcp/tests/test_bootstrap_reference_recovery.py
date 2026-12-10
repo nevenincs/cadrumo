@@ -18,6 +18,7 @@ from cadrumo_mcp.mcp.surfaces import DEFAULT_MCP_SURFACE, MCP_SURFACES
 from .. import runtime_adapter as mcp_runtime
 from ..runtime_adapter import RuntimeMcpAdapter
 from ..server import build_server
+from ..service_build import service_build
 from .admitted_lease import AdmittedLease
 from .session import connected_server_and_client_session
 
@@ -133,6 +134,7 @@ async def test_a_configured_key_the_runtime_refused_admits_the_server_once_the_r
                 "grant_required": True,
                 "session": "key",
                 "surface": "full",
+                "build": service_build(),
                 "status": candidate.status().status.model_dump(mode="json"),
             }
         assert opened == [reference, reference]

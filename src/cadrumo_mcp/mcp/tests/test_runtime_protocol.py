@@ -19,6 +19,7 @@ from .. import runtime_adapter as mcp_runtime
 from ..runtime_adapter import RuntimeMcpAdapter
 from ..served_words import McpNotice
 from ..server import build_server
+from ..service_build import service_build
 from .admitted_lease import admitted_access_status
 from .notices import default_notice, profile_view_storing_no_language
 from .session import connected_server_and_client_session
@@ -66,6 +67,7 @@ async def test_fresh_adapter_orients_without_claiming_profile_access() -> None:
             "authenticated": False,
             "session": "none",
             "surface": "full",
+            "build": service_build(),
             "denial": "authentication_required",
             "remedy": default_notice(McpNotice.SIGN_IN_REMEDY),
         }
@@ -149,6 +151,7 @@ async def test_the_configured_key_admits_exact_profile_for_mcp_and_close_release
                 "authenticated": True,
                 "grant_required": True,
                 "surface": "full",
+                "build": service_build(),
                 "status": admitted.status().status.model_dump(mode="json"),
             }
             assert adapter.client is admitted
