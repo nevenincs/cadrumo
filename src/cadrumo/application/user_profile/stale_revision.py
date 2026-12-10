@@ -36,6 +36,20 @@ class ProfileStaleRevisionError(ProfileRecordConflictError):
         return self._current_revision
 
 
+def profile_baseline_conflict(
+    message: str, *, expected_revision: int, current_revision: int
+) -> ProfileRecordConflictError:
+    """The refusal for a write whose exact profile baseline is no longer the profile's.
+
+    A moved revision is the stale-revision refusal naming the current one. A
+    baseline at the current revision whose content differs names no revision
+    a retry could expect, so it stays the conflict it is.
+    """
+    if expected_revision != current_revision:
+        return ProfileStaleRevisionError(expected_revision=expected_revision, current_revision=current_revision)
+    return ProfileRecordConflictError(message)
+
+
 async def profile_stale_revision_refusal(
     conflict: ProfileRecordConflictError,
     *,
@@ -73,4 +87,4 @@ async def profile_stale_revision_refusal(
     return ProfileStaleRevisionError(expected_revision=expected_revision, current_revision=current)
 
 
-__all__ = ["ProfileStaleRevisionError", "profile_stale_revision_refusal"]
+__all__ = ["ProfileStaleRevisionError", "profile_baseline_conflict", "profile_stale_revision_refusal"]

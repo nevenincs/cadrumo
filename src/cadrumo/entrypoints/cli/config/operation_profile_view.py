@@ -104,16 +104,21 @@ def _profile_view_presentation(
     return CliProfileView(
         result=result,
         lines=lines,
-        notices=tuple(
-            Notice(
-                severity=notice.severity,
-                code=notice.code,
-                message=notice.message,
-                context=None if notice.context is None else {entry.key: entry.value for entry in notice.context},
-            )
-            for notice in notices
-        ),
+        notices=profile_view_cli_notices(notices),
         blocking=bool(blocking_count),
+    )
+
+
+def profile_view_cli_notices(notices: tuple[ProfileViewNoticeItem, ...]) -> tuple[Notice, ...]:
+    """Carry served profile notices onto the envelope's notices channel as they were served."""
+    return tuple(
+        Notice(
+            severity=notice.severity,
+            code=notice.code,
+            message=notice.message,
+            context=None if notice.context is None else {entry.key: entry.value for entry in notice.context},
+        )
+        for notice in notices
     )
 
 
@@ -248,6 +253,7 @@ def project_profile_validate(
 __all__ = [
     "CliProfileValidation",
     "CliProfileView",
+    "profile_view_cli_notices",
     "project_profile_validate",
     "project_profile_view",
     "resolve_profile_output_language",

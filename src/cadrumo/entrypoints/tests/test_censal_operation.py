@@ -28,7 +28,7 @@ from cadrumo.application.operations.operation_definition import OperationDefinit
 from cadrumo.application.operations.persistence.leases import operation_conflict_scope_reference
 from cadrumo.application.operator_actions.models import ActionReference
 from cadrumo.application.user_profile.access_errors import ProfileAccessRefusedError
-from cadrumo.application.user_profile.capsule_record import ProfileRecordStore
+from cadrumo.application.user_profile.capsule_record import ProfileRecordIntegrityError, ProfileRecordStore
 from cadrumo.application.user_profile.censal_operation import (
     CensalFieldIntent,
     CensalOperationAcquisition,
@@ -502,7 +502,10 @@ def test_censal_operation_reject_and_stale_paths_never_apply_reviewed_effects(tm
             assert pending is not None
             await supervisor.respond(_apply_response(operation_id, pending))
             terminal = await supervisor.await_terminal(operation_id)
-            assert terminal.terminal_condition is OperationTerminalCondition.FAILED
+            # The competing commit moved the reviewed revision on: a refusal naming it, not a failure.
+            assert terminal.terminal_condition is OperationTerminalCondition.REFUSED
+            assert terminal.terminal_receipt is not None
+            assert terminal.terminal_receipt.refusal_ref == "REFUSED_PROFILE_STALE_REVISION"
             assert terminal.effect is OperationEffect.NONE
 
         asyncio.run(stale_run())
@@ -513,6 +516,100 @@ def test_censal_operation_reject_and_stale_paths_never_apply_reviewed_effects(tm
         assert not any(path in {fact.path for fact in after.facts} for path in _PATHS)
         assert len(ProfileRecordStore(session=session).history()) == len(history_before) + 1
         assert all(resource.closed for resource in acquisition.resources)
+
+
+def test_a_profile_edited_during_review_refuses_the_apply_naming_the_current_revision(tmp_path: Path) -> None:
+    _profile_create_context_for_test, decode_context = profile_authority_contexts()
+    acquisition = _LocalHttpCensalAcquisition()
+    with subject(tmp_path) as (profile_id, objects, session):
+        records = ProfileRecordRepository.for_current_session(profile_id, profile_decode_context=decode_context)
+        supervisor = censal_supervisor(
+            root=tmp_path / "operations",
+            objects=objects,
+            executor=CensalOperationExecutor(
+                certificate_secret_backend_factory=InMemoryCertificateSecretBackendFactory(),
+                browser_session_factory=default_browser_session_factory,
+                operator_scope_ports=_OPERATOR_SCOPE_PORTS,
+                censal_fetch_port=build_censal_fetch_port(),
+                provider_preflight=lambda _profile_id, _operation: None,
+                acquire=acquisition,
+            ),
+            owner="c" * 64,
+            token="d" * 64,
+        )
+
+        async def run():
+            operation_id = await supervisor.submit(_request(profile_id, frozenset(_PATHS)), operation_id="e" * 64)
+            waiting = await start(supervisor, operation_id)
+            pending = waiting.pending_interaction
+            assert pending is not None
+            # Another edit lands while the operator is still reading the proposal.
+            apply_cotejo(None, adopted=(), divergences=(), profile_decode_context=decode_context)
+            await supervisor.respond(_apply_response(operation_id, pending))
+            return await supervisor.await_terminal(operation_id)
+
+        terminal = asyncio.run(run())
+        moved = records.load(profile_id)
+        moved_history = ProfileRecordStore(session=session).history()
+
+        assert terminal.terminal_condition is OperationTerminalCondition.REFUSED
+        assert terminal.terminal_receipt is not None
+        assert terminal.terminal_receipt.refusal_ref == "REFUSED_PROFILE_STALE_REVISION"
+        assert terminal.effect is OperationEffect.NONE
+        # The reviewed values were never applied over the edit that moved the profile on.
+        assert not any(path in {fact.path for fact in moved.facts} for path in _PATHS)
+        assert moved_history[-1].event_type is BucketEventType.CENSO_APPLIED
+        assert moved_history[-1].payload["adopted_count"] == "0"
+
+
+def test_a_landed_apply_that_breaks_the_revision_invariant_is_never_served_as_nothing_saved(tmp_path: Path) -> None:
+    """The post-commit revision invariant settles as an ambiguous failure, never the stale-revision refusal.
+
+    The cotejo write has already landed when the invariant trips, so answering
+    "nothing was saved, repeat the change" would invite applying it twice.
+    """
+    _profile_create_context_for_test, decode_context = profile_authority_contexts()
+    acquisition = _LocalHttpCensalAcquisition()
+
+    def commit_then_break_invariant(operand: CensalReviewedOperand) -> None:
+        apply_cotejo(None, reviewed_proposal=operand, profile_decode_context=decode_context)
+        # The error cotejo apply raises when its committed revision did not advance by exactly one.
+        raise ProfileRecordIntegrityError("cotejo apply did not advance the profile record by exactly one revision")
+
+    with subject(tmp_path) as (profile_id, objects, _session):
+        records = ProfileRecordRepository.for_current_session(profile_id, profile_decode_context=decode_context)
+        before = records.load(profile_id)
+        supervisor = censal_supervisor(
+            root=tmp_path / "operations",
+            objects=objects,
+            executor=CensalOperationExecutor(
+                certificate_secret_backend_factory=InMemoryCertificateSecretBackendFactory(),
+                browser_session_factory=default_browser_session_factory,
+                operator_scope_ports=_OPERATOR_SCOPE_PORTS,
+                censal_fetch_port=build_censal_fetch_port(),
+                provider_preflight=lambda _profile_id, _operation: None,
+                acquire=acquisition,
+                apply=commit_then_break_invariant,
+            ),
+            owner="f" * 64,
+            token="0" * 64,
+        )
+
+        async def run():
+            operation_id = await supervisor.submit(_request(profile_id, frozenset(_PATHS)), operation_id="4" * 64)
+            waiting = await start(supervisor, operation_id)
+            pending = waiting.pending_interaction
+            assert pending is not None
+            await supervisor.respond(_apply_response(operation_id, pending))
+            return await supervisor.await_terminal(operation_id)
+
+        terminal = asyncio.run(run())
+
+        assert terminal.terminal_condition is OperationTerminalCondition.FAILED
+        assert terminal.terminal_receipt is not None
+        assert terminal.terminal_receipt.refusal_ref is None
+        assert terminal.effect is OperationEffect.UNKNOWN
+        assert records.load(profile_id).record_revision == before.record_revision + 1
 
 
 def test_censal_operation_detach_takeover_reuses_operand_and_releases_each_owner(tmp_path: Path) -> None:

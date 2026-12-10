@@ -74,6 +74,7 @@ from .censo_sync import (
 )
 from .profile_record_repository import ProfileRecordRepository
 from .projections import record_to_effective_facts
+from .stale_revision import profile_baseline_conflict
 
 if TYPE_CHECKING:
     from ...domain.calculations.registry.authority import PinnedAuthorityOperation
@@ -213,12 +214,14 @@ def _load_exact_baseline(
         profile_id,
         profile_decode_context=profile_decode_context,
     ).load(profile_id)
-    if (
-        record.profile_id != baseline.profile_id
-        or record.record_revision != baseline.record_revision
-        or record.content_digest != baseline.content_digest
-    ):
-        raise ProfileRecordConflictError("censal preview baseline is stale")
+    if record.profile_id != baseline.profile_id:
+        raise ProfileRecordConflictError("censal preview baseline does not identify the active profile")
+    if record.record_revision != baseline.record_revision or record.content_digest != baseline.content_digest:
+        raise profile_baseline_conflict(
+            "censal preview baseline is stale",
+            expected_revision=baseline.record_revision,
+            current_revision=record.record_revision,
+        )
     return record
 
 
@@ -353,11 +356,16 @@ class CensalPreviewOperationExecutor:
             )
 
         await context.events.phase(CENSAL_PREVIEW_PHASE_RECONCILIATION)
-        current = await asyncio.to_thread(
-            _load_exact_baseline,
-            baseline,
-            profile_decode_context=decode_context,
-        )
+        try:
+            current = await asyncio.to_thread(
+                _load_exact_baseline,
+                baseline,
+                profile_decode_context=decode_context,
+            )
+        except ProfileRecordConflictError:
+            # The read wrote nothing to the profile; only a recorded sign-in session is an effect.
+            await context.events.effect(session_receipt.combine(OperationEffect.NONE))
+            raise
         result = _build_preview_result(profile_id=UUID(profile_id), record=current, observation=observation)
         if len(canonical_json_bytes(result.model_dump(mode="json"))) > PROJECTION_RESULT_MAX_BYTES:
             raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_DENIED)

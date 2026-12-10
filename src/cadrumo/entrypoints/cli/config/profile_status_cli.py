@@ -22,7 +22,7 @@ from ....core.i18n.render import tr
 from ....core.json_contract import ResolvedPreconditionAction
 from ....domain.calculations.registry.authority import bundled_indexed_authority
 from ..common import emit_envelope, resolve_cli_precondition_action
-from .operation_profile_view import resolve_profile_output_language
+from .operation_profile_view import profile_view_cli_notices, resolve_profile_output_language
 from .status_rendering import blocked_readiness_status
 
 
@@ -108,7 +108,14 @@ def _emit_runtime_status(ctx: typer.Context, status: ProfileViewStatusItem, *, p
             f"tax_residence.ccaa\t{values.get('tax_residence.ccaa', '<unset>')}",
             tr("cli.config.status.next_step"),
         )
-    emit_envelope(ctx, command="config.profile.status", result=result, lines=lines)
+    notices = profile_view_cli_notices(status.notices)
+    emit_envelope(
+        ctx,
+        command="config.profile.status",
+        result=result,
+        lines=(*lines, *(f"notice\t{notice.code}\t{notice.message}" for notice in notices)),
+        notices=notices,
+    )
 
 
 def config_status(ctx: typer.Context, output_language: OutputLanguage | None = None) -> None:

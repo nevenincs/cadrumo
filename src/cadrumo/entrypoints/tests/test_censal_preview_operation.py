@@ -32,6 +32,7 @@ from cadrumo.application.user_profile.censal_preview_operation import (
 )
 from cadrumo.application.user_profile.censal_readback import read_latest_censal_observation
 from cadrumo.application.user_profile.censo_sync import CENSO_SOURCE_TAG
+from cadrumo.application.user_profile.cotejo_apply import apply_cotejo
 from cadrumo.application.user_profile.profile_record_repository import ProfileRecordRepository
 from cadrumo.application.user_profile.projections import record_to_effective_facts
 from cadrumo.core.bucket_pointer import require_active_bucket_id
@@ -332,3 +333,61 @@ def test_censal_preview_start_leaves_provider_readiness_to_the_worker_preflight(
 
     assert resolved.request.action is AccessAction.START
     assert resolved.policy.provider is Availability.NOT_REQUIRED
+
+
+def test_a_profile_edited_during_the_preview_read_refuses_naming_the_current_revision(
+    tmp_path: Path,
+    operation: PinnedAuthorityOperation,
+) -> None:
+    observation = censal_operation_operand().observation
+
+    async def acquire(authority: PinnedAuthorityOperation, _effect_guard: object, _on_session_write: object):
+        # Another edit lands while the remote read is in flight.
+        await asyncio.to_thread(
+            apply_cotejo,
+            None,
+            adopted=(),
+            divergences=(),
+            profile_decode_context=authority.profile_decode_context(),
+        )
+        return observation
+
+    definition = build_censal_preview_operation_definition(
+        certificate_secret_backend_factory=InMemoryCertificateSecretBackendFactory(),
+        browser_session_factory=unopened_browser_session_factory,
+        operator_scope_ports=build_operator_scope_ports(),
+        censal_fetch_port=unopened_censal_fetch,
+        browser_resources_factory=_PreviewBrowserResources,
+        provider_preflight=lambda _profile_id, _operation: None,
+        acquire=acquire,
+    )
+    preview_registry = OperationRegistry(
+        definitions=(definition,), public_registrations=(build_censal_preview_operation_registration(definition),)
+    )
+    cleanup = conformance.OperationRuntimeCloseWitness()
+
+    with conformance.conformance_operation_runtime(
+        tmp_path / "censal-preview-stale", cleanup=cleanup, registry=preview_registry
+    ) as (driver, _runtime_registry, profile_id):
+        subject_ref = profile_operation_subject(str(profile_id))
+        with override_settings(cadrumo_active_profile=str(profile_id)):
+            repository = ProfileRecordRepository.for_current_session(
+                profile_id, profile_decode_context=operation.profile_decode_context()
+            )
+            before = repository.load(profile_id)
+            submission, _observed = asyncio.run(
+                driver.run(
+                    definition_id=CENSAL_PREVIEW_OPERATION_DEFINITION_ID,
+                    subject_ref=subject_ref,
+                    payload=CensalPreviewOperationRequest(baseline=CensalProfileBaseline.from_record(before)),
+                )
+            )
+            snapshot = asyncio.run(driver.services.submission.supervisor.inspect(submission.receipt.operation_id))
+            after = repository.load(profile_id)
+
+    receipt = snapshot.terminal_receipt
+    assert receipt is not None
+    assert receipt.condition is OperationTerminalCondition.REFUSED
+    assert receipt.refusal_ref == "REFUSED_PROFILE_STALE_REVISION"
+    assert receipt.effect is OperationEffect.NONE
+    assert after.record_revision == before.record_revision + 1

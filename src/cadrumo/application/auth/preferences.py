@@ -42,6 +42,7 @@ def set_profile_auth_preference(
     from ..user_profile.fact_write import ProfileFactWriteDoor, apply_profile_fact_changes
     from ..user_profile.profile_record_repository import ProfileRecordRepository
     from ..user_profile.projections import record_to_effective_facts
+    from ..user_profile.stale_revision import profile_baseline_conflict
 
     repository = ProfileRecordRepository.for_current_session(profile_id, profile_decode_context=profile_decode_context)
     current = repository.load(profile_id)
@@ -50,7 +51,11 @@ def set_profile_auth_preference(
     if expected_revision is not None and (
         current.record_revision != expected_revision or current.content_digest != expected_content_digest
     ):
-        raise ProfileRecordConflictError("auth edit baseline is stale")
+        raise profile_baseline_conflict(
+            "auth edit baseline is stale",
+            expected_revision=expected_revision,
+            current_revision=current.record_revision,
+        )
     changes = [UserProfileFact(path="auth.provider", value=provider.value)]
     if (
         route is None

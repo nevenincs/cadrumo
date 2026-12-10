@@ -49,11 +49,13 @@ from ..operations.registry import (
 )
 from ..operations.secret_submission import OperationEphemeralSecretDeclaration
 from ..operations.subject_reference import OperationSubjectReferenceV1
+from ..user_profile.capsule_record import ProfileRecordConflictError
 from ..user_profile.passphrase_rotation import (
     ProfilePassphraseRotationError,
     ProfilePassphraseRotationOutcome,
     rotate_profile_passphrase,
 )
+from ..user_profile.stale_revision import profile_stale_revision_refusal
 from .certificate_secret_backend import CertificateSecretBackendFactory
 from .credential_operations import (
     AUTH_CREDENTIAL_INPUT_KIND,
@@ -268,23 +270,37 @@ class AuthConfigureOperationExecutor:
         request: OperationRequest[AuthConfigureOperationRequest],
         context: OperationExecutorContext,
     ) -> str:
-        _require_active_profile_subject(request)
+        profile_id = _require_active_profile_subject(request)
         await context.events.phase("auth.configure.preflight")
 
         async def publish() -> str:
             async with context.cancellation.irreversible_section():
                 await context.events.effect(OperationEffect.UNKNOWN)
                 await context.events.phase("auth.configure.execute")
-                result = await asyncio.to_thread(
-                    self._configure,
-                    request.payload.provider.value,
-                    certificate_path=request.payload.certificate_path,
-                    clave_movil_route=request.payload.clave_movil_route,
-                    expected_profile_revision=request.payload.expected_profile_revision,
-                    expected_profile_digest=request.payload.expected_profile_digest,
-                    operator_scope_ports=self._ports.operator_scope_ports,
-                    operation=context.authority_operation,
-                )
+                try:
+                    result = await asyncio.to_thread(
+                        self._configure,
+                        request.payload.provider.value,
+                        certificate_path=request.payload.certificate_path,
+                        clave_movil_route=request.payload.clave_movil_route,
+                        expected_profile_revision=request.payload.expected_profile_revision,
+                        expected_profile_digest=request.payload.expected_profile_digest,
+                        operator_scope_ports=self._ports.operator_scope_ports,
+                        operation=context.authority_operation,
+                    )
+                except ProfileRecordConflictError as conflict:
+                    # A refused profile write aborts the auth state update with it: nothing was written.
+                    await context.events.effect(OperationEffect.NONE)
+                    expected_revision = request.payload.expected_profile_revision
+                    if expected_revision is None:
+                        # No revision was expected, so none can be named as moved past.
+                        raise
+                    raise await profile_stale_revision_refusal(
+                        conflict,
+                        profile_id=UUID(profile_id),
+                        expected_revision=expected_revision,
+                        profile_decode_context=context.authority_operation.profile_decode_context(),
+                    ) from conflict
                 if type(result) is not AuthConfigureResult:
                     raise ValueError("provider configuration returned an invalid result")
                 result = AuthConfigureResult.model_validate_json(result.model_dump_json(), strict=True)

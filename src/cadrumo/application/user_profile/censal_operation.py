@@ -90,6 +90,7 @@ from .censo_sync import (
 from .cotejo_apply import apply_cotejo, open_censo_divergences
 from .profile_record_repository import ProfileRecordRepository
 from .projections import record_to_effective_facts
+from .stale_revision import profile_baseline_conflict, profile_stale_revision_refusal
 
 if TYPE_CHECKING:
     from ...domain.calculations.registry.authority_artifact import ProfileDecodeContext
@@ -483,12 +484,14 @@ def _load_exact_baseline(
         profile_id,
         profile_decode_context=profile_decode_context,
     ).load(profile_id)
-    if (
-        record.profile_id != baseline.profile_id
-        or record.record_revision != baseline.record_revision
-        or record.content_digest != baseline.content_digest
-    ):
-        raise ProfileRecordConflictError("censal operation baseline is stale")
+    if record.profile_id != baseline.profile_id:
+        raise ProfileRecordConflictError("censal operation baseline does not identify the active profile")
+    if record.record_revision != baseline.record_revision or record.content_digest != baseline.content_digest:
+        raise profile_baseline_conflict(
+            "censal operation baseline is stale",
+            expected_revision=baseline.record_revision,
+            current_revision=record.record_revision,
+        )
     return record
 
 
@@ -706,7 +709,14 @@ class CensalOperationExecutor:
             await context.events.effect(
                 OperationEffect.UPDATED if operand.session_write_recorded else OperationEffect.NONE
             )
-            raise stale_conflict
+            # The reviewed baseline is the revision this apply expected; a
+            # lost compare-and-swap names the revision a re-review starts from.
+            raise await profile_stale_revision_refusal(
+                stale_conflict,
+                profile_id=UUID(operand.baseline.profile_id),
+                expected_revision=operand.baseline.record_revision,
+                profile_decode_context=context.authority_operation.profile_decode_context(),
+            ) from stale_conflict
         await context.events.effect(OperationEffect.UPDATED)
         await context.events.phase(CENSAL_PHASE_SETTLEMENT)
         return await context.operands.put(
@@ -754,13 +764,14 @@ def _require_current_operand_baseline(
         profile_id,
         profile_decode_context=profile_decode_context,
     ).load(profile_id)
-    if (
-        profile_id != baseline.profile_id
-        or record.profile_id != baseline.profile_id
-        or record.record_revision != baseline.record_revision
-        or record.content_digest != baseline.content_digest
-    ):
-        raise ProfileRecordConflictError("reviewed censal proposal baseline is stale")
+    if profile_id != baseline.profile_id or record.profile_id != baseline.profile_id:
+        raise ProfileRecordConflictError("reviewed censal proposal baseline does not identify the active profile")
+    if record.record_revision != baseline.record_revision or record.content_digest != baseline.content_digest:
+        raise profile_baseline_conflict(
+            "reviewed censal proposal baseline is stale",
+            expected_revision=baseline.record_revision,
+            current_revision=record.record_revision,
+        )
 
 
 def _apply_reviewed_cotejo(
