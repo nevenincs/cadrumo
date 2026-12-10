@@ -59,8 +59,18 @@ class RecordingStandIn:
     def set_switch(self, *, on: bool) -> None:
         self.acts.append(f"switch-{'on' if on else 'off'}")
 
+    @property
+    def profile_ids(self) -> tuple[str, str]:
+        return "00000000-0000-4000-8000-00000000000a", "00000000-0000-4000-8000-00000000000b"
+
     def add_key(self, profile: str, *, label: str) -> bytearray:
         raise AssertionError("a rung without the key acts asked for a key")
+
+    def remove_key(self, profile: str, *, label: str) -> None:
+        raise AssertionError("a rung without the key acts asked for a key's removal")
+
+    def sign_out(self) -> None:
+        self.acts.append("sign-out")
 
     def read_door(self, door: StartedDoor) -> DoorReading:
         self.acts.append("read")

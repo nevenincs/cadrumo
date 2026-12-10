@@ -275,6 +275,12 @@ class DesktopStandIn:
         return first.name, second.name
 
     @property
+    def profile_ids(self) -> tuple[str, str]:
+        """Identify the synthetic profile pair, as a client names them in an operation's payload."""
+        first, second = self.runtime.profiles
+        return str(first.profile_id), str(second.profile_id)
+
+    @property
     def door(self) -> _DoorChild:
         """Return the door the stand-in started."""
         if self._door is None:
@@ -298,9 +304,14 @@ class DesktopStandIn:
         return open_runtime_connection(self.runtime.root.resolve(), deadline=time.monotonic() + _FRAME_SECONDS)
 
     def person(self, profile: str) -> DesktopPerson:
-        """Return the person signed in to the profile named ``profile`` on a desktop connection of their own."""
+        """Return the person signed in to the profile named ``profile`` on a desktop connection of their own.
+
+        The runtime holds one signed-in person, as the desktop does, so a sign-in to another profile signs the
+        current person out first.
+        """
         person = self._persons.get(profile)
         if person is None:
+            self.sign_out()
             match = [item for item in self.runtime.profiles if item.name == profile]
             if not match:
                 raise AcceptanceError(f"no synthetic profile is named {profile!r}")
@@ -354,9 +365,7 @@ class DesktopStandIn:
         A later door is started by a desktop that attaches and signs in again.
         """
         exit_code = self.door.end()
-        persons, self._persons = self._persons, {}
-        for person in persons.values():
-            person.close()
+        self.sign_out()
         self.detach()
         return exit_code
 
@@ -375,6 +384,16 @@ class DesktopStandIn:
     def add_key(self, profile: str, *, label: str) -> bytearray:
         """Add a key for the profile named ``profile`` by the real add act and return it from the real secret reply."""
         return self.person(profile).add_key(label)
+
+    def remove_key(self, profile: str, *, label: str) -> None:
+        """Remove the key labelled ``label`` of the profile named ``profile`` by the real remove act."""
+        self.person(profile).remove_key(label)
+
+    def sign_out(self) -> None:
+        """End every person's session, as signing out of the desktop does; a later act signs in again."""
+        persons, self._persons = self._persons, {}
+        for person in persons.values():
+            person.close()
 
     def close(self) -> None:
         """End everything the stand-in started, the door first."""

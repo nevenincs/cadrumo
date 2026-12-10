@@ -1,4 +1,4 @@
-"""The desktop person's acts the stand-in performs: sign-in on a desktop-class connection, the switch, a new key.
+"""The desktop person's acts the stand-in performs: sign-in as the desktop, the switch, a key's add and removal.
 
 Each act runs as the desktop does: on its own connection that attached as the
 desktop application, a person signs in to one synthetic profile, and the act
@@ -21,8 +21,14 @@ from cadrumo.application.operations.frontend_requests import OperationResultProj
 from cadrumo.application.operations.schema_identity import OperationSchemaIdentityV1
 from cadrumo.application.user_profile.api_key_administration import (
     API_KEY_ADD_DEFINITION_ID,
+    API_KEY_LIST_DEFINITION_ID,
+    API_KEY_REMOVE_DEFINITION_ID,
     ApiKeyAddProjection,
     ApiKeyAddRequest,
+    ApiKeyListProjection,
+    ApiKeyProfileRequest,
+    ApiKeyRemoveProjection,
+    ApiKeyRequest,
 )
 from cadrumo.application.user_profile.door_switch_administration import (
     DOOR_SWITCH_READ_DEFINITION_ID,
@@ -130,6 +136,34 @@ class DesktopPerson:
             result_version=_SCHEMA_VERSION,
             timeout=_ACT_SECONDS,
         ).projection
+
+    def remove_key(self, label: str) -> None:
+        """Remove the person's key labelled ``label`` by the real list and remove acts."""
+        listed = run_registered_operation(
+            self.client,
+            ApiKeyProfileRequest(profile_id=self.client.profile_id),
+            definition_id=API_KEY_LIST_DEFINITION_ID,
+            subject_ref=self._subject(),
+            result_type=ApiKeyListProjection,
+            request_version=_SCHEMA_VERSION,
+            result_version=_SCHEMA_VERSION,
+            timeout=_ACT_SECONDS,
+        ).projection
+        matches = [item.key_id for item in listed.keys if item.label == label]
+        if len(matches) != 1:
+            raise AcceptanceError(f"the key list holds {len(matches)} keys labelled {label!r}")
+        removed = run_registered_operation(
+            self.client,
+            ApiKeyRequest(profile_id=self.client.profile_id, key_id=matches[0]),
+            definition_id=API_KEY_REMOVE_DEFINITION_ID,
+            subject_ref=self._subject(),
+            result_type=ApiKeyRemoveProjection,
+            request_version=_SCHEMA_VERSION,
+            result_version=_SCHEMA_VERSION,
+            timeout=_ACT_SECONDS,
+        ).projection
+        if not removed.removed:
+            raise AcceptanceError("the key remove act removed nothing")
 
     def add_key(self, label: str) -> bytearray:
         """Add a key by the real add act and return its string from the act's one-shot secret reply."""

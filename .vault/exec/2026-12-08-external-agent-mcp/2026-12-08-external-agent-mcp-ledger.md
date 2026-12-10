@@ -5,7 +5,7 @@ tags:
 date: '2026-12-08'
 modified: '2026-12-10'
 body_schema: 'body-v2'
-body_hash: 'sha256:564f6558c9d065386c30c647708317a366309abd34ff94a2f3fddcc07c5cc228'
+body_hash: 'sha256:9a033d6f3cf3c097e4b4166ee246066870daf1baae7e440f67a56d3b7a5af43a'
 related:
   - "[[2026-12-08-external-agent-mcp-plan]]"
 ---
@@ -1016,6 +1016,10 @@ related:
 - `S28` `verify:` `dev.quality.types --full` -> `pass`
 - `S28` `verify:` `lint-imports` -> `pass`
 - `S28` `verify:` `ruff check and ruff format --check on touched files` -> `pass`
+- `S20` `A` `dev/mcp_eval/door_ladder/door_reads.py`
+- `S20` `M` `dev/mcp_eval/door_ladder/desktop_acts.py`
+- `S20` `verify:` `door ladder focused tests 70 passed` -> `pass`
+- `S20` `verify:` `ruff, ty, lint-imports` -> `pass`
 
 ## Notes
 
@@ -1118,3 +1122,4 @@ related:
 - `S44` `test_audit` fails only on operation.definition names for the api-key and door-switch operations, committed in earlier Steps without catalogue names; not this Step's keys
 - `S28` Pre-existing: ready profile worker holds 769 modules over the 765 ceiling before and after this Step `(test_worker_startup_import_graph)`
 - `S28` Unrelated remaining failures: runtime CLI tests refused on invoice IVA category, modelo registry revision, missing Google OAuth client file, live-test gate and sign-in notice wording; not baseline-run
+- `S20` R05, R06, R10-R15 driven on the key path; the stand-in holds one signed-in person, as the runtime does

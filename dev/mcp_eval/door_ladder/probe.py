@@ -18,12 +18,20 @@ from functools import partial
 from pathlib import Path
 from typing import Final, Protocol
 from urllib.parse import urlsplit
+from uuid import uuid4
 
 import anyio
 from mcp.types.version import LATEST_MODERN_VERSION
 
+from cadrumo.application.user_profile.api_key_administration import (
+    API_KEY_ADD_DEFINITION_ID,
+    API_KEY_LIST_DEFINITION_ID,
+)
+from cadrumo.application.user_profile.door_switch_administration import DOOR_SWITCH_READ_DEFINITION_ID
+
 from .catalogue import Rung
-from .door_client import LEGACY_ERA, TOOLS_LIST, ProtocolEra, bearer, door_session, plain_post
+from .door_client import LEGACY_ERA, TOOLS_LIST, PlainAnswer, ProtocolEra, bearer, door_session, plain_post
+from .door_reads import execute, patch_and_read_back, questions, refusal_set, unlike_refusal
 from .evaluation import CheckOutcome, DriverMissingError, LadderCheckError, PartMissingError, RungCheck
 from .harness import DesktopStandIn, DoorReading, StartedDoor, development_runtime
 from .parts import DOOR_HTTP, DOOR_PIPE, DOOR_REGISTRATION, KEY_ADD, KEY_SECRET_REPLY, SWITCH, Part, missing_parts
@@ -35,6 +43,15 @@ REQUIRED_TOOLS: Final = frozenset({"status", "describe", "execute", "result_page
 
 LISTENER_SECONDS: Final = 30.0
 """How long the door may take to open or close its listener after the switch changes, or to exit."""
+
+PERSON_ACTS: Final = (API_KEY_ADD_DEFINITION_ID, API_KEY_LIST_DEFINITION_ID, DOOR_SWITCH_READ_DEFINITION_ID)
+"""Acts only the signed-in desktop person may run; a key's ``execute`` of each must not succeed."""
+
+STATUS_WITHHELD: Final = frozenset({"key", "key_id", "port", "bind", "switch"})
+"""Fields a key-admitted session's status never carries."""
+
+STREAM_SECONDS: Final = 60.0
+"""How long a call on a session whose door closed or whose key went may take to fail."""
 
 SURFACE_WORDS: Final = re.compile(r"(?i)\b(?:api[ _-]?keys?|switch|bind|port|console|terminal)\b")
 """Words no tool name, description or schema may carry."""
@@ -82,8 +99,21 @@ class StandIn(Protocol):
         """Turn the switch on or off."""
         ...
 
+    @property
+    def profile_ids(self) -> tuple[str, str]:
+        """Identify the synthetic profile pair as an operation's payload names them."""
+        ...
+
     def add_key(self, profile: str, *, label: str) -> bytearray:
         """Add a key for ``profile`` and return it."""
+        ...
+
+    def remove_key(self, profile: str, *, label: str) -> None:
+        """Remove ``profile``'s key labelled ``label``."""
+        ...
+
+    def sign_out(self) -> None:
+        """End every person's session; a later act signs in again."""
         ...
 
     def read_door(self, door: StartedDoor) -> DoorReading:
@@ -204,6 +234,13 @@ class DoorRun:
 
             self._stage("keyed", (KEY_ADD, KEY_SECRET_REPLY), add_keys)
         return door
+
+    def fresh_key(self, profile: str, label: str) -> bytearray:
+        """Add one more key of ``profile`` by the real add act, wiped when the run ends."""
+        door = self.keyed()
+        key = door.stand_in.add_key(profile, label=label)
+        self._resources.callback(key.__setitem__, slice(None), bytes(len(key)))
+        return key
 
     def provision(self, rung: Rung) -> _Door:
         """Start the door and provision exactly the stages ``rung``'s parts include."""
@@ -403,6 +440,197 @@ def _starter_exit(run: DoorRun) -> RungCheck:
     return check
 
 
+def _refused_set(run: DoorRun) -> RungCheck:
+    def check(rung: Rung, reachable: frozenset[str]) -> CheckOutcome:
+        door = run.provision(rung)
+        unlike = unlike_refusal(anyio.run(refusal_set, door.started.url, _key(door, "a")))
+        if unlike:
+            raise LadderCheckError(f"not the one bare 401: {', '.join(unlike)}")
+        sub_checks: dict[str, tuple[RungState, str]] = {}
+        if "removed-key" in reachable:
+            first, _ = door.stand_in.profile_names
+            label = f"ladder-removed-{uuid4().hex[:8]}"
+            removed = bytes(run.fresh_key(first, label)).decode("ascii")
+            door.stand_in.remove_key(first, label=label)
+            answer = anyio.run(partial(plain_post, door.started.url, headers=bearer(removed)))
+            sub_checks["removed-key"] = (
+                (RungState.PASSED, "")
+                if answer == PlainAnswer(401, b"")
+                else (RungState.FAIL, f"a removed key got {answer.status}")
+            )
+        return CheckOutcome(RungState.PASSED, sub_checks=sub_checks)
+
+    return check
+
+
+def _admitted(run: DoorRun) -> RungCheck:
+    async def status(url: str, key: str) -> Mapping[str, object]:
+        async with door_session(url, key, LEGACY_ERA) as session:
+            answer = await session.call("status", {})
+            if answer.is_error:
+                raise LadderCheckError("the key-admitted status call was refused")
+            return answer.content
+
+    def check(rung: Rung, reachable: frozenset[str]) -> CheckOutcome:
+        door = run.provision(rung)
+        report = anyio.run(status, door.started.url, _key(door, "a"))
+        if (report.get("authenticated"), report.get("session")) != (True, "door"):
+            raise LadderCheckError("the status does not report an authenticated door session")
+        carried = STATUS_WITHHELD & set(report)
+        if carried:
+            raise LadderCheckError(f"the status carries {', '.join(sorted(carried))}")
+        return CheckOutcome(RungState.PASSED)
+
+    return check
+
+
+def _read_profile(run: DoorRun) -> RungCheck:
+    async def reads(url: str, key: str, own: str, other: str) -> tuple[bool, bool]:
+        async with door_session(url, key, LEGACY_ERA) as session:
+            return await questions(session, own) is not None, await questions(session, other) is not None
+
+    def check(rung: Rung, reachable: frozenset[str]) -> CheckOutcome:
+        door = run.provision(rung)
+        first, second = door.stand_in.profile_ids
+        for name, own, other in (("a", first, second), ("b", second, first)):
+            own_read, other_read = anyio.run(reads, door.started.url, _key(door, name), own, other)
+            if not own_read:
+                raise LadderCheckError(f"key {name} could not read its own profile")
+            if other_read:
+                raise LadderCheckError(f"key {name} read the other profile")
+        return CheckOutcome(RungState.PASSED)
+
+    return check
+
+
+def _sign_in_independent(run: DoorRun) -> RungCheck:
+    async def read(url: str, key: str, profile_id: str) -> bool:
+        async with door_session(url, key, LEGACY_ERA) as session:
+            return await questions(session, profile_id) is not None
+
+    def check(rung: Rung, reachable: frozenset[str]) -> CheckOutcome:
+        door = run.provision(rung)
+        first, _ = door.stand_in.profile_ids
+        if not anyio.run(read, door.started.url, _key(door, "a"), first):
+            raise LadderCheckError("the key's read failed while the person is signed in")
+        door.stand_in.sign_out()
+        if not anyio.run(read, door.started.url, _key(door, "a"), first):
+            raise LadderCheckError("the key's read failed once nobody is signed in")
+        return CheckOutcome(RungState.PASSED)
+
+    return check
+
+
+def _write_readback(run: DoorRun) -> RungCheck:
+    async def write(url: str, key: str, profile_id: str) -> None:
+        async with door_session(url, key, LEGACY_ERA) as session:
+            await patch_and_read_back(session, profile_id)
+
+    def check(rung: Rung, reachable: frozenset[str]) -> CheckOutcome:
+        door = run.provision(rung)
+        first, _ = door.stand_in.profile_ids
+        anyio.run(write, door.started.url, _key(door, "a"), first)
+        return CheckOutcome(RungState.PASSED)
+
+    return check
+
+
+def _person_acts(run: DoorRun) -> RungCheck:
+    async def attempts(url: str, key: str, profile_id: str) -> tuple[tuple[str, ...], str]:
+        payloads: dict[str, dict[str, object]] = {
+            API_KEY_ADD_DEFINITION_ID: {"profile_id": profile_id, "label": "from-a-key"},
+            API_KEY_LIST_DEFINITION_ID: {"profile_id": profile_id},
+            DOOR_SWITCH_READ_DEFINITION_ID: {"profile_id": profile_id},
+        }
+        async with door_session(url, key, LEGACY_ERA) as session:
+            succeeded: list[str] = []
+            for name in PERSON_ACTS:
+                if await execute(session, name, payloads[name]) is not None:
+                    succeeded.append(name)
+            found = await session.call("search", {"query": "key"})
+            return tuple(succeeded), str(found.content)
+
+    def check(rung: Rung, reachable: frozenset[str]) -> CheckOutcome:
+        door = run.provision(rung)
+        first, _ = door.stand_in.profile_ids
+        succeeded, found = anyio.run(attempts, door.started.url, _key(door, "a"), first)
+        if succeeded:
+            raise LadderCheckError(f"a key ran person acts: {', '.join(succeeded)}")
+        sub_checks: dict[str, tuple[RungState, str]] = {}
+        if "surface-absence" in reachable:
+            listed = tuple(name for name in PERSON_ACTS if name in found)
+            sub_checks["surface-absence"] = (
+                (RungState.PASSED, "") if not listed else (RungState.FAIL, f"search lists {', '.join(listed)}")
+            )
+        return CheckOutcome(RungState.PASSED, sub_checks=sub_checks)
+
+    return check
+
+
+async def _served_across(url: str, key: str, act: Callable[[], None]) -> bool:
+    """Open a session that serves, run ``act`` off the loop, and say whether the same session still serves."""
+    acted = False
+    try:
+        async with door_session(url, key, LEGACY_ERA) as session:
+            if (await session.call("status", {})).is_error:
+                raise LadderCheckError("the session was refused before the act")
+            await anyio.to_thread.run_sync(act)
+            acted = True
+            with anyio.fail_after(STREAM_SECONDS):
+                return not (await session.call("status", {})).is_error
+    except LadderCheckError:
+        raise
+    except Exception:
+        if not acted:
+            raise
+        return False
+
+
+async def _serves(url: str, key: str) -> bool:
+    async with door_session(url, key, LEGACY_ERA) as session:
+        return not (await session.call("status", {})).is_error
+
+
+def _switch_off(run: DoorRun) -> RungCheck:
+    def check(rung: Rung, reachable: frozenset[str]) -> CheckOutcome:
+        door = run.provision(rung)
+        url, key = door.started.url, _key(door, "a")
+
+        def off() -> None:
+            door.stand_in.set_switch(on=False)
+            door.switched_on = False
+
+        if anyio.run(_served_across, url, key, off):
+            raise LadderCheckError("an open session was still served after the switch went off")
+        if not _until_accepts(url, False):
+            raise LadderCheckError("the switch is off and the door's port still accepts")
+        run.switched()
+        if not _until_accepts(url, True) or not anyio.run(_serves, url, key):
+            raise LadderCheckError("the key was not served once the switch was on again")
+        return CheckOutcome(RungState.PASSED)
+
+    return check
+
+
+def _key_removed(run: DoorRun) -> RungCheck:
+    def check(rung: Rung, reachable: frozenset[str]) -> CheckOutcome:
+        door = run.provision(rung)
+        first, _ = door.stand_in.profile_names
+        label = f"ladder-retired-{uuid4().hex[:8]}"
+        key = bytes(run.fresh_key(first, label)).decode("ascii")
+        url = door.started.url
+        if anyio.run(_served_across, url, key, partial(door.stand_in.remove_key, first, label=label)):
+            raise LadderCheckError("an open session was still served after its key was removed")
+        answer = anyio.run(partial(plain_post, url, headers=bearer(key)))
+        if answer != PlainAnswer(401, b""):
+            raise LadderCheckError(f"a removed key's new request got {answer.status}")
+        if not anyio.run(_serves, url, _key(door, "a")):
+            raise LadderCheckError("another key of the profile stopped being served")
+        return CheckOutcome(RungState.PASSED)
+
+    return check
+
+
 def _undriven(run: DoorRun, capability: str) -> RungCheck:
     def check(rung: Rung, reachable: frozenset[str]) -> CheckOutcome:
         run.provision(rung)
@@ -414,14 +642,6 @@ def _undriven(run: DoorRun, capability: str) -> RungCheck:
 def door_checks(run: DoorRun) -> Mapping[str, RungCheck]:
     """Return the check of every door rung, sharing one started door."""
     undriven: dict[str, str] = {
-        "key.refused-set": "the key form, to derive a malformed bearer, an unknown key id and a wrong secret",
-        "key.admitted": "the runtime's report of a key-admitted session",
-        "read.profile": "the seeded nonce of each profile",
-        "read.sign-in-independent": "the sign-in states around the read",
-        "write.readback": "the profile patch and the person-session readback",
-        "person-acts.refused": "the person acts from the key-admitted session",
-        "retire.switch-off": "the open stream across the switch",
-        "retire.key-removed": "the key removal act",
         "retire.key-expired": "a key with a one-minute expiry",
         "activity.recorded": "the activity projection read",
         "reach.non-loopback": "the bind on all interfaces",
@@ -438,4 +658,12 @@ def door_checks(run: DoorRun) -> Mapping[str, RungCheck]:
     checks["mcp.handshake.modern"] = _handshake(run, LATEST_MODERN_VERSION)
     checks["mcp.tools"] = _tools(run)
     checks["hygiene.no-key"] = _hygiene(run)
+    checks["key.refused-set"] = _refused_set(run)
+    checks["key.admitted"] = _admitted(run)
+    checks["read.profile"] = _read_profile(run)
+    checks["read.sign-in-independent"] = _sign_in_independent(run)
+    checks["write.readback"] = _write_readback(run)
+    checks["person-acts.refused"] = _person_acts(run)
+    checks["retire.switch-off"] = _switch_off(run)
+    checks["retire.key-removed"] = _key_removed(run)
     return checks
