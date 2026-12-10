@@ -5,7 +5,7 @@ tags:
 date: '2026-12-08'
 modified: '2026-12-10'
 body_schema: 'body-v2'
-body_hash: 'sha256:848a0ec19c88eb486523ead42f292240832e1958d89c892fc049c7aaa7e39dc3'
+body_hash: 'sha256:d61c8aed7f53218cd1fa1d81efe69b68531422569a36239c3f83712ae6e49790'
 related:
   - "[[2026-12-08-external-agent-mcp-plan]]"
 ---
@@ -842,6 +842,18 @@ related:
 - `S20` `verify:` `ruff check and format` -> `pass`
 - `S20` `verify:` `lint-imports (31 kept)` -> `pass`
 - `S20` `verify:` `ty on touched files` -> `pass`
+- `S18` `A` `src/cadrumo/application/user_profile/agent_client_configurations.py`
+- `S18` `A` `src/cadrumo/application/user_profile/tests/test_agent_client_configurations.py`
+- `S18` `M` `src/cadrumo/application/user_profile/api_key_administration.py`
+- `S18` `M` `src/cadrumo/adapters/persistence/storage/custody/tests/test_api_key_store.py`
+- `S18` `M` `src/cadrumo/entrypoints/operation_composition_general.py`
+- `S18` `M` `src/cadrumo/_data/operations/contract_manifest.json`
+- `S18` `M` `dev/quality/metadata/import_load_targets.json`
+- `S18` `M` `dev/quality/metadata/import_load_targets.cadrumo.json`
+- `S18` `verify:` `pytest -n0 test_agent_client_configurations, test_api_key_store, test_api_key_administration: 19 passed, 2 platform skips` -> `pass`
+- `S18` `verify:` `ruff check + ruff format --check + ty check on touched files` -> `pass`
+- `S18` `verify:` `lint-imports --config .importlinter --no-cache: 31 kept` -> `pass`
+- `S18` `verify:` `operation_contract_manifest.generate --check` -> `pass`
 
 ## Notes
 
@@ -923,3 +935,4 @@ related:
 - `S07` Shared files with another lane's uncommitted work were committed by hunk; the type check of the working tree shows only that lane's unfinished lines.
 - `S07` The person's set and read acts are covered by the manifest and the record store tests, not run end to end through a signed-in desktop session.
 - `S20` pipe start, registration, tickets, 503 and exit; switch wiring follows in a second S20 commit
+- `S18` Codex and Cursor configuration forms were taken from each tool's current documentation; Codex reads the key from an environment variable, so its text names the variable and holds no key.

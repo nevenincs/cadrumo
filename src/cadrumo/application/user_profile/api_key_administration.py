@@ -4,9 +4,11 @@ Each is a registered operation the person takes on the verified desktop
 application in a ``HUMAN`` session of that exact profile, and nowhere else: no
 command line, TUI or MCP surface offers one, and none asks for a password. A
 key's string leaves the worker only on the one-shot secret reply to that
-desktop session, at add and at display; no request, result, journal entry or
-log carries it. The journal records each display with its time, key id and
-session, as it records every operation.
+desktop session, at add and at display, together with ready-made outside-agent
+client configurations for the network door at the address the person names and
+the switch's port; no request, result, journal entry or log carries it. The
+journal records each display with its time, key id and session, as it records
+every operation.
 
 A new key covers every operation an outside agent may run for the profile,
 with record changes, network effects and all three disclosure categories, unless
@@ -24,7 +26,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Annotated, Final, Literal
 from uuid import UUID, uuid4
 
-from pydantic import AwareDatetime, BaseModel, Field, StringConstraints, field_validator
+from pydantic import AfterValidator, AwareDatetime, BaseModel, Field, StringConstraints, field_validator
 
 from cadrumo_client.contracts.access_refusals import AccessDenialCode
 from cadrumo_client.contracts.access_vocabulary import (
@@ -34,6 +36,7 @@ from cadrumo_client.contracts.access_vocabulary import (
     DisclosureCategoryGrant,
     OperationsMode,
 )
+from cadrumo_client.contracts.service_access import DOOR_PORT_DEFAULT
 
 from ...core.async_cleanup import await_cancellation_complete
 from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
@@ -72,6 +75,7 @@ from ..operations.secret_reply import OperationSecretReplyOpener
 from ..operations.subject_reference import OperationSubjectReferenceV1
 from .access_contracts import ProfileAccessBinding
 from .access_errors import ProfileAccessRefusedError
+from .agent_client_configurations import DOOR_DEFAULT_ADDRESS, canonical_door_address, client_configurations_member
 from .api_key_store_port import (
     API_KEY_LABEL_MAXIMUM_LENGTH,
     ApiKeyEntry,
@@ -88,6 +92,12 @@ API_KEY_REMOVE_DEFINITION_ID: Final = "user-profile.api-key.remove"
 
 API_KEY_DEFAULT_EXPIRY_DAYS: Final = 30
 API_KEY_MAXIMUM_EXPIRY_DAYS: Final = 3650
+
+type _DoorAddress = Annotated[str, AfterValidator(canonical_door_address)]
+"""The IP address the ready-made client configurations name for the door."""
+
+type DoorPortReader = Callable[[], int]
+"""Read the port the network door's switch names now."""
 
 type _Label = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=API_KEY_LABEL_MAXIMUM_LENGTH)
@@ -145,6 +155,8 @@ class ApiKeyAddRequest(BaseModel):
     expiry: ApiKeyExpiry = ApiKeyExpiryDays(days=API_KEY_DEFAULT_EXPIRY_DAYS)
     operations: frozenset[OperationDefinitionId] | None = None
     """``None`` covers every operation an outside agent may run, now and after an upgrade; a set narrows to it."""
+    address: _DoorAddress = DOOR_DEFAULT_ADDRESS
+    """The address the reply's client configurations reach the door at; this computer unless named."""
 
     @field_validator("label", mode="after")
     @classmethod
@@ -169,6 +181,16 @@ class ApiKeyRequest(BaseModel):
 
     profile_id: UUID
     key_id: UUID
+
+
+class ApiKeyDisplayRequest(BaseModel):
+    """One key of the bound profile to display, with the address its client configurations name."""
+
+    model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
+
+    profile_id: UUID
+    key_id: UUID
+    address: _DoorAddress = DOOR_DEFAULT_ADDRESS
 
 
 class ApiKeySummary(BaseModel):
@@ -284,13 +306,19 @@ def _summary(entry: ApiKeyEntry) -> ApiKeySummary:
     )
 
 
-def _secret_reply(key_id: UUID, key: bytes) -> bytearray:
+def _secret_reply(key_id: UUID, key: bytes, *, address: str, port: int) -> bytearray:
     """Encode the reply document, sorted as canonical JSON, without a string copy of the key.
 
     The key string is URL-safe ASCII, so it needs no escaping. The ready-made
-    client configurations join this document later as one more member.
+    client configurations for the door at ``address`` and ``port`` lead it.
     """
-    reply = bytearray(b'{"key":"')
+    reply = bytearray(b"{")
+    configurations = client_configurations_member(key, address=address, port=port)
+    try:
+        reply += configurations
+    finally:
+        configurations[:] = bytes(len(configurations))
+    reply += b',"key":"'
     reply += key
     reply += b'","key_id":"' + str(key_id).encode("ascii") + b'","kind":"api_key"}'
     return reply
@@ -315,16 +343,18 @@ class ApiKeyAdministrationExecutor:
         store: ApiKeyStorePort,
         data_key: ProfileDataKeyLender,
         secret_reply: OperationSecretReplyOpener,
+        door_port: DoorPortReader = lambda: DOOR_PORT_DEFAULT,
     ) -> None:
-        """Bind the key store and the worker host's doors to the data key and the secret reply."""
+        """Bind the key store and the worker host's doors to the data key, the secret reply and the door's port."""
         self._store = store
         self._data_key = data_key
         self._secret_reply = secret_reply
+        self._door_port = door_port
 
     async def execute(self, request: OperationRequest[BaseModel], context: OperationExecutorContext) -> str:
         """Dispatch on the definition; every act is bound to the worker's own profile first."""
         payload = request.payload
-        if not isinstance(payload, ApiKeyAddRequest | ApiKeyProfileRequest | ApiKeyRequest):
+        if not isinstance(payload, ApiKeyAddRequest | ApiKeyProfileRequest | ApiKeyRequest | ApiKeyDisplayRequest):
             raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
         require_operation_profile(request, context, payload.profile_id)
         await context.events.phase(request.definition_id)
@@ -332,7 +362,7 @@ class ApiKeyAdministrationExecutor:
             act = self._add(payload, context)
         elif request.definition_id == API_KEY_LIST_DEFINITION_ID and type(payload) is ApiKeyProfileRequest:
             act = self._list(payload, context)
-        elif request.definition_id == API_KEY_DISPLAY_DEFINITION_ID and isinstance(payload, ApiKeyRequest):
+        elif request.definition_id == API_KEY_DISPLAY_DEFINITION_ID and isinstance(payload, ApiKeyDisplayRequest):
             act = self._display(payload, context)
         elif request.definition_id == API_KEY_REMOVE_DEFINITION_ID and isinstance(payload, ApiKeyRequest):
             act = self._remove(payload, context)
@@ -359,7 +389,9 @@ class ApiKeyAdministrationExecutor:
         def issue() -> tuple[ApiKeyEntry | None, bytearray]:
             with self._data_key(context.identity, payload.profile_id) as loan:
                 issued = self._store.issue(binding=loan.binding, dek=loan.dek, metadata=metadata)
-            reply = _secret_reply(issued.key_id, issued.secret.get_secret_value())
+            reply = _secret_reply(
+                issued.key_id, issued.secret.get_secret_value(), address=payload.address, port=self._door_port()
+            )
             entries = self._store.keys(payload.profile_id)
             return next((item for item in entries if item.key.key_id == issued.key_id), None), reply
 
@@ -382,13 +414,15 @@ class ApiKeyAdministrationExecutor:
         await context.events.effect(OperationEffect.NONE)
         return await context.operands.put(result, written_at=now())
 
-    async def _display(self, payload: ApiKeyRequest, context: OperationExecutorContext) -> str:
+    async def _display(self, payload: ApiKeyDisplayRequest, context: OperationExecutorContext) -> str:
         deliver = self._secret_reply(context.identity)
 
         def reveal() -> bytearray:
             with self._data_key(context.identity, payload.profile_id) as loan:
                 key = self._store.reveal(profile_id=payload.profile_id, key_id=payload.key_id, dek=loan.dek)
-            return _secret_reply(payload.key_id, key.get_secret_value())
+            return _secret_reply(
+                payload.key_id, key.get_secret_value(), address=payload.address, port=self._door_port()
+            )
 
         reply = await asyncio.to_thread(reveal)
         try:
@@ -417,7 +451,7 @@ class ApiKeyAdministrationExecutor:
 @dataclass(frozen=True, slots=True)
 class _KeyAct:
     definition_id: str
-    request_type: type[ApiKeyAddRequest | ApiKeyProfileRequest | ApiKeyRequest]
+    request_type: type[ApiKeyAddRequest | ApiKeyProfileRequest | ApiKeyRequest | ApiKeyDisplayRequest]
     result_type: type[BaseModel]
     projection_type: type[BaseModel]
     writes: bool
@@ -426,7 +460,9 @@ class _KeyAct:
 _ACTS: Final = (
     _KeyAct(API_KEY_ADD_DEFINITION_ID, ApiKeyAddRequest, ApiKeyAddResult, ApiKeyAddProjection, writes=True),
     _KeyAct(API_KEY_LIST_DEFINITION_ID, ApiKeyProfileRequest, ApiKeyListResult, ApiKeyListProjection, writes=False),
-    _KeyAct(API_KEY_DISPLAY_DEFINITION_ID, ApiKeyRequest, ApiKeyDisplayResult, ApiKeyDisplayProjection, writes=False),
+    _KeyAct(
+        API_KEY_DISPLAY_DEFINITION_ID, ApiKeyDisplayRequest, ApiKeyDisplayResult, ApiKeyDisplayProjection, writes=False
+    ),
     _KeyAct(API_KEY_REMOVE_DEFINITION_ID, ApiKeyRequest, ApiKeyRemoveResult, ApiKeyRemoveProjection, writes=True),
 )
 
@@ -486,14 +522,20 @@ def api_key_operations(
     store: ApiKeyStorePort,
     data_key: ProfileDataKeyLender | None,
     secret_reply: OperationSecretReplyOpener | None,
+    door_port: DoorPortReader | None = None,
 ) -> tuple[tuple[OperationDefinition, ...], tuple[OperationPublicDefinitionRegistrationV1, ...]]:
-    """Declare the four key acts; without the worker host's doors every add and display is refused."""
+    """Declare the four key acts; without the worker host's doors every add and display is refused.
+
+    ``door_port`` reads the switch's port for the client configurations; without
+    it they name the door's default port.
+    """
 
     def build() -> ApiKeyAdministrationExecutor:
         return ApiKeyAdministrationExecutor(
             store=store,
             data_key=data_key or _unavailable_lender,
             secret_reply=secret_reply or _unavailable_opener,
+            door_port=door_port or (lambda: DOOR_PORT_DEFAULT),
         )
 
     definitions = tuple(
@@ -538,6 +580,7 @@ __all__ = [
     "ApiKeyAddResult",
     "ApiKeyAdministrationExecutor",
     "ApiKeyDisplayProjection",
+    "ApiKeyDisplayRequest",
     "ApiKeyDisplayResult",
     "ApiKeyExpiryDate",
     "ApiKeyExpiryDays",
@@ -549,6 +592,7 @@ __all__ = [
     "ApiKeyRemoveResult",
     "ApiKeyRequest",
     "ApiKeySummary",
+    "DoorPortReader",
     "ProfileDataKeyLender",
     "ProfileDataKeyLoan",
     "api_key_operations",

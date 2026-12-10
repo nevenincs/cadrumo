@@ -2059,6 +2059,7 @@
         "cadrumo.application.user_profile.access_refusal_preconditions",
         "cadrumo.application.user_profile.access_refusal_words",
         "cadrumo.application.user_profile.acquisition_sources",
+        "cadrumo.application.user_profile.agent_client_configurations",
         "cadrumo.application.user_profile.aggregate",
         "cadrumo.application.user_profile.api_key_administration",
         "cadrumo.application.user_profile.api_key_store_port",

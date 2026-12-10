@@ -540,11 +540,14 @@ def compose_user_profile_api_key_operations(inputs: OperationCompositionInputs) 
     from ..application.user_profile.api_key_administration import api_key_operations
     from ..core.paths import effective_storage_root
 
-    store = ApiKeyCustodyStore(
-        root=effective_storage_root(settings=inputs.resolved_settings), wrap_store=installed_automation_secret_store
-    )
+    root = effective_storage_root(settings=inputs.resolved_settings)
+    store = ApiKeyCustodyStore(root=root, wrap_store=installed_automation_secret_store)
+    switch_store = inputs.door_switch_store
     definitions, registrations = api_key_operations(
-        store=store, data_key=inputs.profile_data_key_lender, secret_reply=inputs.secret_reply_opener
+        store=store,
+        data_key=inputs.profile_data_key_lender,
+        secret_reply=inputs.secret_reply_opener,
+        door_port=None if switch_store is None else lambda: switch_store(root).read().port,
     )
     return built(definitions, registrations)
 

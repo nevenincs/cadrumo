@@ -60,6 +60,7 @@ from cadrumo.application.user_profile.api_key_administration import (
     ApiKeyAddRequest,
     ApiKeyAddResult,
     ApiKeyAdministrationExecutor,
+    ApiKeyDisplayRequest,
     ApiKeyListResult,
     ApiKeyProfileRequest,
     ApiKeyRemoveResult,
@@ -485,10 +486,22 @@ def test_the_persons_key_acts_hand_the_key_only_to_the_secret_reply(subject: _Su
     assert sent["key"] not in result.model_dump_json() + repr(result)
     assert subject.store.verify(key).outcome is KeyVerificationOutcome.VERIFIED
 
+    claude_code = json.loads(sent["configurations"]["claude_code"])["mcpServers"]["cadrumo"]
+    assert claude_code["url"] == "http://127.0.0.1:23745/mcp"
+    assert claude_code["headers"] == {"Authorization": f"Bearer {sent['key']}"}
+
     _, display_reply = run(
-        API_KEY_DISPLAY_DEFINITION_ID, ApiKeyRequest(profile_id=profile_id, key_id=result.key.key_id)
+        API_KEY_DISPLAY_DEFINITION_ID,
+        ApiKeyDisplayRequest(profile_id=profile_id, key_id=result.key.key_id, address="192.0.2.7"),
     )
-    assert display_reply is not None and json.loads(display_reply) == sent
+    assert display_reply is not None
+    displayed = json.loads(display_reply)
+    assert {name: displayed[name] for name in ("key", "key_id", "kind")} == {
+        name: sent[name] for name in ("key", "key_id", "kind")
+    }
+    assert json.loads(displayed["configurations"]["cursor"])["mcpServers"]["cadrumo"]["url"] == (
+        "http://192.0.2.7:23745/mcp"
+    )
 
     listed, _ = run(API_KEY_LIST_DEFINITION_ID, ApiKeyProfileRequest(profile_id=profile_id))
     assert listed.results[-1] == ApiKeyListResult(profile_id=profile_id, keys=(result.key,))
