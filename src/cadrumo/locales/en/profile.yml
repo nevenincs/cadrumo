@@ -1198,5 +1198,6 @@ profile:
     numeric_field_invalid: Numeric field is invalid
     required_field_missing: Required profile field missing.
     text_control_character: Text holds a control character
+    text_lone_surrogate: Text holds a lone surrogate
     text_too_long: Text too long
     unknown_field: Unknown field

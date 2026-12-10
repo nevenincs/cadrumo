@@ -5602,6 +5602,8 @@ application:
         volna.
       profile_text_control_character: A(z) %{field} mező a sortöréstől és a tabulátortól
         eltérő vezérlőkaraktert tartalmaz; töröld.
+      profile_text_lone_surrogate: A(z) %{field} mező egy magányos UTF-16 helyettesítő
+        kódegységet tartalmaz, ami nem karakter; töröld.
       profile_text_too_long: A(z) %{field} mező legfeljebb %{limit} karaktert enged
         meg; rövidítsd le.
       profile_value_format: A(z) %{field} nem lett mentve. %{format}

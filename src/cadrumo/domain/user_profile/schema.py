@@ -807,6 +807,25 @@ def text_control_character_refusal(field: ProfileFieldDefinition, value: object)
     return f"{field.key} holds a control character other than a line break or a tab"
 
 
+#: The surrogate code points, the halves of a UTF-16 pair that UTF-8 text never holds.
+_SURROGATE_FIRST: Final[str] = "\ud800"
+_SURROGATE_LAST: Final[str] = "\udfff"
+
+
+def text_lone_surrogate_refusal(field: ProfileFieldDefinition, value: object) -> str | None:
+    """Return why ``value`` holds a lone surrogate, or ``None``.
+
+    A surrogate code point is half of a UTF-16 pair, never a character on its
+    own: no UTF-8 text can carry one, so a value holding one could neither be
+    stored nor served. The message names the field and never quotes the value.
+    """
+    if not isinstance(value, str):
+        return None
+    if not any(_SURROGATE_FIRST <= character <= _SURROGATE_LAST for character in value):
+        return None
+    return f"{field.key} holds a lone surrogate, which is not a character"
+
+
 def boolean_value_refusal(field: ProfileFieldDefinition, value: object) -> str | None:
     """Return why ``value`` fails ``field``'s boolean declaration, or ``None``.
 
@@ -870,6 +889,7 @@ class ProfileValueRefusalKind(StrEnum):
     EMAIL = "email"
     TEXT_LENGTH = "text_length"
     TEXT_CONTROL_CHARACTER = "text_control_character"
+    TEXT_LONE_SURROGATE = "text_lone_surrogate"
     FORMAT = "format"
 
 
@@ -1034,6 +1054,7 @@ def profile_value_refusal(field: ProfileFieldDefinition, value: object) -> Profi
         (ProfileValueRefusalKind.EMAIL, email_value_refusal(field, value)),
         (ProfileValueRefusalKind.TEXT_LENGTH, text_length_refusal(field, value)),
         (ProfileValueRefusalKind.TEXT_CONTROL_CHARACTER, text_control_character_refusal(field, value)),
+        (ProfileValueRefusalKind.TEXT_LONE_SURROGATE, text_lone_surrogate_refusal(field, value)),
         (ProfileValueRefusalKind.FORMAT, value_format_refusal(field, value)),
     ):
         if refusal is not None:

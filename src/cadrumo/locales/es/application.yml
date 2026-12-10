@@ -5663,6 +5663,8 @@ application:
         antes de terminar.
       profile_text_control_character: El campo %{field} contiene un carácter de control
         distinto de un salto de línea o una tabulación; quítalo.
+      profile_text_lone_surrogate: El campo %{field} contiene un sustituto UTF-16
+        aislado, que no es un carácter; quítalo.
       profile_text_too_long: El campo %{field} admite como máximo %{limit} caracteres;
         acórtalo.
       profile_value_format: No se ha guardado %{field}. %{format}

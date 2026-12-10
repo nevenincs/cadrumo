@@ -108,6 +108,13 @@ touches the field. A value stored before the rule is held intact: like an
 overlong text, it refuses only a write to its own field.
 """
 
+TEXT_LONE_SURROGATE_ISSUE_CODE: Final[str] = "text_lone_surrogate"
+"""Issue code for a text holding a lone surrogate, half of a UTF-16 pair and never a character.
+
+No UTF-8 text carries one, so the stored record could not hold it and no page
+could serve it: it refuses at every write that touches the field.
+"""
+
 FORMAT_VALUE_ISSUE_CODE: Final[str] = "invalid_format_value"
 """Issue code for a text field not taking the printed-document format it declares.
 
@@ -175,6 +182,7 @@ PROFILE_VALIDATION_ISSUE_CODES: Final[tuple[str, ...]] = (
     EMAIL_VALUE_ISSUE_CODE,
     TEXT_LENGTH_ISSUE_CODE,
     TEXT_CONTROL_CHARACTER_ISSUE_CODE,
+    TEXT_LONE_SURROGATE_ISSUE_CODE,
     FORMAT_VALUE_ISSUE_CODE,
     IDENTITY_DOCUMENT_FIELD_CODE,
     DERIVED_FIELD_ISSUE_CODE,
@@ -200,6 +208,7 @@ ISSUE_CODE_BY_REFUSAL_KIND: Final[dict[ProfileValueRefusalKind, str]] = {
     ProfileValueRefusalKind.EMAIL: EMAIL_VALUE_ISSUE_CODE,
     ProfileValueRefusalKind.TEXT_LENGTH: TEXT_LENGTH_ISSUE_CODE,
     ProfileValueRefusalKind.TEXT_CONTROL_CHARACTER: TEXT_CONTROL_CHARACTER_ISSUE_CODE,
+    ProfileValueRefusalKind.TEXT_LONE_SURROGATE: TEXT_LONE_SURROGATE_ISSUE_CODE,
     ProfileValueRefusalKind.FORMAT: FORMAT_VALUE_ISSUE_CODE,
 }
 """How a refusal kind is reported as an issue.
@@ -729,7 +738,7 @@ def reject_invalid_profile_facts(
         return
     detail = _blocking_profile_detail(blocking)
     _refuse_first_text_length_issue(blocking, schema=schema)
-    _refuse_first_control_character_issue(blocking, schema=schema)
+    _refuse_first_unwritable_character_issue(blocking, schema=schema)
     _refuse_first_field_issue(blocking, schema=schema)
     raise ProfileSchemaValidationError(
         f"{_PROFILE_SCHEMA_VALIDATION_MESSAGE}: {detail}",
@@ -765,23 +774,29 @@ def _refuse_first_text_length_issue(
             raise profile_text_too_long_error(issue.path, limit=limit, schema=schema)
 
 
-def _refuse_first_control_character_issue(
+def _refuse_first_unwritable_character_issue(
     issues: tuple[ProfileValidationIssue, ...],
     *,
     schema: ProfileSchemaDefinition,
 ) -> None:
-    """Refuse a text holding a control character, naming its field and path and never the value."""
+    """Refuse a text holding a character it refuses, naming its field and path and never the value."""
     from .preflight import build_profile_preflight_requirement
 
     for issue in issues:
-        if issue.code == TEXT_CONTROL_CHARACTER_ISSUE_CODE and issue.path is not None:
+        if issue.path is None or issue.code not in {TEXT_CONTROL_CHARACTER_ISSUE_CODE, TEXT_LONE_SURROGATE_ISSUE_CODE}:
+            continue
+        context = {"field": build_profile_preflight_requirement(issue.path, schema=schema).label, "path": issue.path}
+        if issue.code == TEXT_CONTROL_CHARACTER_ISSUE_CODE:
             raise ProfileSchemaValidationError(
                 f"profile field {issue.path} holds a control character other than a line break or a tab",
-                context={
-                    "field": build_profile_preflight_requirement(issue.path, schema=schema).label,
-                    "path": issue.path,
-                },
+                context=context,
                 translated_message="application.user_profile.errors.profile_text_control_character",
+            )
+        if issue.code == TEXT_LONE_SURROGATE_ISSUE_CODE:
+            raise ProfileSchemaValidationError(
+                f"profile field {issue.path} holds a lone surrogate, which is not a character",
+                context=context,
+                translated_message="application.user_profile.errors.profile_text_lone_surrogate",
             )
 
 
@@ -933,6 +948,7 @@ __all__ = [
     "REQUIRED_FIELD_MISSING_CODE",
     "TEXT_CONTROL_CHARACTER_ISSUE_CODE",
     "TEXT_LENGTH_ISSUE_CODE",
+    "TEXT_LONE_SURROGATE_ISSUE_CODE",
     "UNKNOWN_FIELD_ISSUE_CODE",
     "ProfileValidationService",
     "profile_text_too_long_error",

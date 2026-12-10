@@ -5656,6 +5656,8 @@ application:
         perfil abans d'acabar.
       profile_text_control_character: El camp %{field} conté un caràcter de control
         diferent d'un salt de línia o una tabulació; treu-lo.
+      profile_text_lone_surrogate: El camp %{field} conté un substitut UTF-16 aïllat,
+        que no és un caràcter; treu-lo.
       profile_text_too_long: El camp %{field} admet com a màxim %{limit} caràcters;
         escurça'l.
       profile_value_format: No s'ha desat %{field}. %{format}

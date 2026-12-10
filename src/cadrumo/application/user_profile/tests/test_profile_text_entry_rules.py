@@ -9,7 +9,12 @@ from ....core.text_bounds import PROFILE_TEXT_MAX_LENGTH
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.tests.published_authority import published_profile_schema
 from ....domain.user_profile.errors import ProfileSchemaValidationError
-from ....domain.user_profile.values import ProfileSetupState, UserProfileFact, create_user_profile_record
+from ....domain.user_profile.values import (
+    ProfileSetupState,
+    UserProfileFact,
+    create_user_profile_record,
+    decode_user_profile_record,
+)
 from ..validation import (
     TEXT_CONTROL_CHARACTER_ISSUE_CODE,
     TEXT_LENGTH_ISSUE_CODE,
@@ -93,3 +98,48 @@ def test_a_stored_text_past_the_entry_bound_is_held_and_refuses_no_filing(
     assert TEXT_LENGTH_ISSUE_CODE in {issue.code for issue in report.issues}
     refuse_overlong_profile_text(record, schema=published_profile_schema())
     _write("a" * (PROFILE_TEXT_MAX_LENGTH + 1), changed=_OTHER)
+
+
+@pytest.mark.parametrize("surrogate", ["\ud800", "\udbff", "\udc80", "\udfff"])
+def test_a_lone_surrogate_is_refused_naming_the_field_and_never_the_value(surrogate: str) -> None:
+    with pytest.raises(ProfileSchemaValidationError) as refused:
+        _write(f"Consultoría{surrogate}secreta")
+
+    assert refused.value.translated_message == "application.user_profile.errors.profile_text_lone_surrogate"
+    context = refused.value.context
+    assert context is not None
+    assert context["path"] == _DESCRIPTION
+    assert set(context) == {"field", "path"}
+    assert "secreta" not in str(refused.value)
+    assert "secreta" not in repr(context)
+
+
+def test_a_character_outside_the_basic_plane_is_text() -> None:
+    _write("Consultoría \U0001f600")
+
+
+def test_the_stored_record_cannot_hold_a_lone_surrogate(authority_operation: PinnedAuthorityOperation) -> None:
+    """The record's content digest is its UTF-8 canonical JSON, so no stored record holds one to serve."""
+    with pytest.raises(ValueError, match="surrogates not allowed"):
+        create_user_profile_record(
+            context=authority_operation.profile_create_context(),
+            profile_id=_BUCKET,
+            facts=(UserProfileFact(path=_DESCRIPTION, value="legacy\ud800value"),),
+            setup_state=ProfileSetupState.INCOMPLETE,
+        )
+
+
+def test_stored_bytes_never_decode_into_a_lone_surrogate(authority_operation: PinnedAuthorityOperation) -> None:
+    """A record whose JSON spells a lone surrogate as an escape is refused on load rather than served."""
+    record = create_user_profile_record(
+        context=authority_operation.profile_create_context(),
+        profile_id=_BUCKET,
+        facts=(UserProfileFact(path=_DESCRIPTION, value="legacy-marker-value"),),
+        setup_state=ProfileSetupState.INCOMPLETE,
+    )
+    stored = record.model_dump_json()
+    assert decode_user_profile_record(stored, context=authority_operation.profile_decode_context()) == record
+    spelled = stored.replace("legacy-marker-value", "legacy\\ud800value")
+    assert spelled != stored
+    with pytest.raises(ValueError, match="hex escape"):
+        decode_user_profile_record(spelled, context=authority_operation.profile_decode_context())
