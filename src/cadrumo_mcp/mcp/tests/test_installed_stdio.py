@@ -22,6 +22,7 @@ from mcp import ClientSession, MCPError
 from mcp.client import Client
 from mcp.client.stdio import StdioServerParameters, stdio_client
 from mcp.types import (
+    INVALID_REQUEST,
     LATEST_PROTOCOL_VERSION,
     METHOD_NOT_FOUND,
     PARSE_ERROR,
@@ -193,11 +194,17 @@ _UNPARSEABLE_LINES = (
     rb'{"jsonrpc": "2.0", "id": 8, "method": "ping", "params": {"note": "\ud800"}}',
 )
 
+_NON_MESSAGE_LINES = (
+    # MCP takes no batches, so even an empty batch is one invalid request.
+    b"[]",
+    b'{"a": 1}',
+    # A readable id names the request being refused.
+    b'{"jsonrpc": "2.0", "id": 9}',
+)
 
-@pytest.mark.anyio
-async def test_installed_stdio_answers_an_unparseable_line_with_a_parse_error_and_keeps_serving(
-    tmp_path: Path,
-) -> None:
+
+async def _answers_before_and_to_initialize(tmp_path: Path, lines: tuple[bytes, ...]) -> list[dict[str, object]]:
+    """Write ``lines`` and then an initialize request to the installed server, returning one answer per line."""
     parameters = _installed_server(tmp_path, uuid4())
     initialize = JSONRPCRequest(
         jsonrpc="2.0",
@@ -206,7 +213,7 @@ async def test_installed_stdio_answers_an_unparseable_line_with_a_parse_error_an
         params=InitializeRequestParams(
             protocol_version=LATEST_PROTOCOL_VERSION,
             capabilities=ClientCapabilities(),
-            client_info=Implementation(name="parse-error-probe", version="1"),
+            client_info=Implementation(name="malformed-line-probe", version="1"),
         ).model_dump(mode="json", by_alias=True, exclude_none=True),
     )
     with (tmp_path / "server.stderr").open("w", encoding="utf-8") as error_log:
@@ -217,18 +224,49 @@ async def test_installed_stdio_answers_an_unparseable_line_with_a_parse_error_an
             stderr=error_log,
         ) as process:
             assert process.stdin is not None and process.stdout is not None
-            for line in _UNPARSEABLE_LINES:
+            for line in lines:
                 await process.stdin.send(line + b"\n")
             await process.stdin.send(initialize.model_dump_json(by_alias=True, exclude_none=True).encode() + b"\n")
             replies = BufferedByteReceiveStream(process.stdout)
+            answers: list[dict[str, object]] = []
             with anyio.fail_after(45):
-                answers = [json.loads(await replies.receive_until(b"\n", 1 << 20)) for _ in range(3)]
+                for _ in range(len(lines) + 1):
+                    answer = json.loads(await replies.receive_until(b"\n", 1 << 20))
+                    assert isinstance(answer, dict)
+                    answers.append(answer)
             await process.stdin.aclose()
             with anyio.fail_after(45):
                 await process.wait()
+    return answers
+
+
+def _assert_initialized(answer: dict[str, object]) -> None:
+    assert answer["id"] == 1
+    assert "error" not in answer
+    result = answer["result"]
+    assert isinstance(result, dict)
+    assert result["serverInfo"]["name"] == "cadrumo"
+
+
+@pytest.mark.anyio
+async def test_installed_stdio_answers_an_unparseable_line_with_a_parse_error_and_keeps_serving(
+    tmp_path: Path,
+) -> None:
+    answers = await _answers_before_and_to_initialize(tmp_path, _UNPARSEABLE_LINES)
 
     refusal = {"jsonrpc": "2.0", "id": None, "error": {"code": PARSE_ERROR, "message": "Parse error"}}
     assert answers[:2] == [refusal, refusal]
-    assert answers[2]["id"] == 1
-    assert "error" not in answers[2]
-    assert answers[2]["result"]["serverInfo"]["name"] == "cadrumo"
+    _assert_initialized(answers[2])
+
+
+@pytest.mark.anyio
+async def test_installed_stdio_answers_json_that_is_no_message_with_an_invalid_request_and_keeps_serving(
+    tmp_path: Path,
+) -> None:
+    answers = await _answers_before_and_to_initialize(tmp_path, _NON_MESSAGE_LINES)
+
+    def refusal(request_id: int | None) -> dict[str, object]:
+        return {"jsonrpc": "2.0", "id": request_id, "error": {"code": INVALID_REQUEST, "message": "Invalid Request"}}
+
+    assert answers[:3] == [refusal(None), refusal(None), refusal(9)]
+    _assert_initialized(answers[3])

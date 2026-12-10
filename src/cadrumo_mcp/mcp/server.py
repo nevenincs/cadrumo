@@ -30,6 +30,8 @@ if TYPE_CHECKING:
     from mcp.server import Server
     from mcp.server.context import ServerRequestContext
     from mcp.shared.message import SessionMessage
+    from mcp.types import JSONRPCError, RequestId
+    from pydantic_core import ErrorDetails
 
     from .runtime_adapter import RuntimeMcpAdapter
 
@@ -147,7 +149,7 @@ def serve(
             server = build_server(adapter)
             async with stdio_server() as (read_stream, write_stream):
                 await server.run(
-                    ParseErrorAnsweringStream(read_stream, write_stream),
+                    MalformedLineAnsweringStream(read_stream, write_stream),
                     write_stream,
                     server.create_initialization_options(NotificationOptions(), experimental_capabilities={}),
                 )
@@ -159,6 +161,9 @@ def serve(
 
 _PARSE_ERROR_MESSAGE = "Parse error"
 """The JSON-RPC 2.0 wording for code -32700, as the SDK's HTTP door answers an unparseable body."""
+
+_INVALID_REQUEST_MESSAGE = "Invalid Request"
+"""The JSON-RPC 2.0 wording for code -32600, JSON that is not a message; the SDK names only the code."""
 
 
 class _InboundItems(Protocol):
@@ -174,19 +179,21 @@ class _OutboundMessages(Protocol):
     async def send(self, item: SessionMessage, /) -> None: ...
 
 
-class ParseErrorAnsweringStream:
-    """Relay a stdio read stream, answering each line that is not JSON with a JSON-RPC parse error.
+class MalformedLineAnsweringStream:
+    """Relay a stdio read stream, answering each line that is not a JSON-RPC message with a JSON-RPC error.
 
     The stdio reader puts the exception a line raised into the read stream,
     and the server loop drops it unanswered, so a client would wait out its
-    timeout. JSON-RPC 2.0 answers an unparseable message with code -32700 and
-    a null id, since no id can be read from it.
+    timeout. JSON-RPC 2.0 answers text that is not JSON with code -32700 and a
+    null id, since no id can be read from it, and JSON that is not a message
+    with code -32600, naming the request's id only where one can be read.
+    MCP takes no batches, so any array, even an empty one, is one invalid request.
     """
 
     __slots__ = ("_inner", "_write_stream")
 
     def __init__(self, inner: _InboundItems, write_stream: _OutboundMessages) -> None:
-        """Relay ``inner``, writing each parse-error answer to ``write_stream``, the server's own output."""
+        """Relay ``inner``, writing each refusal to ``write_stream``, the server's own output."""
         self._inner = inner
         self._write_stream = write_stream
 
@@ -197,24 +204,21 @@ class ParseErrorAnsweringStream:
         return self._inner.last_context
 
     async def receive(self) -> SessionMessage | Exception:
-        """Return the next item the server can serve, having answered every unparseable line before it."""
+        """Return the next item the server can serve, having answered every malformed line before it."""
         from mcp.shared.message import SessionMessage
-        from mcp.types import PARSE_ERROR, ErrorData, JSONRPCError
 
         while True:
             item = await self._inner.receive()
-            if not _is_unparseable(item):
+            refusal = _refusal_of(item)
+            if refusal is None:
                 return item
-            refusal = JSONRPCError(
-                jsonrpc="2.0", id=None, error=ErrorData(code=PARSE_ERROR, message=_PARSE_ERROR_MESSAGE)
-            )
             await self._write_stream.send(SessionMessage(refusal))
 
     async def aclose(self) -> None:
         """Close the relayed stream."""
         await self._inner.aclose()
 
-    def __aiter__(self) -> ParseErrorAnsweringStream:
+    def __aiter__(self) -> MalformedLineAnsweringStream:
         """Iterate the relayed items."""
         return self
 
@@ -240,11 +244,41 @@ class ParseErrorAnsweringStream:
         return None
 
 
-def _is_unparseable(item: object) -> bool:
-    """Whether the stdio reader failed on a line because it is not JSON, rather than JSON of another shape."""
+def _refusal_of(item: object) -> JSONRPCError | None:
+    """The JSON-RPC error answering a line the stdio reader could not read as a message, or ``None`` to serve it."""
+    from mcp.types import INVALID_REQUEST, PARSE_ERROR, ErrorData, JSONRPCError
     from pydantic import ValidationError
 
-    return isinstance(item, ValidationError) and all(error["type"] == "json_invalid" for error in item.errors())
+    if not isinstance(item, ValidationError):
+        return None
+    errors = item.errors()
+    if all(error["type"] == "json_invalid" for error in errors):
+        return JSONRPCError(jsonrpc="2.0", id=None, error=ErrorData(code=PARSE_ERROR, message=_PARSE_ERROR_MESSAGE))
+    return JSONRPCError(
+        jsonrpc="2.0",
+        id=_readable_request_id(errors),
+        error=ErrorData(code=INVALID_REQUEST, message=_INVALID_REQUEST_MESSAGE),
+    )
+
+
+def _readable_request_id(errors: list[ErrorDetails]) -> RequestId | None:
+    """The id of a JSON object that failed as every message shape, if it carries a string or integer id.
+
+    The reader keeps only the validation errors, not the line. A field missing
+    from one message shape carries the whole top-level object as its input,
+    so that object, when present, is where the id is read.
+    """
+    for error in errors:
+        if error["type"] != "missing" or len(error["loc"]) != 2:
+            continue
+        message = error["input"]
+        if not isinstance(message, dict):
+            continue
+        request_id = cast("dict[str, object]", message).get("id")
+        if isinstance(request_id, str) or (isinstance(request_id, int) and not isinstance(request_id, bool)):
+            return request_id
+        return None
+    return None
 
 
 def serve_until_orderly_shutdown(serve_transport: Callable[[], object]) -> None:
