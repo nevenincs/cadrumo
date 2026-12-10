@@ -1,7 +1,8 @@
-"""The operation host composes its registry once, on its first operation.
+"""The operation host composes its registry once, ahead of a person's first operation or on it.
 
-A person's sign-in never composes the registry. The first operation does, off
-the service loop; every concurrent caller joins that one composition, and
+A person's sign-in never waits for the registry. Once it is answered, the
+composition starts off the service loop, and the first operation joins it or
+composes itself; every concurrent caller joins that one composition, and
 shutdown waits for it, so one worker never holds two supervisors or releases
 its authority lease under a composition still using it. An idle worker imports
 the composition's graph beforehand: a composition waits for that import, a
@@ -23,6 +24,7 @@ import pytest
 
 from cadrumo.application.operations.composition import OperationComposedServices
 from cadrumo.application.operations.drain import OperationDrainResult
+from cadrumo.domain.calculations.registry import profile_grounding
 from cadrumo.domain.calculations.registry.tests.shared_authority_isolation import isolated_shared_authority
 from cadrumo_client.contracts.automation_codes import AutomationCustodyError
 
@@ -214,3 +216,31 @@ def test_a_composed_host_warms_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
     host.warm_imports()
 
     assert imports.imported == []
+
+
+def test_an_admitted_person_composes_once_ahead_and_the_first_operation_joins_that_composition(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    # The grounding walk that follows composition is covered by its own cases.
+    monkeypatch.setattr(profile_grounding, "warm_profile_grounding_index", lambda *_args, **_kwargs: 0)
+    with isolated_shared_authority(tmp_path):
+        host = _GatedHost()
+
+        async def admitted_then_first_operation() -> OperationComposedServices:
+            host.start_profile_grounding_warmup()
+            assert await asyncio.to_thread(host.started.wait, 30)
+            first = asyncio.create_task(host.composed_off_loop())
+            await asyncio.sleep(0.05)
+            assert not first.done(), "the first operation composed apart from the admission's composition"
+            host.unblock.set()
+            warmup = host._grounding_warmup
+            assert warmup is not None
+            await warmup
+            services = await first
+            await host.close()
+            return services
+
+        services = asyncio.run(admitted_then_first_operation())
+
+    assert host.compositions == 1
+    assert services is host.services

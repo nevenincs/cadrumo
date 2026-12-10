@@ -286,13 +286,15 @@ class ProfileWorkerOperationHost:
                     import_module(module)
 
     def start_profile_grounding_warmup(self) -> None:
-        """Start walking this generation's profile grounding index off the loop, once.
+        """Compose the operation registry, then walk this generation's profile grounding index, off the loop, once.
 
-        The first calendar or readiness read after a sign-in otherwise walks
-        every published revision itself. Starting the walk as soon as a person
-        is admitted lets that read usually find the index cached. A read never
-        waits for a walk that has not begun: it joins one already under way or
-        walks itself, and a failed walk leaves it to walk on demand.
+        A person's first act otherwise composes the registry itself, which takes
+        seconds, and the first calendar or readiness read walks every published
+        revision. Starting both as soon as a person is admitted lets those
+        usually find them ready. An act that arrives meanwhile joins the
+        composition under way instead of composing again; a read never waits
+        for a walk that has not begun: it joins one already under way or walks
+        itself, and a failed composition or walk leaves it to happen on demand.
         """
         running = self._grounding_warmup
         # A later admission walks again only to freeze its warm heap; the cached index returns at once.
@@ -313,6 +315,7 @@ class ProfileWorkerOperationHost:
         """
         if self.closed:
             return
+        self._compose_for_person()
         from cadrumo.domain.calculations.registry.profile_grounding import warm_profile_grounding_index
 
         started = monotonic()
@@ -340,6 +343,15 @@ class ProfileWorkerOperationHost:
             level=logging.INFO,
         )
 
+    def _compose_for_person(self) -> None:
+        """Compose the registry ahead of the person's first act; a failure is left for that act to meet."""
+        if self.services is not None:
+            return
+        try:
+            self.composed()
+        except Exception as error:
+            diagnostic_event(_log, "worker_operation_compose_ahead_failed", fields=diagnostic_error_fields(error))
+
     async def _join_profile_grounding_warmup(self) -> None:
         """Wait for a walk under way, which stops at its next revision once the host is closed."""
         warmup = self._grounding_warmup
@@ -355,8 +367,9 @@ class ProfileWorkerOperationHost:
         """Finish cold registry composition before the caller continues.
 
         Key-based admission keeps this one-time cost inside its own preparation
-        budget. A person's sign-in never composes: the first operation a
-        session asks for does, off the service loop.
+        budget. A person's sign-in never waits for it: composition starts once
+        the sign-in is answered, off the service loop, and the first operation
+        joins it.
         """
         with startup_phase(_log, "worker_operation_prepare"):
             self.composed()
