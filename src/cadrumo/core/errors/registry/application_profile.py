@@ -408,6 +408,16 @@ DECLARED_ERROR_CODES: tuple[tuple[str, ErrorCode], ...] = (
         ),
     ),
     (
+        "cadrumo.application.user_profile.api_key_store_port.ApiKeyStoreError",
+        ErrorCode(
+            code="REFUSED_API_KEY_STORE",
+            category=ErrorCategory.REFUSED,
+            message_key="errors.refused.refused_storage_profile_custody",
+            retryable=False,
+            runbook_id=None,
+        ),
+    ),
+    (
         "cadrumo.application.user_profile.access_errors.ProfileAccessRefusedError",
         ErrorCode(
             code="REFUSED_PROFILE_ACCESS",

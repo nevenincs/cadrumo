@@ -300,6 +300,12 @@ class StorageCategory(StrEnum):
     PROFILE_CAPSULE_RECOVERY_ENVELOPE = "profile-capsule.recovery-envelope"
     PROFILE_CAPSULE_DATA = "profile-capsule.data"
     PROFILE_CAPSULE_COMMIT = "profile-capsule.commit"
+    # One record per API key of the profile: verifier, metadata, the wrapped data
+    # key and the key's recoverable copy. Secret class and local to this machine:
+    # the backup archive carries only its named members, and the bundle export and
+    # the mirror carry only SQL namespaces, so no export, backup or mirror holds it;
+    # it lies in the capsule directory, so the deletion inventory counts it.
+    PROFILE_API_KEYS = "profile.api-keys"
 
     # ── Fixed layout: per-keystore ──────────────────────────────────────────
     # The value still says "session" while the artefact it locates is the

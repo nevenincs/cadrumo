@@ -732,6 +732,14 @@ _BUCKET_LOCATIONS: Final[tuple[StorageLocation, ...]] = (
         grouping=StorageGrouping.STATE,
     ),
     _location(
+        StorageCategory.PROFILE_API_KEYS,
+        "api-keys.v2",
+        consumer_module="adapters/persistence/storage/custody/paths.py",
+        scope=StorageScope.BUCKET_RELATIVE,
+        lifecycle=StorageLifecycle.UNBOUNDED_BY_DESIGN,
+        grouping=StorageGrouping.STATE,
+    ),
+    _location(
         StorageCategory.KEYSTORE_PROFILE_SESSION,
         "session.v2.json",
         consumer_module="adapters/persistence/storage/storage_path_definitions.py",

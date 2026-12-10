@@ -25,6 +25,7 @@ _PROFILE_CUSTODY_CATEGORIES: Final[frozenset[StorageCategory]] = frozenset(
         StorageCategory.PROFILE_CAPSULE_RECOVERY_ENVELOPE,
         StorageCategory.PROFILE_CAPSULE_DATA,
         StorageCategory.PROFILE_CAPSULE_COMMIT,
+        StorageCategory.PROFILE_API_KEYS,
     },
 )
 

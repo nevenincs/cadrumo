@@ -5,7 +5,7 @@ tags:
 date: '2026-12-08'
 modified: '2026-12-10'
 body_schema: 'body-v2'
-body_hash: 'sha256:f5a44f012dedc1da88d39cd5ee82a36ed0be90f919eeeec942be0e8bc37f4ad3'
+body_hash: 'sha256:68fac6ac02857c2eed3608580f314798cfcb27aa63b54d4a6ad994653bd61073'
 related:
   - "[[2026-12-08-external-agent-mcp-plan]]"
 ---
@@ -694,6 +694,21 @@ related:
 - `S20` `verify:` `lint-imports --config .importlinter --no-cache (31 kept, 0 broken, exit 0)` -> `pass`
 - `S20` `verify:` `dev.quality.types (0 diagnostics in touched files; 4 in other lanes' uncommitted runtime tests)` -> `pass`
 - `S20` `verify:` `door_ladder harness mode from snapshot e625a4d647 (exit 0; 20 not_reachable, 6 not_run, 0 fail; door.http-serving now present)` -> `pass`
+- `S12` `A` `src/cadrumo/application/user_profile/api_key_store_port.py`
+- `S12` `A` `src/cadrumo/adapters/persistence/storage/custody/api_key_form.py`
+- `S12` `A` `src/cadrumo/adapters/persistence/storage/custody/api_key_store.py`
+- `S12` `A` `src/cadrumo/adapters/persistence/storage/custody/tests/test_api_key_store.py`
+- `S12` `M` `src/cadrumo/adapters/persistence/storage/custody/paths.py`
+- `S12` `M` `src/cadrumo/core/storage_taxonomy.py`
+- `S12` `M` `src/cadrumo/core/storage_taxonomy_locations.py`
+- `S12` `M` `src/cadrumo/core/errors/registry/application_profile.py`
+- `S12` `M` `src/cadrumo/core/errors/tests/declared_code_history.txt`
+- `S12` `verify:` `pytest -m os_keychain -n0 test_api_key_store.py (real Credential Manager; 12 passed, Linux secret service and macOS keychain cases not run on this system)` -> `pass`
+- `S12` `verify:` `Credential Manager listing of cadrumo targets before and after the run identical` -> `pass`
+- `S12` `verify:` `ruff check, ruff format --check, ty, gate ty, pyrefly, basedpyright on touched files` -> `pass`
+- `S12` `verify:` `lint-imports (31 kept)` -> `pass`
+- `S12` `verify:` `error registry, retired codes, storage taxonomy and path agreement gates (59 passed)` -> `pass`
+- `S12` `verify:` `dev.quality.year_literals` -> `pass`
 
 ## Notes
 
@@ -761,3 +776,5 @@ related:
 - `S03` P01 close review M3: the follow-up's pytest verify line carries the 3 earlier `test_command_operation_join.py` failures (selects its operation at run time), unchanged by 953f709f0b; it is not fully green.
 - `S03` P01 close review M3: 953f709f0b also modified `src/cadrumo/application/operations/person_acts.py` (the filter) and `src/cadrumo/entrypoints/tests/test_operation_policy_table.py` (the reverse guard); their S03 M rows already stand from the Step's original work, and the append-only verb does not repeat an identical row.
 - `S20` bind and listener part; pipe start and registration follow once S06 exists
+- `S12` Ladder run and package build not run: Verification since the 2026-12-10 re-cut gates no single Step on the ladder.
+- `S12` Exclusion from export, review, backup and mirror holds by each owner's allowlist (named members or SQL namespaces); the evidence bundle has no producer; one test proves the backup archive carries no key record and the deletion inventory counts it.
