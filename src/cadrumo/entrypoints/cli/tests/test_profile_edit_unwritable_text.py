@@ -71,3 +71,44 @@ def test_an_unwritable_character_is_refused_in_keyed_words_and_nothing_is_submit
         assert error["code"] == "REFUSED_PROFILE_SCHEMA_VALIDATION"
         assert error["message"] == tr(message_key, locale="en", field=error["context"]["field"])
         assert _view(profile) == before
+
+
+@pytest.mark.parametrize(
+    ("character", "message_key"),
+    [
+        ("\ud800", "application.user_profile.errors.profile_text_lone_surrogate"),
+        ("\x07", "application.user_profile.errors.profile_text_control_character"),
+    ],
+)
+def test_an_unwritable_character_in_the_election_ejercicio_is_refused_in_keyed_words_and_nothing_is_submitted(
+    tmp_path: Path, character: str, message_key: str
+) -> None:
+    with cli_world_provider().native_profile(tmp_path) as profile:
+        profile.register(
+            label="unwritable-ejercicio-profile",
+            facts={"identity.name": "Synthetic", "identity.surnames": "Profile Text"},
+        )
+        before = _view(profile)
+
+        refused = _invoke(
+            profile,
+            "config",
+            "profile",
+            "edit",
+            "--quiet",
+            "--irpf-activity-income-imputation-criterion",
+            "devengo",
+            "--irpf-activity-income-imputation-year",
+            f"20{character}26",
+        )
+
+        assert refused.exit_code != 0
+        error = json.loads(refused.output)["error"]
+        # A refusal from a submitted operation would carry its operation identity and settlement.
+        assert error["context"] == {
+            "field": error["context"]["field"],
+            "path": "irpf.activity_income_imputation_criterion",
+        }
+        assert error["code"] == "REFUSED_PROFILE_SCHEMA_VALIDATION"
+        assert error["message"] == tr(message_key, locale="en", field=error["context"]["field"])
+        assert _view(profile) == before

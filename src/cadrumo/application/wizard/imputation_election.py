@@ -15,11 +15,14 @@ from typing import TYPE_CHECKING, Final
 
 from ...core.operator_action_enums import ActionEvidenceProvenance, NoRecoveryOutcome
 from ...domain.user_profile.values import UserProfileFact
+from ..user_profile.validation import refuse_unwritable_profile_text
 from .errors import WizardMissingFlagError, WizardPreconditionCondition, wizard_no_action_verdict
 from .models import WizardFlow, WizardQuestion
 
 if TYPE_CHECKING:
     from pydantic import BaseModel
+
+    from ...domain.user_profile.schema import ProfileSchemaDefinition
 
 CRITERION_QUESTION_ID: Final[str] = "irpf-activity-income-imputation-criterion"
 YEAR_QUESTION_ID: Final[str] = "irpf-activity-income-imputation-year"
@@ -74,6 +77,31 @@ def election_changes(flow: WizardFlow, supplied: Mapping[str, str]) -> tuple[Use
         stated_fact = {"path": question.profile_key, "value": answer or None, **window}
         changes.append(UserProfileFact.model_validate(stated_fact))
     return tuple(changes)
+
+
+def refuse_unwritable_election_text(supplied: Mapping[str, str], *, schema: ProfileSchemaDefinition) -> None:
+    """Refuse an election answer or its ejercicio holding text no profile value holds, before any request carries it.
+
+    Each answer is judged at the field it states, and the ejercicio at the
+    field of the answer it dates, the criterion when it dates none, by the
+    text rules every value meets. The answer's own value rules stay with
+    :func:`election_changes`, which reads the canonical answer rather than the
+    text typed.
+
+    Raises:
+        ProfileSchemaValidationError: An answer or the ejercicio is past its
+            field's bound or holds a character the field refuses; the
+            refusal names the field, never the text.
+    """
+    stated = {
+        _QUESTION_PATHS[question_id]: supplied[question_id]
+        for question_id in _STATED_QUESTION_IDS
+        if question_id in supplied
+    }
+    refuse_unwritable_profile_text(stated, schema=schema)
+    if YEAR_QUESTION_ID in supplied:
+        dated = next(iter(stated), CRITERION_PROFILE_PATH)
+        refuse_unwritable_profile_text({dated: supplied[YEAR_QUESTION_ID]}, schema=schema)
 
 
 def election_answers(answers: BaseModel, *, stored: Mapping[str, str]) -> dict[str, str]:
@@ -146,4 +174,5 @@ __all__ = [
     "YEAR_QUESTION_ID",
     "election_answers",
     "election_changes",
+    "refuse_unwritable_election_text",
 ]

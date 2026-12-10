@@ -35,12 +35,14 @@ from cadrumo.application.user_profile.profile_operation_contracts import (
     ProfileRepeatableRowValue,
 )
 from cadrumo.application.user_profile.view_operation import ProfileViewFactItem, ProfileViewPageKind
+from cadrumo.application.wizard.imputation_election import refuse_unwritable_election_text
 from cadrumo.core.auth_provider import AuthProviderKind, ClaveMovilRoute
 from cadrumo.core.external_constants import OutputLanguage
 from cadrumo.core.i18n.render import output_language, tr
 from cadrumo.core.operations import OperationFrontendProjection, OperationTerminalCondition
 from cadrumo.core.storage_taxonomy import StorageCategory
 from cadrumo.core.storage_taxonomy_locations import storage_path
+from cadrumo.domain.calculations.registry.authority import bundled_indexed_authority
 from cadrumo.domain.user_profile.errors import UserProfileValidationError
 from cadrumo.domain.user_profile.plantilla_media import PlantillaMediaState, PlantillaMediaYear, plantilla_media_years
 from cadrumo.entrypoints.tui.aeat_sync.models import AeatSyncOperationRequestV1
@@ -226,6 +228,11 @@ class ProfileManagerClientComposition:
     def _ejercicio_answer(
         self, answer: ProfileFieldEjercicioAnswer, value: str, ejercicio: str, revision: int, digest: str
     ) -> ProfileOverview:
+        with bundled_indexed_authority().operation() as operation:
+            refuse_unwritable_election_text(
+                {answer.question_id: value, answer.year_question_id: ejercicio},
+                schema=operation.profile_decode_context().schema,
+            )
         return self._mutate(
             ProfilePatchOperationRequest(
                 profile_id=self.profile_id,

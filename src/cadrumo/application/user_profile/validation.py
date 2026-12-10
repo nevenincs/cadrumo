@@ -7,7 +7,7 @@ against an operation-pinned schema definition and returns structured
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from typing import Final
 
 from ...core.errors.severity import BaseSeverity
@@ -17,10 +17,14 @@ from ...domain.user_profile.schema import (
     ProfileFieldDefinition,
     ProfileSchemaDefinition,
     ProfileSectionDefinition,
+    ProfileValueRefusal,
     ProfileValueRefusalKind,
     derived_selector_for_path,
     profile_text_limit,
     profile_value_refusal,
+    text_control_character_refusal,
+    text_length_refusal,
+    text_lone_surrogate_refusal,
     value_format_refusal,
 )
 from ...domain.user_profile.values import (
@@ -814,11 +818,48 @@ def refuse_unwritable_profile_values(values: Mapping[str, str], *, schema: Profi
         ProfileSchemaValidationError: A value is past its field's bound, holds
             a character the field refuses, or does not take its printed format.
     """
+    _refuse_value_refusals(values, schema=schema, judge=profile_value_refusal)
+
+
+def refuse_unwritable_profile_text(values: Mapping[str, str], *, schema: ProfileSchemaDefinition) -> None:
+    """Refuse a text no profile value holds, in the write door's words and never the value.
+
+    For a text a surface writes beside a field rather than at it, such as the
+    ejercicio a dated answer is stated for, which is written as the answer's
+    date window: ``values`` keys each text by the field it is written beside,
+    and only the text rules every value meets are applied there, its length,
+    a control character and a lone surrogate. The field's own value rules
+    would judge a text that is not its value.
+
+    Raises:
+        ProfileSchemaValidationError: A text is past its field's bound or holds
+            a character the field refuses.
+    """
+    _refuse_value_refusals(values, schema=schema, judge=_profile_text_refusal)
+
+
+def _profile_text_refusal(field: ProfileFieldDefinition, value: object) -> ProfileValueRefusal | None:
+    for kind, refusal in (
+        (ProfileValueRefusalKind.TEXT_LENGTH, text_length_refusal(field, value)),
+        (ProfileValueRefusalKind.TEXT_CONTROL_CHARACTER, text_control_character_refusal(field, value)),
+        (ProfileValueRefusalKind.TEXT_LONE_SURROGATE, text_lone_surrogate_refusal(field, value)),
+    ):
+        if refusal is not None:
+            return ProfileValueRefusal(kind=kind, message=refusal)
+    return None
+
+
+def _refuse_value_refusals(
+    values: Mapping[str, str],
+    *,
+    schema: ProfileSchemaDefinition,
+    judge: Callable[[ProfileFieldDefinition, object], ProfileValueRefusal | None],
+) -> None:
     fields = {f"{section.key}.{field.key}": field for section in schema.sections for field in section.fields}
     issues: list[ProfileValidationIssue] = []
     for path, value in values.items():
         field = fields.get(section_field_key(path))
-        refusal = None if field is None else profile_value_refusal(field, value)
+        refusal = None if field is None else judge(field, value)
         if refusal is not None:
             issues.append(
                 ProfileValidationIssue(
@@ -988,6 +1029,7 @@ __all__ = [
     "profile_text_too_long_error",
     "profile_value_format_error",
     "refuse_overlong_profile_text",
+    "refuse_unwritable_profile_text",
     "refuse_unwritable_profile_values",
     "refuse_value_outside_format",
     "reject_invalid_profile_facts",
