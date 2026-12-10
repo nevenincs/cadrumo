@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import sys
 from collections.abc import AsyncGenerator
-from contextlib import asynccontextmanager
+from contextlib import AsyncExitStack, asynccontextmanager
 from dataclasses import replace
 from typing import TYPE_CHECKING, Literal
 from uuid import UUID, uuid4
@@ -47,6 +47,7 @@ from cadrumo.domain.calculations.registry.governed_fact_scope import validating_
 from cadrumo_client.contracts.access_refusals import AccessDenialCode
 from cadrumo_client.contracts.access_vocabulary import AccessAction, Availability
 from cadrumo_client.contracts.automation_codes import AutomationCustodyCode, AutomationCustodyError
+from cadrumo_client.contracts.contracts import RefusalError
 from cadrumo_client.contracts.model_runs import (
     ModelRunBody,
     ModelRunHeader,
@@ -462,11 +463,31 @@ class ProfileWorkerOperationAuthority:
             return
         if action is AccessAction.COMMIT:
             # A COMMIT is admitted only as its held fence, so even an empty one is taken whole.
-            async with self.client.guard(authorization):
+            async with self._acquired(authorization):
                 pass
             return
         # Nothing runs under this answer, so the runtime only evaluates admission and holds nothing.
-        await self.client.check(authorization)
+        try:
+            await self.client.check(authorization)
+        except RefusalError as lost:
+            raise AutomationCustodyError(AutomationCustodyCode.UNAVAILABLE) from lost
+
+    @asynccontextmanager
+    async def _acquired(self, request: WorkerAuthorityRequest) -> AsyncGenerator[WorkerAuthorizationLease]:
+        """Hold one runtime permit, refusing only this request when the runtime's answer never arrives.
+
+        Before a permit is received the runtime holds nothing for this stage, and
+        it closes an authority connection whose exchange it cannot serve in time.
+        That loss ends this request as unavailable, never the worker serving the
+        profile's other sessions. A failure in the body or the release is not
+        translated: a permit may be outstanding then, and the runtime contains it.
+        """
+        async with AsyncExitStack() as held:
+            try:
+                lease = await held.enter_async_context(self.client.guard(request))
+            except RefusalError as lost:
+                raise AutomationCustodyError(AutomationCustodyCode.UNAVAILABLE) from lost
+            yield lease
 
     @asynccontextmanager
     async def guard(self, identity: OperationIdentity, action: AccessAction) -> AsyncGenerator[None]:
@@ -486,7 +507,7 @@ class ProfileWorkerOperationAuthority:
         if task is None or task in self._held:
             raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_DENIED)
         request = await self._resolve_binding_off_loop(identity, action, binding)
-        async with self.client.guard(request) as lease:
+        async with self._acquired(request) as lease:
             custody_exit_started = False
             try:
                 if action is AccessAction.COMMIT:
