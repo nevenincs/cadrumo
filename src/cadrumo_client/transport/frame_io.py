@@ -151,9 +151,27 @@ def _unnamed_optional_members(document: BaseModel) -> set[str]:
     return {name for name in omitted if isinstance(name, str) and getattr(document, name) is None}
 
 
+def _canonical_document_bytes(document: BaseModel, *, exclude: set[str] | None = None) -> bytes:
+    """Encode a document as canonical UTF-8 JSON, refusing one that has no such encoding.
+
+    A lone surrogate in a string member, a non-finite number or a value JSON
+    cannot carry refuses as an invalid frame, the same refusal a peer reading
+    such bytes would answer, and no frame byte exists yet to be written.
+    """
+    dumped = document.model_dump(mode="json", exclude=exclude)
+    try:
+        return canonical_json_bytes(dumped)
+    except (ValueError, TypeError, RecursionError):
+        raise RefusalError(RefusalCode.INVALID_FRAME, check="document_not_canonical_json") from None
+
+
 def document_frame(document: BaseModel) -> bytes:
-    """Build one bounded credential-free JSON frame before channel ownership changes."""
-    payload = canonical_json_bytes(document.model_dump(mode="json", exclude=_unnamed_optional_members(document)))
+    """Build one bounded credential-free JSON frame before channel ownership changes.
+
+    The whole frame is encoded before any caller writes it, so a document that
+    cannot be framed refuses with nothing sent.
+    """
+    payload = _canonical_document_bytes(document, exclude=_unnamed_optional_members(document))
     if not 0 < len(payload) <= MAXIMUM_FRAME_BYTES:
         raise RefusalError(RefusalCode.INVALID_FRAME)
     return encode_frame(DOCUMENT_FRAME_KIND, payload)
@@ -197,7 +215,7 @@ def _write_bounded_reply(
     *,
     deadline: float,
 ) -> None:
-    payload = canonical_json_bytes(reply.model_dump(mode="json"))
+    payload = _canonical_document_bytes(reply)
     if len(payload) <= MAXIMUM_FRAME_BYTES:
         write_document(channel, reply, deadline=deadline)
         return
