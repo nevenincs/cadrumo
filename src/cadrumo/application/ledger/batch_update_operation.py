@@ -49,8 +49,8 @@ from .batch_update_contracts import (
 )
 from .commit_fence import (
     LedgerCommitAttemptTracker,
-    RevisionGuardedTrackedLedgerTransactionRepository,
     run_with_ledger_commit_fence,
+    tracked_revision_guarded_repository,
 )
 from .protocols import RevisionGuardedTransactionCatalogueCoCommitWriterProtocol
 from .read_access import resolve_ledger_request_commit_access, resolve_ledger_request_read_access
@@ -166,9 +166,7 @@ class LedgerBatchUpdateExecutor:
             _exact_ports, self._ports_factory, bucket_id=bucket_id, operation=operation
         )
         tracker = LedgerCommitAttemptTracker()
-        tracked = replace(
-            ports, transaction_repository=RevisionGuardedTrackedLedgerTransactionRepository(repository, tracker)
-        )
+        tracked = replace(ports, transaction_repository=tracked_revision_guarded_repository(repository, tracker))
 
         def apply() -> tuple[BatchUpdatePlan, tuple[str, ...]]:
             with override_settings(cadrumo_output_language=payload.output_language.value):

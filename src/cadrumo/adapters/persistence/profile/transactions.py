@@ -853,6 +853,15 @@ class TransactionCatalogueRepository:
             )
         except IntegrityError as exc:
             raise LedgerPersistenceConflictError("transaction membership changed during edit") from exc
+        _log.info(
+            "wrote opened transaction rows bucket_id=%s opened=%d written=%d removed=%d held=%d extra_writes=%d",
+            self._bucket_id,
+            len(opened_rows),
+            len(writes),
+            len(removed),
+            len(assertions),
+            len(extra_writes),
+        )
 
     def _opened_stored_rows(self, opened: Mapping[str, Transaction]) -> dict[str, tuple[Transaction, str]]:
         """Return, by id, the stored row and revision of each opened row, refusing any changed or absent."""
