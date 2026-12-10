@@ -69,8 +69,6 @@ export function AgentPane({
         agent={host.agent}
         session={host.agentSession}
         providerSettings={host.providerSettings}
-        agentAccess={host.agentAccess}
-        writeClipboard={(text) => host.writeClipboard(text)}
         // The agent works only for a profile that is signed in here: not
         // for one the shell cannot tell about.
         reader={signedIn ? (account.status?.active_profile ?? null) : null}

@@ -1475,63 +1475,6 @@ desktop:
         nyilatkozataidat, az áfa-egyenlegedet és az értesítéseidet. Indítás után nem
         állítható le. Ha egy része nem sikerül, a beolvasott adatok megmaradnak. Az
         AEAT-nál semmi nem kerül benyújtásra és semmi nem változik.
-  automation_access:
-    cancel: Mégse
-    cleanup_pending: Eltávolítva. A Cadrumo még törli a tárolt kulcsot erről a számítógépről.
-    copied: Másolva
-    copy: Kód másolása
-    copy_failed: Nem sikerült a másolás. Jelöld ki a kódot, és másold ki magad.
-    done: Kész
-    empty: Még nincs hozzáférési kulcs.
-    expired_on: 'Lejárt: {date}'
-    expires_on: 'Lejár: {date}'
-    issue: Új hozzáférési kulcs
-    issue_lead: Az alkalmazás olvashatja a profilod adatait, látja az általa végzett
-      műveleteket, és használhatja a Cadrumo összes, csatlakoztatott alkalmazások
-      számára elérhető műveletét.
-    issue_submit: Hozzáférési kulcs létrehozása
-    issued_lead: Ezt a csatlakozási kódot illeszd be a másik alkalmazásba, amikor
-      beállítod. Maga a kulcs biztonságosan ezen a számítógépen marad.
-    issued_once: Csak egyszer jelenik meg. Ha bezárod, többé nem láthatod.
-    issued_title: Hozzáférési kulcs létrehozva
-    issuing: Létrehozás…
-    key_title: 'Hozzáférési kulcs, létrehozva: {date}'
-    key_title_undated: Hozzáférési kulcs
-    last_used: 'Utoljára használva: {date}'
-    lead: A hozzáférési kulcsokkal a számítógépeden lévő más MI-alkalmazások dolgozhatnak
-      ezzel a profillal. Kulcsot csak te hozhatsz létre vagy távolíthatsz el.
-    never_used: Még nem használták
-    reference_label: Csatlakozási kód
-    refresh: Frissítés
-    refused_failed: Nem sikerült befejezni. Próbáld újra.
-    refused_not_found: Ez a kulcs már nincs a listában.
-    refused_not_signed_in: Jelentkezz be a beállítások módosításához.
-    refused_outcome_unknown: A Cadrumo nem tudta megerősíteni, hogy létrejött-e a
-      kulcs. Frissíts az ellenőrzéshez.
-    refused_person_act_required: Ezeket a beállításokat csak te módosíthatod, ebből
-      az ablakból.
-    refused_profile_locked: Oldd fel a profilodat a beállítások módosításához.
-    revoke: Eltávolítás
-    revoke_confirm: Eltávolítod ezt a kulcsot? Az ezt használó alkalmazások azonnal
-      elveszítik a hozzáférést. Ez nem vonható vissza.
-    revoke_confirm_action: Kulcs eltávolítása
-    revoking: Eltávolítás…
-    scope_all_operations: A Cadrumo minden, csatlakoztatott alkalmazások számára elérhető
-      műveletét használhatja
-    scope_no_tax_values: Nem olvassa az adóösszegeket
-    scope_operations_seen: Látja az általa végzett műveleteket
-    scope_profile_values: Olvassa a profil adatait
-    scope_some_operations: Csak néhány műveletet használhat
-    scope_tax_values: Olvassa az adóösszegeket
-    standing_active: Aktív
-    standing_expired: Lejárt
-    standing_pending: Jóváhagyásra vár
-    standing_revoked: Eltávolítva
-    standing_suspended: Szüneteltetve
-    tax_values: Az adóösszegeket is olvashatja
-    tax_values_note: A kiszámított adókra és a bevallások adataira is kiterjed. Hagyd
-      kikapcsolva, ha nem szeretnéd, hogy az alkalmazás lássa ezeket.
-    title: Hozzáférési kulcsok más MI-alkalmazásoknak
   background_tasks:
     active: '{count} folyamatban'
     active_one: '{count} folyamatban'
@@ -1844,6 +1787,86 @@ desktop:
       year: Év
   error:
     internal: Belső hiba történt. A részleteket a naplóban találod.
+  external_apps:
+    act_changed: A kapu közben megváltozott. Nézd meg újra, és ismételd meg a módosítást.
+    act_invalid: 'A módosítást elutasították: ellenőrizd, amit beírtál.'
+    act_not_signed_in: Ehhez a módosításhoz be kell jelentkezned.
+    act_refused: A módosítást elutasították.
+    act_unknown: Nem tudni, hogy a módosítás érvénybe lépett-e. A látottakat újra
+      beolvastuk.
+    add: Kulcs hozzáadása
+    add_destination: 'Aki ezt a kulcsot bemutatja, dolgozhat a profil adataival: az
+      alkalmazás, akár egy másik számítógépen, és a mögötte álló modellszolgáltató.'
+    add_submit: Kulcs hozzáadása
+    add_title: Kulcs hozzáadása
+    address: Cím
+    bind: Hol figyel a kapu
+    bind_all_interfaces: Minden hálózati csatoló
+    bind_one_address: Egy cím
+    bind_this_computer_only: Csak ez a számítógép
+    cancel: Mégse
+    client_claude_code: Claude Code
+    client_codex: Codex
+    client_cursor: Cursor
+    close: Bezárás
+    codex_note: 'A Codex a CADRUMO_MCP_KEY környezeti változóból olvassa a kulcsot:
+      állítsd be az értékét a fenti kulcsra.'
+    configuration_address: Cím a beállításokban
+    configuration_address_note: Az a cím, amelyen az alkalmazás eléri ezt a számítógépet.
+    configurations: Beállítások
+    copy: Másolás
+    display: Kulcs megjelenítése
+    done: Kész
+    door_listening_address: Figyel a(z) {port} porton, a(z) {address} címen és ezen
+      a számítógépen.
+    door_listening_all: Figyel a(z) {port} porton, minden hálózati csatolón.
+    door_listening_this_computer: Figyel a(z) {port} porton, csak ezen a számítógépen.
+    door_off: 'Kikapcsolva: Cadrumón kívüli alkalmazás nem csatlakozhat.'
+    door_save: Mentés
+    door_title: Hálózati kapu
+    empty: Még nincs kulcs.
+    expiry: Mikor szűnik meg működni
+    expiry_date: Egy adott napon
+    expiry_date_label: Dátum
+    expiry_days: '{count} nap múlva'
+    expiry_none: Soha
+    expiry_none_warning: A le nem járó kulcs addig működik, amíg el nem távolítod.
+    key: Kulcs
+    key_all_operations: Minden művelet, amelyet külső alkalmazás futtathat
+    key_created: 'Hozzáadva: {date}'
+    key_expires: 'Lejár: {date}'
+    key_never_expires: Soha nem jár le
+    key_some_operations: 'Kiválasztott műveletek: {count}'
+    keys_title: Kulcsok
+    label: Név
+    label_note: Hogy meg tudd különböztetni a kulcsaidat, például az alkalmazás és
+      a számítógép szerint.
+    lead: A Cadrumón kívüli alkalmazások, például a Claude Code, a Codex vagy a Cursor,
+      a hálózati kapun át dolgozhatnak ezzel a profillal, mindegyik egy általad adott
+      kulccsal.
+    network_warning: 'A kapcsolat titkosítatlan HTTP: a hálózaton a kulcs és a profil
+      adatai olvashatóan haladnak bárki számára, aki a forgalmat figyelheti.'
+    network_warning_title: Elérhető a hálózatról
+    port: Port
+    port_note: Szám 1024 és 65535 között.
+    read_failed: Nem sikerült beolvasni.
+    read_not_signed_in: A megtekintéshez jelentkezz be.
+    reading: Olvasás…
+    remove: Eltávolítás
+    remove_confirm: Eltávolítod ezt a kulcsot? Az azt használó alkalmazás többé nem
+      tud csatlakozni.
+    remove_confirm_action: Kulcs eltávolítása
+    retry: Újra
+    shown_added_title: 'Kulcs hozzáadva: {label}'
+    shown_lead: Most másold ki a kulcsot vagy egy beállítást. A beállítások a(z) {address}
+      címen érik el a kaput.
+    shown_title: 'Kulcs: {label}'
+    signed_out_lead: Jelentkezz be a hálózati kapu és a Cadrumón kívüli alkalmazások
+      kulcsainak megtekintéséhez. A kaput bejelentkezés nélkül is kikapcsolhatod.
+    signed_out_off: A kapu ki van kapcsolva.
+    signed_out_switch_off: Kapu kikapcsolása
+    switch: Cadrumón kívüli alkalmazások csatlakozásának engedélyezése
+    title: Külső alkalmazások
   google:
     checking: A Google-bejelentkezés ellenőrzése…
     failure:

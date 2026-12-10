@@ -1,131 +1,203 @@
-import type { AgentAccess, AgentCredentialRecord } from "../shell/agentAccess";
+import type {
+  AgentAccessPort,
+  AgentClientConfigurations,
+  AgentKey,
+  AgentKeyExpiry,
+  AgentKeySecret,
+  DoorSwitch,
+} from "../shell/agentAccessContract";
 
-// The scenario host's API keys for agents outside Cadrumo: a profile that has
-// issued a few, one in each standing. A change is checked as the product
-// checks it and then forgotten: issuing is the signed-in person's one act, and
-// the one thing it hands back is a reference, never a key.
-
-/** A key whose revoke is taken, while the key stored on the computer is still
- * to be removed. */
-export const CLEANUP_PENDING_ID = "e5b1d0c2-4a7f-4c63-9b3e-0d1f2a3b4c5d";
-
-/** The id of the key that has been used most recently. */
-export const USED_ID = "3f9a1c2e-71b4-4d58-a9c0-6e2d8b14f7a3";
+// The scenario host's network door and its keys for applications outside
+// Cadrumo, answering as the desktop host does: a read rejects with `{ code }`,
+// a change resolves with how it ended, and a key's string is in the answer to
+// an add or a display only. The keys and configurations are made up; the
+// configuration texts follow the product's renderer.
 
 const DAY = 24 * 60 * 60 * 1000;
+const DOOR_PATH = "/mcp";
+const SERVER_NAME = "cadrumo";
+const CODEX_KEY_VARIABLE = "CADRUMO_MCP_KEY";
+/** The door's port before the person chooses one. */
+export const DOOR_DEFAULT_PORT = 23745;
 
 const coded = (code: string) => Object.assign(new Error(code), { code });
+
+/** The configuration texts the product renders for `key` at the door. */
+export function clientConfigurations(
+  key: string,
+  address: string,
+  port: number,
+): AgentClientConfigurations {
+  const host = address.includes(":") ? `[${address}]` : address;
+  const url = `http://${host}:${port}${DOOR_PATH}`;
+  const bearer = { Authorization: `Bearer ${key}` };
+  const json = (entry: object) =>
+    `${JSON.stringify({ mcpServers: { [SERVER_NAME]: entry } }, null, 2)}\n`;
+  return {
+    claude_code: json({ type: "http", url, headers: bearer }),
+    codex:
+      `[mcp_servers.${SERVER_NAME}]\n` +
+      `url = ${JSON.stringify(url)}\n` +
+      `bearer_token_env_var = ${JSON.stringify(CODEX_KEY_VARIABLE)}\n`,
+    cursor: json({ url, headers: bearer }),
+  };
+}
+
+/** A made-up key string; never a real one. */
+function madeUpKey(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  return [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+export type AgentAccessFixtureSeed = {
+  door?: Partial<DoorSwitch>;
+  keys?: "some" | "none";
+};
 
 export function agentAccessFixture({
   say,
   wait,
   readable,
+  profile,
+  seed = {},
   now = () => new Date(),
 }: {
   say: (call: string) => void;
   wait: () => Promise<void>;
   /** A profile is signed in whose keys these are. */
   readable: () => boolean;
+  /** The signed-in profile's id, which every act must name. */
+  profile: () => string;
+  seed?: AgentAccessFixtureSeed;
   now?: () => Date;
-}): AgentAccess {
-  const at = (days: number) => new Date(now().getTime() + days * DAY);
-  const iso = (days: number) => at(days).toISOString();
-  const agent = ["profile_values", "operation_metadata"] as const;
-  const records = new Map<string, AgentCredentialRecord>(
-    (
-      [
-        {
-          id: USED_ID,
-          state: "active",
-          issued_at: iso(-90),
-          expires_at: iso(275),
-          last_used_at: iso(-1),
-          categories: [...agent, "tax_values"],
-          all_operations: true,
-        },
-        {
-          id: "b7c4e2d9-0a13-4f6b-8e75-1c9d3a5f2b60",
-          state: "active",
-          issued_at: iso(-12),
-          expires_at: iso(353),
-          last_used_at: null,
-          categories: [...agent],
-          all_operations: true,
-        },
-        {
-          id: CLEANUP_PENDING_ID,
-          state: "active",
-          issued_at: iso(-30),
-          expires_at: iso(335),
-          last_used_at: iso(-8),
-          categories: [...agent],
-          all_operations: true,
-        },
-        {
-          id: "9d2f6a41-c8e3-4b07-a5d1-7f0e4c8b3a29",
-          state: "suspended",
-          issued_at: iso(-60),
-          expires_at: iso(305),
-          last_used_at: iso(-20),
-          categories: [...agent],
-          all_operations: true,
-        },
-        {
-          id: "2a8e5c70-d4b9-4136-8f2a-5e7c1b9d0f44",
-          state: "active",
-          issued_at: iso(-400),
-          expires_at: iso(-35),
-          last_used_at: iso(-60),
-          categories: [...agent],
-          all_operations: true,
-        },
-        {
-          id: "6c0b9e83-f1a5-47d2-b8c4-3a6e9d2f7015",
-          state: "revoked",
-          issued_at: iso(-120),
-          expires_at: iso(245),
-          last_used_at: iso(-100),
-          categories: [...agent, "tax_values"],
-          all_operations: true,
-        },
-      ] satisfies AgentCredentialRecord[]
-    ).map((record) => [record.id, record]),
-  );
+}): AgentAccessPort {
+  const iso = (days: number) =>
+    new Date(now().getTime() + days * DAY).toISOString();
+  let door: DoorSwitch = {
+    on: false,
+    bind: "all_interfaces",
+    address: null,
+    port: DOOR_DEFAULT_PORT,
+    revision: 0,
+    ...seed.door,
+  };
+  const keys = new Map<string, { summary: AgentKey; key: string }>();
+  const keep = (summary: AgentKey) =>
+    keys.set(summary.key_id, { summary, key: madeUpKey() });
+  if (seed.keys !== "none") {
+    keep({
+      key_id: "3f9a1c2e-71b4-4d58-a9c0-6e2d8b14f7a3",
+      label: "Laptop Claude Code",
+      created_at: iso(-12),
+      expires_at: iso(18),
+      all_eligible: true,
+      operations: [],
+    });
+    keep({
+      key_id: "b7c4e2d9-0a13-4f6b-8e75-1c9d3a5f2b60",
+      label: "Office Codex",
+      created_at: iso(-40),
+      expires_at: null,
+      all_eligible: true,
+      operations: [],
+    });
+  }
+
+  /** As the host: a profile other than the signed-in one is not signed in. */
+  const admit = async (asked: string | null) => {
+    await wait();
+    if (!readable() || (asked !== null && asked !== profile()))
+      throw coded("not_signed_in");
+  };
+  const secret = (id: string, address: string): AgentKeySecret => {
+    const held = keys.get(id)!;
+    return {
+      configurations: clientConfigurations(held.key, address, door.port),
+      key: held.key,
+      key_id: id,
+      kind: "api_key",
+    };
+  };
+  const expiresAt = (expiry: AgentKeyExpiry): string | null =>
+    expiry.kind === "none"
+      ? null
+      : expiry.kind === "days"
+        ? iso(expiry.days)
+        : expiry.expires_at;
 
   return {
-    async list() {
-      say("agentAccessList");
-      await wait();
-      if (!readable()) throw coded("not_signed_in");
-      return { credentials: [...records.values()].map((r) => ({ ...r })) };
+    async keys(asked) {
+      say("agentKeysList");
+      await admit(asked);
+      return {
+        keys: [...keys.values()].map(({ summary }) => ({ ...summary })),
+      };
     },
-    async issue({ tax_values }) {
-      say("agentAccessIssue");
-      await wait();
-      if (!readable()) throw coded("not_signed_in");
-      const id = crypto.randomUUID();
-      records.set(id, {
-        id,
-        state: "active",
-        issued_at: iso(0),
-        expires_at: iso(365),
-        last_used_at: null,
-        categories: [
-          ...agent,
-          ...(tax_values ? (["tax_values"] as const) : []),
-        ],
-        all_operations: true,
-      });
-      return { credential_reference: crypto.randomUUID() };
+    async addKey(asked, request) {
+      say("agentKeyAdd");
+      await admit(asked);
+      const label = request.label.trim();
+      if (!label)
+        return { kind: "refused", code: "invalid", words: null } as const;
+      const summary: AgentKey = {
+        key_id: crypto.randomUUID(),
+        label,
+        created_at: iso(0),
+        expires_at: expiresAt(request.expiry),
+        all_eligible: request.operations === null,
+        operations: request.operations ?? [],
+      };
+      keep(summary);
+      return {
+        kind: "completed",
+        result: {
+          key: summary,
+          secret: secret(summary.key_id, request.address),
+        },
+      } as const;
     },
-    async revoke({ grant_id }) {
-      say(`agentAccessRevoke ${grant_id.slice(0, 8)}`);
+    async displayKey(asked, keyId, address) {
+      say(`agentKeyDisplay ${keyId.slice(0, 8)}`);
+      await admit(asked);
+      if (!keys.has(keyId))
+        return { kind: "refused", code: "not_found", words: null };
+      return {
+        kind: "completed",
+        result: { displayed_at: iso(0), secret: secret(keyId, address) },
+      };
+    },
+    async removeKey(asked, keyId) {
+      say(`agentKeyRemove ${keyId.slice(0, 8)}`);
+      await admit(asked);
+      const removed = keys.delete(keyId);
+      return { kind: "completed", result: { key_id: keyId, removed } };
+    },
+    async doorSwitch(asked) {
+      say("doorSwitchRead");
+      await admit(asked);
+      return { ...door };
+    },
+    async setDoorSwitch(asked, change) {
+      say("doorSwitchSet");
+      await admit(asked);
+      if (change.expected_revision !== door.revision)
+        return { kind: "refused", code: "changed", words: null };
+      if ((change.bind === "one_address") !== (change.address !== null))
+        throw coded("invalid");
+      door = {
+        on: change.on,
+        bind: change.bind,
+        address: change.address,
+        port: change.port,
+        revision: door.revision + 1,
+      };
+      return { kind: "completed", result: { ...door } };
+    },
+    async switchDoorOffAttached() {
+      say("doorSwitchOffAttached");
       await wait();
-      if (!readable()) throw coded("not_signed_in");
-      const record = records.get(grant_id);
-      if (!record) throw coded("not_found");
-      records.set(grant_id, { ...record, state: "revoked" });
-      return { cleanup_pending: grant_id === CLEANUP_PENDING_ID };
+      door = { ...door, on: false, revision: door.revision + 1 };
+      return { kind: "completed", result: { ...door } };
     },
   };
 }

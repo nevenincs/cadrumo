@@ -62,6 +62,8 @@ export type ProfileFixture = UserProfilePort & {
   /** What the saved profile and credentials satisfy, as the product reads
    * them for a Censo sync: never a call to AEAT. */
   readiness(profile: string): Promise<CensoReadiness>;
+  /** The id the profile's read serves now, which the host's acts name. */
+  profileId(): string;
 };
 
 /** The facts of the authentication section the host takes as field edits. */
@@ -250,6 +252,7 @@ export function userProfileFixture(
     },
   };
   return {
+    profileId: () => data.profile_id,
     async read(language) {
       window.__scenarioProfile = controls;
       reads++;

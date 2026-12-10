@@ -1,276 +1,368 @@
-import { useCallback, useMemo, useState } from "react";
-import type {
-  AgentCredential,
-  AgentCredentialCategory,
-  AgentCredentialOutcome,
-  AgentCredentialStanding,
-  AgentKeyChoice,
-  IssuedKey,
-} from "@/components/settings/AgentAccess";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { failureCode } from "../errors";
-import { useCachedRead, type AgentRead } from "./agentViews";
+import type {
+  AgentAccessOutcome,
+  AgentAccessPort,
+  AgentKey,
+  AgentKeyList,
+  AgentKeyRequest,
+  AgentKeySecret,
+  DoorSwitch,
+  DoorSwitchChange,
+} from "./agentAccessContract";
+import type { UserProfilePort } from "./userProfile";
 
-// The API keys the signed-in profile has issued to agents outside Cadrumo, as
-// a host serves them: each key's standing and what it may do, and the person's
-// ways to issue one and to revoke one. These are the person's own acts: the
-// host takes them from the product's command line, which refuses them to an
-// agent. Issuing is one act of the signed-in person's, with no password to
-// repeat and no second approval. No answer here carries a key. A new key is put
-// in this computer's secure store and comes back as a reference only, once, in
-// the answer to the call that issued it.
+// The external-applications section's state around the host's generated
+// types (agentAccessContract.ts): the network door's switch and the keys of
+// the signed-in profile for applications outside Cadrumo. Every change is one
+// act of the person's, submitted once and never retried. A key's string
+// reaches the window only in the answer to an add or a display; it is held
+// here while its dialog is open and dropped when the dialog closes or the
+// section does, and it is never put in a store, a URL or a log.
 
-/** Where a key's grant stands in the profile. Whether it has run out is a
- * matter of the time, which the shell tells for itself. */
-export type AgentCredentialState =
-  "pending" | "active" | "suspended" | "revoked";
+export type { AgentAccessPort };
 
-export type AgentCredentialRecord = {
-  /** The grant's id: what a revoke names, and what tells keys apart. */
-  id: string;
-  state: AgentCredentialState;
-  /** When the grant became valid, as an ISO instant: when it was issued. */
-  issued_at: string;
-  expires_at: string;
-  /** When one of its keys last let an agent in, as an ISO instant; null when
-   * none has, or none is known to have. */
-  last_used_at: string | null;
-  /** The data categories the grant releases to the agent. */
-  categories: AgentCredentialCategory[];
-  /** The grant covers every operation an agent may run, not a chosen few. */
-  all_operations: boolean;
+/** A read the host answers: not answered yet, refused with a code, or its
+ * served value. */
+export type AgentAccessRead<Value> =
+  | { kind: "loading" }
+  | { kind: "unavailable"; code: string }
+  | { kind: "known"; value: Value };
+
+/** The person's acts in the section. */
+export type AgentAccessAct = "switch" | "add" | "display" | "remove";
+
+/** How the last act that did not complete ended, and the key it was on. */
+export type AgentAccessNotice = {
+  act: AgentAccessAct;
+  keyId: string | null;
+} & (
+  { kind: "refused"; code: string; words: string | null } | { kind: "unknown" }
+);
+
+/** A key on screen once, with the client configurations that name it. */
+export type ShownKey = {
+  /** The key was just added, rather than shown again. */
+  added: boolean;
+  label: string;
+  /** The address its configurations reach the door at. */
+  address: string;
+  secret: AgentKeySecret;
 };
 
-export type AgentAccessAnswer = {
-  credentials: AgentCredentialRecord[];
-};
+/** What a door change sends, against the revision the section read. */
+export type DoorChoice = Omit<DoorSwitchChange, "expected_revision">;
 
-/** Why a change was refused, as a stable code. `outcome_unknown` means the
- * host did not hear how a change ended: the key may or may not exist. */
-export type AgentAccessRefusal =
-  | "not_signed_in"
-  | "profile_locked"
-  | "not_found"
-  | "outcome_unknown"
-  | "person_act_required"
-  /** Issuing a key from here is not served yet. */
-  | "issue_unavailable"
-  | "unknown";
+/** The address the configurations name where the door is bound to one
+ * address; this computer otherwise. */
+export const LOOPBACK_ADDRESS = "127.0.0.1";
 
-export interface AgentAccess {
-  /** Every key of the signed-in profile, ended ones included. */
-  list(): Promise<AgentAccessAnswer>;
-  /**
-   * Issues a key for an agent, as the signed-in person's own act, and answers
-   * with the reference the key is named by. The key is not returned, it is put
-   * in this computer's secure store.
-   */
-  issue(request: {
-    tax_values: boolean;
-  }): Promise<{ credential_reference: string }>;
-  /** Revokes one grant, and so its keys. It answers once access is denied;
-   * `cleanup_pending` says the stored key is still to be removed from this
-   * computer. */
-  revoke(request: { grant_id: string }): Promise<{ cleanup_pending: boolean }>;
+export function configurationAddress(door: DoorSwitch | null): string {
+  return door?.bind === "one_address" && door.address
+    ? door.address
+    : LOOPBACK_ADDRESS;
 }
 
-/** Where a key stands at `now`: a grant that has run out is expired, whatever
- * else it was. */
-export function credentialStanding(
-  record: Pick<AgentCredentialRecord, "state" | "expires_at">,
-  now: Date,
-): AgentCredentialStanding {
-  if (record.state === "revoked") return "revoked";
-  const end = new Date(record.expires_at).getTime();
-  // A date that cannot be read is not taken to be a key that still works.
-  if (!Number.isFinite(end) || end <= now.getTime()) return "expired";
-  return record.state;
-}
-
-/** A key as the section shows it, at the instant its list was read. */
-export function agentCredential(
-  record: AgentCredentialRecord,
-  readAt: Date,
-): AgentCredential {
-  return {
-    id: record.id,
-    standing: credentialStanding(record, readAt),
-    issuedAt: record.issued_at,
-    expiresAt: record.expires_at,
-    ...(record.last_used_at ? { lastUsedAt: record.last_used_at } : {}),
-    categories: record.categories,
-    allOperations: record.all_operations,
-  };
-}
-
-export type AgentAccessView = {
-  read: AgentRead<{ credentials: AgentCredential[] }>;
-  /** The key whose revoke is on its way. */
-  busyId: string | null;
-  outcomes: Readonly<Record<string, AgentCredentialOutcome>>;
-  issuing: boolean;
-  issueRefusal: string | null;
-  issued: IssuedKey | null;
-  issue: (choice: AgentKeyChoice) => void;
-  /** Forgets the key just issued and any refusal to issue one. */
-  closeIssue: () => void;
-  revoke: (id: string) => void;
+export type ExternalApplicationsView = {
+  door: AgentAccessRead<DoorSwitch>;
+  keys: AgentAccessRead<AgentKeyList>;
+  /** The act on its way: `switch`, `add`, or `display:<id>`/`remove:<id>`. */
+  busy: string | null;
+  notice: AgentAccessNotice | null;
+  shown: ShownKey | null;
+  /** The add dialog is open. */
+  adding: boolean;
+  setAdding: (open: boolean) => void;
+  setDoor: (choice: DoorChoice) => void;
+  addKey: (request: AgentKeyRequest) => void;
+  displayKey: (key: AgentKey) => void;
+  removeKey: (key: AgentKey) => void;
+  closeShown: () => void;
   refresh: () => void;
 };
 
-const fresh = (reader: string | null) => ({
+type Held = {
+  reader: string | null;
+  profile: string | null;
+  door: AgentAccessRead<DoorSwitch>;
+  keys: AgentAccessRead<AgentKeyList>;
+  busy: string | null;
+  notice: AgentAccessNotice | null;
+  shown: ShownKey | null;
+  adding: boolean;
+  again: number;
+};
+
+const LOADING = { kind: "loading" } as const;
+
+const fresh = (reader: string | null): Held => ({
   reader,
+  profile: null,
+  door: LOADING,
+  keys: LOADING,
+  busy: null,
+  notice: null,
+  shown: null,
+  adding: false,
   again: 0,
-  busyId: null as string | null,
-  outcomes: {} as Record<string, AgentCredentialOutcome>,
-  issuing: false,
-  issueRefusal: null as string | null,
-  issued: null as IssuedKey | null,
 });
 
+const unavailable = (error: unknown) =>
+  ({ kind: "unavailable", code: failureCode(error) }) as const;
+
 /**
- * The keys of `reader`'s profile while `open`: read each time the settings
- * open (`opened` counts them), after each change of the person's and when
- * asked to refresh; never on a timer. The last list stays on screen while it
- * is read again. With no reader, nobody is signed in
- * and the host is not asked anything. A key just issued is shown until it is
- * closed and is dropped with the profile or when the section closes, so it is
- * never seen twice.
+ * The section for `reader`'s profile while `open`: the profile is named by
+ * the id its own read serves, then the switch and the keys are read, again
+ * after each act and when asked; never on a timer. With no reader nobody is
+ * signed in and nothing is asked. A shown key is dropped when its dialog
+ * closes, when the section closes and with the profile.
  */
-export function useAgentAccess(
-  host: AgentAccess | undefined,
+export function useExternalApplications(
+  port: AgentAccessPort | undefined,
+  profiles: UserProfilePort | undefined,
   reader: string | null,
+  language: string,
   open: boolean,
-  opened: number,
-): AgentAccessView {
-  const [state, setState] = useState(() => fresh(reader));
-  if (state.reader !== reader) setState(fresh(reader));
-  else if (!open && (state.issued !== null || state.issueRefusal !== null))
-    setState((held) => ({ ...held, issued: null, issueRefusal: null }));
+): ExternalApplicationsView {
+  const [held, setHeld] = useState(() => fresh(reader));
+  if (held.reader !== reader) setHeld(fresh(reader));
+  else if (!open && (held.shown !== null || held.adding))
+    setHeld((state) => ({ ...state, shown: null, adding: false }));
 
-  const readList = useMemo(
-    () =>
-      host && reader !== null
-        ? () => host.list().then((answer) => ({ answer, readAt: new Date() }))
-        : null,
-    [host, reader],
-  );
-  const { read: answer } = useCachedRead(
-    readList,
-    reader,
-    open,
-    state.again + opened,
-  );
-  const read = useMemo(
-    (): AgentAccessView["read"] =>
-      answer.kind === "ready"
-        ? {
-            kind: "ready",
-            value: {
-              credentials: answer.value.answer.credentials.map((record) =>
-                agentCredential(record, answer.value.readAt),
-              ),
-            },
-          }
-        : answer,
-    [answer],
-  );
+  const live = useRef(held);
+  live.current = held;
 
-  // A change settles only for the profile that asked: an answer that comes
-  // after the person has moved to another is dropped.
-  const settle = (
-    asked: string | null,
-    change: (held: ReturnType<typeof fresh>) => ReturnType<typeof fresh>,
-  ) => setState((held) => (held.reader === asked ? change(held) : held));
-
-  const issue = (choice: AgentKeyChoice) => {
-    if (!host || reader === null || state.issuing) return;
+  useEffect(() => {
+    if (!open || !port || !profiles || reader === null) return;
+    let current = true;
     const asked = reader;
-    setState((held) => ({
-      ...held,
-      issuing: true,
-      issueRefusal: null,
-      issued: null,
-    }));
-    host.issue({ tax_values: choice.taxValues }).then(
-      (key) =>
-        settle(asked, (held) => ({
-          ...held,
-          issuing: false,
-          issued: { reference: key.credential_reference },
-          again: held.again + 1,
-        })),
-      (error: unknown) => {
-        const code = failureCode(error);
-        settle(asked, (held) => ({
-          ...held,
-          issuing: false,
-          issueRefusal: code,
-          // The key may exist all the same: the list is read again.
-          again: code === "outcome_unknown" ? held.again + 1 : held.again,
-        }));
-      },
-    );
-  };
+    const settle = (change: (state: Held) => Held) =>
+      current &&
+      setHeld((state) => (state.reader === asked ? change(state) : state));
+    void (async () => {
+      let profile = live.current.profile;
+      if (profile === null) {
+        try {
+          profile = (await profiles.read(language)).profile_id;
+        } catch (error) {
+          settle((state) => ({
+            ...state,
+            door: unavailable(error),
+            keys: unavailable(error),
+          }));
+          return;
+        }
+        const named = profile;
+        settle((state) => ({ ...state, profile: named }));
+      }
+      const [door, keys] = await Promise.allSettled([
+        port.doorSwitch(profile),
+        port.keys(profile),
+      ]);
+      settle((state) => ({
+        ...state,
+        door:
+          door.status === "fulfilled"
+            ? { kind: "known", value: door.value }
+            : unavailable(door.reason),
+        keys:
+          keys.status === "fulfilled"
+            ? { kind: "known", value: keys.value }
+            : unavailable(keys.reason),
+      }));
+    })();
+    return () => {
+      current = false;
+    };
+  }, [port, profiles, reader, language, open, held.again]);
 
-  const revoke = (id: string) => {
-    if (!host || reader === null) return;
-    const asked = reader;
-    setState((held) => ({
-      ...held,
-      busyId: id,
-      outcomes: Object.fromEntries(
-        Object.entries(held.outcomes).filter(([key]) => key !== id),
-      ),
-    }));
-    host.revoke({ grant_id: id }).then(
-      (revoked) =>
-        settle(asked, (held) => ({
-          ...held,
-          busyId: null,
-          outcomes: revoked.cleanup_pending
-            ? { ...held.outcomes, [id]: { kind: "revoked_cleanup_pending" } }
-            : held.outcomes,
-          again: held.again + 1,
-        })),
-      (error: unknown) => {
-        const code = failureCode(error);
-        settle(asked, (held) => ({
-          ...held,
-          busyId: null,
-          outcomes: {
-            ...held.outcomes,
-            [id]: { kind: "refused", code },
+  /** Submits one act for the profile that is read, and settles it only for
+   * the profile that asked. Whatever the act's end, the section reads again. */
+  const act = <Result>(
+    busy: string,
+    kind: AgentAccessAct,
+    keyId: string | null,
+    submit: (profile: string) => Promise<AgentAccessOutcome<Result>>,
+    completed: (state: Held, result: Result) => Held,
+  ) => {
+    const { profile, busy: pending, reader: asked } = live.current;
+    if (!port || profile === null || pending !== null) return;
+    setHeld((state) => ({ ...state, busy, notice: null }));
+    const settle = (change: (state: Held) => Held) =>
+      setHeld((state) =>
+        state.reader === asked
+          ? { ...change(state), busy: null, again: state.again + 1 }
+          : state,
+      );
+    submit(profile).then(
+      (outcome) =>
+        settle((state) =>
+          outcome.kind === "completed"
+            ? completed(state, outcome.result)
+            : outcome.kind === "refused"
+              ? {
+                  ...state,
+                  notice: {
+                    act: kind,
+                    keyId,
+                    kind: "refused",
+                    code: outcome.code,
+                    words: outcome.words,
+                  },
+                }
+              : { ...state, notice: { act: kind, keyId, kind: "unknown" } },
+        ),
+      // A rejection is a refusal before anything was submitted.
+      (error: unknown) =>
+        settle((state) => ({
+          ...state,
+          notice: {
+            act: kind,
+            keyId,
+            kind: "refused",
+            code: failureCode(error),
+            words: null,
           },
-          // A key that is not there, or whose end is not known, is shown as it
-          // is now.
-          again:
-            code === "not_found" || code === "outcome_unknown"
-              ? held.again + 1
-              : held.again,
-        }));
-      },
+        })),
     );
   };
 
-  const closeIssue = useCallback(
-    () => setState((held) => ({ ...held, issued: null, issueRefusal: null })),
+  const setDoor = (choice: DoorChoice) => {
+    const door = live.current.door;
+    if (door.kind !== "known") return;
+    act(
+      "switch",
+      "switch",
+      null,
+      (profile) =>
+        port!.setDoorSwitch(profile, {
+          ...choice,
+          expected_revision: door.value.revision,
+        }),
+      (state, value) => ({ ...state, door: { kind: "known", value } }),
+    );
+  };
+
+  const addKey = (request: AgentKeyRequest) =>
+    act(
+      "add",
+      "add",
+      null,
+      (profile) => port!.addKey(profile, request),
+      (state, added) => ({
+        ...state,
+        adding: false,
+        shown: {
+          added: true,
+          label: added.key.label,
+          address: request.address,
+          secret: added.secret,
+        },
+      }),
+    );
+
+  const displayKey = (key: AgentKey) => {
+    const door = live.current.door;
+    const address = configurationAddress(
+      door.kind === "known" ? door.value : null,
+    );
+    act(
+      `display:${key.key_id}`,
+      "display",
+      key.key_id,
+      (profile) => port!.displayKey(profile, key.key_id, address),
+      (state, displayed) => ({
+        ...state,
+        shown: {
+          added: false,
+          label: key.label,
+          address,
+          secret: displayed.secret,
+        },
+      }),
+    );
+  };
+
+  const removeKey = (key: AgentKey) =>
+    act(
+      `remove:${key.key_id}`,
+      "remove",
+      key.key_id,
+      (profile) => port!.removeKey(profile, key.key_id, true),
+      (state) => state,
+    );
+
+  const setAdding = useCallback(
+    (adding: boolean) =>
+      setHeld((state) => ({
+        ...state,
+        adding,
+        notice: adding ? null : state.notice,
+      })),
+    [],
+  );
+  const closeShown = useCallback(
+    () => setHeld((state) => ({ ...state, shown: null })),
     [],
   );
   const refresh = useCallback(
     () =>
-      setState((held) => ({ ...held, again: held.again + 1, outcomes: {} })),
+      setHeld((state) => ({
+        ...state,
+        notice: null,
+        again: state.again + 1,
+      })),
     [],
   );
   return {
-    read,
-    busyId: state.busyId,
-    outcomes: state.outcomes,
-    issuing: state.issuing,
-    issueRefusal: state.issueRefusal,
-    issued: state.issued,
-    issue,
-    closeIssue,
-    revoke,
+    door: held.door,
+    keys: held.keys,
+    busy: held.busy,
+    notice: held.notice,
+    shown: held.shown,
+    adding: held.adding,
+    setAdding,
+    setDoor,
+    addKey,
+    displayKey,
+    removeKey,
+    closeShown,
     refresh,
   };
+}
+
+/** How turning the door off with nobody signed in ended. */
+export type DoorOffState =
+  | { kind: "idle" }
+  | { kind: "busy" }
+  | { kind: "off" }
+  | { kind: "refused"; code: string; words: string | null }
+  | { kind: "unknown" };
+
+/**
+ * Turning the door off on the application's own attach, which is the one
+ * change made without a signed-in person: the switch cannot be read then, so
+ * only the act and how it ended are shown. Submitted once, never retried.
+ */
+export function useDoorOff(port: AgentAccessPort | undefined) {
+  const [state, setState] = useState<DoorOffState>({ kind: "idle" });
+  const live = useRef(state);
+  live.current = state;
+  const switchOff = useCallback(() => {
+    if (!port || live.current.kind === "busy") return;
+    setState({ kind: "busy" });
+    port.switchDoorOffAttached().then(
+      (outcome) =>
+        setState(
+          outcome.kind === "completed"
+            ? { kind: "off" }
+            : outcome.kind === "refused"
+              ? { kind: "refused", code: outcome.code, words: outcome.words }
+              : { kind: "unknown" },
+        ),
+      (error: unknown) =>
+        setState({ kind: "refused", code: failureCode(error), words: null }),
+    );
+  }, [port]);
+  return { state, switchOff };
 }

@@ -1,133 +1,154 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import type { ComponentProps } from "react";
-import { AgentAccess, type AgentCredential } from "./AgentAccess";
+import { DoorOffSignedOut, ExternalApplications } from "./AgentAccess";
+import type { AgentKey, DoorSwitch } from "../../shell/agentAccessContract";
+import {
+  clientConfigurations,
+  DOOR_DEFAULT_PORT,
+} from "@/dev/agentAccessFixture";
 import { fixtureInstant } from "@/dev/fixtureDates";
 
-// Appearance only: the keys of a made-up profile in each standing they can be
-// in. Issuing and revoking do nothing here, and no key is stored or shown.
+// Appearance only, in the host's own wire shapes: the door's switch as it is
+// served, a made-up profile's keys, and a made-up key with the configuration
+// texts the product renders. Nothing here reaches a host or keeps a key.
 
-type Args = ComponentProps<typeof AgentAccess>;
+type Args = ComponentProps<typeof ExternalApplications>;
 
 const NOOP = () => undefined;
 
-const KEYS: AgentCredential[] = [
+const OFF: DoorSwitch = {
+  on: false,
+  bind: "all_interfaces",
+  address: null,
+  port: DOOR_DEFAULT_PORT,
+  revision: 0,
+};
+
+const KEYS: AgentKey[] = [
   {
-    id: "3f9a1c2e-71b4-4d58-a9c0-6e2d8b14f7a3",
-    standing: "active",
-    issuedAt: fixtureInstant(7, 14, "09:12:00Z"),
-    expiresAt: fixtureInstant(7, 14, "09:12:00Z", 1),
-    lastUsedAt: fixtureInstant(10, 12, "16:40:00Z"),
-    categories: ["profile_values", "operation_metadata", "tax_values"],
-    allOperations: true,
+    key_id: "3f9a1c2e-71b4-4d58-a9c0-6e2d8b14f7a3",
+    label: "Laptop Claude Code",
+    created_at: fixtureInstant(10, 2, "09:12:00Z"),
+    expires_at: fixtureInstant(11, 1, "09:12:00Z"),
+    all_eligible: true,
+    operations: [],
   },
   {
-    id: "b7c4e2d9-0a13-4f6b-8e75-1c9d3a5f2b60",
-    standing: "active",
-    issuedAt: fixtureInstant(10, 1, "10:00:00Z"),
-    expiresAt: fixtureInstant(10, 1, "10:00:00Z", 1),
-    categories: ["profile_values", "operation_metadata"],
-    allOperations: true,
-  },
-  {
-    id: "9d2f6a41-c8e3-4b07-a5d1-7f0e4c8b3a29",
-    standing: "suspended",
-    issuedAt: fixtureInstant(8, 14, "08:30:00Z"),
-    expiresAt: fixtureInstant(8, 14, "08:30:00Z", 1),
-    lastUsedAt: fixtureInstant(9, 22, "12:05:00Z"),
-    categories: ["profile_values", "operation_metadata"],
-    allOperations: true,
-  },
-  {
-    id: "5e0c7b18-2d4a-4f93-b6a1-8c3d9e0f1a52",
-    standing: "pending",
-    issuedAt: fixtureInstant(10, 13, "07:55:00Z"),
-    expiresAt: fixtureInstant(10, 13, "07:55:00Z", 1),
-    categories: ["profile_values", "operation_metadata"],
-    allOperations: false,
-  },
-  {
-    id: "2a8e5c70-d4b9-4136-8f2a-5e7c1b9d0f44",
-    standing: "expired",
-    issuedAt: fixtureInstant(9, 2, "10:00:00Z", -1),
-    expiresAt: fixtureInstant(9, 2, "10:00:00Z"),
-    lastUsedAt: fixtureInstant(8, 19, "18:20:00Z"),
-    categories: ["profile_values", "operation_metadata"],
-    allOperations: true,
-  },
-  {
-    id: "6c0b9e83-f1a5-47d2-b8c4-3a6e9d2f7015",
-    standing: "revoked",
-    issuedAt: fixtureInstant(6, 10, "10:00:00Z"),
-    expiresAt: fixtureInstant(6, 10, "10:00:00Z", 1),
-    lastUsedAt: fixtureInstant(7, 1, "11:00:00Z"),
-    categories: ["profile_values", "operation_metadata", "tax_values"],
-    allOperations: true,
+    key_id: "b7c4e2d9-0a13-4f6b-8e75-1c9d3a5f2b60",
+    label: "Office Codex",
+    created_at: fixtureInstant(9, 14, "16:40:00Z"),
+    expires_at: null,
+    all_eligible: true,
+    operations: [],
   },
 ];
 
+/** A made-up key: the same text in every story. */
+const MADE_UP_KEY = "5e0c7b182d4a4f93b6a18c3d9e0f1a52".repeat(2);
+
 const meta = {
-  title: "Shell/Settings/Agent API keys",
+  title: "Shell/Settings/External applications",
   parameters: { surface: "chrome" },
   args: {
-    credentials: KEYS,
+    door: { kind: "known", value: OFF },
+    keys: { kind: "known", value: { keys: KEYS } },
     locale: "en",
-    onIssue: NOOP,
-    onCloseIssue: NOOP,
-    onRevoke: NOOP,
+    defaultAddress: "127.0.0.1",
+    onSetDoor: NOOP,
+    onAdding: NOOP,
+    onAdd: NOOP,
+    onDisplay: NOOP,
+    onRemove: NOOP,
+    onCloseShown: NOOP,
+    onCopy: NOOP,
     onRefresh: NOOP,
   },
   render: (args: Args, { globals }) => (
     <div className="w-settings max-w-full">
-      <AgentAccess {...args} locale={String(globals.locale)} />
+      <ExternalApplications {...args} locale={String(globals.locale)} />
     </div>
   ),
 } satisfies Meta<Args>;
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const Keys: Story = {
-  name: "Keys in each standing",
+export const SwitchOff: Story = {
+  name: "Switch off",
+};
+
+export const ListeningOnLoopback: Story = {
+  name: "Listening on this computer only",
+  args: {
+    door: {
+      kind: "known",
+      value: { ...OFF, on: true, bind: "this_computer_only", revision: 3 },
+    },
+  },
+};
+
+export const ListeningOnAllInterfaces: Story = {
+  name: "Listening on all interfaces, with the warning",
+  args: {
+    door: { kind: "known", value: { ...OFF, on: true, revision: 4 } },
+  },
+};
+
+export const AddDialog: Story = {
+  name: "Add a key",
+  args: { adding: true },
+};
+
+export const DisplayDialog: Story = {
+  name: "A key shown with its configurations",
+  args: {
+    shown: {
+      added: false,
+      label: "Laptop Claude Code",
+      address: "127.0.0.1",
+      secret: {
+        configurations: clientConfigurations(
+          MADE_UP_KEY,
+          "127.0.0.1",
+          DOOR_DEFAULT_PORT,
+        ),
+        key: MADE_UP_KEY,
+        key_id: KEYS[0]!.key_id,
+        kind: "api_key",
+      },
+    },
+  },
 };
 
 export const NoKeys: Story = {
   name: "No keys yet",
-  args: { credentials: [] },
+  args: { keys: { kind: "known", value: { keys: [] } } },
 };
 
-export const Revoking: Story = {
-  args: { busyId: KEYS[0]?.id ?? null },
-};
-
-export const Issuing: Story = {
-  name: "Issuing a key",
-  args: { issuing: true },
-};
-
-export const IssueRefused: Story = {
-  name: "Issuing refused",
-  args: { issueRefusal: "profile_locked" },
-};
-
-export const IssueNotAvailable: Story = {
-  name: "Issuing not available yet",
-  args: { issueRefusal: "issue_unavailable" },
-};
-
-export const Issued: Story = {
-  name: "A key just issued",
+export const Refused: Story = {
+  name: "A change refused",
   args: {
-    issued: { reference: "0b4d7e21-93c5-4a8f-b160-52e7a9c3d8f4" },
-    onCopy: () => Promise.resolve(),
-  },
-};
-
-export const Outcomes: Story = {
-  name: "Revoked with cleanup pending, and refused",
-  args: {
-    outcomes: {
-      [KEYS[1]?.id ?? ""]: { kind: "revoked_cleanup_pending" },
-      [KEYS[2]?.id ?? ""]: { kind: "refused", code: "profile_locked" },
-      [KEYS[0]?.id ?? ""]: { kind: "refused", code: "outcome_unknown" },
+    notice: {
+      act: "switch",
+      keyId: null,
+      kind: "refused",
+      code: "changed",
+      words: null,
     },
   },
+};
+
+export const RemoveUnknown: Story = {
+  name: "A removal whose end is unknown",
+  args: {
+    notice: { act: "remove", keyId: KEYS[1]!.key_id, kind: "unknown" },
+  },
+};
+
+export const SignedOut: StoryObj<typeof DoorOffSignedOut> = {
+  name: "Nobody signed in",
+  render: () => (
+    <div className="w-settings max-w-full">
+      <DoorOffSignedOut state={{ kind: "idle" }} onSwitchOff={NOOP} />
+    </div>
+  ),
 };

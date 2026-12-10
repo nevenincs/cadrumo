@@ -5,7 +5,7 @@ tags:
 date: '2026-12-08'
 modified: '2026-12-10'
 body_schema: 'body-v2'
-body_hash: 'sha256:f033e480851cbfb9d39268e0ca55d93faf8e54e056b2e0dc805fdc8950ae6702'
+body_hash: 'sha256:982f31fdf2e04f81b3d2c7e512b1660dc69c67636e7b777f99dd3dba6cc9333b'
 related:
   - "[[2026-12-08-external-agent-mcp-plan]]"
 ---
@@ -947,6 +947,44 @@ related:
 - `S33` `verify:` `ctest desktop.fmt desktop.clippy application.fmt application.clippy` -> `pass`
 - `S33` `verify:` `host-contract.mjs --module agent-access --check` -> `pass`
 - `S33` `verify:` `ruff check and format on host_contract.py` -> `pass`
+- `S44` `M` `dev/locales/desktop_interface_keys.py`
+- `S44` `M` `dev/locales/tests/test_audit.py`
+- `S44` `M` `native/desktop/frontend/package.json`
+- `S44` `M` `native/desktop/frontend/src/components/AgentColumn.tsx`
+- `S44` `M` `native/desktop/frontend/src/components/AgentPane.tsx`
+- `S44` `M` `native/desktop/frontend/src/components/Settings.stories.tsx`
+- `S44` `M` `native/desktop/frontend/src/components/WindowOverlays.tsx`
+- `S44` `M` `native/desktop/frontend/src/components/agent/AgentSettingsDestination.tsx`
+- `S44` `M` `native/desktop/frontend/src/components/agent/AgentSettingsPanel.tsx`
+- `S44` `M` `native/desktop/frontend/src/components/settings/AgentAccess.stories.tsx`
+- `S44` `M` `native/desktop/frontend/src/components/settings/AgentAccess.tsx`
+- `S44` `M` `native/desktop/frontend/src/dev/SettingsStage.tsx`
+- `S44` `M` `native/desktop/frontend/src/dev/agentAccessFixture.ts`
+- `S44` `M` `native/desktop/frontend/src/dev/scenarioHost.ts`
+- `S44` `M` `native/desktop/frontend/src/dev/userProfileFixture.ts`
+- `S44` `M` `native/desktop/frontend/src/shell/agentAccess.ts`
+- `S44` `M` `native/desktop/frontend/src/shell/host.ts`
+- `S44` `M` `native/desktop/frontend/src/shell/settingsNavigation.ts`
+- `S44` `M` `native/desktop/frontend/src/shell/settingsSearch.ts`
+- `S44` `M` `native/desktop/frontend/src/shell/tauriHost.ts`
+- `S44` `M` `native/desktop/frontend/tests/scenarios/agent-access.spec.ts`
+- `S44` `M` `native/desktop/frontend/tests/scenarios/agent-settings-sections.spec.ts`
+- `S44` `M` `native/desktop/frontend/tests/scenarios/provider-settings-first-draw.spec.ts`
+- `S44` `M` `native/desktop/frontend/tests/scenarios/providers.spec.ts`
+- `S44` `M` `native/desktop/frontend/tests/scenarios/unified-settings-agent.spec.ts`
+- `S44` `M` `native/desktop/frontend/tests/scenarios/unified-settings-native.spec.ts`
+- `S44` `M` `native/desktop/frontend/tests/scenarios/unified-settings.spec.ts`
+- `S44` `M` `native/desktop/tests/ux/provider-sign-in.test.mjs`
+- `S44` `M` `src/cadrumo/locales/ca/common.yml`
+- `S44` `M` `src/cadrumo/locales/en/common.yml`
+- `S44` `M` `src/cadrumo/locales/es/common.yml`
+- `S44` `M` `src/cadrumo/locales/hu/common.yml`
+- `S44` `verify:` `tsc --noEmit` -> `pass`
+- `S44` `verify:` `eslint touched files` -> `pass`
+- `S44` `verify:` `host-contract agent-access --check` -> `pass`
+- `S44` `verify:` `playwright settings scenario specs` -> `pass`
+- `S44` `verify:` `dev.locales desktop chrome and navigation tests` -> `pass`
+- `S44` `verify:` `dev.locales test_audit production audit` -> `fail`
 
 ## Notes
 
@@ -1046,3 +1084,4 @@ related:
 - `S20` Follow-up after close: key secret-reply and door key-binding detectors retargeted; runtime and door children load the ladder's own product source
 - `S33` Follow-up: the attach turns the door's switch off through `door_switch_off_attached,` which needs no sign-in and answers the switch, a refusal, or unknown when sent but unanswered; without an attach it is unavailable. The window port gains switchDoorOffAttached; the window code that calls it belongs to the settings section.
 - `S33` Follow-up: the fmt and dead-code failures seen at the S33 close were already gone at b87e328794; the four Rust quality gates pass on the current tree.
+- `S44` `test_audit` fails only on operation.definition names for the api-key and door-switch operations, committed in earlier Steps without catalogue names; not this Step's keys

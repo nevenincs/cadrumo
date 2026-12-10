@@ -31,6 +31,10 @@ import { WindowRecoveryNotice } from "./WindowRecoveryNotice";
 import type { WebviewRecovery } from "../shell/webviewContract";
 import { Settings } from "./Settings";
 import {
+  DoorOffSettings,
+  ExternalApplicationsSettings,
+} from "./settings/AgentAccess";
+import {
   LocalAiSettingsRows,
   ProvisioningContent,
 } from "./setup/ProvisioningContent";
@@ -135,15 +139,29 @@ export function WindowOverlays({
         }
       : null;
   const sections: SettingsSection[] = [];
-  if (
-    signedIn &&
-    reader !== null &&
-    (host.providerSettings || host.agentAccess)
-  )
+  if (signedIn && reader !== null && host.providerSettings)
     sections.push({
       id: "agent",
       label: t("desktop.pane.agent"),
       group: "preferences",
+    });
+  if (host.agentAccess)
+    sections.push({
+      id: "external-applications",
+      label: t("desktop.external_apps.title"),
+      group: "preferences",
+      content:
+        signedIn && reader !== null && host.userProfile ? (
+          <ExternalApplicationsSettings
+            port={host.agentAccess}
+            profiles={host.userProfile}
+            reader={reader}
+            locale={locale}
+            onCopy={copy}
+          />
+        ) : (
+          <DoorOffSettings port={host.agentAccess} />
+        ),
     });
   if (setupOffered)
     sections.push({

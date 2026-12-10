@@ -1490,65 +1490,6 @@ desktop:
         el teu saldo d'IVA i les teves notificacions d'un cop. Un cop iniciada no
         es pot aturar. Si una part falla, es conserva el que s'hagi llegit. No es
         presenta ni es canvia res a l'AEAT.
-  automation_access:
-    cancel: Cancel·la
-    cleanup_pending: Eliminada. Cadrumo encara està esborrant la clau desada d’aquest
-      equip.
-    copied: Copiat
-    copy: Copia el codi
-    copy_failed: No s’ha pogut copiar. Selecciona el codi i copia’l tu.
-    done: Fet
-    empty: Encara no hi ha cap clau d’accés.
-    expired_on: Va caducar el {date}
-    expires_on: Caduca el {date}
-    issue: Crea una clau d’accés
-    issue_lead: L’aplicació pot llegir les dades del teu perfil, veure les accions
-      que fa i fer servir totes les accions de Cadrumo disponibles per a les aplicacions
-      connectades.
-    issue_submit: Crea la clau d’accés
-    issued_lead: Enganxa aquest codi de connexió a l’altra aplicació quan la configuris.
-      La clau queda desada de manera segura en aquest equip.
-    issued_once: Només es mostra una vegada. Quan tanquis això, no el podràs tornar
-      a veure.
-    issued_title: Clau d’accés creada
-    issuing: S’està creant…
-    key_title: Clau d’accés creada el {date}
-    key_title_undated: Clau d’accés
-    last_used: 'Últim ús: {date}'
-    lead: Les claus d’accés permeten que altres aplicacions d’IA d’aquest equip treballin
-      amb aquest perfil. Només tu les pots crear o eliminar.
-    never_used: Encara sense usar
-    reference_label: Codi de connexió
-    refresh: Actualitza
-    refused_failed: No s’ha pogut completar. Torna-ho a provar.
-    refused_not_found: Aquesta clau ja no és a la llista.
-    refused_not_signed_in: Inicia la sessió per canviar aquesta configuració.
-    refused_outcome_unknown: Cadrumo no ha pogut confirmar si s’ha creat la clau.
-      Actualitza per comprovar-ho.
-    refused_person_act_required: Només tu pots canviar aquesta configuració, des d’aquesta
-      finestra.
-    refused_profile_locked: Desbloqueja el perfil per canviar aquesta configuració.
-    revoke: Elimina
-    revoke_confirm: Vols eliminar aquesta clau? Les aplicacions que la facin servir
-      perdran l’accés immediatament. No es pot desfer.
-    revoke_confirm_action: Elimina la clau
-    revoking: S’està eliminant…
-    scope_all_operations: Pot fer servir totes les accions de Cadrumo disponibles
-      per a les aplicacions connectades
-    scope_no_tax_values: No llegeix imports fiscals
-    scope_operations_seen: Veu les accions que fa
-    scope_profile_values: Llegeix les dades del perfil
-    scope_some_operations: Només pot fer servir algunes accions
-    scope_tax_values: Llegeix imports fiscals
-    standing_active: Activa
-    standing_expired: Caducada
-    standing_pending: Pendent d'aprovació
-    standing_revoked: Eliminada
-    standing_suspended: En pausa
-    tax_values: Permet-li també llegir imports fiscals
-    tax_values_note: Inclou els impostos calculats i les dades de les declaracions.
-      Deixa-ho desactivat perquè l’aplicació no els vegi.
-    title: Claus d’accés per a altres aplicacions d’IA
   background_tasks:
     active: '{count} en curs'
     active_one: '{count} en curs'
@@ -1864,6 +1805,85 @@ desktop:
       year: Any
   error:
     internal: S'ha produït un error intern. Obre els registres per veure'n els detalls.
+  external_apps:
+    act_changed: La porta ha canviat mentrestant. Revisa-la i repeteix el canvi.
+    act_invalid: 'S''ha rebutjat aquest canvi: revisa el que has escrit.'
+    act_not_signed_in: Per a aquest canvi has d'haver iniciat la sessió.
+    act_refused: S'ha rebutjat aquest canvi.
+    act_unknown: No se sap si aquest canvi ha tingut efecte. El que veus s'ha tornat
+      a llegir.
+    add: Afegeix una clau
+    add_destination: 'Qui presenti aquesta clau podrà treballar amb les dades d''aquest
+      perfil: l''aplicació, potser en un altre ordinador, i el proveïdor de models
+      que hi hagi al darrere.'
+    add_submit: Afegeix la clau
+    add_title: Afegeix una clau
+    address: Adreça
+    bind: On escolta la porta
+    bind_all_interfaces: Totes les interfícies de xarxa
+    bind_one_address: Una adreça
+    bind_this_computer_only: Només aquest ordinador
+    cancel: Cancel·la
+    client_claude_code: Claude Code
+    client_codex: Codex
+    client_cursor: Cursor
+    close: Tanca
+    codex_note: 'Codex llegeix la clau de la variable d''entorn CADRUMO_MCP_KEY: dona-li
+      el valor de la clau de dalt.'
+    configuration_address: Adreça a les configuracions
+    configuration_address_note: L'adreça amb què l'aplicació arriba a aquest ordinador.
+    configurations: Configuracions
+    copy: Copia
+    display: Mostra la clau
+    done: Fet
+    door_listening_address: Escoltant al port {port}, a {address} i en aquest ordinador.
+    door_listening_all: Escoltant al port {port}, a totes les interfícies de xarxa.
+    door_listening_this_computer: Escoltant al port {port}, només en aquest ordinador.
+    door_off: 'Desactivada: cap aplicació fora de Cadrumo no s''hi pot connectar.'
+    door_save: Desa
+    door_title: Porta de xarxa
+    empty: Encara no hi ha cap clau.
+    expiry: Deixa de funcionar
+    expiry_date: En una data
+    expiry_date_label: Data
+    expiry_days: Al cap de {count} dies
+    expiry_none: Mai
+    expiry_none_warning: Una clau que no caduca continua funcionant fins que l'elimines.
+    key: Clau
+    key_all_operations: Totes les operacions que pot executar una aplicació externa
+    key_created: Afegida el {date}
+    key_expires: Caduca el {date}
+    key_never_expires: No caduca mai
+    key_some_operations: 'Operacions triades: {count}'
+    keys_title: Claus
+    label: Nom
+    label_note: Per distingir les teves claus, per exemple l'aplicació i l'ordinador.
+    lead: Les aplicacions fora de Cadrumo, com Claude Code, Codex o Cursor, poden
+      treballar amb aquest perfil a través de la seva porta de xarxa, cadascuna amb
+      una clau que li dones.
+    network_warning: 'La connexió és HTTP sense xifrar: a la xarxa, una clau i les
+      dades del perfil viatgen llegibles per a qualsevol que pugui observar el trànsit.'
+    network_warning_title: Accessible des de la xarxa
+    port: Port
+    port_note: Un nombre de 1024 a 65535.
+    read_failed: No s'ha pogut llegir.
+    read_not_signed_in: Inicia la sessió per veure-ho.
+    reading: S'està llegint…
+    remove: Elimina
+    remove_confirm: Vols eliminar aquesta clau? L'aplicació que la fa servir ja no
+      s'hi podrà connectar.
+    remove_confirm_action: Elimina la clau
+    retry: Torna-ho a provar
+    shown_added_title: 'Clau afegida: {label}'
+    shown_lead: Copia ara la clau o una configuració. Les configuracions arriben a
+      la porta a {address}.
+    shown_title: 'Clau: {label}'
+    signed_out_lead: Inicia la sessió per veure la porta de xarxa i les claus de les
+      aplicacions fora de Cadrumo. Pots desactivar la porta sense iniciar la sessió.
+    signed_out_off: La porta està desactivada.
+    signed_out_switch_off: Desactiva la porta
+    switch: Permet que s'hi connectin aplicacions fora de Cadrumo
+    title: Aplicacions externes
   google:
     checking: Comprovant l'accés a Google…
     failure:

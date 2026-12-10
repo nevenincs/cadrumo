@@ -76,6 +76,7 @@ export function SettingsStage({
       language: words("desktop.settings.section_language"),
       workspace: words("desktop.settings.section_workspace"),
       agent: words("desktop.pane.agent"),
+      "external-applications": words("desktop.external_apps.title"),
       "component-setup": words("desktop.settings.section_component_setup"),
       "data-management": words("desktop.settings.section_data_management"),
       "danger-zone": words("desktop.settings.section_danger_zone"),

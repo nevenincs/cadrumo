@@ -1498,65 +1498,6 @@ desktop:
         tu saldo de IVA y tus notificaciones de una vez. Una vez iniciada no se puede
         detener. Si una parte falla, se guarda lo que se haya leído. No se presenta
         ni se cambia nada en la AEAT.
-  automation_access:
-    cancel: Cancelar
-    cleanup_pending: Eliminada. Cadrumo aún está borrando la clave guardada de este
-      equipo.
-    copied: Copiado
-    copy: Copiar código
-    copy_failed: No se ha podido copiar. Selecciona el código y cópialo tú.
-    done: Hecho
-    empty: Todavía no hay claves de acceso.
-    expired_on: Caducó el {date}
-    expires_on: Caduca el {date}
-    issue: Crear una clave de acceso
-    issue_lead: La aplicación puede leer los datos de tu perfil, ver las acciones
-      que realiza y usar todas las acciones de Cadrumo disponibles para aplicaciones
-      conectadas.
-    issue_submit: Crear clave de acceso
-    issued_lead: Pega este código de conexión en la otra aplicación al configurarla.
-      La clave queda guardada de forma segura en este equipo.
-    issued_once: Solo se muestra una vez. Cuando cierres esto, no podrás volver a
-      verlo.
-    issued_title: Clave de acceso creada
-    issuing: Creando…
-    key_title: Clave de acceso creada el {date}
-    key_title_undated: Clave de acceso
-    last_used: 'Último uso: {date}'
-    lead: Las claves de acceso permiten que otras aplicaciones de IA de este equipo
-      trabajen con este perfil. Solo tú puedes crearlas o eliminarlas.
-    never_used: Aún sin usar
-    reference_label: Código de conexión
-    refresh: Actualizar
-    refused_failed: No se ha podido completar. Inténtalo de nuevo.
-    refused_not_found: Esa clave ya no está en la lista.
-    refused_not_signed_in: Inicia sesión para cambiar esta configuración.
-    refused_outcome_unknown: Cadrumo no ha podido confirmar si se ha creado la clave.
-      Actualiza para comprobarlo.
-    refused_person_act_required: Solo tú puedes cambiar esta configuración, desde
-      esta ventana.
-    refused_profile_locked: Desbloquea tu perfil para cambiar esta configuración.
-    revoke: Eliminar
-    revoke_confirm: ¿Eliminas esta clave? Las aplicaciones que la usen perderán el
-      acceso de inmediato. No se puede deshacer.
-    revoke_confirm_action: Eliminar clave
-    revoking: Eliminando…
-    scope_all_operations: Puede usar todas las acciones de Cadrumo disponibles para
-      aplicaciones conectadas
-    scope_no_tax_values: No lee importes fiscales
-    scope_operations_seen: Ve las acciones que realiza
-    scope_profile_values: Lee los datos del perfil
-    scope_some_operations: Solo puede usar algunas acciones
-    scope_tax_values: Lee importes fiscales
-    standing_active: Activa
-    standing_expired: Caducada
-    standing_pending: Pendiente de aprobación
-    standing_revoked: Eliminada
-    standing_suspended: En pausa
-    tax_values: Permitirle también leer importes fiscales
-    tax_values_note: Incluye los impuestos calculados y los datos de las declaraciones.
-      Déjalo desactivado para que la aplicación no los vea.
-    title: Claves de acceso para otras aplicaciones de IA
   background_tasks:
     active: '{count} en curso'
     active_one: '{count} en curso'
@@ -1872,6 +1813,87 @@ desktop:
       year: Año
   error:
     internal: Se ha producido un error interno. Abre los registros para ver los detalles.
+  external_apps:
+    act_changed: La puerta ha cambiado mientras tanto. Revísala y repite el cambio.
+    act_invalid: 'Se ha rechazado este cambio: revisa lo que has escrito.'
+    act_not_signed_in: Para este cambio tienes que haber iniciado sesión.
+    act_refused: Se ha rechazado este cambio.
+    act_unknown: No se sabe si este cambio ha tenido efecto. Lo que ves se ha vuelto
+      a leer.
+    add: Añadir clave
+    add_destination: 'Quien presente esta clave podrá trabajar con los datos de este
+      perfil: la aplicación, quizá en otro equipo, y el proveedor de modelos que haya
+      detrás.'
+    add_submit: Añadir clave
+    add_title: Añadir una clave
+    address: Dirección
+    bind: Dónde escucha la puerta
+    bind_all_interfaces: Todas las interfaces de red
+    bind_one_address: Una dirección
+    bind_this_computer_only: Solo este equipo
+    cancel: Cancelar
+    client_claude_code: Claude Code
+    client_codex: Codex
+    client_cursor: Cursor
+    close: Cerrar
+    codex_note: 'Codex lee la clave de la variable de entorno CADRUMO_MCP_KEY: dale
+      el valor de la clave de arriba.'
+    configuration_address: Dirección en las configuraciones
+    configuration_address_note: La dirección con la que la aplicación llega a este
+      equipo.
+    configurations: Configuraciones
+    copy: Copiar
+    display: Mostrar clave
+    done: Hecho
+    door_listening_address: Escuchando en el puerto {port}, en {address} y en este
+      equipo.
+    door_listening_all: Escuchando en el puerto {port}, en todas las interfaces de
+      red.
+    door_listening_this_computer: Escuchando en el puerto {port}, solo en este equipo.
+    door_off: 'Desactivada: ninguna aplicación fuera de Cadrumo puede conectarse.'
+    door_save: Guardar
+    door_title: Puerta de red
+    empty: Todavía no hay claves.
+    expiry: Deja de funcionar
+    expiry_date: En una fecha
+    expiry_date_label: Fecha
+    expiry_days: Al cabo de {count} días
+    expiry_none: Nunca
+    expiry_none_warning: Una clave que no caduca sigue funcionando hasta que la eliminas.
+    key: Clave
+    key_all_operations: Todas las operaciones que puede ejecutar una aplicación externa
+    key_created: Añadida el {date}
+    key_expires: Caduca el {date}
+    key_never_expires: No caduca nunca
+    key_some_operations: 'Operaciones elegidas: {count}'
+    keys_title: Claves
+    label: Nombre
+    label_note: Para distinguir tus claves, por ejemplo la aplicación y el equipo.
+    lead: Las aplicaciones fuera de Cadrumo, como Claude Code, Codex o Cursor, pueden
+      trabajar con este perfil a través de su puerta de red, cada una con una clave
+      que le das.
+    network_warning: 'La conexión es HTTP sin cifrar: en la red, una clave y los datos
+      del perfil viajan legibles para cualquiera que pueda observar el tráfico.'
+    network_warning_title: Accesible desde la red
+    port: Puerto
+    port_note: Un número de 1024 a 65535.
+    read_failed: No se ha podido leer.
+    read_not_signed_in: Inicia sesión para verlo.
+    reading: Leyendo…
+    remove: Eliminar
+    remove_confirm: ¿Eliminar esta clave? La aplicación que la usa ya no podrá conectarse.
+    remove_confirm_action: Eliminar clave
+    retry: Reintentar
+    shown_added_title: 'Clave añadida: {label}'
+    shown_lead: Copia ahora la clave o una configuración. Las configuraciones llegan
+      a la puerta en {address}.
+    shown_title: 'Clave: {label}'
+    signed_out_lead: Inicia sesión para ver la puerta de red y las claves de las aplicaciones
+      fuera de Cadrumo. Puedes desactivar la puerta sin iniciar sesión.
+    signed_out_off: La puerta está desactivada.
+    signed_out_switch_off: Desactivar la puerta
+    switch: Permitir que se conecten aplicaciones fuera de Cadrumo
+    title: Aplicaciones externas
   google:
     checking: Comprobando el acceso a Google…
     failure:

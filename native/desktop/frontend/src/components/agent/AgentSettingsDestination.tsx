@@ -23,7 +23,6 @@ const EMPTY_ITEMS: readonly SettingsSearchItem[] = [];
 type Props = ComponentProps<typeof AgentSettingsPanel> & {
   navigation: SettingsNavigation;
   active: boolean;
-  requested: boolean;
   providerRequested: boolean;
   providerReading: boolean;
   listsRead: SettingsSearchSource["state"];
@@ -38,7 +37,6 @@ type Props = ComponentProps<typeof AgentSettingsPanel> & {
 export function AgentSettingsDestination({
   navigation,
   active,
-  requested,
   providerRequested,
   providerReading,
   listsRead,
@@ -51,7 +49,7 @@ export function AgentSettingsDestination({
   const t = useStrings();
   const liveOffer = useAgentOffer();
   const state = useSettingsSnapshot(navigation);
-  const { reader, providerSettings, settings, agentAccess, access } = props;
+  const { reader, providerSettings, settings } = props;
   const providers = settings.read.kind === "ready" ? settings.read.value : null;
   // Replay only the owner's last served public snapshot through its canonical
   // projector when locale changes while reads are disabled. This never reads
@@ -70,16 +68,8 @@ export function AgentSettingsDestination({
     [t, catalog, records],
   );
   const providerTitle = t("desktop.providers.title");
-  const accessTitle = t("desktop.automation_access.title");
   const taskTitle = t("desktop.providers.task_models_title");
   const removalOffered = useProvisioning().offered;
-  const issued = Boolean(access.issued);
-  const canCopy = Boolean(props.writeClipboard);
-  const canRevoke =
-    access.read.kind === "ready" &&
-    access.read.value.credentials.some(
-      (credential) => credential.standing !== "revoked",
-    );
   const providerItems = useMemo((): SettingsSearchItem[] => {
     if (!providerSettings) return [];
     const items: SettingsSearchItem[] = [];
@@ -152,35 +142,6 @@ export function AgentSettingsDestination({
     }
     return items;
   }, [providerSettings, providers, providerTitle, t]);
-  const accessItems = useMemo((): SettingsSearchItem[] => {
-    if (!agentAccess) return [];
-    const entries: [string, string][] = [["agent-access", accessTitle]];
-    if (issued) {
-      if (canCopy)
-        entries.push([
-          "agent-access:copy",
-          t("desktop.automation_access.copy"),
-        ]);
-      entries.push(["agent-access:done", t("desktop.automation_access.done")]);
-    } else
-      entries.push(
-        ["agent-access:tax-values", t("desktop.automation_access.tax_values")],
-        ["agent-access:issue", t("desktop.automation_access.issue_submit")],
-      );
-    if (canRevoke)
-      entries.push([
-        "agent-access:revoke",
-        t("desktop.automation_access.revoke"),
-      ]);
-    return entries.map(([id, label], order) => ({
-      id,
-      label,
-      section: "agent",
-      context: [accessTitle],
-      aliases: [],
-      order,
-    }));
-  }, [agentAccess, accessTitle, t, issued, canCopy, canRevoke]);
   const taskItems = useMemo(
     (): SettingsSearchItem[] =>
       !tasksOffered
@@ -314,15 +275,6 @@ export function AgentSettingsDestination({
             settings.read.kind === "loading"
           ? "loading"
           : "idle";
-  const accessState: SettingsSearchSource["state"] = !agentAccess
-    ? "unavailable"
-    : access.read.kind === "ready"
-      ? "ready"
-      : access.read.kind === "failed"
-        ? "failed"
-        : requested && active && access.read.kind === "loading"
-          ? "loading"
-          : "idle";
   const catalogState: SettingsSearchSource["state"] =
     catalogRead === "ready"
       ? liveOffer?.stillReading
@@ -372,7 +324,6 @@ export function AgentSettingsDestination({
           ),
         ];
       }),
-      ...accessItems,
       ...taskDescriptors,
     ];
     const order = new Map(screenItems.map((item, index) => [item.id, index]));
@@ -389,12 +340,6 @@ export function AgentSettingsDestination({
         reader,
         items: ordered(providerDescriptors),
         state: providerState,
-      },
-      {
-        owner: "agent.access",
-        reader,
-        items: ordered(accessItems),
-        state: accessState,
       },
       {
         owner: "agent.tasks",
@@ -422,8 +367,6 @@ export function AgentSettingsDestination({
     reader,
     providerDescriptors,
     providerState,
-    accessItems,
-    accessState,
     taskDescriptors,
     tasksOffered,
     modelDescriptors,

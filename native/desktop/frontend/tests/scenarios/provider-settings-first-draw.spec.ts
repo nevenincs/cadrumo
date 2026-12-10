@@ -131,15 +131,14 @@ test("provider settings answered at once are drawn within 4 s while every other 
   await expect(providers(target)).toBeVisible();
 });
 
-test("provider settings are drawn from their status while the access keys and the catalog are both asked and held, and one opening reads the catalog once", async ({
+test("provider settings are drawn from their status while the catalog is asked and held, and one opening reads the catalog once", async ({
   page: target,
 }) => {
   await target.goto("/scenarios.html?scenario=signed-in&latency=0&bar=off");
   await expect(settingsDoor(target)).toBeVisible();
-  // The column is shown again with the access keys and the catalog held, so
-  // its own catalog read is still unanswered when the settings open.
+  // The column is shown again with the catalog held, so its own catalog read
+  // is still unanswered when the settings open.
   await target.evaluate(() => {
-    window.__scenarioAgentAccessHold?.hold();
     window.__scenarioAgentCatalogHold?.hold();
   });
   const agentRail = target.locator("[data-rail=agent]");
@@ -161,10 +160,6 @@ test("provider settings are drawn from their status while the access keys and th
 
   // The lanes are drawn from the status while nothing else has answered.
   expect(await openAndTime(target)).toBeLessThanOrEqual(FIRST_DRAW_MS);
-  // The access keys and the catalog are both asked before either answers.
-  await expect
-    .poll(async () => (await asked()).includes("agentAccessList"))
-    .toBe(true);
   const held = await asked();
   expect(held).not.toContain("agentProviderCatalogResolved");
   // The column's catalog read still out when the settings open is the one
@@ -174,7 +169,6 @@ test("provider settings are drawn from their status while the access keys and th
   ]);
 
   await target.evaluate(() => {
-    window.__scenarioAgentAccessHold?.release();
     window.__scenarioAgentCatalogHold?.release();
   });
   await expect

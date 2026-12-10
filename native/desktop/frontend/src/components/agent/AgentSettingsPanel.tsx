@@ -9,7 +9,6 @@ import {
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Icon } from "@/components/ui/icon";
 import { Input } from "@/components/ui/input";
-import type { AgentAccess, useAgentAccess } from "../../shell/agentAccess";
 import { offerMatches } from "../../shell/agentOffer";
 import { useAgentOffer } from "../../shell/agentOfferContext";
 import type { AgentServiceStatus } from "../../shell/agentSession";
@@ -20,7 +19,6 @@ import {
   type useProviderSettings,
 } from "../../shell/providerSettings";
 import { useStrings } from "../../shell/strings";
-import { AgentAccess as AgentAccessSection } from "../settings/AgentAccess";
 import { LocalModels } from "../settings/LocalModels";
 import {
   ProviderSettings as ProviderSettingsSection,
@@ -75,23 +73,17 @@ function SettingsDisclosure({
 /**
  * The agent's settings: a search over them, then each section the host
  * offers, shown or saying it failed on its own: provider settings and
- * sign-in, with the local AI and the local model lists, plus keys for agents
- * outside Cadrumo.
+ * sign-in, with the local AI and the local model lists.
  */
 export function AgentSettingsPanel({
   query: settingsQuery = "",
   onQuery,
   providerMatches = true,
   onProviderMatch,
-  accessMatches = true,
-  onAccessMatch,
   providerSettings,
   settings,
-  agentAccess,
-  access,
   reader,
   locale,
-  writeClipboard,
   onSignInTerminal,
   localModelHost,
   localProviderId,
@@ -108,16 +100,11 @@ export function AgentSettingsPanel({
   onQuery?: (query: string) => void;
   providerMatches?: boolean;
   onProviderMatch?: (matches: boolean) => void;
-  accessMatches?: boolean;
-  onAccessMatch?: (matches: boolean) => void;
   navigation?: SettingsNavigation;
   providerSettings: ProviderSettings | undefined;
   settings: ReturnType<typeof useProviderSettings>;
-  agentAccess: AgentAccess | undefined;
-  access: ReturnType<typeof useAgentAccess>;
   reader: string | null;
   locale: string;
-  writeClipboard?: (text: string) => Promise<void>;
   /** A provider sign-in finished: the revision it left, where read. */
   onSignInTerminal: (
     providerId: string,
@@ -375,7 +362,6 @@ export function AgentSettingsPanel({
   const titleMatches = (title: string) =>
     Boolean(query) && offerMatches([title], query);
   const providerTitleMatches = titleMatches(t("desktop.providers.title"));
-  const accessTitleMatches = titleMatches(t("desktop.automation_access.title"));
   const tasksTitleMatches = titleMatches(
     t("desktop.providers.task_models_title"),
   );
@@ -420,12 +406,6 @@ export function AgentSettingsPanel({
             : settingsAwaitStart(read.code)
               ? { state: "starting" }
               : null;
-  const accessVisible =
-    Boolean(agentAccess) &&
-    (!query ||
-      accessTitleMatches ||
-      accessMatches ||
-      access.read.kind === "loading");
   return (
     <div ref={panel} className="grid gap-6 p-3">
       {onQuery && (
@@ -527,42 +507,6 @@ export function AgentSettingsPanel({
             ))}
         </SettingsDisclosure>
       )}
-      {agentAccess && (
-        <SettingsDisclosure
-          item="agent-access"
-          title={t("desktop.automation_access.title")}
-          visible={accessVisible}
-          searching={Boolean(query)}
-        >
-          {agentAccess &&
-            (access.read.kind === "ready" ? (
-              <AgentAccessSection
-                query={accessTitleMatches ? "" : query}
-                embedded
-                onMatch={onAccessMatch}
-                credentials={access.read.value.credentials}
-                locale={locale}
-                busyId={access.busyId}
-                outcomes={access.outcomes}
-                issuing={access.issuing}
-                issueRefusal={access.issueRefusal}
-                issued={access.issued}
-                onIssue={access.issue}
-                onCloseIssue={access.closeIssue}
-                onRevoke={access.revoke}
-                onRefresh={access.refresh}
-                onCopy={writeClipboard}
-              />
-            ) : access.read.kind === "failed" ? (
-              <SectionFailure
-                words={t("desktop.agent.read_failed")}
-                onRetry={access.refresh}
-              />
-            ) : (
-              <ReadState read={access.read} icon="settings" />
-            ))}
-        </SettingsDisclosure>
-      )}
       {localModelHost && tasksOffered && (
         <SettingsDisclosure
           item="agent-tasks"
@@ -581,7 +525,7 @@ export function AgentSettingsPanel({
           />
         </SettingsDisclosure>
       )}
-      {query && !providerVisible && !accessVisible && !tasksVisible && (
+      {query && !providerVisible && !tasksVisible && (
         <p role="status">{t("desktop.settings.agent_search_empty")}</p>
       )}
     </div>

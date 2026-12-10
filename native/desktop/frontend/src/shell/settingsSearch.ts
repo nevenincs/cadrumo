@@ -20,6 +20,7 @@ export function searchSettings(
     "language",
     "workspace",
     "agent",
+    "external-applications",
     "component-setup",
     "data-management",
     "danger-zone",

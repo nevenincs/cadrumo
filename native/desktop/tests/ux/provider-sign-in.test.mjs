@@ -341,7 +341,7 @@ async function openAgentSettings() {
   if (await drawn())
     return { reached: true, rounds: [], column: null, calls: [] };
   // Every host call from here is timed, so a slow first draw names the read it
-  // waited on (the panel draws only after its settings and access reads answer).
+  // waited on (the panel draws only after its settings read answers).
   const timed = await exec(pageTimeInvokes);
   const since = Date.now();
   await exec(pageMarkDrawn, since);

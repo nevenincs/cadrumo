@@ -253,9 +253,6 @@ declare global {
     __scenarioProviderSignIn?: ProviderSignInFixtureControls;
     /** Publishes the fixture agent's status, as its service does when ready. */
     __scenarioAgentPublishStatus?: (status?: AgentServiceStatus) => void;
-    /** Holds the fixture's agent access answers until released, as a slow
-     * service would. */
-    __scenarioAgentAccessHold?: { hold(): void; release(): void };
     /** Holds every agent read but the provider settings status (the agent's
      * status and its watch, its catalog, its local models and engine, its
      * skills and the access keys) until released, as a service slow
@@ -821,19 +818,6 @@ export function scenarioHost(
   const providerSettings = providerFixture.settings;
   window.__scenarioProviderSignIn = providerFixture.signInControls;
 
-  let accessHeld: Promise<void> | null = null;
-  let releaseAccess = () => {};
-  window.__scenarioAgentAccessHold = {
-    hold() {
-      accessHeld = new Promise((release) => {
-        releaseAccess = release;
-      });
-    },
-    release() {
-      accessHeld = null;
-      releaseAccess();
-    },
-  };
   let readsHeld: Promise<void> | null = null;
   let releaseReads = () => {};
   window.__scenarioAgentReadsHold = {
@@ -933,10 +917,10 @@ export function scenarioHost(
     say,
     wait: async () => {
       await wait(options.latencyMs);
-      if (accessHeld) await accessHeld;
       await afterReads();
     },
     readable,
+    profile: () => profile.profileId(),
   });
 
   const setupShape = options.setup ?? scenario.setup ?? null;

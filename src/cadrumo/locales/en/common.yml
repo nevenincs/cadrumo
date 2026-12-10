@@ -1443,60 +1443,6 @@ desktop:
         VAT balance and notifications in one step. Once started it can't be stopped.
         If part of it fails, what was read is kept. Nothing is filed or changed at
         the AEAT.
-  automation_access:
-    cancel: Cancel
-    cleanup_pending: Removed. Cadrumo is still deleting the stored key from this computer.
-    copied: Copied
-    copy: Copy code
-    copy_failed: Couldn't copy. Select the code and copy it yourself.
-    done: Done
-    empty: No access keys yet.
-    expired_on: Expired {date}
-    expires_on: Expires {date}
-    issue: Create an access key
-    issue_lead: The app can read your profile details, see the actions it runs, and
-      use every Cadrumo action available to connected apps.
-    issue_submit: Create access key
-    issued_lead: Paste this connection code into the other app when you set it up.
-      The key itself stays safely on this computer.
-    issued_once: Shown only once. After you close this, you can't see it again.
-    issued_title: Access key created
-    issuing: Creating…
-    key_title: Access key created {date}
-    key_title_undated: Access key
-    last_used: Last used {date}
-    lead: Access keys let other AI apps on this computer work with this profile. Only
-      you can create or remove them.
-    never_used: Not used yet
-    reference_label: Connection code
-    refresh: Refresh
-    refused_failed: Couldn't complete this. Try again.
-    refused_not_found: That key isn't in the list any more.
-    refused_not_signed_in: Sign in to change these settings.
-    refused_outcome_unknown: Cadrumo couldn't confirm whether the key was created.
-      Refresh to check.
-    refused_person_act_required: Only you can change these settings, from this window.
-    refused_profile_locked: Unlock your profile to change these settings.
-    revoke: Remove
-    revoke_confirm: Remove this key? Apps using it lose access right away. This can't
-      be undone.
-    revoke_confirm_action: Remove key
-    revoking: Removing…
-    scope_all_operations: Can use every Cadrumo action available to connected apps
-    scope_no_tax_values: Doesn't read tax amounts
-    scope_operations_seen: Sees the actions it runs
-    scope_profile_values: Reads profile details
-    scope_some_operations: Can use only some actions
-    scope_tax_values: Reads tax amounts
-    standing_active: Active
-    standing_expired: Expired
-    standing_pending: Waiting for approval
-    standing_revoked: Removed
-    standing_suspended: Paused
-    tax_values: Also let it read tax amounts
-    tax_values_note: Includes calculated taxes and return details. Leave this off
-      to keep them from the app.
-    title: Access keys for other AI apps
   background_tasks:
     active: '{count} in progress'
     active_one: '{count} in progress'
@@ -1802,6 +1748,85 @@ desktop:
       year: Year
   error:
     internal: An internal error occurred. Open Logs for details.
+  external_apps:
+    act_changed: The door changed in the meantime. Look at it again and repeat the
+      change.
+    act_invalid: 'This change was refused: check what you entered.'
+    act_not_signed_in: This change needs you to be signed in.
+    act_refused: This change was refused.
+    act_unknown: It is not known whether this change took effect. What is shown has
+      been read again.
+    add: Add key
+    add_destination: 'Whoever presents this key can work with this profile''s data:
+      the application, possibly on another computer, and the model provider behind
+      it.'
+    add_submit: Add key
+    add_title: Add a key
+    address: Address
+    bind: Where the door listens
+    bind_all_interfaces: All network interfaces
+    bind_one_address: One address
+    bind_this_computer_only: This computer only
+    cancel: Cancel
+    client_claude_code: Claude Code
+    client_codex: Codex
+    client_cursor: Cursor
+    close: Close
+    codex_note: 'Codex reads the key from the environment variable CADRUMO_MCP_KEY:
+      set it to the key above.'
+    configuration_address: Address in the configurations
+    configuration_address_note: The address the application reaches this computer
+      at.
+    configurations: Configurations
+    copy: Copy
+    display: Show key
+    done: Done
+    door_listening_address: Listening on port {port}, at {address} and on this computer.
+    door_listening_all: Listening on port {port}, on all network interfaces.
+    door_listening_this_computer: Listening on port {port}, on this computer only.
+    door_off: 'Off: no application outside Cadrumo can connect.'
+    door_save: Save
+    door_title: Network door
+    empty: No keys yet.
+    expiry: Stops working
+    expiry_date: On a date
+    expiry_date_label: Date
+    expiry_days: After {count} days
+    expiry_none: Never
+    expiry_none_warning: A key that never expires keeps working until you remove it.
+    key: Key
+    key_all_operations: Every operation an outside application may run
+    key_created: Added on {date}
+    key_expires: Expires on {date}
+    key_never_expires: Never expires
+    key_some_operations: 'Chosen operations: {count}'
+    keys_title: Keys
+    label: Name
+    label_note: To tell your keys apart, for example the application and the computer.
+    lead: Applications outside Cadrumo, such as Claude Code, Codex or Cursor, can
+      work with this profile through its network door, each with a key you give it.
+    network_warning: 'The connection is plain HTTP, not encrypted: on the network,
+      a key and the profile''s data travel readable to anyone who can watch the traffic.'
+    network_warning_title: Reachable from the network
+    port: Port
+    port_note: A number from 1024 to 65535.
+    read_failed: Could not read this.
+    read_not_signed_in: Sign in to see this.
+    reading: Reading…
+    remove: Remove
+    remove_confirm: Remove this key? An application using it can no longer connect.
+    remove_confirm_action: Remove key
+    retry: Try again
+    shown_added_title: 'Key added: {label}'
+    shown_lead: Copy the key or a configuration now. The configurations reach the
+      door at {address}.
+    shown_title: 'Key: {label}'
+    signed_out_lead: Sign in to see the network door and the keys for applications
+      outside Cadrumo. You can turn the door off without signing in.
+    signed_out_off: The door is off.
+    signed_out_switch_off: Turn the door off
+    switch: Let applications outside Cadrumo connect
+    title: External applications
   google:
     checking: Checking the Google sign-in…
     failure:

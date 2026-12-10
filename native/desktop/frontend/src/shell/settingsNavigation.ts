@@ -5,6 +5,7 @@ export type SettingsSectionId =
   | "language"
   | "workspace"
   | "agent"
+  | "external-applications"
   | "component-setup"
   | InstallationUserSection;
 

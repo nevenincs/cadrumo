@@ -12,7 +12,6 @@ const search = (page: Page) =>
 const agentSlot = (page: Page) =>
   page.locator('[data-settings-section="agent"]');
 const providers = (page: Page) => agentSlot(page).locator(".provider-settings");
-const access = (page: Page) => agentSlot(page).locator(".agent-access");
 const open = (page: Page) =>
   page.goto("/scenarios.html?scenario=signed-in&latency=0&bar=off");
 const openAgent = async (page: Page) => {
@@ -47,7 +46,7 @@ test("Appearance/search stay passive with the Agent hidden; explicit Agent loads
   const reads = () =>
     page.evaluate(() =>
       (window.__scenarioHostCalls ?? []).filter((call) =>
-        /^(agentStatus|agentProviderCatalog|providerStatus|agentAccessList)$/.test(
+        /^(agentStatus|agentProviderCatalog|providerStatus|agentKeysList)$/.test(
           call,
         ),
       ),
@@ -79,82 +78,11 @@ test("Appearance/search stay passive with the Agent hidden; explicit Agent loads
     .getByRole("button", { name: label("desktop.pane.agent"), exact: true })
     .click();
   await expect(providers(page)).toBeVisible();
-  await expect(access(page)).toBeVisible();
   await expect(page.locator(".pane-agent .provider-settings")).toHaveCount(0);
   await expect(page.locator(".provider-settings")).toHaveCount(1);
   expect((await reads()).some((call) => call === "providerStatus")).toBe(true);
   await close(page);
   await expect(page.locator('[data-rail="settings"]')).toBeFocused();
-});
-
-test("the provider pane is ready while access is held, and the same gear returns focus", async ({
-  page,
-}) => {
-  await open(page);
-  await page.evaluate(() => window.__scenarioAgentAccessHold!.hold());
-  await openAgent(page);
-  await expect(providers(page)).toBeVisible();
-  const group = agentSlot(page)
-    .locator("details")
-    .filter({ hasText: label("desktop.automation_access.title") });
-  await expect(group.locator('[aria-busy="true"]')).toBeVisible();
-  await page.evaluate(() => window.__scenarioAgentAccessHold!.release());
-  await expect(access(page)).toBeVisible();
-  await close(page);
-  await expect(
-    page.locator(".pane-agent").getByRole("button", {
-      name: label("desktop.agent.settings"),
-      exact: true,
-    }),
-  ).toBeFocused();
-});
-
-test("access remains usable while provider status is busy, without a duplicate panel", async ({
-  page,
-}) => {
-  await open(page);
-  await page.evaluate(() =>
-    window.__scenarioProviderSignIn!.holdSettingsBusy(),
-  );
-  await openAgent(page);
-  await expect(access(page)).toBeVisible();
-  await expect(
-    agentSlot(page)
-      .getByText(label("desktop.providers.agent_starting"), { exact: true })
-      .first(),
-  ).toBeVisible();
-  await access(page)
-    .locator('[data-settings-item="agent-access:tax-values"]')
-    .check();
-  await access(page)
-    .locator('[data-settings-item="agent-access:issue"]')
-    .click();
-  await expect(
-    access(page).getByText(label("desktop.automation_access.issued_title"), {
-      exact: true,
-    }),
-  ).toBeVisible();
-  await access(page)
-    .locator('[data-settings-item="agent-access:copy"]')
-    .click();
-  await expect(
-    access(page).getByRole("button", {
-      name: label("desktop.automation_access.copied"),
-      exact: true,
-    }),
-  ).toBeVisible();
-  await access(page)
-    .locator('[data-settings-item="agent-access:done"]')
-    .click();
-  await expect(
-    access(page).locator('[data-settings-item="agent-access:issue"]'),
-  ).toBeVisible();
-  await page.evaluate(() => {
-    window.__scenarioProviderSignIn!.releaseSettingsBusy();
-    window.__scenarioAgentPublishStatus?.();
-  });
-  await expect(providers(page)).toBeVisible();
-  await expect(page.locator(".provider-settings")).toHaveCount(1);
 });
 
 test("a global provider result expands its real lane and does not save or remove credentials", async ({
@@ -229,11 +157,8 @@ test("a task's choose-reading-model door closes Settings then opens the real pic
   await expect(page.locator(".pane-agent")).toBeVisible();
 });
 
-test("reader replacement clears the old credential draft and ignores held old access", async ({
-  page,
-}) => {
+test("reader replacement clears the old credential draft", async ({ page }) => {
   await open(page);
-  await page.evaluate(() => window.__scenarioAgentAccessHold!.hold());
   await openAgent(page);
   const lane = providers(page).locator('[data-lane="kimi_api"]');
   await lane.locator('[data-settings-action="key"]').click();
@@ -245,7 +170,6 @@ test("reader replacement clears the old credential draft and ignores held old ac
   await expect(
     page.locator('[data-settings-section="appearance"]'),
   ).toBeVisible();
-  await page.evaluate(() => window.__scenarioAgentAccessHold!.release());
   await expect(settings(page).locator('input[type="password"]')).toHaveCount(0);
   expect(await page.locator("body").textContent()).not.toContain(
     "FAKE-S03-private-draft",
@@ -253,7 +177,7 @@ test("reader replacement clears the old credential draft and ignores held old ac
   await settings(page)
     .getByRole("button", { name: label("desktop.pane.agent"), exact: true })
     .click();
-  await expect(access(page)).toBeVisible();
+  await expect(providers(page)).toBeVisible();
   await expect(providers(page).locator('input[type="password"]')).toHaveCount(
     0,
   );
@@ -294,28 +218,4 @@ test("picker repair closes before Settings targets the actual provider lane", as
       .getByRole("button", { name: /^Model:/ })
       .first(),
   ).toBeFocused();
-});
-
-test("search activation focuses the access issue action without issuing a key", async ({
-  page,
-}) => {
-  await open(page);
-  await openAgent(page);
-  await expect(access(page)).toBeVisible();
-  await search(page).fill(label("desktop.automation_access.issue_submit"));
-  await settings(page)
-    .getByRole("option")
-    .filter({ hasText: label("desktop.automation_access.issue_submit") })
-    .first()
-    .click();
-  await expect(
-    access(page).locator('[data-settings-item="agent-access:issue"]'),
-  ).toBeFocused();
-  expect(
-    await page.evaluate(() =>
-      (window.__scenarioHostCalls ?? []).filter((call) =>
-        call.startsWith("agentAccessIssue"),
-      ),
-    ),
-  ).toEqual([]);
 });
