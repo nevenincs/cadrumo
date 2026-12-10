@@ -59,6 +59,8 @@ from .service_access import (
     DoorConnected,
     DoorRegistered,
     DoorRegistration,
+    DoorSwitchOff,
+    DoorSwitchState,
     DoorTicketIssued,
     DoorTicketRequest,
     KeyVerification,
@@ -199,6 +201,7 @@ class Request(
             | DoorRegistration
             | DoorConnect
             | DoorTicketRequest
+            | DoorSwitchOff
             | KeyVerification,
             Field(discriminator="action"),
         ]
@@ -402,6 +405,7 @@ class Reply(
             | DoorRegistered
             | DoorConnected
             | DoorTicketIssued
+            | DoorSwitchState
             | KeyVerified
             | AccessRefusal,
             Field(discriminator="kind"),

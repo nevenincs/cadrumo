@@ -418,6 +418,16 @@ DECLARED_ERROR_CODES: tuple[tuple[str, ErrorCode], ...] = (
         ),
     ),
     (
+        "cadrumo.application.user_profile.door_switch_administration.DoorSwitchError",
+        ErrorCode(
+            code="REFUSED_DOOR_SWITCH",
+            category=ErrorCategory.REFUSED,
+            message_key="errors.refused.refused_door_switch",
+            retryable=False,
+            runbook_id=None,
+        ),
+    ),
+    (
         "cadrumo.application.user_profile.access_errors.ProfileAccessRefusedError",
         ErrorCode(
             code="REFUSED_PROFILE_ACCESS",

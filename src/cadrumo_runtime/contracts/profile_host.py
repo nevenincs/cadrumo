@@ -49,6 +49,8 @@ from cadrumo_client.contracts.service_access import (
     ApplicationAttached,
     DoorConnect,
     DoorRegistration,
+    DoorSwitchOff,
+    DoorSwitchState,
     DoorTicketRequest,
     ServiceAdmission,
     ServiceAdmissionStatusQuery,
@@ -197,6 +199,12 @@ class ProfileHandler(Protocol):
         request: DoorRegistration | DoorConnect | DoorTicketRequest,
     ) -> None:
         """Serve the door's registration on an attach, its one-time admissions, and its tickets."""
+        ...
+
+    def door_switch_off(
+        self, context: ConnectionContext, channel: ByteChannel, request: DoorSwitchOff
+    ) -> DoorSwitchState:
+        """Turn the door's switch off from the verified desktop application's attach."""
         ...
 
     def door_connection(self, connection_id: UUID) -> bool:

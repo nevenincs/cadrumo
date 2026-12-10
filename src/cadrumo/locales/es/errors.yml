@@ -1844,6 +1844,9 @@ errors:
     refused_corpus_search_input: No se pudo satisfacer la solicitud de búsqueda en
       el corpus.
     refused_diagnostic_model_invariant: Invariante del modelo de diagnóstico incumplida.
+    refused_door_switch: 'No se ha cambiado el ajuste de acceso por red: ha cambiado
+      desde que lo leíste, o el puerto es uno que usa Cadrumo. Vuelve a leerlo y elige
+      otro puerto si hace falta.'
     refused_einvoice_xml_parse: No se ha podido leer el XML de la factura electrónica
       y se ha rechazado en lugar de interpretarlo parcialmente.
     refused_export_field: Se ha violado un invariante de validación de campo durante

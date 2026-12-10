@@ -1701,6 +1701,9 @@ errors:
     refused_diagnostic_model_invariant: A DiagnosticCheck construction invariant was
       violated; check that exactly one of next_action or dead_end is set for fail/warn
       rows, and neither is set for `ok` rows.
+    refused_door_switch: 'The network access setting was not changed: it changed since
+      you last read it, or the port is one Cadrumo uses itself. Read it again and
+      choose another port if needed.'
     refused_einvoice_xml_parse: The e-invoice XML could not be read and was refused
       rather than partially parsed.
     refused_export_field: A field validation invariant was violated during tabular

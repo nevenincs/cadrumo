@@ -67,6 +67,7 @@ from cadrumo_client.contracts.projection_pages import (
     project_encoded_page,
 )
 
+from ..application.door_switch import DoorSwitchStore
 from .operation_input_admission import submit_financial_input, submit_payload
 from .operation_progress_reporter import OperationProgressReporter
 from .operation_projection_documents import PagedDelivery, projection_document, projection_target
@@ -263,6 +264,7 @@ class ProfileWorkerOperationHost:
                 sede_view_stream_opener=None if self._view_streams is None else self._open_sede_view,
                 profile_data_key_lender=self._lend_profile_data_key,
                 secret_reply_opener=self._open_secret_reply,
+                door_switch_store=DoorSwitchStore,
                 journal_committed=self._journal_committed,
                 capture_memory=capture_memory,
                 fixed_clock_instant=self._fixed_clock_instant,

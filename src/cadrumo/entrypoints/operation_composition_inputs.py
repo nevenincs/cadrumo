@@ -81,6 +81,7 @@ if TYPE_CHECKING:
         AutomationAdministrationFactory,
         AutomationInventoryReader,
     )
+    from ..application.user_profile.door_switch_administration import DoorSwitchStoreFactory
     from ..application.user_profile.history_operation import ProfileHistoryReadPorts
     from ..application.workbench_capture_memory import WorkbenchCaptureMemoryOwner
     from ..application.workbench_generation_operation import WorkbenchGenerationReader
@@ -377,6 +378,8 @@ class OperationCompositionInputs:
     #: The worker host's doors for the person's key acts; ``None`` refuses every add and display.
     profile_data_key_lender: ProfileDataKeyLender | None = None
     secret_reply_opener: OperationSecretReplyOpener | None = None
+    #: The runtime's store of the door's switch; ``None`` refuses every switch act.
+    door_switch_store: DoorSwitchStoreFactory | None = None
     #: The capture memory list-shaped reads share for the session's profile; ``None`` shares none.
     #: Its owner closes it when a session ends, which only a composition that hears of that may promise.
     capture_memory: WorkbenchCaptureMemoryOwner | None = None

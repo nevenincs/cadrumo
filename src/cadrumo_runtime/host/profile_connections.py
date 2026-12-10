@@ -49,6 +49,7 @@ from cadrumo_runtime.contracts.profile_host import ProfileDrainResult
 from ..adapters.login import capture_runtime_login
 from ..adapters.service_descriptors import installed_service_descriptors
 from ..adapters.service_verification import InstalledNativeServiceVerifier
+from ..application.door_switch import DoorSwitchStore
 from ..application.session_authority_core import CustodyRecoveryPolicy
 from .access_management import RuntimeAccessManagement
 from .bootstrap_delete import RuntimeBootstrapDeleteMixin
@@ -190,6 +191,7 @@ class RuntimeProfileConnections(
         self._events = RuntimeSessionEvents()
         # A revoked door's connections end at their next turn, which retires what they carry.
         self._doors = RuntimeDoorAdmission(self._events.retire)
+        self._door_switch_store = DoorSwitchStore(storage_root)
         # View stream legs, bound to the exact session that submitted each running view.
         self._views = ViewStreamRelay(runtime_boot_id=runtime_boot_id, holds_session=self._holds_session)
         self._sign_in_watchers: set[UUID] = set()
@@ -615,6 +617,7 @@ class RuntimeProfileConnections(
         # Cleared first, so a change during this pass calls for another.
         self._lifecycle.clear()
         self._doors.sweep()
+        self.observe_door_switch()
         called = self._session_change.is_set()
         if called:
             # A change reported after this still falls before the pass, which observes it.

@@ -1742,6 +1742,9 @@ errors:
     refused_diagnostic_model_invariant: A DiagnosticCheck konstrukciós invariánsa
       sérült; ellenőrizd, hogy az elmaradás/figyelmeztetés sorokban pontosan az egyik
       next_action vagy dead_end van-e beállítva, az ok sorokban pedig egyik sem.
+    refused_door_switch: 'A hálózati hozzáférés beállítása nem változott: azóta módosult,
+      hogy beolvastad, vagy a port olyan, amelyet a Cadrumo maga használ. Olvasd be
+      újra, és ha kell, válassz másik portot.'
     refused_einvoice_xml_parse: Az elektronikus számla XML-je nem volt olvasható,
       ezért elutasításra került részleges feldolgozás helyett.
     refused_export_field: Mező-validációs invariáns sérült a táblázatos exportálás

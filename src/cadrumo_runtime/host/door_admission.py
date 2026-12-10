@@ -33,9 +33,13 @@ from cadrumo_client.contracts.service_access import (
     DoorConnected,
     DoorRegistered,
     DoorRegistration,
+    DoorSwitch,
+    DoorSwitchOff,
+    DoorSwitchState,
     DoorTicketIssued,
     DoorTicketRequest,
 )
+from cadrumo_client.contracts.session_events import DoorSwitchChanged
 from cadrumo_client.contracts.transport import ConnectionContext
 from cadrumo_client.transport.frame_io import read_secret, write_document, write_secret
 
@@ -101,6 +105,26 @@ class RuntimeDoorAdmission:
         self._guard = Lock()
         self._registrations: dict[UUID, DoorRecord] = {}
         self._doors: dict[UUID, DoorRecord] = {}
+        self._switch: DoorSwitch | None = None
+
+    def controls(self) -> tuple[UUID, ...]:
+        """The control connections of every admitted door, which hear the switch."""
+        with self._guard:
+            return tuple(record.control for record in self._registrations.values() if record.control is not None)
+
+    def switch_seen(self, switch: DoorSwitch) -> tuple[bool, bool]:
+        """Note the switch as read now; return whether it changed and whether it went off."""
+        with self._guard:
+            previous, self._switch = self._switch, switch
+        changed = previous is None or previous != switch
+        return changed, previous is not None and previous.on and not switch.on
+
+    def retire_key_sessions(self) -> None:
+        """End every key-admitted session the doors carry, because the switch went off.
+
+        No session is admitted by a key yet; key verification adds them and
+        retires them here.
+        """
 
     def register(
         self,
@@ -284,6 +308,37 @@ class ProfileConnectionDoorMixin:
             raise
         write_document(channel, reply, deadline=time.monotonic() + _FRAME_SECONDS)
 
+    def door_switch_off(
+        self: RuntimeProfileConnections, context: ConnectionContext, channel: ByteChannel, request: DoorSwitchOff
+    ) -> DoorSwitchState:
+        """Turn the switch off from the verified desktop application's attach, whoever is signed in."""
+        if context.runtime_boot_id != self.boot or context.peer != channel.peer:
+            raise RefusalError(RefusalCode.PEER_UNTRUSTED, check="door_context_rebound")
+        attachment = self.application_attachment(context.connection_id)
+        if attachment is None or not attachment.live():
+            raise RefusalError(RefusalCode.PEER_UNTRUSTED, check="door_switch_off_without_attach")
+        switch = self._door_switch_store.change(
+            lambda current: current.model_copy(update={"on": False}), expected_revision=None
+        )
+        self.observe_door_switch()
+        return DoorSwitchState(
+            request_id=request.request_id, runtime_boot_id=self.boot, connection_id=context.connection_id, switch=switch
+        )
+
+    def observe_door_switch(self: RuntimeProfileConnections) -> None:
+        """Push a changed switch to every door's control connection; retire key sessions when it went off."""
+        switch = self._door_switch_store.read()
+        changed, went_off = self._doors.switch_seen(switch)
+        if not changed:
+            return
+        for connection_id in self._doors.controls():
+            self._push_door_switch(connection_id, switch)
+        if went_off:
+            self._doors.retire_key_sessions()
+
+    def _push_door_switch(self: RuntimeProfileConnections, connection_id: UUID, switch: DoorSwitch) -> None:
+        self._events.publish(DoorSwitchChanged(runtime_boot_id=self.boot, connection_id=connection_id, switch=switch))
+
     def door_connection(self: RuntimeProfileConnections, connection_id: UUID) -> bool:
         """Whether the connection holds the door class: it may then carry nothing but the door's own frames."""
         return self._doors.is_door(connection_id)
@@ -327,6 +382,9 @@ class ProfileConnectionDoorMixin:
         self._require_door_image(context, channel, identity)
         self._require_door_parent(identity, record)
         control = self._doors.admit(record, context.connection_id, request, credential)
+        if control:
+            # The door's listener follows the switch; it hears the switch first right after its reply.
+            self._push_door_switch(context.connection_id, self._door_switch_store.read())
         return DoorConnected(
             request_id=request.request_id,
             runtime_boot_id=self.boot,

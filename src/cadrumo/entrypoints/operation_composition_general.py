@@ -549,6 +549,17 @@ def compose_user_profile_api_key_operations(inputs: OperationCompositionInputs) 
     return built(definitions, registrations)
 
 
+def compose_user_profile_door_switch_operations(inputs: OperationCompositionInputs) -> OperationGroupBuild:
+    """Compose the person's acts on the network door's switch over the runtime's store."""
+    from ..application.user_profile.door_switch_administration import door_switch_operations
+    from ..core.paths import effective_storage_root
+
+    definitions, registrations = door_switch_operations(
+        root=effective_storage_root(settings=inputs.resolved_settings), store=inputs.door_switch_store
+    )
+    return built(definitions, registrations)
+
+
 def compose_user_profile_automation_operations(inputs: OperationCompositionInputs) -> OperationGroupBuild:
     """Compose user profile automation operations."""
     from ..application.user_profile.automation_operations import (

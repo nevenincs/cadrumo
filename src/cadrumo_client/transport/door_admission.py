@@ -12,6 +12,7 @@ buffer, consumed and wiped by the exchange that sends it.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from uuid import uuid4
 
 from ..contracts.contracts import RefusalCode, RefusalError
@@ -22,9 +23,13 @@ from ..contracts.service_access import (
     DoorCredential,
     DoorRegistered,
     DoorRegistration,
+    DoorSwitch,
+    DoorSwitchOff,
+    DoorSwitchState,
     DoorTicketIssued,
     DoorTicketRequest,
 )
+from ..contracts.session_events import ConnectionEvent, DoorSwitchChanged
 from .frame_io import read_secret
 from .frontend_client_contracts import FrontendRefusedError
 from .verified_transport import VerifiedTransport
@@ -74,3 +79,34 @@ def request_door_ticket(connection: VerifiedTransport, *, deadline: float) -> tu
             raise _refused(reply)
         with read_secret(held.channel, deadline=deadline) as lent:
             return reply, bytearray(lent)
+
+
+def follow_door_switch(
+    connection: VerifiedTransport,
+    receive: Callable[[DoorSwitch], None],
+    *,
+    disconnected: Callable[[], None] | None = None,
+) -> Callable[[], None]:
+    """Hear the switch on the door's control connection: once right after admission, then on every change.
+
+    ``receive`` gets each switch record as the runtime pushes it, from the
+    connection's event reader; the listener opens, rebinds or closes from it.
+    ``disconnected`` is called once when the control connection ends, which
+    revokes the door. Return the call that stops following.
+    """
+
+    def heard(event: ConnectionEvent) -> None:
+        if isinstance(event, DoorSwitchChanged):
+            receive(event.switch)
+
+    return connection.subscribe_session_events(heard, disconnected=disconnected)
+
+
+def switch_door_off(connection: VerifiedTransport, *, deadline: float) -> DoorSwitch:
+    """Turn the door's switch off on the desktop application's attached connection, signed in or not."""
+    request = DoorSwitchOff(request_id=uuid4())
+    with connection.held_exchange(request, request.request_id, deadline=deadline) as held:
+        reply = held.reply().root
+    if not isinstance(reply, DoorSwitchState):
+        raise _refused(reply)
+    return reply.switch

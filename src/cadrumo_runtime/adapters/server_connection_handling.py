@@ -75,6 +75,8 @@ from cadrumo_client.contracts.service_access import (
     ApplicationAttached,
     DoorConnect,
     DoorRegistration,
+    DoorSwitchOff,
+    DoorSwitchState,
     DoorTicketRequest,
     KeyVerification,
     ServiceAdmission,
@@ -118,6 +120,7 @@ type _ProfileConnectionRequest = (
     | ModelRunCompleteRequest
     | ViewAttachRequest
     | ApplicationAttach
+    | DoorSwitchOff
 )
 
 
@@ -309,6 +312,7 @@ class RuntimeConnectionHandling:
         | AttendanceInventory
         | AttendanceDecided
         | ApplicationAttached
+        | DoorSwitchState
         | AccessRefusal
         | None
     ):
@@ -324,6 +328,8 @@ class RuntimeConnectionHandling:
             return self.profiles.service(context, channel, request)
         if isinstance(request, ApplicationAttach):
             return self.profiles.application_attach(context, channel, request)
+        if isinstance(request, DoorSwitchOff):
+            return self.profiles.door_switch_off(context, channel, request)
         if isinstance(request, ProfileDeletePrepare | ProfileDelete):
             self.profiles.bootstrap_delete(context, channel, request)
             return None

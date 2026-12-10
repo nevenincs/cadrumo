@@ -348,6 +348,8 @@ class DoorBind(StrEnum):
 
 DOOR_PORT_MINIMUM = 1024
 DOOR_PORT_MAXIMUM = 65535
+DOOR_PORT_DEFAULT = 23745
+"""The door's port until the person chooses another; the package declaration states the same value."""
 
 
 class DoorSwitch(BaseModel):
@@ -373,3 +375,26 @@ class DoorSwitch(BaseModel):
             if str(parsed) != self.address:
                 raise ValueError("the door's address is written in its canonical form")
         return self
+
+
+DOOR_SWITCH_DEFAULT = DoorSwitch(port=DOOR_PORT_DEFAULT, revision=0)
+"""The switch of a root that has never had one written: off, on every interface, on the default port."""
+
+
+class DoorSwitchOff(BaseModel):
+    """Turn the door's switch off from the verified desktop application's attach, signed in or not."""
+
+    model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
+    action: Literal["door_switch_off"] = "door_switch_off"
+    request_id: UUID
+
+
+class DoorSwitchState(BaseModel):
+    """The switch record as it stands after the request it answers."""
+
+    model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
+    kind: Literal["door_switch_state"] = "door_switch_state"
+    request_id: UUID
+    runtime_boot_id: UUID
+    connection_id: UUID
+    switch: DoorSwitch

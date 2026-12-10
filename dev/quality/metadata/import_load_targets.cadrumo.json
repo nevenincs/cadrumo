@@ -2110,6 +2110,7 @@
         "cadrumo.application.user_profile.custody_transactions",
         "cadrumo.application.user_profile.descendant_rows",
         "cadrumo.application.user_profile.disclosure_paging",
+        "cadrumo.application.user_profile.door_switch_administration",
         "cadrumo.application.user_profile.edit_baseline",
         "cadrumo.application.user_profile.fact_reading",
         "cadrumo.application.user_profile.fact_write",

@@ -1867,6 +1867,9 @@ errors:
       corpus.
     refused_diagnostic_model_invariant: 'Refusat: invariant del model de diagnòstic
       incomplit.'
+    refused_door_switch: 'No s''ha canviat l''ajust d''accés per xarxa: ha canviat
+      des que el vas llegir, o el port és un que fa servir Cadrumo. Torna''l a llegir
+      i tria un altre port si cal.'
     refused_einvoice_xml_parse: No s'ha pogut llegir l'XML de la factura electrònica
       i s'ha rebutjat en lloc d'interpretar-lo parcialment.
     refused_export_field: S'ha violat un invariant de validació de camp durant l'exportació

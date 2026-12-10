@@ -53,6 +53,7 @@ from ...adapters.service_verification import native_process_identity
 from ...adapters.tests.profile_worker_support import PROFILE_INPUT, NativeRuntimeFixtureOwner, owner_id, worker_profiles
 from ...adapters.tests.retained_server import RetainedRuntimeTransportServer
 from ...application.development_root import mark_development_root
+from ...application.door_switch import DoorSwitchStore
 from ..door_admission import DOOR_MODULE, DOOR_SECRET_BYTES, DOOR_SERVICE_ID
 from ..profile_connections import RuntimeProfileConnections
 from .application_attach_peer import PEER_MODULE
@@ -539,3 +540,23 @@ def _login_refusals(caplog: pytest.LogCaptureFixture) -> list[str]:
         for record in caplog.records
         if record.name == "cadrumo_runtime.host.profile_connection_sessions"
     ]
+
+
+def test_the_door_hears_the_switch_on_admission_and_on_every_change_and_the_attach_turns_it_off(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    mark_development_root(tmp_path)
+    with _served(tmp_path, descriptor=False) as runtime:
+        desktop, secret = _registered_door(runtime, monkeypatch)
+        assert desktop.ask(f"to_door connect registration {secret}") == {"connected": 0, "control": True}
+        assert desktop.ask("to_door heard 1") == {"heard": [[False, 0]]}
+
+        # The person's act writes the record; the runtime's next pass pushes it.
+        DoorSwitchStore(tmp_path).change(lambda switch: switch.model_copy(update={"on": True}), expected_revision=0)
+        runtime.profiles.observe_door_switch()
+        assert desktop.ask("to_door heard 2") == {"heard": [[False, 0], [True, 1]]}
+
+        # Off from the attach, with nobody signed in.
+        assert desktop.ask("switch_off") == {"switch": [False, 2]}
+        assert desktop.ask("to_door heard 3") == {"heard": [[False, 0], [True, 1], [False, 2]]}
+        assert not DoorSwitchStore(tmp_path).read().on

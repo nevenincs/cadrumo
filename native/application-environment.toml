@@ -313,6 +313,11 @@ local_ai_address = "127.0.0.1:23743"
 # The packaged llama-server's own loopback address, beside the Ollama server's, under
 # the same rules, so either engine's server can run while the other's port stays free.
 llama_server_address = "127.0.0.1:23744"
+# The network MCP door's port until the person chooses another, under the same rules
+# and beside the local AI servers' ports. The door listens on it only while its switch
+# is on; the runtime's switch record states the same value and a package-side test
+# keeps them equal.
+mcp_door_port = 23745
 
 # ---------------------------------------------------------------------------
 # The storage root: its one variable, the per-platform per-user default under the

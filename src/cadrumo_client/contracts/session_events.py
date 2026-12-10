@@ -10,6 +10,7 @@ from cadrumo.core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 
 from .access_refusals import AccessDenialCode
 from .model_runs import ModelRunRequested
+from .service_access import DoorSwitch
 
 
 class SessionEvent(BaseModel):
@@ -147,6 +148,17 @@ class OperationChanged(BaseModel):
     session_id: UUID
 
 
+class DoorSwitchChanged(BaseModel):
+    """The switch record as it stands now, pushed to the door's control connection; it grants nothing."""
+
+    model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
+
+    kind: Literal["door_switch_changed"] = "door_switch_changed"
+    runtime_boot_id: UUID
+    connection_id: UUID
+    switch: DoorSwitch
+
+
 type ConnectionEvent = (
     SessionEvent
     | LifecycleNotice
@@ -160,6 +172,7 @@ type ConnectionEvent = (
     | AttendanceAnswered
     | OperationChanged
     | ModelRunRequested
+    | DoorSwitchChanged
 )
 
 CONNECTION_EVENT_TYPES = (
@@ -175,6 +188,7 @@ CONNECTION_EVENT_TYPES = (
     AttendanceAnswered,
     OperationChanged,
     ModelRunRequested,
+    DoorSwitchChanged,
 )
 """Every frame the runtime may push between replies, for exhaustive transport checks."""
 

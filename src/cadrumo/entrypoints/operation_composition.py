@@ -76,6 +76,7 @@ if TYPE_CHECKING:
         AutomationAdministrationFactory,
         AutomationInventoryReader,
     )
+    from ..application.user_profile.door_switch_administration import DoorSwitchStoreFactory
     from ..application.workbench_capture_memory import WorkbenchCaptureMemoryOwner
     from ..application.workbench_generation_operation import WorkbenchGenerationReader
     from ..application.workflow.run_read_ports import WorkflowRunReadPortsFactory
@@ -112,6 +113,7 @@ from .operation_composition_general import (
     compose_user_profile_censal_prepare_operation,
     compose_user_profile_censal_preview_operation,
     compose_user_profile_creation_finish_operation,
+    compose_user_profile_door_switch_operations,
     compose_user_profile_google_configuration_operation,
     compose_user_profile_history_operation,
     compose_user_profile_imputation_election_operation,
@@ -453,6 +455,7 @@ _OPERATION_COMPOSITION_GROUPS: Mapping[str, _GroupComposer] = {
     "application.user_profile.api_key_administration": compose_user_profile_api_key_operations,
     "application.user_profile.archive_operation": compose_user_profile_archive_operation,
     "application.user_profile.automation_operations": compose_user_profile_automation_operations,
+    "application.user_profile.door_switch_administration": compose_user_profile_door_switch_operations,
     "application.user_profile.censal_certificate_operation": compose_user_profile_censal_certificate_operation,
     "application.user_profile.censal_file_import_operation": compose_user_profile_censal_file_import_operation,
     "application.user_profile.censal_operation": compose_user_profile_censal_operation,
@@ -688,6 +691,7 @@ def compose_operation_dependencies(
     sede_view_stream_opener: SedeViewStreamOpener | None = None,
     profile_data_key_lender: ProfileDataKeyLender | None = None,
     secret_reply_opener: OperationSecretReplyOpener | None = None,
+    door_switch_store: DoorSwitchStoreFactory | None = None,
     journal_committed: Callable[[OperationPersistedSnapshot], None] | None = None,
     capture_memory: WorkbenchCaptureMemoryOwner | None = None,
     fixed_clock_instant: datetime | None = None,
@@ -704,7 +708,9 @@ def compose_operation_dependencies(
     ``sede_view_stream_opener`` is the worker host's view stream; without it
     the Sede view refuses every run. ``profile_data_key_lender`` and
     ``secret_reply_opener`` are the worker host's doors for the person's key
-    acts; without them every add and display is refused. ``capture_memory`` is the owner of what
+    acts; without them every add and display is refused. ``door_switch_store``
+    is the runtime's store of the door's switch; without it every switch act
+    is refused. ``capture_memory`` is the owner of what
     this graph's reads keep for one session, for a host that reads through it
     as well; without one the graph owns a fresh owner. Either way the services
     close it whenever a session ends. ``fixed_clock_instant`` is the test-host
@@ -761,6 +767,7 @@ def compose_operation_dependencies(
         sede_view_stream_opener=sede_view_stream_opener,
         profile_data_key_lender=profile_data_key_lender,
         secret_reply_opener=secret_reply_opener,
+        door_switch_store=door_switch_store,
         capture_memory=capture_memory,
     )
     resolved_settings = inputs.resolved_settings

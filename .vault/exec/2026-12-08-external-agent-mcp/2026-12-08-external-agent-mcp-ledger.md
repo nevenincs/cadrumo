@@ -5,7 +5,7 @@ tags:
 date: '2026-12-08'
 modified: '2026-12-10'
 body_schema: 'body-v2'
-body_hash: 'sha256:e1fabe20da0d871cc4843a2a86053843f79a546ca081c24d2982e79ef1201533'
+body_hash: 'sha256:2195a0099a10224b797adfe583c9a73dbf42ae81ce7a23974c1ea580dd88ca8a'
 related:
   - "[[2026-12-08-external-agent-mcp-plan]]"
 ---
@@ -788,6 +788,44 @@ related:
 - `S15` `verify:` `dev.operation_contract_manifest.generate --check` -> `pass`
 - `S15` `verify:` `dev.quality.types --full (no type diagnostics)` -> `pass`
 - `S15` `verify:` `ruff check, ruff format --check, venv ty and gate ty on touched files; lint-imports 31 kept` -> `pass`
+- `S07` `A` `src/cadrumo_runtime/application/door_switch.py`
+- `S07` `A` `src/cadrumo_runtime/application/tests/test_door_switch.py`
+- `S07` `A` `src/cadrumo/application/user_profile/door_switch_administration.py`
+- `S07` `A` `dev/packaging/tests/test_native_door_port.py`
+- `S07` `M` `native/application-environment.toml`
+- `S07` `M` `dev/packaging/native/environment_components.py`
+- `S07` `M` `src/cadrumo_client/contracts/service_access.py`
+- `S07` `M` `src/cadrumo_client/contracts/profile_access.py`
+- `S07` `M` `src/cadrumo_client/contracts/session_events.py`
+- `S07` `M` `src/cadrumo_client/transport/door_admission.py`
+- `S07` `M` `src/cadrumo/core/storage_taxonomy.py`
+- `S07` `M` `src/cadrumo/core/storage_taxonomy_locations.py`
+- `S07` `M` `src/cadrumo/core/errors/registry/application_profile.py`
+- `S07` `M` `src/cadrumo/core/errors/tests/declared_code_history.txt`
+- `S07` `M` `src/cadrumo/locales/en/errors.yml`
+- `S07` `M` `src/cadrumo/locales/es/errors.yml`
+- `S07` `M` `src/cadrumo/locales/ca/errors.yml`
+- `S07` `M` `src/cadrumo/locales/hu/errors.yml`
+- `S07` `M` `src/cadrumo/entrypoints/operation_composition.py`
+- `S07` `M` `src/cadrumo/entrypoints/operation_composition_general.py`
+- `S07` `M` `src/cadrumo/entrypoints/operation_composition_inputs.py`
+- `S07` `M` `src/cadrumo/_data/operations/contract_manifest.json`
+- `S07` `M` `src/cadrumo_runtime/host/door_admission.py`
+- `S07` `M` `src/cadrumo_runtime/host/profile_connections.py`
+- `S07` `M` `src/cadrumo_runtime/host/operation_host.py`
+- `S07` `M` `src/cadrumo_runtime/contracts/profile_host.py`
+- `S07` `M` `src/cadrumo_runtime/adapters/server_connection_handling.py`
+- `S07` `M` `src/cadrumo_runtime/host/tests/application_attach_peer.py`
+- `S07` `M` `src/cadrumo_runtime/host/tests/test_application_attach.py`
+- `S07` `M` `dev/quality/metadata/import_load_targets.json`
+- `S07` `M` `dev/quality/metadata/import_load_targets.cadrumo.json`
+- `S07` `M` `dev/quality/metadata/import_load_targets.cadrumo_runtime.json`
+- `S07` `verify:` `pytest -n0 test_door_switch + test_application_attach door/switch tests: 8 passed` -> `pass`
+- `S07` `verify:` `pytest packaging door port, local AI address, application environment: 71 passed` -> `pass`
+- `S07` `verify:` `pytest errors, taxonomy, contracts, operations, server: 1660 passed, 1 failed in another lane's uncommitted key verification work, not in this commit` -> `pass`
+- `S07` `verify:` `operation_contract_manifest.generate --check` -> `pass`
+- `S07` `verify:` `ruff check + ruff format --check on touched files and on the staged versions of shared files` -> `pass`
+- `S07` `verify:` `lint-imports --config .importlinter --no-cache: 31 kept` -> `pass`
 
 ## Notes
 
@@ -866,3 +904,5 @@ related:
 - `S15` Narrowing takes chosen operation ids; no operation-group catalogue exists yet, so a key narrows to listed operations. Expiry is stored, not enforced.
 - `S15` Each display is recorded by the operation journal (time, key id in the request, session); the list shows no last used or last displayed yet.
 - `S15` The import load census also listed two door-admission modules that exist only as another lane's uncommitted files; those two entries were left out.
+- `S07` Shared files with another lane's uncommitted work were committed by hunk; the type check of the working tree shows only that lane's unfinished lines.
+- `S07` The person's set and read acts are covered by the manifest and the record store tests, not run end to end through a signed-in desktop session.

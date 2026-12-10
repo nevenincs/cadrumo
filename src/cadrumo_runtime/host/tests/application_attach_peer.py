@@ -31,8 +31,14 @@ from cadrumo.tests.process_support import fixture_arguments, fixture_environment
 from cadrumo_client.contracts.contracts import ClientHello, RefusalError
 from cadrumo_client.contracts.operation_access import OperationContract, OperationContractReply
 from cadrumo_client.contracts.profile_access import AccessRefusal, ProfileLogin, ProfileStatus
-from cadrumo_client.contracts.service_access import ApplicationAttach, ApplicationAttached, ServiceConnect
-from cadrumo_client.transport.door_admission import connect_door, register_door, request_door_ticket
+from cadrumo_client.contracts.service_access import ApplicationAttach, ApplicationAttached, DoorSwitch, ServiceConnect
+from cadrumo_client.transport.door_admission import (
+    connect_door,
+    follow_door_switch,
+    register_door,
+    request_door_ticket,
+    switch_door_off,
+)
 from cadrumo_client.transport.framing import VerifiedConnection
 
 PEER_MODULE: Final = "cadrumo_runtime.host.tests.application_attach_peer"
@@ -194,6 +200,7 @@ def _door(root: Path, namespace: str, version: str) -> None:
     """Run as the door: open connections by registration secret or ticket, and mint tickets on the first."""
     _answer({"pid": os.getpid()})
     connections: list[VerifiedConnection] = []
+    heard: list[DoorSwitch] = []
     for line in sys.stdin:
         if not line.strip():
             continue
@@ -212,7 +219,15 @@ def _door(root: Path, namespace: str, version: str) -> None:
                     connection.close()
                     raise
                 connections.append(connection)
+                if connected.control:
+                    follow_door_switch(connection, heard.append)
                 _answer({"connected": len(connections) - 1, "control": connected.control})
+            elif command == "heard":
+                # The pushed switch records, as the door's listener receives them.
+                deadline = time.monotonic() + _SECONDS
+                while len(heard) < int(rest[0]) and time.monotonic() < deadline:
+                    time.sleep(0.05)
+                _answer({"heard": [[item.on, item.revision] for item in heard]})
             elif command == "ticket":
                 issued, secret = request_door_ticket(connections[int(rest[0])], deadline=time.monotonic() + _SECONDS)
                 _answer({"ticket": secret.hex(), "ticket_id": str(issued.ticket_id)})
@@ -255,6 +270,15 @@ def _desktop(root: Path, namespace: str, version: str) -> None:
         elif command == "door":
             door = _DoorChild([str(root), namespace, version])
             _answer({"door_pid": door.pid})
+        elif command == "switch_off":
+            if attach is None:
+                _answer({"unexpected": "no attach"})
+            else:
+                try:
+                    switch = switch_door_off(attach, deadline=time.monotonic() + _SECONDS)
+                    _answer({"switch": [switch.on, switch.revision]})
+                except RefusalError as refused:
+                    _answer({"refused": refused.reason.value})
         elif command == "register":
             _answer(_register(attach, door, rest[0], rest[1]))
         elif command == "to_door":

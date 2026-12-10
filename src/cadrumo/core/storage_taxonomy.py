@@ -284,6 +284,9 @@ class StorageCategory(StrEnum):
     # Written only by a test host admitting a fixed clock for an e2e root; its
     # presence makes every later start without that admitted clock refuse.
     RUNTIME_FIXED_CLOCK_MARKER = "runtime-fixed-clock-marker"
+    # The door's switch: on or off, bind and port, one per root, holding no private data.
+    RUNTIME_DOOR_SWITCH = "runtime-door-switch"
+    RUNTIME_DOOR_SWITCH_LOCK = "runtime-door-switch-lock"
 
     # ── Fixed layout: per-bucket ────────────────────────────────────────────
     BUCKET_DATABASE = "bucket.db"

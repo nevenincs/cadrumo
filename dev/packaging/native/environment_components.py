@@ -80,6 +80,7 @@ _COMPONENT_VALUES = (
     "profile_variable",
     "local_ai_address",
     "llama_server_address",
+    "mcp_door_port",
 )
 #: Each local AI server's address: IPv4 loopback, a port outside the privileged range and
 #: below every platform's ephemeral range, and never the publisher's default port.
@@ -108,6 +109,16 @@ def declare_components(raw: object, names: Mapping[str, Mapping[str, str]]) -> d
     llama_server_address = _local_ai_address(entry, "llama_server_address")
     if llama_server_address == address:
         raise fail("components.llama_server_address must differ from components.local_ai_address")
+    door_port = entry["mcp_door_port"]
+    if (
+        type(door_port) is not int
+        or door_port not in _LOCAL_AI_PORTS
+        or door_port == _LOCAL_AI_UPSTREAM_PORT
+        or f"127.0.0.1:{door_port}" in {address, llama_server_address}
+    ):
+        raise fail(
+            "components.mcp_door_port must be a port from 1024 to 32767 other than 11434 and the local AI servers'"
+        )
     components.update(
         log_format=entry["log_format"],
         log_max_bytes=require_integer(entry["log_max_bytes"], "components.log_max_bytes"),
@@ -117,6 +128,7 @@ def declare_components(raw: object, names: Mapping[str, Mapping[str, str]]) -> d
         profile_variable=entry["profile_variable"],
         local_ai_address=address,
         llama_server_address=llama_server_address,
+        mcp_door_port=door_port,
     )
     return components
 

@@ -598,6 +598,22 @@ _ROOT_LOCATIONS: Final[tuple[StorageLocation, ...]] = (
             (StorageCategory.RUNTIME_INSTALLATION_LOCK, ".runtime/installation.lock", StorageNodeKind.FILE),
         )
     ),
+    *(
+        _location(
+            category,
+            subpath,
+            consumer_module="cadrumo_runtime/application/door_switch.py",
+            node_kind=StorageNodeKind.FILE,
+            runtime_owned=True,
+            lifecycle=StorageLifecycle.UNBOUNDED_BY_DESIGN,
+            grouping=StorageGrouping.STATE,
+            fingerprint_participation=FingerprintParticipation.EXCLUDED,
+        )
+        for category, subpath in (
+            (StorageCategory.RUNTIME_DOOR_SWITCH, ".runtime/door-switch.json"),
+            (StorageCategory.RUNTIME_DOOR_SWITCH_LOCK, ".runtime/door-switch.json.lock"),
+        )
+    ),
     _location(
         StorageCategory.RUNTIME_FIXED_CLOCK_MARKER,
         ".runtime/fixed-clock.json",
