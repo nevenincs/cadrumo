@@ -15,6 +15,7 @@ from cadrumo.application.operations.frontend_requests import (
     OperationCancellationRequestV1,
     OperationDetachRequestV1,
     OperationObservationRequestV1,
+    OperationObservationSuccessV1,
     OperationResponseApplyRequestV1,
     OperationResponseControlRequestV1,
     OperationResponseRejectRequestV1,
@@ -32,6 +33,7 @@ from cadrumo.application.operations.subject_reference import (
     expected_operation_subject,
 )
 from cadrumo.application.operator_output.connection_remedies import connection_unavailable_remedy
+from cadrumo.core.operations import OperationLifecycle, OperationTerminalCondition
 from cadrumo.core.time.clock import now
 from cadrumo_client.contracts.access_refusals import AccessDenialCode
 from cadrumo_client.contracts.access_vocabulary import DisclosurePageRequest
@@ -45,6 +47,7 @@ from cadrumo_client.contracts.operation_access import (
     OperationFinancialInput,
     OperationManage,
     OperationObserve,
+    OperationObserved,
     OperationReview,
     OperationSubmit,
     OperationSubmitted,
@@ -573,9 +576,9 @@ def _start_submitted_operation(client: FrontendClient, operation_id: str, deadli
         return {"outcome": "unresolved", "code": refusal_code(error)}
 
 
-def _observe(client: FrontendClient, _binding: _Binding, args: dict[str, Any], deadline: float) -> dict[str, Any]:
+def _observation_reply(client: FrontendClient, args: dict[str, Any], deadline: float) -> object:
     request = parse_model(OperationObservationRequestV1, args["observation"])
-    reply = client.operation(
+    return client.operation(
         OperationObserve(
             request_id=uuid4(),
             profile_id=client.profile_id,
@@ -584,7 +587,49 @@ def _observe(client: FrontendClient, _binding: _Binding, args: dict[str, Any], d
         ),
         deadline=deadline,
     )
-    return {"outcome": "reply", "reply": public_value(reply)}
+
+
+def _observe(client: FrontendClient, _binding: _Binding, args: dict[str, Any], deadline: float) -> dict[str, Any]:
+    return {"outcome": "reply", "reply": public_value(_observation_reply(client, args, deadline))}
+
+
+def _refused_with_detail(reply: object) -> str | None:
+    """Name the operation an observation shows refused with a refusal document its contract declares.
+
+    Only a refusal code the contract lists in refusal_detail_codes has a
+    document the result read releases; any other refusal has no result to read.
+    """
+    if not isinstance(reply, OperationObserved) or not isinstance(reply.observation, OperationObservationSuccessV1):
+        return None
+    projection = reply.observation.projection
+    if (
+        projection.lifecycle is not OperationLifecycle.TERMINAL
+        or projection.terminal_condition is not OperationTerminalCondition.REFUSED
+        or projection.refusal_ref not in projection.definition_contract.refusal_detail_codes
+    ):
+        return None
+    return projection.operation_id
+
+
+def _observe_tool(client: FrontendClient, binding: _Binding, args: dict[str, Any], deadline: float) -> dict[str, Any]:
+    """Observe an operation, carrying a declared refusal document as completion so no second call is needed.
+
+    A refused operation's observation names its refusal code only; the
+    validation messages are in the refusal document. A failed read of that
+    document leaves completion out, so the reply still points at result and
+    is never mistaken for an outcome that is not known: the observation
+    already settled the outcome.
+    """
+    reply = _observation_reply(client, args, deadline)
+    observed: dict[str, Any] = {"outcome": "reply", "reply": public_value(reply)}
+    operation_id = _refused_with_detail(reply)
+    if operation_id is None:
+        return observed
+    try:
+        completion = _result(client, binding, {"result": {"operation_id": operation_id}}, deadline)
+    except Exception:
+        return observed
+    return {**observed, "completion": completion}
 
 
 def _result(client: FrontendClient, binding: _Binding, args: dict[str, Any], deadline: float) -> dict[str, Any]:
@@ -716,7 +761,7 @@ _ADMITTED_TOOL_HANDLERS: dict[str, _ToolHandler] = {
     "search": _search,
     "describe": _describe,
     "execute": _execute,
-    "observe": _observe,
+    "observe": _observe_tool,
     "result": _result,
     "result_page": _result_page,
     "review": _review,

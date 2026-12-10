@@ -418,7 +418,9 @@ _DECLARED_TOOLS: Final[tuple[tuple[str, str, _ToolSchema, ToolHints], ...]] = (
         "result, result_page, review or respond with action inspect, is answered refused with code invalid, and "
         "faults carries that error's code as its type and the message the command line prints for it. "
         "Use compact=true for routine progress: it omits the repeated definition, result_ref and historical "
-        "event page, retaining current state, effect, failures and pending interaction. next_call gives the "
+        "event page, retaining current state, effect, failures and pending interaction. A refused "
+        "operation's observation carries its refusal document as completion, the same reply result gives, "
+        "when its contract declares one, and then has no next_call. next_call gives the "
         "exact read to make next; operation_id always comes from the submission receipt, never result_ref",
         _observation_arguments_schema(),
         _reads("Observe an operation"),
