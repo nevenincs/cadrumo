@@ -3,9 +3,9 @@ tags:
   - '#exec'
   - '#external-agent-mcp'
 date: '2026-12-08'
-modified: '2026-12-09'
+modified: '2026-12-10'
 body_schema: 'body-v2'
-body_hash: 'sha256:b5e550fd30d3412eb76562eb38139a61d7bb938bc25e08a596780a4efb67986c'
+body_hash: 'sha256:f5a44f012dedc1da88d39cd5ee82a36ed0be90f919eeeec942be0e8bc37f4ad3'
 related:
   - "[[2026-12-08-external-agent-mcp-plan]]"
 ---
@@ -685,6 +685,15 @@ related:
 - `S03` `verify:` `python -m dev.mcp_eval.door_ladder harness mode from snapshot 953f709f0b (exit 0; 20 not_reachable, 6 not_run, 0 fail)` -> `pass`
 - `S03` `verify:` `python -m dev.mcp_eval.door_ladder --package stage app from snapshot 953f709f0b (checkout match) --expect-green inside.bundled-agent --expect-green legacy.stdio-key (exit 0; K1 pass, K3 pass)` -> `pass`
 - `S90` `verify:` `uv run --no-sync python -m dev.docs.build --single-page technical after the article 174 correction (exit 0, 6 warnings, none in docs/technical)` -> `pass`
+- `S20` `A` `src/cadrumo_mcp/mcp/http_door.py`
+- `S20` `M` `src/cadrumo_mcp/mcp/main.py`
+- `S20` `A` `src/cadrumo_mcp/mcp/tests/test_http_door_bind.py`
+- `S20` `A` `src/cadrumo_mcp/mcp/tests/test_http_door_entry.py`
+- `S20` `verify:` `pytest test_http_door_bind.py test_http_door_entry.py test_installed_stdio.py -p no:cacheprovider -n0 -m integration (25 passed, exit 0)` -> `pass`
+- `S20` `verify:` `ruff check and ruff format --check src/cadrumo_mcp/mcp (exit 0)` -> `pass`
+- `S20` `verify:` `lint-imports --config .importlinter --no-cache (31 kept, 0 broken, exit 0)` -> `pass`
+- `S20` `verify:` `dev.quality.types (0 diagnostics in touched files; 4 in other lanes' uncommitted runtime tests)` -> `pass`
+- `S20` `verify:` `door_ladder harness mode from snapshot e625a4d647 (exit 0; 20 not_reachable, 6 not_run, 0 fail; door.http-serving now present)` -> `pass`
 
 ## Notes
 
@@ -751,3 +760,4 @@ related:
 - `S90` S90 review O1: article 174's coverage list named `gnome_login_observer.py` as a live path; the entry now reads as a removed GNOME login observer with no screen lock observed.
 - `S03` P01 close review M3: the follow-up's pytest verify line carries the 3 earlier `test_command_operation_join.py` failures (selects its operation at run time), unchanged by 953f709f0b; it is not fully green.
 - `S03` P01 close review M3: 953f709f0b also modified `src/cadrumo/application/operations/person_acts.py` (the filter) and `src/cadrumo/entrypoints/tests/test_operation_policy_table.py` (the reverse guard); their S03 M rows already stand from the Step's original work, and the append-only verb does not repeat an identical row.
+- `S20` bind and listener part; pipe start and registration follow once S06 exists
