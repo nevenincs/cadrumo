@@ -137,6 +137,7 @@
         "cadrumo_runtime.host.control_dispatch_waits",
         "cadrumo_runtime.host.credential_prune",
         "cadrumo_runtime.host.desktop_holder_identity",
+        "cadrumo_runtime.host.door_admission",
         "cadrumo_runtime.host.enrollment_connections",
         "cadrumo_runtime.host.enrollment_offer",
         "cadrumo_runtime.host.frontend",

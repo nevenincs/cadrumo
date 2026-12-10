@@ -125,6 +125,7 @@
         "cadrumo_client.transport.automation_inventory",
         "cadrumo_client.transport.automation_requester",
         "cadrumo_client.transport.credentials",
+        "cadrumo_client.transport.door_admission",
         "cadrumo_client.transport.enrollment_client",
         "cadrumo_client.transport.enrollment_transport",
         "cadrumo_client.transport.frame_io",
