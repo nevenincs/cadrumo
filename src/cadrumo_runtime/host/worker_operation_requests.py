@@ -166,6 +166,21 @@ async def input_ready(channel: WorkerChannel, failed: asyncio.Event, input_execu
     return await outcome
 
 
+def _unencodable_document(fault: BaseException) -> bool:
+    """Tell whether a reply refused only because its document has no canonical JSON encoding.
+
+    The frame is encoded whole before any byte is written, so this refusal
+    leaves the channel exactly where the request left it and another reply can
+    still answer the request. Every other transport refusal says the channel
+    itself can no longer be trusted.
+    """
+    return (
+        isinstance(fault, RefusalError)
+        and fault.reason is RefusalCode.INVALID_FRAME
+        and fault.check == "document_not_canonical_json"
+    )
+
+
 def _write_operation_refusal(
     channel: WorkerChannel,
     operations: ProfileWorkerOperationHost,
@@ -548,14 +563,27 @@ async def _serve_read(channel: WorkerChannel, operations: ProfileWorkerOperation
     answers or stops an operation can fail after it took effect, where a
     refusal would deny an effect that exists, so those are not answered here.
     Once the reply is being written the fault belongs to the channel and is
-    not answered a second time.
+    not answered a second time, except a reply whose document has no
+    canonical encoding: none of it was written, so the read is refused as
+    unavailable and the channel serves on.
     """
     prepared = False
     try:
         async with _read_reply(operations, request) as (reply, secret):
             prepared = True
             deadline = time.monotonic() + 5
-            write_document(channel, reply, deadline=deadline)
+            try:
+                write_document(channel, reply, deadline=deadline)
+            except RefusalError as refused:
+                if not _unencodable_document(refused):
+                    raise
+                diagnostic_event(
+                    _LOGGER,
+                    "profile_worker_read_reply_unencodable",
+                    fields={**_operation_request_fields(request), "outcome": "refused"},
+                    level=logging.WARNING,
+                )
+                raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_UNAVAILABLE) from None
             if secret is not None:
                 write_secret(channel, secret, deadline=deadline)
     except Exception as fault:
