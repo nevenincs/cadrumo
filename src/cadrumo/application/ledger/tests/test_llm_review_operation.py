@@ -190,6 +190,9 @@ class _Repository:
         self.loads += 1
         return self.catalogue
 
+    def load_by_ids(self, _transaction_ids: object) -> TransactionCatalogue:
+        return self.catalogue
+
 
 class _Case:
     def __init__(self, authority: PinnedAuthorityOperation, mode: _Mode = "classification") -> None:

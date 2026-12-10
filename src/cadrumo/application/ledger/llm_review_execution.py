@@ -37,7 +37,7 @@ from ..operations.persistence.journal import serialize_operation_operand
 from ..operations.registry import OperationSchemaBindingV1, operation_public_schema_reference
 from ..user_profile.access_errors import ProfileAccessRefusedError
 from .action_ports import LedgerActionPorts
-from .id_resolution import resolve_transaction_id
+from .id_resolution import open_stored_transaction
 from .llm_classification import saturate_llm_classification, suggest_llm_classification
 from .llm_classification_ports import (
     LLMClassificationPorts,
@@ -359,8 +359,9 @@ class LedgerLlmReviewExecutor:
 
         def acquire() -> LedgerLlmReviewedOperand:
             with validating_governed_facts(context.authority_operation):
-                catalogue = ports.ledger.transaction_repository.load()
-                transaction_id = resolve_transaction_id(payload.transaction_id, catalogue.transactions)
+                transaction_id, catalogue = open_stored_transaction(
+                    payload.transaction_id, ports.ledger.transaction_repository
+                )
                 baseline = catalogue.transactions[transaction_id]
                 suggest = (
                     suggest_evidence_split

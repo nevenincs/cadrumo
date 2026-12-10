@@ -62,7 +62,7 @@ from .action_ports import LedgerActionPorts, LedgerActionPortsFactory, require_e
 from .actions_common import build_manual_ledger_result, resolve_invoice_repository
 from .attachment_mutation_operation import LedgerAttachmentStaleRevisionProjection
 from .export_link_operation_ports import resolve_export_link_access
-from .id_resolution import resolve_transaction_id
+from .id_resolution import resolve_stored_transaction_id
 from .invoice_unlink import (
     InvoiceUnlinkCause,
     InvoiceUnlinkNextStep,
@@ -231,8 +231,9 @@ class LedgerUnlinkExecutor:
         ports = await asyncio.to_thread(self._ports_factory, bucket_id=bucket_id, operation=operation)
         require_exact_ledger_action_ports(ports, bucket_id=bucket_id, operation=operation)
         try:
-            catalogue = await asyncio.to_thread(ports.transaction_repository.load)
-            transaction_id = resolve_transaction_id(payload.transaction_id, catalogue.transactions)
+            transaction_id = await asyncio.to_thread(
+                resolve_stored_transaction_id, payload.transaction_id, ports.transaction_repository
+            )
             invoice_id = await asyncio.to_thread(_resolved_invoice_id, payload.invoice_id, ports, bucket_id)
         except (TransactionIdPrefixError, TransactionNotFoundError, InvoiceLookupRefusedError):
             await context.events.effect(OperationEffect.NONE)

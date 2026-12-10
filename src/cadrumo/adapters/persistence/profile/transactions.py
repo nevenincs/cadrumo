@@ -65,6 +65,7 @@ from .transaction_row_index import (
     filing_date_page,
     index_rows_unchanged,
     indexed_ids_in_filing_window,
+    indexed_ids_with_prefix,
     indexed_transaction_count,
     indexed_transaction_ids,
     insert_index_rows,
@@ -673,6 +674,45 @@ class TransactionCatalogueRepository:
             self._objects.apply_batch(batch, deletions, update_routing=reindex)
         except IntegrityError as exc:
             raise LedgerPersistenceConflictError("transaction membership changed during edit") from exc
+
+    def transaction_ids_with_prefix(self, prefix: str) -> tuple[str, ...]:
+        """Return, in order, the stored transaction ids that start with ``prefix``, read from the id index."""
+        self._ensure_row_layout()
+        with self._objects.guarded_session_scope() as session:
+            return indexed_ids_with_prefix(session, self._bucket_id, prefix)
+
+    @translating_transaction_storage_failures
+    def remove_if_current_with_secure_object_writes(
+        self,
+        current: Transaction,
+        extra_writes: tuple[SecureObjectWrite, ...],
+    ) -> None:
+        """Atomically remove one opened row and commit its related objects, touching no other row.
+
+        The opened value is compared with the encrypted row and its revision
+        is carried into the deletion, so a row another writer changed or
+        removed since it was opened refuses the whole batch as a conflict.
+        """
+        from ....application.ledger.persistence_ports import LedgerPersistenceConflictError
+
+        self._ensure_row_layout()
+        _stored_row, revision = self._opened_stored_row(current)
+        transaction_id = current.transaction_id
+
+        def unindex(session: Connection) -> None:
+            if delete_index_rows(session, self._bucket_id, [transaction_id]) != 1:
+                raise LedgerPersistenceConflictError("transaction membership changed during removal")
+
+        self._objects.apply_batch(
+            extra_writes,
+            (
+                transaction_row_deletion(
+                    bucket_id=self._bucket_id, transaction_id=transaction_id, expected_revision_id=revision
+                ),
+            ),
+            update_routing=unindex,
+        )
+        _log.debug("removed transaction bucket_id=%s extra_writes=%d", self._bucket_id, len(extra_writes))
 
     def _opened_stored_row(self, current: Transaction) -> tuple[Transaction, str]:
         """Return the stored row ``current`` was opened from and its revision, refusing a changed or absent row."""

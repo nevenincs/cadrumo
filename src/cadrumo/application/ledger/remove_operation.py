@@ -28,7 +28,7 @@ from ..operations.subject_reference import OperationSubjectReferenceV1
 from ..user_profile.access_errors import ProfileAccessRefusedError
 from .action_ports import LedgerActionPortsFactory, require_exact_ledger_action_ports
 from .actions_lifecycle import remove_manual_transaction
-from .id_resolution import resolve_transaction_id
+from .id_resolution import resolve_stored_transaction_id
 from .models import LedgerTransactionRemovalReport
 from .read_access import resolve_ledger_request_access
 from .removal_receipt_projection import (
@@ -115,8 +115,7 @@ class LedgerRemoveExecutor:
             operation: PinnedAuthorityOperation = context.authority_operation
             ports = self._ports_factory(bucket_id=bucket_id, operation=operation)
             require_exact_ledger_action_ports(ports, bucket_id=bucket_id, operation=operation)
-            catalogue = ports.transaction_repository.load()
-            transaction_id = resolve_transaction_id(payload.transaction_id, catalogue.transactions)
+            transaction_id = resolve_stored_transaction_id(payload.transaction_id, ports.transaction_repository)
             return remove_manual_transaction(
                 bucket_id=bucket_id,
                 transaction_id=transaction_id,

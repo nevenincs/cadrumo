@@ -80,7 +80,7 @@ def _require_incoming_m210_transaction(
             "transaction repository bucket_id does not match the M210 classification bucket",
             context={"bucket_id": bucket_id, "repository_bucket_id": repository.bucket_id},
         )
-    transaction = repository.load().get(transaction_id)
+    transaction = repository.load_by_ids((transaction_id,)).get(transaction_id)
     if transaction is None or not takes_m210_income(transaction.direction):
         raise TransactionValidationError(
             "Modelo 210 declares non-resident income, so only an incoming transaction carries it",

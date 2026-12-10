@@ -187,7 +187,11 @@ async def test_attach_marks_unknown_then_updated_and_publishes_outside_commit(
         return SimpleNamespace(bucket_event_ids=("e" * 64,))
 
     monkeypatch.setattr(profile_guard, "require_active_bucket_id", lambda: str(_PROFILE))
-    monkeypatch.setattr(operation_module, "resolve_transaction_id", lambda _prefix, _ids: _TRANSACTION_ID)
+    monkeypatch.setattr(
+        operation_module,
+        "open_stored_transaction",
+        lambda _prefix, repository: (_TRANSACTION_ID, repository.load()),
+    )
     monkeypatch.setattr(operation_module, "attach_manual_transaction_evidence", attach)
     monkeypatch.setattr(operation_module, "operation_projection", lambda *_args, **_kwargs: _projection())
 
@@ -212,7 +216,11 @@ async def test_attach_canonical_validation_refusal_restores_none_effect(
         raise TransactionValidationError("attachment reference is not valid")
 
     monkeypatch.setattr(profile_guard, "require_active_bucket_id", lambda: str(_PROFILE))
-    monkeypatch.setattr(operation_module, "resolve_transaction_id", lambda _prefix, _ids: _TRANSACTION_ID)
+    monkeypatch.setattr(
+        operation_module,
+        "open_stored_transaction",
+        lambda _prefix, repository: (_TRANSACTION_ID, repository.load()),
+    )
     monkeypatch.setattr(operation_module, "attach_manual_transaction_evidence", attach)
 
     executor = LedgerAttachExecutor(_ports_factory_for(context))
@@ -235,7 +243,11 @@ async def test_attach_reverse_manifest_failure_is_known_partial_effect(
         raise AttachmentNotFoundError("manifest disappeared after transaction commit")
 
     monkeypatch.setattr(profile_guard, "require_active_bucket_id", lambda: str(_PROFILE))
-    monkeypatch.setattr(operation_module, "resolve_transaction_id", lambda _prefix, _ids: _TRANSACTION_ID)
+    monkeypatch.setattr(
+        operation_module,
+        "open_stored_transaction",
+        lambda _prefix, repository: (_TRANSACTION_ID, repository.load()),
+    )
     monkeypatch.setattr(operation_module, "attach_manual_transaction_evidence", attach)
 
     executor = LedgerAttachExecutor(_ports_factory_for(context))
@@ -259,7 +271,11 @@ async def test_detach_marks_unknown_then_updated_and_publishes_outside_commit(
         return SimpleNamespace(bucket_event_ids=("e" * 64,))
 
     monkeypatch.setattr(profile_guard, "require_active_bucket_id", lambda: str(_PROFILE))
-    monkeypatch.setattr(operation_module, "resolve_transaction_id", lambda _prefix, _ids: _TRANSACTION_ID)
+    monkeypatch.setattr(
+        operation_module,
+        "open_stored_transaction",
+        lambda _prefix, repository: (_TRANSACTION_ID, repository.load()),
+    )
     monkeypatch.setattr(operation_module, "detach_manual_transaction_attachments", detach)
     monkeypatch.setattr(
         operation_module,

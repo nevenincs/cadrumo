@@ -45,6 +45,20 @@ def indexed_transaction_ids(session: Connection, bucket_id: str) -> set[str]:
     return set(session.execute(select(_INDEX.c.transaction_id).where(_INDEX.c.bucket_id == bucket_id)).scalars())
 
 
+def indexed_ids_with_prefix(session: Connection, bucket_id: str, prefix: str) -> tuple[str, ...]:
+    """Return, in order, the ids of ``bucket_id`` that start with the lowercase-hex ``prefix``.
+
+    The ids are lowercase hex, so the ids sharing a prefix are one contiguous
+    range of the bucket's id index: from the prefix itself up to, and not
+    including, the prefix followed by the first character after ``f``.
+    """
+    scope = [_INDEX.c.bucket_id == bucket_id]
+    if prefix:
+        scope += [_INDEX.c.transaction_id >= prefix, _INDEX.c.transaction_id < f"{prefix}g"]
+    statement = select(_INDEX.c.transaction_id).where(*scope).order_by(_INDEX.c.transaction_id)
+    return tuple(str(transaction_id) for transaction_id in session.execute(statement).scalars())
+
+
 def indexed_transaction_count(session: Connection, bucket_id: str) -> int:
     """Return how many index rows ``bucket_id`` holds, counted row by row."""
     return int(session.execute(select(func.count(_INDEX.c.id)).where(_INDEX.c.bucket_id == bucket_id)).scalar_one())

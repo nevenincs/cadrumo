@@ -41,7 +41,7 @@ from ..review.filter import LedgerReviewStatus
 from ..user_profile.access_errors import ProfileAccessRefusedError
 from .action_ports import LedgerActionPortsFactory, require_exact_ledger_action_ports
 from .attachment_mutation_operation import LedgerAttachmentStaleRevisionProjection
-from .id_resolution import resolve_transaction_id
+from .id_resolution import resolve_stored_transaction_id
 from .manual_read import ledger_transaction_result_payload
 from .models import ManualLedgerTransactionResult
 from .persistence_ports import LedgerPersistenceConflictError
@@ -215,8 +215,9 @@ class LedgerPurchaseEvidenceReleaseExecutor:
         ports = await asyncio.to_thread(self._ports_factory, bucket_id=bucket_id, operation=operation)
         require_exact_ledger_action_ports(ports, bucket_id=bucket_id, operation=operation)
         try:
-            catalogue = await asyncio.to_thread(ports.transaction_repository.load)
-            transaction_id = resolve_transaction_id(payload.transaction_id, catalogue.transactions)
+            transaction_id = await asyncio.to_thread(
+                resolve_stored_transaction_id, payload.transaction_id, ports.transaction_repository
+            )
         except (TransactionIdPrefixError, TransactionNotFoundError):
             await context.events.effect(OperationEffect.NONE)
             return await _publish_refusal(

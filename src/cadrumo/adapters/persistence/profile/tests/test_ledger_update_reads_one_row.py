@@ -1,8 +1,8 @@
-"""A ledger field update decrypts the bucket's transaction catalogue once.
+"""A ledger field update reads the row it edits and never the bucket's whole catalogue.
 
-The catalogue is the whole bucket re-validated row by row on every load, so an
-update that reads it twice pays that twice for nothing: no write happens between
-the two reads. The count is taken on the real encrypted repository.
+Loading the catalogue decrypts and re-validates every row of the bucket, so an
+update that did so would cost more the more the ledger holds. The count is
+taken on the real encrypted repository.
 """
 
 from __future__ import annotations
@@ -98,7 +98,7 @@ def counted(profile: TestRuntimeProfile) -> Iterator[_Counted]:
         yield repository, transaction_id, ports
 
 
-def test_a_field_update_loads_the_catalogue_once(counted: _Counted) -> None:
+def test_a_field_update_never_loads_the_catalogue(counted: _Counted) -> None:
     repository, transaction_id, ports = counted
 
     result = update_manual_transaction_fields(
@@ -111,18 +111,17 @@ def test_a_field_update_loads_the_catalogue_once(counted: _Counted) -> None:
     )
 
     assert result.bucket_event_ids, "the update must actually write, or the count proves nothing"
-    assert repository.loads == 1
+    assert repository.loads == 0
 
 
-def test_an_update_handed_no_snapshot_loads_its_own(counted: _Counted) -> None:
-    """The count sees a second read: the shape a dropped pass-through reintroduces."""
+def test_an_update_handed_no_snapshot_reads_its_row_alone(counted: _Counted) -> None:
     repository, transaction_id, ports = counted
-    repository.load()
 
-    update_manual_transaction(
+    result = update_manual_transaction(
         transaction_id=transaction_id,
         command=_seed_command().model_copy(update={"notes": "revisado"}),
         ports=ports,
     )
 
-    assert repository.loads == 2
+    assert result.transaction.notes == "revisado"
+    assert repository.loads == 0

@@ -38,8 +38,9 @@ from .actions_common import (
     catalogue_modelo_source_ids,
     draft_revision_advisories,
     normalise_timestamp,
+    open_transaction,
     raise_finalized_modelo_blocked,
-    remove_transaction,
+    remove_transaction_and_events,
     replace_transaction,
     require_actor,
     require_recordable_reason,
@@ -344,8 +345,7 @@ def remove_manual_transaction(
     trimmed_source_command = require_source_command(source_command, operation="ledger removal")
     repository = resolve_transaction_repository(bucket_id=bucket_id, repository=transaction_repository)
     event_repository = resolve_bucket_event_repository(bucket_id=bucket_id, repository=bucket_event_repository)
-    catalogue = repository.load()
-    current = require_transaction(catalogue, transaction_id)
+    current = open_transaction(repository, transaction_id)
     guard_ids = transaction_modelo_source_ids(current)
     blockers = blocking_modelo_references(
         bucket_id=bucket_id,
@@ -410,23 +410,19 @@ def remove_manual_transaction(
         attachment_ids=attachment_ids,
         occurred_at=now,
     )
-    updated_transaction_catalogue = remove_transaction(catalogue, transaction_id=current.transaction_id)
-    if invoices is None or updated_invoice_catalogue is None:
-        save_transaction_catalogue_and_events(
-            transaction_repository=repository,
-            event_repository=event_repository,
-            catalogue=updated_transaction_catalogue,
-            events=events,
-        )
-    else:
-        save_transaction_catalogue_invoices_and_events(
-            transaction_repository=repository,
-            invoice_repository=invoices,
-            event_repository=event_repository,
-            transaction_catalogue=updated_transaction_catalogue,
-            invoice_catalogue=updated_invoice_catalogue,
-            events=events,
-        )
+    # Only a removal that detaches purchase evidence changes the invoice catalogue.
+    invoice_writes = (
+        (invoices.to_secure_object_write(updated_invoice_catalogue),)
+        if invoices is not None and updated_invoice_catalogue is not None and purchase_evidence_ids
+        else ()
+    )
+    remove_transaction_and_events(
+        transaction_repository=repository,
+        event_repository=event_repository,
+        current=current,
+        events=events,
+        related_writes=invoice_writes,
+    )
     return LedgerTransactionRemovalReport(
         bucket_id=bucket_id,
         transaction_id=current.transaction_id,

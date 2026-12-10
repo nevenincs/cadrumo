@@ -212,6 +212,10 @@ async def test_executor_loads_in_commit_and_passes_the_same_row_as_expected_curr
             loaded.append(catalogue)
             return catalogue
 
+        def load_by_ids(self, _transaction_ids: object) -> object:
+            assert in_commit
+            return catalogue
+
     ports = SimpleNamespace(
         operation=authority,
         transaction_repository=TransactionRepository(),

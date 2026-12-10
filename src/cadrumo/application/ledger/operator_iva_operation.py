@@ -36,7 +36,7 @@ from .classify_result_contracts import (
 )
 from .classify_result_projection import classification_result_from_action
 from .classify_validation import LEDGER_CLASSIFY_VALIDATION_ERRORS, classify_validation_messages
-from .id_resolution import resolve_transaction_id
+from .id_resolution import open_stored_transaction
 from .llm_classification import derive_operator_iva_substrate
 from .llm_classification_ports import OperatorIvaDerivationResult
 from .operator_iva_contracts import (
@@ -96,8 +96,9 @@ class LedgerOperatorIvaExecutor:
 
                 def prepare() -> tuple[str, Transaction, IvaCategory]:
                     with validating_governed_facts(context.authority_operation):
-                        catalogue = ports.transaction_repository.load()
-                        transaction_id = resolve_transaction_id(payload.transaction_id, catalogue.transactions)
+                        transaction_id, catalogue = open_stored_transaction(
+                            payload.transaction_id, ports.transaction_repository
+                        )
                         baseline = catalogue.transactions[transaction_id]
                         category = require_iva_category(
                             payload.iva_category,

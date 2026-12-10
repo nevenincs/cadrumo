@@ -48,7 +48,7 @@ from .classify_validation import (
     classify_validation_kind,
     classify_validation_messages,
 )
-from .id_resolution import resolve_transaction_id
+from .id_resolution import open_stored_transaction
 from .manual_update import update_manual_transaction_fields
 from .models import (
     ManualLedgerTransactionPatch,
@@ -90,8 +90,7 @@ class LedgerClassifyExecutor:
             operation: PinnedAuthorityOperation = context.authority_operation
             ports = self._ports_factory(bucket_id=bucket_id, operation=operation)
             require_exact_ledger_action_ports(ports, bucket_id=bucket_id, operation=operation)
-            catalogue = ports.transaction_repository.load()
-            transaction_id = resolve_transaction_id(payload.transaction_id, catalogue.transactions)
+            transaction_id, catalogue = open_stored_transaction(payload.transaction_id, ports.transaction_repository)
             current = catalogue.transactions[transaction_id]
             patch = build_manual_classification_patch(
                 payload,

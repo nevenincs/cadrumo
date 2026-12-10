@@ -40,7 +40,7 @@ from ..review.filter import LedgerReviewStatus
 from ..user_profile.access_errors import ProfileAccessRefusedError
 from .action_ports import LedgerActionPorts, LedgerActionPortsFactory, require_exact_ledger_action_ports
 from .actions_common import display_decimal
-from .id_resolution import resolve_transaction_id
+from .id_resolution import open_stored_transaction
 from .manual_read import ledger_transaction_result_payload
 from .manual_update import update_manual_transaction_fields
 from .models import LedgerTransactionResultPayload, ManualLedgerTransactionPatch, ManualLedgerTransactionResult
@@ -169,8 +169,7 @@ class LedgerAllocateExecutor:
         ports, patch = await asyncio.to_thread(prepare)
 
         def allocate() -> ManualLedgerTransactionResult:
-            catalogue = ports.transaction_repository.load()
-            transaction_id = resolve_transaction_id(payload.transaction_id, catalogue.transactions)
+            transaction_id, catalogue = open_stored_transaction(payload.transaction_id, ports.transaction_repository)
             current = catalogue.transactions[transaction_id]
             return update_manual_transaction_fields(
                 bucket_id=bucket_id,

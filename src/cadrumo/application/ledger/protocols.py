@@ -202,6 +202,34 @@ class TransactionInsertWriterProtocol(Protocol):
         ...
 
 
+@runtime_checkable
+class TransactionRowWriterProtocol(Protocol):
+    """Optional capability to address and remove one stored transaction without reading the ledger.
+
+    A repository offering it resolves an id prefix through its id index and
+    removes one opened row at a cost that does not depend on how many
+    transactions the ledger holds. A repository without it is read and written
+    through a loaded catalogue.
+    """
+
+    def transaction_ids_with_prefix(self, prefix: str) -> tuple[str, ...]:
+        """Return, in order, the stored transaction ids that start with ``prefix``."""
+        ...
+
+    def remove_if_current_with_secure_object_writes(
+        self,
+        current: Transaction,
+        extra_writes: tuple[SecureObjectWrite, ...],
+    ) -> None:
+        """Remove one opened row and commit its related objects atomically.
+
+        Refuses with
+        :class:`~cadrumo.application.ledger.persistence_ports.LedgerPersistenceConflictError`
+        when the stored row is no longer the one opened.
+        """
+        ...
+
+
 class InvoiceCatalogueCoCommitWriterProtocol(InvoiceCatalogueRepositoryProtocol, Protocol):
     """Invoice-catalogue port for an atomic ledger co-commit."""
 
@@ -239,4 +267,6 @@ __all__ = [
     "ProviderValidationProtocol",
     "RevisionGuardedTransactionCatalogueCoCommitWriterProtocol",
     "TransactionCatalogueCoCommitWriterProtocol",
+    "TransactionInsertWriterProtocol",
+    "TransactionRowWriterProtocol",
 ]

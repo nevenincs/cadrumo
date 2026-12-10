@@ -65,6 +65,7 @@ from .protocols import (
     InvoiceCatalogueCoCommitWriterProtocol,
     RevisionGuardedTransactionCatalogueCoCommitWriterProtocol,
     TransactionCatalogueCoCommitWriterProtocol,
+    TransactionRowWriterProtocol,
 )
 
 _BUCKET_EVENT_PAYLOAD_VERSION = 1
@@ -737,6 +738,15 @@ def require_transaction(catalogue: TransactionCatalogue, transaction_id: str) ->
     return transaction
 
 
+def open_transaction(repository: TransactionCatalogueCoCommitWriterProtocol, transaction_id: str) -> Transaction:
+    """Read the one stored transaction ``transaction_id`` names, whatever else the ledger holds.
+
+    Raises:
+        TransactionNotFoundError: When no stored transaction has that id.
+    """
+    return require_transaction(repository.load_by_ids((transaction_id,)), transaction_id)
+
+
 def mutation_signature(transaction: Transaction) -> tuple[object, ...]:
     """Fold every operator-settable ledger field into one comparable tuple.
 
@@ -1168,6 +1178,74 @@ def save_transaction_catalogue_invoices_and_events(
                 invoice_repository.to_secure_object_write(invoice_catalogue),
                 event_write,
             ),
+        ),
+    )
+
+
+def replace_transaction_and_events(
+    *,
+    transaction_repository: TransactionCatalogueCoCommitWriterProtocol,
+    event_repository: BucketEventHistoryCoCommitWriterProtocol,
+    current: Transaction,
+    replacement: Transaction,
+    events: tuple[BucketEvent, ...],
+) -> None:
+    """Replace the opened transaction ``current`` and record ``events`` as one unit, touching no other row.
+
+    The edit is judged against the stored rows it names, read by key: the row
+    being replaced and, when the edit changes the row's identity, whatever is
+    stored under the new identity. The write is guarded on ``current`` still
+    being the stored row.
+
+    Raises:
+        TransactionNotFoundError: When ``current`` is no longer stored.
+        TransactionValidationError: When the edit would replace a different
+            stored transaction or change an invoice association.
+    """
+    named = transaction_repository.load_by_ids({current.transaction_id, replacement.transaction_id})
+    replace_transaction(named, old_transaction_id=current.transaction_id, replacement=replacement)
+    commit_with_guarded_events(
+        event_repository=event_repository,
+        events=events,
+        commit=lambda event_write: transaction_repository.replace_if_current_with_secure_object_writes(
+            current,
+            replacement,
+            (event_write,),
+        ),
+    )
+
+
+def remove_transaction_and_events(
+    *,
+    transaction_repository: TransactionCatalogueCoCommitWriterProtocol,
+    event_repository: BucketEventHistoryCoCommitWriterProtocol,
+    current: Transaction,
+    events: tuple[BucketEvent, ...],
+    related_writes: tuple[SecureObjectWrite, ...] = (),
+) -> None:
+    """Remove the opened transaction ``current`` and record ``events`` as one unit.
+
+    A repository that removes one row by its key does so guarded on that row
+    alone, so the removal neither reads nor rewrites any other transaction. A
+    repository without that capability is written through its whole catalogue.
+    """
+    if isinstance(transaction_repository, TransactionRowWriterProtocol):
+        commit_with_guarded_events(
+            event_repository=event_repository,
+            events=events,
+            commit=lambda event_write: transaction_repository.remove_if_current_with_secure_object_writes(
+                current,
+                (*related_writes, event_write),
+            ),
+        )
+        return
+    catalogue = remove_transaction(transaction_repository.load(), transaction_id=current.transaction_id)
+    commit_with_guarded_events(
+        event_repository=event_repository,
+        events=events,
+        commit=lambda event_write: transaction_repository.save_with_secure_object_writes(
+            catalogue,
+            (*related_writes, event_write),
         ),
     )
 

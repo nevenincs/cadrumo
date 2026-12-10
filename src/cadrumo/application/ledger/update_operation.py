@@ -40,7 +40,7 @@ from ..user_profile.access_errors import ProfileAccessRefusedError
 from .action_ports import LedgerActionPorts, LedgerActionPortsFactory, require_exact_ledger_action_ports
 from .actions_common import require_registered_own_account
 from .eur_figures import EurFiguresEffect, eur_figures_effect
-from .id_resolution import resolve_transaction_id
+from .id_resolution import open_stored_transaction
 from .manual_read import ledger_transaction_result_payload
 from .manual_update import update_manual_transaction_fields
 from .models import (
@@ -120,8 +120,7 @@ def _prepare_update(
 ) -> tuple[LedgerActionPorts, TransactionCatalogue, str, ManualLedgerTransactionPatch]:
     ports = ports_factory(bucket_id=bucket_id, operation=operation)
     require_exact_ledger_action_ports(ports, bucket_id=bucket_id, operation=operation)
-    catalogue = ports.transaction_repository.load()
-    transaction_id = resolve_transaction_id(payload.transaction_id, catalogue.transactions)
+    transaction_id, catalogue = open_stored_transaction(payload.transaction_id, ports.transaction_repository)
     patch_values = manual_patch_values(payload, operation=operation)
     patch = ManualLedgerTransactionPatch.model_validate(patch_values)
     return ports, catalogue, transaction_id, patch

@@ -171,7 +171,7 @@ def release_manual_transaction_purchase_evidence(
     trimmed_actor = require_actor(actor, operation="ledger purchase evidence release")
     trimmed_source_command = require_source_command(source_command, operation="ledger purchase evidence release")
     repository = resolve_transaction_repository(bucket_id=bucket_id, repository=ports.transaction_repository)
-    catalogue = repository.load()
+    catalogue = repository.load_by_ids((transaction_id,))
     current = require_transaction(catalogue, transaction_id)
     plan = _release_plan(
         current,

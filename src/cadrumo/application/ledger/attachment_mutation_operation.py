@@ -64,7 +64,7 @@ from ..operations.subject_reference import OperationSubjectReferenceV1
 from ..review.filter import LedgerReviewStatus
 from ..user_profile.access_errors import ProfileAccessRefusedError
 from .action_ports import LedgerActionPorts, LedgerActionPortsFactory, require_exact_ledger_action_ports
-from .id_resolution import resolve_transaction_id
+from .id_resolution import open_stored_transaction
 from .manual_read import ledger_transaction_result_payload
 from .manual_update import attach_manual_transaction_evidence, detach_manual_transaction_attachments
 from .models import LedgerRemovalBlocker, ManualLedgerTransactionResult
@@ -264,8 +264,9 @@ class _LedgerAttachmentExecutor:
         ports = await asyncio.to_thread(self._ports_factory, bucket_id=bucket_id, operation=operation)
         require_exact_ledger_action_ports(ports, bucket_id=bucket_id, operation=operation)
         try:
-            catalogue = await asyncio.to_thread(ports.transaction_repository.load)
-            transaction_id = resolve_transaction_id(payload.transaction_id, catalogue.transactions)
+            transaction_id, catalogue = await asyncio.to_thread(
+                open_stored_transaction, payload.transaction_id, ports.transaction_repository
+            )
         except TransactionIdPrefixError as error:
             refused = _validation_result(payload.profile_id, self._operation_id, error, payload.output_language)
             return await _publish_refusal(context, refused)
