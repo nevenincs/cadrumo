@@ -62,7 +62,9 @@ from .view_operation import (
     ProfileViewPreconditionVerdict,
     ProfileViewRefusalCode,
     ProfileViewSectionItem,
+    ProfileViewStatusFactPointer,
     ProfileViewStatusItem,
+    status_fact_fits,
 )
 
 _STATUS_FACT_PATHS = frozenset({"identity.tax_id", "activities.description", "iva.regime", "tax_residence.ccaa"})
@@ -233,13 +235,18 @@ def _build_status_source(
         else None
     )
     blocking = () if overview is None else _completion_blocking_findings(record, report, overview)
+    scoped_facts = tuple(
+        ProfileViewFactItem(path=path, value=values[path]) for path in sorted(_STATUS_FACT_PATHS) if path in values
+    )
     status_item = ProfileViewStatusItem(
         display_name=committed.label,
         health=health,
         baseline_ready=baseline_ready,
         projection_valid=projection_valid,
-        facts=tuple(
-            ProfileViewFactItem(path=path, value=values[path]) for path in sorted(_STATUS_FACT_PATHS) if path in values
+        facts=tuple(fact for fact in scoped_facts if status_fact_fits(fact)),
+        # A value wider than its share is never cut: the facts page serves it whole.
+        facts_listed_on=tuple(
+            ProfileViewStatusFactPointer(path=fact.path) for fact in scoped_facts if not status_fact_fits(fact)
         ),
         # The status item is one indivisible page item, so it names only the
         # first blocking findings and points at the page that serves them all.

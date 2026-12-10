@@ -40,14 +40,21 @@ PROFILE_VIEW_MAX_ITEMS = 128
 # Keep generous space beneath that frame's 64 KiB ceiling for both envelopes.
 PROFILE_VIEW_MAX_RESULT_BYTES = 20_000
 _STATUS_FACT_PATHS = frozenset({"identity.tax_id", "activities.description", "iva.regime", "tax_residence.ccaa"})
-# The status page is one indivisible item, so each list it carries that grows
-# with the profile is cut to the first entries a fixed share of the page budget
-# holds at their widest: half for the blocking findings, a quarter for the
-# missing details, and the last quarter for its name, health verdict, scoped
-# facts and the page envelope. Each list keeps its full count and names the
-# page that serves every entry.
+# The status page is one indivisible item, so each part of it that grows with
+# the profile holds a fixed share of the page budget at its widest: half for the
+# blocking findings, a quarter for the missing details, an eighth for the scoped
+# facts, and the last eighth for its name, health verdict, counts and the page
+# envelope. Each list is cut to the first entries its share holds, keeping its
+# full count and naming the page that serves every entry. A scoped fact is text
+# of up to PROFILE_TEXT_MAX_LENGTH characters, which JSON writes in up to four
+# bytes each, so no share of the page holds every one at its widest: a fact
+# wider than its equal part of the facts share is named by path instead, and the
+# facts page serves its intact value.
 _STATUS_BLOCKING_NOTICE_BUDGET_BYTES: Final = PROFILE_VIEW_MAX_RESULT_BYTES // 2
 _STATUS_MISSING_PATH_BUDGET_BYTES: Final = PROFILE_VIEW_MAX_RESULT_BYTES // 4
+_STATUS_FACT_BUDGET_BYTES: Final = PROFILE_VIEW_MAX_RESULT_BYTES // 8
+#: The most JSON bytes one scoped fact takes in the status item; a wider one is named on the facts page.
+PROFILE_VIEW_STATUS_FACT_MAX_JSON_BYTES: Final = _STATUS_FACT_BUDGET_BYTES // len(_STATUS_FACT_PATHS)
 #: The JSON bytes of one missing path at its longest, with its quotes and separator.
 _MISSING_PATH_MAX_JSON_BYTES: Final = PROFILE_FACT_PATH_MAX_LENGTH + len('"",')
 #: How many missing details the status health names; the issues page serves them all.
@@ -65,6 +72,15 @@ class ProfileViewPageKind(StrEnum):
     STATUS = "status"
     QUESTIONS = "questions"
     FAMILY_ROWS = "family_rows"
+
+
+class ProfileViewStatusFactPointer(BaseModel):
+    """A scoped fact too wide for the status item, named by path; the facts page serves its intact value."""
+
+    model_config = STRICT_FROZEN_CONFIG
+
+    path: str
+    listed_on: Literal[ProfileViewPageKind.FACTS] = ProfileViewPageKind.FACTS
 
 
 class ProfileViewHouseholdDraftFact(BaseModel):
@@ -371,6 +387,11 @@ PROFILE_VIEW_STATUS_BLOCKING_NOTICE_LIMIT: Final = (
 )
 
 
+def status_fact_fits(fact: ProfileViewFactItem) -> bool:
+    """Whether ``fact`` fits its share of the status item, measured as the page serializes it."""
+    return len(fact.model_dump_json().encode("utf-8")) <= PROFILE_VIEW_STATUS_FACT_MAX_JSON_BYTES
+
+
 class ProfileViewStatusItem(BaseModel):
     """One exact-record health and readiness projection for operator status."""
 
@@ -381,7 +402,15 @@ class ProfileViewStatusItem(BaseModel):
     health: ProfileViewHealth
     baseline_ready: bool
     projection_valid: bool
-    facts: tuple[ProfileViewFactItem, ...]
+    facts: tuple[ProfileViewFactItem, ...] = Field(
+        description="The scoped facts the status item carries, each at most "
+        f"{PROFILE_VIEW_STATUS_FACT_MAX_JSON_BYTES} JSON bytes; a wider one is in facts_listed_on.",
+    )
+    facts_listed_on: tuple[ProfileViewStatusFactPointer, ...] = Field(
+        default=(),
+        description="The scoped facts too wide for the status item, each named by path with the page that "
+        "serves its intact value.",
+    )
     notices: tuple[ProfileViewNoticeItem, ...] = Field(
         default=(),
         description="What stands between an undeclared setup and its completion, as the overview page says it: "
@@ -398,9 +427,13 @@ class ProfileViewStatusItem(BaseModel):
     @model_validator(mode="after")
     @pydantic_validation_boundary
     def _require_scoped_facts(self) -> Self:
-        paths = tuple(item.path for item in self.facts)
-        if paths != tuple(sorted(set(paths))) or any(path not in _STATUS_FACT_PATHS for path in paths):
-            raise ValueError("status facts must be distinct, ordered, and scoped")
+        for paths in (tuple(item.path for item in self.facts), tuple(item.path for item in self.facts_listed_on)):
+            if paths != tuple(sorted(set(paths))) or any(path not in _STATUS_FACT_PATHS for path in paths):
+                raise ValueError("status facts must be distinct, ordered, and scoped")
+        if {item.path for item in self.facts} & {item.path for item in self.facts_listed_on}:
+            raise ValueError("a status fact is carried or named on the facts page, never both")
+        if not all(map(status_fact_fits, self.facts)):
+            raise ValueError("a status fact wider than its share is named on the facts page")
         return self
 
     @model_validator(mode="after")

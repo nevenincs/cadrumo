@@ -5661,6 +5661,8 @@ application:
         máximo {maximum_utf8_bytes} bytes UTF-8; se recibieron {utf8_byte_count}.
       profile_proof_cancelled: Se canceló la comprobación de la contraseña del perfil
         antes de terminar.
+      profile_text_control_character: El campo %{field} contiene un carácter de control
+        distinto de un salto de línea o una tabulación; quítalo.
       profile_text_too_long: El campo %{field} admite como máximo %{limit} caracteres;
         acórtalo.
       profile_value_format: No se ha guardado %{field}. %{format}

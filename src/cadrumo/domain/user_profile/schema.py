@@ -8,6 +8,7 @@ secure DB backend.
 from __future__ import annotations
 
 import re
+import unicodedata
 from collections.abc import Iterable, Mapping
 from datetime import date
 from decimal import Decimal, InvalidOperation
@@ -25,7 +26,7 @@ from ...core.modelo import Modelo
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...core.parsing.dates import parse_iso8601_date
 from ...core.parsing.utils import parse_bool
-from ...core.text_bounds import FILING_TEXT_CAPACITY
+from ...core.text_bounds import FILING_TEXT_CAPACITY, PROFILE_TEXT_ADMITTED_CONTROL_CHARACTERS, PROFILE_TEXT_MAX_LENGTH
 from .errors import UserProfileNotFoundError, UserProfileValidationError
 
 _SchemaId = Annotated[
@@ -765,18 +766,45 @@ def numeric_value_refusal(field: ProfileFieldDefinition, value: object) -> str |
     return None
 
 
+def profile_text_limit(field: ProfileFieldDefinition) -> int:
+    """Return the longest text ``field`` admits at entry, in characters.
+
+    A field a filing record carries holds that record's capacity; every other
+    text holds the entry bound every door shares.
+    """
+    return PROFILE_TEXT_MAX_LENGTH if field.max_length is None else field.max_length
+
+
 def text_length_refusal(field: ProfileFieldDefinition, value: object) -> str | None:
-    """Return why ``value`` overruns ``field``'s declared length, or ``None``.
+    """Return why ``value`` overruns ``field``'s length bound, or ``None``.
 
     The message names the field and the counts and never quotes the value, because
     the bounded fields hold taxpayer names and contact details.
     """
-    if field.max_length is None or not isinstance(value, str):
+    if not isinstance(value, str):
         return None
+    limit = profile_text_limit(field)
     observed = len(value.strip())
-    if observed <= field.max_length:
+    if observed <= limit:
         return None
-    return f"{field.key} holds {observed} characters and admits at most {field.max_length}"
+    return f"{field.key} holds {observed} characters and admits at most {limit}"
+
+
+def text_control_character_refusal(field: ProfileFieldDefinition, value: object) -> str | None:
+    """Return why ``value`` holds a control character its text refuses, or ``None``.
+
+    A line break and a tab are text; every other control character is not, and
+    each one would grow sixfold as a JSON escape wherever the fact is served.
+    The message names the field and never quotes the value.
+    """
+    if not isinstance(value, str):
+        return None
+    if all(
+        character in PROFILE_TEXT_ADMITTED_CONTROL_CHARACTERS or unicodedata.category(character) != "Cc"
+        for character in value
+    ):
+        return None
+    return f"{field.key} holds a control character other than a line break or a tab"
 
 
 def boolean_value_refusal(field: ProfileFieldDefinition, value: object) -> str | None:
@@ -841,6 +869,7 @@ class ProfileValueRefusalKind(StrEnum):
     BOOLEAN = "boolean"
     EMAIL = "email"
     TEXT_LENGTH = "text_length"
+    TEXT_CONTROL_CHARACTER = "text_control_character"
     FORMAT = "format"
 
 
@@ -1004,6 +1033,7 @@ def profile_value_refusal(field: ProfileFieldDefinition, value: object) -> Profi
         (ProfileValueRefusalKind.DATE, date_value_refusal(field, value)),
         (ProfileValueRefusalKind.EMAIL, email_value_refusal(field, value)),
         (ProfileValueRefusalKind.TEXT_LENGTH, text_length_refusal(field, value)),
+        (ProfileValueRefusalKind.TEXT_CONTROL_CHARACTER, text_control_character_refusal(field, value)),
         (ProfileValueRefusalKind.FORMAT, value_format_refusal(field, value)),
     ):
         if refusal is not None:

@@ -21,13 +21,16 @@ from ...application.user_profile.validation import COMPLETENESS_ISSUE_CODES
 from ...application.user_profile.view_operation import (
     PROFILE_VIEW_MAX_RESULT_BYTES,
     PROFILE_VIEW_STATUS_BLOCKING_NOTICE_LIMIT,
+    PROFILE_VIEW_STATUS_FACT_MAX_JSON_BYTES,
     PROFILE_VIEW_STATUS_MISSING_REQUIRED_LIMIT,
+    ProfileViewFactItem,
     ProfileViewIssueItem,
     ProfileViewItem,
     ProfileViewMissingItem,
     ProfileViewNoticeItem,
     ProfileViewOperationRequest,
     ProfileViewPageKind,
+    ProfileViewStatusFactPointer,
     ProfileViewStatusItem,
 )
 from ...application.user_profile.view_reader import (
@@ -246,3 +249,40 @@ def test_a_profile_missing_many_details_is_served_its_status_with_the_first_and_
         # Naming every missing detail in the one status item would not fit a page.
         every_path = health.model_copy(update={"missing_required": tuple(missing)})
         assert len(every_path.model_dump_json().encode("utf-8")) > PROFILE_VIEW_MAX_RESULT_BYTES
+
+
+def _fact_items(profile_id: UUID, operation: PinnedAuthorityOperation) -> tuple[ProfileViewFactItem, ...]:
+    """Every fact the facts page serves, read page by page."""
+    items: list[ProfileViewFactItem] = []
+    cursor, pin = 0, {}
+    while True:
+        page = read_profile_view_page(
+            ProfileViewOperationRequest.model_validate(
+                {"profile_id": profile_id, "page_kind": ProfileViewPageKind.FACTS, "cursor": cursor, **pin}
+            ),
+            authority_operation=operation,
+        )
+        assert page.outcome == "page", page.refusal_code
+        items.extend(item for item in page.items if isinstance(item, ProfileViewFactItem))
+        if page.next_cursor is None:
+            return tuple(items)
+        cursor = page.next_cursor
+        pin = {"expected_revision": page.record_revision, "expected_content_digest": page.content_digest}
+
+
+def test_a_stored_description_too_wide_for_the_status_is_named_there_and_served_whole_on_the_facts_page(
+    tmp_path: Path,
+) -> None:
+    # Written before the entry rule refused control characters: each escapes to six JSON bytes.
+    stored = "Consultoría" + "\x00" * PROFILE_VIEW_STATUS_FACT_MAX_JSON_BYTES
+    with registered_profile(tmp_path, _under_authority(_filled_facts)) as (profile_id, operation):
+        _store_rows(profile_id, {"activities.description": stored})
+
+        status = _status(profile_id, operation)
+        assert "activities.description" not in {fact.path for fact in status.facts}
+        assert status.facts_listed_on == (ProfileViewStatusFactPointer(path="activities.description"),)
+        assert status.facts_listed_on[0].listed_on is ProfileViewPageKind.FACTS
+        assert "identity.tax_id" in {fact.path for fact in status.facts}
+
+        served = {fact.path: fact.value for fact in _fact_items(profile_id, operation)}
+        assert served["activities.description"] == stored

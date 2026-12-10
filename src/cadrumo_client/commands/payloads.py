@@ -453,6 +453,9 @@ class ConfigStatusResult(OutputSchema):
     # Incomplete branch
     tax_id_present: bool | None = None
     activity_present: bool | None = None
+    #: Every required detail still missing and every finding blocking the setup completion, in all.
+    missing_required_count: int | None = None
+    blocking_count: int | None = None
     # Ready branch
     profile_id: ProfileId | None = None
     iva_regime: str | None = None

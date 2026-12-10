@@ -5654,6 +5654,8 @@ application:
         com a màxim {maximum_utf8_bytes} bytes UTF-8; se n'han rebut {utf8_byte_count}.
       profile_proof_cancelled: S'ha cancel·lat la comprovació de la contrasenya del
         perfil abans d'acabar.
+      profile_text_control_character: El camp %{field} conté un caràcter de control
+        diferent d'un salt de línia o una tabulació; treu-lo.
       profile_text_too_long: El camp %{field} admet com a màxim %{limit} caràcters;
         escurça'l.
       profile_value_format: No s'ha desat %{field}. %{format}

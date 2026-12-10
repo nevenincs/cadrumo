@@ -19,6 +19,7 @@ from ...domain.user_profile.schema import (
     ProfileSectionDefinition,
     ProfileValueRefusalKind,
     derived_selector_for_path,
+    profile_text_limit,
     profile_value_refusal,
     value_format_refusal,
 )
@@ -97,7 +98,15 @@ checked, so ``banana`` stored and stayed.
 """
 
 TEXT_LENGTH_ISSUE_CODE: Final[str] = "text_too_long"
-"""Issue code for a text past what the record carrying its field holds."""
+"""Issue code for a text past what the record carrying its field holds, or past the entry bound."""
+
+TEXT_CONTROL_CHARACTER_ISSUE_CODE: Final[str] = "text_control_character"
+"""Issue code for a text holding a control character other than a line break or a tab.
+
+A bad answer rather than a missing one, so it refuses at every write that
+touches the field. A value stored before the rule is held intact: like an
+overlong text, it refuses only a write to its own field.
+"""
 
 FORMAT_VALUE_ISSUE_CODE: Final[str] = "invalid_format_value"
 """Issue code for a text field not taking the printed-document format it declares.
@@ -165,6 +174,7 @@ PROFILE_VALIDATION_ISSUE_CODES: Final[tuple[str, ...]] = (
     DATE_VALUE_ISSUE_CODE,
     EMAIL_VALUE_ISSUE_CODE,
     TEXT_LENGTH_ISSUE_CODE,
+    TEXT_CONTROL_CHARACTER_ISSUE_CODE,
     FORMAT_VALUE_ISSUE_CODE,
     IDENTITY_DOCUMENT_FIELD_CODE,
     DERIVED_FIELD_ISSUE_CODE,
@@ -189,6 +199,7 @@ ISSUE_CODE_BY_REFUSAL_KIND: Final[dict[ProfileValueRefusalKind, str]] = {
     ProfileValueRefusalKind.BOOLEAN: BOOLEAN_VALUE_ISSUE_CODE,
     ProfileValueRefusalKind.EMAIL: EMAIL_VALUE_ISSUE_CODE,
     ProfileValueRefusalKind.TEXT_LENGTH: TEXT_LENGTH_ISSUE_CODE,
+    ProfileValueRefusalKind.TEXT_CONTROL_CHARACTER: TEXT_CONTROL_CHARACTER_ISSUE_CODE,
     ProfileValueRefusalKind.FORMAT: FORMAT_VALUE_ISSUE_CODE,
 }
 """How a refusal kind is reported as an issue.
@@ -718,6 +729,7 @@ def reject_invalid_profile_facts(
         return
     detail = _blocking_profile_detail(blocking)
     _refuse_first_text_length_issue(blocking, schema=schema)
+    _refuse_first_control_character_issue(blocking, schema=schema)
     _refuse_first_field_issue(blocking, schema=schema)
     raise ProfileSchemaValidationError(
         f"{_PROFILE_SCHEMA_VALIDATION_MESSAGE}: {detail}",
@@ -747,15 +759,30 @@ def _refuse_first_text_length_issue(
     *,
     schema: ProfileSchemaDefinition,
 ) -> None:
-    limits = {
-        f"{section.key}.{field.key}": field.max_length
-        for section in schema.sections
-        for field in section.fields
-        if field.max_length is not None
-    }
     for issue in issues:
         if issue.code == TEXT_LENGTH_ISSUE_CODE and issue.path is not None:
-            raise profile_text_too_long_error(issue.path, limit=limits[issue.path], schema=schema)
+            limit = profile_text_limit(schema.field(section_field_key(issue.path)))
+            raise profile_text_too_long_error(issue.path, limit=limit, schema=schema)
+
+
+def _refuse_first_control_character_issue(
+    issues: tuple[ProfileValidationIssue, ...],
+    *,
+    schema: ProfileSchemaDefinition,
+) -> None:
+    """Refuse a text holding a control character, naming its field and path and never the value."""
+    from .preflight import build_profile_preflight_requirement
+
+    for issue in issues:
+        if issue.code == TEXT_CONTROL_CHARACTER_ISSUE_CODE and issue.path is not None:
+            raise ProfileSchemaValidationError(
+                f"profile field {issue.path} holds a control character other than a line break or a tab",
+                context={
+                    "field": build_profile_preflight_requirement(issue.path, schema=schema).label,
+                    "path": issue.path,
+                },
+                translated_message="application.user_profile.errors.profile_text_control_character",
+            )
 
 
 def _rewrites_identity_document_field(issue: ProfileValidationIssue, changed_paths: frozenset[str] | None) -> bool:
@@ -828,19 +855,34 @@ def _refuse_first_field_issue(
 
 
 def refuse_overlong_profile_text(record: UserProfileRecord, *, schema: ProfileSchemaDefinition) -> None:
-    """Refuse a stored :class:`UserProfileRecord` holding a text past its field's bound, naming that field.
+    """Refuse a stored :class:`UserProfileRecord` holding a text past the record carrying its field, naming that field.
 
-    Such a value is present rather than missing, so it must not read as an incomplete profile.
+    Such a value is present rather than missing, so it must not read as an
+    incomplete profile. Only a filing record's capacity refuses here: the entry
+    bound every door shares judges a write, not a value stored before it.
     """
     report = ProfileValidationService(schema=schema).validate_record(record)
-    _refuse_first_text_length_issue(report.issues, schema=schema)
+    _refuse_first_text_length_issue(
+        tuple(
+            issue
+            for issue in report.issues
+            if issue.code == TEXT_LENGTH_ISSUE_CODE
+            and issue.path is not None
+            and schema.field(section_field_key(issue.path)).max_length is not None
+        ),
+        schema=schema,
+    )
+
+
+_STORED_TEXT_ISSUE_CODES: Final[frozenset[str]] = frozenset({TEXT_LENGTH_ISSUE_CODE, TEXT_CONTROL_CHARACTER_ISSUE_CODE})
+"""The text issues a stored value keeps without locking edits to other fields."""
 
 
 def _editable_issues(
     issues: tuple[ProfileValidationIssue, ...],
     changed_paths: frozenset[str] | None,
 ) -> tuple[ProfileValidationIssue, ...]:
-    """Drop a stored text's length from what refuses a write that does not touch it.
+    """Drop a stored text's length or control character from what refuses a write that does not touch it.
 
     Such a value stays valid to hold: its own refusal comes when a filing needs it, naming the field, so editing
     a phone number is not refused for a name no one changed.
@@ -849,7 +891,7 @@ def _editable_issues(
         return issues
     name_parts = {_IDENTITY_NAME_PATH, _IDENTITY_SURNAMES_PATH}
     touched = changed_paths | name_parts if changed_paths & name_parts else changed_paths
-    return tuple(issue for issue in issues if issue.code != TEXT_LENGTH_ISSUE_CODE or issue.path in touched)
+    return tuple(issue for issue in issues if issue.code not in _STORED_TEXT_ISSUE_CODES or issue.path in touched)
 
 
 def _blocking_profile_issues(
@@ -889,6 +931,7 @@ __all__ = [
     "NUMERIC_VALUE_ISSUE_CODE",
     "PROFILE_VALIDATION_ISSUE_CODES",
     "REQUIRED_FIELD_MISSING_CODE",
+    "TEXT_CONTROL_CHARACTER_ISSUE_CODE",
     "TEXT_LENGTH_ISSUE_CODE",
     "UNKNOWN_FIELD_ISSUE_CODE",
     "ProfileValidationService",

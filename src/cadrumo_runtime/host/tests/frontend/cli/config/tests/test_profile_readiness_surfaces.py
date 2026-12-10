@@ -120,11 +120,15 @@ def test_status_and_view_count_the_same_missing_required_fields() -> None:
     ]
 
     status = profile_cli("status")
-    evidence = json.loads(status.stdout)["result"]["precondition_action"]["evidence"]
+    result = json.loads(status.stdout)["result"]
+    evidence = result["precondition_action"]["evidence"]
     counts = [item["values"]["required_fields_missing_count"] for item in evidence]
 
     assert missing_in_view
     assert counts == [len(missing_in_view)]
+    # Status prints the full counts its page carries, beside the first missing details it names.
+    assert result["missing_required_count"] == len(missing_in_view)
+    assert result["blocking_count"] == 0
 
 
 @pytest.mark.windows_only

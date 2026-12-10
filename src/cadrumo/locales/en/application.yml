@@ -5400,6 +5400,8 @@ application:
         {maximum_utf8_bytes} UTF-8 bytes; received {utf8_byte_count}.
       profile_proof_cancelled: The profile password check was cancelled before it
         finished.
+      profile_text_control_character: The field %{field} holds a control character
+        other than a line break or a tab; remove it.
       profile_text_too_long: The field %{field} holds at most %{limit} characters;
         shorten it.
       profile_value_format: '%{field} was not saved. %{format}'
