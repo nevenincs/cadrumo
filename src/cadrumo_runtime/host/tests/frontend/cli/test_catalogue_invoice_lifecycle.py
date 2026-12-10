@@ -382,11 +382,14 @@ def test_catalogue_remove_refuses_linked_invoice(
         linked = _invoke_open_profile(session, "app", "ledger", "link", transaction_id, "--invoice-id", invoice_id)
         assert linked.exit_code == 0, linked.output
 
-        removed = session.invoke_password(
-            "app", "ledger", "invoice", "remove", invoice_id, "--yes", output_format="text"
-        )
+        removed = session.invoke_password("app", "ledger", "invoice", "remove", invoice_id, "--yes")
         assert removed.exit_code != 0, removed.output
-        assert "ERROR_INVOICE_VALIDATION" in removed.output, removed.output
+        error = require_error_document(removed.output)["error"]
+        assert error["code"] == "ERROR_INVOICE_VALIDATION", error
+        # The refusal serves its public detail: the invoice, the movements still citing it, and the unlink door.
+        assert error["context"]["invoice_id"] == invoice_id, error
+        assert transaction_id in error["context"]["linked_transaction_ids"], error
+        assert "app ledger unlink" in error["message"], error
         assert "Traceback" not in removed.output
 
         # The linked invoice was not deleted and still cites the transaction.

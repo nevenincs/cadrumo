@@ -230,7 +230,7 @@ def test_invoice_add_id_is_linkable(
             "--counterparty-name", "Proveedor SL",
             "--invoice-number", "2026-0142",
             "--invoice-date", "2026-03-10",
-            "--taxable-base", "100.00", "--iva-rate", "21",
+            "--taxable-base", "100.00", "--iva-rate", "21", "--iva-category", "domestic_general",
             "--country-code", "ES",
             output_format="text",
         )  # fmt: skip
@@ -304,7 +304,7 @@ def test_check_reports_a_one_sided_invoice_link(
             "--invoice-number", "2026-0143",
             "--invoice-date", "2026-03-10",
             "--country-code", "ES",
-            "--taxable-base", "100.00", "--iva-rate", "21",
+            "--taxable-base", "100.00", "--iva-rate", "21", "--iva-category", "domestic_general",
             output_format="text",
         )  # fmt: skip
         assert created.exit_code == 0, created.output
