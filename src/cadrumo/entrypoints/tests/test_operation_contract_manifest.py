@@ -17,6 +17,7 @@ from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
 
 import pytest
+from pydantic import ValidationError
 
 from ...application.operations.contract_manifest import (
     OPERATION_CONTRACT_MANIFEST_PARTS,
@@ -27,6 +28,7 @@ from ...application.operations.contract_manifest import (
     load_operation_contract_manifest,
 )
 from ...application.operations.person_act_declaration import OperationPersonAct
+from ...application.operations.registry import OperationRegistry
 from ...core.errors.hierarchy import InternalInvariantError
 from ...core.resources.bundled_data import packaged_data
 from ..operation_composition import (
@@ -83,6 +85,27 @@ def test_contracts_are_answered_from_the_manifest() -> None:
     assert registry.public_contract_set == manifest.contract_set
     for entry in manifest.operations:
         assert registry.lookup_public_contract(entry.contract.definition_id) == entry.contract
+
+
+def test_descriptions_are_answered_from_the_manifest_as_the_composed_operation_describes_them() -> None:
+    manifest = load_operation_contract_manifest()
+    registry = build_manifest_operation_registry(manifest=manifest)
+    entry = _entry_in(manifest, _GROUP)
+    definition_id = entry.contract.definition_id
+    described = registry.describe_public_definition(definition_id)
+    assert not registry._definitions
+    assert described.contract == entry.contract
+    assert described.request_json_schema == entry.request_json_schema
+    composed = OperationRegistry.describe_public_definition(registry, definition_id)
+    assert composed == described
+
+
+def test_a_manifest_entry_whose_request_schema_misses_its_fingerprint_is_refused() -> None:
+    entry = _entry_in(load_operation_contract_manifest(), _GROUP)
+    recorded = entry.model_dump(mode="json")
+    recorded["request_json_schema"] = {**entry.request_json_schema, "title": "Another schema"}
+    with pytest.raises(ValidationError, match="does not match its registered fingerprint"):
+        OperationContractManifestEntryV1.model_validate_json(json.dumps(recorded))
 
 
 def test_a_manifest_recording_an_outdated_contract_refuses_composition() -> None:
@@ -190,6 +213,8 @@ registry = build_manifest_operation_registry()
 assert registry.public_contract_set.definitions
 for entry in manifest.operations:
     registry.lookup_public_contract(entry.contract.definition_id)
+    registry.describe_public_definition(entry.contract.definition_id)
+registry.declared_person_acts()
 registry.ephemeral_secret_lifetimes()
 registry.declares_transient_financial_operands()
 owned = {entry.module for entry in manifest.operations} | {"cadrumo." + entry.group for entry in manifest.operations}

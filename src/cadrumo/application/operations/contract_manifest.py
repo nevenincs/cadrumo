@@ -26,7 +26,7 @@ from threading import RLock
 from types import MappingProxyType
 from typing import Literal, Self, override
 
-from pydantic import BaseModel, Field, PrivateAttr, field_validator, model_validator
+from pydantic import BaseModel, Field, JsonValue, PrivateAttr, field_validator, model_validator
 
 from ...core.errors.hierarchy import pydantic_validation_boundary
 from ...core.identity.digest import ContentDigest
@@ -40,6 +40,7 @@ from .person_act_declaration import OperationPersonAct
 from .registry import (
     OperationPublicContractSetV1,
     OperationPublicDefinitionContractV1,
+    OperationPublicDefinitionDescriptionV1,
     OperationPublicDefinitionRegistrationV1,
     OperationRegistry,
     OperationSchemaBindingV1,
@@ -64,7 +65,12 @@ OperationGroupBuilder = Callable[[str], OperationGroupBuild]
 
 
 class OperationContractManifestEntryV1(BaseModel):
-    """One registered operation: its contract, whose act it is, and where its definition is composed."""
+    """One registered operation: its contract and request schema, whose act it is, and where it is composed.
+
+    The request schema is the one its contract's fingerprint names, so a
+    description is answered without importing the request model; an entry
+    whose schema does not reproduce the fingerprint is refused on load.
+    """
 
     model_config = STRICT_FROZEN_CONFIG
 
@@ -73,6 +79,21 @@ class OperationContractManifestEntryV1(BaseModel):
     person_act: OperationPersonAct
     ephemeral_secret_lifetime_seconds: float | None = Field(default=None, gt=0, le=4096)
     contract: OperationPublicDefinitionContractV1
+    request_json_schema: dict[str, JsonValue]
+
+    @model_validator(mode="after")
+    @pydantic_validation_boundary
+    def _validate_request_schema(self) -> OperationContractManifestEntryV1:
+        # The description checks the schema against the contract's fingerprint.
+        _ = self.description
+        return self
+
+    @cached_property
+    def description(self) -> OperationPublicDefinitionDescriptionV1:
+        """The operation's public description, its schema proven by the contract's fingerprint."""
+        return OperationPublicDefinitionDescriptionV1(
+            contract=self.contract, request_json_schema=self.request_json_schema
+        )
 
 
 class OperationContractManifestV1(BaseModel):
@@ -133,6 +154,9 @@ class OperationContractManifestV1(BaseModel):
                     person_act=definition.person_act,
                     ephemeral_secret_lifetime_seconds=None if lifetime is None else lifetime.total_seconds(),
                     contract=registry.lookup_public_contract(definition.definition_id),
+                    request_json_schema=registry.describe_public_definition(
+                        definition.definition_id
+                    ).request_json_schema,
                 )
             )
         contracts = registry.public_contract_set
@@ -240,6 +264,14 @@ class ManifestOperationRegistry(OperationRegistry):
         if entry is None:
             raise KeyError(f"operation definition has no public contract: {definition_id!r}")
         return entry.contract
+
+    @override
+    def describe_public_definition(self, definition_id: str) -> OperationPublicDefinitionDescriptionV1:
+        """Return the manifest description without composing the operation or importing its request model."""
+        entry = self._manifest.entries.get(definition_id)
+        if entry is None:
+            raise KeyError(f"operation definition has no public contract: {definition_id!r}")
+        return entry.description
 
     @override
     def lookup_public_registration(self, definition_id: str) -> OperationPublicDefinitionRegistrationV1:

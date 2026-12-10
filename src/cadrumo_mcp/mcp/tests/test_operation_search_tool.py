@@ -24,9 +24,11 @@ from cadrumo.application.operations.person_acts import declared_persons_acts
 from cadrumo.application.operations.registry import OperationPublicDefinitionDescriptionV1, OperationRegistry
 from cadrumo.core.operations import OperationFrontendProjection
 from cadrumo.core.time.clock import now
+from cadrumo_client.contracts.access_refusals import AccessDenialCode
 from cadrumo_client.contracts.access_vocabulary import AccessScope
 from cadrumo_client.contracts.contracts import RefusalCode, RefusalError
 from cadrumo_client.contracts.deadline_budget import DEFAULT_TIMEOUT_POLICY
+from cadrumo_client.contracts.operation_access import OperationContractsReply, OperationContractWithheld
 from cadrumo_client.transport.frontend_client import FrontendClient
 from cadrumo_client.transport.frontend_client_contracts import FrontendRefusedError
 from cadrumo_mcp.mcp.access_scope import surface_scope
@@ -83,6 +85,7 @@ class AdmittedClient:
         self.session_id = uuid4()
         self.registry = registry
         self.described: list[str] = []
+        self.permitted_reads = 0
         self.closed = False
         operations = {definition.definition_id for definition in registry.definitions} | {_DENIED_DEFINITION_ID}
         self._status = admitted_access_status(
@@ -102,6 +105,29 @@ class AdmittedClient:
         if definition_id in self.refusals:
             raise FrontendRefusedError(self.refusals[definition_id])
         return self.registry.describe_public_definition(definition_id)
+
+    def describe_each(self, definition_ids: tuple[str, ...], *, deadline: float) -> OperationContractsReply:
+        """Answer as the runtime's one-exchange read does: each definition described or withheld with its reason."""
+        assert deadline > 0
+        self.permitted_reads += 1
+        descriptions: list[OperationPublicDefinitionDescriptionV1] = []
+        withheld: list[OperationContractWithheld] = []
+        for definition_id in definition_ids:
+            try:
+                descriptions.append(AdmittedClient.describe(self, definition_id, deadline=deadline))
+            except FrontendRefusedError as refused:
+                if self.failure is not None:
+                    raise
+                withheld.append(
+                    OperationContractWithheld(definition_id=definition_id, code=AccessDenialCode(refused.reason))
+                )
+        return OperationContractsReply(
+            request_id=uuid4(),
+            runtime_boot_id=uuid4(),
+            connection_id=uuid4(),
+            descriptions=tuple(descriptions),
+            withheld=tuple(withheld),
+        )
 
     def operation(self, request: object, *, deadline: float) -> NoReturn:
         assert deadline > 0
@@ -177,10 +203,13 @@ async def test_search_ranks_admitted_contracts_with_the_command_ranker(query: st
             assert row["subject_kind"] == contract.subject_reference.kind.value
         if query == AUTH_READ_OPERATION_DEFINITION_ID:
             assert client.described == [AUTH_READ_OPERATION_DEFINITION_ID]
+            assert client.permitted_reads == 0
         else:
             assert sorted(client.described) == sorted(
                 {definition.definition_id for definition in registry.definitions} | {_DENIED_DEFINITION_ID}
             )
+            # Ranking needs every contract in scope: one exchange reads them all.
+            assert client.permitted_reads == 1
     finally:
         await adapter.close()
     assert client.closed
@@ -244,18 +273,27 @@ class _SlowConnectionClient(AdmittedClient):
             raise RefusalError(RefusalCode.TIMEOUT)
         return super().describe(definition_id, deadline=deadline)
 
+    @override
+    def describe_each(self, definition_ids: tuple[str, ...], *, deadline: float) -> OperationContractsReply:
+        self._require_open()
+        time.sleep(self.read_seconds)
+        if time.monotonic() > deadline:
+            self.cut.extend(definition_ids)
+            raise RefusalError(RefusalCode.TIMEOUT)
+        return super().describe_each(definition_ids, deadline=deadline)
+
 
 @pytest.mark.anyio
 async def test_a_search_out_of_time_keeps_the_session_and_resumes_from_what_it_read(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A search longer than its budget refuses between reads, and a retry finishes from the cache."""
+    """A search longer than its budget refuses after its read, and a retry finishes from the cache."""
     profile_id = uuid4()
     client = _SlowConnectionClient(profile_id, operation_search_tool_registry(), read_seconds=0.06)
     adapter = RuntimeMcpAdapter(profile_id=profile_id, client=cast(FrontendClient, client))
     try:
         with monkeypatch.context() as budget:
-            # Four contract reads cannot fit; the first read already reaches past the budget.
+            # The one read of every contract already reaches past the budget.
             budget.setattr(admitted_operations, "TIMEOUT", 0.05)
             late = await adapter.call("search", {"query": "ledger"})
         assert client.cut == []
@@ -270,7 +308,10 @@ async def test_a_search_out_of_time_keeps_the_session_and_resumes_from_what_it_r
     ]
     assert "session" not in found
     # Contracts read before the refusal are not read again.
+    # Only the operation the runtime does not offer, never remembered, is asked about again.
+    assert client.permitted_reads == 2
     assert [client.described.count(definition_id) for definition_id in _PERMITTED_IDS] == [1, 1, 1]
+    assert client.described.count(_DENIED_DEFINITION_ID) == 2
 
 
 _PERMITTED_IDS = sorted(

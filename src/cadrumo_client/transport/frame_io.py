@@ -32,7 +32,11 @@ if TYPE_CHECKING:
     from ..contracts.access_management import ProfileResume, SessionInventoryReply, SessionInventoryTransfer
     from ..contracts.bootstrap import PasswordReset
     from ..contracts.enrollment_access import EnrollmentSubmit
-    from ..contracts.operation_access import OperationSecret
+    from ..contracts.operation_access import (
+        OperationContractsReply,
+        OperationContractsTransfer,
+        OperationSecret,
+    )
     from ..contracts.profile_access import ProfileLogin, ProfileStatus, ProfileStatusTransfer
 
 MAXIMUM_FRAME_BYTES = 64 * 1024
@@ -179,10 +183,17 @@ def write_session_inventory(channel: ByteChannel, inventory: SessionInventoryRep
     _write_bounded_reply(channel, inventory, SessionInventoryTransfer, deadline=deadline)
 
 
+def write_operation_contracts(channel: ByteChannel, reply: OperationContractsReply, *, deadline: float) -> None:
+    """Write a description set in one frame when it fits, else announced and chunked."""
+    from ..contracts.operation_access import OperationContractsTransfer
+
+    _write_bounded_reply(channel, reply, OperationContractsTransfer, deadline=deadline)
+
+
 def _write_bounded_reply(
     channel: ByteChannel,
-    reply: ProfileStatus | SessionInventoryReply,
-    transfer_type: type[ProfileStatusTransfer] | type[SessionInventoryTransfer],
+    reply: ProfileStatus | SessionInventoryReply | OperationContractsReply,
+    transfer_type: type[ProfileStatusTransfer] | type[SessionInventoryTransfer] | type[OperationContractsTransfer],
     *,
     deadline: float,
 ) -> None:
@@ -277,9 +288,18 @@ def read_session_inventory(
     return _read_bounded_reply(channel, header, SessionInventoryReply, deadline=deadline)
 
 
-def _read_bounded_reply[Reply: ProfileStatus | SessionInventoryReply](
+def read_operation_contracts(
+    channel: ByteChannel, header: OperationContractsTransfer, *, deadline: float
+) -> OperationContractsReply:
+    """Release only a complete description set matching its transfer identity."""
+    from ..contracts.operation_access import OperationContractsReply
+
+    return _read_bounded_reply(channel, header, OperationContractsReply, deadline=deadline)
+
+
+def _read_bounded_reply[Reply: ProfileStatus | SessionInventoryReply | OperationContractsReply](
     channel: ByteChannel,
-    header: ProfileStatusTransfer | SessionInventoryTransfer,
+    header: ProfileStatusTransfer | SessionInventoryTransfer | OperationContractsTransfer,
     reply_type: type[Reply],
     *,
     deadline: float,

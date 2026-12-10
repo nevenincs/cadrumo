@@ -170,10 +170,16 @@ def _ranked_page(
     offset = _offset(cursor)
     permitted: list[OperationPublicDefinitionDescriptionV1] = []
     unavailable: list[dict[str, str]] = []
+    withheld = _read_missing(client, contracts, scope)
     for definition_id in scope:
         # Contracts already read stay cached, so a retry resumes where this stopped.
         if time.monotonic() >= deadline:
             raise RefusalError(RefusalCode.TIMEOUT)
+        code = withheld.get(definition_id)
+        if code is not None:
+            if _offered_but_unavailable(code):
+                unavailable.append({"definition_id": definition_id, "code": code})
+            continue
         description = _described(client, contracts, definition_id, unavailable)
         if description is not None:
             permitted.append(description)
@@ -182,6 +188,32 @@ def _ranked_page(
     if offset + limit < len(ranked):
         page["next_cursor"] = str(offset + limit)
     return page
+
+
+def _read_missing(client: FrontendClient, contracts: OperationContractCache, scope: list[str]) -> dict[str, str]:
+    """Read, in one exchange, every contract of the scope not yet remembered.
+
+    The runtime describes those this session may see and withholds the rest
+    with the reason one read of it would give; the descriptions are remembered
+    as single reads are. Return the withheld reasons by definition.
+    """
+    missing = tuple(definition_id for definition_id in scope if contracts.remembered(client, definition_id) is None)
+    if not missing:
+        return {}
+    answered = client.describe_each(missing, deadline=time.monotonic() + _CONTRACT_READ_SECONDS)
+    for description in answered.descriptions:
+        contracts.remember(client, description)
+    return {item.definition_id: item.code.value for item in answered.withheld}
+
+
+def _offered_but_unavailable(code: str) -> bool:
+    """Whether a withheld definition is listed as unavailable rather than simply not offered."""
+    if code in _NOT_OFFERED:
+        return False
+    if code in _UNAVAILABLE_OPERATION:
+        return True
+    # A reason that concerns more than one definition refuses the read itself, never one definition.
+    raise RefusalError(RefusalCode.INVALID_FRAME)
 
 
 def _offset(cursor: str | None) -> int:

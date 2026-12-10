@@ -8,6 +8,7 @@ from ..contracts.contracts import RefusalCode, RefusalError
 from ..contracts.operation_access import (
     OperationAcknowledged,
     OperationContractReply,
+    OperationContractsReply,
     OperationFinancialInput,
     OperationManaged,
     OperationObserved,
@@ -60,6 +61,7 @@ class OperationTransport(EnrollmentTransport):
                     | OperationAcknowledged
                     | OperationObserved
                     | OperationContractReply
+                    | OperationContractsReply
                     | OperationProjected
                     | OperationPage
                     | OperationManaged

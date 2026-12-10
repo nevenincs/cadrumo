@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import time
-from collections.abc import Callable, Generator
+from collections.abc import Callable, Generator, Mapping
 from contextlib import contextmanager, suppress
 from datetime import datetime
 from pathlib import Path
@@ -32,10 +32,10 @@ from cadrumo.application.operations.models import OperationDefinitionId, Operati
 from cadrumo.application.operations.person_acts import (
     OperationPolicyRow,
     eligible_for_outside_agent,
-    operation_policy_row,
     operation_policy_table,
 )
 from cadrumo.application.operations.registry import (
+    OperationPublicDefinitionDescriptionV1,
     OperationRegistry,
 )
 from cadrumo.application.user_profile.access_contracts import (
@@ -144,6 +144,7 @@ class RuntimeProfileHost:
         """
         self.store, self._registry = store, registry
         self._outside_agent_operations: frozenset[OperationDefinitionId] | None = None
+        self._policy_rows: Mapping[str, OperationPolicyRow] | None = None
         self._contracts = registry.public_contract_set
         self._connected, self._logins, self._admitting = connected, logins, admitting
         self._recipient = recipient
@@ -537,14 +538,28 @@ class RuntimeProfileHost:
         if eligible is None:
             eligible = self._outside_agent_operations = frozenset(
                 definition_id
-                for definition_id, row in operation_policy_table(self._registry).items()
+                for definition_id, row in self._operation_policy_rows().items()
                 if eligible_for_outside_agent(row)
             )
         return eligible
 
     def operation_policy_row(self, definition_id: str) -> OperationPolicyRow:
-        """Return the policy row the registered definition declares; an unregistered one raises ``KeyError``."""
-        return operation_policy_row(self._registry.lookup(definition_id))
+        """Return the policy row the registered definition declares; an unregistered one raises ``KeyError``.
+
+        The rows come from each definition's declared act, which the registry
+        answers without composing the operation.
+        """
+        return self._operation_policy_rows()[definition_id]
+
+    def describe_public_definition(self, definition_id: str) -> OperationPublicDefinitionDescriptionV1:
+        """Return a registered operation's public description; an unregistered one raises ``KeyError``."""
+        return self._registry.describe_public_definition(definition_id)
+
+    def _operation_policy_rows(self) -> Mapping[str, OperationPolicyRow]:
+        rows = self._policy_rows
+        if rows is None:
+            rows = self._policy_rows = operation_policy_table(self._registry)
+        return rows
 
     def facts(self, connection_id: UUID) -> SessionAuthorityFacts:
         """Observe committed profile fencing and native dependencies as their OS-invalidated observations stand."""

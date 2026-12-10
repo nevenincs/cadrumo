@@ -567,15 +567,14 @@ class ProfileWorkerOperationHost:
     def contract(self, session_id: UUID, definition_id: str) -> OperationPublicDefinitionContractV1:
         """Resolve an allowed definition from the real production service inventory."""
         # The access policy reads the operation registry, which a ready worker has not imported yet.
-        from cadrumo.application.operations.person_acts import eligible_for_outside_agent, operation_policy_row
+        from cadrumo.application.operations.person_acts import eligible_for_outside_agent, operation_policy_table
         from cadrumo.application.user_profile.access_policy import scope_admits_operation
 
         lease = self.custody.require(session_id)
         registry = self.composed().observation.registry
-        try:
-            eligible = eligible_for_outside_agent(operation_policy_row(registry.lookup(definition_id)))
-        except KeyError:
-            eligible = False
+        # The declared act answers the row without composing the operation, as a description needs no handler.
+        row = operation_policy_table(registry).get(definition_id)
+        eligible = row is not None and eligible_for_outside_agent(row)
         if not scope_admits_operation(lease.scope, definition_id, eligible=eligible):
             raise AutomationCustodyError(AutomationCustodyCode.CREDENTIAL_REJECTED)
         for definition in self.composed().public_contracts.definitions:

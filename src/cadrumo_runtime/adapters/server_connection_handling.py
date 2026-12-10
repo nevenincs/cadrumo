@@ -40,6 +40,7 @@ from cadrumo_client.contracts.installation_requests import InstallationActReques
 from cadrumo_client.contracts.model_runs import ModelRunCompleteRequest, ModelRunFetchRequest
 from cadrumo_client.contracts.operation_access import (
     OperationContract,
+    OperationContracts,
     OperationControl,
     OperationFinancialInput,
     OperationManage,
@@ -129,6 +130,7 @@ _DOOR_KEY_SESSION_REQUESTS: Final = (
     OperationControl,
     OperationObserve,
     OperationContract,
+    OperationContracts,
     OperationResult,
     OperationResultPage,
     OperationReview,
@@ -419,6 +421,7 @@ class RuntimeConnectionHandling:
             | OperationControl
             | OperationObserve
             | OperationContract
+            | OperationContracts
             | OperationResult
             | OperationResultPage
             | OperationReview

@@ -55,6 +55,16 @@ class OperationContractCache:
         self._entries[definition_id] = description
         return description
 
+    def remembered(self, client: FrontendClient, definition_id: str) -> OperationPublicDefinitionDescriptionV1 | None:
+        """Return the description remembered for this session, or ``None``."""
+        self._bind(client)
+        return self._entries.get(definition_id)
+
+    def remember(self, client: FrontendClient, description: OperationPublicDefinitionDescriptionV1) -> None:
+        """Remember a description the runtime just returned to this session."""
+        self._bind(client)
+        self._entries[description.contract.definition_id] = description
+
     def _bind(self, client: FrontendClient) -> None:
         owner = (client.profile_id, client.session_id)
         if owner != self._owner:

@@ -29,6 +29,7 @@ from cadrumo.application.operations.registry import OperationPublicDefinitionDes
 from cadrumo.core.operations import OperationFrontendProjection
 from cadrumo.core.time.clock import now
 from cadrumo_client.contracts.deadline_budget import DEFAULT_TIMEOUT_POLICY
+from cadrumo_client.contracts.operation_access import OperationContractsReply
 from cadrumo_client.transport.frontend_client import FrontendClient
 from cadrumo_mcp.mcp.access_scope import surface_scope
 
@@ -88,6 +89,16 @@ class _AdmittedClient:
         assert deadline > 0
         self.described.append(definition_id)
         return self.registry.describe_public_definition(definition_id)
+
+    def describe_each(self, definition_ids: tuple[str, ...], *, deadline: float) -> OperationContractsReply:
+        """Describe each named definition in one exchange, as the runtime does for a scope that holds them all."""
+        return OperationContractsReply(
+            request_id=uuid4(),
+            runtime_boot_id=uuid4(),
+            connection_id=uuid4(),
+            descriptions=tuple(self.describe(definition_id, deadline=deadline) for definition_id in definition_ids),
+            withheld=(),
+        )
 
     def subscribe_session_retirement(self, receive: object) -> None:
         """The runtime retires no lease of this double."""

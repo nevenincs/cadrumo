@@ -27,6 +27,9 @@ from cadrumo_client.contracts.operation_access import (
     OperationAcknowledged,
     OperationContract,
     OperationContractReply,
+    OperationContracts,
+    OperationContractsReply,
+    OperationContractWithheld,
     OperationControl,
     OperationFinancialInput,
     OperationManage,
@@ -57,7 +60,7 @@ from cadrumo_client.contracts.view_stream import (
     ViewAttachRequest,
     ViewConnect,
 )
-from cadrumo_client.transport.frame_io import write_document, write_secret
+from cadrumo_client.transport.frame_io import write_document, write_operation_contracts, write_secret
 from cadrumo_client.transport.protected_frames import read_operation_input
 from cadrumo_runtime.contracts.profile_worker import ProfileWorkerOperationReceipt
 from cadrumo_runtime.contracts.worker_authorization import WorkerAuthorityRequest
@@ -78,6 +81,9 @@ _OPERATION_WATCHES_PER_CONNECTION = 64
 # A person's submitted changes not yet observed settled; the oldest gives way.
 _PERSON_WRITES_PENDING = 256
 
+_WITHHELD_ONE_DEFINITION: Final = frozenset({AccessDenialCode.OPERATION_DENIED, AccessDenialCode.PERSON_ACT_REQUIRED})
+"""Refusals that concern one definition, so a description set withholds it and describes the rest."""
+
 _SAVED_EFFECTS: Final = frozenset({OperationEffect.UPDATED, OperationEffect.PARTIAL})
 """Settled effects that saved a change; an unknown effect is no evidence that anything saved."""
 
@@ -87,6 +93,7 @@ if TYPE_CHECKING:
 
 type _RuntimeOperationReplyRequest = (
     OperationContract
+    | OperationContracts
     | OperationSubmitPayload
     | OperationSubmit
     | OperationControl
@@ -180,7 +187,12 @@ def _carries_change(request: OperationRequest) -> bool:
     """Whether ``request`` asks the worker for a change, rather than to read or describe what exists."""
     return not isinstance(
         request,
-        OperationContract | OperationObserve | OperationResult | OperationResultPage | OperationReview,
+        OperationContract
+        | OperationContracts
+        | OperationObserve
+        | OperationResult
+        | OperationResultPage
+        | OperationReview,
     )
 
 
@@ -395,7 +407,10 @@ class ProfileConnectionOperationMixin:
                 deadline = time.monotonic() + 5
             # Write errors propagate: a partially written frame is never retried
             # as a refusal. No private payload escapes the scope of its fence.
-            write_document(channel, reply, deadline=deadline)
+            if isinstance(reply, OperationContractsReply):
+                write_operation_contracts(channel, reply, deadline=deadline)
+            else:
+                write_document(channel, reply, deadline=deadline)
             if isinstance(reply, OperationProjected) and reply.secret_byte_count is not None:
                 write_secret(channel, secret_reply, deadline=deadline)
         if served_by is None:
@@ -654,6 +669,8 @@ class ProfileConnectionOperationMixin:
     ) -> tuple[OperationReply, datetime | None]:
         if isinstance(request, OperationContract):
             return self._contract_reply(connection, host, context, request, release_guard=release_guard)
+        if isinstance(request, OperationContracts):
+            return self._contracts_reply(connection, host, context, request, release_guard=release_guard)
         if isinstance(request, OperationSubmitPayload):
             return self._submit_payload_reply(connection, host, channel, request, release_guard=release_guard)
         # Worker callbacks need this same profile guard; never hold it while
@@ -694,6 +711,54 @@ class ProfileConnectionOperationMixin:
             connection_id=context.connection_id,
             contract=contract,
             request_json_schema=description.request_json_schema,
+        )
+        return reply, status.status.session_expires_at
+
+    def _contracts_reply(
+        self: RuntimeProfileConnections,
+        connection: ProfileConnection,
+        host: RuntimeProfileHost,
+        context: ConnectionContext,
+        request: OperationContracts,
+        *,
+        release_guard: ExitStack,
+    ) -> tuple[OperationContractsReply, datetime | None]:
+        """Describe each named definition as one read of it would, all under one fence.
+
+        The descriptions are the registry's own, read from the shipped manifest
+        without composing any operation, so no worker is borrowed and the
+        fence is held from the status read through the final write.
+        """
+        release_guard.enter_context(host.guard)
+        status = _admitted_status(self._status(connection, host, request.request_id, request.session_id))
+        scope = status.status.effective_scope.operations
+        descriptions = []
+        withheld = []
+        for definition_id in sorted(set(request.definition_ids)):
+            try:
+                if definition_id not in scope:
+                    raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_DENIED)
+                description = host.describe_public_definition(definition_id)
+                _require_scope_admits(connection, host, definition_id)
+                # The access policy refuses it at submission too; it is not described to an automation either.
+                self._require_operation_policy(description.contract, connection, host, request.session_id)
+            except KeyError:
+                withheld.append(
+                    OperationContractWithheld(definition_id=definition_id, code=AccessDenialCode.OPERATION_UNAVAILABLE)
+                )
+                continue
+            except ProfileAccessRefusedError as refused:
+                if refused.reason not in _WITHHELD_ONE_DEFINITION:
+                    raise
+                withheld.append(OperationContractWithheld(definition_id=definition_id, code=refused.reason))
+                continue
+            descriptions.append(description)
+        reply = OperationContractsReply(
+            request_id=request.request_id,
+            runtime_boot_id=self.boot,
+            connection_id=context.connection_id,
+            descriptions=tuple(descriptions),
+            withheld=tuple(withheld),
         )
         return reply, status.status.session_expires_at
 

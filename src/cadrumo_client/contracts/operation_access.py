@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from typing import Annotated, ClassVar, Literal
+from typing import Annotated, ClassVar, Final, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, Field, JsonValue
@@ -21,11 +21,16 @@ from cadrumo.application.operations.frontend_requests import (
     OperationSubmissionReceiptV1,
 )
 from cadrumo.application.operations.models import OperationDefinitionId, OperationId, OperationReference
-from cadrumo.application.operations.registry import OperationPublicDefinitionContractV1
+from cadrumo.application.operations.registry import (
+    OperationPublicDefinitionContractV1,
+    OperationPublicDefinitionDescriptionV1,
+)
 from cadrumo.application.operations.secret_reply import MAXIMUM_SECRET_REPLY_BYTES
 from cadrumo.application.operations.secret_submission import OperationSecretRequirement
+from cadrumo.core.identity.digest import ContentDigest
 from cadrumo.core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 
+from .access_refusals import AccessDenialCode
 from .access_vocabulary import AccessAction
 from .projection_pages import ProjectionPage, ProjectionPageRequest
 from .submission_payload import (
@@ -128,6 +133,19 @@ class OperationContract(OperationTarget):
     definition_id: OperationDefinitionId
 
 
+OPERATION_CONTRACTS_MAXIMUM_DEFINITIONS: Final = 1024
+"""The most definitions one description read names; every registered operation fits within it."""
+
+
+class OperationContracts(OperationTarget):
+    """Discover several permitted current registered definitions in one exchange, each as one read would."""
+
+    action: Literal["operation_contracts"] = "operation_contracts"
+    definition_ids: tuple[OperationDefinitionId, ...] = Field(
+        min_length=1, max_length=OPERATION_CONTRACTS_MAXIMUM_DEFINITIONS
+    )
+
+
 class OperationResult(OperationTarget):
     """Request only a registered canonical result projection at its exact revision."""
 
@@ -165,6 +183,7 @@ type OperationRequest = (
     | OperationControl
     | OperationObserve
     | OperationContract
+    | OperationContracts
     | OperationResult
     | OperationResultPage
     | OperationReview
@@ -217,6 +236,38 @@ class OperationContractReply(OperationReplyIdentity):
     request_json_schema: dict[str, JsonValue]
 
 
+class OperationContractWithheld(BaseModel):
+    """A definition asked for that this session may not be described, and the reason one read of it gives."""
+
+    model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
+    definition_id: OperationDefinitionId
+    code: AccessDenialCode
+
+
+class OperationContractsReply(OperationReplyIdentity):
+    """Every definition asked for: described, or withheld with the reason one read of it gives.
+
+    Each description is the one :class:`OperationContractReply` carries for its
+    definition, under the same checks, all observed under one profile fence.
+    """
+
+    kind: Literal["operation_contracts"] = "operation_contracts"
+    descriptions: tuple[OperationPublicDefinitionDescriptionV1, ...]
+    withheld: tuple[OperationContractWithheld, ...]
+
+
+OPERATION_CONTRACTS_MAXIMUM_BYTES: Final = 8 * 1024 * 1024
+"""The bound of one transferred description set; every registered operation's description fits well within it."""
+
+
+class OperationContractsTransfer(OperationReplyIdentity):
+    """Announce an :class:`OperationContractsReply` too large for one frame, correlated before its chunks are read."""
+
+    kind: Literal["operation_contracts_transfer"] = "operation_contracts_transfer"
+    byte_count: Annotated[int, Field(ge=MINIMUM_JSON_DOCUMENT_BYTES, le=OPERATION_CONTRACTS_MAXIMUM_BYTES)]
+    payload_digest: ContentDigest
+
+
 class OperationProjected(OperationReplyIdentity):
     """Canonical projection envelope already validated by its registered owner.
 
@@ -259,6 +310,8 @@ type OperationReply = (
     | OperationAcknowledged
     | OperationObserved
     | OperationContractReply
+    | OperationContractsReply
+    | OperationContractsTransfer
     | OperationProjected
     | OperationManaged
     | OperationPage
