@@ -196,7 +196,7 @@ def test_deleting_a_populated_optional_field_from_disk_surfaces_as_refusal(tmp_p
         )
 
         def mutate(envelope):
-            invoice_dict = envelope["payload"]["invoices"][invoice.invoice_id]
+            invoice_dict = envelope["payload"]
             assert invoice_dict["fx_rate"] == "0.8623", (
                 "fixture must serialise a real fx_rate for this proof test to be meaningful"
             )
@@ -234,7 +234,7 @@ def test_a_genuinely_unparseable_optional_field_still_refuses(tmp_path: Path) ->
         )
 
         def mutate(envelope):
-            invoice_dict = envelope["payload"]["invoices"][invoice.invoice_id]
+            invoice_dict = envelope["payload"]
             invoice_dict["fx_rate"] = "not-a-number"
 
         mutate_encrypted_secure_object_json(profile.repository._engine, row_statement=stmt, mutate=mutate)

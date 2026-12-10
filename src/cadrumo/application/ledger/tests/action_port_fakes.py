@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from datetime import UTC, datetime
 from hashlib import sha256 as compute_sha256
 from pathlib import Path
@@ -15,6 +15,7 @@ from ....domain.attachments.protocols import AttachmentStoreProtocol
 from ....domain.buckets.event import BucketEventHistoryCatalogue
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.invoices.catalogue import InvoiceCatalogue
+from ....domain.invoices.models import Invoice
 from ....domain.modelos.calculation_revision import CalculationRevisionCatalogue
 from ....domain.modelos.protocols import CalculationRevisionCatalogueRepositoryProtocol
 from ....domain.modelos.work_unit import WorkUnitCatalogue
@@ -98,20 +99,40 @@ class EmptyInvoiceRepository(InvoiceCatalogueCoCommitWriterProtocol):
         return self._catalogue, self._revision_id
 
     @override
-    def to_secure_object_write(
-        self,
-        catalogue: InvoiceCatalogue,
-        *,
-        expected_revision_id: str | None = None,
-    ) -> SecureObjectWrite:
-        del expected_revision_id
-        return SecureObjectWrite(
-            namespace="application-test-invoices",
-            object_key="classification",
-            classification=SensitivityClass.FINANCIAL,
-            schema_version=1,
-            written_at=datetime.now(UTC),
-            payload=catalogue.model_dump_json().encode("utf-8"),
+    def load_by_ids(self, invoice_ids: Iterable[str]) -> InvoiceCatalogue:
+        named = set(invoice_ids)
+        return InvoiceCatalogue.model_validate(
+            {"invoices": {key: value for key, value in self._catalogue.invoices.items() if key in named}}
+        )
+
+    @override
+    def invoice_ids_with_prefix(self, prefix: str) -> tuple[str, ...]:
+        return tuple(sorted(key for key in self._catalogue.invoices if key.startswith(prefix)))
+
+    @override
+    def invoice_ids_citing(self, transaction_id: str) -> tuple[str, ...]:
+        return tuple(
+            sorted(
+                key for key, value in self._catalogue.invoices.items() if transaction_id in value.linked_transaction_ids
+            )
+        )
+
+    @override
+    def guarded_row_writes(
+        self, opened: Sequence[Invoice], written: Sequence[Invoice]
+    ) -> tuple[SecureObjectWrite, ...]:
+        held = {invoice.invoice_id: invoice for invoice in opened}
+        return tuple(
+            SecureObjectWrite(
+                namespace="application-test-invoices",
+                object_key=f"invoice:{invoice.invoice_id}",
+                classification=SensitivityClass.FINANCIAL,
+                schema_version=1,
+                written_at=datetime.now(UTC),
+                payload=invoice.model_dump_json().encode("utf-8"),
+            )
+            for invoice in written
+            if held[invoice.invoice_id] != invoice
         )
 
 

@@ -1166,18 +1166,20 @@ def save_transaction_catalogue_invoices_and_events(
     # hatch absent from BucketEventHistoryRepositoryProtocol.
     event_repository: BucketEventHistoryCoCommitWriterProtocol,
     transaction_catalogue: TransactionCatalogue,
+    opened_invoices: InvoiceCatalogue,
     invoice_catalogue: InvoiceCatalogue,
     events: tuple[BucketEvent, ...],
 ) -> None:
+    """Save the ledger, the invoices changed from ``opened_invoices`` and the events as one unit."""
+    invoice_writes = invoice_repository.guarded_row_writes(
+        tuple(opened_invoices.invoices.values()), tuple(invoice_catalogue.invoices.values())
+    )
     commit_with_guarded_events(
         event_repository=event_repository,
         events=events,
         commit=lambda event_write: transaction_repository.save_with_secure_object_writes(
             transaction_catalogue,
-            (
-                invoice_repository.to_secure_object_write(invoice_catalogue),
-                event_write,
-            ),
+            (*invoice_writes, event_write),
         ),
     )
 

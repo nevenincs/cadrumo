@@ -20,6 +20,7 @@ from .....core.secure_object_write import (
     ABSENT_SECURE_OBJECT_REVISION_ID,
     DEFAULT_WRITE_PROVENANCE,
     SecureObjectRevisionAssertion,
+    SecureObjectRoute,
     SecureObjectWrite,
 )
 from .....core.time.utc import validate_utc_aware
@@ -33,7 +34,7 @@ from .secure_object_crypto import derive_revision_id
 from .secure_object_records import SecureObjectDeletion
 from .secure_object_schema import build_revision_ancestor_ids, parse_revision_ancestor_ids
 from .session import session_scope
-from .tables import secure_namespace_generation_table, secure_objects_table
+from .tables import secure_namespace_generation_table, secure_object_route_table, secure_objects_table
 
 if TYPE_CHECKING:
     from sqlalchemy.engine import Engine
@@ -105,6 +106,36 @@ class _PendingSecureObjectWrite(NamedTuple):
     write_provenance: str
     source_event_id: str | None
     expected_revision_id: str | None
+    routes: tuple[SecureObjectRoute, ...] | None = None
+
+
+def replace_object_routes(
+    session: Connection,
+    *,
+    namespace: str,
+    object_key_digest: bytes,
+    routes: Sequence[SecureObjectRoute],
+) -> None:
+    """Make ``routes`` the keyed lookups of one stored object, inside the caller's transaction."""
+    session.execute(
+        delete(secure_object_route_table).where(
+            secure_object_route_table.c.namespace == namespace,
+            secure_object_route_table.c.object_key == object_key_digest,
+        )
+    )
+    if routes:
+        session.execute(
+            insert(secure_object_route_table),
+            [
+                {
+                    "namespace": namespace,
+                    "object_key": object_key_digest,
+                    "lookup_key": route.lookup_key,
+                    "value": route.value,
+                }
+                for route in routes
+            ],
+        )
 
 
 class RowcountResult(Protocol):
@@ -264,6 +295,24 @@ class SecureObjectWriteOperations:
         with session_scope(self._engine) as session:
             return namespace_revision_id(namespace, read_namespace_generation(session, namespace))
 
+    def routed_values(self, namespace: str, lookup_key: str) -> tuple[str, ...]:
+        """Return, in order, the values of the objects of ``namespace`` found by ``lookup_key``.
+
+        One indexed read, whatever the number of objects stored. The lookup
+        text is digested under the store's lookup key before it is compared.
+        """
+        self._check_session_freshness(namespace)
+        with session_scope(self._engine) as session:
+            statement = (
+                select(secure_object_route_table.c.value)
+                .where(
+                    secure_object_route_table.c.namespace == namespace,
+                    secure_object_route_table.c.lookup_key == lookup_key,
+                )
+                .order_by(secure_object_route_table.c.value)
+            )
+            return tuple(dict.fromkeys(str(value) for value in session.execute(statement).scalars()))
+
     def apply_batch(
         self,
         writes: tuple[SecureObjectWrite, ...],
@@ -324,6 +373,7 @@ class SecureObjectWriteOperations:
                 write_provenance=write.write_provenance,
                 source_event_id=write.source_event_id,
                 expected_revision_id=write.expected_revision_id,
+                routes=write.routes,
             )
             for write in writes
         )
@@ -415,6 +465,9 @@ class SecureObjectWriteOperations:
         """Apply every digest-addressed CAS deletion in the same pending-write transaction."""
         advance_namespace_generations(session, {removal.namespace for removal in deletions})
         for removal in deletions:
+            replace_object_routes(
+                session, namespace=removal.namespace, object_key_digest=removal.hashed_object_key, routes=()
+            )
             statement = delete(secure_objects_table).where(
                 secure_objects_table.c.namespace == removal.namespace,
                 secure_objects_table.c.object_key == removal.hashed_object_key,
@@ -496,6 +549,7 @@ class SecureObjectWriteOperations:
         write_provenance: str,
         source_event_id: str | None,
         expected_revision_id: str | None,
+        routes: tuple[SecureObjectRoute, ...] | None = None,
     ) -> _PendingSecureObjectWrite:
         """Normalise one write for the shared funnel.
 
@@ -530,6 +584,7 @@ class SecureObjectWriteOperations:
             write_provenance=write_provenance,
             source_event_id=source_event_id,
             expected_revision_id=expected_revision_id,
+            routes=routes,
         )
 
     def _write_pending_in_session(
@@ -562,6 +617,14 @@ class SecureObjectWriteOperations:
             chunk.append(write)
             seen.add(identity)
         self._flush_pending_chunk(session, chunk)
+        for write in pending:
+            if write.routes is not None:
+                replace_object_routes(
+                    session,
+                    namespace=write.namespace,
+                    object_key_digest=write.object_key_digest,
+                    routes=write.routes,
+                )
         # Counted after the rows: a refused row write then leaves the counter untouched in the same rollback.
         advance_namespace_generations(session, {write.namespace for write in pending})
 

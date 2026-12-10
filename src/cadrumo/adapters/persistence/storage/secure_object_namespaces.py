@@ -1128,7 +1128,10 @@ INVOICE_CATALOGUE_NAMESPACE = SecureObjectNamespaceDefinition(
     owner="cadrumo.domain.invoices",
     sensitivity=SensitivityClass.FINANCIAL,
     schema_version=SECURE_OBJECT_SCHEMA_VERSION_V1,
-    object_key_grammar="catalogue",
+    # One secure-object row per invoice keyed invoice:{invoice_id}. A store
+    # written before invoices had their own rows holds them all in one
+    # document under the default key until its first use turns it into rows.
+    object_key_grammar="invoice:{invoice_id}; catalogue",
     default_object_key=SECURE_OBJECT_CATALOGUE_KEY,
     scope=StorageNamespaceScope.PROFILE_LOCAL,
     custody_disposition=StorageCustodyDisposition.STRUCTURED_CUSTODY,

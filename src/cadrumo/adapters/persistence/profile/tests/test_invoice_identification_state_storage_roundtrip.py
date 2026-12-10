@@ -28,13 +28,12 @@ from .....domain.invoices.enums import IvaRate, PaymentStatus
 from .....domain.invoices.models import Invoice, InvoiceLine
 from .....domain.iva.schema import EUMemberState, InvoiceKind, IvaCategory
 from ...storage.tests.secure_sql import isolated_runtime_profile
-from ..invoices import InvoiceCatalogueRepository
+from ..invoices import InvoiceCatalogueRepository, invoice_object_key
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_persistence_adapter]
 
 # Mirrors the persistence contract in ``adapters/persistence/profile/invoices.py``.
 _INVOICE_NAMESPACE = "cadrumo.domain.invoices"
-_INVOICE_OBJECT_KEY = "catalogue"
 _INVOICE_CATALOGUE_VERSION = 1
 
 
@@ -114,20 +113,20 @@ def test_dropping_the_persisted_identification_surfaces_at_load(tmp_path: Path) 
 
         record = profile.repository.load(
             _INVOICE_NAMESPACE,
-            _INVOICE_OBJECT_KEY,
+            invoice_object_key(invoice.invoice_id),
             expected_class=SensitivityClass.FINANCIAL,
             max_supported_version=_INVOICE_CATALOGUE_VERSION,
         )
         assert record is not None
         envelope = _json.loads(record.payload.decode("utf-8"))
-        invoice_dict = envelope["payload"]["invoices"][invoice.invoice_id]
+        invoice_dict = envelope["payload"]
         assert invoice_dict.get("counterparty_identification_state") == "fr", (
             "fixture must actually persist the identification for this proof to mean anything"
         )
         del invoice_dict["counterparty_identification_state"]
         profile.repository.save(
             namespace=_INVOICE_NAMESPACE,
-            object_key=_INVOICE_OBJECT_KEY,
+            object_key=invoice_object_key(invoice.invoice_id),
             classification=record.classification,
             schema_version=record.schema_version,
             written_at=record.written_at,

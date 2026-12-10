@@ -178,9 +178,10 @@ def link_invoice_transaction_repositories(
     transactions_repo = resolve_revision_guarded_transaction_repository(
         bucket_id=bucket_id, repository=transaction_repository
     )
-    # Both loaded catalogue witnesses guard the one atomic batch. A concurrent
-    # invoice or transaction change must refuse before either side is replaced.
-    invoice_catalogue, invoice_revision_id = invoices_repo.load_revisioned()
+    # The link changes one invoice: it is read and written by its key, guarded
+    # on that row, so a concurrent change to it refuses before either side is
+    # replaced and no other invoice is read or contended with.
+    invoice_catalogue = invoices_repo.load_by_ids((invoice_id,))
     invoice = invoice_catalogue.get(invoice_id)
     if invoice is None:
         raise InvoiceLinkError(
@@ -196,7 +197,12 @@ def link_invoice_transaction_repositories(
                 "invoice_bucket_id": invoice.bucket_id or "",
             },
         )
-    invoice_write_for = invoices_repo.to_secure_object_write
+
+    def invoice_writes(result: InvoiceTransactionLinkResult) -> tuple[SecureObjectWrite, ...]:
+        return invoices_repo.guarded_row_writes(
+            tuple(invoice_catalogue.invoices.values()), tuple(result.invoices.invoices.values())
+        )
+
     if isinstance(transactions_repo, TransactionRowWriterProtocol):
         # The link changes one movement: it is read and written by its key,
         # guarded on that row, so no other movement is read or contended with.
@@ -210,7 +216,7 @@ def link_invoice_transaction_repositories(
         transactions_repo.replace_link_if_current_with_secure_object_writes(
             opened.transactions[result.transaction_id],
             result.transactions.transactions[result.transaction_id],
-            (invoice_write_for(result.invoices, expected_revision_id=invoice_revision_id), *extra_writes),
+            (*invoice_writes(result), *extra_writes),
         )
         return result
     transactions, transaction_revision_id = transactions_repo.load_revisioned()
@@ -223,10 +229,7 @@ def link_invoice_transaction_repositories(
     transactions_repo.save_if_revision_with_secure_object_writes(
         result.transactions,
         expected_revision_id=transaction_revision_id,
-        extra_writes=(
-            invoice_write_for(result.invoices, expected_revision_id=invoice_revision_id),
-            *extra_writes,
-        ),
+        extra_writes=(*invoice_writes(result), *extra_writes),
     )
     return result
 

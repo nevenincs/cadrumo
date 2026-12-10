@@ -41,8 +41,27 @@ ABSENT_SECURE_OBJECT_REVISION_ID = "0" * 64
 """CAS sentinel requiring that the addressed secure-object row is absent."""
 
 
+class SecureObjectRoute(BaseModel):
+    """One keyed lookup a stored object can be found by.
+
+    The store keeps ``lookup_key`` only as a keyed digest, so the table that
+    holds the route does not reveal what an object is found by. ``value`` is
+    stored as given and returned to whoever asks by the lookup key, so it
+    carries an identifier and nothing confidential.
+    """
+
+    model_config = STRICT_FROZEN_CONFIG
+
+    lookup_key: str = Field(min_length=1)
+    value: str = Field(min_length=1, max_length=128)
+
+
 class SecureObjectWrite(BaseModel):
     """One encrypted secure-object upsert prepared for a unit of work.
+
+    ``routes`` are the keyed lookups the object is found by once this write
+    commits: they replace the object's stored routes in the same transaction.
+    ``None`` leaves the stored routes as they are.
 
     ``written_at`` must be a UTC-aware instant. That contract is enforced at
     the storage write funnel rather than declared here as
@@ -72,6 +91,7 @@ class SecureObjectWrite(BaseModel):
     write_provenance: str = Field(default=DEFAULT_WRITE_PROVENANCE, min_length=1, max_length=255)
     source_event_id: str | None = Field(default=None, min_length=1, max_length=128)
     expected_revision_id: Hex64Str | None = None
+    routes: tuple[SecureObjectRoute, ...] | None = None
 
 
 class SecureObjectRevisionAssertion(BaseModel):
@@ -117,6 +137,7 @@ __all__ = [
     "ABSENT_SECURE_OBJECT_REVISION_ID",
     "DEFAULT_WRITE_PROVENANCE",
     "SecureObjectRevisionAssertion",
+    "SecureObjectRoute",
     "SecureObjectWrite",
     "SecureObjectWriteUnit",
 ]

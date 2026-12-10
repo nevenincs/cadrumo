@@ -58,6 +58,7 @@ from .secure_object_writes import (
     RowcountResult,
     SecureObjectWriteOperations,
     advance_namespace_generations,
+    replace_object_routes,
 )
 from .session import session_scope
 from .tables import secure_namespace_generation_table, secure_objects_table
@@ -1213,6 +1214,9 @@ class SecureObjectRepository(SecureObjectWriteOperations):
                     ),
                 )
                 deleted = bool(result.rowcount and result.rowcount > 0)
+                replace_object_routes(
+                    session, namespace=namespace, object_key_digest=secure_object_key_digest(object_key), routes=()
+                )
                 if deleted:
                     advance_namespace_generations(session, {namespace})
 

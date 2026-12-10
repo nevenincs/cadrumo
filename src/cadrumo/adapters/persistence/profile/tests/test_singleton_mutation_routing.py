@@ -48,7 +48,6 @@ from collections.abc import Callable
 import pytest
 
 from ..inventory import InventoryLedgerRepository
-from ..invoices import InvoiceCatalogueRepository
 from ..modelos_work_units import WorkUnitCatalogueRepository
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_persistence_adapter, pytest.mark.usefixtures("operation")]
@@ -68,18 +67,21 @@ _BYPASSING_WRITE_PATHS = (
 
 #: The guarded seams an APPLICATION service reaches. The invoice-catalogue
 #: services pass their change either to the repository's revision-guarded
-#: ``mutate`` verb, itself pinned in ``_GUARDED_VERBS`` below, or -- when the
-#: write must land together with its audit event -- to the audit co-commit's
-#: ``mutate_with_event``, which retries under both catalogues' revisions. Neither
-#: loads and saves the catalogue itself.
-_GUARDED_SERVICE_SEAMS = ("invoice_repository.mutate(", "audit_commit.mutate_with_event(")
+#: ``mutate`` verb or -- when the write must land together with its audit
+#: event -- to the audit co-commit: ``mutate_with_event``, which retries under
+#: both revisions, or ``add_with_event``, which writes the one new invoice only
+#: while no row holds its identity. None loads and saves the catalogue itself.
+_GUARDED_SERVICE_SEAMS = (
+    "invoice_repository.mutate(",
+    "audit_commit.mutate_with_event(",
+    "audit_commit.add_with_event(",
+)
 
 #: Every public verb that mutates a profile singleton document in place.
 _GUARDED_VERBS: tuple[tuple[str, Callable[..., object]], ...] = (
     ("InventoryLedgerRepository.create", InventoryLedgerRepository.create),
     ("InventoryLedgerRepository.record_movement", InventoryLedgerRepository.record_movement),
     ("InventoryLedgerRepository.apply_ledger_change", InventoryLedgerRepository.apply_ledger_change),
-    ("InvoiceCatalogueRepository.mutate", InvoiceCatalogueRepository.mutate),
     ("WorkUnitCatalogueRepository.mutate", WorkUnitCatalogueRepository.mutate),
 )
 _VERB_IDS = tuple(name for name, _fn in _GUARDED_VERBS)

@@ -7,7 +7,7 @@ depends only on these protocol types, not on concrete adapter classes.
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from datetime import date
 from pathlib import Path
 from typing import Protocol, runtime_checkable
@@ -16,6 +16,7 @@ from ...core.secure_object_write import SecureObjectWrite
 from ...domain.buckets.event import BucketEventHistoryCatalogue
 from ...domain.buckets.protocols import BucketEventHistoryRepositoryProtocol
 from ...domain.invoices.catalogue import InvoiceCatalogue
+from ...domain.invoices.models import Invoice
 from ...domain.invoices.protocols import InvoiceCatalogueRepositoryProtocol
 from ...domain.transactions.enums import TransactionDirection
 from ...domain.transactions.models import Transaction, TransactionCatalogue
@@ -281,16 +282,25 @@ class InvoiceCatalogueCoCommitWriterProtocol(InvoiceCatalogueRepositoryProtocol,
         """Load the catalogue with the secure-object revision observed."""
         ...
 
-    def to_secure_object_write(
-        self,
-        catalogue: InvoiceCatalogue,
-        *,
-        expected_revision_id: str | None = None,
-    ) -> SecureObjectWrite:
-        """Build the invoice secure-object write without committing it.
+    def load_by_ids(self, invoice_ids: Iterable[str], /) -> InvoiceCatalogue:
+        """Load the stored invoices among ``invoice_ids``, reading only those."""
+        ...
 
-        Core types:
-        :class:`~cadrumo.domain.invoices.catalogue.InvoiceCatalogue`.
+    def invoice_ids_with_prefix(self, prefix: str) -> tuple[str, ...]:
+        """Return, in order, the stored invoice ids starting with ``prefix``."""
+        ...
+
+    def invoice_ids_citing(self, transaction_id: str) -> tuple[str, ...]:
+        """Return, in order, the ids of the stored invoices that cite ``transaction_id``."""
+        ...
+
+    def guarded_row_writes(
+        self, opened: Sequence[Invoice], written: Sequence[Invoice]
+    ) -> tuple[SecureObjectWrite, ...]:
+        """Build the uncommitted writes turning the ``opened`` invoices into ``written``.
+
+        Each write is refused when its invoice was changed or removed since it
+        was opened; no other invoice is read or guarded.
         """
         ...
 

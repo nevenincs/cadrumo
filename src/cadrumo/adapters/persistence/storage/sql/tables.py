@@ -113,6 +113,45 @@ Columns:
   it lets an add ask "is this provider id stored" as one index probe.
 """
 
+secure_object_route_table = Table(
+    "secure_object_route",
+    metadata,
+    Column("id", Integer, primary_key=True, autoincrement=True),
+    Column("namespace", String(255), nullable=False),
+    Column("object_key", HashedLookup(), nullable=False),
+    Column("lookup_key", HashedLookup(), nullable=False),
+    Column("value", String(128), nullable=False),
+    Index("ix_secure_object_route_lookup", "namespace", "lookup_key"),
+    Index("ix_secure_object_route_object", "namespace", "object_key"),
+)
+"""The keyed lookups stored objects are found by.
+
+An encrypted object cannot be searched for what it holds. A writer that needs
+an object found by something it holds states that as a route on the write, and
+the store keeps it here in the transaction that writes the object:
+
+- ``object_key``: the object's own key digest, as in ``secure_objects``.
+- ``lookup_key``: HMAC-SHA256 of the lookup text under the store's lookup key,
+  so the table does not reveal what an object is found by.
+- ``value``: the identifier handed back to a lookup, stored as given.
+"""
+
+invoice_index_table = Table(
+    "invoice_index",
+    metadata,
+    Column("id", Integer, primary_key=True, autoincrement=True),
+    Column("invoice_id", String(64), nullable=False),
+    Column("issued_at", Date(), nullable=False),
+    UniqueConstraint("invoice_id", name="uq_invoice_index_identity"),
+    Index("ix_invoice_index_issued", "issued_at", "invoice_id"),
+)
+"""Which invoices a profile's store holds, in the order they were added, with their issue dates.
+
+Each invoice is one encrypted row that cannot be searched; this table is the
+membership, the id lookup and the date order of those rows, written in the
+transaction that adds or removes an invoice and rebuildable from the rows.
+"""
+
 ledger_transaction_lineage_table = Table(
     "ledger_transaction_lineage",
     metadata,

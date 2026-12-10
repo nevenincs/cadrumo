@@ -440,10 +440,10 @@ def test_executor_uses_canonical_builder_and_writer_with_commit_fenced_publicati
     original_commit = ports.audit_commit
 
     class _ObservedCommit:
-        def mutate_with_event(self, mutation, event, *, attempts: int = 4):
+        def add_with_event(self, invoice, event):
             assert cancellation.inside_irreversible_section
             assert events.effects == [OperationEffect.UNKNOWN]
-            return original_commit.mutate_with_event(mutation, event, attempts=attempts)
+            return original_commit.add_with_event(invoice, event)
 
     ports = replace(ports, audit_commit=_ObservedCommit())
     factory_calls: list[str] = []

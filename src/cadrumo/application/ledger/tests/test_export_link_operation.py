@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from dataclasses import replace
 from datetime import date
 from decimal import Decimal
@@ -373,11 +373,12 @@ def test_guarded_invoice_owner_recheck_refuses_changed_snapshot_before_atomic_wr
     foreign = subject.invoice.model_copy(update={"bucket_id": str(uuid4())})
     changed = InvoiceCatalogue(invoices={foreign.invoice_id: foreign})
 
-    def revised_invoice() -> tuple[InvoiceCatalogue, str]:
+    def revised_invoice(invoice_ids: Iterable[str]) -> InvoiceCatalogue:
         assert not subject.fence.active
-        return changed, "0" * 64
+        assert tuple(invoice_ids) == (foreign.invoice_id,)
+        return changed
 
-    monkeypatch.setattr(subject.invoices, "load_revisioned", revised_invoice)
+    monkeypatch.setattr(subject.invoices, "load_by_ids", revised_invoice)
     definition = _definition(subject, "link")
     request = _request(
         definition,

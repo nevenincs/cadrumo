@@ -101,8 +101,8 @@ def test_mid_batch_event_conflict_leaves_neither_invoice_nor_event(tmp_path: Pat
     assert not any(event.object_id == invoice.invoice_id for event in reloaded_events.values())
 
 
-def test_event_revision_race_retries_without_losing_either_event(tmp_path: Path) -> None:
-    """A competing audit append forces a retry and remains durable with the invoice event."""
+def test_a_competing_audit_append_stays_durable_alongside_the_invoice_event(tmp_path: Path) -> None:
+    """An audit entry appended while the invoice batch is composed is kept, and so is the invoice's."""
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
         invoice = _invoice()
         events = BucketEventHistoryRepository(objects=profile.repository)
@@ -178,7 +178,13 @@ class _EventInterleavingInvoiceRepository:
     def load_revisioned(self):
         return self._delegate.load_revisioned()
 
+    def load_by_ids(self, invoice_ids):
+        return self._delegate.load_by_ids(invoice_ids)
+
     def save_with_secure_object_writes(self, *args, **kwargs) -> None:
+        self._delegate.save_with_secure_object_writes(*args, **kwargs)
+
+    def insert_with_secure_object_writes(self, *args, **kwargs) -> None:
         if not self._interleaved:
             self._interleaved = True
             emit_bucket_event(
@@ -192,7 +198,7 @@ class _EventInterleavingInvoiceRepository:
                 payload={"marker": "concurrent-audit-entry"},
                 payload_version=1,
             )
-        self._delegate.save_with_secure_object_writes(*args, **kwargs)
+        self._delegate.insert_with_secure_object_writes(*args, **kwargs)
 
 
 def _invoice():

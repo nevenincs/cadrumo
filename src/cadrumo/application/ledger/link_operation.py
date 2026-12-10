@@ -33,7 +33,7 @@ from ...domain.invoices.errors import InvoiceLinkError
 from ..invoices.catalogue_selection import (
     InvoiceLookupRefusalReason,
     InvoiceLookupRefusedError,
-    select_catalogue_invoice_id,
+    select_stored_invoice_id,
 )
 from ..operations.access_resolution import OperationAccessContext, ResolvedOperationAccess
 from ..operations.capabilities import (
@@ -310,9 +310,9 @@ def _resolved_invoice_selector(selector: str, ports: LedgerActionPorts, bucket_i
     missing-invoice refusal against what the operator supplied; an ambiguous prefix
     raises the lookup refusal carrying its candidates.
     """
-    invoices = resolve_invoice_repository(bucket_id=bucket_id, repository=ports.invoice_repository).load()
+    invoices = resolve_invoice_repository(bucket_id=bucket_id, repository=ports.invoice_repository)
     try:
-        return select_catalogue_invoice_id(invoices.invoices.keys(), selector)
+        return select_stored_invoice_id(invoices, selector)
     except InvoiceLookupRefusedError as refusal:
         if refusal.reason is InvoiceLookupRefusalReason.AMBIGUOUS:
             raise

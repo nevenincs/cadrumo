@@ -60,6 +60,7 @@ from ..profile.counterparty_establishment import CounterpartyEstablishmentReposi
 from ..profile.credit_resolution_records import CreditResolutionRepositoryAdapter
 from ..profile.filing_drafts import ModeloDraftRepository
 from ..profile.filing_history import FilingHistoryRepositoryAdapter
+from ..profile.invoices import invoice_namespace_object_key
 from ..profile.iva_compensation_history import IvaCompensationHistoryRepository
 from ..profile.iva_remote_state import IvaRemoteStateAcquisitionManifestRepository
 from ..profile.justificante import JustificanteRepository
@@ -85,6 +86,7 @@ from .envelope.contract import Envelope
 from .namespace_registry import STORAGE_NAMESPACE_REGISTRY
 from .runtime_repository import secure_object_repository_for_bucket
 from .secure_object_namespaces import (
+    INVOICE_CATALOGUE_NAMESPACE,
     MODELO_CALCULATION_RENDERING_SNAPSHOT_NAMESPACE,
     MODELO_CALCULATION_REVISION_CATALOGUE_NAMESPACE,
     MODELO_FILING_RECORD_CATALOGUE_NAMESPACE,
@@ -192,6 +194,11 @@ def _blob_resolver(record: SecureObjectRecord, _bucket_id: str) -> str:
     return sha256_hex(unwrap_blob_payload(record.payload))
 
 
+def _invoice_resolver(record: SecureObjectRecord, _bucket_id: str) -> str:
+    # The namespace holds a row for each invoice, so the key is read from the object carried.
+    return invoice_namespace_object_key(record.payload)
+
+
 def _json_field_resolver(field: str) -> NaturalKeyResolver:
     def _resolve(record: SecureObjectRecord, _bucket_id: str) -> str:
         envelope = json.loads(record.payload.decode(UTF_8_ENCODING))
@@ -221,6 +228,7 @@ def _natural_key_resolvers(
 
     resolvers["cadrumo.domain.attachments.blobs"] = _blob_resolver
     resolvers["cadrumo.domain.attachments.manifests"] = _json_field_resolver("sha256")
+    resolvers[INVOICE_CATALOGUE_NAMESPACE.namespace] = _invoice_resolver
 
     def _observations_repo() -> CalculationObservationRepository:
         return CalculationObservationRepository()

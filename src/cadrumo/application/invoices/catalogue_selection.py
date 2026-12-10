@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Collection
 from enum import StrEnum
+from typing import Protocol
 
 from ...domain.invoices.errors import InvoiceError
 
@@ -39,6 +40,28 @@ class InvoiceLookupRefusedError(InvoiceError):
         if reason is InvoiceLookupRefusalReason.AMBIGUOUS:
             context["candidates"] = ", ".join(candidate_ids)
         super().__init__(translated_message=key, context=context)
+
+
+class _InvoiceIdsByPrefix(Protocol):
+    def invoice_ids_with_prefix(self, prefix: str) -> tuple[str, ...]:
+        """Return, in order, the stored invoice ids starting with ``prefix``."""
+        ...
+
+
+def select_stored_invoice_id(repository: _InvoiceIdsByPrefix, selector: str) -> str:
+    """Return the one stored invoice id ``selector`` names, reading only the ids that start with it.
+
+    The same rule as :func:`select_catalogue_invoice_id`, decided from the
+    stored ids that carry the selector as a prefix; an exact id is among them.
+
+    Raises:
+        InvoiceLookupRefusedError: when the selector is empty, matches nothing
+            or matches more than one id.
+    """
+    trimmed = selector.strip()
+    if not trimmed:
+        raise InvoiceLookupRefusedError(reason=InvoiceLookupRefusalReason.REQUIRED, invoice_id=trimmed)
+    return select_catalogue_invoice_id(repository.invoice_ids_with_prefix(trimmed), trimmed)
 
 
 def select_catalogue_invoice_id(invoice_ids: Collection[str], selector: str) -> str:

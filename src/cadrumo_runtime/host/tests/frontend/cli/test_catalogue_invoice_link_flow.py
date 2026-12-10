@@ -282,8 +282,8 @@ def test_link_refuses_an_ambiguous_invoice_prefix_naming_the_candidates(
 
         assert linked.exit_code != 0, linked.output
         assert all(candidate in linked.output for candidate in candidates), linked.output
-        with password_profile_session(session.profile_id, authority_operation):
-            reloaded = _load_raw_catalogue()
+        reloaded = catalogue_after_password_login(session.profile_id, authority_operation)
+        assert len(reloaded.invoices) == len(planted)
         assert all(row.linked_transaction_ids == () for row in reloaded.invoices.values())
 
 

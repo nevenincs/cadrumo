@@ -50,7 +50,6 @@ from ...domain.calculations.registry.temporal import select_revision_metadata_fo
 from ...domain.currency.models import FxConversionStamp
 from ...domain.currency.service import declared_fx_conversion_stamp, resolve_fx_conversion_stamp
 from ...domain.invoices.business_premises import BusinessPremisesLease
-from ...domain.invoices.catalogue import InvoiceCatalogue
 from ...domain.invoices.enums import (
     InvoiceClass,
     IvaRate,
@@ -84,7 +83,6 @@ class CatalogueInvoiceCreateResult(BaseModel):
     model_config = STRICT_FROZEN_CONFIG
 
     invoice: Invoice
-    catalogue: InvoiceCatalogue
     bucket_event_ids: tuple[str, ...] = ()
 
 
@@ -892,28 +890,17 @@ def create_catalogue_invoice(
     occurred_at: datetime | None = None,
     actor: str = "cli",
 ) -> CatalogueInvoiceCreateResult:
-    """Persist one pre-built catalogue invoice and return the updated catalogue.
+    """Persist one pre-built catalogue invoice.
 
     :func:`build_catalogue_invoice` is the sole construction authority for
     operator-supplied fields and line synthesis. This service co-commits the
-    catalogue mutation and its durable audit entry, so the invoice cannot
-    survive an event-write failure without a traceable audit record.
+    invoice and its durable audit entry, so the invoice cannot survive an
+    event-write failure without a traceable audit record. Only the invoice's
+    own row is written, whatever the number of invoices already stored.
     """
     bucket_id = invoice.bucket_id
     if bucket_id is None:
         raise InvoiceValidationError("a catalogue invoice must declare its bucket_id before persistence")
-
-    def _add(catalogue: InvoiceCatalogue) -> InvoiceCatalogue:
-        """Rebuild the catalogue with this invoice, refusing an identity it already holds."""
-        if invoice.invoice_id in catalogue:
-            raise InvoiceValidationError(
-                "an invoice with the same identity already exists in the catalogue",
-                translated_message="application.invoices.creation.errors.duplicate_invoice",
-                context={"invoice_id": invoice.invoice_id},
-            )
-        updated = dict(catalogue.invoices)
-        updated[invoice.invoice_id] = invoice
-        return InvoiceCatalogue.model_validate({"invoices": updated})
 
     event = build_catalogue_invoice_event(
         invoice=invoice,
@@ -922,13 +909,17 @@ def create_catalogue_invoice(
         occurred_at=occurred_at or now(),
         actor=actor,
     )
-    # Both singleton catalogues are rebuilt from their revisioned reads at each
-    # retry.  The batch consequently cannot discard a concurrent invoice or
-    # audit entry, and a failed batch persists neither half of this command.
-    new_catalogue = ports.audit_commit.mutate_with_event(_add, event)
+    # The invoice is written only while no row holds its identity, in the batch
+    # that appends its audit entry: a concurrent addition of the same invoice
+    # is refused, and a failed batch persists neither half of this command.
+    if not ports.audit_commit.add_with_event(invoice, event):
+        raise InvoiceValidationError(
+            "an invoice with the same identity already exists in the catalogue",
+            translated_message="application.invoices.creation.errors.duplicate_invoice",
+            context={"invoice_id": invoice.invoice_id},
+        )
     return CatalogueInvoiceCreateResult(
         invoice=invoice,
-        catalogue=new_catalogue,
         bucket_event_ids=(event.event_id,),
     )
 

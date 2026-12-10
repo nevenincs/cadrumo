@@ -46,21 +46,7 @@ class Rates:
 
 
 class Invoices(EmptyInvoiceRepository):
-    """Prepare a guarded invoice write without changing the stored catalogue."""
-
-    @override
-    def to_secure_object_write(
-        self, catalogue: InvoiceCatalogue, *, expected_revision_id: str | None = None
-    ) -> SecureObjectWrite:
-        assert expected_revision_id == self._revision_id
-        return SecureObjectWrite(
-            namespace="test-link-invoices",
-            object_key="invoices",
-            classification=SensitivityClass.FINANCIAL,
-            schema_version=1,
-            written_at=now(),
-            payload=catalogue.model_dump_json().encode("utf-8"),
-        )
+    """Prepare guarded invoice row writes without changing the stored catalogue."""
 
 
 class Events(InMemoryEventRepository):
@@ -112,8 +98,11 @@ class Repository(InMemoryTransactionRepository):
         invoices = self.invoices._catalogue
         events = self.events._catalogue
         for write in extra_writes:
-            if write.namespace == "test-link-invoices":
-                invoices = InvoiceCatalogue.model_validate_json(write.payload)
+            if write.namespace == "application-test-invoices":
+                invoice = Invoice.model_validate_json(write.payload)
+                invoices = InvoiceCatalogue.model_validate(
+                    {"invoices": {**invoices.invoices, invoice.invoice_id: invoice}}
+                )
             elif write.namespace == "test-link-events":
                 events = BucketEventHistoryCatalogue.model_validate_json(write.payload)
             else:

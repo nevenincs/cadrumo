@@ -362,10 +362,11 @@ def remove_manual_transaction(
     invoices = None
     purchase_evidence_ids: tuple[str, ...] = ()
     updated_invoice_catalogue: InvoiceCatalogue | None = None
-    invoice_revision_id = ""
+    invoice_catalogue = InvoiceCatalogue()
     if invoice_repository is not None or current.purchase_invoice_evidence_id is not None:
         invoices = resolve_invoice_repository(bucket_id=bucket_id, repository=invoice_repository)
-        invoice_catalogue, invoice_revision_id = invoices.load_revisioned()
+        # Only the invoices that cite this movement are read, found by keyed lookup.
+        invoice_catalogue = invoices.load_by_ids(invoices.invoice_ids_citing(current.transaction_id))
         purchase_evidence_ids, updated_invoice_catalogue = _detach_transaction_from_purchase_evidence(
             invoice_catalogue,
             bucket_id=bucket_id,
@@ -414,7 +415,9 @@ def remove_manual_transaction(
     )
     # Only a removal that detaches purchase evidence changes the invoice catalogue.
     invoice_writes = (
-        (invoices.to_secure_object_write(updated_invoice_catalogue, expected_revision_id=invoice_revision_id),)
+        invoices.guarded_row_writes(
+            tuple(invoice_catalogue.invoices.values()), tuple(updated_invoice_catalogue.invoices.values())
+        )
         if invoices is not None and updated_invoice_catalogue is not None and purchase_evidence_ids
         else ()
     )
@@ -538,6 +541,7 @@ def _persist_catalogue_reset(
     repository: TransactionCatalogueCoCommitWriterProtocol,
     event_repository: BucketEventHistoryCoCommitWriterProtocol,
     invoices: InvoiceCatalogueCoCommitWriterProtocol | None,
+    invoice_catalogue: InvoiceCatalogue,
     updated_invoice_catalogue: InvoiceCatalogue | None,
     events: tuple[BucketEvent, ...],
 ) -> None:
@@ -555,6 +559,7 @@ def _persist_catalogue_reset(
             invoice_repository=invoices,
             event_repository=event_repository,
             transaction_catalogue=TransactionCatalogue(),
+            opened_invoices=invoice_catalogue,
             invoice_catalogue=updated_invoice_catalogue,
             events=events,
         )
@@ -728,6 +733,7 @@ def reset_ledger_catalogue(
         repository=repository,
         event_repository=event_repository,
         invoices=invoices,
+        invoice_catalogue=invoice_catalogue,
         updated_invoice_catalogue=updated_invoice_catalogue,
         events=events,
     )

@@ -31,7 +31,7 @@ from ...domain.buckets.event import BucketActorLabel
 from ...domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...domain.calculations.registry.governed_fact_scope import validating_governed_facts
 from ...domain.transactions.errors import TransactionIdPrefixError, TransactionNotFoundError
-from ..invoices.catalogue_selection import InvoiceLookupRefusedError, select_catalogue_invoice_id
+from ..invoices.catalogue_selection import InvoiceLookupRefusedError, select_stored_invoice_id
 from ..operations.access_resolution import OperationAccessContext, ResolvedOperationAccess
 from ..operations.capabilities import (
     OperationBaselinePolicy,
@@ -282,8 +282,8 @@ def _supplied_actor(actor: str | None) -> str:
 
 def _resolved_invoice_id(selector: str, ports: LedgerActionPorts, bucket_id: str) -> str:
     """Resolve an exact invoice id or unambiguous prefix through the catalogue selection rule."""
-    invoices = resolve_invoice_repository(bucket_id=bucket_id, repository=ports.invoice_repository).load()
-    return select_catalogue_invoice_id(invoices.invoices.keys(), selector)
+    invoices = resolve_invoice_repository(bucket_id=bucket_id, repository=ports.invoice_repository)
+    return select_stored_invoice_id(invoices, selector)
 
 
 def _unlinked_result(

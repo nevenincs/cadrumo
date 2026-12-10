@@ -45,13 +45,12 @@ from .....domain.invoices.models import INVOICE_WRITE_ADMISSION, Invoice, Invoic
 from .....domain.invoices.rectification import missing_rectification_facts, required_rectification_facts
 from .....domain.iva.schema import InvoiceKind
 from ...storage.tests.secure_sql import isolated_runtime_profile
-from ..invoices import InvoiceCatalogueRepository
+from ..invoices import InvoiceCatalogueRepository, invoice_object_key
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_persistence_adapter]
 
 # Mirrors the persistence contract in ``adapters/persistence/profile/invoices.py``.
 _INVOICE_NAMESPACE = "cadrumo.domain.invoices"
-_INVOICE_OBJECT_KEY = "catalogue"
 _INVOICE_CATALOGUE_VERSION = 1
 
 _YEAR = filing_year_envelope().horizon
@@ -164,13 +163,13 @@ def test_a_record_stored_without_the_fields_loads_with_them_absent(tmp_path: Pat
 
         record = profile.repository.load(
             _INVOICE_NAMESPACE,
-            _INVOICE_OBJECT_KEY,
+            invoice_object_key(invoice.invoice_id),
             expected_class=SensitivityClass.FINANCIAL,
             max_supported_version=_INVOICE_CATALOGUE_VERSION,
         )
         assert record is not None
         envelope = _json.loads(record.payload.decode("utf-8"))
-        invoice_dict = envelope["payload"]["invoices"][invoice.invoice_id]
+        invoice_dict = envelope["payload"]
         assert all(invoice_dict.get(key) is not None for key in _RECTIFICATION_KEYS), (
             "fixture must actually persist all four facts for this proof to mean anything"
         )
@@ -178,7 +177,7 @@ def test_a_record_stored_without_the_fields_loads_with_them_absent(tmp_path: Pat
             del invoice_dict[key]
         profile.repository.save(
             namespace=_INVOICE_NAMESPACE,
-            object_key=_INVOICE_OBJECT_KEY,
+            object_key=invoice_object_key(invoice.invoice_id),
             classification=record.classification,
             schema_version=record.schema_version,
             written_at=record.written_at,

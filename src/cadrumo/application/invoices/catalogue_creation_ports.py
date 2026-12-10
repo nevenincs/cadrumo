@@ -20,6 +20,7 @@ from ...domain.buckets.event import BucketEvent, BucketEventHistoryCatalogue
 from ...domain.buckets.protocols import BucketEventHistoryRepositoryProtocol
 from ...domain.currency.models import EurRateLookup
 from ...domain.invoices.catalogue import InvoiceCatalogue
+from ...domain.invoices.models import Invoice
 from .catalogue_reads_ports import InvoiceDocumentManifestReader
 
 
@@ -65,6 +66,14 @@ class CatalogueInvoiceAuditCommitPort(Protocol):
     application caller supplies only pure catalogue mutation and event values;
     it never observes an invoice write without its audit record.
     """
+
+    def add_with_event(self, invoice: Invoice, event: BucketEvent) -> bool:
+        """Commit one new invoice and ``event`` atomically, reading no other invoice.
+
+        Returns ``False``, having written nothing, when an invoice with this id
+        is already stored.
+        """
+        ...
 
     def mutate_with_event(
         self,

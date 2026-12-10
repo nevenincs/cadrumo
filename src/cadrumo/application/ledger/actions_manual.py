@@ -367,7 +367,7 @@ def link_manual_transaction_invoice(
             },
         )
     invoices_repo = resolve_invoice_repository(bucket_id=bucket_id, repository=ports.invoice_repository)
-    invoice_record = invoices_repo.load().get(invoice_id)
+    invoice_record = invoices_repo.load_by_ids((invoice_id,)).get(invoice_id)
     if invoice_record is None:
         raise InvoiceLinkError(
             "invoice_id not found in the active profile invoice catalogue",
