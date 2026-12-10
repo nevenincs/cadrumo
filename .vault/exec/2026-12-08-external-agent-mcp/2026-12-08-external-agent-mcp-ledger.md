@@ -5,7 +5,7 @@ tags:
 date: '2026-12-08'
 modified: '2026-12-10'
 body_schema: 'body-v2'
-body_hash: 'sha256:2195a0099a10224b797adfe583c9a73dbf42ae81ce7a23974c1ea580dd88ca8a'
+body_hash: 'sha256:60f420ca7a10df1ed519bd8b72f61b5037a255d14f3435404e78cd0d23dd5c69'
 related:
   - "[[2026-12-08-external-agent-mcp-plan]]"
 ---
@@ -826,6 +826,17 @@ related:
 - `S07` `verify:` `operation_contract_manifest.generate --check` -> `pass`
 - `S07` `verify:` `ruff check + ruff format --check on touched files and on the staged versions of shared files` -> `pass`
 - `S07` `verify:` `lint-imports --config .importlinter --no-cache: 31 kept` -> `pass`
+- `S20` `M` `src/cadrumo_mcp/mcp/http_door.py`
+- `S20` `M` `src/cadrumo_mcp/mcp/runtime_admission.py`
+- `S20` `M` `src/cadrumo_mcp/mcp/tests/test_http_door_entry.py`
+- `S20` `M` `src/cadrumo_mcp/mcp/tests/test_http_door_bind.py`
+- `S20` `M` `dev/mcp_eval/door_ladder/harness.py`
+- `S20` `A` `dev/mcp_eval/tests/test_door_ladder_starter.py`
+- `S20` `M` `dev/mcp_eval/tests/test_door_ladder_provisioning.py`
+- `S20` `verify:` `pytest -m '' door entry+bind+installed stdio+door ladder tests+real-runtime starter (93 passed)` -> `pass`
+- `S20` `verify:` `ruff check and format` -> `pass`
+- `S20` `verify:` `lint-imports (31 kept)` -> `pass`
+- `S20` `verify:` `dev.quality.types touched files (0 diagnostics)` -> `pass`
 
 ## Notes
 
@@ -906,3 +917,4 @@ related:
 - `S15` The import load census also listed two door-admission modules that exist only as another lane's uncommitted files; those two entries were left out.
 - `S07` Shared files with another lane's uncommitted work were committed by hunk; the type check of the working tree shows only that lane's unfinished lines.
 - `S07` The person's set and read acts are covered by the manifest and the record store tests, not run end to end through a signed-in desktop session.
+- `S20` pipe start, registration, tickets, 503 and exit; switch wiring follows in a second S20 commit

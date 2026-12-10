@@ -51,7 +51,7 @@ class RecordingStandIn:
 
     def spawn_door(self) -> StartedDoor:
         self.acts.append("spawn")
-        return StartedDoor(process_id=1, birth=0.0, url="http://door.invalid/mcp")
+        return StartedDoor(process_id=1, birth=0, url="http://door.invalid/mcp")
 
     def register_door(self, door: StartedDoor) -> None:
         self.acts.append("register")

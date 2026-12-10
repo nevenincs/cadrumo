@@ -1,26 +1,37 @@
-"""Exact-profile and exact-lease admission checks for MCP runtime calls."""
+"""Exact-profile and exact-lease admission checks for MCP runtime calls, and the door's admission at the runtime."""
 
 from __future__ import annotations
 
+import sys
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
-from threading import Event
+from pathlib import Path
+from threading import Event, Lock
 from time import monotonic
 from typing import Any, Final
 from uuid import UUID
 
 from cadrumo.core.operations import OperationFrontendProjection
 from cadrumo.core.time.clock import now
+from cadrumo.domain.calculations.registry.authority_location import published_authority_generation
 from cadrumo_client.commands.profile_selection import runtime_active_profile
 from cadrumo_client.contracts.access_refusals import AccessDenialCode, ProfileAccessStatus
 from cadrumo_client.contracts.access_vocabulary import AccessAction
 from cadrumo_client.contracts.attendance import AttendancePending
+from cadrumo_client.contracts.contracts import ClientHello, RefusalCode, RefusalError
 from cadrumo_client.contracts.profile_access import status_admits_session
+from cadrumo_client.contracts.service_access import DoorCredential
 from cadrumo_client.contracts.sign_in import SignInPresence
 from cadrumo_client.contracts.sign_in_outcomes import SignInRefusal
+from cadrumo_client.transport.door_admission import connect_door, request_door_ticket
+from cadrumo_client.transport.framing import VerifiedConnection
 from cadrumo_client.transport.frontend_client import FrontendClient
 from cadrumo_client.transport.frontend_client_contracts import FrontendRefusedError
+from cadrumo_client.transport.posix_endpoint import PosixEndpoint
+from cadrumo_client.transport.product_version import installed_product_version
+from cadrumo_client.transport.windows import WindowsEndpoint
 
 from .protocol_contract import refusal_code, sign_in_refusal_facts
 from .surfaces import McpSurface
@@ -180,3 +191,147 @@ def status_on_surface(status: ProfileAccessStatus, surface: McpSurface) -> Profi
         }
     )
     return status.model_copy(update={"effective_scope": narrowed})
+
+
+DOOR_SECRET_BYTES: Final = 32
+"""The length of a registration secret, and of each record on the door's starter pipe."""
+DOOR_REGISTRATION_SECONDS: Final = 30.0
+"""How long a registration secret admits the door's control connection after the desktop registers it."""
+_DOOR_FRAME_SECONDS: Final = 5.0
+_DOOR_RETRY_SECONDS: Final = 0.25
+
+
+def open_runtime_connection(root: Path, *, deadline: float) -> VerifiedConnection:
+    """Open one peer-verified connection to the runtime that owns ``root``, as a client of this installed cohort."""
+    endpoint = (
+        WindowsEndpoint(storage_root=root)
+        if sys.platform == "win32"
+        else PosixEndpoint(storage_root=root, create_namespace=False)
+    )
+    try:
+        channel = endpoint.connect(timeout=max(0.0, deadline - monotonic()))
+        return VerifiedConnection(
+            channel,
+            expected=ClientHello(
+                product_version=installed_product_version(),
+                storage_identity=endpoint.storage_identity,
+                authority_generation=published_authority_generation(),
+            ),
+            deadline=deadline,
+        )
+    finally:
+        endpoint.close()
+
+
+def _ignore_event(_event: object) -> None:
+    """The control connection carries no event the door acts on yet; its loss is read separately."""
+
+
+class DoorAdmission:
+    """The door's standing at the runtime: the control connection its registration opened, and its tickets.
+
+    The runtime owns the door class: it ends the control connection, and with it
+    every ticketed connection, when the desktop's attach closes, the desktop is
+    gone or a new registration replaces this one. The door learns of it as the
+    control connection's loss and reports it through ``on_revoked``. Blocking
+    methods run off the event loop.
+    """
+
+    def __init__(self, root: Path, *, on_revoked: Callable[[], None]) -> None:
+        """Admit against the runtime that owns ``root``; ``on_revoked`` hears the loss of the control connection."""
+        self._root = root
+        self._on_revoked = on_revoked
+        self._lock = Lock()
+        self._control: VerifiedConnection | None = None
+        self._unsubscribe: Callable[[], None] | None = None
+        self._aborted = Event()
+
+    @property
+    def admitted(self) -> bool:
+        """Whether the door holds a live control connection."""
+        control = self._control
+        return control is not None and not control.closed
+
+    def _connect(self, credential: DoorCredential, secret: bytearray, deadline: float) -> VerifiedConnection:
+        """Open one connection and present ``secret`` on it; ``secret`` is left for the caller to wipe."""
+        connection = open_runtime_connection(self._root, deadline=min(deadline, monotonic() + _DOOR_FRAME_SECONDS))
+        try:
+            connected = connect_door(
+                connection, credential, bytearray(secret), deadline=monotonic() + _DOOR_FRAME_SECONDS
+            )
+            if connected.control != (credential == "registration"):
+                raise RefusalError(RefusalCode.INVALID_FRAME)
+        except BaseException:
+            connection.close()
+            raise
+        return connection
+
+    def register(self, secret: bytearray) -> bool:
+        """Open the control connection by ``secret``, retrying until the desktop's registration admits it.
+
+        The desktop hands the secret over before it registers the door, so the
+        first presentations may be refused; each is retried until the
+        registration window ends or :meth:`abort` is called. ``secret`` is
+        wiped before this returns.
+        """
+        self.revoke()
+        self._aborted.clear()
+        deadline = monotonic() + DOOR_REGISTRATION_SECONDS
+        try:
+            while True:
+                try:
+                    control = self._connect("registration", secret, deadline)
+                    break
+                except (RefusalError, FrontendRefusedError, OSError):
+                    if monotonic() + _DOOR_RETRY_SECONDS >= deadline or self._aborted.wait(_DOOR_RETRY_SECONDS):
+                        return False
+        finally:
+            secret[:] = bytes(len(secret))
+
+        def lost() -> None:
+            with self._lock:
+                if self._control is not control:
+                    return
+                self._control, self._unsubscribe = None, None
+            control.close()
+            self._on_revoked()
+
+        with self._lock:
+            self._control = control
+        try:
+            unsubscribe = control.subscribe_session_events(_ignore_event, disconnected=lost)
+        except RefusalError:
+            lost()
+            return False
+        with self._lock:
+            if self._control is control:
+                self._unsubscribe = unsubscribe
+                return True
+        unsubscribe()
+        return False
+
+    def connect(self) -> VerifiedConnection:
+        """Open one further door connection by a ticket minted on the control connection."""
+        control = self._control
+        if control is None:
+            raise RefusalError(RefusalCode.CONNECTION_CLOSED)
+        deadline = monotonic() + _DOOR_FRAME_SECONDS
+        _, secret = request_door_ticket(control, deadline=deadline)
+        try:
+            return self._connect("ticket", secret, deadline)
+        finally:
+            secret[:] = bytes(len(secret))
+
+    def abort(self) -> None:
+        """End a registration still retrying; it returns unregistered."""
+        self._aborted.set()
+
+    def revoke(self) -> None:
+        """Close the control connection from the door's side; the runtime then ends the door's other connections."""
+        with self._lock:
+            control, unsubscribe = self._control, self._unsubscribe
+            self._control, self._unsubscribe = None, None
+        if unsubscribe is not None:
+            unsubscribe()
+        if control is not None:
+            control.close()

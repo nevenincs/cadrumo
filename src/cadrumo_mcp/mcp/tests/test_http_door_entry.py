@@ -1,24 +1,24 @@
-"""The installed ``cadrumo-mcp --http`` entry binds as asked, reports its typed bind state, and refuses unkeyed work."""
+"""The installed ``cadrumo-mcp --http`` entry is the desktop's child: it lives exactly as long as its starter pipe."""
 
 from __future__ import annotations
 
 import asyncio
 import json
 import os
-import socket
 import sys
 import sysconfig
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-import httpx
 import pytest
 
 pytestmark = [pytest.mark.integration, pytest.mark.hex_core]
 
 _ANSWER_SECONDS = 60
-_BIND_FAILED_EXIT = 4
+_HELD_SECONDS = 2
+_STOP_SECONDS = 15
+_SECRET_BYTES = 32
 _USAGE_EXIT = 2
 
 
@@ -36,20 +36,16 @@ def _environment(tmp_path: Path) -> dict[str, str]:
     }
 
 
-def _free_port() -> int:
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
-        probe.bind(("127.0.0.1", 0))
-        return int(probe.getsockname()[1])
-
-
 @asynccontextmanager
-async def _entry(tmp_path: Path, *arguments: str) -> AsyncGenerator[asyncio.subprocess.Process]:
+async def _entry(
+    tmp_path: Path, *arguments: str, stdin: int = asyncio.subprocess.DEVNULL
+) -> AsyncGenerator[asyncio.subprocess.Process]:
     process = await asyncio.create_subprocess_exec(
         _executable(),
         *arguments,
         cwd=tmp_path,
         env=_environment(tmp_path),
-        stdin=asyncio.subprocess.DEVNULL,
+        stdin=stdin,
         stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.PIPE,
     )
@@ -61,47 +57,31 @@ async def _entry(tmp_path: Path, *arguments: str) -> AsyncGenerator[asyncio.subp
         await asyncio.wait_for(process.communicate(), _ANSWER_SECONDS)
 
 
-async def _first_state(process: asyncio.subprocess.Process) -> dict[str, object]:
-    assert process.stdout is not None
-    line = await asyncio.wait_for(process.stdout.readline(), _ANSWER_SECONDS)
-    assert line, "the door reports its bind state before anything else"
-    state = json.loads(line)
-    assert isinstance(state, dict)
-    return {str(name): value for name, value in state.items()}
-
-
-def test_the_entry_listens_as_bound_and_refuses_every_request_unread(tmp_path: Path) -> None:
+def test_a_door_started_without_a_pipe_exits_at_once(tmp_path: Path) -> None:
     async def scenario() -> None:
-        port = _free_port()
-        async with _entry(tmp_path, "--http", "--port", str(port), "--bind", "this-computer") as process:
-            assert await _first_state(process) == {
-                "state": "listening",
-                "port": port,
-                "listening": ["127.0.0.1", "::1"],
-                "cause": None,
-            }
-            async with httpx.AsyncClient(trust_env=False, timeout=_ANSWER_SECONDS) as client:
-                for host in ("127.0.0.1", "[::1]"):
-                    response = await client.post(f"http://{host}:{port}/mcp", json={})
-                    assert response.status_code == 401
-                    assert response.headers["www-authenticate"] == "Bearer"
-                    assert response.content == b""
+        async with _entry(tmp_path, "--http", "--starter-pipe") as process:
+            assert await asyncio.wait_for(process.wait(), _ANSWER_SECONDS) == 0
+            assert process.stdout is not None
+            assert await process.stdout.read() == b""
 
     asyncio.run(scenario())
 
 
-def test_a_held_port_ends_the_entry_with_port_in_use(tmp_path: Path) -> None:
+def test_the_door_lives_while_its_pipe_is_open_and_exits_when_it_closes(tmp_path: Path) -> None:
     async def scenario() -> None:
-        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as holder:
-            holder.bind(("127.0.0.1", 0))
-            holder.listen()
-            port = int(holder.getsockname()[1])
-            async with _entry(tmp_path, "--http", "--port", str(port), "--bind", "this-computer") as process:
-                state = await _first_state(process)
-                assert await asyncio.wait_for(process.wait(), _ANSWER_SECONDS) == _BIND_FAILED_EXIT
-        assert state["state"] == "port_in_use"
-        assert state["listening"] == []
-        assert isinstance(state["cause"], str)
+        async with _entry(tmp_path, "--http", "--starter-pipe", stdin=asyncio.subprocess.PIPE) as process:
+            assert process.stdin is not None
+            # A whole secret with no runtime to admit it: the door keeps presenting it until the pipe closes.
+            process.stdin.write(b"\x01" * _SECRET_BYTES)
+            await process.stdin.drain()
+            with pytest.raises(TimeoutError):
+                await asyncio.wait_for(asyncio.shield(process.wait()), _HELD_SECONDS)
+            process.stdin.close()
+            # Well inside the registration window: the close ends the retries, not the window.
+            assert await asyncio.wait_for(process.wait(), _STOP_SECONDS) == 0
+            assert process.stdout is not None
+            states = [json.loads(line) for line in (await process.stdout.read()).splitlines()]
+            assert states == [{"admission": "unregistered"}]
 
     asyncio.run(scenario())
 
@@ -110,11 +90,9 @@ def test_a_held_port_ends_the_entry_with_port_in_use(tmp_path: Path) -> None:
     "arguments",
     [
         ("--http",),
-        ("--http", "--port", "80"),
-        ("--http", "--port", "23000", "--bind", "nowhere"),
-        ("--http", "--port", "23000", "--profile-id", "00000000-0000-4000-8000-000000000000"),
-        ("--port", "23000"),
-        ("--bind", "this-computer"),
+        ("--starter-pipe",),
+        ("--http", "--starter-pipe", "--port", "23000"),
+        ("--http", "--starter-pipe", "--profile-id", "00000000-0000-4000-8000-000000000000"),
     ],
 )
 def test_an_incomplete_or_mixed_door_command_is_refused(tmp_path: Path, arguments: tuple[str, ...]) -> None:

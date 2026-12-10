@@ -4,8 +4,9 @@ Each case opens the real listener on a free port of this computer and asserts
 what is bound by what the operating system then refuses or admits on that
 port: a second bind on an address the door holds is ``port_in_use``, and a
 request over loopback is answered by the door. The door binds beyond loopback
-at once; nothing in it reads a firewall. Every request is refused with 401
-while no key can be verified.
+at once; nothing in it reads a firewall. An admitted door refuses every
+request with 401 while no key can be verified, and a door without its control
+connection answers 503.
 """
 
 from __future__ import annotations
@@ -19,6 +20,10 @@ from typing import Any
 
 import httpx
 import pytest
+from starlette.applications import Starlette
+
+from cadrumo_client.contracts.service_access import DoorBind as DoorReach
+from cadrumo_client.contracts.service_access import DoorSwitch
 
 from ..http_door import (
     DoorAddress,
@@ -26,9 +31,8 @@ from ..http_door import (
     DoorBindResult,
     DoorBindState,
     DoorListener,
-    DoorReach,
     bind_failure,
-    refusing_application,
+    door_application,
 )
 
 pytestmark = [pytest.mark.integration, pytest.mark.hex_core]
@@ -80,6 +84,10 @@ async def _assert_refused_unread(address: str, port: int) -> None:
     assert response.content == b""
 
 
+def _admitted() -> Starlette:
+    return door_application(lambda: True)
+
+
 def _run(scenario: Callable[[], Coroutine[Any, Any, None]]) -> None:
     asyncio.run(scenario())
 
@@ -98,7 +106,7 @@ def _bindable(address: DoorAddress, port: int) -> bool:
 
 async def _second_bind(bind: DoorBind) -> DoorBindResult:
     """Bind ``bind`` on another listener, close it, and return what the bind reported."""
-    other = DoorListener(refusing_application())
+    other = DoorListener(_admitted())
     try:
         return await other.open(bind)
     finally:
@@ -108,7 +116,7 @@ async def _second_bind(bind: DoorBind) -> DoorBindResult:
 def test_all_interfaces_binds_both_wildcards_at_once_and_answers_on_both_loopbacks() -> None:
     async def scenario() -> None:
         port = _free_port()
-        listener = DoorListener(refusing_application())
+        listener = DoorListener(_admitted())
         try:
             opened = await listener.open(DoorBind(port))
             assert opened == DoorBindResult(DoorBindState.LISTENING, port, _WILDCARDS)
@@ -125,9 +133,9 @@ def test_all_interfaces_binds_both_wildcards_at_once_and_answers_on_both_loopbac
 def test_this_computer_only_binds_loopback_and_leaves_the_host_addresses_free() -> None:
     async def scenario() -> None:
         port = _free_port()
-        listener = DoorListener(refusing_application())
+        listener = DoorListener(_admitted())
         try:
-            opened = await listener.open(DoorBind(port, DoorReach.THIS_COMPUTER))
+            opened = await listener.open(DoorBind(port, DoorReach.THIS_COMPUTER_ONLY))
             assert opened == DoorBindResult(DoorBindState.LISTENING, port, ("127.0.0.1", "::1"))
             await _assert_refused_unread("127.0.0.1", port)
             await _assert_refused_unread("::1", port)
@@ -144,7 +152,7 @@ def test_one_address_binds_it_beside_loopback(version: int) -> None:
     async def scenario() -> None:
         port = _free_port()
         address = _host_address(version)
-        listener = DoorListener(refusing_application())
+        listener = DoorListener(_admitted())
         try:
             opened = await listener.open(DoorBind(port, DoorReach.ONE_ADDRESS, address))
             assert opened == DoorBindResult(DoorBindState.LISTENING, port, ("127.0.0.1", "::1", str(address)))
@@ -159,14 +167,14 @@ def test_one_address_binds_it_beside_loopback(version: int) -> None:
     _run(scenario)
 
 
-@pytest.mark.parametrize("reach", [DoorReach.ALL_INTERFACES, DoorReach.THIS_COMPUTER])
+@pytest.mark.parametrize("reach", [DoorReach.ALL_INTERFACES, DoorReach.THIS_COMPUTER_ONLY])
 def test_a_port_another_listener_holds_is_port_in_use_and_binds_nothing(reach: DoorReach) -> None:
     async def scenario() -> None:
         port = _free_port()
-        holder = DoorListener(refusing_application())
+        holder = DoorListener(_admitted())
         try:
-            assert (await holder.open(DoorBind(port, DoorReach.THIS_COMPUTER))).state is DoorBindState.LISTENING
-            contender = DoorListener(refusing_application())
+            assert (await holder.open(DoorBind(port, DoorReach.THIS_COMPUTER_ONLY))).state is DoorBindState.LISTENING
+            contender = DoorListener(_admitted())
             refused = await contender.open(DoorBind(port, reach))
             assert refused.state is DoorBindState.PORT_IN_USE
             assert refused.port == port
@@ -186,7 +194,7 @@ def test_a_port_a_plain_socket_holds_is_port_in_use() -> None:
             foreign.bind(("127.0.0.1", 0))
             foreign.listen()
             port = int(foreign.getsockname()[1])
-            refused = await _second_bind(DoorBind(port, DoorReach.THIS_COMPUTER))
+            refused = await _second_bind(DoorBind(port, DoorReach.THIS_COMPUTER_ONLY))
             assert refused.state is DoorBindState.PORT_IN_USE
             assert refused.listening == ()
 
@@ -198,7 +206,7 @@ def test_an_absent_address_is_address_unavailable_and_loopback_keeps_listening(a
     async def scenario() -> None:
         port = _free_port()
         states: list[DoorBindResult] = []
-        listener = DoorListener(refusing_application(), on_state=states.append, address_retry_seconds=0.05)
+        listener = DoorListener(_admitted(), on_state=states.append, address_retry_seconds=0.05)
         try:
             opened = await listener.open(DoorBind(port, DoorReach.ONE_ADDRESS, absent))
             assert opened.state is DoorBindState.ADDRESS_UNAVAILABLE
@@ -217,7 +225,7 @@ def test_an_absent_address_is_address_unavailable_and_loopback_keeps_listening(a
 
 
 def test_any_other_bind_failure_names_its_cause() -> None:
-    bind = DoorBind(_free_port(), DoorReach.THIS_COMPUTER)
+    bind = DoorBind(_free_port(), DoorReach.THIS_COMPUTER_ONLY)
     failure = bind_failure(bind, ipaddress.IPv4Address("127.0.0.1"), OSError(errno.ENOBUFS, "no buffer space"))
     # Windows spells the code as its socket error (WSAENOBUFS); the cause carries the system's own name.
     cause = f"{errno.errorcode[errno.ENOBUFS]} binding 127.0.0.1"
@@ -228,7 +236,7 @@ def test_the_listener_closes_reopens_and_rebinds_inside_the_process() -> None:
     async def scenario() -> None:
         port = _free_port()
         states: list[DoorBindResult] = []
-        listener = DoorListener(refusing_application(), on_state=states.append)
+        listener = DoorListener(_admitted(), on_state=states.append)
         try:
             assert (await listener.open(DoorBind(port))).state is DoorBindState.LISTENING
             await _assert_refused_unread("127.0.0.1", port)
@@ -237,7 +245,7 @@ def test_the_listener_closes_reopens_and_rebinds_inside_the_process() -> None:
                 await _answer("127.0.0.1", port)
             assert (await listener.open(DoorBind(port))).state is DoorBindState.LISTENING
             await _assert_refused_unread("127.0.0.1", port)
-            rebound = await listener.rebind(DoorBind(port, DoorReach.THIS_COMPUTER))
+            rebound = await listener.rebind(DoorBind(port, DoorReach.THIS_COMPUTER_ONLY))
             assert rebound == DoorBindResult(DoorBindState.LISTENING, port, ("127.0.0.1", "::1"))
             await _assert_refused_unread("::1", port)
             moved = _free_port()
@@ -263,3 +271,28 @@ def test_the_listener_closes_reopens_and_rebinds_inside_the_process() -> None:
 def test_a_port_outside_the_persons_range_is_refused(port: int) -> None:
     with pytest.raises(ValueError, match="1024"):
         DoorBind(port)
+
+
+def test_a_door_without_its_control_connection_answers_503_unread() -> None:
+    async def scenario() -> None:
+        port = _free_port()
+        admitted = False
+        listener = DoorListener(door_application(lambda: admitted))
+        try:
+            assert (await listener.open(DoorBind(port, DoorReach.THIS_COMPUTER_ONLY))).state is DoorBindState.LISTENING
+            response = await _answer("127.0.0.1", port)
+            assert (response.status_code, response.content) == (503, b"")
+            admitted = True
+            await _assert_refused_unread("127.0.0.1", port)
+        finally:
+            await listener.close()
+
+    _run(scenario)
+
+
+def test_the_switch_record_chooses_the_bind() -> None:
+    switch = DoorSwitch(on=True, bind=DoorReach.ONE_ADDRESS, address="2001:db8::1", port=23000, revision=4)
+    assert DoorBind.of(switch) == DoorBind(23000, DoorReach.ONE_ADDRESS, ipaddress.IPv6Address("2001:db8::1"))
+    assert DoorBind.of(DoorSwitch(port=23000, revision=0)) == DoorBind(23000)
+    with pytest.raises(ValueError):
+        DoorBind.of(DoorSwitch(bind=DoorReach.ONE_ADDRESS, address="nowhere", port=23000, revision=1))

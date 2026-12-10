@@ -11,16 +11,29 @@ offer a step of that sequence the stand-in names the step it cannot drive.
 
 from __future__ import annotations
 
+import asyncio
+import json
+import os
+import secrets
+import socket
+import subprocess
 import sys
 import sysconfig
+import time
 from collections.abc import Generator
 from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Final
-from uuid import UUID
+from uuid import UUID, uuid4
 
+from cadrumo_client.contracts.service_access import ApplicationAttach, ApplicationAttached
+from cadrumo_client.transport.door_admission import register_door
+from cadrumo_client.transport.framing import VerifiedConnection
+from cadrumo_mcp.mcp.runtime_admission import DOOR_REGISTRATION_SECONDS, DOOR_SECRET_BYTES, open_runtime_connection
+from cadrumo_runtime.adapters.service_verification import native_process_identity
 from cadrumo_runtime.application.development_root import mark_development_root
+from cadrumo_runtime.host.door_admission import DOOR_MODULE
 from dev.runtime_lifecycle.caller_owned_root import (
     AcceptanceError,
     Programs,
@@ -35,6 +48,10 @@ from .evaluation import DriverMissingError
 
 PROFILE_NAMES: Final = ("ladder-a", "ladder-b")
 """The synthetic profile pair every harness run creates."""
+
+_FRAME_SECONDS: Final = 10.0
+_STOP_SECONDS: Final = 30.0
+_NO_WINDOW: Final = subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0
 
 
 def environment_programs() -> Programs:
@@ -82,6 +99,10 @@ def development_runtime(run_directory: Path, programs: Programs | None = None) -
     mark_development_root(root)
     environment = consumer_environment(root)
     environment["CADRUMO_LOG_STDERR_LEVEL"] = "WARNING"
+    # A checkout resolves its published authority through this root; a package carries it at its own path.
+    authority_root = os.environ.get("CADRUMO_AUTHORITY_ROOT")
+    if authority_root is not None:
+        environment["CADRUMO_AUTHORITY_ROOT"] = authority_root
     with caller_owned_runtime(programs, environment, run_directory / "runtime.log") as runtime:
         ready = runtime.ready()
         created = [create_profile(programs, environment, name) for name in PROFILE_NAMES]
@@ -96,11 +117,97 @@ def development_runtime(run_directory: Path, programs: Programs | None = None) -
 
 @dataclass(frozen=True, slots=True)
 class StartedDoor:
-    """The door the stand-in started: its process, its loopback URL and the stand-in's reading of it."""
+    """The door the stand-in started: its process, its platform creation stamp, and its loopback URL.
+
+    The URL names the port the stand-in's switch will choose; nothing listens
+    there until the switch is on.
+    """
 
     process_id: int
-    birth: float
+    birth: int
     url: str
+
+
+def native_interpreter() -> Path:
+    """Return the interpreter process itself, as the runtime runs; a Windows venv redirector would parent the door.
+
+    On POSIX a virtual environment's interpreter is a link that runs as the base
+    image; on Windows it is a redirector process, so the base image is started
+    and named the environment by ``__PYVENV_LAUNCHER__``.
+    """
+    return Path(sys.base_prefix) / "python.exe" if sys.platform == "win32" else Path(sys.executable)
+
+
+def _owner() -> str:
+    if sys.platform == "win32":
+        from cadrumo_client.transport.windows_native_io import current_windows_owner_sid
+
+        return current_windows_owner_sid()
+    return str(os.getuid())
+
+
+def _free_port() -> int:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+        probe.bind(("127.0.0.1", 0))
+        return int(probe.getsockname()[1])
+
+
+class _DoorChild:
+    """The door process the stand-in started, on a loop of its own, its pipe held and its state lines read."""
+
+    def __init__(self, command: tuple[str, ...], environment: dict[str, str], log: Path) -> None:
+        self._loop = asyncio.new_event_loop()
+        with log.open("ab") as errors:
+            self.process = self._loop.run_until_complete(
+                asyncio.create_subprocess_exec(
+                    *command,
+                    env=environment,
+                    stdin=asyncio.subprocess.PIPE,
+                    stdout=asyncio.subprocess.PIPE,
+                    stderr=errors,
+                    creationflags=_NO_WINDOW,
+                )
+            )
+
+    def hand(self, record: bytes | bytearray) -> None:
+        """Write one record on the starter pipe."""
+        stdin = self.process.stdin
+        if stdin is None:
+            raise AcceptanceError("the door's starter pipe was not opened")
+        stdin.write(record)
+        self._loop.run_until_complete(stdin.drain())
+
+    def await_state(self, name: str, value: str, *, seconds: float) -> dict[str, Any]:
+        """Return the first state line whose ``name`` is ``value``, or fail when none arrives in time."""
+        stdout = self.process.stdout
+        if stdout is None:
+            raise AcceptanceError("the door's state lines were not piped")
+        deadline = time.monotonic() + seconds
+        while (remaining := deadline - time.monotonic()) > 0:
+            try:
+                line = self._loop.run_until_complete(asyncio.wait_for(stdout.readline(), remaining))
+            except TimeoutError:
+                break
+            if not line:
+                break
+            document = json.loads(line)
+            if isinstance(document, dict) and document.get(name) == value:
+                return document
+        raise AcceptanceError(f"the door reported no {name} {value!r}; door exit {self.process.returncode}")
+
+    def end(self) -> int:
+        """Close the starter pipe, the door's stop signal, and wait for its exit."""
+        try:
+            if self.process.stdin is not None:
+                self.process.stdin.close()
+            try:
+                return self._loop.run_until_complete(asyncio.wait_for(self.process.wait(), _STOP_SECONDS))
+            except TimeoutError:
+                self.process.kill()
+                self._loop.run_until_complete(asyncio.wait_for(self.process.wait(), _STOP_SECONDS))
+                raise AcceptanceError("the door did not exit when its starter pipe closed") from None
+        finally:
+            self._loop.close()
 
 
 class DesktopStandIn:
@@ -116,6 +223,10 @@ class DesktopStandIn:
         """Bind the stand-in to the runtime it attaches to."""
         self.runtime = runtime
         self._resources = ExitStack()
+        self._attach: VerifiedConnection | None = None
+        self._door: _DoorChild | None = None
+        self._secret: bytearray | None = None
+        self._port = _free_port()
 
     @property
     def profile_names(self) -> tuple[str, str]:
@@ -123,18 +234,60 @@ class DesktopStandIn:
         first, second = self.runtime.profiles
         return first.name, second.name
 
+    @property
+    def door(self) -> _DoorChild:
+        """Return the door the stand-in started."""
+        if self._door is None:
+            raise AcceptanceError("the stand-in started no door")
+        return self._door
+
     def attach(self) -> None:
         """Make the desktop's sessionless application attach to the runtime."""
-        raise DriverMissingError("the desktop's application attach")
+        if self._attach is not None:
+            return
+        connection = open_runtime_connection(self.runtime.root.resolve(), deadline=time.monotonic() + _FRAME_SECONDS)
+        self._resources.callback(connection.close)
+        request = ApplicationAttach(request_id=uuid4())
+        with connection.held_exchange(request, request.request_id, deadline=time.monotonic() + _FRAME_SECONDS) as held:
+            reply = held.reply().root
+        if not isinstance(reply, ApplicationAttached):
+            connection.close()
+            raise AcceptanceError(f"the runtime answered the application attach with {type(reply).__name__}")
+        self._attach = connection
+
+    def detach(self) -> None:
+        """Close the attach, as the desktop's exit does; the runtime then revokes the door."""
+        if self._attach is not None:
+            self._attach.close()
+            self._attach = None
 
     def spawn_door(self) -> StartedDoor:
-        """Spawn the door in HTTP mode with its pipe, as the desktop host does."""
+        """Spawn the door in HTTP mode as the desktop's own child, and hand it a registration secret on its pipe."""
         self.attach()
-        raise DriverMissingError("the door's start from the starter pipe")
+        environment = dict(self.runtime.environment)
+        if sys.platform == "win32":
+            # The interpreter process itself, told its environment as the venv redirector tells the runtime.
+            environment["__PYVENV_LAUNCHER__"] = sys.executable
+        command = (str(native_interpreter()), "-m", DOOR_MODULE, "--http", "--starter-pipe")
+        door = self._door = _DoorChild(command, environment, self.runtime.root.parent / "door.log")
+        self._resources.callback(door.end)
+        self.hand_secret()
+        process = door.process
+        born = native_process_identity(process.pid, _owner()).born
+        return StartedDoor(process.pid, born, f"http://127.0.0.1:{self._port}/mcp")
+
+    def hand_secret(self) -> None:
+        """Write a fresh registration secret on the door's starter pipe, as the desktop does before it registers."""
+        self._secret = bytearray(secrets.token_bytes(DOOR_SECRET_BYTES))
+        self.door.hand(self._secret)
 
     def register_door(self, door: StartedDoor) -> None:
-        """Register the spawned door with the runtime as the desktop host does."""
-        raise DriverMissingError("the door's registration")
+        """Register the spawned door on the attach, and wait for the door to report its control connection."""
+        if self._attach is None or self._secret is None:
+            raise AcceptanceError("register the door after the stand-in attached and spawned it")
+        secret, self._secret = self._secret, None
+        register_door(self._attach, door.process_id, door.birth, secret, deadline=time.monotonic() + _FRAME_SECONDS)
+        self.door.await_state("admission", "registered", seconds=DOOR_REGISTRATION_SECONDS + _FRAME_SECONDS)
 
     def set_switch(self, *, on: bool) -> None:
         """Turn the switch on or off from the stand-in's desktop person session."""

@@ -1,4 +1,19 @@
-"""The door's HTTP listener: its bind model, its typed bind result and its life inside one process.
+"""The door: started from the desktop's pipe, admitted at the runtime, listening while the switch is on.
+
+The desktop starts the door as its own child with ``--http --starter-pipe`` and
+keeps the door's standard input open as the starter pipe. The pipe carries
+fixed-length records of :data:`DOOR_SECRET_BYTES` bytes, each a fresh
+registration secret: the first after the desktop attaches, another whenever it
+registers the door again, as after a runtime restart. On each record the door
+opens its control connection at the runtime by that secret, replacing any it
+held. The pipe's close is the stop signal: the door closes its listener, ends
+its connections and exits. A door started without a pipe reads its end at once
+and exits.
+
+The runtime pushes the switch record on the control connection; it alone
+opens, rebinds and closes the listener (:meth:`DoorProcess.follow_switch`).
+While the door holds no control connection, before its registration or after
+the runtime revoked it, every request is answered 503.
 
 While the listener is open it always listens on loopback, ``127.0.0.1`` and
 ``::1``, so an outside agent on the same computer can connect whatever the
@@ -20,9 +35,9 @@ drives it (the switch, the port and the reach the person chose) calls
 :meth:`DoorListener.open`, :meth:`DoorListener.rebind` and
 :meth:`DoorListener.close`.
 
-No key can be verified yet, so the application this module serves refuses
-every request with 401 and ``WWW-Authenticate: Bearer`` before it reads the
-request's body, and no MCP code runs behind it.
+No key can be verified yet, so an admitted door refuses every request with
+401 and ``WWW-Authenticate: Bearer`` before it reads the request's body, and
+no MCP code runs behind it.
 """
 
 from __future__ import annotations
@@ -30,12 +45,15 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import errno
+import io
 import ipaddress
 import socket
 import sys
+import threading
 from collections.abc import Callable, Generator
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from enum import StrEnum
+from pathlib import Path
 from typing import Final, override
 
 import uvicorn
@@ -43,6 +61,11 @@ from starlette.applications import Starlette
 from starlette.responses import Response
 from starlette.routing import Mount
 from starlette.types import Receive, Scope, Send
+
+from cadrumo_client.contracts import service_access
+from cadrumo_client.contracts.service_access import DoorSwitch
+
+from .runtime_admission import DOOR_SECRET_BYTES, DoorAdmission
 
 type DoorAddress = ipaddress.IPv4Address | ipaddress.IPv6Address
 
@@ -64,6 +87,9 @@ LOWEST_PORT: Final = 1024
 ADDRESS_RETRY_SECONDS: Final = 2.0
 """How often an absent chosen address is bound again while loopback keeps listening."""
 
+MCP_PATH: Final = "/mcp"
+"""The path an outside agent's MCP client posts to: the MCP SDK's streamable-HTTP path."""
+
 GRACEFUL_CLOSE_SECONDS: Final = 5
 """How long a closing listener lets requests in flight finish before it ends them."""
 
@@ -80,32 +106,30 @@ else:
     _FAMILY_UNSUPPORTED_CODES: Final = frozenset({errno.EAFNOSUPPORT})
 
 
-class DoorReach(StrEnum):
-    """Where, beyond loopback, the door can be reached."""
-
-    ALL_INTERFACES = "all_interfaces"
-    ONE_ADDRESS = "one_address"
-    THIS_COMPUTER = "this_computer"
-
-
 @dataclass(frozen=True, slots=True)
 class DoorBind:
     """The port and the reach the door binds."""
 
     port: int
-    reach: DoorReach = DoorReach.ALL_INTERFACES
+    reach: service_access.DoorBind = service_access.DoorBind.ALL_INTERFACES
     address: DoorAddress | None = None
+
+    @classmethod
+    def of(cls, switch: DoorSwitch) -> DoorBind:
+        """Return the bind the switch record chooses; an address that is no IP address is a ``ValueError``."""
+        address = None if switch.address is None else ipaddress.ip_address(switch.address)
+        return cls(switch.port, switch.bind, address)
 
     def __post_init__(self) -> None:
         """Refuse a port outside the person's range and an address that does not match the reach."""
         if not LOWEST_PORT <= self.port <= 65535:
             raise ValueError(f"the door's port must be between {LOWEST_PORT} and 65535")
-        if (self.reach is DoorReach.ONE_ADDRESS) != (self.address is not None):
+        if (self.reach is service_access.DoorBind.ONE_ADDRESS) != (self.address is not None):
             raise ValueError("one address, and only that reach, names the address it binds")
 
     def addresses(self) -> tuple[tuple[DoorAddress, ...], DoorAddress | None]:
         """Return the addresses that must bind for the door to listen, and the chosen address beside them."""
-        if self.reach is DoorReach.ALL_INTERFACES:
+        if self.reach is service_access.DoorBind.ALL_INTERFACES:
             return WILDCARD_ADDRESSES, None
         if self.address is None or self.address in LOOPBACK_ADDRESSES:
             return LOOPBACK_ADDRESSES, None
@@ -322,6 +346,11 @@ class DoorListener:
         await self._end()
         return self._settle(DoorBindResult(DoorBindState.CLOSED))
 
+    async def refuse(self, result: DoorBindResult) -> DoorBindResult:
+        """End any bind and hold ``result``, the failure of a bind that could not be attempted."""
+        await self._end()
+        return self._settle(result)
+
     async def _end(self) -> None:
         retry, self._retry = self._retry, None
         if retry is not None:
@@ -335,10 +364,106 @@ class DoorListener:
             await item.task
 
 
-async def _refuse(scope: Scope, receive: Receive, send: Send) -> None:
-    await Response(status_code=401, headers={"WWW-Authenticate": "Bearer"})(scope, receive, send)
+def door_application(admitted: Callable[[], bool]) -> Starlette:
+    """Return the door's application: 503 while not ``admitted``, otherwise 401 until a key can be verified.
+
+    Neither answer reads the request's body.
+    """
+
+    async def answer(scope: Scope, receive: Receive, send: Send) -> None:
+        if not admitted():
+            await Response(status_code=503)(scope, receive, send)
+            return
+        await Response(status_code=401, headers={"WWW-Authenticate": "Bearer"})(scope, receive, send)
+
+    # MCP is served at its streamable-HTTP path once keys are verified; until then every path answers alike.
+    return Starlette(routes=[Mount(MCP_PATH, app=answer), Mount("/", app=answer)])
 
 
-def refusing_application() -> Starlette:
-    """Return the door's application while no key can be verified: every request is refused unread."""
-    return Starlette(routes=[Mount("/", app=_refuse)])
+class DoorAdmissionState(StrEnum):
+    """What the door reports of its admission at the runtime."""
+
+    REGISTERED = "registered"
+    UNREGISTERED = "unregistered"
+    REVOKED = "revoked"
+
+
+def read_starter_pipe(pipe: io.BufferedIOBase, deliver: Callable[[bytearray | None], None]) -> None:
+    """Deliver each whole record of ``pipe`` as a registration secret, then ``None`` at its end.
+
+    A record cut short by the end is wiped and not delivered.
+    """
+    while True:
+        record = bytearray(DOOR_SECRET_BYTES)
+        view = memoryview(record)
+        filled = 0
+        while filled < DOOR_SECRET_BYTES:
+            read = pipe.readinto(view[filled:])
+            if not read:
+                break
+            filled += read
+        view.release()
+        if filled < DOOR_SECRET_BYTES:
+            record[:] = bytes(DOOR_SECRET_BYTES)
+            deliver(None)
+            return
+        deliver(record)
+
+
+class DoorProcess:
+    """The started door: its admission at the runtime, its listener, and the switch that drives the listener."""
+
+    def __init__(self, root: Path, *, report: Callable[[dict[str, object]], None]) -> None:
+        """Admit against the runtime that owns ``root``; ``report`` hears every state, one document each."""
+        self._report = report
+        self._loop: asyncio.AbstractEventLoop | None = None
+        self._admission = DoorAdmission(root, on_revoked=self._revoked)
+        self._listener = DoorListener(
+            door_application(lambda: self._admission.admitted), on_state=lambda state: report(asdict(state))
+        )
+
+    def _revoked(self) -> None:
+        if self._loop is not None:
+            self._loop.call_soon_threadsafe(self._report, {"admission": DoorAdmissionState.REVOKED.value})
+
+    async def _register(self, secret: bytearray) -> None:
+        registered = await asyncio.to_thread(self._admission.register, secret)
+        state = DoorAdmissionState.REGISTERED if registered else DoorAdmissionState.UNREGISTERED
+        self._report({"admission": state.value})
+
+    async def follow_switch(self, switch: DoorSwitch) -> DoorBindResult:
+        """Open, rebind or close the listener as the runtime's switch record says; the only caller of the listener."""
+        if not switch.on:
+            return await self._listener.close()
+        try:
+            bind = DoorBind.of(switch)
+        except ValueError:
+            return await self._listener.refuse(
+                DoorBindResult(DoorBindState.BIND_FAILED, switch.port, (), "no IP address")
+            )
+        return await self._listener.open(bind)
+
+    async def run(self, pipe: io.BufferedIOBase) -> None:
+        """Register by each secret the starter pipe carries, and end everything when the pipe closes."""
+        self._loop = loop = asyncio.get_running_loop()
+        secrets: asyncio.Queue[bytearray | None] = asyncio.Queue()
+        threading.Thread(
+            target=read_starter_pipe,
+            args=(pipe, lambda record: loop.call_soon_threadsafe(secrets.put_nowait, record)),
+            name="cadrumo-mcp-door-pipe",
+            daemon=True,
+        ).start()
+        registering: asyncio.Task[None] | None = None
+        try:
+            while (secret := await secrets.get()) is not None:
+                if registering is not None:
+                    self._admission.abort()
+                    await registering
+                registering = asyncio.create_task(self._register(secret), name="cadrumo-mcp-door-registration")
+        finally:
+            if registering is not None:
+                self._admission.abort()
+                await registering
+            if self._listener.state.state is not DoorBindState.CLOSED:
+                await self._listener.close()
+            await asyncio.to_thread(self._admission.revoke)
