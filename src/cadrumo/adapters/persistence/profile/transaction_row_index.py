@@ -1,0 +1,222 @@
+"""Index rows of the ledger: which transactions a bucket holds, their routing dates and provider ids.
+
+The encrypted transaction rows cannot be searched, so every ledger write also
+writes, in the same SQL transaction, one ``ledger_transaction_index`` row (the
+bucket's membership, the row's routing dates and a keyed digest of its
+provider id) and keeps the bucket's per-day row counts. Membership, date
+windows, totals, pages and the idempotency probe are then index reads whose
+cost does not depend on how many transactions the ledger holds.
+
+It works with :class:`Transaction`.
+"""
+
+from __future__ import annotations
+
+from collections import Counter
+from collections.abc import Iterable, Sequence
+from datetime import date
+from typing import TYPE_CHECKING, Any, cast
+
+from sqlalchemy import delete, func, insert, select, update
+from sqlalchemy.engine import CursorResult
+
+from ....core.hashing import sha256_hex
+from ....domain.transactions.models import Transaction
+from ..storage.sql.tables import ledger_transaction_day_count_table, ledger_transaction_index_table
+from .transaction_date_projection import IndexedTransactionDates
+
+if TYPE_CHECKING:  # pragma: no cover — import-cycle guard
+    from sqlalchemy import Connection
+
+#: Ids per ``IN (...)`` slice, well under SQLite's bound-variable ceiling.
+_ID_CHUNK = 500
+
+_INDEX = ledger_transaction_index_table
+_DAYS = ledger_transaction_day_count_table
+
+
+def provider_lookup_plaintext(bucket_id: str, provider_transaction_id: str) -> str:
+    """Return the bucket-qualified text the provider-id digest is computed over."""
+    return f"ledger-provider:{bucket_id}:{provider_transaction_id}"
+
+
+def indexed_transaction_ids(session: Connection, bucket_id: str) -> set[str]:
+    """Return every transaction id ``bucket_id`` holds."""
+    return set(session.execute(select(_INDEX.c.transaction_id).where(_INDEX.c.bucket_id == bucket_id)).scalars())
+
+
+def indexed_transaction_count(session: Connection, bucket_id: str) -> int:
+    """Return how many index rows ``bucket_id`` holds, counted row by row."""
+    return int(session.execute(select(func.count(_INDEX.c.id)).where(_INDEX.c.bucket_id == bucket_id)).scalar_one())
+
+
+def day_counted_transaction_count(session: Connection, bucket_id: str) -> int:
+    """Return how many transactions the bucket's per-day counts add up to."""
+    total = session.execute(select(func.sum(_DAYS.c.row_count)).where(_DAYS.c.bucket_id == bucket_id)).scalar_one()
+    return int(total or 0)
+
+
+def bucket_holds_transactions(session: Connection, bucket_id: str) -> bool:
+    """Return whether ``bucket_id`` holds at least one transaction."""
+    return session.execute(select(_INDEX.c.id).where(_INDEX.c.bucket_id == bucket_id).limit(1)).first() is not None
+
+
+def indexed_ids_in_filing_window(session: Connection, bucket_id: str, start: date, end: date) -> set[str]:
+    """Return the ids whose filing date lies in ``[start, end]``."""
+    return set(
+        session.execute(
+            select(_INDEX.c.transaction_id).where(
+                _INDEX.c.bucket_id == bucket_id,
+                _INDEX.c.filing_date >= start,
+                _INDEX.c.filing_date <= end,
+            )
+        ).scalars()
+    )
+
+
+def filing_date_page(
+    session: Connection,
+    bucket_id: str,
+    start: date,
+    end: date,
+    *,
+    descending: bool,
+    offset: int,
+    limit: int,
+) -> tuple[list[tuple[str, date]], int]:
+    """Return one page of ``(transaction id, filing date)`` in a filing-date window, and the window's total.
+
+    Rows are ordered by filing date (descending when asked) and then by
+    transaction id. The per-day counts give the total and the day the offset
+    falls on, so neither is found by walking index rows: the page reads one
+    count row per calendar day of the window and then the index rows of the
+    days it shows.
+    """
+    days = session.execute(
+        select(_DAYS.c.filing_date, _DAYS.c.row_count)
+        .where(
+            _DAYS.c.bucket_id == bucket_id,
+            _DAYS.c.filing_date >= start,
+            _DAYS.c.filing_date <= end,
+            _DAYS.c.row_count > 0,
+        )
+        .order_by(_DAYS.c.filing_date.desc() if descending else _DAYS.c.filing_date.asc())
+    ).all()
+    total = sum(int(row_count) for _, row_count in days)
+    page: list[tuple[str, date]] = []
+    skip = max(0, offset)
+    for filing_date, row_count in days:
+        if len(page) >= limit:
+            break
+        if skip >= row_count:
+            skip -= int(row_count)
+            continue
+        ids = session.execute(
+            select(_INDEX.c.transaction_id)
+            .where(_INDEX.c.bucket_id == bucket_id, _INDEX.c.filing_date == filing_date)
+            .order_by(_INDEX.c.transaction_id)
+            .offset(skip)
+            .limit(limit - len(page))
+        ).scalars()
+        page.extend((transaction_id, filing_date) for transaction_id in ids)
+        skip = 0
+    return page, total
+
+
+def transaction_ids_for_provider_id(session: Connection, bucket_id: str, provider_transaction_id: str) -> list[str]:
+    """Return the ids of the rows whose provider-id digest matches, by one index probe."""
+    return list(
+        session.execute(
+            select(_INDEX.c.transaction_id).where(
+                _INDEX.c.bucket_id == bucket_id,
+                _INDEX.c.provider_key == provider_lookup_plaintext(bucket_id, provider_transaction_id),
+            )
+        ).scalars()
+    )
+
+
+def _adjust_day_counts(session: Connection, bucket_id: str, deltas: Counter[date]) -> None:
+    for filing_date, delta in sorted(deltas.items()):
+        if not delta:
+            continue
+        adjusted = cast(
+            CursorResult[Any],
+            session.execute(
+                update(_DAYS)
+                .where(_DAYS.c.bucket_id == bucket_id, _DAYS.c.filing_date == filing_date)
+                .values(row_count=_DAYS.c.row_count + delta)
+            ),
+        )
+        if adjusted.rowcount == 0:
+            session.execute(insert(_DAYS).values(bucket_id=bucket_id, filing_date=filing_date, row_count=delta))
+
+
+def delete_index_rows(session: Connection, bucket_id: str, transaction_ids: Sequence[str]) -> int:
+    """Remove the index rows of ``transaction_ids`` and return how many members were removed."""
+    removed: Counter[date] = Counter()
+    for start in range(0, len(transaction_ids), _ID_CHUNK):
+        scope = (
+            _INDEX.c.bucket_id == bucket_id,
+            _INDEX.c.transaction_id.in_(transaction_ids[start : start + _ID_CHUNK]),
+        )
+        for filing_date in session.execute(select(_INDEX.c.filing_date).where(*scope)).scalars():
+            removed[filing_date] -= 1
+        session.execute(delete(_INDEX).where(*scope))
+    _adjust_day_counts(session, bucket_id, removed)
+    return -sum(removed.values())
+
+
+def insert_index_rows(session: Connection, bucket_id: str, transactions: Iterable[Transaction]) -> None:
+    """Add the index rows of ``transactions``; a row already indexed violates the identity constraint."""
+    rows: list[dict[str, object]] = []
+    added: Counter[date] = Counter()
+    for transaction in transactions:
+        dates = IndexedTransactionDates.for_transaction(transaction)
+        rows.append(
+            {
+                "bucket_id": bucket_id,
+                "transaction_id": transaction.transaction_id,
+                "filing_date": dates.filing_date,
+                "eligible_from": dates.eligible_from,
+                "eligible_to": dates.eligible_to,
+                "provider_key": provider_lookup_plaintext(bucket_id, transaction.raw.provider_transaction_id),
+            }
+        )
+        added[dates.filing_date] += 1
+    if rows:
+        session.execute(insert(_INDEX), rows)
+        _adjust_day_counts(session, bucket_id, added)
+
+
+def replace_index_rows(
+    session: Connection,
+    bucket_id: str,
+    *,
+    removed_ids: Iterable[str],
+    transactions: Sequence[Transaction],
+) -> None:
+    """Drop the index rows of ``removed_ids`` and write those of ``transactions`` afresh."""
+    stale = sorted({*removed_ids, *(transaction.transaction_id for transaction in transactions)})
+    delete_index_rows(session, bucket_id, stale)
+    insert_index_rows(session, bucket_id, transactions)
+
+
+def rewrite_bucket_index(session: Connection, bucket_id: str, transactions: Sequence[Transaction]) -> None:
+    """Make the bucket's index and day counts exactly those of ``transactions``, whatever was there."""
+    session.execute(delete(_INDEX).where(_INDEX.c.bucket_id == bucket_id))
+    session.execute(delete(_DAYS).where(_DAYS.c.bucket_id == bucket_id))
+    insert_index_rows(session, bucket_id, transactions)
+
+
+def index_rows_unchanged(current: Transaction, replacement: Transaction) -> bool:
+    """Determine whether an edit leaves the row's index entries intact."""
+    return (
+        current.transaction_id == replacement.transaction_id
+        and current.raw.provider_transaction_id == replacement.raw.provider_transaction_id
+        and IndexedTransactionDates.for_transaction(current) == IndexedTransactionDates.for_transaction(replacement)
+    )
+
+
+def membership_digest(transaction_ids: Iterable[str]) -> str:
+    """Return the SHA-256 of the sorted transaction ids, for comparing two memberships."""
+    return sha256_hex("\n".join(sorted(transaction_ids)).encode())

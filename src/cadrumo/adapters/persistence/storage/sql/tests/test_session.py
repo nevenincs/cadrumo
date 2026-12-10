@@ -24,9 +24,9 @@ from ..session import session_scope
 pytestmark = [pytest.mark.unit, pytest.mark.hex_persistence_adapter]
 _SESSION_LOGGER_NAME = "cadrumo.adapters.persistence.storage.sql.session"
 _INSERT_INDEX_ROW = text(
-    "insert into transaction_date_index "
-    "(bucket_id, transaction_id, filing_date, filing_year, eligible_from, eligible_to) "
-    "values ('b', :transaction_id, '2026-01-01', 2026, '2026-01-01', '2026-01-01')",
+    "insert into ledger_transaction_index "
+    "(bucket_id, transaction_id, filing_date, eligible_from, eligible_to, provider_key) "
+    "values ('b', :transaction_id, '2026-01-01', '2026-01-01', '2026-01-01', x'00')",
 )
 
 
@@ -45,7 +45,7 @@ def test_session_scope_commits_on_success(tmp_path: Path) -> None:
         with session_scope(engine) as session:
             session.execute(_INSERT_INDEX_ROW, {"transaction_id": "t" * 64})
         with engine.connect() as conn:
-            count = conn.execute(text("select count(*) from transaction_date_index")).scalar_one()
+            count = conn.execute(text("select count(*) from ledger_transaction_index")).scalar_one()
         assert count == 1
 
 
@@ -62,7 +62,7 @@ def test_session_scope_rolls_back_and_logs_on_exception(
                 translated_message="errors.integrity.integrity_storage_validation",
             )
         with engine.connect() as conn:
-            count = conn.execute(text("select count(*) from transaction_date_index")).scalar_one()
+            count = conn.execute(text("select count(*) from ledger_transaction_index")).scalar_one()
         assert count == 0
         messages = tuple(
             record.getMessage() for record in delivered_records(caplog) if record.name == _SESSION_LOGGER_NAME
@@ -76,7 +76,7 @@ def test_serializable_session_blocks_insert_after_absence_read_until_commit(tmp_
     with _engine(tmp_path) as engine:
         with session_scope(engine, serializable=True) as session:
             absent_count = session.execute(
-                text("select count(*) from transaction_date_index where transaction_id = :transaction_id"),
+                text("select count(*) from ledger_transaction_index where transaction_id = :transaction_id"),
                 {"transaction_id": transaction_id},
             ).scalar_one()
             assert absent_count == 0
@@ -92,7 +92,7 @@ def test_serializable_session_blocks_insert_after_absence_read_until_commit(tmp_
                 competing_connection.rollback()
 
             still_absent_count = session.execute(
-                text("select count(*) from transaction_date_index where transaction_id = :transaction_id"),
+                text("select count(*) from ledger_transaction_index where transaction_id = :transaction_id"),
                 {"transaction_id": transaction_id},
             ).scalar_one()
             assert still_absent_count == 0
@@ -101,7 +101,7 @@ def test_serializable_session_blocks_insert_after_absence_read_until_commit(tmp_
             later_connection.execute(_INSERT_INDEX_ROW, {"transaction_id": transaction_id})
         with engine.connect() as connection:
             committed_count = connection.execute(
-                text("select count(*) from transaction_date_index where transaction_id = :transaction_id"),
+                text("select count(*) from ledger_transaction_index where transaction_id = :transaction_id"),
                 {"transaction_id": transaction_id},
             ).scalar_one()
         assert committed_count == 1

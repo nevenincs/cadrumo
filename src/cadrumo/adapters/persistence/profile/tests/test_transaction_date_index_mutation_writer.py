@@ -8,16 +8,15 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
-from sqlalchemy import delete, event
+from sqlalchemy import event
 
 from .....core.time.clock import now
 from .....domain.calculations.registry.tests.authored_editions import filing_year_envelope
 from .....domain.transactions.models import TransactionCatalogue
-from ...storage.errors import SecureObjectRevisionConflictError
 from ...storage.sql.secure_objects import SecureObjectRepository
-from ...storage.sql.tables import transaction_date_index_table
 from ...storage.tests.secure_sql import isolated_runtime_profile
 from ..transactions import TransactionCatalogueRepository
+from .date_index_inventory import all_date_index_rows, day_counted_rows, lose_ledger_index
 from .test_transaction_date_index import dated_transaction
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_persistence_adapter, pytest.mark.usefixtures("authority_operation")]
@@ -36,29 +35,41 @@ def _catalogue() -> TransactionCatalogue:
 
 
 @pytest.mark.parametrize("index_present", (True, False))
-def test_non_routing_edit_preserves_index_state_and_reads_the_updated_row(tmp_path: Path, index_present: bool) -> None:
+def test_non_routing_edit_reads_the_updated_row_with_a_written_or_a_rebuilt_index(
+    tmp_path: Path, index_present: bool
+) -> None:
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET) as profile:
-        repository = TransactionCatalogueRepository(bucket_id=_BUCKET, objects=profile.repository)
         catalogue = _catalogue()
-        repository.save(catalogue)
+        TransactionCatalogueRepository(bucket_id=_BUCKET, objects=profile.repository).save(catalogue)
         current = next(iter(catalogue.values()))
         if not index_present:
-            with profile.repository.guarded_session_scope() as session:
-                session.execute(
-                    delete(transaction_date_index_table).where(transaction_date_index_table.c.bucket_id == _BUCKET)
-                )
+            lose_ledger_index(profile.repository, _BUCKET)
         replacement = current.model_copy(update={"group_label": "Reviewed", "modified_at": now()})
+        repository = TransactionCatalogueRepository(bucket_id=_BUCKET, objects=profile.repository)
 
         repository.replace_if_current_with_secure_object_writes(
             current=current, replacement=replacement, extra_writes=()
         )
 
         partition = repository.partition_by_date_range(date(_YEAR, 1, 1), date(_YEAR, 3, 31))
-        assert partition.index_complete is index_present
         assert partition.in_window.transactions[current.transaction_id] == replacement
+        assert set(all_date_index_rows(repository)) == {current.transaction_id}
+        assert day_counted_rows(profile.repository, _BUCKET) == 1
 
 
-def test_lazy_index_rebuild_is_admitted_once_and_unchanged_sync_is_a_noop(tmp_path: Path) -> None:
+def _admitted_objects(
+    objects: SecureObjectRepository, admitted: Callable[[Callable[[], None]], None]
+) -> SecureObjectRepository:
+    return SecureObjectRepository(
+        engine=objects.engine,
+        namespace_registry=objects.namespace_registry,
+        active_session_bucket_id=_BUCKET,
+        require_secure_active_session=True,
+        mutation_writer=admitted,
+    )
+
+
+def test_index_rebuild_is_admitted_once_and_a_bucket_with_its_index_admits_nothing(tmp_path: Path) -> None:
     admissions = 0
 
     def admitted(write: Callable[[], None]) -> None:
@@ -67,68 +78,43 @@ def test_lazy_index_rebuild_is_admitted_once_and_unchanged_sync_is_a_noop(tmp_pa
         admissions += 1
 
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET) as profile:
-        ordinary = TransactionCatalogueRepository(bucket_id=_BUCKET, objects=profile.repository)
         catalogue = _catalogue()
-        ordinary.save(catalogue)
-        with profile.repository.guarded_session_scope() as session:
-            session.execute(
-                delete(transaction_date_index_table).where(transaction_date_index_table.c.bucket_id == _BUCKET)
-            )
-        objects = SecureObjectRepository(
-            engine=profile.repository.engine,
-            namespace_registry=profile.repository.namespace_registry,
-            active_session_bucket_id=_BUCKET,
-            require_secure_active_session=True,
-            mutation_writer=admitted,
-        )
+        TransactionCatalogueRepository(bucket_id=_BUCKET, objects=profile.repository).save(catalogue)
+        lose_ledger_index(profile.repository, _BUCKET)
+        objects = _admitted_objects(profile.repository, admitted)
+
         tracked = TransactionCatalogueRepository(bucket_id=_BUCKET, objects=objects)
         partition = tracked.partition_by_date_range(date(_YEAR, 1, 1), date(_YEAR, 3, 31))
         assert partition.in_window == catalogue
-        assert not partition.index_complete and admissions == 0
-        tracked._sync_date_index(catalogue)
-        assert admissions == 1
-        assert tracked.partition_by_date_range(date(_YEAR, 1, 1), date(_YEAR, 3, 31)).index_complete
-        tracked._sync_date_index(catalogue)
-        assert admissions == 1, "equal prepared maps must return without entering writer admission"
+        assert admissions == 1, "the rebuild is a write and goes through the writer admission"
+
+        again = TransactionCatalogueRepository(bucket_id=_BUCKET, objects=objects)
+        assert again.partition_by_date_range(date(_YEAR, 1, 1), date(_YEAR, 3, 31)).in_window == catalogue
+        assert again.load() == catalogue
+        assert admissions == 1, "a bucket that has its index must not enter writer admission to read"
 
 
-def test_concurrent_convergence_rejects_prepared_baseline_then_reloads_without_another_admission(
-    tmp_path: Path,
-) -> None:
+def test_a_rebuild_that_loses_the_race_writes_nothing_over_the_winner(tmp_path: Path) -> None:
     admissions = 0
-    confirmed = 0
-    conflicts: list[SecureObjectRevisionConflictError] = []
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET) as profile:
-        ordinary = TransactionCatalogueRepository(bucket_id=_BUCKET, objects=profile.repository)
         catalogue = _catalogue()
-        ordinary.save(catalogue)
-        with profile.repository.guarded_session_scope() as session:
-            session.execute(
-                delete(transaction_date_index_table).where(transaction_date_index_table.c.bucket_id == _BUCKET)
-            )
+        TransactionCatalogueRepository(bucket_id=_BUCKET, objects=profile.repository).save(catalogue)
+        lose_ledger_index(profile.repository, _BUCKET)
 
         def admitted(write: Callable[[], None]) -> None:
-            nonlocal admissions, confirmed
+            nonlocal admissions
             admissions += 1
-            ordinary._sync_date_index(catalogue)
-            try:
-                write()
-            except SecureObjectRevisionConflictError as conflict:
-                conflicts.append(conflict)
-                raise
-            confirmed += 1
+            # Another process rebuilds the index after this one prepared its own rebuild.
+            TransactionCatalogueRepository(bucket_id=_BUCKET, objects=profile.repository).load()
+            write()
 
-        objects = SecureObjectRepository(
-            engine=profile.repository.engine,
-            namespace_registry=profile.repository.namespace_registry,
-            active_session_bucket_id=_BUCKET,
-            require_secure_active_session=True,
-            mutation_writer=admitted,
+        tracked = TransactionCatalogueRepository(
+            bucket_id=_BUCKET, objects=_admitted_objects(profile.repository, admitted)
         )
-        tracked = TransactionCatalogueRepository(bucket_id=_BUCKET, objects=objects)
-        tracked._sync_date_index(catalogue)
         assert tracked.load_for_date_range(date(_YEAR, 1, 1), date(_YEAR, 3, 31)) == catalogue
-    assert admissions == len(conflicts) == 1 and confirmed == 0
+        assert set(all_date_index_rows(tracked)) == set(catalogue.transactions)
+        assert day_counted_rows(profile.repository, _BUCKET) == 1, "the loser must not count the rows a second time"
+    assert admissions == 1
 
 
 @pytest.mark.parametrize("fail_routing", (False, True))
@@ -154,7 +140,7 @@ def test_date_edit_is_atomic_and_never_opens_the_full_catalogue(
         if fail_routing:
 
             def fault(_conn, _cursor, statement, _params, _context, _many):
-                if statement.startswith("INSERT INTO transaction_date_index"):
+                if statement.startswith("INSERT INTO ledger_transaction_index"):
                     raise RuntimeError("injected routing write failure")
 
             event.listen(profile.repository.engine, "before_cursor_execute", fault)

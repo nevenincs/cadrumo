@@ -53,9 +53,14 @@ from .secure_object_row_codec import (
 from .secure_object_schema import (
     parse_revision_ancestor_ids,
 )
-from .secure_object_writes import OBJECT_KEY_SELECT_CHUNK, RowcountResult, SecureObjectWriteOperations
+from .secure_object_writes import (
+    OBJECT_KEY_SELECT_CHUNK,
+    RowcountResult,
+    SecureObjectWriteOperations,
+    advance_namespace_generations,
+)
 from .session import session_scope
-from .tables import secure_objects_table
+from .tables import secure_namespace_generation_table, secure_objects_table
 
 __all__ = ["SecureObjectUnreadable"]
 
@@ -113,6 +118,8 @@ class SecureObjectRepository(SecureObjectWriteOperations):
         self._require_secure_active_session = require_secure_active_session
         self._mutation_writer = mutation_writer
         secure_objects_table.create(self._engine, checkfirst=True)
+        # Every row write advances its namespace counter, so the two tables exist together.
+        secure_namespace_generation_table.create(self._engine, checkfirst=True)
 
     def with_mutation_writer(self, mutation_writer: Callable[[Callable[[], None]], None]) -> SecureObjectRepository:
         """Return this repository's twin whose every commit ``mutation_writer`` admits.
@@ -1206,6 +1213,8 @@ class SecureObjectRepository(SecureObjectWriteOperations):
                     ),
                 )
                 deleted = bool(result.rowcount and result.rowcount > 0)
+                if deleted:
+                    advance_namespace_generations(session, {namespace})
 
         self._commit_prepared_mutation(commit)
         return deleted

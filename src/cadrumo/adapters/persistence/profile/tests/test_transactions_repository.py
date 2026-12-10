@@ -7,7 +7,6 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
-from sqlalchemy import delete, select
 
 from .....core.errors.error_codes import get_registered_error_code
 from .....core.iva_deduction_fact import IvaDeductionEvidenceAuthority, IvaDeductionFactKind
@@ -18,12 +17,11 @@ from .....domain.transactions.errors import LedgerNoActiveBucketError, LedgerSto
 from .....domain.transactions.models import Transaction, TransactionCatalogue
 from .....domain.transactions.raw_transaction import RawProvenance, RawTransaction, SourceFormat
 from .....tests.log_records import delivered_records
-from ...storage.sql.session import session_scope
-from ...storage.sql.tables import transaction_date_index_table
 from ...storage.tests.secure_sql import TestRuntimeProfile
 from ...tests.runtime_profile_fixture import bucket_scoped_runtime_profile_fixture
 from ..transaction_iva_migration import MigratedIvaDeductionFact, migrated_iva_rate_kind
 from ..transactions import TransactionCatalogueRepository
+from .date_index_inventory import all_date_index_rows, lose_ledger_index
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_persistence_adapter]
 
@@ -118,8 +116,10 @@ def test_transaction_repository_logs_bucket_fields(
     )
 
 
-def test_partition_fallback_matches_complete_index_partition(runtime_profile: TestRuntimeProfile) -> None:
-    """A stale date index changes only the serving path, not the partition contents."""
+def test_partition_from_a_rebuilt_index_matches_the_partition_from_the_written_one(
+    runtime_profile: TestRuntimeProfile,
+) -> None:
+    """An index rebuilt from the stored rows partitions exactly as the one written with them."""
 
     repo = TransactionCatalogueRepository(bucket_id=runtime_profile.bucket_id)
     q1_a = _transaction("partition-q1-a", date(2024, 1, 15), Decimal("10.00"))
@@ -128,37 +128,18 @@ def test_partition_fallback_matches_complete_index_partition(runtime_profile: Te
     repo.save(TransactionCatalogue.from_transactions([q1_a, q1_b, q2]))
 
     start, end = date(2024, 1, 1), date(2024, 3, 31)
-    complete = TransactionCatalogueRepository(bucket_id=runtime_profile.bucket_id).partition_by_date_range(start, end)
-    assert complete.index_complete is True
+    written = TransactionCatalogueRepository(bucket_id=runtime_profile.bucket_id).partition_by_date_range(start, end)
 
-    engine = runtime_profile.repository.engine
-    with session_scope(engine) as session:
-        session.execute(
-            delete(transaction_date_index_table).where(
-                transaction_date_index_table.c.bucket_id == runtime_profile.bucket_id,
-                transaction_date_index_table.c.transaction_id == q2.transaction_id,
-            ),
-        )
-    with session_scope(engine) as session:
-        remaining = (
-            session.execute(
-                select(transaction_date_index_table.c.transaction_id).where(
-                    transaction_date_index_table.c.bucket_id == runtime_profile.bucket_id,
-                ),
-            )
-            .scalars()
-            .all()
-        )
-    assert set(remaining) == {q1_a.transaction_id, q1_b.transaction_id}
+    lose_ledger_index(runtime_profile.repository, runtime_profile.bucket_id)
+    assert all_date_index_rows(repo) == {}
 
-    fallback = TransactionCatalogueRepository(bucket_id=runtime_profile.bucket_id).partition_by_date_range(start, end)
+    rebuilt = TransactionCatalogueRepository(bucket_id=runtime_profile.bucket_id).partition_by_date_range(start, end)
 
-    assert fallback.index_complete is False
-    assert dict(fallback.in_window.transactions) == dict(complete.in_window.transactions)
-    assert {(row.transaction_id, row.filing_date) for row in fallback.out_of_window} == {
-        (row.transaction_id, row.filing_date) for row in complete.out_of_window
+    assert dict(rebuilt.in_window.transactions) == dict(written.in_window.transactions)
+    assert {(row.transaction_id, row.filing_date) for row in rebuilt.out_of_window} == {
+        (row.transaction_id, row.filing_date) for row in written.out_of_window
     }
-    assert set(fallback.in_window.transactions) | {row.transaction_id for row in fallback.out_of_window} == {
+    assert set(rebuilt.in_window.transactions) | {row.transaction_id for row in rebuilt.out_of_window} == {
         q1_a.transaction_id,
         q1_b.transaction_id,
         q2.transaction_id,

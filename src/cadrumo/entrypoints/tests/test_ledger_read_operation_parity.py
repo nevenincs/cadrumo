@@ -29,13 +29,16 @@ from uuid import UUID
 
 import pytest
 from pydantic import BaseModel
-from sqlalchemy import delete
+from sqlalchemy import delete, select
 
 from ...adapters.persistence.profile.participation_index import TransactionParticipationIndexRepository
 from ...adapters.persistence.profile.transactions import TransactionCatalogueRepository
 from ...adapters.persistence.storage.secure_object_namespaces import TRANSACTION_CATALOGUE_NAMESPACE
 from ...adapters.persistence.storage.sql.session import session_scope
-from ...adapters.persistence.storage.sql.tables import transaction_date_index_table
+from ...adapters.persistence.storage.sql.tables import (
+    ledger_transaction_day_count_table,
+    ledger_transaction_index_table,
+)
 from ...adapters.persistence.storage.tests.secure_sql import TestRuntimeProfile, isolated_runtime_profile
 from ...application.ledger.action_ports import LedgerActionPorts, LedgerActionPortsFactory
 from ...application.ledger.actions_split_merge import split_transaction
@@ -499,21 +502,20 @@ def _paired(run: _Run) -> tuple[_Outcome, Counter[str], _Outcome]:
 # ---------------------------------------------------------------------------
 
 
-def _drop_index_rows(profile: TestRuntimeProfile, transaction_ids: frozenset[str] | None) -> None:
-    """Remove date-index rows as a crash between the encrypted commit and the index sync would."""
-    statement = delete(transaction_date_index_table).where(transaction_date_index_table.c.bucket_id == _BUCKET)
-    if transaction_ids is not None:
-        statement = statement.where(transaction_date_index_table.c.transaction_id.in_(sorted(transaction_ids)))
+def _lose_index(profile: TestRuntimeProfile) -> None:
+    """Leave the encrypted rows stored with no index, as a store copied without it arrives."""
     with session_scope(profile.repository.engine) as session:
-        session.execute(statement)
+        for table in (ledger_transaction_index_table, ledger_transaction_day_count_table):
+            session.execute(delete(table).where(table.c.bucket_id == _BUCKET))
 
 
-def _index_is_complete(period: Period) -> bool:
-    return (
-        TransactionCatalogueRepository(bucket_id=_BUCKET)
-        .partition_by_date_range(period.start_date, period.end_date)
-        .index_complete
-    )
+def _indexed_count(profile: TestRuntimeProfile) -> int:
+    with session_scope(profile.repository.engine) as session:
+        return len(
+            session.execute(
+                select(ledger_transaction_index_table.c.id).where(ledger_transaction_index_table.c.bucket_id == _BUCKET)
+            ).all()
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -538,7 +540,6 @@ def test_preflight_reads_the_period_partition_and_reports_what_a_full_scan_repor
     authority_operation: PinnedAuthorityOperation,
 ) -> None:
     """Every period, boundary dates and devengo-only candidates included, matches the full-scan report."""
-    assert _index_is_complete(_Q4_2030)
 
     for period in _PERIODS:
         outcome, calls, reference = _paired(_preflight(period, authority_operation))
@@ -561,37 +562,27 @@ def test_preflight_reads_the_period_partition_and_reports_what_a_full_scan_repor
     assert seeded.split_parent_id not in issue_ids
 
 
-@pytest.mark.parametrize(
-    "dropped",
-    [
-        pytest.param(("q4-mid-office",), id="an-in-window-row-lost-its-index-entry"),
-        pytest.param(("next-year-first-day", "same-quarter-prior-year"), id="out-of-window-rows-lost-their-entries"),
-        pytest.param(None, id="the-whole-index-is-missing"),
-    ],
-)
-def test_preflight_over_a_stale_date_index_falls_back_to_the_full_scan_report(
+def test_preflight_over_a_store_without_its_index_reports_as_before_once_rebuilt(
     seeded: _Seeded,
     authority_operation: PinnedAuthorityOperation,
-    dropped: tuple[str, ...] | None,
 ) -> None:
-    """A stale index costs a full scan, never a row: every report matches the complete-index report.
+    """A store that lost its index costs one rebuild, never a row: every report matches the one before.
 
-    Losing an in-window row's entry is the dangerous case: a read trusting the
-    index would never decrypt that row and the preflight would silently check
-    one row fewer.
+    A read trusting an empty index would decrypt nothing and the preflight
+    would silently check no row at all.
     """
-    complete = [_preflight(period, authority_operation)(_Observer(widen=False, repositories=[])) for period in _PERIODS]
+    written = [_preflight(period, authority_operation)(_Observer(widen=False, repositories=[])) for period in _PERIODS]
+    indexed = _indexed_count(seeded.profile)
+    assert indexed > 0
 
-    _drop_index_rows(
-        seeded.profile,
-        None if dropped is None else frozenset(seeded.direct[name].transaction_id for name in dropped),
-    )
-    assert not _index_is_complete(_Q4_2030)
+    _lose_index(seeded.profile)
+    assert _indexed_count(seeded.profile) == 0
 
-    for period, expected in zip(_PERIODS, complete, strict=True):
+    for period, expected in zip(_PERIODS, written, strict=True):
         outcome, _calls, reference = _paired(_preflight(period, authority_operation))
-        assert outcome == expected, f"stale-index preflight differs from the complete-index report for {period}"
+        assert outcome == expected, f"preflight after the rebuild differs from the report before for {period}"
         assert outcome == reference
+    assert _indexed_count(seeded.profile) == indexed
 
 
 # ---------------------------------------------------------------------------

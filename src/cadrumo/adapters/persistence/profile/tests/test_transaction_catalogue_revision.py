@@ -7,11 +7,13 @@ through the real encrypted store; the revision is read without decrypting rows.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from sqlalchemy import Connection
 
 from cadrumo.adapters.persistence.profile.transactions import TransactionCatalogueRepository
 from cadrumo.adapters.persistence.storage.secure_object_namespaces import TRANSACTION_CATALOGUE_NAMESPACE
@@ -105,7 +107,7 @@ def test_the_revision_follows_every_stored_change(tmp_path: Path) -> None:
 
 
 @pytest.mark.usefixtures("operation")
-def test_a_listed_row_missing_from_storage_has_no_revision(tmp_path: Path) -> None:
+def test_a_row_removed_under_its_index_entry_moves_the_revision(tmp_path: Path) -> None:
     with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET_ID) as profile:
         repository = TransactionCatalogueRepository(bucket_id=profile.bucket_id)
         first, second = _transaction("row-a"), _transaction("row-b")
@@ -119,8 +121,7 @@ def test_a_listed_row_missing_from_storage_has_no_revision(tmp_path: Path) -> No
 
         after = repository.load_revision()
 
-    assert before is not None
-    assert after is None, "a listed row that is gone must not hash like a present one"
+    assert after != before, "a row that is gone must not leave the revision of the catalogue that held it"
 
 
 @pytest.mark.usefixtures("operation")
@@ -154,12 +155,13 @@ def test_full_snapshot_cas_assertions_catch_a_row_change_at_batch_commit(
             deletions: tuple[SecureObjectDeletion, ...] = (),
             *,
             assertions: tuple[SecureObjectRevisionAssertion, ...] = (),
+            update_routing: Callable[[Connection], None] | None = None,
         ) -> None:
             nonlocal race_triggered
             if assertions and not race_triggered:
                 race_triggered = True
                 repository.save(concurrent_catalogue)
-            original_apply_batch(writes, deletions, assertions=assertions)
+            original_apply_batch(writes, deletions, assertions=assertions, update_routing=update_routing)
 
         monkeypatch.setattr(objects, "apply_batch", race_before_asserted_batch)
         with pytest.raises(LedgerPersistenceConflictError):

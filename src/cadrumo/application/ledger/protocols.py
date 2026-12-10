@@ -172,6 +172,36 @@ class RevisionGuardedTransactionCatalogueCoCommitWriterProtocol(
         ...
 
 
+@runtime_checkable
+class TransactionInsertWriterProtocol(Protocol):
+    """Optional capability to add transactions without reading the stored ledger.
+
+    A repository offering it answers "is this provider id stored" and adds new
+    rows at a cost that does not depend on how many transactions the ledger
+    holds. A repository without it is written through a loaded catalogue.
+    """
+
+    def find_by_provider_transaction_id(self, provider_transaction_id: str) -> Transaction | None:
+        """Return the stored transaction carrying ``provider_transaction_id``, if any."""
+        ...
+
+    def insert_with_secure_object_writes(
+        self,
+        transactions: tuple[Transaction, ...],
+        extra_writes: tuple[SecureObjectWrite, ...],
+        *,
+        absent_provider_transaction_ids: tuple[str, ...] = (),
+    ) -> None:
+        """Add new transactions and related secure objects atomically.
+
+        Refuses the whole batch with
+        :class:`~cadrumo.application.ledger.persistence_ports.LedgerPersistenceConflictError`
+        when a transaction id, or one of ``absent_provider_transaction_ids``,
+        is already stored.
+        """
+        ...
+
+
 class InvoiceCatalogueCoCommitWriterProtocol(InvoiceCatalogueRepositoryProtocol, Protocol):
     """Invoice-catalogue port for an atomic ledger co-commit."""
 

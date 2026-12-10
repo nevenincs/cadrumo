@@ -1,4 +1,4 @@
-"""Secure-object writes composing a transaction catalogue batch: rows, membership, deletions and figure traces.
+"""Secure-object writes composing a transaction catalogue batch: rows, deletions and figure traces.
 
 A write that stops storing business figures a row's classification refuses
 records each dropped figure in the bucket event history of the same batch;
@@ -16,7 +16,7 @@ from typing import TYPE_CHECKING
 from ....domain.buckets.event import BucketEventHistoryCatalogue, BucketEventObjectType, BucketEventType
 from ....domain.buckets.event_repository import append_bucket_event, build_bucket_event
 from ....domain.transactions.models import Transaction, validate_stored_transaction_json
-from ....domain.transactions.repository import transaction_index_object_key, transaction_object_key
+from ....domain.transactions.repository import transaction_object_key
 from ....domain.transactions.withheld_figures import (
     WITHHELD_FIGURE_COUNT_KEY,
     figures_held_without_business,
@@ -53,27 +53,6 @@ def transaction_row_write(
     return SecureObjectWrite(
         namespace=TRANSACTION_CATALOGUE_NAMESPACE.namespace,
         object_key=transaction_object_key(bucket_id, transaction_id),
-        classification=TRANSACTION_CATALOGUE_NAMESPACE.sensitivity,
-        schema_version=TRANSACTION_CATALOGUE_NAMESPACE.schema_version,
-        written_at=written_at,
-        payload=payload,
-        expected_revision_id=expected_revision_id,
-    )
-
-
-def membership_index_write(
-    *,
-    bucket_id: str,
-    written_at: datetime,
-    payload: bytes,
-    expected_revision_id: str | None = None,
-) -> SecureObjectWrite:
-    """The write of a bucket's membership index, optionally guarded on its expected revision."""
-    from ....core.secure_object_write import SecureObjectWrite
-
-    return SecureObjectWrite(
-        namespace=TRANSACTION_CATALOGUE_NAMESPACE.namespace,
-        object_key=transaction_index_object_key(bucket_id),
         classification=TRANSACTION_CATALOGUE_NAMESPACE.sensitivity,
         schema_version=TRANSACTION_CATALOGUE_NAMESPACE.schema_version,
         written_at=written_at,

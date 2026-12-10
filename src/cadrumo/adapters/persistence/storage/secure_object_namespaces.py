@@ -1136,8 +1136,10 @@ TRANSACTION_CATALOGUE_NAMESPACE = SecureObjectNamespaceDefinition(
     sensitivity=SensitivityClass.FINANCIAL,
     schema_version=SECURE_OBJECT_SCHEMA_VERSION_V2,
     # One secure-object row per transaction keyed transaction:{bucket_id}:{tx_id}
-    # (transaction_object_key), plus a single per-bucket membership-index row keyed
-    # transaction-index:{bucket_id} (transaction_index_object_key). The unrelated
+    # (transaction_object_key). A bucket written before the ledger index held its
+    # membership also carries one membership-list row keyed
+    # transaction-index:{bucket_id} (transaction_index_object_key) until its first
+    # use moves that list into the index. The unrelated
     # transaction-catalogue:{bucket_id} token is a BucketEvent audit object_id, not
     # a secure-object key, and must not be conflated with this key grammar.
     object_key_grammar="transaction:{bucket_id}:{transaction_id}; transaction-index:{bucket_id}",

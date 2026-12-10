@@ -1,11 +1,11 @@
-"""A period-filtered Ledger listing over real encrypted storage, index fresh or stale.
+"""A period-filtered Ledger listing over real encrypted storage, index written or rebuilt.
 
-A period page reads only the date partition of the bucket. That is only safe if
-the page is the one a full scan would select, and if a stale plaintext date
-index costs a slower read rather than a missing row. These tests seed a real
-bucket through the production read composition, then compare the page served
-from a complete index with the page served after the index is made incomplete,
-where the repository's completeness gate must fall back to a full scan.
+A period page reads only the date partition of the bucket, through the ledger
+index written with every row. These tests seed a real bucket through the
+production read composition, then compare the page served from the index
+written with the rows with the page served after the store lost its index,
+where the repository must rebuild it from the stored rows rather than serve
+an empty ledger.
 """
 
 from __future__ import annotations
@@ -21,7 +21,10 @@ from sqlalchemy import String, delete, select, type_coerce
 
 from ...adapters.persistence.profile.transactions import TransactionCatalogueRepository
 from ...adapters.persistence.storage.sql.session import session_scope
-from ...adapters.persistence.storage.sql.tables import transaction_date_index_table
+from ...adapters.persistence.storage.sql.tables import (
+    ledger_transaction_day_count_table,
+    ledger_transaction_index_table,
+)
 from ...adapters.persistence.storage.tests.secure_sql import TestRuntimeProfile, isolated_runtime_profile
 from ...application.ledger.list_query import (
     LedgerTransactionListPageV1,
@@ -207,25 +210,19 @@ def _pages(operation: PinnedAuthorityOperation) -> tuple[LedgerTransactionListPa
     return tuple(query_ledger_transaction_list(query, bucket_id=_BUCKET, ports=ports) for query in _QUERIES)
 
 
-def _index_is_complete(window: tuple[date, date]) -> bool:
-    return TransactionCatalogueRepository(bucket_id=_BUCKET).partition_by_date_range(*window).index_complete
-
-
-def _drop_index_rows(profile: TestRuntimeProfile, transaction_ids: frozenset[str]) -> None:
-    """Remove date-index rows as a crash between the encrypted commit and the index sync would."""
-    condition = (
-        transaction_date_index_table.c.bucket_id == _BUCKET
-    ) & transaction_date_index_table.c.transaction_id.in_(sorted(transaction_ids))
+def _lose_index(profile: TestRuntimeProfile) -> None:
+    """Leave the encrypted rows stored with no index, as a store copied without it arrives."""
     with session_scope(profile.repository.engine) as session:
-        session.execute(delete(transaction_date_index_table).where(condition))
+        for table in (ledger_transaction_index_table, ledger_transaction_day_count_table):
+            session.execute(delete(table).where(table.c.bucket_id == _BUCKET))
 
 
 def _indexed_ids(profile: TestRuntimeProfile) -> frozenset[str]:
     with session_scope(profile.repository.engine) as session:
         return frozenset(
             session.execute(
-                select(type_coerce(transaction_date_index_table.c.transaction_id, String)).where(
-                    transaction_date_index_table.c.bucket_id == _BUCKET,
+                select(type_coerce(ledger_transaction_index_table.c.transaction_id, String)).where(
+                    ledger_transaction_index_table.c.bucket_id == _BUCKET,
                 ),
             ).scalars()
         )
@@ -241,7 +238,6 @@ def test_a_period_page_from_the_date_index_selects_exactly_the_filing_date_windo
     transactions: dict[str, Transaction],
 ) -> None:
     """Boundary dates, the value-date key and devengo-only candidates resolve as stated."""
-    assert _index_is_complete((date(2030, 10, 1), date(2030, 12, 31)))
 
     pages = dict(zip(_QUERIES, _pages(authority_operation), strict=True))
 
@@ -268,40 +264,28 @@ def test_a_period_page_from_the_date_index_selects_exactly_the_filing_date_windo
     assert empty.truncated is False
 
 
-@pytest.mark.parametrize(
-    "dropped",
-    [
-        pytest.param(("q4-mid-office",), id="an-in-window-row-lost-its-index-entry"),
-        pytest.param(("next-year-first-day", "same-quarter-prior-year"), id="out-of-window-rows-lost-their-entries"),
-        pytest.param(None, id="the-whole-index-is-missing"),
-    ],
-)
-def test_a_stale_date_index_falls_back_to_the_full_scan_page(
+def test_a_store_without_its_index_serves_the_same_pages_once_rebuilt(
     seeded_profile: TestRuntimeProfile,
     authority_operation: PinnedAuthorityOperation,
     transactions: dict[str, Transaction],
-    dropped: tuple[str, ...] | None,
 ) -> None:
-    """An incomplete index costs a full scan, never a row: every page matches the complete-index page.
+    """A store that lost its index costs one rebuild, never a row: every page matches the page before.
 
-    Losing an in-window row's entry is the dangerous case. A read that trusted
-    the index would select ids from it, find that row absent, and drop it from
-    the page with nothing to say it was missing.
+    A read that trusted an empty index would serve an empty ledger with
+    nothing to say the rows were there.
     """
-    complete_pages = _pages(authority_operation)
-    assert _index_is_complete((date(2030, 10, 1), date(2030, 12, 31)))
+    written_pages = _pages(authority_operation)
+    every_id = frozenset(transaction.transaction_id for transaction in transactions.values())
+    assert _indexed_ids(seeded_profile) == every_id
 
-    missing = frozenset(
-        transactions[provider_id].transaction_id for provider_id in (dropped if dropped is not None else transactions)
+    _lose_index(seeded_profile)
+    assert _indexed_ids(seeded_profile) == frozenset(), (
+        "fixture must leave the store without its index for this proof to mean anything"
     )
-    _drop_index_rows(seeded_profile, missing)
-    assert _indexed_ids(seeded_profile).isdisjoint(missing), (
-        "fixture must leave the index without the dropped rows for this proof to mean anything"
-    )
-    assert not _index_is_complete((date(2030, 10, 1), date(2030, 12, 31)))
 
-    stale_pages = _pages(authority_operation)
+    rebuilt_pages = _pages(authority_operation)
 
-    for query, complete, stale in zip(_QUERIES, complete_pages, stale_pages, strict=True):
-        assert stale == complete, f"stale-index page differs from the complete-index page for {query!r}"
-    assert set(_provider_ids(stale_pages[_QUERIES.index(_Q4_BY_DATE)])) == _Q4_2030
+    for query, written, rebuilt in zip(_QUERIES, written_pages, rebuilt_pages, strict=True):
+        assert rebuilt == written, f"page after the rebuild differs from the page before for {query!r}"
+    assert set(_provider_ids(rebuilt_pages[_QUERIES.index(_Q4_BY_DATE)])) == _Q4_2030
+    assert _indexed_ids(seeded_profile) == every_id

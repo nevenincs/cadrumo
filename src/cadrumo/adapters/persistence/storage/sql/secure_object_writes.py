@@ -9,6 +9,7 @@ from datetime import datetime
 from typing import TYPE_CHECKING, Any, NamedTuple, Protocol, cast
 
 from sqlalchemy import Connection, bindparam, delete, insert, select, update
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.engine import CursorResult
 from sqlalchemy.exc import IntegrityError
 
@@ -32,7 +33,7 @@ from .secure_object_crypto import derive_revision_id
 from .secure_object_records import SecureObjectDeletion
 from .secure_object_schema import build_revision_ancestor_ids, parse_revision_ancestor_ids
 from .session import session_scope
-from .tables import secure_objects_table, transaction_date_index_table
+from .tables import secure_namespace_generation_table, secure_objects_table
 
 if TYPE_CHECKING:
     from sqlalchemy.engine import Engine
@@ -47,6 +48,38 @@ _CAS_CONFLICT_POLICY = "compare-and-swap"
 #: metadata, batch existence). Well under SQLite's bound-variable ceiling, and
 #: large enough that a 20k-row batch costs ~40 reads instead of 20k.
 OBJECT_KEY_SELECT_CHUNK = 500
+
+
+def namespace_revision_id(namespace: str, generation: int) -> str:
+    """Return the revision id a namespace holds after ``generation`` committed changes."""
+    return sha256_hex(f"secure-namespace-generation\t{namespace}\t{generation}".encode())
+
+
+def read_namespace_generation(session: Connection, namespace: str) -> int:
+    """Return how many committed transactions changed ``namespace``, zero when none did."""
+    generation = session.execute(
+        select(secure_namespace_generation_table.c.generation).where(
+            secure_namespace_generation_table.c.namespace == namespace
+        )
+    ).scalar_one_or_none()
+    return 0 if generation is None else int(generation)
+
+
+def advance_namespace_generations(session: Connection, namespaces: set[str]) -> None:
+    """Count this transaction as one change of each namespace in ``namespaces``.
+
+    Called by every path that inserts, updates or deletes a secure-object row,
+    inside the transaction that does so: the counter and the rows commit or
+    roll back together, so a reader never sees one without the other.
+    """
+    table = secure_namespace_generation_table
+    for namespace in sorted(namespaces):
+        counted = sqlite_insert(table).values(namespace=namespace, generation=1)
+        session.execute(
+            counted.on_conflict_do_update(
+                index_elements=[table.c.namespace], set_={"generation": table.c.generation + 1}
+            )
+        )
 
 
 class _PreviousRowMetadata(NamedTuple):
@@ -195,12 +228,15 @@ class SecureObjectWriteOperations:
             return result
 
     def content_epoch(self, *, excluding: frozenset[str] = frozenset()) -> str:
-        """Return a digest that changes whenever any stored object or date-index row of this store changes.
+        """Return a digest that changes whenever any stored object or ledger index row of this store changes.
 
-        A decryption-free scan of each row's identity, revision and hashes in one read transaction: an
-        insert, an update, a deletion or a revision change of any object in any namespace yields another
-        epoch, so a reader keyed on it never serves a result computed from rows that have since changed.
-        ``excluding`` names namespaces the reader provably never reads, whose rows the digest leaves out.
+        A digest of the namespace write counters in one read transaction: every
+        insert, update or deletion of an object advances its namespace's
+        counter inside its own transaction, and ledger index rows change only
+        in such a transaction, so a reader keyed on the epoch never serves a
+        result computed from rows that have since changed. The cost does not
+        depend on how many objects are stored. ``excluding`` names namespaces
+        the reader provably never reads, whose counters the digest leaves out.
         """
         self._check_session_freshness()
         with session_scope(self._engine) as session:
@@ -208,33 +244,25 @@ class SecureObjectWriteOperations:
 
     @staticmethod
     def _content_epoch_in_session(session: Connection, excluding: frozenset[str]) -> str:
+        table = secure_namespace_generation_table
         digest = hashlib.sha256()
-        objects = session.execute(
-            select(
-                secure_objects_table.c.namespace,
-                secure_objects_table.c.object_key,
-                secure_objects_table.c.revision_id,
-                secure_objects_table.c.payload_hash,
-                secure_objects_table.c.ciphertext_hash,
-            )
-            .where(secure_objects_table.c.namespace.not_in(sorted(excluding)))
-            .order_by(secure_objects_table.c.id)
-        ).all()
-        dated = session.execute(
-            select(
-                transaction_date_index_table.c.bucket_id,
-                transaction_date_index_table.c.transaction_id,
-                transaction_date_index_table.c.filing_date,
-                transaction_date_index_table.c.eligible_from,
-                transaction_date_index_table.c.eligible_to,
-            ).order_by(transaction_date_index_table.c.id)
-        ).all()
-        for table, rows in (("secure_objects", objects), ("transaction_date_index", dated)):
-            digest.update(f"{table}:{len(rows)}\n".encode())
-            for row in rows:
-                digest.update(repr(tuple(row)).encode())
-                digest.update(b"\n")
+        for namespace, generation in session.execute(
+            select(table.c.namespace, table.c.generation).order_by(table.c.namespace)
+        ):
+            if namespace not in excluding:
+                digest.update(f"{namespace}\t{generation}\n".encode())
         return digest.hexdigest()
+
+    def namespace_revision(self, namespace: str) -> str:
+        """Return a revision id that changes whenever any row of ``namespace`` is written or deleted.
+
+        One indexed read of the namespace's write counter, whatever the number
+        of rows. Assert it inside a batch with a ``whole_namespace``
+        :class:`~core.secure_object_write.SecureObjectRevisionAssertion`.
+        """
+        self._check_session_freshness(namespace)
+        with session_scope(self._engine) as session:
+            return namespace_revision_id(namespace, read_namespace_generation(session, namespace))
 
     def apply_batch(
         self,
@@ -245,6 +273,7 @@ class SecureObjectWriteOperations:
         expected_content_epoch: str | None = None,
         content_epoch_excluding: frozenset[str] = frozenset(),
         update_routing: Callable[[Connection], None] | None = None,
+        precondition: Callable[[Connection], None] | None = None,
     ) -> None:
         """Atomically upsert ``writes`` and remove ``deletions`` in one unit of work.
 
@@ -263,9 +292,11 @@ class SecureObjectWriteOperations:
         authoritative source or advance its revision lineage.
         A content epoch also guards changes to row membership and the date index.
         A supplied routing update commits or rolls back with the encrypted rows.
+        A ``precondition`` reads sibling tables under the same write reservation
+        before any mutation and refuses the batch by raising.
         """
         mutates = bool(writes or deletions)
-        guarded = bool(assertions) or expected_content_epoch is not None
+        guarded = bool(assertions) or expected_content_epoch is not None or precondition is not None
         if update_routing is not None and not mutates:
             raise ValueError("routing updates require a secure object mutation")
         if not (mutates or guarded):
@@ -302,6 +333,8 @@ class SecureObjectWriteOperations:
             with session_scope(self._engine, serializable=guarded) as session:
                 self._assert_batch_revisions(session, assertions)
                 self._assert_content_epoch(session, expected_content_epoch, content_epoch_excluding)
+                if precondition is not None:
+                    precondition(session)
                 self._write_pending_in_session(session, pending)
                 self._delete_batch_rows(session, deletions)
                 if update_routing is not None:
@@ -311,6 +344,26 @@ class SecureObjectWriteOperations:
             self._commit_prepared_mutation(commit)
         else:
             commit()
+
+    def rebuild_routing(self, namespace: str, rebuild: Callable[[Connection], None]) -> None:
+        """Write the routing rows derived from ``namespace``'s stored objects, with no object written.
+
+        For a store whose objects arrived without their routing rows. The
+        rebuild is admitted like any other commit, runs under the write
+        reservation so two rebuilds cannot interleave, and counts as a change
+        of the namespace: a reader keyed on its revision or on the content
+        epoch sees the rows appear.
+        """
+        self._registered_namespace_definition(namespace)
+        self._check_session_freshness()
+
+        def commit() -> None:
+            self._check_session_freshness()
+            with session_scope(self._engine, serializable=True) as session:
+                rebuild(session)
+                advance_namespace_generations(session, {namespace})
+
+        self._commit_prepared_mutation(commit)
 
     def _assert_content_epoch(self, session: Connection, expected: str | None, excluding: frozenset[str]) -> None:
         if expected is not None and self._content_epoch_in_session(session, excluding) != expected:
@@ -324,6 +377,17 @@ class SecureObjectWriteOperations:
         """Check all source assertions inside the original serializable transaction before mutations."""
         by_namespace: dict[str, list[tuple[bytes, str]]] = {}
         for assertion in assertions:
+            if assertion.whole_namespace:
+                current = namespace_revision_id(
+                    assertion.namespace, read_namespace_generation(session, assertion.namespace)
+                )
+                if current != assertion.expected_revision_id:
+                    raise self._revision_conflict(
+                        namespace=assertion.namespace,
+                        expected_revision_id=assertion.expected_revision_id,
+                        current_revision_id=current,
+                    )
+                continue
             by_namespace.setdefault(assertion.namespace, []).append(
                 (secure_object_key_digest(assertion.object_key), assertion.expected_revision_id)
             )
@@ -349,6 +413,7 @@ class SecureObjectWriteOperations:
 
     def _delete_batch_rows(self, session: Connection, deletions: tuple[SecureObjectDeletion, ...]) -> None:
         """Apply every digest-addressed CAS deletion in the same pending-write transaction."""
+        advance_namespace_generations(session, {removal.namespace for removal in deletions})
         for removal in deletions:
             statement = delete(secure_objects_table).where(
                 secure_objects_table.c.namespace == removal.namespace,
@@ -497,6 +562,8 @@ class SecureObjectWriteOperations:
             chunk.append(write)
             seen.add(identity)
         self._flush_pending_chunk(session, chunk)
+        # Counted after the rows: a refused row write then leaves the counter untouched in the same rollback.
+        advance_namespace_generations(session, {write.namespace for write in pending})
 
     def _flush_pending_chunk(
         self,

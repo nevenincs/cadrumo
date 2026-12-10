@@ -81,6 +81,12 @@ class SecureObjectRevisionAssertion(BaseModel):
     its writes, so the batch commits only while the asserted row still holds
     exactly this revision, or is still absent when ``expected_revision_id`` is
     :data:`ABSENT_SECURE_OBJECT_REVISION_ID`. The asserted row is never written.
+
+    With ``whole_namespace`` set the assertion covers every row of
+    ``namespace`` at once: ``expected_revision_id`` is then the namespace
+    revision the store derives from its write counter, which every insert,
+    update and deletion in that namespace advances, and ``object_key`` only
+    labels the assertion.
     """
 
     model_config = STRICT_FROZEN_CONFIG
@@ -88,6 +94,7 @@ class SecureObjectRevisionAssertion(BaseModel):
     namespace: str = Field(min_length=1)
     object_key: str = Field(min_length=1)
     expected_revision_id: Hex64Str
+    whole_namespace: bool = False
 
 
 class SecureObjectWriteUnit(BaseModel):

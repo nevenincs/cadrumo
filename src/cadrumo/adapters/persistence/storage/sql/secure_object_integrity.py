@@ -20,6 +20,7 @@ from ..crypto.encrypted_columns import decrypt_secure_object_payload, secure_obj
 from ..errors import DecryptionError
 from .secure_object_records import SecureObjectDecryptabilityRow, SecureObjectNamespaceIntegrity
 from .secure_object_schema import database_bytes, ensure_quarantine_table, quarantine_timestamp
+from .secure_object_writes import advance_namespace_generations
 from .session import session_scope
 from .tables import secure_objects_table
 
@@ -161,6 +162,7 @@ def quarantine_unreadable_rows(
                         text("DELETE FROM secure_objects WHERE id = :id"),
                         {"id": int(raw.id)},
                     )
+                    advance_namespace_generations(session, {namespace})
                     quarantined += 1
                 else:
                     retained += 1

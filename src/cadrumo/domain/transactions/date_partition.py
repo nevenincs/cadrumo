@@ -83,12 +83,11 @@ class LedgerDatePartition(BaseModel):
     allocation requirement. During the migration, callers may see either the
     row-level index entries, the summary, or both.
 
-    ``index_complete`` records whether the partition was served from a
-    complete plaintext date index (``True``) or from a full-scan fallback
-    after a completeness-gate mismatch (``False`` -- see
-    ``aeat-ledger-contract``): both cases return
-    an identical partition shape, so a caller cannot observe which path
-    served it except through this flag and through latency.
+    ``index_complete`` records whether the partition was selected through
+    the ledger index (``True``) or by a reader that opened the whole
+    catalogue and filtered it (``False``): both return an identical
+    partition shape, so a caller cannot observe which path served it except
+    through this flag and through latency.
     """
 
     model_config = STRICT_FROZEN_CONFIG

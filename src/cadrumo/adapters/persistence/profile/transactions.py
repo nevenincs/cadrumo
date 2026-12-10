@@ -3,26 +3,25 @@
 from __future__ import annotations
 
 import weakref
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from datetime import date, datetime
 from typing import TYPE_CHECKING
 
 from pydantic import ValidationError
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 
 from ....core.config import load_settings
 from ....core.errors.hierarchy import InternalInvariantError
 from ....core.external_constants import UTF_8_ENCODING
 from ....core.hashing import sha256_hex
 from ....core.logging import get_logger
-from ....core.time.clock import now
 from ....domain.bienes_inversion.register import (
     BienesInversionIvaRegister,
 )
 from ....domain.calculations.registry.governed_fact_scope import governed_facts_in_scope
 from ....domain.transactions.date_partition import (
     LedgerDatePartition,
-    OutOfWindowTransactionIndexEntry,
     OutOfWindowTransactionSummary,
 )
 from ....domain.transactions.dates import transaction_filing_date
@@ -46,35 +45,36 @@ from ..storage.secure_object_namespaces import (
     TRANSACTION_CATALOGUE_NAMESPACE,
 )
 from ..storage.sql.secure_objects import SecureObjectMigrationTarget
-from ..storage.sql.tables import transaction_date_index_table
+from ..storage.sql.tables import ledger_transaction_index_table, secure_objects_table
 from .bienes_inversion import BienesInversionIvaRegisterRepository
 from .transaction_authority_validation import validate_iva_authority_migration
-from .transaction_date_index_storage import (
-    date_index_candidate_ids,
-    date_index_ids_and_count,
-    date_routing_unchanged,
-    replace_date_index_row,
-    sync_date_index_rows,
-)
 from .transaction_date_projection import (
     OUT_OF_WINDOW_ROW_PROJECTION_LIMIT,
-    IndexedTransactionDates,
     catalogue_from_loaded_transactions,
     project_out_of_window_index_entries,
 )
-from .transaction_revision_guards import (
-    absent_transaction_index_assertions,
-    catalogue_revision_and_assertions,
-    require_transaction_edit_link_identity,
-    resolved_transaction_row_revisions,
-)
+from .transaction_revision_guards import require_transaction_edit_link_identity
 from .transaction_row_contracts import (
     TransactionMembershipIndex,
     require_persisted_transaction_timestamps,
 )
+from .transaction_row_index import (
+    bucket_holds_transactions,
+    day_counted_transaction_count,
+    delete_index_rows,
+    filing_date_page,
+    index_rows_unchanged,
+    indexed_ids_in_filing_window,
+    indexed_transaction_count,
+    indexed_transaction_ids,
+    insert_index_rows,
+    membership_digest,
+    replace_index_rows,
+    rewrite_bucket_index,
+    transaction_ids_for_provider_id,
+)
 from .transaction_row_writes import (
     FigureDrop,
-    membership_index_write,
     stored_rows_holding_figures,
     transaction_row_deletion,
     transaction_row_write,
@@ -83,6 +83,8 @@ from .transaction_row_writes import (
 from .transaction_storage_failures import translating_transaction_storage_failures
 
 if TYPE_CHECKING:  # pragma: no cover — import-cycle guard
+    from sqlalchemy import Connection
+
     from ....core.secure_object_write import SecureObjectRevisionAssertion, SecureObjectWrite
     from ..storage.envelope.contract import Envelope
     from ..storage.sql.secure_object_records import SecureObjectDeletion
@@ -90,6 +92,7 @@ if TYPE_CHECKING:  # pragma: no cover — import-cycle guard
 
 
 _log = get_logger(__name__)
+_NAMESPACE = TRANSACTION_CATALOGUE_NAMESPACE.namespace
 
 
 def _secure_objects_for_bucket(bucket_id: str) -> SecureObjectRepository:
@@ -108,11 +111,24 @@ class TransactionCatalogueRepository:
     :data:`~adapters.persistence.storage.secure_object_namespaces.TRANSACTION_CATALOGUE_NAMESPACE`
     namespace, so two operator profiles never share transaction storage and a
     single-transaction mutation touches a single row. Each
-    :class:`~domain.transactions.models.Transaction` payload and the bucket
-    membership index are wrapped in
+    :class:`~domain.transactions.models.Transaction` payload is wrapped in
     :class:`~adapters.persistence.storage.envelope.contract.Envelope` before
     :class:`~adapters.persistence.storage.sql.secure_objects.SecureObjectRepository`
-    persists them. The class exposes the concrete load/save implementation
+    persists it.
+
+    Which transactions the bucket holds is the bucket's rows of
+    ``ledger_transaction_index``, written in the transaction that writes each
+    encrypted row together with a keyed digest of the row's provider id. An
+    add, a lookup by id or provider id, a date window and a page are therefore
+    index reads followed by the decryption of exactly the rows they return,
+    whatever the size of the ledger. A whole-catalogue reader states the
+    catalogue's revision as the namespace write counter, one integer the
+    storage funnel advances with every row it writes or deletes. A bucket
+    written before this layout carried its membership as one encrypted list;
+    the first read or write of its rows moves that list into the index in one
+    transaction.
+
+    The class exposes the concrete load/save implementation
     behind
     :class:`~domain.transactions.protocols.TransactionCatalogueRepositoryProtocol`.
 
@@ -159,6 +175,7 @@ class TransactionCatalogueRepository:
         self._objects = objects or _secure_objects_for_bucket(self._bucket_id)
         self._serialized_hash_cache: dict[int, str] = {}
         self._transaction_revision_cache: dict[str, tuple[str, Transaction]] = {}
+        self._row_layout_ready = False
 
     @property
     def bucket_id(self) -> str:
@@ -167,47 +184,58 @@ class TransactionCatalogueRepository:
 
     def exists(self) -> bool:
         """Return whether this bucket holds any persisted transactions."""
-        return bool(self._load_index_ids())
+        self._ensure_row_layout()
+        with self._objects.guarded_session_scope() as session:
+            return bucket_holds_transactions(session, self._bucket_id)
 
-    def load_revision(self) -> str | None:
-        """Return a digest that changes whenever this bucket's catalogue does, without decrypting rows.
+    def load_revision(self) -> str:
+        """Return a revision that changes whenever any transaction row is added, rewritten or removed.
 
-        The digest covers the membership index's revision and every listed
-        row's stored revision, so an added, removed or rewritten transaction
-        each changes it. ``None`` means no stable revision can be stated -- a
-        listed row is missing, or a row predates recorded revisions -- and a
-        caller must then treat the catalogue as changed.
+        The revision is derived from the namespace write counter the storage
+        funnel advances inside every transaction that writes or deletes a row,
+        so reading it costs one indexed read whatever the size of the ledger.
+        Where several buckets share one store a write to another bucket also
+        advances it: a guarded writer may then be refused and retry, and is
+        never admitted over a change it did not see.
         """
-        revision, _assertions = self._catalogue_revision_snapshot(include_assertions=False)
-        return revision
+        return self._objects.namespace_revision(_NAMESPACE)
 
     def revision_assertions(self, *, expected_revision_id: str) -> tuple[SecureObjectRevisionAssertion, ...]:
-        """Prepare in-batch assertions for a previously read full catalogue."""
+        """Prepare the in-batch assertion that a previously read catalogue is unchanged."""
         from ....application.ledger.persistence_ports import LedgerPersistenceConflictError
 
-        revision, assertions = self._catalogue_revision_snapshot(include_assertions=True)
-        if revision is None or revision != expected_revision_id:
+        if self.load_revision() != expected_revision_id:
             raise LedgerPersistenceConflictError("transaction catalogue changed since its source read")
-        return assertions
+        return (self._catalogue_revision_assertion(expected_revision_id),)
+
+    @staticmethod
+    def _catalogue_revision_assertion(expected_revision_id: str) -> SecureObjectRevisionAssertion:
+        from ....core.secure_object_write import SecureObjectRevisionAssertion
+
+        return SecureObjectRevisionAssertion(
+            namespace=_NAMESPACE,
+            object_key="transaction-catalogue",
+            expected_revision_id=expected_revision_id,
+            whole_namespace=True,
+        )
 
     @translating_transaction_storage_failures
     def load_revisioned(self) -> tuple[TransactionCatalogue, str]:
         """Return a catalogue whose entire decode is bracketed by one revision.
 
-        Revision ids are append-only, so equal full-catalogue revisions before
-        and after ``load`` prove that no transaction row or membership index
-        changed while the decoded catalogue was assembled. Unstable or
-        revision-less snapshots are retried briefly, then refused.
+        The write counter only advances, so equal revisions before and after
+        ``load`` prove that no transaction row changed while the decoded
+        catalogue was assembled. A changing catalogue is retried briefly, then
+        refused.
         """
         from ....application.ledger.persistence_ports import LedgerPersistenceConflictError
 
         for _attempt in range(3):
+            # Adopting a membership list is itself a write, so it runs before the bracket.
+            self._ensure_row_layout()
             before = self.load_revision()
-            if before is None:
-                continue
             catalogue = self.load()
-            after = self.load_revision()
-            if after is not None and before == after:
+            if before == self.load_revision():
                 return catalogue, before
         raise LedgerPersistenceConflictError("transaction catalogue changed while loading its snapshot")
 
@@ -220,9 +248,9 @@ class TransactionCatalogueRepository:
         skipped while every structural, field and registry check runs.
         :meth:`load_fully_validated` re-runs every admission check instead.
 
-        The per-bucket membership index names exactly the transaction ids this
-        bucket owns; only the rows whose digest the index lists are read, so a
-        shared secure store never leaks another bucket's transactions.
+        The bucket's index rows name exactly the transaction ids this bucket
+        owns; only the rows those ids address are read, so a shared secure
+        store never leaks another bucket's transactions.
 
         Returns:
             The deserialised :class:`TransactionCatalogue`, or a fresh empty
@@ -394,10 +422,15 @@ class TransactionCatalogueRepository:
         """Migrate the catalogue and return its reciprocal Bienes authority."""
         if asset_profile_id != self._bucket_id:
             raise LedgerStorageError("transaction and bienes-inversion profiles must be identical")
-        index_ids = self._load_index_ids(require_current=False)
+        listed_ids = self._membership_list_ids(require_current=False)
+        if listed_ids is None:
+            with self._objects.guarded_session_scope() as session:
+                index_ids = indexed_transaction_ids(session, self._bucket_id)
+        else:
+            index_ids = listed_ids
         if not index_ids:
             return BienesInversionIvaRegisterRepository(bucket_id=asset_profile_id).load()
-        index_key = transaction_index_object_key(self._bucket_id)
+        membership_keys = () if listed_ids is None else (transaction_index_object_key(self._bucket_id),)
         transaction_keys = {
             transaction_id: transaction_object_key(self._bucket_id, transaction_id) for transaction_id in index_ids
         }
@@ -414,7 +447,7 @@ class TransactionCatalogueRepository:
                         TRANSACTION_CATALOGUE_NAMESPACE.sensitivity,
                         TRANSACTION_CATALOGUE_NAMESPACE.schema_version,
                     )
-                    for key in (index_key, *transaction_keys.values())
+                    for key in (*membership_keys, *transaction_keys.values())
                 ),
                 SecureObjectMigrationTarget(
                     bienes_definition.namespace,
@@ -443,16 +476,7 @@ class TransactionCatalogueRepository:
         Args:
             catalogue: The :class:`TransactionCatalogue` to persist.
         """
-        writes, deletions, drops = self._reconcile(catalogue)
-        self._objects.apply_batch((*writes, *self._with_withheld_figure_trace((), drops)), deletions)
-        self._sync_date_index(catalogue)
-        _log.info(
-            "saved transaction catalogue bucket_id=%s entries=%d rewritten=%d deleted=%d",
-            self._bucket_id,
-            len(catalogue.transactions),
-            len(writes),
-            len(deletions),
-        )
+        self._commit_catalogue(catalogue, (), expected_revision_id=None)
 
     def save_with_secure_object_writes(
         self,
@@ -461,25 +485,16 @@ class TransactionCatalogueRepository:
     ) -> None:
         """Persist ``catalogue`` plus related secure objects in one unit of work.
 
-        The per-transaction diff (changed rows + deletions) and ``extra_writes``
-        (e.g. bucket-event history, invoice catalogue) commit atomically, so a
-        ledger mutation and its co-emitted records remain all-or-nothing.
+        The per-transaction diff (changed rows + deletions), its index rows and
+        ``extra_writes`` (e.g. bucket-event history, invoice catalogue) commit
+        atomically, so a ledger mutation and its co-emitted records remain
+        all-or-nothing.
 
         Args:
             catalogue: The :class:`TransactionCatalogue` to persist.
             extra_writes: Additional secure object writes to commit atomically.
         """
-        writes, deletions, drops = self._reconcile(catalogue)
-        self._objects.apply_batch((*writes, *self._with_withheld_figure_trace(extra_writes, drops)), deletions)
-        self._sync_date_index(catalogue)
-        _log.info(
-            "saved transaction catalogue bucket_id=%s entries=%d rewritten=%d deleted=%d extra_writes=%d",
-            self._bucket_id,
-            len(catalogue.transactions),
-            len(writes),
-            len(deletions),
-            len(extra_writes),
-        )
+        self._commit_catalogue(catalogue, extra_writes, expected_revision_id=None)
 
     @translating_transaction_storage_failures
     def save_if_revision_with_secure_object_writes(
@@ -489,75 +504,120 @@ class TransactionCatalogueRepository:
         expected_revision_id: str,
         extra_writes: tuple[SecureObjectWrite, ...],
     ) -> None:
-        """Persist a full catalogue only while every loaded row is unchanged.
+        """Persist a full catalogue only while no transaction row changed since it was loaded.
 
-        The membership index and every row revision are asserted in the same
-        serializable batch that writes the catalogue and its related secure
-        objects. This prevents a stale full-catalogue diff from deleting a
-        concurrent addition or overwriting a concurrent edit to another row.
+        The catalogue revision is asserted in the same serializable batch that
+        writes the catalogue and its related secure objects. This prevents a
+        stale full-catalogue diff from deleting a concurrent addition or
+        overwriting a concurrent edit to another row.
 
         Parameter types: ``catalogue`` (:class:`~cadrumo.domain.transactions.models.TransactionCatalogue`).
         """
         from ....application.ledger.persistence_ports import LedgerPersistenceConflictError
 
-        current_revision, assertions = self._catalogue_revision_snapshot(include_assertions=True)
-        if current_revision is None or current_revision != expected_revision_id:
+        if self.load_revision() != expected_revision_id:
             raise LedgerPersistenceConflictError("transaction catalogue changed since the snapshot was loaded")
-        writes, deletions, drops = self._reconcile(catalogue)
+        self._commit_catalogue(catalogue, extra_writes, expected_revision_id=expected_revision_id)
+
+    def _commit_catalogue(
+        self,
+        catalogue: TransactionCatalogue,
+        extra_writes: tuple[SecureObjectWrite, ...],
+        *,
+        expected_revision_id: str | None,
+    ) -> None:
+        """Commit the catalogue diff, its index rows and ``extra_writes`` in one transaction."""
+        writes, deletions, drops, update_index = self._reconcile(catalogue)
+        assertions = () if expected_revision_id is None else (self._catalogue_revision_assertion(expected_revision_id),)
         self._objects.apply_batch(
-            (*writes, *self._with_withheld_figure_trace(extra_writes, drops)), deletions, assertions=assertions
+            (*writes, *self._with_withheld_figure_trace(extra_writes, drops)),
+            deletions,
+            assertions=assertions,
+            update_routing=update_index,
         )
-        try:
-            self._sync_date_index(catalogue)
-        except Exception:
-            # The index is a rebuildable routing cache. The guarded catalogue
-            # and audit batch has committed; reporting failure now could invite
-            # an unsafe retry of a successful split or other full-catalogue edit.
-            _log.warning(
-                "transaction date index refresh failed after committed catalogue write bucket_id=%s",
-                self._bucket_id,
-            )
         _log.info(
-            "saved guarded transaction catalogue bucket_id=%s entries=%d rewritten=%d deleted=%d extra_writes=%d",
+            "saved transaction catalogue bucket_id=%s entries=%d rewritten=%d deleted=%d extra_writes=%d guarded=%s",
             self._bucket_id,
             len(catalogue.transactions),
             len(writes),
             len(deletions),
             len(extra_writes),
+            expected_revision_id is not None,
         )
 
-    def _catalogue_revision_snapshot(
+    @translating_transaction_storage_failures
+    def find_by_provider_transaction_id(self, provider_transaction_id: str) -> Transaction | None:
+        """Return the stored transaction carrying ``provider_transaction_id``, by one index probe.
+
+        The probe reads the keyed provider-id digest and decrypts only the rows
+        it names; the decrypted row's own provider id decides the match.
+        """
+        self._ensure_row_layout()
+        with self._objects.guarded_session_scope() as session:
+            candidate_ids = transaction_ids_for_provider_id(session, self._bucket_id, provider_transaction_id)
+        for transaction in self._load_transactions_by_ids(candidate_ids, read_context="provider id read"):
+            if transaction.raw.provider_transaction_id == provider_transaction_id:
+                return transaction
+        return None
+
+    @translating_transaction_storage_failures
+    def insert_with_secure_object_writes(
         self,
+        transactions: tuple[Transaction, ...],
+        extra_writes: tuple[SecureObjectWrite, ...],
         *,
-        include_assertions: bool,
-    ) -> tuple[str | None, tuple[SecureObjectRevisionAssertion, ...]]:
-        """Read the full revision digest and optional in-batch row assertions."""
-        index_key = transaction_index_object_key(self._bucket_id)
-        transaction_ids = tuple(sorted(self._load_index_ids()))
-        row_keys = {
-            transaction_id: transaction_object_key(self._bucket_id, transaction_id)
-            for transaction_id in transaction_ids
-        }
-        revisions = self._objects.peek_many_revision_ids(
-            TRANSACTION_CATALOGUE_NAMESPACE.namespace,
-            (index_key, *row_keys.values()),
+        absent_provider_transaction_ids: tuple[str, ...] = (),
+    ) -> None:
+        """Add new transactions and related secure objects in one transaction, without reading the ledger.
+
+        Every row is written under an absent-row guard and indexed in the same
+        transaction, so the cost is that of the rows added. A transaction id
+        the bucket already holds, or a stored row carrying one of
+        ``absent_provider_transaction_ids``, refuses the whole batch as a
+        conflict before anything is written.
+
+        Raises:
+            LedgerPersistenceConflictError: When a row or a named provider id
+                is already stored.
+        """
+        from ....application.ledger.persistence_ports import LedgerPersistenceConflictError
+        from ....core.secure_object_write import ABSENT_SECURE_OBJECT_REVISION_ID
+
+        if not transactions:
+            raise LedgerStorageError("a ledger insert requires at least one transaction")
+        self._ensure_row_layout()
+        transaction_ids = [transaction.transaction_id for transaction in transactions]
+        if len(set(transaction_ids)) != len(transaction_ids):
+            raise LedgerPersistenceConflictError("a ledger insert names one transaction twice")
+        writes = tuple(
+            transaction_row_write(
+                bucket_id=self._bucket_id,
+                transaction_id=transaction.transaction_id,
+                written_at=transaction.modified_at,
+                payload=self._serialise_transaction(transaction),
+                expected_revision_id=ABSENT_SECURE_OBJECT_REVISION_ID,
+            )
+            for transaction in transactions
         )
-        index_revision = revisions.get(index_key)
-        if not transaction_ids and index_revision is None:
-            assertions = absent_transaction_index_assertions(index_key, include_assertions)
-            return sha256_hex(b"transaction-catalogue:absent"), assertions
-        row_revisions = {transaction_id: revisions.get(row_keys[transaction_id]) for transaction_id in transaction_ids}
-        if index_revision is None:
-            return None, ()
-        resolved_row_revisions = resolved_transaction_row_revisions(row_revisions)
-        if resolved_row_revisions is None:
-            return None, ()
-        return catalogue_revision_and_assertions(
-            index_key=index_key,
-            index_revision=index_revision,
-            row_keys=row_keys,
-            row_revisions=resolved_row_revisions,
-            include_assertions=include_assertions,
+
+        def require_absent(session: Connection) -> None:
+            # The rows themselves are refused by their absent-row guard and the index identity.
+            for provider_transaction_id in absent_provider_transaction_ids:
+                if transaction_ids_for_provider_id(session, self._bucket_id, provider_transaction_id):
+                    raise LedgerPersistenceConflictError("a transaction with this provider id is already stored")
+
+        def index_rows(session: Connection) -> None:
+            insert_index_rows(session, self._bucket_id, transactions)
+
+        try:
+            self._objects.apply_batch((*writes, *extra_writes), precondition=require_absent, update_routing=index_rows)
+        except IntegrityError as exc:
+            raise LedgerPersistenceConflictError("a transaction of this ledger insert is already stored") from exc
+        _log.debug(
+            "inserted transactions bucket_id=%s rows=%d extra_writes=%d",
+            self._bucket_id,
+            len(transactions),
+            len(extra_writes),
         )
 
     def replace_if_current_with_secure_object_writes(
@@ -573,8 +633,10 @@ class TransactionCatalogueRepository:
         with the new identity, or a concurrent membership-index write therefore
         rolls the whole transaction and its audit event back.
         """
+        from ....application.ledger.persistence_ports import LedgerPersistenceConflictError
         from ....core.secure_object_write import ABSENT_SECURE_OBJECT_REVISION_ID
 
+        self._ensure_row_layout()
         stored_row, old_revision = self._opened_stored_row(current)
         old_id = current.transaction_id
         new_id = replacement.transaction_id
@@ -590,7 +652,6 @@ class TransactionCatalogueRepository:
         ]
         deletions: tuple[SecureObjectDeletion, ...] = ()
         if old_id != new_id:
-            writes.append(self._renamed_membership_index_write(old_id, new_id))
             deletions = (
                 transaction_row_deletion(
                     bucket_id=self._bucket_id, transaction_id=old_id, expected_revision_id=old_revision
@@ -599,14 +660,19 @@ class TransactionCatalogueRepository:
         held = figures_held_without_business(stored_row)
         drops = {new_id: (held, replacement.modified_at)} if held else {}
         batch = (*writes, *self._with_withheld_figure_trace(extra_writes, drops))
-        if date_routing_unchanged(current, replacement):
+        if index_rows_unchanged(current, replacement):
             self._objects.apply_batch(batch, deletions)
-        else:
-            self._objects.apply_batch(
-                batch,
-                deletions,
-                update_routing=lambda session: replace_date_index_row(session, self._bucket_id, old_id, replacement),
-            )
+            return
+
+        def reindex(session: Connection) -> None:
+            if delete_index_rows(session, self._bucket_id, [old_id]) != 1:
+                raise LedgerPersistenceConflictError("transaction membership changed during edit")
+            insert_index_rows(session, self._bucket_id, (replacement,))
+
+        try:
+            self._objects.apply_batch(batch, deletions, update_routing=reindex)
+        except IntegrityError as exc:
+            raise LedgerPersistenceConflictError("transaction membership changed during edit") from exc
 
     def _opened_stored_row(self, current: Transaction) -> tuple[Transaction, str]:
         """Return the stored row ``current`` was opened from and its revision, refusing a changed or absent row."""
@@ -644,47 +710,13 @@ class TransactionCatalogueRepository:
             expected_revision_id=revision,
         )
 
-    def _renamed_membership_index_write(self, old_id: str, new_id: str) -> SecureObjectWrite:
-        """The membership index write renaming ``old_id`` to ``new_id``, guarded on the index revision."""
-        from ....application.ledger.persistence_ports import LedgerPersistenceConflictError
-
-        index_key = transaction_index_object_key(self._bucket_id)
-        ids = self._load_index_ids()
-        if old_id not in ids or new_id in ids:
-            raise LedgerPersistenceConflictError("transaction membership changed during edit")
-        index_revisions = self._objects.peek_many_revision_ids(
-            TRANSACTION_CATALOGUE_NAMESPACE.namespace,
-            (index_key,),
-        )
-        index_revision = index_revisions.get(index_key)
-        if index_revision is None:
-            raise LedgerPersistenceConflictError("transaction membership revision is unavailable")
-        new_ids = (ids - {old_id}) | {new_id}
-        return membership_index_write(
-            bucket_id=self._bucket_id,
-            written_at=now(),
-            payload=self._serialise_index(new_ids),
-            expected_revision_id=str(index_revision),
-        )
-
     @translating_transaction_storage_failures
     def load_for_date_range(self, start: date, end: date) -> TransactionCatalogue:
         """Return the persisted catalogue filtered to ``[start, end]`` inclusive.
 
-        Reads the plaintext, non-sensitive :data:`~adapters.persistence.storage.sql.tables.transaction_date_index_table`
-        routing rows for this bucket to select the candidate transaction ids
-        whose filing date (``value_date`` or ``booked_date``) falls in the
-        window, then decrypts only those rows via one targeted batch
-        :meth:`~adapters.persistence.storage.sql.secure_objects.SecureObjectRepository.load_many_current` --
-        never a full-namespace scan-and-decrypt of every row in the bucket.
-
-        The index is a derived, rebuildable cache: correctness never depends
-        on it being present or complete. When the index has no rows for this
-        bucket, or its row count for this bucket diverges from the encrypted
-        membership index (a staleness signal -- e.g. a row written before this
-        index existed, or a prior crash between the two writes), this method
-        transparently falls back to a full :meth:`load` and filters in memory,
-        exactly reproducing the pre-index result.
+        Selects the transaction ids whose filing date (``value_date`` or
+        ``booked_date``) falls in the window from the bucket's index rows, then
+        decrypts only those rows -- never every row in the bucket.
 
         Args:
             start: Inclusive lower bound of the filing-date window.
@@ -694,23 +726,9 @@ class TransactionCatalogueRepository:
             The :class:`TransactionCatalogue` containing only transactions
             whose filing date falls within ``[start, end]``.
         """
-        index_ids = self._load_index_ids()
-        if not index_ids:
-            return TransactionCatalogue.from_transactions([])
-
-        candidate_ids = date_index_candidate_ids(self._objects, self._bucket_id, start, end)
-        if candidate_ids is None or not candidate_ids <= index_ids or not self._date_index_complete(index_ids):
-            # Missing, empty-for-a-nonempty-bucket, or drifted relative to the
-            # authoritative membership index: fall back to the full encrypted
-            # scan and filter in memory so correctness never depends on the
-            # plaintext index being present or fresh.
-            full_catalogue = self.load()
-            return catalogue_from_loaded_transactions(
-                transaction
-                for transaction in full_catalogue.values()
-                if start <= transaction_filing_date(transaction) <= end
-            )
-
+        self._ensure_row_layout()
+        with self._objects.guarded_session_scope() as session:
+            candidate_ids = indexed_ids_in_filing_window(session, self._bucket_id, start, end)
         transactions = self._load_transactions_by_ids(candidate_ids, read_context="date-range read")
         _log.debug(
             "loaded transaction catalogue via date index bucket_id=%s window=%s..%s entries=%d",
@@ -725,22 +743,12 @@ class TransactionCatalogueRepository:
     def load_date_page(
         self, start: date, end: date, *, descending: bool, offset: int, limit: int
     ) -> tuple[tuple[Transaction, ...], int] | None:
-        """Read a filing-date page, validating the existing index before trusting the selection."""
-        membership = self._load_index_ids()
-        if not self._date_index_complete(membership):
-            return None
-        columns = transaction_date_index_table.c
-        scope = (columns.bucket_id == self._bucket_id, columns.filing_date.between(start, end))
-        order = columns.filing_date.desc() if descending else columns.filing_date.asc()
+        """Read one filing-date page through the index, decrypting only the rows of that page."""
+        self._ensure_row_layout()
         with self._objects.guarded_session_scope() as session:
-            total = session.execute(select(func.count(columns.id)).where(*scope)).scalar_one()
-            selected = session.execute(
-                select(columns.transaction_id, columns.filing_date)
-                .where(*scope)
-                .order_by(order, columns.transaction_id)
-                .offset(offset)
-                .limit(limit)
-            ).all()
+            selected, total = filing_date_page(
+                session, self._bucket_id, start, end, descending=descending, offset=offset, limit=limit
+            )
         found = {
             row.transaction_id: row
             for row in self._load_transactions_by_ids(
@@ -748,9 +756,7 @@ class TransactionCatalogueRepository:
             )
         }
         if len(selected) != min(limit, max(0, total - offset)) or any(
-            identity not in membership
-            or identity not in found
-            or transaction_filing_date(found[identity]) != filing_date
+            identity not in found or transaction_filing_date(found[identity]) != filing_date
             for identity, filing_date in selected
         ):
             return None
@@ -776,73 +782,36 @@ class TransactionCatalogueRepository:
         )
         return catalogue_from_loaded_transactions(transactions)
 
-    def _partition_from_full_scan(self, start: date, end: date) -> LedgerDatePartition:
-        """Partition every decrypted row after the date index fails completeness."""
-        full_catalogue = self.load()
-        in_window: list[Transaction] = []
-        out_of_window: list[OutOfWindowTransactionIndexEntry] = []
-        for transaction in full_catalogue.values():
-            dates = IndexedTransactionDates.for_transaction(transaction)
-            if dates.overlaps(start, end):
-                in_window.append(transaction)
-                continue
-            out_of_window.append(
-                OutOfWindowTransactionIndexEntry(
-                    transaction_id=transaction.transaction_id,
-                    filing_date=dates.filing_date,
-                ),
-            )
-        _log.debug(
-            "partitioned transaction catalogue via full-scan fallback bucket_id=%s window=%s..%s "
-            "in_window=%d out_of_window=%d",
-            self._bucket_id,
-            start.isoformat(),
-            end.isoformat(),
-            len(in_window),
-            len(out_of_window),
-        )
-        return LedgerDatePartition(
-            in_window=catalogue_from_loaded_transactions(in_window),
-            out_of_window=tuple(out_of_window),
-            out_of_window_summary=OutOfWindowTransactionSummary.from_index_entries(out_of_window),
-            index_complete=False,
-        )
-
-    def _date_index_complete(self, membership: set[str]) -> bool:
-        ids, count = date_index_ids_and_count(self._objects, self._bucket_id)
-        return count == len(membership) and ids == membership
-
     def _partition_from_complete_index(self, start: date, end: date) -> LedgerDatePartition:
-        """Partition through a complete plaintext date index and targeted decrypt.
+        """Partition through the bucket's index rows and a targeted decrypt.
 
-        The completeness gate has already compared the index's transaction ids
-        with the encrypted membership index. The partition query therefore only
+        The index rows are the bucket's membership, so the partition query only
         needs to materialise the candidate rows that overlap this window and a
         compact aggregate for the out-of-window remainder. Constructing a
         Python date projection for every row on every cumulative M130 quarter
         was an avoidable O(n) CPU cost even though only the in-window ids need
         decryption and large remainders are represented by a summary.
         """
-        outside_condition = (transaction_date_index_table.c.eligible_from > end) | (
-            transaction_date_index_table.c.eligible_to < start
+        outside_condition = (ledger_transaction_index_table.c.eligible_from > end) | (
+            ledger_transaction_index_table.c.eligible_to < start
         )
         with self._objects.guarded_session_scope() as session:
             in_window_ids = set(
                 session.execute(
-                    select(transaction_date_index_table.c.transaction_id).where(
-                        transaction_date_index_table.c.bucket_id == self._bucket_id,
-                        transaction_date_index_table.c.eligible_from <= end,
-                        transaction_date_index_table.c.eligible_to >= start,
+                    select(ledger_transaction_index_table.c.transaction_id).where(
+                        ledger_transaction_index_table.c.bucket_id == self._bucket_id,
+                        ledger_transaction_index_table.c.eligible_from <= end,
+                        ledger_transaction_index_table.c.eligible_to >= start,
                     ),
                 ).scalars(),
             )
             out_count, min_filing_date, max_filing_date = session.execute(
                 select(
-                    func.count(transaction_date_index_table.c.id),
-                    func.min(transaction_date_index_table.c.filing_date),
-                    func.max(transaction_date_index_table.c.filing_date),
+                    func.count(ledger_transaction_index_table.c.id),
+                    func.min(ledger_transaction_index_table.c.filing_date),
+                    func.max(ledger_transaction_index_table.c.filing_date),
                 ).where(
-                    transaction_date_index_table.c.bucket_id == self._bucket_id,
+                    ledger_transaction_index_table.c.bucket_id == self._bucket_id,
                     outside_condition,
                 ),
             ).one()
@@ -851,10 +820,10 @@ class TransactionCatalogueRepository:
                 projected_rows: list[tuple[str, date]] = []
                 for transaction_id, filing_date in session.execute(
                     select(
-                        transaction_date_index_table.c.transaction_id,
-                        transaction_date_index_table.c.filing_date,
+                        ledger_transaction_index_table.c.transaction_id,
+                        ledger_transaction_index_table.c.filing_date,
                     ).where(
-                        transaction_date_index_table.c.bucket_id == self._bucket_id,
+                        ledger_transaction_index_table.c.bucket_id == self._bucket_id,
                         outside_condition,
                     ),
                 ).all():
@@ -893,21 +862,10 @@ class TransactionCatalogueRepository:
     def partition_by_date_range(self, start: date, end: date) -> LedgerDatePartition:
         """Split this bucket's catalogue into an in-window half and an out-of-window remainder.
 
-        The period-first partition runs a completeness gate against the plaintext
-        :data:`~adapters.persistence.storage.sql.tables.transaction_date_index_table`
-        rows for this bucket -- the index row count and id set must exactly
-        match the encrypted membership index -- before trusting the index for
-        a partition. On a completeness match, only the in-window transaction
-        ids are decrypted through one targeted batch
-        :meth:`~adapters.persistence.storage.sql.secure_objects.SecureObjectRepository.load_many_current`;
-        out-of-window ids are reported as plaintext
+        Only the in-window transactions are decrypted; out-of-window ids are
+        reported as plaintext
         :class:`~domain.transactions.date_partition.OutOfWindowTransactionIndexEntry` rows (id +
-        filing date only, never decrypted). On a completeness MISMATCH -- a
-        stale or partially-synced index -- this falls back to a full
-        :meth:`load` and partitions the result in memory, so correctness never
-        depends on the index being present or fresh
-        (``aeat-ledger-contract``): a stale index
-        costs a slower read, never a silent drop from either half.
+        filing date only, never decrypted) or as a compact summary.
 
         Membership in the in-window half is decided by OVERLAP against each
         row's :func:`~domain.transactions.dates.transaction_eligible_date_span`, not
@@ -925,20 +883,7 @@ class TransactionCatalogueRepository:
         Returns:
             The :class:`~domain.transactions.date_partition.LedgerDatePartition` for ``[start, end]``.
         """
-        index_ids = self._load_index_ids()
-        if not index_ids:
-            return LedgerDatePartition(
-                in_window=TransactionCatalogue.from_transactions([]),
-                out_of_window=(),
-                index_complete=True,
-            )
-
-        if not self._date_index_complete(index_ids):
-            # Stale, partially-synced, or missing index rows for this bucket:
-            # fall back to a full decrypt scan and partition in memory so
-            # correctness never depends on index freshness.
-            return self._partition_from_full_scan(start, end)
-
+        self._ensure_row_layout()
         return self._partition_from_complete_index(start, end)
 
     def _load_transactions_by_ids(self, transaction_ids: Iterable[str], *, read_context: str) -> list[Transaction]:
@@ -1047,7 +992,7 @@ class TransactionCatalogueRepository:
     ) -> None:
         """Refuse a decrypted transaction whose identity differs from its addressed row.
 
-        The membership and date indexes select encrypted rows by
+        The index rows select encrypted rows by
         ``transaction:{bucket_id}:{transaction_id}``.  A valid transaction
         payload re-filed under another transaction's key passes schema
         validation but must never be projected as the indexed transaction.
@@ -1059,45 +1004,27 @@ class TransactionCatalogueRepository:
             expected_identifier=transaction_object_key(self._bucket_id, expected_transaction_id),
         )
 
-    def _sync_date_index(self, catalogue: TransactionCatalogue) -> None:
-        """Diff this bucket's plaintext date-index rows against ``catalogue``.
-
-        Runs as a SEPARATE transaction immediately after the encrypted write
-        commits. Only transactions that are new, removed, or whose filing
-        date changed are written -- an unchanged transaction's index row is
-        left untouched, mirroring the diff-based write the encrypted rows
-        already use (see the module docstring: a full-rewrite-per-save would
-        reintroduce the O(n) write-amplification the encrypted per-row store
-        was built to eliminate).
-
-        The index is a derived, rebuildable cache
-        (``aeat-ledger-contract``): a crash
-        between the two writes leaves the index one write behind, which
-        :meth:`load_for_date_range` detects via the membership-index subset
-        check and safely falls back to a full scan for -- never a correctness
-        hazard, only a lost optimisation until the next save re-syncs it.
-
-        Carries ONLY non-sensitive routing keys (bucket id, transaction id,
-        filing date, filing year) -- never an amount, counterparty,
-        description, or any other financial content.
-        """
-        sync_date_index_rows(self._objects, self._bucket_id, catalogue)
-
     def _reconcile(
         self,
         catalogue: TransactionCatalogue,
-    ) -> tuple[tuple[SecureObjectWrite, ...], tuple[SecureObjectDeletion, ...], dict[str, FigureDrop]]:
+    ) -> tuple[
+        tuple[SecureObjectWrite, ...],
+        tuple[SecureObjectDeletion, ...],
+        dict[str, FigureDrop],
+        Callable[[Connection], None] | None,
+    ]:
         """Diff ``catalogue`` against this bucket's stored rows.
 
-        Returns ``(changed writes, deletions, figure drops)``. Changed-row detection is a
-        decryption-free
+        Returns ``(changed writes, deletions, figure drops, index update)``. Changed-row
+        detection is a decryption-free
         :meth:`~adapters.persistence.storage.sql.secure_object_writes.SecureObjectWriteOperations.namespace_payload_hashes`
         lookup keyed by the bucket-qualified HMAC digest (so it is correct even
         when several buckets share one store): an incoming transaction whose
         freshly-serialised payload hash matches the stored one is left
-        untouched. Deletions and the membership index are bounded to *this*
-        bucket via the per-bucket index, so a reconciliation can never touch
-        another bucket's rows.
+        untouched. Deletions are bounded to *this* bucket by its index rows, so
+        a reconciliation can never touch another bucket's rows. The index
+        update rewrites the index rows of exactly the written and removed
+        transactions inside the batch's transaction.
 
         An incoming transaction that IS (object identity) an instance this
         same repository loaded reuses the memoized
@@ -1113,23 +1040,24 @@ class TransactionCatalogueRepository:
         those figures, and the drop is returned so the batch records it.
         """
         current_ids = self._load_index_ids()
-        incoming_ids = set(catalogue.transactions)
-        writes, drops = self._changed_row_writes(catalogue)
-        if incoming_ids != current_ids:
-            writes.append(
-                membership_index_write(
-                    bucket_id=self._bucket_id, written_at=now(), payload=self._serialise_index(incoming_ids)
-                ),
-            )
-
+        removed_ids = current_ids - set(catalogue.transactions)
+        writes, drops, written = self._changed_row_writes(catalogue, current_ids)
         deletions = tuple(
             transaction_row_deletion(bucket_id=self._bucket_id, transaction_id=transaction_id)
-            for transaction_id in current_ids - incoming_ids
+            for transaction_id in sorted(removed_ids)
         )
-        return tuple(writes), deletions, drops
+        if not (written or removed_ids):
+            return tuple(writes), deletions, drops, None
 
-    def _changed_rows(self, catalogue: TransactionCatalogue) -> list[tuple[str, Transaction, bytes, bool]]:
-        """Return each row whose serialised payload differs from its stored one, and whether it is stored."""
+        def update_index(session: Connection) -> None:
+            replace_index_rows(session, self._bucket_id, removed_ids=removed_ids, transactions=written)
+
+        return tuple(writes), deletions, drops, update_index
+
+    def _changed_rows(
+        self, catalogue: TransactionCatalogue, current_ids: set[str]
+    ) -> list[tuple[str, Transaction, bytes, bool]]:
+        """Return each row new to the bucket or whose serialised payload differs, and whether it is stored."""
         from ..storage.crypto.encrypted_columns import secure_object_key_digest
 
         digests = {
@@ -1142,20 +1070,21 @@ class TransactionCatalogueRepository:
         changed: list[tuple[str, Transaction, bytes, bool]] = []
         for transaction_id, transaction in catalogue.transactions.items():
             digest = digests[transaction_id]
+            member = transaction_id in current_ids
             cached_hash = self._serialized_hash_cache.get(id(transaction))
-            if cached_hash is not None and stored_hashes.get(digest) == cached_hash:
+            if member and cached_hash is not None and stored_hashes.get(digest) == cached_hash:
                 continue
             payload = self._serialise_transaction(transaction)
-            if cached_hash is None and stored_hashes.get(digest) == sha256_hex(payload):
+            if member and cached_hash is None and stored_hashes.get(digest) == sha256_hex(payload):
                 continue
             changed.append((transaction_id, transaction, payload, digest in stored_hashes))
         return changed
 
     def _changed_row_writes(
-        self, catalogue: TransactionCatalogue
-    ) -> tuple[list[SecureObjectWrite], dict[str, FigureDrop]]:
-        """Return the row writes of the changed rows and the figures those writes stop storing."""
-        changed = self._changed_rows(catalogue)
+        self, catalogue: TransactionCatalogue, current_ids: set[str]
+    ) -> tuple[list[SecureObjectWrite], dict[str, FigureDrop], list[Transaction]]:
+        """Return the row writes of the changed rows, the figures they stop storing, and the rows written."""
+        changed = self._changed_rows(catalogue, current_ids)
         holding = stored_rows_holding_figures(
             self._objects,
             bucket_id=self._bucket_id,
@@ -1166,10 +1095,11 @@ class TransactionCatalogueRepository:
         )
         writes: list[SecureObjectWrite] = []
         drops: dict[str, FigureDrop] = {}
+        written: list[Transaction] = []
         for transaction_id, transaction, payload, _is_stored in changed:
             stored_row = holding.get(transaction_id)
             if stored_row is not None:
-                if withhold_figures_without_business(stored_row) == transaction:
+                if transaction_id in current_ids and withhold_figures_without_business(stored_row) == transaction:
                     # The row as any reader sees it: saving it back keeps the stored bytes.
                     continue
                 drops[transaction_id] = (figures_held_without_business(stored_row), transaction.modified_at)
@@ -1181,7 +1111,8 @@ class TransactionCatalogueRepository:
                     payload=payload,
                 ),
             )
-        return writes, drops
+            written.append(transaction)
+        return writes, drops, written
 
     def _with_withheld_figure_trace(
         self,
@@ -1208,20 +1139,170 @@ class TransactionCatalogueRepository:
         weakref.finalize(transaction, cache.pop, key, None)
         cache[key] = payload_hash
 
-    def _load_index_ids(self, *, require_current: bool = True) -> set[str]:
-        """Return the transaction ids the per-bucket membership index records."""
+    def _load_index_ids(self) -> set[str]:
+        """Return the transaction ids this bucket holds."""
+        self._ensure_row_layout()
+        with self._objects.guarded_session_scope() as session:
+            return indexed_transaction_ids(session, self._bucket_id)
+
+    def _ensure_row_layout(self) -> None:
+        """Give a bucket whose stored rows have no index entries its index, once.
+
+        A bucket that already has index rows needs nothing, which one index
+        probe settles. An unindexed bucket is either empty, or holds a
+        membership list written before the index was the membership, or holds
+        rows that arrived without their index (a store restored or mirrored as
+        encrypted objects only).
+        """
+        if self._row_layout_ready:
+            return
+        with self._objects.guarded_session_scope() as session:
+            indexed = bucket_holds_transactions(session, self._bucket_id)
+            stored = (
+                not indexed
+                and session.execute(
+                    select(secure_objects_table.c.id).where(secure_objects_table.c.namespace == _NAMESPACE).limit(1)
+                ).first()
+                is not None
+            )
+        if stored:
+            if self._objects.exists(_NAMESPACE, transaction_index_object_key(self._bucket_id)):
+                self._adopt_membership_list()
+            else:
+                self._index_unlisted_rows()
+        self._row_layout_ready = True
+
+    def _index_unlisted_rows(self) -> None:
+        """Write the index of a bucket whose transaction rows are stored without one.
+
+        Every row of the namespace is decrypted once; a row belongs to this
+        bucket when its storage key is the key of the transaction it holds. A
+        row that cannot be read stops the rebuild, so a ledger is never
+        presented with part of its rows missing. The index is written in one
+        transaction that first requires the bucket to be still unindexed.
+        """
+        from ..storage.crypto.encrypted_columns import secure_object_key_digest
+        from ..storage.sql.secure_object_records import SecureObjectRecord
+
+        transactions: list[Transaction] = []
+        for item in self._objects.iter_records_with_failures(
+            _NAMESPACE,
+            expected_class=TRANSACTION_CATALOGUE_NAMESPACE.sensitivity,
+            max_supported_version=TRANSACTION_CATALOGUE_NAMESPACE.schema_version,
+        ):
+            if not isinstance(item, SecureObjectRecord):
+                raise LedgerStorageError(
+                    "a stored transaction row cannot be read, so the ledger index cannot be rebuilt",
+                    context={"repository": "transaction_catalogue", "operation": "index_unlisted_rows"},
+                )
+            try:
+                transaction = self._decode_targeted_row(item.payload, read_context="index rebuild").payload
+            except StoredTransactionDriftError:
+                # A membership list of another bucket sharing this store is not a transaction row.
+                continue
+            own_key = transaction_object_key(self._bucket_id, transaction.transaction_id)
+            if bytes(item.object_key) == secure_object_key_digest(own_key):
+                transactions.append(transaction)
+        if not transactions:
+            return
+        expected_digest = membership_digest(transaction.transaction_id for transaction in transactions)
+
+        def write_index(session: Connection) -> None:
+            if bucket_holds_transactions(session, self._bucket_id):
+                return
+            rewrite_bucket_index(session, self._bucket_id, transactions)
+            indexed = indexed_transaction_ids(session, self._bucket_id)
+            if (
+                len(indexed) != len(transactions)
+                or day_counted_transaction_count(session, self._bucket_id) != len(transactions)
+                or membership_digest(indexed) != expected_digest
+            ):
+                raise LedgerStorageError(
+                    "the rebuilt ledger index did not reproduce the stored transactions",
+                    context={"repository": "transaction_catalogue", "operation": "index_unlisted_rows"},
+                )
+
+        self._objects.rebuild_routing(_NAMESPACE, write_index)
+        _log.info(
+            "rebuilt ledger index from stored rows bucket_id=%s entries=%d",
+            self._bucket_id,
+            len(transactions),
+        )
+
+    def _adopt_membership_list(self) -> None:
+        """Replace the bucket's encrypted membership list with index rows, in one transaction.
+
+        The rows the list names are decrypted once to derive their index
+        entries. The transaction removes the list under its revision, rewrites
+        the bucket's index rows, and reads them back: unless their count and
+        id digest equal those of the listed rows the whole transaction rolls
+        back and the list stays authoritative. A rerun, or a second process
+        that finds the list already removed, does nothing.
+        """
+        from ..storage.crypto.encrypted_columns import secure_object_key_digest
+        from ..storage.errors import SecureObjectRevisionConflictError
+        from ..storage.sql.secure_object_records import SecureObjectDeletion
+
+        index_key = transaction_index_object_key(self._bucket_id)
+        list_revisions = self._objects.peek_many_revision_ids(_NAMESPACE, (index_key,))
+        listed_ids = self._membership_list_ids(require_current=True)
+        if listed_ids is None:
+            return
+        transactions = tuple(self._load_transactions_by_ids(listed_ids, read_context="membership adoption"))
+        expected_count = len(transactions)
+        expected_digest = membership_digest(transaction.transaction_id for transaction in transactions)
+
+        def rebuild(session: Connection) -> None:
+            rewrite_bucket_index(session, self._bucket_id, transactions)
+            # The plaintext date rows a bucket wrote before this layout are superseded by the index.
+            session.exec_driver_sql("DROP TABLE IF EXISTS transaction_date_index")
+            adopted = indexed_transaction_ids(session, self._bucket_id)
+            if (
+                indexed_transaction_count(session, self._bucket_id) != expected_count
+                or day_counted_transaction_count(session, self._bucket_id) != expected_count
+                or len(adopted) != expected_count
+                or membership_digest(adopted) != expected_digest
+            ):
+                raise LedgerStorageError(
+                    "transaction membership adoption did not reproduce the listed transactions",
+                    context={"repository": "transaction_catalogue", "operation": "adopt_membership_list"},
+                )
+
+        try:
+            self._objects.apply_batch(
+                (),
+                (
+                    SecureObjectDeletion(
+                        namespace=_NAMESPACE,
+                        hashed_object_key=secure_object_key_digest(index_key),
+                        expected_revision_id=list_revisions.get(index_key),
+                    ),
+                ),
+                update_routing=rebuild,
+            )
+        except SecureObjectRevisionConflictError:
+            if self._objects.exists(_NAMESPACE, index_key):
+                raise
+        _log.info(
+            "adopted transaction membership list into index rows bucket_id=%s entries=%d listed_without_row=%d",
+            self._bucket_id,
+            expected_count,
+            len(listed_ids) - expected_count,
+        )
+
+    def _membership_list_ids(self, *, require_current: bool) -> set[str] | None:
+        """Return the ids of a membership list written before the index was the membership, if one is stored."""
         from ..storage.envelope.contract import Envelope
         from ..storage.schema_lineage import inner_envelope_version_is_current
 
-        index_key = transaction_index_object_key(self._bucket_id)
         record = self._objects.load(
-            TRANSACTION_CATALOGUE_NAMESPACE.namespace,
-            index_key,
+            _NAMESPACE,
+            transaction_index_object_key(self._bucket_id),
             expected_class=TRANSACTION_CATALOGUE_NAMESPACE.sensitivity,
             max_supported_version=TRANSACTION_CATALOGUE_NAMESPACE.schema_version,
         )
         if record is None:
-            return set()
+            return None
         try:
             envelope = Envelope[TransactionMembershipIndex].model_validate_json(record.payload)
         except ValidationError as exc:
@@ -1232,18 +1313,6 @@ class TransactionCatalogueRepository:
         ):
             raise LedgerStorageError("transaction catalogue requires explicit IVA authority migration before read")
         return set(envelope.payload.transaction_ids)
-
-    def _serialise_index(self, transaction_ids: set[str]) -> bytes:
-        """Serialise the membership index (sorted ids) into encrypted-row bytes."""
-        from ..storage.envelope.contract import Envelope
-
-        envelope = Envelope[TransactionMembershipIndex](
-            schema_version=TRANSACTION_CATALOGUE_NAMESPACE.schema_version,
-            written_at=now(),
-            classification=TRANSACTION_CATALOGUE_NAMESPACE.sensitivity,
-            payload=TransactionMembershipIndex(transaction_ids=tuple(sorted(transaction_ids))),
-        )
-        return envelope.model_dump_json().encode(UTF_8_ENCODING)
 
     def _serialise_transaction(self, transaction: Transaction) -> bytes:
         """Serialise one transaction into stable encrypted-row envelope bytes.
