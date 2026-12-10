@@ -47,6 +47,9 @@ from cadrumo_client.contracts.profile_selection import (
 from cadrumo_client.contracts.service_access import (
     ApplicationAttach,
     ApplicationAttached,
+    DoorConnect,
+    DoorRegistration,
+    DoorTicketRequest,
     ServiceAdmission,
     ServiceAdmissionStatusQuery,
     ServiceConnect,
@@ -185,6 +188,19 @@ class ProfileHandler(Protocol):
         self, context: ConnectionContext, channel: ByteChannel, request: ApplicationAttach
     ) -> ApplicationAttached:
         """Verify the connection as the desktop application and hold its process while the connection is open."""
+        ...
+
+    def door(
+        self,
+        context: ConnectionContext,
+        channel: ByteChannel,
+        request: DoorRegistration | DoorConnect | DoorTicketRequest,
+    ) -> None:
+        """Serve the door's registration on an attach, its one-time admissions, and its tickets."""
+        ...
+
+    def door_connection(self, connection_id: UUID) -> bool:
+        """Whether the connection holds the door class."""
         ...
 
     def extension_record(

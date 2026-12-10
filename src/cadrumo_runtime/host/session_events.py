@@ -85,6 +85,15 @@ class RuntimeSessionEvents:
             self._notices.pop(context.connection_id, None)
             self._pending_cues.pop(context.connection_id, None)
 
+    def retire(self, connection_id: UUID) -> None:
+        """End the connection at its writer's next turn, as an overflow does; nothing is written for it."""
+        with self._guard:
+            target = self._queues.get(connection_id)
+            if target is None:
+                return
+            target.overflowed.set()
+            target.wake()
+
     def publish_cue(self, cue: InvalidationCue) -> None:
         """Queue a cue unless the same one still waits for the connection's writer.
 

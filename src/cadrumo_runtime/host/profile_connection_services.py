@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from threading import Thread
 from time import monotonic
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Final
 from uuid import UUID, uuid4
 
 from cadrumo.application.operations.person_acts import is_persons_frontend
@@ -27,6 +27,7 @@ from cadrumo_client.contracts.session_events import ServiceAdmissionChanged, Ser
 from cadrumo_client.contracts.transport import ConnectionContext
 
 from .desktop_holder_identity import verify_desktop_holder
+from .door_admission import DOOR_SERVICE_ID
 from .profile_connection import ProfileConnection
 from .profile_host import RuntimeProfileHost
 from .service_connection_records import (
@@ -44,6 +45,10 @@ from .service_connection_records import (
 
 if TYPE_CHECKING:
     from .profile_connections import RuntimeProfileConnections
+
+
+_NOT_GENERIC_SERVICES: Final = frozenset({"desktop-session", DOOR_SERVICE_ID})
+"""Descriptors that verify a peer only for their own class: the desktop's hold child and the door."""
 
 
 class ProfileConnectionServicesMixin:
@@ -163,6 +168,9 @@ class ProfileConnectionServicesMixin:
         descriptor = self._service_descriptors.get(request.service_id)
         if descriptor is None:
             raise RefusalError(RefusalCode.PEER_UNTRUSTED, check="service_descriptor_unknown")
+        if descriptor.service_id == DOOR_SERVICE_ID:
+            # The door holds the door class alone and is never registered as a service.
+            raise RefusalError(RefusalCode.PEER_UNTRUSTED, check="service_descriptor_is_door")
         with self._guard:
             existing = self._services.get(context.connection_id)
             connection = self._connections.get(context.connection_id)
@@ -472,7 +480,7 @@ class ProfileConnectionServicesMixin:
         if self._service_tree_owner(context, channel) is not None:
             return PeerClass.SERVICE_TREE
         if any(
-            descriptor.service_id != "desktop-session"
+            descriptor.service_id not in _NOT_GENERIC_SERVICES
             and self._service_verifier.verify_service(context, channel, descriptor) is not None
             for descriptor in self._service_descriptors.values()
         ):

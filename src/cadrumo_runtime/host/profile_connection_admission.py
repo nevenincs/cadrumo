@@ -31,7 +31,8 @@ from cadrumo_client.contracts.service_access import ApplicationAttach, Applicati
 from cadrumo_client.contracts.transport import ConnectionContext
 from cadrumo_client.transport.installation import installation
 
-from .desktop_holder_identity import ApplicationAttachment, verify_application_attach
+from ..application.development_root import require_development_form
+from .desktop_holder_identity import ApplicationAttachment, development_application_attach, verify_application_attach
 from .profile_connection import ProfileConnection
 from .profile_host import RuntimeProfileHost
 
@@ -203,9 +204,15 @@ class ProfileConnectionAdmissionMixin:
             raise RefusalError(RefusalCode.PEER_UNTRUSTED, check="application_attach_context_rebound")
         self._require_attach_unheld(context)
         # Native process inspection can stall; it runs outside the connection guard.
-        attachment = verify_application_attach(
-            context, channel, self._service_descriptors.get("desktop-session"), self._service_verifier
-        )
+        descriptor = self._service_descriptors.get("desktop-session")
+        if descriptor is None and not self._service_descriptors:
+            # A package with no installed descriptors attaches only on a marked development root.
+            require_development_form(
+                self.root, self.storage_identity, check="application_attach_development_form_refused"
+            )
+            attachment = development_application_attach(context, channel)
+        else:
+            attachment = verify_application_attach(context, channel, descriptor, self._service_verifier)
         with self._guard:
             if not self._admitting():
                 raise RefusalError(RefusalCode.DRAINING)

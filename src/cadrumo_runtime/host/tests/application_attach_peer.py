@@ -31,7 +31,8 @@ from cadrumo.tests.process_support import fixture_arguments, fixture_environment
 from cadrumo_client.contracts.contracts import ClientHello, RefusalError
 from cadrumo_client.contracts.operation_access import OperationContract, OperationContractReply
 from cadrumo_client.contracts.profile_access import AccessRefusal, ProfileLogin, ProfileStatus
-from cadrumo_client.contracts.service_access import ApplicationAttach, ApplicationAttached
+from cadrumo_client.contracts.service_access import ApplicationAttach, ApplicationAttached, ServiceConnect
+from cadrumo_client.transport.door_admission import connect_door, register_door, request_door_ticket
 from cadrumo_client.transport.framing import VerifiedConnection
 
 PEER_MODULE: Final = "cadrumo_runtime.host.tests.application_attach_peer"
@@ -129,9 +130,103 @@ def _hold_child(arguments: list[str], profile: str, definition: str) -> dict[str
     return asyncio.run(run())
 
 
+class _DoorChild:
+    """The door this desktop started, as its own child, with its input and output held by the desktop."""
+
+    def __init__(self, arguments: list[str]) -> None:
+        self._loop = asyncio.new_event_loop()
+        self._process = self._loop.run_until_complete(
+            _start("door", *arguments, stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE)
+        )
+        self.pid = self._process.pid
+        self.relay("")
+
+    def relay(self, line: str) -> dict[str, object]:
+        """Hand the door one command line and return its answer; an empty line reads its first answer."""
+        process = self._process
+        if process.stdin is None or process.stdout is None:
+            raise RuntimeError("the door's pipes are not held")
+        stdin, stdout = process.stdin, process.stdout
+
+        async def exchange() -> bytes:
+            if line:
+                stdin.write(line.encode() + b"\n")
+                await stdin.drain()
+            return await asyncio.wait_for(stdout.readline(), timeout=_SECONDS * 6)
+
+        return cast("dict[str, object]", json.loads(self._loop.run_until_complete(exchange())))
+
+    def close(self) -> None:
+        """Close the door's input, its signal to exit, and wait for it."""
+        if self._process.stdin is not None:
+            self._process.stdin.close()
+        self._loop.run_until_complete(asyncio.wait_for(self._process.wait(), timeout=_SECONDS * 6))
+        self._loop.close()
+
+
+def _service(root: Path, namespace: str, version: str, profile: str, service_id: str) -> dict[str, object]:
+    """Ask, on a fresh connection, to register as the named installed service."""
+    connection = _connect(root, namespace, version)
+    request = ServiceConnect(request_id=uuid4(), profile_id=UUID(profile), service_id=service_id)
+    try:
+        with connection.held_exchange(request, request.request_id, deadline=time.monotonic() + _SECONDS) as held:
+            reply = held.reply().root
+    except RefusalError as refused:
+        return {"refused": refused.reason.value}
+    finally:
+        connection.close()
+    return {"unexpected": type(reply).__name__}
+
+
+def _register(attach: VerifiedConnection | None, door: _DoorChild | None, born: str, secret: str) -> dict[str, object]:
+    if attach is None or door is None:
+        return {"unexpected": "no attach or no door"}
+    try:
+        reply = register_door(
+            attach, door.pid, int(born), bytearray.fromhex(secret), deadline=time.monotonic() + _SECONDS
+        )
+    except RefusalError as refused:
+        return {"refused": refused.reason.value}
+    return {"registered": str(reply.registration_id)}
+
+
+def _door(root: Path, namespace: str, version: str) -> None:
+    """Run as the door: open connections by registration secret or ticket, and mint tickets on the first."""
+    _answer({"pid": os.getpid()})
+    connections: list[VerifiedConnection] = []
+    for line in sys.stdin:
+        if not line.strip():
+            continue
+        command, *rest = line.split()
+        try:
+            if command == "connect":
+                connection = _connect(root, namespace, version)
+                try:
+                    connected = connect_door(
+                        connection,
+                        "registration" if rest[0] == "registration" else "ticket",
+                        bytearray.fromhex(rest[1]),
+                        deadline=time.monotonic() + _SECONDS,
+                    )
+                except BaseException:
+                    connection.close()
+                    raise
+                connections.append(connection)
+                _answer({"connected": len(connections) - 1, "control": connected.control})
+            elif command == "ticket":
+                issued, secret = request_door_ticket(connections[int(rest[0])], deadline=time.monotonic() + _SECONDS)
+                _answer({"ticket": secret.hex(), "ticket_id": str(issued.ticket_id)})
+                secret[:] = bytes(len(secret))
+            elif command == "attach":
+                _answer(_attach(connections[int(rest[0])]))
+        except RefusalError as refused:
+            _answer({"refused": refused.reason.value})
+
+
 def _desktop(root: Path, namespace: str, version: str) -> None:
     _answer({"pid": os.getpid()})
     attach: VerifiedConnection | None = None
+    door: _DoorChild | None = None
     for line in sys.stdin:
         if not line.strip():
             continue
@@ -155,10 +250,21 @@ def _desktop(root: Path, namespace: str, version: str) -> None:
             _answer(_sign_in_and_describe(attach, UUID(rest[0]), rest[1]))
         elif command == "hold":
             _answer(_hold_child([str(root), namespace, version], rest[0], rest[1]))
+        elif command == "service":
+            _answer(_service(root, namespace, version, rest[0], rest[1]))
+        elif command == "door":
+            door = _DoorChild([str(root), namespace, version])
+            _answer({"door_pid": door.pid})
+        elif command == "register":
+            _answer(_register(attach, door, rest[0], rest[1]))
+        elif command == "to_door":
+            _answer(door.relay(" ".join(rest)) if door is not None else {"unexpected": "no door"})
+    if door is not None:
+        door.close()
 
 
 def main(arguments: list[str]) -> None:
-    """Run as the orphaning parent, the desktop or its hold child."""
+    """Run as the orphaning parent, the desktop, its hold child or its door."""
     mode, *rest = arguments
     if mode == "orphan":
 
@@ -172,6 +278,8 @@ def main(arguments: list[str]) -> None:
     root, namespace, version = Path(rest[0]), rest[1], rest[2]
     if mode == "desktop":
         _desktop(root, namespace, version)
+    elif mode == "door":
+        _door(root, namespace, version)
     elif mode == "hold":
         connection = _connect(root, namespace, version)
         try:

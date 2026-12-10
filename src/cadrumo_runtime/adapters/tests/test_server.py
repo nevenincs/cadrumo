@@ -21,9 +21,6 @@ from cadrumo_client.contracts.contracts import ClientHello, RefusalCode, Refusal
 from cadrumo_client.contracts.deadline_budget import exchange_deadline
 from cadrumo_client.contracts.profile_access import Reply, SessionRequest
 from cadrumo_client.contracts.service_access import (
-    DoorConnect,
-    DoorRegistration,
-    DoorTicketRequest,
     KeyVerification,
 )
 from cadrumo_client.transport.frame_io import read_document, write_document
@@ -228,12 +225,7 @@ def test_accept_tick_is_absent_before_serving(tmp_path: Path) -> None:
     assert host.open_connection_count() == 0
 
 
-_UNSERVED_DOOR_FRAMES = (
-    DoorRegistration(request_id=uuid4(), process_id=4242, process_born=1),
-    DoorConnect(request_id=uuid4(), credential="ticket"),
-    DoorTicketRequest(request_id=uuid4()),
-    KeyVerification(request_id=uuid4(), key_id=uuid4()),
-)
+_UNSERVED_DOOR_FRAMES = (KeyVerification(request_id=uuid4(), key_id=uuid4()),)
 
 
 @pytest.mark.parametrize("frame", _UNSERVED_DOOR_FRAMES, ids=lambda frame: frame.action)

@@ -105,6 +105,24 @@ class ApplicationAttachment:
         return process_identity_live(self.identity, self.context.peer.os_owner_id)
 
 
+def development_application_attach(context: ConnectionContext, channel: ByteChannel) -> ApplicationAttachment:
+    """Hold a same-owner peer as the desktop application on a development root, without the image check."""
+    from ..adapters.native_peer import require_live_native_peer
+    from ..adapters.service_verification import native_process_identity
+
+    pid, owner = context.peer.process_id, context.peer.os_owner_id
+    if pid is None or context.peer != channel.peer:
+        raise RefusalError(RefusalCode.PEER_UNTRUSTED, check="application_attach_unverified")
+    try:
+        identity = native_process_identity(pid, owner)
+        require_live_native_peer(channel)
+        if native_process_identity(pid, owner) != identity:
+            raise RefusalError(RefusalCode.PEER_UNTRUSTED, check="application_attach_unverified")
+    except OSError:
+        raise RefusalError(RefusalCode.PEER_UNTRUSTED, check="application_attach_unverified") from None
+    return ApplicationAttachment(context, identity)
+
+
 def verify_application_attach(
     context: ConnectionContext,
     channel: ByteChannel,
@@ -114,7 +132,8 @@ def verify_application_attach(
     """Require the installed desktop window on this connection and return what the attach holds.
 
     The attach takes only the desktop-window evidence: the hold child's
-    parentage and the development password path never attach.
+    parentage and the development password path never attach. The development
+    form is :func:`development_application_attach`, chosen by the caller.
     """
     if descriptor is None:
         raise RefusalError(RefusalCode.PEER_UNTRUSTED, check="application_attach_descriptor_absent")

@@ -268,9 +268,21 @@ class RuntimeConnectionHandling:
                 self.profiles.view_connect(context, channel, request)
                 return
             first = False
-            if isinstance(request, DoorRegistration | DoorConnect | DoorTicketRequest | KeyVerification):
-                # The door's frames are part of the protocol before this runtime serves them.
+            if isinstance(request, KeyVerification):
+                # Key verification is part of the protocol before this runtime serves it.
                 raise RefusalError(RefusalCode.INVALID_FRAME, check="door_frame_not_served")
+            if (
+                self.profiles is not None
+                and self.profiles.door_connection(context.connection_id)
+                and not isinstance(request, DoorTicketRequest)
+            ):
+                # The door class carries its own frames and the key verification that follows, nothing else.
+                raise RefusalError(RefusalCode.INVALID_FRAME, check="door_class_frame_refused")
+            if isinstance(request, DoorRegistration | DoorConnect | DoorTicketRequest):
+                if self.profiles is None:
+                    raise RefusalError(RefusalCode.UNAVAILABLE, check="door_runtime_without_profiles")
+                self.profiles.door(context, channel, request)
+                continue
             status = self._dispatch_profile_request(channel, context, request)
             if self.profiles is not None:
                 # What the request changed may move a lease's deadline or end one.

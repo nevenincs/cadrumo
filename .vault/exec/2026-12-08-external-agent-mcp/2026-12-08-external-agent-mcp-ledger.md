@@ -5,7 +5,7 @@ tags:
 date: '2026-12-08'
 modified: '2026-12-10'
 body_schema: 'body-v2'
-body_hash: 'sha256:d6fb0005c1167a011dd38d0a88ac3b5979221e3196d1c403a08f8830c88ef6e1'
+body_hash: 'sha256:7e4085aa64b4e6c637bf53fa623331f9cc65913ffa72b6789b480d3396a79be5'
 related:
   - "[[2026-12-08-external-agent-mcp-plan]]"
 ---
@@ -739,6 +739,25 @@ related:
 - `S39` `verify:` `pytest descriptor, application environment, build identity, console script tests` -> `pass`
 - `S39` `verify:` `ruff check and format on touched python` -> `pass`
 - `S39` `verify:` `ty check on touched python` -> `pass`
+- `S06` `A` `src/cadrumo_runtime/host/door_admission.py`
+- `S06` `A` `src/cadrumo_client/transport/door_admission.py`
+- `S06` `M` `src/cadrumo_runtime/application/development_root.py`
+- `S06` `M` `src/cadrumo_runtime/host/desktop_holder_identity.py`
+- `S06` `M` `src/cadrumo_runtime/host/profile_connection_admission.py`
+- `S06` `M` `src/cadrumo_runtime/host/profile_connection_services.py`
+- `S06` `M` `src/cadrumo_runtime/host/profile_connection_sessions.py`
+- `S06` `M` `src/cadrumo_runtime/host/profile_connections.py`
+- `S06` `M` `src/cadrumo_runtime/host/session_events.py`
+- `S06` `M` `src/cadrumo_runtime/contracts/profile_host.py`
+- `S06` `M` `src/cadrumo_runtime/adapters/server_connection_handling.py`
+- `S06` `M` `src/cadrumo_runtime/adapters/tests/test_server.py`
+- `S06` `M` `src/cadrumo_runtime/host/tests/test_application_attach.py`
+- `S06` `M` `src/cadrumo_runtime/host/tests/application_attach_peer.py`
+- `S06` `verify:` `pytest -n0 test_application_attach, test_desktop_window_holder, adapters test_server, test_door_access, application tests: 218 passed before the unserved-frame table was narrowed, then test_server 11 passed` -> `pass`
+- `S06` `verify:` `planted defects: reusable ticket, attach close without revocation, door descriptor in the generic service paths each fail their test` -> `pass`
+- `S06` `verify:` `ruff check + ruff format --check on touched files` -> `pass`
+- `S06` `verify:` `python -m dev.quality.types` -> `pass`
+- `S06` `verify:` `lint-imports --config .importlinter --no-cache: 31 kept` -> `pass`
 
 ## Notes
 
@@ -810,3 +829,5 @@ related:
 - `S12` Exclusion from export, review, backup and mirror holds by each owner's allowlist (named members or SQL namespaces); the evidence bundle has no producer; one test proves the backup archive carries no key record and the deletion inventory counts it.
 - `S05` Linux and macOS: the attach tests are written for every system but ran on Windows only; the hold-child and login-then-attach tests are Windows-only like the other profile-worker host tests.
 - `S05` A profile login after an attach on the same connection stays allowed; only attach-after-login and a second attach are refused.
+- `S06` The installed door path looks the descriptor up as cadrumo-mcp-door; its image and invocation are verified by the installed verifier. The tests hold the door's module arguments and, for the installed path, the image comparison.
+- `S06` Ran on Windows only; the door tests are written for every system.

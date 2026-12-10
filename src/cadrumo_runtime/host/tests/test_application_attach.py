@@ -15,6 +15,7 @@ import asyncio
 import json
 import os
 import queue
+import secrets
 import sys
 import tempfile
 import time
@@ -51,6 +52,8 @@ from ...adapters.login import capture_runtime_login
 from ...adapters.service_verification import native_process_identity
 from ...adapters.tests.profile_worker_support import PROFILE_INPUT, NativeRuntimeFixtureOwner, owner_id, worker_profiles
 from ...adapters.tests.retained_server import RetainedRuntimeTransportServer
+from ...application.development_root import mark_development_root
+from ..door_admission import DOOR_MODULE, DOOR_SECRET_BYTES, DOOR_SERVICE_ID
 from ..profile_connections import RuntimeProfileConnections
 from .application_attach_peer import PEER_MODULE
 from .test_profile_connections import LoginObservation
@@ -104,6 +107,7 @@ class _DesktopImage:
     """Name which image is the package's desktop image; the installed verifier hashes it, this compares paths."""
 
     image: str
+    verifies: frozenset[str] = frozenset({"desktop-session"})
 
     def installed_parent_image_matches(self, image_path: str, descriptor_path: str, image_digest: str) -> bool:
         return descriptor_path == self.image and Path(image_path).resolve() == Path(self.image).resolve()
@@ -111,9 +115,9 @@ class _DesktopImage:
     def verify_service(
         self, context: ConnectionContext, channel: ByteChannel, descriptor: InstalledServiceDescriptor
     ) -> VerifiedServicePeer | None:
-        """The hold child runs the descriptor's image; only that comparison is held here."""
+        """The hold child and the door run their descriptor's image; only that comparison is held here."""
         pid = context.peer.process_id
-        if descriptor.service_id != "desktop-session" or pid is None or context.peer != channel.peer:
+        if descriptor.service_id not in self.verifies or pid is None or context.peer != channel.peer:
             return None
         identity = native_process_identity(pid, context.peer.os_owner_id)
         if Path(identity.image).resolve() != Path(descriptor.launch_image).resolve():
@@ -139,12 +143,13 @@ class _DesktopImage:
         return False
 
 
-def _descriptor(image: str) -> InstalledServiceDescriptor:
+def _descriptor(image: str, service_id: str = "desktop-session") -> InstalledServiceDescriptor:
+    door = service_id == DOOR_SERVICE_ID
     return InstalledServiceDescriptor(
-        service_id="desktop-session",
+        service_id=service_id,
         launch_image=image,
-        launch_module="cadrumo_runtime.host.bootstrap",
-        launch_arguments=_ROLE,
+        launch_module=DOOR_MODULE if door else "cadrumo_runtime.host.bootstrap",
+        launch_arguments=("--http",) if door else _ROLE,
         image_digest="1" * 64,
         descriptor_digest="2" * 64,
         record_capabilities=(),
@@ -222,17 +227,22 @@ def _serving(
     namespace: str,
     *,
     descriptor: bool = True,
+    door: bool = False,
     capture_login: Callable[[ByteChannel], LoginEvidence] | None = None,
 ) -> Generator[_Runtime]:
     stop, boot = Event(), uuid4()
     verifier = _DesktopImage(_interpreter())
+    services = (verifier.image,) if descriptor else ()
+    if door:
+        verifier.verifies = frozenset({"desktop-session", DOOR_SERVICE_ID})
     profiles = RuntimeProfileConnections(
         storage_root=root,
         storage_identity=endpoint.storage_identity,
         runtime_boot_id=boot,
         stop=stop,
         capture_login=capture_login or capture_runtime_login,
-        service_descriptors=(_descriptor(verifier.image),) if descriptor else (),
+        service_descriptors=tuple(_descriptor(image) for image in services)
+        + ((_descriptor(verifier.image, DOOR_SERVICE_ID),) if door else ()),
         service_verifier=verifier,
     )
     server = RetainedRuntimeTransportServer(
@@ -259,15 +269,15 @@ def _serving(
 
 
 @contextmanager
-def _served(root: Path, *, descriptor: bool = True) -> Generator[_Runtime]:
+def _served(root: Path, *, descriptor: bool = True, door: bool = False) -> Generator[_Runtime]:
     if sys.platform == "win32":
-        with _serving(root, WindowsEndpoint(storage_root=root), "", descriptor=descriptor) as served:
+        with _serving(root, WindowsEndpoint(storage_root=root), "", descriptor=descriptor, door=door) as served:
             yield served
         return
     with tempfile.TemporaryDirectory(prefix="s-", dir=runtime_namespace_base()) as folder:
         namespace = Path(folder) / "ipc"
         endpoint = PosixEndpoint(storage_root=root, namespace=namespace)
-        with _serving(root, endpoint, str(namespace), descriptor=descriptor) as served:
+        with _serving(root, endpoint, str(namespace), descriptor=descriptor, door=door) as served:
             yield served
 
 
@@ -367,14 +377,81 @@ def test_a_process_this_runtime_started_does_not_attach(runtime: _Runtime, caplo
     desktop.end()
 
 
-def test_with_no_desktop_descriptor_the_attach_is_refused(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
-    # The development form of the attach is not offered: a package without the desktop descriptor attaches nothing.
+def test_with_no_descriptors_and_an_unmarked_root_the_attach_is_refused(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    # A package without installed descriptors attaches only on a marked development root.
     with _served(tmp_path, descriptor=False) as runtime:
         desktop = runtime.desktop()
         with caplog.at_level("INFO", logger="cadrumo_runtime.adapters.server_connection_handling"):
             assert desktop.ask("attach") == {"refused": RefusalCode.CONNECTION_CLOSED.value}
-            assert _until(lambda: _checks(caplog) == ["application_attach_descriptor_absent"])
+            assert _until(lambda: _checks(caplog) == ["application_attach_development_form_refused"])
         assert runtime.profiles._application_attaches == {}
+
+
+def _door_arguments(door: int) -> Callable[[int, str], tuple[str, ...]]:
+    """Read every process's arguments for real, except that ``door`` runs the door's module."""
+    read = service_verification.native_process_arguments
+    return lambda process, owner: ("-m", DOOR_MODULE) if process == door else read(process, owner)
+
+
+def _registered_door(runtime: _Runtime, monkeypatch: pytest.MonkeyPatch) -> tuple[_Desktop, str]:
+    """Attach a desktop, start its door and register it; return the desktop and the registration secret."""
+    desktop = runtime.desktop()
+    assert "attached" in desktop.ask("attach")
+    door = int(str(desktop.ask("door")["door_pid"]))
+    monkeypatch.setattr(service_verification, "native_process_arguments", _door_arguments(door))
+    secret = secrets.token_hex(DOOR_SECRET_BYTES)
+    born = native_process_identity(door, owner_id()).born
+    assert "registered" in desktop.ask(f"register {born} {secret}")
+    return desktop, secret
+
+
+def test_the_development_door_is_admitted_by_its_secret_then_by_tickets_and_revoked_with_the_attach(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    mark_development_root(tmp_path)
+    closed = {"refused": RefusalCode.CONNECTION_CLOSED.value}
+    with (
+        _served(tmp_path, descriptor=False) as runtime,
+        caplog.at_level("INFO", logger="cadrumo_runtime.adapters.server_connection_handling"),
+    ):
+        desktop, secret = _registered_door(runtime, monkeypatch)
+        assert desktop.ask(f"to_door connect registration {'00' * DOOR_SECRET_BYTES}") == closed
+        assert desktop.ask(f"to_door connect registration {secret}") == {"connected": 0, "control": True}
+        # The registration secret admits once.
+        assert desktop.ask(f"to_door connect registration {secret}") == closed
+
+        ticket = str(desktop.ask("to_door ticket 0")["ticket"])
+        assert desktop.ask(f"to_door connect ticket {ticket}") == {"connected": 1, "control": False}
+        assert desktop.ask(f"to_door connect ticket {ticket}") == closed
+        # The door class carries nothing but its own frames.
+        assert desktop.ask("to_door attach 1") == closed
+        assert _until(
+            lambda: (
+                _checks(caplog)
+                == [
+                    "door_registration_secret_refused",
+                    "door_registration_secret_refused",
+                    "door_ticket_refused",
+                    "door_class_frame_refused",
+                ]
+            )
+        )
+
+        assert desktop.ask("close") == {"closed": True}
+        assert _until(lambda: runtime.profiles._doors._registrations == {} and runtime.profiles._doors._doors == {})
+        # The control connection ended with the attach, so the door can mint nothing more.
+        assert desktop.ask("to_door ticket 0") == closed
+
+
+def test_an_installed_package_without_the_door_descriptor_admits_no_door(
+    runtime: _Runtime, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    desktop, secret = _registered_door(runtime, monkeypatch)
+    with caplog.at_level("INFO", logger="cadrumo_runtime.adapters.server_connection_handling"):
+        assert desktop.ask(f"to_door connect registration {secret}") == {"refused": RefusalCode.CONNECTION_CLOSED.value}
+        assert _until(lambda: _checks(caplog) == ["door_descriptor_absent"])
 
 
 @contextmanager
@@ -432,4 +509,33 @@ def _checks(caplog: pytest.LogCaptureFixture) -> list[str]:
         for record in caplog.records
         if vars(record).get("reason") == RefusalCode.PEER_UNTRUSTED.value
         or vars(record).get("reason") == RefusalCode.INVALID_FRAME.value
+    ]
+
+
+def test_a_door_image_peer_is_neither_a_service_nor_registered_as_one(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    # The peer runs the image the door descriptor names, which the generic service paths must not honour.
+    with (
+        _served(tmp_path, door=True) as runtime,
+        caplog.at_level("INFO", logger="cadrumo_runtime.adapters.server_connection_handling"),
+    ):
+        desktop = runtime.desktop()
+        refused = {"refused": RefusalCode.CONNECTION_CLOSED.value}
+        assert desktop.ask(f"service {uuid4()} {DOOR_SERVICE_ID}") == refused
+        assert _until(lambda: _checks(caplog) == ["service_descriptor_is_door"])
+        # A service-class peer naming a person's frontend is refused at once and loses its connection;
+        # this one is not a service, so its sign-in goes on and is answered for the unknown profile.
+        assert desktop.ask(f"login {uuid4()} {SEDE_VIEW_DEFINITION_ID}", PROFILE_INPUT) == {"login": "AccessRefusal"}
+        assert _until(lambda: _login_refusals(caplog) != [])
+        assert "nonhuman_peer_person_frontend" not in _login_refusals(caplog)
+        assert _checks(caplog) == ["service_descriptor_is_door"]
+        assert runtime.profiles._services == {}
+
+
+def _login_refusals(caplog: pytest.LogCaptureFixture) -> list[str]:
+    return [
+        str(vars(record).get("reason"))
+        for record in caplog.records
+        if record.name == "cadrumo_runtime.host.profile_connection_sessions"
     ]

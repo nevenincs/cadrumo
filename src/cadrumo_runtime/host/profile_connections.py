@@ -54,6 +54,7 @@ from .access_management import RuntimeAccessManagement
 from .bootstrap_delete import RuntimeBootstrapDeleteMixin
 from .bootstrap_reset import RuntimeBootstrapMixin
 from .credential_prune import CredentialPruneReport, CredentialPruneSkipped, prune_owned_credentials
+from .door_admission import ProfileConnectionDoorMixin, RuntimeDoorAdmission
 from .enrollment_connections import RuntimeEnrollmentConnections
 from .installation_door import RuntimeInstallationDoorMixin
 from .lifecycle_guard import RuntimeLifecycleGuard
@@ -124,6 +125,7 @@ class RuntimeProfileConnections(
     ProfileConnectionSessionMixin,
     ProfileConnectionOperationMixin,
     ProfileConnectionDrainMixin,
+    ProfileConnectionDoorMixin,
 ):
     """Keep native connection identity distinct from key routing and proof of possession."""
 
@@ -186,6 +188,8 @@ class RuntimeProfileConnections(
         # Connections whose approval ended with the person's session; only a new connection may ask again.
         self._attendance_spent: set[UUID] = set()
         self._events = RuntimeSessionEvents()
+        # A revoked door's connections end at their next turn, which retires what they carry.
+        self._doors = RuntimeDoorAdmission(self._events.retire)
         # View stream legs, bound to the exact session that submitted each running view.
         self._views = ViewStreamRelay(runtime_boot_id=runtime_boot_id, holds_session=self._holds_session)
         self._sign_in_watchers: set[UUID] = set()
@@ -610,6 +614,7 @@ class RuntimeProfileConnections(
         """Run a lifecycle pass when one is called for or due, never racing custody containment or shutdown."""
         # Cleared first, so a change during this pass calls for another.
         self._lifecycle.clear()
+        self._doors.sweep()
         called = self._session_change.is_set()
         if called:
             # A change reported after this still falls before the pass, which observes it.

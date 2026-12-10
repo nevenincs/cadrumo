@@ -230,3 +230,14 @@ def verify_development_root(storage_root: Path, storage_identity: str) -> bool:
         return document is not None and _matches(document, root, storage_identity)
     except Exception:
         return False
+
+
+def require_development_form(storage_root: Path, storage_identity: str, *, check: str) -> None:
+    """Admit a development form only on an exactly marked development root, never the installed default.
+
+    The caller has already found that its package carries no installed
+    service descriptors; a damaged installation therefore never reaches here
+    with descriptors, and the installed default root is never marked.
+    """
+    if not verify_development_root(storage_root, storage_identity):
+        raise RefusalError(RefusalCode.PEER_UNTRUSTED, check=check)
