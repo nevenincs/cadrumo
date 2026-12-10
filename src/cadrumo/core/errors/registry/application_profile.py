@@ -748,6 +748,17 @@ DECLARED_ERROR_CODES: tuple[tuple[str, ErrorCode], ...] = (
         ),
     ),
     (
+        "cadrumo.application.user_profile.cotejo_apply.CotejoRevisionNotAdvancedError",
+        ErrorCode(
+            code="INTEGRITY_PROFILE_COTEJO_REVISION_NOT_ADVANCED",
+            category=ErrorCategory.INTEGRITY,
+            message_key="errors.integrity.integrity_profile_cotejo_revision_not_advanced",
+            # The write already landed; repeating it could apply the same change twice.
+            retryable=False,
+            runbook_id=None,
+        ),
+    ),
+    (
         "cadrumo.application.user_profile.capsule_record.ProfileRecordMigrationRequiredError",
         ErrorCode(
             code="INTEGRITY_PROFILE_RECORD_SCHEMA_MIGRATION_REQUIRED",

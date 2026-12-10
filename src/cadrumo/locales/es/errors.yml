@@ -1206,6 +1206,10 @@ errors:
       inesperado.
     integrity_profile_bucket_mismatch: El perfil %{profile_id} no pertenece al bucket
       %{bucket_id}; un bucket de perfil contiene exactamente una identidad de perfil.
+    integrity_profile_cotejo_revision_not_advanced: 'El cotejo censal escribió en
+      el perfil, pero la revisión del perfil guardado no avanzó como se esperaba:
+      está en la revisión %{published_revision}, no en la %{expected_revision}. No
+      se sabe qué se guardó. Lee el perfil antes de volver a intentarlo.'
     integrity_profile_record_schema_migration_required: El registro del perfil se
       guardó con un esquema de perfil anterior y debe migrarse antes de poder leerse.
     integrity_profile_snapshot_hash_mismatch: El hash del snapshot del perfil no coincide

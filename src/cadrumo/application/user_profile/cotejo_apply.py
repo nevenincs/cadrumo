@@ -43,6 +43,25 @@ if TYPE_CHECKING:
     from .censal_operation import CensalReviewedOperand
     from .projections import EffectiveFact
 
+
+class CotejoRevisionNotAdvancedError(ProfileRecordIntegrityError):
+    """A committed cotejo apply published a revision other than the one after the one it read.
+
+    The write has already landed, so what the profile now holds is unknown:
+    a caller reads the profile before any retry, never repeats the change on
+    the assumption nothing was saved. Only revision numbers are carried:
+    never values, field contents or content digests.
+    """
+
+    def __init__(self, *, expected_revision: int, published_revision: int) -> None:
+        """Name the revision the commit should have published and the one it did."""
+        super().__init__(
+            "cotejo apply did not advance the profile record by exactly one revision",
+            context={"expected_revision": expected_revision, "published_revision": published_revision},
+            translated_message="errors.integrity.integrity_profile_cotejo_revision_not_advanced",
+        )
+
+
 #: Schema field family the deferred divergence rows persist under, indexed
 #: as ``censo.divergencia.{n}.{axis,artefact_value,source}``. This is the
 #: object-field-with-indexed-subpaths shape the
@@ -275,8 +294,9 @@ def apply_cotejo[StateT](
         # integrity failure, never the moved-revision conflict: the write has
         # already landed, so a caller must not read it as nothing saved and
         # apply the same change again.
-        raise ProfileRecordIntegrityError(
-            "cotejo apply did not advance the profile record by exactly one revision",
+        raise CotejoRevisionNotAdvancedError(
+            expected_revision=record.record_revision + 1,
+            published_revision=replacement.record_revision,
         )
     return state
 
@@ -342,6 +362,7 @@ __all__ = [
     "CENSO_DIVERGENCE_NOTICE_CODE",
     "CENSO_DIVERGENCE_PREFIX",
     "CensoDivergence",
+    "CotejoRevisionNotAdvancedError",
     "apply_cotejo",
     "censo_divergence_notice",
     "divergence_facts",

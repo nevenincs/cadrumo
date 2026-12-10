@@ -28,7 +28,7 @@ from cadrumo.application.operations.operation_definition import OperationDefinit
 from cadrumo.application.operations.persistence.leases import operation_conflict_scope_reference
 from cadrumo.application.operator_actions.models import ActionReference
 from cadrumo.application.user_profile.access_errors import ProfileAccessRefusedError
-from cadrumo.application.user_profile.capsule_record import ProfileRecordIntegrityError, ProfileRecordStore
+from cadrumo.application.user_profile.capsule_record import ProfileRecordStore
 from cadrumo.application.user_profile.censal_operation import (
     CensalFieldIntent,
     CensalOperationAcquisition,
@@ -40,6 +40,7 @@ from cadrumo.application.user_profile.censal_operation import (
 from cadrumo.application.user_profile.censo_sync import CENSO_SOURCE_TAG
 from cadrumo.application.user_profile.cotejo_apply import (
     CensoDivergence,
+    CotejoRevisionNotAdvancedError,
     apply_cotejo,
     open_censo_divergences,
 )
@@ -574,7 +575,7 @@ def test_a_landed_apply_that_breaks_the_revision_invariant_is_never_served_as_no
     def commit_then_break_invariant(operand: CensalReviewedOperand) -> None:
         apply_cotejo(None, reviewed_proposal=operand, profile_decode_context=decode_context)
         # The error cotejo apply raises when its committed revision did not advance by exactly one.
-        raise ProfileRecordIntegrityError("cotejo apply did not advance the profile record by exactly one revision")
+        raise CotejoRevisionNotAdvancedError(expected_revision=2, published_revision=3)
 
     with subject(tmp_path) as (profile_id, objects, _session):
         records = ProfileRecordRepository.for_current_session(profile_id, profile_decode_context=decode_context)
@@ -608,6 +609,7 @@ def test_a_landed_apply_that_breaks_the_revision_invariant_is_never_served_as_no
         assert terminal.terminal_condition is OperationTerminalCondition.FAILED
         assert terminal.terminal_receipt is not None
         assert terminal.terminal_receipt.refusal_ref is None
+        assert terminal.terminal_receipt.failure_error_code == "INTEGRITY_PROFILE_COTEJO_REVISION_NOT_ADVANCED"
         assert terminal.effect is OperationEffect.UNKNOWN
         assert records.load(profile_id).record_revision == before.record_revision + 1
 
