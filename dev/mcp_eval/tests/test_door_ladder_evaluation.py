@@ -53,6 +53,8 @@ EMPTY = ProductFacts(
     door_literals=frozenset({"status"}),
     door_names=frozenset({"DEFAULT_MCP_SURFACE"}),
     redaction_names=frozenset({"RedactionRule"}),
+    contract_fields=frozenset({"SecretReady.request_id", "OperationProjected.document"}),
+    door_calls=frozenset({"read_secret", "connect_door"}),
 )
 """A product with none of the door's parts, whose existing vocabulary resembles several of them."""
 
@@ -64,8 +66,12 @@ KEY_PATH_PRODUCT = replace(
     door_help=HTTP_ONLY.door_help + " [--starter-pipe PIPE]",
     operation_ids=EMPTY.operation_ids | {"door.switch-set", "user-profile.key-add"},
     frame_actions=EMPTY.frame_actions | {"door_register", "connection_ticket", "key_verify"},
-    frame_kinds=EMPTY.frame_kinds | {"secret_reply"},
-    door_literals=EMPTY.door_literals | {"key_verify"},
+    contract_fields=EMPTY.contract_fields | {"OperationProjected.secret_byte_count"},
+    key_result_schemas={
+        "user-profile.key-add": '{"description": "The key: its string went only to the secret reply."}'
+    },
+    frame_senders={"key_verify": frozenset({"verify_key", "on_door_key"})},
+    door_calls=EMPTY.door_calls | {"on_door_key"},
     served_frames=frozenset({"door_register", "connection_ticket", "key_verify"}),
 )
 """A product with every part a request with a key needs, and none that joins later."""
@@ -77,6 +83,16 @@ def _passing(rung: Rung, reachable: frozenset[str]) -> CheckOutcome:
 
 def test_the_product_vocabulary_that_resembles_a_part_shows_no_part() -> None:
     assert missing_parts(PARTS, EMPTY) == tuple(part.name for part in PARTS)
+
+
+def test_the_key_parts_need_the_secret_frame_announced_and_the_door_calling_a_key_verification_sender() -> None:
+    unannounced = replace(KEY_PATH_PRODUCT, contract_fields=EMPTY.contract_fields)
+    unsaid = replace(KEY_PATH_PRODUCT, key_result_schemas={"user-profile.key-add": '{"description": "A key."}'})
+    uncalled = replace(KEY_PATH_PRODUCT, door_calls=EMPTY.door_calls | {"verify_password"})
+
+    assert missing_parts(KEY_PATH, unannounced) == ("key.secret-reply",)
+    assert missing_parts(KEY_PATH, unsaid) == ("key.secret-reply",)
+    assert missing_parts(KEY_PATH, uncalled) == ("door.key-binding",)
 
 
 def test_a_rung_with_one_part_of_its_capability_and_not_another_is_not_reachable_and_names_the_missing_one() -> None:

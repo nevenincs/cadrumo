@@ -27,6 +27,7 @@ from pathlib import Path
 from typing import Any, Final
 from uuid import UUID
 
+import cadrumo
 from cadrumo_client.transport.door_admission import register_door
 from cadrumo_client.transport.framing import VerifiedConnection
 from cadrumo_mcp.mcp.runtime_admission import DOOR_REGISTRATION_SECONDS, DOOR_SECRET_BYTES, open_runtime_connection
@@ -89,6 +90,19 @@ def _profile_ids(programs: Programs, environment: dict[str, str]) -> dict[str, U
     return identities
 
 
+def product_environment(root: Path) -> dict[str, str]:
+    """Return the runtime's environment for ``root``, its children loading the product source this ladder judges.
+
+    The ladder reads the product's facts from the packages it imported; the
+    runtime, the door and every command it starts import the same source tree
+    first, so a run from a source snapshot judges that snapshot and not an
+    editable install the environment points elsewhere.
+    """
+    environment = consumer_environment(root)
+    environment["PYTHONPATH"] = str(Path(cadrumo.__file__).resolve().parents[1])
+    return environment
+
+
 @contextmanager
 def development_runtime(run_directory: Path, programs: Programs | None = None) -> Generator[DevelopmentRuntime]:
     """Start the runtime on a fresh marked root under ``run_directory`` and create profiles A and B."""
@@ -96,7 +110,7 @@ def development_runtime(run_directory: Path, programs: Programs | None = None) -
     root = run_directory / "storage"
     root.mkdir(parents=True)
     mark_development_root(root)
-    environment = consumer_environment(root)
+    environment = product_environment(root)
     environment["CADRUMO_LOG_STDERR_LEVEL"] = "WARNING"
     # A checkout resolves its published authority through this root; a package carries it at its own path.
     authority_root = os.environ.get("CADRUMO_AUTHORITY_ROOT")
@@ -335,8 +349,16 @@ class DesktopStandIn:
         return DoorReading(identity.parent_pid, identity.born, os.getpid(), running)
 
     def end_door(self) -> int:
-        """Close the door's starter pipe, as the starter's exit does, and return the door's exit code."""
-        return self.door.end()
+        """Exit as the desktop does: close the door's pipe, the person sessions and the attach; return the door's exit.
+
+        A later door is started by a desktop that attaches and signs in again.
+        """
+        exit_code = self.door.end()
+        persons, self._persons = self._persons, {}
+        for person in persons.values():
+            person.close()
+        self.detach()
+        return exit_code
 
     @property
     def port(self) -> int:

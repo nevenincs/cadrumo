@@ -30,7 +30,9 @@ from cadrumo_client.transport.framing import VerifiedConnection
 from cadrumo_client.transport.posix_endpoint import PosixEndpoint
 from cadrumo_client.transport.windows import WindowsEndpoint
 from cadrumo_runtime.application.development_root import mark_development_root
-from dev.runtime_lifecycle.caller_owned_root import Programs, caller_owned_runtime, consumer_environment, require
+from dev.runtime_lifecycle.caller_owned_root import Programs, caller_owned_runtime, require
+
+from .harness import product_environment
 
 NOT_SERVED_CHECK: Final = "door_frame_not_served"
 """The refusal check of the runtime's dispatch guard for a door frame it does not serve yet."""
@@ -125,7 +127,7 @@ def _probe_runtime(programs: Programs, directory: Path) -> Generator[tuple[Path,
     root = directory / "storage"
     root.mkdir(parents=True)
     mark_development_root(root)
-    environment = consumer_environment(root)
+    environment = product_environment(root)
     environment["CADRUMO_LOG_STDERR_LEVEL"] = "INFO"
     log = directory / "runtime.log"
     with caller_owned_runtime(programs, environment, log) as runtime:

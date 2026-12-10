@@ -64,10 +64,29 @@ _KEY: Final = frozenset({"key", "keys"})
 _KEY_VERIFICATION: Final = re.compile(r"key.*verif|verif.*key", re.IGNORECASE)
 
 
+_SECRET_REPLY_FIELD: Final = re.compile(r"\.secret_?(?:byte|count|size|length)", re.IGNORECASE)
+_SECRET_REPLY_WORDS: Final = re.compile(r"secret[ _-]?reply", re.IGNORECASE)
+
+
 def _door_sends_key_verification(facts: ProductFacts) -> bool:
-    """The door's own source names a key-verification frame action of the contracts."""
+    """The door calls a client function that builds the contracts' key-verification frame, or calls one that does."""
     actions = _matching(facts.frame_actions, _KEY_VERIFICATION)
-    return bool(actions & facts.door_literals)
+    return any(facts.frame_senders.get(action, frozenset()) & facts.door_calls for action in actions)
+
+
+def _key_secret_reply(facts: ProductFacts) -> bool:
+    """A reply contract announces a secret frame by its size, and the key add's registered result says its key took it.
+
+    The result schema comes from the product's own operation registry: the
+    key add's result carries no key string and names the secret reply instead.
+    """
+    announced = any(_SECRET_REPLY_FIELD.search(name) for name in facts.contract_fields)
+    return announced and any(
+        operation_tokens(item) & _KEY
+        and operation_tokens(item) & {"add", "create"}
+        and _SECRET_REPLY_WORDS.search(schema) is not None
+        for item, schema in facts.key_result_schemas.items()
+    )
 
 
 def _switch(facts: ProductFacts) -> bool:
@@ -139,12 +158,12 @@ KEY_ADD: Final = Part(
 )
 KEY_SECRET_REPLY: Final = Part(
     "key.secret-reply",
-    "a new key's secret reaches the person on a one-shot reply frame",
-    _kind(r"secret[_-]?reply|one[_-]?shot"),
+    "a new key's secret reaches the person on a one-shot secret frame after the add act's result",
+    _key_secret_reply,
 )
 DOOR_KEY_BINDING: Final = Part(
     "door.key-binding",
-    "the door presents each request's key to the runtime on the key-verification frame",
+    "the door presents a request's key to the runtime on the key-verification frame",
     _door_sends_key_verification,
 )
 KEY_REMOVE: Final = Part(

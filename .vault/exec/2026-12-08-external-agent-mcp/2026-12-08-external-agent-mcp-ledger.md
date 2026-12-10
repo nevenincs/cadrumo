@@ -5,7 +5,7 @@ tags:
 date: '2026-12-08'
 modified: '2026-12-10'
 body_schema: 'body-v2'
-body_hash: 'sha256:41a3d48b259b2336eb573c1c116dd794ada53b37e1730a0a6b2f3655b46c0593'
+body_hash: 'sha256:2dd823eaf3c6e1d25221d0ea7800a14cdbe5f9343f67191f4f05a99c6c858eee'
 related:
   - "[[2026-12-08-external-agent-mcp-plan]]"
 ---
@@ -928,6 +928,12 @@ related:
 - `S33` `verify:` `rustfmt --check on touched files` -> `pass`
 - `S33` `verify:` `application.clippy` -> `pass`
 - `S33` `verify:` `desktop.clippy` -> `fail`
+- `S20` `M` `dev/mcp_eval/door_ladder/parts.py`
+- `S20` `M` `dev/mcp_eval/door_ladder/product_facts.py`
+- `S20` `M` `dev/mcp_eval/door_ladder/served_frames.py`
+- `S20` `M` `dev/mcp_eval/tests/test_door_ladder_evaluation.py`
+- `S20` `verify:` `door ladder evaluation, gate, frames, provisioning and starter tests` -> `pass`
+- `S20` `verify:` `harness ladder R01-R04 R07-R09 R17 R19` -> `pass`
 
 ## Notes
 
@@ -1024,3 +1030,4 @@ related:
 - `S33` The door starts from the packaged cadrumo-mcp-door image through the package manifest, as the agent service does; the host has no development-interpreter launch for either.
 - `S33` Not run against a real runtime: the desktop crate has no runtime fixture, so attach, registration and re-registration after a runtime restart are untested end to end. Primary-only rests on assemble running only for the Primary GUI instance; the test covers that a second start on one host starts no second door.
 - `S33` Linux and macOS: the tests are written for every system but ran on Windows only.
+- `S20` Follow-up after close: key secret-reply and door key-binding detectors retargeted; runtime and door children load the ladder's own product source

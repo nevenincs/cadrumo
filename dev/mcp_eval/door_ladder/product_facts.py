@@ -28,6 +28,7 @@ from dev.packaging.command_execution import run_command
 
 _HELP_SECONDS: Final = 60.0
 _CONTRACTS_PACKAGE: Final = "cadrumo_client.contracts"
+_CLIENT_PACKAGE: Final = "cadrumo_client"
 _DOOR_PACKAGE: Final = "cadrumo_mcp"
 _REDACTION_MODULE: Final = "cadrumo.core.redaction.rules"
 
@@ -47,6 +48,12 @@ class ProductFacts:
     key_result_schemas: Mapping[str, str] = field(default_factory=lambda: MappingProxyType({}))
     served_frames: frozenset[str] = frozenset()
     """The door frame actions a real runtime answered with anything but its guard's refusal."""
+    contract_fields: frozenset[str] = frozenset()
+    """Every field of a contract class, as ``Class.field``."""
+    frame_senders: Mapping[str, frozenset[str]] = field(default_factory=lambda: MappingProxyType({}))
+    """Per frame action, the client functions that build that frame or call one that does."""
+    door_calls: frozenset[str] = frozenset()
+    """Every function and method name the door package's own modules call or hand to a call."""
 
 
 def operation_tokens(definition_id: str) -> frozenset[str]:
@@ -139,6 +146,80 @@ def contract_vocabulary() -> tuple[frozenset[str], frozenset[str], frozenset[str
     return frozenset(actions), frozenset(kinds), frozenset(names)
 
 
+def contract_fields() -> frozenset[str]:
+    """Return every annotated field of a contract class, as ``Class.field``."""
+    fields: set[str] = set()
+    for path in _source_files(_CONTRACTS_PACKAGE):
+        for node in ast.parse(path.read_text(encoding="utf-8")).body:
+            if isinstance(node, ast.ClassDef):
+                fields.update(
+                    f"{node.name}.{member.target.id}"
+                    for member in node.body
+                    if isinstance(member, ast.AnnAssign) and isinstance(member.target, ast.Name)
+                )
+    return frozenset(fields)
+
+
+def _callable_name(node: ast.expr) -> str | None:
+    if isinstance(node, ast.Name):
+        return node.id
+    if isinstance(node, ast.Attribute):
+        return node.attr
+    return None
+
+
+def _called_names(node: ast.AST) -> frozenset[str]:
+    """Return the names ``node`` calls, or hands to a call as a callable to run, by plain or last dotted name."""
+    called: set[str] = set()
+    for item in ast.walk(node):
+        if isinstance(item, ast.Call):
+            for target in (item.func, *item.args):
+                name = _callable_name(target)
+                if name is not None:
+                    called.add(name)
+    return frozenset(called)
+
+
+def frame_senders() -> Mapping[str, frozenset[str]]:
+    """Return, per contract frame action, the client functions that build that frame or call one that does.
+
+    A frame class is the contract class whose ``action`` admits the action;
+    the senders close over calls within the client package, so a method that
+    calls a function that builds the frame sends it too.
+    """
+    contract_trees = {path: ast.parse(path.read_text(encoding="utf-8")) for path in _source_files(_CONTRACTS_PACKAGE)}
+    aliases = _literal_aliases(contract_trees)
+    classes: dict[str, frozenset[str]] = {}
+    for tree in contract_trees.values():
+        for node in tree.body:
+            if not isinstance(node, ast.ClassDef):
+                continue
+            for member in node.body:
+                if (
+                    isinstance(member, ast.AnnAssign)
+                    and isinstance(member.target, ast.Name)
+                    and member.target.id == "action"
+                ):
+                    classes[node.name] = _literal_strings(member.annotation, aliases)
+    functions: list[tuple[str, frozenset[str]]] = [
+        (node.name, _called_names(node))
+        for path in _source_files(_CLIENT_PACKAGE)
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8")))
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+    ]
+    senders: dict[str, frozenset[str]] = {}
+    for action in sorted({action for actions in classes.values() for action in actions}):
+        frame_classes = frozenset(name for name, actions in classes.items() if action in actions)
+        reached = set(frame_classes)
+        while True:
+            grown = reached | {name for name, called in functions if called & reached}
+            if grown == reached:
+                break
+            reached = grown
+        senders[action] = frozenset(reached - frame_classes)
+    return MappingProxyType(senders)
+
+
 def _source_files(package: str) -> Iterator[Path]:
     spec = importlib.util.find_spec(package)
     if spec is None or spec.submodule_search_locations is None:
@@ -159,17 +240,19 @@ def _module_names(tree: ast.Module) -> Iterator[str]:
             yield node.target.id
 
 
-def door_source_vocabulary() -> tuple[frozenset[str], frozenset[str]]:
-    """Return every string literal and every module-level name of the door package's own modules."""
+def door_source_vocabulary() -> tuple[frozenset[str], frozenset[str], frozenset[str]]:
+    """Return every string literal, module-level name and called name of the door package's own modules."""
     literals: set[str] = set()
     names: set[str] = set()
+    calls: set[str] = set()
     for path in _source_files(_DOOR_PACKAGE):
         tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
         names.update(_module_names(tree))
+        calls.update(_called_names(tree))
         literals.update(
             node.value for node in ast.walk(tree) if isinstance(node, ast.Constant) and isinstance(node.value, str)
         )
-    return frozenset(literals), frozenset(names)
+    return frozenset(literals), frozenset(names), frozenset(calls)
 
 
 def redaction_rule_names() -> frozenset[str]:
@@ -210,7 +293,7 @@ def gather_product_facts(run_directory: Path, entry: Path | None = None) -> Prod
 
     operation_ids = frozenset(load_operation_contract_manifest().entries)
     actions, kinds, names = contract_vocabulary()
-    literals, door_names = door_source_vocabulary()
+    literals, door_names, door_calls = door_source_vocabulary()
     return ProductFacts(
         door_help=door_help(door_entry_path() if entry is None else entry),
         operation_ids=operation_ids,
@@ -222,4 +305,7 @@ def gather_product_facts(run_directory: Path, entry: Path | None = None) -> Prod
         redaction_names=redaction_rule_names(),
         key_result_schemas=key_result_schemas(operation_ids),
         served_frames=runtime_served_frames(environment_programs(), run_directory / "served-frames"),
+        contract_fields=contract_fields(),
+        frame_senders=frame_senders(),
+        door_calls=door_calls,
     )
