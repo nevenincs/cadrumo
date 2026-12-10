@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import sys
 from pathlib import Path
 from typing import cast
 from uuid import UUID
@@ -44,8 +43,6 @@ from .native_profile_cli_invoke import invoke_native_profile_cli
 pytestmark = [
     pytest.mark.integration,
     pytest.mark.hex_entrypoint,
-    pytest.mark.windows_only,
-    pytest.mark.skipif(sys.platform != "win32", reason="requires native Windows profile workers"),
 ]
 
 _LABEL = "Native dependency inspection operator"

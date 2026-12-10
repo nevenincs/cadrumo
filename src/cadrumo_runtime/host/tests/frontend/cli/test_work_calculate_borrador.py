@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import sys
 from pathlib import Path
 
 import pytest
@@ -48,8 +47,6 @@ def test_work_calculate_help_exposes_borrador_snapshot_id_flag() -> None:
     assert "--borrador" in result.output
 
 
-@pytest.mark.windows_only
-@pytest.mark.skipif(sys.platform != "win32", reason="requires native Windows profile workers")
 def test_work_calculate_refuses_unknown_work_unit_with_borrador_flag(tmp_path: Path) -> None:
     """Supplying `--borrador-snapshot-id` against a missing work-unit id
     surfaces as a clean BadParameter, not a traceback."""
@@ -59,8 +56,6 @@ def test_work_calculate_refuses_unknown_work_unit_with_borrador_flag(tmp_path: P
     assert "runtime_unavailable" not in result.output.lower()
 
 
-@pytest.mark.windows_only
-@pytest.mark.skipif(sys.platform != "win32", reason="requires native Windows profile workers")
 def test_work_calculate_with_no_borrador_flag_remains_default_inert(tmp_path: Path) -> None:
     """Omitting `--borrador-snapshot-id` keeps the call inert against the
     borrador surface: the same unknown-work-unit refusal arrives without

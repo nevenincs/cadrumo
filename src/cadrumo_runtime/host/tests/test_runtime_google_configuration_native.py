@@ -12,7 +12,6 @@ covered independently at the settings and Google adapter boundaries.
 from __future__ import annotations
 
 import json
-import sys
 from collections.abc import Generator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -73,8 +72,6 @@ _OAUTH_ENDPOINT = "https://oauth2.googleapis.com/token"
 pytestmark = [
     pytest.mark.integration,
     pytest.mark.hex_entrypoint,
-    pytest.mark.windows_only,
-    pytest.mark.skipif(sys.platform != "win32", reason="requires native Windows profile workers"),
     pytest.mark.usefixtures("authority_operation"),
 ]
 

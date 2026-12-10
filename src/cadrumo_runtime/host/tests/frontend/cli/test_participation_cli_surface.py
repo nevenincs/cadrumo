@@ -10,7 +10,6 @@ against a real participation index built from a real revision lifecycle.
 from __future__ import annotations
 
 import json
-import sys
 from pathlib import Path
 
 import pytest
@@ -127,8 +126,6 @@ def _seed_transaction_id(profile: NativeCliProfileFixture) -> str:
     return transaction_id
 
 
-@pytest.mark.windows_only
-@pytest.mark.skipif(sys.platform != "win32", reason="requires native Windows profile workers")
 def test_participation_rebuild_dispatches_not_swallowed_as_id(tmp_path: Path) -> None:
     """``participation rebuild`` dispatches the subcommand, not the lookup.
 
@@ -156,8 +153,6 @@ def test_participation_rebuild_dispatches_not_swallowed_as_id(tmp_path: Path) ->
     assert "revision_count" in result.output
 
 
-@pytest.mark.windows_only
-@pytest.mark.skipif(sys.platform != "win32", reason="requires native Windows profile workers")
 def test_participation_lookup_still_works_for_transaction_id(tmp_path: Path) -> None:
     """``participation <transaction-id>`` keeps its documented lookup UX.
 

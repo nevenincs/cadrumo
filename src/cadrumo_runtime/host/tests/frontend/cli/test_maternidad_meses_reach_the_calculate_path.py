@@ -32,7 +32,6 @@ por descendientes".
 from __future__ import annotations
 
 import json
-import sys
 from collections.abc import Iterator, Sequence
 from decimal import Decimal
 from pathlib import Path
@@ -52,8 +51,6 @@ pytestmark = [
     pytest.mark.integration,
     pytest.mark.hex_entrypoint,
     pytest.mark.usefixtures("authority_operation"),
-    pytest.mark.windows_only,
-    pytest.mark.skipif(sys.platform != "win32", reason="CLI descendant mutation requires native Windows workers"),
 ]
 
 _PROFILE_LABEL = "Maternidad meses arrival test profile"

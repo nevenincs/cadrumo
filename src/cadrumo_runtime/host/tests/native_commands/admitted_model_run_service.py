@@ -45,6 +45,7 @@ from cadrumo_client.contracts.service_access import (
 )
 from cadrumo_client.transport.framing import VerifiedConnection
 from cadrumo_client.transport.frontend_client import FrontendClient
+from cadrumo_client.transport.posix_endpoint import PosixEndpoint
 from cadrumo_client.transport.service_client import InstalledServiceClient
 from cadrumo_client.transport.transport_cleanup import TransportCleanup
 from cadrumo_client.transport.windows import WindowsEndpoint
@@ -140,7 +141,7 @@ def _answer(service: InstalledServiceClient, answers: ModelRunAnswers, run_id: U
         text[:] = bytes(len(text))
 
 
-def _connect(endpoint: WindowsEndpoint, product_version: str) -> VerifiedConnection:
+def _connect(endpoint: WindowsEndpoint | PosixEndpoint, product_version: str) -> VerifiedConnection:
     return VerifiedConnection(
         endpoint.connect(timeout=3),
         expected=ClientHello(product_version=product_version, storage_identity=endpoint.storage_identity),
@@ -150,7 +151,7 @@ def _connect(endpoint: WindowsEndpoint, product_version: str) -> VerifiedConnect
 
 @contextmanager
 def admitted_model_run_service(
-    endpoint: WindowsEndpoint,
+    endpoint: WindowsEndpoint | PosixEndpoint,
     *,
     product_version: str,
     verifier: ControlledServiceVerifier,

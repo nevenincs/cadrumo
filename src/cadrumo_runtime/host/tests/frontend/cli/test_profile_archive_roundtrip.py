@@ -33,7 +33,6 @@ from __future__ import annotations
 
 import json
 import sqlite3
-import sys
 import tarfile
 from contextlib import closing
 from pathlib import Path
@@ -63,8 +62,6 @@ __all__ = ["isolated_profile_storage"]
 pytestmark = [
     pytest.mark.integration,
     pytest.mark.hex_entrypoint,
-    pytest.mark.windows_only,
-    pytest.mark.skipif(sys.platform != "win32", reason="archive export now uses native profile workers"),
 ]
 _BOOKED_YEAR = filing_year_envelope().horizon
 

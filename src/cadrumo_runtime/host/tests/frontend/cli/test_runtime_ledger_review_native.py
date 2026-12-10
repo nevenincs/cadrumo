@@ -13,7 +13,6 @@ from __future__ import annotations
 
 import base64
 import json
-import sys
 from collections import Counter
 from collections.abc import Iterator
 from dataclasses import dataclass, field
@@ -54,8 +53,6 @@ from .ledger_llm_support import PROFILE_FACTS
 pytestmark = [
     pytest.mark.integration,
     pytest.mark.hex_entrypoint,
-    pytest.mark.windows_only,
-    pytest.mark.skipif(sys.platform != "win32", reason="requires native Windows profile workers"),
 ]
 
 #: The on-host lanes the stand-in agent resolves: the text roles read no image, vision reads one.

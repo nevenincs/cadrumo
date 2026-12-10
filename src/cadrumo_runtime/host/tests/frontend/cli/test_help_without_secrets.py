@@ -36,7 +36,6 @@ import os
 import re
 import shutil
 import subprocess
-import sys
 from pathlib import Path
 
 import pytest
@@ -194,8 +193,6 @@ def test_bare_config_profile_renders_subgroup_help_without_passphrase(tmp_path: 
     assert "CADRUMO_SECRET_CREDENTIAL_INPUT" not in combined
 
 
-@pytest.mark.windows_only
-@pytest.mark.skipif(sys.platform != "win32", reason="requires native Windows profile workers")
 @pytest.mark.usefixtures("authority_operation")
 def test_the_profile_password_stays_load_bearing_for_a_data_verb_and_a_store_writing_verb(tmp_path: Path) -> None:
     """Anti-tautology: help needs no secret, but executing a verb still does.

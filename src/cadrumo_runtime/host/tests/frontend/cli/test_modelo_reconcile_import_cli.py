@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import os
-import sys
 from collections.abc import Generator
 from contextlib import contextmanager, suppress
 from hashlib import sha256
@@ -477,8 +476,6 @@ def test_held_receipt_import_requires_the_protected_csv_payload(
     assert _list_receipts()["count"] == 0
 
 
-@pytest.mark.windows_only
-@pytest.mark.skipif(sys.platform != "win32", reason="requires native Windows profile workers")
 def test_native_held_receipt_import_uses_distinct_profile_and_csv_channels(tmp_path: Path) -> None:
     tax_id = parse_justificante(_RECEIPT).tax_id
     content = _held_receipt(tax_id)

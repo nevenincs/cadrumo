@@ -17,7 +17,7 @@ from cadrumo_runtime.host.tests.native_commands.runtime_profile_cli_fixture impo
 from ...native_profile_facts import native_general_iva_facts
 from .profile_password_cli import invoke_with_profile_password
 
-pytestmark = [pytest.mark.integration, pytest.mark.hex_entrypoint, pytest.mark.windows_only]
+pytestmark = [pytest.mark.integration, pytest.mark.hex_entrypoint]
 
 _FIX = FIXTURES_DIR / "financial"
 _AUTONOMA_CSV = _FIX / "ledger-corpus" / "n26-savings.csv"

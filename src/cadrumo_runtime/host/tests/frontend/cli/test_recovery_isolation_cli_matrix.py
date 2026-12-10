@@ -29,7 +29,7 @@ from cadrumo_runtime.host.tests.native_commands.runtime_profile_cli_fixture impo
 
 from .cli_runner import invoke_unbound_cli
 
-pytestmark = [pytest.mark.integration, pytest.mark.hex_entrypoint, pytest.mark.windows_only]
+pytestmark = [pytest.mark.integration, pytest.mark.hex_entrypoint]
 
 _CREDENTIAL_B = "isolation-cli-b-operator-secret"
 

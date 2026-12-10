@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import os
-import sys
 from contextlib import suppress
 from datetime import date, timedelta
 from pathlib import Path
@@ -26,8 +25,6 @@ from .cli_runner import cadrumo_click_command, structured_result_channel
 pytestmark = [
     pytest.mark.integration,
     pytest.mark.hex_entrypoint,
-    pytest.mark.windows_only,
-    pytest.mark.skipif(sys.platform != "win32", reason="requires native Windows profile workers"),
 ]
 
 _PATH = "iva.intracommunity_operations_exceed_50000_eur"

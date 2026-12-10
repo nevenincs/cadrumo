@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import sys
 from dataclasses import dataclass
 from pathlib import Path
 from typing import cast
@@ -49,8 +48,6 @@ from .profile_cli_support import NATIVE_CLI_LANGUAGE, invoke_native_profile_reve
 pytestmark = [
     pytest.mark.integration,
     pytest.mark.hex_entrypoint,
-    pytest.mark.windows_only,
-    pytest.mark.skipif(sys.platform != "win32", reason="requires native Windows profile workers"),
 ]
 
 _PROFILE_FACTS = native_general_iva_facts()

@@ -20,7 +20,6 @@ from __future__ import annotations
 
 import json
 import re
-import sys
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -205,8 +204,6 @@ def test_m145_group_registers_closed_action_verbs() -> None:
     assert "mark-locally-completed" in result.output
 
 
-@pytest.mark.windows_only
-@pytest.mark.skipif(sys.platform != "win32", reason="requires native Windows profile workers")
 def test_m145_create_requires_casilla_input(native_m145_cli_profile: NativeCliProfileFixture) -> None:
     result = _invoke_authenticated(native_m145_cli_profile, "app", "modelo", "m145", "create", "--year", str(_YEAR))
 
@@ -214,8 +211,6 @@ def test_m145_create_requires_casilla_input(native_m145_cli_profile: NativeCliPr
     assert "--casilla" in result.output
 
 
-@pytest.mark.windows_only
-@pytest.mark.skipif(sys.platform != "win32", reason="requires native Windows profile workers")
 def test_m145_missing_record_failure_uses_central_error_boundary(
     native_m145_cli_profile: NativeCliProfileFixture,
 ) -> None:
@@ -229,8 +224,6 @@ def test_m145_missing_record_failure_uses_central_error_boundary(
     assert error["context"] == {"communication_record_id": "000000000000"}
 
 
-@pytest.mark.windows_only
-@pytest.mark.skipif(sys.platform != "win32", reason="requires native Windows profile workers")
 def test_m145_transition_failure_uses_central_error_boundary(
     native_m145_cli_profile: NativeCliProfileFixture,
 ) -> None:

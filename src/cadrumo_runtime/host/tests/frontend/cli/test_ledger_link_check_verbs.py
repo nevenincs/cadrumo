@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import sys
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
@@ -191,8 +190,6 @@ def _line_value(output: str, key: str) -> str:
     raise AssertionError(f"no {key!r} line in CLI output:\n{output}")
 
 
-@pytest.mark.windows_only
-@pytest.mark.skipif(sys.platform != "win32", reason="requires native Windows profile workers")
 def test_invoice_add_id_is_linkable(
     tmp_path: Path,
     authority_operation: PinnedAuthorityOperation,
@@ -262,8 +259,6 @@ def test_check_reports_zero_link_inconsistencies_on_a_consistent_bucket() -> Non
     assert [notice["code"] for notice in payload["notices"]] == ["config.login.session_not_persisted"]
 
 
-@pytest.mark.windows_only
-@pytest.mark.skipif(sys.platform != "win32", reason="requires native Windows profile workers")
 def test_check_reports_a_one_sided_invoice_link(
     tmp_path: Path,
     authority_operation: PinnedAuthorityOperation,

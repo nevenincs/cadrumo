@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import sys
 from hashlib import sha256
 from pathlib import Path
 
@@ -571,8 +570,6 @@ def test_import_warns_on_likely_cross_format_duplicate(tmp_path: Path) -> None:
     }
 
 
-@pytest.mark.windows_only
-@pytest.mark.skipif(sys.platform != "win32", reason="requires native Windows profile workers")
 @pytest.mark.usefixtures("authority_operation")
 @pytest.mark.parametrize("source_kind", ["file", "directory"])
 def test_relative_import_and_verification_source_use_the_callers_directory(

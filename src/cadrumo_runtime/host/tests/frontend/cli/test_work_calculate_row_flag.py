@@ -117,7 +117,6 @@ class TestValidateM184ShareSum:
 _ROW_FLAG_CREDENTIAL_INPUT = "row-flag-revision-view-passphrase"
 
 
-@pytest.mark.windows_only
 class TestRevisionViewSurfacesDetailRows:
     """Persisted ``detail_rows`` must render in the ``work revision`` view.
 

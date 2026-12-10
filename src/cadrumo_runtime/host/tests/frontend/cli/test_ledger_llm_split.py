@@ -43,7 +43,6 @@ def _rows(ledger_llm_profile: NativeCliProfileFixture) -> list[dict[str, Any]]:
     return unwrap_cli_result(listed)["rows"]
 
 
-@pytest.mark.windows_only
 def test_llm_split_apply_without_yes_is_refused(
     ledger_llm_profile: NativeCliProfileFixture,
     tmp_path: Path,
@@ -63,7 +62,6 @@ def test_llm_split_apply_without_yes_is_refused(
     )
 
 
-@pytest.mark.windows_only
 def test_llm_split_rejects_manual_child_flags(
     ledger_llm_profile: NativeCliProfileFixture,
     tmp_path: Path,

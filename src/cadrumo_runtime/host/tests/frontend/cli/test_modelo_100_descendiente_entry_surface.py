@@ -26,7 +26,6 @@ encrypted profile and a native worker with synthetic OS/store observations:
 from __future__ import annotations
 
 import json
-import sys
 from collections.abc import Iterator, Sequence
 from datetime import date
 from decimal import Decimal
@@ -50,8 +49,6 @@ pytestmark = [
     pytest.mark.integration,
     pytest.mark.hex_entrypoint,
     pytest.mark.usefixtures("operation"),
-    pytest.mark.windows_only,
-    pytest.mark.skipif(sys.platform != "win32", reason="CLI descendant mutation requires native Windows workers"),
 ]
 
 _PROFILE_LABEL = "Descendiente entry surface test profile"

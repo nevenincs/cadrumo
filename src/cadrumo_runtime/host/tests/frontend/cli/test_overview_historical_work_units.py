@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import sys
 from collections.abc import Iterator, Sequence
 from contextvars import ContextVar
 from pathlib import Path
@@ -26,8 +25,6 @@ from .overview_native_support import invoke_native_overview
 pytestmark = [
     pytest.mark.integration,
     pytest.mark.hex_entrypoint,
-    pytest.mark.windows_only,
-    pytest.mark.skipif(sys.platform != "win32", reason="requires native Windows profile workers"),
 ]
 _ACTIVE_NATIVE: ContextVar[NativeCliProfileFixture | None] = ContextVar("overview_historical_native", default=None)
 
