@@ -1230,13 +1230,7 @@ test-calculations:
     set -uo pipefail
     failed=0
     uv run --no-sync pytest -v -n {{pytest_workers}} -m "(unit or integration) and not serial and not perf and not external_tool and not os_keychain and not windows_only and not resident_service and not private_ingest_corpus and not google_publisher_client" src/cadrumo/application/calculations src/cadrumo/domain/calculations/registry/tests || failed=1
-    uv run --no-sync pytest -v -n0 -m "(unit or integration) and serial and not perf and not external_tool and not os_keychain and not windows_only and not resident_service and not private_ingest_corpus and not google_publisher_client" src/cadrumo/application/calculations src/cadrumo/domain/calculations/registry/tests
-    serial_status=$?
-    if [[ "$serial_status" -eq 5 ]]; then
-        echo "No serial calculation tests are currently declared."
-    elif [[ "$serial_status" -ne 0 ]]; then
-        failed=1
-    fi
+    just _test-registry-calculations-serial || failed=1
     exit "$failed"
 
 [doc('Run application calculations plus registry calculation/runtime tests, splitting parallel and serial passes.')]
@@ -1248,14 +1242,8 @@ test-calculations:
     $failed = $false
     uv run --no-sync pytest -v -n {{pytest_workers}} -m "(unit or integration) and not serial and not perf and not external_tool and not os_keychain and not windows_only and not resident_service and not private_ingest_corpus and not google_publisher_client" src/cadrumo/application/calculations src/cadrumo/domain/calculations/registry/tests
     if ($LASTEXITCODE -ne 0) { $failed = $true }
-    uv run --no-sync pytest -v -n0 -m "(unit or integration) and serial and not perf and not external_tool and not os_keychain and not windows_only and not resident_service and not private_ingest_corpus and not google_publisher_client" src/cadrumo/application/calculations src/cadrumo/domain/calculations/registry/tests
-    $serialStatus = $LASTEXITCODE
-    if ($serialStatus -eq 5) {
-        Write-Host 'No serial calculation tests are currently declared.'
-    }
-    elseif ($serialStatus -ne 0) {
-        $failed = $true
-    }
+    just _test-registry-calculations-serial
+    if ($LASTEXITCODE -ne 0) { $failed = $true }
     if ($failed) { exit 1 }
 
 # Run the integration test suite in two lanes: the bulk in parallel (xdist,
@@ -1283,8 +1271,9 @@ _test-registry-load:
 _test-registry-calculations-parallel:
     @uv run --no-sync pytest -v -n {{ pytest_workers }} -m "(unit or integration) and not serial and not perf and not external_tool and not os_keychain and not windows_only and not resident_service and not private_ingest_corpus and not google_publisher_client" src/cadrumo/application/calculations src/cadrumo/domain/calculations/registry/tests
 
-# The serial half of `test-calculations`, so the gate runs a serial-marked
-# calculation test the parallel lane excludes. The selection is empty today:
+# The serial half of `test-calculations`, which calls it. The gate runs it as its
+# own node, so a serial-marked calculation test the parallel lane excludes still
+# runs there. The selection is empty today:
 # pytest's exit 5 means none is declared and passes, as in `test-calculations`.
 [private]
 [unix]
@@ -1293,6 +1282,9 @@ _test-registry-calculations-serial:
     set -uo pipefail
     uv run --no-sync pytest -v -n0 -m "(unit or integration) and serial and not perf and not external_tool and not os_keychain and not windows_only and not resident_service and not private_ingest_corpus and not google_publisher_client" src/cadrumo/application/calculations src/cadrumo/domain/calculations/registry/tests
     status=$?
+    if [ "$status" -eq 5 ]; then
+        echo "No serial calculation tests are currently declared."
+    fi
     if [ "$status" -ne 0 ] && [ "$status" -ne 5 ]; then
         exit "$status"
     fi
@@ -1303,6 +1295,7 @@ _test-registry-calculations-serial:
     #!pwsh
     $ErrorActionPreference = 'Continue'
     uv run --no-sync pytest -v -n0 -m "(unit or integration) and serial and not perf and not external_tool and not os_keychain and not windows_only and not resident_service and not private_ingest_corpus and not google_publisher_client" src/cadrumo/application/calculations src/cadrumo/domain/calculations/registry/tests
+    if ($LASTEXITCODE -eq 5) { Write-Host 'No serial calculation tests are currently declared.' }
     if ($LASTEXITCODE -ne 0 -and $LASTEXITCODE -ne 5) { exit $LASTEXITCODE }
 
 # The desktop request tests bundle frontend sources that import the generated

@@ -356,6 +356,19 @@ def test_the_serial_calculation_node_passes_an_empty_selection_on_every_platform
         assert "-ne 5" in variant, f"an empty serial selection would fail the node:\n{variant}"
 
 
+def test_the_standalone_calculation_recipe_runs_the_shared_serial_half() -> None:
+    """`test-calculations` runs the serial node's recipe rather than restating its selection."""
+    serial_recipe, _ = _node_recipe(_graph().node(_CALCULATIONS_SERIAL_NODE))
+    variants = recipe_bodies(_justfile_text())["test-calculations"].split("#!pwsh")
+
+    assert len(variants) == 2, "the calculation recipe must carry one unix and one windows body"
+    for variant in variants:
+        assert serial_recipe in recipes_invoked_by(variant), variant
+        assert variant.count("uv run --no-sync pytest") == 1, (
+            f"only the parallel half may hold its own selection:\n{variant}"
+        )
+
+
 def test_the_coverage_proof_detects_a_dropped_population(tmp_path: Path) -> None:
     """Teeth: a graph missing one node, read through the same helpers, fails the comparison."""
     dropped = "integration-serial"

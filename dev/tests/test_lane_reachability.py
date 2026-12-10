@@ -86,6 +86,7 @@ from dev.ci.lane_marker_inventory import (
     tracked_test_files,
 )
 from dev.ci.lane_reachability import analyse_directory_coverage, analyse_reachability, ci_invoked_lanes, declared_lanes
+from dev.ci.lane_recipe_commands import parameterless_recipes, recipe_bodies, recipe_closure, resolved_justfile_text
 from dev.ci.lane_workflow_graph import ci_invoked_recipes, workflow_triggers
 from dev.paths import REPO_ROOT
 
@@ -174,10 +175,27 @@ _CANONICAL_POPULATION_RECIPES: frozenset[str] = frozenset(
 _FOCUSED_SELECTORS: frozenset[str] = frozenset({"test-cli", "test-tui", "test-smoke"})
 
 
+def _canonical_owners_by_recipe() -> dict[str, frozenset[str]]:
+    """Map each recipe a canonical population runs, itself included, to the canonical recipes that run it."""
+    text = resolved_justfile_text(_ROOT)
+    bodies = recipe_bodies(text)
+    parameterless = parameterless_recipes(text)
+    owners: dict[str, set[str]] = {}
+    for canonical in _CANONICAL_POPULATION_RECIPES:
+        for name in {canonical} | recipe_closure(bodies.get(canonical, ""), bodies, parameterless, root=_ROOT):
+            owners.setdefault(name, set()).add(canonical)
+    return {name: frozenset(names) for name, names in owners.items()}
+
+
 @functools.lru_cache(maxsize=1)
 def _canonical_population_rows() -> tuple[tuple[str, frozenset[str], tuple[str, ...]], ...]:
-    """Return each tracked test's canonical justfile owners and markers."""
-    lanes = tuple(lane for lane in declared_lanes(_ROOT) if lane.recipe in _CANONICAL_POPULATION_RECIPES)
+    """Return each tracked test's canonical justfile owners and markers.
+
+    A canonical recipe owns the lanes of every recipe its body runs with ``just``, as
+    ``test-calculations`` runs the serial half the gate also runs as its own node.
+    """
+    owners_of = _canonical_owners_by_recipe()
+    lanes = tuple(lane for lane in declared_lanes(_ROOT) if lane.recipe in owners_of)
     rows: list[tuple[str, frozenset[str], tuple[str, ...]]] = []
     for relative in tracked_test_files(_ROOT):
         relative_path = str(relative).replace("\\", "/")
@@ -193,7 +211,7 @@ def _canonical_population_rows() -> tuple[tuple[str, frozenset[str], tuple[str, 
                     or not expression_selects(lane.marker_expression, item.markers)
                 ):
                     continue
-                owner_names.add(recipe)
+                owner_names.update(owners_of[recipe])
             owners = tuple(sorted(owner_names))
             rows.append((f"{relative_path}::{item.test}", item.markers, owners))
     return tuple(rows)
