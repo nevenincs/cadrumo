@@ -5247,6 +5247,16 @@ application:
     verdict_matches: Az értékek egyeznek
     verdict_mismatches: Eltérések találhatók
     year: Év
+  reference:
+    refusal:
+      period_token_invalid: 'A(z) ''%{code}'' nem időszaka a Modelo %{modelo} nyomtatványnak
+        a(z) %{year} filing_year esetén. Az időszakai: %{tokens}.'
+      period_token_unknown: A(z) '%{code}' és a(z) %{year} filing_year együtt nem
+        alkot bevallási időszakot.
+      portal_filters_exclusive: A portálokat category vagy modelo szerint szűrd, ne
+        mindkettő szerint.
+      year_without_period: 'A filing_year mellé időszak is kell: a kettőt együtt,
+        egyetlen bevallási időszakként olvassuk.'
   storage:
     calc_sheets:
       engine:

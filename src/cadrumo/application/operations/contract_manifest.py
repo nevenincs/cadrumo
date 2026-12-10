@@ -46,6 +46,8 @@ from .registry import (
     OperationSchemaBindingV1,
 )
 from .registry_contracts import declared_public_schema_identities
+from .registry_schema_validation import worded_model_json_schema
+from .request_schema_wording import described_request_paths, text_free_json_schema
 from .schema_identity import OperationSchemaIdentityV1
 
 #: Where the generated manifest ships, under ``cadrumo/_data``.
@@ -68,7 +70,9 @@ class OperationContractManifestEntryV1(BaseModel):
     """One registered operation: its contract and request schema, whose act it is, and where it is composed.
 
     The request schema is the one its contract's fingerprint names, so a
-    description is answered without importing the request model. Each schema
+    description is answered without importing the request model. It carries
+    no prose; ``request_described_paths`` names each position its models
+    document, whose words the catalogue keys by the operation's identity. Each schema
     is checked against its fingerprint when its description is first served,
     not on load, so loading the manifest hashes no schema; an entry whose
     schema does not reproduce the fingerprint is never described.
@@ -82,6 +86,15 @@ class OperationContractManifestEntryV1(BaseModel):
     ephemeral_secret_lifetime_seconds: float | None = Field(default=None, gt=0, le=4096)
     contract: OperationPublicDefinitionContractV1
     request_json_schema: dict[str, JsonValue]
+    request_described_paths: tuple[str, ...] = ()
+
+    @field_validator("request_described_paths")
+    @classmethod
+    @pydantic_validation_boundary
+    def _canonical_paths(cls, value: tuple[str, ...]) -> tuple[str, ...]:
+        if value != tuple(sorted(set(value))):
+            raise ValueError("described request paths must be unique and sorted")
+        return value
 
     @cached_property
     def description(self) -> OperationPublicDefinitionDescriptionV1:
@@ -141,6 +154,7 @@ class OperationContractManifestV1(BaseModel):
         """Record an eagerly composed registry; ``groups`` names each definition's group."""
         entries: list[OperationContractManifestEntryV1] = []
         for definition in registry.definitions:
+            description = registry.describe_public_definition(definition.definition_id)
             lifetime = definition.ephemeral_secret.lifetime if definition.ephemeral_secret is not None else None
             entries.append(
                 OperationContractManifestEntryV1(
@@ -149,9 +163,8 @@ class OperationContractManifestV1(BaseModel):
                     person_act=definition.person_act,
                     ephemeral_secret_lifetime_seconds=None if lifetime is None else lifetime.total_seconds(),
                     contract=registry.lookup_public_contract(definition.definition_id),
-                    request_json_schema=registry.describe_public_definition(
-                        definition.definition_id
-                    ).request_json_schema,
+                    request_json_schema=description.request_json_schema,
+                    request_described_paths=_described_paths(registry, description),
                 )
             )
         contracts = registry.public_contract_set
@@ -349,6 +362,19 @@ def _ordered_model_fields(value: BaseModel, dumped: dict[str, object]) -> dict[s
 
 def _canonical_json(value: object) -> str:
     return json.dumps(value, sort_keys=True, separators=(",", ":"))
+
+
+def _described_paths(
+    registry: OperationRegistry, description: OperationPublicDefinitionDescriptionV1
+) -> tuple[str, ...]:
+    """Name the documented positions of an operation's request, proven to word the schema it serves."""
+    model_type = registry.lookup_public_schema_binding(description.contract.request_schema).model_type
+    worded = worded_model_json_schema(model_type)
+    if text_free_json_schema(worded) != description.request_json_schema:
+        raise OperationContractStaleError(
+            f"operation {description.contract.definition_id!r} words a schema other than the one it serves"
+        )
+    return tuple(sorted(described_request_paths(worded)))
 
 
 def _lifetime(entry: OperationContractManifestEntryV1) -> timedelta | None:

@@ -146,9 +146,9 @@ def test_decorated_schema_method_remains_authoritative() -> None:
                 mode=mode,
                 union_format=union_format,
             )
-            schema["description"] = "Authoritative method"
+            schema["$comment"] = "Authoritative method"
             assert is_str_keyed_dict(schema)
             return schema
 
-    assert strict_model_json_schema(DecoratedPayload)["description"] == "Authoritative method"
+    assert strict_model_json_schema(DecoratedPayload)["$comment"] == "Authoritative method"
     assert DecoratedPayload.calls == 2

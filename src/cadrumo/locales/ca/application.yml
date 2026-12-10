@@ -5299,6 +5299,16 @@ application:
     verdict_matches: Els valors coincideixen
     verdict_mismatches: Hi ha diferències
     year: Exercici
+  reference:
+    refusal:
+      period_token_invalid: '''%{code}'' no és un període del Model %{modelo} per
+        a filing_year %{year}. Els seus períodes són: %{tokens}.'
+      period_token_unknown: '''%{code}'' i filing_year %{year} no formen un període
+        de presentació.'
+      portal_filters_exclusive: Filtra els portals per category o per modelo, no per
+        tots dos.
+      year_without_period: 'filing_year necessita també un període: tots dos es llegeixen
+        junts com un únic període de presentació.'
   storage:
     calc_sheets:
       engine:

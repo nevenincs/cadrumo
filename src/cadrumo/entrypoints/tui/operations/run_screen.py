@@ -91,7 +91,9 @@ class OperationRunScreen(Screen[None]):
         super().__init__()
         self._client = client
         self._entry = entry
-        self._fields: tuple[RequestFieldV1, ...] = request_fields(entry.input_json_schema, profile_id=client.profile_id)
+        self._fields: tuple[RequestFieldV1, ...] = request_fields(
+            entry.worded_input_json_schema, profile_id=client.profile_id
+        )
         self._initial = dict(initial or {})
         self._settled_result: BaseModel | None = None
         self._subject_entered = subject_is_entered(

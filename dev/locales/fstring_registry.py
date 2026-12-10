@@ -239,17 +239,34 @@ def _invoice_linked_payment_registration() -> FStringKeyRegistration:
 
 
 def _operation_wording_registrations() -> tuple[FStringKeyRegistration, ...]:
-    """Word every registered operation and family, read from the published operation-contract manifest.
+    """Word every registered operation, its request's documented positions and its family, from the manifest.
 
     ``application.operations.definition_wording`` builds these keys from an
     operation's registered identity. The manifest is the registry's generated
     public contract set, so it names every registered operation without
     composing the registry.
     """
+    from cadrumo.application.modelo.edit_operator_input import ModeloEditOperatorInputV2
     from cadrumo.application.operations.contract_manifest import load_operation_contract_manifest
     from cadrumo.application.operations.definition_wording import operation_family
+    from cadrumo.application.operations.registry_schema_validation import worded_model_input_json_schema
+    from cadrumo.application.operations.request_schema_wording import (
+        OPERATOR_INPUT_WORDING_PREFIX,
+        described_request_paths,
+        request_description_key,
+    )
 
-    definition_ids = tuple(entry.contract.definition_id for entry in load_operation_contract_manifest().operations)
+    manifest = load_operation_contract_manifest()
+    definition_ids = tuple(entry.contract.definition_id for entry in manifest.operations)
+    described = tuple(
+        request_description_key(entry.contract.definition_id, path)
+        for entry in manifest.operations
+        for path in entry.request_described_paths
+    )
+    operator_input = tuple(
+        f"{OPERATOR_INPUT_WORDING_PREFIX}.{path}"
+        for path in sorted(described_request_paths(worded_model_input_json_schema(ModeloEditOperatorInputV2)))
+    )
     return (
         FStringKeyRegistration(
             description="operation.definition.*.name (registered operation identities)",
@@ -260,6 +277,16 @@ def _operation_wording_registrations() -> tuple[FStringKeyRegistration, ...]:
             description="operation.definition.*.description (registered operation identities)",
             key_factory=lambda v: f"operation.definition.{v}.description",
             values=definition_ids,
+        ),
+        FStringKeyRegistration(
+            description="operation.definition.*.request.* (documented positions of registered request schemas)",
+            key_factory=lambda key: key,
+            values=described,
+        ),
+        FStringKeyRegistration(
+            description="operation.operator_input.* (documented positions of the typed operator input)",
+            key_factory=lambda key: key,
+            values=operator_input,
         ),
         FStringKeyRegistration(
             description="operation.family.* (leading segments of registered operation identities)",
@@ -401,6 +428,7 @@ def _runtime_registrations(
     from dev.locales.record_group_fstring_registrations import record_group_dynamic_registrations
 
     from .m303_carry_fstring_registrations import m303_carry_error_registration
+    from .mcp_fstring_registrations import mcp_dynamic_registrations
 
     return (
         *_ledger_finding_registrations(),
@@ -518,6 +546,7 @@ def _runtime_registrations(
             values=tuple(sorted(MODELO_CHOICE_KEYS)),
         ),
         *activity_asset_dynamic_registrations(),
+        *mcp_dynamic_registrations(),
         *_custody_stdin_registrations(),
         *_modelo_work_help_registrations(),
         *_modelo_workbench_registrations(),

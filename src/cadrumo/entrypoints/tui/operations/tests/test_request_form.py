@@ -52,7 +52,7 @@ def _entry(definition_id: str) -> OperationCatalogueEntryV1:
 
 
 def _fields(definition_id: str) -> tuple[RequestFieldV1, ...]:
-    return request_fields(_entry(definition_id).input_json_schema, profile_id=_PROFILE_ID)
+    return request_fields(_entry(definition_id).worded_input_json_schema, profile_id=_PROFILE_ID)
 
 
 def _with_subject_field(reference: OperationSubjectReferenceV1, document: dict[str, object]) -> dict[str, object]:

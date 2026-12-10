@@ -23,6 +23,7 @@ from ...core.hex import HEX_PATTERN_64
 from ...core.type_guards import is_object_dict, is_object_list, is_object_list_or_tuple, is_str_keyed_dict
 from .dataclass_fields import dataclass_instance_fields
 from .model_contract import require_strict_frozen_operation_model_graph
+from .request_schema_wording import text_free_json_schema
 
 #: Field-name tokens a credential-free journal request may not carry.
 #:
@@ -488,7 +489,11 @@ def validate_credential_free_schema_properties(
 
 
 def strict_model_json_schema(model_type: type[BaseModel]) -> dict[str, object]:
-    """Return one exact closed schema after enforcing the public model baseline."""
+    """Return one exact closed schema after enforcing the public model baseline.
+
+    The schema carries no prose: its words are keyed and served in the
+    reader's language, so the fingerprint names the shape alone.
+    """
     require_strict_frozen_operation_model_graph(model_type, path="public schema")
     memo = _active_schema_compilation_memo()
     rebuilt_models: set[type[BaseModel]] = set()
@@ -503,7 +508,7 @@ def strict_model_json_schema(model_type: type[BaseModel]) -> dict[str, object]:
     original_core_schemas = (
         {nested: nested.__pydantic_core_schema__ for nested in model_graph} if model_graph is not None else {}
     )
-    closed_schema = generate_closed_model_schema(model_type)
+    closed_schema = text_free_json_schema(generate_closed_model_schema(model_type))
     _remember_compiled_model_schema(
         memo,
         model_type,
@@ -533,7 +538,30 @@ def strict_model_input_json_schema(model_type: type[BaseModel]) -> dict[str, obj
     if not is_str_keyed_dict(schema):
         raise ValueError("typed input schema model must have a closed JSON schema")
     validate_closed_json_schema(schema, path=model_type.__name__)
+    return text_free_json_schema(schema)
+
+
+def worded_model_input_json_schema(model_type: type[BaseModel]) -> dict[str, object]:
+    """Return a typed input's validation schema with the prose its docstrings and fields write.
+
+    The prose is the source a catalogue key is seeded from; it is never served.
+    """
+    require_strict_frozen_operation_model_graph(model_type, path="input schema")
+    schema: object = model_type.model_json_schema(
+        mode="validation", schema_generator=UnambiguousDefinitionsSchemaGenerator
+    )
+    if not is_str_keyed_dict(schema):
+        raise ValueError("typed input schema model must have a closed JSON schema")
     return schema
+
+
+def worded_model_json_schema(model_type: type[BaseModel]) -> dict[str, object]:
+    """Return a public model's closed schema with the prose its docstrings and fields write.
+
+    The prose is the source a catalogue key is seeded from; it is never served.
+    """
+    require_strict_frozen_operation_model_graph(model_type, path="public schema")
+    return generate_closed_model_schema(model_type)
 
 
 def _active_schema_compilation_memo() -> _SchemaCompilationMemo | None:
@@ -739,4 +767,6 @@ __all__ = [
     "validate_credential_free_schema_properties",
     "validate_schema_combinator",
     "validate_schema_definitions",
+    "worded_model_input_json_schema",
+    "worded_model_json_schema",
 ]

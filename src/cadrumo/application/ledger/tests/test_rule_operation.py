@@ -36,6 +36,7 @@ from ....application.operations.models import OperationIdentity, OperationReques
 from ....application.operations.owner import OperationExecutorContext
 from ....application.operations.registry import OperationPublicDefinitionRegistrationV1, OperationRegistry
 from ....application.operations.registry_schema_validation import strict_model_json_schema
+from ....application.operations.request_schema_wording import text_free_json_schema
 from ....application.user_profile.access_errors import ProfileAccessRefusedError
 from ....core.operations import (
     OperationEffect,
@@ -400,7 +401,8 @@ def test_rule_rows_preserve_every_stored_field_across_operation_dtos() -> None:
 def test_rule_public_projections_compile_under_the_canonical_schema_contract(model: type[BaseModel]) -> None:
     schema = strict_model_json_schema(model)
     assert schema["additionalProperties"] is False
-    assert schema == model.model_json_schema(mode="validation") == model.model_json_schema(mode="serialization")
+    assert schema == text_free_json_schema(model.model_json_schema(mode="validation"))
+    assert schema == text_free_json_schema(model.model_json_schema(mode="serialization"))
 
 
 @pytest.mark.parametrize("created_at", [_NOW.replace(tzinfo=None), _NOW.astimezone(timezone(timedelta(hours=1)))])

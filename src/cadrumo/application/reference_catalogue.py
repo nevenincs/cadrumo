@@ -18,6 +18,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date
+from typing import override
 
 from ..core.errors.hierarchy import CadrumoError
 from ..core.i18n.render import tr
@@ -74,7 +75,17 @@ from .reference_catalogue_contracts import (
 
 
 class ReferenceQueryError(CadrumoError):
-    """A reference read whose coordinates the reader must correct."""
+    """A reference read whose coordinates the reader must correct.
+
+    The message is worded once, in the language of the process that raised
+    it; :meth:`worded` words it again in the language of a reader who is
+    served elsewhere, such as an outside agent's session.
+    """
+
+    def worded(self, language: str) -> str:
+        """Return the refusal in ``language``; a refusal raised already worded returns its own words."""
+        del language
+        return str(self)
 
 
 class CededAutonomicModeloError(ReferenceQueryError):
@@ -92,13 +103,23 @@ class CededAutonomicModeloError(ReferenceQueryError):
         self.modelo = modelo
         self.locale_key = locale_key
 
+    @override
+    def worded(self, language: str) -> str:
+        """Return the autonomic redirect in ``language``."""
+        return tr(self.locale_key, locale=language, modelo=self.modelo)
+
 
 class DiscoveryScopeIncompleteError(ReferenceQueryError):
     """A filing year was given without the period token it is composed with."""
 
     def __init__(self) -> None:
         """Name the missing coordinate."""
-        super().__init__("a filing year requires a period")
+        super().__init__(tr("application.reference.refusal.year_without_period"))
+
+    @override
+    def worded(self, language: str) -> str:
+        """Return the refusal in ``language``."""
+        return tr("application.reference.refusal.year_without_period", locale=language)
 
 
 class DiscoveryPeriodTokenError(ReferenceQueryError):
@@ -126,6 +147,25 @@ class DiscoveryPeriodTokenError(ReferenceQueryError):
         self.declared_tokens = declared_tokens
         self.detail = detail
 
+    @override
+    def worded(self, language: str) -> str:
+        """Return the refusal in ``language``, naming a reference read's own arguments."""
+        if not self.declared_tokens:
+            return tr(
+                "application.reference.refusal.period_token_unknown",
+                locale=language,
+                code=self.period_code,
+                year=self.filing_year,
+            )
+        return tr(
+            "application.reference.refusal.period_token_invalid",
+            locale=language,
+            code=self.period_code,
+            modelo=self.modelo,
+            year=self.filing_year,
+            tokens=", ".join(self.declared_tokens),
+        )
+
     @staticmethod
     def _message(filing_year: int, period_code: str, modelo: str, declared_tokens: tuple[str, ...], detail: str) -> str:
         if not declared_tokens:
@@ -145,6 +185,11 @@ class PortalFilterConflictError(ReferenceQueryError):
     def __init__(self) -> None:
         """Say that the two filters exclude each other."""
         super().__init__(tr("cli.app.live.portals.category_modelo_exclusive"))
+
+    @override
+    def worded(self, language: str) -> str:
+        """Return the refusal in ``language``, naming a reference read's own arguments."""
+        return tr("application.reference.refusal.portal_filters_exclusive", locale=language)
 
 
 @dataclass(frozen=True, slots=True)

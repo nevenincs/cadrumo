@@ -5304,6 +5304,16 @@ application:
     verdict_matches: Los valores coinciden
     verdict_mismatches: Hay diferencias
     year: Ejercicio
+  reference:
+    refusal:
+      period_token_invalid: '''%{code}'' no es un periodo del Modelo %{modelo} para
+        filing_year %{year}. Sus periodos son: %{tokens}.'
+      period_token_unknown: '''%{code}'' y filing_year %{year} no forman un periodo
+        de presentación.'
+      portal_filters_exclusive: Filtra los portales por category o por modelo, no
+        por ambos.
+      year_without_period: 'filing_year necesita también un periodo: los dos se leen
+        juntos como un único periodo de presentación.'
   storage:
     calc_sheets:
       engine:

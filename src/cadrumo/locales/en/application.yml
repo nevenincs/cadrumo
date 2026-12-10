@@ -5053,6 +5053,15 @@ application:
     verdict_matches: Values match
     verdict_mismatches: Differences found
     year: Year
+  reference:
+    refusal:
+      period_token_invalid: '''%{code}'' is not a period of modelo %{modelo} for filing_year
+        %{year}. Its periods are: %{tokens}.'
+      period_token_unknown: '''%{code}'' and filing_year %{year} do not make a filing
+        period.'
+      portal_filters_exclusive: Filter portals by category or by modelo, not by both.
+      year_without_period: 'filing_year needs a period as well: the two are read together
+        as one filing period.'
   storage:
     calc_sheets:
       engine:

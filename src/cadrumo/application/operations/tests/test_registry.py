@@ -28,6 +28,7 @@ from pydantic import (
 from pydantic.json_schema import JsonSchemaValue
 from pydantic_core import CoreSchema
 
+from ....core.hashing import content_hash_hex
 from ....core.identity.digest import ContentDigest
 from ....core.identity.hex_ids import WorkUnitId
 from ....core.models import OPERATION_FILLED_BY_SCHEMA_KEY, STRICT_FROZEN_CONFIG, host_filled_schema
@@ -703,7 +704,16 @@ def test_public_schema_identity_is_exact_and_refuses_non_strict_models() -> None
     )
 
     assert first == second
-    assert first.schema_fingerprint == "2d580ffa1af222cf9aba76e58220104f26fe5e3737b1fa1a674cde21fe93cee1"
+    # The identity hashes the schema without its prose: no docstring and no humanised field title.
+    text_free = {
+        "additionalProperties": False,
+        "properties": {"value": {"type": "string"}},
+        "required": ["value"],
+        "title": "RequestPayload",
+        "type": "object",
+    }
+    assert first.schema_fingerprint == content_hash_hex(text_free)
+    assert first.schema_fingerprint == "1514bc3264ce98366f0a3b98a4a36cd545957a8b9c272c2c150aa5e9d3cddf32"
     with pytest.raises(ValueError, match="must set strict=True"):
         OperationSchemaIdentityV1.from_model(
             schema_id="profile.sync.unsafe",
@@ -1091,10 +1101,10 @@ def test_registry_public_contract_is_a_live_definition_fixed_point() -> None:
 
     assert registration.contract.refusal_detail_codes == frozenset()
     assert registration.contract.definition_contract_digest == (
-        "72dd4165b249297c10b45d3ad2ef06541558d24b091d4e97e39fa8331275c737"
+        "a81af19e8527e5d612d4a7058e4acf13c11b2c8113c4f84ce866e3fb07801eb5"
     )
     assert registry.public_contract_set.contract_set_digest == (
-        "62688896da2c0917ad8e9c524932e5f3168058108fea957110027be1f9a9e7c8"
+        "06579bfd58fdce087958c7e88f0bbb39f583e28a72298ebff2482c322ba8fbad"
     )
     assert registry.public_contract_set.definitions == (registration.contract,)
     assert registry.lookup_public_contract(item.definition_id) == registration.contract
