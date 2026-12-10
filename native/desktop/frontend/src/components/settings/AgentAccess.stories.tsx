@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import type { ComponentProps } from "react";
+import { userEvent, within } from "storybook/test";
 import { DoorOffSignedOut, ExternalApplications } from "./AgentAccess";
 import type { AgentKey, DoorSwitch } from "../../shell/agentAccessContract";
 import {
@@ -8,9 +9,9 @@ import {
 } from "@/dev/agentAccessFixture";
 import { fixtureInstant } from "@/dev/fixtureDates";
 
-// Appearance only, in the host's own wire shapes: the door's switch as it is
-// served, a made-up profile's keys, and a made-up key with the configuration
-// texts the product renders. Nothing here reaches a host or keeps a key.
+// Appearance only, in the host's own wire shapes: the switch as it is served,
+// a made-up profile's keys, and a made-up key with the settings texts the
+// product renders. Nothing here reaches a host or keeps a key.
 
 type Args = ComponentProps<typeof ExternalApplications>;
 
@@ -23,6 +24,9 @@ const DEFAULT_DOOR: DoorSwitch = {
   port: DOOR_DEFAULT_PORT,
   revision: 0,
 };
+
+/** The instant every story judges a key's standing at. */
+const NOW = fixtureInstant(10, 20, "12:00:00Z");
 
 const KEYS: AgentKey[] = [
   {
@@ -43,8 +47,55 @@ const KEYS: AgentKey[] = [
   },
 ];
 
+const MORE_KEYS: AgentKey[] = [
+  ...KEYS,
+  {
+    key_id: "0c51e7a4-2b9d-4e36-9f18-7d4a6c2e1b95",
+    label: "Desktop Cursor",
+    created_at: fixtureInstant(10, 15, "08:00:00Z"),
+    expires_at: fixtureInstant(10, 24, "08:00:00Z"),
+    all_eligible: true,
+    operations: [],
+  },
+  {
+    key_id: "5e2a9f71-8c34-4b0d-a6e2-3f19b7d4c058",
+    label: "Old test key",
+    created_at: fixtureInstant(8, 1, "10:30:00Z"),
+    expires_at: fixtureInstant(9, 1, "10:30:00Z"),
+    all_eligible: true,
+    operations: [],
+  },
+  {
+    key_id: "9a7d3c15-4e62-4f8b-b0a1-2c6e8d5f7a34",
+    label: "Home server Claude Code",
+    created_at: fixtureInstant(10, 10, "19:05:00Z"),
+    expires_at: fixtureInstant(10, 10, "19:05:00Z", 1),
+    all_eligible: false,
+    operations: ["ledger.read"],
+  },
+  {
+    key_id: "d4b8e2f6-1a7c-4d93-8e05-6b2f9c1a3e78",
+    label: "Tablet Codex",
+    created_at: fixtureInstant(10, 18, "07:45:00Z"),
+    expires_at: fixtureInstant(11, 17, "07:45:00Z"),
+    all_eligible: true,
+    operations: [],
+  },
+];
+
 /** A made-up key in the served form: the same text in every story. */
 const MADE_UP_KEY = `cadrumo-api-v2.${KEYS[0]!.key_id}.Xq3vR8mT2kLp9wN4cB7yF1hJ6dG0sZ5aE-uQ_iOxVnM`;
+
+const SHOWN_SECRET = {
+  configurations: clientConfigurations(
+    MADE_UP_KEY,
+    "127.0.0.1",
+    DOOR_DEFAULT_PORT,
+  ),
+  key: MADE_UP_KEY,
+  key_id: KEYS[0]!.key_id,
+  kind: "api_key",
+} as const;
 
 const meta = {
   title: "Shell/Settings/External applications",
@@ -53,7 +104,7 @@ const meta = {
     door: { kind: "known", value: DEFAULT_DOOR },
     keys: { kind: "known", value: { keys: KEYS } },
     locale: "en",
-    defaultAddress: "127.0.0.1",
+    now: NOW,
     onSetDoor: NOOP,
     onAdding: NOOP,
     onAdd: NOOP,
@@ -79,72 +130,87 @@ export const SwitchOff: Story = {
   },
 };
 
-export const ListeningOnLoopback: Story = {
-  name: "Listening on this computer only",
-  args: {
-    door: {
-      kind: "known",
-      value: { ...DEFAULT_DOOR, bind: "this_computer_only", revision: 3 },
-    },
+export const NoKeys: Story = {
+  name: "On, no keys yet",
+  args: { keys: { kind: "known", value: { keys: [] } } },
+};
+
+export const ManyKeys: Story = {
+  name: "Many keys, searchable and scrolling",
+  args: { keys: { kind: "known", value: { keys: MORE_KEYS } } },
+};
+
+export const Searching: Story = {
+  name: "Keys searched by name",
+  args: { keys: { kind: "known", value: { keys: MORE_KEYS } } },
+  play: async ({ canvasElement }) => {
+    await userEvent.type(within(canvasElement).getByRole("searchbox"), "codex");
   },
 };
 
-export const ListeningOnAllInterfaces: Story = {
-  name: "Listening on all interfaces, with the warning",
-  args: {
-    door: { kind: "known", value: { ...DEFAULT_DOOR, revision: 4 } },
-  },
-};
-
-export const AddDialog: Story = {
+export const AddForm: Story = {
   name: "Add a key",
   args: { adding: true },
 };
 
-export const DisplayDialog: Story = {
-  name: "A key shown with its configurations",
+export const AddFormNoExpiry: Story = {
+  name: "Add a key that never expires",
+  args: { adding: true },
+  play: async ({ canvasElement }) => {
+    const form = within(
+      canvasElement.querySelector<HTMLElement>(
+        '[data-settings-item="external-apps:add-form"]',
+      )!,
+    );
+    await userEvent.type(form.getByRole("textbox"), "Laptop Claude Code");
+    await userEvent.click(form.getAllByRole("radio").at(-1)!);
+  },
+};
+
+export const KeyAdded: Story = {
+  name: "Key shown at once after adding",
   args: {
     shown: {
-      added: false,
+      added: true,
       label: "Laptop Claude Code",
       address: "127.0.0.1",
-      secret: {
-        configurations: clientConfigurations(
-          MADE_UP_KEY,
-          "127.0.0.1",
-          DOOR_DEFAULT_PORT,
-        ),
-        key: MADE_UP_KEY,
-        key_id: KEYS[0]!.key_id,
-        kind: "api_key",
-      },
+      secret: SHOWN_SECRET,
     },
   },
 };
 
-export const NoKeys: Story = {
-  name: "No keys yet",
-  args: { keys: { kind: "known", value: { keys: [] } } },
-};
-
-export const Refused: Story = {
-  name: "A change refused",
+export const AddRefused: Story = {
+  name: "Adding refused, with its cause",
   args: {
+    adding: true,
     notice: {
-      act: "switch",
+      act: "add",
       keyId: null,
       kind: "refused",
-      code: "changed",
+      code: "not_signed_in",
       words: null,
     },
   },
 };
 
+export const AddUnknown: Story = {
+  name: "Adding unconfirmed, with its cause",
+  args: {
+    adding: true,
+    notice: { act: "add", keyId: null, kind: "unknown" },
+  },
+};
+
 export const RemoveUnknown: Story = {
-  name: "A removal whose end is unknown",
+  name: "A removal unconfirmed",
   args: {
     notice: { act: "remove", keyId: KEYS[1]!.key_id, kind: "unknown" },
   },
+};
+
+export const AdvancedOpen: Story = {
+  name: "Advanced open",
+  args: { advancedOpen: true },
 };
 
 export const SignedOut: StoryObj<typeof DoorOffSignedOut> = {

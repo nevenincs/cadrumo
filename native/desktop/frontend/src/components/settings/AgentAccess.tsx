@@ -1,14 +1,8 @@
-import { useEffect, useId, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { cn } from "@/components/ui/cn";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Icon } from "@/components/ui/icon";
 import { Input } from "@/components/ui/input";
@@ -39,16 +33,18 @@ import type {
 } from "../../shell/agentAccessContract";
 import { useStrings, type Translate } from "../../shell/strings";
 
-// The external-applications section: the network door that lets applications
-// outside Cadrumo reach the signed-in profile, and the keys they present at
-// it. It renders the switch and the keys as the host serves them; each change
-// is one act of the person's, with no password asked again. A key's string is
-// shown only in the dialog that an add or a display opens, once.
+// The external-applications section: one switch that lets applications
+// outside Cadrumo connect to the signed-in profile, a plain line saying what
+// that means now, and the keys those applications present. Where the
+// connection listens, on which port and the address a key's settings name are
+// kept under Advanced, closed until opened. Adding a key and showing one
+// happen in place: the key and each application's settings stay on screen
+// until the person closes them, and leave the window with that close.
 
 const BINDS: readonly DoorBind[] = [
+  "this_computer_only",
   "all_interfaces",
   "one_address",
-  "this_computer_only",
 ];
 
 const EXPIRY_DAYS = [7, 30, 90, 365] as const;
@@ -61,6 +57,10 @@ const CLIENTS: readonly (keyof AgentClientConfigurations)[] = [
   "cursor",
 ];
 
+/** A key this close to its end is said to expire soon. */
+const EXPIRES_SOON_DAYS = 7;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
 /** Why a read gave no answer, in words. */
 function readWords(t: Translate, code: string): string {
   return code === "not_signed_in"
@@ -69,7 +69,10 @@ function readWords(t: Translate, code: string): string {
 }
 
 function noticeWords(t: Translate, notice: AgentAccessNotice): string {
-  if (notice.kind === "unknown") return t("desktop.external_apps.act_unknown");
+  if (notice.kind === "unknown")
+    return notice.act === "add"
+      ? t("desktop.external_apps.act_add_unknown")
+      : t("desktop.external_apps.act_unknown");
   if (notice.words) return notice.words;
   switch (notice.code) {
     case "not_signed_in":
@@ -78,19 +81,21 @@ function noticeWords(t: Translate, notice: AgentAccessNotice): string {
       return t("desktop.external_apps.act_changed");
     case "invalid":
       return t("desktop.external_apps.act_invalid");
+    case "unavailable":
+      return t("desktop.external_apps.act_unavailable");
     default:
       return t("desktop.external_apps.act_refused");
   }
 }
 
-function bindWords(t: Translate, bind: DoorBind): string {
+function reachWords(t: Translate, bind: DoorBind): string {
   switch (bind) {
     case "all_interfaces":
-      return t("desktop.external_apps.bind_all_interfaces");
+      return t("desktop.external_apps.reach_network");
     case "one_address":
-      return t("desktop.external_apps.bind_one_address");
+      return t("desktop.external_apps.reach_one_address");
     case "this_computer_only":
-      return t("desktop.external_apps.bind_this_computer_only");
+      return t("desktop.external_apps.reach_this_computer");
   }
 }
 
@@ -111,20 +116,25 @@ function day(locale: string, instant: string): string | null {
     : null;
 }
 
+/** A plain line for how the switch stands. */
+function statusWords(t: Translate, door: DoorSwitch): string {
+  if (!door.on) return t("desktop.external_apps.status_off");
+  return door.bind === "this_computer_only"
+    ? t("desktop.external_apps.status_this_computer")
+    : t("desktop.external_apps.status_network");
+}
+
+/** How an act that did not complete ended, said plainly where it happened. */
 function Notice({ notice }: { notice: AgentAccessNotice }) {
   const t = useStrings();
   return (
-    <p role="alert" className="flex items-start gap-2 text-sm">
-      <Icon
-        name={notice.kind === "unknown" ? "info" : "alert"}
-        className={
-          notice.kind === "unknown"
-            ? "mt-0.5 text-muted-foreground"
-            : "mt-0.5 text-destructive"
-        }
-      />
-      <span>{noticeWords(t, notice)}</span>
-    </p>
+    <Alert
+      role="alert"
+      tone={notice.kind === "unknown" ? "warning" : "danger"}
+      icon={<Icon name="alert" />}
+    >
+      <AlertDescription>{noticeWords(t, notice)}</AlertDescription>
+    </Alert>
   );
 }
 
@@ -142,8 +152,8 @@ function ReadFailure({ code, onRetry }: { code: string; onRetry: () => void }) {
   );
 }
 
-/** The plain-HTTP warning, said whenever the door is bound beyond this
- * computer. */
+/** The unencrypted-connection warning, said wherever the person lets other
+ * computers connect. */
 function NetworkWarning() {
   const t = useStrings();
   return (
@@ -158,28 +168,8 @@ function NetworkWarning() {
   );
 }
 
-function doorState(t: Translate, door: DoorSwitch): string {
-  if (!door.on) return t("desktop.external_apps.door_off");
-  switch (door.bind) {
-    case "this_computer_only":
-      return t("desktop.external_apps.door_listening_this_computer", {
-        port: door.port,
-      });
-    case "all_interfaces":
-      return t("desktop.external_apps.door_listening_all", {
-        port: door.port,
-      });
-    case "one_address":
-      return t("desktop.external_apps.door_listening_address", {
-        address: door.address ?? "",
-        port: door.port,
-      });
-  }
-}
-
-/** The door: its switch, where it listens and on which port. The switch acts
- * at once; a bind or port is changed with its own press. */
-function DoorGroup({
+/** The one switch and the plain line beside it. */
+function SwitchRow({
   door,
   busy,
   notice,
@@ -192,41 +182,15 @@ function DoorGroup({
 }) {
   const t = useStrings();
   const switchId = useId();
-  const bindId = useId();
-  const addressId = useId();
-  const portId = useId();
-  const [bind, setBind] = useState(door.bind);
-  const [address, setAddress] = useState(door.address ?? "");
-  const [port, setPort] = useState(String(door.port));
-  // A new revision is what the host now holds: the form starts from it.
-  useEffect(() => {
-    setBind(door.bind);
-    setAddress(door.address ?? "");
-    setPort(String(door.port));
-  }, [door.revision, door.bind, door.address, door.port]);
-  const changed =
-    bind !== door.bind ||
-    (bind === "one_address" && address.trim() !== (door.address ?? "")) ||
-    port !== String(door.port);
-  const save = (event: FormEvent) => {
-    event.preventDefault();
-    if (busy || !changed) return;
-    onChange({
-      on: door.on,
-      bind,
-      address: bind === "one_address" ? address.trim() : null,
-      port: Number(port),
-    });
-  };
   return (
-    <div className="grid gap-3" data-settings-item="external-apps:door">
-      <div className="flex items-start justify-between gap-3">
+    <div className="grid gap-2" data-settings-item="external-apps:switch">
+      <div className="flex items-start justify-between gap-3 rounded-lg bg-accent p-3">
         <div className="grid gap-0.5">
           <label htmlFor={switchId} className="font-medium text-foreground">
             {t("desktop.external_apps.switch")}
           </label>
           <p role="status" className="text-sm text-muted-foreground">
-            {doorState(t, door)}
+            {statusWords(t, door)}
           </p>
         </div>
         <Switch
@@ -244,83 +208,475 @@ function DoorGroup({
           }
         />
       </div>
-      {door.on && door.bind !== "this_computer_only" && <NetworkWarning />}
-      <form className="grid gap-3" onSubmit={save}>
-        <fieldset className="grid gap-1.5" disabled={busy}>
-          <legend id={bindId} className="mb-1 text-sm font-medium">
-            {t("desktop.external_apps.bind")}
-          </legend>
-          <RadioGroup
-            aria-labelledby={bindId}
-            value={bind}
-            onValueChange={(value) => setBind(value as DoorBind)}
-          >
-            {BINDS.map((option) => (
-              <label key={option} className="flex items-center gap-2 text-sm">
-                <RadioGroupItem value={option} />
-                {bindWords(t, option)}
-              </label>
-            ))}
-          </RadioGroup>
-        </fieldset>
-        {bind === "one_address" && (
-          <Field>
-            <FieldLabel htmlFor={addressId}>
-              {t("desktop.external_apps.address")}
-            </FieldLabel>
-            <Input
-              id={addressId}
-              value={address}
-              disabled={busy}
-              spellCheck={false}
-              autoComplete="off"
-              onChange={(event) => setAddress(event.currentTarget.value)}
-            />
-          </Field>
-        )}
-        <Field>
-          <FieldLabel htmlFor={portId}>
-            {t("desktop.external_apps.port")}
-          </FieldLabel>
-          <Input
-            id={portId}
-            type="number"
-            inputMode="numeric"
-            min={1024}
-            max={65535}
-            className="w-32"
-            value={port}
-            disabled={busy}
-            onChange={(event) => setPort(event.currentTarget.value)}
-          />
-          <FieldDescription>
-            {t("desktop.external_apps.port_note")}
-          </FieldDescription>
-        </Field>
-        {bind !== door.bind && bind !== "this_computer_only" && (
-          <NetworkWarning />
-        )}
-        {notice?.act === "switch" && <Notice notice={notice} />}
-        <div className="flex justify-end">
-          <Button
-            type="submit"
-            variant="outline"
-            size="sm"
-            pending={busy}
-            disabled={!changed}
-            data-settings-item="external-apps:door-save"
-          >
-            {t("desktop.external_apps.door_save")}
-          </Button>
-        </div>
-      </form>
+      {notice?.act === "switch" && <Notice notice={notice} />}
     </div>
   );
 }
 
-function KeyRow({
+/** Where the connection listens, its port and the address a key's settings
+ * name: closed until the person opens it. */
+function AdvancedGroup({
+  door,
+  busy,
+  notice,
+  address,
+  defaultOpen,
+  onAddress,
+  onChange,
+}: {
+  door: DoorSwitch | null;
+  busy: boolean;
+  notice: AgentAccessNotice | null;
+  address: string;
+  defaultOpen: boolean;
+  onAddress: (address: string) => void;
+  onChange: (choice: DoorChoice) => void;
+}) {
+  const t = useStrings();
+  const reachId = useId();
+  const bindAddressId = useId();
+  const portId = useId();
+  const configurationId = useId();
+  const [bind, setBind] = useState<DoorBind>(
+    door?.bind ?? "this_computer_only",
+  );
+  const [bindAddress, setBindAddress] = useState(door?.address ?? "");
+  const [port, setPort] = useState(door ? String(door.port) : "");
+  // A new revision is what the host now holds: the form starts from it.
+  useEffect(() => {
+    if (!door) return;
+    setBind(door.bind);
+    setBindAddress(door.address ?? "");
+    setPort(String(door.port));
+  }, [door, door?.revision]);
+  const changed =
+    door !== null &&
+    (bind !== door.bind ||
+      (bind === "one_address" && bindAddress.trim() !== (door.address ?? "")) ||
+      port !== String(door.port));
+  const save = (event: FormEvent) => {
+    event.preventDefault();
+    if (!door || busy || !changed) return;
+    onChange({
+      on: door.on,
+      bind,
+      address: bind === "one_address" ? bindAddress.trim() : null,
+      port: Number(port),
+    });
+  };
+  return (
+    <details
+      open={defaultOpen || undefined}
+      className="group/advanced rounded-lg border border-border p-3"
+    >
+      <summary
+        data-settings-item="external-apps:advanced"
+        className="flex cursor-pointer items-center justify-between gap-2 rounded-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        {t("desktop.external_apps.advanced")}
+        <Icon
+          name="chevronDown"
+          className="shrink-0 transition-transform group-open/advanced:rotate-180"
+        />
+      </summary>
+      <div className="grid gap-4 pt-3">
+        {door && (
+          <form className="grid gap-3" onSubmit={save}>
+            <fieldset className="grid gap-1.5" disabled={busy}>
+              <legend id={reachId} className="mb-1 text-sm font-medium">
+                {t("desktop.external_apps.reach")}
+              </legend>
+              <RadioGroup
+                aria-labelledby={reachId}
+                value={bind}
+                onValueChange={(value) => setBind(value as DoorBind)}
+              >
+                {BINDS.map((option) => (
+                  <label
+                    key={option}
+                    className="flex items-center gap-2 text-sm"
+                  >
+                    <RadioGroupItem value={option} />
+                    {reachWords(t, option)}
+                  </label>
+                ))}
+              </RadioGroup>
+            </fieldset>
+            {bind === "one_address" && (
+              <Field>
+                <FieldLabel htmlFor={bindAddressId}>
+                  {t("desktop.external_apps.address")}
+                </FieldLabel>
+                <Input
+                  id={bindAddressId}
+                  value={bindAddress}
+                  disabled={busy}
+                  spellCheck={false}
+                  autoComplete="off"
+                  onChange={(event) =>
+                    setBindAddress(event.currentTarget.value)
+                  }
+                />
+              </Field>
+            )}
+            {bind !== "this_computer_only" && <NetworkWarning />}
+            <Field>
+              <FieldLabel htmlFor={portId}>
+                {t("desktop.external_apps.port")}
+              </FieldLabel>
+              <Input
+                id={portId}
+                type="number"
+                inputMode="numeric"
+                min={1024}
+                max={65535}
+                className="w-32"
+                value={port}
+                disabled={busy}
+                onChange={(event) => setPort(event.currentTarget.value)}
+              />
+              <FieldDescription>
+                {t("desktop.external_apps.port_note")}
+              </FieldDescription>
+            </Field>
+            {notice?.act === "advanced" && <Notice notice={notice} />}
+            <div className="flex justify-end">
+              <Button
+                type="submit"
+                variant="outline"
+                size="sm"
+                pending={busy}
+                disabled={!changed}
+                data-settings-item="external-apps:advanced-save"
+              >
+                {t("desktop.external_apps.advanced_save")}
+              </Button>
+            </div>
+          </form>
+        )}
+        <Field>
+          <FieldLabel htmlFor={configurationId}>
+            {t("desktop.external_apps.configuration_address")}
+          </FieldLabel>
+          <Input
+            id={configurationId}
+            value={address}
+            spellCheck={false}
+            autoComplete="off"
+            onChange={(event) => onAddress(event.currentTarget.value)}
+          />
+          <FieldDescription>
+            {t("desktop.external_apps.configuration_address_note")}
+          </FieldDescription>
+        </Field>
+      </div>
+    </details>
+  );
+}
+
+/** The instant at the end of a chosen day, in this computer's time. */
+function endOfDay(date: string): string | null {
+  const at = new Date(`${date}T23:59:59`);
+  return Number.isFinite(at.getTime()) ? at.toISOString() : null;
+}
+
+/** A new key: its name and when it stops working. */
+function AddForm({
+  busy,
+  notice,
+  onCancel,
+  onAdd,
+}: {
+  busy: boolean;
+  notice: AgentAccessNotice | null;
+  onCancel: () => void;
+  onAdd: (label: string, expiry: AgentKeyExpiry) => void;
+}) {
+  const t = useStrings();
+  const titleId = useId();
+  const labelId = useId();
+  const expiryId = useId();
+  const dateId = useId();
+  const [label, setLabel] = useState("");
+  const [expiry, setExpiry] = useState<ExpiryChoice>(DEFAULT_EXPIRY);
+  const [date, setDate] = useState("");
+  const chosenExpiry = (): AgentKeyExpiry | null => {
+    if (expiry === "none") return { kind: "none" };
+    if (expiry === "date") {
+      const expires_at = endOfDay(date);
+      return expires_at ? { kind: "date", expires_at } : null;
+    }
+    return { kind: "days", days: Number(expiry.slice("days:".length)) };
+  };
+  const ready = label.trim() !== "" && chosenExpiry() !== null;
+  const send = (event: FormEvent) => {
+    event.preventDefault();
+    const chosen = chosenExpiry();
+    if (busy || !chosen || !label.trim()) return;
+    onAdd(label.trim(), chosen);
+  };
+  const expiryWords = (choice: ExpiryChoice) =>
+    choice === "none"
+      ? t("desktop.external_apps.expiry_none")
+      : choice === "date"
+        ? t("desktop.external_apps.expiry_date")
+        : t("desktop.external_apps.expiry_days", {
+            count: Number(choice.slice("days:".length)),
+          });
+  const choices: readonly ExpiryChoice[] = [
+    ...EXPIRY_DAYS.map((days) => `days:${days}` as const),
+    "date",
+    "none",
+  ];
+  return (
+    <form
+      aria-labelledby={titleId}
+      className="grid gap-4 rounded-lg border border-border bg-card p-4"
+      data-settings-item="external-apps:add-form"
+      onSubmit={send}
+    >
+      <h4 id={titleId} className="font-medium text-foreground">
+        {t("desktop.external_apps.add_title")}
+      </h4>
+      <p className="text-sm text-muted-foreground">
+        {t("desktop.external_apps.add_destination")}
+      </p>
+      <Field>
+        <FieldLabel htmlFor={labelId}>
+          {t("desktop.external_apps.label")}
+        </FieldLabel>
+        <Input
+          id={labelId}
+          value={label}
+          disabled={busy}
+          autoComplete="off"
+          autoFocus
+          onChange={(event) => setLabel(event.currentTarget.value)}
+        />
+        <FieldDescription>
+          {t("desktop.external_apps.label_note")}
+        </FieldDescription>
+      </Field>
+      <fieldset className="grid gap-1.5" disabled={busy}>
+        <legend id={expiryId} className="mb-1 text-sm font-medium">
+          {t("desktop.external_apps.expiry")}
+        </legend>
+        <RadioGroup
+          aria-labelledby={expiryId}
+          value={expiry}
+          onValueChange={(value) => setExpiry(value as ExpiryChoice)}
+          className="flex flex-wrap gap-x-4 gap-y-1.5"
+        >
+          {choices.map((choice) => (
+            <label key={choice} className="flex items-center gap-2 text-sm">
+              <RadioGroupItem value={choice} />
+              {expiryWords(choice)}
+            </label>
+          ))}
+        </RadioGroup>
+      </fieldset>
+      {expiry === "date" && (
+        <Field>
+          <FieldLabel htmlFor={dateId}>
+            {t("desktop.external_apps.expiry_date_label")}
+          </FieldLabel>
+          <Input
+            id={dateId}
+            type="date"
+            className="w-48"
+            value={date}
+            disabled={busy}
+            onChange={(event) => setDate(event.currentTarget.value)}
+          />
+        </Field>
+      )}
+      {expiry === "none" && (
+        <Alert tone="warning" icon={<Icon name="alert" />}>
+          <AlertDescription>
+            {t("desktop.external_apps.expiry_none_warning")}
+          </AlertDescription>
+        </Alert>
+      )}
+      {notice?.act === "add" && <Notice notice={notice} />}
+      <div className="flex flex-wrap justify-end gap-2">
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={busy}
+          onClick={onCancel}
+        >
+          {t("desktop.external_apps.cancel")}
+        </Button>
+        <Button
+          type="submit"
+          variant="primary"
+          size="sm"
+          pending={busy}
+          disabled={!ready}
+          data-settings-item="external-apps:add-submit"
+        >
+          {t("desktop.external_apps.add_submit")}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+function CopyButton({
+  text,
+  label,
+  onCopy,
+}: {
+  text: string;
+  label?: string;
+  onCopy: (text: string) => void;
+}) {
+  const t = useStrings();
+  return (
+    <Button
+      variant="outline"
+      size="sm"
+      aria-label={label}
+      onClick={() => onCopy(text)}
+    >
+      <Icon name="copy" />
+      {t("desktop.external_apps.copy")}
+    </Button>
+  );
+}
+
+/** A key on screen: its text, large, and each application's settings beside
+ * it, to copy, until the person closes it. */
+function ShownKeyPanel({
+  shown,
+  onCopy,
+  onClose,
+}: {
+  shown: ShownKey;
+  onCopy: (text: string) => void;
+  onClose: () => void;
+}) {
+  const t = useStrings();
+  const titleId = useId();
+  const keyId = useId();
+  const panel = useRef<HTMLElement>(null);
+  const { secret } = shown;
+  useEffect(() => {
+    panel.current?.scrollIntoView?.({ block: "nearest" });
+    panel.current?.focus({ preventScroll: true });
+  }, [secret.key_id]);
+  const title = shown.added
+    ? t("desktop.external_apps.shown_added_title", { label: shown.label })
+    : t("desktop.external_apps.shown_title", { label: shown.label });
+  return (
+    <section
+      ref={panel}
+      tabIndex={-1}
+      aria-labelledby={titleId}
+      data-settings-item="external-apps:shown"
+      className="grid gap-4 rounded-lg border-2 border-primary bg-card p-4 outline-none"
+    >
+      <div className="grid gap-1">
+        <h4 id={titleId} className="font-serif text-lg text-foreground">
+          {title}
+        </h4>
+        <p className="text-sm text-muted-foreground">
+          {t("desktop.external_apps.shown_lead")}
+        </p>
+      </div>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <div className="grid content-start gap-2">
+          <p id={keyId} className="text-sm font-medium">
+            {t("desktop.external_apps.key")}
+          </p>
+          <output
+            aria-labelledby={keyId}
+            data-agent-key=""
+            className="block rounded-md border bg-muted p-3 font-mono text-base break-all text-foreground select-all"
+          >
+            {secret.key}
+          </output>
+          <div>
+            <CopyButton text={secret.key} onCopy={onCopy} />
+          </div>
+        </div>
+        <Tabs defaultValue={CLIENTS[0]} className="min-w-0">
+          <TabsList aria-label={t("desktop.external_apps.configurations")}>
+            {CLIENTS.map((client) => (
+              <TabsTrigger key={client} value={client} className="text-sm">
+                {clientWords(t, client)}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+          {CLIENTS.map((client) => (
+            <TabsContent key={client} value={client} className="grid gap-2">
+              {client === "codex" && (
+                <p className="text-sm text-muted-foreground">
+                  {t("desktop.external_apps.codex_note")}
+                </p>
+              )}
+              <pre className="max-h-64 overflow-auto rounded-md border bg-muted p-3 font-mono text-xs whitespace-pre">
+                {secret.configurations[client]}
+              </pre>
+              <div>
+                <CopyButton
+                  text={secret.configurations[client]}
+                  onCopy={onCopy}
+                />
+              </div>
+            </TabsContent>
+          ))}
+        </Tabs>
+      </div>
+      <div className="flex justify-end">
+        <Button
+          variant="primary"
+          size="sm"
+          onClick={onClose}
+          data-settings-item="external-apps:shown-close"
+        >
+          {t("desktop.external_apps.close")}
+        </Button>
+      </div>
+    </section>
+  );
+}
+
+type KeyStanding = "active" | "expiring" | "expired";
+
+function standing(agentKey: AgentKey, now: number): KeyStanding {
+  if (agentKey.expires_at === null) return "active";
+  const end = new Date(agentKey.expires_at).getTime();
+  if (!Number.isFinite(end)) return "active";
+  if (end <= now) return "expired";
+  return end - now <= EXPIRES_SOON_DAYS * DAY_MS ? "expiring" : "active";
+}
+
+function StandingChip({ value }: { value: KeyStanding }) {
+  const t = useStrings();
+  switch (value) {
+    case "active":
+      return (
+        <Badge variant="success">{t("desktop.external_apps.key_active")}</Badge>
+      );
+    case "expiring":
+      return (
+        <Badge variant="warning">
+          {t("desktop.external_apps.key_expiring")}
+        </Badge>
+      );
+    case "expired":
+      return (
+        <Badge variant="danger">{t("desktop.external_apps.key_expired")}</Badge>
+      );
+  }
+}
+
+function KeyCard({
   agentKey,
   locale,
+  now,
   busy,
   locked,
   notice,
@@ -329,6 +685,7 @@ function KeyRow({
 }: {
   agentKey: AgentKey;
   locale: string;
+  now: number;
   /** This key's act is on its way. */
   busy: "display" | "remove" | null;
   /** Another act is on its way. */
@@ -340,38 +697,50 @@ function KeyRow({
   const t = useStrings();
   const nameId = useId();
   const [confirming, setConfirming] = useState(false);
+  const state = standing(agentKey, now);
   const created = day(locale, agentKey.created_at);
   const expires = agentKey.expires_at ? day(locale, agentKey.expires_at) : null;
+  const ends =
+    agentKey.expires_at === null
+      ? t("desktop.external_apps.key_never_expires")
+      : state === "expired"
+        ? t("desktop.external_apps.key_expired_on", { date: expires ?? "" })
+        : t("desktop.external_apps.key_expires", { date: expires ?? "" });
   return (
     <li
       aria-labelledby={nameId}
-      className="grid gap-2 border-b py-3 last:border-b-0"
+      data-agent-key-card=""
+      className={cn(
+        "grid gap-2 rounded-lg bg-accent p-3",
+        state === "expired" && "opacity-80",
+      )}
     >
-      <h4 id={nameId} className="font-medium text-foreground">
-        {agentKey.label}
-      </h4>
-      <ul className="grid gap-0.5 text-sm text-muted-foreground">
-        {created && (
-          <li>{t("desktop.external_apps.key_created", { date: created })}</li>
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
+        <h4
+          id={nameId}
+          className="min-w-0 font-medium wrap-anywhere text-foreground"
+        >
+          {agentKey.label}
+        </h4>
+        <StandingChip value={state} />
+        {!agentKey.all_eligible && (
+          <Badge variant="neutral">
+            {t("desktop.external_apps.key_limited")}
+          </Badge>
         )}
-        <li>
-          {agentKey.expires_at === null
-            ? t("desktop.external_apps.key_never_expires")
-            : t("desktop.external_apps.key_expires", { date: expires ?? "" })}
-        </li>
-        <li>
-          {agentKey.all_eligible
-            ? t("desktop.external_apps.key_all_operations")
-            : t("desktop.external_apps.key_some_operations", {
-                count: agentKey.operations.length,
-              })}
-        </li>
-      </ul>
+      </div>
+      <p className="text-sm text-muted-foreground">
+        {created
+          ? `${ends} · ${t("desktop.external_apps.key_created", { date: created })}`
+          : ends}
+      </p>
       {notice && <Notice notice={notice} />}
       {confirming ? (
         <div className="grid gap-2">
           <p className="text-sm text-foreground">
-            {t("desktop.external_apps.remove_confirm")}
+            {t("desktop.external_apps.remove_confirm", {
+              label: agentKey.label,
+            })}
           </p>
           <div className="flex flex-wrap gap-2">
             <Button
@@ -406,7 +775,7 @@ function KeyRow({
             {t("desktop.external_apps.display")}
           </Button>
           <Button
-            variant="outline"
+            variant="ghost"
             size="sm"
             pending={busy === "remove"}
             disabled={locked}
@@ -421,301 +790,88 @@ function KeyRow({
   );
 }
 
-/** The instant at the end of a chosen day, in this computer's time. */
-function endOfDay(date: string): string | null {
-  const at = new Date(`${date}T23:59:59`);
-  return Number.isFinite(at.getTime()) ? at.toISOString() : null;
-}
-
-/** A new key: its label, when it stops working, and the address its
- * configurations name. Adding it is the one press. */
-function AddDialog({
-  open,
+/** The profile's keys, searched by name, in a list that scrolls in place. */
+function KeyList({
+  keys,
+  locale,
+  now,
   busy,
   notice,
-  defaultAddress,
-  onOpenChange,
-  onAdd,
+  onDisplay,
+  onRemove,
 }: {
-  open: boolean;
-  busy: boolean;
+  keys: readonly AgentKey[];
+  locale: string;
+  now: number;
+  busy: string | null;
   notice: AgentAccessNotice | null;
-  defaultAddress: string;
-  onOpenChange: (open: boolean) => void;
-  onAdd: (request: AgentKeyRequest) => void;
+  onDisplay: (key: AgentKey) => void;
+  onRemove: (key: AgentKey) => void;
 }) {
   const t = useStrings();
-  const labelId = useId();
-  const expiryId = useId();
-  const dateId = useId();
-  const addressId = useId();
-  const [label, setLabel] = useState("");
-  const [expiry, setExpiry] = useState<ExpiryChoice>(DEFAULT_EXPIRY);
-  const [date, setDate] = useState("");
-  const [address, setAddress] = useState(defaultAddress);
-  useEffect(() => {
-    if (!open) return;
-    setLabel("");
-    setExpiry(DEFAULT_EXPIRY);
-    setDate("");
-    setAddress(defaultAddress);
-  }, [open, defaultAddress]);
-  const chosenExpiry = (): AgentKeyExpiry | null => {
-    if (expiry === "none") return { kind: "none" };
-    if (expiry === "date") {
-      const expires_at = endOfDay(date);
-      return expires_at ? { kind: "date", expires_at } : null;
-    }
-    return { kind: "days", days: Number(expiry.slice("days:".length)) };
-  };
-  const ready = label.trim() !== "" && chosenExpiry() !== null;
-  const send = (event: FormEvent) => {
-    event.preventDefault();
-    const chosen = chosenExpiry();
-    if (busy || !chosen || !label.trim()) return;
-    onAdd({
-      label: label.trim(),
-      expiry: chosen,
-      operations: null,
-      address: address.trim(),
-    });
-  };
-  const expiryWords = (choice: ExpiryChoice) =>
-    choice === "none"
-      ? t("desktop.external_apps.expiry_none")
-      : choice === "date"
-        ? t("desktop.external_apps.expiry_date")
-        : t("desktop.external_apps.expiry_days", {
-            count: Number(choice.slice("days:".length)),
-          });
-  const choices: readonly ExpiryChoice[] = [
-    ...EXPIRY_DAYS.map((days) => `days:${days}` as const),
-    "date",
-    "none",
-  ];
+  const searchId = useId();
+  const [query, setQuery] = useState("");
+  const wanted = query.trim().toLocaleLowerCase(locale);
+  const shown = wanted
+    ? keys.filter((agentKey) =>
+        agentKey.label.toLocaleLowerCase(locale).includes(wanted),
+      )
+    : keys;
   return (
-    <Dialog open={open} onOpenChange={(next) => !busy && onOpenChange(next)}>
-      <DialogContent
-        windowName="external-app-key-add"
-        closeLabel={t("desktop.external_apps.cancel")}
-        aria-describedby={undefined}
-      >
-        <DialogHeader>
-          <DialogTitle>{t("desktop.external_apps.add_title")}</DialogTitle>
-        </DialogHeader>
-        <form className="grid gap-4" onSubmit={send}>
-          <Alert tone="neutral" icon={<Icon name="info" />}>
-            <AlertDescription>
-              {t("desktop.external_apps.add_destination")}
-            </AlertDescription>
-          </Alert>
-          <Field>
-            <FieldLabel htmlFor={labelId}>
-              {t("desktop.external_apps.label")}
-            </FieldLabel>
-            <Input
-              id={labelId}
-              value={label}
-              disabled={busy}
-              autoComplete="off"
-              onChange={(event) => setLabel(event.currentTarget.value)}
-            />
-            <FieldDescription>
-              {t("desktop.external_apps.label_note")}
-            </FieldDescription>
-          </Field>
-          <fieldset className="grid gap-1.5" disabled={busy}>
-            <legend id={expiryId} className="mb-1 text-sm font-medium">
-              {t("desktop.external_apps.expiry")}
-            </legend>
-            <RadioGroup
-              aria-labelledby={expiryId}
-              value={expiry}
-              onValueChange={(value) => setExpiry(value as ExpiryChoice)}
-            >
-              {choices.map((choice) => (
-                <label key={choice} className="flex items-center gap-2 text-sm">
-                  <RadioGroupItem value={choice} />
-                  {expiryWords(choice)}
-                </label>
-              ))}
-            </RadioGroup>
-          </fieldset>
-          {expiry === "date" && (
-            <Field>
-              <FieldLabel htmlFor={dateId}>
-                {t("desktop.external_apps.expiry_date_label")}
-              </FieldLabel>
-              <Input
-                id={dateId}
-                type="date"
-                className="w-48"
-                value={date}
-                disabled={busy}
-                onChange={(event) => setDate(event.currentTarget.value)}
+    <div className="grid gap-2">
+      <Field>
+        <FieldLabel htmlFor={searchId} className="sr-only">
+          {t("desktop.external_apps.search")}
+        </FieldLabel>
+        <Input
+          id={searchId}
+          type="search"
+          placeholder={t("desktop.external_apps.search")}
+          value={query}
+          autoComplete="off"
+          data-settings-item="external-apps:search"
+          onChange={(event) => setQuery(event.currentTarget.value)}
+        />
+      </Field>
+      {shown.length === 0 ? (
+        <p role="status" className="py-2 text-sm text-muted-foreground">
+          {t("desktop.external_apps.search_none", { query: query.trim() })}
+        </p>
+      ) : (
+        <ul
+          aria-label={t("desktop.external_apps.keys_title")}
+          data-agent-key-list=""
+          className="grid max-h-96 gap-2 overflow-y-auto pr-1"
+        >
+          {shown.map((agentKey) => {
+            const own = busy?.endsWith(`:${agentKey.key_id}`)
+              ? busy.startsWith("display:")
+                ? "display"
+                : "remove"
+              : null;
+            return (
+              <KeyCard
+                key={agentKey.key_id}
+                agentKey={agentKey}
+                locale={locale}
+                now={now}
+                busy={own}
+                locked={busy !== null}
+                notice={notice?.keyId === agentKey.key_id ? notice : null}
+                onDisplay={() => onDisplay(agentKey)}
+                onRemove={() => onRemove(agentKey)}
               />
-            </Field>
-          )}
-          {expiry === "none" && (
-            <Alert tone="warning" icon={<Icon name="alert" />}>
-              <AlertDescription>
-                {t("desktop.external_apps.expiry_none_warning")}
-              </AlertDescription>
-            </Alert>
-          )}
-          <Field>
-            <FieldLabel htmlFor={addressId}>
-              {t("desktop.external_apps.configuration_address")}
-            </FieldLabel>
-            <Input
-              id={addressId}
-              value={address}
-              disabled={busy}
-              spellCheck={false}
-              autoComplete="off"
-              onChange={(event) => setAddress(event.currentTarget.value)}
-            />
-            <FieldDescription>
-              {t("desktop.external_apps.configuration_address_note")}
-            </FieldDescription>
-          </Field>
-          {notice?.act === "add" && <Notice notice={notice} />}
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={busy}
-              onClick={() => onOpenChange(false)}
-            >
-              {t("desktop.external_apps.cancel")}
-            </Button>
-            <Button
-              type="submit"
-              variant="primary"
-              size="sm"
-              pending={busy}
-              disabled={!ready}
-            >
-              {t("desktop.external_apps.add_submit")}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function CopyButton({
-  text,
-  onCopy,
-}: {
-  text: string;
-  onCopy: (text: string) => void;
-}) {
-  const t = useStrings();
-  return (
-    <Button variant="outline" size="xs" onClick={() => onCopy(text)}>
-      <Icon name="copy" />
-      {t("desktop.external_apps.copy")}
-    </Button>
-  );
-}
-
-/** A key on screen once: its string and each client's configuration, to
- * copy. Closing the dialog drops them. */
-function ShownKeyDialog({
-  shown,
-  onCopy,
-  onClose,
-}: {
-  shown: ShownKey;
-  onCopy: (text: string) => void;
-  onClose: () => void;
-}) {
-  const t = useStrings();
-  const keyId = useId();
-  const { secret } = shown;
-  return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent
-        windowName="external-app-key"
-        closeLabel={t("desktop.external_apps.close")}
-        aria-describedby={`${keyId}-lead`}
-      >
-        <DialogHeader>
-          <DialogTitle>
-            {shown.added
-              ? t("desktop.external_apps.shown_added_title", {
-                  label: shown.label,
-                })
-              : t("desktop.external_apps.shown_title", { label: shown.label })}
-          </DialogTitle>
-          <DialogDescription id={`${keyId}-lead`}>
-            {t("desktop.external_apps.shown_lead", {
-              address: shown.address,
-            })}
-          </DialogDescription>
-        </DialogHeader>
-        <div className="grid gap-4">
-          <Field>
-            <FieldLabel htmlFor={keyId}>
-              {t("desktop.external_apps.key")}
-            </FieldLabel>
-            <div className="flex items-center gap-2">
-              <Input
-                id={keyId}
-                readOnly
-                spellCheck={false}
-                autoComplete="off"
-                className="font-mono"
-                value={secret.key}
-                onFocus={(event) => event.currentTarget.select()}
-              />
-              <CopyButton text={secret.key} onCopy={onCopy} />
-            </div>
-          </Field>
-          <Tabs defaultValue={CLIENTS[0]}>
-            <TabsList aria-label={t("desktop.external_apps.configurations")}>
-              {CLIENTS.map((client) => (
-                <TabsTrigger key={client} value={client} className="text-sm">
-                  {clientWords(t, client)}
-                </TabsTrigger>
-              ))}
-            </TabsList>
-            {CLIENTS.map((client) => (
-              <TabsContent key={client} value={client} className="grid gap-2">
-                {client === "codex" && (
-                  <p className="text-sm text-muted-foreground">
-                    {t("desktop.external_apps.codex_note")}
-                  </p>
-                )}
-                <pre className="max-h-64 overflow-auto rounded-md border bg-muted p-3 font-mono text-xs whitespace-pre">
-                  {secret.configurations[client]}
-                </pre>
-                <div className="flex justify-end">
-                  <CopyButton
-                    text={secret.configurations[client]}
-                    onCopy={onCopy}
-                  />
-                </div>
-              </TabsContent>
-            ))}
-          </Tabs>
-        </div>
-        <DialogFooter>
-          <Button variant="primary" size="sm" onClick={onClose}>
-            {t("desktop.external_apps.done")}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+            );
+          })}
+        </ul>
+      )}
+    </div>
   );
 }
 
 /**
- * The network door and the keys of the signed-in profile for applications
- * outside Cadrumo, as the host serves them, with the person's acts on them.
+ * Applications outside Cadrumo for the signed-in profile, as the host serves
+ * them, with the person's acts on them.
  */
 export function ExternalApplications({
   door,
@@ -725,7 +881,8 @@ export function ExternalApplications({
   notice = null,
   shown = null,
   adding = false,
-  defaultAddress,
+  advancedOpen = false,
+  now,
   onSetDoor,
   onAdding,
   onAdd,
@@ -742,87 +899,103 @@ export function ExternalApplications({
   busy?: string | null;
   notice?: AgentAccessNotice | null;
   shown?: ShownKey | null;
+  /** The new-key form is open. */
   adding?: boolean;
-  /** The address a new key's configurations name unless changed. */
-  defaultAddress: string;
-  onSetDoor: (choice: DoorChoice) => void;
+  /** Advanced starts open. */
+  advancedOpen?: boolean;
+  /** The instant a key's standing is judged at; the present by default. */
+  now?: string;
+  onSetDoor: (choice: DoorChoice, act: "switch" | "advanced") => void;
   onAdding: (open: boolean) => void;
   onAdd: (request: AgentKeyRequest) => void;
-  onDisplay: (key: AgentKey) => void;
+  onDisplay: (key: AgentKey, address: string) => void;
   onRemove: (key: AgentKey) => void;
   onCloseShown: () => void;
   onCopy: (text: string) => void;
   onRefresh: () => void;
 }) {
   const t = useStrings();
-  const doorTitleId = useId();
   const keysTitleId = useId();
+  const served = door.kind === "known" ? door.value : null;
+  const servedAddress = configurationAddress(served);
+  // The address a key's settings name: this computer, or the one address the
+  // connection listens on, until the person writes another under Advanced.
+  const [address, setAddress] = useState<string | null>(null);
+  const chosenAddress = address?.trim() || servedAddress;
+  const at = now ? new Date(now).getTime() : Date.now();
+  const addBusy = busy === "add";
   return (
-    <div className="external-apps grid gap-6">
+    <div className="external-apps grid gap-5">
       <p className="text-sm text-muted-foreground">
         {t("desktop.external_apps.lead")}
       </p>
-      <section aria-labelledby={doorTitleId} className="grid gap-3">
-        <h3 id={doorTitleId} className="font-medium text-foreground">
-          {t("desktop.external_apps.door_title")}
-        </h3>
-        {door.kind === "known" ? (
-          <DoorGroup
-            door={door.value}
-            busy={busy === "switch"}
-            notice={notice}
-            onChange={onSetDoor}
-          />
-        ) : door.kind === "unavailable" ? (
-          <ReadFailure code={door.code} onRetry={onRefresh} />
-        ) : (
-          <p role="status" className="text-sm text-muted-foreground">
-            {t("desktop.external_apps.reading")}
-          </p>
-        )}
-      </section>
-      <section aria-labelledby={keysTitleId} className="grid gap-2">
+      {door.kind === "known" ? (
+        <SwitchRow
+          door={door.value}
+          busy={busy === "switch"}
+          notice={notice}
+          onChange={(choice) => onSetDoor(choice, "switch")}
+        />
+      ) : door.kind === "unavailable" ? (
+        <ReadFailure code={door.code} onRetry={onRefresh} />
+      ) : (
+        <p role="status" className="text-sm text-muted-foreground">
+          {t("desktop.external_apps.reading")}
+        </p>
+      )}
+      <section aria-labelledby={keysTitleId} className="grid gap-3">
         <div className="flex items-center justify-between gap-2">
           <h3 id={keysTitleId} className="font-medium text-foreground">
             {t("desktop.external_apps.keys_title")}
           </h3>
-          <Button
-            variant="primary"
-            size="sm"
-            disabled={keys.kind !== "known" || busy !== null}
-            onClick={() => onAdding(true)}
-            data-settings-item="external-apps:add"
-          >
-            {t("desktop.external_apps.add")}
-          </Button>
+          {!adding && (
+            <Button
+              variant="primary"
+              size="sm"
+              disabled={keys.kind !== "known" || busy !== null}
+              onClick={() => onAdding(true)}
+              data-settings-item="external-apps:add"
+            >
+              <Icon name="plus" />
+              {t("desktop.external_apps.add")}
+            </Button>
+          )}
         </div>
+        {shown && (
+          <ShownKeyPanel shown={shown} onCopy={onCopy} onClose={onCloseShown} />
+        )}
+        {adding && !shown && (
+          <AddForm
+            busy={addBusy}
+            notice={notice}
+            onCancel={() => onAdding(false)}
+            onAdd={(label, expiry) =>
+              onAdd({
+                label,
+                expiry,
+                operations: null,
+                address: chosenAddress,
+              })
+            }
+          />
+        )}
         {keys.kind === "known" ? (
           keys.value.keys.length === 0 ? (
-            <p className="py-2 text-sm text-muted-foreground">
-              {t("desktop.external_apps.empty")}
-            </p>
+            !adding && (
+              <p className="py-2 text-sm text-muted-foreground">
+                {t("desktop.external_apps.empty")}
+              </p>
+            )
           ) : (
-            <ul className="grid">
-              {keys.value.keys.map((agentKey) => {
-                const own = busy?.endsWith(`:${agentKey.key_id}`)
-                  ? busy.startsWith("display:")
-                    ? "display"
-                    : "remove"
-                  : null;
-                return (
-                  <KeyRow
-                    key={agentKey.key_id}
-                    agentKey={agentKey}
-                    locale={locale}
-                    busy={own}
-                    locked={busy !== null}
-                    notice={notice?.keyId === agentKey.key_id ? notice : null}
-                    onDisplay={() => onDisplay(agentKey)}
-                    onRemove={() => onRemove(agentKey)}
-                  />
-                );
-              })}
-            </ul>
+            <KeyList
+              keys={keys.value.keys}
+              locale={locale}
+              now={at}
+              busy={busy}
+              notice={notice}
+              onDisplay={(agentKey) => onDisplay(agentKey, chosenAddress)}
+              onRemove={onRemove}
+            />
           )
         ) : keys.kind === "unavailable" ? (
           <ReadFailure code={keys.code} onRetry={onRefresh} />
@@ -832,17 +1005,15 @@ export function ExternalApplications({
           </p>
         )}
       </section>
-      <AddDialog
-        open={adding}
-        busy={busy === "add"}
+      <AdvancedGroup
+        door={served}
+        busy={busy === "advanced"}
         notice={notice}
-        defaultAddress={defaultAddress}
-        onOpenChange={onAdding}
-        onAdd={onAdd}
+        address={address ?? servedAddress}
+        defaultOpen={advancedOpen}
+        onAddress={setAddress}
+        onChange={(choice) => onSetDoor(choice, "advanced")}
       />
-      {shown && (
-        <ShownKeyDialog shown={shown} onCopy={onCopy} onClose={onCloseShown} />
-      )}
     </div>
   );
 }
@@ -872,9 +1043,6 @@ export function ExternalApplicationsSettings({
       notice={view.notice}
       shown={view.shown}
       adding={view.adding}
-      defaultAddress={configurationAddress(
-        view.door.kind === "known" ? view.door.value : null,
-      )}
       onSetDoor={view.setDoor}
       onAdding={view.setAdding}
       onAdd={view.addKey}
@@ -888,7 +1056,7 @@ export function ExternalApplicationsSettings({
 }
 
 /** The section with nobody signed in: the switch cannot be read, and the one
- * change offered is turning the door off. */
+ * change offered is stopping outside connections. */
 export function DoorOffSignedOut({
   state,
   onSwitchOff,

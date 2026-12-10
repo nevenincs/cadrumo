@@ -1814,23 +1814,26 @@ desktop:
   error:
     internal: Se ha producido un error interno. Abre los registros para ver los detalles.
   external_apps:
-    act_changed: La puerta ha cambiado mientras tanto. Revísala y repite el cambio.
-    act_invalid: 'Se ha rechazado este cambio: revisa lo que has escrito.'
-    act_not_signed_in: Para este cambio tienes que haber iniciado sesión.
-    act_refused: Se ha rechazado este cambio.
-    act_unknown: No se sabe si este cambio ha tenido efecto. Lo que ves se ha vuelto
-      a leer.
+    act_add_unknown: 'Cadrumo no ha recibido confirmación de que se haya creado la
+      clave. Se ha vuelto a leer la lista: si la clave aparece, usa Mostrar clave
+      para verla.'
+    act_changed: 'Estos ajustes han cambiado mientras tanto. Se han vuelto a leer:
+      revísalos e inténtalo de nuevo.'
+    act_invalid: 'Cadrumo no ha podido aceptarlo: revisa lo que has escrito.'
+    act_not_signed_in: Para hacer esto tienes que haber iniciado sesión.
+    act_refused: Cadrumo ha rechazado este cambio.
+    act_unavailable: El servicio de Cadrumo en segundo plano no ha respondido. Vuelve
+      a intentarlo en un momento.
+    act_unknown: Cadrumo no ha recibido confirmación, así que no se sabe si ha tenido
+      efecto. Lo que ves se ha vuelto a leer.
     add: Añadir clave
-    add_destination: 'Quien presente esta clave podrá trabajar con los datos de este
-      perfil: la aplicación, quizá en otro equipo, y el proveedor de modelos que haya
-      detrás.'
-    add_submit: Añadir clave
-    add_title: Añadir una clave
-    address: Dirección
-    bind: Dónde escucha la puerta
-    bind_all_interfaces: Todas las interfaces de red
-    bind_one_address: Una dirección
-    bind_this_computer_only: Solo este equipo
+    add_destination: Quien tenga esta clave puede leer y cambiar los datos de este
+      perfil, igual que el servicio de IA que use la aplicación.
+    add_submit: Crear clave
+    add_title: Nueva clave
+    address: Dirección de red
+    advanced: Opciones avanzadas
+    advanced_save: Guardar
     cancel: Cancelar
     client_claude_code: Claude Code
     client_codex: Codex
@@ -1838,22 +1841,14 @@ desktop:
     close: Cerrar
     codex_note: 'Codex lee la clave de la variable de entorno CADRUMO_MCP_KEY: dale
       el valor de la clave de arriba.'
-    configuration_address: Dirección en las configuraciones
-    configuration_address_note: La dirección con la que la aplicación llega a este
-      equipo.
-    configurations: Configuraciones
+    configuration_address: Dirección en los ajustes de la aplicación
+    configuration_address_note: Los ajustes que se muestran con una clave apuntan
+      a este ordenador. Si la aplicación se ejecuta en otro ordenador, escribe la
+      dirección de red de este.
+    configurations: Ajustes para tu aplicación
     copy: Copiar
     display: Mostrar clave
-    done: Hecho
-    door_listening_address: Escuchando en el puerto {port}, en {address} y en este
-      equipo.
-    door_listening_all: Escuchando en el puerto {port}, en todas las interfaces de
-      red.
-    door_listening_this_computer: Escuchando en el puerto {port}, solo en este equipo.
-    door_off: 'Desactivada: ninguna aplicación fuera de Cadrumo puede conectarse.'
-    door_save: Guardar
-    door_title: Puerta de red
-    empty: Todavía no hay claves.
+    empty: Todavía no hay claves. Añade una para cada aplicación que quieras conectar.
     expiry: Deja de funcionar
     expiry_date: En una fecha
     expiry_date_label: Fecha
@@ -1861,37 +1856,51 @@ desktop:
     expiry_none: Nunca
     expiry_none_warning: Una clave que no caduca sigue funcionando hasta que la eliminas.
     key: Clave
-    key_all_operations: Todas las operaciones que puede ejecutar una aplicación externa
+    key_active: Activa
     key_created: Añadida el {date}
+    key_expired: Caducada
+    key_expired_on: Caducó el {date}
     key_expires: Caduca el {date}
+    key_expiring: Caduca pronto
+    key_limited: Acceso limitado
     key_never_expires: No caduca nunca
-    key_some_operations: 'Operaciones elegidas: {count}'
     keys_title: Claves
     label: Nombre
-    label_note: Para distinguir tus claves, por ejemplo la aplicación y el equipo.
-    lead: Las aplicaciones fuera de Cadrumo, como Claude Code, Codex o Cursor, pueden
-      trabajar con este perfil a través de su puerta de red, cada una con una clave
-      que le das.
-    network_warning: 'La conexión es HTTP sin cifrar: en la red, una clave y los datos
-      del perfil viajan legibles para cualquiera que pueda observar el tráfico.'
-    network_warning_title: Accesible desde la red
+    label_note: Para distinguir tus claves, por ejemplo «Portátil Claude Code».
+    lead: Deja que aplicaciones como Claude Code, Codex o Cursor trabajen con este
+      perfil. Cada una necesita una clave que creas aquí.
+    network_warning: 'Las conexiones no están cifradas: quien pueda observar el tráfico
+      de tu red podría leer una clave y los datos de este perfil. Úsalo solo en una
+      red de confianza.'
+    network_warning_title: Accesible desde tu red
     port: Puerto
     port_note: Un número de 1024 a 65535.
+    reach: Quién puede conectarse
+    reach_network: Este ordenador y otros ordenadores de tu red
+    reach_one_address: Este ordenador y una de sus direcciones de red
+    reach_this_computer: Solo este ordenador
     read_failed: No se ha podido leer.
     read_not_signed_in: Inicia sesión para verlo.
     reading: Leyendo…
     remove: Eliminar
-    remove_confirm: ¿Eliminar esta clave? La aplicación que la usa ya no podrá conectarse.
+    remove_confirm: ¿Quitar «{label}»? Las aplicaciones que la usen dejarán de conectarse.
     remove_confirm_action: Eliminar clave
     retry: Reintentar
-    shown_added_title: 'Clave añadida: {label}'
-    shown_lead: Copia ahora la clave o una configuración. Las configuraciones llegan
-      a la puerta en {address}.
+    search: Buscar claves
+    search_none: Ninguna clave coincide con «{query}».
+    shown_added_title: 'Tu nueva clave: {label}'
+    shown_lead: Copia la clave, o los ajustes ya preparados para tu aplicación, y
+      pégalos allí.
     shown_title: 'Clave: {label}'
-    signed_out_lead: Inicia sesión para ver la puerta de red y las claves de las aplicaciones
-      fuera de Cadrumo. Puedes desactivar la puerta sin iniciar sesión.
-    signed_out_off: La puerta está desactivada.
-    signed_out_switch_off: Desactivar la puerta
+    signed_out_lead: Inicia sesión para elegir qué aplicaciones pueden conectarse.
+      Puedes detener todas las conexiones externas sin iniciar sesión.
+    signed_out_off: Las conexiones externas están detenidas.
+    signed_out_switch_off: Detener las conexiones externas
+    status_network: Activado. Las aplicaciones de este ordenador y de tu red pueden
+      conectarse con una clave.
+    status_off: Desactivado. Ninguna aplicación ajena a Cadrumo puede conectarse.
+    status_this_computer: Activado. Las aplicaciones de este ordenador pueden conectarse
+      con una clave.
     switch: Permitir que se conecten aplicaciones fuera de Cadrumo
     title: Aplicaciones externas
   google:

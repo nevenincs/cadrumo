@@ -5,7 +5,7 @@ tags:
 date: '2026-12-08'
 modified: '2026-12-10'
 body_schema: 'body-v2'
-body_hash: 'sha256:c3bf9ab64b67803d015c2a66319d4528a20a3fee3f901aa6a69061ceec721f90'
+body_hash: 'sha256:7ff4d1f645f3c38f02733701e6e89c063dc7df75f51dc238d3e2cd239c35a552'
 related:
   - "[[2026-12-08-external-agent-mcp-plan]]"
 ---
@@ -1036,6 +1036,12 @@ related:
 - `S28` `M` `dev/mcp_eval/door_ladder/probe.py`
 - `S28` `verify:` `pytest dev/mcp_eval/tests/test_door_bearer.py` -> `pass`
 - `S28` `verify:` `pytest src/cadrumo_mcp/mcp/tests` -> `pass`
+- `S44` `verify:` `node scripts/typecheck.mjs` -> `pass`
+- `S44` `verify:` `eslint` -> `pass`
+- `S44` `verify:` `prettier --check` -> `pass`
+- `S44` `verify:` `host-contract.mjs --module agent-access --check` -> `pass`
+- `S44` `verify:` `playwright scenarios agent-access.spec.ts (4)` -> `pass`
+- `S44` `verify:` `pytest dev/locales/tests` -> `pass`
 
 ## Notes
 

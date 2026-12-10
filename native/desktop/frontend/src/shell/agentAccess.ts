@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { failureCode } from "../errors";
+import { failureCode, failureWords } from "../errors";
 import type {
   AgentAccessOutcome,
   AgentAccessPort,
@@ -30,7 +30,8 @@ export type AgentAccessRead<Value> =
   | { kind: "known"; value: Value };
 
 /** The person's acts in the section. */
-export type AgentAccessAct = "switch" | "add" | "display" | "remove";
+export type AgentAccessAct =
+  "switch" | "advanced" | "add" | "display" | "remove";
 
 /** How the last act that did not complete ended, and the key it was on. */
 export type AgentAccessNotice = {
@@ -66,16 +67,17 @@ export function configurationAddress(door: DoorSwitch | null): string {
 export type ExternalApplicationsView = {
   door: AgentAccessRead<DoorSwitch>;
   keys: AgentAccessRead<AgentKeyList>;
-  /** The act on its way: `switch`, `add`, or `display:<id>`/`remove:<id>`. */
+  /** The act on its way: `switch`, `advanced`, `add`, or
+   * `display:<id>`/`remove:<id>`. */
   busy: string | null;
   notice: AgentAccessNotice | null;
   shown: ShownKey | null;
-  /** The add dialog is open. */
+  /** The new-key form is open. */
   adding: boolean;
   setAdding: (open: boolean) => void;
-  setDoor: (choice: DoorChoice) => void;
+  setDoor: (choice: DoorChoice, act: "switch" | "advanced") => void;
   addKey: (request: AgentKeyRequest) => void;
-  displayKey: (key: AgentKey) => void;
+  displayKey: (key: AgentKey, address: string) => void;
   removeKey: (key: AgentKey) => void;
   closeShown: () => void;
   refresh: () => void;
@@ -221,18 +223,18 @@ export function useExternalApplications(
             keyId,
             kind: "refused",
             code: failureCode(error),
-            words: null,
+            words: failureWords(error),
           },
         })),
     );
   };
 
-  const setDoor = (choice: DoorChoice) => {
+  const setDoor = (choice: DoorChoice, kind: "switch" | "advanced") => {
     const door = live.current.door;
     if (door.kind !== "known") return;
     act(
-      "switch",
-      "switch",
+      kind,
+      kind,
       null,
       (profile) =>
         port!.setDoorSwitch(profile, {
@@ -261,11 +263,7 @@ export function useExternalApplications(
       }),
     );
 
-  const displayKey = (key: AgentKey) => {
-    const door = live.current.door;
-    const address = configurationAddress(
-      door.kind === "known" ? door.value : null,
-    );
+  const displayKey = (key: AgentKey, address: string) =>
     act(
       `display:${key.key_id}`,
       "display",
@@ -281,7 +279,6 @@ export function useExternalApplications(
         },
       }),
     );
-  };
 
   const removeKey = (key: AgentKey) =>
     act(
@@ -361,7 +358,11 @@ export function useDoorOff(port: AgentAccessPort | undefined) {
               : { kind: "unknown" },
         ),
       (error: unknown) =>
-        setState({ kind: "refused", code: failureCode(error), words: null }),
+        setState({
+          kind: "refused",
+          code: failureCode(error),
+          words: failureWords(error),
+        }),
     );
   }, [port]);
   return { state, switchOff };

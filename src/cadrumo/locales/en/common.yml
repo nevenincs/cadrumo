@@ -1749,24 +1749,24 @@ desktop:
   error:
     internal: An internal error occurred. Open Logs for details.
   external_apps:
-    act_changed: The door changed in the meantime. Look at it again and repeat the
-      change.
-    act_invalid: 'This change was refused: check what you entered.'
-    act_not_signed_in: This change needs you to be signed in.
-    act_refused: This change was refused.
-    act_unknown: It is not known whether this change took effect. What is shown has
-      been read again.
+    act_add_unknown: 'Cadrumo got no confirmation that the key was created. The list
+      has been read again: if the key is there, use Show key to see it.'
+    act_changed: 'These settings changed in the meantime. They have been read again:
+      check them and try once more.'
+    act_invalid: 'Cadrumo couldn''t accept this: check what you entered.'
+    act_not_signed_in: You need to be signed in to do this.
+    act_refused: Cadrumo refused this change.
+    act_unavailable: Cadrumo's background service didn't answer. Try again in a moment.
+    act_unknown: Cadrumo got no confirmation, so it isn't known whether this took
+      effect. What you see has been read again.
     add: Add key
-    add_destination: 'Whoever presents this key can work with this profile''s data:
-      the application, possibly on another computer, and the model provider behind
-      it.'
-    add_submit: Add key
-    add_title: Add a key
-    address: Address
-    bind: Where the door listens
-    bind_all_interfaces: All network interfaces
-    bind_one_address: One address
-    bind_this_computer_only: This computer only
+    add_destination: Whoever has this key can read and change this profile's data,
+      and so can the AI service the application uses.
+    add_submit: Create key
+    add_title: New key
+    address: Network address
+    advanced: Advanced
+    advanced_save: Save
     cancel: Cancel
     client_claude_code: Claude Code
     client_codex: Codex
@@ -1774,20 +1774,13 @@ desktop:
     close: Close
     codex_note: 'Codex reads the key from the environment variable CADRUMO_MCP_KEY:
       set it to the key above.'
-    configuration_address: Address in the configurations
-    configuration_address_note: The address the application reaches this computer
-      at.
-    configurations: Configurations
+    configuration_address: Address in the application settings
+    configuration_address_note: The settings shown with a key point at this computer.
+      If the application runs on another computer, enter this computer's network address.
+    configurations: Settings for your application
     copy: Copy
     display: Show key
-    done: Done
-    door_listening_address: Listening on port {port}, at {address} and on this computer.
-    door_listening_all: Listening on port {port}, on all network interfaces.
-    door_listening_this_computer: Listening on port {port}, on this computer only.
-    door_off: 'Off: no application outside Cadrumo can connect.'
-    door_save: Save
-    door_title: Network door
-    empty: No keys yet.
+    empty: No keys yet. Add one for each application you want to connect.
     expiry: Stops working
     expiry_date: On a date
     expiry_date_label: Date
@@ -1795,36 +1788,50 @@ desktop:
     expiry_none: Never
     expiry_none_warning: A key that never expires keeps working until you remove it.
     key: Key
-    key_all_operations: Every operation an outside application may run
+    key_active: Active
     key_created: Added on {date}
+    key_expired: Expired
+    key_expired_on: Expired on {date}
     key_expires: Expires on {date}
+    key_expiring: Expires soon
+    key_limited: Limited access
     key_never_expires: Never expires
-    key_some_operations: 'Chosen operations: {count}'
     keys_title: Keys
     label: Name
-    label_note: To tell your keys apart, for example the application and the computer.
-    lead: Applications outside Cadrumo, such as Claude Code, Codex or Cursor, can
-      work with this profile through its network door, each with a key you give it.
-    network_warning: 'The connection is plain HTTP, not encrypted: on the network,
-      a key and the profile''s data travel readable to anyone who can watch the traffic.'
-    network_warning_title: Reachable from the network
+    label_note: So you can tell your keys apart, for example “Laptop Claude Code”.
+    lead: Let applications such as Claude Code, Codex or Cursor work with this profile.
+      Each one needs a key you create here.
+    network_warning: 'Connections aren''t encrypted: anyone who can watch your network
+      traffic could read a key and this profile''s data. Use this only on a network
+      you trust.'
+    network_warning_title: Reachable from your network
     port: Port
     port_note: A number from 1024 to 65535.
+    reach: Who can connect
+    reach_network: This computer and other computers on your network
+    reach_one_address: This computer and one of its network addresses
+    reach_this_computer: Only this computer
     read_failed: Could not read this.
     read_not_signed_in: Sign in to see this.
     reading: Reading…
     remove: Remove
-    remove_confirm: Remove this key? An application using it can no longer connect.
+    remove_confirm: Remove “{label}”? Any application using it will stop connecting.
     remove_confirm_action: Remove key
     retry: Try again
-    shown_added_title: 'Key added: {label}'
-    shown_lead: Copy the key or a configuration now. The configurations reach the
-      door at {address}.
+    search: Search keys
+    search_none: No key matches “{query}”.
+    shown_added_title: 'Your new key: {label}'
+    shown_lead: Copy the key, or the ready-made settings for your application, and
+      paste it there.
     shown_title: 'Key: {label}'
-    signed_out_lead: Sign in to see the network door and the keys for applications
-      outside Cadrumo. You can turn the door off without signing in.
-    signed_out_off: The door is off.
-    signed_out_switch_off: Turn the door off
+    signed_out_lead: Sign in to choose which applications can connect. You can stop
+      all outside connections without signing in.
+    signed_out_off: Outside connections are stopped.
+    signed_out_switch_off: Stop outside connections
+    status_network: On. Applications on this computer and on your network can connect
+      with a key.
+    status_off: Off. No application outside Cadrumo can connect.
+    status_this_computer: On. Applications on this computer can connect with a key.
     switch: Let applications outside Cadrumo connect
     title: External applications
   google:

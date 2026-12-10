@@ -1806,23 +1806,25 @@ desktop:
   error:
     internal: S'ha produït un error intern. Obre els registres per veure'n els detalls.
   external_apps:
-    act_changed: La porta ha canviat mentrestant. Revisa-la i repeteix el canvi.
-    act_invalid: 'S''ha rebutjat aquest canvi: revisa el que has escrit.'
-    act_not_signed_in: Per a aquest canvi has d'haver iniciat la sessió.
-    act_refused: S'ha rebutjat aquest canvi.
-    act_unknown: No se sap si aquest canvi ha tingut efecte. El que veus s'ha tornat
-      a llegir.
+    act_add_unknown: 'Cadrumo no ha rebut confirmació que s''hagi creat la clau. S''ha
+      tornat a llegir la llista: si la clau hi és, fes servir Mostra la clau per veure-la.'
+    act_changed: 'Aquests ajustos han canviat mentrestant. S''han tornat a llegir:
+      revisa''ls i torna-ho a provar.'
+    act_invalid: 'Cadrumo no ho ha pogut acceptar: revisa el que has escrit.'
+    act_not_signed_in: Per fer això has d'haver iniciat la sessió.
+    act_refused: Cadrumo ha rebutjat aquest canvi.
+    act_unavailable: El servei de Cadrumo en segon pla no ha respost. Torna-ho a provar
+      d'aquí a un moment.
+    act_unknown: Cadrumo no ha rebut confirmació, així que no se sap si ha tingut
+      efecte. El que veus s'ha tornat a llegir.
     add: Afegeix una clau
-    add_destination: 'Qui presenti aquesta clau podrà treballar amb les dades d''aquest
-      perfil: l''aplicació, potser en un altre ordinador, i el proveïdor de models
-      que hi hagi al darrere.'
-    add_submit: Afegeix la clau
-    add_title: Afegeix una clau
-    address: Adreça
-    bind: On escolta la porta
-    bind_all_interfaces: Totes les interfícies de xarxa
-    bind_one_address: Una adreça
-    bind_this_computer_only: Només aquest ordinador
+    add_destination: Qui tingui aquesta clau pot llegir i canviar les dades d'aquest
+      perfil, igual que el servei d'IA que faci servir l'aplicació.
+    add_submit: Crea la clau
+    add_title: Clau nova
+    address: Adreça de xarxa
+    advanced: Opcions avançades
+    advanced_save: Desa
     cancel: Cancel·la
     client_claude_code: Claude Code
     client_codex: Codex
@@ -1830,19 +1832,15 @@ desktop:
     close: Tanca
     codex_note: 'Codex llegeix la clau de la variable d''entorn CADRUMO_MCP_KEY: dona-li
       el valor de la clau de dalt.'
-    configuration_address: Adreça a les configuracions
-    configuration_address_note: L'adreça amb què l'aplicació arriba a aquest ordinador.
-    configurations: Configuracions
+    configuration_address: Adreça als ajustos de l'aplicació
+    configuration_address_note: Els ajustos que es mostren amb una clau apunten a
+      aquest ordinador. Si l'aplicació s'executa en un altre ordinador, escriu l'adreça
+      de xarxa d'aquest.
+    configurations: Ajustos per a la teva aplicació
     copy: Copia
     display: Mostra la clau
-    done: Fet
-    door_listening_address: Escoltant al port {port}, a {address} i en aquest ordinador.
-    door_listening_all: Escoltant al port {port}, a totes les interfícies de xarxa.
-    door_listening_this_computer: Escoltant al port {port}, només en aquest ordinador.
-    door_off: 'Desactivada: cap aplicació fora de Cadrumo no s''hi pot connectar.'
-    door_save: Desa
-    door_title: Porta de xarxa
-    empty: Encara no hi ha cap clau.
+    empty: Encara no hi ha cap clau. Afegeix-ne una per a cada aplicació que vulguis
+      connectar.
     expiry: Deixa de funcionar
     expiry_date: En una data
     expiry_date_label: Data
@@ -1850,38 +1848,52 @@ desktop:
     expiry_none: Mai
     expiry_none_warning: Una clau que no caduca continua funcionant fins que l'elimines.
     key: Clau
-    key_all_operations: Totes les operacions que pot executar una aplicació externa
+    key_active: Activa
     key_created: Afegida el {date}
+    key_expired: Caducada
+    key_expired_on: Va caducar el {date}
     key_expires: Caduca el {date}
+    key_expiring: Caduca aviat
+    key_limited: Accés limitat
     key_never_expires: No caduca mai
-    key_some_operations: 'Operacions triades: {count}'
     keys_title: Claus
     label: Nom
-    label_note: Per distingir les teves claus, per exemple l'aplicació i l'ordinador.
-    lead: Les aplicacions fora de Cadrumo, com Claude Code, Codex o Cursor, poden
-      treballar amb aquest perfil a través de la seva porta de xarxa, cadascuna amb
-      una clau que li dones.
-    network_warning: 'La connexió és HTTP sense xifrar: a la xarxa, una clau i les
-      dades del perfil viatgen llegibles per a qualsevol que pugui observar el trànsit.'
-    network_warning_title: Accessible des de la xarxa
+    label_note: Per distingir les teves claus, per exemple «Portàtil Claude Code».
+    lead: Deixa que aplicacions com Claude Code, Codex o Cursor treballin amb aquest
+      perfil. Cadascuna necessita una clau que crees aquí.
+    network_warning: 'Les connexions no estan xifrades: qui pugui observar el trànsit
+      de la teva xarxa podria llegir una clau i les dades d''aquest perfil. Fes-ho
+      servir només en una xarxa de confiança.'
+    network_warning_title: Accessible des de la teva xarxa
     port: Port
     port_note: Un nombre de 1024 a 65535.
+    reach: Qui s'hi pot connectar
+    reach_network: Aquest ordinador i altres ordinadors de la teva xarxa
+    reach_one_address: Aquest ordinador i una de les seves adreces de xarxa
+    reach_this_computer: Només aquest ordinador
     read_failed: No s'ha pogut llegir.
     read_not_signed_in: Inicia la sessió per veure-ho.
     reading: S'està llegint…
     remove: Elimina
-    remove_confirm: Vols eliminar aquesta clau? L'aplicació que la fa servir ja no
-      s'hi podrà connectar.
+    remove_confirm: Vols treure «{label}»? Les aplicacions que la facin servir deixaran
+      de connectar-s'hi.
     remove_confirm_action: Elimina la clau
     retry: Torna-ho a provar
-    shown_added_title: 'Clau afegida: {label}'
-    shown_lead: Copia ara la clau o una configuració. Les configuracions arriben a
-      la porta a {address}.
+    search: Cerca claus
+    search_none: Cap clau no coincideix amb «{query}».
+    shown_added_title: 'La teva clau nova: {label}'
+    shown_lead: Copia la clau, o els ajustos ja preparats per a la teva aplicació,
+      i enganxa'ls allà.
     shown_title: 'Clau: {label}'
-    signed_out_lead: Inicia la sessió per veure la porta de xarxa i les claus de les
-      aplicacions fora de Cadrumo. Pots desactivar la porta sense iniciar la sessió.
-    signed_out_off: La porta està desactivada.
-    signed_out_switch_off: Desactiva la porta
+    signed_out_lead: Inicia la sessió per triar quines aplicacions s'hi poden connectar.
+      Pots aturar totes les connexions externes sense iniciar la sessió.
+    signed_out_off: Les connexions externes estan aturades.
+    signed_out_switch_off: Atura les connexions externes
+    status_network: Activat. Les aplicacions d'aquest ordinador i de la teva xarxa
+      s'hi poden connectar amb una clau.
+    status_off: Desactivat. Cap aplicació aliena a Cadrumo no s'hi pot connectar.
+    status_this_computer: Activat. Les aplicacions d'aquest ordinador s'hi poden connectar
+      amb una clau.
     switch: Permet que s'hi connectin aplicacions fora de Cadrumo
     title: Aplicacions externes
   google:
