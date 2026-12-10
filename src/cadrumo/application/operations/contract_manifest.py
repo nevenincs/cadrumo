@@ -68,8 +68,10 @@ class OperationContractManifestEntryV1(BaseModel):
     """One registered operation: its contract and request schema, whose act it is, and where it is composed.
 
     The request schema is the one its contract's fingerprint names, so a
-    description is answered without importing the request model; an entry
-    whose schema does not reproduce the fingerprint is refused on load.
+    description is answered without importing the request model. Each schema
+    is checked against its fingerprint when its description is first served,
+    not on load, so loading the manifest hashes no schema; an entry whose
+    schema does not reproduce the fingerprint is never described.
     """
 
     model_config = STRICT_FROZEN_CONFIG
@@ -80,13 +82,6 @@ class OperationContractManifestEntryV1(BaseModel):
     ephemeral_secret_lifetime_seconds: float | None = Field(default=None, gt=0, le=4096)
     contract: OperationPublicDefinitionContractV1
     request_json_schema: dict[str, JsonValue]
-
-    @model_validator(mode="after")
-    @pydantic_validation_boundary
-    def _validate_request_schema(self) -> OperationContractManifestEntryV1:
-        # The description checks the schema against the contract's fingerprint.
-        _ = self.description
-        return self
 
     @cached_property
     def description(self) -> OperationPublicDefinitionDescriptionV1:

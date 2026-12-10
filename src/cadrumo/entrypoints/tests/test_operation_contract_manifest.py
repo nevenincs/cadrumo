@@ -100,12 +100,17 @@ def test_descriptions_are_answered_from_the_manifest_as_the_composed_operation_d
     assert composed == described
 
 
-def test_a_manifest_entry_whose_request_schema_misses_its_fingerprint_is_refused() -> None:
-    entry = _entry_in(load_operation_contract_manifest(), _GROUP)
+def test_a_manifest_entry_whose_request_schema_misses_its_fingerprint_is_never_described() -> None:
+    manifest = load_operation_contract_manifest()
+    entry = _entry_in(manifest, _GROUP)
     recorded = entry.model_dump(mode="json")
     recorded["request_json_schema"] = {**entry.request_json_schema, "title": "Another schema"}
-    with pytest.raises(ValidationError, match="does not match its registered fingerprint"):
-        OperationContractManifestEntryV1.model_validate_json(json.dumps(recorded))
+    tampered = OperationContractManifestEntryV1.model_validate_json(json.dumps(recorded))
+    registry = build_manifest_operation_registry(manifest=_with_entry(manifest, tampered))
+    for _ in range(2):
+        # The check runs when the description is first served, and a refused one is never kept.
+        with pytest.raises(ValidationError, match="does not match its registered fingerprint"):
+            registry.describe_public_definition(entry.contract.definition_id)
 
 
 def test_a_manifest_recording_an_outdated_contract_refuses_composition() -> None:
