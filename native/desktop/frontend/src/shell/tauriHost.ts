@@ -3,7 +3,6 @@ import { listen } from "@tauri-apps/api/event";
 import type { DesktopSetup } from "../ipc/componentSetup";
 import type { LogBatch, ShellToken, WindowPresentation } from "../ipc/contract";
 import type { ManagerSignal, SignInSignal } from "../ipc/account";
-import type { AgentAccess } from "./agentAccess";
 import { SEND_PLAN } from "./agentSendRefusals";
 import type {
   AgentServiceStatus,
@@ -571,7 +570,6 @@ export function tauriHost(): Host {
     openExternal,
     providerSettings: tauriProviderSettings(token, openExternal),
     installation: tauriInstallation(token),
-    agentAccess: tauriAgentAccess(call),
     ...tauriAgent(call),
   };
 }
@@ -727,22 +725,6 @@ function tauriProviderSettings(
       },
       openExternal,
     },
-  };
-}
-
-// The keys the signed-in profile has issued to agents outside Cadrumo, served
-// by the host's agent access commands. No call carries a password or a key:
-// each is one token-checked call, and a refusal rejects with the host's
-// `{ code }`. The host refuses to issue a key (`issue_unavailable`) until the
-// product offers issuing as one act of the person's.
-
-function tauriAgentAccess(call: HostCall): AgentAccess {
-  return {
-    list: () => call("agent_access_list", {}),
-    issue: ({ tax_values }) =>
-      call("agent_access_issue", { taxValues: tax_values }),
-    revoke: ({ grant_id }) =>
-      call("agent_access_revoke", { grantId: grant_id }),
   };
 }
 

@@ -21,7 +21,7 @@ use cadrumo_application::{
         relay::{OperationRelay, RELAY_ACTION_KEYS},
     },
     runtime_client::{
-        connection::SessionExchange,
+        connection::{SecretReply, SessionExchange},
         events::{Event, Pushed},
         refusal::{CUSTODY_RECOVERING, Refusal},
         session::{Admitted, Frontend, human_sign_out, rebind_password},
@@ -579,6 +579,29 @@ impl Bridge for NativeSession {
         }
         let connection = self.connection.as_ref().ok_or(Refusal::ConnectionClosed)?;
         view_attach(connection.as_ref(), &self.admitted, operation_id, deadline)
+    }
+
+    fn secret_result(
+        &mut self,
+        operation_id: &str,
+        definition: &str,
+    ) -> std::result::Result<(Value, SecretReply), String> {
+        if self.shared.retired.load(Ordering::Acquire) {
+            return Err("unavailable".into());
+        }
+        let connection = self.connection().cloned().map_err(|_| "unavailable")?;
+        self.relay
+            .secret_result(
+                connection.as_ref(),
+                &self.admitted,
+                operation_id,
+                definition,
+            )
+            .map(|(document, secret)| (Value::Object(document), secret))
+            .map_err(|failure| match failure {
+                RelayFailure::Refused { code, .. } => code,
+                RelayFailure::Invalid | RelayFailure::Unavailable(_) => "unavailable".into(),
+            })
     }
 
     fn rebind_password(&mut self, password: &[u8]) -> std::result::Result<(), Refusal> {

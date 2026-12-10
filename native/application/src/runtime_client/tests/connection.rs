@@ -1,4 +1,4 @@
-use super::super::connection::{Connection, ExchangeQueue, Shared, ready_for};
+use super::super::connection::{Connection, ExchangeQueue, Inbound, Shared, ready_for};
 use super::super::events::{Event, Pushed, event};
 use super::super::framing::{SECRET_FRAME, SUBMISSION_PAYLOAD_CHUNK_BYTES, frame};
 use super::super::refusal::Refusal;
@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 #[test]
 fn an_expired_exchange_does_not_accept_a_buffered_reply() {
     let (sender, receiver) = mpsc::channel();
-    sender.send(Map::new()).unwrap();
+    sender.send(Inbound::Document(Map::new())).unwrap();
     assert!(matches!(
         Connection::next_reply(&receiver, Instant::now()),
         Err(Refusal::Timeout)
@@ -56,13 +56,11 @@ fn a_queued_exchange_times_out_without_disturbing_the_owner() {
         })
     };
     let timed_out = finished.recv_timeout(Duration::from_secs(2));
-    sender.send(Map::new()).unwrap();
-    assert!(
-        owner
-            .recv_timeout(Duration::from_secs(1))
-            .unwrap()
-            .is_empty()
-    );
+    sender.send(Inbound::Document(Map::new())).unwrap();
+    assert!(matches!(
+        owner.recv_timeout(Duration::from_secs(1)).unwrap(),
+        Inbound::Document(reply) if reply.is_empty()
+    ));
     drop(owner);
     contender.join().unwrap();
     assert!(timed_out.unwrap());
@@ -268,4 +266,66 @@ fn events_are_read_by_kind_and_an_unknown_kind_ends_the_connection() {
         }
     );
     assert_eq!(read(json!({"kind": "profile_status"})), Event::Disconnected);
+}
+
+fn projected(announced: Value) -> Map<String, Value> {
+    let mut reply = Map::new();
+    reply.insert("kind".into(), json!("operation_projected"));
+    reply.insert("secret_byte_count".into(), announced);
+    reply
+}
+
+#[test]
+fn a_result_that_announces_a_secret_takes_exactly_that_frame_and_nothing_else() {
+    let soon = || Instant::now() + Duration::from_secs(1);
+    let (sender, receiver) = mpsc::channel();
+    sender
+        .send(Inbound::Secret(zeroize::Zeroizing::new(b"key".to_vec())))
+        .unwrap();
+    let taken = Connection::announced_secret(&receiver, &projected(json!(3)), soon())
+        .unwrap()
+        .unwrap();
+    assert_eq!(&taken[..], b"key");
+    // A reply that announces none takes nothing.
+    let mut plain = Map::new();
+    plain.insert("kind".into(), json!("operation_projected"));
+    assert!(
+        Connection::announced_secret(&receiver, &plain, soon())
+            .unwrap()
+            .is_none()
+    );
+    // A frame of another length, a document in its place, or an announcement
+    // the contract does not allow is a frame the runtime could not have sent.
+    sender
+        .send(Inbound::Secret(zeroize::Zeroizing::new(b"keys".to_vec())))
+        .unwrap();
+    assert!(matches!(
+        Connection::announced_secret(&receiver, &projected(json!(3)), soon()),
+        Err(Refusal::InvalidFrame)
+    ));
+    sender.send(Inbound::Document(Map::new())).unwrap();
+    assert!(matches!(
+        Connection::announced_secret(&receiver, &projected(json!(3)), soon()),
+        Err(Refusal::InvalidFrame)
+    ));
+    let mut other = projected(json!(3));
+    other.insert("kind".into(), json!("operation_page"));
+    for announced in [projected(json!(0)), projected(json!("3")), other] {
+        assert!(matches!(
+            Connection::announced_secret(&receiver, &announced, soon()),
+            Err(Refusal::InvalidFrame)
+        ));
+    }
+}
+
+#[test]
+fn a_secret_frame_where_a_reply_is_awaited_is_refused() {
+    let (sender, receiver) = mpsc::channel();
+    sender
+        .send(Inbound::Secret(zeroize::Zeroizing::new(b"stray".to_vec())))
+        .unwrap();
+    assert!(matches!(
+        Connection::next_reply(&receiver, Instant::now() + Duration::from_secs(1)),
+        Err(Refusal::InvalidFrame)
+    ));
 }

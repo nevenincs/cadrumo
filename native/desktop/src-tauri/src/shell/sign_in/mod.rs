@@ -562,9 +562,6 @@ impl SignIn {
         }
     }
 
-    pub(crate) fn runtime(&self) -> Result<ChildConfiguration> {
-        self.runtime.clone()
-    }
     pub(crate) fn service(&self) -> Result<ChildConfiguration> {
         self.service.clone()
     }

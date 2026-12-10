@@ -1,9 +1,9 @@
 use super::endpoint::{Endpoint, OpenCancellation, RuntimeChannel};
 use super::events::{Event, Pushed, event};
 use super::framing::{
-    DOCUMENT_FRAME, FRAME_BUDGET, SECRET_FRAME, SUBMISSION_PAYLOAD_CHUNK_BYTES,
-    TRANSFER_CHUNK_BYTES, TRANSFER_LIMIT_BYTES, base64_decode, document, frame, read_idle_frame,
-    sha256_hex, text,
+    DOCUMENT_FRAME, FRAME_BUDGET, MAXIMUM_SECRET_BYTES, SECRET_FRAME,
+    SUBMISSION_PAYLOAD_CHUNK_BYTES, TRANSFER_CHUNK_BYTES, TRANSFER_LIMIT_BYTES, base64_decode,
+    document, frame, read_idle_frame, sha256_hex, text,
 };
 use super::handshake::{Cohort, Hello, handshake_cancellable};
 use super::refusal::Refusal;
@@ -99,8 +99,19 @@ pub struct Connection {
     pub(super) reader: Mutex<Option<thread::JoinHandle<()>>>,
 }
 
+/// What the reader hands an exchange: a reply document, or the one secret
+/// frame a result projection announced, wiped wherever it is dropped.
+pub(super) enum Inbound {
+    Document(Map<String, Value>),
+    Secret(Zeroizing<Vec<u8>>),
+}
+
+/// A secret the runtime wrote for the person's window, as one frame: wiped
+/// when dropped, and never formatted.
+pub type SecretReply = Zeroizing<Vec<u8>>;
+
 pub(super) struct ExchangeQueue {
-    pub(super) replies: Mutex<Option<mpsc::Receiver<Map<String, Value>>>>,
+    pub(super) replies: Mutex<Option<mpsc::Receiver<Inbound>>>,
     pub(super) available: Condvar,
     pub(super) closed: AtomicBool,
 }
@@ -153,11 +164,11 @@ impl ExchangeQueue {
 
 pub(super) struct ExchangeClaim<'a> {
     pub(super) owner: &'a ExchangeQueue,
-    pub(super) replies: Option<mpsc::Receiver<Map<String, Value>>>,
+    pub(super) replies: Option<mpsc::Receiver<Inbound>>,
 }
 
 impl std::ops::Deref for ExchangeClaim<'_> {
-    type Target = mpsc::Receiver<Map<String, Value>>;
+    type Target = mpsc::Receiver<Inbound>;
 
     fn deref(&self) -> &Self::Target {
         self.replies
@@ -176,7 +187,7 @@ impl Drop for ExchangeClaim<'_> {
 pub(super) fn read_loop(
     pipe: Arc<RuntimeChannel>,
     shared: Arc<Shared>,
-    replies: mpsc::Sender<Map<String, Value>>,
+    replies: mpsc::Sender<Inbound>,
     boot_id: String,
     queue: Arc<ExchangeQueue>,
 ) {
@@ -189,11 +200,18 @@ pub(super) fn read_loop(
             }
             Err(_) => break,
         };
+        if kind == SECRET_FRAME {
+            // Moved, not copied: the frame's bytes are wiped wherever it ends.
+            if replies.send(Inbound::Secret(payload)).is_err() {
+                break;
+            }
+            continue;
+        }
         let Ok(document) = document(&payload) else {
             break;
         };
         if kind == DOCUMENT_FRAME {
-            if replies.send(document).is_err() {
+            if replies.send(Inbound::Document(document)).is_err() {
                 break;
             }
             continue;
@@ -355,19 +373,53 @@ impl Connection {
         Ok(())
     }
 
-    pub(super) fn next_reply(
-        replies: &mpsc::Receiver<Map<String, Value>>,
+    fn next_inbound(
+        replies: &mpsc::Receiver<Inbound>,
         deadline: Instant,
-    ) -> Result<Map<String, Value>, Refusal> {
+    ) -> Result<Inbound, Refusal> {
         let remaining = deadline
             .checked_duration_since(Instant::now())
             .filter(|remaining| !remaining.is_zero())
             .ok_or(Refusal::Timeout)?;
         match replies.recv_timeout(remaining) {
             Ok(_) if Instant::now() >= deadline => Err(Refusal::Timeout),
-            Ok(reply) => Ok(reply),
+            Ok(inbound) => Ok(inbound),
             Err(mpsc::RecvTimeoutError::Timeout) => Err(Refusal::Timeout),
             Err(mpsc::RecvTimeoutError::Disconnected) => Err(Refusal::ConnectionClosed),
+        }
+    }
+
+    /// The next reply document. A secret frame nobody announced is a frame
+    /// the runtime could not have sent; it is wiped as it is dropped.
+    pub(super) fn next_reply(
+        replies: &mpsc::Receiver<Inbound>,
+        deadline: Instant,
+    ) -> Result<Map<String, Value>, Refusal> {
+        match Self::next_inbound(replies, deadline)? {
+            Inbound::Document(document) => Ok(document),
+            Inbound::Secret(_) => Err(Refusal::InvalidFrame),
+        }
+    }
+
+    /// The secret frame `reply` announced, where it announced one: a result
+    /// projection naming `secret_byte_count` is followed by exactly one
+    /// secret frame of exactly that many bytes, and by nothing else first.
+    pub(super) fn announced_secret(
+        replies: &mpsc::Receiver<Inbound>,
+        reply: &Map<String, Value>,
+        deadline: Instant,
+    ) -> Result<Option<SecretReply>, Refusal> {
+        let Some(announced) = reply.get("secret_byte_count") else {
+            return Ok(None);
+        };
+        let byte_count = announced
+            .as_u64()
+            .filter(|count| (1..=MAXIMUM_SECRET_BYTES as u64).contains(count))
+            .filter(|_| text(reply, "kind") == Some("operation_projected"))
+            .ok_or(Refusal::InvalidFrame)? as usize;
+        match Self::next_inbound(replies, deadline)? {
+            Inbound::Secret(secret) if secret.len() == byte_count => Ok(Some(secret)),
+            _ => Err(Refusal::InvalidFrame),
         }
     }
 
@@ -387,12 +439,26 @@ impl Connection {
 
     /// The reply to `request_id`: verified, a transfer assembled from its
     /// chunks, and a refusal returned as [`Refusal::Denied`].
+    /// As [`Connection::reply_with_secret`], for an exchange that takes no
+    /// secret: one the runtime wrote all the same is read, so the connection
+    /// stays in step, and wiped.
     pub(super) fn reply(
         &self,
-        replies: &mpsc::Receiver<Map<String, Value>>,
+        replies: &mpsc::Receiver<Inbound>,
         request_id: &str,
         deadline: Instant,
     ) -> Result<Map<String, Value>, Refusal> {
+        self.reply_with_secret(replies, request_id, deadline)
+            .map(|(reply, _wiped)| reply)
+    }
+
+    /// The reply to `request_id`, with the secret frame it announced.
+    pub(super) fn reply_with_secret(
+        &self,
+        replies: &mpsc::Receiver<Inbound>,
+        request_id: &str,
+        deadline: Instant,
+    ) -> Result<(Map<String, Value>, Option<SecretReply>), Refusal> {
         let mut reply = Self::next_reply(replies, deadline).map_err(|refusal| {
             if matches!(refusal, Refusal::ConnectionClosed)
                 && self.shared.timeout.load(Ordering::Acquire)
@@ -409,12 +475,13 @@ impl Connection {
         if text(&reply, "kind") == Some("access_refusal") {
             return Err(access_refusal(&reply));
         }
-        Ok(reply)
+        let secret = Self::announced_secret(replies, &reply, deadline)?;
+        Ok((reply, secret))
     }
 
     pub(super) fn assemble_transfer(
         &self,
-        replies: &mpsc::Receiver<Map<String, Value>>,
+        replies: &mpsc::Receiver<Inbound>,
         header: &Map<String, Value>,
         request_id: &str,
         deadline: Instant,
@@ -467,6 +534,27 @@ impl Connection {
             Zeroizing::new(serde_json::to_vec(request).map_err(|_| Refusal::InvalidFrame)?);
         self.write(DOCUMENT_FRAME, &payload, deadline)
             .and_then(|()| self.reply(&replies, &request_id, deadline))
+            .map_err(|refusal| self.fail(refusal))
+    }
+
+    /// As [`Connection::exchange`], and answers the secret frame the reply
+    /// announced, where it announced one: the one-shot secret reply of a
+    /// settled act, which the runtime writes only to the person's window.
+    pub fn exchange_receiving_secret(
+        &self,
+        request: &Value,
+        deadline: Instant,
+    ) -> Result<(Map<String, Value>, Option<SecretReply>), Refusal> {
+        let request_id = request
+            .get("request_id")
+            .and_then(Value::as_str)
+            .ok_or(Refusal::InvalidFrame)?
+            .to_owned();
+        let replies = self.claim(deadline)?;
+        let payload =
+            Zeroizing::new(serde_json::to_vec(request).map_err(|_| Refusal::InvalidFrame)?);
+        self.write(DOCUMENT_FRAME, &payload, deadline)
+            .and_then(|()| self.reply_with_secret(&replies, &request_id, deadline))
             .map_err(|refusal| self.fail(refusal))
     }
 
@@ -566,6 +654,15 @@ pub trait SessionExchange: Send + Sync {
         secret: &[u8],
         deadline: Instant,
     ) -> Result<Map<String, Value>, Refusal>;
+    /// As [`Connection::exchange_receiving_secret`]. An exchange with no
+    /// connection of its own receives no secret frame.
+    fn exchange_receiving_secret(
+        &self,
+        request: &Value,
+        deadline: Instant,
+    ) -> Result<(Map<String, Value>, Option<SecretReply>), Refusal> {
+        self.exchange(request, deadline).map(|reply| (reply, None))
+    }
     /// As [`Connection::subscribe_scoped`].
     fn subscribe_scoped(&self) -> mpsc::Receiver<Pushed>;
     /// As [`Connection::close`]: for a peer that broke the protocol.
@@ -593,6 +690,14 @@ impl SessionExchange for Connection {
         deadline: Instant,
     ) -> Result<Map<String, Value>, Refusal> {
         Connection::exchange_with_secret(self, request, secret, deadline)
+    }
+
+    fn exchange_receiving_secret(
+        &self,
+        request: &Value,
+        deadline: Instant,
+    ) -> Result<(Map<String, Value>, Option<SecretReply>), Refusal> {
+        Connection::exchange_receiving_secret(self, request, deadline)
     }
 
     fn subscribe_scoped(&self) -> mpsc::Receiver<Pushed> {

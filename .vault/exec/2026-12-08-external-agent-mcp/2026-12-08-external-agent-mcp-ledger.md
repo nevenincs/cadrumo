@@ -5,7 +5,7 @@ tags:
 date: '2026-12-08'
 modified: '2026-12-10'
 body_schema: 'body-v2'
-body_hash: 'sha256:433f3be0441d26856839ac6d4083e3a0caab0367fa5fc522e7dfbbea0b292ecf'
+body_hash: 'sha256:6d5164db7cdbfca92a25ea54ca8558e9ad3d891e0995ad5354efcc80eb80b665'
 related:
   - "[[2026-12-08-external-agent-mcp-plan]]"
 ---
@@ -882,6 +882,31 @@ related:
 - `S20` `M` `dev/mcp_eval/door_ladder/probe.py`
 - `S20` `verify:` `door ladder provisioning, evaluation, frames and starter tests` -> `pass`
 - `S20` `verify:` `harness ladder R01-R03 and R17` -> `pass`
+- `S35` `M` `native/application/src/runtime_client/framing.rs`
+- `S35` `M` `native/application/src/runtime_client/connection.rs`
+- `S35` `M` `native/application/src/runtime_client/tests/connection.rs`
+- `S35` `M` `native/application/src/runtime_client/tests/framing.rs`
+- `S35` `M` `native/application/src/person_operations/relay.rs`
+- `S35` `M` `native/application/src/person_operations/tests.rs`
+- `S35` `M` `native/desktop/src-tauri/src/agent/person.rs`
+- `S35` `M` `native/desktop/src-tauri/src/agent/person/native.rs`
+- `S35` `M` `native/desktop/src-tauri/src/shell/agent_access/mod.rs`
+- `S35` `M` `native/desktop/src-tauri/src/shell/agent_access/wire.rs`
+- `S35` `A` `native/desktop/src-tauri/src/shell/agent_access/window_schema.rs`
+- `S35` `A` `native/desktop/src-tauri/src/shell/agent_access/agent_access.schema.json`
+- `S35` `M` `native/desktop/src-tauri/src/shell/user_profile.rs`
+- `S35` `D` `native/desktop/src-tauri/src/shell/user_profile/automation.rs`
+- `S35` `M` `native/desktop/src-tauri/src/shell/sign_in/mod.rs`
+- `S35` `M` `native/desktop/frontend/scripts/host_contract.py`
+- `S35` `M` `native/desktop/frontend/src/ipc/contract.ts`
+- `S35` `M` `native/desktop/frontend/src/shell/tauriHost.ts`
+- `S35` `A` `native/desktop/frontend/src/shell/agentAccessContract.ts`
+- `S35` `verify:` `cargo test application runtime_client and person_operations` -> `pass`
+- `S35` `verify:` `desktop-host-unit-test 1176` -> `pass`
+- `S35` `verify:` `desktop-host-unit-clippy` -> `pass`
+- `S35` `verify:` `ctest desktop.fmt application.fmt application.clippy` -> `pass`
+- `S35` `verify:` `host-contract --module agent-access --check` -> `pass`
+- `S35` `verify:` `tsc --noEmit` -> `pass`
 
 ## Notes
 
@@ -970,3 +995,4 @@ related:
 - `S09` No test admits a key end to end through a registered door process; the runtime path is covered by the policy and held-session tests and the regression suites.
 - `S15` access facts for the api-key and door-switch acts were missing, so the runtime denied every submission; the coverage test is deselected by the default marker
 - `S20` Follow-up after close: stand-in drives the switch and key add acts; R20 remains undriven
+- `S35` reading the secret reply needed inbound secret frames and a relay result request in native/application and agent/person; a key-store fixture against the Python models and the attach-side switch-off are outside this Step

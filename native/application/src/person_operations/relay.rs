@@ -13,7 +13,9 @@ use super::timestamps::utc_now;
 use super::transport::Held;
 use crate::canonical_json::compact_json;
 use crate::runtime_client::{
-    connection::SessionExchange, framing::MAXIMUM_SECRET_BYTES, session::Admitted,
+    connection::{SecretReply, SessionExchange},
+    framing::MAXIMUM_SECRET_BYTES,
+    session::Admitted,
 };
 use serde_json::{Map, Value, json};
 use std::collections::BTreeSet;
@@ -105,6 +107,69 @@ impl OperationRelay {
         let deadline = Instant::now() + RELAY_BUDGET;
         self.run(&held, action, request, deadline)
             .map_err(Failure::relayed)
+    }
+
+    /// The settled result of `operation_id`, an operation of `definition`
+    /// this session submitted, with the one-shot secret reply its act left
+    /// for the person's window: the runtime writes it once, on the secret
+    /// frame after the result, and only to the desktop's own connection. A
+    /// result with no secret beside it, because it was taken already or the
+    /// act left none, is refused as `no_secret_reply`. The secret is never
+    /// parsed, copied or answered here.
+    pub fn secret_result(
+        &mut self,
+        connection: &dyn SessionExchange,
+        session: &Admitted,
+        operation_id: &str,
+        definition: &str,
+    ) -> Result<(Map<String, Value>, SecretReply), RelayFailure> {
+        let held = Held {
+            connection,
+            session,
+        };
+        let deadline = Instant::now() + RELAY_BUDGET;
+        self.take_secret_result(&held, operation_id, definition, deadline)
+            .map_err(Failure::relayed)
+    }
+
+    fn take_secret_result(
+        &mut self,
+        held: &Held,
+        operation_id: &str,
+        definition: &str,
+        deadline: Instant,
+    ) -> Outcome<(Map<String, Value>, SecretReply)> {
+        let projection = self.observe(held, operation_id, 0, deadline)?.projection;
+        let schema = match &projection.contract.result_schema {
+            Some(schema)
+                if projection.definition_id == definition
+                    && projection.terminal
+                    && projection.terminal_condition.as_deref() == Some("succeeded")
+                    && projection.result_ref.is_some() =>
+            {
+                schema.clone()
+            }
+            _ => return Err(Failure::unread(None)),
+        };
+        let request = held.request(
+            "operation_result",
+            json!({"result": result_request(&projection, &schema)}),
+            deadline,
+        )?;
+        let (reply, secret) = held
+            .connection
+            .exchange_receiving_secret(&request, deadline)?;
+        let projected = projected(&reply)?;
+        if projected.operation_id != projection.operation_id
+            || projected.projection_kind != "result"
+            || projected.document.get("result_schema") != Some(&schema)
+            || text(&projected.document, "definition_contract_digest")
+                != Some(projection.contract.digest.as_str())
+        {
+            return Err(Failure::code("unavailable"));
+        }
+        let secret = secret.ok_or_else(|| Failure::code("no_secret_reply"))?;
+        Ok((projected.document, secret))
     }
 
     fn run(

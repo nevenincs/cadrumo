@@ -6,7 +6,10 @@ use cadrumo_application::error::application::{
 use cadrumo_application::person_operations::{
     protocol::PROJECTION_DOCUMENT_MAX_BYTES, sensitive::wipe,
 };
-use cadrumo_application::{runtime_client::refusal::Refusal, view_stream::attach::ViewAttachGrant};
+use cadrumo_application::{
+    runtime_client::{connection::SecretReply, refusal::Refusal},
+    view_stream::attach::ViewAttachGrant,
+};
 use serde_json::{Value, json};
 #[cfg(all(test, windows))]
 use std::time::Duration;
@@ -144,6 +147,17 @@ trait Bridge: Send {
     /// has no connection of its own to rebind on.
     fn rebind_password(&mut self, _password: &[u8]) -> std::result::Result<(), Refusal> {
         Err(Refusal::Unavailable)
+    }
+    /// The settled result of `operation_id`, an act of `definition` this
+    /// session submitted, with the one-shot secret reply the runtime writes
+    /// after it to the window's own connection; or the relay's refusal code.
+    /// A scripted holder has no connection a secret frame could reach.
+    fn secret_result(
+        &mut self,
+        _operation_id: &str,
+        _definition: &str,
+    ) -> std::result::Result<(Value, SecretReply), String> {
+        Err("unavailable".into())
     }
     #[cfg(all(test, windows))]
     fn scripted(&self) -> Option<&scripted::ScriptedHold> {
@@ -330,6 +344,20 @@ impl Person {
             return Err(Refusal::ConnectionClosed);
         }
         self.bridge.rebind_password(password)
+    }
+
+    /// The settled result of an act this session submitted, with the
+    /// one-shot secret reply the runtime wrote for the window; or the relay's
+    /// refusal code. A refusal leaves the session held.
+    pub fn secret_result(
+        &mut self,
+        operation_id: &str,
+        definition: &str,
+    ) -> std::result::Result<(Value, SecretReply), String> {
+        if self.failure.borrow().is_some() {
+            return Err("unavailable".into());
+        }
+        self.bridge.secret_result(operation_id, definition)
     }
 
     pub fn exchange(&mut self, mut document: Value) -> Result<Value> {
@@ -627,7 +655,7 @@ mod language_tests {
 #[cfg(all(test, windows))]
 mod event_tests {
     use super::*;
-    use crate::agent::runner::tests::powershell;
+    use crate::supervised::tests::powershell;
 
     const PROFILE: &str = "12345678-1234-4234-8234-123456789abc";
 
@@ -777,7 +805,7 @@ mod event_tests {
 #[cfg(all(test, windows))]
 mod failure_tests {
     use super::*;
-    use crate::agent::runner::tests::powershell;
+    use crate::supervised::tests::powershell;
     use cadrumo_application::error::application::Cause;
     use std::process::Command;
 
