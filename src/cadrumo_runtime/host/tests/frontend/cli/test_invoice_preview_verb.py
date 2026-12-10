@@ -21,7 +21,7 @@ from cadrumo_runtime.host.tests.native_commands.runtime_profile_cli_fixture impo
 
 from ...native_profile_facts import native_general_iva_facts
 from .cli_runner import invoke_cached_cli
-from .machine_secret_pipe import machine_secret_descriptor_option
+from .machine_secret_pipe import machine_secret_descriptor_option, profile_secret_descriptor_option
 
 _YEAR = filing_year_envelope().horizon
 
@@ -74,15 +74,16 @@ def _invoke(
 ) -> Result:
     assert profile.label is not None
     close_active_bucket_session()
-    profile_secret = json.dumps({"profile_passphrase": profile.passphrase})
+    # The gate admits two secret channels only when it can verify they are distinct objects; the runner's
+    # in-memory stdin has no descriptor to compare, so the passphrase travels on its own pipe as well.
+    profile_channel = profile_secret_descriptor_option(profile.passphrase)
     channel = () if secrets is None else machine_secret_descriptor_option(secrets)
     result = invoke_cached_cli(
         [
-            *("--language", language, "--format", output, "--profile", profile.label, "--profile-secrets-stdin"),
+            *("--language", language, "--format", output, "--profile", profile.label, *profile_channel),
             *command,
             *channel,
-        ],
-        input=profile_secret,
+        ]
     )
     assert profile.passphrase not in result.output
     return result
