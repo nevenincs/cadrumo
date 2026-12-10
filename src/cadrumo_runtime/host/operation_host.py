@@ -16,8 +16,8 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from collections.abc import AsyncGenerator
-from contextlib import AbstractContextManager, ExitStack, asynccontextmanager
+from collections.abc import AsyncGenerator, Callable, Generator
+from contextlib import AbstractContextManager, ExitStack, asynccontextmanager, contextmanager
 from datetime import datetime, timedelta
 from importlib import import_module
 from threading import RLock
@@ -44,6 +44,7 @@ from cadrumo.application.operations.models import (
     new_operation_id,
 )
 from cadrumo.application.operations.persistence.journal import OperationPersistedSnapshot
+from cadrumo.application.operations.secret_reply import OperationSecretReplies
 from cadrumo.application.operations.secret_submission import OperationSecretRequirement, zeroize_secret_buffer
 from cadrumo.application.user_profile.access_errors import ProfileAccessRefusedError
 from cadrumo.core.async_cleanup import await_cancellation_complete
@@ -82,6 +83,7 @@ if TYPE_CHECKING:
         OperationPublicDefinitionDescriptionV1,
         OperationRegistry,
     )
+    from cadrumo.application.user_profile.api_key_administration import ProfileDataKeyLoan
     from cadrumo.application.user_profile.automation_enrollment import AutomationInventory
     from cadrumo.application.user_profile.passphrase_rotation import ProfilePassphraseRotationOutcome
     from cadrumo.application.workbench_capture_memory import WorkbenchCaptureMemoryOwner
@@ -142,6 +144,8 @@ class ProfileWorkerOperationHost:
         self._warm_heap = warm_heap
         self._fixed_clock_instant = fixed_clock_instant
         self._view_streams = view_streams
+        # A key added or displayed waits here for the person's own result request, and nowhere else.
+        self._secret_replies = OperationSecretReplies()
         self._lifetime = ExitStack()
         self._authority: PinnedAuthorityOperation | None = None
         self.services: OperationComposedServices | None = None
@@ -257,6 +261,8 @@ class ProfileWorkerOperationHost:
                 modelo_profile_resolver=self._modelo_profile,
                 execution_caller_reader=self._execution_caller,
                 sede_view_stream_opener=None if self._view_streams is None else self._open_sede_view,
+                profile_data_key_lender=self._lend_profile_data_key,
+                secret_reply_opener=self._open_secret_reply,
                 journal_committed=self._journal_committed,
                 capture_memory=capture_memory,
                 fixed_clock_instant=self._fixed_clock_instant,
@@ -366,6 +372,36 @@ class ProfileWorkerOperationHost:
             raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_UNAVAILABLE)
         session_id = self.execution.sede_view_session(identity)
         return streams.open_view(operation_id=identity.operation_id, session_id=session_id)
+
+    @contextmanager
+    def _lend_profile_data_key(self, identity: OperationIdentity, profile_id: UUID) -> Generator[ProfileDataKeyLoan]:
+        """Lend this worker's binding and data key to a key act of the person's desktop session."""
+        from cadrumo.adapters.persistence.storage.master_key.active_session import get_active_master_key
+        from cadrumo.application.user_profile.api_key_administration import ProfileDataKeyLoan
+
+        if self.execution is None or self.closed:
+            raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_UNAVAILABLE)
+        self.execution.desktop_person_session(identity)
+        binding = self.custody.identity.binding
+        if binding.profile_id != profile_id:
+            raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
+        yield ProfileDataKeyLoan(binding=binding, dek=get_active_master_key())
+
+    def _open_secret_reply(self, identity: OperationIdentity) -> Callable[[bytearray], None]:
+        """Bind a secret reply to the person's desktop session that admitted this exact act."""
+        if self.execution is None or self.closed:
+            raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_UNAVAILABLE)
+        session_id = self.execution.desktop_person_session(identity)
+        replies = self._secret_replies
+
+        def deliver(payload: bytearray) -> None:
+            replies.deposit(identity.operation_id, session_id, payload)
+
+        return deliver
+
+    def take_secret_reply(self, operation_id: OperationId, session_id: UUID) -> bytearray | None:
+        """Hand over the secret reply an operation left for this session, once."""
+        return self._secret_replies.take(operation_id, session_id)
 
     def _modelo_profile(self, operation: PinnedAuthorityOperation) -> TaxpayerProfile:
         """Read filing facts only from this worker's immutable profile custody."""
@@ -980,6 +1016,7 @@ class ProfileWorkerOperationHost:
                 recovery_required=result.recovery_required,
             )
         self._drain_result = result
+        self._secret_replies.close()
         # The drain's settlements are reported before the host lets go.
         await await_cancellation_complete(
             asyncio.to_thread(self._progress.close), task_name="profile-operation-progress-close"

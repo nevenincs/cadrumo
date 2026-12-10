@@ -73,8 +73,10 @@ if TYPE_CHECKING:
     from ..application.operations.execution_actor import OperationExecutionCallerReader
     from ..application.operations.operation_definition import OperationDefinition
     from ..application.operations.registry import OperationPublicDefinitionRegistrationV1
+    from ..application.operations.secret_reply import OperationSecretReplyOpener
     from ..application.overview.pipeline_read_ports import PipelineReadPortsFactory
     from ..application.overview.read_ports import OverviewReadPortsFactory
+    from ..application.user_profile.api_key_administration import ProfileDataKeyLender
     from ..application.user_profile.automation_operations import (
         AutomationAdministrationFactory,
         AutomationInventoryReader,
@@ -372,6 +374,9 @@ class OperationCompositionInputs:
     #: ``None`` reads the AEAT Sede after checking the profile's provider credentials.
     filed_register: FiledRegisterSource | None = None
     sede_view_stream_opener: SedeViewStreamOpener | None = None
+    #: The worker host's doors for the person's key acts; ``None`` refuses every add and display.
+    profile_data_key_lender: ProfileDataKeyLender | None = None
+    secret_reply_opener: OperationSecretReplyOpener | None = None
     #: The capture memory list-shaped reads share for the session's profile; ``None`` shares none.
     #: Its owner closes it when a session ends, which only a composition that hears of that may promise.
     capture_memory: WorkbenchCaptureMemoryOwner | None = None

@@ -36,6 +36,7 @@ from cadrumo_runtime.contracts.profile_worker import (
     ProfileWorkerExtensionRecordReply,
     ProfileWorkerHumanBindingRequest,
     ProfileWorkerLeaseRequest,
+    ProfileWorkerProjection,
     ProfileWorkerProofTransfer,
     ProfileWorkerRefusal,
     ProfileWorkerReply,
@@ -94,7 +95,9 @@ class ProfileWorkerTransport(ProfileWorkerNativeLifetime):
         *,
         operation: bool = False,
         deadline: float | None = None,
+        received: bytearray | None = None,
     ) -> Result:
+        """Exchange one request; ``received`` takes the one-shot secret reply a projection may carry."""
         lock = self._operation_lock if operation else self._lock
         attempt = ExchangeAttempt()
         started = time.monotonic()
@@ -103,7 +106,9 @@ class ProfileWorkerTransport(ProfileWorkerNativeLifetime):
         try:
             _acquire_exchange_lock(lock, wire_deadline, request, operation=operation)
             try:
-                return self._exchange_under_lock(request, response, secret, operation, wire_deadline, started, attempt)
+                return self._exchange_under_lock(
+                    request, response, secret, operation, wire_deadline, started, attempt, received
+                )
             finally:
                 lock.release()
         except (AutomationCustodyError, ProfileAccessRefusedError):
@@ -135,6 +140,7 @@ class ProfileWorkerTransport(ProfileWorkerNativeLifetime):
         wire_deadline: float,
         started: float,
         attempt: ExchangeAttempt,
+        received: bytearray | None = None,
     ) -> Result:
         """Transfer under the already-held lock and fence any dispatched stream failure."""
         channel = self._exchange_channel(operation)
@@ -145,7 +151,7 @@ class ProfileWorkerTransport(ProfileWorkerNativeLifetime):
                 # Nothing of this request was sent; the worker has not answered an earlier probe yet.
                 attempt.dispatched = False
                 raise RefusalError(RefusalCode.TIMEOUT)
-            return self._read_exchange_reply(channel, request, response, secret, wire_deadline)
+            return self._read_exchange_reply(channel, request, response, secret, wire_deadline, received)
         except (AutomationCustodyError, ProfileAccessRefusedError):
             raise
         except BaseException:
@@ -392,6 +398,7 @@ class ProfileWorkerTransport(ProfileWorkerNativeLifetime):
         response: type[Result],
         secret: bytearray | None,
         wire_deadline: float,
+        received: bytearray | None = None,
     ) -> Result:
         """Exchange one addressed request and preserve exact application refusals."""
         self._write_exchange_request(channel, request, secret, wire_deadline)
@@ -402,6 +409,14 @@ class ProfileWorkerTransport(ProfileWorkerNativeLifetime):
             _raise_worker_refusal(result)
         if not isinstance(result, response):
             raise RefusalError(RefusalCode.INVALID_FRAME)
+        if isinstance(result, ProfileWorkerProjection) and result.secret_byte_count is not None:
+            # A caller that cannot take a secret reply never asked for one; the stream is fenced.
+            if received is None:
+                raise RefusalError(RefusalCode.INVALID_FRAME)
+            with read_secret(channel, deadline=wire_deadline) as incoming:
+                if len(incoming) != result.secret_byte_count:
+                    raise RefusalError(RefusalCode.INVALID_FRAME)
+                received.extend(incoming)
         return result
 
     def _settle_unanswered_probe(self, channel: WorkerChannel, deadline: float) -> bool:

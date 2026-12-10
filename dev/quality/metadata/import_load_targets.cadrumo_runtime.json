@@ -126,6 +126,7 @@
         "cadrumo_runtime.host",
         "cadrumo_runtime.host.__main__",
         "cadrumo_runtime.host.access_management",
+        "cadrumo_runtime.host.archive_snapshot_sweep",
         "cadrumo_runtime.host.arguments",
         "cadrumo_runtime.host.automation_execution",
         "cadrumo_runtime.host.automation_owner",

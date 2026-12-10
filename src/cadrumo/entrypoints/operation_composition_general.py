@@ -533,6 +533,22 @@ def compose_user_profile_recovery_revoke_operation(inputs: OperationCompositionI
     return built((definition,), (registration,))
 
 
+def compose_user_profile_api_key_operations(inputs: OperationCompositionInputs) -> OperationGroupBuild:
+    """Compose the person's outside-agent key acts over the installed key store."""
+    from ..adapters.persistence.storage.custody.api_key_store import ApiKeyCustodyStore
+    from ..adapters.persistence.storage.custody.automation_store_composition import installed_automation_secret_store
+    from ..application.user_profile.api_key_administration import api_key_operations
+    from ..core.paths import effective_storage_root
+
+    store = ApiKeyCustodyStore(
+        root=effective_storage_root(settings=inputs.resolved_settings), wrap_store=installed_automation_secret_store
+    )
+    definitions, registrations = api_key_operations(
+        store=store, data_key=inputs.profile_data_key_lender, secret_reply=inputs.secret_reply_opener
+    )
+    return built(definitions, registrations)
+
+
 def compose_user_profile_automation_operations(inputs: OperationCompositionInputs) -> OperationGroupBuild:
     """Compose user profile automation operations."""
     from ..application.user_profile.automation_operations import (

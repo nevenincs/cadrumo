@@ -242,8 +242,10 @@ def test_native_projection_denies_revoke_after_worker_before_parent_guard(
         host: RuntimeProfileHost,
         connection: ProfileConnection,
         selected: OperationResult | OperationResultPage,
+        *,
+        secret_reply: bytearray | None = None,
     ) -> tuple[OperationReply, WorkerAuthorityRequest, OperationId | None]:
-        prepared = original_prepare(host, connection, selected)
+        prepared = original_prepare(host, connection, selected, secret_reply=secret_reply)
         if selected.request_id == request.request_id:
             subject.assert_projection(prepared[0])
             assert prepared[1].operation_id == subject.result.operation_id

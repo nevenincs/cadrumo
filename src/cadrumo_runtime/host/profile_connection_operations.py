@@ -30,6 +30,7 @@ from cadrumo_client.contracts.operation_access import (
     OperationManage,
     OperationObserve,
     OperationObserved,
+    OperationProjected,
     OperationReply,
     OperationRequest,
     OperationResult,
@@ -54,7 +55,7 @@ from cadrumo_client.contracts.view_stream import (
     ViewAttachRequest,
     ViewConnect,
 )
-from cadrumo_client.transport.frame_io import write_document
+from cadrumo_client.transport.frame_io import write_document, write_secret
 from cadrumo_client.transport.protected_frames import read_operation_input
 from cadrumo_runtime.contracts.profile_worker import ProfileWorkerOperationReceipt
 from cadrumo_runtime.contracts.worker_authorization import WorkerAuthorityRequest
@@ -273,6 +274,10 @@ def operation_change_cues(
     ]
 
 
+def _wipe(buffer: bytearray) -> None:
+    buffer[:] = bytes(len(buffer))
+
+
 class ProfileConnectionOperationMixin:
     """Own the operation behavior of the profile connection service."""
 
@@ -348,7 +353,10 @@ class ProfileConnectionOperationMixin:
         deadline = time.monotonic() + 5
         # Set once the request may reach the worker; a loss after that may have taken its change with it.
         served_by: RuntimeProfileHost | None = None
+        # The one-shot secret reply a settled result may hand over, wiped on every exit.
+        secret_reply = bytearray()
         with self._language_observed_after(context), ExitStack() as release_guard:
+            release_guard.callback(_wipe, secret_reply)
             try:
                 release_guard.enter_context(self.operation_admission())
                 connection, host = self._operation_target(context, channel, request)
@@ -367,7 +375,13 @@ class ProfileConnectionOperationMixin:
                     )
                 else:
                     reply, expires_at = self._operation_reply(
-                        connection, host, context, channel, request, release_guard=release_guard
+                        connection,
+                        host,
+                        context,
+                        channel,
+                        request,
+                        release_guard=release_guard,
+                        secret_reply=secret_reply,
                     )
                 deadline = self._operation_deadline(expires_at)
             except (AutomationCustodyError, RefusalError, ProfileAccessRefusedError) as error:
@@ -377,6 +391,8 @@ class ProfileConnectionOperationMixin:
             # Write errors propagate: a partially written frame is never retried
             # as a refusal. No private payload escapes the scope of its fence.
             write_document(channel, reply, deadline=deadline)
+            if isinstance(reply, OperationProjected) and reply.secret_byte_count is not None:
+                write_secret(channel, secret_reply, deadline=deadline)
         if served_by is None:
             return
         # Every fence of this request is released. A connection's requests are
@@ -629,6 +645,7 @@ class ProfileConnectionOperationMixin:
         request: _RuntimeOperationReplyRequest,
         *,
         release_guard: ExitStack,
+        secret_reply: bytearray | None = None,
     ) -> tuple[OperationReply, datetime | None]:
         if isinstance(request, OperationContract):
             return self._contract_reply(connection, host, context, request, release_guard=release_guard)
@@ -636,7 +653,9 @@ class ProfileConnectionOperationMixin:
             return self._submit_payload_reply(connection, host, channel, request, release_guard=release_guard)
         # Worker callbacks need this same profile guard; never hold it while
         # waiting for the native execution channel.
-        reply, release, fresh_admission = prepare_operation_projection(host, connection, request)
+        reply, release, fresh_admission = prepare_operation_projection(
+            host, connection, request, secret_reply=secret_reply
+        )
         expires_at = authorize_operation_release(host, connection, release, release_guard, fresh_admission)
         return reply, expires_at
 

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from typing import Literal
+from typing import Annotated, ClassVar, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, Field, JsonValue
@@ -22,6 +22,7 @@ from cadrumo.application.operations.frontend_requests import (
 )
 from cadrumo.application.operations.models import OperationDefinitionId, OperationId, OperationReference
 from cadrumo.application.operations.registry import OperationPublicDefinitionContractV1
+from cadrumo.application.operations.secret_reply import MAXIMUM_SECRET_REPLY_BYTES
 from cadrumo.application.operations.secret_submission import OperationSecretRequirement
 from cadrumo.core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 
@@ -227,6 +228,13 @@ class OperationProjected(OperationReplyIdentity):
     operation_id: OperationId
     projection_kind: Literal["result", "review"]
     document: dict[str, JsonValue]
+    secret_byte_count: Annotated[int, Field(ge=1, le=MAXIMUM_SECRET_REPLY_BYTES)] | None = None
+    """Set only on the person's desktop connection, when one secret frame of this many bytes follows.
+
+    The frame is the act's one-shot secret reply: a UTF-8 JSON object whose
+    ``kind`` names it, written once and never again for the same result.
+    """
+    frame_omits_when_unset: ClassVar[frozenset[str]] = frozenset({"secret_byte_count"})
 
 
 class OperationManaged(OperationReplyIdentity):

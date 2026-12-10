@@ -120,8 +120,18 @@ class ProfileWorkerOperationAuthority:
 
         The view stream binds to this session: retiring or locking it ends the view.
         """
+        if identity.definition_id != SEDE_VIEW_DEFINITION_ID:
+            raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_DENIED)
+        return self.desktop_person_session(identity)
+
+    def desktop_person_session(self, identity: OperationIdentity) -> UUID:
+        """Name the person's desktop session that admitted this exact invocation, or refuse.
+
+        Read from the binding this worker made at admission, so a secret bound
+        to the answer reaches only the person's own desktop window.
+        """
         binding = self._bindings.get(identity.operation_id)
-        if binding is None or identity.definition_id != SEDE_VIEW_DEFINITION_ID:
+        if binding is None:
             raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_DENIED)
         self._require_binding_identity(identity, binding.request)
         if binding.frontend is not OperationFrontendProjection.DESKTOP:

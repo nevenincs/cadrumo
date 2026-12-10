@@ -5,7 +5,7 @@ tags:
 date: '2026-12-08'
 modified: '2026-12-10'
 body_schema: 'body-v2'
-body_hash: 'sha256:7e4085aa64b4e6c637bf53fa623331f9cc65913ffa72b6789b480d3396a79be5'
+body_hash: 'sha256:e1fabe20da0d871cc4843a2a86053843f79a546ca081c24d2982e79ef1201533'
 related:
   - "[[2026-12-08-external-agent-mcp-plan]]"
 ---
@@ -758,6 +758,36 @@ related:
 - `S06` `verify:` `ruff check + ruff format --check on touched files` -> `pass`
 - `S06` `verify:` `python -m dev.quality.types` -> `pass`
 - `S06` `verify:` `lint-imports --config .importlinter --no-cache: 31 kept` -> `pass`
+- `S15` `A` `src/cadrumo/application/operations/secret_reply.py`
+- `S15` `A` `src/cadrumo/application/user_profile/api_key_administration.py`
+- `S15` `A` `src/cadrumo/application/operations/tests/test_secret_reply.py`
+- `S15` `A` `src/cadrumo/application/user_profile/tests/test_api_key_administration.py`
+- `S15` `M` `src/cadrumo/adapters/persistence/storage/custody/tests/test_api_key_store.py`
+- `S15` `M` `src/cadrumo/entrypoints/operation_composition.py`
+- `S15` `M` `src/cadrumo/entrypoints/operation_composition_general.py`
+- `S15` `M` `src/cadrumo/entrypoints/operation_composition_inputs.py`
+- `S15` `M` `src/cadrumo/_data/operations/contract_manifest.json`
+- `S15` `M` `src/cadrumo_client/contracts/operation_access.py`
+- `S15` `M` `src/cadrumo_runtime/contracts/profile_worker.py`
+- `S15` `M` `src/cadrumo_runtime/adapters/profile_worker_transport.py`
+- `S15` `M` `src/cadrumo_runtime/adapters/profile_worker_operation_client.py`
+- `S15` `M` `src/cadrumo_runtime/host/operation_authority.py`
+- `S15` `M` `src/cadrumo_runtime/host/operation_host.py`
+- `S15` `M` `src/cadrumo_runtime/host/operation_projection.py`
+- `S15` `M` `src/cadrumo_runtime/host/profile_connection_operations.py`
+- `S15` `M` `src/cadrumo_runtime/host/worker_operation_requests.py`
+- `S15` `M` `src/cadrumo_runtime/host/tests/test_projection_pages.py`
+- `S15` `M` `dev/quality/metadata/import_load_targets.json`
+- `S15` `M` `dev/quality/metadata/import_load_targets.cadrumo.json`
+- `S15` `M` `dev/quality/metadata/import_load_targets.cadrumo_client.json`
+- `S15` `M` `dev/quality/metadata/import_load_targets.cadrumo_mcp.json`
+- `S15` `M` `dev/quality/metadata/import_load_targets.cadrumo_runtime.json`
+- `S15` `verify:` `pytest -m 'os_keychain or unit' -n0 test_api_key_store.py test_api_key_administration.py test_secret_reply.py (16 passed; Linux and macOS store cases not run on this system)` -> `pass`
+- `S15` `verify:` `pytest runtime operation host, profile worker, projection pages, worker transport and cadrumo_mcp suites (490 passed after the projection-pages seam fix)` -> `pass`
+- `S15` `verify:` `pytest contract manifest and operations suites` -> `pass`
+- `S15` `verify:` `dev.operation_contract_manifest.generate --check` -> `pass`
+- `S15` `verify:` `dev.quality.types --full (no type diagnostics)` -> `pass`
+- `S15` `verify:` `ruff check, ruff format --check, venv ty and gate ty on touched files; lint-imports 31 kept` -> `pass`
 
 ## Notes
 
@@ -831,3 +861,8 @@ related:
 - `S05` A profile login after an attach on the same connection stays allowed; only attach-after-login and a second attach are refused.
 - `S06` The installed door path looks the descriptor up as cadrumo-mcp-door; its image and invocation are verified by the installed verifier. The tests hold the door's module arguments and, for the installed path, the image comparison.
 - `S06` Ran on Windows only; the door tests are written for every system.
+- `S15` The desktop window does not read the secret reply frame yet: the native person-operations client is not in this Step's files and takes it up when the Settings key section is built.
+- `S15` Removal deletes through the store's remove, the one place S09 hooks to retire the key's live sessions; no session fencing was added here.
+- `S15` Narrowing takes chosen operation ids; no operation-group catalogue exists yet, so a key narrows to listed operations. Expiry is stored, not enforced.
+- `S15` Each display is recorded by the operation journal (time, key id in the request, session); the list shows no last used or last displayed yet.
+- `S15` The import load census also listed two door-admission modules that exist only as another lane's uncommitted files; those two entries were left out.

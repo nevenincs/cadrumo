@@ -34,7 +34,7 @@ from cadrumo_client.contracts.deadline_budget import DEFAULT_TIMEOUT_POLICY
 from cadrumo_client.contracts.operation_access import operation_management_action
 from cadrumo_client.contracts.projection_pages import PROJECTION_PAGE_BYTES
 from cadrumo_client.contracts.submission_payload import FinancialOperandInputDescriptor
-from cadrumo_client.transport.frame_io import read_document, write_document
+from cadrumo_client.transport.frame_io import read_document, write_document, write_secret
 from cadrumo_client.transport.native_wake import NativeWake
 from cadrumo_client.transport.protected_frames import read_operation_input
 from cadrumo_client.transport.transport_cleanup import close_transport_after_failure
@@ -552,9 +552,12 @@ async def _serve_read(channel: WorkerChannel, operations: ProfileWorkerOperation
     """
     prepared = False
     try:
-        async with _read_reply(operations, request) as reply:
+        async with _read_reply(operations, request) as (reply, secret):
             prepared = True
-            write_document(channel, reply, deadline=time.monotonic() + 5)
+            deadline = time.monotonic() + 5
+            write_document(channel, reply, deadline=deadline)
+            if secret is not None:
+                write_secret(channel, secret, deadline=deadline)
     except Exception as fault:
         refusal = None if prepared else read_refusal(fault)
         if refusal is None:
@@ -579,45 +582,67 @@ def _delivered_result(request: _ReadRequest, reply: BaseModel) -> OperationId | 
 
 
 @asynccontextmanager
-async def _read_reply(operations: ProfileWorkerOperationHost, request: _ReadRequest) -> AsyncGenerator[BaseModel]:
-    """Lend the reply of one read while its disclosure guard is held."""
+async def _read_reply(
+    operations: ProfileWorkerOperationHost, request: _ReadRequest
+) -> AsyncGenerator[tuple[BaseModel, bytearray | None]]:
+    """Lend the reply of one read, and the secret reply it hands over, while its disclosure guard is held."""
     if isinstance(request, ProfileWorkerManageRequest):
         async with _management_reply(operations, request) as managed:
-            yield managed
+            yield managed, None
         return
     if isinstance(request, ProfileWorkerObserveRequest):
         async with operations.observe(request.session_id, request.observation, frontend=request.frontend) as (
             observation,
             release,
         ):
-            yield ProfileWorkerObservation(
-                identity=operations.custody.identity,
-                request_id=request.request_id,
-                observation=observation,
-                release=release,
+            yield (
+                ProfileWorkerObservation(
+                    identity=operations.custody.identity,
+                    request_id=request.request_id,
+                    observation=observation,
+                    release=release,
+                ),
+                None,
             )
         return
     if isinstance(request, ProfileWorkerProjectPageRequest):
         async with operations.project_page(
             request.session_id, request.projection, frontend=request.frontend, page=request.page
         ) as (page, release):
-            yield ProfileWorkerProjectionPage(
-                identity=operations.custody.identity,
-                request_id=request.request_id,
-                page=page,
-                release=release,
+            yield (
+                ProfileWorkerProjectionPage(
+                    identity=operations.custody.identity,
+                    request_id=request.request_id,
+                    page=page,
+                    release=release,
+                ),
+                None,
             )
         return
     async with operations.project(request.session_id, request.projection, frontend=request.frontend) as (
         document,
         release,
     ):
-        yield ProfileWorkerProjection(
-            identity=operations.custody.identity,
-            request_id=request.request_id,
-            document=document,
-            release=release,
+        # The settled result of an act that left a secret reply hands it over once, to its own session.
+        secret = (
+            operations.take_secret_reply(request.projection.operation_id, request.session_id)
+            if isinstance(request.projection, OperationResultProjectionRequestV1)
+            else None
         )
+        try:
+            yield (
+                ProfileWorkerProjection(
+                    identity=operations.custody.identity,
+                    request_id=request.request_id,
+                    document=document,
+                    release=release,
+                    secret_byte_count=None if secret is None else len(secret),
+                ),
+                secret,
+            )
+        finally:
+            if secret is not None:
+                secret[:] = bytes(len(secret))
 
 
 @asynccontextmanager

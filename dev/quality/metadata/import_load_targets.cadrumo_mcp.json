@@ -22,6 +22,7 @@
         "cadrumo_mcp.mcp.authority_query",
         "cadrumo_mcp.mcp.bounded_pages",
         "cadrumo_mcp.mcp.corpus_query",
+        "cadrumo_mcp.mcp.http_door",
         "cadrumo_mcp.mcp.lifecycle_notices",
         "cadrumo_mcp.mcp.main",
         "cadrumo_mcp.mcp.operation_contract_cache",

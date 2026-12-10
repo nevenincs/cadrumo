@@ -10,18 +10,22 @@ capture taken before the case.
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import gzip
 import json
 import sys
-from collections.abc import Callable, Iterator
+from collections.abc import AsyncGenerator, Callable, Generator, Iterator
+from contextlib import asynccontextmanager, contextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from types import SimpleNamespace
+from typing import cast
 from uuid import UUID, uuid4
 
 import pytest
-from pydantic import SecretBytes
+from pydantic import BaseModel, SecretBytes
 
 from cadrumo.adapters.persistence.profile.tests.sealed_profile_world import copied_profile_world, sealed_profile_world
 from cadrumo.adapters.persistence.storage.custody import api_key_store as store_module
@@ -44,7 +48,24 @@ from cadrumo.adapters.persistence.storage.custody.paths import profile_custody_p
 from cadrumo.adapters.persistence.storage.master_key.active_session import get_active_master_key
 from cadrumo.adapters.persistence.storage.tests.profile_capsule_runtime import profile_authority_contexts
 from cadrumo.adapters.persistence.storage.tests.profile_session_setup import reset_test_profile_session
+from cadrumo.application.operations.models import OperationIdentity, OperationRequest, new_operation_id
+from cadrumo.application.operations.owner import OperationExecutorContext
+from cadrumo.application.operations.secret_reply import OperationSecretReplies
 from cadrumo.application.user_profile.access_contracts import KeyState, ProfileAccessBinding
+from cadrumo.application.user_profile.api_key_administration import (
+    API_KEY_ADD_DEFINITION_ID,
+    API_KEY_DISPLAY_DEFINITION_ID,
+    API_KEY_LIST_DEFINITION_ID,
+    API_KEY_REMOVE_DEFINITION_ID,
+    ApiKeyAddRequest,
+    ApiKeyAddResult,
+    ApiKeyAdministrationExecutor,
+    ApiKeyListResult,
+    ApiKeyProfileRequest,
+    ApiKeyRemoveResult,
+    ApiKeyRequest,
+    ProfileDataKeyLoan,
+)
 from cadrumo.application.user_profile.api_key_store_port import (
     ApiKeyMetadata,
     ApiKeyStoreError,
@@ -55,6 +76,7 @@ from cadrumo.application.user_profile.api_key_store_port import (
 from cadrumo.application.user_profile.automation_custody_port import AutomationSecretStore, NativeSecretBackend
 from cadrumo.application.user_profile.capsule_archive import export_profile_capsule_archive
 from cadrumo.application.user_profile.registration import register_profile_with_credentials
+from cadrumo.core.operations import OperationEffect, profile_operation_subject
 from cadrumo.core.storage_taxonomy import StorageCategory
 from cadrumo.tests.os_keychain_hook import require_os_credential_store
 from cadrumo_client.contracts.access_refusals import KeyVerificationOutcome
@@ -400,3 +422,80 @@ def test_the_deletion_inventory_counts_a_key_and_the_backup_archive_carries_none
     assert record_name.encode() not in expanded
     for name in ("verifier", "recoverable_copy", "wrapped_dek"):
         assert stored[name].encode() not in expanded
+
+
+@dataclass
+class _Recorder:
+    """The supervisor's events, cancellation scope and operand store as the key acts use them."""
+
+    effects: list[OperationEffect] = field(default_factory=list[OperationEffect])
+    results: list[BaseModel] = field(default_factory=list[BaseModel])
+
+    async def phase(self, phase_code: str) -> None:
+        del phase_code
+
+    async def effect(self, effect: OperationEffect) -> None:
+        self.effects.append(effect)
+
+    @asynccontextmanager
+    async def irreversible_section(self) -> AsyncGenerator[None]:
+        yield
+
+    async def put(self, operand: BaseModel, *, written_at: datetime) -> str:
+        del written_at
+        self.results.append(operand)
+        return str(len(self.results))
+
+
+def test_the_persons_key_acts_hand_the_key_only_to_the_secret_reply(subject: _Subject) -> None:
+    profile_id = subject.binding.profile_id
+    session_id = uuid4()
+    replies = OperationSecretReplies()
+
+    @contextmanager
+    def lend(identity: OperationIdentity, requested: UUID) -> Generator[ProfileDataKeyLoan]:
+        del identity
+        assert requested == profile_id
+        yield ProfileDataKeyLoan(binding=subject.binding, dek=subject.dek)
+
+    def open_reply(identity: OperationIdentity) -> Callable[[bytearray], None]:
+        return lambda payload: replies.deposit(identity.operation_id, session_id, payload)
+
+    executor = ApiKeyAdministrationExecutor(store=subject.store, data_key=lend, secret_reply=open_reply)
+
+    def run(definition_id: str, payload: BaseModel) -> tuple[_Recorder, bytearray | None]:
+        subject_ref = profile_operation_subject(str(profile_id))
+        identity = OperationIdentity(
+            operation_id=new_operation_id(), definition_id=definition_id, subject_ref=subject_ref
+        )
+        recorder = _Recorder()
+        context = SimpleNamespace(identity=identity, events=recorder, operands=recorder, cancellation=recorder)
+        request = OperationRequest[BaseModel](definition_id=definition_id, subject_ref=subject_ref, payload=payload)
+        asyncio.run(executor.execute(request, cast(OperationExecutorContext, context)))
+        return recorder, replies.take(identity.operation_id, session_id)
+
+    added, add_reply = run(API_KEY_ADD_DEFINITION_ID, ApiKeyAddRequest(profile_id=profile_id, label="Outside agent"))
+    assert add_reply is not None
+    sent = json.loads(add_reply)
+    key = SecretBytes(sent["key"].encode())
+    result = added.results[-1]
+    assert isinstance(result, ApiKeyAddResult) and added.effects[-1] is OperationEffect.UPDATED
+    assert sent["kind"] == "api_key" and sent["key_id"] == str(result.key.key_id)
+    assert result.key.all_eligible and result.key.expires_at == result.key.created_at + timedelta(days=30)
+    assert sent["key"] not in result.model_dump_json() + repr(result)
+    assert subject.store.verify(key).outcome is KeyVerificationOutcome.VERIFIED
+
+    _, display_reply = run(
+        API_KEY_DISPLAY_DEFINITION_ID, ApiKeyRequest(profile_id=profile_id, key_id=result.key.key_id)
+    )
+    assert display_reply is not None and json.loads(display_reply) == sent
+
+    listed, _ = run(API_KEY_LIST_DEFINITION_ID, ApiKeyProfileRequest(profile_id=profile_id))
+    assert listed.results[-1] == ApiKeyListResult(profile_id=profile_id, keys=(result.key,))
+
+    removed, remove_reply = run(
+        API_KEY_REMOVE_DEFINITION_ID, ApiKeyRequest(profile_id=profile_id, key_id=result.key.key_id)
+    )
+    assert remove_reply is None
+    assert removed.results[-1] == ApiKeyRemoveResult(profile_id=profile_id, key_id=result.key.key_id, removed=True)
+    assert subject.store.verify(key).outcome is KeyVerificationOutcome.KEY_ABSENT
