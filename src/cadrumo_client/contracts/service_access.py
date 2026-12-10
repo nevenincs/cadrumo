@@ -353,10 +353,10 @@ DOOR_PORT_DEFAULT = 23745
 
 
 class DoorSwitch(BaseModel):
-    """The runtime-owned switch record of one storage root; it holds no private data and starts off."""
+    """The runtime-owned switch record of one storage root; it holds no private data and starts on."""
 
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
-    on: bool = False
+    on: bool = True
     bind: DoorBind = DoorBind.ALL_INTERFACES
     address: Annotated[str, Field(min_length=2, max_length=64)] | None = None
     """The one address the door binds beyond loopback; only the ``one_address`` choice names one."""
@@ -378,7 +378,7 @@ class DoorSwitch(BaseModel):
 
 
 DOOR_SWITCH_DEFAULT = DoorSwitch(port=DOOR_PORT_DEFAULT, revision=0)
-"""The switch of a root that has never had one written: off, on every interface, on the default port."""
+"""The switch of a root with no readable record, also after an upgrade: on, every interface, default port."""
 
 
 class DoorSwitchOff(BaseModel):

@@ -79,7 +79,7 @@ export function agentAccessFixture({
   const iso = (days: number) =>
     new Date(now().getTime() + days * DAY).toISOString();
   let door: DoorSwitch = {
-    on: false,
+    on: true,
     bind: "all_interfaces",
     address: null,
     port: DOOR_DEFAULT_PORT,

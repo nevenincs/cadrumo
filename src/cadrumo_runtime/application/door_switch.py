@@ -1,8 +1,8 @@
 """The door's switch record of one storage root: on or off, bind and port, under a revision.
 
 The record holds no private data. A root that has never had one written, or
-whose record cannot be read, reads as the default: off, on every interface, on
-the default port, also after an upgrade. Every change is made under the
+whose record cannot be read, reads as the default: on, every interface, default
+port, also after an upgrade. Every change is made under the
 record's lock, checked against the revision the caller saw, and published
 atomically with the next revision.
 """

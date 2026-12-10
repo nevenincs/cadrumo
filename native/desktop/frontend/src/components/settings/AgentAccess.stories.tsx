@@ -16,8 +16,8 @@ type Args = ComponentProps<typeof ExternalApplications>;
 
 const NOOP = () => undefined;
 
-const OFF: DoorSwitch = {
-  on: false,
+const DEFAULT_DOOR: DoorSwitch = {
+  on: true,
   bind: "all_interfaces",
   address: null,
   port: DOOR_DEFAULT_PORT,
@@ -50,7 +50,7 @@ const meta = {
   title: "Shell/Settings/External applications",
   parameters: { surface: "chrome" },
   args: {
-    door: { kind: "known", value: OFF },
+    door: { kind: "known", value: DEFAULT_DOOR },
     keys: { kind: "known", value: { keys: KEYS } },
     locale: "en",
     defaultAddress: "127.0.0.1",
@@ -74,6 +74,9 @@ type Story = StoryObj<typeof meta>;
 
 export const SwitchOff: Story = {
   name: "Switch off",
+  args: {
+    door: { kind: "known", value: { ...DEFAULT_DOOR, on: false, revision: 1 } },
+  },
 };
 
 export const ListeningOnLoopback: Story = {
@@ -81,7 +84,7 @@ export const ListeningOnLoopback: Story = {
   args: {
     door: {
       kind: "known",
-      value: { ...OFF, on: true, bind: "this_computer_only", revision: 3 },
+      value: { ...DEFAULT_DOOR, bind: "this_computer_only", revision: 3 },
     },
   },
 };
@@ -89,7 +92,7 @@ export const ListeningOnLoopback: Story = {
 export const ListeningOnAllInterfaces: Story = {
   name: "Listening on all interfaces, with the warning",
   args: {
-    door: { kind: "known", value: { ...OFF, on: true, revision: 4 } },
+    door: { kind: "known", value: { ...DEFAULT_DOOR, revision: 4 } },
   },
 };
 

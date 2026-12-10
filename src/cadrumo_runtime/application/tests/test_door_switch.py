@@ -1,4 +1,4 @@
-"""The door's switch record: off by default, changed only at the revision the caller saw, one revision per change."""
+"""The door's switch record: on by default, changed only at the revision the caller saw, one revision per change."""
 
 from __future__ import annotations
 
@@ -14,10 +14,10 @@ from ..door_switch import DoorSwitchStore
 pytestmark = [pytest.mark.unit, pytest.mark.hex_core]
 
 
-def test_a_root_with_no_record_reads_off_on_every_interface_and_the_default_port(tmp_path: Path) -> None:
+def test_a_root_with_no_record_reads_on_on_every_interface_and_the_default_port(tmp_path: Path) -> None:
     switch = DoorSwitchStore(tmp_path).read()
     assert (switch.on, switch.bind, switch.address, switch.port, switch.revision) == (
-        False,
+        True,
         DoorBind.ALL_INTERFACES,
         None,
         DOOR_PORT_DEFAULT,
@@ -27,9 +27,9 @@ def test_a_root_with_no_record_reads_off_on_every_interface_and_the_default_port
 
 def test_a_change_publishes_the_next_revision_and_a_stale_revision_is_refused(tmp_path: Path) -> None:
     store = DoorSwitchStore(tmp_path)
-    turned_on = store.change(lambda switch: switch.model_copy(update={"on": True, "port": 24000}), expected_revision=0)
-    assert (turned_on.on, turned_on.port, turned_on.revision) == (True, 24000, 1)
-    assert DoorSwitchStore(tmp_path).read() == turned_on
+    moved = store.change(lambda switch: switch.model_copy(update={"port": 24000}), expected_revision=0)
+    assert (moved.on, moved.port, moved.revision) == (True, 24000, 1)
+    assert DoorSwitchStore(tmp_path).read() == moved
     with pytest.raises(DoorSwitchError) as refused:
         store.change(lambda switch: switch.model_copy(update={"port": 25000}), expected_revision=0)
     assert refused.value.reason is DoorSwitchRefusal.CHANGED
@@ -38,9 +38,9 @@ def test_a_change_publishes_the_next_revision_and_a_stale_revision_is_refused(tm
     assert (turned_off.on, turned_off.port, turned_off.revision) == (False, 24000, 2)
 
 
-def test_an_unreadable_record_reads_as_off(tmp_path: Path) -> None:
+def test_an_unreadable_record_reads_as_the_default(tmp_path: Path) -> None:
     store = DoorSwitchStore(tmp_path)
-    store.change(lambda switch: switch.model_copy(update={"on": True}), expected_revision=0)
+    store.change(lambda switch: switch.model_copy(update={"on": False}), expected_revision=0)
     record = next((tmp_path / ".runtime").glob("door-switch.json"))
     record.write_text('{"on": true, "on": false}', encoding="utf-8")
-    assert not store.read().on
+    assert store.read().on

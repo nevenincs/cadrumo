@@ -5,7 +5,7 @@ tags:
 date: '2026-12-08'
 modified: '2026-12-10'
 body_schema: 'body-v2'
-body_hash: 'sha256:9a033d6f3cf3c097e4b4166ee246066870daf1baae7e440f67a56d3b7a5af43a'
+body_hash: 'sha256:4c3dfdeacd9e9eb05f35034bb102601b1381a9d055393ba850b2237aebe803db'
 related:
   - "[[2026-12-08-external-agent-mcp-plan]]"
 ---
@@ -1020,6 +1020,15 @@ related:
 - `S20` `M` `dev/mcp_eval/door_ladder/desktop_acts.py`
 - `S20` `verify:` `door ladder focused tests 70 passed` -> `pass`
 - `S20` `verify:` `ruff, ty, lint-imports` -> `pass`
+- `S07` `M` `src/cadrumo_runtime/application/door_switch.py`
+- `S07` `M` `src/cadrumo_runtime/application/tests/test_door_switch.py`
+- `S07` `M` `src/cadrumo_client/contracts/tests/test_door_access.py`
+- `S07` `M` `dev/packaging/tests/test_native_door_port.py`
+- `S07` `M` `native/desktop/frontend/src/dev/agentAccessFixture.ts`
+- `S07` `M` `native/desktop/frontend/src/components/settings/AgentAccess.stories.tsx`
+- `S07` `verify:` `pytest door switch focused` -> `pass`
+- `S07` `verify:` `operation contract manifest --check` -> `pass`
+- `S07` `verify:` `host-contract agent-access --check` -> `pass`
 
 ## Notes
 

@@ -192,9 +192,9 @@ def _switch(**members: Any) -> dict[str, Any]:
     return {"port": 23745, "revision": 0, **members}
 
 
-def test_a_switch_record_starts_off_and_reaches_all_interfaces() -> None:
+def test_a_switch_record_starts_on_and_reaches_all_interfaces() -> None:
     record = DoorSwitch.model_validate_json(json.dumps(_switch()))
-    assert record.on is False
+    assert record.on is True
     assert record.bind is DoorBind.ALL_INTERFACES
     assert record.address is None
 

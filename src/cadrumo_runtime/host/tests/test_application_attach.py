@@ -549,14 +549,14 @@ def test_the_door_hears_the_switch_on_admission_and_on_every_change_and_the_atta
     with _served(tmp_path, descriptor=False) as runtime:
         desktop, secret = _registered_door(runtime, monkeypatch)
         assert desktop.ask(f"to_door connect registration {secret}") == {"connected": 0, "control": True}
-        assert desktop.ask("to_door heard 1") == {"heard": [[False, 0]]}
+        assert desktop.ask("to_door heard 1") == {"heard": [[True, 0]]}
 
         # The person's act writes the record; the runtime's next pass pushes it.
         DoorSwitchStore(tmp_path).change(lambda switch: switch.model_copy(update={"on": True}), expected_revision=0)
         runtime.profiles.observe_door_switch()
-        assert desktop.ask("to_door heard 2") == {"heard": [[False, 0], [True, 1]]}
+        assert desktop.ask("to_door heard 2") == {"heard": [[True, 0], [True, 1]]}
 
         # Off from the attach, with nobody signed in.
         assert desktop.ask("switch_off") == {"switch": [False, 2]}
-        assert desktop.ask("to_door heard 3") == {"heard": [[False, 0], [True, 1], [False, 2]]}
+        assert desktop.ask("to_door heard 3") == {"heard": [[True, 0], [True, 1], [False, 2]]}
         assert not DoorSwitchStore(tmp_path).read().on

@@ -17,7 +17,7 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_core]
 def test_the_declared_door_port_is_the_switch_records_default() -> None:
     assert load(REPO_ROOT).components["mcp_door_port"] == DOOR_PORT_DEFAULT
     assert DOOR_SWITCH_DEFAULT.port == DOOR_PORT_DEFAULT
-    assert not DOOR_SWITCH_DEFAULT.on
+    assert DOOR_SWITCH_DEFAULT.on
 
 
 @pytest.mark.parametrize("port", ["11434", "80", "49152", "23743", "23744", '"23745"'])
