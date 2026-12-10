@@ -685,6 +685,14 @@
         "result": {
           "$ref": "#/$defs/AgentAccessOutcome_for_DoorSwitch"
         }
+      },
+      {
+        "args": null,
+        "command": "door_switch_off_attached",
+        "description": "Off is the one change the attach may make; it needs no sign-in.",
+        "result": {
+          "$ref": "#/$defs/AgentAccessOutcome_for_DoorSwitch"
+        }
       }
     ],
     "description": "The host's commands for the external-applications section, part of `HostCommands`. A read rejects with `{ code }` (`not_signed_in`, `refused`, `invalid` or `unavailable`). A change resolves with how it ended, which is never retried. A removal is refused as `invalid` unless `confirmed`.",
@@ -828,6 +836,14 @@
             }
           }
         ],
+        "result": {
+          "$ref": "#/$defs/AgentAccessOutcome_for_DoorSwitch"
+        }
+      },
+      {
+        "description": "Turns the door off on the application's attach, whoever is signed in.",
+        "method": "switchDoorOffAttached",
+        "parameters": [],
         "result": {
           "$ref": "#/$defs/AgentAccessOutcome_for_DoorSwitch"
         }

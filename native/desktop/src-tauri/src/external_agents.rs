@@ -25,6 +25,7 @@ use cadrumo_application::{
         endpoint::{Endpoint, OpenCancellation},
         events::Event,
         handshake::Cohort,
+        refusal::Refusal,
         timeout::TimeoutWait,
     },
 };
@@ -155,6 +156,19 @@ fn state_name(line: &[u8]) -> Option<&'static str> {
     NAMES.into_iter().find(|name| *name == named)
 }
 
+/// What turning the door's switch off on the attach came to.
+#[derive(Debug, PartialEq)]
+pub(crate) enum SwitchedOff {
+    /// The switch record as it stands after the change.
+    Switched(serde_json::Map<String, serde_json::Value>),
+    /// The runtime refused it with this code; nothing changed.
+    Refused(String),
+    /// No attached connection: nothing was sent.
+    NotAttached,
+    /// Sent, and no answer heard: it may have taken effect.
+    Unheard,
+}
+
 struct Inner {
     diagnostics: Arc<Diagnostics>,
     door: Mutex<Option<Door>>,
@@ -219,6 +233,22 @@ impl ExternalAgents {
                 HostStage::Agent,
                 failure(ErrorCode::SpawnFailed, "mcp_door_attach").caused_by(cause),
             ),
+        }
+    }
+
+    /// Turns the door's switch off on the attached connection, whoever is
+    /// signed in: off is the safe direction, which the runtime takes from the
+    /// verified desktop application alone.
+    pub(crate) fn switch_off(&self) -> SwitchedOff {
+        let Some(connection) = lock(&self.inner.attached).clone() else {
+            return SwitchedOff::NotAttached;
+        };
+        match connection.door_switch_off(TimeoutWait::new().deadline()) {
+            Ok(record) => SwitchedOff::Switched(record),
+            Err(refusal @ Refusal::Denied { .. }) => {
+                SwitchedOff::Refused(refusal.code().to_owned())
+            }
+            Err(_) => SwitchedOff::Unheard,
         }
     }
 
@@ -430,6 +460,7 @@ mod tests {
         agents.stop().unwrap();
         assert!(!crate::supervised::tests::alive(process_id));
         assert!(lock(&agents.inner.attached).is_none());
+        assert_eq!(agents.switch_off(), SwitchedOff::NotAttached);
         agents.start(fake_door(), target);
         assert!(lock(&agents.inner.door).is_none());
         std::fs::remove_dir_all(&root).unwrap();

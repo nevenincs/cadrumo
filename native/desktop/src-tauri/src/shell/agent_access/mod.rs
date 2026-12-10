@@ -19,6 +19,7 @@ pub(crate) mod wire;
 use super::relay::{self, Failure, Result, protocol};
 use super::user_profile::ProfileHost;
 use crate::agent::person::{HeldPerson, PersonEvent};
+use crate::external_agents::{ExternalAgents, SwitchedOff};
 use cadrumo_application::runtime_client::connection::SecretReply;
 use serde_json::{Value, json};
 use std::{sync::Arc, time::Duration};
@@ -209,7 +210,8 @@ pub fn commands<R: tauri::Runtime>() -> crate::app::Commands<R> {
         agent_key_display,
         agent_key_remove,
         door_switch_read,
-        door_switch_set
+        door_switch_set,
+        door_switch_off_attached
     ]
 }
 
@@ -330,6 +332,29 @@ pub async fn door_switch_set(
     }))
 }
 
+/// Turns the door off on this application's attach, whoever is signed in,
+/// including nobody. Off is the one change the attach may make.
+#[tauri::command]
+pub async fn door_switch_off_attached(
+    agents: State<'_, Arc<ExternalAgents>>,
+) -> Result<Outcome<Switch>> {
+    let agents = agents.inner().clone();
+    let switched = super::blocking(move || Ok(agents.switch_off())).await?;
+    switched_off(switched)
+}
+
+/// The outcome of a switch-off on the attach. A record that does not read as
+/// the switch is unknown: the change was answered.
+fn switched_off(switched: SwitchedOff) -> Result<Outcome<Switch>> {
+    match switched {
+        SwitchedOff::Switched(record) => Ok(serde_json::from_value(Value::Object(record))
+            .map_or(Outcome::Unknown, |result| Outcome::Completed { result })),
+        SwitchedOff::Refused(code) => Ok(Outcome::Refused { code, words: None }),
+        SwitchedOff::Unheard => Ok(Outcome::Unknown),
+        SwitchedOff::NotAttached => Err(Failure::new("unavailable")),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -397,5 +422,44 @@ mod tests {
         for bad in ["", "all", "--help", "6f1b0c1e-2a3d-4e5f-8a9b-0c1d2e3f4a5*"] {
             assert_eq!(key_payload(profile, bad).err().unwrap().code, "invalid");
         }
+    }
+
+    #[test]
+    fn a_switch_off_on_the_attach_answers_the_switch_or_why_not() {
+        let record = json!({
+            "on": false, "bind": "all_interfaces", "address": null, "port": 23745, "revision": 4
+        });
+        assert_eq!(
+            switched_off(SwitchedOff::Switched(record.as_object().unwrap().clone())).unwrap(),
+            Outcome::Completed {
+                result: Switch {
+                    on: false,
+                    bind: wire::Bind::AllInterfaces,
+                    address: None,
+                    port: 23745,
+                    revision: 4
+                }
+            }
+        );
+        // An answer that does not read as the switch still changed it.
+        assert_eq!(
+            switched_off(SwitchedOff::Switched(serde_json::Map::new())).unwrap(),
+            Outcome::Unknown
+        );
+        assert_eq!(
+            switched_off(SwitchedOff::Refused("peer_untrusted".into())).unwrap(),
+            Outcome::Refused {
+                code: "peer_untrusted".into(),
+                words: None
+            }
+        );
+        assert_eq!(
+            switched_off(SwitchedOff::Unheard).unwrap(),
+            Outcome::Unknown
+        );
+        assert_eq!(
+            switched_off(SwitchedOff::NotAttached).unwrap_err().code,
+            "unavailable"
+        );
     }
 }

@@ -82,6 +82,12 @@ fn schema() -> String {
                 vec![profile(), ("change", change.clone())],
                 switched.clone(),
             ),
+            method(
+                "switchDoorOffAttached",
+                "Turns the door off on the application's attach, whoever is signed in.",
+                vec![],
+                switched.clone(),
+            ),
         ],
     );
     let args = |items: crate::shell::host_schema::Arguments| Some(items);
@@ -124,6 +130,12 @@ fn schema() -> String {
                 "door_switch_set",
                 "",
                 args(vec![profile(), ("change", change)]),
+                switched.clone(),
+            ),
+            command(
+                "door_switch_off_attached",
+                "Off is the one change the attach may make; it needs no sign-in.",
+                None,
                 switched,
             ),
         ],

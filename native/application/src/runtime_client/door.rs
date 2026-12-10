@@ -32,6 +32,18 @@ fn registration_request(request_id: &str, process_id: u32, process_born: u64) ->
     })
 }
 
+/// The request that turns the door's switch off from the attach.
+fn switch_off_request(request_id: &str) -> Value {
+    json!({"action": "door_switch_off", "request_id": request_id})
+}
+
+/// The switch record a `door_switch_state` reply carries.
+fn switch_state(reply: &Map<String, Value>) -> Option<Map<String, Value>> {
+    (text(reply, "kind") == Some("door_switch_state"))
+        .then(|| reply.get("switch").and_then(Value::as_object).cloned())
+        .flatten()
+}
+
 /// The registration id of a `door_registered` reply.
 fn registered(reply: &Map<String, Value>) -> Option<String> {
     (text(reply, "kind") == Some("door_registered"))
@@ -48,6 +60,13 @@ impl Connection {
             return Err(self.fail(Refusal::InvalidFrame));
         }
         Ok(())
+    }
+
+    /// Turns the door's switch off on this attached connection, whoever is
+    /// signed in, and returns the switch record as it then stands.
+    pub fn door_switch_off(&self, deadline: Instant) -> Result<Map<String, Value>, Refusal> {
+        let reply = self.exchange(&switch_off_request(&request_id()), deadline)?;
+        switch_state(&reply).ok_or_else(|| self.fail(Refusal::InvalidFrame))
     }
 
     /// Registers the door this desktop started on its attached connection, and
@@ -92,6 +111,32 @@ mod tests {
                 "action": "door_registration", "request_id": "r2",
                 "process_id": 4242, "process_born": 133_900_000_000_000_000_u64,
             })
+        );
+    }
+
+    #[test]
+    fn the_switch_off_reply_carries_the_switch_record() {
+        assert_eq!(
+            switch_off_request("r3"),
+            json!({"action": "door_switch_off", "request_id": "r3"})
+        );
+        let record = json!({
+            "on": false, "bind": "all_interfaces", "address": null, "port": 23745, "revision": 4
+        });
+        let reply = |value: Value| value.as_object().unwrap().clone();
+        assert_eq!(
+            switch_state(&reply(
+                json!({"kind": "door_switch_state", "switch": record.clone()})
+            )),
+            record.as_object().cloned()
+        );
+        assert_eq!(
+            switch_state(&reply(json!({"kind": "door_registered", "switch": record}))),
+            None
+        );
+        assert_eq!(
+            switch_state(&reply(json!({"kind": "door_switch_state"}))),
+            None
         );
     }
 

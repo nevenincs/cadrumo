@@ -70,6 +70,7 @@ HOST_CONTRACTS: Final[Mapping[str, HostContract]] = {
     "agent-access": HostContract(
         _SHELL / "agent_access" / "agent_access.schema.json",
         "src/shell/agentAccessContract.ts",
+        ('import type { Authorized } from "../ipc/contract";',),
     ),
     "sign-in": HostContract(_SHELL / "sign_in" / "sign_in.schema.json", "src/ipc/signInContract.ts"),
     "aeat-sync": HostContract(_SHELL / "aeat_sync" / "aeat_sync.schema.json", "src/shell/aeatSyncContract.ts"),

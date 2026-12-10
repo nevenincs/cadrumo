@@ -5,7 +5,7 @@ tags:
 date: '2026-12-08'
 modified: '2026-12-10'
 body_schema: 'body-v2'
-body_hash: 'sha256:2dd823eaf3c6e1d25221d0ea7800a14cdbe5f9343f67191f4f05a99c6c858eee'
+body_hash: 'sha256:f033e480851cbfb9d39268e0ca55d93faf8e54e056b2e0dc805fdc8950ae6702'
 related:
   - "[[2026-12-08-external-agent-mcp-plan]]"
 ---
@@ -934,6 +934,19 @@ related:
 - `S20` `M` `dev/mcp_eval/tests/test_door_ladder_evaluation.py`
 - `S20` `verify:` `door ladder evaluation, gate, frames, provisioning and starter tests` -> `pass`
 - `S20` `verify:` `harness ladder R01-R04 R07-R09 R17 R19` -> `pass`
+- `S33` `M` `native/application/src/runtime_client/door.rs`
+- `S33` `M` `native/desktop/src-tauri/src/external_agents.rs`
+- `S33` `M` `native/desktop/src-tauri/src/shell/agent_access/mod.rs`
+- `S33` `M` `native/desktop/src-tauri/src/shell/agent_access/window_schema.rs`
+- `S33` `M` `native/desktop/src-tauri/src/shell/agent_access/agent_access.schema.json`
+- `S33` `M` `native/desktop/frontend/scripts/host_contract.py`
+- `S33` `M` `native/desktop/frontend/src/shell/agentAccessContract.ts`
+- `S33` `verify:` `desktop-host-unit-test agent_access (12 tests)` -> `pass`
+- `S33` `verify:` `desktop-host-unit-test external_agents (3 tests)` -> `pass`
+- `S33` `verify:` `cargo test application runtime_client::door (3 tests)` -> `pass`
+- `S33` `verify:` `ctest desktop.fmt desktop.clippy application.fmt application.clippy` -> `pass`
+- `S33` `verify:` `host-contract.mjs --module agent-access --check` -> `pass`
+- `S33` `verify:` `ruff check and format on host_contract.py` -> `pass`
 
 ## Notes
 
@@ -1031,3 +1044,5 @@ related:
 - `S33` Not run against a real runtime: the desktop crate has no runtime fixture, so attach, registration and re-registration after a runtime restart are untested end to end. Primary-only rests on assemble running only for the Primary GUI instance; the test covers that a second start on one host starts no second door.
 - `S33` Linux and macOS: the tests are written for every system but ran on Windows only.
 - `S20` Follow-up after close: key secret-reply and door key-binding detectors retargeted; runtime and door children load the ladder's own product source
+- `S33` Follow-up: the attach turns the door's switch off through `door_switch_off_attached,` which needs no sign-in and answers the switch, a refusal, or unknown when sent but unanswered; without an attach it is unavailable. The window port gains switchDoorOffAttached; the window code that calls it belongs to the settings section.
+- `S33` Follow-up: the fmt and dead-code failures seen at the S33 close were already gone at b87e328794; the four Rust quality gates pass on the current tree.

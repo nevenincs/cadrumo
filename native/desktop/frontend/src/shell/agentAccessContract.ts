@@ -2,6 +2,8 @@
 // host's own types, src-tauri/src/shell/agent_access/agent_access.schema.json; do not edit. Regenerate with
 // `node scripts/host-contract.mjs --module agent-access`; `--check` fails when it is stale.
 
+import type { Authorized } from "../ipc/contract";
+
 /**
  * How one change ended, as its terminal receipt says.
  */
@@ -186,6 +188,10 @@ export type AgentAccessPort = {
     profile: string,
     change: DoorSwitchChange,
   ): Promise<AgentAccessOutcome<DoorSwitch>>;
+  /**
+   * Turns the door off on the application's attach, whoever is signed in.
+   */
+  switchDoorOffAttached(): Promise<AgentAccessOutcome<DoorSwitch>>;
 };
 
 /**
@@ -219,6 +225,13 @@ export interface AgentAccessCommands {
   door_switch_read: { args: { profile: string }; result: DoorSwitch };
   door_switch_set: {
     args: { profile: string; change: DoorSwitchChange };
+    result: AgentAccessOutcome<DoorSwitch>;
+  };
+  /**
+   * Off is the one change the attach may make; it needs no sign-in.
+   */
+  door_switch_off_attached: {
+    args: Authorized;
     result: AgentAccessOutcome<DoorSwitch>;
   };
 }
