@@ -184,8 +184,13 @@ class RuntimeMcpAdapter:
         client: FrontendClient | None,
         surface: McpSurface = MCP_SURFACES[DEFAULT_MCP_SURFACE],
         requests_attendance: bool = False,
+        door: bool = False,
     ) -> None:
         """Bind a protocol connection to its profile rule, its surface and an optional lease.
+
+        With ``door``, ``client`` is the door's connection for one key, whose
+        session the runtime admitted by that key and verifies again before
+        every request; the adapter only uses it and never renews it.
 
         Without ``requests_attendance``, only the configured enrolled key can
         admit the named profile. With it, a call needing the profile requests
@@ -198,6 +203,8 @@ class RuntimeMcpAdapter:
         its authority to another profile. The protocol surface projects a finite
         operation/action ceiling into every runtime admission.
         """
+        if door and (client is None or requests_attendance):
+            raise ValueError("a door connection is given its key's admitted client")
         if requests_attendance and client is not None:
             raise ValueError("a connection requesting attendance starts with no lease")
         if not requests_attendance and profile_id is None:
@@ -208,7 +215,9 @@ class RuntimeMcpAdapter:
             raise FrontendRefusedError(AccessDenialCode.PROFILE_MISMATCH.value)
         self.profile_id: UUID | None = profile_id
         self.client = client
-        self.admission: McpAdmission | None = None if client is None else McpAdmission.KEY
+        self.admission: McpAdmission | None = (
+            None if client is None else McpAdmission.DOOR if door else McpAdmission.KEY
+        )
         self.surface = surface
         self._requests_attendance = requests_attendance
         self._named_profile_id = profile_id

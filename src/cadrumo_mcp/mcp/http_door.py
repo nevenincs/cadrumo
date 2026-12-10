@@ -35,9 +35,14 @@ drives it (the switch, the port and the reach the person chose) calls
 :meth:`DoorListener.open`, :meth:`DoorListener.rebind` and
 :meth:`DoorListener.close`.
 
-No key can be verified yet, so an admitted door refuses every request with
-401 and ``WWW-Authenticate: Bearer`` before it reads the request's body, and
-no MCP code runs behind it.
+MCP is served at :data:`MCP_PATH` with the same server and tools as the stdio
+mode, behind a bearer key on every request (:class:`DoorKeys`). The bearer's
+form is judged by the door alone; a request without a key of the current form,
+or with a key anywhere in its URL, is refused at once. Each key is verified by
+the runtime on a ticketed door connection of its own before any MCP code runs
+for the request, and before the secret has matched every refusal is the same
+401 with ``WWW-Authenticate: Bearer``, no reason and no body read. Neither
+Host nor Origin is checked, and no CORS header or OAuth metadata is served.
 """
 
 from __future__ import annotations
@@ -50,20 +55,26 @@ import ipaddress
 import socket
 import sys
 import threading
+import time
 from collections.abc import Callable, Generator
 from dataclasses import asdict, dataclass
 from enum import StrEnum
 from pathlib import Path
 from typing import Final, override
+from uuid import UUID
 
 import uvicorn
-from starlette.applications import Starlette
+from pydantic import SecretBytes
 from starlette.responses import Response
-from starlette.routing import Mount
-from starlette.types import Receive, Scope, Send
+from starlette.types import ASGIApp, Receive, Scope, Send
 
+from cadrumo.adapters.persistence.storage.custody.api_key_form import API_KEY_PREFIX, parse_api_key
 from cadrumo_client.contracts import service_access
+from cadrumo_client.contracts.contracts import RefusalError
 from cadrumo_client.contracts.service_access import DoorSwitch
+from cadrumo_client.transport.framing import VerifiedConnection
+from cadrumo_client.transport.frontend_client import FrontendClient
+from cadrumo_client.transport.frontend_client_contracts import FrontendRefusedError
 
 from .runtime_admission import DOOR_SECRET_BYTES, DoorAdmission
 
@@ -227,7 +238,7 @@ class _Served:
     task: asyncio.Task[None]
 
 
-def _uvicorn_config(application: Starlette) -> uvicorn.Config:
+def _uvicorn_config(application: ASGIApp) -> uvicorn.Config:
     return uvicorn.Config(
         application,
         http="h11",
@@ -246,7 +257,7 @@ class DoorListener:
 
     def __init__(
         self,
-        application: Starlette,
+        application: ASGIApp,
         *,
         on_state: Callable[[DoorBindResult], None] | None = None,
         address_retry_seconds: float = ADDRESS_RETRY_SECONDS,
@@ -364,20 +375,267 @@ class DoorListener:
             await item.task
 
 
-def door_application(admitted: Callable[[], bool]) -> Starlette:
-    """Return the door's application: 503 while not ``admitted``, otherwise 401 until a key can be verified.
+KEY_IDLE_SECONDS: Final = 600.0
+"""How long a key's runtime connection is kept with no request of that key in flight."""
+_KEY_FRAME_SECONDS: Final = 10.0
+_IDLE_SWEEP_SECONDS: Final = 30.0
+_BEARER: Final = b"bearer"
+_AUTHORIZATION: Final = b"authorization"
 
-    Neither answer reads the request's body.
+
+async def _refuse(scope: Scope, receive: Receive, send: Send) -> None:
+    """The one refusal before a key's secret matched: no reason, no body, the same for every cause."""
+    await Response(status_code=401, headers={"WWW-Authenticate": "Bearer"})(scope, receive, send)
+
+
+def presented_key(scope: Scope) -> tuple[UUID, bytearray] | None:
+    """Return the key id and the whole key of the request's one bearer, judged by form alone, or ``None``.
+
+    A key anywhere in the URL refuses the request, whatever its header says.
+    """
+    query = scope.get("query_string", b"")
+    path = scope.get("raw_path") or str(scope.get("path", "")).encode("utf-8", "replace")
+    if API_KEY_PREFIX in query or API_KEY_PREFIX in path:
+        return None
+    values = [value for name, value in scope.get("headers", ()) if name.lower() == _AUTHORIZATION]
+    if len(values) != 1:
+        return None
+    scheme, _, token = values[0].partition(b" ")
+    if scheme.lower() != _BEARER:
+        return None
+    parsed = parse_api_key(SecretBytes(token))
+    if parsed is None:
+        return None
+    return parsed[0], bytearray(token)
+
+
+def _wipe(buffer: bytearray) -> None:
+    buffer[:] = bytes(len(buffer))
+
+
+class _KeyBinding:
+    """One key in use: its runtime connection and session, its adapter, and the MCP sessions opened with it.
+
+    The MCP session manager is the key's own, so an MCP session id is found
+    only under the key that opened it.
+    """
+
+    def __init__(self, key_id: UUID, client: FrontendClient) -> None:
+        from mcp.server.streamable_http_manager import StreamableHTTPSessionManager
+        from mcp.server.transport_security import TransportSecuritySettings
+
+        from .runtime_adapter import RuntimeMcpAdapter
+        from .server import build_server
+
+        self.key_id = key_id
+        self.client = client
+        self.adapter = RuntimeMcpAdapter(profile_id=client.profile_id, client=client, door=True)
+        # The bearer is no ambient credential, so neither Host nor Origin is checked.
+        self.manager = StreamableHTTPSessionManager(
+            build_server(self.adapter),
+            security_settings=TransportSecuritySettings(enable_dns_rebinding_protection=False),
+        )
+        self.lock = asyncio.Lock()
+        self.in_flight = 0
+        self.last_used = time.monotonic()
+        self._stop = asyncio.Event()
+        self._task: asyncio.Task[None] | None = None
+        self._closing: asyncio.Task[None] | None = None
+
+    @property
+    def live(self) -> bool:
+        """Whether the key's session and connection still stand."""
+        return self._closing is None and not self.client.closed and self.client.holds_session
+
+    async def start(self) -> None:
+        """Run the key's MCP session manager until the binding closes."""
+        started = asyncio.Event()
+
+        async def run() -> None:
+            async with self.manager.run():
+                started.set()
+                await self._stop.wait()
+
+        self._task = asyncio.create_task(run(), name="cadrumo-mcp-door-key")
+        waiting = asyncio.create_task(started.wait())
+        await asyncio.wait({self._task, waiting}, return_when=asyncio.FIRST_COMPLETED)
+        if not started.is_set():
+            waiting.cancel()
+            self._task.result()
+
+    def close(self) -> asyncio.Task[None]:
+        """End the key's open MCP streams, then its adapter and runtime connection; once."""
+        if self._closing is None:
+            self._closing = asyncio.create_task(self._close(), name="cadrumo-mcp-door-key-close")
+        return self._closing
+
+    async def _close(self) -> None:
+        self._stop.set()
+        if self._task is not None:
+            with contextlib.suppress(Exception):
+                await self._task
+        await self.adapter.close()
+        await asyncio.to_thread(self.client.close)
+
+
+class DoorKeys:
+    """The keys in use at the door: one runtime connection, one key session and one MCP session manager per key.
+
+    Every request presents its key again; the runtime verifies it before any
+    MCP code runs for that request, and the door keeps no secret between
+    requests. Two clients of one key share its connection and are served one
+    request at a time. A key's connection ends when the runtime retires its
+    session, when the connection is lost, and when no request of the key came
+    for :data:`KEY_IDLE_SECONDS`.
+    """
+
+    def __init__(self, connect: Callable[[], VerifiedConnection], *, idle_seconds: float = KEY_IDLE_SECONDS) -> None:
+        """Open each key's connection with ``connect``, a ticketed door connection to the runtime."""
+        self._connect = connect
+        self._idle_seconds = idle_seconds
+        self._bindings: dict[UUID, _KeyBinding] = {}
+        self._admitting = asyncio.Lock()
+        self._sweeper: asyncio.Task[None] | None = None
+
+    def _open_client(self, key_id: UUID, key: bytearray) -> FrontendClient | None:
+        try:
+            connection = self._connect()
+        except (RefusalError, FrontendRefusedError, OSError):
+            _wipe(key)
+            return None
+        try:
+            return FrontendClient.on_door_key(connection, key_id, key, deadline=time.monotonic() + _KEY_FRAME_SECONDS)
+        except (RefusalError, FrontendRefusedError, OSError):
+            connection.close()
+            return None
+        except BaseException:
+            connection.close()
+            raise
+        finally:
+            _wipe(key)
+
+    async def _open(self, key_id: UUID, key: bytearray) -> _KeyBinding | None:
+        client = await asyncio.to_thread(self._open_client, key_id, key)
+        if client is None:
+            return None
+        binding = _KeyBinding(key_id, client)
+        loop = asyncio.get_running_loop()
+
+        def retired() -> None:
+            loop.call_soon_threadsafe(self._retire, binding)
+
+        try:
+            await binding.start()
+        except BaseException:
+            await binding.close()
+            raise
+        client.subscribe_session_retirement(retired)
+        if self._sweeper is None:
+            self._sweeper = asyncio.create_task(self._sweep(), name="cadrumo-mcp-door-idle")
+        return binding
+
+    def _retire(self, binding: _KeyBinding) -> None:
+        if self._bindings.get(binding.key_id) is binding:
+            del self._bindings[binding.key_id]
+        binding.close()
+
+    async def _sweep(self) -> None:
+        while True:
+            await asyncio.sleep(min(_IDLE_SWEEP_SECONDS, self._idle_seconds))
+            deadline = time.monotonic() - self._idle_seconds
+            for binding in tuple(self._bindings.values()):
+                if binding.in_flight == 0 and binding.last_used <= deadline:
+                    self._retire(binding)
+
+    async def _admitted(self, key_id: UUID, key: bytearray) -> _KeyBinding | None:
+        """Return the key's binding with this request's key verified and its lock held, or ``None`` when refused."""
+        async with self._admitting:
+            binding = self._bindings.get(key_id)
+            if binding is not None and not binding.live:
+                self._retire(binding)
+                binding = None
+            if binding is None:
+                binding = await self._open(key_id, key)
+                if binding is None:
+                    return None
+                self._bindings[key_id] = binding
+                await binding.lock.acquire()
+                return binding
+        await binding.lock.acquire()
+        try:
+            await asyncio.to_thread(
+                binding.client.present_door_key, key_id, key, deadline=time.monotonic() + _KEY_FRAME_SECONDS
+            )
+        except (RefusalError, FrontendRefusedError, OSError):
+            binding.lock.release()
+            if not binding.live:
+                self._retire(binding)
+            return None
+        except BaseException:
+            binding.lock.release()
+            raise
+        finally:
+            _wipe(key)
+        if not binding.live:
+            binding.lock.release()
+            self._retire(binding)
+            return None
+        return binding
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        """Serve one request at the MCP path: verify its bearer, then hand it to its key's MCP session manager."""
+        presented = presented_key(scope) if scope["type"] == "http" else None
+        if presented is None:
+            await _refuse(scope, receive, send)
+            return
+        binding = await self._admitted(*presented)
+        if binding is None:
+            await _refuse(scope, receive, send)
+            return
+        binding.in_flight += 1
+        try:
+            if scope.get("method") == "GET":
+                # A standing stream holds no request of the key's connection.
+                binding.lock.release()
+                await binding.manager.handle_request(scope, receive, send)
+            else:
+                try:
+                    await binding.manager.handle_request(scope, receive, send)
+                finally:
+                    binding.lock.release()
+        finally:
+            binding.in_flight -= 1
+            binding.last_used = time.monotonic()
+
+    async def close(self) -> None:
+        """End every key's streams and runtime connection."""
+        if self._sweeper is not None:
+            self._sweeper.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await self._sweeper
+            self._sweeper = None
+        bindings, self._bindings = tuple(self._bindings.values()), {}
+        await asyncio.gather(*(binding.close() for binding in bindings))
+
+
+def door_application(admitted: Callable[[], bool], keys: DoorKeys) -> ASGIApp:
+    """Return the door's application: 503 while not ``admitted``, otherwise MCP at its path behind the bearer.
+
+    No answer before a key is verified reads the request's body.
     """
 
     async def answer(scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            return
         if not admitted():
             await Response(status_code=503)(scope, receive, send)
             return
-        await Response(status_code=401, headers={"WWW-Authenticate": "Bearer"})(scope, receive, send)
+        if scope.get("path") == MCP_PATH:
+            await keys(scope, receive, send)
+            return
+        await _refuse(scope, receive, send)
 
-    # MCP is served at its streamable-HTTP path once keys are verified; until then every path answers alike.
-    return Starlette(routes=[Mount(MCP_PATH, app=answer), Mount("/", app=answer)])
+    return answer
 
 
 class DoorAdmissionState(StrEnum):
@@ -419,8 +677,10 @@ class DoorProcess:
         self._loop: asyncio.AbstractEventLoop | None = None
         self._switches: asyncio.Queue[DoorSwitch] = asyncio.Queue()
         self._admission = DoorAdmission(root, on_switch=self._switched, on_revoked=self._revoked)
+        self._keys = DoorKeys(self._admission.connect)
         self._listener = DoorListener(
-            door_application(lambda: self._admission.admitted), on_state=lambda state: report(asdict(state))
+            door_application(lambda: self._admission.admitted, self._keys),
+            on_state=lambda state: report(asdict(state)),
         )
 
     def _switched(self, switch: DoorSwitch) -> None:
@@ -489,4 +749,5 @@ class DoorProcess:
                 await following
             if self._listener.state.state is not DoorBindState.CLOSED:
                 await self._listener.close()
+            await self._keys.close()
             await asyncio.to_thread(self._admission.revoke)

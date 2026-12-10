@@ -44,6 +44,8 @@ class McpAdmission(StrEnum):
     """Authenticated by an enrolled key the person configured at launch, under the grant approved for it."""
     ATTENDED = "attended"
     """Admitted by the person's own decision under the sign-in they hold; it ends when that sign-in ends."""
+    DOOR = "door"
+    """Admitted by a key the outside agent presents to the door on every request, with nobody signed in."""
 
 
 NO_SESSION: Final = "none"

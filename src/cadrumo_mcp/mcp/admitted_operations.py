@@ -149,7 +149,18 @@ def _admitted_status(
 
     The scope counts its disclosures by category; ``disclosures`` names one
     page of the full list, which the reply carries beside the status.
+
+    A door session carries only its request's operation frames, so its status
+    says what the door verified for this request and nothing of the key.
     """
+    if admission is McpAdmission.DOOR:
+        return {
+            "outcome": "status",
+            "authenticated": True,
+            "grant_required": False,
+            "session": admission.value,
+            "surface": surface.name.value,
+        }
     status = status_on_surface(client.status().status, surface)
     reply: dict[str, Any] = {
         "outcome": "status",

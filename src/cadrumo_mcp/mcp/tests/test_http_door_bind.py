@@ -21,16 +21,18 @@ from typing import Any
 
 import httpx
 import pytest
-from starlette.applications import Starlette
+from starlette.types import ASGIApp
 
 from cadrumo_client.contracts.service_access import DoorBind as DoorReach
 from cadrumo_client.contracts.service_access import DoorSwitch
+from cadrumo_client.transport.framing import VerifiedConnection
 
 from ..http_door import (
     DoorAddress,
     DoorBind,
     DoorBindResult,
     DoorBindState,
+    DoorKeys,
     DoorListener,
     DoorProcess,
     bind_failure,
@@ -86,8 +88,12 @@ async def _assert_refused_unread(address: str, port: int) -> None:
     assert response.content == b""
 
 
-def _admitted() -> Starlette:
-    return door_application(lambda: True)
+def _no_runtime() -> VerifiedConnection:
+    raise AssertionError("no request without a well-formed key reaches the runtime")
+
+
+def _admitted() -> ASGIApp:
+    return door_application(lambda: True, DoorKeys(_no_runtime))
 
 
 def _run(scenario: Callable[[], Coroutine[Any, Any, None]]) -> None:
@@ -279,7 +285,7 @@ def test_a_door_without_its_control_connection_answers_503_unread() -> None:
     async def scenario() -> None:
         port = _free_port()
         admitted = False
-        listener = DoorListener(door_application(lambda: admitted))
+        listener = DoorListener(door_application(lambda: admitted, DoorKeys(_no_runtime)))
         try:
             assert (await listener.open(DoorBind(port, DoorReach.THIS_COMPUTER_ONLY))).state is DoorBindState.LISTENING
             response = await _answer("127.0.0.1", port)
