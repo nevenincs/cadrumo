@@ -9,12 +9,15 @@ of the profile in its detail.
 from __future__ import annotations
 
 import re
+import socket
+import time
 from collections.abc import Callable, Iterable, Mapping
 from contextlib import ExitStack
 from dataclasses import dataclass, field
 from functools import partial
 from pathlib import Path
 from typing import Final, Protocol
+from urllib.parse import urlsplit
 
 import anyio
 from mcp.types.version import LATEST_MODERN_VERSION
@@ -22,13 +25,16 @@ from mcp.types.version import LATEST_MODERN_VERSION
 from .catalogue import Rung
 from .door_client import LEGACY_ERA, TOOLS_LIST, ProtocolEra, bearer, door_session, plain_post
 from .evaluation import CheckOutcome, DriverMissingError, LadderCheckError, PartMissingError, RungCheck
-from .harness import DesktopStandIn, StartedDoor, development_runtime
+from .harness import DesktopStandIn, DoorReading, StartedDoor, development_runtime
 from .parts import DOOR_HTTP, DOOR_PIPE, DOOR_REGISTRATION, KEY_ADD, KEY_SECRET_REPLY, SWITCH, Part, missing_parts
 from .product_facts import ProductFacts
 from .verdicts import RungState
 
 REQUIRED_TOOLS: Final = frozenset({"status", "describe", "execute", "result_page"})
 """The tools every key-admitted client is listed."""
+
+LISTENER_SECONDS: Final = 30.0
+"""How long the door may take to open or close its listener after the switch changes, or to exit."""
 
 SURFACE_WORDS: Final = re.compile(r"(?i)\b(?:api[ _-]?keys?|switch|bind|port|console|terminal)\b")
 """Words no tool name, description or schema may carry."""
@@ -80,6 +86,14 @@ class StandIn(Protocol):
         """Add a key for ``profile`` and return it."""
         ...
 
+    def read_door(self, door: StartedDoor) -> DoorReading:
+        """Read the started door's parent and creation stamp as the starter reads them."""
+        ...
+
+    def end_door(self) -> int:
+        """End the starter's hold on the door, as its exit does, and return the door's exit code."""
+        ...
+
 
 type StandInFactory = Callable[[ExitStack, Path], StandIn]
 """Open the runtime and the stand-in on the run's resources."""
@@ -122,6 +136,7 @@ class DoorRun:
         self._open = open_stand_in
         self._resources = ExitStack()
         self._door: _Door | None = None
+        self._stand_in: StandIn | None = None
         self._failures: dict[str, DriverMissingError] = {}
 
     def _stage(self, name: str, parts: tuple[Part, ...], act: Callable[[], None]) -> None:
@@ -142,8 +157,9 @@ class DoorRun:
         if self._door is None:
 
             def start() -> None:
-                stand_in = self._open(self._resources, self.run_directory)
-                self._door = _Door(stand_in, stand_in.spawn_door())
+                if self._stand_in is None:
+                    self._stand_in = self._open(self._resources, self.run_directory)
+                self._door = _Door(self._stand_in, self._stand_in.spawn_door())
 
             self._stage("door", (DOOR_HTTP, DOOR_PIPE), start)
         if self._door is None:
@@ -199,6 +215,14 @@ class DoorRun:
         if KEY_ADD in rung.parts:
             self.keyed()
         return door
+
+    def retire(self) -> int:
+        """End the started door as its starter's exit does; a later rung starts and provisions a fresh one."""
+        door = self.door()
+        self._door = None
+        for key in door.keys.values():
+            key[:] = bytes(len(key))
+        return door.stand_in.end_door()
 
     def close(self) -> None:
         """End the door, the stand-in and the runtime, and wipe the keys."""
@@ -296,6 +320,89 @@ def _hygiene(run: DoorRun) -> RungCheck:
     return check
 
 
+def _accepts(url: str) -> bool:
+    address = urlsplit(url)
+    if address.hostname is None or address.port is None:
+        raise LadderCheckError("the door's URL names no host and port")
+    try:
+        with socket.create_connection((address.hostname, address.port), timeout=2):
+            return True
+    except OSError:
+        return False
+
+
+def _until_accepts(url: str, accepting: bool) -> bool:
+    """Wait until the door's port accepts, or refuses, within the listener bound."""
+    deadline = time.monotonic() + LISTENER_SECONDS
+    while time.monotonic() < deadline:
+        if _accepts(url) is accepting:
+            return True
+        time.sleep(0.25)
+    return False
+
+
+def _lifecycle(run: DoorRun) -> RungCheck:
+    def check(rung: Rung, reachable: frozenset[str]) -> CheckOutcome:
+        door = run.provision(rung)
+        reading = door.stand_in.read_door(door.started)
+        if reading.parent != reading.starter:
+            raise LadderCheckError("the door's parent is not its starter")
+        if reading.birth != door.started.birth:
+            raise LadderCheckError("the door's creation stamp is not the one its starter read at spawn")
+        if not reading.running:
+            raise LadderCheckError("the door exited while its starter lives")
+        return CheckOutcome(RungState.PASSED)
+
+    return check
+
+
+def _registered(run: DoorRun) -> RungCheck:
+    def check(rung: Rung, reachable: frozenset[str]) -> CheckOutcome:
+        # The stand-in's registration returns only once the door reports the control connection the runtime admitted.
+        door = run.provision(rung)
+        if not door.registered:
+            raise LadderCheckError("the door was not registered")
+        if not door.stand_in.read_door(door.started).running:
+            raise LadderCheckError("the registered door exited")
+        return CheckOutcome(RungState.PASSED)
+
+    return check
+
+
+def _listener(run: DoorRun) -> RungCheck:
+    def check(rung: Rung, reachable: frozenset[str]) -> CheckOutcome:
+        door = run.provision(rung)
+        url = door.started.url
+        if not _until_accepts(url, True):
+            raise LadderCheckError("the switch is on and the door's port does not accept")
+        door.stand_in.set_switch(on=False)
+        door.switched_on = False
+        if not _until_accepts(url, False):
+            raise LadderCheckError("the switch is off and the door's port still accepts")
+        if not door.stand_in.read_door(door.started).running:
+            raise LadderCheckError("the door exited when the switch went off")
+        run.switched()
+        if not _until_accepts(url, True):
+            raise LadderCheckError("the switch is on again and the door's port does not accept")
+        return CheckOutcome(RungState.PASSED)
+
+    return check
+
+
+def _starter_exit(run: DoorRun) -> RungCheck:
+    def check(rung: Rung, reachable: frozenset[str]) -> CheckOutcome:
+        door = run.provision(rung)
+        url = door.started.url
+        exit_code = run.retire()
+        if exit_code != 0:
+            raise LadderCheckError(f"the door exited with {exit_code} when its starter went")
+        if _accepts(url):
+            raise LadderCheckError("the door's port still accepts after its starter went")
+        return CheckOutcome(RungState.PASSED)
+
+    return check
+
+
 def _undriven(run: DoorRun, capability: str) -> RungCheck:
     def check(rung: Rung, reachable: frozenset[str]) -> CheckOutcome:
         run.provision(rung)
@@ -307,9 +414,6 @@ def _undriven(run: DoorRun, capability: str) -> RungCheck:
 def door_checks(run: DoorRun) -> Mapping[str, RungCheck]:
     """Return the check of every door rung, sharing one started door."""
     undriven: dict[str, str] = {
-        "door.lifecycle": "the starter's reading of the door's parent and creation stamp",
-        "door.registered": "the runtime's read of its door-class control connection",
-        "door.listener": "the listener check across the switch",
         "key.refused-set": "the key form, to derive a malformed bearer, an unknown key id and a wrong secret",
         "key.admitted": "the runtime's report of a key-admitted session",
         "read.profile": "the seeded nonce of each profile",
@@ -319,13 +423,16 @@ def door_checks(run: DoorRun) -> Mapping[str, RungCheck]:
         "retire.switch-off": "the open stream across the switch",
         "retire.key-removed": "the key removal act",
         "retire.key-expired": "a key with a one-minute expiry",
-        "retire.starter-exit": "the starter's exit",
         "activity.recorded": "the activity projection read",
         "reach.non-loopback": "the bind on all interfaces",
     }
     checks: dict[str, Callable[[Rung, frozenset[str]], CheckOutcome]] = {
         slug: _undriven(run, capability) for slug, capability in undriven.items()
     }
+    checks["door.lifecycle"] = _lifecycle(run)
+    checks["door.registered"] = _registered(run)
+    checks["door.listener"] = _listener(run)
+    checks["retire.starter-exit"] = _starter_exit(run)
     checks["http.no-bearer"] = _no_bearer(run)
     checks["mcp.handshake.legacy"] = _handshake(run, LEGACY_ERA)
     checks["mcp.handshake.modern"] = _handshake(run, LATEST_MODERN_VERSION)

@@ -25,9 +25,8 @@ from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Final
-from uuid import UUID, uuid4
+from uuid import UUID
 
-from cadrumo_client.contracts.service_access import ApplicationAttach, ApplicationAttached
 from cadrumo_client.transport.door_admission import register_door
 from cadrumo_client.transport.framing import VerifiedConnection
 from cadrumo_mcp.mcp.runtime_admission import DOOR_REGISTRATION_SECONDS, DOOR_SECRET_BYTES, open_runtime_connection
@@ -44,7 +43,7 @@ from dev.runtime_lifecycle.caller_owned_root import (
 )
 from dev.runtime_lifecycle.proof_support import Profile, create_profile
 
-from .evaluation import DriverMissingError
+from .desktop_acts import DesktopPerson, attach
 
 PROFILE_NAMES: Final = ("ladder-a", "ladder-b")
 """The synthetic profile pair every harness run creates."""
@@ -128,6 +127,16 @@ class StartedDoor:
     url: str
 
 
+@dataclass(frozen=True, slots=True)
+class DoorReading:
+    """The starter's kernel reading of the door it started: its parent, its creation stamp and the starter itself."""
+
+    parent: int
+    birth: int
+    starter: int
+    running: bool
+
+
 def native_interpreter() -> Path:
     """Return the interpreter process itself, as the runtime runs; a Windows venv redirector would parent the door.
 
@@ -158,6 +167,7 @@ class _DoorChild:
     def __init__(self, command: tuple[str, ...], environment: dict[str, str], log: Path) -> None:
         self._loop = asyncio.new_event_loop()
         self._unclaimed: list[dict[str, Any]] = []
+        self._exit: int | None = None
         with log.open("ab") as errors:
             self.process = self._loop.run_until_complete(
                 asyncio.create_subprocess_exec(
@@ -208,12 +218,15 @@ class _DoorChild:
         raise AcceptanceError(f"the door reported no {name} {value!r}; door exit {self.process.returncode}")
 
     def end(self) -> int:
-        """Close the starter pipe, the door's stop signal, and wait for its exit."""
+        """Close the starter pipe, the door's stop signal, and wait for its exit; a second call returns it again."""
+        if self._exit is not None:
+            return self._exit
         try:
             if self.process.stdin is not None:
                 self.process.stdin.close()
             try:
-                return self._loop.run_until_complete(asyncio.wait_for(self.process.wait(), _STOP_SECONDS))
+                self._exit = self._loop.run_until_complete(asyncio.wait_for(self.process.wait(), _STOP_SECONDS))
+                return self._exit
             except TimeoutError:
                 self.process.kill()
                 self._loop.run_until_complete(asyncio.wait_for(self.process.wait(), _STOP_SECONDS))
@@ -239,6 +252,7 @@ class DesktopStandIn:
         self._door: _DoorChild | None = None
         self._secret: bytearray | None = None
         self._port = _free_port()
+        self._persons: dict[str, DesktopPerson] = {}
 
     @property
     def profile_names(self) -> tuple[str, str]:
@@ -257,15 +271,28 @@ class DesktopStandIn:
         """Make the desktop's sessionless application attach to the runtime."""
         if self._attach is not None:
             return
-        connection = open_runtime_connection(self.runtime.root.resolve(), deadline=time.monotonic() + _FRAME_SECONDS)
-        self._resources.callback(connection.close)
-        request = ApplicationAttach(request_id=uuid4())
-        with connection.held_exchange(request, request.request_id, deadline=time.monotonic() + _FRAME_SECONDS) as held:
-            reply = held.reply().root
-        if not isinstance(reply, ApplicationAttached):
+        connection = self._connection()
+        try:
+            attach(connection)
+        except BaseException:
             connection.close()
-            raise AcceptanceError(f"the runtime answered the application attach with {type(reply).__name__}")
+            raise
+        self._resources.callback(connection.close)
         self._attach = connection
+
+    def _connection(self) -> VerifiedConnection:
+        return open_runtime_connection(self.runtime.root.resolve(), deadline=time.monotonic() + _FRAME_SECONDS)
+
+    def person(self, profile: str) -> DesktopPerson:
+        """Return the person signed in to the profile named ``profile`` on a desktop connection of their own."""
+        person = self._persons.get(profile)
+        if person is None:
+            match = [item for item in self.runtime.profiles if item.name == profile]
+            if not match:
+                raise AcceptanceError(f"no synthetic profile is named {profile!r}")
+            person = self._persons[profile] = DesktopPerson.sign_in(self._connection(), match[0])
+            self._resources.callback(person.close)
+        return person
 
     def detach(self) -> None:
         """Close the attach, as the desktop's exit does; the runtime then revokes the door."""
@@ -301,13 +328,31 @@ class DesktopStandIn:
         register_door(self._attach, door.process_id, door.birth, secret, deadline=time.monotonic() + _FRAME_SECONDS)
         self.door.await_state("admission", "registered", seconds=DOOR_REGISTRATION_SECONDS + _FRAME_SECONDS)
 
+    def read_door(self, door: StartedDoor) -> DoorReading:
+        """Read the door's parent and creation stamp from the kernel, as the desktop reads its own child."""
+        running = self.door.process.returncode is None
+        identity = native_process_identity(door.process_id, _owner())
+        return DoorReading(identity.parent_pid, identity.born, os.getpid(), running)
+
+    def end_door(self) -> int:
+        """Close the door's starter pipe, as the starter's exit does, and return the door's exit code."""
+        return self.door.end()
+
+    @property
+    def port(self) -> int:
+        """Return the port the stand-in's switch chooses."""
+        return self._port
+
     def set_switch(self, *, on: bool) -> None:
-        """Turn the switch on or off from the stand-in's desktop person session."""
-        raise DriverMissingError("the switch act")
+        """Turn the switch on or off, loopback only on the stand-in's port, as the first profile's desktop person."""
+        first, _ = self.profile_names
+        switched = self.person(first).set_switch(on=on, port=self._port)
+        if switched.on is not on:
+            raise AcceptanceError("the switch act did not leave the switch as asked")
 
     def add_key(self, profile: str, *, label: str) -> bytearray:
         """Add a key for the profile named ``profile`` by the real add act and return it from the real secret reply."""
-        raise DriverMissingError("the key add act and its secret reply")
+        return self.person(profile).add_key(label)
 
     def close(self) -> None:
         """End everything the stand-in started, the door first."""

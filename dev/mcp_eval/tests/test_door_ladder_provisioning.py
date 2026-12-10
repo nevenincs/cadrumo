@@ -15,7 +15,7 @@ import pytest
 
 from dev.mcp_eval.door_ladder.catalogue import Rung, rung
 from dev.mcp_eval.door_ladder.evaluation import CheckOutcome, PartMissingError, evaluate_rung
-from dev.mcp_eval.door_ladder.harness import StartedDoor
+from dev.mcp_eval.door_ladder.harness import DoorReading, StartedDoor
 from dev.mcp_eval.door_ladder.probe import DoorRun, StandIn, door_checks
 from dev.mcp_eval.door_ladder.product_facts import ProductFacts
 from dev.mcp_eval.door_ladder.verdicts import RungState
@@ -51,7 +51,7 @@ class RecordingStandIn:
 
     def spawn_door(self) -> StartedDoor:
         self.acts.append("spawn")
-        return StartedDoor(process_id=1, birth=0, url="http://door.invalid/mcp")
+        return StartedDoor(process_id=1, birth=0, url="http://127.0.0.1:1/mcp")
 
     def register_door(self, door: StartedDoor) -> None:
         self.acts.append("register")
@@ -61,6 +61,14 @@ class RecordingStandIn:
 
     def add_key(self, profile: str, *, label: str) -> bytearray:
         raise AssertionError("a rung without the key acts asked for a key")
+
+    def read_door(self, door: StartedDoor) -> DoorReading:
+        self.acts.append("read")
+        return DoorReading(parent=2, birth=door.birth, starter=2, running=True)
+
+    def end_door(self) -> int:
+        self.acts.append("end")
+        return 0
 
 
 def _door_run(tmp_path: Path, facts: ProductFacts) -> tuple[DoorRun, RecordingStandIn]:
@@ -72,23 +80,19 @@ def _door_run(tmp_path: Path, facts: ProductFacts) -> tuple[DoorRun, RecordingSt
     return DoorRun(tmp_path, facts, opened), stand_in
 
 
-def test_a_door_rung_starts_only_its_stages_and_fails_on_its_own_undriven_capability(tmp_path: Path) -> None:
+def test_a_door_rung_starts_only_its_stages_and_reads_the_door_its_starter_started(tmp_path: Path) -> None:
     run, stand_in = _door_run(tmp_path, DOOR_AND_SWITCH)
     checks = door_checks(run)
 
     lifecycle = evaluate_rung(rung("door.lifecycle"), DOOR_AND_SWITCH, frozenset(), checks["door.lifecycle"])
     started = list(stand_in.acts)
-    listener = evaluate_rung(rung("door.listener"), DOOR_AND_SWITCH, frozenset(), checks["door.listener"])
     registered = evaluate_rung(rung("door.registered"), DOOR_AND_SWITCH, frozenset(), checks["door.registered"])
+    retired = evaluate_rung(rung("retire.starter-exit"), DOOR_AND_SWITCH, frozenset(), checks["retire.starter-exit"])
 
-    assert started == ["spawn"]
-    assert stand_in.acts == ["spawn", "switch-on", "register"]
-    assert (
-        lifecycle.detail
-        == "the ladder has no driver for: the starter's reading of the door's parent and creation stamp"
-    )
-    assert listener.detail == "the ladder has no driver for: the listener check across the switch"
-    assert registered.detail == "the ladder has no driver for: the runtime's read of its door-class control connection"
+    assert started == ["spawn", "read"]
+    assert stand_in.acts == ["spawn", "read", "register", "read", "end"]
+    assert (lifecycle.detail, registered.detail, retired.detail) == ("", "", "")
+    assert (lifecycle.state, registered.state, retired.state) == (RungState.PASSED,) * 3
 
 
 def test_a_setup_act_the_product_lacks_is_a_missing_part_never_a_fail(tmp_path: Path) -> None:

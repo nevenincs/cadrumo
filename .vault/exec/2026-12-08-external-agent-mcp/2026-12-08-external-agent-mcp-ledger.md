@@ -5,7 +5,7 @@ tags:
 date: '2026-12-08'
 modified: '2026-12-10'
 body_schema: 'body-v2'
-body_hash: 'sha256:9f2da3d77c585fe0a351fd17b1613e61cf7c7fe90c233fa32361ab7f6ccbc5dd'
+body_hash: 'sha256:433f3be0441d26856839ac6d4083e3a0caab0367fa5fc522e7dfbbea0b292ecf'
 related:
   - "[[2026-12-08-external-agent-mcp-plan]]"
 ---
@@ -878,6 +878,10 @@ related:
 - `S15` `M` `src/cadrumo/application/operations/access_facts.py`
 - `S15` `verify:` `pytest -m '' access-facts coverage, access facts, surface facts (9 passed)` -> `pass`
 - `S15` `verify:` `operation_contract_manifest --check` -> `pass`
+- `S20` `A` `dev/mcp_eval/door_ladder/desktop_acts.py`
+- `S20` `M` `dev/mcp_eval/door_ladder/probe.py`
+- `S20` `verify:` `door ladder provisioning, evaluation, frames and starter tests` -> `pass`
+- `S20` `verify:` `harness ladder R01-R03 and R17` -> `pass`
 
 ## Notes
 
@@ -965,3 +969,4 @@ related:
 - `S09` The clock is taken as trusted: no record of the latest instant this root has seen exists yet. The key's own expiry is judged against the wall clock by the existing policy.
 - `S09` No test admits a key end to end through a registered door process; the runtime path is covered by the policy and held-session tests and the regression suites.
 - `S15` access facts for the api-key and door-switch acts were missing, so the runtime denied every submission; the coverage test is deselected by the default marker
+- `S20` Follow-up after close: stand-in drives the switch and key add acts; R20 remains undriven
