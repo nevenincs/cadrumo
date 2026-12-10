@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "count": 11668,
+  "count": 11662,
   "occurrences": [
     "native/desktop/frontend/src/components/ledger/setup/CounterpartyFilingName.stories.tsx: date text: \"2026-11-10T09:30:00Z\"",
     "native/desktop/frontend/src/dev/fixtures/documentPage.ts: date text: \"2026-10-15\"",
@@ -2092,7 +2092,6 @@
     "src/cadrumo/adapters/persistence/profile/tests/test_reconcile_declaracion_casillas_multi_modelo.py: year bound: filing_year=2026",
     "src/cadrumo/adapters/persistence/profile/tests/test_reconcile_declaracion_casillas_multi_modelo.py: year bound: filing_year=2026",
     "src/cadrumo/adapters/persistence/profile/tests/test_reconcile_declaracion_casillas_multi_modelo.py: year date: datetime(2026, 4, 20, tzinfo=UTC)",
-    "src/cadrumo/adapters/persistence/profile/tests/test_reconcile_value_comparison.py: year bound: filing_year=2026",
     "src/cadrumo/adapters/persistence/profile/tests/test_reconciliation_history.py: year bound: filing_year=2026",
     "src/cadrumo/adapters/persistence/profile/tests/test_reconciliation_history.py: year bound: filing_year=2026",
     "src/cadrumo/adapters/persistence/profile/tests/test_reconciliation_history.py: year bound: filing_year=2026",
