@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from datetime import datetime
 from typing import TYPE_CHECKING, Any, NamedTuple, Protocol, cast
 
@@ -107,6 +107,39 @@ class _PendingSecureObjectWrite(NamedTuple):
     source_event_id: str | None
     expected_revision_id: str | None
     routes: tuple[SecureObjectRoute, ...] | None = None
+
+
+#: Object keys per ``IN (...)`` slice, well under SQLite's bound-variable ceiling.
+_ROUTE_KEY_CHUNK = 500
+
+
+def replace_routes_of_objects(
+    session: Connection, routes_by_object: Mapping[tuple[str, bytes], Sequence[SecureObjectRoute]]
+) -> None:
+    """Make each object's routes its keyed lookups, in statements that do not grow with the objects.
+
+    ``routes_by_object`` maps ``(namespace, object key digest)`` to the routes
+    that object is found by from now on. The earlier routes of all of them are
+    removed a slice of keys at a time and the new ones inserted together.
+    """
+    by_namespace: dict[str, list[bytes]] = {}
+    for namespace, object_key_digest in routes_by_object:
+        by_namespace.setdefault(namespace, []).append(object_key_digest)
+    for namespace, digests in by_namespace.items():
+        for start in range(0, len(digests), _ROUTE_KEY_CHUNK):
+            session.execute(
+                delete(secure_object_route_table).where(
+                    secure_object_route_table.c.namespace == namespace,
+                    secure_object_route_table.c.object_key.in_(digests[start : start + _ROUTE_KEY_CHUNK]),
+                )
+            )
+    rows = [
+        {"namespace": namespace, "object_key": object_key_digest, "lookup_key": route.lookup_key, "value": route.value}
+        for (namespace, object_key_digest), routes in routes_by_object.items()
+        for route in routes
+    ]
+    if rows:
+        session.execute(insert(secure_object_route_table), rows)
 
 
 def replace_object_routes(
@@ -617,14 +650,10 @@ class SecureObjectWriteOperations:
             chunk.append(write)
             seen.add(identity)
         self._flush_pending_chunk(session, chunk)
-        for write in pending:
-            if write.routes is not None:
-                replace_object_routes(
-                    session,
-                    namespace=write.namespace,
-                    object_key_digest=write.object_key_digest,
-                    routes=write.routes,
-                )
+        replace_routes_of_objects(
+            session,
+            {(write.namespace, write.object_key_digest): write.routes for write in pending if write.routes is not None},
+        )
         # Counted after the rows: a refused row write then leaves the counter untouched in the same rollback.
         advance_namespace_generations(session, {write.namespace for write in pending})
 

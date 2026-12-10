@@ -512,7 +512,7 @@ class InvoiceCatalogueRepository:
             raise InvoicePersistenceError("a row edit must write back exactly the invoices it opened")
         self._refuse_foreign_buckets((invoice.bucket_id for invoice in written), direction="saved through")
         stored = self._stored_rows(sorted(opened_by_id))
-        writes: list[SecureObjectWrite] = []
+        changed: list[tuple[Invoice, str | None]] = []
         for invoice in written:
             held = stored.get(invoice.invoice_id)
             if held is None or held[0] != opened_by_id[invoice.invoice_id]:
@@ -521,8 +521,8 @@ class InvoiceCatalogueRepository:
                 continue
             if invoice.issued_at != held[0].issued_at:
                 raise InvoicePersistenceError("a row edit must keep the issue date of the invoice it opened")
-            writes.append(_row_write(invoice, expected_revision_id=held[1]))
-        return tuple(writes)
+            changed.append((invoice, held[1]))
+        return _row_writes(changed)
 
     def insert_with_secure_object_writes(
         self, invoices: Sequence[Invoice], extra_writes: tuple[SecureObjectWrite, ...]
@@ -541,7 +541,7 @@ class InvoiceCatalogueRepository:
         self._ensure_row_layout()
         self._refuse_foreign_buckets((invoice.bucket_id for invoice in invoices), direction="saved through")
         added = tuple(invoices)
-        writes = tuple(_row_write(invoice, expected_revision_id=ABSENT_SECURE_OBJECT_REVISION_ID) for invoice in added)
+        writes = _row_writes((invoice, ABSENT_SECURE_OBJECT_REVISION_ID) for invoice in added)
 
         def index_rows(session: Connection) -> None:
             insert_invoice_index_rows(session, added)
@@ -604,16 +604,16 @@ class InvoiceCatalogueRepository:
         self, base: InvoiceCatalogue, updated: InvoiceCatalogue, *, expected_revision_id: str | None
     ) -> InvoiceRowBatch:
         """Return the rows, removals and index rows that turn ``base`` into ``updated``."""
-        writes: list[SecureObjectWrite] = []
+        changed: list[tuple[Invoice, str | None]] = []
         indexed: list[Invoice] = []
         unindexed: list[str] = []
         for invoice_id, invoice in updated.invoices.items():
             held = base.invoices.get(invoice_id)
             if held is None:
-                writes.append(_row_write(invoice, expected_revision_id=ABSENT_SECURE_OBJECT_REVISION_ID))
+                changed.append((invoice, ABSENT_SECURE_OBJECT_REVISION_ID))
                 indexed.append(invoice)
             elif held is not invoice and held != invoice:
-                writes.append(_row_write(invoice, expected_revision_id=None))
+                changed.append((invoice, None))
                 if held.issued_at != invoice.issued_at:
                     unindexed.append(invoice_id)
                     indexed.append(invoice)
@@ -625,7 +625,7 @@ class InvoiceCatalogueRepository:
             insert_invoice_index_rows(session, indexed)
 
         return InvoiceRowBatch(
-            writes=tuple(writes),
+            writes=_row_writes(changed),
             deletions=tuple(_row_deletion(invoice_id, expected_revision_id=None) for invoice_id in removed),
             assertions=(
                 ()
@@ -789,10 +789,25 @@ def _decode_invoice(payload: bytes) -> Invoice:
     )
 
 
+def _row_writes(rows: Iterable[tuple[Invoice, str | None]]) -> tuple[SecureObjectWrite, ...]:
+    """Return the row write of each ``(invoice, expected row revision)``.
+
+    Writing an invoice validates it once more, and every invoice asks the
+    registry the same questions, so the rows of one batch are written in one
+    validation pass that answers each question once.
+    """
+    with invoice_validation_pass():
+        return tuple(_row_write(invoice, expected_revision_id=revision) for invoice, revision in rows)
+
+
 def _row_write(invoice: Invoice, *, expected_revision_id: str | None) -> SecureObjectWrite:
     """Return the encrypted-row write of one invoice, optionally guarded on its row's revision."""
     from ..storage.envelope.contract import Envelope
 
+    routes: tuple[SecureObjectRoute, ...] | None = _routes_of(invoice)
+    if not routes and expected_revision_id == ABSENT_SECURE_OBJECT_REVISION_ID:
+        # A row that must not exist yet has no earlier lookup to clear.
+        routes = None
     envelope = Envelope[Invoice](
         schema_version=INVOICE_CATALOGUE_NAMESPACE.schema_version,
         written_at=now(),
@@ -807,7 +822,7 @@ def _row_write(invoice: Invoice, *, expected_revision_id: str | None) -> SecureO
         written_at=envelope.written_at,
         payload=envelope.model_dump_json().encode(UTF_8_ENCODING),
         expected_revision_id=expected_revision_id,
-        routes=_routes_of(invoice),
+        routes=routes,
     )
 
 

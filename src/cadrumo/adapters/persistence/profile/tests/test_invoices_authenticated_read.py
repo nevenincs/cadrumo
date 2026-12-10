@@ -196,7 +196,7 @@ def test_a_foreign_record_refuses_the_read_though_no_read_returns_it(
 
 _ENTRY_POINT: Final = "decode_authenticated_invoice_catalogue"
 _REPOSITORY_MODULE: Final = "src/cadrumo/adapters/persistence/profile/invoices.py"
-_REPOSITORY_METHOD: Final = "load_authenticated"
+_REPOSITORY_METHOD: Final = "_authenticated"
 
 
 def _entry_point_references(source: str) -> list[str]:
@@ -232,7 +232,7 @@ def test_the_reference_scan_sees_aliased_and_attribute_references() -> None:
 
 
 def test_only_the_repository_authenticated_read_reaches_the_trusted_entry_point() -> None:
-    """No production module but the repository names the entry point, and only inside ``load_authenticated``."""
+    """No production module but the repository names the entry point, and only where its authenticated reads decode."""
     callers: dict[str, list[str]] = {}
     for path in production_python_files():
         references = _entry_point_references(path.read_text(encoding="utf-8"))

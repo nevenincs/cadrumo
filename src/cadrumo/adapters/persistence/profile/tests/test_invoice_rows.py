@@ -112,6 +112,30 @@ def test_a_store_held_as_one_document_becomes_rows_holding_the_same_invoices(tmp
         assert profile.repository.namespace_revision(_NAMESPACE) == revision
 
 
+def test_adding_many_invoices_executes_the_same_statements_as_adding_a_few(tmp_path: Path) -> None:
+    """A batch is written set-wise, lookups included: its statements do not grow with its invoices."""
+    with isolated_runtime_profile(tmp_path=tmp_path) as profile:
+        repo = InvoiceCatalogueRepository()
+        repo.save(_catalogue(_invoice(1)))
+        engine = profile.repository._engine
+
+        with _statements(engine) as few:
+            repo.insert_with_secure_object_writes(
+                tuple(_invoice(number, cites=(_MOVEMENT_A,)) for number in range(2, 5)), ()
+            )
+        with _statements(engine) as many:
+            repo.insert_with_secure_object_writes(
+                tuple(_invoice(number, cites=(_MOVEMENT_B,)) for number in range(5, 205)), ()
+            )
+
+        assert many == few
+        assert len(repo.invoice_ids_citing(_MOVEMENT_A)) == 3
+        assert len(repo.invoice_ids_citing(_MOVEMENT_B)) == 200
+        repo.save(_catalogue(*(_invoice(number) for number in range(1, 205))))
+        assert repo.invoice_ids_citing(_MOVEMENT_A) == ()
+        assert repo.invoice_ids_citing(_MOVEMENT_B) == ()
+
+
 def test_adding_one_invoice_executes_the_same_statements_whatever_is_stored(tmp_path: Path) -> None:
     """An addition reads and writes its own row: its statements do not grow with the invoices stored."""
     with isolated_runtime_profile(tmp_path=tmp_path) as profile:
