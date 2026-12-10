@@ -668,13 +668,13 @@ def test_a_rejected_figure_batch_rolls_back_every_row_and_reports_no_effect(
     _store_correction_document(store, old_id)
     before = objects.content_epoch()
     events, operands = RecordingEvents(), RecordingOperands("correction")
-    # Skip only the last row of the SQL update, after the invoice, movements,
+    # Skip only the last write of the batch, the recorded event, after the invoice, movements,
     # and manifest have been updated inside the still-uncommitted transaction.
     with objects.engine.begin() as connection:
         connection.exec_driver_sql(
             f"""
-            CREATE TRIGGER reject_invoice_correction_event BEFORE UPDATE ON secure_objects
-            WHEN OLD.namespace = '{BUCKET_EVENT_HISTORY_NAMESPACE.namespace}'
+            CREATE TRIGGER reject_invoice_correction_event BEFORE INSERT ON secure_objects
+            WHEN NEW.namespace = '{BUCKET_EVENT_HISTORY_NAMESPACE.namespace}'
             BEGIN SELECT RAISE(IGNORE); END
             """
         )

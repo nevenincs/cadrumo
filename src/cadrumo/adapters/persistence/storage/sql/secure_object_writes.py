@@ -717,7 +717,7 @@ class SecureObjectWriteOperations:
         if not insert_rows:
             return
         try:
-            session.execute(insert(secure_objects_table), list(insert_rows))
+            stored = session.execute(insert(secure_objects_table), list(insert_rows)).rowcount
         except IntegrityError as exc:
             if len(insert_rows) == 1:
                 # CAST-RATIONALE-SECURE-OBJECTS-INSERT-ROW-SHAPE: this funnel
@@ -744,6 +744,28 @@ class SecureObjectWriteOperations:
                 },
                 translated_message="errors.fail.fail_storage_secure_object_upsert",
             ) from exc
+        if stored != len(insert_rows):
+            # A row the store did not take must not pass as written: the rest of
+            # the unit would commit without it. A row written only while absent
+            # that did not land lost that guard, as a guarded update that misses does.
+            # CAST-RATIONALE-SECURE-OBJECTS-NAMESPACE-STR: as above.
+            guarded = sorted(
+                cast(str, row["namespace"]) for row in insert_rows if row["conflict_policy"] == _CAS_CONFLICT_POLICY
+            )
+            if guarded:
+                raise self._revision_conflict(
+                    namespace=guarded[0],
+                    expected_revision_id=ABSENT_SECURE_OBJECT_REVISION_ID,
+                    current_revision_id=None,
+                )
+            raise RepositoryError(
+                context={
+                    "namespace": ", ".join(sorted({cast(str, row["namespace"]) for row in insert_rows})),
+                    "rows_offered": len(insert_rows),
+                    "rows_stored": stored,
+                },
+                translated_message="errors.fail.fail_storage_secure_object_upsert",
+            )
 
     def _execute_update_rows(
         self,
