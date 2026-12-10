@@ -7,9 +7,9 @@ added by the real add act, as the desktop person, initializes the real MCP
 SDK client, lists the tools, reads its status, which names the key's profile,
 searches the operations, and through ``execute`` reads the profile, patches one
 answer and reads it back, each as an agent calls it: with no profile id, since
-the key belongs to one profile. Naming the other profile is refused. Turning the switch
-off ends the key's session and closes the door, and the key works again once
-the switch is back on.
+the key belongs to one profile. Naming the other profile, or the key's own id
+as a profile, is refused. Turning the switch off ends the key's session and
+closes the door, and the key works again once the switch is back on.
 """
 
 from __future__ import annotations
@@ -42,9 +42,13 @@ _PATCH: Final = "user-profile.patch"
 _WAIT: Final = 5
 
 
+def _key_id(key: str) -> str:
+    return key.split(".")[1]
+
+
 def _wrong_secret(key: str) -> str:
-    prefix, key_id, _ = key.split(".")
-    return f"{prefix}.{key_id}.{base64.urlsafe_b64encode(secrets.token_bytes(32)).rstrip(b'=').decode('ascii')}"
+    prefix, _, _ = key.split(".")
+    return f"{prefix}.{_key_id(key)}.{base64.urlsafe_b64encode(secrets.token_bytes(32)).rstrip(b'=').decode('ascii')}"
 
 
 async def _refusals(url: str, key: str) -> list[PlainAnswer]:
@@ -101,6 +105,9 @@ async def _served(url: str, key: str, other: str, language: str) -> tuple[tuple[
         refused = await _other_profile_read(session, other)
         assert isinstance(refused, dict), refused
         assert (refused.get("outcome"), refused.get("code")) == ("refused", "profile_mismatch"), refused
+        refused = await _other_profile_read(session, _key_id(key))
+        assert isinstance(refused, dict), refused
+        assert (refused.get("outcome"), refused.get("code")) == ("refused", "profile_mismatch"), refused
         before = await _questions(session)
         written = await session.call(
             "execute",
@@ -138,6 +145,7 @@ def test_the_door_serves_mcp_only_to_a_verified_key_and_stops_with_the_switch(tm
             assert {"status", "search", "execute"} <= set(tools)
             assert (status["authenticated"], status["session"]) == (True, "door")
             assert status["profile_id"] == str(first.profile_id)
+            assert status["profile_id"] != _key_id(key)
             assert not {"key", "key_id", "port", "bind", "switch"} & set(status)
             assert saved == "en"
             # A wrong secret after the key's session stands is refused alike and does not end it.
