@@ -1,8 +1,9 @@
 # Rust quality gates as CTest tests: <crate>.fmt, <crate>.clippy and <crate>.deny.
 #
 # Include point: native/CMakeLists.txt, after Rust.cmake. Each crate's CMake calls
-# cadrumo_rust_quality() with the cargo command it already builds with, so clippy sees the
-# same toolchain, contract environment and target directory as that crate's own tests.
+# cadrumo_rust_quality() with the cargo command its own tests run, so clippy sees the same
+# toolchain, contract environment and target directory as those tests. A lint launches no
+# package, so it never compiles the package contract that needs the publisher's provisioning.
 #
 # The tools are resolved here, at configure time: a gate whose tool is missing must stop the
 # configure, never become a test that cannot run and is skipped.

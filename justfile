@@ -851,13 +851,14 @@ test-native-release CONFIGURATION="Release": (_native-configure CONFIGURATION)
     cmake --build --preset {{native_build_preset_prefix}}{{lowercase(CONFIGURATION)}} --target verify-release
 
 # The Rust crates under native/ are gated by CTest tests labelled rust_quality: rustfmt,
-# clippy with warnings denied, and cargo-deny against native/deny.toml. The generated
-# contract and metadata they compile against are built first; the ordinary native
-# verification (test-native-bundle) already selects these tests too.
+# clippy with warnings denied, and cargo-deny against native/deny.toml. A lint launches no
+# package, so it compiles the contracts the unit and launch tests compile, built first here;
+# none needs the publisher's provisioning. The ordinary native verification
+# (test-native-bundle) already selects these tests too.
 [doc('Run the native Rust fmt, clippy and cargo-deny CTest gates; read-only apart from build outputs, network required for advisories.')]
 [group('check')]
 check-rust CONFIGURATION="Debug": (_native-configure CONFIGURATION)
-    cmake --build --preset {{native_build_preset_prefix}}{{lowercase(CONFIGURATION)}} --target native_contract native_metadata
+    cmake --build --preset {{native_build_preset_prefix}}{{lowercase(CONFIGURATION)}} --target native_contract_unprovisioned native_contract_synthetic
     ctest --preset {{native_build_preset_prefix}}{{lowercase(CONFIGURATION)}} -L rust_quality --no-tests=error
 
 [doc('Run the desktop frontend type, lint, design-system and formatting checks through CMake.')]

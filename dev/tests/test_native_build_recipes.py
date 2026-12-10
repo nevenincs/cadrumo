@@ -235,6 +235,19 @@ def test_native_unit_tests_build_no_contract_that_needs_publisher_provisioning()
     assert not selection.search("application.package")
 
 
+def test_rust_quality_gates_build_no_contract_that_needs_publisher_provisioning() -> None:
+    status, output = _just_for_native_host("--dry-run", "check-rust")
+
+    assert status == 0, output
+    (build,) = (line for line in _commands(output) if line.startswith("cmake --build "))
+    targets = shlex.split(build)[shlex.split(build).index("--target") + 1 :]
+    # The lints compile the contracts the unit and launch tests compile; native_contract and
+    # native_metadata, which is built from it, need the publisher's client.
+    assert set(targets) == {"native_contract_unprovisioned", "native_contract_synthetic"}
+    (run,) = (line for line in _commands(output) if line.startswith("ctest "))
+    assert shlex.split(run)[shlex.split(run).index("-L") + 1] == "rust_quality"
+
+
 def test_native_ci_rejects_a_blank_agent_checkout_before_configuring() -> None:
     status, output = _just_for_native_host("--dry-run", "test-native-ci", "   ")
 

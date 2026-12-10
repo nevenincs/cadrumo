@@ -125,7 +125,8 @@ if(BUILD_TESTING)
       --target "${CADRUMO_PIN_rust_target}" -- --test-threads=1)
   set_tests_properties(manager.supervision PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}" TIMEOUT 0)
   cadrumo_rust_quality(manager MANIFEST "${manager_cargo_manifest}"
-    CLIPPY_CARGO manager_cargo CLIPPY_ARGS --profile "${manager_profile}")
+    CLIPPY_CARGO manager_unit_cargo
+    CLIPPY_ARGS --target-dir "${CADRUMO_PATH_CARGO}/manager-tests" --profile "${manager_profile}")
   # Fixture mode is refused in release builds, so this lint always runs the dev profile, in the
   # directory the supervision tests build.
   cadrumo_rust_clippy(manager.fixture MANIFEST "${manager_cargo_manifest}" CARGO manager_supervision_cargo

@@ -134,17 +134,19 @@ if(COMMAND cadrumo_register_clean)
   cadrumo_register_clean(TARGET rust_platform_consumer PATHS "${platform_consumer}")
 endif()
 # The webview2 and appkit features are the desktop's view of the platform crate, on Windows
-# and macOS respectively.
+# and macOS respectively. A lint launches no package, so it compiles the crate's test contract
+# in the crate's test target directory and needs no publisher provisioning.
 set(platform_manifest "${CMAKE_CURRENT_SOURCE_DIR}/platform/Cargo.toml")
-set(platform_clippy_arguments --profile "$<IF:$<CONFIG:Debug>,dev,release>")
+set(platform_clippy_arguments --target-dir "${CADRUMO_PATH_CARGO}/platform-tests"
+  --profile "$<IF:$<CONFIG:Debug>,dev,release>")
 cadrumo_rust_quality(platform MANIFEST "${platform_manifest}"
-  CLIPPY_CARGO platform_cargo CLIPPY_ARGS ${platform_clippy_arguments})
+  CLIPPY_CARGO platform_test_cargo CLIPPY_ARGS ${platform_clippy_arguments})
 if(WIN32)
-  cadrumo_rust_clippy(platform.webview2 MANIFEST "${platform_manifest}" CARGO platform_cargo
+  cadrumo_rust_clippy(platform.webview2 MANIFEST "${platform_manifest}" CARGO platform_test_cargo
     ARGS ${platform_clippy_arguments} --features webview2)
 endif()
 if(APPLE)
-  cadrumo_rust_clippy(platform.appkit MANIFEST "${platform_manifest}" CARGO platform_cargo
+  cadrumo_rust_clippy(platform.appkit MANIFEST "${platform_manifest}" CARGO platform_test_cargo
     ARGS ${platform_clippy_arguments} --features appkit)
 endif()
 add_subdirectory(application)
@@ -154,10 +156,11 @@ include("${PROJECT_SOURCE_DIR}/native/cmake/Manager.cmake")
 include("${PROJECT_SOURCE_DIR}/native/cmake/Installer.cmake")
 # The interpreter host crate is built only inside the desktop image: its build.rs compiles the
 # platform's C host with the desktop's identity, so it is linted with that identity and in a
-# target directory no build shares.
+# target directory no build shares. The lint launches no package, so it compiles the contract
+# no package embeds, beside which the unstamped layout header is generated.
 cadrumo_cargo_command(interpreter_host_cargo --build-identity desktop
-  --env "CADRUMO_CONTRACT_RS=${CONTRACT_DIR}/contract.rs"
-  --env "CADRUMO_NATIVE_CONTRACT=${CONTRACT_DIR}/contract.json"
+  --env "CADRUMO_CONTRACT_RS=${CADRUMO_UNPROVISIONED_CONTRACT_DIR}/contract.rs"
+  --env "CADRUMO_NATIVE_CONTRACT=${CADRUMO_UNPROVISIONED_CONTRACT_DIR}/contract.json"
   --env "CADRUMO_ID_VERSION=${CADRUMO_ID_VERSION}")
 cadrumo_rust_quality(interpreter_host MANIFEST "${CMAKE_CURRENT_SOURCE_DIR}/interpreter_host/Cargo.toml"
   CLIPPY_CARGO interpreter_host_cargo
