@@ -30,11 +30,24 @@ from ...calculations.registry.authority import PinnedAuthorityOperation, bundled
 from ...iva.schema import IvaCategory
 from ..enums import BusinessClassification, TransactionDirection
 from ..gross_validation import GROSS_NEEDS_WITHHOLDING_CATEGORY_DETAIL
-from ..irpf_categories import ledger_irpf_category, normalize_irpf_category
+from ..irpf_categories import ledger_irpf_category, ledger_irpf_category_catalogue, normalize_irpf_category
 from ..models import Transaction
 from ..raw_transaction import RawProvenance, RawTransaction, SourceFormat
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_domain]
+
+
+_ROUTE_OPERATIONS = {"ledger.invoice.add", "ledger.link"}
+"""The registered operations a withholding refusal names as the route of a retención to its return."""
+
+
+def _net_paid_irpf_categories(category_id: str) -> tuple[str, ...]:
+    """The taxonomy's IRPF categories declared as net-paid for ``category_id``."""
+    return tuple(
+        descriptor.id
+        for descriptor in ledger_irpf_category_catalogue()
+        if descriptor.net_paid and category_id in descriptor.related_ids
+    )
 
 
 def needs_withholding_category() -> str:
@@ -253,7 +266,9 @@ def test_rent_expense_paid_net_requires_irpf_category() -> None:
                 "iva_amount": Decimal("210.00"),
             },
         )
-    assert all(fragment not in str(raised.value).lower() for fragment in ("aeat", "irpf_category", "ledger categories"))
+    refusal = str(raised.value)
+    assert f"accepted here: {', '.join(_net_paid_irpf_categories('arrendamiento_local'))})" in refusal
+    assert set(re.findall(r"ledger\.[a-z.]+[a-z]", refusal)) >= _ROUTE_OPERATIONS
 
 
 def test_rent_expense_paid_net_requires_rental_irpf_category() -> None:
@@ -333,7 +348,44 @@ def test_invoice_gross_above_cash_without_irpf_category_is_rejected() -> None:
                 "iva_amount": Decimal("420.00"),
             },
         )
-    assert all(fragment not in str(raised.value).lower() for fragment in ("aeat", "irpf_category", "ledger categories"))
+    refusal = str(raised.value)
+    incoming = tuple(
+        descriptor.id
+        for descriptor in ledger_irpf_category_catalogue()
+        if TransactionDirection.INCOMING in descriptor.directions and not descriptor.purpose.endswith("_income")
+    )
+    assert "actividad_economica" in incoming
+    assert f"declare that in irpf_category (accepted here: {', '.join(incoming)})" in refusal
+    assert "Modelo 130 and 100" in refusal
+    assert set(re.findall(r"ledger\.[a-z.]+[a-z]", refusal)) >= _ROUTE_OPERATIONS
+
+
+def test_outgoing_gap_outside_a_net_paid_category_names_both_fields_and_the_taxonomy_pairs() -> None:
+    """A payment above its substrate under an ordinary category names the pairs that would settle it."""
+    with pytest.raises(ValidationError, match="must equal the gross to the cent") as raised:
+        Transaction.model_validate(
+            {
+                "raw": _raw(amount=Decimal("1020.00")),
+                "direction": TransactionDirection.OUTGOING,
+                "group_label": None,
+                "source_jurisdiction": "ES",
+                "business_classification": BusinessClassification.BUSINESS,
+                "category_id": "material_oficina",
+                "taxable_base": Decimal("1000.00"),
+                "iva_rate": Decimal("0.21"),
+                "iva_amount": Decimal("210.00"),
+            },
+        )
+    refusal = str(raised.value)
+    pairs = [
+        f"category_id {' or '.join(descriptor.related_ids)} with irpf_category {descriptor.id}"
+        for descriptor in ledger_irpf_category_catalogue()
+        if descriptor.net_paid and descriptor.related_ids
+    ]
+    assert "category_id arrendamiento_local with irpf_category arrendamiento_local" in pairs
+    assert all(pair in refusal for pair in pairs)
+    assert "Modelo 111 and 115 on the received invoice" in refusal
+    assert set(re.findall(r"ledger\.[a-z.]+[a-z]", refusal)) >= _ROUTE_OPERATIONS
 
 
 def test_work_irpf_category_does_not_relax_professional_invoice_gross() -> None:
@@ -356,7 +408,7 @@ def test_work_irpf_category_does_not_relax_professional_invoice_gross() -> None:
 
 def test_irpf_category_does_not_accept_understated_invoice_gross() -> None:
     """Withholding may explain cash below invoice gross, never invoice gross below cash."""
-    with pytest.raises(ValidationError, match="must equal the gross to the cent"):
+    with pytest.raises(ValidationError, match="must equal the gross to the cent") as raised:
         Transaction.model_validate(
             {
                 "raw": _raw(amount=Decimal("2420.00")),
@@ -370,6 +422,7 @@ def test_irpf_category_does_not_accept_understated_invoice_gross() -> None:
                 "irpf_category": "actividad_economica",
             },
         )
+    assert "ledger.invoice.add" not in str(raised.value)
 
 
 def test_drifted_triple_is_rejected() -> None:

@@ -18,6 +18,8 @@ from .irpf_categories import (
     has_non_work_irpf_category,
     has_rent_irpf_category,
     is_net_paid_related_category,
+    ledger_irpf_category_catalogue,
+    normalize_irpf_category,
 )
 from .retencion_facts import maximum_supported_activity_retencion_rate
 
@@ -148,22 +150,65 @@ GROSS_NEEDS_WITHHOLDING_CATEGORY_LOCALE_KEY = "errors.error.ledger_gross_above_c
 """The sentence said for a substrate above the cash that a declared withholding category would settle."""
 
 GROSS_NEEDS_WITHHOLDING_CATEGORY_DETAIL = (
-    "the declared base and IVA exceed the cash movement; a declared withholding category accepts that gap"
+    "the declared taxable_base and iva_amount exceed the cash movement; "
+    "if it was settled net of an IRPF withholding, declare that in irpf_category"
 )
-"""The same refusal in untranslated text, which a traceback and a log carry."""
+"""The opening of the same refusal in untranslated text.
+
+A traceback and a log carry it, and so does a request refusal that reports a
+validator's own text verbatim, which is why it names the request fields.
+"""
 
 GROSS_NEEDS_WITHHOLDING_CATEGORY_FIELD = "irpf_category"
-"""The field that settles it. A reader names it in its own typed field list, never in a sentence."""
+"""The field that settles it. A frontend leads to it from its own typed field list."""
+
+WITHHOLDING_ROUTE_DETAIL = (
+    "A retención on a ledger row reaches no return by itself: for Modelo 130 and 100 it is declared on the "
+    "issued invoice linked to the incoming row, and for Modelo 111 and 115 on the received invoice linked to "
+    "the payment; record the invoice with ledger.invoice.add (kind issued or received, retention_amount) "
+    "and link it to the row with ledger.link."
+)
+"""Where a withheld amount reaches the casillas, in the untranslated refusal text."""
 
 
-def _raise_needs_withholding_category() -> NoReturn:
+def _accepted_irpf_categories(
+    *, direction: TransactionDirection, category_id: str | None, authority: GovernedFactSource | None
+) -> tuple[str, ...]:
+    """Return the taxonomy's IRPF categories that would settle this row's withholding gap."""
+    catalogue = ledger_irpf_category_catalogue(authority=authority)
+    if direction is TransactionDirection.INCOMING:
+        return tuple(
+            descriptor.id
+            for descriptor in catalogue
+            if has_non_work_irpf_category(descriptor.id, direction=direction, authority=authority)
+        )
+    token = normalize_irpf_category(category_id)
+    return tuple(descriptor.id for descriptor in catalogue if descriptor.net_paid and token in descriptor.related_ids)
+
+
+def _net_paid_pairs_detail(*, authority: GovernedFactSource | None) -> str:
+    """Name the taxonomy's net-paid ``category_id``/``irpf_category`` pairs for an outgoing row."""
+    pairs = "; ".join(
+        f"category_id {' or '.join(descriptor.related_ids)} with irpf_category {descriptor.id}"
+        for descriptor in ledger_irpf_category_catalogue(authority=authority)
+        if descriptor.net_paid and descriptor.related_ids
+    )
+    return f"If this payment was settled net of an IRPF withholding, the gap is accepted only for {pairs}."
+
+
+def _raise_needs_withholding_category(
+    *, direction: TransactionDirection, category_id: str | None, authority: GovernedFactSource | None
+) -> NoReturn:
     """Raise the refusal that says what is missing instead of restating the arithmetic.
 
-    The sentence carries no field identifier: the operator meets the fact, and a
-    frontend leads to the column through :data:`GROSS_NEEDS_WITHHOLDING_CATEGORY_FIELD`.
+    The served sentence carries no field identifier, so the operator meets the
+    fact and a frontend leads to the column through
+    :data:`GROSS_NEEDS_WITHHOLDING_CATEGORY_FIELD`; the untranslated text names
+    the fields and the accepted values for a caller that only reads text.
     """
+    accepted = ", ".join(_accepted_irpf_categories(direction=direction, category_id=category_id, authority=authority))
     raise TransactionValidationError(
-        GROSS_NEEDS_WITHHOLDING_CATEGORY_DETAIL,
+        f"{GROSS_NEEDS_WITHHOLDING_CATEGORY_DETAIL} (accepted here: {accepted}). {WITHHOLDING_ROUTE_DETAIL}",
         translated_message=GROSS_NEEDS_WITHHOLDING_CATEGORY_LOCALE_KEY,
     )
 
@@ -287,7 +332,7 @@ def validate_gross_reconstitution(
             "inferred IRPF withholding exceeds supported activity rate; cash amount may be invoice base without IVA",
         )
     if finding is GrossReconstitutionFinding.NEEDS_IRPF_CATEGORY:
-        _raise_needs_withholding_category()
+        _raise_needs_withholding_category(direction=direction, category_id=category_id, authority=None)
     recargo = recargo_amount or Decimal("0")
     _raise_gross_mismatch(
         taxable_base=taxable_base,
@@ -330,10 +375,9 @@ def gross_mismatch_detail(
         )
     if reconstituted <= expected:
         return ""
-    if direction == TransactionDirection.OUTGOING:
-        if is_net_paid_related_category(category_id):
-            return ""
-        return ""
-    if direction == TransactionDirection.INCOMING:
-        return ""
+    # An outgoing payment above its substrate could be one settled net of a
+    # withholding only under a net-paid category; an incoming one never reaches
+    # this refusal, because a withholding category always settles it.
+    if direction is TransactionDirection.OUTGOING and not is_net_paid_related_category(category_id):
+        return f" {_net_paid_pairs_detail(authority=None)} {WITHHOLDING_ROUTE_DETAIL}"
     return ""
