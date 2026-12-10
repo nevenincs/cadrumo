@@ -23,6 +23,7 @@ from cadrumo.application.user_profile.access_contracts import (
     SessionKind,
 )
 from cadrumo.application.user_profile.access_errors import ProfileAccessRefusedError
+from cadrumo.application.user_profile.api_key_store_port import ApiKeyStorePort
 from cadrumo.application.user_profile.automation_custody_port import AutomationSecretStore
 from cadrumo.core.diagnostic_log import DiagnosticValue, diagnostic_event
 from cadrumo.core.logging import get_logger
@@ -56,6 +57,7 @@ from .bootstrap_delete import RuntimeBootstrapDeleteMixin
 from .bootstrap_reset import RuntimeBootstrapMixin
 from .credential_prune import CredentialPruneReport, CredentialPruneSkipped, prune_owned_credentials
 from .door_admission import ProfileConnectionDoorMixin, RuntimeDoorAdmission
+from .door_key_sessions import ProfileConnectionDoorKeyMixin
 from .enrollment_connections import RuntimeEnrollmentConnections
 from .installation_door import RuntimeInstallationDoorMixin
 from .lifecycle_guard import RuntimeLifecycleGuard
@@ -127,6 +129,7 @@ class RuntimeProfileConnections(
     ProfileConnectionOperationMixin,
     ProfileConnectionDrainMixin,
     ProfileConnectionDoorMixin,
+    ProfileConnectionDoorKeyMixin,
 ):
     """Keep native connection identity distinct from key routing and proof of possession."""
 
@@ -192,6 +195,7 @@ class RuntimeProfileConnections(
         # A revoked door's connections end at their next turn, which retires what they carry.
         self._doors = RuntimeDoorAdmission(self._events.retire)
         self._door_switch_store = DoorSwitchStore(storage_root)
+        self._key_store: ApiKeyStorePort | None = None
         # View stream legs, bound to the exact session that submitted each running view.
         self._views = ViewStreamRelay(runtime_boot_id=runtime_boot_id, holds_session=self._holds_session)
         self._sign_in_watchers: set[UUID] = set()

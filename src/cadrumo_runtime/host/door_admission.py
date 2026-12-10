@@ -119,13 +119,6 @@ class RuntimeDoorAdmission:
         changed = previous is None or previous != switch
         return changed, previous is not None and previous.on and not switch.on
 
-    def retire_key_sessions(self) -> None:
-        """End every key-admitted session the doors carry, because the switch went off.
-
-        No session is admitted by a key yet; key verification adds them and
-        retires them here.
-        """
-
     def register(
         self,
         attach_connection_id: UUID,
@@ -334,7 +327,7 @@ class ProfileConnectionDoorMixin:
         for connection_id in self._doors.controls():
             self._push_door_switch(connection_id, switch)
         if went_off:
-            self._doors.retire_key_sessions()
+            self.door_switched_off()
 
     def _push_door_switch(self: RuntimeProfileConnections, connection_id: UUID, switch: DoorSwitch) -> None:
         self._events.publish(DoorSwitchChanged(runtime_boot_id=self.boot, connection_id=connection_id, switch=switch))

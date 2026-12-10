@@ -122,6 +122,7 @@ class ProfileConnectionAdmissionMixin:
                         recovery=self._custody_recovery,
                         worker_lost=self.lifecycle_changed,
                         fixed_clock=self.fixed_clock,
+                        key_gate=self._key_gate,
                     )
                     if not self._admitting():
                         raise RefusalError(RefusalCode.DRAINING)

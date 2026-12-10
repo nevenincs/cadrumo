@@ -5,7 +5,7 @@ tags:
 date: '2026-12-08'
 modified: '2026-12-10'
 body_schema: 'body-v2'
-body_hash: 'sha256:d61c8aed7f53218cd1fa1d81efe69b68531422569a36239c3f83712ae6e49790'
+body_hash: 'sha256:15a9552496023f27f77e0f2fe0e5992e2e88de26e11ecd4af669c8570e8a478d'
 related:
   - "[[2026-12-08-external-agent-mcp-plan]]"
 ---
@@ -854,6 +854,27 @@ related:
 - `S18` `verify:` `ruff check + ruff format --check + ty check on touched files` -> `pass`
 - `S18` `verify:` `lint-imports --config .importlinter --no-cache: 31 kept` -> `pass`
 - `S18` `verify:` `operation_contract_manifest.generate --check` -> `pass`
+- `S09` `A` `src/cadrumo_runtime/host/door_key_sessions.py`
+- `S09` `A` `src/cadrumo_runtime/host/key_sessions.py`
+- `S09` `A` `src/cadrumo_runtime/host/tests/test_key_sessions.py`
+- `S09` `M` `src/cadrumo/application/user_profile/access_contracts.py`
+- `S09` `M` `src/cadrumo_client/contracts/session_policy.py`
+- `S09` `M` `src/cadrumo_client/transport/door_admission.py`
+- `S09` `M` `src/cadrumo_runtime/adapters/server_connection_handling.py`
+- `S09` `M` `src/cadrumo_runtime/adapters/tests/test_server.py`
+- `S09` `M` `src/cadrumo_runtime/application/session_authority_admission.py`
+- `S09` `M` `src/cadrumo_runtime/application/session_authority_core.py`
+- `S09` `M` `src/cadrumo_runtime/contracts/profile_host.py`
+- `S09` `M` `src/cadrumo_runtime/host/door_admission.py`
+- `S09` `M` `src/cadrumo_runtime/host/profile_connection.py`
+- `S09` `M` `src/cadrumo_runtime/host/profile_connection_admission.py`
+- `S09` `M` `src/cadrumo_runtime/host/profile_connections.py`
+- `S09` `M` `src/cadrumo_runtime/host/profile_host.py`
+- `S09` `M` `dev/quality/metadata/import_load_targets.json`
+- `S09` `M` `dev/quality/metadata/import_load_targets.cadrumo_runtime.json`
+- `S09` `verify:` `pytest -m '' key sessions, runtime application, client contracts, server, application attach, profile worker operations, operation authority release, user_profile suites (2328 passed)` -> `pass`
+- `S09` `verify:` `dev.quality.types --full exit 0; its one advisory diagnostic is in api_key_administration.py from the configurations commit, not this Step` -> `pass`
+- `S09` `verify:` `ruff check, ruff format, venv ty and gate ty on touched files; lint-imports 31 kept` -> `pass`
 
 ## Notes
 
@@ -936,3 +957,7 @@ related:
 - `S07` The person's set and read acts are covered by the manifest and the record store tests, not run end to end through a signed-in desktop session.
 - `S20` pipe start, registration, tickets, 503 and exit; switch wiring follows in a second S20 commit
 - `S18` Codex and Cursor configuration forms were taken from each tool's current documentation; Codex reads the key from an environment variable, so its text names the variable and holds no key.
+- `S09` Key sessions are `API_KEY` leases with no grant: no lease maximum, no lock-down, no grant; door, switch, key, custody and secret conditions run in session evaluation through the key-admitted session policy.
+- `S09` A wrong secret, an unreadable key store or an untrusted clock refuses the use and leaves the session; switch off, door loss, key removal or custody change retire it. Key removal is seen at the lifecycle sweep after the removal request, not by a call from the store.
+- `S09` The clock is taken as trusted: no record of the latest instant this root has seen exists yet. The key's own expiry is judged against the wall clock by the existing policy.
+- `S09` No test admits a key end to end through a registered door process; the runtime path is covered by the policy and held-session tests and the regression suites.

@@ -225,11 +225,11 @@ def test_accept_tick_is_absent_before_serving(tmp_path: Path) -> None:
     assert host.open_connection_count() == 0
 
 
-_UNSERVED_DOOR_FRAMES = (KeyVerification(request_id=uuid4(), key_id=uuid4()),)
+_PROFILE_DOOR_FRAMES = (KeyVerification(request_id=uuid4(), key_id=uuid4()),)
 
 
-@pytest.mark.parametrize("frame", _UNSERVED_DOOR_FRAMES, ids=lambda frame: frame.action)
-def test_a_door_frame_this_runtime_does_not_serve_ends_only_its_connection(
+@pytest.mark.parametrize("frame", _PROFILE_DOOR_FRAMES, ids=lambda frame: frame.action)
+def test_a_door_frame_on_a_runtime_without_profiles_ends_only_its_connection(
     server, frame, caplog: pytest.LogCaptureFixture
 ) -> None:
     _host, endpoint = server
@@ -251,7 +251,7 @@ def test_a_door_frame_this_runtime_does_not_serve_ends_only_its_connection(
         while not (refusals := _door_frame_refusals(caplog)) and time.monotonic() < deadline:
             time.sleep(0.05)
     assert [(vars(record)["reason"], vars(record)["refusal_check"]) for record in refusals] == [
-        (RefusalCode.INVALID_FRAME.value, "door_frame_not_served")
+        (RefusalCode.UNAVAILABLE.value, "door_runtime_without_profiles")
     ]
     accepted = connect(endpoint)
     accepted.close()

@@ -139,11 +139,19 @@ def _validate_session_origin(session: AccessSession) -> None:
         raise ValueError("originating OS login identity must be nonempty")
 
 
+def is_key_admitted(session: AccessSession) -> bool:
+    """Whether ``session`` was admitted by a key presented through the door: a root key session with no grant.
+
+    Its key, the door connection and the runtime boot bound it, not a grant or a lease.
+    """
+    return session.kind is SessionKind.API_KEY and session.grant_id is None and session.parent_session_id is None
+
+
 def _validate_session_lifetime(session: AccessSession) -> None:
     lifetime = session.expires_at - session.issued_at
     if lifetime <= timedelta():
         raise ValueError("session validity must be a positive interval")
-    if session.kind is not SessionKind.HUMAN and lifetime > ACCESS_LEASE_MAXIMUM:
+    if session.kind is not SessionKind.HUMAN and not is_key_admitted(session) and lifetime > ACCESS_LEASE_MAXIMUM:
         raise ValueError("delegated access exceeds the maximum lease")
 
 
@@ -158,8 +166,9 @@ def _validate_session_kind_lineage(session: AccessSession) -> None:
     if session.kind is SessionKind.HUMAN:
         if session.parent_session_id is not None or session.grant_id is not None or session.key_id is not None:
             raise ValueError("human authority cannot descend from automation")
-    elif session.grant_id is None and session.kind is not SessionKind.ATTENDED:
-        # An attended child of a person's own session is bounded by that session, not by a grant.
+    elif session.grant_id is None and session.kind is not SessionKind.ATTENDED and not is_key_admitted(session):
+        # An attended child of a person's own session is bounded by that session, and a door key
+        # session by its key, not by a grant.
         raise ValueError("delegated sessions require an explicit grant")
 
 

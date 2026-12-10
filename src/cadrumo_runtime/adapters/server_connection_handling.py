@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 import time
 from threading import BoundedSemaphore, Event, RLock
-from typing import cast
+from typing import Final, cast
 from uuid import uuid4
 
 from cadrumo.core.diagnostic_log import diagnostic_error_fields, diagnostic_event
@@ -122,6 +122,20 @@ type _ProfileConnectionRequest = (
     | ApplicationAttach
     | DoorSwitchOff
 )
+
+_DOOR_KEY_SESSION_REQUESTS: Final = (
+    OperationSubmit,
+    OperationSubmitPayload,
+    OperationControl,
+    OperationObserve,
+    OperationContract,
+    OperationResult,
+    OperationResultPage,
+    OperationReview,
+    OperationManage,
+    OperationSecret,
+)
+"""The operation frames a door connection carries for the key-admitted session it holds; each is authorized as usual."""
 
 
 class RuntimeConnectionHandling:
@@ -272,14 +286,20 @@ class RuntimeConnectionHandling:
                 return
             first = False
             if isinstance(request, KeyVerification):
-                # Key verification is part of the protocol before this runtime serves it.
-                raise RefusalError(RefusalCode.INVALID_FRAME, check="door_frame_not_served")
+                if self.profiles is None:
+                    raise RefusalError(RefusalCode.UNAVAILABLE, check="door_runtime_without_profiles")
+                self.profiles.key_verification(context, channel, request)
+                continue
             if (
                 self.profiles is not None
                 and self.profiles.door_connection(context.connection_id)
                 and not isinstance(request, DoorTicketRequest)
+                and not (
+                    isinstance(request, _DOOR_KEY_SESSION_REQUESTS)
+                    and self.profiles.door_key_session(context.connection_id)
+                )
             ):
-                # The door class carries its own frames and the key verification that follows, nothing else.
+                # The door class carries its own frames, key verification and its key session's operation frames.
                 raise RefusalError(RefusalCode.INVALID_FRAME, check="door_class_frame_refused")
             if isinstance(request, DoorRegistration | DoorConnect | DoorTicketRequest):
                 if self.profiles is None:

@@ -6,14 +6,18 @@ stamp and a 32-byte registration secret it also hands the door. The door then
 opens its control connection with :func:`connect_door` and the ``registration``
 credential, mints a ticket there for each further connection with
 :func:`request_door_ticket`, and opens each further connection with
-:func:`connect_door` and the ``ticket`` credential. Every secret is a borrowed
-buffer, consumed and wiped by the exchange that sends it.
+:func:`connect_door` and the ``ticket`` credential. On a ticketed connection
+the door presents a key with :func:`verify_key`: first with no session, which
+admits the key's session on that connection, then before each request of that
+session with its id, after which the request's operation frames follow on the
+same connection. Every secret is a borrowed buffer, consumed and wiped by the
+exchange that sends it.
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from ..contracts.contracts import RefusalCode, RefusalError
 from ..contracts.profile_access import AccessRefusal
@@ -28,6 +32,8 @@ from ..contracts.service_access import (
     DoorSwitchState,
     DoorTicketIssued,
     DoorTicketRequest,
+    KeyVerification,
+    KeyVerified,
 )
 from ..contracts.session_events import ConnectionEvent, DoorSwitchChanged
 from .frame_io import read_secret
@@ -79,6 +85,28 @@ def request_door_ticket(connection: VerifiedTransport, *, deadline: float) -> tu
             raise _refused(reply)
         with read_secret(held.channel, deadline=deadline) as lent:
             return reply, bytearray(lent)
+
+
+def verify_key(
+    connection: VerifiedTransport,
+    key_id: UUID,
+    presented: bytearray,
+    *,
+    session_id: UUID | None = None,
+    deadline: float,
+) -> KeyVerified:
+    """Present a key on a door connection: with no ``session_id`` to admit its session, with one for one request.
+
+    ``presented`` is the whole key as the client sent it; it is consumed and
+    wiped. An absent key and a secret that does not match are refused alike.
+    """
+    request = KeyVerification(request_id=uuid4(), key_id=key_id, session_id=session_id)
+    with connection.held_exchange(request, request.request_id, deadline=deadline, secret=presented) as held:
+        held.send_secret(presented)
+        reply = held.reply().root
+    if not isinstance(reply, KeyVerified):
+        raise _refused(reply)
+    return reply
 
 
 def follow_door_switch(

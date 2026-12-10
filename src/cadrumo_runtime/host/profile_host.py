@@ -93,7 +93,8 @@ from ..application.session_authority import ProfileSessionAuthority
 from ..application.session_authority_contracts import SessionAuthorityFacts
 from ..application.session_authority_core import CustodyRecoveryPolicy
 from .automation_owner import RuntimeAutomationAdministrationOwner, RuntimeAutomationInventoryOwner
-from .profile_connection import ProfileConnection
+from .key_sessions import HeldKeySessions, KeyGate
+from .profile_connection import DOOR_KEY_METHOD, ProfileConnection
 from .profile_logout_observation import logged_out_login_ids
 from .profile_scope import delegated_profile_scope, person_profile_scope
 from .session_owner import ProfileWorkerSessionOwner
@@ -125,6 +126,7 @@ class RuntimeProfileHost:
         recovery: CustodyRecoveryPolicy | None = None,
         worker_lost: Callable[[], None] | None = None,
         fixed_clock: FixedClock | None = None,
+        key_gate: KeyGate | None = None,
     ) -> None:
         """Compose existing authorities without opening keys or selecting a profile.
 
@@ -132,6 +134,8 @@ class RuntimeProfileHost:
         worker owner; ``suspended`` and ``rebound`` hear which leases wait and
         which returned after a fresh proof. ``worker_lost`` hears a loss
         established outside any request, which a lifecycle pass then sweeps.
+        ``key_gate`` reads the door, switch and stored key a key-admitted
+        session is evaluated on.
         """
         self.store, self._registry = store, registry
         self._contracts = registry.public_contract_set
@@ -160,6 +164,7 @@ class RuntimeProfileHost:
         # Owners of lost workers, kept until their containment and callbacks settle.
         self._lost_owners: list[ProfileWorkerSessionOwner] = []
         self._owner = self._new_owner()
+        self.key_sessions = HeldKeySessions(key_gate)
         self.authority = ProfileSessionAuthority(
             binding=store.binding,
             runtime_boot_id=runtime_boot_id,
@@ -171,6 +176,7 @@ class RuntimeProfileHost:
             suspended=suspended,
             rebound=rebound,
             recovery=recovery,
+            key_session=self.key_sessions.check,
         )
         self.approvals = RuntimeApprovalSessions(worker=self._owner.identity, service=self._approval_service)
 
@@ -274,6 +280,7 @@ class RuntimeProfileHost:
 
     def _session_retired(self, retirement: SessionRetirement) -> None:
         """Publish committed retirement metadata; the queue never performs transport I/O."""
+        self.key_sessions.release(retirement.session_id)
         if self._retired_event is None:
             return
         generation = self._sign_in_generation
@@ -486,6 +493,11 @@ class RuntimeProfileHost:
 
     def scope(self, connection: ProfileConnection) -> AccessScope:
         """Derive the owner ceiling from the current canonical operation contracts."""
+        if connection.method == DOOR_KEY_METHOD:
+            # The key's own scope is the ceiling of what its session may do; the session holds the same.
+            if connection.requested_scope is None:
+                raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_DENIED)
+            return connection.requested_scope
         cached = connection.owner_scope
         if (
             connection.method != "api_key"

@@ -52,6 +52,7 @@ from cadrumo_client.contracts.service_access import (
     DoorSwitchOff,
     DoorSwitchState,
     DoorTicketRequest,
+    KeyVerification,
     ServiceAdmission,
     ServiceAdmissionStatusQuery,
     ServiceConnect,
@@ -209,6 +210,14 @@ class ProfileHandler(Protocol):
 
     def door_connection(self, connection_id: UUID) -> bool:
         """Whether the connection holds the door class."""
+        ...
+
+    def key_verification(self, context: ConnectionContext, channel: ByteChannel, request: KeyVerification) -> None:
+        """Verify a key presented on a door connection and write the key-admitted session or the refusal."""
+        ...
+
+    def door_key_session(self, connection_id: UUID) -> bool:
+        """Whether the door connection holds a key-admitted session whose operation frames it may carry."""
         ...
 
     def extension_record(

@@ -21,6 +21,7 @@ from cadrumo.application.user_profile.access_contracts import (
     ProfileAccessState,
     SessionKind,
     SessionState,
+    is_key_admitted,
 )
 from cadrumo.application.user_profile.access_policy import scope_is_subset
 from cadrumo.core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
@@ -54,6 +55,9 @@ def _session_time_refusal(
         or context.monotonic_now < session.issued_monotonic
     ):
         return AccessDenialCode.CLOCK_INVALID
+    if is_key_admitted(session):
+        # Its key's own expiry bounds it, judged by the key-admitted session policy.
+        return None
     elapsed = context.monotonic_now - session.issued_monotonic
     if context.now >= session.expires_at or elapsed >= (session.expires_at - session.issued_at).total_seconds():
         return AccessDenialCode.SESSION_EXPIRED
@@ -70,7 +74,10 @@ def _session_binding_refusal(
         return AccessDenialCode.PROFILE_MISMATCH
     if session.binding != profile.binding:
         return AccessDenialCode.CUSTODY_CHANGED
-    if session.profile_lock_generation != profile.lock_generation or profile.globally_locked:
+    # The lock-down is not a condition of a key-admitted session.
+    if not is_key_admitted(session) and (
+        session.profile_lock_generation != profile.lock_generation or profile.globally_locked
+    ):
         return AccessDenialCode.PROFILE_LOCKED
     if session.runtime_boot_id != context.runtime_boot_id:
         return AccessDenialCode.RUNTIME_CHANGED
@@ -362,10 +369,13 @@ def session_requires_grant(session: AccessSession) -> bool:
     """Whether ``session`` is authorized by an automation grant rather than by a person's session.
 
     A human session needs none. An attended child issued from a person's
-    session carries none: its parent bounds its scope and expiry.
+    session carries none: its parent bounds its scope and expiry. A session a
+    key admitted through the door carries none: its key bounds it.
     """
-    return session.kind is not SessionKind.HUMAN and not (
-        session.kind is SessionKind.ATTENDED and session.grant_id is None
+    return (
+        session.kind is not SessionKind.HUMAN
+        and not (session.kind is SessionKind.ATTENDED and session.grant_id is None)
+        and not is_key_admitted(session)
     )
 
 

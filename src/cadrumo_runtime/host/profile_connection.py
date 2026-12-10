@@ -14,6 +14,9 @@ from cadrumo_client.contracts.login import LoginEvidence
 from cadrumo_client.contracts.service_access import PeerClass
 from cadrumo_client.contracts.transport import ConnectionContext
 
+DOOR_KEY_METHOD = "door_key"
+"""The method of a door connection whose session a presented key admitted."""
+
 
 @dataclass
 class ProfileConnection:
