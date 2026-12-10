@@ -5,7 +5,7 @@ tags:
 date: '2026-12-08'
 modified: '2026-12-10'
 body_schema: 'body-v2'
-body_hash: 'sha256:a8a6bfb24c5f42d8270e4dc1f86e68f9445553c36c1ccc381a4526e6ef42c9e8'
+body_hash: 'sha256:d6fb0005c1167a011dd38d0a88ac3b5979221e3196d1c403a08f8830c88ef6e1'
 related:
   - "[[2026-12-08-external-agent-mcp-plan]]"
 ---
@@ -726,6 +726,19 @@ related:
 - `S05` `verify:` `ruff check + ruff format --check on touched files` -> `pass`
 - `S05` `verify:` `python -m dev.quality.types` -> `pass`
 - `S05` `verify:` `lint-imports --config .importlinter --no-cache: 31 kept` -> `pass`
+- `S39` `M` `pyproject.toml`
+- `S39` `M` `native/package-layout.json`
+- `S39` `M` `native/application-environment.toml`
+- `S39` `M` `native/cmake/platforms/Windows.cmake`
+- `S39` `M` `native/cmake/platforms/Posix.cmake`
+- `S39` `M` `native/CONTRACT.md`
+- `S39` `M` `dev/packaging/native/service_descriptors.py`
+- `S39` `M` `dev/packaging/tests/test_native_service_descriptors.py`
+- `S39` `M` `dev/packaging/native/tests/test_build_identity_projection.py`
+- `S39` `M` `dev/runtime_lifecycle/tests/test_console_script_imports.py`
+- `S39` `verify:` `pytest descriptor, application environment, build identity, console script tests` -> `pass`
+- `S39` `verify:` `ruff check and format on touched python` -> `pass`
+- `S39` `verify:` `ty check on touched python` -> `pass`
 
 ## Notes
 

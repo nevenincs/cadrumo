@@ -530,9 +530,13 @@ executables, with their version-resource descriptions. Each name must be a
 other. The platform mapping supplies the executable suffix. CMake compiles
 the same host source once per entrypoint with the script name fixed at
 compile time, so `cadrumo-runtime.exe` cannot be redirected to other code by
-its arguments. The declared entrypoints are `aeat`, `cadrumo-mcp` and
-`cadrumo-runtime`; they ship in the native directory as `P/bin/aeat.exe`,
-`P/bin/cadrumo-mcp.exe` and `P/bin/cadrumo-runtime.exe`. Consumers such as the
+its arguments. The declared entrypoints are `aeat`, `cadrumo-mcp`,
+`cadrumo-mcp-door`, `cadrumo-runtime` and `cadrumo-agent-service`; they ship in
+the native directory as `P/bin/aeat.exe`, `P/bin/cadrumo-mcp.exe`,
+`P/bin/cadrumo-mcp-door.exe`, `P/bin/cadrumo-runtime.exe` and
+`P/bin/cadrumo-agent-service.exe`, without the suffix on Linux and macOS. On
+Windows they lie under their version's directory with the rest of the payload;
+on macOS each is signed as a nested executable of the bundle. Consumers such as the
 desktop locate them through the generated inventory, never a spelled path.
 The generated contract lists their file names; the platform library maps a
 declared entrypoint image in `P/bin/` back to `P` and
@@ -602,7 +606,16 @@ operation ceiling and record capabilities. Its own digest covers canonical JSON
 excluding `descriptor_digest`. The descriptor file is itself a hashed package
 manifest member and a startup member. The `desktop-session` descriptor admits
 only the staged native desktop parent image and grants no secret-record
-capabilities. The service's provider-settings capability retains the original
+capabilities. The `cadrumo-mcp-door` descriptor names the separate
+`bin/cadrumo-mcp-door` image, a host compiled to invoke only
+`cadrumo_mcp.mcp.main`, started with `--http` first. Like the holder it names
+the staged desktop images of its packaging backend as its only parents, admits
+no descendants and carries no operations, actions or record capabilities: the
+door only presents keys for the runtime to verify, and the runtime grants its
+class on the desktop application's registration of the child it started. A
+package without a desktop image stages no door descriptor. The door image is its
+own, so that the runtime matches it by exact digest and the process owning the
+door's listener is that image alone. The service's provider-settings capability retains the original
 encrypted namespace and schema; no encryption key leaves runtime custody. Its
 model-role-selections capability keeps the models the person added to a local
 lane's model list, and the one model the person picked in the agent's model picker

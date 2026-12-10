@@ -447,6 +447,16 @@ operator = ["presentation", "remote", "package"]
 slots = [{ name = "CADRUMO_PROFILE_ROOT", required = false }]
 path = "package"
 
+# The network MCP door the desktop application starts and holds. It reaches the
+# runtime only; it starts no program and serves no terminal.
+[profiles.cadrumo-mcp-door]
+image = "cadrumo-mcp-door"
+base = "groups"
+base_groups = ["system", "session", "network"]
+pins = true
+operator = ["presentation", "package"]
+path = "package"
+
 [profiles.cadrumo-runtime]
 image = "cadrumo-runtime"
 base = "groups"

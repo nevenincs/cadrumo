@@ -13,7 +13,7 @@ related:
   - '[[2026-12-01-runtime-manager-architecture-linux-session-binding-adr]]'
 modified: '2026-12-10'
 body_schema: body-v2
-body_hash: 'sha256:d09bf47e36a8323a98e6ce43dfab0f6b52b7a4dd54532d795ddd56279ac2be56'
+body_hash: 'sha256:dd6083161647f474e79f54f7d55cb4d4a1ff51d3c2a27a4619344685db3191e6'
 ---
 
 <!-- RETIRED: P04, P05, P06, P07, P07a, P08, P09, P10, P11, P12, S08, S10, S11, S13, S14, S16, S17, S19, S21, S26, S27, S29, S30, S31, S32, S34, S36, S37, S38, S40, S41, S42, S43, S45, S46, S47, S48, S49, S50, S51, S52, S53, S54, S55, S56, S57, S58, S59, S60, S61, S62, S63, S64, S65, S66, S68, S69, S70, S71, S73, S74, S75, S76, S77, S78, S79, S80, S81, S82, S83, S84, S85, S92, S93, S94, S95, S96, S97 -->
@@ -82,7 +82,7 @@ Runtime, keys and door. Done when an MCP client outside Cadrumo connects to the 
 The same connection from the real application: the desktop starts the door, and a person switches it on, adds a key and copies a configuration. Done when `S98` passes.
 
 - [ ] `P03.S33` - Attach from the desktop host, start the door as a contained child with the registration secret on its standard input, register it, and stop it when the application exits; `native/desktop/src-tauri/src/ (new external_agents module), native/desktop/src-tauri/src/agent/runner.rs, native/desktop/src-tauri/src/app.rs`.
-- [ ] `P03.S39` - Add the door's packaged entry and service descriptor to the layout of every platform; `dev/packaging/native/service_descriptors.py, native/package-layout.json, native/platforms/`.
+- [x] `P03.S39` - Add the door's packaged entry and service descriptor to the layout of every platform; `dev/packaging/native/service_descriptors.py, native/package-layout.json, native/platforms/`.
 - [ ] `P03.S35` - Add token-checked desktop commands for the key acts and for switch, bind and port, decoded from generated contract types, holding a key only in a zeroized buffer; `native/desktop/src-tauri/src/shell/agent_access/mod.rs, native/desktop/src-tauri/src/shell/agent_access/wire.rs`.
 - [ ] `P03.S18` - Render ready-made Claude Code, Codex and Cursor configurations in the backend from the key and an address, delivered only on the secret reply; `src/cadrumo/application/user_profile/ (new module)`.
 - [ ] `P03.S44` - Build the external-applications settings section: switch, bind, port, door state, and add, list, display, copy and remove of keys and configurations, with its wording as locale keys in es, ca, en and hu through `dev.locales`; `native/desktop/frontend/src/components/settings/AgentAccess.tsx, native/desktop/frontend/src/shell/agentAccess.ts, src/cadrumo/locales/ (through dev.locales)`.

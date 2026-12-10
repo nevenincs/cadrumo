@@ -80,6 +80,7 @@ def test_components_name_every_cadrumo_built_binary_with_its_own_component_build
         "bin/cadrumo_python.dll": ("cadrumo_python", "bridge", "interpreter"),
         "bin/aeat.exe": ("aeat", "entrypoint", "interpreter"),
         "bin/cadrumo-mcp.exe": ("cadrumo-mcp", "entrypoint", "interpreter"),
+        "bin/cadrumo-mcp-door.exe": ("cadrumo-mcp-door", "entrypoint", "interpreter"),
         "bin/cadrumo-runtime.exe": ("cadrumo-runtime", "entrypoint", "interpreter"),
         "bin/cadrumo-agent-service.exe": ("cadrumo-agent-service", "entrypoint", "interpreter"),
         "bin/cadrumo-agent.exe": ("cadrumo-agent", "bundled-image", "interpreter"),
