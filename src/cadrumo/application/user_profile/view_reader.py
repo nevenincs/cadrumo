@@ -44,6 +44,8 @@ from .question_view import profile_question_items
 from .validation import COMPLETENESS_ISSUE_CODES, ProfileValidationService
 from .view_operation import (
     PROFILE_VIEW_MAX_RESULT_BYTES,
+    PROFILE_VIEW_STATUS_BLOCKING_NOTICE_LIMIT,
+    PROFILE_VIEW_STATUS_MISSING_REQUIRED_LIMIT,
     ProfileViewFactItem,
     ProfileViewFieldItem,
     ProfileViewHeadingItem,
@@ -181,10 +183,13 @@ def _public_status_health(
         )
     except (ValueError, ValidationError):
         return None
+    missing = health.missing_required
     return ProfileViewHealth(
         active_profile=str(request.profile_id),
         status=status,
-        missing_required=health.missing_required,
+        missing_required=missing[:PROFILE_VIEW_STATUS_MISSING_REQUIRED_LIMIT],
+        missing_required_count=len(missing),
+        missing_required_listed_on=ProfileViewPageKind.ISSUES if missing else None,
         precondition_verdict=public_verdict,
     )
 
@@ -221,6 +226,13 @@ def _build_status_source(
         return _refused_page(common, ProfileViewRefusalCode.PROJECTION_UNAVAILABLE)
     baseline_ready = not modelo_work_profile_baseline_missing_paths(record)
     projection_valid = _status_projection_is_valid(authority_operation, values, health, baseline_ready)
+    # Only an undeclared setup has anything to say, so only it builds the overview.
+    overview = (
+        _profile_overview(record, committed.label, schema, authority_operation)
+        if record.setup_state is ProfileSetupState.INCOMPLETE
+        else None
+    )
+    blocking = () if overview is None else _completion_blocking_findings(record, report, overview)
     status_item = ProfileViewStatusItem(
         display_name=committed.label,
         health=health,
@@ -229,14 +241,15 @@ def _build_status_source(
         facts=tuple(
             ProfileViewFactItem(path=path, value=values[path]) for path in sorted(_STATUS_FACT_PATHS) if path in values
         ),
-        # Only an undeclared setup has anything to say, so only it builds the overview.
+        # The status item is one indivisible page item, so it names only the
+        # first blocking findings and points at the page that serves them all.
         notices=(
-            _completion_notice_items(
-                record, report, _profile_overview(record, committed.label, schema, authority_operation)
-            )
-            if record.setup_state is ProfileSetupState.INCOMPLETE
-            else ()
+            ()
+            if overview is None
+            else _completion_notice_items(record, report, overview, limit=PROFILE_VIEW_STATUS_BLOCKING_NOTICE_LIMIT)
         ),
+        blocking_count=len(blocking),
+        blocking_listed_on=ProfileViewPageKind.ISSUES if blocking else None,
     )
     return (status_item,)
 
@@ -282,10 +295,27 @@ def _overview_section_items(overview: ProfileOverview) -> tuple[ProfileViewItem,
     )
 
 
+def _completion_blocking_findings(
+    record: UserProfileRecord,
+    report: ProfileValidationReport,
+    overview: ProfileOverview,
+) -> tuple[ProfileValidationIssue, ...]:
+    """Every finding the completion would be refused for, once no missing row already says so.
+
+    Every error refuses the completion, a missing fact no row shows among
+    them, so each is named rather than the act offered to be refused.
+    """
+    if record.setup_state is not ProfileSetupState.INCOMPLETE or overview.missing_required:
+        return ()
+    return tuple(issue for issue in report.issues if issue.severity.value == "error")
+
+
 def _completion_notice_items(
     record: UserProfileRecord,
     report: ProfileValidationReport,
     overview: ProfileOverview,
+    *,
+    limit: int | None = None,
 ) -> tuple[ProfileViewNoticeItem, ...]:
     """Say what still stands between an undeclared setup and its completion.
 
@@ -295,17 +325,17 @@ def _completion_notice_items(
     offered. The readiness is the one the completion judges by, every error
     of a ``require_complete`` validation and the modelo-work baseline the
     overview already folds into its missing rows, so a page offering the act
-    is never refused for a reason it did not show.
+    is never refused for a reason it did not show. ``limit`` names only the
+    first blocking findings, for a reader that points at the page serving
+    the rest.
     """
     if record.setup_state is not ProfileSetupState.INCOMPLETE or overview.missing_required:
         return ()
-    # Every error refuses the completion, a missing fact no row shows among
-    # them, so each is named rather than the act offered to be refused.
-    blocking = tuple(issue for issue in report.issues if issue.severity.value == "error")
+    blocking = _completion_blocking_findings(record, report, overview)
     if blocking:
         return tuple(
             ProfileViewNoticeItem(severity=NoticeSeverity.WARNING, code=issue.code, message=issue.message)
-            for issue in blocking
+            for issue in blocking[:limit]
         )
     return (
         ProfileViewNoticeItem(

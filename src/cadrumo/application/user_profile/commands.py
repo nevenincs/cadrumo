@@ -7,7 +7,7 @@ records together makes their validation dependency explicit without making the
 
 from __future__ import annotations
 
-from typing import Annotated, Self
+from typing import Annotated, Final, Self
 
 from pydantic import BaseModel, Field, model_validator
 
@@ -21,6 +21,8 @@ from ...core.prose_elision import ElidedProse
 from ...domain.calculations.registry.ids import RevisionId
 
 __all__ = [
+    "PROFILE_VALIDATION_ISSUE_CODE_MAX_LENGTH",
+    "PROFILE_VALIDATION_ISSUE_MESSAGE_MAX_LENGTH",
     "ProfilePreflightReport",
     "ProfilePreflightRequirement",
     "ProfileValidationIssue",
@@ -32,13 +34,18 @@ __all__ = [
 # ---------------------------------------------------------------------------
 
 
+#: The longest validation-issue ``message``, in characters, after elision.
+PROFILE_VALIDATION_ISSUE_MESSAGE_MAX_LENGTH: Final = 512
+#: The longest validation-issue ``code``, in characters.
+PROFILE_VALIDATION_ISSUE_CODE_MAX_LENGTH: Final = 64
+
 #: The validation-issue ``message`` annotation: elides rather than refusing.
 #:
 #: Every one of these is assembled from profile data — field paths, declared
 #: values, the set of modelos a gap affects — so its length belongs to the
 #: taxpayer's configuration, not to the author. Refusing the issue would fail
 #: the very validation pass that exists to report the problem.
-_IssueMessage = Annotated[str, ElidedProse(512)]
+_IssueMessage = Annotated[str, ElidedProse(PROFILE_VALIDATION_ISSUE_MESSAGE_MAX_LENGTH)]
 
 
 class ProfileValidationIssue(BaseModel):
@@ -47,7 +54,7 @@ class ProfileValidationIssue(BaseModel):
     model_config = STRICT_FROZEN_CONFIG
 
     severity: BaseSeverity
-    code: str = Field(min_length=1, max_length=64)
+    code: str = Field(min_length=1, max_length=PROFILE_VALIDATION_ISSUE_CODE_MAX_LENGTH)
     path: str | None = None
     message: _IssueMessage
 
