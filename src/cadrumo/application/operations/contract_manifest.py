@@ -23,6 +23,7 @@ from dataclasses import dataclass
 from datetime import timedelta
 from functools import cache, cached_property
 from threading import RLock
+from types import MappingProxyType
 from typing import Literal, Self, override
 
 from pydantic import BaseModel, Field, PrivateAttr, field_validator, model_validator
@@ -273,6 +274,11 @@ class ManifestOperationRegistry(OperationRegistry):
     def declares_transient_financial_operands(self) -> bool:
         """Answer from the manifest contracts."""
         return any(entry.contract.transient_financial_operand is not None for entry in self._manifest.operations)
+
+    @override
+    def declared_person_acts(self) -> Mapping[str, OperationPersonAct]:
+        """Answer from the manifest entries, composing no operation."""
+        return MappingProxyType({entry.contract.definition_id: entry.person_act for entry in self._manifest.operations})
 
     @override
     def ephemeral_secret_lifetimes(self) -> tuple[timedelta, ...]:

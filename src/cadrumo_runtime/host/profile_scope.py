@@ -42,6 +42,21 @@ def delegated_profile_scope(
     return _scope(operations, permissions, frozenset())
 
 
+def key_profile_scope(contracts: OperationPublicContractSetV1, key_scope: AccessScope) -> AccessScope:
+    """Resolve a key's disclosure categories into the registered projections they consent to now.
+
+    The key record keeps its categories, so a projection an upgrade registers
+    is covered without adding the key again; nothing resolved here is stored.
+    """
+    projections = registered_disclosure_projections(contracts) | {OPERATION_OBSERVATION_PROJECTION_ID}
+    resolved = frozenset(
+        DisclosurePermission(destination_id=item.destination_id, projection_id=projection, category=item.category)
+        for item in key_scope.disclosure_categories
+        for projection in projections
+    )
+    return key_scope.model_copy(update={"disclosures": key_scope.disclosures | resolved})
+
+
 def person_profile_scope(contracts: OperationPublicContractSetV1, client_id: UUID) -> AccessScope:
     """Build the current person-owner ceiling for a connection."""
     registered = frozenset(str(item.definition_id) for item in contracts.definitions)

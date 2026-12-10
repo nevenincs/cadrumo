@@ -21,6 +21,7 @@ from cadrumo_client.contracts.access_vocabulary import (
     DisclosurePageRequest,
     DisclosurePermission,
     EffectiveScopeSummary,
+    OperationsMode,
     disclosure_digest,
     ordered_disclosures,
     summarize_disclosures,
@@ -30,6 +31,7 @@ from cadrumo_client.contracts.session_policy import evaluate_session_authority
 
 from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 from ...core.time.utc import UtcInstant
+from ..operations.models import OperationDefinitionId
 from .access_contracts import (
     AccessEvaluationContext,
     AccessSession,
@@ -190,6 +192,14 @@ def _status_denial(decision: AccessDecision) -> AccessDenialCode | None:
     return decision.code if isinstance(decision, AccessDenied) else None
 
 
+def _status_scope(scope: AccessScope, eligible: frozenset[OperationDefinitionId]) -> EffectiveScopeSummary:
+    """Summarise a scope, naming the operations an all-eligible scope covers now, which it never stores."""
+    summary = EffectiveScopeSummary.summarize(scope)
+    if scope.operations_mode is OperationsMode.ALL_ELIGIBLE:
+        return summary.model_copy(update={"operations": eligible})
+    return summary
+
+
 def project_access_status(
     *,
     session: AccessSession | None,
@@ -200,12 +210,15 @@ def project_access_status(
     context: AccessEvaluationContext,
     published_authority: Availability,
     provider: Availability,
+    eligible: frozenset[OperationDefinitionId] = frozenset[OperationDefinitionId](),
 ) -> ProfileAccessStatus:
     """Report independently observed facts and currently effective scope.
 
     This projection presumes an established local connection. Grant/key inventory
     must already be authorized for this caller. Effective scope is empty when
     session authority refuses; operation-specific checks still apply per call.
+    ``eligible`` is the registry's operations an outside agent may run, read
+    now: an effective scope of all eligible operations is reported as them.
     """
     decision = evaluate_session_authority(
         session=session,
@@ -234,14 +247,15 @@ def project_access_status(
         automation_custody=profile.automation_custody,
         published_authority=published_authority,
         provider=provider,
-        effective_scope=EffectiveScopeSummary.summarize(
+        effective_scope=_status_scope(
             _effective_access_scope(
                 allowed=not denied,
                 session=session,
                 ancestors=ancestors,
                 grant=grant,
                 profile=profile,
-            )
+            ),
+            eligible,
         ),
         denial=_status_denial(decision),
     )

@@ -100,7 +100,7 @@ def operation_policy_row(definition: OperationDefinition) -> OperationPolicyRow:
 def operation_policy_table(registry: OperationRegistry) -> Mapping[str, OperationPolicyRow]:
     """Return the row of every operation the live registry holds, by definition id."""
     return MappingProxyType(
-        {definition.definition_id: operation_policy_row(definition) for definition in registry.definitions}
+        {definition_id: _DECLARED_ROWS[act] for definition_id, act in registry.declared_person_acts().items()}
     )
 
 

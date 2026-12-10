@@ -34,7 +34,10 @@ from cadrumo.core.access_gate.errors import LiveSubmitForbiddenError
 from cadrumo.core.access_gate.gate import AeatAccessGate
 from cadrumo.core.config import Settings
 from cadrumo.core.operations import OperationFrontendProjection
-from cadrumo.entrypoints.operation_composition import build_production_operation_registry
+from cadrumo.entrypoints.operation_composition import (
+    build_manifest_operation_registry,
+    build_production_operation_registry,
+)
 from cadrumo_client.contracts.access_refusals import AccessDenialCode, AccessDenied
 from cadrumo_client.contracts.access_vocabulary import (
     AccessAction,
@@ -273,6 +276,13 @@ def test_all_eligible_covers_every_open_operation_and_no_persons_act() -> None:
     assert {item: answer for item, answer in answers.items() if item in opened and answer != _ALLOWED} == {}
     excluded = {item: answers[item] for item in _registered() if item not in opened}
     assert set(excluded.values()) == {AccessDenialCode.OPERATION_DENIED.value}, excluded
+
+
+def test_the_manifest_registry_reads_the_same_policy_table_without_composing() -> None:
+    """The runtime's lazy registry answers every row from the shipped manifest, as the eager registry does."""
+    assert dict(operation_policy_table(build_manifest_operation_registry())) == dict(
+        operation_policy_table(_registry())
+    )
 
 
 def test_live_submission_is_refused_to_every_caller() -> None:

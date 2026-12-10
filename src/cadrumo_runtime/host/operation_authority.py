@@ -21,11 +21,16 @@ from cadrumo.application.operations.access_resolution import (
 )
 from cadrumo.application.operations.execution_actor import OperationExecutionCaller
 from cadrumo.application.operations.models import OperationId, OperationIdentity, OperationRequest
-from cadrumo.application.operations.person_acts import is_persons_frontend
+from cadrumo.application.operations.person_acts import (
+    eligible_for_outside_agent,
+    is_persons_frontend,
+    operation_policy_row,
+)
 from cadrumo.application.operations.provenance import OperationAdmissionProvenance
 from cadrumo.application.operations.registry import OperationPublicDefinitionContractV1, OperationRegistry
 from cadrumo.application.user_profile.access_contracts import AccessSession, SessionKind
 from cadrumo.application.user_profile.access_errors import ProfileAccessRefusedError
+from cadrumo.application.user_profile.access_policy import intersect_scopes_within
 from cadrumo.application.user_profile.automation_enrollment import AutomationInventory, EnrollmentTransition
 from cadrumo.application.user_profile.automation_operations import (
     AUTOMATION_APPROVE_OPERATION_DEFINITION_ID,
@@ -435,9 +440,18 @@ class ProfileWorkerOperationAuthority:
         # but they do not revoke the profile's own persisted history.
         if provenance.profile_binding != self.custody.identity.binding:
             raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_UNAVAILABLE)
-        refusal = operation_scope_refusal(
-            request=resolution.request, policy=resolution.policy, scope=provenance.approved_scope
+        # A scope of all eligible operations stores none; this registry says now whether it covers this one.
+        named = frozenset({resolution.request.definition_id})
+        eligible = eligible_for_outside_agent(
+            operation_policy_row(self.registry.lookup(resolution.request.definition_id))
         )
+        scope = intersect_scopes_within(
+            (provenance.approved_scope,),
+            operations=named,
+            disclosures=resolution.policy.disclosures,
+            eligible=named if eligible else frozenset(),
+        )
+        refusal = operation_scope_refusal(request=resolution.request, policy=resolution.policy, scope=scope)
         if refusal is not None:
             raise ProfileAccessRefusedError(refusal.code)
 

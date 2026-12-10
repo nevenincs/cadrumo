@@ -54,6 +54,11 @@ def _all_eligible(scope: AccessScope) -> bool:
     return scope.operations_mode is OperationsMode.ALL_ELIGIBLE
 
 
+def scope_admits_operation(scope: AccessScope, definition_id: OperationDefinitionId, *, eligible: bool) -> bool:
+    """Whether ``scope`` names the operation, or covers every eligible operation and ``eligible`` says it is one."""
+    return definition_id in scope.operations or (_all_eligible(scope) and eligible)
+
+
 def _boolean_grants_subset(child: AccessScope, parent: AccessScope) -> bool:
     return (
         (not child.allow_period_independent or parent.allow_period_independent)

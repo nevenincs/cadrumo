@@ -359,7 +359,7 @@ class FrontendClient(FrontendSessionClient):
             raise RefusalError(RefusalCode.INVALID_FRAME)
 
     @property
-    def closed(self) -> bool:
+    def connection_closed(self) -> bool:
         """Whether this client's connection has ended."""
         return self._connection.closed
 

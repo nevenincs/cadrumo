@@ -138,6 +138,13 @@ _DOOR_KEY_SESSION_REQUESTS: Final = (
 """The operation frames a door connection carries for the key-admitted session it holds; each is authorized as usual."""
 
 
+def _door_status_read(request: object) -> bool:
+    """Whether ``request`` only reads a session's status, the one session request a door connection may send."""
+    return (
+        isinstance(request, SessionRequest) and request.action == "session_status" and request.target_session_id is None
+    )
+
+
 class RuntimeConnectionHandling:
     """Canonical connection admission, dispatch, and cleanup custody for the runtime host."""
 
@@ -295,11 +302,12 @@ class RuntimeConnectionHandling:
                 and self.profiles.door_connection(context.connection_id)
                 and not isinstance(request, DoorTicketRequest)
                 and not (
-                    isinstance(request, _DOOR_KEY_SESSION_REQUESTS)
+                    (isinstance(request, _DOOR_KEY_SESSION_REQUESTS) or _door_status_read(request))
                     and self.profiles.door_key_session(context.connection_id)
                 )
             ):
-                # The door class carries its own frames, key verification and its key session's operation frames.
+                # The door class carries its own frames, key verification, and its key session's operation
+                # frames and status read; the status is answered only for the session this connection holds.
                 raise RefusalError(RefusalCode.INVALID_FRAME, check="door_class_frame_refused")
             if isinstance(request, DoorRegistration | DoorConnect | DoorTicketRequest):
                 if self.profiles is None:

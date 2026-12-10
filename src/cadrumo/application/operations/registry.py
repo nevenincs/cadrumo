@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import timedelta
 from enum import StrEnum
 from functools import cached_property
+from types import MappingProxyType
 from typing import Literal, Protocol, Self, runtime_checkable
 
 from pydantic import (
@@ -51,6 +53,7 @@ from .models import (
     OperationFailureErrorCode,
     OperationTerminalReceipt,
 )
+from .person_act_declaration import OperationPersonAct
 from .refusal_evidence import validate_refusal_code
 from .registry_contracts import (
     build_public_contract,
@@ -618,6 +621,10 @@ class OperationRegistry(BaseModel):
     def declares_transient_financial_operands(self) -> bool:
         """Whether any registered operation takes a transient financial operand."""
         return any(definition.transient_financial_operand is not None for definition in self.definitions)
+
+    def declared_person_acts(self) -> Mapping[str, OperationPersonAct]:
+        """The person act every registered operation declares, by definition id."""
+        return MappingProxyType({definition.definition_id: definition.person_act for definition in self.definitions})
 
     def ephemeral_secret_lifetimes(self) -> tuple[timedelta, ...]:
         """The lifetime of every declared ephemeral secret."""

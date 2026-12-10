@@ -146,6 +146,7 @@ class ProfileConnectionSessionMixin:
             # nor an external provider. Operations assess their own needs.
             published_authority=Availability.NOT_REQUIRED,
             provider=Availability.NOT_REQUIRED,
+            eligible=host.outside_agent_operations(),
         )
         if isinstance(status, AccessDenied):
             return status

@@ -28,8 +28,13 @@ from cadrumo.adapters.persistence.storage.errors import StorageError
 from cadrumo.adapters.persistence.storage.master_key.timed_lock import TimedRLock
 from cadrumo.adapters.persistence.storage.profile_custody import build_profile_custody_port
 from cadrumo.application.auth.operation_definitions import PROFILE_ROTATION_OPERATION_DEFINITION_ID
-from cadrumo.application.operations.models import OperationId, OperationIdentity
-from cadrumo.application.operations.person_acts import OperationPolicyRow, operation_policy_row
+from cadrumo.application.operations.models import OperationDefinitionId, OperationId, OperationIdentity
+from cadrumo.application.operations.person_acts import (
+    OperationPolicyRow,
+    eligible_for_outside_agent,
+    operation_policy_row,
+    operation_policy_table,
+)
 from cadrumo.application.operations.registry import (
     OperationRegistry,
 )
@@ -96,7 +101,7 @@ from .automation_owner import RuntimeAutomationAdministrationOwner, RuntimeAutom
 from .key_sessions import HeldKeySessions, KeyGate
 from .profile_connection import DOOR_KEY_METHOD, ProfileConnection
 from .profile_logout_observation import logged_out_login_ids
-from .profile_scope import delegated_profile_scope, person_profile_scope
+from .profile_scope import delegated_profile_scope, key_profile_scope, person_profile_scope
 from .session_owner import ProfileWorkerSessionOwner
 
 GUARD_SLOW_SECONDS: Final = 1.0
@@ -138,6 +143,7 @@ class RuntimeProfileHost:
         session is evaluated on.
         """
         self.store, self._registry = store, registry
+        self._outside_agent_operations: frozenset[OperationDefinitionId] | None = None
         self._contracts = registry.public_contract_set
         self._connected, self._logins, self._admitting = connected, logins, admitting
         self._recipient = recipient
@@ -494,10 +500,11 @@ class RuntimeProfileHost:
     def scope(self, connection: ProfileConnection) -> AccessScope:
         """Derive the owner ceiling from the current canonical operation contracts."""
         if connection.method == DOOR_KEY_METHOD:
-            # The key's own scope is the ceiling of what its session may do; the session holds the same.
+            # The key's own scope is the ceiling of what its session may do, its categories resolved
+            # against the registered projections now; the session holds the key's scope as stored.
             if connection.requested_scope is None:
                 raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_DENIED)
-            return connection.requested_scope
+            return key_profile_scope(self._contracts, connection.requested_scope)
         cached = connection.owner_scope
         if (
             connection.method != "api_key"
@@ -523,6 +530,17 @@ class RuntimeProfileHost:
             return self._registry.lookup_public_contract(definition_id).may_change_records()
         except KeyError:
             return False
+
+    def outside_agent_operations(self) -> frozenset[OperationDefinitionId]:
+        """Return the registered operations a scope of all eligible operations covers, as this registry holds them."""
+        eligible = self._outside_agent_operations
+        if eligible is None:
+            eligible = self._outside_agent_operations = frozenset(
+                definition_id
+                for definition_id, row in operation_policy_table(self._registry).items()
+                if eligible_for_outside_agent(row)
+            )
+        return eligible
 
     def operation_policy_row(self, definition_id: str) -> OperationPolicyRow:
         """Return the policy row the registered definition declares; an unregistered one raises ``KeyError``."""

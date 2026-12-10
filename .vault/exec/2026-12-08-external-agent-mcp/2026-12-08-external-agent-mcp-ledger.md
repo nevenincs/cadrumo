@@ -5,7 +5,7 @@ tags:
 date: '2026-12-08'
 modified: '2026-12-10'
 body_schema: 'body-v2'
-body_hash: 'sha256:8dfe87b8b698b89420766a5590ac172d27cb82c93a8b4374616c096b02bf0c6c'
+body_hash: 'sha256:564f6558c9d065386c30c647708317a366309abd34ff94a2f3fddcc07c5cc228'
 related:
   - "[[2026-12-08-external-agent-mcp-plan]]"
 ---
@@ -988,6 +988,34 @@ related:
 - `S44` `verify:` `pytest dev/locales/tests/test_audit.py` -> `pass`
 - `S44` `verify:` `playwright agent-access spec` -> `pass`
 - `S44` `verify:` `tsc --noEmit` -> `pass`
+- `S28` `M` `src/cadrumo/application/operations/contract_manifest.py`
+- `S28` `M` `src/cadrumo/application/operations/person_acts.py`
+- `S28` `M` `src/cadrumo/application/operations/registry.py`
+- `S28` `M` `src/cadrumo/application/user_profile/access_policy.py`
+- `S28` `M` `src/cadrumo/application/user_profile/access_projections.py`
+- `S28` `M` `src/cadrumo/entrypoints/tests/test_operation_policy_table.py`
+- `S28` `M` `src/cadrumo_runtime/adapters/server_connection_handling.py`
+- `S28` `M` `src/cadrumo_runtime/application/session_authority_access.py`
+- `S28` `M` `src/cadrumo_runtime/host/operation_authority.py`
+- `S28` `M` `src/cadrumo_runtime/host/operation_host.py`
+- `S28` `M` `src/cadrumo_runtime/host/profile_connection_operations.py`
+- `S28` `M` `src/cadrumo_runtime/host/profile_connection_sessions.py`
+- `S28` `M` `src/cadrumo_runtime/host/profile_host.py`
+- `S28` `M` `src/cadrumo_runtime/host/profile_scope.py`
+- `S28` `A` `src/cadrumo_runtime/host/tests/test_key_scope_resolution.py`
+- `S28` `A` `dev/mcp_eval/tests/test_door_bearer.py`
+- `S28` `M` `src/cadrumo_client/transport/frontend_client.py`
+- `S28` `M` `src/cadrumo_mcp/mcp/http_door.py`
+- `S28` `M` `src/cadrumo_mcp/mcp/admitted_operations.py`
+- `S28` `M` `src/cadrumo_mcp/mcp/runtime_adapter.py`
+- `S28` `M` `src/cadrumo_mcp/mcp/runtime_admission.py`
+- `S28` `A` `src/cadrumo_mcp/mcp/tests/test_door_bearer_form.py`
+- `S28` `M` `src/cadrumo_mcp/mcp/tests/test_http_door_bind.py`
+- `S28` `verify:` `pytest -m '' door bearer e2e, key scope resolution, policy table, door form/bind, scope algebra (72)` -> `pass`
+- `S28` `verify:` `pytest -m '' user_profile, operations, cadrumo_runtime host/application/adapters, cadrumo_mcp tests: 20 failures + 1 error remain, none in access scope, status or door code` -> `fail`
+- `S28` `verify:` `dev.quality.types --full` -> `pass`
+- `S28` `verify:` `lint-imports` -> `pass`
+- `S28` `verify:` `ruff check and ruff format --check on touched files` -> `pass`
 
 ## Notes
 
@@ -1088,3 +1116,5 @@ related:
 - `S33` Follow-up: the attach turns the door's switch off through `door_switch_off_attached,` which needs no sign-in and answers the switch, a refusal, or unknown when sent but unanswered; without an attach it is unavailable. The window port gains switchDoorOffAttached; the window code that calls it belongs to the settings section.
 - `S33` Follow-up: the fmt and dead-code failures seen at the S33 close were already gone at b87e328794; the four Rust quality gates pass on the current tree.
 - `S44` `test_audit` fails only on operation.definition names for the api-key and door-switch operations, committed in earlier Steps without catalogue names; not this Step's keys
+- `S28` Pre-existing: ready profile worker holds 769 modules over the 765 ceiling before and after this Step `(test_worker_startup_import_graph)`
+- `S28` Unrelated remaining failures: runtime CLI tests refused on invoice IVA category, modelo registry revision, missing Google OAuth client file, live-test gate and sign-in notice wording; not baseline-run

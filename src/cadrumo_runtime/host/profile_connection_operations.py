@@ -13,7 +13,9 @@ from uuid import UUID
 
 from cadrumo.application.operations.frontend_requests import OperationObservationSuccessV1
 from cadrumo.application.operations.models import OperationId
+from cadrumo.application.operations.person_acts import eligible_for_outside_agent
 from cadrumo.application.user_profile.access_errors import ProfileAccessRefusedError
+from cadrumo.application.user_profile.access_policy import scope_admits_operation
 from cadrumo.core.diagnostic_log import diagnostic_error_fields, diagnostic_event
 from cadrumo.core.logging import get_logger
 from cadrumo.core.operations import OperationEffect, OperationFrontendProjection, OperationLifecycle
@@ -96,8 +98,11 @@ type _RuntimeOperationReplyRequest = (
 )
 
 
-def _require_scope_admits(connection: ProfileConnection, definition_id: str) -> None:
-    if connection.requested_scope is not None and definition_id not in connection.requested_scope.operations:
+def _require_scope_admits(connection: ProfileConnection, host: RuntimeProfileHost, definition_id: str) -> None:
+    scope = connection.requested_scope
+    if scope is not None and not scope_admits_operation(
+        scope, definition_id, eligible=eligible_for_outside_agent(host.operation_policy_row(definition_id))
+    ):
         raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_DENIED)
 
 
@@ -680,7 +685,7 @@ class ProfileConnectionOperationMixin:
         release_guard.enter_context(host.guard)
         status = self._contract_scope(connection, host, request)
         contract = description.contract
-        _require_scope_admits(connection, contract.definition_id)
+        _require_scope_admits(connection, host, contract.definition_id)
         # The access policy refuses it at submission too; it is not described to an automation either.
         self._require_operation_policy(contract, connection, host, request.session_id)
         reply = OperationContractReply(
@@ -715,7 +720,7 @@ class ProfileConnectionOperationMixin:
     ) -> tuple[OperationReply, datetime | None]:
         self._require_upload_session(connection, host, request)
         contract = host.owner.operation_worker().describe(request.session_id, request.definition_id).contract
-        _require_scope_admits(connection, contract.definition_id)
+        _require_scope_admits(connection, host, contract.definition_id)
         if isinstance(request.descriptor, FinancialOperandInputDescriptor) != (
             contract.transient_financial_operand is not None
         ):

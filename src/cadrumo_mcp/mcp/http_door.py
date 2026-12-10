@@ -445,7 +445,7 @@ class _KeyBinding:
     @property
     def live(self) -> bool:
         """Whether the key's session and connection still stand."""
-        return self._closing is None and not self.client.closed and self.client.holds_session
+        return self._closing is None and not self.client.connection_closed and self.client.holds_session
 
     async def start(self) -> None:
         """Run the key's MCP session manager until the binding closes."""
