@@ -21,6 +21,7 @@ from uuid import UUID
 
 import pytest
 from click.testing import Result
+from mcp.client.session import ClientSession
 
 from cadrumo.core.config import load_settings
 from cadrumo.core.operations import OperationFrontendProjection
@@ -73,8 +74,23 @@ def _approve_attendance(holder: Any, stop: Event) -> None:
         time.sleep(0.1)
 
 
-async def _forecast_through_mcp(profile_id: UUID) -> dict[str, Any]:
-    """Forecast the van as an attended agent and return what the MCP tool answered."""
+async def _observe_until_terminal(client: ClientSession, operation_id: str) -> dict[str, Any]:
+    """Observe an operation submitted without waiting until its observation is terminal."""
+    deadline = time.monotonic() + 60
+    while True:
+        observed = await client.call_tool(
+            "observe",
+            {"observation": {"operation_id": operation_id, "after_cursor": 0, "page_limit": 1}, "compact": True},
+        )
+        assert observed.structured_content is not None
+        projection = observed.structured_content["reply"]["observation"]["projection"]
+        if projection["lifecycle"] == "terminal" or time.monotonic() > deadline:
+            return observed.structured_content
+        await asyncio.sleep(0.2)
+
+
+async def _forecast_through_mcp(profile_id: UUID) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Forecast the van as an attended agent, waiting and then observing; return what both answered."""
     holder = await open_installed_client(profile_id=profile_id, frontend=OperationFrontendProjection.CLI)
     stop = Event()
     try:
@@ -85,22 +101,23 @@ async def _forecast_through_mcp(profile_id: UUID) -> dict[str, Any]:
         adapter = RuntimeMcpAdapter(profile_id=profile_id, client=None, requests_attendance=True)
         try:
             async with connected_server_and_client_session(build_server(adapter)) as client:
-                executed = await client.call_tool(
-                    "execute",
-                    {
-                        "definition_id": "ledger.actividad-asset.forecast",
-                        "payload": {
-                            "profile_id": str(profile_id),
-                            "asset_id": _ASSET_ID,
-                            "covered_from": date(_YEAR, 1, 1).isoformat(),
-                            "covered_until": date(_YEAR + 1, 1, 1).isoformat(),
-                            "requested_free_amount": {"decimal": "30000.00"},
-                        },
-                        "wait_seconds": 5,
+                forecast = {
+                    "definition_id": "ledger.actividad-asset.forecast",
+                    "payload": {
+                        "profile_id": str(profile_id),
+                        "asset_id": _ASSET_ID,
+                        "covered_from": date(_YEAR, 1, 1).isoformat(),
+                        "covered_until": date(_YEAR + 1, 1, 1).isoformat(),
+                        "requested_free_amount": {"decimal": "30000.00"},
                     },
-                )
+                }
+                executed = await client.call_tool("execute", forecast | {"wait_seconds": 5})
                 assert executed.structured_content is not None
-                return executed.structured_content
+                submitted = await client.call_tool("execute", forecast | {"wait_seconds": 0})
+                assert submitted.structured_content is not None
+                assert "completion" not in submitted.structured_content
+                operation_id = submitted.structured_content["receipt"]["operation_id"]
+                return executed.structured_content, await _observe_until_terminal(client, operation_id)
         finally:
             await adapter.close()
     finally:
@@ -122,7 +139,7 @@ def test_a_forecast_refusal_reaches_the_agent_with_its_reason_key_and_facts(
         seed_direct_normal_profile(profile.storage_root, profile.bucket_id)
         payment = van_payment(_ASSET_ID, _IN_SERVICE, tmp_path)
         create_asset(electric_van(_ASSET_ID, _IN_SERVICE, payment), name=_ASSET_ID)
-        executed = asyncio.run(_forecast_through_mcp(UUID(profile.bucket_id)))
+        executed, observed = asyncio.run(_forecast_through_mcp(UUID(profile.bucket_id)))
 
     assert executed["outcome"] == "submitted", executed
     projection = executed["reply"]["observation"]["projection"]
@@ -140,3 +157,7 @@ def test_a_forecast_refusal_reaches_the_agent_with_its_reason_key_and_facts(
         "method": "electric_vehicle_free",
         "tax_year": str(_YEAR),
     }
+    # An agent that observes instead of waiting reads the same refusal in the observation reply.
+    assert observed["reply"]["observation"]["projection"]["refusal_ref"] == _DA18_CODE
+    assert observed["completion"]["document"]["projection"]["refusal"] == refusal
+    assert "next_call" not in observed
