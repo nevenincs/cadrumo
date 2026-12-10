@@ -24,6 +24,7 @@ from __future__ import annotations
 import json
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
+from datetime import date
 from typing import TYPE_CHECKING
 
 from pydantic import RootModel
@@ -57,6 +58,7 @@ from .invoice_row_index import (
     indexed_invoice_ids,
     indexed_invoice_ids_with_prefix,
     insert_invoice_index_rows,
+    invoice_id_page,
     invoice_membership_digest,
     store_holds_invoices,
 )
@@ -310,7 +312,26 @@ class InvoiceCatalogueRepository:
             InvoicePersistenceError: A stored invoice is attributed to another
                 bucket.
         """
-        invoice_ids = self._stored_invoice_ids()
+        return self._authenticated(self._stored_invoice_ids())
+
+    def load_authenticated_by_ids(self, invoice_ids: Iterable[str]) -> StoredInvoiceCatalogue:
+        """Return the stored invoices among ``invoice_ids`` for a read that validates only what it returns.
+
+        The keyed form of :meth:`load_authenticated`: the same guarantees, held
+        over the rows it reads, which are only the ones named. An id the store
+        does not hold is absent from the result.
+        """
+        self._ensure_row_layout()
+        return self._authenticated(tuple(dict.fromkeys(invoice_ids)))
+
+    def invoice_page(self, *, limit: int, after: tuple[date, str] | None = None) -> tuple[tuple[date, str], ...]:
+        """Return up to ``limit`` ``(issue date, invoice id)`` pairs, newest first, after ``after``, from the index."""
+        self._ensure_row_layout()
+        with self._objects.guarded_session_scope() as session:
+            return invoice_id_page(session, limit=limit, after=after)
+
+    def _authenticated(self, invoice_ids: Sequence[str]) -> StoredInvoiceCatalogue:
+        """Decode the rows of ``invoice_ids`` as authenticated records, in the order given."""
         records: dict[str, Mapping[str, object]] = {}
         for record in self._stored_records(invoice_ids):
             document = decode_enveloped_payload(

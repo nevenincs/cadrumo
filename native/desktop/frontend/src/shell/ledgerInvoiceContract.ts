@@ -510,14 +510,21 @@ export type InvoiceListProjection = {
   profile_id: string;
   kind: InvoiceKind | null;
   invoices: CatalogueInvoiceSnapshot[];
+  next_cursor: string | null;
 };
 
 /**
- * Inspect the whole canonical catalogue, optionally selecting invoice kind.
+ * Inspect the canonical catalogue, optionally one kind and one page of it.
+ *
+ * With `limit` the list returns at most that many invoices, newest issue date
+ * first, and the result names the `cursor` of the page after it; only that
+ * page is read. Without `limit` every invoice is returned.
  */
 export type InvoiceListRequest = {
   profile_id: string;
   kind?: InvoiceKind | null;
+  limit?: number | null;
+  cursor?: string | null;
 };
 
 /**

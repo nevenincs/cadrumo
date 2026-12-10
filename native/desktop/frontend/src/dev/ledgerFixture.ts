@@ -784,6 +784,7 @@ export function ledgerFixture(options: Options): LedgerPort {
             ledger.movements.map((movement) => movement.transaction),
           ),
         })) as unknown as JsonValue,
+      next_cursor: null,
     }),
     "ledger.status": status,
     "ledger.preflight": preflight,

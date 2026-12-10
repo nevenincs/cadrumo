@@ -31,7 +31,7 @@ from ..storage.secure_object_namespaces import BUCKET_EVENT_HISTORY_NAMESPACE, T
 from .bucket_event_segments import SEGMENT_KEY_PREFIX, BucketEventHistorySegment
 
 if TYPE_CHECKING:  # pragma: no cover — import-cycle guard
-    from ....core.secure_object_write import SecureObjectWrite
+    from ....core.secure_object_write import SecureObjectRoute, SecureObjectWrite
     from ..storage.sql.secure_object_records import SecureObjectDeletion
     from ..storage.sql.secure_objects import SecureObjectRepository
     from .buckets import BucketEventHistoryRepository
@@ -46,17 +46,42 @@ _STORED_ROW_WRITE_ACTOR = "cadrumo.ledger.stored-row-write"
 _WITHHELD_FIGURE_EVENT_PAYLOAD_VERSION = 1
 
 
+def invoice_citation_lookup(bucket_id: str, invoice_id: str) -> str:
+    """Return the lookup text the movements of ``bucket_id`` that cite ``invoice_id`` are found by."""
+    return f"movement-citing-invoice:{bucket_id}:{invoice_id}"
+
+
+def invoice_citation_routes(
+    bucket_id: str, transaction_id: str, invoice_id: str | None
+) -> tuple[SecureObjectRoute, ...]:
+    """Return the keyed lookups of one transaction row: the invoice it cites, when it cites one."""
+    from ....core.secure_object_write import SecureObjectRoute
+
+    if invoice_id is None:
+        return ()
+    return (SecureObjectRoute(lookup_key=invoice_citation_lookup(bucket_id, invoice_id), value=transaction_id),)
+
+
 def transaction_row_write(
     *,
     bucket_id: str,
     transaction_id: str,
     written_at: datetime,
     payload: bytes,
+    invoice_id: str | None,
     expected_revision_id: str | None = None,
 ) -> SecureObjectWrite:
-    """The encrypted-row write of one transaction, optionally guarded on its expected revision."""
-    from ....core.secure_object_write import SecureObjectWrite
+    """The encrypted-row write of one transaction, optionally guarded on its expected revision.
 
+    ``invoice_id`` is the invoice the written transaction cites: the row is
+    then found by that invoice without any row being decrypted.
+    """
+    from ....core.secure_object_write import ABSENT_SECURE_OBJECT_REVISION_ID, SecureObjectWrite
+
+    routes: tuple[SecureObjectRoute, ...] | None = invoice_citation_routes(bucket_id, transaction_id, invoice_id)
+    if not routes and expected_revision_id == ABSENT_SECURE_OBJECT_REVISION_ID:
+        # A row that must not exist yet has no earlier lookup to clear.
+        routes = None
     return SecureObjectWrite(
         namespace=TRANSACTION_CATALOGUE_NAMESPACE.namespace,
         object_key=transaction_object_key(bucket_id, transaction_id),
@@ -65,6 +90,7 @@ def transaction_row_write(
         written_at=written_at,
         payload=payload,
         expected_revision_id=expected_revision_id,
+        routes=routes,
     )
 
 

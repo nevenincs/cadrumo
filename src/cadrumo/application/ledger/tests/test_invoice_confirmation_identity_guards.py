@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Generator
+from collections.abc import Callable, Generator, Iterable
 from contextlib import contextmanager
 from datetime import date
 from decimal import Decimal
@@ -57,6 +57,18 @@ class _InvoiceRepository:
 
     def mutate(self, mutation: Callable[[InvoiceCatalogue], InvoiceCatalogue]) -> InvoiceCatalogue:
         raise AssertionError("these confirmation paths must not mutate the invoice catalogue")
+
+    def invoice_ids_with_prefix(self, prefix: str) -> tuple[str, ...]:
+        return tuple(sorted(key for key in self.catalogue.invoices if key.startswith(prefix)))
+
+    def load_by_ids(self, invoice_ids: Iterable[str]) -> InvoiceCatalogue:
+        named = set(invoice_ids)
+        return InvoiceCatalogue.model_validate(
+            {"invoices": {key: value for key, value in self.catalogue.invoices.items() if key in named}}
+        )
+
+    def remove(self, opened: Invoice) -> bool:
+        raise AssertionError("these confirmation paths must not remove an invoice")
 
 
 class _AttachmentManifestStore:

@@ -1,0 +1,278 @@
+"""The invoice list serves one page by reading that page alone.
+
+A page is named by the invoice index, newest issue date first; only its
+invoices and the movements linked to them are read. The pages together hold
+what the whole list holds, invoice for invoice, including what the linked
+movements pay when only the movement records the link.
+
+Real behaviour throughout: an isolated encrypted profile, the production
+writers, and the production catalogue read.
+"""
+
+from __future__ import annotations
+
+import asyncio
+from collections.abc import Generator
+from contextlib import contextmanager
+from datetime import date, timedelta
+from decimal import Decimal
+from pathlib import Path
+from uuid import UUID
+
+import pytest
+from pydantic import ValidationError
+from sqlalchemy import delete, event
+from sqlalchemy.engine import Engine
+
+from ....adapters.persistence.profile.invoices import InvoiceCatalogueRepository
+from ....adapters.persistence.profile.tests.ledger_action_create_support import ledger_ports_for_test
+from ....adapters.persistence.profile.transactions import TransactionCatalogueRepository
+from ....adapters.persistence.storage.sql.secure_objects import SecureObjectRepository
+from ....adapters.persistence.storage.sql.tables import secure_object_route_table
+from ....adapters.persistence.storage.tests.secure_sql import isolated_runtime_profile
+from ....application.exchange_rate_provider import exchange_rate_provider
+from ....application.invoices.catalogue_creation import build_catalogue_invoice
+from ....application.invoices.catalogue_read_operation import (
+    INVOICE_LIST_OPERATION_DEFINITION_ID,
+    InvoiceCatalogueReadExecutor,
+    InvoiceListRequest,
+    InvoiceListResult,
+    InvoiceViewRequest,
+)
+from ....application.invoices.catalogue_read_projection import CatalogueInvoiceSnapshot
+from ....application.ledger.actions_manual import link_manual_transaction_invoice
+from ....application.ledger.models import ManualLedgerTransactionCommand
+from ....application.ledger.tests.manual_transaction_support import create_manual_transaction
+from ....application.operations.models import OperationRequest
+from ....application.tests.operation_host_fakes import (
+    IrreversibleSectionGrant,
+    RecordingEvents,
+    RecordingOperands,
+    executor_context,
+)
+from ....core.operations import profile_operation_subject
+from ....domain.calculations.registry.authority import PinnedAuthorityOperation
+from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
+from ....domain.invoices.catalogue import InvoiceCatalogue
+from ....domain.invoices.models import Invoice
+from ....domain.iva.schema import InvoiceKind
+from ....domain.transactions.enums import BusinessClassification, TransactionDirection
+from ...invoice_inspection_composition import build_invoice_inspection_read_ports
+
+pytestmark = [pytest.mark.integration, pytest.mark.hex_entrypoint]
+
+_PROFILE = UUID("18018018-0180-4180-8180-180180180180")
+_BUCKET = str(_PROFILE)
+_FIRST_DAY = date(filing_year_envelope().horizon, 3, 1)
+
+
+@pytest.fixture
+def objects(tmp_path: Path) -> Generator[SecureObjectRepository]:
+    with isolated_runtime_profile(tmp_path=tmp_path, bucket_id=_BUCKET) as profile:
+        yield profile.repository
+
+
+def _built(number: int, kind: InvoiceKind) -> Invoice:
+    """Invoice ``number``, issued ``number`` days after the first day: base 1.000,00 and IVA 21 %."""
+    return build_catalogue_invoice(
+        bucket_id=_BUCKET,
+        kind=kind,
+        counterparty_name="Cliente Sintetico SL",
+        counterparty_tax_id="B00010157",
+        counterparty_country="ES",
+        invoice_number=f"PAG-{number:04d}",
+        issued_at=_FIRST_DAY + timedelta(days=number),
+        taxable_base=Decimal("1000.00"),
+        iva_rate=Decimal("21"),
+        currency="EUR",
+        rate_provider=exchange_rate_provider(),
+    )
+
+
+def _store(objects: SecureObjectRepository, numbers: range, *, received: frozenset[int] = frozenset()) -> list[Invoice]:
+    invoices = [
+        _built(number, InvoiceKind.RECEIVED if number in received else InvoiceKind.ISSUED) for number in numbers
+    ]
+    InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=objects).insert_with_secure_object_writes(tuple(invoices), ())
+    return invoices
+
+
+def _linked_transfer(objects: SecureObjectRepository, invoice: Invoice, key: str) -> str:
+    """Store the transfer that collects ``invoice`` and link the two."""
+    with ledger_ports_for_test(bucket_id=_BUCKET, objects=objects) as ports:
+        created = create_manual_transaction(
+            ManualLedgerTransactionCommand(
+                bucket_id=_BUCKET,
+                booked_date=invoice.issued_at + timedelta(days=10),
+                amount=Decimal("1210.00"),
+                direction=TransactionDirection.INCOMING,
+                description=f"TRANSFERENCIA sintetica {key}",
+                business_classification=BusinessClassification.NOT_YET_PROCESSED,
+                idempotency_key=key,
+            ),
+            ports=ports,
+        )
+    transaction_id = created.ref.transaction_id
+    with ledger_ports_for_test(bucket_id=_BUCKET, objects=objects) as ports:
+        link_manual_transaction_invoice(
+            bucket_id=_BUCKET, transaction_id=transaction_id, invoice_id=invoice.invoice_id, ports=ports
+        )
+    return transaction_id
+
+
+def _list(payload: InvoiceListRequest, operation: PinnedAuthorityOperation) -> InvoiceListResult:
+    operands = RecordingOperands("0" * 64)
+    request = OperationRequest[InvoiceListRequest | InvoiceViewRequest](
+        definition_id=INVOICE_LIST_OPERATION_DEFINITION_ID,
+        subject_ref=profile_operation_subject(_BUCKET),
+        payload=payload,
+    )
+    context = executor_context(
+        INVOICE_LIST_OPERATION_DEFINITION_ID,
+        profile_id=_BUCKET,
+        operation=operation,
+        cancellation=IrreversibleSectionGrant(),
+        events=RecordingEvents(),
+        operands=operands,
+    )
+    asyncio.run(
+        InvoiceCatalogueReadExecutor(build_invoice_inspection_read_ports, INVOICE_LIST_OPERATION_DEFINITION_ID).execute(
+            request, context
+        )
+    )
+    (stored,) = operands.stored
+    assert isinstance(stored, InvoiceListResult)
+    return stored
+
+
+def _pages(
+    operation: PinnedAuthorityOperation, *, limit: int, kind: InvoiceKind | None = None
+) -> list[tuple[CatalogueInvoiceSnapshot, ...]]:
+    """Every page of the list, each read with the cursor the page before it named."""
+    pages: list[tuple[CatalogueInvoiceSnapshot, ...]] = []
+    cursor: str | None = None
+    while True:
+        page = _list(InvoiceListRequest(profile_id=_PROFILE, kind=kind, limit=limit, cursor=cursor), operation)
+        pages.append(page.invoices)
+        if page.next_cursor is None:
+            return pages
+        cursor = page.next_cursor
+
+
+@contextmanager
+def _statements(engine: Engine) -> Generator[list[str]]:
+    """Collect the SQL statements ``engine`` executes inside the block."""
+    seen: list[str] = []
+
+    def record(_conn: object, _cursor: object, statement: str, *_rest: object) -> None:
+        seen.append(statement.split(None, 1)[0].upper())
+
+    event.listen(engine, "before_cursor_execute", record)
+    try:
+        yield seen
+    finally:
+        event.remove(engine, "before_cursor_execute", record)
+
+
+def test_the_pages_hold_the_whole_list_newest_issue_date_first(
+    objects: SecureObjectRepository, operation: PinnedAuthorityOperation
+) -> None:
+    invoices = _store(objects, range(1, 6))
+    _linked_transfer(objects, invoices[1], "cobro-2")
+    whole = {
+        snapshot.invoice_id: snapshot for snapshot in _list(InvoiceListRequest(profile_id=_PROFILE), operation).invoices
+    }
+    assert len(whole) == 5
+
+    pages = _pages(operation, limit=2)
+
+    assert [len(page) for page in pages] == [2, 2, 1]
+    listed = [snapshot for page in pages for snapshot in page]
+    assert [snapshot.invoice_number for snapshot in listed] == [f"PAG-{number:04d}" for number in (5, 4, 3, 2, 1)]
+    assert all(snapshot == whole[snapshot.invoice_id] for snapshot in listed)
+    paid = whole[invoices[1].invoice_id].linked_payment
+    assert paid is not None
+    assert paid.coverage == "whole"
+
+
+def test_a_page_that_ends_the_list_exactly_names_no_further_page_with_invoices(
+    objects: SecureObjectRepository, operation: PinnedAuthorityOperation
+) -> None:
+    _store(objects, range(1, 5))
+
+    pages = _pages(operation, limit=2)
+
+    assert [len(page) for page in pages if page] == [2, 2]
+    assert sum(len(page) for page in pages) == 4
+
+
+def test_a_page_of_one_kind_passes_over_the_other_kind(
+    objects: SecureObjectRepository, operation: PinnedAuthorityOperation
+) -> None:
+    _store(objects, range(1, 10), received=frozenset({2, 5, 8}))
+
+    pages = _pages(operation, limit=2, kind=InvoiceKind.RECEIVED)
+
+    listed = [snapshot for page in pages for snapshot in page]
+    assert [snapshot.invoice_number for snapshot in listed] == ["PAG-0008", "PAG-0005", "PAG-0002"]
+    assert all(snapshot.kind is InvoiceKind.RECEIVED for snapshot in listed)
+    assert all(len(page) <= 2 for page in pages)
+
+
+def test_a_link_only_the_movement_records_still_counts_on_a_page(
+    objects: SecureObjectRepository, operation: PinnedAuthorityOperation
+) -> None:
+    """The movement citing the invoice is found by key, also when its row was stored before rows carried the lookup."""
+    invoices = _store(objects, range(1, 4))
+    cited = invoices[0]
+    transfer = _linked_transfer(objects, cited, "cobro-1")
+    repository = InvoiceCatalogueRepository(bucket_id=_BUCKET, objects=objects)
+    held = repository.load()
+    repository.save(
+        InvoiceCatalogue(
+            invoices={
+                **held.invoices,
+                cited.invoice_id: held.invoices[cited.invoice_id].model_copy(update={"linked_transaction_ids": ()}),
+            }
+        )
+    )
+    with objects._engine.begin() as connection:
+        connection.execute(delete(secure_object_route_table))
+
+    listed = {snapshot.invoice_id: snapshot for page in _pages(operation, limit=2) for snapshot in page}
+
+    payment = listed[cited.invoice_id].linked_payment
+    assert payment is not None
+    assert [movement.transaction_id for movement in payment.movements] == [transfer]
+    assert payment.coverage == "whole"
+    ledger = TransactionCatalogueRepository(bucket_id=_BUCKET, objects=objects)
+    assert ledger.transaction_ids_citing_invoice(cited.invoice_id) == (transfer,)
+    assert ledger.transaction_ids_citing_invoice(invoices[1].invoice_id) == ()
+
+
+def test_a_page_executes_the_same_statements_whatever_is_stored(
+    objects: SecureObjectRepository, operation: PinnedAuthorityOperation
+) -> None:
+    stored = _store(objects, range(1, 6))
+    _linked_transfer(objects, stored[-1], "cobro-5")
+    request = InvoiceListRequest(profile_id=_PROFILE, limit=3)
+    _list(request, operation)
+    with _statements(objects._engine) as few:
+        first = _list(request, operation)
+
+    later = _store(objects, range(6, 60))
+    _linked_transfer(objects, later[-1], "cobro-59")
+    with _statements(objects._engine) as many:
+        second = _list(request, operation)
+
+    assert len(first.invoices) == len(second.invoices) == 3
+    assert many == few
+
+
+def test_a_cursor_needs_a_limit_and_names_an_issue_date_and_an_invoice() -> None:
+    with pytest.raises(ValidationError):
+        InvoiceListRequest(profile_id=_PROFILE, cursor=f"{_FIRST_DAY.isoformat()}:{'a' * 64}")
+    with pytest.raises(ValidationError):
+        InvoiceListRequest(profile_id=_PROFILE, limit=10, cursor="not-a-position")
+    with pytest.raises(ValidationError):
+        InvoiceListRequest(profile_id=_PROFILE, limit=0)

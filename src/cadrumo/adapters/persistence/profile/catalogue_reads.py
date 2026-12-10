@@ -8,6 +8,7 @@ Core types:
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from datetime import date
 from typing import override
 
@@ -53,6 +54,27 @@ class InvoiceCatalogueReadAdapter(InvoiceCatalogueReader):
         """Load the authenticated stored invoices while hiding persistence implementation errors."""
         try:
             return self._repository.load_authenticated()
+        except (InvoicePersistenceError, StorageError, OSError) as exc:
+            raise InvoiceCatalogueReadPersistenceError("invoice_catalogue_load") from exc
+
+    def load_authenticated_by_ids(self, invoice_ids: Iterable[str]) -> StoredInvoiceCatalogue:
+        """Load only the named authenticated stored invoices."""
+        try:
+            return self._repository.load_authenticated_by_ids(invoice_ids)
+        except (InvoicePersistenceError, StorageError, OSError) as exc:
+            raise InvoiceCatalogueReadPersistenceError("invoice_catalogue_load") from exc
+
+    def invoice_page(self, *, limit: int, after: tuple[date, str] | None = None) -> tuple[tuple[date, str], ...]:
+        """Return one page of ``(issue date, invoice id)`` pairs, newest first, from the index."""
+        try:
+            return self._repository.invoice_page(limit=limit, after=after)
+        except (InvoicePersistenceError, StorageError, OSError) as exc:
+            raise InvoiceCatalogueReadPersistenceError("invoice_catalogue_load") from exc
+
+    def invoice_ids_with_prefix(self, prefix: str) -> tuple[str, ...]:
+        """Return the stored invoice ids starting with ``prefix``, from the index."""
+        try:
+            return self._repository.invoice_ids_with_prefix(prefix)
         except (InvoicePersistenceError, StorageError, OSError) as exc:
             raise InvoiceCatalogueReadPersistenceError("invoice_catalogue_load") from exc
 

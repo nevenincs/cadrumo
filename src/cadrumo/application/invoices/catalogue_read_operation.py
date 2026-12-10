@@ -10,7 +10,8 @@ Core types: :class:`~cadrumo.domain.invoices.catalogue.StoredInvoiceCatalogue`.
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
+from datetime import date
 from typing import Annotated, Literal, Self
 from uuid import UUID
 
@@ -37,6 +38,8 @@ from ...domain.invoices.catalogue import StoredInvoiceCatalogue
 from ...domain.invoices.models import Invoice
 from ...domain.iva.schema import InvoiceKind
 from ...domain.transactions.models import Transaction
+from ...domain.transactions.protocols import TransactionCatalogueRepositoryProtocol
+from ..ledger.protocols import InvoiceCitingMovementsReaderProtocol
 from ..ledger.read_access import resolve_ledger_read_access
 from ..ledger.transaction_repository import transaction_catalogue_repository
 from ..operations.access_resolution import OperationAccessContext, ResolvedOperationAccess
@@ -59,18 +62,37 @@ from ..operations.subject_reference import OperationSubjectReferenceV1
 from ..user_profile.access_errors import ProfileAccessRefusedError
 from .catalogue_read_projection import CatalogueInvoiceSnapshot, InvoiceDocumentIndex
 from .catalogue_selection import InvoiceLookupRefusalReason, InvoiceLookupRefusedError, select_catalogue_invoice_id
-from .inspection_read_ports import InvoiceInspectionReadPortsFactory
+from .inspection_read_ports import InvoiceInspectionReadPorts, InvoiceInspectionReadPortsFactory
 
 INVOICE_LIST_OPERATION_DEFINITION_ID = "ledger.invoice.list"
 INVOICE_VIEW_OPERATION_DEFINITION_ID = "ledger.invoice.view"
 INVOICE_VIEW_REFUSAL_CODE = "REFUSED_INVOICE_LOOKUP"
 
 
+#: The most invoices one page of the list returns.
+INVOICE_LIST_PAGE_LIMIT = 500
+
+
 class InvoiceListRequest(CredentialFreeOperationRequest):
-    """Inspect the whole canonical catalogue, optionally selecting invoice kind."""
+    """Inspect the canonical catalogue, optionally one kind and one page of it.
+
+    With ``limit`` the list returns at most that many invoices, newest issue
+    date first, and the result names the ``cursor`` of the page after it;
+    only that page is read. Without ``limit`` every invoice is returned.
+    """
 
     profile_id: UUID
     kind: InvoiceKind | None = None
+    limit: int | None = Field(default=None, ge=1, le=INVOICE_LIST_PAGE_LIMIT)
+    cursor: str | None = Field(default=None, min_length=1, max_length=96)
+
+    @model_validator(mode="after")
+    def _page(self) -> Self:
+        if self.cursor is not None:
+            if self.limit is None:
+                raise ValueError("an invoice list cursor continues a page, so it needs a limit")
+            _page_position(self.cursor)
+        return self
 
 
 class InvoiceViewRequest(BaseModel):
@@ -110,6 +132,19 @@ class InvoiceViewRefusal(BaseModel):
 type InvoiceViewOutcome = Annotated[InvoiceViewSuccess | InvoiceViewRefusal, Field(discriminator="kind")]
 
 
+def _page_position(cursor: str) -> tuple[date, str]:
+    """Return the ``(issue date, invoice id)`` a list cursor names, refusing any other text."""
+    issued, separator, invoice_id = cursor.partition(":")
+    if not separator or not invoice_id or any(character not in "0123456789abcdef" for character in invoice_id):
+        raise ValueError("an invoice list cursor names an issue date and an invoice id")
+    return date.fromisoformat(issued), invoice_id
+
+
+def _page_cursor(position: tuple[date, str]) -> str:
+    """Return the cursor naming ``position``."""
+    return f"{position[0].isoformat()}:{position[1]}"
+
+
 def _validate_invoices(
     profile_id: UUID, kind: InvoiceKind | None, invoices: tuple[CatalogueInvoiceSnapshot, ...]
 ) -> None:
@@ -141,10 +176,13 @@ class InvoiceListResult(BaseModel):
     profile_id: UUID
     kind: InvoiceKind | None
     invoices: tuple[CatalogueInvoiceSnapshot, ...]
+    next_cursor: str | None = Field(default=None, min_length=1, max_length=96)
 
     @model_validator(mode="after")
     def _scope(self) -> Self:
         _validate_invoices(self.profile_id, self.kind, self.invoices)
+        if self.next_cursor is not None:
+            _page_position(self.next_cursor)
         return self
 
 
@@ -155,10 +193,13 @@ class InvoiceListProjection(BaseModel):
     profile_id: UUID
     kind: InvoiceKind | None
     invoices: tuple[CatalogueInvoiceSnapshot, ...]
+    next_cursor: str | None = Field(default=None, min_length=1, max_length=96)
 
     @model_validator(mode="after")
     def _scope(self) -> Self:
         _validate_invoices(self.profile_id, self.kind, self.invoices)
+        if self.next_cursor is not None:
+            _page_position(self.next_cursor)
         return self
 
 
@@ -210,7 +251,12 @@ def project_invoice_list_result(result: BaseModel, receipt: OperationTerminalRec
         raise ValueError("invalid invoice inventory result")
     private = InvoiceListResult.model_validate(result.model_dump(mode="python"), strict=True)
     _receipt(receipt, definition_id=INVOICE_LIST_OPERATION_DEFINITION_ID, profile_id=private.profile_id, refused=False)
-    return InvoiceListProjection(profile_id=private.profile_id, kind=private.kind, invoices=private.invoices)
+    return InvoiceListProjection(
+        profile_id=private.profile_id,
+        kind=private.kind,
+        invoices=private.invoices,
+        next_cursor=private.next_cursor,
+    )
 
 
 def project_invoice_view_result(result: BaseModel, receipt: OperationTerminalReceipt, /) -> InvoiceViewProjection:
@@ -243,19 +289,18 @@ class InvoiceCatalogueReadExecutor:
         if ports.bucket_id != profile or ports.invoices.bucket_id != profile:
             raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
         with validating_governed_facts(operation):
-            catalogue = ports.invoices.load_authenticated()
-            if any(bucket_id != profile for bucket_id in catalogue.attributed_bucket_ids()):
-                raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
-            if isinstance(payload, InvoiceListRequest) and not len(catalogue):
-                return InvoiceListResult(profile_id=payload.profile_id, kind=payload.kind, invoices=())
-            documents = InvoiceDocumentIndex.read(ports.documents)
             movements = transaction_catalogue_repository(bucket_id=profile)
             if movements.bucket_id != profile:
                 raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
-            transactions = movements.load().transactions
-            if isinstance(payload, InvoiceListRequest):
-                return _capture_invoice_list(payload, catalogue, documents, transactions)
-            return _capture_invoice_view(payload, catalogue, documents, transactions)
+            if isinstance(payload, InvoiceViewRequest):
+                return _capture_invoice_view(payload, ports, movements)
+            if payload.limit is not None:
+                return _capture_invoice_page(payload, payload.limit, ports, movements)
+            catalogue = _own_invoices(ports.invoices.load_authenticated(), profile)
+            if not len(catalogue):
+                return InvoiceListResult(profile_id=payload.profile_id, kind=payload.kind, invoices=())
+            documents = InvoiceDocumentIndex.read(ports.documents)
+            return _capture_invoice_list(payload, catalogue, documents, movements.load().transactions)
 
     async def execute(
         self, request: OperationRequest[InvoiceListRequest | InvoiceViewRequest], context: OperationExecutorContext
@@ -307,20 +352,100 @@ def _capture_invoice_list(
     return InvoiceListResult(profile_id=payload.profile_id, kind=payload.kind, invoices=tuple(map(snapshot, invoices)))
 
 
+def _own_invoices(catalogue: StoredInvoiceCatalogue, profile: str) -> StoredInvoiceCatalogue:
+    """Return ``catalogue`` once every invoice it holds is known to belong to ``profile``."""
+    if any(bucket_id != profile for bucket_id in catalogue.attributed_bucket_ids()):
+        raise ProfileAccessRefusedError(AccessDenialCode.PROFILE_MISMATCH)
+    return catalogue
+
+
+def _linked_movements(
+    invoices: Sequence[Invoice], movements: TransactionCatalogueRepositoryProtocol
+) -> Mapping[str, Mapping[str, Transaction]]:
+    """Return, for each of ``invoices``, the movements linked to it, read by key.
+
+    A link is held by either record, so the movements read are the ones each
+    invoice names and the ones that cite it. A ledger that cannot find the
+    citing movements by key is read whole instead.
+    """
+    if not isinstance(movements, InvoiceCitingMovementsReaderProtocol):
+        transactions = movements.load().transactions
+        return {invoice.invoice_id: transactions for invoice in invoices}
+    named: dict[str, list[str]] = {}
+    for invoice in invoices:
+        ids = list(invoice.linked_transaction_ids)
+        if invoice.payment_id is not None:
+            ids.append(invoice.payment_id)
+        ids.extend(movements.transaction_ids_citing_invoice(invoice.invoice_id))
+        named[invoice.invoice_id] = list(dict.fromkeys(ids))
+    wanted = {transaction_id for ids in named.values() for transaction_id in ids}
+    stored: Mapping[str, Transaction] = movements.load_by_ids(wanted).transactions
+    return {
+        invoice_id: {transaction_id: stored[transaction_id] for transaction_id in ids if transaction_id in stored}
+        for invoice_id, ids in named.items()
+    }
+
+
+def _capture_invoice_page(
+    payload: InvoiceListRequest,
+    limit: int,
+    ports: InvoiceInspectionReadPorts,
+    movements: TransactionCatalogueRepositoryProtocol,
+) -> InvoiceListResult:
+    """Read one page of the list: the index names it, and only its invoices and their movements are read."""
+    profile = str(payload.profile_id)
+    position = None if payload.cursor is None else _page_position(payload.cursor)
+    chosen: list[Invoice] = []
+    more = True
+    while more and len(chosen) < limit:
+        pairs = ports.invoices.invoice_page(limit=limit, after=position)
+        more = len(pairs) == limit
+        stored = _own_invoices(ports.invoices.load_authenticated_by_ids(invoice_id for _, invoice_id in pairs), profile)
+        for index, pair in enumerate(pairs):
+            position = pair
+            # An invoice removed since the index was read is simply not listed.
+            invoice = stored.get(pair[1])
+            if invoice is None or (payload.kind is not None and invoice.kind is not payload.kind):
+                continue
+            chosen.append(invoice)
+            if len(chosen) == limit:
+                more = more or index < len(pairs) - 1
+                break
+    documents = InvoiceDocumentIndex.read(ports.documents) if chosen else InvoiceDocumentIndex({})
+    linked = _linked_movements(chosen, movements)
+    return InvoiceListResult(
+        profile_id=payload.profile_id,
+        kind=payload.kind,
+        invoices=tuple(
+            CatalogueInvoiceSnapshot.from_invoice(invoice, documents=documents, transactions=linked[invoice.invoice_id])
+            for invoice in chosen
+        ),
+        next_cursor=_page_cursor(position) if more and position is not None else None,
+    )
+
+
 def _capture_invoice_view(
     payload: InvoiceViewRequest,
-    catalogue: StoredInvoiceCatalogue,
-    documents: InvoiceDocumentIndex,
-    transactions: Mapping[str, Transaction],
+    ports: InvoiceInspectionReadPorts,
+    movements: TransactionCatalogueRepositoryProtocol,
 ) -> InvoiceViewResult:
+    """Read the one invoice the selector names: its id from the index, then its row and its movements."""
+    selector = payload.invoice_id.strip()
     try:
-        invoice_id = select_catalogue_invoice_id(catalogue.invoice_ids(), payload.invoice_id)
+        candidates = ports.invoices.invoice_ids_with_prefix(selector) if selector else ()
+        invoice_id = select_catalogue_invoice_id(candidates, payload.invoice_id)
+        stored = _own_invoices(ports.invoices.load_authenticated_by_ids((invoice_id,)), str(payload.profile_id))
+        invoice = stored.get(invoice_id)
+        if invoice is None:
+            raise InvoiceLookupRefusedError(reason=InvoiceLookupRefusalReason.NOT_FOUND, invoice_id=selector)
     except InvoiceLookupRefusedError as exc:
         outcome: InvoiceViewOutcome = InvoiceViewRefusal(reason=exc.reason, candidate_ids=exc.candidate_ids)
     else:
         outcome = InvoiceViewSuccess(
             invoice=CatalogueInvoiceSnapshot.from_invoice(
-                catalogue.require(invoice_id), documents=documents, transactions=transactions
+                invoice,
+                documents=InvoiceDocumentIndex.read(ports.documents),
+                transactions=_linked_movements((invoice,), movements)[invoice_id],
             )
         )
     return InvoiceViewResult(profile_id=payload.profile_id, invoice_id=payload.invoice_id, outcome=outcome)

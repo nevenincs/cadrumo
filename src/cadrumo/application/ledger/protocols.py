@@ -275,6 +275,15 @@ class RevisionGuardedTransactionRowWriterProtocol(
     """A revision-guarded catalogue port that also addresses and writes one stored row."""
 
 
+@runtime_checkable
+class InvoiceCitingMovementsReaderProtocol(Protocol):
+    """Capability of a ledger repository that finds the movements citing an invoice without reading the ledger."""
+
+    def transaction_ids_citing_invoice(self, invoice_id: str) -> tuple[str, ...]:
+        """Return, in order, the stored ids of the transactions that cite ``invoice_id``."""
+        ...
+
+
 class InvoiceCatalogueCoCommitWriterProtocol(InvoiceCatalogueRepositoryProtocol, Protocol):
     """Invoice-catalogue port for an atomic ledger co-commit."""
 

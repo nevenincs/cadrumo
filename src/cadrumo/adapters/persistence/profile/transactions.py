@@ -84,6 +84,8 @@ from .transaction_row_index import (
 )
 from .transaction_row_writes import (
     FigureDrop,
+    invoice_citation_lookup,
+    invoice_citation_routes,
     stored_rows_holding_figures,
     transaction_row_deletion,
     transaction_row_write,
@@ -607,6 +609,7 @@ class TransactionCatalogueRepository:
                 transaction_id=transaction.transaction_id,
                 written_at=transaction.modified_at,
                 payload=self._serialise_transaction(transaction),
+                invoice_id=transaction.invoice_id,
                 expected_revision_id=ABSENT_SECURE_OBJECT_REVISION_ID,
             )
             for transaction in transactions
@@ -684,6 +687,7 @@ class TransactionCatalogueRepository:
                 transaction_id=new_id,
                 written_at=replacement.modified_at,
                 payload=self._serialise_transaction(replacement),
+                invoice_id=replacement.invoice_id,
                 expected_revision_id=(old_revision if old_id == new_id else ABSENT_SECURE_OBJECT_REVISION_ID),
             )
         ]
@@ -716,6 +720,49 @@ class TransactionCatalogueRepository:
         self._ensure_row_layout()
         with self._objects.guarded_session_scope() as session:
             return indexed_ids_with_prefix(session, self._bucket_id, prefix)
+
+    def transaction_ids_citing_invoice(self, invoice_id: str) -> tuple[str, ...]:
+        """Return, in order, the stored ids of the transactions that cite ``invoice_id``.
+
+        Answered by keyed lookup. A bucket whose rows were written before rows
+        carried the lookup has them read into it once, here.
+        """
+        from ....core.secure_object_write import SecureObjectRoute
+        from ..storage.crypto.encrypted_columns import secure_object_key_digest
+        from ..storage.sql.secure_object_writes import replace_object_routes
+
+        self._ensure_row_layout()
+        # The lookup recording that the bucket's earlier rows have been read into their lookups.
+        built = f"movement-citations-built:{self._bucket_id}"
+        if not self._objects.routed_values(_NAMESPACE, built):
+            transactions = tuple(self._load_catalogue(authenticated=False).values())
+
+            def write_lookups(session: Connection) -> None:
+                # The rows were read before this transaction began: one removed since is
+                # left out, and one written since already carries its own lookup.
+                held = indexed_transaction_ids(session, self._bucket_id)
+                for transaction in transactions:
+                    if transaction.invoice_id is None or transaction.transaction_id not in held:
+                        continue
+                    replace_object_routes(
+                        session,
+                        namespace=_NAMESPACE,
+                        object_key_digest=secure_object_key_digest(
+                            transaction_object_key(self._bucket_id, transaction.transaction_id)
+                        ),
+                        routes=invoice_citation_routes(
+                            self._bucket_id, transaction.transaction_id, transaction.invoice_id
+                        ),
+                    )
+                replace_object_routes(
+                    session,
+                    namespace=_NAMESPACE,
+                    object_key_digest=secure_object_key_digest(built),
+                    routes=(SecureObjectRoute(lookup_key=built, value="built"),),
+                )
+
+            self._objects.rebuild_routing(_NAMESPACE, write_lookups)
+        return self._objects.routed_values(_NAMESPACE, invoice_citation_lookup(self._bucket_id, invoice_id))
 
     def transaction_ids_superseding_prefix(self, prefix: str) -> tuple[str, ...]:
         """Return, in order, the stored ids that carry a superseded id starting with ``prefix``.
@@ -827,6 +874,7 @@ class TransactionCatalogueRepository:
                     transaction_id=transaction_id,
                     written_at=row.modified_at,
                     payload=self._serialise_transaction(row),
+                    invoice_id=row.invoice_id,
                     expected_revision_id=expected_revision,
                 )
             )
@@ -924,6 +972,7 @@ class TransactionCatalogueRepository:
             transaction_id=stored.transaction_id,
             written_at=occurred_at,
             payload=self._serialise_transaction(corrected),
+            invoice_id=corrected.invoice_id,
             expected_revision_id=revision,
         )
 
@@ -1327,6 +1376,7 @@ class TransactionCatalogueRepository:
                     transaction_id=transaction_id,
                     written_at=transaction.modified_at,
                     payload=payload,
+                    invoice_id=transaction.invoice_id,
                 ),
             )
             written.append(transaction)

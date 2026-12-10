@@ -82,7 +82,7 @@ def invoice_id_page(
         )
     statement = statement.order_by(_INDEX.c.issued_at.desc(), _INDEX.c.invoice_id.desc()).limit(limit)
     page: list[tuple[date, str]] = []
-    for issued_at, invoice_id in session.execute(statement).tuples():
+    for issued_at, invoice_id in session.execute(statement):
         if not isinstance(issued_at, date):
             raise TypeError("an invoice index row carries no issue date")
         page.append((issued_at, str(invoice_id)))
