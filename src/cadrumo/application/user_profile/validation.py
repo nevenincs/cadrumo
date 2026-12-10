@@ -7,7 +7,7 @@ against an operation-pinned schema definition and returns structured
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from typing import Final
 
 from ...core.errors.severity import BaseSeverity
@@ -800,6 +800,40 @@ def _refuse_first_unwritable_character_issue(
             )
 
 
+def refuse_unwritable_profile_values(values: Mapping[str, str], *, schema: ProfileSchemaDefinition) -> None:
+    """Refuse a value its own field refuses at every write, in the write door's words and never the value.
+
+    For a surface holding path-keyed values before they enter a request: a
+    lone surrogate or an overlong text would otherwise fail that request's
+    own model with words no locale names. Only the per-value verdicts of
+    :func:`~cadrumo.domain.user_profile.schema.profile_value_refusal` that the
+    write door refuses in its keyed words are raised here; what is judged
+    across facts stays with the write door.
+
+    Raises:
+        ProfileSchemaValidationError: A value is past its field's bound, holds
+            a character the field refuses, or does not take its printed format.
+    """
+    fields = {f"{section.key}.{field.key}": field for section in schema.sections for field in section.fields}
+    issues: list[ProfileValidationIssue] = []
+    for path, value in values.items():
+        field = fields.get(section_field_key(path))
+        refusal = None if field is None else profile_value_refusal(field, value)
+        if refusal is not None:
+            issues.append(
+                ProfileValidationIssue(
+                    severity=BaseSeverity.ERROR,
+                    code=ISSUE_CODE_BY_REFUSAL_KIND[refusal.kind],
+                    path=path,
+                    message=refusal.message,
+                )
+            )
+    refused = tuple(issues)
+    _refuse_first_text_length_issue(refused, schema=schema)
+    _refuse_first_unwritable_character_issue(refused, schema=schema)
+    _refuse_first_field_issue(refused, schema=schema)
+
+
 def _rewrites_identity_document_field(issue: ProfileValidationIssue, changed_paths: frozenset[str] | None) -> bool:
     """Whether a standing document mismatch is one the change itself writes.
 
@@ -954,6 +988,7 @@ __all__ = [
     "profile_text_too_long_error",
     "profile_value_format_error",
     "refuse_overlong_profile_text",
+    "refuse_unwritable_profile_values",
     "refuse_value_outside_format",
     "reject_invalid_profile_facts",
 ]

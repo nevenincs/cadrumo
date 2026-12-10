@@ -22,6 +22,7 @@ from ..user_profile.fact_write import (
 from ..user_profile.filing_baseline import missing_filing_baseline_flag_groups
 from ..user_profile.profile_record_repository import ProfileRecordRepository
 from ..user_profile.projections import record_to_path_values
+from ..user_profile.validation import refuse_unwritable_profile_values
 from .errors import WizardMissingFlagError, WizardPreconditionCondition, wizard_no_action_verdict
 from .imputation_election import ELECTION_QUESTION_IDS, election_changes
 from .models import WizardFlow
@@ -145,11 +146,14 @@ def validate_profile_patch(
 
     Frontends may use this for immediate diagnostics. The authoritative writer
     repeats the same judge against its CAS-checked record before publication.
+    A value its own field refuses wherever it is written is refused here in
+    the write door's keyed words, before any surface carries it in a request.
     """
     refuse_foral_ccaa(supplied, supplied, operation=operation)
     patched_values = profile_values_from_patch(flow, supplied)
     if colegio_concertado is not None:
         patched_values["withholding.colegio_concertado"] = "true" if colegio_concertado else "false"
+    refuse_unwritable_profile_values(patched_values, schema=operation.profile_decode_context().schema)
     cleared_paths = cleared_profile_paths(flow, supplied)
     merged_values = dict(current_values)
     merged_values.update(patched_values)

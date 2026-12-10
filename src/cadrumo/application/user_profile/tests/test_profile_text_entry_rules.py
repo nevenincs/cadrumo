@@ -20,6 +20,7 @@ from ..validation import (
     TEXT_LENGTH_ISSUE_CODE,
     ProfileValidationService,
     refuse_overlong_profile_text,
+    refuse_unwritable_profile_values,
     reject_invalid_profile_facts,
 )
 
@@ -143,3 +144,28 @@ def test_stored_bytes_never_decode_into_a_lone_surrogate(authority_operation: Pi
     assert spelled != stored
     with pytest.raises(ValueError, match="hex escape"):
         decode_user_profile_record(spelled, context=authority_operation.profile_decode_context())
+
+
+@pytest.mark.parametrize(
+    ("value", "message_key"),
+    [
+        ("Consultoría\ud800secreta", "application.user_profile.errors.profile_text_lone_surrogate"),
+        ("Consultoría\x07secreta", "application.user_profile.errors.profile_text_control_character"),
+        ("secreta" * PROFILE_TEXT_MAX_LENGTH, "application.user_profile.errors.profile_text_too_long"),
+    ],
+)
+def test_a_value_its_field_refuses_is_refused_before_any_request_in_the_write_doors_words(
+    value: str, message_key: str
+) -> None:
+    with pytest.raises(ProfileSchemaValidationError) as refused:
+        refuse_unwritable_profile_values({_DESCRIPTION: value}, schema=published_profile_schema())
+
+    assert refused.value.translated_message == message_key
+    assert "secreta" not in str(refused.value)
+    assert "secreta" not in repr(refused.value.context)
+
+
+def test_a_writable_value_and_a_path_no_field_declares_are_left_to_the_write_door() -> None:
+    refuse_unwritable_profile_values(
+        {_DESCRIPTION: "Consultoría\n\tinformática", "unknown.path": "x\ud800"}, schema=published_profile_schema()
+    )
