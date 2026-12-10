@@ -3563,9 +3563,13 @@ cli:
         targets: Destinos
         'yes': sí
       list:
-        abandoned_profile_creations: '%{count} creaciones de perfil se detuvieron
-          antes de terminar y siguen en el disco. Al recuperar el área de estado se
-          eliminan, solo ellas, cuando lo confirmes.'
+        abandoned_profile_creations:
+          one: '%{count} creación de perfil se detuvo antes de terminar y sigue en
+            el disco. Al recuperar el área de estado se elimina, solo ella, cuando
+            lo confirmes.'
+          other: '%{count} creaciones de perfil se detuvieron antes de terminar y
+            siguen en el disco. Al recuperar el área de estado se eliminan, solo ellas,
+            cuando lo confirmes.'
         area_help: Muestra la ocupación y el espacio agregado de cada área de almacenamiento
         relocation_is_manual: Para mover el árbol, detén la aplicación, cópialo tú
           mismo y luego apunta %{variable} a la nueva ubicación. Ningún comando lo

@@ -3529,9 +3529,13 @@ cli:
         targets: Célok
         'yes': igen
       list:
-        abandoned_profile_creations: '%{count} profillétrehozás leállt, mielőtt befejeződött
-          volna, és a lemezen maradt. Az állapotterület felszabadítása törli őket,
-          és csak őket, ha megerősíted.'
+        abandoned_profile_creations:
+          one: '%{count} profillétrehozás leállt, mielőtt befejeződött volna, és a
+            lemezen maradt. Az állapotterület felszabadítása törli, és csak azt, ha
+            megerősíted.'
+          other: '%{count} profillétrehozás leállt, mielőtt befejeződött volna, és
+            a lemezen maradt. Az állapotterület felszabadítása törli őket, és csak
+            őket, ha megerősíted.'
         area_help: Megjeleníti minden tárolóterület összesített foglaltságát és méretét
         relocation_is_manual: A fa áthelyezéséhez állítsd le az alkalmazást, másold
           át saját magad, majd irányítsd a(z) %{variable} változót az új helyre. Egyetlen

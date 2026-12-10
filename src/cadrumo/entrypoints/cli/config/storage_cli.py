@@ -312,7 +312,12 @@ def _abandoned_creation_notices(report: StorageAreaInventoryReport) -> tuple[Not
         Notice(
             severity=NoticeSeverity.WARNING,
             code="storage_abandoned_profile_creations",
-            message=tr("cli.config.storage.list.abandoned_profile_creations", count=str(count)),
+            message=tr(
+                "cli.config.storage.list.abandoned_profile_creations.one"
+                if count == 1
+                else "cli.config.storage.list.abandoned_profile_creations.other",
+                count=str(count),
+            ),
             context={"abandoned_profile_creations": str(count)},
         ),
     )

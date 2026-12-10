@@ -3328,9 +3328,12 @@ cli:
         targets: Targets
         'yes': 'yes'
       list:
-        abandoned_profile_creations: '%{count} profile creations stopped before they
-          finished and are kept on disk. Reclaiming the state area removes them, and
-          only them, once you confirm.'
+        abandoned_profile_creations:
+          one: '%{count} profile creation stopped before it finished and is kept on
+            disk. Reclaiming the state area removes it, and only it, once you confirm.'
+          other: '%{count} profile creations stopped before they finished and are
+            kept on disk. Reclaiming the state area removes them, and only them, once
+            you confirm.'
         area_help: Show aggregate occupancy and footprint for every storage area
         relocation_is_manual: To move the tree, stop the application, copy it yourself,
           then point %{variable} at the new location. No command moves it, because

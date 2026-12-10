@@ -3544,9 +3544,13 @@ cli:
         targets: Destinacions
         'yes': sí
       list:
-        abandoned_profile_creations: '%{count} creacions de perfil es van aturar abans
-          d''acabar i continuen al disc. En recuperar l''àrea d''estat s''eliminen,
-          només elles, quan ho confirmis.'
+        abandoned_profile_creations:
+          one: '%{count} creació de perfil es va aturar abans d''acabar i continua
+            al disc. En recuperar l''àrea d''estat s''elimina, només ella, quan ho
+            confirmis.'
+          other: '%{count} creacions de perfil es van aturar abans d''acabar i continuen
+            al disc. En recuperar l''àrea d''estat s''eliminen, només elles, quan
+            ho confirmis.'
         area_help: Mostra l'ocupació i l'espai agregat de cada àrea d'emmagatzematge
         relocation_is_manual: Per moure l'arbre, atura l'aplicació, copia'l tu mateix
           i després apunta %{variable} a la nova ubicació. Cap ordre no el mou, perquè
