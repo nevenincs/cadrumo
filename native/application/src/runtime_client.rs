@@ -20,6 +20,7 @@
 //! Nothing here starts, stops or supervises a runtime.
 
 pub mod connection;
+pub mod door;
 pub mod endpoint;
 pub mod events;
 pub mod framing;

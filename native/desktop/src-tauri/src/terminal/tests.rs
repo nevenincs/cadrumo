@@ -818,10 +818,10 @@ fn stopping_a_shell_ends_what_it_started_in_its_own_group() {
         assert!(began.elapsed() < Duration::from_secs(10), "no started line");
         std::thread::sleep(Duration::from_millis(20));
     };
-    assert!(crate::agent::runner::tests::alive(started));
+    assert!(crate::supervised::tests::alive(started));
     session.stop().unwrap();
     let deadline = Instant::now() + Duration::from_secs(10);
-    while crate::agent::runner::tests::alive(started) {
+    while crate::supervised::tests::alive(started) {
         assert!(Instant::now() < deadline, "the shell's group outlived it");
         std::thread::sleep(Duration::from_millis(20));
     }

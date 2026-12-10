@@ -2,7 +2,7 @@ use super::super::protocol::{Launch, Observation, Observe, Prepared, State};
 use super::super::retry::RetryBudget;
 use super::super::{STARTUP_TIMEOUT, Supervisor, handle, lock, next_due, retire_failed_person};
 use super::{every, observed};
-use crate::agent::{launcher::Event, runner::Signal};
+use crate::{agent::launcher::Event, supervised::Signal};
 use cadrumo_application::diagnostics::Diagnostics;
 use cadrumo_application::diagnostics::service::AgentRefusal as Refusal;
 use cadrumo_application::diagnostics::service::{AgentStopCause, ServiceFact};
@@ -12,8 +12,8 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tauri::ipc::Channel;
 
-use crate::agent::runner::tests::{alive, launcher_script, powershell, reported};
 use crate::shell::sign_in::process::tests::{Gate, HANG_GUARD};
+use crate::supervised::tests::{alive, launcher_script, powershell, reported};
 use tauri::ipc::InvokeResponseBody;
 use tokio::sync::watch;
 

@@ -569,6 +569,11 @@ fn close_clients_and_supervision<R: Runtime>(handle: &tauri::AppHandle<R>) -> Re
     if let Some(profile) = handle.try_state::<Arc<shell::user_profile::ProfileHost>>() {
         profile.close();
     }
+    // The door ends in this application's own shutdown, before the agent and
+    // sign-in teardown.
+    let door_cleanup = handle
+        .try_state::<Arc<crate::external_agents::ExternalAgents>>()
+        .map_or(Ok(()), |agents| agents.stop());
     // Preparation may be opening a person connection. Wake it before joining
     // the agent or any observer that depends on that exact window connection.
     if let Some(sign_in) = handle.try_state::<Arc<shell::sign_in::SignIn>>() {
@@ -602,7 +607,8 @@ fn close_clients_and_supervision<R: Runtime>(handle: &tauri::AppHandle<R>) -> Re
         .map_or(Ok(()), |manager| {
             tauri::async_runtime::block_on(manager.close_checked())
         });
-    language_cleanup
+    door_cleanup
+        .and(language_cleanup)
         .and(setup_cleanup)
         .and(agent_cleanup)
         .and(sign_in_cleanup)
@@ -683,6 +689,12 @@ pub(crate) async fn assemble<R: Runtime>(
     }
     let manager = Arc::new(ManagerStart::new(&launch));
     app.manage(manager.clone());
+    // The network MCP door this application holds for agents outside Cadrumo.
+    let door = shell::sign_in::resolve_image(&launch, "cadrumo-mcp-door");
+    let external_agents = Arc::new(crate::external_agents::ExternalAgents::new(
+        diagnostics.clone(),
+    ));
+    app.manage(external_agents.clone());
     app.manage(crate::close_outcome::of(&launch));
     app.manage(Arc::new(TerminalState::new(launch)));
     let sign_in = app.state::<Arc<shell::sign_in::SignIn>>().inner().clone();
@@ -798,6 +810,23 @@ pub(crate) async fn assemble<R: Runtime>(
     workspace.map_err(|e| {
         ApplicationError::new(ErrorCode::WebviewFailed, Operation::Webview).caused_by(e)
     })?;
+    // Once, now that the runtime is ready: a door that cannot start is recorded
+    // and the application runs on without it.
+    match door.and_then(|door| {
+        sign_in
+            .runtime_target()
+            .map(|target| (door, target))
+            .map_err(|_| ApplicationError::new(ErrorCode::PackageUnavailable, Operation::Cli))
+    }) {
+        Ok((door, target)) => {
+            let mut command = door.command();
+            command.args(crate::external_agents::DOOR_ARGUMENTS);
+            tauri::async_runtime::spawn_blocking(move || external_agents.start(command, target))
+                .await
+                .map_err(|_| ApplicationError::new(ErrorCode::Panic, Operation::Cli))?;
+        }
+        Err(error) => diagnostics.host_failure(HostStage::Agent, error),
+    }
     #[cfg(any(windows, target_os = "macos", target_os = "linux"))]
     {
         let host = app.clone();

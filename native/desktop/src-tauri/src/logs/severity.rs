@@ -525,6 +525,7 @@ mod tests {
             ProcessRole::ManagerDispatch,
             ProcessRole::Cli,
             ProcessRole::AgentLauncher,
+            ProcessRole::McpDoor,
             ProcessRole::Repl,
             ProcessRole::Console,
         ] {

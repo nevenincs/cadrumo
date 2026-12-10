@@ -13,6 +13,8 @@ pub enum ProcessRole {
     ManagerDispatch,
     Cli,
     AgentLauncher,
+    /// The network MCP door the desktop application starts and holds.
+    McpDoor,
     /// The packaged interpreter as an interactive REPL.
     Repl,
     /// The platform's interactive system shell.

@@ -1,10 +1,11 @@
-//! The supervised runner: one long-lived launcher child for as long as the
-//! agent may serve, unlike the sign-in runner's short calls. The child and
+//! The supervised runner: one long-lived contained child for as long as it
+//! may serve, unlike the sign-in runner's short calls. The agent service's
+//! launcher and the network MCP door both run under it. The child and
 //! everything it starts are contained, so they end with this host however it
-//! ends. Standard input carries the bearer and then stays open: closing it is
-//! the stop request.
+//! ends. Standard input carries what the child is started with and then stays
+//! open: closing it is the stop request.
 
-use super::launcher::{self, Event, LINE_LIMIT};
+use crate::agent::launcher::{self, Event, LINE_LIMIT};
 use cadrumo_application::{
     diagnostics::Diagnostics,
     error::application::{ApplicationError, ErrorCode, Operation, Result},
@@ -39,6 +40,27 @@ pub enum Signal {
     Ended,
 }
 
+/// One line of a child that reports in lines, in order.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Line {
+    /// A line without its terminator.
+    Text(Vec<u8>),
+    /// A line longer than [`LINE_LIMIT`]: it and the rest of the output are dropped.
+    Oversized,
+    /// Standard output closed.
+    Ended,
+}
+
+/// How a child's standard output is read.
+enum Reading {
+    /// The launcher protocol, as [`Signal`]s.
+    Launcher(Box<dyn Fn(Signal) + Send>),
+    /// Drained; only its end is reported.
+    Discarded(Box<dyn Fn(Signal) + Send>),
+    /// Bounded lines, each reported as read.
+    Lines(Box<dyn FnMut(Line) + Send>),
+}
+
 /// How a stopped launcher ended.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Ending {
@@ -57,7 +79,7 @@ type Containment = cadrumo_manager::process_job::ProcessJob;
 #[cfg(unix)]
 type Containment = cadrumo_platform::process_scope::ProcessScope;
 
-/// A running launcher. Dropping it drops its containment, which ends every
+/// A running child. Dropping it drops its containment, which ends every
 /// process still in it.
 pub struct Supervised {
     child: Child,
@@ -103,14 +125,48 @@ pub fn start(
     )
 }
 
-/// Starts `command` contained, as [`start`] does. Without a bearer it is a
-/// child that speaks no launcher protocol: nothing is written to it, its
-/// output is read only to drain it, and its end is the one signal.
-#[cfg(windows)]
+/// Starts the agent launcher `command` contained, as [`start`] does. Without a
+/// bearer it is a child that speaks no launcher protocol: nothing is written to
+/// it, its output is read only to drain it, and its end is the one signal.
 pub fn start_child(
-    mut command: Command,
+    command: Command,
     bearer: Option<launcher::Startup<'_>>,
     signals: impl Fn(Signal) + Send + 'static,
+    diagnostics: Arc<Diagnostics>,
+) -> Result<Supervised> {
+    let reading = match bearer {
+        Some(_) => Reading::Launcher(Box::new(signals)),
+        None => Reading::Discarded(Box::new(signals)),
+    };
+    let mut supervised = spawn(command, ProcessRole::AgentLauncher, reading, diagnostics)?;
+    if let Some(startup) = bearer {
+        let frame = launcher::bearer_frame(startup);
+        if let Err(error) = supervised.write_input(&frame) {
+            supervised.abandon(error.clone());
+            return Err(error);
+        }
+    }
+    Ok(supervised)
+}
+
+/// Starts `command` contained as `role`, writing nothing to it, and reports
+/// each bounded line of its standard output to `lines` from a reader thread.
+pub fn start_lines(
+    command: Command,
+    role: ProcessRole,
+    lines: impl FnMut(Line) + Send + 'static,
+    diagnostics: Arc<Diagnostics>,
+) -> Result<Supervised> {
+    spawn(command, role, Reading::Lines(Box::new(lines)), diagnostics)
+}
+
+/// Creates `command`'s process into a kill-on-close job of its own, nested in
+/// the application's, and supervises it.
+#[cfg(windows)]
+fn spawn(
+    mut command: Command,
+    role: ProcessRole,
+    reading: Reading,
     diagnostics: Arc<Diagnostics>,
 ) -> Result<Supervised> {
     use cadrumo_manager::process_job::{CREATE_SUSPENDED, ProcessJob};
@@ -131,7 +187,7 @@ pub fn start_child(
     let created = Instant::now();
     let mut child = spawned.map_err(|cause| {
         let error = failure(ErrorCode::SpawnFailed).caused_by(cause);
-        diagnostics.spawn_failure(ProcessRole::AgentLauncher, error.clone());
+        diagnostics.spawn_failure(role, error.clone());
         error
     })?;
     if let Err(cause) = job.adopt_suspended(&child) {
@@ -139,10 +195,10 @@ pub fn start_child(
         let _ = child.kill();
         let _ = child.wait();
         let error = failure(ErrorCode::SpawnFailed).caused_by(cause);
-        diagnostics.spawn_failure(ProcessRole::AgentLauncher, error.clone());
+        diagnostics.spawn_failure(role, error.clone());
         return Err(error);
     }
-    let mut supervised = supervise(child, job, bearer, signals, diagnostics)?;
+    let mut supervised = supervise(child, job, role, reading, diagnostics)?;
     supervised.phases = SpawnPhases {
         creation_lock: entered.duration_since(asked),
         create: created.duration_since(entered),
@@ -151,18 +207,18 @@ pub fn start_child(
     Ok(supervised)
 }
 
-/// Starts `command` contained, as [`start`] does: its process is created into a
-/// process scope of its own, so it and what it starts end with the scope.
+/// Creates `command`'s process into a process scope of its own, so it and what
+/// it starts end with the scope, and supervises it.
 #[cfg(unix)]
-pub fn start_child(
+fn spawn(
     mut command: Command,
-    bearer: Option<launcher::Startup<'_>>,
-    signals: impl Fn(Signal) + Send + 'static,
+    role: ProcessRole,
+    reading: Reading,
     diagnostics: Arc<Diagnostics>,
 ) -> Result<Supervised> {
     let spawn_failure = |cause: std::io::Error| {
         let error = failure(ErrorCode::SpawnFailed).caused_by(cause);
-        diagnostics.spawn_failure(ProcessRole::AgentLauncher, error.clone());
+        diagnostics.spawn_failure(role, error.clone());
         error
     };
     let began = Instant::now();
@@ -176,7 +232,7 @@ pub fn start_child(
     let child =
         cadrumo_application::process::creation::run(|| command.spawn()).map_err(spawn_failure)?;
     let created = Instant::now();
-    let mut supervised = supervise(child, scope, bearer, signals, diagnostics)?;
+    let mut supervised = supervise(child, scope, role, reading, diagnostics)?;
     supervised.phases = SpawnPhases {
         creation_lock: Duration::ZERO,
         create: created.duration_since(entered),
@@ -185,16 +241,15 @@ pub fn start_child(
     Ok(supervised)
 }
 
-/// Supervises a launcher its containment already holds: reads its output, and
-/// writes the bearer frame when it speaks the launcher protocol.
+/// Supervises a child its containment already holds: reads its output.
 fn supervise(
     mut child: Child,
     containment: Containment,
-    bearer: Option<launcher::Startup<'_>>,
-    signals: impl Fn(Signal) + Send + 'static,
+    role: ProcessRole,
+    reading: Reading,
     diagnostics: Arc<Diagnostics>,
 ) -> Result<Supervised> {
-    let process = diagnostics.start(child.id(), ProcessRole::AgentLauncher);
+    let process = diagnostics.start(child.id(), role);
     let stdout = child.stdout.take();
     let stderr = child.stderr.take();
     let mut supervised = Supervised {
@@ -210,38 +265,21 @@ fn supervise(
         supervised.abandon(failure(ErrorCode::SpawnFailed));
         return Err(failure(ErrorCode::SpawnFailed));
     };
-    let protocol = bearer.is_some();
-    supervised.threads.push(thread::spawn(move || {
-        if protocol {
-            read_events(stdout, signals);
-        } else {
-            discard(stdout);
-            signals(Signal::Ended);
-        }
-    }));
+    supervised
+        .threads
+        .push(thread::spawn(move || match reading {
+            Reading::Launcher(signals) => read_events(stdout, signals),
+            Reading::Discarded(signals) => {
+                discard(stdout);
+                signals(Signal::Ended);
+            }
+            Reading::Lines(lines) => read_lines(stdout, lines),
+        }));
     // Diagnostics carry no content, so standard error is read only to keep
-    // the launcher from blocking on a full pipe.
+    // the child from blocking on a full pipe.
     supervised
         .threads
         .push(thread::spawn(move || discard(stderr)));
-    let Some(startup) = bearer else {
-        return Ok(supervised);
-    };
-    let frame = launcher::bearer_frame(startup);
-    let written = supervised
-        .stdin
-        .as_mut()
-        .ok_or_else(|| failure(ErrorCode::WriteFailed))
-        .and_then(|stdin| {
-            stdin
-                .write_all(&frame)
-                .and_then(|()| stdin.flush())
-                .map_err(|cause| failure(ErrorCode::WriteFailed).caused_by(cause))
-        });
-    if let Err(error) = written {
-        supervised.abandon(error.clone());
-        return Err(error);
-    }
     Ok(supervised)
 }
 
@@ -338,9 +376,22 @@ impl Supervised {
             .finish(self.process, code, ProcessPhase::Terminated);
     }
 
-    #[cfg(test)]
+    /// The child's process id. It stays this child's while the child is held
+    /// unreaped, which this value is until [`Supervised::stop`].
     pub fn id(&self) -> u32 {
         self.child.id()
+    }
+
+    /// Writes `bytes` to the child's standard input as one record.
+    pub fn write_input(&mut self, bytes: &[u8]) -> Result<()> {
+        let stdin = self
+            .stdin
+            .as_mut()
+            .ok_or_else(|| failure(ErrorCode::WriteFailed))?;
+        stdin
+            .write_all(bytes)
+            .and_then(|()| stdin.flush())
+            .map_err(|cause| failure(ErrorCode::WriteFailed).caused_by(cause))
     }
 }
 
@@ -383,6 +434,35 @@ fn read_events(mut pipe: impl Read, signals: impl Fn(Signal)) {
         signals(Signal::Violation);
     }
     signals(Signal::Ended);
+}
+
+/// Reads bounded lines and reports each, and at last the end. After an
+/// oversized line the rest is read and dropped.
+fn read_lines(mut pipe: impl Read, mut lines: impl FnMut(Line)) {
+    let mut line = Vec::with_capacity(256);
+    let mut buffer = [0u8; 4096];
+    let mut oversized = false;
+    loop {
+        let count = match pipe.read(&mut buffer) {
+            Ok(0) | Err(_) => break,
+            Ok(count) => count,
+        };
+        if oversized {
+            continue;
+        }
+        for &byte in &buffer[..count] {
+            if byte == b'\n' {
+                lines(Line::Text(std::mem::take(&mut line)));
+            } else if line.len() >= LINE_LIMIT {
+                lines(Line::Oversized);
+                oversized = true;
+                break;
+            } else {
+                line.push(byte);
+            }
+        }
+    }
+    lines(Line::Ended);
 }
 
 fn discard(mut pipe: impl Read) {

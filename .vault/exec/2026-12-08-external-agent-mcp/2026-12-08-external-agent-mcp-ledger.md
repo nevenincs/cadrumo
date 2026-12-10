@@ -5,7 +5,7 @@ tags:
 date: '2026-12-08'
 modified: '2026-12-10'
 body_schema: 'body-v2'
-body_hash: 'sha256:6d5164db7cdbfca92a25ea54ca8558e9ad3d891e0995ad5354efcc80eb80b665'
+body_hash: 'sha256:41a3d48b259b2336eb573c1c116dd794ada53b37e1730a0a6b2f3655b46c0593'
 related:
   - "[[2026-12-08-external-agent-mcp-plan]]"
 ---
@@ -907,6 +907,27 @@ related:
 - `S35` `verify:` `ctest desktop.fmt application.fmt application.clippy` -> `pass`
 - `S35` `verify:` `host-contract --module agent-access --check` -> `pass`
 - `S35` `verify:` `tsc --noEmit` -> `pass`
+- `S33` `R` `native/desktop/src-tauri/src/agent/runner.rs` -> `native/desktop/src-tauri/src/supervised.rs`
+- `S33` `A` `native/desktop/src-tauri/src/external_agents.rs`
+- `S33` `A` `native/application/src/runtime_client/door.rs`
+- `S33` `M` `native/application/src/runtime_client.rs`
+- `S33` `M` `native/application/src/process/status.rs`
+- `S33` `M` `native/desktop/src-tauri/src/app.rs`
+- `S33` `M` `native/desktop/src-tauri/src/main.rs`
+- `S33` `M` `native/desktop/src-tauri/src/agent/mod.rs`
+- `S33` `M` `native/desktop/src-tauri/src/agent/person.rs`
+- `S33` `M` `native/desktop/src-tauri/src/agent/supervisor.rs`
+- `S33` `M` `native/desktop/src-tauri/src/agent/supervisor/tests/live.rs`
+- `S33` `M` `native/desktop/src-tauri/src/shell/scripted.rs`
+- `S33` `M` `native/desktop/src-tauri/src/terminal/tests.rs`
+- `S33` `M` `native/desktop/src-tauri/src/logs/severity.rs`
+- `S33` `verify:` `desktop-host-unit-test external_agents (3 tests)` -> `pass`
+- `S33` `verify:` `desktop-host-unit-test supervised (5 tests)` -> `pass`
+- `S33` `verify:` `desktop-host-unit-test agent::supervisor (44 tests)` -> `pass`
+- `S33` `verify:` `cargo test application runtime_client::door (2 tests)` -> `pass`
+- `S33` `verify:` `rustfmt --check on touched files` -> `pass`
+- `S33` `verify:` `application.clippy` -> `pass`
+- `S33` `verify:` `desktop.clippy` -> `fail`
 
 ## Notes
 
@@ -996,3 +1017,10 @@ related:
 - `S15` access facts for the api-key and door-switch acts were missing, so the runtime denied every submission; the coverage test is deselected by the default marker
 - `S20` Follow-up after close: stand-in drives the switch and key add acts; R20 remains undriven
 - `S35` reading the secret reply needed inbound secret frames and a relay result request in native/application and agent/person; a key-store fixture against the Python models and the attach-side switch-off are outside this Step
+- `S33` desktop.clippy fails only on SignIn::runtime, left dead by another lane's uncommitted `agent_access` rewrite; it reports nothing in this Step's code.
+- `S33` The door's attach runs on a sessionless runtime connection of the `external_agents` module's own, opened to the window's runtime target, not on the sign-in watch's connection; coordinator ruling: the Implementation line is a hypothesis and constraint 4a needs only an open native connection verified as the desktop. The door is stopped first in the application's shutdown, before agent and sign-in teardown.
+- `S33` The runner moved to the shared supervised module in this Step; the rename itself landed in 7ea23e04bc through a shared-index accident and this Step's commit completes it.
+- `S33` The registration frame is sent with its secret frame at once: the runtime reads the secret as the request's own frame, with no `secret_ready` step, so the attach and registration exchanges were added to the runtime client as door.rs.
+- `S33` The door starts from the packaged cadrumo-mcp-door image through the package manifest, as the agent service does; the host has no development-interpreter launch for either.
+- `S33` Not run against a real runtime: the desktop crate has no runtime fixture, so attach, registration and re-registration after a runtime restart are untested end to end. Primary-only rests on assemble running only for the Primary GUI instance; the test covers that a second start on one host starts no second door.
+- `S33` Linux and macOS: the tests are written for every system but ran on Windows only.

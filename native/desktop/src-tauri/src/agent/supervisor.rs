@@ -23,7 +23,7 @@ use self::protocol::{
 };
 use self::retry::{RETRY, RetryBudget};
 use super::launcher::{Event, Startup};
-use super::runner::{self, Signal, Supervised};
+use crate::supervised::{self as runner, Signal, Supervised};
 use cadrumo_application::diagnostics::service::AgentRefusal as Refusal;
 use cadrumo_application::diagnostics::service::{AgentStopCause, ServiceFact};
 use cadrumo_application::diagnostics::{Diagnostics, HostStage};

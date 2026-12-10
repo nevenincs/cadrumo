@@ -72,7 +72,7 @@ pub(super) fn holder(steps: impl Fn(&Value) -> Vec<Value>) -> Holder {
              [Console]::Out.Flush(); \
            } }";
     let mut person = Person::hold_answering_within(
-        crate::agent::runner::tests::powershell(&script),
+        crate::supervised::tests::powershell(&script),
         PROFILE,
         Duration::from_secs(60),
     )
