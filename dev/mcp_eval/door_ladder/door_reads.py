@@ -66,9 +66,16 @@ async def execute(session: DoorSession, definition_id: str, payload: dict[str, o
     return None if answer.is_error else completed(answer.content)
 
 
-async def questions(session: DoorSession, profile_id: str) -> dict[str, Any] | None:
-    """Read the profile's questions page, or ``None`` when the read did not succeed."""
-    return await execute(session, PROFILE_VIEW, {"profile_id": profile_id, "page_kind": "questions"})
+async def questions(session: DoorSession, profile_id: str | None = None) -> dict[str, Any] | None:
+    """Read a profile's questions page, or ``None`` when the read did not succeed.
+
+    An agent reads its key's own profile with no profile id, as the key
+    belongs to that one profile; ``profile_id`` names another to try.
+    """
+    payload: dict[str, object] = {"page_kind": "questions"}
+    if profile_id is not None:
+        payload["profile_id"] = profile_id
+    return await execute(session, PROFILE_VIEW, payload)
 
 
 def saved(page: dict[str, Any], question_id: str) -> object:
@@ -82,9 +89,9 @@ def saved(page: dict[str, Any], question_id: str) -> object:
     raise LadderCheckError(f"the questions page carried no {question_id} question")
 
 
-async def patch_and_read_back(session: DoorSession, profile_id: str) -> None:
-    """Change one answer through ``execute`` and require the next read to show it."""
-    before = await questions(session, profile_id)
+async def patch_and_read_back(session: DoorSession) -> None:
+    """Change one answer of the key's profile through ``execute`` and require the next read to show it."""
+    before = await questions(session)
     if before is None:
         raise LadderCheckError("the key's read before the write did not succeed")
     value = next(item for item in PATCHED_VALUES if item != saved(before, PATCHED_QUESTION))
@@ -92,7 +99,6 @@ async def patch_and_read_back(session: DoorSession, profile_id: str) -> None:
         session,
         PROFILE_PATCH,
         {
-            "profile_id": profile_id,
             "expected_revision": before["record_revision"],
             "expected_content_digest": before["content_digest"],
             "values": [{"question_id": PATCHED_QUESTION, "value": value}],
@@ -100,7 +106,7 @@ async def patch_and_read_back(session: DoorSession, profile_id: str) -> None:
     )
     if written is None:
         raise LadderCheckError("the key's patch did not succeed")
-    after = await questions(session, profile_id)
+    after = await questions(session)
     if after is None:
         raise LadderCheckError("the key's read after the write did not succeed")
     if saved(after, PATCHED_QUESTION) != value:

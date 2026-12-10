@@ -27,6 +27,7 @@ from cadrumo.application.user_profile.profile_operation_contracts import (
     PROFILE_FIELD_MUTATION_OPERATION_DEFINITION_ID,
     PROFILE_PATCH_OPERATION_DEFINITION_ID,
 )
+from cadrumo.application.user_profile.view_operation import PROFILE_VIEW_OPERATION_DEFINITION_ID
 from cadrumo.application.wizard import catalogue as wizard_catalogue
 from cadrumo.application.wizard.catalogue import build_setup_flow
 from cadrumo.application.wizard.errors import WizardValidationError
@@ -40,9 +41,13 @@ from cadrumo.domain.calculations.registry.errors import RegistryError
 from cadrumo_client.transport.frontend_client import FrontendClient
 
 from .. import payload_vocabulary as vocabulary_module
+from ..admitted_operations import _KEY_PROFILE_NOTE, _Binding, _with_key_profile
+from ..operation_contract_cache import OperationContractCache
 from ..payload_vocabulary import payload_vocabulary
 from ..protocol_contract import MCP_TOOL_CATALOGUE
 from ..runtime_adapter import RuntimeMcpAdapter
+from ..runtime_admission import McpAdmission
+from ..surfaces import DEFAULT_MCP_SURFACE, MCP_SURFACES
 
 pytestmark = [pytest.mark.integration, pytest.mark.hex_core]
 
@@ -103,7 +108,49 @@ async def test_default_description_keeps_the_patch_schema_visible_without_dumpin
     assert "enum" not in question_id
     schema = patch["description"]["request_json_schema"]
     assert "values" in schema["properties"]
-    assert {"profile_id", "expected_revision", "expected_content_digest"} <= set(schema["required"])
+    # A key belongs to one profile, so its session is never asked for the profile's id.
+    assert {"expected_revision", "expected_content_digest"} <= set(schema["required"])
+    assert "profile_id" not in schema["required"]
+    assert schema["properties"]["profile_id"]["description"].endswith(_KEY_PROFILE_NOTE)
+
+
+@pytest.mark.anyio
+async def test_a_key_session_is_shown_the_profile_read_without_a_required_profile_id() -> None:
+    view = await _describe(PROFILE_VIEW_OPERATION_DEFINITION_ID)
+    shown = view["description"]["request_json_schema"]
+    registered = (
+        _DescribingClient(uuid4()).describe(PROFILE_VIEW_OPERATION_DEFINITION_ID, deadline=1).request_json_schema
+    )
+
+    required = registered["required"]
+    assert isinstance(required, list) and "profile_id" in required
+    assert "profile_id" not in shown.get("required", [])
+    assert "profile_id" in shown["properties"]
+
+
+@pytest.mark.parametrize("admission", [McpAdmission.KEY, McpAdmission.DOOR])
+def test_a_key_session_fills_only_a_missing_profile_id_from_its_key(admission: McpAdmission) -> None:
+    profile_id, other = uuid4(), uuid4()
+    description = _DescribingClient(profile_id).describe(PROFILE_VIEW_OPERATION_DEFINITION_ID, deadline=1)
+    binding = _Binding(profile_id, OperationContractCache(), MCP_SURFACES[DEFAULT_MCP_SURFACE], admission)
+    call = {"definition_id": PROFILE_VIEW_OPERATION_DEFINITION_ID, "payload": {"page_kind": "questions"}}
+
+    filled = _with_key_profile(binding, description, call)
+    named = {**call, "payload": {"page_kind": "questions", "profile_id": str(other)}}
+
+    assert filled["payload"] == {"page_kind": "questions", "profile_id": str(profile_id)}
+    assert call["payload"] == {"page_kind": "questions"}
+    # A different profile is passed on as given, for the runtime to refuse as profile_mismatch.
+    assert _with_key_profile(binding, description, named) == named
+
+
+def test_an_attended_session_is_not_given_a_profile_id() -> None:
+    profile_id = uuid4()
+    description = _DescribingClient(profile_id).describe(PROFILE_VIEW_OPERATION_DEFINITION_ID, deadline=1)
+    binding = _Binding(profile_id, OperationContractCache(), MCP_SURFACES[DEFAULT_MCP_SURFACE], McpAdmission.ATTENDED)
+    call = {"definition_id": PROFILE_VIEW_OPERATION_DEFINITION_ID, "payload": {"page_kind": "questions"}}
+
+    assert _with_key_profile(binding, description, call) is call
 
 
 @pytest.mark.anyio

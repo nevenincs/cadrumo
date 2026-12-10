@@ -151,11 +151,14 @@ def _admitted_status(
     page of the full list, which the reply carries beside the status.
 
     A door session carries only its request's operation frames, so its status
-    says what the door verified for this request and nothing of the key.
+    says what the door verified for this request, and the profile the key
+    reaches, and nothing of the key itself.
     """
     if admission is McpAdmission.DOOR:
         return {
             "outcome": "status",
+            # The key belongs to this one profile, so the agent never has to find or guess it.
+            "profile_id": str(client.profile_id),
             "authenticated": True,
             "grant_required": False,
             "session": admission.value,
@@ -188,11 +191,65 @@ def _describe(client: FrontendClient, binding: _Binding, args: dict[str, Any], d
     if not binding.surface.admits(definition_id):
         # The runtime refuses the operation itself; this only answers as it would.
         raise FrontendRefusedError(AccessDenialCode.FRONTEND_DENIED.value)
-    return described_reply(
-        binding.contracts.description(client, definition_id, deadline=deadline, fresh=True),
+    description = binding.contracts.description(client, definition_id, deadline=deadline, fresh=True)
+    reply = described_reply(
+        description,
         vocabulary_limit=args.get("vocabulary_limit", 0),
         vocabulary_cursor=args.get("vocabulary_cursor", 0),
     )
+    if _fills_key_profile(binding, description):
+        reply["description"]["request_json_schema"] = _key_profile_schema(description.request_json_schema)
+    return reply
+
+
+_KEY_ADMISSIONS: Final = frozenset({McpAdmission.KEY, McpAdmission.DOOR})
+_PROFILE_FIELD: Final = "profile_id"
+_KEY_PROFILE_NOTE: Final = "Leave it out: this session's key belongs to one profile, which is filled in."
+
+
+def _fills_key_profile(binding: _Binding, description: OperationPublicDefinitionDescriptionV1) -> bool:
+    """Whether a payload of this operation, on this session, takes its profile from the key.
+
+    A key belongs to exactly one profile, so its session fills the request's
+    own ``profile_id`` when the agent leaves it out. A different profile stays
+    the runtime's to refuse. Typed operator input is not the registered
+    request, so it is left as given.
+    """
+    properties = description.request_json_schema.get("properties")
+    return (
+        binding.admission in _KEY_ADMISSIONS
+        and description.contract.transient_financial_operand is None
+        and isinstance(properties, dict)
+        and _PROFILE_FIELD in properties
+    )
+
+
+def _with_key_profile(
+    binding: _Binding, description: OperationPublicDefinitionDescriptionV1, args: dict[str, Any]
+) -> dict[str, Any]:
+    """Return the call with the key's profile in a payload that left ``profile_id`` out."""
+    payload = args.get("payload")
+    if not _fills_key_profile(binding, description) or not isinstance(payload, dict) or _PROFILE_FIELD in payload:
+        return args
+    return {**args, "payload": {**payload, _PROFILE_FIELD: str(binding.profile_id)}}
+
+
+def _key_profile_schema(schema: dict[str, JsonValue]) -> dict[str, JsonValue]:
+    """Show a key session the request schema it may call: ``profile_id`` optional, and said to be filled."""
+    properties = cast(dict[str, JsonValue], schema["properties"])
+    field = properties[_PROFILE_FIELD]
+    noted: dict[str, JsonValue] = dict(field) if isinstance(field, dict) else {}
+    described = noted.get("description")
+    noted["description"] = f"{described} {_KEY_PROFILE_NOTE}" if isinstance(described, str) else _KEY_PROFILE_NOTE
+    shown = {**schema, "properties": {**properties, _PROFILE_FIELD: noted}}
+    required = schema.get("required")
+    if isinstance(required, list):
+        kept: list[JsonValue] = [name for name in required if name != _PROFILE_FIELD]
+        if kept:
+            shown["required"] = kept
+        else:
+            del shown["required"]
+    return shown
 
 
 def described_reply(
@@ -266,6 +323,7 @@ def _submit(client: FrontendClient, binding: _Binding, args: dict[str, Any], dea
     if operation_is_persons_act(contract.definition_id, ephemeral_secret_required=contract.ephemeral_secret_required):
         # A credential or access act is the person's own; nothing is submitted.
         return _person_act_refusal(contract)
+    args = _with_key_profile(binding, description, args)
     try:
         submission = _submission(client, contract, args)
     except _ContractRefusedError as refused:

@@ -5,7 +5,7 @@ tags:
 date: '2026-12-08'
 modified: '2026-12-10'
 body_schema: 'body-v2'
-body_hash: 'sha256:4c3dfdeacd9e9eb05f35034bb102601b1381a9d055393ba850b2237aebe803db'
+body_hash: 'sha256:c3bf9ab64b67803d015c2a66319d4528a20a3fee3f901aa6a69061ceec721f90'
 related:
   - "[[2026-12-08-external-agent-mcp-plan]]"
 ---
@@ -1029,6 +1029,13 @@ related:
 - `S07` `verify:` `pytest door switch focused` -> `pass`
 - `S07` `verify:` `operation contract manifest --check` -> `pass`
 - `S07` `verify:` `host-contract agent-access --check` -> `pass`
+- `S28` `M` `src/cadrumo_mcp/mcp/tests/test_describe_payload_vocabulary.py`
+- `S28` `M` `src/cadrumo_mcp/mcp/tests/test_execute_request_faults.py`
+- `S28` `M` `dev/mcp_eval/tests/test_door_bearer.py`
+- `S28` `M` `dev/mcp_eval/door_ladder/door_reads.py`
+- `S28` `M` `dev/mcp_eval/door_ladder/probe.py`
+- `S28` `verify:` `pytest dev/mcp_eval/tests/test_door_bearer.py` -> `pass`
+- `S28` `verify:` `pytest src/cadrumo_mcp/mcp/tests` -> `pass`
 
 ## Notes
 
@@ -1132,3 +1139,5 @@ related:
 - `S28` Pre-existing: ready profile worker holds 769 modules over the 765 ceiling before and after this Step `(test_worker_startup_import_graph)`
 - `S28` Unrelated remaining failures: runtime CLI tests refused on invoice IVA category, modelo registry revision, missing Google OAuth client file, live-test gate and sign-in notice wording; not baseline-run
 - `S20` R05, R06, R10-R15 driven on the key path; the stand-in holds one signed-in person, as the runtime does
+- `S28` Follow-up: a key session fills a left-out payload `profile_id` from its key's profile; describe shows it optional; door status names the profile id (status serves no display name)
+- `S28` lint-imports: one broken contract from an uncommitted file of another session `(user_profile/tests/api_key_secret_reply_vector_source.py),` not this change

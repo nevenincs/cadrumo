@@ -138,16 +138,16 @@ def _patch(lease: _DecodingLease, **changed: object) -> dict[str, Any]:
 async def test_a_missing_required_field_is_named_and_the_payload_that_fits_is_submitted() -> None:
     lease = _DecodingLease(uuid4())
 
-    refused_error, refused = await _execute(lease, AUTH_READ_OPERATION_DEFINITION_ID, {"kind": "status"})
-    fits_error, fits = await _execute(
-        lease, AUTH_READ_OPERATION_DEFINITION_ID, {"profile_id": str(lease.profile_id), "kind": "status"}
-    )
+    refused_error, refused = await _execute(lease, AUTH_READ_OPERATION_DEFINITION_ID, {})
+    # A key session's own profile is filled in, so the payload that fits leaves it out.
+    fits_error, fits = await _execute(lease, AUTH_READ_OPERATION_DEFINITION_ID, {"kind": "status"})
 
     assert refused_error is True and (refused["outcome"], refused["code"]) == ("refused", "invalid")
-    assert refused["faults"] == [{"location": ["profile_id"], "type": "missing", "message": _MISSING}]
+    assert refused["faults"] == [{"location": ["kind"], "type": "missing", "message": _MISSING}]
     assert "request model" in refused["faults_cover"]
     assert fits_error is False and fits["outcome"] == "submitted" and "faults" not in fits
     assert [request.definition_id for request in lease.accepted] == [AUTH_READ_OPERATION_DEFINITION_ID]
+    assert json.loads(lease.accepted[0].payload_json) == {"kind": "status", "profile_id": str(lease.profile_id)}
 
 
 @pytest.mark.anyio
@@ -190,7 +190,7 @@ async def test_a_refusal_about_a_value_stays_as_the_runtime_gave_it() -> None:
 async def test_another_refusal_of_the_runtime_is_not_explained_as_a_fault_of_the_payload() -> None:
     lease = _DecodingLease(uuid4(), refusal="operation_denied")
 
-    is_error, refused = await _execute(lease, AUTH_READ_OPERATION_DEFINITION_ID, {"kind": "status"})
+    is_error, refused = await _execute(lease, AUTH_READ_OPERATION_DEFINITION_ID, {})
 
     assert (is_error, refused) == (True, {"outcome": "refused", "code": "operation_denied"})
 

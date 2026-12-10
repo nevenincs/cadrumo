@@ -4,8 +4,10 @@ A real runtime serves a marked development root and the stand-in starts the
 real door as the desktop does. Without a key, with a malformed one and with a
 real key id under a wrong secret the door answers the same bare 401. A key
 added by the real add act, as the desktop person, initializes the real MCP
-SDK client, lists the tools, searches the operations, and through ``execute``
-reads the profile, patches one answer and reads it back. Turning the switch
+SDK client, lists the tools, reads its status, which names the key's profile,
+searches the operations, and through ``execute`` reads the profile, patches one
+answer and reads it back, each as an agent calls it: with no profile id, since
+the key belongs to one profile. Naming the other profile is refused. Turning the switch
 off ends the key's session and closes the door, and the key works again once
 the switch is back on.
 """
@@ -66,14 +68,10 @@ def _completed(answer: object) -> dict[str, Any]:
     return projection
 
 
-async def _questions(session: DoorSession, profile_id: str) -> dict[str, Any]:
+async def _questions(session: DoorSession) -> dict[str, Any]:
     read = await session.call(
         "execute",
-        {
-            "definition_id": _VIEW,
-            "payload": {"profile_id": profile_id, "page_kind": "questions"},
-            "wait_seconds": _WAIT,
-        },
+        {"definition_id": _VIEW, "payload": {"page_kind": "questions"}, "wait_seconds": _WAIT},
     )
     assert not read.is_error, read.content
     return _completed(read.content)
@@ -85,20 +83,30 @@ def _saved(page: dict[str, Any], question_id: str) -> object:
     return next(item["saved_value"] for item in items if item.get("question_id") == question_id)
 
 
-async def _served(url: str, key: str, profile_id: str, language: str) -> tuple[tuple[str, ...], dict[str, Any], object]:
+async def _other_profile_read(session: DoorSession, other: str) -> object:
+    refused = await session.call(
+        "execute",
+        {"definition_id": _VIEW, "payload": {"profile_id": other, "page_kind": "questions"}, "wait_seconds": _WAIT},
+    )
+    return refused.content
+
+
+async def _served(url: str, key: str, other: str, language: str) -> tuple[tuple[str, ...], dict[str, Any], object]:
     """List the tools, read the status, search, then patch the output language and read it back."""
     async with door_session(url, key, LEGACY_ERA) as session:
         tools = await session.tool_names()
         status = await session.call("status", {})
         found = await session.call("search", {"query": "profile"})
         assert not found.is_error, found.content
-        before = await _questions(session, profile_id)
+        refused = await _other_profile_read(session, other)
+        assert isinstance(refused, dict), refused
+        assert (refused.get("outcome"), refused.get("code")) == ("refused", "profile_mismatch"), refused
+        before = await _questions(session)
         written = await session.call(
             "execute",
             {
                 "definition_id": _PATCH,
                 "payload": {
-                    "profile_id": profile_id,
                     "expected_revision": before["record_revision"],
                     "expected_content_digest": before["content_digest"],
                     "values": [{"question_id": "output-language", "value": language}],
@@ -108,7 +116,7 @@ async def _served(url: str, key: str, profile_id: str, language: str) -> tuple[t
         )
         assert not written.is_error, written.content
         _completed(written.content)
-        after = await _questions(session, profile_id)
+        after = await _questions(session)
         return tools, status.content, _saved(after, "output-language")
 
 
@@ -120,20 +128,21 @@ def test_the_door_serves_mcp_only_to_a_verified_key_and_stops_with_the_switch(tm
             stand_in.register_door(door)
             stand_in.set_switch(on=True)
             stand_in.door.await_state("state", "listening", seconds=_STATE_SECONDS)
-            first = runtime.profiles[0]
+            first, second = runtime.profiles
             key = stand_in.add_key(first.name, label="bearer").decode("ascii")
 
             assert asyncio.run(_refusals(door.url, key)) == [_REFUSED] * 4
 
-            profile_id = str(first.profile_id)
-            tools, status, saved = asyncio.run(_served(door.url, key, profile_id, "en"))
+            other = str(second.profile_id)
+            tools, status, saved = asyncio.run(_served(door.url, key, other, "en"))
             assert {"status", "search", "execute"} <= set(tools)
             assert (status["authenticated"], status["session"]) == (True, "door")
+            assert status["profile_id"] == str(first.profile_id)
             assert not {"key", "key_id", "port", "bind", "switch"} & set(status)
             assert saved == "en"
             # A wrong secret after the key's session stands is refused alike and does not end it.
             assert asyncio.run(_refusals(door.url, key))[2] == _REFUSED
-            assert asyncio.run(_served(door.url, key, profile_id, "ca"))[2] == "ca"
+            assert asyncio.run(_served(door.url, key, other, "ca"))[2] == "ca"
 
             stand_in.set_switch(on=False)
             stand_in.door.await_state("state", "closed", seconds=_STATE_SECONDS)
@@ -142,6 +151,6 @@ def test_the_door_serves_mcp_only_to_a_verified_key_and_stops_with_the_switch(tm
 
             stand_in.set_switch(on=True)
             stand_in.door.await_state("state", "listening", seconds=_STATE_SECONDS)
-            assert asyncio.run(_served(door.url, key, profile_id, "es"))[2] == "es"
+            assert asyncio.run(_served(door.url, key, other, "es"))[2] == "es"
         finally:
             stand_in.close()

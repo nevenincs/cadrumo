@@ -487,7 +487,9 @@ def _admitted(run: DoorRun) -> RungCheck:
 def _read_profile(run: DoorRun) -> RungCheck:
     async def reads(url: str, key: str, own: str, other: str) -> tuple[bool, bool]:
         async with door_session(url, key, LEGACY_ERA) as session:
-            return await questions(session, own) is not None, await questions(session, other) is not None
+            # The agent's own read names no profile; naming its own one is the same read.
+            own_read = await questions(session) is not None and await questions(session, own) is not None
+            return own_read, await questions(session, other) is not None
 
     def check(rung: Rung, reachable: frozenset[str]) -> CheckOutcome:
         door = run.provision(rung)
@@ -504,17 +506,16 @@ def _read_profile(run: DoorRun) -> RungCheck:
 
 
 def _sign_in_independent(run: DoorRun) -> RungCheck:
-    async def read(url: str, key: str, profile_id: str) -> bool:
+    async def read(url: str, key: str) -> bool:
         async with door_session(url, key, LEGACY_ERA) as session:
-            return await questions(session, profile_id) is not None
+            return await questions(session) is not None
 
     def check(rung: Rung, reachable: frozenset[str]) -> CheckOutcome:
         door = run.provision(rung)
-        first, _ = door.stand_in.profile_ids
-        if not anyio.run(read, door.started.url, _key(door, "a"), first):
+        if not anyio.run(read, door.started.url, _key(door, "a")):
             raise LadderCheckError("the key's read failed while the person is signed in")
         door.stand_in.sign_out()
-        if not anyio.run(read, door.started.url, _key(door, "a"), first):
+        if not anyio.run(read, door.started.url, _key(door, "a")):
             raise LadderCheckError("the key's read failed once nobody is signed in")
         return CheckOutcome(RungState.PASSED)
 
@@ -522,14 +523,13 @@ def _sign_in_independent(run: DoorRun) -> RungCheck:
 
 
 def _write_readback(run: DoorRun) -> RungCheck:
-    async def write(url: str, key: str, profile_id: str) -> None:
+    async def write(url: str, key: str) -> None:
         async with door_session(url, key, LEGACY_ERA) as session:
-            await patch_and_read_back(session, profile_id)
+            await patch_and_read_back(session)
 
     def check(rung: Rung, reachable: frozenset[str]) -> CheckOutcome:
         door = run.provision(rung)
-        first, _ = door.stand_in.profile_ids
-        anyio.run(write, door.started.url, _key(door, "a"), first)
+        anyio.run(write, door.started.url, _key(door, "a"))
         return CheckOutcome(RungState.PASSED)
 
     return check
