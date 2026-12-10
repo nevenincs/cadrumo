@@ -56,6 +56,8 @@ export type UserProfile = {
 export type ProfileNoticeAction = {
   action_id: string;
   target_command_key: string;
+  /** The registered operation that performs the action, where one does. */
+  operation_id: string | null;
 };
 export type ProfileNotice = {
   severity: string;

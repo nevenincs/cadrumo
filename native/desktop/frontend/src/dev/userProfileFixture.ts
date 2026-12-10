@@ -196,6 +196,7 @@ export function userProfileFixture(
           action: {
             action_id: "operator.profile.complete_setup",
             target_command_key: "config.profile.complete_setup",
+            operation_id: "user-profile.complete-setup",
           },
         },
       ];

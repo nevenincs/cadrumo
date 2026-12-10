@@ -62,6 +62,9 @@ pub struct Section {
 pub struct NoticeAction {
     action_id: String,
     target_command_key: String,
+    /// The registered operation that performs the action, where one does.
+    #[serde(default)]
+    operation_id: Option<String>,
 }
 #[derive(Serialize)]
 pub struct Notice {

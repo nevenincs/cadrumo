@@ -87,12 +87,15 @@ class ProfileViewOperationRequest(CredentialFreeOperationRequest):
 
     profile_id: UUID
     page_kind: ProfileViewPageKind = Field(
-        description="facts reads saved taxpayer values; questions pairs saved setup answers with canonical prompts, "
+        default=ProfileViewPageKind.STATUS,
+        description="Which page to read; left out, the status page. facts reads saved taxpayer values; "
+        "questions pairs saved setup answers with canonical prompts, "
         "help and choices (no defaults). questions covers scalar setup fields, not all profile facts or tax duties. "
-        "status describes basic setup readiness only. preferences reads only the saved output language. "
+        "status describes basic setup readiness and what stands between an undeclared setup and its completion. "
+        "preferences reads only the saved output language. "
         "family_rows reads the stored descendant and ascendant rows with their wording, and the household questions "
         "setup asks of this profile with the answer each one states. "
-        "Read actual facts before asking the user."
+        "Read actual facts before asking the user.",
     )
     cursor: NonNegativeInt = Field(
         default=0,
@@ -283,6 +286,40 @@ class ProfileViewHealth(BaseModel):
     precondition_verdict: ProfileViewPreconditionVerdict | None = None
 
 
+class ProfileViewNoticeContextEntry(BaseModel):
+    """One deterministic non-action notice context pair."""
+
+    model_config = STRICT_FROZEN_CONFIG
+    key: str
+    value: str
+
+
+class ProfileViewNoticeAction(BaseModel):
+    """The action a notice offers, resolved to its command before it is served."""
+
+    model_config = STRICT_FROZEN_CONFIG
+    action_id: str = Field(min_length=1)
+    target_command_key: str = Field(min_length=1)
+    operation_id: str | None = Field(
+        default=None,
+        min_length=1,
+        description="The registered operation that performs this action, when one does: submit it by this id. "
+        "Null when the action is a command with no registered operation.",
+    )
+
+
+class ProfileViewNoticeItem(BaseModel):
+    """One notice from the canonical projector, served on the overview and status pages."""
+
+    model_config = STRICT_FROZEN_CONFIG
+    kind: Literal["notice"] = "notice"
+    severity: NoticeSeverity
+    code: str
+    message: str
+    context: tuple[ProfileViewNoticeContextEntry, ...] | None = None
+    action: ProfileViewNoticeAction | None = None
+
+
 class ProfileViewStatusItem(BaseModel):
     """One exact-record health and readiness projection for operator status."""
 
@@ -294,6 +331,11 @@ class ProfileViewStatusItem(BaseModel):
     baseline_ready: bool
     projection_valid: bool
     facts: tuple[ProfileViewFactItem, ...]
+    notices: tuple[ProfileViewNoticeItem, ...] = Field(
+        default=(),
+        description="What stands between an undeclared setup and its completion, the same notices the "
+        "overview page serves: each blocking finding, or the offer to declare the setup complete.",
+    )
 
     @model_validator(mode="after")
     @pydantic_validation_boundary
@@ -350,34 +392,6 @@ class ProfileViewMissingItem(BaseModel):
     model_config = STRICT_FROZEN_CONFIG
     kind: Literal["missing"] = "missing"
     path: str
-
-
-class ProfileViewNoticeContextEntry(BaseModel):
-    """One deterministic non-action notice context pair."""
-
-    model_config = STRICT_FROZEN_CONFIG
-    key: str
-    value: str
-
-
-class ProfileViewNoticeAction(BaseModel):
-    """The action a notice offers, resolved to its command before it is served."""
-
-    model_config = STRICT_FROZEN_CONFIG
-    action_id: str = Field(min_length=1)
-    target_command_key: str = Field(min_length=1)
-
-
-class ProfileViewNoticeItem(BaseModel):
-    """One overview notice from the canonical projector."""
-
-    model_config = STRICT_FROZEN_CONFIG
-    kind: Literal["notice"] = "notice"
-    severity: NoticeSeverity
-    code: str
-    message: str
-    context: tuple[ProfileViewNoticeContextEntry, ...] | None = None
-    action: ProfileViewNoticeAction | None = None
 
 
 type ProfileViewItem = Annotated[

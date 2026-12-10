@@ -36,6 +36,7 @@ from .family_question import family_question_items
 from .family_rows import family_draft_item, family_row_items
 from .overview import ProfileFieldChoice, ProfileOverview, build_profile_overview
 from .password_kdf_notice import profile_kdf_floor_notice
+from .profile_operation_contracts import PROFILE_COMPLETE_SETUP_OPERATION_DEFINITION_ID
 from .profile_record_repository import ProfileRecordRepository
 from .profile_repository import CommittedProfileRepository
 from .projections import record_to_path_values
@@ -68,10 +69,12 @@ _STATUS_FACT_PATHS = frozenset({"identity.tax_id", "activities.description", "iv
 #: the person to declare it complete.
 SETUP_READY_TO_DECLARE_NOTICE_CODE = "profile.setup.ready_to_declare"
 _SETUP_READY_TO_DECLARE_LOCALE_KEY = "application.user_profile.notices.setup_ready_to_declare"
-#: The door that declares it: the profile's own completion act.
+#: The door that declares it: the profile's own completion act, and the
+#: registered operation an agent submits for it.
 PROFILE_COMPLETE_SETUP_ACTION = ProfileViewNoticeAction(
     action_id="operator.profile.complete_setup",
     target_command_key="config.profile.complete_setup",
+    operation_id=PROFILE_COMPLETE_SETUP_OPERATION_DEFINITION_ID,
 )
 
 
@@ -204,8 +207,10 @@ def _status_projection_is_valid(
 def _build_status_source(
     request: ProfileViewOperationRequest,
     record: UserProfileRecord,
+    report: ProfileValidationReport,
     authority_operation: PinnedAuthorityOperation,
     common: ProfileViewCommon,
+    schema: ProfileSchemaDefinition,
 ) -> tuple[ProfileViewItem, ...] | ProfileViewOperationResult:
     committed = read_profile_bucket_by_id(str(request.profile_id))
     if committed is None or committed.bucket_id != str(request.profile_id):
@@ -223,6 +228,14 @@ def _build_status_source(
         projection_valid=projection_valid,
         facts=tuple(
             ProfileViewFactItem(path=path, value=values[path]) for path in sorted(_STATUS_FACT_PATHS) if path in values
+        ),
+        # Only an undeclared setup has anything to say, so only it builds the overview.
+        notices=(
+            _completion_notice_items(
+                record, report, _profile_overview(record, committed.label, schema, authority_operation)
+            )
+            if record.setup_state is ProfileSetupState.INCOMPLETE
+            else ()
         ),
     )
     return (status_item,)
@@ -304,16 +317,16 @@ def _completion_notice_items(
     )
 
 
-def _build_overview_source(
+def _profile_overview(
     record: UserProfileRecord,
-    report: ProfileValidationReport,
-    common: ProfileViewCommon,
+    label: str,
     schema: ProfileSchemaDefinition,
     authority_operation: PinnedAuthorityOperation,
-) -> tuple[ProfileViewItem, ...] | ProfileViewOperationResult:
-    overview = build_profile_overview(
+) -> ProfileOverview:
+    """The canonical overview of the record, under the pinned authority's flow and code lists."""
+    return build_profile_overview(
         record,
-        label=CommittedProfileRepository().load(record.profile_id).label,
+        label=label,
         schema=schema,
         flow=build_setup_flow(authority_operation),
         code_lists={
@@ -326,6 +339,18 @@ def _build_overview_source(
                 for identifier, name in cnae_classification_names(authority=authority_operation).items()
             ),
         },
+    )
+
+
+def _build_overview_source(
+    record: UserProfileRecord,
+    report: ProfileValidationReport,
+    common: ProfileViewCommon,
+    schema: ProfileSchemaDefinition,
+    authority_operation: PinnedAuthorityOperation,
+) -> tuple[ProfileViewItem, ...] | ProfileViewOperationResult:
+    overview = _profile_overview(
+        record, CommittedProfileRepository().load(record.profile_id).label, schema, authority_operation
     )
     notices = overview.notices
     custody_notice = profile_kdf_floor_notice(UUID(str(record.profile_id)))
@@ -394,7 +419,7 @@ def _build_page_source(
     if request.page_kind in {ProfileViewPageKind.ISSUES, ProfileViewPageKind.READINESS_ISSUES}:
         return _build_issue_source(request, record, report)
     if request.page_kind is ProfileViewPageKind.STATUS:
-        return _build_status_source(request, record, authority_operation, common)
+        return _build_status_source(request, record, report, authority_operation, common, schema)
     return _build_overview_source(record, report, common, schema, authority_operation)
 
 
