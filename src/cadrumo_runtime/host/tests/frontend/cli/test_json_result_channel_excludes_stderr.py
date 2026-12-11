@@ -78,7 +78,7 @@ def test_a_stderr_diagnostic_during_a_json_command_stays_out_of_its_parsed_resul
     assert _DIAGNOSTIC in result.stderr
     assert _DIAGNOSTIC not in result.output
     assert result.exit_code == 0, result.stderr
-    assert json.loads(result.output)["result"]["rows"] == []
+    assert json.loads(result.output)["result"]["items"] == []
 
 
 def test_a_text_command_keeps_stderr_in_its_terminal_view(run_cadrumo_cli: CliInvocation) -> None:

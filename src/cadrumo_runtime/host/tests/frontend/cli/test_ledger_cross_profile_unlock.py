@@ -48,7 +48,7 @@ def _import(csv_path: Path, *, label: str) -> None:
 def _list_ids(*, label: str) -> set[str]:
     listed = invoke_with_profile_password(["--format", "json", "app", "ledger", "list"], label=label)
     assert listed.exit_code == 0, listed.output
-    rows = json.loads(listed.output)["result"]["rows"]
+    rows = json.loads(listed.output)["result"]["items"]
     return {row.get("full_id") or row["transaction_id"] for row in rows}
 
 

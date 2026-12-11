@@ -123,7 +123,7 @@ def test_a_hundred_at_twenty_one_percent_previews_twenty_one_of_iva_and_stores_n
 
         listed = _invoke(profile, "app", "ledger", "invoice", "list")
         assert listed.exit_code == 0, listed.output
-        assert unwrap_cli_result(listed)["rows"] == []
+        assert unwrap_cli_result(listed)["items"] == []
 
 
 def test_a_stated_cuota_that_disagrees_is_refused_with_the_backends_figure(tmp_path: Path) -> None:

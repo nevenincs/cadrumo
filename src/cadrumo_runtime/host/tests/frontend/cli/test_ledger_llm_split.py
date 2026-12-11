@@ -40,7 +40,7 @@ def _import_one_transaction(ledger_llm_profile: NativeCliProfileFixture, tmp_pat
 def _rows(ledger_llm_profile: NativeCliProfileFixture) -> list[dict[str, Any]]:
     listed = invoke_exact_profile(ledger_llm_profile, ["--format", "json", "app", "ledger", "list"])
     assert listed.exit_code == 0, listed.output
-    return unwrap_cli_result(listed)["rows"]
+    return unwrap_cli_result(listed)["items"]
 
 
 def test_llm_split_apply_without_yes_is_refused(

@@ -379,7 +379,7 @@ def test_list_and_view_render_accented_descriptions_identically(
     assert "?" not in listed.output
 
     txn = invoke(["--format", "json", "app", "ledger", "list"])
-    transaction_id = json.loads(txn.output)["result"]["rows"][0]["transaction_id"]
+    transaction_id = json.loads(txn.output)["result"]["items"][0]["transaction_id"]
     viewed = invoke(["app", "ledger", "view", transaction_id])
     assert viewed.exit_code == 0, viewed.output
     assert accented in viewed.output

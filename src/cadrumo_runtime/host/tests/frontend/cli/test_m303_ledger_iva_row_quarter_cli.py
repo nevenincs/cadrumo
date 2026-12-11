@@ -100,7 +100,7 @@ def _add_sale(iva_rate: str) -> Result:
 def _ledger_row_count() -> int:
     listed = _invoke(["app", "ledger", "list"])
     assert listed.exit_code == 0, listed.output
-    rows = unwrap_schema_envelope(listed.output)["rows"]
+    rows = unwrap_schema_envelope(listed.output)["items"]
     assert isinstance(rows, list)
     return len(rows)
 

@@ -101,7 +101,7 @@ def test_staged_cells_are_answered_and_nothing_is_written(tmp_path: Path) -> Non
 
         listed = _invoke(profile, "app", "ledger", "list")
         assert listed.exit_code == 0, listed.output
-        rows = unwrap_cli_result(listed)["rows"]
+        rows = unwrap_cli_result(listed)["items"]
         assert [item["transaction_id"] for item in rows] == [transaction_id]
 
 

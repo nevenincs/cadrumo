@@ -86,4 +86,4 @@ def test_native_add_and_list_refuse_an_unregistered_or_malformed_own_account(tmp
     assert malformed.exit_code != 0
     assert "ES9121000418450200051332" not in malformed.output
     assert listed.exit_code == 0, listed.output
-    assert unwrap_cli_result(listed)["rows"] == []
+    assert unwrap_cli_result(listed)["items"] == []

@@ -62,7 +62,7 @@ def _import_two_transactions(ledger_llm_profile: NativeCliProfileFixture, tmp_pa
     assert imported.exit_code == 0, imported.output
     listed = _invoke(ledger_llm_profile, ["--format", "json", "app", "ledger", "list"])
     assert listed.exit_code == 0, listed.output
-    rows = require_json_object(unwrap_cli_result(listed))["rows"]
+    rows = require_json_object(unwrap_cli_result(listed))["items"]
     assert isinstance(rows, list)
     transaction_ids: list[str] = []
     for row in rows:
@@ -138,7 +138,7 @@ def test_list_hide_llm_rejected_retains_unrelated_rows(
 
     filtered = _invoke(ledger_llm_profile, ["--format", "json", "app", "ledger", "list", "--hide-llm-rejected"])
     assert filtered.exit_code == 0, filtered.output
-    shown = {row["transaction_id"] for row in unwrap_cli_result(filtered)["rows"]}
+    shown = {row["transaction_id"] for row in unwrap_cli_result(filtered)["items"]}
     assert rejected_id not in shown
     assert unrelated_id in shown
 

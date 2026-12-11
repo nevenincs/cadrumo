@@ -102,7 +102,7 @@ def test_env_override_by_display_label_resolves_the_profile_bucket() -> None:
     # read model rather than refusing on a missing manifest.
     assert "REFUSED_PROFILE_NOT_FOUND" not in listed.output
     payload = json.loads(listed.output)
-    assert "rows" in payload.get("result", payload)
+    assert "items" in payload.get("result", payload)
 
 
 def test_env_override_by_uuid_is_unchanged() -> None:

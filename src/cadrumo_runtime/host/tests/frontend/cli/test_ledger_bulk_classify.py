@@ -121,7 +121,7 @@ def _import_two_transactions(tmp_path: Path) -> tuple[str, str]:
     assert isinstance(payload, dict), listed.output
     result = payload.get("result", payload)
     assert isinstance(result, dict), listed.output
-    raw_rows = result.get("rows", [])
+    raw_rows = result.get("items", [])
     assert isinstance(raw_rows, list), listed.output
     rows: list[dict[str, object]] = []
     for raw_row in raw_rows:
@@ -145,7 +145,7 @@ def _list_transactions() -> list[dict[str, Any]]:
     listed = _invoke_cli(["--format", "json", "app", "ledger", "list"])
     assert listed.exit_code == 0, listed.output
     payload = json.loads(listed.output)
-    return payload.get("result", payload).get("rows", [])
+    return payload.get("result", payload).get("items", [])
 
 
 def _stored_transaction(transaction_id: str) -> Any:

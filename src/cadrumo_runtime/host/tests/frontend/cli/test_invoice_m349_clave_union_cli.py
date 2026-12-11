@@ -116,5 +116,5 @@ def test_an_update_adding_a_clave_to_a_british_customers_invoice_is_refused_nami
         "cli.app.ledger.invoice.add_refused_options", locale="es", options="--operation-type, --counterparty-country"
     )
     assert error["message"] == f"{tr(_RULE_WORDS_KEY, locale='es')} {hint}"
-    rows = cast(list[dict[str, object]], unwrap_cli_result(shown)["rows"])
+    rows = cast(list[dict[str, object]], unwrap_cli_result(shown)["items"])
     assert [(row["iva_category"], row.get("operation_type")) for row in rows] == [("operacion_no_sujeta", None)]

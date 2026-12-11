@@ -158,7 +158,7 @@ def _assert_wizard_creates_once(profile: NativeCliProfileFixture, profile_id: ob
 def _assert_refused_wizard_is_a_noop(profile: NativeCliProfileFixture) -> None:
     before_refusal = _list_received(profile)
     assert before_refusal.exit_code == 0, before_refusal.output
-    before_refusal_rows = unwrap_cli_result(before_refusal)["rows"]
+    before_refusal_rows = unwrap_cli_result(before_refusal)["items"]
 
     refused_wizard = invoke_native_profile(
         profile,
@@ -202,7 +202,7 @@ def _assert_refused_wizard_is_a_noop(profile: NativeCliProfileFixture) -> None:
 
     after_refusal = _list_received(profile)
     assert after_refusal.exit_code == 0, after_refusal.output
-    assert unwrap_cli_result(after_refusal)["rows"] == before_refusal_rows
+    assert unwrap_cli_result(after_refusal)["items"] == before_refusal_rows
 
 
 def _assert_listed_invoices(profile: NativeCliProfileFixture, partial_book: Path, profile_id: object) -> None:
@@ -210,7 +210,7 @@ def _assert_listed_invoices(profile: NativeCliProfileFixture, partial_book: Path
     assert listed.exit_code == 0, listed.output
     list_payload = unwrap_cli_result(listed)
     assert list_payload["bucket_id"] == profile_id
-    rows = cast(list[dict[str, object]], list_payload["rows"])
+    rows = cast(list[dict[str, object]], list_payload["items"])
     imported = next(row for row in rows if row["invoice_number"] == "IMPORT-VALID-001")
     assert imported["source_filename"] == partial_book.name
     assert imported["source_sha256"] == hashlib.sha256(partial_book.read_bytes()).hexdigest()
@@ -325,12 +325,12 @@ def test_native_protected_invoice_workbook_previews_then_applies_exact_bytes(
         assert preview_payload["preview"] is True and preview_payload["row_count"] == 1
         assert preview_payload["source_sha256"] == digest and preview_payload["created"] == 0
         assert "SYNTHETIC-PRIVATE" not in preview.output
-        assert unwrap_cli_result(_list_received(profile))["rows"] == unwrap_cli_result(before)["rows"]
+        assert unwrap_cli_result(_list_received(profile))["items"] == unwrap_cli_result(before)["items"]
 
         changed = _pipe_workbook(profile, raw + b"changed", "--apply", "--source-sha256", digest)
         assert changed.exit_code != 0, changed.output
         assert "SYNTHETIC-PRIVATE" not in changed.output
-        assert unwrap_cli_result(_list_received(profile))["rows"] == unwrap_cli_result(before)["rows"]
+        assert unwrap_cli_result(_list_received(profile))["items"] == unwrap_cli_result(before)["items"]
 
         apply = _pipe_workbook(profile, raw, "--apply", "--source-sha256", digest)
         assert apply.exit_code == 0, apply.output

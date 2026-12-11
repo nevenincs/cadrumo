@@ -107,7 +107,7 @@ def _registered_account(profile: NativeCliProfileFixture, iban: str, label: str)
 def _ledger_row_count(profile: NativeCliProfileFixture) -> int:
     result = invoke_native_profile(profile, "app", "ledger", "list")
     assert result.exit_code == 0, result.output
-    rows = unwrap_cli_result(result)["rows"]
+    rows = unwrap_cli_result(result)["items"]
     assert isinstance(rows, list)
     return len(rows)
 

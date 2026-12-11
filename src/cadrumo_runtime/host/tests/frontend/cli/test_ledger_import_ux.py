@@ -176,7 +176,7 @@ def test_missing_or_blank_csv_currency_imports_as_default_and_list_view_succeed(
 
     listed = invoke(["--format", "json", "app", "ledger", "list"])
     assert listed.exit_code == 0, listed.output
-    rows = json.loads(listed.output)["result"]["rows"]
+    rows = json.loads(listed.output)["result"]["items"]
     assert len(rows) == 1
     assert rows[0]["currency"] == "EUR"
 
@@ -370,7 +370,7 @@ def test_import_into_an_unregistered_own_account_is_refused(tmp_path: Path) -> N
     assert error["code"] == "ERROR_TRANSACTION_VALIDATION"
     assert require_json_object(error["context"])["effect"] == "none"
     readback = require_json_object(_json_document(listed.output)["result"])
-    assert readback["rows"] == []
+    assert readback["items"] == []
 
 
 def test_reimport_of_existing_rows_explains_the_zero_import(tmp_path: Path) -> None:
@@ -464,7 +464,7 @@ def test_reimport_after_editing_a_transaction_still_deduplicates(
     assert first.exit_code == 0, first.output
 
     listed = invoke(["--format", "json", "app", "ledger", "list"])
-    rows = json.loads(listed.output)["result"]["rows"]
+    rows = json.loads(listed.output)["result"]["items"]
     assert len(rows) == 4
     target = rows[0]["transaction_id"]
 
@@ -481,7 +481,7 @@ def test_reimport_after_editing_a_transaction_still_deduplicates(
     assert payload["imported"] == 0, payload
     assert payload["skipped"] == 4
     after = invoke(["--format", "json", "app", "ledger", "list"])
-    assert len(json.loads(after.output)["result"]["rows"]) == 4
+    assert len(json.loads(after.output)["result"]["items"]) == 4
 
 
 def test_cross_format_import_of_the_same_movements_deduplicates(
@@ -509,7 +509,7 @@ def test_cross_format_import_of_the_same_movements_deduplicates(
     assert payload["imported"] == 0, payload
     assert payload["skipped"] == 4
     after = invoke(["--format", "json", "app", "ledger", "list"])
-    assert len(json.loads(after.output)["result"]["rows"]) == 4
+    assert len(json.loads(after.output)["result"]["items"]) == 4
 
 
 def test_identical_statement_bytes_under_another_filename_do_not_duplicate_movements(tmp_path: Path) -> None:
@@ -531,7 +531,7 @@ def test_identical_statement_bytes_under_another_filename_do_not_duplicate_movem
 
     after = invoke(["--format", "json", "app", "ledger", "list"])
     assert after.exit_code == 0, after.output
-    assert len(json.loads(after.output)["result"]["rows"]) == 4
+    assert len(json.loads(after.output)["result"]["items"]) == 4
 
 
 def test_import_warns_on_likely_cross_format_duplicate(tmp_path: Path) -> None:
@@ -633,7 +633,7 @@ def test_relative_import_and_verification_source_use_the_callers_directory(
         listed = invoke_exact_profile(profile, ["--format", "json", "app", "ledger", "list"])
         assert listed.exit_code == 0, listed.output
         readback = require_json_object(_json_document(listed.output)["result"])
-        persisted_rows = readback["rows"]
+        persisted_rows = readback["items"]
         assert isinstance(persisted_rows, list) and len(persisted_rows) == 4
 
 

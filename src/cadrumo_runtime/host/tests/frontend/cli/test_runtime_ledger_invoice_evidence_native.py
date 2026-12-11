@@ -224,8 +224,8 @@ def _stale_digest_refusal_changes_nothing(
     listed = _invoke(run.profile, "app", "ledger", "invoice", "list")
     assert listed.exit_code == 0, (listed.output, run.failures)
     catalogue_before = unwrap_cli_result(listed)
-    assert catalogue_before["count"] == 1
-    catalogue_rows_before = catalogue_before["rows"]
+    assert len(catalogue_before["items"]) == 1
+    catalogue_rows_before = catalogue_before["items"]
 
     stale_digest = "0" * 64 if draft_review_sha256 != "0" * 64 else "1" * 64
     refused = _invoke(
@@ -256,9 +256,9 @@ def _stale_digest_refusal_changes_nothing(
     listed_after = _invoke(run.profile, "app", "ledger", "invoice", "list")
     assert listed_after.exit_code == 0, (listed_after.output, run.failures)
     catalogue_after = unwrap_cli_result(listed_after)
-    assert catalogue_after["count"] == catalogue_before["count"] == 1
-    assert catalogue_after["rows"] == catalogue_rows_before
-    assert catalogue_after["rows"][0]["invoice_id"] == invoice["invoice_id"]
+    assert len(catalogue_after["items"]) == 1
+    assert catalogue_after["items"] == catalogue_rows_before
+    assert catalogue_after["items"][0]["invoice_id"] == invoice["invoice_id"]
 
 
 def test_native_structured_extract_confirm_readback_and_stale_digest_refusal(tmp_path: Path) -> None:
