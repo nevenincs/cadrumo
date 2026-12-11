@@ -302,7 +302,6 @@ fn the_background_tasks_schema_file_is_current() {
     );
 }
 
-#[cfg(windows)]
 mod relayed {
     use super::super::super::scripted::{OPERATION, PROFILE, holder, observed, resulted, step};
     use super::*;

@@ -520,7 +520,6 @@ fn read_references_and_work_units_are_bounded() {
     assert!(!work_unit_admitted("a"));
 }
 
-#[cfg(windows)]
 mod relayed {
     use super::super::super::scripted::{OPERATION, PROFILE, holder, observed, resulted, step};
     use super::*;

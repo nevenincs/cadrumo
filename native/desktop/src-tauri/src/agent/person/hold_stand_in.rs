@@ -20,13 +20,16 @@ enum Step {
     Write(Value),
     /// Reads a request, writes `pushes`, and answers it with `answer`, carrying
     /// the request's id, after `delay_ms`; exits 9 when `action` is set and the
-    /// request names another.
+    /// request names another, and 10 when a `[dotted.field, value]` pair of
+    /// `expect` does not hold of it.
     Reply {
         answer: Value,
         #[serde(default)]
         pushes: Vec<Value>,
         #[serde(default)]
         action: Option<String>,
+        #[serde(default)]
+        expect: Vec<(String, Value)>,
         #[serde(default)]
         delay_ms: u64,
     },
@@ -38,6 +41,36 @@ enum Step {
     AwaitFile(PathBuf),
     /// Exits with this code.
     Exit(u8),
+}
+
+/// The member `path` names, its dotted keys read one by one; a key read of a
+/// list reads it of each element that has it, and an absent member is null.
+fn field(request: &Value, path: &str) -> Value {
+    path.split('.')
+        .fold(request.clone(), |value, key| match value {
+            Value::Array(elements) => Value::Array(
+                elements
+                    .iter()
+                    .filter_map(|element| element.get(key).cloned())
+                    .collect(),
+            ),
+            other => other.get(key).cloned().unwrap_or(Value::Null),
+        })
+}
+
+/// Whether `found` is `expected`, or reads as the same text: a scalar as its
+/// text, null as the empty string and a list as its elements' texts joined by
+/// spaces.
+fn same(found: &Value, expected: &Value) -> bool {
+    fn text(value: &Value) -> String {
+        match value {
+            Value::Null => String::new(),
+            Value::String(text) => text.clone(),
+            Value::Array(elements) => elements.iter().map(text).collect::<Vec<_>>().join(" "),
+            other => other.to_string(),
+        }
+    }
+    found == expected || (!found.is_object() && text(found) == text(expected))
 }
 
 fn main() -> ExitCode {
@@ -66,6 +99,7 @@ fn main() -> ExitCode {
                 mut answer,
                 pushes,
                 action,
+                expect,
                 delay_ms,
             } => {
                 let Some(request) = read() else {
@@ -74,6 +108,12 @@ fn main() -> ExitCode {
                 let request: Value = serde_json::from_str(&request).expect("a JSON request");
                 if action.is_some_and(|action| request["action"] != action.as_str()) {
                     return ExitCode::from(9);
+                }
+                if !expect
+                    .iter()
+                    .all(|(path, value)| same(&field(&request, path), value))
+                {
+                    return ExitCode::from(10);
                 }
                 for push in &pushes {
                     write(push);

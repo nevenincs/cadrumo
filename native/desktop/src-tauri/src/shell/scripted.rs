@@ -2,7 +2,7 @@
 //! relay: it answers each request with the next scripted reply, after checking
 //! the request's action and named fields, and stops at anything else. A step
 //! may first push an operation change.
-use crate::agent::person::{HeldPerson, Person, PersonEvent, request_id};
+use crate::agent::person::{HeldPerson, Person, PersonEvent, request_id, scripted::Script};
 use serde_json::{Value, json};
 use std::{
     sync::{Arc, Mutex},
@@ -51,32 +51,26 @@ pub(super) fn holder(steps: impl Fn(&Value) -> Vec<Value>) -> Holder {
         }
         all.push(scripted);
     }
-    let script = String::from("& { [Console]::Out.WriteLine('")
-        + &identity.to_string()
-        + "'); [Console]::Out.Flush(); $steps = '"
-        + &Value::Array(all).to_string().replace('\'', "''")
-        + "' | ConvertFrom-Json; $i = 0; \
-           while (($line = [Console]::In.ReadLine()) -ne $null) { \
-             $request = $line | ConvertFrom-Json; \
-             if ($i -ge $steps.Count) { exit 7 }; \
-             $step = $steps[$i]; $i++; \
-             if ($request.action -ne $step.action) { exit 7 }; \
-             foreach ($pair in $step.expect) { \
-               $value = $request; \
-               foreach ($key in $pair[0].Split('.')) { $value = $value.$key }; \
-               if ([string]$value -ne [string]$pair[1]) { exit 8 } }; \
-             if ($step.push) { [Console]::Out.WriteLine('{\"kind\":\"runtime_event\",\"event\":\"operation_changed\"}') }; \
-             $reply = $step.reply; \
-             $reply | Add-Member -NotePropertyName request_id -NotePropertyValue $request.request_id -Force; \
-             [Console]::Out.WriteLine(($reply | ConvertTo-Json -Compress -Depth 20)); \
-             [Console]::Out.Flush(); \
-           } }";
-    let mut person = Person::hold_answering_within(
-        crate::supervised::tests::powershell(&script),
-        PROFILE,
-        Duration::from_secs(60),
-    )
-    .unwrap();
+    // Each request must be the next step's action carrying its expected
+    // fields; a request past the last step ends the holder unsuccessfully.
+    let script = all
+        .into_iter()
+        .fold(Script::default().write(identity.clone()), |script, step| {
+            let pushes = if step["push"] == true {
+                vec![json!({"kind":"runtime_event","event":"operation_changed"})]
+            } else {
+                vec![]
+            };
+            script.reply_checked(
+                step["action"].as_str().expect("a step's action"),
+                step["expect"].clone(),
+                pushes,
+                step["reply"].clone(),
+            )
+        })
+        .expect_end();
+    let mut person =
+        Person::hold_answering_within(script.command(), PROFILE, Duration::from_secs(60)).unwrap();
     let (events, _) = tokio::sync::broadcast::channel(16);
     person.observe_events(events.clone()).unwrap();
     Holder {

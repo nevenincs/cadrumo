@@ -21,7 +21,7 @@ pub mod navigation;
 mod picked_files;
 pub mod provider_settings;
 pub(crate) mod relay;
-#[cfg(all(test, windows))]
+#[cfg(test)]
 mod scripted;
 pub mod sede_view;
 mod settle;

@@ -248,6 +248,21 @@ impl Script {
         self.then(serde_json::json!({ "reply": { "answer": answer, "action": action } }))
     }
 
+    /// Answers a request for `action` carrying each `[dotted.field, value]` pair
+    /// of `expect` with `answer`, after writing `pushes`; exits unsuccessfully
+    /// on any other request.
+    pub(crate) fn reply_checked(
+        self,
+        action: &str,
+        expect: Value,
+        pushes: Vec<Value>,
+        answer: Value,
+    ) -> Self {
+        self.then(serde_json::json!({ "reply": {
+            "answer": answer, "action": action, "expect": expect, "pushes": pushes,
+        } }))
+    }
+
     /// As [`Self::reply`], with `push` written between the request and its answer.
     pub(crate) fn reply_after_push(self, push: Value, answer: Value) -> Self {
         self.then(serde_json::json!({ "reply": { "answer": answer, "pushes": [push] } }))

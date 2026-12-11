@@ -22,7 +22,7 @@ use std::{
 mod native;
 // The tests' scripted holder.
 #[cfg(test)]
-mod scripted;
+pub(crate) mod scripted;
 
 /// The longest request: the longest document the relay carries, and one
 /// runtime frame for the request around it. No pipe line bounds a request:
