@@ -260,9 +260,9 @@ cli:
           list_help: Muestra cada envío externo y los ficheros derivados de él.
           no_history: 'Ningún byte de evidencia ha salido de este equipo: este perfil
             no tiene ningún envío externo registrado.'
-          part_help: 'Qué mitad del historial listar: dispatches, los documentos enviados
-            fuera de este equipo para ser leídos, o artefacts, las lecturas hechas
-            a partir de ellos.'
+          part_help: 'Qué mitad del historial listar: ``dispatches``, los documentos
+            enviados fuera de este equipo para ser leídos, o ``artefacts``, las lecturas
+            hechas a partir de ellos.'
         evidence_id_help: Identificador del justificante (coincidencia exacta)
         extract_acknowledge_off_host_help: Confirma, solo para esta lectura, que el
           documento sale de este equipo.

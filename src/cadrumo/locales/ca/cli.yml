@@ -256,9 +256,9 @@ cli:
           list_help: Mostra cada enviament extern i els fitxers que se'n deriven.
           no_history: 'Cap byte d''evidència no ha sortit d''aquest equip: aquest
             perfil no té cap enviament extern registrat.'
-          part_help: 'Quina meitat de l''historial llistar: dispatches, els documents
-            enviats fora d''aquest ordinador per ser llegits, o artefacts, les lectures
-            fetes a partir d''ells.'
+          part_help: 'Quina meitat de l''historial llistar: ``dispatches``, els documents
+            enviats fora d''aquest ordinador per ser llegits, o ``artefacts``, les
+            lectures fetes a partir d''ells.'
         evidence_id_help: Identificador del justificant (coincidència exacta)
         extract_acknowledge_off_host_help: Confirma, només per a aquesta lectura,
           que el document surt d'aquest equip.

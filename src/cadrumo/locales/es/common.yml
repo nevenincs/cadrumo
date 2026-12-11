@@ -7628,7 +7628,7 @@ llm:
 mcp:
   cli:
     credential_reference_help: la referencia protegida de una clave que la persona
-      emitió con config automation; requiere --profile-id
+      emitió con ``config automation``; requiere --profile-id
     description: 'Punto de entrada MCP instalado: el servidor stdio, o la puerta que
       el escritorio inicia con su pipe para servir por HTTP.'
     door_help: sirve por HTTP en lugar de stdio, como proceso hijo del escritorio;
@@ -7640,7 +7640,7 @@ mcp:
       credential_reference_without_profile: --credential-reference nombra la clave
         de un perfil; indica ese perfil con --profile-id
       http_without_starter_pipe: --http lo inicia el escritorio con --starter-pipe
-      sdk_missing: Cadrumo MCP requiere el SDK de MCP instalado con cadrumo.
+      sdk_missing: Cadrumo MCP requiere el SDK de MCP instalado con ``cadrumo``.
       starter_pipe_without_http: --starter-pipe pertenece a la puerta HTTP; añade
         --http
       stdio_arguments_with_http: --profile-id, --credential-reference y --surface
@@ -7657,16 +7657,16 @@ mcp:
       si se omite
   notice:
     aeat_access_setup_remedy: El acceso de AEAT del perfil no está completo. Pídele
-      a la persona que lo complete en el editor de acceso de Cadrumo, en la url de
-      la configuración; la lista missing indica lo que falta. Introducir una contraseña,
-      un numero de soporte o una frase de contraseña de certificado es un acto de
-      la persona, y nunca pides ninguno
+      a la persona que lo complete en el editor de acceso de Cadrumo, en la ``url``
+      de la configuración; la lista ``missing`` indica lo que falta. Introducir una
+      contraseña, un número de soporte o una frase de contraseña de certificado es
+      un acto de la persona, y nunca pides ninguno
     aeat_sign_in_remedy: El acceso de AEAT del perfil está completo, pero no tiene
       ninguna sesión válida de AEAT. Puedes iniciar sesión en AEAT con el método configurado
       por la persona ejecutando next_call; un inicio de sesión con Cl@ve Móvil espera
       la aprobación de la persona en su teléfono
-    casillas_detail: 'Las filas son resúmenes: lee una completa con query=casilla,
-      casilla=<casilla_id> y los mismos modelo, filing_year y period'
+    casillas_detail: 'Las filas son resúmenes: lee una completa con ``query=casilla``,
+      ``casilla=<casilla_id>`` y los mismos ``modelo``, ``filing_year`` y ``period``'
     cursor_citation_only: cursor solo se aplica a una cita exacta cuyo texto es demasiado
       largo para una respuesta
     cursor_formula_only: cursor solo se aplica a una expresión de fórmula demasiado
@@ -7679,12 +7679,12 @@ mcp:
     expression_detail: 'formula_expression_json es la expresión como texto JSON, cortada
       en ventanas: une las ventanas en orden y luego analiza'
     faults_cover: los campos propios del payload por nombre, según el esquema de solicitud
-      que devuelve describe; el modelo de solicitud puede rechazar un payload por
-      una regla sobre un valor, que esta lista no muestra
+      que devuelve ``describe``; el modelo de solicitud puede rechazar un payload
+      por una regla sobre un valor, que esta lista no muestra
     field_required: este campo es obligatorio
     field_unknown: la solicitud no tiene ese campo
-    formulas_detail: 'Las filas son resúmenes sin la expresión: léela con query=casilla,
-      casilla=<target_casilla_id> y los mismos modelo, filing_year y period'
+    formulas_detail: 'Las filas son resúmenes sin la expresión: léela con ``query=casilla``,
+      ``casilla=<target_casilla_id>`` y los mismos ``modelo``, ``filing_year`` y ``period``'
     key_profile_note: 'Omítelo: la clave de esta sesión pertenece a un solo perfil,
       que ya está rellenado.'
     keychain_remedy: Este servidor se ejecuta en un inicio de sesión de Windows sin
@@ -7707,8 +7707,8 @@ mcp:
       se puede alcanzar nada de ninguno de los dos perfiles a través de ella. Pídele
       a la persona que inicie una nueva sesión del agente en Cadrumo
     settling: 'La operación se está asentando y todavía no se conoce su resultado.
-      No la envíes de nuevo: vuelve a usar observe hasta que sea terminal y luego
-      léela con result.'
+      No la envíes de nuevo: vuelve a usar ``observe`` hasta que sea terminal y luego
+      léela con ``result``.'
     sign_in_remedy: Nadie ha iniciado sesión en Cadrumo para este perfil, y ninguna
       clave que la persona configuró admite este servidor. Pídele a la persona que
       inicie sesión en Cadrumo y vuelve a llamar. No puedes iniciar sesión, y nunca
@@ -7724,15 +7724,15 @@ mcp:
     subject_ref_required: 'subject_ref es obligatorio: es %{subject}'
     subject_stored_work_unit: la unidad de trabajo que posee el registro nombrado
       por el campo del payload %{field}
-    support_detail: 'Las filas dejan fuera los renames: pasa modelo para paginar los
-      renames de un modelo'
+    support_detail: 'Las filas dejan fuera los cambios de nombre: pasa ``modelo``
+      para paginar los cambios de nombre de un ``modelo``'
     typed_input_idempotency_refused: idempotency_key no se acepta con entrada tipada
       del operador
     typed_input_subject_required: 'subject_ref es obligatorio con entrada tipada del
       operador: es %{subject} de la solicitud registrada'
     unresolved_operation: 'Se desconoce el resultado, lo cual no es un fallo: el efecto
-      puede haberse confirmado. No repitas esta llamada: lee con observe la operación
-      nombrada por operation_id, y con result una vez que se haya asentado.'
+      puede haberse confirmado. No repitas esta llamada: lee con ``observe`` la operación
+      nombrada por operation_id, y con ``result`` una vez que se haya asentado.'
     unresolved_request: 'Se desconoce el resultado, lo cual no es un fallo: el efecto
       puede haberse confirmado: se perdió la respuesta que llevaba el id de la operación,
       y request_id y definition_id identifican lo que se envió. No repitas esta llamada,
@@ -7745,8 +7745,8 @@ mcp:
       que se desconoce el resultado.'
     unsettled_steps: 'La operación se registró con receipt.operation_id; se desconoce
       el resultado de %{steps}. No repitas esta llamada, porque una repetición envía
-      una segunda operación: léela con observe, y con result una vez que se haya asentado,
-      antes de cualquier acción de control.'
+      una segunda operación: léela con ``observe``, y con ``result`` una vez que se
+      haya asentado, antes de cualquier acción de control.'
     verbatim_text_detail: 'verbatim_text está cortado en ventanas: une las ventanas
       en orden'
   tool:
@@ -7754,23 +7754,24 @@ mcp:
       description: 'Lee datos públicos de referencia incluidos en el paquete, de una
         generación de autoridad tributaria publicada y fijada, con el contenido que
         la línea de comandos imprime como JSON. modelos lista los modelos del registro
-        (filing_year y domain lo acotan); support es la matriz de capacidades por
-        modelo (modelo la acota a uno y pagina sus renames); describe, casillas, casilla
-        (indicada con casilla) y formulas leen un modelo: da solo period para su última
-        revisión, o filing_year con period para componer una revisión exacta (as_of
-        necesita la forma exacta); casillas se acota por input_kind, required, form_number
-        y casilla_number; bindings lista los bindings de un modelo para un filing_year;
-        categories lista los vocabularios de categorías de gasto e IRPF; portals lista
-        el catálogo de portales de la AEAT (acótalo por category o modelo, no por
-        ambos) y portal lee uno por id; auth_providers lista los proveedores de inicio
+        (filing_year y ``domain`` lo acotan); ``support`` es la matriz de capacidades
+        por modelo (modelo la acota a uno y pagina sus cambios de nombre); ``describe``,
+        casillas, casilla (indicada con casilla) y formulas leen un modelo: da solo
+        ``period`` para su última revisión, o filing_year con ``period`` para componer
+        una revisión exacta (as_of necesita la forma exacta); casillas se acota por
+        input_kind, ``required``, form_number y casilla_number; ``bindings`` lista
+        los ``bindings`` de un modelo para un filing_year; ``categories`` lista los
+        vocabularios de categorías de gasto e IRPF; ``portals`` lista el catálogo
+        de portales de la AEAT (acótalo por ``category`` o modelo, no por ambos) y
+        ``portal`` lee uno por id; auth_providers lista los proveedores de inicio
         de sesión; apoderado_scopes lista los ámbitos de representante. Un impuesto
-        autonómico cedido como el 600 o el 650 se responde con su redirección regional.
+        autonómico cedido como el 600 o el 650 se responde con su reenvío regional.
         Una lista es una página de como máximo %{reply_kb} KB, nunca el conjunto completo:
         la paginación da total y next_call, así que pasa next_cursor como cursor para
-        la página siguiente, limit para una más corta, y acota antes de paginar. Las
-        filas de casillas y formulas son resúmenes; lee una casilla completa con casilla.
-        Una expresión de fórmula demasiado larga para una respuesta llega como formula_expression_json
-        en ventanas, que debes unir en orden'
+        la página siguiente, ``limit`` para una más corta, y acota antes de paginar.
+        Las filas de casillas y formulas son resúmenes; lee una casilla completa con
+        casilla. Una expresión de fórmula demasiado larga para una respuesta llega
+        como formula_expression_json en ventanas, que debes unir en orden'
       title: Leer datos de referencia tributaria publicados
     control:
       description: Inicia, reanuda, cancela o desvincula una operación registrada
@@ -7787,14 +7788,14 @@ mcp:
         la operación: el perfil admitido, el campo del payload que nombra su payload_path,
         un literal fijo, o la unidad de trabajo que posee el registro almacenado que
         nombra su payload_path. Un contrato que declara un transient_financial_operand
-        se describe con operator_input_json_schema, la entrada tipada que execute
+        se describe con operator_input_json_schema, la entrada tipada que ``execute``
         envía para él. Un contrato cuyo payload nombra valores que su esquema no puede
         enumerar se describe con payload_vocabulary: para user-profile.patch, usa
         user-profile.view page_kind=questions para las respuestas guardadas, question_id,
-        prompts y choices. La descripción por defecto omite el catálogo para mantener
-        pequeño el esquema. Para páginas de vocabulario opcionales define vocabulary_limit
-        (1–20) y luego vocabulary_cursor con next_cursor; las páginas están limitadas
-        en bytes. Mantén logical_generation sin cambios entre páginas'
+        ``prompts`` y ``choices``. La descripción por defecto omite el catálogo para
+        mantener pequeño el esquema. Para páginas de vocabulario opcionales define
+        vocabulary_limit (1–20) y luego vocabulary_cursor con next_cursor; las páginas
+        están limitadas en bytes. Mantén logical_generation sin cambios entre páginas'
       title: Describir una operación
     execute:
       description: 'Envía una operación registrada con la autoridad actual del perfil.
@@ -7805,30 +7806,31 @@ mcp:
         de la persona y aquí se rechaza: %{person_act_remedy}. Una operación cuyo
         contrato declara un transient_financial_operand recibe su entrada tipada del
         operador como payload, con subject_ref y sin idempotency_key. Un payload que
-        el modelo de solicitud de la operación rechaza se responde refused con code
-        invalid, y faults nombra cada motivo por ubicación, tipo y mensaje: un campo
-        ausente, un campo que la solicitud no tiene, o la regla que incumplió un valor.
-        El mensaje es el propio del validador, el texto que la línea de comandos muestra
-        para el mismo rechazo, con la orientación que dé, como los valores que se
-        aceptan; puede citar el valor que rechazó. Un fault con ubicación vacía y
-        un código de error registrado como tipo rechaza la solicitud completa, con
-        el mensaje que la línea de comandos imprime para ese error. Ningún fault adjunta
-        la entrada rechazada en sí. Un rechazo con code subject_busy significa que
-        una operación anterior de esta definición sobre el mismo sujeto no ha terminado
-        de asentarse, y holder_operation_id la nombra, con holder_started_at y holder_releases_by
-        cuando el runtime sabe cuándo empezó y el último instante en que libera el
-        sujeto; iniciar sesión de nuevo no cambia nada. Espera a que esa operación
-        se asiente, luego lee el sujeto de nuevo y envía el cambio sobre su estado
-        actual; si el sujeto sigue ocupado después de holder_releases_by, informa
-        de ello a la persona con ese id. Una escritura rechazada con code REFUSED_PROFILE_STALE_REVISION
+        el modelo de solicitud de la operación rechaza se responde ``refused`` con
+        ``code`` ``invalid``, y ``faults`` nombra cada motivo por ubicación, tipo
+        y mensaje: un campo ausente, un campo que la solicitud no tiene, o la regla
+        que incumplió un valor. El mensaje es el propio del validador, el texto que
+        la línea de comandos muestra para el mismo rechazo, con la orientación que
+        dé, como los valores que se aceptan; puede citar el valor que rechazó. Un
+        ``fault`` con ubicación vacía y un código de error registrado como tipo rechaza
+        la solicitud completa, con el mensaje que la línea de comandos imprime para
+        ese error. Ningún ``fault`` adjunta la entrada rechazada en sí. Un rechazo
+        con ``code`` subject_busy significa que una operación anterior de esta definición
+        sobre el mismo sujeto no ha terminado de asentarse, y holder_operation_id
+        la nombra, con holder_started_at y holder_releases_by cuando el runtime sabe
+        cuándo empezó y el último instante en que libera el sujeto; iniciar sesión
+        de nuevo no cambia nada. Espera a que esa operación se asiente, luego lee
+        el sujeto de nuevo y envía el cambio sobre su estado actual; si el sujeto
+        sigue ocupado después de holder_releases_by, informa de ello a la persona
+        con ese id. Una escritura rechazada con ``code`` REFUSED_PROFILE_STALE_REVISION
         perdió frente a otra escritura: el contexto de su error_detail nombra current_revision,
         así que lee el perfil de nuevo y repite el cambio sobre esa revisión. Una
-        respuesta enviada o sin resolver lleva page: la vista del espacio de trabajo
-        que muestra los registros de la operación, con url, un enlace cadrumo://view
+        respuesta enviada o sin resolver lleva ``page``: la vista del espacio de trabajo
+        que muestra los registros de la operación, con ``url``, un enlace ``cadrumo://view``
         para que la persona la abra; es navegación, no prueba de un cambio. Cada llamada
         envía una operación nueva, así que dos llamadas idénticas se ejecutan dos
         veces. Usa wait_seconds=2 para trabajos cortos: espera señales del runtime
-        e incluye completion (el sobre de resultado autorizado) cuando se asiente.
+        e incluye ``completion`` (el sobre de resultado autorizado) cuando se asiente.
         En otro caso conserva el recibo y sigue next_call; una interacción humana
         pendiente nunca se responde automáticamente. La espera limita la espera ociosa,
         no un intercambio del runtime en curso. start=false no espera. Nunca reenvíes
@@ -7845,16 +7847,17 @@ mcp:
         observation:
           description: Solicita una proyección atómica y una página de eventos acotada.
       description: 'Lee una observación de operación autorizada actualmente. Una lectura
-        que detiene un error registrado, aquí o en result, result_page, review o respond
-        con action inspect, se responde refused con code invalid, y faults lleva el
-        código de ese error como tipo y el mensaje que la línea de comandos imprime
-        para él. Usa compact=true para el progreso rutinario: omite la definición
-        repetida, result_ref y la página de eventos históricos, y conserva el estado
-        actual, el efecto, los fallos y la interacción pendiente. La observación de
-        una operación rechazada lleva su documento de rechazo como completion, la
-        misma respuesta que da result, cuando su contrato declara uno, y entonces
-        no tiene next_call. next_call da la lectura exacta que debes hacer a continuación;
-        operation_id siempre procede del recibo de envío, nunca de result_ref'
+        que detiene un error registrado, aquí o en ``result``, result_page, ``review``
+        o ``respond`` con ``action`` ``inspect``, se responde ``refused`` con ``code``
+        ``invalid``, y ``faults`` lleva el código de ese error como tipo y el mensaje
+        que la línea de comandos imprime para él. Usa compact=true para el progreso
+        rutinario: omite la definición repetida, result_ref y la página de eventos
+        históricos, y conserva el estado actual, el efecto, los fallos y la interacción
+        pendiente. La observación de una operación rechazada lleva su documento de
+        rechazo como ``completion``, la misma respuesta que da ``result``, cuando
+        su contrato declara uno, y entonces no tiene next_call. next_call da la lectura
+        exacta que debes hacer a continuación; operation_id siempre procede del recibo
+        de envío, nunca de result_ref'
       title: Observar una operación
     respond:
       description: Inspecciona, aplica o rechaza una revisión pendiente que pertenece
@@ -7863,24 +7866,24 @@ mcp:
       title: Responder a una revisión pendiente
     result:
       description: 'Lee un resultado registrado ya asentado, con comprobaciones de
-        divulgación nuevas por página; el objeto result solo necesita operation_id,
+        divulgación nuevas por página; el objeto ``result`` solo necesita operation_id,
         y el runtime aporta los demás valores identificativos. Una operación que se
-        asentó como refused o failed no tiene resultado: su documento dice operation_not_successful,
-        code a su lado repite ese token de rechazo, y error_detail a su lado lleva
-        lo que la operación registró sobre el motivo, que es el código de error registrado,
-        la clave del mensaje, el contexto y cualquier veredicto de precondición que
-        imprime la línea de comandos; cuando ese veredicto nombra su recuperación,
-        recovery_action_id lleva el identificador de la acción. Un resultado succeeded
-        cuyos veredictos nombran una recuperación, como un lote que rechazó algunos
-        de sus elementos, lleva recovery_action_ids, cada acción una sola vez. Un
-        resultado succeeded que nombra exactamente una transacción o factura lleva
-        record: su view, params con select, y link, el enlace cadrumo://view que abre
-        ese registro para la persona'
+        asentó como ``refused`` o ``failed`` no tiene resultado: su documento dice
+        operation_not_successful, ``code`` a su lado repite ese token de rechazo,
+        y error_detail a su lado lleva lo que la operación registró sobre el motivo,
+        que es el código de error registrado, la clave del mensaje, el contexto y
+        cualquier veredicto de precondición que imprime la línea de comandos; cuando
+        ese veredicto nombra su recuperación, recovery_action_id lleva el identificador
+        de la acción. Un resultado ``succeeded`` cuyos veredictos nombran una recuperación,
+        como un lote que rechazó algunos de sus elementos, lleva recovery_action_ids,
+        cada acción una sola vez. Un resultado ``succeeded`` que nombra exactamente
+        una transacción o factura lleva ``record``: su ``view``, ``params`` con ``select``,
+        y ``link``, el enlace ``cadrumo://view`` que abre ese registro para la persona'
       title: Leer el resultado de una operación
     result_page:
       description: Lee una página acotada de un resultado asentado, con comprobaciones
-        de divulgación nuevas; el objeto result solo necesita operation_id, y el runtime
-        aporta los demás valores identificativos
+        de divulgación nuevas; el objeto ``result`` solo necesita operation_id, y
+        el runtime aporta los demás valores identificativos
       title: Leer una página de un resultado
     review:
       description: Lee una proyección de revisión autorizada actualmente
@@ -7891,73 +7894,75 @@ mcp:
         un resumen: el definition_id de la operación, una descripción de una línea,
         el tipo de sujeto sobre el que actúa, los efectos que puede tener, las interacciones
         que puede pedir y si requiere un secreto, lo que la convierte en un acto de
-        la persona y no en algo que execute envíe. El contrato y el esquema de la
-        solicitud no están en una fila: pasa un limit pequeño y luego usa describe
+        la persona y no en algo que ``execute`` envíe. El contrato y el esquema de
+        la solicitud no están en una fila: pasa un ``limit`` pequeño y luego usa ``describe``
         con la operación que elijas. Una página contiene %{page_default} filas cuando
-        se omite limit y como máximo %{page_max}: pasa un next_cursor devuelto como
-        cursor para la página siguiente, y family para acotar a una familia de definiciones.
-        Prefiere describe directamente para un definition_id conocido. Las consultas
-        de id exacto y ``mode=names`` ordenan los nombres admitidos y solo obtienen
-        los contratos de la página; ``mode=semantic`` (por defecto) busca en el vocabulario
-        del esquema y puede leer todos los contratos de la familia seleccionada. Las
-        filas cubren el ámbito de esta sesión'
+        se omite ``limit`` y como máximo %{page_max}: pasa un next_cursor devuelto
+        como cursor para la página siguiente, y ``family`` para acotar a una familia
+        de definiciones. Prefiere ``describe`` directamente para un definition_id
+        conocido. Las consultas de id exacto y ``mode=names`` ordenan los nombres
+        admitidos y solo obtienen los contratos de la página; ``mode=semantic`` (por
+        defecto) busca en el vocabulario del esquema y puede leer todos los contratos
+        de la familia seleccionada. Las filas cubren el ámbito de esta sesión'
       title: Buscar operaciones
     status:
       description: 'Autorización y disponibilidad actuales del perfil exacto. Trabajas
-        solo dentro del único perfil que la persona autorizó. authenticated describe
+        solo dentro del único perfil que la persona autorizó. ``authenticated`` describe
         esta conexión; grant_required indica si hace falta un permiso de clave de
-        automatización. Cuando grant_required es false, grant_valid=false no es un
-        fallo de inicio de sesión. Los requisitos de proveedor y de autoridad publicada
+        automatización. Cuando grant_required es ``false``, grant_valid=false no es
+        un fallo de inicio de sesión. Los requisitos de proveedor y de autoridad publicada
         se evalúan para cada operación, no en este estado. El perfil es aquel en el
         que la persona inició sesión en Cadrumo, o aquel al que pertenece una clave
         que la persona configuró, y todas las herramientas excepto esta lo necesitan:
-        sin ninguno de los dos, cada una responde refused, y remedy indica que le
-        pidas a la persona que inicie sesión en Cadrumo. Nunca inicias sesión, y nunca
-        pides una contraseña, una clave ni ningún otro secreto. Un miembro notice
-        lleva el aviso de ciclo de vida del runtime: upgrade_pending indica que hay
-        una actualización lista y que el runtime se reinicia para aplicarla en cuanto
-        esté inactivo, tras lo cual la siguiente llamada restablece la sesión. Una
-        llamada rechazada porque el runtime no quiso iniciar sesión con esta conexión
+        sin ninguno de los dos, cada una responde ``refused``, y ``remedy`` indica
+        que le pidas a la persona que inicie sesión en Cadrumo. Nunca inicias sesión,
+        y nunca pides una contraseña, una clave ni ningún otro secreto. Un miembro
+        ``notice`` lleva el aviso de ciclo de vida del runtime: upgrade_pending indica
+        que hay una actualización lista y que el runtime se reinicia para aplicarla
+        en cuanto esté inactivo, tras lo cual la siguiente llamada restablece la sesión.
+        Una llamada rechazada porque el runtime no quiso iniciar sesión con esta conexión
         responde con el código del runtime y, cuando el runtime los dio, con los datos
         que la línea de comandos informa junto a él: sign_in_reason, por qué se rechazó
-        el inicio de sesión (absent, expired_idle, throttled y así sucesivamente);
+        el inicio de sesión (``absent``, expired_idle, ``throttled`` y así sucesivamente);
         sign_in_binding, por qué un inicio de sesión guardado ya no cuenta aquí (generation_changed
         tras cerrar sesión o bloquear en otro lugar, login_mismatch cuando se hizo
         en otro inicio de sesión); sign_in_keychain, por qué el inicio de sesión de
         este servidor no puede usar el almacén protegido de credenciales que guarda
         un inicio de sesión guardado (logon_without_credentials cuando el inicio de
-        sesión de Windows no contiene credenciales; no_backend; refused); y seconds,
+        sesión de Windows no contiene credenciales; no_backend; ``refused``); y ``seconds``,
         cuánto espera un inicio de sesión limitado antes de volver a probar la contraseña.
-        status informa de los mismos datos junto a denial. El effective_scope del
-        estado cuenta las divulgaciones que la sesión puede liberar: disclosure_count,
+        ``status`` informa de los mismos datos junto a ``denial``. El effective_scope
+        del estado cuenta las divulgaciones que la sesión puede liberar: disclosure_count,
         disclosure_summary con el recuento de cada categoría y disclosure_digest.
-        Para ver las entradas pasa disclosures, un objeto con offset, que empieza
-        en 0, y expected_digest, el disclosure_digest: la respuesta lleva entonces
-        disclosure_page, con como máximo %{disclosure_page_entries} entradas y un
-        next_offset que debes pasar para la página siguiente hasta que sea null. Una
-        lista que cambió desde su digest, o un offset más allá de su final, se rechaza
-        con operation_unavailable; vuelve a leer status y empieza de nuevo'
+        Para ver las entradas pasa ``disclosures``, un objeto con ``offset``, que
+        empieza en 0, y expected_digest, el disclosure_digest: la respuesta lleva
+        entonces disclosure_page, con como máximo %{disclosure_page_entries} entradas
+        y un next_offset que debes pasar para la página siguiente hasta que sea ``null``.
+        Una lista que cambió desde su ``disclosure_digest``, o un ``offset`` más allá
+        de su final, se rechaza con operation_unavailable; vuelve a leer ``status``
+        y empieza de nuevo'
       title: Estado de la sesión y del perfil
     views:
       description: 'Busca las vistas de la ventana de Cadrumo que un enlace puede
-        abrir, y comprueba un enlace antes de escribir uno. Un enlace es cadrumo://view/<id>,
-        opcionalmente con una consulta de los params declarados de la vista y prefer=gui,
-        por ejemplo cadrumo://view/ledger/invoices?select=<invoice_id>: en minúsculas,
-        de como máximo 512 caracteres, sin perfil, sin fragmento, sin codificación
-        porcentual, cada clave una sola vez. Un enlace solo muestra, selecciona o
-        enfoca; no concede nada. Pasa query para buscar en etiquetas, palabras clave
-        e ids; id para una vista exacta (not_found para un id que no nombra ninguna,
-        incluida una retirada o una que ninguna superficie implementa todavía); link
-        para comprobar un enlace completo, respondido valid con sus partes y opens
-        (la superficie y la vista que abre según las superficies declaradas del registro,
-        el fallback none o ancestor, si se conservan sus params y si se informa a
-        la persona de que se abrió algo distinto de lo pedido) o invalid con el motivo
-        del analizador, o not_implemented cuando no abre en ningún sitio; o nada para
-        listar todas las vistas. Cada vista lleva id, parent, surfaces (gui es la
-        ventana), params (cada nombre con su tipo de valor, alfabeto y longitud exacta),
-        keywords y label en el idioma del perfil, label_key y el enlace que la abre.
-        Copia los enlaces que llevan los resultados de las operaciones en lugar de
-        componer enlaces de registros'
+        abrir, y comprueba un enlace antes de escribir uno. Un enlace es ``cadrumo://view/<id>``,
+        opcionalmente con una consulta de los ``params`` declarados de la vista y
+        ``prefer=gui``, por ejemplo ``cadrumo://view/ledger/invoices?select=<invoice_id>``:
+        en minúsculas, de como máximo 512 caracteres, sin perfil, sin fragmento, sin
+        codificación porcentual, cada clave una sola vez. Un enlace solo muestra,
+        selecciona o enfoca; no concede nada. Pasa ``query`` para buscar en etiquetas,
+        palabras clave e ids; id para una vista exacta (not_found para un id que no
+        nombra ninguna, incluida una retirada o una que ninguna superficie implementa
+        todavía); ``link`` para comprobar un enlace completo, respondido ``valid``
+        con sus partes y ``opens`` (la superficie y la vista que abre según las superficies
+        declaradas del registro, el ``fallback`` ``none`` o ``ancestor``, si se conservan
+        sus ``params`` y si se informa a la persona de que se abrió algo distinto
+        de lo pedido) o ``invalid`` con el motivo del analizador, o not_implemented
+        cuando no abre en ningún sitio; o nada para listar todas las vistas. Cada
+        vista lleva id, ``parent``, ``surfaces`` (``gui`` es la ventana), ``params``
+        (cada nombre con su tipo de valor, alfabeto y longitud exacta), ``keywords``
+        y ``label`` en el idioma del perfil, label_key y el enlace que la abre. Copia
+        los enlaces que llevan los resultados de las operaciones en lugar de componer
+        enlaces de registros'
       title: Buscar vistas y comprobar enlaces
 navigation:
   view:
@@ -8058,13 +8063,9 @@ operation:
                 summary: Un discriminador decimal explícito conserva el tipo escalar
                   de un dato.
               ReviewState:
-                summary: 'Estado de filtro para la CLI de la cola de revisión.
-
-
-                  ``PENDING`` (valor por defecto) devuelve solo los elementos que
-                  requieren la atención del operador. ``ALL`` usa la misma salida
-                  del adaptador, ya que todos los adaptadores de revisión emiten elementos
-                  pendientes.'
+                summary: 'Qué elementos de la cola de revisión listar: solo los que
+                  requieren la atención del operador (``PENDING``, por defecto) o
+                  todos (``ALL``).'
         view:
           description: Muestra un elemento que espera tu revisión.
           name: Ver un elemento por revisar
@@ -8393,13 +8394,8 @@ operation:
                   ``DONATION`` está tipado para que su rechazo sea explícito y no
                   un token desconocido; ningún registro lo lleva nunca.'
               ActivityAssetDisposalSnapshot:
-                summary: 'Declaración pública de baja; sus reglas de motivo e importe
-                  se juzgan cuando pasa a ser el registro.
-
-
-                  Una solicitud la lleva sin juzgar para que un motivo rechazado llegue
-                  al operador como su rechazo registrado y no como una solicitud mal
-                  formada.'
+                summary: La declaración de baja del bien; su motivo y su importe se
+                  comprueban al registrarla.
               ActivityAssetSupersedingClaim:
                 summary: Una reclamación registrada que la corrección sustituye; el
                   backend calcula la nueva cifra.
@@ -8478,27 +8474,7 @@ operation:
               SmallEnterpriseEvidenceSnapshot:
                 summary: Evidencia para la elección de pequeña empresa.
               TipoActividad:
-                summary: 'Un código de tipo de actividad del Modelo 036.
-
-
-                  El valor coincide byte a byte con el token almacenado, de modo que
-                  un miembro se compara, se calcula su hash y se serializa en JSON
-                  igual que su cadena.
-
-
-                  Atributos: A01_ARRENDADORES_BIENES_INMUEBLES: Arrendadores de bienes
-                  inmuebles. A02_GANADERIA_INDEPENDIENTE: Ganadería independiente.
-                  Sujeta al IAE, pero el art. 95.4 la cuenta expresamente entre las
-                  actividades agrícolas o ganaderas (*Se entenderán incluidas ...
-                  a) La ganadería independiente*), por lo que se reparte junto con
-                  el código ganadero ``B`` y no frente a él. A03_RESTO_EMPRESARIALES:
-                  Resto de actividades empresariales. A04_ARTISTICAS_Y_DEPORTIVAS:
-                  Artísticas y deportivas, Sección Tercera de las tarifas del IAE,
-                  que el art. 95.2.a) cuenta como rendimientos de actividades profesionales
-                  junto con la Sección Segunda. A05_PROFESIONALES: Profesionales,
-                  Sección Segunda de las tarifas del IAE. B01_AGRICOLA: Agrícola.
-                  B02_GANADERA: Ganadera. B03_FORESTAL: Forestal. B04_PRODUCCION_DE_MEJILLON:
-                  Producción de mejillón. B05_PESQUERA: Pesquera.'
+                summary: Un código de tipo de actividad del Modelo 036.
               UsedAssetOriginalPriceSnapshot:
                 summary: La evidencia del precio original de un activo usado.
               VehicleAffectation:
@@ -8544,13 +8520,8 @@ operation:
                   ``DONATION`` está tipado para que su rechazo sea explícito y no
                   un token desconocido; ningún registro lo lleva nunca.'
               ActivityAssetDisposalSnapshot:
-                summary: 'Declaración pública de baja; sus reglas de motivo e importe
-                  se juzgan cuando pasa a ser el registro.
-
-
-                  Una solicitud la lleva sin juzgar para que un motivo rechazado llegue
-                  al operador como su rechazo registrado y no como una solicitud mal
-                  formada.'
+                summary: La declaración de baja del bien; su motivo y su importe se
+                  comprueban al registrarla.
               ActivityAssetRevisionSnapshot:
                 summary: Una revisión pública completa con su número asignado.
               AmortizationMethod:
@@ -8628,27 +8599,7 @@ operation:
               SmallEnterpriseEvidenceSnapshot:
                 summary: Evidencia para la elección de pequeña empresa.
               TipoActividad:
-                summary: 'Un código de tipo de actividad del Modelo 036.
-
-
-                  El valor coincide byte a byte con el token almacenado, de modo que
-                  un miembro se compara, se calcula su hash y se serializa en JSON
-                  igual que su cadena.
-
-
-                  Atributos: A01_ARRENDADORES_BIENES_INMUEBLES: Arrendadores de bienes
-                  inmuebles. A02_GANADERIA_INDEPENDIENTE: Ganadería independiente.
-                  Sujeta al IAE, pero el art. 95.4 la cuenta expresamente entre las
-                  actividades agrícolas o ganaderas (*Se entenderán incluidas ...
-                  a) La ganadería independiente*), por lo que se reparte junto con
-                  el código ganadero ``B`` y no frente a él. A03_RESTO_EMPRESARIALES:
-                  Resto de actividades empresariales. A04_ARTISTICAS_Y_DEPORTIVAS:
-                  Artísticas y deportivas, Sección Tercera de las tarifas del IAE,
-                  que el art. 95.2.a) cuenta como rendimientos de actividades profesionales
-                  junto con la Sección Segunda. A05_PROFESIONALES: Profesionales,
-                  Sección Segunda de las tarifas del IAE. B01_AGRICOLA: Agrícola.
-                  B02_GANADERA: Ganadera. B03_FORESTAL: Forestal. B04_PRODUCCION_DE_MEJILLON:
-                  Producción de mejillón. B05_PESQUERA: Pesquera.'
+                summary: Un código de tipo de actividad del Modelo 036.
               UsedAssetOriginalPriceSnapshot:
                 summary: La evidencia del precio original de un activo usado.
               VehicleAffectation:
@@ -8687,13 +8638,8 @@ operation:
                   ``DONATION`` está tipado para que su rechazo sea explícito y no
                   un token desconocido; ningún registro lo lleva nunca.'
               ActivityAssetDisposalSnapshot:
-                summary: 'Declaración pública de baja; sus reglas de motivo e importe
-                  se juzgan cuando pasa a ser el registro.
-
-
-                  Una solicitud la lleva sin juzgar para que un motivo rechazado llegue
-                  al operador como su rechazo registrado y no como una solicitud mal
-                  formada.'
+                summary: La declaración de baja del bien; su motivo y su importe se
+                  comprueban al registrarla.
               OutputLanguage:
                 summary: 'Enumeración cerrada de las etiquetas BCP-47 del idioma de
                   salida de la CLI y la API.
@@ -8722,13 +8668,8 @@ operation:
                   ``DONATION`` está tipado para que su rechazo sea explícito y no
                   un token desconocido; ningún registro lo lleva nunca.'
               ActivityAssetDisposalSnapshot:
-                summary: 'Declaración pública de baja; sus reglas de motivo e importe
-                  se juzgan cuando pasa a ser el registro.
-
-
-                  Una solicitud la lleva sin juzgar para que un motivo rechazado llegue
-                  al operador como su rechazo registrado y no como una solicitud mal
-                  formada.'
+                summary: La declaración de baja del bien; su motivo y su importe se
+                  comprueban al registrarla.
               PriorFreeDepreciationRegime:
                 summary: La amortización libre previa acreditada que LIRPF DA 30.2
                   detrae en la transmisión.
@@ -9133,36 +9074,18 @@ operation:
           request:
             model:
               InvoiceKind:
-                summary: 'Si el autónomo emitió o recibió la factura.
-
-
-                  Enumeración canónica única que abarca tanto el clasificador de sustrato
-                  (``IvaInvoiceClassificationCriteria.direction``) como los registros
-                  del libro y de facturas (``Invoice.kind``). Sustituye la división
-                  anterior entre ``InvoiceDirection`` (sustrato) y :class:`InvoiceKind`
-                  (facturas), que tenían una semántica idéntica con valores de cadena
-                  en minúsculas y mayúsculas que no coincidían. Los valores van en
-                  minúsculas para alinearse con los selectores del registro TOML (``invoice_direction
-                  = "issued"``).
-
-
-                  Atributos: ISSUED: El autónomo es el emisor (venta). RECEIVED: El
-                  autónomo es el destinatario (compra).'
+                summary: Si el autónomo emitió la factura (``ISSUED``, una venta)
+                  o la recibió (``RECEIVED``, una compra).
         confirm:
           description: Confirma lo que dice un documento revisado.
           name: Confirmar un documento
           request:
             model:
               FindingResolutionAction:
-                summary: 'Cómo resolvió el operador un hallazgo bloqueante concreto.
-
-
-                  Tres acciones, distinguidas porque tienen distinto peso probatorio.
-                  Reducirlas a un único indicador de «resuelto» perdería justo la
-                  distinción que necesitará una auditoría posterior: si el operador
-                  eligió entre lecturas que ofrecía el documento, aportó algo que
-                  este nunca indicó, o miró la página y certificó que la lectura se
-                  mantiene.'
+                summary: 'Cómo resolvió el operador un hallazgo bloqueante concreto:
+                  eligiendo entre lecturas que ofrecía el documento, aportando algo
+                  que el documento nunca indicaba, o revisando la página y confirmando
+                  que la lectura se mantiene.'
               FindingResolutionInputV1:
                 summary: Forma de cable acotada restaurada al registro canónico de
                   resolución de hallazgos.
@@ -9170,21 +9093,8 @@ operation:
                 summary: Letras de clave de operación del Modelo 349 que llevan los
                   registros de facturas.
               InvoiceKind:
-                summary: 'Si el autónomo emitió o recibió la factura.
-
-
-                  Enumeración canónica única que abarca tanto el clasificador de sustrato
-                  (``IvaInvoiceClassificationCriteria.direction``) como los registros
-                  del libro y de facturas (``Invoice.kind``). Sustituye la división
-                  anterior entre ``InvoiceDirection`` (sustrato) y :class:`InvoiceKind`
-                  (facturas), que tenían una semántica idéntica con valores de cadena
-                  en minúsculas y mayúsculas que no coincidían. Los valores van en
-                  minúsculas para alinearse con los selectores del registro TOML (``invoice_direction
-                  = "issued"``).
-
-
-                  Atributos: ISSUED: El autónomo es el emisor (venta). RECEIVED: El
-                  autónomo es el destinatario (compra).'
+                summary: Si el autónomo emitió la factura (``ISSUED``, una venta)
+                  o la recibió (``RECEIVED``, una compra).
               SupplyNature:
                 summary: Qué suministra una operación.
         consent:
@@ -9212,23 +9122,7 @@ operation:
           request:
             model:
               LLMProvider:
-                summary: 'El conjunto cerrado de identidades de transporte de modelos,
-                  declarado una sola vez, aquí.
-
-
-                  Hogar canónico del conjunto de valores, no una comodidad solo de
-                  la configuración. Existían dos copias idénticas byte a byte -- esta
-                  y una segunda en los modelos de solicitud del paquete de inferencia
-                  --, de modo que no se podía saber cuál era la autoritativa y un
-                  valor añadido a una no existiría en silencio en la otra.
-
-
-                  Vive en ``core`` porque la frontera de arquitectura declara en ``core``
-                  un conjunto cerrado de valores, y porque la dirección es obligada:
-                  el paquete de inferencia puede importar ``core`` (hacia dentro),
-                  mientras que ``core`` no puede importar el paquete de inferencia
-                  por contrato. El paquete consume esta enumeración; no la vuelve
-                  a declarar.'
+                summary: El transporte de modelo que se usa para leer el documento.
         list:
           description: Lista los justificantes guardados en este perfil.
           name: Documentos
@@ -9272,25 +9166,8 @@ operation:
                   summary: Cuántos documentos devolver como máximo, de 1 a 500. Si
                     no lo indicas, se devuelven 50.
                 ReviewAdvisoryKind:
-                  summary: 'Lo que lleva un borrador que merece la atención del operador
+                  summary: Algo que lleva un borrador que merece la atención del operador
                     pero no bloquea nada.
-
-
-                    El eje no bloqueante de la cola. Un motivo bloqueante responde
-                    a «por qué no se puede confirmar esto»; un tipo de aquí responde
-                    a «qué querría saber una persona antes de confirmarlo de todos
-                    modos». Es cerrado por la misma razón que el eje bloqueante: una
-                    cola que solo puede contar sus rechazos no muestra nada de los
-                    documentos que está dispuesta a dejar pasar, y las condiciones
-                    de este eje son precisamente las que llegan al registro en silencio.
-
-
-                    Es enumerable y no un indicador, porque los tipos tienen distintos
-                    responsables y distintas soluciones. Un operador que acota la
-                    cola a los códigos que solo puede cerrar un cambio del registro
-                    hace una pregunta distinta de la de quien la acota a los errores
-                    que puede corregir viendo la página, y un único booleano «tiene
-                    avisos» hace imposibles ambas consultas.'
           summary:
             description: Resume un documento leído que espera tu revisión.
             name: Resumen de un documento por revisar
@@ -9332,8 +9209,8 @@ operation:
         request:
           model:
             ExportSerializationFormat:
-              summary: Conjunto cerrado de formatos de serialización de exportación
-                tabular del backend.
+              summary: Los formatos de tabla que puede escribir una exportación de
+                movimientos.
             OutputLanguage:
               summary: 'Enumeración cerrada de las etiquetas BCP-47 del idioma de
                 salida de la CLI y la API.
@@ -9404,7 +9281,7 @@ operation:
         request:
           model:
             ProtectedStatementProvider:
-              summary: Formatos de extracto con lectores de bytes protegidos admitidos.
+              summary: Los formatos de extracto que se pueden leer de un archivo protegido.
       inventory:
         closing-authority:
           record:
@@ -9437,7 +9314,7 @@ operation:
                   summary: Solicitud privada completa y acotada para un registro de
                     autoridad de cierre.
                 InventoryClosingDecisionEvidence:
-                  summary: Prueba de conciliación vinculada a un digest que usa una
+                  summary: Prueba de conciliación vinculada a un hash que usa una
                     decisión de autoridad.
                 InventoryClosingDecisionEvidenceRole:
                   summary: Rol cerrado de prueba que fundamenta una decisión de conciliación
@@ -9449,16 +9326,16 @@ operation:
                   summary: DTO estricto de transporte para una observación física
                     de cierre y su prueba.
                 InventoryPriorClosingLinkRequest:
-                  summary: DTO estricto de transporte para un vínculo con el cierre
-                    autoritativo inmediatamente anterior.
+                  summary: Un vínculo con el cierre inmediatamente anterior que tiene
+                    autoridad.
                 PhysicalClosingEvidence:
-                  summary: Prueba opaca vinculada a un digest que respalda un cierre
+                  summary: Prueba opaca vinculada a un hash que respalda un cierre
                     físico.
                 PhysicalClosingEvidenceRole:
                   summary: Roles cerrados de prueba necesarios para fundamentar un
                     cierre físico.
                 PriorClosingContinuityEvidence:
-                  summary: Prueba vinculada a un digest del cierre autoritativo inmediatamente
+                  summary: Prueba vinculada a un hash del cierre autoritativo inmediatamente
                     anterior.
                 PublicDecimal:
                   summary: Un discriminador decimal explícito conserva el tipo escalar
@@ -9482,7 +9359,7 @@ operation:
                   summary: Opciones cerradas de autoridad para la valoración de cierre
                     de un inventario.
                 InventoryClosingDecisionEvidence:
-                  summary: Prueba de conciliación vinculada a un digest que usa una
+                  summary: Prueba de conciliación vinculada a un hash que usa una
                     decisión de autoridad.
                 InventoryClosingDecisionEvidenceRole:
                   summary: Rol cerrado de prueba que fundamenta una decisión de conciliación
@@ -9501,13 +9378,13 @@ operation:
                   summary: Lo que encontró un recuento de fin de ejercicio, con los
                     documentos que lo muestran.
                 PhysicalClosingEvidence:
-                  summary: Prueba opaca vinculada a un digest que respalda un cierre
+                  summary: Prueba opaca vinculada a un hash que respalda un cierre
                     físico.
                 PhysicalClosingEvidenceRole:
                   summary: Roles cerrados de prueba necesarios para fundamentar un
                     cierre físico.
                 PriorClosingContinuityEvidence:
-                  summary: Prueba vinculada a un digest del cierre autoritativo inmediatamente
+                  summary: Prueba vinculada a un hash del cierre autoritativo inmediatamente
                     anterior.
                 PublicDecimal:
                   summary: Un discriminador decimal explícito conserva el tipo escalar
@@ -9568,7 +9445,7 @@ operation:
                   summary: DTO seguro de solicitud para pruebas e importes sensibles
                     del coste de compra.
                 InventoryAcquisitionEvidence:
-                  summary: Referencia nominal de prueba junto con su digest de contenido
+                  summary: Referencia nominal de prueba junto con su hash de contenido
                     inmutable.
                 InventoryAcquisitionEvidenceKind:
                   summary: Autoridades cerradas de prueba admitidas para los datos
@@ -9651,7 +9528,7 @@ operation:
                   summary: DTO seguro de solicitud para pruebas e importes sensibles
                     del coste de compra.
                 InventoryAcquisitionEvidence:
-                  summary: Referencia nominal de prueba junto con su digest de contenido
+                  summary: Referencia nominal de prueba junto con su hash de contenido
                     inmutable.
                 InventoryAcquisitionEvidenceKind:
                   summary: Autoridades cerradas de prueba admitidas para los datos
@@ -9717,21 +9594,8 @@ operation:
                 summary: Entrada de línea cerrada y segura para JSON que el trabajador
                   resuelve en una línea canónica con fecha.
               InvoiceKind:
-                summary: 'Si el autónomo emitió o recibió la factura.
-
-
-                  Enumeración canónica única que abarca tanto el clasificador de sustrato
-                  (``IvaInvoiceClassificationCriteria.direction``) como los registros
-                  del libro y de facturas (``Invoice.kind``). Sustituye la división
-                  anterior entre ``InvoiceDirection`` (sustrato) y :class:`InvoiceKind`
-                  (facturas), que tenían una semántica idéntica con valores de cadena
-                  en minúsculas y mayúsculas que no coincidían. Los valores van en
-                  minúsculas para alinearse con los selectores del registro TOML (``invoice_direction
-                  = "issued"``).
-
-
-                  Atributos: ISSUED: El autónomo es el emisor (venta). RECEIVED: El
-                  autónomo es el destinatario (compra).'
+                summary: Si el autónomo emitió la factura (``ISSUED``, una venta)
+                  o la recibió (``RECEIVED``, una compra).
               PublicDecimal:
                 summary: Un discriminador decimal explícito conserva el tipo escalar
                   de un dato.
@@ -9744,21 +9608,8 @@ operation:
           request:
             model:
               InvoiceKind:
-                summary: 'Si el autónomo emitió o recibió la factura.
-
-
-                  Enumeración canónica única que abarca tanto el clasificador de sustrato
-                  (``IvaInvoiceClassificationCriteria.direction``) como los registros
-                  del libro y de facturas (``Invoice.kind``). Sustituye la división
-                  anterior entre ``InvoiceDirection`` (sustrato) y :class:`InvoiceKind`
-                  (facturas), que tenían una semántica idéntica con valores de cadena
-                  en minúsculas y mayúsculas que no coincidían. Los valores van en
-                  minúsculas para alinearse con los selectores del registro TOML (``invoice_direction
-                  = "issued"``).
-
-
-                  Atributos: ISSUED: El autónomo es el emisor (venta). RECEIVED: El
-                  autónomo es el destinatario (compra).'
+                summary: Si el autónomo emitió la factura (``ISSUED``, una venta)
+                  o la recibió (``RECEIVED``, una compra).
         import:
           description: Importa facturas desde un archivo de factura electrónica.
           name: Importar facturas
@@ -9779,21 +9630,8 @@ operation:
                   ``UNMAPPED`` declara que la columna no se usa, lo que también impide
                   que la lean la coincidencia exacta y el carril de asignación.'
               InvoiceKind:
-                summary: 'Si el autónomo emitió o recibió la factura.
-
-
-                  Enumeración canónica única que abarca tanto el clasificador de sustrato
-                  (``IvaInvoiceClassificationCriteria.direction``) como los registros
-                  del libro y de facturas (``Invoice.kind``). Sustituye la división
-                  anterior entre ``InvoiceDirection`` (sustrato) y :class:`InvoiceKind`
-                  (facturas), que tenían una semántica idéntica con valores de cadena
-                  en minúsculas y mayúsculas que no coincidían. Los valores van en
-                  minúsculas para alinearse con los selectores del registro TOML (``invoice_direction
-                  = "issued"``).
-
-
-                  Atributos: ISSUED: El autónomo es el emisor (venta). RECEIVED: El
-                  autónomo es el destinatario (compra).'
+                summary: Si el autónomo emitió la factura (``ISSUED``, una venta)
+                  o la recibió (``RECEIVED``, una compra).
         import-stream:
           description: Previsualiza un libro XLSX protegido para el perfil autenticado
             o aplícalo con el SHA-256 de la vista previa.
@@ -9815,42 +9653,16 @@ operation:
                   ``UNMAPPED`` declara que la columna no se usa, lo que también impide
                   que la lean la coincidencia exacta y el carril de asignación.'
               InvoiceKind:
-                summary: 'Si el autónomo emitió o recibió la factura.
-
-
-                  Enumeración canónica única que abarca tanto el clasificador de sustrato
-                  (``IvaInvoiceClassificationCriteria.direction``) como los registros
-                  del libro y de facturas (``Invoice.kind``). Sustituye la división
-                  anterior entre ``InvoiceDirection`` (sustrato) y :class:`InvoiceKind`
-                  (facturas), que tenían una semántica idéntica con valores de cadena
-                  en minúsculas y mayúsculas que no coincidían. Los valores van en
-                  minúsculas para alinearse con los selectores del registro TOML (``invoice_direction
-                  = "issued"``).
-
-
-                  Atributos: ISSUED: El autónomo es el emisor (venta). RECEIVED: El
-                  autónomo es el destinatario (compra).'
+                summary: Si el autónomo emitió la factura (``ISSUED``, una venta)
+                  o la recibió (``RECEIVED``, una compra).
         list:
           description: Lista las facturas de tus registros.
           name: Facturas
           request:
             model:
               InvoiceKind:
-                summary: 'Si el autónomo emitió o recibió la factura.
-
-
-                  Enumeración canónica única que abarca tanto el clasificador de sustrato
-                  (``IvaInvoiceClassificationCriteria.direction``) como los registros
-                  del libro y de facturas (``Invoice.kind``). Sustituye la división
-                  anterior entre ``InvoiceDirection`` (sustrato) y :class:`InvoiceKind`
-                  (facturas), que tenían una semántica idéntica con valores de cadena
-                  en minúsculas y mayúsculas que no coincidían. Los valores van en
-                  minúsculas para alinearse con los selectores del registro TOML (``invoice_direction
-                  = "issued"``).
-
-
-                  Atributos: ISSUED: El autónomo es el emisor (venta). RECEIVED: El
-                  autónomo es el destinatario (compra).'
+                summary: Si el autónomo emitió la factura (``ISSUED``, una venta)
+                  o la recibió (``RECEIVED``, una compra).
               PageCursor:
                 summary: El cursor que devolvió la página anterior, para leer las
                   facturas que vienen después. Omítelo para empezar por la factura
@@ -9902,21 +9714,8 @@ operation:
                 summary: Lo que una corrección vuelve a declarar de la factura almacenada
                   que corrige; nada de esto se lee del almacén.
               InvoiceKind:
-                summary: 'Si el autónomo emitió o recibió la factura.
-
-
-                  Enumeración canónica única que abarca tanto el clasificador de sustrato
-                  (``IvaInvoiceClassificationCriteria.direction``) como los registros
-                  del libro y de facturas (``Invoice.kind``). Sustituye la división
-                  anterior entre ``InvoiceDirection`` (sustrato) y :class:`InvoiceKind`
-                  (facturas), que tenían una semántica idéntica con valores de cadena
-                  en minúsculas y mayúsculas que no coincidían. Los valores van en
-                  minúsculas para alinearse con los selectores del registro TOML (``invoice_direction
-                  = "issued"``).
-
-
-                  Atributos: ISSUED: El autónomo es el emisor (venta). RECEIVED: El
-                  autónomo es el destinatario (compra).'
+                summary: Si el autónomo emitió la factura (``ISSUED``, una venta)
+                  o la recibió (``RECEIVED``, una compra).
               PublicDecimal:
                 summary: Un discriminador decimal explícito conserva el tipo escalar
                   de un dato.
@@ -9938,21 +9737,8 @@ operation:
                 summary: 'Un documento almacenado que se conserva como origen de una
                   factura: solo su nombre de archivo, qué es y cuándo se almacenó.'
               InvoiceKind:
-                summary: 'Si el autónomo emitió o recibió la factura.
-
-
-                  Enumeración canónica única que abarca tanto el clasificador de sustrato
-                  (``IvaInvoiceClassificationCriteria.direction``) como los registros
-                  del libro y de facturas (``Invoice.kind``). Sustituye la división
-                  anterior entre ``InvoiceDirection`` (sustrato) y :class:`InvoiceKind`
-                  (facturas), que tenían una semántica idéntica con valores de cadena
-                  en minúsculas y mayúsculas que no coincidían. Los valores van en
-                  minúsculas para alinearse con los selectores del registro TOML (``invoice_direction
-                  = "issued"``).
-
-
-                  Atributos: ISSUED: El autónomo es el emisor (venta). RECEIVED: El
-                  autónomo es el destinatario (compra).'
+                summary: Si el autónomo emitió la factura (``ISSUED``, una venta)
+                  o la recibió (``RECEIVED``, una compra).
               InvoiceLineSnapshot:
                 summary: Solo los campos de línea que emite la carga útil existente
                   de la CLI del catálogo.
@@ -9982,8 +9768,8 @@ operation:
                 summary: 'El movimiento que nombra la referencia de pago de una factura:
                   su día, concepto e importe.'
               InvoiceUpdatePatch:
-                summary: Una máscara explícita de campos conserva los valores omitidos
-                  a través de la serialización completa de transporte.
+                summary: Los campos de la factura que se cambian; los valores que
+                  omite se conservan.
               InvoiceUpdateValues:
                 summary: Valores de corrección seguros para el transporte; la selección
                   la lleva la máscara de campos del parche.
@@ -10019,21 +9805,8 @@ operation:
                 summary: Letras de clave de operación del Modelo 349 que llevan los
                   registros de facturas.
               InvoiceKind:
-                summary: 'Si el autónomo emitió o recibió la factura.
-
-
-                  Enumeración canónica única que abarca tanto el clasificador de sustrato
-                  (``IvaInvoiceClassificationCriteria.direction``) como los registros
-                  del libro y de facturas (``Invoice.kind``). Sustituye la división
-                  anterior entre ``InvoiceDirection`` (sustrato) y :class:`InvoiceKind`
-                  (facturas), que tenían una semántica idéntica con valores de cadena
-                  en minúsculas y mayúsculas que no coincidían. Los valores van en
-                  minúsculas para alinearse con los selectores del registro TOML (``invoice_direction
-                  = "issued"``).
-
-
-                  Atributos: ISSUED: El autónomo es el emisor (venta). RECEIVED: El
-                  autónomo es el destinatario (compra).'
+                summary: Si el autónomo emitió la factura (``ISSUED``, una venta)
+                  o la recibió (``RECEIVED``, una compra).
       known-values:
         description: Lista los valores ya usados en tus registros para reutilizarlos.
         name: Valores ya usados
@@ -10605,7 +10378,7 @@ operation:
             model:
               LedgerStagedCell:
                 summary: 'Un cambio preparado: un valor que establecer, o un borrado
-                  cuando ``value`` es null.'
+                  cuando ``value`` es ``null``.'
               LedgerStagedDraft:
                 summary: Un movimiento nuevo que aún no está almacenado.
               LedgerStagedDraftField:
@@ -10694,9 +10467,9 @@ operation:
 
 
                     ``fields`` nombra las propiedades que lleva el conjunto; una propiedad
-                    seleccionada cuyo valor es null se borra, y todo valor no seleccionado
-                    debe ser null. Es también lo que la ventana copia de un movimiento
-                    y pega en otros.'
+                    seleccionada cuyo valor es ``null`` se borra, y todo valor no
+                    seleccionado debe ser ``null``. Es también lo que la ventana copia
+                    de un movimiento y pega en otros.'
                 OutputLanguage:
                   summary: 'Enumeración cerrada de las etiquetas BCP-47 del idioma
                     de salida de la CLI y la API.
@@ -10718,8 +10491,8 @@ operation:
 
 
                   ``fields`` nombra las propiedades que lleva el conjunto; una propiedad
-                  seleccionada cuyo valor es null se borra, y todo valor no seleccionado
-                  debe ser null. Es también lo que la ventana copia de un movimiento
+                  seleccionada cuyo valor es ``null`` se borra, y todo valor no seleccionado
+                  debe ser ``null``. Es también lo que la ventana copia de un movimiento
                   y pega en otros.'
               OutputLanguage:
                 summary: 'Enumeración cerrada de las etiquetas BCP-47 del idioma de
@@ -11210,19 +10983,8 @@ operation:
           request:
             model:
               ModeloEditApplyBaselineV1:
-                summary: 'Reflejo de transporte de ModeloEditBaselineV1 con un código
-                  de modelo como cadena simple.
-
-
-                  Todos los campos de ModeloEditBaselineV1 excepto ``modelo`` ya cruzan
-                  con seguridad la carga de una operación: Hex64Str, str acotado con
-                  Annotated, Period y la unión de superficies permitidas son formas
-                  simples de Pydantic sin esquema central personalizado. Solo el ``ModeloCode``
-                  del dominio lo tiene: es una subclase de str que personaliza su
-                  esquema central de Pydantic, y la barrera del grafo de cargas de
-                  las operaciones lo rechaza dentro de una carga de solicitud registrada,
-                  por lo que solo ese campo se refleja aquí. ``to_baseline`` lo vuelve
-                  a validar mediante el tipo real.'
+                summary: La base sobre la que se preparó la edición, con el código
+                  de modelo como texto simple.
               ModeloEditBindingIntentKind:
                 summary: 'Las intenciones de edición de reemplazo de enlace distintas;
                   que la dirección falte significa UNCHANGED.
@@ -11260,65 +11022,21 @@ operation:
                   y una versión de manifiesto nunca sustituye a un resumen criptográfico
                   de definición o de conjunto de contratos.'
               ModeloEditDetailRowIntentKind:
-                summary: 'Las intenciones de edición cerradas de ``ModeloDetailRow``,
-                  direccionadas por clave natural.
-
-
-                  ``MOVE_ROW`` NO es miembro, a propósito. El número de ocurrencia
-                  física de un registro de fila en el fichero exportado NO depende
-                  en absoluto del orden que aporte quien llama: todos los resolutores
-                  productores de filas de :mod:`domain.calculations.registry.detail_record_bindings`
-                  (``resolve_atribucion_binding_row_values``, ``_build_related_party_rows``,
-                  ``_build_foreign_asset_rows`` y sus hermanos) ordenan sus filas
-                  por una clave de contenido -- ``(country_code, tax_id)`` o equivalente
-                  -- ANTES de que ``enumerate(..., 1)`` asigne los índices de fila,
-                  de modo que dos llamadas que aportan las mismas filas en distinto
-                  orden generan ficheros idénticos byte a byte (el orden de cada constructor
-                  está demostrado en ``cadrumo.domain.calculations.registry.tests.test_detail_record_row_builders``).
-                  El diseño de registro de la AEAT para estas familias de registros
-                  identifica cada registro repetido por su contenido declarado (NIF
-                  del miembro o de la contraparte, identificador del bien, clave/subclave)
-                  y no por una secuencia obligatoria -- no existe un "orden declarado"
-                  que la AEAT pueda leer ni que una reordenación pueda cambiar. En
-                  coherencia, la dirección de contenido de la revisión del cálculo
-                  también es INDIFERENTE al orden (``_canonical_detail_rows`` ordena
-                  por ``(row_type, nif-like)`` precisamente para que "los operadores
-                  puedan aportar las filas en cualquier orden"). Por tanto, una reordenación
-                  pura calcula el MISMO id de revisión Y genera los MISMOS bytes de
-                  fichero que la revisión existente, así que la rama de resultado
-                  duplicado de la capa de persistencia con comparar-e-intercambiar
-                  protegida la absorbería sin avisar y devolvería la revisión existente
-                  -- la reordenación pedida nunca se guardaría y, aunque se guardara,
-                  no cambiaría nada observable. Construir MOVE_ROW sobre la forma
-                  actual de la dirección de contenido entregaría un control sin ningún
-                  efecto direccionable.'
+                summary: 'Las intenciones de edición de las filas de detalle, cada
+                  una dirigida por la clave natural de la fila. Las filas no se pueden
+                  reordenar: su orden en el fichero exportado depende de su contenido.'
               ModeloEditMutationFamily:
                 summary: El conjunto cerrado de efectos ejecutados por edición que
                   cubre este contrato V1.
               ModeloEditNonWritableBindingOverrideSurfaceEntryV1:
-                summary: Un binding que la base expone como bloqueado para sobrescritura,
+                summary: Una vinculación que la base bloquea para la sobrescritura,
                   con su motivo.
               ModeloEditNonWritableReason:
-                summary: 'Por qué una dirección de la superficie permitida no se puede
-                  escribir en esta base.
-
-
-                  ``ROW_FIELD_TEMPLATE`` es una casilla que representa un campo de
-                  una fila repetida, no un valor escalar; ``VALUE_CHANNEL_UNAVAILABLE``
-                  es una dirección cuyo tipo de valor aún no tiene canal de entrada
-                  en el motor (casillas de fecha y de año, bindings que consumen fechas
-                  y conjuntos de filas). ``SOURCE_LOCKED`` es un binding que pertenece
-                  a una fuente determinista y cuya sobrescritura haría que la declaración
-                  dejara de reflejar los registros que suma; ``OVERRIDE_POLICY_UNDECIDED``
-                  es un binding cuyo tipo de fuente aún no tiene una política de sobrescritura
-                  fundamentada. ``NOT_READ_BY_CALCULATION`` es un binding que el cálculo
-                  no lee para el periodo de esta declaración, de modo que sobrescribirlo
-                  no cambiaría nada de lo que muestra la declaración; también lo es
-                  un arrastre que no nombra ningún periodo anterior que leer para
-                  este, como los arrastres de trimestres anteriores del primer trimestre:
-                  el cálculo lee su cero demostrado, nunca una cifra declarada. Un
-                  binding que un grupo repetido rellena fila a fila también es ``ROW_FIELD_TEMPLATE``:
-                  representa una columna de líneas.'
+                summary: 'Por qué una dirección permitida no se puede escribir en
+                  esta base: un campo de una fila repetida, un tipo de valor que aún
+                  no admite entrada, un valor que pertenece a una fuente, una fuente
+                  sin política de sobrescritura todavía, o un valor que el cálculo
+                  no lee para este periodo.'
               ModeloEditNonWritableRowGroupSurfaceEntryV1:
                 summary: Un grupo de filas repetidas que la base expone como de solo
                   lectura, con su motivo.
@@ -11335,21 +11053,13 @@ operation:
                   (máximo declarado 1). Una razón sin ninguno de los dos es ``UNDECLARED``
                   y un editor debe indicarlo en lugar de adivinar un factor de cien.'
               ModeloEditRowIntentKind:
-                summary: Las intenciones cerradas de edición de filas repetibles;
-                  MOVE_ROW requiere grupos reordenables.
+                summary: Las intenciones de edición de filas repetibles; mover una
+                  fila requiere un grupo cuyo orden pueda cambiar.
               ModeloEditScalarIntentKind:
-                summary: 'Las tres intenciones escalares de edición, distintas entre
-                  sí; la ausencia de dirección significa UNCHANGED.
-
-
-                  Cada una actúa sobre la entrada de la casilla en la capa del operador
-                  de la revisión: ``SET_TYPED_VALUE`` sustituye el valor del operador
-                  (y retira una anulación anterior), ``CLEAR_DECLARED_VALUE`` lo elimina
-                  y registra una anulación explícita cuando ninguna fuente alimenta
-                  la casilla, y ``RESTORE_SOURCE_VALUE`` lo elimina sin registrar
-                  anulación, de modo que vuelven a prevalecer los niveles de fuente.
-                  Retirar la sobrescritura de un binding se hace por binding -- véase
-                  :class:`ModeloEditBindingIntentKind`.'
+                summary: 'Las tres intenciones de edición de una casilla: fijar un
+                  valor tipado (``SET_TYPED_VALUE``), borrar el valor declarado (``CLEAR_DECLARED_VALUE``)
+                  o restaurar el valor de la fuente (``RESTORE_SOURCE_VALUE``); sin
+                  dirección significa ``UNCHANGED``.'
               ModeloEditSchemaIdentityV1:
                 summary: 'La identidad de esquema propia del contrato de edición:
                   una coordenada de comparar-e-intercambiar, no un dato para mostrar.
@@ -11376,40 +11086,15 @@ operation:
                 summary: El tipo de valor que admite una dirección, con independencia
                   de cómo se escriba.
               ModeloEditValueGrammarV1:
-                summary: 'Todo lo que un editor y el analizador necesitan para leer
-                  el valor de una dirección; no contiene ningún valor.
-
-
-                  ``data_type`` es el token del registro de la dirección (un tipo
-                  de dato de casilla o un tipo de dato de valor de binding). ``minimum``
-                  y ``maximum`` son texto decimal canónico; :meth:`minimum_value`
-                  y :meth:`maximum_value` los leen. ``max_fraction_digits`` es ``None``
-                  cuando el registro no indica precisión. ``pattern`` es el patrón
-                  de texto declarado por el registro, que se usa para validar y nunca
-                  se muestra. ``constraints_declared`` es falso en el caso habitual
-                  de una dirección cuya fila del registro no indica ninguna restricción,
-                  lo que un editor muestra como tal.'
+                summary: 'Todo lo que un editor necesita para leer el valor de una
+                  dirección: su tipo de dato, sus límites, su precisión y su patrón;
+                  no contiene ningún valor.'
               ModeloEditWritableBindingOverrideSurfaceEntryV1:
-                summary: 'Un binding para el que la base admite la sobrescritura ``--binding``
-                  de cara al operador.
-
-
-                  Distinto de una entrada escalar o de grupo de filas: direcciona
-                  ``CalculationRevision.binding_overrides`` (clave ``BindingId``),
-                  nunca una casilla, porque la mayoría de los bindings elegibles --
-                  sobre todo un binding ``manual_input`` de campo de registro de fichero
-                  BOE -- no tienen ninguna casilla a través de la cual direccionarlos.'
+                summary: Una vinculación cuyo valor el operador puede sobrescribir
+                  con ``--binding`` en esta base.
               ModeloEditWritableDetailRowSurfaceEntryV1:
-                summary: 'Un tipo de ``ModeloDetailRow`` que la base admite para escritura,
-                  direccionado por clave natural.
-
-
-                  Distinto del eje de grupos de filas con clave ``BindingId`` (permanentemente
-                  vacío): este direcciona el mecanismo genuino, repetible y tipado
-                  por contribuyente de ``ModeloDetailRow``, admitido según la misma
-                  tabla de elegibilidad por modelo, real y aplicada, frente a la que
-                  :func:`~._calculation_modelo_adjustments.require_detail_rows_declared_for_their_owning_modelo`
-                  rechaza una fila que no concuerda.'
+                summary: Un tipo de fila de detalle que la base admite para escritura,
+                  identificado por su clave natural.
               ModeloEditWritableRowGroupSurfaceEntryV1:
                 summary: Un grupo de filas repetidas que la base admite para escritura.
               ModeloEditWritableScalarSurfaceEntryV1:
@@ -11434,25 +11119,10 @@ operation:
         request:
           model:
             ModeloExportArtefact:
-              summary: 'Conjunto cerrado de artefactos que puede publicar una exportación
-                de modelo.
-
-
-                Atributos: FICHERO_BOE: El fichero de presentación de la AEAT, de
-                ancho fijo o XML, para el modelo y el periodo de la revisión. Es el
-                artefacto que un operador presenta en la AEAT; se rechaza cuando la
-                instantánea del registro de la revisión no genera ese diseño. CALCULATION_REPORT_CSV:
-                El informe de cálculo de la revisión como una tabla delimitada con
-                columnas fijas. Un registro local de lo que contiene el cálculo, que
-                nunca se puede presentar en la AEAT. CALCULATION_REPORT_PDF: El informe
-                de cálculo de la revisión como resumen de cálculo firmado: páginas
-                que lee una persona, con los datos propios del informe y una declaración
-                de integridad firmada. Un registro local, que nunca se puede presentar
-                en la AEAT y que solo se puede publicar donde esté instalado el extra
-                opcional ``pdf``. CALCULATION_REVIEW_XLSX: Un libro de revisión guardado
-                e inmutable, con la geometría original del formulario cuando se conserva.
-                Los borradores siguen siendo provisionales; este libro nunca se puede
-                presentar en la AEAT.'
+              summary: 'Los archivos que puede escribir una exportación de modelo:
+                ``FICHERO_BOE``, el fichero que presentas en la AEAT, y ``CALCULATION_REPORT_CSV``,
+                ``CALCULATION_REPORT_PDF`` y ``CALCULATION_REVIEW_XLSX``, registros
+                locales del cálculo que nunca se pueden presentar.'
             OutputLanguage:
               summary: 'Enumeración cerrada de las etiquetas BCP-47 del idioma de
                 salida de la CLI y la API.
@@ -11477,32 +11147,10 @@ operation:
               summary: Si se mantiene o se cancela o modifica una domiciliación anterior
                 que cumple los requisitos.
             RefundElection:
-              summary: 'La elección por presentación del operador sobre el destino
-                de un resultado negativo del Modelo 303.
-
-
-                Un contribuyente no inscrito en REDEME puede, en el último periodo
-                de presentación del año (la liquidación anual, Ley 37/1992 art. 116),
-                optar por solicitar la devolución de un resultado negativo (``DEVOLVER``)
-                en lugar de arrastrar el crédito (``COMPENSAR``). El valor por defecto
-                es ``COMPENSAR``, el arrastre no regresivo que no requiere solicitud
-                expresa y es la única disposición lícita fuera de un periodo elegible.
-                ``DEVOLVER`` es la opción condicionada: solo se atiende cuando la
-                puerta de elegibilidad permite una devolución, y en otro caso se rechaza.
-
-
-                La inscripción en REDEME se trata como la política permanente de disposición
-                de devolución mensual; esta elección por presentación es la solicitud
-                expresa y distinta que hace un contribuyente no inscrito en REDEME
-                para la liquidación anual.
-
-
-                Atributos: COMPENSAR: Mantener el resultado negativo como compensación
-                (``C``), la disposición de arrastre por defecto. DEVOLVER: Solicitar
-                la devolución (``D``) mediante el resolutor compartido del Modelo
-                303. El resolutor la atiende solo cuando :func:`domain.iva.refund_eligibility.resolve_refund_eligibility`
-                indica que el periodo puede devolver lícitamente; en otro caso lanza
-                el rechazo de nivel de aplicación de la elección de devolución.'
+              summary: 'Qué hacer con un resultado negativo del Modelo 303 en el último
+                periodo del año: compensarlo (``COMPENSAR``, por defecto) o solicitar
+                la devolución (``DEVOLVER``), que solo se acepta cuando la ley permite
+                devolver ese periodo.'
       export_archive:
         build:
           description: Guarda una declaración y sus documentos en un archivo ZIP.
@@ -11520,33 +11168,10 @@ operation:
                 summary: Si se mantiene o se cancela o modifica una domiciliación
                   anterior que cumple los requisitos.
               RefundElection:
-                summary: 'La elección por presentación del operador sobre el destino
-                  de un resultado negativo del Modelo 303.
-
-
-                  Un contribuyente no inscrito en REDEME puede, en el último periodo
-                  de presentación del año (la liquidación anual, Ley 37/1992 art.
-                  116), optar por solicitar la devolución de un resultado negativo
-                  (``DEVOLVER``) en lugar de arrastrar el crédito (``COMPENSAR``).
-                  El valor por defecto es ``COMPENSAR``, el arrastre no regresivo
-                  que no requiere solicitud expresa y es la única disposición lícita
-                  fuera de un periodo elegible. ``DEVOLVER`` es la opción condicionada:
-                  solo se atiende cuando la puerta de elegibilidad permite una devolución,
-                  y en otro caso se rechaza.
-
-
-                  La inscripción en REDEME se trata como la política permanente de
-                  disposición de devolución mensual; esta elección por presentación
-                  es la solicitud expresa y distinta que hace un contribuyente no
-                  inscrito en REDEME para la liquidación anual.
-
-
-                  Atributos: COMPENSAR: Mantener el resultado negativo como compensación
-                  (``C``), la disposición de arrastre por defecto. DEVOLVER: Solicitar
-                  la devolución (``D``) mediante el resolutor compartido del Modelo
-                  303. El resolutor la atiende solo cuando :func:`domain.iva.refund_eligibility.resolve_refund_eligibility`
-                  indica que el periodo puede devolver lícitamente; en otro caso lanza
-                  el rechazo de nivel de aplicación de la elección de devolución.'
+                summary: 'Qué hacer con un resultado negativo del Modelo 303 en el
+                  último periodo del año: compensarlo (``COMPENSAR``, por defecto)
+                  o solicitar la devolución (``DEVOLVER``), que solo se acepta cuando
+                  la ley permite devolver ese periodo.'
       filing_record:
         import:
           description: Importa el registro de una declaración presentada fuera de
@@ -11645,8 +11270,8 @@ operation:
                 summary: Un par campo/valor conservado a través de la custodia cifrada
                   de la operación.
               M145CommunicationPeriod:
-                summary: Tokens de periodo de comunicación local respaldados por el
-                  registro para el Modelo 145.
+                summary: Los periodos de comunicación que el registro recoge para
+                  el Modelo 145.
         export:
           description: Guarda una comunicación del Modelo 145 como archivo.
           name: Exportar un Modelo 145
@@ -11686,11 +11311,10 @@ operation:
               summary: Establecimiento introducido y sus códigos territoriales regulados
                 opcionales.
             Modelo360ProfileInput:
-              summary: Datos públicos de entrada, independientes de los serializadores
-                de persistencia respaldados por la autoridad.
+              summary: Los datos públicos que aporta la solicitud.
             Modelo360RepresentanteAccountInput:
-              summary: La cuenta del representante tal como se introduce; se valida
-                como ``RefundAccount`` en el worker.
+              summary: La cuenta del representante tal como se introduce; se comprueba
+                como cuenta de devolución.
             Modelo360RepresentanteFacts:
               summary: 'El representante que actúa en nombre del solicitante (Orden
                 EHA/789/2010 art. 2.1), campos 74-102.
@@ -11741,11 +11365,11 @@ operation:
               summary: Reflejo en el protocolo de Modelo210AgrupacionRentaRow con
                 sus tipos como caracteres.
             Modelo232VinculadaRowWireV1:
-              summary: Reflejo en el protocolo de Modelo232VinculadaRow que lleva
-                sus códigos sin hidratar.
+              summary: Una fila de operación vinculada del Modelo 232, con sus códigos
+                tal como se introdujeron.
             Modelo349OperadorRowWireV1:
-              summary: Reflejo en el protocolo de Modelo349OperadorRow con su importe
-                como caracteres.
+              summary: Una fila de operador del Modelo 349, con su importe como el
+                texto introducido.
             Modelo349RectificacionRowWireV1:
               summary: Reflejo en el protocolo de Modelo349RectificacionRow con sus
                 bases como caracteres.
@@ -11776,34 +11400,12 @@ operation:
                 de operación público.
             QuickfileCalculationInputs:
               summary: Solo los tres canales de entrada escalares que expone el comando
-                quickfile actual.
+                ``quickfile`` actual.
             RefundElection:
-              summary: 'La elección por presentación del operador sobre el destino
-                de un resultado negativo del Modelo 303.
-
-
-                Un contribuyente no inscrito en REDEME puede, en el último periodo
-                de presentación del año (la liquidación anual, Ley 37/1992 art. 116),
-                optar por solicitar la devolución de un resultado negativo (``DEVOLVER``)
-                en lugar de arrastrar el crédito (``COMPENSAR``). El valor por defecto
-                es ``COMPENSAR``, el arrastre no regresivo que no requiere solicitud
-                expresa y es la única disposición lícita fuera de un periodo elegible.
-                ``DEVOLVER`` es la opción condicionada: solo se atiende cuando la
-                puerta de elegibilidad permite una devolución, y en otro caso se rechaza.
-
-
-                La inscripción en REDEME se trata como la política permanente de disposición
-                de devolución mensual; esta elección por presentación es la solicitud
-                expresa y distinta que hace un contribuyente no inscrito en REDEME
-                para la liquidación anual.
-
-
-                Atributos: COMPENSAR: Mantener el resultado negativo como compensación
-                (``C``), la disposición de arrastre por defecto. DEVOLVER: Solicitar
-                la devolución (``D``) mediante el resolutor compartido del Modelo
-                303. El resolutor la atiende solo cuando :func:`domain.iva.refund_eligibility.resolve_refund_eligibility`
-                indica que el periodo puede devolver lícitamente; en otro caso lanza
-                el rechazo de nivel de aplicación de la elección de devolución.'
+              summary: 'Qué hacer con un resultado negativo del Modelo 303 en el último
+                periodo del año: compensarlo (``COMPENSAR``, por defecto) o solicitar
+                la devolución (``DEVOLVER``), que solo se acepta cuando la ley permite
+                devolver ese periodo.'
       readiness:
         description: Comprueba qué le falta a una declaración para poder prepararla.
         name: Preparación de una declaración
@@ -11862,13 +11464,9 @@ operation:
           request:
             model:
               ModeloReconciliationEvidenceKind:
-                summary: 'Etiquetas cerradas de evidencia externa aceptadas por los
-                  comandos de conciliación.
-
-
-                  ``DECLARATION`` realiza la conciliación a nivel de casilla para
-                  los modelos inscritos en :data:`cadrumo.application.modelo.reconciliation.DECLARATION_RECONCILE_ROLE`;
-                  los demás modelos lanzan :class:`ReconciliationDeclaracionSourceUnsupportedError`.'
+                summary: Los tipos de prueba externa que acepta una conciliación.
+                  ``DECLARATION`` concilia casilla a casilla solo en los modelos que
+                  lo admiten; los demás modelos lo rechazan.
         list:
           description: Lista las conciliaciones de tus declaraciones con la AEAT.
           name: Conciliaciones
@@ -11887,13 +11485,9 @@ operation:
           request:
             model:
               ModeloReconciliationEvidenceKind:
-                summary: 'Etiquetas cerradas de evidencia externa aceptadas por los
-                  comandos de conciliación.
-
-
-                  ``DECLARATION`` realiza la conciliación a nivel de casilla para
-                  los modelos inscritos en :data:`cadrumo.application.modelo.reconciliation.DECLARATION_RECONCILE_ROLE`;
-                  los demás modelos lanzan :class:`ReconciliationDeclaracionSourceUnsupportedError`.'
+                summary: Los tipos de prueba externa que acepta una conciliación.
+                  ``DECLARATION`` concilia casilla a casilla solo en los modelos que
+                  lo admiten; los demás modelos lo rechazan.
               PublicPeriod:
                 summary: Año y código sin ganchos de coerción de dominio en un esquema
                   de operación público.
@@ -11971,11 +11565,11 @@ operation:
                 summary: Reflejo en el protocolo de Modelo210AgrupacionRentaRow con
                   sus tipos como caracteres.
               Modelo232VinculadaRowWireV1:
-                summary: Reflejo en el protocolo de Modelo232VinculadaRow que lleva
-                  sus códigos sin hidratar.
+                summary: Una fila de operación vinculada del Modelo 232, con sus códigos
+                  tal como se introdujeron.
               Modelo349OperadorRowWireV1:
-                summary: Reflejo en el protocolo de Modelo349OperadorRow con su importe
-                  como caracteres.
+                summary: Una fila de operador del Modelo 349, con su importe como
+                  el texto introducido.
               Modelo349RectificacionRowWireV1:
                 summary: Reflejo en el protocolo de Modelo349RectificacionRow con
                   sus bases como caracteres.
@@ -11991,14 +11585,8 @@ operation:
                   de trabajo: la base aporta el mapa completo de casillas y las sustituciones
                   reemplazan solo lo que cambió.'
               ModeloWorkAmendOverride:
-                summary: 'Una casilla corregida y el valor que la sustituye.
-
-
-                  El valor se transmite como CADENA decimal exacta y no como número.
-                  Un esquema de operación público debe validar y serializar con la
-                  misma forma, y un Decimal simple no lo hace: acepta número o cadena
-                  y emite cadena. Llevar los dígitos evita esa asimetría y cualquier
-                  conversión a coma flotante por el camino.'
+                summary: Una casilla corregida y el valor que la sustituye, escrito
+                  como texto decimal exacto.
         amendment_context:
           description: Muestra la declaración presentada que corregiría una rectificación.
           name: Punto de partida de una rectificación
@@ -12035,11 +11623,11 @@ operation:
                 summary: Reflejo en el protocolo de Modelo210AgrupacionRentaRow con
                   sus tipos como caracteres.
               Modelo232VinculadaRowWireV1:
-                summary: Reflejo en el protocolo de Modelo232VinculadaRow que lleva
-                  sus códigos sin hidratar.
+                summary: Una fila de operación vinculada del Modelo 232, con sus códigos
+                  tal como se introdujeron.
               Modelo349OperadorRowWireV1:
-                summary: Reflejo en el protocolo de Modelo349OperadorRow con su importe
-                  como caracteres.
+                summary: Una fila de operador del Modelo 349, con su importe como
+                  el texto introducido.
               Modelo349RectificacionRowWireV1:
                 summary: Reflejo en el protocolo de Modelo349RectificacionRow con
                   sus bases como caracteres.
@@ -12068,17 +11656,9 @@ operation:
                   periodo de liquidación del año y se rechaza en cualquier otro; el
                   ejecutor aplica esa regla.'
               RescateType:
-                summary: 'El tipo de rescate de capital del plan de pensiones (eje
-                  de orientación LIRPF DT 12ª).
-
-
-                  Atributos: TOTAL: Se rescata de una vez todo el capital acumulado;
-                  se aplica una única comprobación de elegibilidad de la ventana temporal
-                  del apartado 3. PARCIAL: Retiradas parciales escalonadas de la misma
-                  contingencia. Todo cobro parcial comparte la única ventana del apartado
-                  3, medida una sola vez desde el año de la contingencia (no se reinicia
-                  con cada retirada), y un rescate mixto de capital y renta puede
-                  hacer perder el régimen transitorio.'
+                summary: 'Cómo se rescata el capital de un plan de pensiones: de una
+                  vez (``TOTAL``) o en rescates parciales (``PARCIAL``), que comparten
+                  una única ventana temporal contada desde el año de la contingencia.'
         casilla_help:
           description: Explica una casilla del formulario de la declaración.
           name: Explicar una casilla
@@ -12169,33 +11749,10 @@ operation:
                 summary: Si se mantiene o se cancela o modifica una domiciliación
                   anterior que cumple los requisitos.
               RefundElection:
-                summary: 'La elección por presentación del operador sobre el destino
-                  de un resultado negativo del Modelo 303.
-
-
-                  Un contribuyente no inscrito en REDEME puede, en el último periodo
-                  de presentación del año (la liquidación anual, Ley 37/1992 art.
-                  116), optar por solicitar la devolución de un resultado negativo
-                  (``DEVOLVER``) en lugar de arrastrar el crédito (``COMPENSAR``).
-                  El valor por defecto es ``COMPENSAR``, el arrastre no regresivo
-                  que no requiere solicitud expresa y es la única disposición lícita
-                  fuera de un periodo elegible. ``DEVOLVER`` es la opción condicionada:
-                  solo se atiende cuando la puerta de elegibilidad permite una devolución,
-                  y en otro caso se rechaza.
-
-
-                  La inscripción en REDEME se trata como la política permanente de
-                  disposición de devolución mensual; esta elección por presentación
-                  es la solicitud expresa y distinta que hace un contribuyente no
-                  inscrito en REDEME para la liquidación anual.
-
-
-                  Atributos: COMPENSAR: Mantener el resultado negativo como compensación
-                  (``C``), la disposición de arrastre por defecto. DEVOLVER: Solicitar
-                  la devolución (``D``) mediante el resolutor compartido del Modelo
-                  303. El resolutor la atiende solo cuando :func:`domain.iva.refund_eligibility.resolve_refund_eligibility`
-                  indica que el periodo puede devolver lícitamente; en otro caso lanza
-                  el rechazo de nivel de aplicación de la elección de devolución.'
+                summary: 'Qué hacer con un resultado negativo del Modelo 303 en el
+                  último periodo del año: compensarlo (``COMPENSAR``, por defecto)
+                  o solicitar la devolución (``DEVOLVER``), que solo se acepta cuando
+                  la ley permite devolver ese periodo.'
         filing_record:
           description: Muestra el registro de presentación de una declaración.
           name: Presentación de una declaración
@@ -12332,11 +11889,11 @@ operation:
                 summary: Reflejo en el protocolo de Modelo210AgrupacionRentaRow con
                   sus tipos como caracteres.
               Modelo232VinculadaRowWireV1:
-                summary: Reflejo en el protocolo de Modelo232VinculadaRow que lleva
-                  sus códigos sin hidratar.
+                summary: Una fila de operación vinculada del Modelo 232, con sus códigos
+                  tal como se introdujeron.
               Modelo349OperadorRowWireV1:
-                summary: Reflejo en el protocolo de Modelo349OperadorRow con su importe
-                  como caracteres.
+                summary: Una fila de operador del Modelo 349, con su importe como
+                  el texto introducido.
               Modelo349RectificacionRowWireV1:
                 summary: Reflejo en el protocolo de Modelo349RectificacionRow con
                   sus bases como caracteres.
@@ -12396,17 +11953,9 @@ operation:
                   esta enumeración, de modo que las comprobaciones del cargador sigan
                   sincronizadas.'
               RescateType:
-                summary: 'El tipo de rescate de capital del plan de pensiones (eje
-                  de orientación LIRPF DT 12ª).
-
-
-                  Atributos: TOTAL: Se rescata de una vez todo el capital acumulado;
-                  se aplica una única comprobación de elegibilidad de la ventana temporal
-                  del apartado 3. PARCIAL: Retiradas parciales escalonadas de la misma
-                  contingencia. Todo cobro parcial comparte la única ventana del apartado
-                  3, medida una sola vez desde el año de la contingencia (no se reinicia
-                  con cada retirada), y un rescate mixto de capital y renta puede
-                  hacer perder el régimen transitorio.'
+                summary: 'Cómo se rescata el capital de un plan de pensiones: de una
+                  vez (``TOTAL``) o en rescates parciales (``PARCIAL``), que comparten
+                  una única ventana temporal contada desde el año de la contingencia.'
         wizard_context:
           description: Muestra las preguntas guiadas de una declaración.
           name: Guía de una declaración
@@ -13045,16 +12594,16 @@ operation:
                 ha cambiado se rechaza por obsoleta; vuelve a leer desde el cursor
                 0.'
             page_kind:
-              description: facts lee los valores guardados del contribuyente; questions
-                empareja las respuestas de configuración guardadas con indicaciones
-                canónicas, ayuda y opciones (sin valores por defecto). questions cubre
-                los campos escalares de la configuración, no todos los datos del perfil
-                ni las obligaciones fiscales. status describe solo la disponibilidad
-                básica de la configuración. preferences lee solo el idioma de salida
-                guardado. family_rows lee las filas guardadas de descendientes y ascendientes
-                con su redacción, y las preguntas del hogar que la configuración plantea
-                a este perfil con la respuesta que indica cada una. Lee los datos
-                reales antes de preguntar al usuario.
+              description: '``facts`` lee los valores guardados del contribuyente;
+                ``questions`` empareja las respuestas de configuración guardadas con
+                indicaciones canónicas, ayuda y opciones (sin valores por defecto).
+                ``questions`` cubre los campos escalares de la configuración, no todos
+                los datos del perfil ni las obligaciones fiscales. ``status`` describe
+                solo la disponibilidad básica de la configuración. ``preferences``
+                lee solo el idioma de salida guardado. family_rows lee las filas guardadas
+                de descendientes y ascendientes con su redacción, y las preguntas
+                del hogar que la configuración plantea a este perfil con la respuesta
+                que indica cada una. Lee los datos reales antes de preguntar al usuario.'
           model:
             OutputLanguage:
               summary: 'Enumeración cerrada de las etiquetas BCP-47 del idioma de
@@ -13214,53 +12763,23 @@ operation:
         summary: Reflejo en el protocolo de Modelo210AgrupacionRentaRow con sus tipos
           como caracteres.
       Modelo232VinculadaRowWireV1:
-        summary: Reflejo en el protocolo de Modelo232VinculadaRow que lleva sus códigos
-          sin hidratar.
+        summary: Una fila de operación vinculada del Modelo 232, con sus códigos tal
+          como se introdujeron.
       Modelo349OperadorRowWireV1:
-        summary: Reflejo en el protocolo de Modelo349OperadorRow con su importe como
-          caracteres.
+        summary: Una fila de operador del Modelo 349, con su importe como el texto
+          introducido.
       Modelo349RectificacionRowWireV1:
         summary: Reflejo en el protocolo de Modelo349RectificacionRow con sus bases
           como caracteres.
       ModeloEditApplyBaselineV1:
-        summary: 'Reflejo de transporte de ModeloEditBaselineV1 con un código de modelo
-          como cadena simple.
-
-
-          Todos los campos de ModeloEditBaselineV1 excepto ``modelo`` ya cruzan con
-          seguridad la carga de una operación: Hex64Str, str acotado con Annotated,
-          Period y la unión de superficies permitidas son formas simples de Pydantic
-          sin esquema central personalizado. Solo el ``ModeloCode`` del dominio lo
-          tiene: es una subclase de str que personaliza su esquema central de Pydantic,
-          y la barrera del grafo de cargas de las operaciones lo rechaza dentro de
-          una carga de solicitud registrada, por lo que solo ese campo se refleja
-          aquí. ``to_baseline`` lo vuelve a validar mediante el tipo real.'
+        summary: La base sobre la que se preparó la edición, con el código de modelo
+          como texto simple.
       ModeloEditApplyBindingIntentV1:
         summary: Réplica de transporte de ModeloBindingEditIntentV1 con un valor seguro
           para la carga útil.
       ModeloEditApplyDetailRowAddressV1:
-        summary: 'Réplica de transporte de ModeloEditDetailRowAddressV1 que lleva
-          los componentes de la clave.
-
-
-          La dirección del dominio contiene una ``natural_key``: los propios campos
-          de identidad de la fila unidos con ``|``. Esa cadena unida es una cadena
-          libre acotada, que tiene la misma forma que una frase de paso, así que la
-          comprobación del diario sin credenciales la rechaza por el token ``key``
-          de su nombre y ningún predicado de esquema podría distinguir ambas.
-
-
-          No se exime nada para sortear eso. La cadena unida es una comodidad derivada,
-          no información: cada componente es uno de los campos de identidad declarados
-          de la propia fila, que ya viajan en claro en las réplicas de fila de este
-          módulo y que esa misma comprobación ya admite. Por eso cruzan los componentes,
-          y ``to_address`` deriva la clave exactamente como la espera el tipo del
-          dominio.
-
-
-          Llevar los componentes es además estrictamente menos ambiguo que llevar
-          la unión, porque un componente que contiene el separador no se distingue
-          de una frontera una vez unido.'
+        summary: La dirección de una fila de detalle, expresada con los componentes
+          de su clave natural.
       ModeloEditApplyDetailRowIntentV1:
         summary: Réplica de transporte de ModeloDetailRowEditIntentV1 con una fila
           segura para la carga útil.
@@ -13271,57 +12790,13 @@ operation:
         summary: Réplica de transporte de ModeloScalarEditIntentV1 con un valor seguro
           para la carga útil.
       ModeloEditApplySubmissionV1:
-        summary: 'Réplica de transporte de ModeloEditSubmissionV1 que lleva una línea
-          base segura para la carga útil.
-
-
-          Las intenciones de escalar, de vinculación y de fila se replican solo en
-          su campo ``value``: ``ModeloScalar`` (``Decimal | int | str | bool | date
-          | None``) no supera la comprobación de identidad de esquema de validación
-          y serialización de la puerta del grafo de cargas útiles de las operaciones,
-          porque ``Decimal`` se valida a partir de un número o una cadena pero siempre
-          se serializa como cadena. Todos los demás campos de estas tres familias
-          (direcciones, tipos de intención, ``move_to_index``) ya son seguros para
-          la carga útil y se transportan sin cambios. Es una traducción total: todos
-          los campos de todas las intenciones replicadas se convierten, nada se descarta.
-
-
-          ``detail_row_intents`` se transporta, con un tipo de transporte por cada
-          tipo de fila por modelo. Cada uno replica los campos ``Decimal`` de su fila
-          como los caracteres exactos enviados, y los dos tipos que hidratan códigos
-          del registro los llevan en bruto para que el tipo de fila real ejecute su
-          propia hidratación durante la traducción: una única hidratación compartida
-          con la vía ``--row key=value`` de la CLI, en lugar de una segunda copia
-          libre de divergir.
-
-
-          La dirección también se replica, y deliberadamente no replicando su ``natural_key``:
-          véase :class:`ModeloEditApplyDetailRowAddressV1` para saber por qué cruzan
-          los componentes en lugar de la cadena derivada de ellos.
-
-
-          La carga útil replicada es ENTRADA, no autoridad: ``apply_modelo_edit``
-          vuelve a resolver y a validar de forma independiente cada coordenada en
-          el punto de confirmación protegido, sea cual sea lo que llevara este tipo
-          de transporte, de modo que una réplica obsoleta o falsificada no puede darse
-          por buena: una discrepancia aflora como el resultado tipificado sin efecto,
-          nunca como una escritura errónea.'
+        summary: 'Un envío de edición: la base sobre la que se preparó y sus intenciones
+          de casilla, de vinculación y de fila, con los valores como el texto introducido.
+          La edición se vuelve a comprobar por completo al aplicarla.'
       ModeloEditBindingAddressV1:
-        summary: 'Una dirección canónica de sustitución de vinculación, identificada
-          por la identidad de la vinculación del registro.
-
-
-          Distinta de :class:`ModeloEditScalarAddressV1`: una sustitución de vinculación
-          se dirige a ``CalculationRevision.binding_overrides``, que se identifica
-          por ``BindingId`` y nunca por ``CasillaId``; la mayoría de las vinculaciones
-          sustituibles (en especial una vinculación ``manual_input`` de campo de registro
-          de fichero-BOE) no tienen ninguna casilla a través de la cual dirigirse.
-
-
-          ``row_identity`` nombra la fila de un grupo repetido de la que habla una
-          declaración de arrastre, para una vinculación cuya familia del registro
-          se declara fila por fila; cualquier otra intención la deja ausente, y una
-          ausente se omite del volcado.'
+        summary: La dirección de una sobrescritura de vinculación, identificada por
+          la identidad de la vinculación en el registro; para una vinculación que
+          se declara fila a fila, ``row_identity`` nombra la fila.
       ModeloEditBindingIntentKind:
         summary: 'Las intenciones de edición de reemplazo de enlace distintas; que
           la dirección falte significa UNCHANGED.
@@ -13365,50 +12840,17 @@ operation:
           lee una comprobación previa: una corrección nunca es una intención de edición,
           por lo que ninguna aplicación ni entrada de superficie admite esta dirección.'
       ModeloEditDetailRowIntentKind:
-        summary: 'Las intenciones de edición cerradas de ``ModeloDetailRow``, direccionadas
-          por clave natural.
-
-
-          ``MOVE_ROW`` NO es miembro, a propósito. El número de ocurrencia física
-          de un registro de fila en el fichero exportado NO depende en absoluto del
-          orden que aporte quien llama: todos los resolutores productores de filas
-          de :mod:`domain.calculations.registry.detail_record_bindings` (``resolve_atribucion_binding_row_values``,
-          ``_build_related_party_rows``, ``_build_foreign_asset_rows`` y sus hermanos)
-          ordenan sus filas por una clave de contenido -- ``(country_code, tax_id)``
-          o equivalente -- ANTES de que ``enumerate(..., 1)`` asigne los índices de
-          fila, de modo que dos llamadas que aportan las mismas filas en distinto
-          orden generan ficheros idénticos byte a byte (el orden de cada constructor
-          está demostrado en ``cadrumo.domain.calculations.registry.tests.test_detail_record_row_builders``).
-          El diseño de registro de la AEAT para estas familias de registros identifica
-          cada registro repetido por su contenido declarado (NIF del miembro o de
-          la contraparte, identificador del bien, clave/subclave) y no por una secuencia
-          obligatoria -- no existe un "orden declarado" que la AEAT pueda leer ni
-          que una reordenación pueda cambiar. En coherencia, la dirección de contenido
-          de la revisión del cálculo también es INDIFERENTE al orden (``_canonical_detail_rows``
-          ordena por ``(row_type, nif-like)`` precisamente para que "los operadores
-          puedan aportar las filas en cualquier orden"). Por tanto, una reordenación
-          pura calcula el MISMO id de revisión Y genera los MISMOS bytes de fichero
-          que la revisión existente, así que la rama de resultado duplicado de la
-          capa de persistencia con comparar-e-intercambiar protegida la absorbería
-          sin avisar y devolvería la revisión existente -- la reordenación pedida
-          nunca se guardaría y, aunque se guardara, no cambiaría nada observable.
-          Construir MOVE_ROW sobre la forma actual de la dirección de contenido entregaría
-          un control sin ningún efecto direccionable.'
+        summary: 'Las intenciones de edición de las filas de detalle, cada una dirigida
+          por la clave natural de la fila. Las filas no se pueden reordenar: su orden
+          en el fichero exportado depende de su contenido.'
       ModeloEditExistingRowAddressV1:
         summary: La coordenada canónica, emitida por la aplicación, de una fila repetida
           persistida.
       ModeloEditHeldChangeV1:
-        summary: 'Un cambio que un frontend mantiene desde que leyó el formulario,
-          para que una comprobación previa diga qué ha sido de él.
-
-
-          ``held_state`` es el resumen del estado de la casilla cuando se preparó
-          el cambio. Se deriva del valor de la casilla, por lo que viaja solo dentro
-          del envío transitorio, en la memoria del proceso, y nunca llega a una petición,
-          un diario ni un resultado; la comprobación previa responde solo con lo que
-          ha sido del cambio.'
+        summary: Un cambio que se mantiene desde que se leyó el formulario, para que
+          una comprobación previa diga qué ha sido de él.
       ModeloEditHeldKind:
-        summary: El tipo de cambio que un frontend mantiene en una casilla.
+        summary: El tipo de cambio que se mantiene en una casilla.
       ModeloEditMutationFamily:
         summary: El conjunto cerrado de efectos ejecutados por edición que cubre este
           contrato V1.
@@ -13421,27 +12863,13 @@ operation:
           canónica de la fila y la asocia de nuevo con esta correlación. Los índices
           posicionales de los controles nunca son identidad.'
       ModeloEditNonWritableBindingOverrideSurfaceEntryV1:
-        summary: Un binding que la base expone como bloqueado para sobrescritura,
-          con su motivo.
+        summary: Una vinculación que la base bloquea para la sobrescritura, con su
+          motivo.
       ModeloEditNonWritableReason:
-        summary: 'Por qué una dirección de la superficie permitida no se puede escribir
-          en esta base.
-
-
-          ``ROW_FIELD_TEMPLATE`` es una casilla que representa un campo de una fila
-          repetida, no un valor escalar; ``VALUE_CHANNEL_UNAVAILABLE`` es una dirección
-          cuyo tipo de valor aún no tiene canal de entrada en el motor (casillas de
-          fecha y de año, bindings que consumen fechas y conjuntos de filas). ``SOURCE_LOCKED``
-          es un binding que pertenece a una fuente determinista y cuya sobrescritura
-          haría que la declaración dejara de reflejar los registros que suma; ``OVERRIDE_POLICY_UNDECIDED``
-          es un binding cuyo tipo de fuente aún no tiene una política de sobrescritura
-          fundamentada. ``NOT_READ_BY_CALCULATION`` es un binding que el cálculo no
-          lee para el periodo de esta declaración, de modo que sobrescribirlo no cambiaría
-          nada de lo que muestra la declaración; también lo es un arrastre que no
-          nombra ningún periodo anterior que leer para este, como los arrastres de
-          trimestres anteriores del primer trimestre: el cálculo lee su cero demostrado,
-          nunca una cifra declarada. Un binding que un grupo repetido rellena fila
-          a fila también es ``ROW_FIELD_TEMPLATE``: representa una columna de líneas.'
+        summary: 'Por qué una dirección permitida no se puede escribir en esta base:
+          un campo de una fila repetida, un tipo de valor que aún no admite entrada,
+          un valor que pertenece a una fuente, una fuente sin política de sobrescritura
+          todavía, o un valor que el cálculo no lee para este periodo.'
       ModeloEditNonWritableRowGroupSurfaceEntryV1:
         summary: Un grupo de filas repetidas que la base expone como de solo lectura,
           con su motivo.
@@ -13449,13 +12877,8 @@ operation:
         summary: Una dirección escalar que la base expone como de solo lectura, con
           su motivo.
       ModeloEditParseRequestV1:
-        summary: 'Un lexema tipificado para una dirección, en la configuración regional
-          en la que la persona operadora lo escribió.
-
-
-          El lexema es transitorio: se excluye de todo volcado y de ``repr``, de modo
-          que nunca puede llegar a un registro de actividad, un aviso ni un registro
-          persistido.'
+        summary: Una entrada escrita para una dirección, en el idioma en que la escribió
+          el operador. Nunca se registra ni se guarda.
       ModeloEditRatioUnit:
         summary: 'Cómo se lee el valor de una razón, cuando el registro permite saberlo.
 
@@ -13465,23 +12888,16 @@ operation:
           declarado 1). Una razón sin ninguno de los dos es ``UNDECLARED`` y un editor
           debe indicarlo en lugar de adivinar un factor de cien.'
       ModeloEditRowIntentKind:
-        summary: Las intenciones cerradas de edición de filas repetibles; MOVE_ROW
-          requiere grupos reordenables.
+        summary: Las intenciones de edición de filas repetibles; mover una fila requiere
+          un grupo cuyo orden pueda cambiar.
       ModeloEditScalarAddressV1:
         summary: Una dirección escalar semántica canónica, identificada por la identidad
           de la casilla del registro.
       ModeloEditScalarIntentKind:
-        summary: 'Las tres intenciones escalares de edición, distintas entre sí; la
-          ausencia de dirección significa UNCHANGED.
-
-
-          Cada una actúa sobre la entrada de la casilla en la capa del operador de
-          la revisión: ``SET_TYPED_VALUE`` sustituye el valor del operador (y retira
-          una anulación anterior), ``CLEAR_DECLARED_VALUE`` lo elimina y registra
-          una anulación explícita cuando ninguna fuente alimenta la casilla, y ``RESTORE_SOURCE_VALUE``
-          lo elimina sin registrar anulación, de modo que vuelven a prevalecer los
-          niveles de fuente. Retirar la sobrescritura de un binding se hace por binding
-          -- véase :class:`ModeloEditBindingIntentKind`.'
+        summary: 'Las tres intenciones de edición de una casilla: fijar un valor tipado
+          (``SET_TYPED_VALUE``), borrar el valor declarado (``CLEAR_DECLARED_VALUE``)
+          o restaurar el valor de la fuente (``RESTORE_SOURCE_VALUE``); sin dirección
+          significa ``UNCHANGED``.'
       ModeloEditSchemaIdentityV1:
         summary: 'La identidad de esquema propia del contrato de edición: una coordenada
           de comparar-e-intercambiar, no un dato para mostrar.
@@ -13507,37 +12923,15 @@ operation:
         summary: El tipo de valor que admite una dirección, con independencia de cómo
           se escriba.
       ModeloEditValueGrammarV1:
-        summary: 'Todo lo que un editor y el analizador necesitan para leer el valor
-          de una dirección; no contiene ningún valor.
-
-
-          ``data_type`` es el token del registro de la dirección (un tipo de dato
-          de casilla o un tipo de dato de valor de binding). ``minimum`` y ``maximum``
-          son texto decimal canónico; :meth:`minimum_value` y :meth:`maximum_value`
-          los leen. ``max_fraction_digits`` es ``None`` cuando el registro no indica
-          precisión. ``pattern`` es el patrón de texto declarado por el registro,
-          que se usa para validar y nunca se muestra. ``constraints_declared`` es
-          falso en el caso habitual de una dirección cuya fila del registro no indica
-          ninguna restricción, lo que un editor muestra como tal.'
+        summary: 'Todo lo que un editor necesita para leer el valor de una dirección:
+          su tipo de dato, sus límites, su precisión y su patrón; no contiene ningún
+          valor.'
       ModeloEditWritableBindingOverrideSurfaceEntryV1:
-        summary: 'Un binding para el que la base admite la sobrescritura ``--binding``
-          de cara al operador.
-
-
-          Distinto de una entrada escalar o de grupo de filas: direcciona ``CalculationRevision.binding_overrides``
-          (clave ``BindingId``), nunca una casilla, porque la mayoría de los bindings
-          elegibles -- sobre todo un binding ``manual_input`` de campo de registro
-          de fichero BOE -- no tienen ninguna casilla a través de la cual direccionarlos.'
+        summary: Una vinculación cuyo valor el operador puede sobrescribir con ``--binding``
+          en esta base.
       ModeloEditWritableDetailRowSurfaceEntryV1:
-        summary: 'Un tipo de ``ModeloDetailRow`` que la base admite para escritura,
-          direccionado por clave natural.
-
-
-          Distinto del eje de grupos de filas con clave ``BindingId`` (permanentemente
-          vacío): este direcciona el mecanismo genuino, repetible y tipado por contribuyente
-          de ``ModeloDetailRow``, admitido según la misma tabla de elegibilidad por
-          modelo, real y aplicada, frente a la que :func:`~._calculation_modelo_adjustments.require_detail_rows_declared_for_their_owning_modelo`
-          rechaza una fila que no concuerda.'
+        summary: Un tipo de fila de detalle que la base admite para escritura, identificado
+          por su clave natural.
       ModeloEditWritableRowGroupSurfaceEntryV1:
         summary: Un grupo de filas repetidas que la base admite para escritura.
       ModeloEditWritableScalarSurfaceEntryV1:

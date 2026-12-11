@@ -7618,7 +7618,7 @@ llm:
 mcp:
   cli:
     credential_reference_help: la referència protegida d'una clau que la persona ha
-      emès amb config automation; requereix --profile-id
+      emès amb ``config automation``; requereix --profile-id
     description: 'Punt d''entrada MCP instal·lat: el servidor stdio, o la porta que
       l''escriptori inicia amb el seu pipe per servir per HTTP.'
     door_help: serveix per HTTP en lloc de stdio, com a procés fill de l'escriptori;
@@ -7630,7 +7630,7 @@ mcp:
       credential_reference_without_profile: --credential-reference anomena la clau
         d'un perfil; indica aquest perfil amb --profile-id
       http_without_starter_pipe: --http l'inicia l'escriptori amb --starter-pipe
-      sdk_missing: Cadrumo MCP requereix l'SDK de MCP instal·lat amb cadrumo.
+      sdk_missing: Cadrumo MCP requereix l'SDK de MCP instal·lat amb ``cadrumo``.
       starter_pipe_without_http: --starter-pipe pertany a la porta HTTP; afegeix --http
       stdio_arguments_with_http: --profile-id, --credential-reference i --surface
         pertanyen a stdio; --http serveix el perfil de cada clau
@@ -7646,16 +7646,16 @@ mcp:
       si s'omet
   notice:
     aeat_access_setup_remedy: L'accés d'AEAT del perfil no és complet. Demana a la
-      persona que el completi a l'editor d'accés de Cadrumo, a la url de la configuració;
-      la llista missing indica el que falta. Introduir una contrasenya, un numero
-      de soporte o una frase de contrasenya de certificat és un acte de la persona,
+      persona que el completi a l'editor d'accés de Cadrumo, a la ``url`` de la configuració;
+      la llista ``missing`` indica el que falta. Introduir una contrasenya, un número
+      de suport o una frase de contrasenya de certificat és un acte de la persona,
       i mai en demanes cap
     aeat_sign_in_remedy: L'accés d'AEAT del perfil és complet, però no té cap sessió
       vàlida d'AEAT. Pots iniciar la sessió a AEAT amb el mètode configurat per la
       persona executant next_call; un inici de sessió amb Cl@ve Móvil espera l'aprovació
       de la persona al seu telèfon
-    casillas_detail: 'Les files són resums: llegeix-ne una de completa amb query=casilla,
-      casilla=<casilla_id> i els mateixos modelo, filing_year i period'
+    casillas_detail: 'Les files són resums: llegeix-ne una de completa amb ``query=casilla``,
+      ``casilla=<casilla_id>`` i els mateixos ``modelo``, ``filing_year`` i ``period``'
     cursor_citation_only: cursor només s'aplica a una cita exacta el text de la qual
       és massa llarg per a una resposta
     cursor_formula_only: cursor només s'aplica a una expressió de fórmula massa llarga
@@ -7668,12 +7668,13 @@ mcp:
     expression_detail: 'formula_expression_json és l''expressió com a text JSON, tallada
       en finestres: uneix les finestres en ordre i després analitza'
     faults_cover: els camps propis del payload per nom, segons l'esquema de sol·licitud
-      que retorna describe; el model de sol·licitud pot rebutjar un payload per una
-      regla sobre un valor, que aquesta llista no mostra
+      que retorna ``describe``; el model de sol·licitud pot rebutjar un payload per
+      una regla sobre un valor, que aquesta llista no mostra
     field_required: aquest camp és obligatori
     field_unknown: la sol·licitud no té aquest camp
-    formulas_detail: 'Les files són resums sense l''expressió: llegeix-la amb query=casilla,
-      casilla=<target_casilla_id> i els mateixos modelo, filing_year i period'
+    formulas_detail: 'Les files són resums sense l''expressió: llegeix-la amb ``query=casilla``,
+      ``casilla=<target_casilla_id>`` i els mateixos ``modelo``, ``filing_year`` i
+      ``period``'
     key_profile_note: 'Omet-lo: la clau d''aquesta sessió pertany a un sol perfil,
       que ja està emplenat.'
     keychain_remedy: Aquest servidor s'executa en un inici de sessió de Windows sense
@@ -7714,8 +7715,8 @@ mcp:
     subject_ref_required: 'subject_ref és obligatori: és %{subject}'
     subject_stored_work_unit: la unitat de treball que posseeix el registre anomenat
       pel camp del payload %{field}
-    support_detail: 'Les files deixen fora els renames: passa modelo per paginar els
-      renames d''un model'
+    support_detail: 'Les files deixen fora els canvis de nom: passa ``modelo`` per
+      paginar els canvis de nom d''un ``modelo``'
     typed_input_idempotency_refused: idempotency_key no s'accepta amb entrada tipada
       de l'operador
     typed_input_subject_required: 'subject_ref és obligatori amb entrada tipada de
@@ -7745,23 +7746,24 @@ mcp:
       description: 'Llegeix dades públiques de referència incloses al paquet, d''una
         generació d''autoritat tributària publicada i fixada, amb el contingut que
         la línia d''ordres imprimeix com a JSON. modelos llista els models del registre
-        (filing_year i domain l''acoten); support és la matriu de capacitats per model
-        (modelo l''acota a un i pagina els seus renames); describe, casillas, casilla
-        (indicada amb casilla) i formulas llegeixen un model: dona només period per
-        a la seva darrera revisió, o filing_year amb period per compondre''n una d''exacta
-        (as_of necessita la forma exacta); casillas s''acota per input_kind, required,
-        form_number i casilla_number; bindings llista els bindings d''un model per
-        a un filing_year; categories llista els vocabularis de categories de despesa
-        i IRPF; portals llista el catàleg de portals de l''AEAT (acota''l per category
-        o modelo, no per tots dos) i portal en llegeix un per id; auth_providers llista
-        els proveïdors d''inici de sessió; apoderado_scopes llista els àmbits de representant.
-        Un impost autonòmic cedit com el 600 o el 650 es respon amb la seva redirecció
-        regional. Una llista és una pàgina d''un màxim de %{reply_kb} KB, mai el conjunt
-        complet: la paginació dona total i next_call, així que passa next_cursor com
-        a cursor per a la pàgina següent, limit per a una de més curta, i acota abans
-        de paginar. Les files de casillas i formulas són resums; llegeix una casilla
-        completa amb casilla. Una expressió de fórmula massa llarga per a una resposta
-        arriba com a formula_expression_json en finestres, que has d''unir en ordre'
+        (filing_year i ``domain`` l''acoten); ``support`` és la matriu de capacitats
+        per model (modelo l''acota a un i pagina els seus canvis de nom); ``describe``,
+        casillas, casilla (indicada amb casilla) i ``formulas`` llegeixen un model:
+        dona només ``period`` per a la seva darrera revisió, o filing_year amb ``period``
+        per compondre''n una d''exacta (as_of necessita la forma exacta); casillas
+        s''acota per input_kind, ``required``, form_number i casilla_number; ``bindings``
+        llista els ``bindings`` d''un model per a un filing_year; categories llista
+        els vocabularis de categories de despesa i IRPF; portals llista el catàleg
+        de portals de l''AEAT (acota''l per ``category`` o modelo, no per tots dos)
+        i ``portal`` en llegeix un per id; auth_providers llista els proveïdors d''inici
+        de sessió; apoderado_scopes llista els àmbits de representant. Un impost autonòmic
+        cedit com el 600 o el 650 es respon amb la seva redirecció regional. Una llista
+        és una pàgina d''un màxim de %{reply_kb} KB, mai el conjunt complet: la paginació
+        dona total i next_call, així que passa next_cursor com a cursor per a la pàgina
+        següent, ``limit`` per a una de més curta, i acota abans de paginar. Les files
+        de casillas i ``formulas`` són resums; llegeix una casella completa amb casilla.
+        Una expressió de fórmula massa llarga per a una resposta arriba com a formula_expression_json
+        en finestres, que has d''unir en ordre'
       title: Llegir dades de referència tributària publicades
     control:
       description: Inicia, reprèn, cancel·la o desvincula una operació registrada
@@ -7778,11 +7780,11 @@ mcp:
         de l''operació: el perfil admès, el camp del payload que anomena el seu payload_path,
         un literal fix, o la unitat de treball que posseeix el registre desat que
         anomena el seu payload_path. Un contracte que declara un transient_financial_operand
-        es descriu amb operator_input_json_schema, l''entrada tipada que execute envia
-        per a ell. Un contracte el payload del qual anomena valors que el seu esquema
-        no pot enumerar es descriu amb payload_vocabulary: per a user-profile.patch,
+        es descriu amb operator_input_json_schema, l''entrada tipada que ``execute``
+        envia per a ell. Un contracte el payload del qual anomena valors que el seu
+        esquema no pot enumerar es descriu amb payload_vocabulary: per a user-profile.patch,
         usa user-profile.view page_kind=questions per a les respostes desades, question_id,
-        prompts i choices. La descripció per defecte omet el catàleg per mantenir
+        ``prompts`` i ``choices``. La descripció per defecte omet el catàleg per mantenir
         petit l''esquema. Per a pàgines de vocabulari opcionals defineix vocabulary_limit
         (1–20) i després vocabulary_cursor amb next_cursor; les pàgines estan limitades
         en bytes. Mantén logical_generation sense canvis entre pàgines'
@@ -7797,40 +7799,41 @@ mcp:
         operació el contracte de la qual declara un transient_financial_operand rep
         la seva entrada tipada de l''operador com a payload, amb subject_ref i sense
         idempotency_key. Un payload que el model de sol·licitud de l''operació rebutja
-        es respon refused amb code invalid, i faults anomena cada motiu per ubicació,
-        tipus i missatge: un camp absent, un camp que la sol·licitud no té, o la regla
-        que ha incomplert un valor. El missatge és el propi del validador, el text
-        que la línia d''ordres mostra per al mateix rebuig, amb l''orientació que
-        doni, com els valors que s''accepten; pot citar el valor que ha rebutjat.
-        Un fault amb ubicació buida i un codi d''error registrat com a tipus rebutja
-        la sol·licitud sencera, amb el missatge que la línia d''ordres imprimeix per
-        a aquest error. Cap fault adjunta l''entrada rebutjada en si. Un rebuig amb
-        code subject_busy vol dir que una operació anterior d''aquesta definició sobre
-        el mateix subjecte no s''ha acabat d''assentar, i holder_operation_id la nomena,
-        amb holder_started_at i holder_releases_by quan el runtime sap quan va començar
-        i l''últim instant en què allibera el subjecte; iniciar la sessió de nou no
-        canvia res. Espera que aquesta operació s''assenti, després llegeix el subjecte
-        de nou i envia el canvi sobre el seu estat actual; si el subjecte continua
-        ocupat després de holder_releases_by, informa''n la persona amb aquest id.
-        Una escriptura rebutjada amb code REFUSED_PROFILE_STALE_REVISION ha perdut
-        davant d''una altra escriptura: el context del seu error_detail anomena current_revision,
-        així que llegeix el perfil de nou i repeteix el canvi sobre aquesta revisió.
-        Una resposta enviada o sense resoldre porta page: la vista de l''espai de
-        treball que mostra els registres de l''operació, amb url, un enllaç cadrumo://view
-        perquè la persona l''obri; és navegació, no prova d''un canvi. Cada crida
-        envia una operació nova, així que dues crides idèntiques s''executen dues
-        vegades. Usa wait_seconds=2 per a feines curtes: espera senyals del runtime
-        i inclou completion (el sobre de resultat autoritzat) quan s''assenti. En
-        un altre cas conserva el rebut i segueix next_call; una interacció humana
-        pendent mai es respon automàticament. L''espera limita l''espera ociosa, no
-        un intercanvi del runtime en curs. start=false no espera. Mai tornis a enviar
-        per obtenir un resultat. idempotency_key és opcional, i donar-ne una fa segura
-        una repetició: una repetició amb la mateixa clau, operació i payload respon
-        amb l''operació ja registrada i no envia res. Una resposta el resultat de
-        la qual no està resolt no és un error: diu que es desconeix l''efecte, i el
-        seu membre unknown_outcome indica com llegir el que ha passat. No repeteixis
-        una crida que ha respost així tret que portés una idempotency_key, i llavors
-        repeteix-la només amb aquesta mateixa clau'
+        es respon ``refused`` amb ``code`` ``invalid``, i ``faults`` anomena cada
+        motiu per ubicació, tipus i missatge: un camp absent, un camp que la sol·licitud
+        no té, o la regla que ha incomplert un valor. El missatge és el propi del
+        validador, el text que la línia d''ordres mostra per al mateix rebuig, amb
+        l''orientació que doni, com els valors que s''accepten; pot citar el valor
+        que ha rebutjat. Un ``fault`` amb ubicació buida i un codi d''error registrat
+        com a tipus rebutja la sol·licitud sencera, amb el missatge que la línia d''ordres
+        imprimeix per a aquest error. Cap ``fault`` adjunta l''entrada rebutjada en
+        si. Un rebuig amb ``code`` subject_busy vol dir que una operació anterior
+        d''aquesta definició sobre el mateix subjecte no s''ha acabat d''assentar,
+        i holder_operation_id la nomena, amb holder_started_at i holder_releases_by
+        quan el runtime sap quan va començar i l''últim instant en què allibera el
+        subjecte; iniciar la sessió de nou no canvia res. Espera que aquesta operació
+        s''assenti, després llegeix el subjecte de nou i envia el canvi sobre el seu
+        estat actual; si el subjecte continua ocupat després de holder_releases_by,
+        informa''n la persona amb aquest id. Una escriptura rebutjada amb ``code``
+        REFUSED_PROFILE_STALE_REVISION ha perdut davant d''una altra escriptura: el
+        context del seu error_detail anomena current_revision, així que llegeix el
+        perfil de nou i repeteix el canvi sobre aquesta revisió. Una resposta enviada
+        o sense resoldre porta ``page``: la vista de l''espai de treball que mostra
+        els registres de l''operació, amb ``url``, un enllaç ``cadrumo://view`` perquè
+        la persona l''obri; és navegació, no prova d''un canvi. Cada crida envia una
+        operació nova, així que dues crides idèntiques s''executen dues vegades. Usa
+        wait_seconds=2 per a feines curtes: espera senyals del runtime i inclou ``completion``
+        (el sobre de resultat autoritzat) quan s''assenti. En un altre cas conserva
+        el rebut i segueix next_call; una interacció humana pendent mai es respon
+        automàticament. L''espera limita l''espera ociosa, no un intercanvi del runtime
+        en curs. start=false no espera. Mai tornis a enviar per obtenir un resultat.
+        idempotency_key és opcional, i donar-ne una fa segura una repetició: una repetició
+        amb la mateixa clau, operació i payload respon amb l''operació ja registrada
+        i no envia res. Una resposta el resultat de la qual no està resolt no és un
+        error: diu que es desconeix l''efecte, i el seu membre unknown_outcome indica
+        com llegir el que ha passat. No repeteixis una crida que ha respost així tret
+        que portés una idempotency_key, i llavors repeteix-la només amb aquesta mateixa
+        clau'
       title: Executar una operació
     observe:
       argument:
@@ -7838,16 +7841,17 @@ mcp:
           description: Sol·licita una projecció atòmica i una pàgina d'esdeveniments
             acotada.
       description: 'Llegeix una observació d''operació autoritzada actualment. Una
-        lectura que atura un error registrat, aquí o a result, result_page, review
-        o respond amb action inspect, es respon refused amb code invalid, i faults
-        porta el codi d''aquest error com a tipus i el missatge que la línia d''ordres
-        imprimeix per a ell. Usa compact=true per al progrés rutinari: omet la definició
-        repetida, result_ref i la pàgina d''esdeveniments històrics, i conserva l''estat
-        actual, l''efecte, els errors i la interacció pendent. L''observació d''una
-        operació rebutjada porta el seu document de rebuig com a completion, la mateixa
-        resposta que dona result, quan el seu contracte en declara un, i llavors no
-        té next_call. next_call dona la lectura exacta que has de fer a continuació;
-        operation_id sempre prové del rebut d''enviament, mai de result_ref'
+        lectura que atura un error registrat, aquí o a ``result``, result_page, ``review``
+        o ``respond`` amb ``action`` ``inspect``, es respon ``refused`` amb ``code``
+        ``invalid``, i ``faults`` porta el codi d''aquest error com a tipus i el missatge
+        que la línia d''ordres imprimeix per a ell. Usa compact=true per al progrés
+        rutinari: omet la definició repetida, result_ref i la pàgina d''esdeveniments
+        històrics, i conserva l''estat actual, l''efecte, els errors i la interacció
+        pendent. L''observació d''una operació rebutjada porta el seu document de
+        rebuig com a ``completion``, la mateixa resposta que dona ``result``, quan
+        el seu contracte en declara un, i llavors no té next_call. next_call dona
+        la lectura exacta que has de fer a continuació; operation_id sempre prové
+        del rebut d''enviament, mai de result_ref'
       title: Observar una operació
     respond:
       description: Inspecciona, aplica o rebutja una revisió pendent que pertany a
@@ -7856,19 +7860,20 @@ mcp:
       title: Respondre a una revisió pendent
     result:
       description: 'Llegeix un resultat registrat ja assentat, amb comprovacions de
-        divulgació noves per pàgina; l''objecte result només necessita operation_id,
+        divulgació noves per pàgina; l''objecte ``result`` només necessita operation_id,
         i el runtime aporta els altres valors identificatius. Una operació que s''ha
-        assentat com a refused o failed no té resultat: el seu document diu operation_not_successful,
-        code al seu costat repeteix aquest token de rebuig, i error_detail al seu
-        costat porta el que l''operació ha registrat sobre el motiu, que és el codi
-        d''error registrat, la clau del missatge, el context i qualsevol veredicte
-        de precondició que imprimeix la línia d''ordres; quan aquest veredicte anomena
-        la seva recuperació, recovery_action_id porta l''identificador de l''acció.
-        Un resultat succeeded els veredictes del qual anomenen una recuperació, com
-        un lot que ha rebutjat alguns dels seus elements, porta recovery_action_ids,
-        cada acció una sola vegada. Un resultat succeeded que anomena exactament una
-        transacció o factura porta record: la seva view, params amb select, i link,
-        l''enllaç cadrumo://view que obre aquest registre per a la persona'
+        assentat com a ``refused`` o ``failed`` no té resultat: el seu document diu
+        operation_not_successful, ``code`` al seu costat repeteix aquest token de
+        rebuig, i error_detail al seu costat porta el que l''operació ha registrat
+        sobre el motiu, que és el codi d''error registrat, la clau del missatge, el
+        context i qualsevol veredicte de precondició que imprimeix la línia d''ordres;
+        quan aquest veredicte anomena la seva recuperació, recovery_action_id porta
+        l''identificador de l''acció. Un resultat ``succeeded`` els veredictes del
+        qual anomenen una recuperació, com un lot que ha rebutjat alguns dels seus
+        elements, porta recovery_action_ids, cada acció una sola vegada. Un resultat
+        ``succeeded`` que anomena exactament una transacció o factura porta ``record``:
+        la seva ``view``, ``params`` amb ``select``, i ``link``, l''enllaç ``cadrumo://view``
+        que obre aquest registre per a la persona'
       title: Llegir el resultat d'una operació
     result_page:
       description: Llegeix una pàgina acotada d'un resultat assentat, amb comprovacions
@@ -7884,73 +7889,75 @@ mcp:
         un resum: el definition_id de l''operació, una descripció d''una línia, el
         tipus de subjecte sobre el qual actua, els efectes que pot tenir, les interaccions
         que pot demanar i si requereix un secret, cosa que la converteix en un acte
-        de la persona i no en alguna cosa que execute enviï. El contracte i l''esquema
-        de la sol·licitud no són en una fila: passa un limit petit i després usa describe
-        amb l''operació que triïs. Una pàgina conté %{page_default} files quan s''omet
-        limit i com a màxim %{page_max}: passa un next_cursor retornat com a cursor
-        per a la pàgina següent, i family per acotar a una família de definicions.
-        Prefereix describe directament per a un definition_id conegut. Les consultes
-        d''id exacte i ``mode=names`` ordenen els noms admesos i només obtenen els
-        contractes de la pàgina; ``mode=semantic`` (per defecte) cerca al vocabulari
-        de l''esquema i pot llegir tots els contractes de la família seleccionada.
-        Les files cobreixen l''àmbit d''aquesta sessió'
+        de la persona i no en alguna cosa que ``execute`` enviï. El contracte i l''esquema
+        de la sol·licitud no són en una fila: passa un ``limit`` petit i després usa
+        ``describe`` amb l''operació que triïs. Una pàgina conté %{page_default} files
+        quan s''omet ``limit`` i com a màxim %{page_max}: passa un next_cursor retornat
+        com a cursor per a la pàgina següent, i ``family`` per acotar a una família
+        de definicions. Prefereix ``describe`` directament per a un definition_id
+        conegut. Les consultes d''id exacte i ``mode=names`` ordenen els noms admesos
+        i només obtenen els contractes de la pàgina; ``mode=semantic`` (per defecte)
+        cerca al vocabulari de l''esquema i pot llegir tots els contractes de la família
+        seleccionada. Les files cobreixen l''àmbit d''aquesta sessió'
       title: Cercar operacions
     status:
       description: 'Autorització i disponibilitat actuals del perfil exacte. Treballes
-        només dins de l''únic perfil que la persona ha autoritzat. authenticated descriu
-        aquesta connexió; grant_required indica si cal un permís de clau d''automatització.
-        Quan grant_required és false, grant_valid=false no és un error d''inici de
-        sessió. Els requisits de proveïdor i d''autoritat publicada s''avaluen per
-        a cada operació, no en aquest estat. El perfil és aquell en què la persona
+        només dins de l''únic perfil que la persona ha autoritzat. ``authenticated``
+        descriu aquesta connexió; grant_required indica si cal un permís de clau d''automatització.
+        Quan grant_required és ``false``, grant_valid=false no és un error d''inici
+        de sessió. Els requisits de proveïdor i d''autoritat publicada s''avaluen
+        per a cada operació, no en aquest estat. El perfil és aquell en què la persona
         ha iniciat la sessió a Cadrumo, o aquell al qual pertany una clau que la persona
         ha configurat, i totes les eines tret d''aquesta ho necessiten: sense cap
-        dels dos, cadascuna respon refused, i remedy indica que demanis a la persona
-        que iniciï la sessió a Cadrumo. Mai inicies la sessió, i mai demanes una contrasenya,
-        una clau ni cap altre secret. Un membre notice porta l''avís de cicle de vida
-        del runtime: upgrade_pending indica que hi ha una actualització a punt i que
-        el runtime es reinicia per aplicar-la quan estigui inactiu, després de la
-        qual la crida següent restableix la sessió. Una crida rebutjada perquè el
-        runtime no va voler iniciar la sessió amb aquesta connexió respon amb el codi
-        del runtime i, quan el runtime els ha donat, amb les dades que la línia d''ordres
-        informa amb ell: sign_in_reason, per què s''ha rebutjat l''inici de sessió
-        (absent, expired_idle, throttled i així successivament); sign_in_binding,
-        per què un inici de sessió desat ja no compta aquí (generation_changed després
-        de tancar la sessió o bloquejar en un altre lloc, login_mismatch quan es va
-        fer en un altre inici de sessió); sign_in_keychain, per què l''inici de sessió
-        d''aquest servidor no pot usar el magatzem protegit de credencials que guarda
-        un inici de sessió desat (logon_without_credentials quan l''inici de sessió
-        de Windows no conté credencials; no_backend; refused); i seconds, quant espera
-        un inici de sessió limitat abans de tornar a provar la contrasenya. status
-        informa de les mateixes dades al costat de denial. L''effective_scope de l''estat
-        compta les divulgacions que la sessió pot alliberar: disclosure_count, disclosure_summary
-        amb el recompte de cada categoria i disclosure_digest. Per veure les entrades
-        passa disclosures, un objecte amb offset, que comença a 0, i expected_digest,
-        el disclosure_digest: la resposta porta llavors disclosure_page, amb com a
-        màxim %{disclosure_page_entries} entrades i un next_offset que has de passar
-        per a la pàgina següent fins que sigui null. Una llista que ha canviat des
-        del seu digest, o un offset més enllà del seu final, es rebutja amb operation_unavailable;
-        torna a llegir status i comença de nou'
+        dels dos, cadascuna respon ``refused``, i ``remedy`` indica que demanis a
+        la persona que iniciï la sessió a Cadrumo. Mai inicies la sessió, i mai demanes
+        una contrasenya, una clau ni cap altre secret. Un membre ``notice`` porta
+        l''avís de cicle de vida del runtime: upgrade_pending indica que hi ha una
+        actualització a punt i que el runtime es reinicia per aplicar-la quan estigui
+        inactiu, després de la qual la crida següent restableix la sessió. Una crida
+        rebutjada perquè el runtime no va voler iniciar la sessió amb aquesta connexió
+        respon amb el codi del runtime i, quan el runtime els ha donat, amb les dades
+        que la línia d''ordres informa amb ell: sign_in_reason, per què s''ha rebutjat
+        l''inici de sessió (``absent``, expired_idle, ``throttled`` i així successivament);
+        sign_in_binding, per què un inici de sessió desat ja no compta aquí (generation_changed
+        després de tancar la sessió o bloquejar en un altre lloc, login_mismatch quan
+        es va fer en un altre inici de sessió); sign_in_keychain, per què l''inici
+        de sessió d''aquest servidor no pot usar el magatzem protegit de credencials
+        que guarda un inici de sessió desat (logon_without_credentials quan l''inici
+        de sessió de Windows no conté credencials; no_backend; ``refused``); i ``seconds``,
+        quant espera un inici de sessió limitat abans de tornar a provar la contrasenya.
+        ``status`` informa de les mateixes dades al costat de ``denial``. L''effective_scope
+        de l''estat compta les divulgacions que la sessió pot alliberar: disclosure_count,
+        disclosure_summary amb el recompte de cada categoria i disclosure_digest.
+        Per veure les entrades passa ``disclosures``, un objecte amb ``offset``, que
+        comença a 0, i expected_digest, el disclosure_digest: la resposta porta llavors
+        disclosure_page, amb com a màxim %{disclosure_page_entries} entrades i un
+        next_offset que has de passar per a la pàgina següent fins que sigui ``null``.
+        Una llista que ha canviat des del seu ``disclosure_digest``, o un ``offset``
+        més enllà del seu final, es rebutja amb operation_unavailable; torna a llegir
+        ``status`` i comença de nou'
       title: Estat de la sessió i del perfil
     views:
       description: 'Cerca les vistes de la finestra de Cadrumo que un enllaç pot obrir,
-        i comprova un enllaç abans d''escriure''n un. Un enllaç és cadrumo://view/<id>,
-        opcionalment amb una consulta dels params declarats de la vista i prefer=gui,
-        per exemple cadrumo://view/ledger/invoices?select=<invoice_id>: en minúscules,
+        i comprova un enllaç abans d''escriure''n un. Un enllaç és ``cadrumo://view/<id>``,
+        opcionalment amb una consulta dels ``params`` declarats de la vista i ``prefer=gui``,
+        per exemple ``cadrumo://view/ledger/invoices?select=<invoice_id>``: en minúscules,
         d''un màxim de 512 caràcters, sense perfil, sense fragment, sense codificació
         percentual, cada clau una sola vegada. Un enllaç només mostra, selecciona
-        o enfoca; no concedeix res. Passa query per cercar a etiquetes, paraules clau
-        i ids; id per a una vista exacta (not_found per a un id que no en nomena cap,
-        inclosa una de retirada o una que cap superfície implementa encara); link
-        per comprovar un enllaç complet, respost valid amb les seves parts i opens
-        (la superfície i la vista que obre segons les superfícies declarades del registre,
-        el fallback none o ancestor, si es conserven els seus params i si s''informa
-        la persona que s''ha obert una cosa diferent de la demanada) o invalid amb
-        el motiu de l''analitzador, o not_implemented quan no obre enlloc; o res per
-        llistar totes les vistes. Cada vista porta id, parent, surfaces (gui és la
-        finestra), params (cada nom amb el seu tipus de valor, alfabet i longitud
-        exacta), keywords i label en l''idioma del perfil, label_key i l''enllaç que
-        l''obre. Copia els enllaços que porten els resultats de les operacions en
-        lloc de compondre enllaços de registres'
+        o enfoca; no concedeix res. Passa ``query`` per cercar a etiquetes, paraules
+        clau i ids; id per a una vista exacta (not_found per a un id que no en nomena
+        cap, inclosa una de retirada o una que cap superfície implementa encara);
+        ``link`` per comprovar un enllaç complet, respost ``valid`` amb les seves
+        parts i ``opens`` (la superfície i la vista que obre segons les superfícies
+        declarades del registre, el ``fallback`` ``none`` o ``ancestor``, si es conserven
+        els seus ``params`` i si s''informa la persona que s''ha obert una cosa diferent
+        de la demanada) o ``invalid`` amb el motiu de l''analitzador, o not_implemented
+        quan no obre enlloc; o res per llistar totes les vistes. Cada vista porta
+        id, ``parent``, ``surfaces`` (``gui`` és la finestra), ``params`` (cada nom
+        amb el seu tipus de valor, alfabet i longitud exacta), ``keywords`` i ``label``
+        en l''idioma del perfil, label_key i l''enllaç que l''obre. Copia els enllaços
+        que porten els resultats de les operacions en lloc de compondre enllaços de
+        registres'
       title: Cercar vistes i comprovar enllaços
 navigation:
   view:
@@ -8051,13 +8058,9 @@ operation:
                 summary: Un discriminador decimal explícit conserva el tipus escalar
                   d'una dada.
               ReviewState:
-                summary: 'Estat de filtre per a la CLI de la cua de revisió.
-
-
-                  ``PENDING`` (valor per defecte) retorna només els elements que requereixen
-                  l''atenció de l''operador. ``ALL`` fa servir la mateixa sortida
-                  de l''adaptador, ja que tots els adaptadors de revisió emeten elements
-                  pendents.'
+                summary: 'Quins elements de la cua de revisió llistar: només els que
+                  requereixen l''atenció de l''operador (``PENDING``, per defecte)
+                  o tots (``ALL``).'
         view:
           description: Mostra un element que espera la teva revisió.
           name: Veure un element per revisar
@@ -8216,7 +8219,7 @@ operation:
                 summary: Enumeració tancada dels proveïdors d'autenticació de l'AEAT
                   admesos.
               ClaveMovilRoute:
-                summary: Ruta d'interacció de Cl@ve Movil que pot triar l'operador.
+                summary: Ruta d'interacció de Cl@ve Móvil que pot triar l'operador.
       session:
         acquire:
           description: Obre una sessió a l'AEAT per a aquest perfil.
@@ -8374,13 +8377,8 @@ operation:
                   ``DONATION`` està tipat perquè el seu rebuig sigui explícit i no
                   un testimoni desconegut; cap registre no el porta mai.'
               ActivityAssetDisposalSnapshot:
-                summary: 'Declaració pública de baixa; les seves regles de motiu i
-                  import es jutgen quan passa a ser el registre.
-
-
-                  Una sol·licitud la porta sense jutjar perquè un motiu rebutjat arribi
-                  a l''operador com el seu rebuig registrat i no com una sol·licitud
-                  mal formada.'
+                summary: La declaració de baixa del bé; el motiu i l'import es comproven
+                  en registrar-la.
               ActivityAssetSupersedingClaim:
                 summary: Una reclamació registrada que la correcció substitueix; el
                   backend calcula la xifra nova.
@@ -8410,7 +8408,7 @@ operation:
               DirectEstimationRegime:
                 summary: Les dues modalitats d'estimació directa del règim comú.
               ElectricPropulsion:
-                summary: Tipus de l'Annex II del Reglamento General de Vehículos que
+                summary: Tipus de l'Annex II del Reglament General de Vehicles que
                   admet LIS DA 18a.1.
               FurtherAcquisitionSnapshot:
                 summary: Una altra fila d'adquisició al límit de l'operació.
@@ -8451,34 +8449,14 @@ operation:
                   Els documents d''electricitat acrediten una instal·lació elèctrica
                   i les altres lletres una de tèrmica.  Una instal·lació tèrmica ha
                   de substituir-ne una que faci servir energia fòssil (DA 17a.1).  Una
-                  instal·lació que el Codigo Tecnico de la Edificacion fa obligatòria
+                  instal·lació que el Codi Tècnic de l''Edificació fa obligatòria
                   només compleix els requisits per la part del cost que supera la
                   potència obligatòria (DA 17a.5); declarar-la és la manera de rebutjar
                   aquesta part en lloc de carregar-la en silenci al cost complet.'
               SmallEnterpriseEvidenceSnapshot:
                 summary: Evidència per a l'elecció de petita empresa.
               TipoActividad:
-                summary: 'Un codi de tipus d''activitat del Model 036.
-
-
-                  El valor coincideix byte a byte amb el testimoni emmagatzemat, de
-                  manera que un membre es compara, se''n calcula el hash i se serialitza
-                  en JSON igual que la seva cadena.
-
-
-                  Atributs: A01_ARRENDADORES_BIENES_INMUEBLES: Arrendadores de bienes
-                  inmuebles. A02_GANADERIA_INDEPENDIENTE: Ganadería independiente.
-                  Subjecta a l''IAE, però l''art. 95.4 la compta expressament entre
-                  les actividades agrícolas o ganaderas (*Se entenderán incluidas
-                  ... a) La ganadería independiente*), per la qual cosa es reparteix
-                  juntament amb el codi ramader ``B`` i no enfront d''aquest. A03_RESTO_EMPRESARIALES:
-                  Resto de actividades empresariales. A04_ARTISTICAS_Y_DEPORTIVAS:
-                  Artísticas y deportivas, Sección Tercera de les tarifes de l''IAE,
-                  que l''art. 95.2.a) compta com a rendiments d''activitats professionals
-                  juntament amb la Sección Segunda. A05_PROFESIONALES: Profesionales,
-                  Sección Segunda de les tarifes de l''IAE. B01_AGRICOLA: Agrícola.
-                  B02_GANADERA: Ganadera. B03_FORESTAL: Forestal. B04_PRODUCCION_DE_MEJILLON:
-                  Producción de mejillón. B05_PESQUERA: Pesquera.'
+                summary: Un codi de tipus d'activitat del Model 036.
               UsedAssetOriginalPriceSnapshot:
                 summary: L'evidència del preu original d'un actiu usat.
               VehicleAffectation:
@@ -8525,13 +8503,8 @@ operation:
                   ``DONATION`` està tipat perquè el seu rebuig sigui explícit i no
                   un testimoni desconegut; cap registre no el porta mai.'
               ActivityAssetDisposalSnapshot:
-                summary: 'Declaració pública de baixa; les seves regles de motiu i
-                  import es jutgen quan passa a ser el registre.
-
-
-                  Una sol·licitud la porta sense jutjar perquè un motiu rebutjat arribi
-                  a l''operador com el seu rebuig registrat i no com una sol·licitud
-                  mal formada.'
+                summary: La declaració de baixa del bé; el motiu i l'import es comproven
+                  en registrar-la.
               ActivityAssetRevisionSnapshot:
                 summary: Una revisió pública completa amb el seu número assignat.
               AmortizationMethod:
@@ -8560,7 +8533,7 @@ operation:
               DirectEstimationRegime:
                 summary: Les dues modalitats d'estimació directa del règim comú.
               ElectricPropulsion:
-                summary: Tipus de l'Annex II del Reglamento General de Vehículos que
+                summary: Tipus de l'Annex II del Reglament General de Vehicles que
                   admet LIS DA 18a.1.
               FurtherAcquisitionSnapshot:
                 summary: Una altra fila d'adquisició al límit de l'operació.
@@ -8601,34 +8574,14 @@ operation:
                   Els documents d''electricitat acrediten una instal·lació elèctrica
                   i les altres lletres una de tèrmica.  Una instal·lació tèrmica ha
                   de substituir-ne una que faci servir energia fòssil (DA 17a.1).  Una
-                  instal·lació que el Codigo Tecnico de la Edificacion fa obligatòria
+                  instal·lació que el Codi Tècnic de l''Edificació fa obligatòria
                   només compleix els requisits per la part del cost que supera la
                   potència obligatòria (DA 17a.5); declarar-la és la manera de rebutjar
                   aquesta part en lloc de carregar-la en silenci al cost complet.'
               SmallEnterpriseEvidenceSnapshot:
                 summary: Evidència per a l'elecció de petita empresa.
               TipoActividad:
-                summary: 'Un codi de tipus d''activitat del Model 036.
-
-
-                  El valor coincideix byte a byte amb el testimoni emmagatzemat, de
-                  manera que un membre es compara, se''n calcula el hash i se serialitza
-                  en JSON igual que la seva cadena.
-
-
-                  Atributs: A01_ARRENDADORES_BIENES_INMUEBLES: Arrendadores de bienes
-                  inmuebles. A02_GANADERIA_INDEPENDIENTE: Ganadería independiente.
-                  Subjecta a l''IAE, però l''art. 95.4 la compta expressament entre
-                  les actividades agrícolas o ganaderas (*Se entenderán incluidas
-                  ... a) La ganadería independiente*), per la qual cosa es reparteix
-                  juntament amb el codi ramader ``B`` i no enfront d''aquest. A03_RESTO_EMPRESARIALES:
-                  Resto de actividades empresariales. A04_ARTISTICAS_Y_DEPORTIVAS:
-                  Artísticas y deportivas, Sección Tercera de les tarifes de l''IAE,
-                  que l''art. 95.2.a) compta com a rendiments d''activitats professionals
-                  juntament amb la Sección Segunda. A05_PROFESIONALES: Profesionales,
-                  Sección Segunda de les tarifes de l''IAE. B01_AGRICOLA: Agrícola.
-                  B02_GANADERA: Ganadera. B03_FORESTAL: Forestal. B04_PRODUCCION_DE_MEJILLON:
-                  Producción de mejillón. B05_PESQUERA: Pesquera.'
+                summary: Un codi de tipus d'activitat del Model 036.
               UsedAssetOriginalPriceSnapshot:
                 summary: L'evidència del preu original d'un actiu usat.
               VehicleAffectation:
@@ -8667,13 +8620,8 @@ operation:
                   ``DONATION`` està tipat perquè el seu rebuig sigui explícit i no
                   un testimoni desconegut; cap registre no el porta mai.'
               ActivityAssetDisposalSnapshot:
-                summary: 'Declaració pública de baixa; les seves regles de motiu i
-                  import es jutgen quan passa a ser el registre.
-
-
-                  Una sol·licitud la porta sense jutjar perquè un motiu rebutjat arribi
-                  a l''operador com el seu rebuig registrat i no com una sol·licitud
-                  mal formada.'
+                summary: La declaració de baixa del bé; el motiu i l'import es comproven
+                  en registrar-la.
               OutputLanguage:
                 summary: 'Enumeració tancada de les etiquetes BCP-47 de l''idioma
                   de sortida de la CLI i l''API.
@@ -8701,13 +8649,8 @@ operation:
                   ``DONATION`` està tipat perquè el seu rebuig sigui explícit i no
                   un testimoni desconegut; cap registre no el porta mai.'
               ActivityAssetDisposalSnapshot:
-                summary: 'Declaració pública de baixa; les seves regles de motiu i
-                  import es jutgen quan passa a ser el registre.
-
-
-                  Una sol·licitud la porta sense jutjar perquè un motiu rebutjat arribi
-                  a l''operador com el seu rebuig registrat i no com una sol·licitud
-                  mal formada.'
+                summary: La declaració de baixa del bé; el motiu i l'import es comproven
+                  en registrar-la.
               PriorFreeDepreciationRegime:
                 summary: L'amortització lliure prèvia acreditada que LIRPF DA 30.2
                   detreu en la transmissió.
@@ -9100,36 +9043,18 @@ operation:
           request:
             model:
               InvoiceKind:
-                summary: 'Si l''autònom va emetre o va rebre la factura.
-
-
-                  Enumeració canònica única que abasta tant el classificador de substrat
-                  (``IvaInvoiceClassificationCriteria.direction``) com els registres
-                  del llibre i de factures (``Invoice.kind``). Substitueix la divisió
-                  anterior entre ``InvoiceDirection`` (substrat) i :class:`InvoiceKind`
-                  (factures), que tenien una semàntica idèntica amb valors de cadena
-                  en minúscules i majúscules que no coincidien. Els valors van en
-                  minúscules per alinear-se amb els selectors del registre TOML (``invoice_direction
-                  = "issued"``).
-
-
-                  Atributs: ISSUED: L''autònom és l''emissor (venda). RECEIVED: L''autònom
-                  és el destinatari (compra).'
+                summary: Si l'autònom va emetre la factura (``ISSUED``, una venda)
+                  o la va rebre (``RECEIVED``, una compra).
         confirm:
           description: Confirma el que diu un document revisat.
           name: Confirmar un document
           request:
             model:
               FindingResolutionAction:
-                summary: 'Com va resoldre l''operador una troballa bloquejant concreta.
-
-
-                  Tres accions, distingides perquè tenen un pes provatori diferent.
-                  Reduir-les a un únic indicador de «resolt» perdria just la distinció
-                  que necessitarà una auditoria posterior: si l''operador va triar
-                  entre lectures que oferia el document, va aportar alguna cosa que
-                  aquest mai no va indicar, o va mirar la pàgina i va certificar que
-                  la lectura es manté.'
+                summary: 'Com va resoldre l''operador una troballa bloquejant concreta:
+                  triant entre lectures que oferia el document, aportant alguna cosa
+                  que el document mai no indicava, o revisant la pàgina i confirmant
+                  que la lectura es manté.'
               FindingResolutionInputV1:
                 summary: Forma de cable acotada restaurada al registre canònic de
                   resolució de troballes.
@@ -9137,21 +9062,8 @@ operation:
                 summary: Lletres de clau d'operació del Model 349 que porten els registres
                   de factures.
               InvoiceKind:
-                summary: 'Si l''autònom va emetre o va rebre la factura.
-
-
-                  Enumeració canònica única que abasta tant el classificador de substrat
-                  (``IvaInvoiceClassificationCriteria.direction``) com els registres
-                  del llibre i de factures (``Invoice.kind``). Substitueix la divisió
-                  anterior entre ``InvoiceDirection`` (substrat) i :class:`InvoiceKind`
-                  (factures), que tenien una semàntica idèntica amb valors de cadena
-                  en minúscules i majúscules que no coincidien. Els valors van en
-                  minúscules per alinear-se amb els selectors del registre TOML (``invoice_direction
-                  = "issued"``).
-
-
-                  Atributs: ISSUED: L''autònom és l''emissor (venda). RECEIVED: L''autònom
-                  és el destinatari (compra).'
+                summary: Si l'autònom va emetre la factura (``ISSUED``, una venda)
+                  o la va rebre (``RECEIVED``, una compra).
               SupplyNature:
                 summary: Què subministra una operació.
         consent:
@@ -9180,22 +9092,7 @@ operation:
           request:
             model:
               LLMProvider:
-                summary: 'El conjunt tancat d''identitats de transport de models,
-                  declarat una sola vegada, aquí.
-
-
-                  Llar canònic del conjunt de valors, no una comoditat només de la
-                  configuració. Existien dues còpies idèntiques byte a byte -- aquesta
-                  i una segona als models de sol·licitud del paquet d''inferència
-                  --, de manera que no es podia saber quina era l''autoritativa i
-                  un valor afegit a una no existiria en silenci a l''altra.
-
-
-                  Viu a ``core`` perquè la frontera d''arquitectura declara a ``core``
-                  un conjunt tancat de valors, i perquè la direcció és forçada: el
-                  paquet d''inferència pot importar ``core`` (cap a dins), mentre
-                  que ``core`` no pot importar el paquet d''inferència per contracte.
-                  El paquet consumeix aquesta enumeració; no la torna a declarar.'
+                summary: El transport de model que s'utilitza per llegir el document.
         list:
           description: Llista els justificants desats en aquest perfil.
           name: Documents
@@ -9240,25 +9137,8 @@ operation:
                   summary: Quants documents s'han de retornar com a màxim, d'1 a 500.
                     Si no ho indiques, se'n retornen 50.
                 ReviewAdvisoryKind:
-                  summary: 'Allò que porta un esborrany que mereix l''atenció de l''operador
-                    però no bloqueja res.
-
-
-                    L''eix no bloquejant de la cua. Un motiu bloquejant respon a «per
-                    què no es pot confirmar això»; un tipus d''aquí respon a «què
-                    voldria saber una persona abans de confirmar-ho igualment». És
-                    tancat per la mateixa raó que l''eix bloquejant: una cua que només
-                    pot comptar els seus rebutjos no mostra res dels documents que
-                    està disposada a deixar passar, i les condicions d''aquest eix
-                    són precisament les que arriben al registre en silenci.
-
-
-                    És enumerable i no un indicador, perquè els tipus tenen diferents
-                    responsables i diferents solucions. Un operador que acota la cua
-                    als codis que només pot tancar un canvi del registre fa una pregunta
-                    diferent de la de qui l''acota als errors que pot corregir veient
-                    la pàgina, i un únic booleà «té avisos» fa impossibles ambdues
-                    consultes.'
+                  summary: Alguna cosa que porta un esborrany que mereix l'atenció
+                    de l'operador però no bloqueja res.
           summary:
             description: Resumeix un document llegit que espera la teva revisió.
             name: Resum d'un document per revisar
@@ -9298,8 +9178,7 @@ operation:
         request:
           model:
             ExportSerializationFormat:
-              summary: Conjunt tancat de formats de serialització d'exportació tabular
-                del backend.
+              summary: Els formats de taula que pot escriure una exportació de moviments.
             OutputLanguage:
               summary: 'Enumeració tancada de les etiquetes BCP-47 de l''idioma de
                 sortida de la CLI i l''API.
@@ -9369,7 +9248,7 @@ operation:
         request:
           model:
             ProtectedStatementProvider:
-              summary: Formats d'extracte amb lectors de bytes protegits admesos.
+              summary: Els formats d'extracte que es poden llegir d'un fitxer protegit.
       inventory:
         closing-authority:
           record:
@@ -9413,8 +9292,8 @@ operation:
                   summary: DTO estricte de transport per a una observació física de
                     tancament i la seva prova.
                 InventoryPriorClosingLinkRequest:
-                  summary: DTO estricte de transport per a un vincle amb el tancament
-                    autoritatiu immediatament anterior.
+                  summary: Un vincle amb el tancament immediatament anterior que té
+                    autoritat.
                 PhysicalClosingEvidence:
                   summary: Prova opaca vinculada a un digest que dona suport a un
                     tancament físic.
@@ -9422,8 +9301,8 @@ operation:
                   summary: Rols tancats de prova necessaris per fonamentar un tancament
                     físic.
                 PriorClosingContinuityEvidence:
-                  summary: Prova vinculada a un digest del tancament autoritatiu immediatament
-                    anterior.
+                  summary: Prova vinculada a un digest del tancament immediatament
+                    anterior que té autoritat.
                 PublicDecimal:
                   summary: Un discriminador decimal explícit conserva el tipus escalar
                     d'una dada.
@@ -9471,8 +9350,8 @@ operation:
                   summary: Rols tancats de prova necessaris per fonamentar un tancament
                     físic.
                 PriorClosingContinuityEvidence:
-                  summary: Prova vinculada a un digest del tancament autoritatiu immediatament
-                    anterior.
+                  summary: Prova vinculada a un digest del tancament immediatament
+                    anterior que té autoritat.
                 PublicDecimal:
                   summary: Un discriminador decimal explícit conserva el tipus escalar
                     d'una dada.
@@ -9677,21 +9556,8 @@ operation:
                 summary: Entrada de línia tancada i segura per a JSON que el treballador
                   resol en una línia canònica amb data.
               InvoiceKind:
-                summary: 'Si l''autònom va emetre o va rebre la factura.
-
-
-                  Enumeració canònica única que abasta tant el classificador de substrat
-                  (``IvaInvoiceClassificationCriteria.direction``) com els registres
-                  del llibre i de factures (``Invoice.kind``). Substitueix la divisió
-                  anterior entre ``InvoiceDirection`` (substrat) i :class:`InvoiceKind`
-                  (factures), que tenien una semàntica idèntica amb valors de cadena
-                  en minúscules i majúscules que no coincidien. Els valors van en
-                  minúscules per alinear-se amb els selectors del registre TOML (``invoice_direction
-                  = "issued"``).
-
-
-                  Atributs: ISSUED: L''autònom és l''emissor (venda). RECEIVED: L''autònom
-                  és el destinatari (compra).'
+                summary: Si l'autònom va emetre la factura (``ISSUED``, una venda)
+                  o la va rebre (``RECEIVED``, una compra).
               PublicDecimal:
                 summary: Un discriminador decimal explícit conserva el tipus escalar
                   d'una dada.
@@ -9704,21 +9570,8 @@ operation:
           request:
             model:
               InvoiceKind:
-                summary: 'Si l''autònom va emetre o va rebre la factura.
-
-
-                  Enumeració canònica única que abasta tant el classificador de substrat
-                  (``IvaInvoiceClassificationCriteria.direction``) com els registres
-                  del llibre i de factures (``Invoice.kind``). Substitueix la divisió
-                  anterior entre ``InvoiceDirection`` (substrat) i :class:`InvoiceKind`
-                  (factures), que tenien una semàntica idèntica amb valors de cadena
-                  en minúscules i majúscules que no coincidien. Els valors van en
-                  minúscules per alinear-se amb els selectors del registre TOML (``invoice_direction
-                  = "issued"``).
-
-
-                  Atributs: ISSUED: L''autònom és l''emissor (venda). RECEIVED: L''autònom
-                  és el destinatari (compra).'
+                summary: Si l'autònom va emetre la factura (``ISSUED``, una venda)
+                  o la va rebre (``RECEIVED``, una compra).
         import:
           description: Importa factures des d'un fitxer de factura electrònica.
           name: Importar factures
@@ -9739,21 +9592,8 @@ operation:
                   ``UNMAPPED`` declara que la columna no es fa servir, cosa que també
                   impedeix que la llegeixin la coincidència exacta i el carril d''assignació.'
               InvoiceKind:
-                summary: 'Si l''autònom va emetre o va rebre la factura.
-
-
-                  Enumeració canònica única que abasta tant el classificador de substrat
-                  (``IvaInvoiceClassificationCriteria.direction``) com els registres
-                  del llibre i de factures (``Invoice.kind``). Substitueix la divisió
-                  anterior entre ``InvoiceDirection`` (substrat) i :class:`InvoiceKind`
-                  (factures), que tenien una semàntica idèntica amb valors de cadena
-                  en minúscules i majúscules que no coincidien. Els valors van en
-                  minúscules per alinear-se amb els selectors del registre TOML (``invoice_direction
-                  = "issued"``).
-
-
-                  Atributs: ISSUED: L''autònom és l''emissor (venda). RECEIVED: L''autònom
-                  és el destinatari (compra).'
+                summary: Si l'autònom va emetre la factura (``ISSUED``, una venda)
+                  o la va rebre (``RECEIVED``, una compra).
         import-stream:
           description: Previsualitza un llibre XLSX protegit per al perfil autenticat
             o aplica’l amb el SHA-256 de la previsualització.
@@ -9775,42 +9615,16 @@ operation:
                   ``UNMAPPED`` declara que la columna no es fa servir, cosa que també
                   impedeix que la llegeixin la coincidència exacta i el carril d''assignació.'
               InvoiceKind:
-                summary: 'Si l''autònom va emetre o va rebre la factura.
-
-
-                  Enumeració canònica única que abasta tant el classificador de substrat
-                  (``IvaInvoiceClassificationCriteria.direction``) com els registres
-                  del llibre i de factures (``Invoice.kind``). Substitueix la divisió
-                  anterior entre ``InvoiceDirection`` (substrat) i :class:`InvoiceKind`
-                  (factures), que tenien una semàntica idèntica amb valors de cadena
-                  en minúscules i majúscules que no coincidien. Els valors van en
-                  minúscules per alinear-se amb els selectors del registre TOML (``invoice_direction
-                  = "issued"``).
-
-
-                  Atributs: ISSUED: L''autònom és l''emissor (venda). RECEIVED: L''autònom
-                  és el destinatari (compra).'
+                summary: Si l'autònom va emetre la factura (``ISSUED``, una venda)
+                  o la va rebre (``RECEIVED``, una compra).
         list:
           description: Llista les factures dels teus registres.
           name: Factures
           request:
             model:
               InvoiceKind:
-                summary: 'Si l''autònom va emetre o va rebre la factura.
-
-
-                  Enumeració canònica única que abasta tant el classificador de substrat
-                  (``IvaInvoiceClassificationCriteria.direction``) com els registres
-                  del llibre i de factures (``Invoice.kind``). Substitueix la divisió
-                  anterior entre ``InvoiceDirection`` (substrat) i :class:`InvoiceKind`
-                  (factures), que tenien una semàntica idèntica amb valors de cadena
-                  en minúscules i majúscules que no coincidien. Els valors van en
-                  minúscules per alinear-se amb els selectors del registre TOML (``invoice_direction
-                  = "issued"``).
-
-
-                  Atributs: ISSUED: L''autònom és l''emissor (venda). RECEIVED: L''autònom
-                  és el destinatari (compra).'
+                summary: Si l'autònom va emetre la factura (``ISSUED``, una venda)
+                  o la va rebre (``RECEIVED``, una compra).
               PageCursor:
                 summary: El cursor que va retornar la pàgina anterior, per llegir
                   les factures que hi van després. Omet-lo per començar per la factura
@@ -9861,21 +9675,8 @@ operation:
                 summary: El que una correcció torna a declarar de la factura emmagatzemada
                   que corregeix; res d'això es llegeix de l'emmagatzematge.
               InvoiceKind:
-                summary: 'Si l''autònom va emetre o va rebre la factura.
-
-
-                  Enumeració canònica única que abasta tant el classificador de substrat
-                  (``IvaInvoiceClassificationCriteria.direction``) com els registres
-                  del llibre i de factures (``Invoice.kind``). Substitueix la divisió
-                  anterior entre ``InvoiceDirection`` (substrat) i :class:`InvoiceKind`
-                  (factures), que tenien una semàntica idèntica amb valors de cadena
-                  en minúscules i majúscules que no coincidien. Els valors van en
-                  minúscules per alinear-se amb els selectors del registre TOML (``invoice_direction
-                  = "issued"``).
-
-
-                  Atributs: ISSUED: L''autònom és l''emissor (venda). RECEIVED: L''autònom
-                  és el destinatari (compra).'
+                summary: Si l'autònom va emetre la factura (``ISSUED``, una venda)
+                  o la va rebre (``RECEIVED``, una compra).
               PublicDecimal:
                 summary: Un discriminador decimal explícit conserva el tipus escalar
                   d'una dada.
@@ -9897,21 +9698,8 @@ operation:
                 summary: 'Un document emmagatzemat que es conserva com a origen d''una
                   factura: només el seu nom de fitxer, què és i quan es va emmagatzemar.'
               InvoiceKind:
-                summary: 'Si l''autònom va emetre o va rebre la factura.
-
-
-                  Enumeració canònica única que abasta tant el classificador de substrat
-                  (``IvaInvoiceClassificationCriteria.direction``) com els registres
-                  del llibre i de factures (``Invoice.kind``). Substitueix la divisió
-                  anterior entre ``InvoiceDirection`` (substrat) i :class:`InvoiceKind`
-                  (factures), que tenien una semàntica idèntica amb valors de cadena
-                  en minúscules i majúscules que no coincidien. Els valors van en
-                  minúscules per alinear-se amb els selectors del registre TOML (``invoice_direction
-                  = "issued"``).
-
-
-                  Atributs: ISSUED: L''autònom és l''emissor (venda). RECEIVED: L''autònom
-                  és el destinatari (compra).'
+                summary: Si l'autònom va emetre la factura (``ISSUED``, una venda)
+                  o la va rebre (``RECEIVED``, una compra).
               InvoiceLineSnapshot:
                 summary: Només els camps de línia que emet la càrrega útil existent
                   de la CLI del catàleg.
@@ -9940,8 +9728,8 @@ operation:
                 summary: 'El moviment que anomena la referència de pagament d''una
                   factura: el seu dia, concepte i import.'
               InvoiceUpdatePatch:
-                summary: Una màscara explícita de camps conserva els valors omesos
-                  a través de la serialització completa de transport.
+                summary: Els camps de la factura que es canvien; els valors que omet
+                  es conserven.
               InvoiceUpdateValues:
                 summary: Valors de correcció segurs per al transport; la selecció
                   la porta la màscara de camps del pedaç.
@@ -9976,21 +9764,8 @@ operation:
                 summary: Lletres de clau d'operació del Model 349 que porten els registres
                   de factures.
               InvoiceKind:
-                summary: 'Si l''autònom va emetre o va rebre la factura.
-
-
-                  Enumeració canònica única que abasta tant el classificador de substrat
-                  (``IvaInvoiceClassificationCriteria.direction``) com els registres
-                  del llibre i de factures (``Invoice.kind``). Substitueix la divisió
-                  anterior entre ``InvoiceDirection`` (substrat) i :class:`InvoiceKind`
-                  (factures), que tenien una semàntica idèntica amb valors de cadena
-                  en minúscules i majúscules que no coincidien. Els valors van en
-                  minúscules per alinear-se amb els selectors del registre TOML (``invoice_direction
-                  = "issued"``).
-
-
-                  Atributs: ISSUED: L''autònom és l''emissor (venda). RECEIVED: L''autònom
-                  és el destinatari (compra).'
+                summary: Si l'autònom va emetre la factura (``ISSUED``, una venda)
+                  o la va rebre (``RECEIVED``, una compra).
       known-values:
         description: Llista els valors ja usats als teus registres per reutilitzar-los.
         name: Valors ja usats
@@ -10173,11 +9948,11 @@ operation:
                 summary: A quin sistema de previsió social va una aportació, tal com
                   el veu la declaració del contribuent.
               PrevisionSocialClave:
-                summary: 'La clave del Model 345 (registro de tipo 2, posició 82):
+                summary: 'La clau del Model 345 (registre de tipus 2, posició 82):
                   qui va pagar, en quin instrument.'
               PrevisionSocialSubclave:
-                summary: La subclave del Model 345 (posicions 83-84); el seu significat
-                  depèn de la clave.
+                summary: La subclau del Model 345 (posicions 83-84); el seu significat
+                  depèn de la clau.
               PublicDecimal:
                 summary: Un discriminador decimal explícit conserva el tipus escalar
                   d'una dada.
@@ -10187,11 +9962,11 @@ operation:
           request:
             model:
               PrevisionSocialClave:
-                summary: 'La clave del Model 345 (registro de tipo 2, posició 82):
+                summary: 'La clau del Model 345 (registre de tipus 2, posició 82):
                   qui va pagar, en quin instrument.'
               PrevisionSocialSubclave:
-                summary: La subclave del Model 345 (posicions 83-84); el seu significat
-                  depèn de la clave.
+                summary: La subclau del Model 345 (posicions 83-84); el seu significat
+                  depèn de la clau.
       prorrata:
         declare_gross:
           description: Declara l'IVA deduïble d'un període anterior abans de la prorrata.
@@ -10327,21 +10102,21 @@ operation:
           request:
             model:
               RetencionSoportadaClase:
-                summary: 'La classe de renda sobre la qual es va practicar la retención
+                summary: 'La classe de renda sobre la qual es va practicar la retenció
                   d''un pagador.
 
 
                   Les classes segueixen el desglossament oficial del bloc de crèdits
                   anuals (la llista de retenciones e ingresos a cuenta del manual
                   de la Renda 2024, i l''art. 75 del RIRPF per a les rendes subjectes
-                  a retención). Els lloguers urbans porten dos tokens perquè el manual
-                  col·loca la seva retención en una mateixa classe, siguin o no una
+                  a retenció). Els lloguers urbans porten dos tokens perquè el manual
+                  col·loca la seva retenció en una mateixa classe, siguin o no una
                   activitat econòmica, i l''exclou de la classe d''activitats, mentre
                   que tots dos arriben de fonts diferents.
 
 
-                  Els pagos fraccionados, les cuotas de l''impost de no residents
-                  i la retención de la Directiva 2003/48 no són classes de renda per
+                  Els pagos fraccionados, les quotes de l''impost de no residents
+                  i la retenció de la Directiva 2003/48 no són classes de renda per
                   pagador i no tenen token.'
         list:
           description: Llista els certificats de retencions desats d'un exercici.
@@ -10360,21 +10135,21 @@ operation:
                 summary: Un discriminador decimal explícit conserva el tipus escalar
                   d'una dada.
               RetencionSoportadaClase:
-                summary: 'La classe de renda sobre la qual es va practicar la retención
+                summary: 'La classe de renda sobre la qual es va practicar la retenció
                   d''un pagador.
 
 
                   Les classes segueixen el desglossament oficial del bloc de crèdits
                   anuals (la llista de retenciones e ingresos a cuenta del manual
                   de la Renda 2024, i l''art. 75 del RIRPF per a les rendes subjectes
-                  a retención). Els lloguers urbans porten dos tokens perquè el manual
-                  col·loca la seva retención en una mateixa classe, siguin o no una
+                  a retenció). Els lloguers urbans porten dos tokens perquè el manual
+                  col·loca la seva retenció en una mateixa classe, siguin o no una
                   activitat econòmica, i l''exclou de la classe d''activitats, mentre
                   que tots dos arriben de fonts diferents.
 
 
-                  Els pagos fraccionados, les cuotas de l''impost de no residents
-                  i la retención de la Directiva 2003/48 no són classes de renda per
+                  Els pagos fraccionados, les quotes de l''impost de no residents
+                  i la retenció de la Directiva 2003/48 no són classes de renda per
                   pagador i no tenen token.'
               RetencionSoportadaOrigen:
                 summary: Qui declara les xifres d'un registre.
@@ -10384,21 +10159,21 @@ operation:
           request:
             model:
               RetencionSoportadaClase:
-                summary: 'La classe de renda sobre la qual es va practicar la retención
+                summary: 'La classe de renda sobre la qual es va practicar la retenció
                   d''un pagador.
 
 
                   Les classes segueixen el desglossament oficial del bloc de crèdits
                   anuals (la llista de retenciones e ingresos a cuenta del manual
                   de la Renda 2024, i l''art. 75 del RIRPF per a les rendes subjectes
-                  a retención). Els lloguers urbans porten dos tokens perquè el manual
-                  col·loca la seva retención en una mateixa classe, siguin o no una
+                  a retenció). Els lloguers urbans porten dos tokens perquè el manual
+                  col·loca la seva retenció en una mateixa classe, siguin o no una
                   activitat econòmica, i l''exclou de la classe d''activitats, mentre
                   que tots dos arriben de fonts diferents.
 
 
-                  Els pagos fraccionados, les cuotas de l''impost de no residents
-                  i la retención de la Directiva 2003/48 no són classes de renda per
+                  Els pagos fraccionados, les quotes de l''impost de no residents
+                  i la retenció de la Directiva 2003/48 no són classes de renda per
                   pagador i no tenen token.'
         withdraw_absence:
           description: Retira la teva indicació que no hi va haver retencions.
@@ -10406,21 +10181,21 @@ operation:
           request:
             model:
               RetencionSoportadaClase:
-                summary: 'La classe de renda sobre la qual es va practicar la retención
+                summary: 'La classe de renda sobre la qual es va practicar la retenció
                   d''un pagador.
 
 
                   Les classes segueixen el desglossament oficial del bloc de crèdits
                   anuals (la llista de retenciones e ingresos a cuenta del manual
                   de la Renda 2024, i l''art. 75 del RIRPF per a les rendes subjectes
-                  a retención). Els lloguers urbans porten dos tokens perquè el manual
-                  col·loca la seva retención en una mateixa classe, siguin o no una
+                  a retenció). Els lloguers urbans porten dos tokens perquè el manual
+                  col·loca la seva retenció en una mateixa classe, siguin o no una
                   activitat econòmica, i l''exclou de la classe d''activitats, mentre
                   que tots dos arriben de fonts diferents.
 
 
-                  Els pagos fraccionados, les cuotas de l''impost de no residents
-                  i la retención de la Directiva 2003/48 no són classes de renda per
+                  Els pagos fraccionados, les quotes de l''impost de no residents
+                  i la retenció de la Directiva 2003/48 no són classes de renda per
                   pagador i no tenen token.'
       review:
         description: Llista els moviments que necessiten la teva revisió.
@@ -10552,7 +10327,7 @@ operation:
             model:
               LedgerStagedCell:
                 summary: 'Un canvi preparat: un valor que establir, o un esborrat
-                  quan ``value`` és null.'
+                  quan ``value`` és ``null``.'
               LedgerStagedDraft:
                 summary: Un moviment nou que encara no està emmagatzemat.
               LedgerStagedDraftField:
@@ -10637,9 +10412,9 @@ operation:
 
 
                     ``fields`` anomena les propietats que du el conjunt; una propietat
-                    seleccionada el valor de la qual és null s''esborra, i tot valor
-                    no seleccionat ha de ser null. És també el que la finestra copia
-                    d''un moviment i enganxa en d''altres.'
+                    seleccionada el valor de la qual és ``null`` s''esborra, i tot
+                    valor no seleccionat ha de ser ``null``. És també el que la finestra
+                    copia d''un moviment i enganxa en d''altres.'
                 OutputLanguage:
                   summary: 'Enumeració tancada de les etiquetes BCP-47 de l''idioma
                     de sortida de la CLI i l''API.
@@ -10661,8 +10436,8 @@ operation:
 
 
                   ``fields`` anomena les propietats que du el conjunt; una propietat
-                  seleccionada el valor de la qual és null s''esborra, i tot valor
-                  no seleccionat ha de ser null. És també el que la finestra copia
+                  seleccionada el valor de la qual és ``null`` s''esborra, i tot valor
+                  no seleccionat ha de ser ``null``. És també el que la finestra copia
                   d''un moviment i enganxa en d''altres.'
               OutputLanguage:
                 summary: 'Enumeració tancada de les etiquetes BCP-47 de l''idioma
@@ -11140,19 +10915,8 @@ operation:
           request:
             model:
               ModeloEditApplyBaselineV1:
-                summary: 'Reflex de transport de ModeloEditBaselineV1 amb un codi
-                  de model com a cadena simple.
-
-
-                  Tots els camps de ModeloEditBaselineV1 excepte ``modelo`` ja creuen
-                  amb seguretat la càrrega d''una operació: Hex64Str, str acotat amb
-                  Annotated, Period i la unió de superfícies permeses són formes simples
-                  de Pydantic sense esquema central personalitzat. Només el ``ModeloCode``
-                  del domini ho té: és una subclasse de str que personalitza el seu
-                  esquema central de Pydantic, i la barrera del graf de càrregues
-                  de les operacions el rebutja dins d''una càrrega de sol·licitud
-                  registrada, per la qual cosa només aquest camp es reflecteix aquí.
-                  ``to_baseline`` el torna a validar mitjançant el tipus real.'
+                summary: La base sobre la qual es va preparar l'edició, amb el codi
+                  de model com a text simple.
               ModeloEditBindingIntentKind:
                 summary: 'Les intencions d''edició de reemplaçament d''enllaç diferents;
                   que l''adreça falti vol dir UNCHANGED.
@@ -11189,66 +10953,21 @@ operation:
                   i una versió de manifest mai no substitueix un resum criptogràfic
                   de definició o de conjunt de contractes.'
               ModeloEditDetailRowIntentKind:
-                summary: 'Les intencions d''edició tancades de ``ModeloDetailRow``,
-                  adreçades per clau natural.
-
-
-                  ``MOVE_ROW`` NO n''és membre, a propòsit. El número d''ocurrència
-                  física d''un registre de fila en el fitxer exportat NO depèn gens
-                  de l''ordre que aporti qui crida: tots els resolutors productors
-                  de files de :mod:`domain.calculations.registry.detail_record_bindings`
-                  (``resolve_atribucion_binding_row_values``, ``_build_related_party_rows``,
-                  ``_build_foreign_asset_rows`` i els seus germans) ordenen les files
-                  per una clau de contingut -- ``(country_code, tax_id)`` o equivalent
-                  -- ABANS que ``enumerate(..., 1)`` assigni els índexs de fila, de
-                  manera que dues crides que aporten les mateixes files en un altre
-                  ordre generen fitxers idèntics byte a byte (l''ordre de cada constructor
-                  està demostrat a ``cadrumo.domain.calculations.registry.tests.test_detail_record_row_builders``).
-                  El disseny de registre de l''AEAT per a aquestes famílies de registres
-                  identifica cada registre repetit pel seu contingut declarat (NIF
-                  del membre o de la contrapart, identificador del bé, clau/subclau)
-                  i no per una seqüència obligatòria -- no hi ha cap "ordre declarat"
-                  que l''AEAT pugui llegir ni que una reordenació pugui canviar. En
-                  coherència, l''adreça de contingut de la revisió del càlcul també
-                  és INDIFERENT a l''ordre (``_canonical_detail_rows`` ordena per
-                  ``(row_type, nif-like)`` precisament perquè "els operadors puguin
-                  aportar les files en qualsevol ordre"). Per tant, una reordenació
-                  pura calcula el MATEIX id de revisió I genera els MATEIXOS bytes
-                  de fitxer que la revisió existent, així que la branca de resultat
-                  duplicat de la capa de persistència amb comparar-i-intercanviar
-                  protegida l''absorbiria sense avisar i retornaria la revisió existent
-                  -- la reordenació demanada no es desaria mai i, encara que es desés,
-                  no canviaria res d''observable. Construir MOVE_ROW sobre la forma
-                  actual de l''adreça de contingut lliuraria un control sense cap
-                  efecte adreçable.'
+                summary: 'Les intencions d''edició de les files de detall, cadascuna
+                  adreçada per la clau natural de la fila. Les files no es poden reordenar:
+                  el seu ordre al fitxer exportat depèn del seu contingut.'
               ModeloEditMutationFamily:
                 summary: El conjunt tancat d'efectes executats per edició que cobreix
                   aquest contracte V1.
               ModeloEditNonWritableBindingOverrideSurfaceEntryV1:
-                summary: Un binding que la base exposa com a bloquejat per a sobreescriptura,
+                summary: Una vinculació que la base bloqueja per a la sobreescriptura,
                   amb el seu motiu.
               ModeloEditNonWritableReason:
-                summary: 'Per què una adreça de la superfície permesa no es pot escriure
-                  en aquesta base.
-
-
-                  ``ROW_FIELD_TEMPLATE`` és una casella que representa un camp d''una
-                  fila repetida, no un valor escalar; ``VALUE_CHANNEL_UNAVAILABLE``
-                  és una adreça el tipus de valor de la qual encara no té canal d''entrada
-                  al motor (caselles de data i d''any, bindings que consumeixen dates
-                  i conjunts de files). ``SOURCE_LOCKED`` és un binding que pertany
-                  a una font determinista i la sobreescriptura del qual faria que
-                  la declaració deixés de reflectir els registres que suma; ``OVERRIDE_POLICY_UNDECIDED``
-                  és un binding el tipus de font del qual encara no té una política
-                  de sobreescriptura fonamentada. ``NOT_READ_BY_CALCULATION`` és un
-                  binding que el càlcul no llegeix per al període d''aquesta declaració,
-                  de manera que sobreescriure''l no canviaria res del que mostra la
-                  declaració; també ho és un arrossegament que no anomena cap període
-                  anterior que llegir per a aquest, com els arrossegaments de trimestres
-                  anteriors del primer trimestre: el càlcul en llegeix el zero demostrat,
-                  mai una xifra declarada. Un binding que un grup repetit omple fila
-                  a fila també és ``ROW_FIELD_TEMPLATE``: representa una columna de
-                  línies.'
+                summary: 'Per què una adreça permesa no es pot escriure en aquesta
+                  base: un camp d''una fila repetida, un tipus de valor que encara
+                  no admet entrada, un valor que pertany a una font, una font sense
+                  política de sobreescriptura encara, o un valor que el càlcul no
+                  llegeix per a aquest període.'
               ModeloEditNonWritableRowGroupSurfaceEntryV1:
                 summary: Un grup de files repetides que la base exposa com de només
                   lectura, amb el seu motiu.
@@ -11265,20 +10984,13 @@ operation:
                   fracció (màxim declarat 1). Una raó sense cap dels dos és ``UNDECLARED``
                   i un editor ho ha d''indicar en lloc d''endevinar un factor de cent.'
               ModeloEditRowIntentKind:
-                summary: Les intencions tancades d'edició de files repetibles; MOVE_ROW
-                  requereix grups reordenables.
+                summary: Les intencions d'edició de files repetibles; moure una fila
+                  requereix un grup l'ordre del qual pugui canviar.
               ModeloEditScalarIntentKind:
-                summary: 'Les tres intencions escalars d''edició, diferents entre
-                  elles; l''absència d''adreça vol dir UNCHANGED.
-
-
-                  Cadascuna actua sobre l''entrada de la casella a la capa de l''operador
-                  de la revisió: ``SET_TYPED_VALUE`` substitueix el valor de l''operador
-                  (i retira una anul·lació anterior), ``CLEAR_DECLARED_VALUE`` l''elimina
-                  i registra una anul·lació explícita quan cap font alimenta la casella,
-                  i ``RESTORE_SOURCE_VALUE`` l''elimina sense registrar anul·lació,
-                  de manera que tornen a prevaldre els nivells de font. Retirar la
-                  sobreescriptura d''un binding es fa per binding -- vegeu :class:`ModeloEditBindingIntentKind`.'
+                summary: 'Les tres intencions d''edició d''una casella: fixar un valor
+                  tipat (``SET_TYPED_VALUE``), esborrar el valor declarat (``CLEAR_DECLARED_VALUE``)
+                  o restaurar el valor de la font (``RESTORE_SOURCE_VALUE``); sense
+                  adreça vol dir ``UNCHANGED``.'
               ModeloEditSchemaIdentityV1:
                 summary: 'La identitat d''esquema pròpia del contracte d''edició:
                   una coordenada de comparar-i-intercanviar, no una dada per mostrar.
@@ -11305,38 +11017,15 @@ operation:
                 summary: El tipus de valor que admet una adreça, amb independència
                   de com s'escrigui.
               ModeloEditValueGrammarV1:
-                summary: 'Tot el que un editor i l''analitzador necessiten per llegir
-                  el valor d''una adreça; no conté cap valor.
-
-
-                  ``data_type`` és el token del registre de l''adreça (un tipus de
-                  dada de casella o un tipus de dada de valor de binding). ``minimum``
-                  i ``maximum`` són text decimal canònic; :meth:`minimum_value` i
-                  :meth:`maximum_value` els llegeixen. ``max_fraction_digits`` és
-                  ``None`` quan el registre no indica precisió. ``pattern`` és el
-                  patró de text declarat pel registre, que s''usa per validar i no
-                  es mostra mai. ``constraints_declared`` és fals en el cas habitual
-                  d''una adreça la fila de registre de la qual no indica cap restricció,
-                  cosa que un editor mostra com a tal.'
+                summary: 'Tot el que un editor necessita per llegir el valor d''una
+                  adreça: el tipus de dada, els límits, la precisió i el patró; no
+                  conté cap valor.'
               ModeloEditWritableBindingOverrideSurfaceEntryV1:
-                summary: 'Un binding per al qual la base admet la sobreescriptura
-                  ``--binding`` de cara a l''operador.
-
-
-                  Diferent d''una entrada escalar o de grup de files: adreça ``CalculationRevision.binding_overrides``
-                  (clau ``BindingId``), mai una casella, perquè la majoria dels bindings
-                  elegibles -- sobretot un binding ``manual_input`` de camp de registre
-                  de fitxer BOE -- no tenen cap casella a través de la qual adreçar-los.'
+                summary: Una vinculació el valor de la qual l'operador pot sobreescriure
+                  amb ``--binding`` en aquesta base.
               ModeloEditWritableDetailRowSurfaceEntryV1:
-                summary: 'Un tipus de ``ModeloDetailRow`` que la base admet per a
-                  escriptura, adreçat per clau natural.
-
-
-                  Diferent de l''eix de grups de files amb clau ``BindingId`` (permanentment
-                  buit): aquest adreça el mecanisme genuí, repetible i tipat per contribuent
-                  de ``ModeloDetailRow``, admès segons la mateixa taula d''elegibilitat
-                  per model, real i aplicada, davant la qual :func:`~._calculation_modelo_adjustments.require_detail_rows_declared_for_their_owning_modelo`
-                  rebutja una fila que no hi concorda.'
+                summary: Un tipus de fila de detall que la base admet per escriure,
+                  identificat per la seva clau natural.
               ModeloEditWritableRowGroupSurfaceEntryV1:
                 summary: Un grup de files repetides que la base admet per a escriptura.
               ModeloEditWritableScalarSurfaceEntryV1:
@@ -11360,25 +11049,10 @@ operation:
         request:
           model:
             ModeloExportArtefact:
-              summary: 'Conjunt tancat d''artefactes que pot publicar una exportació
-                de model.
-
-
-                Atributs: FICHERO_BOE: El fitxer de presentació de l''AEAT, d''amplada
-                fixa o XML, per al model i el període de la revisió. És l''artefacte
-                que un operador presenta a l''AEAT; es rebutja quan la instantània
-                del registre de la revisió no genera aquest disseny. CALCULATION_REPORT_CSV:
-                L''informe de càlcul de la revisió com una taula delimitada amb columnes
-                fixes. Un registre local del que conté el càlcul, que mai no es pot
-                presentar a l''AEAT. CALCULATION_REPORT_PDF: L''informe de càlcul
-                de la revisió com a resum de càlcul signat: pàgines que llegeix una
-                persona, amb les dades pròpies de l''informe i una declaració d''integritat
-                signada. Un registre local, que mai no es pot presentar a l''AEAT
-                i que només es pot publicar on hi ha instal·lat l''extra opcional
-                ``pdf``. CALCULATION_REVIEW_XLSX: Un llibre de revisió desat i immutable,
-                amb la geometria original del formulari quan es conserva. Els esborranys
-                continuen sent provisionals; aquest llibre mai no es pot presentar
-                a l''AEAT.'
+              summary: 'Els fitxers que pot escriure una exportació de model: ``FICHERO_BOE``,
+                el fitxer que presentes a l''AEAT, i ``CALCULATION_REPORT_CSV``, ``CALCULATION_REPORT_PDF``
+                i ``CALCULATION_REVIEW_XLSX``, registres locals del càlcul que no
+                es poden presentar mai.'
             OutputLanguage:
               summary: 'Enumeració tancada de les etiquetes BCP-47 de l''idioma de
                 sortida de la CLI i l''API.
@@ -11402,32 +11076,10 @@ operation:
               summary: Si es manté o es cancel·la o modifica una domiciliació anterior
                 que compleix els requisits.
             RefundElection:
-              summary: 'L''elecció per presentació de l''operador sobre la destinació
-                d''un resultat negatiu del Model 303.
-
-
-                Un contribuent no inscrit al REDEME pot, en l''últim període de presentació
-                de l''any (la liquidació anual, Ley 37/1992 art. 116), optar per sol·licitar
-                la devolució d''un resultat negatiu (``DEVOLVER``) en lloc d''arrossegar
-                el crèdit (``COMPENSAR``). El valor per defecte és ``COMPENSAR``,
-                l''arrossegament no regressiu que no requereix sol·licitud expressa
-                i és l''única disposició lícita fora d''un període elegible. ``DEVOLVER``
-                és l''opció condicionada: només s''atén quan la porta d''elegibilitat
-                permet una devolució, i en cas contrari es rebutja.
-
-
-                La inscripció al REDEME es tracta com la política permanent de disposició
-                de devolució mensual; aquesta elecció per presentació és la sol·licitud
-                expressa i diferent que fa un contribuent no inscrit al REDEME per
-                a la liquidació anual.
-
-
-                Atributs: COMPENSAR: Mantenir el resultat negatiu com a compensació
-                (``C``), la disposició d''arrossegament per defecte. DEVOLVER: Sol·licitar
-                la devolució (``D``) mitjançant el resolutor compartit del Model 303.
-                El resolutor l''atén només quan :func:`domain.iva.refund_eligibility.resolve_refund_eligibility`
-                indica que el període pot retornar lícitament; en cas contrari llança
-                el rebuig de nivell d''aplicació de l''elecció de devolució.'
+              summary: 'Què fer amb un resultat negatiu del Model 303 en l''últim
+                període de l''any: compensar-lo (``COMPENSAR``, per defecte) o sol·licitar-ne
+                la devolució (``DEVOLVER``), que només s''accepta quan la llei permet
+                retornar aquest període.'
       export_archive:
         build:
           description: Desa una declaració i els seus documents en un arxiu ZIP.
@@ -11445,33 +11097,10 @@ operation:
                 summary: Si es manté o es cancel·la o modifica una domiciliació anterior
                   que compleix els requisits.
               RefundElection:
-                summary: 'L''elecció per presentació de l''operador sobre la destinació
-                  d''un resultat negatiu del Model 303.
-
-
-                  Un contribuent no inscrit al REDEME pot, en l''últim període de
-                  presentació de l''any (la liquidació anual, Ley 37/1992 art. 116),
-                  optar per sol·licitar la devolució d''un resultat negatiu (``DEVOLVER``)
-                  en lloc d''arrossegar el crèdit (``COMPENSAR``). El valor per defecte
-                  és ``COMPENSAR``, l''arrossegament no regressiu que no requereix
-                  sol·licitud expressa i és l''única disposició lícita fora d''un
-                  període elegible. ``DEVOLVER`` és l''opció condicionada: només s''atén
-                  quan la porta d''elegibilitat permet una devolució, i en cas contrari
-                  es rebutja.
-
-
-                  La inscripció al REDEME es tracta com la política permanent de disposició
-                  de devolució mensual; aquesta elecció per presentació és la sol·licitud
-                  expressa i diferent que fa un contribuent no inscrit al REDEME per
-                  a la liquidació anual.
-
-
-                  Atributs: COMPENSAR: Mantenir el resultat negatiu com a compensació
-                  (``C``), la disposició d''arrossegament per defecte. DEVOLVER: Sol·licitar
-                  la devolució (``D``) mitjançant el resolutor compartit del Model
-                  303. El resolutor l''atén només quan :func:`domain.iva.refund_eligibility.resolve_refund_eligibility`
-                  indica que el període pot retornar lícitament; en cas contrari llança
-                  el rebuig de nivell d''aplicació de l''elecció de devolució.'
+                summary: 'Què fer amb un resultat negatiu del Model 303 en l''últim
+                  període de l''any: compensar-lo (``COMPENSAR``, per defecte) o sol·licitar-ne
+                  la devolució (``DEVOLVER``), que només s''accepta quan la llei permet
+                  retornar aquest període.'
       filing_record:
         import:
           description: Importa el registre d'una declaració presentada fora de Cadrumo.
@@ -11568,8 +11197,8 @@ operation:
                 summary: Un parell camp/valor conservat a través de la custòdia xifrada
                   de l'operació.
               M145CommunicationPeriod:
-                summary: Tokens de període de comunicació local donats pel registre
-                  per al Model 145.
+                summary: Els períodes de comunicació que el registre recull per al
+                  Model 145.
         export:
           description: Desa una comunicació del Model 145 com a fitxer.
           name: Exportar un Model 145
@@ -11588,42 +11217,41 @@ operation:
         request:
           model:
             M360AmbitoEstablecimiento:
-              summary: On és establert el solicitante, cosa que decideix DR360 página
-                1 campos 41-43.
+              summary: On està establert el sol·licitant, cosa que decideix DR360
+                pàgina 1, camps 41-43.
             Modelo360ApartadoCorreos:
-              summary: 'Un apartat de correus espanyol: página 1 campos 36-40, i 98-102.'
+              summary: 'Un apartat de correus espanyol: pàgina 1, camps 36-40 i 98-102.'
             Modelo360CuentaTitularInput:
               summary: Dades introduïdes del titular; el codi de titular regulat es
                 resol en usar-lo.
             Modelo360DireccionExtranjero:
-              summary: 'L''adreça a l''estranger del representante, página 1 campos
+              summary: 'L''adreça a l''estranger del representant, pàgina 1, camps
                 93-97.
 
 
-                El solicitante no té cap bloc d''aquest tipus per omplir: DR360 prescriu
-                espais en els seus campos 31-35.'
+                El sol·licitant no té cap bloc d''aquest tipus per omplir: DR360 prescriu
+                espais en els seus camps 31-35.'
             Modelo360DomicilioEspana:
-              summary: 'Una adreça postal espanyola amb la forma de DR360: página
-                1 campos 16-30, i 78-92.'
+              summary: 'Una adreça de carrer espanyola amb la forma de DR360: pàgina
+                1, camps 16-30 i 78-92.'
             Modelo360EstablecimientoInput:
               summary: Establiment introduït i els seus codis territorials regulats
                 opcionals.
             Modelo360ProfileInput:
-              summary: Dades públiques d'entrada, independents dels serialitzadors
-                de persistència recolzats per l'autoritat.
+              summary: Les dades públiques que aporta la sol·licitud.
             Modelo360RepresentanteAccountInput:
-              summary: El compte del representante tal com s'introdueix; es valida
-                com a ``RefundAccount`` al worker.
+              summary: El compte del representant tal com s'introdueix; es comprova
+                com a compte de devolució.
             Modelo360RepresentanteFacts:
-              summary: 'El representante que actua en nom del solicitante (Orden EHA/789/2010
-                art. 2.1), campos 74-102.
+              summary: 'El representant que actua en nom del sol·licitant (Orden EHA/789/2010
+                art. 2.1), camps 74-102.
 
 
-                Un representante que es declara està identificat: el NIF i el nom
-                són la raó de ser del bloc, per la qual cosa cap dels dos no pot faltar
+                Un representant que es declara està identificat: el NIF i el nom són
+                la raó de ser del bloc, per la qual cosa cap dels dos no pot faltar
                 un cop present el bloc.'
             Modelo360SolicitanteInput:
-              summary: Contacte i establiment facilitats per a la solicitud.
+              summary: Contacte i establiment facilitats per a la sol·licitud.
             Modelo360SolicitudHeaderInput:
               summary: Capçalera introduïda, amb els codis de formulari comprovats
                 amb l'autoritat fixada en usar-la.
@@ -11664,11 +11292,11 @@ operation:
               summary: Reflex en el protocol de Modelo210AgrupacionRentaRow amb els
                 seus tipus com a caràcters.
             Modelo232VinculadaRowWireV1:
-              summary: Reflex en el protocol de Modelo232VinculadaRow que porta els
-                seus codis sense hidratar.
+              summary: Una fila d'operació vinculada del Model 232, amb els codis
+                tal com es van introduir.
             Modelo349OperadorRowWireV1:
-              summary: Reflex en el protocol de Modelo349OperadorRow amb el seu import
-                com a caràcters.
+              summary: Una fila d'operador del Model 349, amb l'import com el text
+                introduït.
             Modelo349RectificacionRowWireV1:
               summary: Reflex en el protocol de Modelo349RectificacionRow amb les
                 seves bases com a caràcters.
@@ -11698,34 +11326,12 @@ operation:
                 d'operació públic.
             QuickfileCalculationInputs:
               summary: Només els tres canals d'entrada escalars que exposa l'ordre
-                quickfile actual.
+                ``quickfile`` actual.
             RefundElection:
-              summary: 'L''elecció per presentació de l''operador sobre la destinació
-                d''un resultat negatiu del Model 303.
-
-
-                Un contribuent no inscrit al REDEME pot, en l''últim període de presentació
-                de l''any (la liquidació anual, Ley 37/1992 art. 116), optar per sol·licitar
-                la devolució d''un resultat negatiu (``DEVOLVER``) en lloc d''arrossegar
-                el crèdit (``COMPENSAR``). El valor per defecte és ``COMPENSAR``,
-                l''arrossegament no regressiu que no requereix sol·licitud expressa
-                i és l''única disposició lícita fora d''un període elegible. ``DEVOLVER``
-                és l''opció condicionada: només s''atén quan la porta d''elegibilitat
-                permet una devolució, i en cas contrari es rebutja.
-
-
-                La inscripció al REDEME es tracta com la política permanent de disposició
-                de devolució mensual; aquesta elecció per presentació és la sol·licitud
-                expressa i diferent que fa un contribuent no inscrit al REDEME per
-                a la liquidació anual.
-
-
-                Atributs: COMPENSAR: Mantenir el resultat negatiu com a compensació
-                (``C``), la disposició d''arrossegament per defecte. DEVOLVER: Sol·licitar
-                la devolució (``D``) mitjançant el resolutor compartit del Model 303.
-                El resolutor l''atén només quan :func:`domain.iva.refund_eligibility.resolve_refund_eligibility`
-                indica que el període pot retornar lícitament; en cas contrari llança
-                el rebuig de nivell d''aplicació de l''elecció de devolució.'
+              summary: 'Què fer amb un resultat negatiu del Model 303 en l''últim
+                període de l''any: compensar-lo (``COMPENSAR``, per defecte) o sol·licitar-ne
+                la devolució (``DEVOLVER``), que només s''accepta quan la llei permet
+                retornar aquest període.'
       readiness:
         description: Comprova què li falta a una declaració per poder preparar-la.
         name: Preparació d'una declaració
@@ -11781,13 +11387,9 @@ operation:
           request:
             model:
               ModeloReconciliationEvidenceKind:
-                summary: 'Etiquetes tancades d''evidència externa acceptades per les
-                  ordres de conciliació.
-
-
-                  ``DECLARATION`` fa la conciliació a nivell de casilla per als models
-                  inscrits a :data:`cadrumo.application.modelo.reconciliation.DECLARATION_RECONCILE_ROLE`;
-                  els altres models llancen :class:`ReconciliationDeclaracionSourceUnsupportedError`.'
+                summary: Els tipus de prova externa que accepta una conciliació. ``DECLARATION``
+                  concilia casella a casella només en els models que ho admeten; els
+                  altres models ho rebutgen.
         list:
           description: Llista les conciliacions de les teves declaracions amb l'AEAT.
           name: Conciliacions
@@ -11806,13 +11408,9 @@ operation:
           request:
             model:
               ModeloReconciliationEvidenceKind:
-                summary: 'Etiquetes tancades d''evidència externa acceptades per les
-                  ordres de conciliació.
-
-
-                  ``DECLARATION`` fa la conciliació a nivell de casilla per als models
-                  inscrits a :data:`cadrumo.application.modelo.reconciliation.DECLARATION_RECONCILE_ROLE`;
-                  els altres models llancen :class:`ReconciliationDeclaracionSourceUnsupportedError`.'
+                summary: Els tipus de prova externa que accepta una conciliació. ``DECLARATION``
+                  concilia casella a casella només en els models que ho admeten; els
+                  altres models ho rebutgen.
               PublicPeriod:
                 summary: Any i codi sense ganxos de coerció de domini en un esquema
                   d'operació públic.
@@ -11888,11 +11486,11 @@ operation:
                 summary: Reflex en el protocol de Modelo210AgrupacionRentaRow amb
                   els seus tipus com a caràcters.
               Modelo232VinculadaRowWireV1:
-                summary: Reflex en el protocol de Modelo232VinculadaRow que porta
-                  els seus codis sense hidratar.
+                summary: Una fila d'operació vinculada del Model 232, amb els codis
+                  tal com es van introduir.
               Modelo349OperadorRowWireV1:
-                summary: Reflex en el protocol de Modelo349OperadorRow amb el seu
-                  import com a caràcters.
+                summary: Una fila d'operador del Model 349, amb l'import com el text
+                  introduït.
               Modelo349RectificacionRowWireV1:
                 summary: Reflex en el protocol de Modelo349RectificacionRow amb les
                   seves bases com a caràcters.
@@ -11905,17 +11503,11 @@ operation:
 
                   Una rectificació només té sentit davant d''una base presentada concreta,
                   així que la sol·licitud anomena aquest registre i no una unitat
-                  de treball: la base aporta el mapa complet de casilles i les substitucions
+                  de treball: la base aporta el mapa complet de caselles i les substitucions
                   reemplacen només el que ha canviat.'
               ModeloWorkAmendOverride:
-                summary: 'Una casilla corregida i el valor que la substitueix.
-
-
-                  El valor es transmet com a CADENA decimal exacta i no com a nombre.
-                  Un esquema d''operació públic ha de validar i serialitzar amb la
-                  mateixa forma, i un Decimal simple no ho fa: accepta nombre o cadena
-                  i emet cadena. Portar els dígits evita aquesta asimetria i qualsevol
-                  conversió a coma flotant pel camí.'
+                summary: Una casella corregida i el valor que la substitueix, escrit
+                  com a text decimal exacte.
         amendment_context:
           description: Mostra la declaració presentada que corregiria una rectificació.
           name: Punt de partida d'una rectificació
@@ -11951,11 +11543,11 @@ operation:
                 summary: Reflex en el protocol de Modelo210AgrupacionRentaRow amb
                   els seus tipus com a caràcters.
               Modelo232VinculadaRowWireV1:
-                summary: Reflex en el protocol de Modelo232VinculadaRow que porta
-                  els seus codis sense hidratar.
+                summary: Una fila d'operació vinculada del Model 232, amb els codis
+                  tal com es van introduir.
               Modelo349OperadorRowWireV1:
-                summary: Reflex en el protocol de Modelo349OperadorRow amb el seu
-                  import com a caràcters.
+                summary: Una fila d'operador del Model 349, amb l'import com el text
+                  introduït.
               Modelo349RectificacionRowWireV1:
                 summary: Reflex en el protocol de Modelo349RectificacionRow amb les
                   seves bases com a caràcters.
@@ -11983,17 +11575,9 @@ operation:
                   període de liquidació de l''any i es rebutja en qualsevol altre;
                   l''executor aplica aquesta regla.'
               RescateType:
-                summary: 'El tipus de rescat de capital del pla de pensions (eix d''orientació
-                  LIRPF DT 12ª).
-
-
-                  Atributs: TOTAL: Es rescata d''una vegada tot el capital acumulat;
-                  s''aplica una única comprovació d''elegibilitat de la finestra temporal
-                  de l''apartat 3. PARCIAL: Retirades parcials esglaonades de la mateixa
-                  contingència. Tot cobrament parcial comparteix l''única finestra
-                  de l''apartat 3, mesurada una sola vegada des de l''any de la contingència
-                  (no es reinicia amb cada retirada), i un rescat mixt de capital
-                  i renda pot fer perdre el règim transitori.'
+                summary: 'Com es rescata el capital d''un pla de pensions: de cop
+                  (``TOTAL``) o en rescats parcials (``PARCIAL``), que comparteixen
+                  una única finestra temporal comptada des de l''any de la contingència.'
         casilla_help:
           description: Explica una casella del formulari de la declaració.
           name: Explicar una casella
@@ -12082,33 +11666,10 @@ operation:
                 summary: Si es manté o es cancel·la o modifica una domiciliació anterior
                   que compleix els requisits.
               RefundElection:
-                summary: 'L''elecció per presentació de l''operador sobre la destinació
-                  d''un resultat negatiu del Model 303.
-
-
-                  Un contribuent no inscrit al REDEME pot, en l''últim període de
-                  presentació de l''any (la liquidació anual, Ley 37/1992 art. 116),
-                  optar per sol·licitar la devolució d''un resultat negatiu (``DEVOLVER``)
-                  en lloc d''arrossegar el crèdit (``COMPENSAR``). El valor per defecte
-                  és ``COMPENSAR``, l''arrossegament no regressiu que no requereix
-                  sol·licitud expressa i és l''única disposició lícita fora d''un
-                  període elegible. ``DEVOLVER`` és l''opció condicionada: només s''atén
-                  quan la porta d''elegibilitat permet una devolució, i en cas contrari
-                  es rebutja.
-
-
-                  La inscripció al REDEME es tracta com la política permanent de disposició
-                  de devolució mensual; aquesta elecció per presentació és la sol·licitud
-                  expressa i diferent que fa un contribuent no inscrit al REDEME per
-                  a la liquidació anual.
-
-
-                  Atributs: COMPENSAR: Mantenir el resultat negatiu com a compensació
-                  (``C``), la disposició d''arrossegament per defecte. DEVOLVER: Sol·licitar
-                  la devolució (``D``) mitjançant el resolutor compartit del Model
-                  303. El resolutor l''atén només quan :func:`domain.iva.refund_eligibility.resolve_refund_eligibility`
-                  indica que el període pot retornar lícitament; en cas contrari llança
-                  el rebuig de nivell d''aplicació de l''elecció de devolució.'
+                summary: 'Què fer amb un resultat negatiu del Model 303 en l''últim
+                  període de l''any: compensar-lo (``COMPENSAR``, per defecte) o sol·licitar-ne
+                  la devolució (``DEVOLVER``), que només s''accepta quan la llei permet
+                  retornar aquest període.'
         filing_record:
           description: Mostra el registre de presentació d'una declaració.
           name: Presentació d'una declaració
@@ -12241,11 +11802,11 @@ operation:
                 summary: Reflex en el protocol de Modelo210AgrupacionRentaRow amb
                   els seus tipus com a caràcters.
               Modelo232VinculadaRowWireV1:
-                summary: Reflex en el protocol de Modelo232VinculadaRow que porta
-                  els seus codis sense hidratar.
+                summary: Una fila d'operació vinculada del Model 232, amb els codis
+                  tal com es van introduir.
               Modelo349OperadorRowWireV1:
-                summary: Reflex en el protocol de Modelo349OperadorRow amb el seu
-                  import com a caràcters.
+                summary: Una fila d'operador del Model 349, amb l'import com el text
+                  introduït.
               Modelo349RectificacionRowWireV1:
                 summary: Reflex en el protocol de Modelo349RectificacionRow amb les
                   seves bases com a caràcters.
@@ -12303,17 +11864,9 @@ operation:
                   cal incorporar primer el catàleg i després ampliar aquesta enumeració,
                   de manera que les comprovacions del carregador es mantinguin sincronitzades.'
               RescateType:
-                summary: 'El tipus de rescat de capital del pla de pensions (eix d''orientació
-                  LIRPF DT 12ª).
-
-
-                  Atributs: TOTAL: Es rescata d''una vegada tot el capital acumulat;
-                  s''aplica una única comprovació d''elegibilitat de la finestra temporal
-                  de l''apartat 3. PARCIAL: Retirades parcials esglaonades de la mateixa
-                  contingència. Tot cobrament parcial comparteix l''única finestra
-                  de l''apartat 3, mesurada una sola vegada des de l''any de la contingència
-                  (no es reinicia amb cada retirada), i un rescat mixt de capital
-                  i renda pot fer perdre el règim transitori.'
+                summary: 'Com es rescata el capital d''un pla de pensions: de cop
+                  (``TOTAL``) o en rescats parcials (``PARCIAL``), que comparteixen
+                  una única finestra temporal comptada des de l''any de la contingència.'
         wizard_context:
           description: Mostra les preguntes guiades d'una declaració.
           name: Guia d'una declaració
@@ -12345,7 +11898,7 @@ operation:
 
 
                   ``page`` conserva les execucions mostrades en aquesta pàgina; ``outcome``
-                  conserva les execucions conclouses amb aquesta condició terminal,
+                  conserva les execucions concloses amb aquesta condició terminal,
                   de manera que una execució encara en curs mai coincideix; ``started_from``
                   (inclusiu) i ``started_before`` (exclusiu) acoten quan va començar
                   una execució.'
@@ -12942,16 +12495,17 @@ operation:
                 que ha canviat es rebutja per obsoleta; torna a llegir des del cursor
                 0.'
             page_kind:
-              description: facts llegeix els valors guardats del contribuent; questions
-                aparella les respostes de configuració guardades amb indicacions canòniques,
-                ajuda i opcions (sense valors per defecte). questions cobreix els
-                camps escalars de la configuració, no totes les dades del perfil ni
-                les obligacions fiscals. status descriu només la disponibilitat bàsica
-                de la configuració. preferences llegeix només l'idioma de sortida
-                guardat. family_rows llegeix les files guardades de descendents i
-                ascendents amb la seva redacció, i les preguntes de la llar que la
-                configuració planteja a aquest perfil amb la resposta que indica cadascuna.
-                Llegeix les dades reals abans de preguntar a l'usuari.
+              description: '``facts`` llegeix els valors guardats del contribuent;
+                ``questions`` aparella les respostes de configuració guardades amb
+                indicacions canòniques, ajuda i opcions (sense valors per defecte).
+                ``questions`` cobreix els camps escalars de la configuració, no totes
+                les dades del perfil ni les obligacions fiscals. ``status`` descriu
+                només la disponibilitat bàsica de la configuració. ``preferences``
+                llegeix només l''idioma de sortida guardat. family_rows llegeix les
+                files guardades de descendents i ascendents amb la seva redacció,
+                i les preguntes de la llar que la configuració planteja a aquest perfil
+                amb la resposta que indica cadascuna. Llegeix les dades reals abans
+                de preguntar a l''usuari.'
           model:
             OutputLanguage:
               summary: 'Enumeració tancada de les etiquetes BCP-47 de l''idioma de
@@ -13109,54 +12663,22 @@ operation:
         summary: Reflex en el protocol de Modelo210AgrupacionRentaRow amb els seus
           tipus com a caràcters.
       Modelo232VinculadaRowWireV1:
-        summary: Reflex en el protocol de Modelo232VinculadaRow que porta els seus
-          codis sense hidratar.
+        summary: Una fila d'operació vinculada del Model 232, amb els codis tal com
+          es van introduir.
       Modelo349OperadorRowWireV1:
-        summary: Reflex en el protocol de Modelo349OperadorRow amb el seu import com
-          a caràcters.
+        summary: Una fila d'operador del Model 349, amb l'import com el text introduït.
       Modelo349RectificacionRowWireV1:
         summary: Reflex en el protocol de Modelo349RectificacionRow amb les seves
           bases com a caràcters.
       ModeloEditApplyBaselineV1:
-        summary: 'Reflex de transport de ModeloEditBaselineV1 amb un codi de model
-          com a cadena simple.
-
-
-          Tots els camps de ModeloEditBaselineV1 excepte ``modelo`` ja creuen amb
-          seguretat la càrrega d''una operació: Hex64Str, str acotat amb Annotated,
-          Period i la unió de superfícies permeses són formes simples de Pydantic
-          sense esquema central personalitzat. Només el ``ModeloCode`` del domini
-          ho té: és una subclasse de str que personalitza el seu esquema central de
-          Pydantic, i la barrera del graf de càrregues de les operacions el rebutja
-          dins d''una càrrega de sol·licitud registrada, per la qual cosa només aquest
-          camp es reflecteix aquí. ``to_baseline`` el torna a validar mitjançant el
-          tipus real.'
+        summary: La base sobre la qual es va preparar l'edició, amb el codi de model
+          com a text simple.
       ModeloEditApplyBindingIntentV1:
         summary: Rèplica de transport de ModeloBindingEditIntentV1 amb un valor segur
           per a la càrrega útil.
       ModeloEditApplyDetailRowAddressV1:
-        summary: 'Rèplica de transport de ModeloEditDetailRowAddressV1 que porta els
-          components de la clau.
-
-
-          L''adreça del domini conté una ``natural_key``: els propis camps d''identitat
-          de la fila units amb ``|``. Aquesta cadena unida és una cadena lliure acotada,
-          que té la mateixa forma que una frase de pas, de manera que la comprovació
-          del diari sense credencials la refusa pel token ``key`` del seu nom i cap
-          predicat d''esquema no podria distingir-les.
-
-
-          No s''eximeix res per esquivar això. La cadena unida és una comoditat derivada,
-          no informació: cada component és un dels camps d''identitat declarats de
-          la pròpia fila, que ja viatgen en clar a les rèpliques de fila d''aquest
-          mòdul i que aquesta mateixa comprovació ja admet. Per això hi creuen els
-          components, i ``to_address`` deriva la clau exactament com l''espera el
-          tipus del domini.
-
-
-          Portar els components és, a més, estrictament menys ambigu que portar la
-          unió, perquè un component que conté el separador no es distingeix d''una
-          frontera un cop unit.'
+        summary: L'adreça d'una fila de detall, expressada amb els components de la
+          seva clau natural.
       ModeloEditApplyDetailRowIntentV1:
         summary: Rèplica de transport de ModeloDetailRowEditIntentV1 amb una fila
           segura per a la càrrega útil.
@@ -13167,57 +12689,13 @@ operation:
         summary: Rèplica de transport de ModeloScalarEditIntentV1 amb un valor segur
           per a la càrrega útil.
       ModeloEditApplySubmissionV1:
-        summary: 'Rèplica de transport de ModeloEditSubmissionV1 que porta una línia
-          base segura per a la càrrega útil.
-
-
-          Les intencions d''escalar, de vinculació i de fila es repliquen només en
-          el seu camp ``value``: ``ModeloScalar`` (``Decimal | int | str | bool |
-          date | None``) no supera la comprovació d''identitat d''esquema de validació
-          i serialització de la porta del graf de càrregues útils de les operacions,
-          perquè ``Decimal`` es valida a partir d''un número o una cadena però sempre
-          es serialitza com a cadena. Tots els altres camps d''aquestes tres famílies
-          (adreces, tipus d''intenció, ``move_to_index``) ja són segurs per a la càrrega
-          útil i es transporten sense canvis. És una traducció total: tots els camps
-          de totes les intencions replicades es converteixen, res no es descarta.
-
-
-          ``detail_row_intents`` es transporta, amb un tipus de transport per cada
-          tipus de fila per model. Cadascun replica els camps ``Decimal`` de la seva
-          fila com els caràcters exactes enviats, i els dos tipus que hidraten codis
-          del registre els porten en brut perquè el tipus de fila real executi la
-          seva pròpia hidratació durant la traducció: una única hidratació compartida
-          amb la via ``--row key=value`` de la CLI, en lloc d''una segona còpia lliure
-          de divergir.
-
-
-          L''adreça també es replica, i deliberadament no replicant-ne la ``natural_key``:
-          vegeu :class:`ModeloEditApplyDetailRowAddressV1` per saber per què creuen
-          els components en lloc de la cadena derivada d''ells.
-
-
-          La càrrega útil replicada és ENTRADA, no autoritat: ``apply_modelo_edit``
-          torna a resoldre i a validar de manera independent cada coordenada al punt
-          de confirmació protegit, sigui el que sigui el que portés aquest tipus de
-          transport, de manera que una rèplica obsoleta o falsificada no pot donar-se
-          per bona: una discrepància aflora com el resultat tipificat sense efecte,
-          mai com una escriptura errònia.'
+        summary: 'Un enviament d''edició: la base sobre la qual es va preparar i les
+          seves intencions de casella, de vinculació i de fila, amb els valors com
+          el text introduït. L''edició es torna a comprovar completament quan s''aplica.'
       ModeloEditBindingAddressV1:
-        summary: 'Una adreça canònica de substitució de vinculació, identificada per
-          la identitat de la vinculació del registre.
-
-
-          Diferent de :class:`ModeloEditScalarAddressV1`: una substitució de vinculació
-          s''adreça a ``CalculationRevision.binding_overrides``, que s''identifica
-          per ``BindingId`` i mai per ``CasillaId``; la majoria de les vinculacions
-          substituïbles (en especial una vinculació ``manual_input`` de camp de registre
-          de fichero-BOE) no tenen cap casilla a través de la qual adreçar-s''hi.
-
-
-          ``row_identity`` anomena la fila d''un grup repetit de la qual parla una
-          declaració d''arrossegament, per a una vinculació la família de la qual
-          al registre es declara fila per fila; qualsevol altra intenció la deixa
-          absent, i una d''absent s''omet del bolcat.'
+        summary: L'adreça d'una sobreescriptura de vinculació, identificada per la
+          identitat de la vinculació al registre; per a una vinculació que es declara
+          fila a fila, ``row_identity`` anomena la fila.
       ModeloEditBindingIntentKind:
         summary: 'Les intencions d''edició de reemplaçament d''enllaç diferents; que
           l''adreça falti vol dir UNCHANGED.
@@ -13262,48 +12740,17 @@ operation:
           d''edició, de manera que cap aplicació ni entrada de superfície admet aquesta
           adreça.'
       ModeloEditDetailRowIntentKind:
-        summary: 'Les intencions d''edició tancades de ``ModeloDetailRow``, adreçades
-          per clau natural.
-
-
-          ``MOVE_ROW`` NO n''és membre, a propòsit. El número d''ocurrència física
-          d''un registre de fila en el fitxer exportat NO depèn gens de l''ordre que
-          aporti qui crida: tots els resolutors productors de files de :mod:`domain.calculations.registry.detail_record_bindings`
-          (``resolve_atribucion_binding_row_values``, ``_build_related_party_rows``,
-          ``_build_foreign_asset_rows`` i els seus germans) ordenen les files per
-          una clau de contingut -- ``(country_code, tax_id)`` o equivalent -- ABANS
-          que ``enumerate(..., 1)`` assigni els índexs de fila, de manera que dues
-          crides que aporten les mateixes files en un altre ordre generen fitxers
-          idèntics byte a byte (l''ordre de cada constructor està demostrat a ``cadrumo.domain.calculations.registry.tests.test_detail_record_row_builders``).
-          El disseny de registre de l''AEAT per a aquestes famílies de registres identifica
-          cada registre repetit pel seu contingut declarat (NIF del membre o de la
-          contrapart, identificador del bé, clau/subclau) i no per una seqüència obligatòria
-          -- no hi ha cap "ordre declarat" que l''AEAT pugui llegir ni que una reordenació
-          pugui canviar. En coherència, l''adreça de contingut de la revisió del càlcul
-          també és INDIFERENT a l''ordre (``_canonical_detail_rows`` ordena per ``(row_type,
-          nif-like)`` precisament perquè "els operadors puguin aportar les files en
-          qualsevol ordre"). Per tant, una reordenació pura calcula el MATEIX id de
-          revisió I genera els MATEIXOS bytes de fitxer que la revisió existent, així
-          que la branca de resultat duplicat de la capa de persistència amb comparar-i-intercanviar
-          protegida l''absorbiria sense avisar i retornaria la revisió existent --
-          la reordenació demanada no es desaria mai i, encara que es desés, no canviaria
-          res d''observable. Construir MOVE_ROW sobre la forma actual de l''adreça
-          de contingut lliuraria un control sense cap efecte adreçable.'
+        summary: 'Les intencions d''edició de les files de detall, cadascuna adreçada
+          per la clau natural de la fila. Les files no es poden reordenar: el seu
+          ordre al fitxer exportat depèn del seu contingut.'
       ModeloEditExistingRowAddressV1:
         summary: La coordenada canònica, emesa per l'aplicació, d'una fila repetida
           persistida.
       ModeloEditHeldChangeV1:
-        summary: 'Un canvi que un frontend manté des que va llegir el formulari, perquè
-          una comprovació prèvia digui què n''ha estat.
-
-
-          ``held_state`` és el resum de l''estat de la casella quan es va preparar
-          el canvi. Es deriva del valor de la casella, de manera que viatja només
-          dins l''enviament transitori, a la memòria del procés, i mai no arriba a
-          una petició, un diari ni un resultat; la comprovació prèvia respon només
-          amb què ha estat del canvi.'
+        summary: Un canvi que es manté des que es va llegir el formulari, perquè una
+          comprovació prèvia digui què n'ha estat.
       ModeloEditHeldKind:
-        summary: El tipus de canvi que un frontend manté en una casella.
+        summary: El tipus de canvi que es manté en una casella.
       ModeloEditMutationFamily:
         summary: El conjunt tancat d'efectes executats per edició que cobreix aquest
           contracte V1.
@@ -13316,28 +12763,13 @@ operation:
           de la fila i l''associa de nou amb aquesta correlació. Els índexs posicionals
           dels controls mai no són identitat.'
       ModeloEditNonWritableBindingOverrideSurfaceEntryV1:
-        summary: Un binding que la base exposa com a bloquejat per a sobreescriptura,
-          amb el seu motiu.
+        summary: Una vinculació que la base bloqueja per a la sobreescriptura, amb
+          el seu motiu.
       ModeloEditNonWritableReason:
-        summary: 'Per què una adreça de la superfície permesa no es pot escriure en
-          aquesta base.
-
-
-          ``ROW_FIELD_TEMPLATE`` és una casella que representa un camp d''una fila
-          repetida, no un valor escalar; ``VALUE_CHANNEL_UNAVAILABLE`` és una adreça
-          el tipus de valor de la qual encara no té canal d''entrada al motor (caselles
-          de data i d''any, bindings que consumeixen dates i conjunts de files). ``SOURCE_LOCKED``
-          és un binding que pertany a una font determinista i la sobreescriptura del
-          qual faria que la declaració deixés de reflectir els registres que suma;
-          ``OVERRIDE_POLICY_UNDECIDED`` és un binding el tipus de font del qual encara
-          no té una política de sobreescriptura fonamentada. ``NOT_READ_BY_CALCULATION``
-          és un binding que el càlcul no llegeix per al període d''aquesta declaració,
-          de manera que sobreescriure''l no canviaria res del que mostra la declaració;
-          també ho és un arrossegament que no anomena cap període anterior que llegir
-          per a aquest, com els arrossegaments de trimestres anteriors del primer
-          trimestre: el càlcul en llegeix el zero demostrat, mai una xifra declarada.
-          Un binding que un grup repetit omple fila a fila també és ``ROW_FIELD_TEMPLATE``:
-          representa una columna de línies.'
+        summary: 'Per què una adreça permesa no es pot escriure en aquesta base: un
+          camp d''una fila repetida, un tipus de valor que encara no admet entrada,
+          un valor que pertany a una font, una font sense política de sobreescriptura
+          encara, o un valor que el càlcul no llegeix per a aquest període.'
       ModeloEditNonWritableRowGroupSurfaceEntryV1:
         summary: Un grup de files repetides que la base exposa com de només lectura,
           amb el seu motiu.
@@ -13345,13 +12777,8 @@ operation:
         summary: Una adreça escalar que la base exposa com de només lectura, amb el
           seu motiu.
       ModeloEditParseRequestV1:
-        summary: 'Un lexema tipificat per a una adreça, en la configuració regional
-          en què la persona operadora el va escriure.
-
-
-          El lexema és transitori: s''exclou de tot bolcat i de ``repr``, de manera
-          que mai no pot arribar a un registre d''activitat, un avís ni un registre
-          persistit.'
+        summary: Una entrada escrita per a una adreça, en l'idioma en què la va escriure
+          l'operador. Mai no es registra ni es desa.
       ModeloEditRatioUnit:
         summary: 'Com es llegeix el valor d''una raó, quan el registre permet saber-ho.
 
@@ -13361,23 +12788,16 @@ operation:
           1). Una raó sense cap dels dos és ``UNDECLARED`` i un editor ho ha d''indicar
           en lloc d''endevinar un factor de cent.'
       ModeloEditRowIntentKind:
-        summary: Les intencions tancades d'edició de files repetibles; MOVE_ROW requereix
-          grups reordenables.
+        summary: Les intencions d'edició de files repetibles; moure una fila requereix
+          un grup l'ordre del qual pugui canviar.
       ModeloEditScalarAddressV1:
         summary: Una adreça escalar semàntica canònica, identificada per la identitat
           de la casilla del registre.
       ModeloEditScalarIntentKind:
-        summary: 'Les tres intencions escalars d''edició, diferents entre elles; l''absència
-          d''adreça vol dir UNCHANGED.
-
-
-          Cadascuna actua sobre l''entrada de la casella a la capa de l''operador
-          de la revisió: ``SET_TYPED_VALUE`` substitueix el valor de l''operador (i
-          retira una anul·lació anterior), ``CLEAR_DECLARED_VALUE`` l''elimina i registra
-          una anul·lació explícita quan cap font alimenta la casella, i ``RESTORE_SOURCE_VALUE``
-          l''elimina sense registrar anul·lació, de manera que tornen a prevaldre
-          els nivells de font. Retirar la sobreescriptura d''un binding es fa per
-          binding -- vegeu :class:`ModeloEditBindingIntentKind`.'
+        summary: 'Les tres intencions d''edició d''una casella: fixar un valor tipat
+          (``SET_TYPED_VALUE``), esborrar el valor declarat (``CLEAR_DECLARED_VALUE``)
+          o restaurar el valor de la font (``RESTORE_SOURCE_VALUE``); sense adreça
+          vol dir ``UNCHANGED``.'
       ModeloEditSchemaIdentityV1:
         summary: 'La identitat d''esquema pròpia del contracte d''edició: una coordenada
           de comparar-i-intercanviar, no una dada per mostrar.
@@ -13402,37 +12822,14 @@ operation:
         summary: El tipus de valor que admet una adreça, amb independència de com
           s'escrigui.
       ModeloEditValueGrammarV1:
-        summary: 'Tot el que un editor i l''analitzador necessiten per llegir el valor
-          d''una adreça; no conté cap valor.
-
-
-          ``data_type`` és el token del registre de l''adreça (un tipus de dada de
-          casella o un tipus de dada de valor de binding). ``minimum`` i ``maximum``
-          són text decimal canònic; :meth:`minimum_value` i :meth:`maximum_value`
-          els llegeixen. ``max_fraction_digits`` és ``None`` quan el registre no indica
-          precisió. ``pattern`` és el patró de text declarat pel registre, que s''usa
-          per validar i no es mostra mai. ``constraints_declared`` és fals en el cas
-          habitual d''una adreça la fila de registre de la qual no indica cap restricció,
-          cosa que un editor mostra com a tal.'
+        summary: 'Tot el que un editor necessita per llegir el valor d''una adreça:
+          el tipus de dada, els límits, la precisió i el patró; no conté cap valor.'
       ModeloEditWritableBindingOverrideSurfaceEntryV1:
-        summary: 'Un binding per al qual la base admet la sobreescriptura ``--binding``
-          de cara a l''operador.
-
-
-          Diferent d''una entrada escalar o de grup de files: adreça ``CalculationRevision.binding_overrides``
-          (clau ``BindingId``), mai una casella, perquè la majoria dels bindings elegibles
-          -- sobretot un binding ``manual_input`` de camp de registre de fitxer BOE
-          -- no tenen cap casella a través de la qual adreçar-los.'
+        summary: Una vinculació el valor de la qual l'operador pot sobreescriure amb
+          ``--binding`` en aquesta base.
       ModeloEditWritableDetailRowSurfaceEntryV1:
-        summary: 'Un tipus de ``ModeloDetailRow`` que la base admet per a escriptura,
-          adreçat per clau natural.
-
-
-          Diferent de l''eix de grups de files amb clau ``BindingId`` (permanentment
-          buit): aquest adreça el mecanisme genuí, repetible i tipat per contribuent
-          de ``ModeloDetailRow``, admès segons la mateixa taula d''elegibilitat per
-          model, real i aplicada, davant la qual :func:`~._calculation_modelo_adjustments.require_detail_rows_declared_for_their_owning_modelo`
-          rebutja una fila que no hi concorda.'
+        summary: Un tipus de fila de detall que la base admet per escriure, identificat
+          per la seva clau natural.
       ModeloEditWritableRowGroupSurfaceEntryV1:
         summary: Un grup de files repetides que la base admet per a escriptura.
       ModeloEditWritableScalarSurfaceEntryV1:

@@ -7604,7 +7604,7 @@ llm:
 mcp:
   cli:
     credential_reference_help: egy kulcs védett hivatkozása, amelyet a felhasználó
-      a config automation paranccsal adott ki; a --profile-id szükséges hozzá
+      a ``config automation`` paranccsal adott ki; a --profile-id szükséges hozzá
     description: 'Telepített MCP belépési pont: a stdio-kiszolgáló, vagy az a kapu,
       amelyet az asztali alkalmazás a csövével indít, hogy HTTP-n szolgáljon.'
     door_help: stdio helyett HTTP-n szolgál, az asztali alkalmazás gyermekfolyamataként;
@@ -7632,34 +7632,36 @@ mcp:
     surface_help: a kiszolgálandó megnevezett felület; elhagyva minden eszköz és művelet
   notice:
     aeat_access_setup_remedy: A profil AEAT-hozzáférése nem teljes. Kérd meg a felhasználót,
-      hogy egészítse ki a Cadrumo hozzáférés-szerkesztőjében, a beállítás url-jén;
-      a missing lista megnevezi, mi hiányzik. Jelszó, numero de soporte vagy tanúsítvány-jelmondat
-      megadása a felhasználó saját cselekedete, és soha nem kérsz ilyet
+      hogy egészítse ki a Cadrumo hozzáférés-szerkesztőjében, a beállítás ``url``
+      címén; a ``missing`` lista megnevezi, mi hiányzik. Jelszó, támogatási szám vagy
+      tanúsítvány-jelmondat megadása a felhasználó saját cselekedete, és soha nem
+      kérsz ilyet
     aeat_sign_in_remedy: A profil AEAT-hozzáférése teljes, de nincs érvényes AEAT-munkamenete.
       A next_call futtatásával elindíthatod az AEAT-bejelentkezést a felhasználó beállított
       módszerével; a Cl@ve Móvil bejelentkezés a felhasználó jóváhagyására vár a telefonján
-    casillas_detail: 'A sorok összefoglalók: egyet teljes egészében a query=casilla,
-      casilla=<casilla_id> és ugyanazon modelo, filing_year és period értékekkel olvass'
-    cursor_citation_only: a cursor csak az olyan pontos hivatkozásra vonatkozik, amelynek
-      szövege egy válaszhoz túl hosszú
-    cursor_formula_only: a cursor csak az egy válaszhoz túl hosszú képletkifejezésre
+    casillas_detail: 'A sorok összefoglalók: egyet teljes egészében a ``query=casilla``,
+      ``casilla=<casilla_id>`` és ugyanazon ``modelo``, ``filing_year`` és ``period``
+      értékekkel olvass'
+    cursor_citation_only: a ``cursor`` csak az olyan pontos hivatkozásra vonatkozik,
+      amelynek szövege egy válaszhoz túl hosszú
+    cursor_formula_only: a ``cursor`` csak az egy válaszhoz túl hosszú képletkifejezésre
       vonatkozik
-    cursor_past_end: 'a(z) %{cursor} cursor a végén túl van: a válasz %{total} elemet
-      tartalmaz'
+    cursor_past_end: 'a(z) %{cursor} ``cursor`` a végén túl van: a válasz %{total}
+      elemet tartalmaz'
     effect_unknown: 'A művelet rögzítette, hogy a hatásának mértéke nem ismert, ami
       nem hiba, és nem bizonyíték arra, hogy semmi sem változott. Ne küldd be újra:
       olvasd el a rekordokat, amelyeket ír, és mondd meg a felhasználónak, hogy a
       kimenet nem ismert.'
     expression_detail: 'a formula_expression_json a kifejezés JSON-szövegként, ablakokra
       vágva: egyesítsd az ablakokat sorrendben, majd elemezd'
-    faults_cover: a payload saját mezőit név szerint, a describe által visszaadott
+    faults_cover: a payload saját mezőit név szerint, a ``describe`` által visszaadott
       kérésséma alapján; a kérésmodell elutasíthat egy payload-ot egy értékre vonatkozó
       szabály miatt, amelyet ez a lista nem mutat
     field_required: ez a mező kötelező
     field_unknown: a kérésnek nincs ilyen mezője
-    formulas_detail: 'A sorok a kifejezés nélküli összefoglalók: a kifejezést a query=casilla,
-      casilla=<target_casilla_id> és ugyanazon modelo, filing_year és period értékekkel
-      olvasd'
+    formulas_detail: 'A sorok a kifejezés nélküli összefoglalók: a kifejezést a ``query=casilla``,
+      ``casilla=<target_casilla_id>`` és ugyanazon ``modelo``, ``filing_year`` és
+      ``period`` értékekkel olvasd'
     key_profile_note: 'Hagyd el: ennek a munkamenetnek a kulcsa egyetlen profilhoz
       tartozik, amely ki van töltve.'
     keychain_remedy: Ez a kiszolgáló hitelesítő adatok nélküli Windows-bejelentkezésben
@@ -7731,23 +7733,24 @@ mcp:
       description: 'A csomagban lévő nyilvános referenciaadatokat olvassa egy rögzített,
         közzétett adóhatósági generációból, azzal a tartalommal, amelyet a parancssor
         JSON-ként kiír. A modelos a nyilvántartás modelljeit listázza (a filing_year
-        és a domain szűkíti); a support a modellenkénti képességmátrix (a modelo egyre
-        szűkíti, és lapozza az átnevezéseit); a describe, casillas, casilla (a casilla-val
-        megnevezve) és formulas egy modellt olvas: csak a period megadásával a legutóbbi
-        revízióját, vagy a filing_year és a period együtt egy pontos revízió összeállításához
-        (az as_of a pontos formát igényli); a casillas az input_kind, required, form_number
-        és casilla_number szerint szűkít; a bindings egy modell binding-jait listázza
-        egy filing_year-hez; a categories a kiadási és IRPF kategóriaszótárakat listázza;
-        a portals az AEAT portálkatalógusát listázza (szűkítsd category vagy modelo
-        szerint, ne mindkettővel), a portal pedig egyet olvas id alapján; az auth_providers
+        és a ``domain`` szűkíti); a ``support`` a modellenkénti képességmátrix (a
+        modelo egyre szűkíti, és lapozza az átnevezéseit); a ``describe``, casillas,
+        casilla (a casilla-val megnevezve) és ``formulas`` egy modellt olvas: csak
+        a ``period`` megadásával a legutóbbi revízióját, vagy a filing_year és a ``period``
+        együtt egy pontos revízió összeállításához (az as_of a pontos formát igényli);
+        a casillas az input_kind, ``required``, form_number és casilla_number szerint
+        szűkít; a ``bindings`` egy modell binding-jait listázza egy filing_year-hez;
+        a ``categories`` a kiadási és IRPF kategóriaszótárakat listázza; a ``portals``
+        az AEAT portálkatalógusát listázza (szűkítsd ``category`` vagy modelo szerint,
+        ne mindkettővel), a ``portal`` pedig egyet olvas id alapján; az auth_providers
         a bejelentkezési szolgáltatókat listázza; az apoderado_scopes a képviselői
         hatóköröket listázza. Az átengedett autonóm adót, például a 600-ast vagy a
         650-est, a regionális átirányításával válaszoljuk meg. Egy lista legfeljebb
-        %{reply_kb} KB-os egy lap, soha nem a teljes halmaz: a lapozás megadja a total
+        %{reply_kb} KB-os egy lap, soha nem a teljes halmaz: a lapozás megadja a ``total``
         és next_call értéket, ezért a következő laphoz add át a next_cursor értékét
-        cursor-ként, a rövidebbhez a limit-et, és lapozás előtt szűkíts. A casillas
-        és formulas sorok összefoglalók; egy casilla-t teljes egészében a casilla-val
-        olvass. Az egy válaszhoz túl hosszú képletkifejezés formula_expression_json-ként
+        ``cursor``-ként, a rövidebbhez a ``limit``-et, és lapozás előtt szűkíts. A
+        casillas és ``formulas`` sorok összefoglalók; egy casilla-t teljes egészében
+        a casilla-val olvass. Az egy válaszhoz túl hosszú képletkifejezés formula_expression_json-ként
         érkezik ablakokban, amelyeket sorrendben kell egyesítened'
       title: Közzétett adóreferencia-adatok olvasása
     control:
@@ -7757,7 +7760,7 @@ mcp:
       description: 'Keres a csomagban lévő BOE/AEAT jogi korpuszban és a jóváhagyott
         adószakkifejezések között; a pontos hivatkozásazonosító a közzétett szó szerinti
         szövegére oldódik fel, legfeljebb %{reply_kb} KB-os ablakokban, ha hosszabb:
-        a következő ablakhoz add át a paging.next_cursor értékét cursor-ként'
+        a következő ablakhoz add át a paging.next_cursor értékét ``cursor``-ként'
       title: Keresés a csomagban lévő jogi korpuszban
     describe:
       description: 'Beolvas egy aktuális regisztrált műveleti szerződést és bemeneti
@@ -7766,14 +7769,14 @@ mcp:
         egy fix literál, vagy az a munkaegység, amelyé a payload_path által megnevezett
         tárolt rekord. Az a szerződés, amely transient_financial_operand-ot deklarál,
         az operator_input_json_schema-val van leírva, vagyis azzal a típusos bemenettel,
-        amelyet az execute beküld hozzá. Az a szerződés, amelynek payload-ja olyan
+        amelyet az ``execute`` beküld hozzá. Az a szerződés, amelynek payload-ja olyan
         értékeket nevez meg, amelyeket a sémája nem tud felsorolni, a payload_vocabulary-val
         van leírva: a user-profile.patch esetén a mentett válaszokhoz használd a user-profile.view
-        page_kind=questions-t, a question_id, prompts és choices értékeket. Az alapértelmezett
-        leírás kihagyja a katalógust, hogy a séma kicsi maradjon. Az opcionális szókincslapokhoz
-        állítsd be a vocabulary_limit-et (1–20), majd a vocabulary_cursor-t a next_cursor-ra;
-        a lapok bájtkorlátosak. A logical_generation maradjon változatlan a lapok
-        között'
+        page_kind=questions-t, a question_id, ``prompts`` és ``choices`` értékeket.
+        Az alapértelmezett leírás kihagyja a katalógust, hogy a séma kicsi maradjon.
+        Az opcionális szókincslapokhoz állítsd be a vocabulary_limit-et (1–20), majd
+        a vocabulary_cursor-t a next_cursor-ra; a lapok mérete bájtban korlátozott.
+        A logical_generation maradjon változatlan a lapok között'
       title: Művelet leírása
     execute:
       description: 'Beküld egy regisztrált műveletet az aktuális profiljogosultsággal.
@@ -7784,57 +7787,59 @@ mcp:
         mond, a felhasználó saját cselekedete, és itt elutasítják: %{person_act_remedy}.
         Az a művelet, amelynek a szerződése transient_financial_operand-ot deklarál,
         a típusos operátori bemenetét payload-ként kapja, subject_ref-fel és idempotency_key
-        nélkül. Az a payload, amelyet a művelet kérésmodellje elutasít, refused választ
-        kap invalid code-dal, és a faults minden okot megnevez hely, típus és üzenet
-        szerint: hiányzó mező, olyan mező, amellyel a kérés nem rendelkezik, vagy
-        a szabály, amelyet egy érték megsértett. Az üzenet a validátor saját üzenete,
-        ugyanaz a szöveg, amelyet a parancssor ugyanarra az elutasításra megjelenít,
-        az általa adott útmutatással, például az elfogadott értékekkel; idézheti az
-        elutasított értéket. Az üres hellyel és regisztrált hibakóddal mint típussal
-        rendelkező fault az egész kérést elutasítja, azzal az üzenettel, amelyet a
-        parancssor arra a hibára kiír. Egyetlen fault sem csatolja magát az elutasított
-        bemenetet. A subject_busy code-dal történő elutasítás azt jelenti, hogy ennek
-        a definíciónak egy korábbi, ugyanazon a tárgyon végzett művelete még nem rendeződött,
-        és a holder_operation_id megnevezi, a holder_started_at és holder_releases_by
-        értékkel, ha a runtime tudja, mikor kezdődött, és mikor szabadítja fel legkésőbb
-        a tárgyat; az újbóli bejelentkezés nem változtat semmin. Várd meg, amíg az
-        a művelet rendeződik, aztán olvasd be újra a tárgyat, és küldd be a módosítást
-        az aktuális állapotához képest; ha a tárgy a holder_releases_by után is foglalt,
-        jelezd a felhasználónak ezzel az azonosítóval. A REFUSED_PROFILE_STALE_REVISION
-        code-dal elutasított írás elvesztette a versenyt egy másik írással szemben:
-        az error_detail kontextusa megnevezi a current_revision-t, ezért olvasd be
-        újra a profilt, és ismételd meg a módosítást arra a revízióra. A beküldött
-        vagy feloldatlan válasz page-et hordoz: azt a munkaterület-nézetet, amely
-        a művelet rekordjait mutatja, url-lel, egy cadrumo://view hivatkozással, amelyet
-        a felhasználó megnyithat; ez navigáció, nem bizonyíték változásra. Minden
-        hívás új műveletet küld be, ezért két azonos hívás kétszer fut le. Rövid munkához
-        használd a wait_seconds=2-t: a runtime jelzéseire vár, és a rendeződéskor
-        tartalmazza a completion-t (a jóváhagyott eredménykonvertet). Egyébként tartsd
-        meg a nyugtát, és kövesd a next_call-t; a függőben lévő emberi interakcióra
-        soha nem válaszolnak automatikusan. A várakozás a tétlen várakozást korlátozza,
-        nem a folyamatban lévő runtime-cserét. A start=false nem vár. Soha ne küldd
-        be újra, hogy eredményt kapj. Az idempotency_key opcionális, és megadása biztonságossá
-        teszi az ismétlést: az azonos kulccsal, művelettel és payload-dal történő
-        ismétlés a már rögzített művelettel válaszol, és nem küld be semmit. Az a
-        válasz, amelynek kimenete nem tisztázott, nem hiba: azt mondja, hogy a hatás
-        nem ismert, és az unknown_outcome tagja megmondja, hogyan olvasd ki a történteket.
-        Ne ismételj meg egy ilyen választ adó hívást, hacsak nem tartalmazott idempotency_key-t,
-        és akkor is csak ugyanazzal a kulccsal ismételd meg'
+        nélkül. Az a payload, amelyet a művelet kérésmodellje elutasít, ``refused``
+        választ kap ``invalid`` ``code``-dal, és a ``faults`` minden okot megnevez
+        hely, típus és üzenet szerint: hiányzó mező, olyan mező, amellyel a kérés
+        nem rendelkezik, vagy a szabály, amelyet egy érték megsértett. Az üzenet az
+        érvényesítő saját üzenete, ugyanaz a szöveg, amelyet a parancssor ugyanarra
+        az elutasításra megjelenít, az általa adott útmutatással, például az elfogadott
+        értékekkel; idézheti az elutasított értéket. Az üres hellyel és regisztrált
+        hibakóddal mint típussal rendelkező ``fault`` az egész kérést elutasítja,
+        azzal az üzenettel, amelyet a parancssor arra a hibára kiír. Egyetlen ``fault``
+        sem csatolja magát az elutasított bemenetet. A subject_busy ``code``-dal történő
+        elutasítás azt jelenti, hogy ennek a definíciónak egy korábbi, ugyanazon a
+        tárgyon végzett művelete még nem rendeződött, és a holder_operation_id megnevezi,
+        a holder_started_at és holder_releases_by értékkel, ha a runtime tudja, mikor
+        kezdődött, és mikor szabadítja fel legkésőbb a tárgyat; az újbóli bejelentkezés
+        nem változtat semmin. Várd meg, amíg az a művelet rendeződik, aztán olvasd
+        be újra a tárgyat, és küldd be a módosítást az aktuális állapotához képest;
+        ha a tárgy a holder_releases_by után is foglalt, jelezd a felhasználónak ezzel
+        az azonosítóval. A REFUSED_PROFILE_STALE_REVISION ``code``-dal elutasított
+        írás elvesztette a versenyt egy másik írással szemben: az error_detail kontextusa
+        megnevezi a current_revision-t, ezért olvasd be újra a profilt, és ismételd
+        meg a módosítást arra a revízióra. A beküldött vagy feloldatlan válasz ``page``-et
+        hordoz: azt a munkaterület-nézetet, amely a művelet rekordjait mutatja, ``url``-lel,
+        egy ``cadrumo://view`` hivatkozással, amelyet a felhasználó megnyithat; ez
+        navigáció, nem bizonyíték változásra. Minden hívás új műveletet küld be, ezért
+        két azonos hívás kétszer fut le. Rövid munkához használd a wait_seconds=2-t:
+        a runtime jelzéseire vár, és a rendeződéskor tartalmazza a ``completion``-t
+        (a jóváhagyott eredménycsomagot). Egyébként tartsd meg a nyugtát, és kövesd
+        a next_call-t; a függőben lévő emberi interakcióra soha nem válaszolnak automatikusan.
+        A várakozás a tétlen várakozást korlátozza, nem a folyamatban lévő runtime-cserét.
+        A start=false nem vár. Soha ne küldd be újra, hogy eredményt kapj. Az idempotency_key
+        opcionális, és megadása biztonságossá teszi az ismétlést: az azonos kulccsal,
+        művelettel és payload-dal történő ismétlés a már rögzített művelettel válaszol,
+        és nem küld be semmit. Az a válasz, amelynek kimenete nem tisztázott, nem
+        hiba: azt mondja, hogy a hatás nem ismert, és az unknown_outcome tagja megmondja,
+        hogyan olvasd ki a történteket. Ne ismételj meg egy ilyen választ adó hívást,
+        hacsak nem tartalmazott idempotency_key-t, és akkor is csak ugyanazzal a kulccsal
+        ismételd meg'
       title: Művelet futtatása
     observe:
       argument:
         observation:
           description: Egy atomi vetületet és egy korlátos eseménylapot kér.
       description: 'Beolvas egy jelenleg engedélyezett műveletmegfigyelést. Az az
-        olvasás, amelyet egy regisztrált hiba megállít, itt vagy a result, result_page,
-        review vagy respond esetén action inspect mellett, refused választ kap invalid
-        code-dal, és a faults hordozza annak a hibának a kódját típusként és az üzenetet,
-        amelyet a parancssor kiír hozzá. Használd a compact=true-t rutinszerű előrehaladáshoz:
-        kihagyja az ismétlődő definíciót, a result_ref-et és a korábbi eseménylapot,
-        megtartja az aktuális állapotot, a hatást, a hibákat és a függőben lévő interakciót.
-        Az elutasított művelet megfigyelése a visszautasítási dokumentumát completion-ként
-        hordozza, ugyanazt a választ, amelyet a result ad, ha a szerződése deklarál
-        ilyet, és ekkor nincs next_call. A next_call megadja a következő pontos olvasást;
+        olvasás, amelyet egy regisztrált hiba megállít, itt vagy a ``result``, result_page,
+        ``review`` vagy ``respond`` esetén ``action`` ``inspect`` mellett, ``refused``
+        választ kap ``invalid`` ``code``-dal, és a ``faults`` hordozza annak a hibának
+        a kódját típusként és az üzenetet, amelyet a parancssor kiír hozzá. Használd
+        a compact=true-t rutinszerű előrehaladáshoz: kihagyja az ismétlődő definíciót,
+        a result_ref-et és a korábbi eseménylapot, megtartja az aktuális állapotot,
+        a hatást, a hibákat és a függőben lévő interakciót. Az elutasított művelet
+        megfigyelése a visszautasítási dokumentumát ``completion``-ként hordozza,
+        ugyanazt a választ, amelyet a ``result`` ad, ha a szerződése deklarál ilyet,
+        és ekkor nincs next_call. A next_call megadja a következő pontos olvasást;
         az operation_id mindig a beküldési nyugtából származik, soha nem a result_ref-ből'
       title: Művelet megfigyelése
     respond:
@@ -7844,25 +7849,25 @@ mcp:
       title: Válasz egy függőben lévő felülvizsgálatra
     result:
       description: 'Beolvas egy rendeződött regisztrált eredményt, lapokként friss
-        közzétételi ellenőrzésekkel; a result objektumnak csak az operation_id kell,
-        a többi azonosító értéket a runtime adja. Az a művelet, amely refused vagy
-        failed állapotban rendeződött, nem rendelkezik eredménnyel: a dokumentuma
-        operation_not_successful-t mond, mellette a code megismétli az elutasítási
+        közzétételi ellenőrzésekkel; a ``result`` objektumnak csak az operation_id
+        kell, a többi azonosító értéket a runtime adja. Az a művelet, amely ``refused``
+        vagy ``failed`` állapotban rendeződött, nem rendelkezik eredménnyel: a dokumentuma
+        operation_not_successful-t mond, mellette a ``code`` megismétli az elutasítási
         tokent, mellette az error_detail pedig azt hordozza, amit a művelet rögzített
         az okról, vagyis a regisztrált hibakódot, az üzenetkulcsot, a környezetet
         és minden előfeltétel-ítéletet, amelyet a parancssor kiír; ha ez az ítélet
         megnevezi a helyreállítását, a recovery_action_id az intézkedés azonosítóját
-        hordozza. Az a succeeded eredmény, amelynek ítéletei helyreállítást neveznek
+        hordozza. Az a ``succeeded`` eredmény, amelynek ítéletei helyreállítást neveznek
         meg, például egy köteg, amely néhány elemét elutasította, recovery_action_ids-t
-        hordoz, minden intézkedést egyszer. Az a succeeded eredmény, amely pontosan
-        egy tranzakciót vagy számlát nevez meg, record-ot hordoz: a view-ját, a params-ot
-        select-tel, és a link-et, azt a cadrumo://view hivatkozást, amely megnyitja
-        azt a rekordot a felhasználónak'
+        hordoz, minden intézkedést egyszer. Az a ``succeeded`` eredmény, amely pontosan
+        egy tranzakciót vagy számlát nevez meg, ``record`` mezőt hordoz: a ``view``
+        értékét, a ``params`` értéket a ``select`` mezővel, és a ``link`` értéket,
+        azt a ``cadrumo://view`` hivatkozást, amely megnyitja azt a rekordot a felhasználónak'
       title: Művelet eredményének olvasása
     result_page:
       description: Beolvas egy korlátos, rendeződött eredménylapot friss közzétételi
-        ellenőrzésekkel; a result objektumnak csak az operation_id kell, a többi azonosító
-        értéket a runtime adja
+        ellenőrzésekkel; a ``result`` objektumnak csak az operation_id kell, a többi
+        azonosító értéket a runtime adja
       title: Eredmény egy lapjának olvasása
     review:
       description: Beolvas egy jelenleg engedélyezett felülvizsgálati vetületet
@@ -7873,74 +7878,77 @@ mcp:
         sor összefoglaló: a művelet definition_id értéke, egysoros leírás, annak a
         tárgynak a fajtája, amelyen dolgozik, a lehetséges hatások, a kérhető interakciók,
         és hogy titkot igényel-e, ami a felhasználó saját cselekedetévé teszi, nem
-        olyanná, amit az execute beküld. A szerződés és a kérés sémája nincs benne
-        a sorban: adj meg kis limit-et, majd a kiválasztott művelethez használd a
-        describe-ot. Egy lap %{page_default} sort tartalmaz, ha a limit elmarad, és
-        legfeljebb %{page_max}-ot: a következő laphoz add át a visszaadott next_cursor
-        értéket cursor-ként, a family-vel pedig egy definíciócsaládra szűkíts. Ismert
-        definition_id esetén közvetlenül a describe-ot részesítsd előnyben. A pontos
-        azonosítós lekérdezések és a ``mode=names`` rangsorolják az elfogadott neveket,
-        és csak a lap szerződéseit kérik le; a ``mode=semantic`` (alapértelmezett)
-        a séma szókincsében keres, és a kiválasztott család minden szerződését beolvashatja.
-        A sorok ennek a munkamenetnek a hatókörét fedik le'
+        olyanná, amit az ``execute`` beküld. A szerződés és a kérés sémája nincs benne
+        a sorban: adj meg kis ``limit``-et, majd a kiválasztott művelethez használd
+        a ``describe``-ot. Egy lap %{page_default} sort tartalmaz, ha a ``limit``
+        elmarad, és legfeljebb %{page_max}-ot: a következő laphoz add át a visszaadott
+        next_cursor értéket ``cursor``-ként, a ``family``-vel pedig egy definíciócsaládra
+        szűkíts. Ismert definition_id esetén közvetlenül a ``describe``-ot részesítsd
+        előnyben. A pontos azonosítós lekérdezések és a ``mode=names`` rangsorolják
+        az elfogadott neveket, és csak a lap szerződéseit kérik le; a ``mode=semantic``
+        (alapértelmezett) a séma szókincsében keres, és a kiválasztott család minden
+        szerződését beolvashatja. A sorok ennek a munkamenetnek a hatókörét fedik
+        le'
       title: Műveletek keresése
     status:
       description: 'A pontos profil aktuális jogosultsága és elérhetősége. Csak abban
-        az egyetlen profilban dolgozol, amelyet a felhasználó engedélyezett. Az authenticated
+        az egyetlen profilban dolgozol, amelyet a felhasználó engedélyezett. Az ``authenticated``
         ezt a kapcsolatot írja le; a grant_required megmondja, hogy szükség van-e
-        automatizálási kulcsengedélyre. Ha a grant_required értéke false, a grant_valid=false
+        automatizálási kulcsengedélyre. Ha a grant_required értéke ``false``, a grant_valid=false
         nem bejelentkezési hiba. A szolgáltatóra és a közzétett adóhatóságra vonatkozó
         követelményeket műveletenként értékeljük, nem ez az állapot. A profil az,
         amelybe a felhasználó bejelentkezett a Cadrumóban, vagy amelyhez a felhasználó
         által beállított kulcs tartozik, és ezen az egy eszközön kívül mindegyiknek
-        erre van szüksége: ezek nélkül mindegyik refused választ ad, és a remedy azt
-        írja, hogy kérd meg a felhasználót, hogy jelentkezzen be a Cadrumóba. Te soha
-        nem jelentkezel be, és soha nem kérsz jelszót, kulcsot vagy bármilyen más
-        titkot. A notice tag a runtime életciklus-értesítését hordozza: az upgrade_pending
-        jelzi, hogy egy frissítés készen áll, és a runtime tétlen állapotban újraindul
-        a telepítéséhez, ezután a következő hívás újra létrehozza a munkamenetet.
-        Az a hívás, amelyet azért utasítottak el, mert a runtime nem engedte bejelentkezni
-        ezt a kapcsolatot, a runtime kódjával válaszol, és ha a runtime megadta, a
-        parancssor által vele együtt jelzett adatokkal: sign_in_reason, miért utasították
-        el a bejelentkezést (absent, expired_idle, throttled és így tovább); sign_in_binding,
-        miért nem számít itt többé egy mentett bejelentkezés (generation_changed egy
-        máshol történt kijelentkezés vagy zárolás után, login_mismatch, ha másik bejelentkezéssel
-        jött létre); sign_in_keychain, miért nem tudja ennek a kiszolgálónak a bejelentkezése
-        használni a mentett bejelentkezést tároló védett hitelesítőadat-tárat (logon_without_credentials,
-        ha a Windows-bejelentkezés nem tartalmaz hitelesítő adatokat; no_backend;
-        refused); és seconds, mennyit vár egy korlátozott bejelentkezés, mielőtt a
-        jelszót újra kipróbálják. A status ugyanezeket az adatokat jelzi a denial
-        mellett. Az állapot effective_scope eleme megszámolja a munkamenet által kiadható
-        közzétételeket: disclosure_count, disclosure_summary kategóriánkénti számmal,
-        és disclosure_digest. A bejegyzésekért add meg a disclosures értéket, egy
-        objektumot offset-tel, amely 0-tól indul, és expected_digest-tel, vagyis a
-        disclosure_digest értékével: a válasz ekkor disclosure_page-et hordoz, legfeljebb
-        %{disclosure_page_entries} bejegyzéssel és egy next_offset értékkel, amelyet
-        a következő laphoz kell megadnod, amíg null nem lesz. Az a lista, amely a
-        digest óta megváltozott, vagy a végén túli offset operation_unavailable hibával
-        elutasításra kerül; olvasd be újra a status-t, és kezdd elölről'
+        erre van szüksége: ezek nélkül mindegyik ``refused`` választ ad, és a ``remedy``
+        azt írja, hogy kérd meg a felhasználót, hogy jelentkezzen be a Cadrumóba.
+        Te soha nem jelentkezel be, és soha nem kérsz jelszót, kulcsot vagy bármilyen
+        más titkot. A ``notice`` tag a runtime életciklus-értesítését hordozza: az
+        upgrade_pending jelzi, hogy egy frissítés készen áll, és a runtime tétlen
+        állapotban újraindul a telepítéséhez, ezután a következő hívás újra létrehozza
+        a munkamenetet. Az a hívás, amelyet azért utasítottak el, mert a runtime nem
+        engedte bejelentkezni ezt a kapcsolatot, a runtime kódjával válaszol, és ha
+        a runtime megadta, a parancssor által vele együtt jelzett adatokkal: sign_in_reason,
+        miért utasították el a bejelentkezést (``absent``, expired_idle, ``throttled``
+        és így tovább); sign_in_binding, miért nem számít itt többé egy mentett bejelentkezés
+        (generation_changed egy máshol történt kijelentkezés vagy zárolás után, login_mismatch,
+        ha másik bejelentkezéssel jött létre); sign_in_keychain, miért nem tudja ennek
+        a kiszolgálónak a bejelentkezése használni a mentett bejelentkezést tároló
+        védett hitelesítőadat-tárat (logon_without_credentials, ha a Windows-bejelentkezés
+        nem tartalmaz hitelesítő adatokat; no_backend; ``refused``); és ``seconds``,
+        mennyit vár egy korlátozott bejelentkezés, mielőtt a jelszót újra kipróbálják.
+        A ``status`` ugyanezeket az adatokat jelzi a ``denial`` mellett. Az állapot
+        effective_scope eleme megszámolja a munkamenet által kiadható közzétételeket:
+        disclosure_count, disclosure_summary kategóriánkénti számmal, és disclosure_digest.
+        A bejegyzésekért add meg a ``disclosures`` értéket, egy objektumot ``offset``-tel,
+        amely 0-tól indul, és expected_digest-tel, vagyis a disclosure_digest értékével:
+        a válasz ekkor disclosure_page-et hordoz, legfeljebb %{disclosure_page_entries}
+        bejegyzéssel és egy next_offset értékkel, amelyet a következő laphoz kell
+        megadnod, amíg ``null`` nem lesz. Az a lista, amely a ``disclosure_digest``
+        óta megváltozott, vagy a végén túli ``offset`` operation_unavailable hibával
+        elutasításra kerül; olvasd be újra a ``status``-t, és kezdd elölről'
       title: Munkamenet és profil állapota
     views:
       description: 'Megkeresi a Cadrumo ablakának azokat a nézeteit, amelyeket egy
         hivatkozás megnyithat, és ellenőrzi a hivatkozást, mielőtt írnál egyet. A
-        hivatkozás cadrumo://view/<id>, opcionálisan a nézet deklarált params értékeiből
-        álló lekérdezéssel és prefer=gui-val, például cadrumo://view/ledger/invoices?select=<invoice_id>:
+        hivatkozás ``cadrumo://view/<id>``, opcionálisan a nézet deklarált ``params``
+        értékeiből álló lekérdezéssel és ``prefer=gui`` értékkel, például ``cadrumo://view/ledger/invoices?select=<invoice_id>``:
         kisbetűs, legfeljebb 512 karakter, profil nélkül, töredék nélkül, százalékkódolás
         nélkül, minden kulcs egyszer. A hivatkozás csak megjelenít, kijelöl vagy fókuszba
-        helyez; semmit sem engedélyez. Add meg a query-t a címkékben, kulcsszavakban
+        helyez; semmit sem engedélyez. Add meg a ``query``-t a címkékben, kulcsszavakban
         és azonosítókban való kereséshez; az id-t egy pontos nézethez (not_found olyan
         azonosítóra, amely egyet sem nevez meg, beleértve a kivezetettet vagy azt,
-        amelyet még egy felület sem valósít meg); a link-et egy teljes hivatkozás
-        ellenőrzéséhez, amelyre valid a válasz a részeivel és az opens-szel (a felület
-        és a nézet, amelyet a nyilvántartás deklarált felületei szerint megnyit, a
-        none vagy ancestor fallback, megmaradnak-e a params értékei, és jelzik-e a
-        felhasználónak, hogy a kértnél mást nyitott meg) vagy invalid az elemző indoklásával,
-        illetve not_implemented, ha sehol sem nyílik meg; vagy semmit az összes nézet
-        listázásához. Minden nézet hordozza az id, parent, surfaces (a gui az ablak),
-        params (mindegyik név az értéktípusával, ábécéjével és pontos hosszával),
-        keywords és a profil nyelvén a label, a label_key és a megnyitó hivatkozás
-        értéket. Másold ki azokat a hivatkozásokat, amelyeket a műveletek eredményei
-        hordoznak, ne állíts össze rekordhivatkozásokat'
+        amelyet még egy felület sem valósít meg); a ``link``-et egy teljes hivatkozás
+        ellenőrzéséhez, amelyre ``valid`` a válasz a részeivel és az ``opens``-szel
+        (a felület és a nézet, amelyet a nyilvántartás deklarált felületei szerint
+        megnyit, a ``none`` vagy ``ancestor`` ``fallback``, megmaradnak-e a ``params``
+        értékei, és jelzik-e a felhasználónak, hogy a kértnél mást nyitott meg) vagy
+        ``invalid`` az elemző indoklásával, illetve not_implemented, ha sehol sem
+        nyílik meg; vagy semmit az összes nézet listázásához. Minden nézet hordozza
+        az id, ``parent``, ``surfaces`` (a ``gui`` az ablak), ``params`` (mindegyik
+        név az értéktípusával, ábécéjével és pontos hosszával), ``keywords`` és a
+        profil nyelvén a ``label``, a label_key és a megnyitó hivatkozás értéket.
+        Másold ki azokat a hivatkozásokat, amelyeket a műveletek eredményei hordoznak,
+        ne állíts össze rekordhivatkozásokat'
       title: Nézetek keresése és hivatkozások ellenőrzése
 navigation:
   view:
@@ -8041,13 +8049,9 @@ operation:
                 summary: Egy explicit decimális megkülönböztető megőrzi az adat skaláris
                   típusát.
               ReviewState:
-                summary: 'Szűrőállapot az ellenőrzési sor CLI-jéhez.
-
-
-                  A ``PENDING`` (alapértelmezett) csak azokat a tételeket adja vissza,
-                  amelyek az operátor figyelmét igénylik. Az ``ALL`` ugyanazt az adapterkimenetet
-                  használja, mivel minden ellenőrzési adapter függőben lévő tételeket
-                  bocsát ki.'
+                summary: 'Az ellenőrzési sor mely tételeit listázza: csak az operátor
+                  figyelmét igénylőket (``PENDING``, alapértelmezett) vagy mindet
+                  (``ALL``).'
         view:
           description: Megmutat egy tételt, amely az ellenőrzésedre vár.
           name: Ellenőrizendő tétel megtekintése
@@ -8205,7 +8209,7 @@ operation:
               AuthProviderKind:
                 summary: A támogatott AEAT-hitelesítési szolgáltatók zárt felsorolása.
               ClaveMovilRoute:
-                summary: Az operátor által választható Cl@ve Movil interakciós útvonal.
+                summary: Az operátor által választható Cl@ve Móvil interakciós útvonal.
       session:
         acquire:
           description: Munkamenetet nyit az AEAT-nál ehhez a profilhoz.
@@ -8356,13 +8360,8 @@ operation:
                   A ``DONATION`` azért típusos, hogy az elutasítása kifejezett legyen,
                   és ne ismeretlen token; egyetlen rekord sem viseli soha.'
               ActivityAssetDisposalSnapshot:
-                summary: 'Nyilvános kivezetési nyilatkozat; az indokra és az összegre
-                  vonatkozó szabályait akkor bírálja el, amikor rekorddá válik.
-
-
-                  A kérés ezt elbírálatlanul hordozza, hogy az elutasított indok az
-                  operátorhoz a regisztrált elutasításként érkezzen, és ne hibásan
-                  formázott kérésként.'
+                summary: Az eszköz kivezetési nyilatkozata; az okát és az összegét
+                  a rögzítéskor ellenőrizzük.
               ActivityAssetSupersedingClaim:
                 summary: Egy rögzített igénylés, amelyet a javítás leváltja; az új
                   összeget a backend számolja ki.
@@ -8393,8 +8392,8 @@ operation:
               DirectEstimationRegime:
                 summary: A közös rendszer két közvetlen becslési módozata.
               ElectricPropulsion:
-                summary: A Reglamento General de Vehículos II. mellékletének azon
-                  típusai, amelyeket a LIS DA 18a.1 elfogad.
+                summary: Az általános járműszabályzat II. mellékletének azon típusai,
+                  amelyeket a LIS DA 18a.1 elfogad.
               FurtherAcquisitionSnapshot:
                 summary: Újabb beszerzési sor a művelet határán.
               LowValueElectionSnapshot:
@@ -8433,34 +8432,14 @@ operation:
                   Az áramra vonatkozó dokumentumok villamos létesítményt igazolnak,
                   a többi betű pedig hőtermelőt.  A hőtermelő létesítménynek fosszilis
                   energiát használót kell kiváltania (DA 17a.1).  Az a létesítmény,
-                  amelyet a Codigo Tecnico de la Edificacion kötelezővé tesz, csak
-                  a kötelező teljesítményt meghaladó költséghányad után jogosult (DA
-                  17a.5); a megadása az a mód, hogy ezt a hányadot elutasítsa, ahelyett,
-                  hogy csendben a teljes költségen terhelné.'
+                  amelyet a műszaki építési szabályzat kötelezővé tesz, csak a kötelező
+                  teljesítményt meghaladó költséghányad után jogosult (DA 17a.5);
+                  a megadása az a mód, hogy ezt a hányadot elutasítsa, ahelyett, hogy
+                  csendben a teljes költségen terhelné.'
               SmallEnterpriseEvidenceSnapshot:
                 summary: Bizonyíték a kisvállalkozói választáshoz.
               TipoActividad:
-                summary: 'A Modelo 036 egyik tevékenységtípus-kódja.
-
-
-                  Az érték bájtról bájtra megegyezik a tárolt tokennel, így egy tag
-                  ugyanúgy hasonlítható össze, hashelhető és szerializálható JSON-ba,
-                  mint a karakterlánca.
-
-
-                  Attribútumok: A01_ARRENDADORES_BIENES_INMUEBLES: Arrendadores de
-                  bienes inmuebles. A02_GANADERIA_INDEPENDIENTE: Ganadería independiente.
-                  IAE-köteles, mégis a 95.4. cikk kifejezetten a mezőgazdasági vagy
-                  állattenyésztési tevékenységek közé sorolja (*Se entenderán incluidas
-                  ... a) La ganadería independiente*), ezért a ``B`` állattenyésztési
-                  kóddal együtt képez partíciót, nem vele szemben. A03_RESTO_EMPRESARIALES:
-                  Resto de actividades empresariales. A04_ARTISTICAS_Y_DEPORTIVAS:
-                  Artísticas y deportivas, az IAE-díjszabás Sección Tercera része,
-                  amelyet a 95.2.a) cikk a Sección Segundával együtt szakmai tevékenységből
-                  származó jövedelemnek számít. A05_PROFESIONALES: Profesionales,
-                  az IAE-díjszabás Sección Segunda része. B01_AGRICOLA: Agrícola.
-                  B02_GANADERA: Ganadera. B03_FORESTAL: Forestal. B04_PRODUCCION_DE_MEJILLON:
-                  Producción de mejillón. B05_PESQUERA: Pesquera.'
+                summary: A Modelo 036 egyik tevékenységtípus-kódja.
               UsedAssetOriginalPriceSnapshot:
                 summary: Egy használt eszköz eredeti árának bizonyítéka.
               VehicleAffectation:
@@ -8502,13 +8481,8 @@ operation:
                   A ``DONATION`` azért típusos, hogy az elutasítása kifejezett legyen,
                   és ne ismeretlen token; egyetlen rekord sem viseli soha.'
               ActivityAssetDisposalSnapshot:
-                summary: 'Nyilvános kivezetési nyilatkozat; az indokra és az összegre
-                  vonatkozó szabályait akkor bírálja el, amikor rekorddá válik.
-
-
-                  A kérés ezt elbírálatlanul hordozza, hogy az elutasított indok az
-                  operátorhoz a regisztrált elutasításként érkezzen, és ne hibásan
-                  formázott kérésként.'
+                summary: Az eszköz kivezetési nyilatkozata; az okát és az összegét
+                  a rögzítéskor ellenőrizzük.
               ActivityAssetRevisionSnapshot:
                 summary: Teljes nyilvános revízió a kijelölt számával.
               AmortizationMethod:
@@ -8538,8 +8512,8 @@ operation:
               DirectEstimationRegime:
                 summary: A közös rendszer két közvetlen becslési módozata.
               ElectricPropulsion:
-                summary: A Reglamento General de Vehículos II. mellékletének azon
-                  típusai, amelyeket a LIS DA 18a.1 elfogad.
+                summary: Az általános járműszabályzat II. mellékletének azon típusai,
+                  amelyeket a LIS DA 18a.1 elfogad.
               FurtherAcquisitionSnapshot:
                 summary: Újabb beszerzési sor a művelet határán.
               LowValueElectionSnapshot:
@@ -8578,34 +8552,14 @@ operation:
                   Az áramra vonatkozó dokumentumok villamos létesítményt igazolnak,
                   a többi betű pedig hőtermelőt.  A hőtermelő létesítménynek fosszilis
                   energiát használót kell kiváltania (DA 17a.1).  Az a létesítmény,
-                  amelyet a Codigo Tecnico de la Edificacion kötelezővé tesz, csak
-                  a kötelező teljesítményt meghaladó költséghányad után jogosult (DA
-                  17a.5); a megadása az a mód, hogy ezt a hányadot elutasítsa, ahelyett,
-                  hogy csendben a teljes költségen terhelné.'
+                  amelyet a műszaki építési szabályzat kötelezővé tesz, csak a kötelező
+                  teljesítményt meghaladó költséghányad után jogosult (DA 17a.5);
+                  a megadása az a mód, hogy ezt a hányadot elutasítsa, ahelyett, hogy
+                  csendben a teljes költségen terhelné.'
               SmallEnterpriseEvidenceSnapshot:
                 summary: Bizonyíték a kisvállalkozói választáshoz.
               TipoActividad:
-                summary: 'A Modelo 036 egyik tevékenységtípus-kódja.
-
-
-                  Az érték bájtról bájtra megegyezik a tárolt tokennel, így egy tag
-                  ugyanúgy hasonlítható össze, hashelhető és szerializálható JSON-ba,
-                  mint a karakterlánca.
-
-
-                  Attribútumok: A01_ARRENDADORES_BIENES_INMUEBLES: Arrendadores de
-                  bienes inmuebles. A02_GANADERIA_INDEPENDIENTE: Ganadería independiente.
-                  IAE-köteles, mégis a 95.4. cikk kifejezetten a mezőgazdasági vagy
-                  állattenyésztési tevékenységek közé sorolja (*Se entenderán incluidas
-                  ... a) La ganadería independiente*), ezért a ``B`` állattenyésztési
-                  kóddal együtt képez partíciót, nem vele szemben. A03_RESTO_EMPRESARIALES:
-                  Resto de actividades empresariales. A04_ARTISTICAS_Y_DEPORTIVAS:
-                  Artísticas y deportivas, az IAE-díjszabás Sección Tercera része,
-                  amelyet a 95.2.a) cikk a Sección Segundával együtt szakmai tevékenységből
-                  származó jövedelemnek számít. A05_PROFESIONALES: Profesionales,
-                  az IAE-díjszabás Sección Segunda része. B01_AGRICOLA: Agrícola.
-                  B02_GANADERA: Ganadera. B03_FORESTAL: Forestal. B04_PRODUCCION_DE_MEJILLON:
-                  Producción de mejillón. B05_PESQUERA: Pesquera.'
+                summary: A Modelo 036 egyik tevékenységtípus-kódja.
               UsedAssetOriginalPriceSnapshot:
                 summary: Egy használt eszköz eredeti árának bizonyítéka.
               VehicleAffectation:
@@ -8642,13 +8596,8 @@ operation:
                   A ``DONATION`` azért típusos, hogy az elutasítása kifejezett legyen,
                   és ne ismeretlen token; egyetlen rekord sem viseli soha.'
               ActivityAssetDisposalSnapshot:
-                summary: 'Nyilvános kivezetési nyilatkozat; az indokra és az összegre
-                  vonatkozó szabályait akkor bírálja el, amikor rekorddá válik.
-
-
-                  A kérés ezt elbírálatlanul hordozza, hogy az elutasított indok az
-                  operátorhoz a regisztrált elutasításként érkezzen, és ne hibásan
-                  formázott kérésként.'
+                summary: Az eszköz kivezetési nyilatkozata; az okát és az összegét
+                  a rögzítéskor ellenőrizzük.
               OutputLanguage:
                 summary: 'A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló
                   zárt felsorolás.
@@ -8677,13 +8626,8 @@ operation:
                   A ``DONATION`` azért típusos, hogy az elutasítása kifejezett legyen,
                   és ne ismeretlen token; egyetlen rekord sem viseli soha.'
               ActivityAssetDisposalSnapshot:
-                summary: 'Nyilvános kivezetési nyilatkozat; az indokra és az összegre
-                  vonatkozó szabályait akkor bírálja el, amikor rekorddá válik.
-
-
-                  A kérés ezt elbírálatlanul hordozza, hogy az elutasított indok az
-                  operátorhoz a regisztrált elutasításként érkezzen, és ne hibásan
-                  formázott kérésként.'
+                summary: Az eszköz kivezetési nyilatkozata; az okát és az összegét
+                  a rögzítéskor ellenőrizzük.
               PriorFreeDepreciationRegime:
                 summary: A LIRPF DA 30.2 által az átruházáskor kiemelt, igazolt korábbi
                   szabad értékcsökkenés.
@@ -9072,37 +9016,18 @@ operation:
           request:
             model:
               InvoiceKind:
-                summary: 'Hogy az egyéni vállalkozó (autónomo) kiállította vagy megkapta-e
-                  a számlát.
-
-
-                  Egyetlen kanonikus felsorolás, amely átfogja mind az alapréteg-besorolót
-                  (``IvaInvoiceClassificationCriteria.direction``), mind a főkönyvi
-                  és számlarekordokat (``Invoice.kind``). Felváltja a korábbi megosztást
-                  az ``InvoiceDirection`` (alapréteg) és az :class:`InvoiceKind` (számlák)
-                  között, amelyek azonos jelentést hordoztak, eltérő kis- és nagybetűs
-                  karakterlánc-értékekkel. Az értékek kisbetűsek, hogy igazodjanak
-                  a TOML-nyilvántartás választóihoz (``invoice_direction = "issued"``).
-
-
-                  Attribútumok: ISSUED: Az egyéni vállalkozó a kiállító (értékesítés).
-                  RECEIVED: Az egyéni vállalkozó a címzett (beszerzés).'
+                summary: Hogy az egyéni vállalkozó állította-e ki a számlát (``ISSUED``,
+                  értékesítés), vagy ő kapta (``RECEIVED``, beszerzés).
         confirm:
           description: Megerősíti, mit tartalmaz egy átnézett dokumentum.
           name: Dokumentum megerősítése
           request:
             model:
               FindingResolutionAction:
-                summary: 'Hogyan oldotta meg az üzemeltető egy megnevezett blokkoló
-                  észrevételt.
-
-
-                  Három művelet, amelyeket azért különböztetünk meg, mert eltérő a
-                  bizonyító erejük. Ha egyetlen „megoldva” jelzőre vonnánk össze őket,
-                  éppen azt a különbséget veszítenénk el, amelyre egy későbbi auditnak
-                  szüksége lesz: hogy az üzemeltető a dokumentum kínálta olvasatok
-                  közül választott, olyasmit adott meg, amit a dokumentum sosem közölt,
-                  vagy megnézte az oldalt, és igazolta, hogy az olvasat helytálló.'
+                summary: 'Hogyan rendezte az operátor az adott blokkoló megállapítást:
+                  a dokumentum által kínált olvasatok közül választott, olyasmit adott
+                  meg, amit a dokumentum nem tartalmazott, vagy megnézte az oldalt,
+                  és megerősítette, hogy az olvasat helytálló.'
               FindingResolutionInputV1:
                 summary: Korlátozott átviteli alak, amelyből a kanonikus észrevétel-feloldási
                   rekord helyreáll.
@@ -9110,21 +9035,8 @@ operation:
                 summary: A Modelo 349 műveleti kulcsának betűi, amelyeket a számlarekordok
                   hordoznak.
               InvoiceKind:
-                summary: 'Hogy az egyéni vállalkozó (autónomo) kiállította vagy megkapta-e
-                  a számlát.
-
-
-                  Egyetlen kanonikus felsorolás, amely átfogja mind az alapréteg-besorolót
-                  (``IvaInvoiceClassificationCriteria.direction``), mind a főkönyvi
-                  és számlarekordokat (``Invoice.kind``). Felváltja a korábbi megosztást
-                  az ``InvoiceDirection`` (alapréteg) és az :class:`InvoiceKind` (számlák)
-                  között, amelyek azonos jelentést hordoztak, eltérő kis- és nagybetűs
-                  karakterlánc-értékekkel. Az értékek kisbetűsek, hogy igazodjanak
-                  a TOML-nyilvántartás választóihoz (``invoice_direction = "issued"``).
-
-
-                  Attribútumok: ISSUED: Az egyéni vállalkozó a kiállító (értékesítés).
-                  RECEIVED: Az egyéni vállalkozó a címzett (beszerzés).'
+                summary: Hogy az egyéni vállalkozó állította-e ki a számlát (``ISSUED``,
+                  értékesítés), vagy ő kapta (``RECEIVED``, beszerzés).
               SupplyNature:
                 summary: Mit szolgáltat egy ügylet.
         consent:
@@ -9152,22 +9064,7 @@ operation:
           request:
             model:
               LLMProvider:
-                summary: 'A modellszállítási azonosságok zárt halmaza, egyszer, itt
-                  deklarálva.
-
-
-                  Az értékhalmaz kanonikus otthona, nem pusztán a beállítások kényelmi
-                  megoldása. Két bájtra azonos másolata létezett -- ez és egy második
-                  az inferenciacsomag kérésmodelljeiben --, így nem lehetett tudni,
-                  melyik a mérvadó, és az egyikhez hozzáadott érték némán nem létezett
-                  volna a másikban.
-
-
-                  A ``core``-ban él, mert az architekturális határ szerint a zárt
-                  értékhalmazt a ``core``-ban kell deklarálni, és mert az irány kötött:
-                  az inferenciacsomag importálhatja a ``core``-t (befelé), míg a ``core``
-                  szerződés szerint nem importálhatja az inferenciacsomagot. A csomag
-                  ezt a felsorolást használja; nem deklarálja újra.'
+                summary: A dokumentum beolvasására használt modellkapcsolat.
         list:
           description: Listázza a profilban tárolt igazoló dokumentumokat.
           name: Dokumentumok
@@ -9212,25 +9109,8 @@ operation:
                   summary: Legfeljebb hány dokumentumot adjon vissza, 1 és 500 között.
                     Ha nem adod meg, 50 dokumentumot ad vissza.
                 ReviewAdvisoryKind:
-                  summary: 'Amit egy tervezet hordoz, ami megérdemli az üzemeltető
-                    figyelmét, de semmit sem blokkol.
-
-
-                    A sor nem blokkoló tengelye. A blokkoló ok arra felel, hogy „miért
-                    nem erősíthető meg ez”; az itteni fajta arra, hogy „mit szeretne
-                    tudni egy személy, mielőtt mégis megerősíti”. Zárt, ugyanazért,
-                    amiért a blokkoló tengely is: az a sor, amely csak az elutasításait
-                    tudja megszámolni, semmit sem mutat az átengedni kész dokumentumokról,
-                    és ezen a tengelyen éppen azok a feltételek vannak, amelyek némán
-                    kerülnek be a rekordba.
-
-
-                    Felsorolható, nem pedig jelző, mert a fajtáknak különböző a gazdájuk
-                    és a javításuk. Az az üzemeltető, aki a sort azokra a kódokra
-                    szűkíti, amelyeket csak egy nyilvántartás-módosítás zárhat le,
-                    mást kérdez, mint aki azokra a hibákra, amelyeket az oldalról
-                    le tud javítani, és egyetlen „van figyelmeztetése” logikai érték
-                    mindkét lekérdezést lehetetlenné teszi.'
+                  summary: Olyan körülmény egy tervezetben, amely érdemes az operátor
+                    figyelmére, de semmit sem blokkol.
           summary:
             description: Összegez egy beolvasott, ellenőrzésedre váró dokumentumot.
             name: Ellenőrizendő dokumentum összegzése
@@ -9271,8 +9151,7 @@ operation:
         request:
           model:
             ExportSerializationFormat:
-              summary: A háttérrendszer táblázatos exportálási szerializálási formátumainak
-                zárt halmaza.
+              summary: A táblázatformátumok, amelyekben a mozgások exportálhatók.
             OutputLanguage:
               summary: 'A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló zárt
                 felsorolás.
@@ -9342,8 +9221,7 @@ operation:
         request:
           model:
             ProtectedStatementProvider:
-              summary: Kivonatformátumok, amelyekhez támogatott védettbájt-olvasók
-                tartoznak.
+              summary: A kivonatformátumok, amelyek védett fájlból is beolvashatók.
       inventory:
         closing-authority:
           record:
@@ -9383,8 +9261,7 @@ operation:
                   summary: Szigorú átviteli DTO egy fizikai záró megfigyeléshez és
                     bizonyítékához.
                 InventoryPriorClosingLinkRequest:
-                  summary: Szigorú átviteli DTO az közvetlenül megelőző hiteles záráshoz
-                    kapcsolódó hivatkozáshoz.
+                  summary: Hivatkozás a közvetlenül megelőző, hiteles zárásra.
                 PhysicalClosingEvidence:
                   summary: Kivonathoz kötött, átlátszatlan bizonyíték, amely egy fizikai
                     zárást támaszt alá.
@@ -9646,21 +9523,8 @@ operation:
                 summary: Zárt, JSON-biztos sorbemenet, amelyet a munkavégző keltezett
                   kanonikus sorrá old fel.
               InvoiceKind:
-                summary: 'Hogy az egyéni vállalkozó (autónomo) kiállította vagy megkapta-e
-                  a számlát.
-
-
-                  Egyetlen kanonikus felsorolás, amely átfogja mind az alapréteg-besorolót
-                  (``IvaInvoiceClassificationCriteria.direction``), mind a főkönyvi
-                  és számlarekordokat (``Invoice.kind``). Felváltja a korábbi megosztást
-                  az ``InvoiceDirection`` (alapréteg) és az :class:`InvoiceKind` (számlák)
-                  között, amelyek azonos jelentést hordoztak, eltérő kis- és nagybetűs
-                  karakterlánc-értékekkel. Az értékek kisbetűsek, hogy igazodjanak
-                  a TOML-nyilvántartás választóihoz (``invoice_direction = "issued"``).
-
-
-                  Attribútumok: ISSUED: Az egyéni vállalkozó a kiállító (értékesítés).
-                  RECEIVED: Az egyéni vállalkozó a címzett (beszerzés).'
+                summary: Hogy az egyéni vállalkozó állította-e ki a számlát (``ISSUED``,
+                  értékesítés), vagy ő kapta (``RECEIVED``, beszerzés).
               PublicDecimal:
                 summary: Egy explicit decimális megkülönböztető megőrzi az adat skaláris
                   típusát.
@@ -9673,21 +9537,8 @@ operation:
           request:
             model:
               InvoiceKind:
-                summary: 'Hogy az egyéni vállalkozó (autónomo) kiállította vagy megkapta-e
-                  a számlát.
-
-
-                  Egyetlen kanonikus felsorolás, amely átfogja mind az alapréteg-besorolót
-                  (``IvaInvoiceClassificationCriteria.direction``), mind a főkönyvi
-                  és számlarekordokat (``Invoice.kind``). Felváltja a korábbi megosztást
-                  az ``InvoiceDirection`` (alapréteg) és az :class:`InvoiceKind` (számlák)
-                  között, amelyek azonos jelentést hordoztak, eltérő kis- és nagybetűs
-                  karakterlánc-értékekkel. Az értékek kisbetűsek, hogy igazodjanak
-                  a TOML-nyilvántartás választóihoz (``invoice_direction = "issued"``).
-
-
-                  Attribútumok: ISSUED: Az egyéni vállalkozó a kiállító (értékesítés).
-                  RECEIVED: Az egyéni vállalkozó a címzett (beszerzés).'
+                summary: Hogy az egyéni vállalkozó állította-e ki a számlát (``ISSUED``,
+                  értékesítés), vagy ő kapta (``RECEIVED``, beszerzés).
         import:
           description: Számlákat importál elektronikus számlafájlból.
           name: Számlák importálása
@@ -9708,21 +9559,8 @@ operation:
                   azt is megakadályozza, hogy a pontos egyeztetés és a leképezési
                   sáv beolvassa.'
               InvoiceKind:
-                summary: 'Hogy az egyéni vállalkozó (autónomo) kiállította vagy megkapta-e
-                  a számlát.
-
-
-                  Egyetlen kanonikus felsorolás, amely átfogja mind az alapréteg-besorolót
-                  (``IvaInvoiceClassificationCriteria.direction``), mind a főkönyvi
-                  és számlarekordokat (``Invoice.kind``). Felváltja a korábbi megosztást
-                  az ``InvoiceDirection`` (alapréteg) és az :class:`InvoiceKind` (számlák)
-                  között, amelyek azonos jelentést hordoztak, eltérő kis- és nagybetűs
-                  karakterlánc-értékekkel. Az értékek kisbetűsek, hogy igazodjanak
-                  a TOML-nyilvántartás választóihoz (``invoice_direction = "issued"``).
-
-
-                  Attribútumok: ISSUED: Az egyéni vállalkozó a kiállító (értékesítés).
-                  RECEIVED: Az egyéni vállalkozó a címzett (beszerzés).'
+                summary: Hogy az egyéni vállalkozó állította-e ki a számlát (``ISSUED``,
+                  értékesítés), vagy ő kapta (``RECEIVED``, beszerzés).
         import-stream:
           description: Védett XLSX-munkafüzet előnézete a hitelesített profilhoz vagy
             alkalmazása az előnézet SHA-256 értékével.
@@ -9744,42 +9582,16 @@ operation:
                   azt is megakadályozza, hogy a pontos egyeztetés és a leképezési
                   sáv beolvassa.'
               InvoiceKind:
-                summary: 'Hogy az egyéni vállalkozó (autónomo) kiállította vagy megkapta-e
-                  a számlát.
-
-
-                  Egyetlen kanonikus felsorolás, amely átfogja mind az alapréteg-besorolót
-                  (``IvaInvoiceClassificationCriteria.direction``), mind a főkönyvi
-                  és számlarekordokat (``Invoice.kind``). Felváltja a korábbi megosztást
-                  az ``InvoiceDirection`` (alapréteg) és az :class:`InvoiceKind` (számlák)
-                  között, amelyek azonos jelentést hordoztak, eltérő kis- és nagybetűs
-                  karakterlánc-értékekkel. Az értékek kisbetűsek, hogy igazodjanak
-                  a TOML-nyilvántartás választóihoz (``invoice_direction = "issued"``).
-
-
-                  Attribútumok: ISSUED: Az egyéni vállalkozó a kiállító (értékesítés).
-                  RECEIVED: Az egyéni vállalkozó a címzett (beszerzés).'
+                summary: Hogy az egyéni vállalkozó állította-e ki a számlát (``ISSUED``,
+                  értékesítés), vagy ő kapta (``RECEIVED``, beszerzés).
         list:
           description: Listázza a nyilvántartásodban lévő számlákat.
           name: Számlák
           request:
             model:
               InvoiceKind:
-                summary: 'Hogy az egyéni vállalkozó (autónomo) kiállította vagy megkapta-e
-                  a számlát.
-
-
-                  Egyetlen kanonikus felsorolás, amely átfogja mind az alapréteg-besorolót
-                  (``IvaInvoiceClassificationCriteria.direction``), mind a főkönyvi
-                  és számlarekordokat (``Invoice.kind``). Felváltja a korábbi megosztást
-                  az ``InvoiceDirection`` (alapréteg) és az :class:`InvoiceKind` (számlák)
-                  között, amelyek azonos jelentést hordoztak, eltérő kis- és nagybetűs
-                  karakterlánc-értékekkel. Az értékek kisbetűsek, hogy igazodjanak
-                  a TOML-nyilvántartás választóihoz (``invoice_direction = "issued"``).
-
-
-                  Attribútumok: ISSUED: Az egyéni vállalkozó a kiállító (értékesítés).
-                  RECEIVED: Az egyéni vállalkozó a címzett (beszerzés).'
+                summary: Hogy az egyéni vállalkozó állította-e ki a számlát (``ISSUED``,
+                  értékesítés), vagy ő kapta (``RECEIVED``, beszerzés).
               PageCursor:
                 summary: Az előző oldal által visszaadott kurzor, amellyel az utána
                   következő számlákat olvashatod. Hagyd el, ha a legújabb számlától
@@ -9830,21 +9642,8 @@ operation:
                 summary: Amit egy javítás újra megad az általa javított tárolt számlából;
                   ebből semmit sem olvas a tárolóból.
               InvoiceKind:
-                summary: 'Hogy az egyéni vállalkozó (autónomo) kiállította vagy megkapta-e
-                  a számlát.
-
-
-                  Egyetlen kanonikus felsorolás, amely átfogja mind az alapréteg-besorolót
-                  (``IvaInvoiceClassificationCriteria.direction``), mind a főkönyvi
-                  és számlarekordokat (``Invoice.kind``). Felváltja a korábbi megosztást
-                  az ``InvoiceDirection`` (alapréteg) és az :class:`InvoiceKind` (számlák)
-                  között, amelyek azonos jelentést hordoztak, eltérő kis- és nagybetűs
-                  karakterlánc-értékekkel. Az értékek kisbetűsek, hogy igazodjanak
-                  a TOML-nyilvántartás választóihoz (``invoice_direction = "issued"``).
-
-
-                  Attribútumok: ISSUED: Az egyéni vállalkozó a kiállító (értékesítés).
-                  RECEIVED: Az egyéni vállalkozó a címzett (beszerzés).'
+                summary: Hogy az egyéni vállalkozó állította-e ki a számlát (``ISSUED``,
+                  értékesítés), vagy ő kapta (``RECEIVED``, beszerzés).
               PublicDecimal:
                 summary: Egy explicit decimális megkülönböztető megőrzi az adat skaláris
                   típusát.
@@ -9866,21 +9665,8 @@ operation:
                 summary: 'Egy tárolt dokumentum, amelyet egy számla forrásaként őriznek:
                   csak a fájlneve, hogy mi az, és mikor tárolták.'
               InvoiceKind:
-                summary: 'Hogy az egyéni vállalkozó (autónomo) kiállította vagy megkapta-e
-                  a számlát.
-
-
-                  Egyetlen kanonikus felsorolás, amely átfogja mind az alapréteg-besorolót
-                  (``IvaInvoiceClassificationCriteria.direction``), mind a főkönyvi
-                  és számlarekordokat (``Invoice.kind``). Felváltja a korábbi megosztást
-                  az ``InvoiceDirection`` (alapréteg) és az :class:`InvoiceKind` (számlák)
-                  között, amelyek azonos jelentést hordoztak, eltérő kis- és nagybetűs
-                  karakterlánc-értékekkel. Az értékek kisbetűsek, hogy igazodjanak
-                  a TOML-nyilvántartás választóihoz (``invoice_direction = "issued"``).
-
-
-                  Attribútumok: ISSUED: Az egyéni vállalkozó a kiállító (értékesítés).
-                  RECEIVED: Az egyéni vállalkozó a címzett (beszerzés).'
+                summary: Hogy az egyéni vállalkozó állította-e ki a számlát (``ISSUED``,
+                  értékesítés), vagy ő kapta (``RECEIVED``, beszerzés).
               InvoiceLineSnapshot:
                 summary: Csak azok a sormezők, amelyeket a meglévő katalógus-CLI adattartalma
                   kibocsát.
@@ -9909,8 +9695,7 @@ operation:
                 summary: 'A mozgás, amelyet egy számla fizetési hivatkozása megnevez:
                   a napja, a megnevezése és az összege.'
               InvoiceUpdatePatch:
-                summary: Egy kifejezett mezőmaszk megőrzi a kihagyott értékeket a
-                  teljes átviteli szerializáláson át.
+                summary: A számla módosítandó mezői; a kihagyott értékek megmaradnak.
               InvoiceUpdateValues:
                 summary: Átvitelbiztos javítási értékek; a kiválasztást a javítás
                   mezőmaszkja hordozza.
@@ -9930,10 +9715,10 @@ operation:
                 summary: 'Támogatott tranzakcióirányok.
 
 
-                  Attribútumok: INCOMING: Az autónomo számláján jóváírt pénz. OUTGOING:
-                  Az autónomo számlájáról megterhelt pénz. INTERNAL_TRANSFER: Mozgás
-                  az autónomo két saját számlája között; önmagában sosem adózási szempontból
-                  releváns.'
+                  Attribútumok: INCOMING: Az egyéni vállalkozó számláján jóváírt pénz.
+                  OUTGOING: Az egyéni vállalkozó számlájáról megterhelt pénz. INTERNAL_TRANSFER:
+                  Mozgás az egyéni vállalkozó két saját számlája között; önmagában
+                  sosem adózási szempontból releváns.'
         view:
           description: Megmutat egy számlát és az adatait.
           name: Számla megtekintése
@@ -9946,21 +9731,8 @@ operation:
                 summary: A Modelo 349 műveleti kulcsának betűi, amelyeket a számlarekordok
                   hordoznak.
               InvoiceKind:
-                summary: 'Hogy az egyéni vállalkozó (autónomo) kiállította vagy megkapta-e
-                  a számlát.
-
-
-                  Egyetlen kanonikus felsorolás, amely átfogja mind az alapréteg-besorolót
-                  (``IvaInvoiceClassificationCriteria.direction``), mind a főkönyvi
-                  és számlarekordokat (``Invoice.kind``). Felváltja a korábbi megosztást
-                  az ``InvoiceDirection`` (alapréteg) és az :class:`InvoiceKind` (számlák)
-                  között, amelyek azonos jelentést hordoztak, eltérő kis- és nagybetűs
-                  karakterlánc-értékekkel. Az értékek kisbetűsek, hogy igazodjanak
-                  a TOML-nyilvántartás választóihoz (``invoice_direction = "issued"``).
-
-
-                  Attribútumok: ISSUED: Az egyéni vállalkozó a kiállító (értékesítés).
-                  RECEIVED: Az egyéni vállalkozó a címzett (beszerzés).'
+                summary: Hogy az egyéni vállalkozó állította-e ki a számlát (``ISSUED``,
+                  értékesítés), vagy ő kapta (``RECEIVED``, beszerzés).
       known-values:
         description: Listázza a nyilvántartásodban már használt értékeket újrafelhasználásra.
         name: Korábban használt értékek
@@ -10138,11 +9910,11 @@ operation:
                 summary: Melyik társadalombiztosítási előtakarékossági rendszerhez
                   tartozik egy hozzájárulás, ahogyan az adózó bevallása látja.
               PrevisionSocialClave:
-                summary: 'A 345-ös Modelo clave értéke (registro de tipo 2, 82. pozíció):
+                summary: 'A 345-ös Modelo kulcsa (2-es típusú rekord, 82. pozíció):
                   ki fizetett, melyik eszközbe.'
               PrevisionSocialSubclave:
-                summary: A 345-ös Modelo subclave értéke (83-84. pozíció); jelentése
-                  a clave értékétől függ.
+                summary: A 345-ös Modelo ``subclave`` értéke (83-84. pozíció); jelentése
+                  a kulcstól függ.
               PublicDecimal:
                 summary: Egy explicit decimális megkülönböztető megőrzi az adat skaláris
                   típusát.
@@ -10152,11 +9924,11 @@ operation:
           request:
             model:
               PrevisionSocialClave:
-                summary: 'A 345-ös Modelo clave értéke (registro de tipo 2, 82. pozíció):
+                summary: 'A 345-ös Modelo kulcsa (2-es típusú rekord, 82. pozíció):
                   ki fizetett, melyik eszközbe.'
               PrevisionSocialSubclave:
-                summary: A 345-ös Modelo subclave értéke (83-84. pozíció); jelentése
-                  a clave értékétől függ.
+                summary: A 345-ös Modelo ``subclave`` értéke (83-84. pozíció); jelentése
+                  a kulcstól függ.
       prorrata:
         declare_gross:
           description: Megadja egy korábbi időszak levonható áfáját az arányosítás
@@ -10511,7 +10283,7 @@ operation:
             model:
               LedgerStagedCell:
                 summary: 'Egy előkészített módosítás: beállítandó érték, vagy törlés,
-                  ha a ``value`` null.'
+                  ha a ``value`` ``null``.'
               LedgerStagedDraft:
                 summary: Egy új tétel, amely még nincs eltárolva.
               LedgerStagedDraftField:
@@ -10596,9 +10368,10 @@ operation:
 
 
                     A ``fields`` megnevezi azokat a tulajdonságokat, amelyeket a halmaz
-                    hordoz; az a kiválasztott tulajdonság, amelynek értéke null, törlődik,
-                    és minden ki nem választott értéknek nullnak kell lennie. Az ablak
-                    ezt másolja ki egy tételből, és ezt illeszti be másokra.'
+                    hordoz; az a kiválasztott tulajdonság, amelynek értéke ``null``,
+                    törlődik, és minden ki nem választott értéknek ``null``-nak kell
+                    lennie. Az ablak ezt másolja ki egy tételből, és ezt illeszti
+                    be másokra.'
                 OutputLanguage:
                   summary: 'A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló
                     zárt felsorolás.
@@ -10619,9 +10392,10 @@ operation:
 
 
                   A ``fields`` megnevezi azokat a tulajdonságokat, amelyeket a halmaz
-                  hordoz; az a kiválasztott tulajdonság, amelynek értéke null, törlődik,
-                  és minden ki nem választott értéknek nullnak kell lennie. Az ablak
-                  ezt másolja ki egy tételből, és ezt illeszti be másokra.'
+                  hordoz; az a kiválasztott tulajdonság, amelynek értéke ``null``,
+                  törlődik, és minden ki nem választott értéknek ``null``-nak kell
+                  lennie. Az ablak ezt másolja ki egy tételből, és ezt illeszti be
+                  másokra.'
               OutputLanguage:
                 summary: 'A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló
                   zárt felsorolás.
@@ -11093,19 +10867,8 @@ operation:
           request:
             model:
               ModeloEditApplyBaselineV1:
-                summary: 'A ModeloEditBaselineV1 átviteli tükre egyszerű karakterlánc
-                  Modelo-kóddal.
-
-
-                  A ModeloEditBaselineV1 minden mezője a ``modelo`` kivételével már
-                  biztonságosan átjut egy művelet adattartalmán: a Hex64Str, a korlátozott
-                  Annotated str, a Period és az engedélyezett felületek uniója mind
-                  egyszerű Pydantic-alakzatok, egyedi központi séma nélkül. Csak a
-                  tartományi ``ModeloCode`` rendelkezik ilyennel: ez egy str-alosztály,
-                  amely testre szabja a Pydantic központi sémáját, és a műveletek
-                  adattartalom-gráf kapuja egy regisztrált kérés adattartalmán belül
-                  elutasítja, ezért csak ezt az egy mezőt tükrözik itt. A ``to_baseline``
-                  a valódi típuson keresztül újra érvényesíti.'
+                summary: Az alap, amelyhez a szerkesztés készült, a Modelo-kóddal
+                  egyszerű szövegként.
               ModeloEditBindingIntentKind:
                 summary: 'A különálló kötés-felülírási szerkesztési szándékok; a cím
                   hiánya UNCHANGED-et jelent.
@@ -11142,64 +10905,21 @@ operation:
                   és a jegyzékverzió soha nem helyettesíti a definíció vagy a szerződéskészlet
                   kivonatát.'
               ModeloEditDetailRowIntentKind:
-                summary: 'A ``ModeloDetailRow`` zárt szerkesztési szándékai, természetes
-                  kulccsal megcímezve.
-
-
-                  A ``MOVE_ROW`` szándékosan NEM tagja. Egy sor fizikai rekordelőfordulási
-                  száma a kiexportált fájlban egyáltalán NEM függ attól, milyen sorrendben
-                  adja meg a hívó a sorokat: a :mod:`domain.calculations.registry.detail_record_bindings`
-                  összes sorelőállító feloldója (``resolve_atribucion_binding_row_values``,
-                  ``_build_related_party_rows``, ``_build_foreign_asset_rows`` és
-                  társaik) tartalmi kulcs szerint rendezi a sorait -- ``(country_code,
-                  tax_id)`` vagy azzal egyenértékű -- MIELŐTT az ``enumerate(...,
-                  1)`` kiosztaná a sorindexeket, így két hívás, amely ugyanazokat
-                  a sorokat más sorrendben adja meg, bájtra azonos fájlokat állít
-                  elő (az egyes építők rendezését a ``cadrumo.domain.calculations.registry.tests.test_detail_record_row_builders``
-                  bizonyítja). Az AEAT rekordterve ezekhez a rekordcsaládokhoz minden
-                  ismétlődő rekordot a deklarált tartalma alapján azonosít (a tag
-                  vagy a másik fél NIF-je, a vagyontárgy azonosítója, clave/subclave),
-                  nem kötelező sorrend alapján -- nincs olyan "deklarált sorrend",
-                  amelyet az AEAT olvashatna, vagy amelyet egy átrendezés megváltoztathatna.
-                  Ennek megfelelően a számítási revízió tartalmi címe is sorrendfüggetlen
-                  (a ``_canonical_detail_rows`` ``(row_type, nif-like)`` szerint rendez,
-                  éppen azért, hogy "az operátorok tetszőleges sorrendben adhassák
-                  meg a sorokat"). Egy puszta átrendezés tehát UGYANAZT a revízióazonosítót
-                  számítja ki, ÉS UGYANAZOKAT a fájlbájtokat állítja elő, mint a meglévő
-                  revízió, ezért a védett összehasonlít-és-cserél tartós tárolási
-                  réteg duplikált eredmény ága szó nélkül elnyelné, és a meglévő revíziót
-                  adná vissza -- a kért átrendezés soha nem tárolódna el, és ha eltárolódna
-                  is, semmi megfigyelhető nem változna. A MOVE_ROW megépítése a tartalmi
-                  cím jelenlegi alakjára olyan vezérlőt szállítana, amelynek nincs
-                  megcímezhető hatása.'
+                summary: 'A részletező sorok szerkesztési szándékai, mindegyik a sor
+                  természetes kulcsával megcímezve. A sorok nem rendezhetők át: a
+                  sorrendjük a kiexportált fájlban a tartalmukból következik.'
               ModeloEditMutationFamily:
                 summary: A szerkesztéssel végrehajtott hatások zárt halmaza, amelyet
                   ez a V1 szerződés lefed.
               ModeloEditNonWritableBindingOverrideSurfaceEntryV1:
-                summary: Egy binding, amelyet az alap felülírás szempontjából zároltként
-                  tesz közzé, az okával együtt.
+                summary: Egy kötés, amelyet az alap zárol a felülírás elől, az okával
+                  együtt.
               ModeloEditNonWritableReason:
-                summary: 'Miért nem írható ebben az alapban egy megengedett felületi
-                  cím.
-
-
-                  A ``ROW_FIELD_TEMPLATE`` olyan casilla, amely egy ismétlődő sor
-                  egy mezőjét képviseli, nem egyetlen skaláris értéket; a ``VALUE_CHANNEL_UNAVAILABLE``
-                  olyan cím, amelynek értéktípusához a motornak még nincs bemeneti
-                  csatornája (dátum- és évcasillák, dátumot felhasználó bindingek
-                  és sorhalmazok). A ``SOURCE_LOCKED`` olyan binding, amelyet egy
-                  determinisztikus forrás birtokol, és amelynek felülírása miatt a
-                  bevallás már nem azokat a rekordokat tükrözné, amelyeket összegez;
-                  az ``OVERRIDE_POLICY_UNDECIDED`` olyan binding, amelynek forrástípusához
-                  még nincs megalapozott felülírási szabály. A ``NOT_READ_BY_CALCULATION``
-                  olyan binding, amelyet a számítás ennek a bevallásnak az időszakára
-                  nem olvas, így a felülírása semmin sem változtatna abból, amit a
-                  bevallás mutat; ilyen az az átvitel is, amely nem nevez meg ehhez
-                  az időszakhoz olvasandó korábbi időszakot, például az első negyedév
-                  korábbi negyedéves átvitelei: a számítás a bizonyított nulláját
-                  olvassa, soha nem egy megadott összeget. Az a binding, amelyet egy
-                  ismétlődő csoport soronként tölt ki, szintén ``ROW_FIELD_TEMPLATE``:
-                  sorok egy oszlopát képviseli.'
+                summary: 'Miért nem írható ebben az alapban egy megengedett cím: egy
+                  ismétlődő sor mezője, olyan értéktípus, amelyhez még nincs bevitel,
+                  egy forráshoz tartozó érték, egy forrás, amelyhez még nincs felülírási
+                  szabály, vagy olyan érték, amelyet a számítás ebben az időszakban
+                  nem olvas.'
               ModeloEditNonWritableRowGroupSurfaceEntryV1:
                 summary: Egy ismétlődő sorokból álló csoport, amelyet az alap csak
                   olvashatóként tesz közzé, az okával együtt.
@@ -11217,20 +10937,13 @@ operation:
                   sincs, ``UNDECLARED``, és a szerkesztőnek ezt jeleznie kell ahelyett,
                   hogy százszoros tévedést találgatna.'
               ModeloEditRowIntentKind:
-                summary: Az ismételhető sorok zárt szerkesztési szándékai; a MOVE_ROW
-                  átrendezhető csoportokat igényel.
+                summary: Az ismétlődő sorok szerkesztési szándékai; egy sor áthelyezéséhez
+                  olyan csoport kell, amelynek sorrendje változhat.
               ModeloEditScalarIntentKind:
-                summary: 'A három, egymástól különböző skaláris szerkesztési szándék;
-                  a cím hiánya UNCHANGED-et jelent.
-
-
-                  Mindegyik a casilla bejegyzésére hat a revízió operátori rétegében:
-                  a ``SET_TYPED_VALUE`` lecseréli az operátor értékét (és visszavon
-                  egy korábbi törlést), a ``CLEAR_DECLARED_VALUE`` eltávolítja, és
-                  kifejezett törlést rögzít, ha egyetlen forrás sem táplálja a casillát,
-                  a ``RESTORE_SOURCE_VALUE`` pedig eltávolítja törlés rögzítése nélkül,
-                  így a forrásszintek érvényesülnek újra. Egy binding felülírásának
-                  visszavonása bindingre címezve történik -- lásd :class:`ModeloEditBindingIntentKind`.'
+                summary: 'Egy mező három szerkesztési szándéka: típusos érték megadása
+                  (``SET_TYPED_VALUE``), a megadott érték törlése (``CLEAR_DECLARED_VALUE``)
+                  vagy a forrásérték visszaállítása (``RESTORE_SOURCE_VALUE``); cím
+                  nélkül ``UNCHANGED``.'
               ModeloEditSchemaIdentityV1:
                 summary: 'A szerkesztési szerződés saját sémaazonossága: összehasonlít-és-cserél
                   koordináta, nem megjelenítendő adat.
@@ -11256,39 +10969,15 @@ operation:
                 summary: Az az értéktípus, amelyet egy cím felvesz, függetlenül attól,
                   hogyan írják.
               ModeloEditValueGrammarV1:
-                summary: 'Minden, amit egy szerkesztőnek és az elemzőnek ismernie
-                  kell egy cím értékének olvasásához; értéket nem tartalmaz.
-
-
-                  A ``data_type`` a cím nyilvántartási tokenje (casilla-adattípus
-                  vagy binding-értékadattípus). A ``minimum`` és a ``maximum`` kanonikus
-                  tizedes szöveg; a :meth:`minimum_value` és a :meth:`maximum_value`
-                  olvassa őket. A ``max_fraction_digits`` értéke ``None``, ha a nyilvántartás
-                  nem ad meg pontosságot. A ``pattern`` a nyilvántartás által deklarált
-                  szövegminta, amelyet ellenőrzéshez használnak, és soha nem jelenítenek
-                  meg. A ``constraints_declared`` hamis abban a gyakori esetben, amikor
-                  a cím nyilvántartási sora egyáltalán nem ad meg megszorítást, amit
-                  a szerkesztő ennek megfelelően mutat.'
+                summary: 'Minden, amire egy szerkesztőnek szüksége van egy cím értékének
+                  olvasásához: az adattípus, a határok, a pontosság és a minta; értéket
+                  nem tartalmaz.'
               ModeloEditWritableBindingOverrideSurfaceEntryV1:
-                summary: 'Egy binding, amelyhez az alap megengedi az operátor felőli
-                  ``--binding`` felülírást.
-
-
-                  Különbözik a skaláris vagy sorcsoport-bejegyzéstől: a ``CalculationRevision.binding_overrides``
-                  mezőt címezi (``BindingId`` kulccsal), soha nem egy casillát, mert
-                  a legtöbb jogosult binding -- leginkább egy BOE-fájl rekordmezős
-                  ``manual_input`` binding -- mellé egyáltalán nincs casilla, amelyen
-                  át megcímezhető volna.'
+                summary: Egy kötés, amelynek értékét az operátor ebben az alapban
+                  ``--binding`` használatával felülírhatja.
               ModeloEditWritableDetailRowSurfaceEntryV1:
-                summary: 'A ``ModeloDetailRow`` egy fajtája, amelyet az alap írásra
-                  megenged, természetes kulccsal megcímezve.
-
-
-                  Különbözik a (tartósan üres) ``BindingId`` kulcsú sorcsoport-tengelytől:
-                  ez a ``ModeloDetailRow`` valódi, ismételhető, adózó szerint típusos
-                  mechanizmusát címezi, amelyet ugyanaz a valós, érvényesített modellenkénti
-                  jogosultsági táblázat enged be, amely ellen a :func:`~._calculation_modelo_adjustments.require_detail_rows_declared_for_their_owning_modelo`
-                  elutasít egy nem egyező sort.'
+                summary: A részletező sorok egy fajtája, amelyet az alap írásra enged,
+                  természetes kulccsal megcímezve.
               ModeloEditWritableRowGroupSurfaceEntryV1:
                 summary: Egy ismétlődő sorokból álló csoport, amelyet az alap írásra
                   megenged.
@@ -11312,25 +11001,10 @@ operation:
         request:
           model:
             ModeloExportArtefact:
-              summary: 'A zárt halmaza azoknak az artefaktumoknak, amelyeket egy modelo-export
-                közzétehet.
-
-
-                Attribútumok: FICHERO_BOE: Az AEAT-kompatibilis, fix szélességű vagy
-                XML benyújtási fájl a revízió modelójához és időszakához. Ezt az artefaktumot
-                nyújtja be az operátor az AEAT-nál; elutasításra kerül, ha a revízió
-                nyilvántartási pillanatképe nem állít elő ilyen elrendezést. CALCULATION_REPORT_CSV:
-                A revízió számítási jelentése elválasztójeles táblázatként, rögzített
-                oszlopokkal. A számítás tartalmának helyi nyilvántartása, amelyet
-                az AEAT-nál soha nem lehet benyújtani. CALCULATION_REPORT_PDF: A revízió
-                számítási jelentése aláírt számítási összegzésként: egy ember által
-                olvasott oldalak, a jelentés saját adataival és aláírt integritási
-                nyilatkozattal. Helyi nyilvántartás, amelyet az AEAT-nál soha nem
-                lehet benyújtani, és csak ott tehető közzé, ahol az opcionális ``pdf``
-                kiegészítő telepítve van. CALCULATION_REVIEW_XLSX: Elmentett, megváltoztathatatlan
-                ellenőrző munkafüzet, amely megőrzi az űrlap eredeti geometriáját,
-                ha az megmaradt. A tervezetek ideiglenesek maradnak; ezt a munkafüzetet
-                az AEAT-nál soha nem lehet benyújtani.'
+              summary: 'A fájlok, amelyeket egy modelo-export írhat: ``FICHERO_BOE``,
+                a benyújtási fájl, amelyet az AEAT-nál nyújtasz be, valamint ``CALCULATION_REPORT_CSV``,
+                ``CALCULATION_REPORT_PDF`` és ``CALCULATION_REVIEW_XLSX``, a számítás
+                helyi nyilvántartásai, amelyek soha nem nyújthatók be.'
             OutputLanguage:
               summary: 'A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló zárt
                 felsorolás.
@@ -11354,32 +11028,10 @@ operation:
               summary: Hogy megmarad, vagy törlésre illetve módosításra kerül-e egy
                 korábbi, arra jogosult csoportos beszedési megbízás.
             RefundElection:
-              summary: 'Az operátor benyújtásonkénti választása a 303-as modelo negatív
-                eredményének sorsáról.
-
-
-                A nem REDEME-bejegyzett adózó az év utolsó benyújtási időszakában
-                (az éves liquidación, Ley 37/1992 art. 116) dönthet úgy, hogy a negatív
-                eredményt visszatérítésként kéri (``DEVOLVER``) a jóváírás átvitele
-                (``COMPENSAR``) helyett. Az alapértelmezés a ``COMPENSAR``, a nem
-                regresszív átvitel, amelyhez nem kell külön kérelem, és jogosult időszakon
-                kívül az egyetlen törvényes rendelkezés. A ``DEVOLVER`` a feltételhez
-                kötött választás: csak akkor teljesül, ha a jogosultsági kapu megengedi
-                a visszatérítést, különben elutasításra kerül.
-
-
-                A REDEME-bejegyzést a havi visszatérítési rendelkezés állandó szabályának
-                tekintik; ez a benyújtásonkénti választás az a különálló, kifejezett
-                kérelem, amelyet a nem REDEME-bejegyzett adózó az éves liquidación
-                esetén tesz.
-
-
-                Attribútumok: COMPENSAR: A negatív eredmény megtartása compensaciónként
-                (``C``), az alapértelmezett átviteli rendelkezés. DEVOLVER: Devolución
-                (``D``) kérése a megosztott 303-as modelo-feloldón keresztül. A feloldó
-                csak akkor teljesíti, ha a :func:`domain.iva.refund_eligibility.resolve_refund_eligibility`
-                szerint az időszak törvényesen visszatéríthet; különben alkalmazási
-                szintű visszatérítésiválasztás-elutasítást vált ki.'
+              summary: 'Mi legyen a 303-as modelo negatív eredményével az év utolsó
+                időszakában: átvitel a következő időszakra (``COMPENSAR``, alapértelmezett)
+                vagy visszatérítés kérése (``DEVOLVER``), amelyet csak akkor fogadunk
+                el, ha a törvény megengedi a visszatérítést az adott időszakra.'
       export_archive:
         build:
           description: ZIP-archívumba menti a bevallást és a kapcsolódó fájlokat.
@@ -11397,32 +11049,10 @@ operation:
                 summary: Hogy megmarad, vagy törlésre illetve módosításra kerül-e
                   egy korábbi, arra jogosult csoportos beszedési megbízás.
               RefundElection:
-                summary: 'Az operátor benyújtásonkénti választása a 303-as modelo
-                  negatív eredményének sorsáról.
-
-
-                  A nem REDEME-bejegyzett adózó az év utolsó benyújtási időszakában
-                  (az éves liquidación, Ley 37/1992 art. 116) dönthet úgy, hogy a
-                  negatív eredményt visszatérítésként kéri (``DEVOLVER``) a jóváírás
-                  átvitele (``COMPENSAR``) helyett. Az alapértelmezés a ``COMPENSAR``,
-                  a nem regresszív átvitel, amelyhez nem kell külön kérelem, és jogosult
-                  időszakon kívül az egyetlen törvényes rendelkezés. A ``DEVOLVER``
-                  a feltételhez kötött választás: csak akkor teljesül, ha a jogosultsági
-                  kapu megengedi a visszatérítést, különben elutasításra kerül.
-
-
-                  A REDEME-bejegyzést a havi visszatérítési rendelkezés állandó szabályának
-                  tekintik; ez a benyújtásonkénti választás az a különálló, kifejezett
-                  kérelem, amelyet a nem REDEME-bejegyzett adózó az éves liquidación
-                  esetén tesz.
-
-
-                  Attribútumok: COMPENSAR: A negatív eredmény megtartása compensaciónként
-                  (``C``), az alapértelmezett átviteli rendelkezés. DEVOLVER: Devolución
-                  (``D``) kérése a megosztott 303-as modelo-feloldón keresztül. A
-                  feloldó csak akkor teljesíti, ha a :func:`domain.iva.refund_eligibility.resolve_refund_eligibility`
-                  szerint az időszak törvényesen visszatéríthet; különben alkalmazási
-                  szintű visszatérítésiválasztás-elutasítást vált ki.'
+                summary: 'Mi legyen a 303-as modelo negatív eredményével az év utolsó
+                  időszakában: átvitel a következő időszakra (``COMPENSAR``, alapértelmezett)
+                  vagy visszatérítés kérése (``DEVOLVER``), amelyet csak akkor fogadunk
+                  el, ha a törvény megengedi a visszatérítést az adott időszakra.'
       filing_record:
         import:
           description: Importálja egy Cadrumón kívül beadott bevallás bejegyzését.
@@ -11519,8 +11149,7 @@ operation:
                 summary: Egy mező/érték pár, amelyet a művelet titkosított őrzése
                   megőriz.
               M145CommunicationPeriod:
-                summary: A nyilvántartásban rögzített helyi közlési időszak-tokenek
-                  a Modelo 145-höz.
+                summary: A Modelo 145 közlési időszakai a nyilvántartás szerint.
         export:
           description: Fájlba menti a 145-ös közleményt.
           name: 145-ös Modelo exportálása
@@ -11539,37 +11168,36 @@ operation:
         request:
           model:
             M360AmbitoEstablecimiento:
-              summary: Hol letelepedett a solicitante, ami a DR360 página 1 campos
-                41-43 mezőit határozza meg.
+              summary: Hol telepedett le a kérelmező, ami a DR360 1. oldalának 41-43.
+                mezőit határozza meg.
             Modelo360ApartadoCorreos:
-              summary: 'Spanyol apartado de correos: página 1 campos 36-40, és 98-102.'
+              summary: 'Spanyol postafiók: 1. oldal, 36-40. és 98-102. mező.'
             Modelo360CuentaTitularInput:
               summary: Megadott tulajdonosi adatok; a szabályozott tulajdonosi kód
                 használatkor kerül feloldásra.
             Modelo360DireccionExtranjero:
-              summary: 'A representante külföldi címe, página 1 campos 93-97.
+              summary: 'A képviselő külföldi címe, 1. oldal, 93-97. mező.
 
 
-                A solicitante-nak nincs ilyen kitöltendő blokkja: a DR360 szóközöket
-                ír elő a 31-35. campos mezőiben.'
+                A kérelmezőnek nincs ilyen kitöltendő blokkja: a DR360 a 31-35. mezőiben
+                szóközöket ír elő.'
             Modelo360DomicilioEspana:
-              summary: 'Spanyol utcai cím a DR360 szerkezetében: página 1 campos 16-30,
-                és 78-92.'
+              summary: 'Spanyol utcai cím a DR360 szerkezetében: 1. oldal, 16-30.
+                és 78-92. mező.'
             Modelo360EstablecimientoInput:
               summary: Megadott letelepedés és az opcionális, szabályozott területi
                 kódjai.
             Modelo360ProfileInput:
-              summary: Nyilvános adatbevitel, amely független a hatósági alapú tárolási
-                szerializálóktól.
+              summary: A kérés által megadott nyilvános adatok.
             Modelo360RepresentanteAccountInput:
-              summary: A representante számlája a megadott formában; a worker ``RefundAccount``
-                értékké ellenőrzi.
+              summary: A képviselő számlája a megadott formában; visszatérítési számlaként
+                ellenőrizzük.
             Modelo360RepresentanteFacts:
-              summary: 'A solicitante nevében eljáró representante (Orden EHA/789/2010
-                art. 2.1), campos 74-102.
+              summary: 'A kérelmező nevében eljáró képviselő (Orden EHA/789/2010 art.
+                2.1), 74-102. mező.
 
 
-                A bejelentett representante azonosított: a NIF és a név a blokk létezésének
+                A bejelentett képviselő azonosított: a NIF és a név a blokk létezésének
                 oka, ezért a blokk jelenléte esetén egyik sem hiányozhat.'
             Modelo360SolicitanteInput:
               summary: A solicitud-hoz megadott kapcsolattartó és letelepedés.
@@ -11613,11 +11241,10 @@ operation:
               summary: A Modelo210AgrupacionRentaRow átviteli tükre, a kulcsaival
                 karakterként.
             Modelo232VinculadaRowWireV1:
-              summary: A Modelo232VinculadaRow átviteli tükre, a kódjait feloldatlanul
-                hordozva.
+              summary: A Modelo 232 egy kapcsolt féllel folytatott ügyletének sora,
+                a kódokkal a megadott formában.
             Modelo349OperadorRowWireV1:
-              summary: A Modelo349OperadorRow átviteli tükre, az importe értékével
-                karakterként.
+              summary: A Modelo 349 egy partnersora, az összeggel a megadott szövegként.
             Modelo349RectificacionRowWireV1:
               summary: A Modelo349RectificacionRow átviteli tükre, az alapjaival karakterként.
             ModeloCalculationOverride:
@@ -11647,34 +11274,12 @@ operation:
                 műveletsémában.
             QuickfileCalculationInputs:
               summary: Csak az a három skaláris bemeneti csatorna, amelyet a jelenlegi
-                quickfile parancs elérhetővé tesz.
+                ``quickfile`` parancs elérhetővé tesz.
             RefundElection:
-              summary: 'Az operátor benyújtásonkénti választása a 303-as modelo negatív
-                eredményének sorsáról.
-
-
-                A nem REDEME-bejegyzett adózó az év utolsó benyújtási időszakában
-                (az éves liquidación, Ley 37/1992 art. 116) dönthet úgy, hogy a negatív
-                eredményt visszatérítésként kéri (``DEVOLVER``) a jóváírás átvitele
-                (``COMPENSAR``) helyett. Az alapértelmezés a ``COMPENSAR``, a nem
-                regresszív átvitel, amelyhez nem kell külön kérelem, és jogosult időszakon
-                kívül az egyetlen törvényes rendelkezés. A ``DEVOLVER`` a feltételhez
-                kötött választás: csak akkor teljesül, ha a jogosultsági kapu megengedi
-                a visszatérítést, különben elutasításra kerül.
-
-
-                A REDEME-bejegyzést a havi visszatérítési rendelkezés állandó szabályának
-                tekintik; ez a benyújtásonkénti választás az a különálló, kifejezett
-                kérelem, amelyet a nem REDEME-bejegyzett adózó az éves liquidación
-                esetén tesz.
-
-
-                Attribútumok: COMPENSAR: A negatív eredmény megtartása compensaciónként
-                (``C``), az alapértelmezett átviteli rendelkezés. DEVOLVER: Devolución
-                (``D``) kérése a megosztott 303-as modelo-feloldón keresztül. A feloldó
-                csak akkor teljesíti, ha a :func:`domain.iva.refund_eligibility.resolve_refund_eligibility`
-                szerint az időszak törvényesen visszatéríthet; különben alkalmazási
-                szintű visszatérítésiválasztás-elutasítást vált ki.'
+              summary: 'Mi legyen a 303-as modelo negatív eredményével az év utolsó
+                időszakában: átvitel a következő időszakra (``COMPENSAR``, alapértelmezett)
+                vagy visszatérítés kérése (``DEVOLVER``), amelyet csak akkor fogadunk
+                el, ha a törvény megengedi a visszatérítést az adott időszakra.'
       readiness:
         description: Ellenőrzi, mi hiányzik még egy bevallás elkészítéséhez.
         name: Bevallás készültsége
@@ -11730,13 +11335,9 @@ operation:
           request:
             model:
               ModeloReconciliationEvidenceKind:
-                summary: 'A egyeztetési parancsok által elfogadott zárt külső bizonyítéki
-                  címkék.
-
-
-                  A ``DECLARATION`` casilla-szintű egyeztetést végez a :data:`cadrumo.application.modelo.reconciliation.DECLARATION_RECONCILE_ROLE`
-                  alatt felvett modeloknál; a többi modelo :class:`ReconciliationDeclaracionSourceUnsupportedError`
-                  hibát dob.'
+                summary: Az egyeztetés által elfogadott külső bizonyítékfajták. A
+                  ``DECLARATION`` csak az ezt támogató modelo-típusoknál egyeztet
+                  mezőnként; a többi modelo-típus elutasítja.
         list:
           description: Listázza a bevallásaid AEAT-tal való egyeztetéseit.
           name: Egyeztetések
@@ -11755,13 +11356,9 @@ operation:
           request:
             model:
               ModeloReconciliationEvidenceKind:
-                summary: 'A egyeztetési parancsok által elfogadott zárt külső bizonyítéki
-                  címkék.
-
-
-                  A ``DECLARATION`` casilla-szintű egyeztetést végez a :data:`cadrumo.application.modelo.reconciliation.DECLARATION_RECONCILE_ROLE`
-                  alatt felvett modeloknál; a többi modelo :class:`ReconciliationDeclaracionSourceUnsupportedError`
-                  hibát dob.'
+                summary: Az egyeztetés által elfogadott külső bizonyítékfajták. A
+                  ``DECLARATION`` csak az ezt támogató modelo-típusoknál egyeztet
+                  mezőnként; a többi modelo-típus elutasítja.
               PublicPeriod:
                 summary: Év és kód tartományi kényszerítési horgok nélkül egy nyilvános
                   műveletsémában.
@@ -11836,11 +11433,10 @@ operation:
                 summary: A Modelo210AgrupacionRentaRow átviteli tükre, a kulcsaival
                   karakterként.
               Modelo232VinculadaRowWireV1:
-                summary: A Modelo232VinculadaRow átviteli tükre, a kódjait feloldatlanul
-                  hordozva.
+                summary: A Modelo 232 egy kapcsolt féllel folytatott ügyletének sora,
+                  a kódokkal a megadott formában.
               Modelo349OperadorRowWireV1:
-                summary: A Modelo349OperadorRow átviteli tükre, az importe értékével
-                  karakterként.
+                summary: A Modelo 349 egy partnersora, az összeggel a megadott szövegként.
               Modelo349RectificacionRowWireV1:
                 summary: A Modelo349RectificacionRow átviteli tükre, az alapjaival
                   karakterként.
@@ -11856,14 +11452,8 @@ operation:
                   az alap adja a teljes casilla-térképet, a felülbírálások pedig csak
                   azt cserélik, ami változott.'
               ModeloWorkAmendOverride:
-                summary: 'Egy javított casilla és az őt felváltó érték.
-
-
-                  Az érték pontos decimális SZÖVEGKÉNT utazik, nem számként. Egy nyilvános
-                  műveleti sémának ugyanabban az alakban kell ellenőriznie és szerializálnia,
-                  a puszta Decimal azonban nem ezt teszi: számot vagy szöveget fogad
-                  el, és szöveget bocsát ki. A számjegyek szállítása elkerüli ezt
-                  az aszimmetriát és az út során bármilyen lebegőpontos átalakítást.'
+                summary: Egy javított mező és az azt felváltó érték, pontos decimális
+                  szövegként.
         amendment_context:
           description: Megmutatja a beadott bevallást, amelyet egy helyesbítés javítana.
           name: Helyesbítés kiindulópontja
@@ -11899,11 +11489,10 @@ operation:
                 summary: A Modelo210AgrupacionRentaRow átviteli tükre, a kulcsaival
                   karakterként.
               Modelo232VinculadaRowWireV1:
-                summary: A Modelo232VinculadaRow átviteli tükre, a kódjait feloldatlanul
-                  hordozva.
+                summary: A Modelo 232 egy kapcsolt féllel folytatott ügyletének sora,
+                  a kódokkal a megadott formában.
               Modelo349OperadorRowWireV1:
-                summary: A Modelo349OperadorRow átviteli tükre, az importe értékével
-                  karakterként.
+                summary: A Modelo 349 egy partnersora, az összeggel a megadott szövegként.
               Modelo349RectificacionRowWireV1:
                 summary: A Modelo349RectificacionRow átviteli tükre, az alapjaival
                   karakterként.
@@ -11931,17 +11520,9 @@ operation:
                   kell megadni, minden más időszakban elutasítjuk; ezt a szabályt
                   a végrehajtó alkalmazza.'
               RescateType:
-                summary: 'A nyugdíjterv tőkekiváltásának típusa (LIRPF DT 12ª iránymutatási
-                  tengely).
-
-
-                  Attribútumok: TOTAL: A teljes felhalmozott tőkét egyszerre váltják
-                  ki; egyetlen, az apartado 3 időablakára vonatkozó jogosultsági ellenőrzés
-                  érvényes. PARCIAL: Ugyanazon contingencia lépcsőzetes részleges
-                  kifizetései. Minden részleges kifizetés ugyanazt az egyetlen apartado
-                  3 ablakot osztja, amelyet egyszer mérnek a contingencia évétől (nem
-                  indul újra minden kifizetésnél), és a vegyes tőke- és járadékkiváltás
-                  elveszítheti az átmeneti rendszert.'
+                summary: 'Hogyan veszik fel a nyugdíjterv tőkéjét: egyszerre (``TOTAL``)
+                  vagy részletekben (``PARCIAL``), amelyek mind ugyanazt, a biztosítási
+                  esemény évétől számított időablakot használják.'
         casilla_help:
           description: Elmagyarázza a bevallási űrlap egy mezőjét.
           name: Mező magyarázata
@@ -12031,32 +11612,10 @@ operation:
                 summary: Hogy megmarad, vagy törlésre illetve módosításra kerül-e
                   egy korábbi, arra jogosult csoportos beszedési megbízás.
               RefundElection:
-                summary: 'Az operátor benyújtásonkénti választása a 303-as modelo
-                  negatív eredményének sorsáról.
-
-
-                  A nem REDEME-bejegyzett adózó az év utolsó benyújtási időszakában
-                  (az éves liquidación, Ley 37/1992 art. 116) dönthet úgy, hogy a
-                  negatív eredményt visszatérítésként kéri (``DEVOLVER``) a jóváírás
-                  átvitele (``COMPENSAR``) helyett. Az alapértelmezés a ``COMPENSAR``,
-                  a nem regresszív átvitel, amelyhez nem kell külön kérelem, és jogosult
-                  időszakon kívül az egyetlen törvényes rendelkezés. A ``DEVOLVER``
-                  a feltételhez kötött választás: csak akkor teljesül, ha a jogosultsági
-                  kapu megengedi a visszatérítést, különben elutasításra kerül.
-
-
-                  A REDEME-bejegyzést a havi visszatérítési rendelkezés állandó szabályának
-                  tekintik; ez a benyújtásonkénti választás az a különálló, kifejezett
-                  kérelem, amelyet a nem REDEME-bejegyzett adózó az éves liquidación
-                  esetén tesz.
-
-
-                  Attribútumok: COMPENSAR: A negatív eredmény megtartása compensaciónként
-                  (``C``), az alapértelmezett átviteli rendelkezés. DEVOLVER: Devolución
-                  (``D``) kérése a megosztott 303-as modelo-feloldón keresztül. A
-                  feloldó csak akkor teljesíti, ha a :func:`domain.iva.refund_eligibility.resolve_refund_eligibility`
-                  szerint az időszak törvényesen visszatéríthet; különben alkalmazási
-                  szintű visszatérítésiválasztás-elutasítást vált ki.'
+                summary: 'Mi legyen a 303-as modelo negatív eredményével az év utolsó
+                  időszakában: átvitel a következő időszakra (``COMPENSAR``, alapértelmezett)
+                  vagy visszatérítés kérése (``DEVOLVER``), amelyet csak akkor fogadunk
+                  el, ha a törvény megengedi a visszatérítést az adott időszakra.'
         filing_record:
           description: Megmutatja egy bevallás beadási bejegyzését.
           name: Bevallás beadása
@@ -12187,11 +11746,10 @@ operation:
                 summary: A Modelo210AgrupacionRentaRow átviteli tükre, a kulcsaival
                   karakterként.
               Modelo232VinculadaRowWireV1:
-                summary: A Modelo232VinculadaRow átviteli tükre, a kódjait feloldatlanul
-                  hordozva.
+                summary: A Modelo 232 egy kapcsolt féllel folytatott ügyletének sora,
+                  a kódokkal a megadott formában.
               Modelo349OperadorRowWireV1:
-                summary: A Modelo349OperadorRow átviteli tükre, az importe értékével
-                  karakterként.
+                summary: A Modelo 349 egy partnersora, az összeggel a megadott szövegként.
               Modelo349RectificacionRowWireV1:
                 summary: A Modelo349RectificacionRow átviteli tükre, az alapjaival
                   karakterként.
@@ -12249,17 +11807,9 @@ operation:
                   a katalógust kell beemelni, majd bővíteni ezt a felsorolást, hogy
                   a betöltő oldali ellenőrzések szinkronban maradjanak.'
               RescateType:
-                summary: 'A nyugdíjterv tőkekiváltásának típusa (LIRPF DT 12ª iránymutatási
-                  tengely).
-
-
-                  Attribútumok: TOTAL: A teljes felhalmozott tőkét egyszerre váltják
-                  ki; egyetlen, az apartado 3 időablakára vonatkozó jogosultsági ellenőrzés
-                  érvényes. PARCIAL: Ugyanazon contingencia lépcsőzetes részleges
-                  kifizetései. Minden részleges kifizetés ugyanazt az egyetlen apartado
-                  3 ablakot osztja, amelyet egyszer mérnek a contingencia évétől (nem
-                  indul újra minden kifizetésnél), és a vegyes tőke- és járadékkiváltás
-                  elveszítheti az átmeneti rendszert.'
+                summary: 'Hogyan veszik fel a nyugdíjterv tőkéjét: egyszerre (``TOTAL``)
+                  vagy részletekben (``PARCIAL``), amelyek mind ugyanazt, a biztosítási
+                  esemény évétől számított időablakot használják.'
         wizard_context:
           description: Megmutatja egy bevallás irányított kérdéseit.
           name: Bevallási útmutató
@@ -12700,7 +12250,7 @@ operation:
         request:
           model:
             CensalFieldIntent:
-              summary: Az operátor zárt szándéka egy felülvizsgált, a censóból származó
+              summary: Az operátor zárt szándéka egy felülvizsgált, a cenzusból származó
                 profilmezőre.
             CensalProfileBaseline:
               summary: A profil pontos, megváltoztathatatlan revíziója, amely ellen
@@ -12746,8 +12296,8 @@ operation:
           request:
             model:
               DoorBind:
-                summary: Hol figyel a kapu a loopbacken túl; a loopbacken mindig figyel,
-                  amíg a kapcsoló be van kapcsolva.
+                summary: Hol figyel a kapu a helyi hurokcímen túl; a helyi hurokcímen
+                  mindig figyel, amíg a kapcsoló be van kapcsolva.
       field-mutation:
         description: Módosítja a profilod egy mezőjét.
         name: Profilmező szerkesztése
@@ -12877,27 +12427,27 @@ operation:
           field:
             cursor:
               description: Az első visszaadandó elem indexe. Az első oldalhoz hagyd
-                0-n. A folytatás (a cursor nagyobb, mint 0) az előző oldal next_cursor
+                0-n. A folytatás (a ``cursor`` nagyobb, mint 0) az előző oldal next_cursor
                 értékét adja át, és a profilt is rögzítenie kell az expected_revision
                 és az expected_content_digest értékkel.
             expected_content_digest:
-              description: 'Kötelező, ha a cursor nagyobb, mint 0: az első oldal által
-                visszaadott content_digest, az expected_revision mellett elküldve.'
+              description: 'Kötelező, ha a ``cursor`` nagyobb, mint 0: az első oldal
+                által visszaadott content_digest, az expected_revision mellett elküldve.'
             expected_revision:
-              description: 'Kötelező, ha a cursor nagyobb, mint 0: az első oldal által
-                visszaadott record_revision. A megváltozott profilon végzett folytatást
-                elavultként elutasítja; olvass újra a 0 cursortól.'
+              description: 'Kötelező, ha a ``cursor`` nagyobb, mint 0: az első oldal
+                által visszaadott record_revision. A megváltozott profilon végzett
+                folytatást elavultként elutasítja; olvass újra 0 ``cursor`` értékkel.'
             page_kind:
-              description: A facts a mentett adózói értékeket olvassa; a questions
+              description: A ``facts`` a mentett adózói értékeket olvassa; a ``questions``
                 a mentett beállítási válaszokat párosítja kanonikus kérdésekkel, súgóval
-                és választási lehetőségekkel (alapértékek nélkül). A questions a beállítás
-                skaláris mezőit fedi le, nem az összes profiladatot és nem az adókötelezettségeket.
-                A status csak az alapvető beállítási készenlétet írja le. A preferences
-                csak a mentett kimeneti nyelvet olvassa. A family_rows a tárolt leszármazotti
-                és felmenői sorokat olvassa a megfogalmazásukkal, valamint a háztartásra
-                vonatkozó kérdéseket, amelyeket a beállítás ennek a profilnak felvet,
-                mindegyikhez a megadott válasszal. Olvasd el a tényleges adatokat,
-                mielőtt kérdezel a felhasználótól.
+                és választási lehetőségekkel (alapértékek nélkül). A ``questions``
+                a beállítás skaláris mezőit fedi le, nem az összes profiladatot és
+                nem az adókötelezettségeket. A ``status`` csak az alapvető beállítási
+                készenlétet írja le. A ``preferences`` csak a mentett kimeneti nyelvet
+                olvassa. A family_rows a tárolt leszármazotti és felmenői sorokat
+                olvassa a megfogalmazásukkal, valamint a háztartásra vonatkozó kérdéseket,
+                amelyeket a beállítás ennek a profilnak felvet, mindegyikhez a megadott
+                válasszal. Olvasd el a tényleges adatokat, mielőtt kérdezel a felhasználótól.
           model:
             OutputLanguage:
               summary: 'A CLI és az API kimeneti nyelvének BCP-47 címkéiből álló zárt
@@ -13050,50 +12600,20 @@ operation:
       Modelo210AgrupacionRentaRowWireV1:
         summary: A Modelo210AgrupacionRentaRow átviteli tükre, a kulcsaival karakterként.
       Modelo232VinculadaRowWireV1:
-        summary: A Modelo232VinculadaRow átviteli tükre, a kódjait feloldatlanul hordozva.
+        summary: A Modelo 232 egy kapcsolt féllel folytatott ügyletének sora, a kódokkal
+          a megadott formában.
       Modelo349OperadorRowWireV1:
-        summary: A Modelo349OperadorRow átviteli tükre, az importe értékével karakterként.
+        summary: A Modelo 349 egy partnersora, az összeggel a megadott szövegként.
       Modelo349RectificacionRowWireV1:
         summary: A Modelo349RectificacionRow átviteli tükre, az alapjaival karakterként.
       ModeloEditApplyBaselineV1:
-        summary: 'A ModeloEditBaselineV1 átviteli tükre egyszerű karakterlánc Modelo-kóddal.
-
-
-          A ModeloEditBaselineV1 minden mezője a ``modelo`` kivételével már biztonságosan
-          átjut egy művelet adattartalmán: a Hex64Str, a korlátozott Annotated str,
-          a Period és az engedélyezett felületek uniója mind egyszerű Pydantic-alakzatok,
-          egyedi központi séma nélkül. Csak a tartományi ``ModeloCode`` rendelkezik
-          ilyennel: ez egy str-alosztály, amely testre szabja a Pydantic központi
-          sémáját, és a műveletek adattartalom-gráf kapuja egy regisztrált kérés adattartalmán
-          belül elutasítja, ezért csak ezt az egy mezőt tükrözik itt. A ``to_baseline``
-          a valódi típuson keresztül újra érvényesíti.'
+        summary: Az alap, amelyhez a szerkesztés készült, a Modelo-kóddal egyszerű
+          szövegként.
       ModeloEditApplyBindingIntentV1:
         summary: A ModeloBindingEditIntentV1 átviteli tükörpéldánya a hasznos adatra
           nézve biztonságos értékkel.
       ModeloEditApplyDetailRowAddressV1:
-        summary: 'A ModeloEditDetailRowAddressV1 átviteli tükörpéldánya, amely a kulcs
-          összetevőit hordozza.
-
-
-          A tartománybeli cím egy ``natural_key`` értéket tartalmaz: a sor saját azonosító
-          mezőit ``|`` jellel összefűzve. Ez az összefűzött karakterlánc korlátozott
-          hosszúságú szabad szöveg, vagyis ugyanolyan alakú, mint egy jelmondat, ezért
-          a hitelesítő adatoktól mentes napló-ellenőrzés a nevében szereplő ``key``
-          token miatt elutasítja, és semmilyen sémafeltétel nem tudná megkülönböztetni
-          a kettőt.
-
-
-          Semmire nem adunk felmentést ennek megkerüléséhez. Az összefűzött karakterlánc
-          származtatott kényelmi érték, nem információ: minden összetevő a sor saját
-          deklarált azonosító mezőinek egyike, amelyeket a modul sortükrei már eleve
-          nyíltan hordoznak, és ugyanez az ellenőrzés már elfogad. Ezért az összetevők
-          kerülnek át, és a ``to_address`` pontosan úgy származtatja a kulcsot, ahogyan
-          a tartománybeli típus elvárja.
-
-
-          Az összetevők hordozása ráadásul szigorúan kevésbé félreérthető, mint az
-          összefűzött érték hordozása, mert az elválasztót tartalmazó összetevő összefűzés
-          után nem különböztethető meg egy határtól.'
+        summary: Egy részletező sor címe, a természetes kulcsának összetevőivel megadva.
       ModeloEditApplyDetailRowIntentV1:
         summary: A ModeloDetailRowEditIntentV1 átviteli tükörpéldánya a hasznos adatra
           nézve biztonságos sorral.
@@ -13104,54 +12624,12 @@ operation:
         summary: A ModeloScalarEditIntentV1 átviteli tükörpéldánya a hasznos adatra
           nézve biztonságos értékkel.
       ModeloEditApplySubmissionV1:
-        summary: 'A ModeloEditSubmissionV1 átviteli tükörpéldánya, amely a hasznos
-          adatra nézve biztonságos alapállapotot hordoz.
-
-
-          A skaláris, kötés- és sorszándékokat csak a ``value`` mezőjükre nézve tükrözi:
-          a ``ModeloScalar`` (``Decimal | int | str | bool | date | None``) elbukik
-          a műveletek hasznosadat-gráf kapujának validációs és szerializációs sémaazonosság-ellenőrzésén,
-          mert a ``Decimal`` számból vagy karakterláncból validálódik, de mindig karakterláncként
-          szerializálódik. E három család minden más mezője (címek, szándékfajták,
-          ``move_to_index``) már eleve biztonságos a hasznos adatra nézve, és változatlanul
-          átmegy. Ez teljes fordítás: minden tükrözött szándék minden mezője átalakul,
-          semmi sem marad el.
-
-
-          A ``detail_row_intents`` átvitele megtörténik, soronkénti modellfajtánként
-          egy átviteli típussal. Mindegyik a sor ``Decimal`` mezőit pontosan a beküldött
-          karakterekként tükrözi, és a nyilvántartási kódokat hidratáló két fajta
-          ezeket nyersen hordozza, hogy a valódi sortípus maga végezze el a hidratálást
-          a fordítás során: egyetlen hidratálás, amelyet a CLI ``--row key=value``
-          útja is használ, nem egy második, szabadon eltérő másolat.
-
-
-          A címet is tükrözi, de szándékosan nem a ``natural_key`` tükrözésével: lásd
-          a :class:`ModeloEditApplyDetailRowAddressV1` típust arról, miért az összetevők
-          kerülnek át a belőlük származtatott karakterlánc helyett.
-
-
-          A tükrözött hasznos adat BEMENET, nem hatóság: az ``apply_modelo_edit``
-          a védett véglegesítési ponton minden koordinátát újra feloldja és önállóan
-          újra érvényesít, függetlenül attól, mit hordozott ez az átviteli típus,
-          így egy elavult vagy hamisított tükör nem hihető el: az eltérés típusos,
-          hatás nélküli eredményként jelenik meg, soha nem hibás írásként.'
+        summary: 'Egy szerkesztési beküldés: az alap, amelyhez készült, valamint a
+          mező-, kötés- és sorszándékai, az értékekkel a megadott szövegként. Alkalmazáskor
+          a szerkesztést teljes egészében újra ellenőrizzük.'
       ModeloEditBindingAddressV1:
-        summary: 'Kanonikus kötés-felülbírálati cím, amelyet a nyilvántartás kötésazonosítója
-          azonosít.
-
-
-          Eltér a :class:`ModeloEditScalarAddressV1` típustól: a kötés-felülbírálat
-          a ``CalculationRevision.binding_overrides`` mezőre mutat, amelyet a ``BindingId``
-          azonosít, soha nem a ``CasillaId``; a felülbírálható kötések többségének
-          (főleg egy fichero-BOE rekordmezős ``manual_input`` kötésnek) egyáltalán
-          nincs casillája, amelyen keresztül megcímezhető lenne.
-
-
-          A ``row_identity`` megnevezi az ismétlődő csoport azon sorát, amelyről egy
-          átvitelt rögzítő állítás szól, olyan kötésnél, amelynek nyilvántartási családja
-          soronként van megadva; minden más szándék üresen hagyja, és a hiányzó érték
-          kimarad a kiírásból.'
+        summary: Egy kötés-felülírás címe, a kötés nyilvántartási azonosítója szerint;
+          soronként megadott kötésnél a ``row_identity`` nevezi meg a sort.
       ModeloEditBindingIntentKind:
         summary: 'A különálló kötés-felülírási szerkesztési szándékok; a cím hiánya
           UNCHANGED-et jelent.
@@ -13194,48 +12672,17 @@ operation:
           ellenőrzés olvassa: a javítás soha nem szerkesztési szándék, ezért egyetlen
           alkalmazási vagy felületi bejegyzés sem fogad el ilyen címet.'
       ModeloEditDetailRowIntentKind:
-        summary: 'A ``ModeloDetailRow`` zárt szerkesztési szándékai, természetes kulccsal
-          megcímezve.
-
-
-          A ``MOVE_ROW`` szándékosan NEM tagja. Egy sor fizikai rekordelőfordulási
-          száma a kiexportált fájlban egyáltalán NEM függ attól, milyen sorrendben
-          adja meg a hívó a sorokat: a :mod:`domain.calculations.registry.detail_record_bindings`
-          összes sorelőállító feloldója (``resolve_atribucion_binding_row_values``,
-          ``_build_related_party_rows``, ``_build_foreign_asset_rows`` és társaik)
-          tartalmi kulcs szerint rendezi a sorait -- ``(country_code, tax_id)`` vagy
-          azzal egyenértékű -- MIELŐTT az ``enumerate(..., 1)`` kiosztaná a sorindexeket,
-          így két hívás, amely ugyanazokat a sorokat más sorrendben adja meg, bájtra
-          azonos fájlokat állít elő (az egyes építők rendezését a ``cadrumo.domain.calculations.registry.tests.test_detail_record_row_builders``
-          bizonyítja). Az AEAT rekordterve ezekhez a rekordcsaládokhoz minden ismétlődő
-          rekordot a deklarált tartalma alapján azonosít (a tag vagy a másik fél NIF-je,
-          a vagyontárgy azonosítója, clave/subclave), nem kötelező sorrend alapján
-          -- nincs olyan "deklarált sorrend", amelyet az AEAT olvashatna, vagy amelyet
-          egy átrendezés megváltoztathatna. Ennek megfelelően a számítási revízió
-          tartalmi címe is sorrendfüggetlen (a ``_canonical_detail_rows`` ``(row_type,
-          nif-like)`` szerint rendez, éppen azért, hogy "az operátorok tetszőleges
-          sorrendben adhassák meg a sorokat"). Egy puszta átrendezés tehát UGYANAZT
-          a revízióazonosítót számítja ki, ÉS UGYANAZOKAT a fájlbájtokat állítja elő,
-          mint a meglévő revízió, ezért a védett összehasonlít-és-cserél tartós tárolási
-          réteg duplikált eredmény ága szó nélkül elnyelné, és a meglévő revíziót
-          adná vissza -- a kért átrendezés soha nem tárolódna el, és ha eltárolódna
-          is, semmi megfigyelhető nem változna. A MOVE_ROW megépítése a tartalmi cím
-          jelenlegi alakjára olyan vezérlőt szállítana, amelynek nincs megcímezhető
-          hatása.'
+        summary: 'A részletező sorok szerkesztési szándékai, mindegyik a sor természetes
+          kulcsával megcímezve. A sorok nem rendezhetők át: a sorrendjük a kiexportált
+          fájlban a tartalmukból következik.'
       ModeloEditExistingRowAddressV1:
         summary: Egy tartósan tárolt ismétlődő sor alkalmazás által kiadott kanonikus
           koordinátája.
       ModeloEditHeldChangeV1:
-        summary: 'Egy változtatás, amelyet a frontend az űrlap beolvasása óta tart
-          nyilván, hogy az előzetes ellenőrzés megmondhassa, mi lett vele.
-
-
-          A ``held_state`` a mező állapotának kivonata a változtatás előkészítésekor.
-          A mező értékéből származik, ezért csak az átmeneti beküldésben utazik, a
-          folyamat memóriájában, és soha nem kerül kérésbe, naplóba vagy eredménybe;
-          az előzetes ellenőrzés kizárólag arra válaszol, mi lett a változtatással.'
+        summary: Egy változtatás, amelyet az űrlap beolvasása óta nyilvántartanak,
+          hogy az előzetes ellenőrzés megmondhassa, mi lett vele.
       ModeloEditHeldKind:
-        summary: A változtatás fajtája, amelyet a frontend egy mezőn nyilvántart.
+        summary: A mezőn nyilvántartott változtatás fajtája.
       ModeloEditMutationFamily:
         summary: A szerkesztéssel végrehajtott hatások zárt halmaza, amelyet ez a
           V1 szerződés lefed.
@@ -13248,27 +12695,12 @@ operation:
           elő, és erre a korrelációra képezi vissza. A vezérlők pozíció szerinti indexei
           soha nem azonosságok.'
       ModeloEditNonWritableBindingOverrideSurfaceEntryV1:
-        summary: Egy binding, amelyet az alap felülírás szempontjából zároltként tesz
-          közzé, az okával együtt.
+        summary: Egy kötés, amelyet az alap zárol a felülírás elől, az okával együtt.
       ModeloEditNonWritableReason:
-        summary: 'Miért nem írható ebben az alapban egy megengedett felületi cím.
-
-
-          A ``ROW_FIELD_TEMPLATE`` olyan casilla, amely egy ismétlődő sor egy mezőjét
-          képviseli, nem egyetlen skaláris értéket; a ``VALUE_CHANNEL_UNAVAILABLE``
-          olyan cím, amelynek értéktípusához a motornak még nincs bemeneti csatornája
-          (dátum- és évcasillák, dátumot felhasználó bindingek és sorhalmazok). A
-          ``SOURCE_LOCKED`` olyan binding, amelyet egy determinisztikus forrás birtokol,
-          és amelynek felülírása miatt a bevallás már nem azokat a rekordokat tükrözné,
-          amelyeket összegez; az ``OVERRIDE_POLICY_UNDECIDED`` olyan binding, amelynek
-          forrástípusához még nincs megalapozott felülírási szabály. A ``NOT_READ_BY_CALCULATION``
-          olyan binding, amelyet a számítás ennek a bevallásnak az időszakára nem
-          olvas, így a felülírása semmin sem változtatna abból, amit a bevallás mutat;
-          ilyen az az átvitel is, amely nem nevez meg ehhez az időszakhoz olvasandó
-          korábbi időszakot, például az első negyedév korábbi negyedéves átvitelei:
-          a számítás a bizonyított nulláját olvassa, soha nem egy megadott összeget.
-          Az a binding, amelyet egy ismétlődő csoport soronként tölt ki, szintén ``ROW_FIELD_TEMPLATE``:
-          sorok egy oszlopát képviseli.'
+        summary: 'Miért nem írható ebben az alapban egy megengedett cím: egy ismétlődő
+          sor mezője, olyan értéktípus, amelyhez még nincs bevitel, egy forráshoz
+          tartozó érték, egy forrás, amelyhez még nincs felülírási szabály, vagy olyan
+          érték, amelyet a számítás ebben az időszakban nem olvas.'
       ModeloEditNonWritableRowGroupSurfaceEntryV1:
         summary: Egy ismétlődő sorokból álló csoport, amelyet az alap csak olvashatóként
           tesz közzé, az okával együtt.
@@ -13276,12 +12708,8 @@ operation:
         summary: Egy skaláris cím, amelyet az alap csak olvashatóként tesz közzé,
           az okával együtt.
       ModeloEditParseRequestV1:
-        summary: 'Egy típusozott lexéma egy címhez, abban a területi beállításban,
-          amelyben az operátor beírta.
-
-
-          A lexéma átmeneti: minden kiírásból és a ``repr`` kimenetéből ki van zárva,
-          így soha nem kerülhet naplóba, értesítésbe vagy tartósan tárolt rekordba.'
+        summary: Egy címhez begépelt bejegyzés, azon a nyelven, amelyen az operátor
+          begépelte. Soha nem kerül naplóba vagy tárolásra.
       ModeloEditRatioUnit:
         summary: 'Hogyan kell olvasni egy arány értékét, ha a nyilvántartás ezt megtudhatóvá
           teszi.
@@ -13292,22 +12720,15 @@ operation:
           maximum 1). Az az arány, amelynek egyik határa sincs, ``UNDECLARED``, és
           a szerkesztőnek ezt jeleznie kell ahelyett, hogy százszoros tévedést találgatna.'
       ModeloEditRowIntentKind:
-        summary: Az ismételhető sorok zárt szerkesztési szándékai; a MOVE_ROW átrendezhető
-          csoportokat igényel.
+        summary: Az ismétlődő sorok szerkesztési szándékai; egy sor áthelyezéséhez
+          olyan csoport kell, amelynek sorrendje változhat.
       ModeloEditScalarAddressV1:
         summary: Kanonikus szemantikus skaláris cím, amelyet a nyilvántartás casilla-azonosítója
           azonosít.
       ModeloEditScalarIntentKind:
-        summary: 'A három, egymástól különböző skaláris szerkesztési szándék; a cím
-          hiánya UNCHANGED-et jelent.
-
-
-          Mindegyik a casilla bejegyzésére hat a revízió operátori rétegében: a ``SET_TYPED_VALUE``
-          lecseréli az operátor értékét (és visszavon egy korábbi törlést), a ``CLEAR_DECLARED_VALUE``
-          eltávolítja, és kifejezett törlést rögzít, ha egyetlen forrás sem táplálja
-          a casillát, a ``RESTORE_SOURCE_VALUE`` pedig eltávolítja törlés rögzítése
-          nélkül, így a forrásszintek érvényesülnek újra. Egy binding felülírásának
-          visszavonása bindingre címezve történik -- lásd :class:`ModeloEditBindingIntentKind`.'
+        summary: 'Egy mező három szerkesztési szándéka: típusos érték megadása (``SET_TYPED_VALUE``),
+          a megadott érték törlése (``CLEAR_DECLARED_VALUE``) vagy a forrásérték visszaállítása
+          (``RESTORE_SOURCE_VALUE``); cím nélkül ``UNCHANGED``.'
       ModeloEditSchemaIdentityV1:
         summary: 'A szerkesztési szerződés saját sémaazonossága: összehasonlít-és-cserél
           koordináta, nem megjelenítendő adat.
@@ -13332,37 +12753,14 @@ operation:
         summary: Az az értéktípus, amelyet egy cím felvesz, függetlenül attól, hogyan
           írják.
       ModeloEditValueGrammarV1:
-        summary: 'Minden, amit egy szerkesztőnek és az elemzőnek ismernie kell egy
-          cím értékének olvasásához; értéket nem tartalmaz.
-
-
-          A ``data_type`` a cím nyilvántartási tokenje (casilla-adattípus vagy binding-értékadattípus).
-          A ``minimum`` és a ``maximum`` kanonikus tizedes szöveg; a :meth:`minimum_value`
-          és a :meth:`maximum_value` olvassa őket. A ``max_fraction_digits`` értéke
-          ``None``, ha a nyilvántartás nem ad meg pontosságot. A ``pattern`` a nyilvántartás
-          által deklarált szövegminta, amelyet ellenőrzéshez használnak, és soha nem
-          jelenítenek meg. A ``constraints_declared`` hamis abban a gyakori esetben,
-          amikor a cím nyilvántartási sora egyáltalán nem ad meg megszorítást, amit
-          a szerkesztő ennek megfelelően mutat.'
+        summary: 'Minden, amire egy szerkesztőnek szüksége van egy cím értékének olvasásához:
+          az adattípus, a határok, a pontosság és a minta; értéket nem tartalmaz.'
       ModeloEditWritableBindingOverrideSurfaceEntryV1:
-        summary: 'Egy binding, amelyhez az alap megengedi az operátor felőli ``--binding``
-          felülírást.
-
-
-          Különbözik a skaláris vagy sorcsoport-bejegyzéstől: a ``CalculationRevision.binding_overrides``
-          mezőt címezi (``BindingId`` kulccsal), soha nem egy casillát, mert a legtöbb
-          jogosult binding -- leginkább egy BOE-fájl rekordmezős ``manual_input``
-          binding -- mellé egyáltalán nincs casilla, amelyen át megcímezhető volna.'
+        summary: Egy kötés, amelynek értékét az operátor ebben az alapban ``--binding``
+          használatával felülírhatja.
       ModeloEditWritableDetailRowSurfaceEntryV1:
-        summary: 'A ``ModeloDetailRow`` egy fajtája, amelyet az alap írásra megenged,
-          természetes kulccsal megcímezve.
-
-
-          Különbözik a (tartósan üres) ``BindingId`` kulcsú sorcsoport-tengelytől:
-          ez a ``ModeloDetailRow`` valódi, ismételhető, adózó szerint típusos mechanizmusát
-          címezi, amelyet ugyanaz a valós, érvényesített modellenkénti jogosultsági
-          táblázat enged be, amely ellen a :func:`~._calculation_modelo_adjustments.require_detail_rows_declared_for_their_owning_modelo`
-          elutasít egy nem egyező sort.'
+        summary: A részletező sorok egy fajtája, amelyet az alap írásra enged, természetes
+          kulccsal megcímezve.
       ModeloEditWritableRowGroupSurfaceEntryV1:
         summary: Egy ismétlődő sorokból álló csoport, amelyet az alap írásra megenged.
       ModeloEditWritableScalarSurfaceEntryV1:

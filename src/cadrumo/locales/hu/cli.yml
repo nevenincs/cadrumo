@@ -256,9 +256,9 @@ cli:
             fájlokat.
           no_history: 'Egyetlen bizonyítékbájt sem hagyta el ezt a gépet: ehhez a
             profilhoz nincs rögzített gépen kívüli továbbítás.'
-          part_help: 'Az előzmények melyik felét listázza: dispatches, a gépen kívülre
-            beolvasásra küldött dokumentumokat, vagy artefacts, az ezekből készült
-            beolvasásokat.'
+          part_help: 'Az előzmények melyik felét listázza: ``dispatches``, a gépen
+            kívülre beolvasásra küldött dokumentumokat, vagy ``artefacts``, az ezekből
+            készült beolvasásokat.'
         evidence_id_help: Bizonyíték azonosítója (pontos egyezés).
         extract_acknowledge_off_host_help: Megerősítés arról, hogy a dokumentum ennél
           az egy beolvasásnál elhagyja a gépet.
