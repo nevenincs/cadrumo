@@ -10,7 +10,7 @@ frontend rely on it rather than reimplementing it.
 
 from __future__ import annotations
 
-from collections.abc import Generator
+from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from datetime import UTC, date, datetime
 from decimal import Decimal
@@ -22,6 +22,7 @@ from pydantic import ValidationError
 
 from ....core.ledger_sort import LedgerSortField, LedgerSortOrder
 from ....domain.calculations.registry.authority import bundled_indexed_authority
+from ....domain.calculations.registry.tests.published_authority import published_supported_filing_years
 from ....domain.iva.schema import IvaCashAccountingPaymentEvidence, IvaCashAccountingTreatment, IvaCategory
 from ....domain.transactions.date_partition import (
     LedgerDatePartition,
@@ -43,6 +44,12 @@ from ..transaction_projection import LedgerTransactionReviewProjection
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application, pytest.mark.usefixtures("operation")]
 
 _BUCKET = "11111111-1111-4111-8111-111111111111"
+
+
+def _anchor_year() -> int:
+    support = published_supported_filing_years()
+    assert support is not None
+    return support.horizon
 
 
 def _transaction(
@@ -187,7 +194,7 @@ def test_following_each_page_position_serves_every_row_once_in_the_listing_order
             provider_id=str(index),
             amount=Decimal(10 * (index % 3) + 10),
             group_label=("alpha", None, "beta")[index % 3],
-            filing_date=date(2024, 4, 10 + index % 2),
+            filing_date=date(_anchor_year(), 4, 10 + index % 2),
         )
         for index in range(7)
     )
@@ -208,7 +215,7 @@ def test_following_each_page_position_serves_every_row_once_in_the_listing_order
 def test_a_date_ordered_page_continues_past_a_row_removed_since_the_page_before() -> None:
     """The position is a date and an id, not a row that must still exist."""
     rows = [
-        _transaction(provider_id=str(index), amount=Decimal("10.00"), filing_date=date(2024, 4, 10 + index))
+        _transaction(provider_id=str(index), amount=Decimal("10.00"), filing_date=date(_anchor_year(), 4, 10 + index))
         for index in range(4)
     ]
     with _stored(*rows) as repository:
@@ -224,19 +231,21 @@ def test_a_date_ordered_page_continues_past_a_row_removed_since_the_page_before(
 @pytest.mark.parametrize(
     ("order", "after"),
     [
-        (_QueryOverrides(), ("not-a-date", "a")),
-        (_QueryOverrides(), ("a",)),
-        (_QueryOverrides(), (1, 2)),
-        (_QueryOverrides(sort_by=LedgerSortField.AMOUNT), ("2024-04-10", "a")),
-        (_QueryOverrides(sort_by=LedgerSortField.AMOUNT), ("a-row-this-listing-does-not-hold",)),
+        (_QueryOverrides(), lambda: ("not-a-date", "a")),
+        (_QueryOverrides(), lambda: ("a",)),
+        (_QueryOverrides(), lambda: (1, 2)),
+        (_QueryOverrides(sort_by=LedgerSortField.AMOUNT), lambda: (f"{_anchor_year()}-04-10", "a")),
+        (_QueryOverrides(sort_by=LedgerSortField.AMOUNT), lambda: ("a-row-this-listing-does-not-hold",)),
     ],
 )
-def test_a_position_that_does_not_fit_the_listing_is_refused(order: _QueryOverrides, after: PageSortKey) -> None:
+def test_a_position_that_does_not_fit_the_listing_is_refused(
+    order: _QueryOverrides, after: Callable[[], PageSortKey]
+) -> None:
     with (
         _stored(_transaction(provider_id="a", amount=Decimal("10.00"))) as repository,
         pytest.raises(PageCursorRefusedError),
     ):
-        _page(repository, _query(**(order | _QueryOverrides(after=after))))
+        _page(repository, _query(**(order | _QueryOverrides(after=after()))))
 
 
 def test_a_group_selection_keeps_only_that_group() -> None:

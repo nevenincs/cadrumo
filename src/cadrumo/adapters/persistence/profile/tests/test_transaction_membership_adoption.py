@@ -20,6 +20,7 @@ from sqlalchemy import event
 from sqlalchemy import inspect as sa_inspect
 
 from .....core.hashing import sha256_hex
+from .....domain.calculations.registry.tests.published_authority import published_supported_filing_years
 from .....domain.transactions.models import Transaction, TransactionCatalogue
 from .....domain.transactions.repository import transaction_index_object_key
 from ...storage.envelope.contract import Envelope
@@ -38,11 +39,17 @@ _NAMESPACE = TRANSACTION_CATALOGUE_NAMESPACE.namespace
 _ROW_COUNT = 40
 
 
+def _anchor_year() -> int:
+    support = published_supported_filing_years()
+    assert support is not None
+    return support.horizon
+
+
 def _rows() -> tuple[Transaction, ...]:
     return tuple(
         dated_transaction(
             provider_id=f"listed-row-{index}",
-            filing_date=date(2024, 1 + index % 12, 1 + index % 27),
+            filing_date=date(_anchor_year() - 2, 1 + index % 12, 1 + index % 27),
             amount=Decimal("10.00") + index,
             description=f"synthetic listed row {index}",
         )
@@ -59,7 +66,7 @@ def _store_as_membership_list(
     )
     lose_ledger_index(objects, _BUCKET)
     ids = listed if listed is not None else tuple(sorted(row.transaction_id for row in rows))
-    written_at = datetime(2026, 6, 4, 12, 0, tzinfo=UTC)
+    written_at = datetime(_anchor_year(), 6, 4, 12, 0, tzinfo=UTC)
     envelope = Envelope[TransactionMembershipIndex](
         schema_version=TRANSACTION_CATALOGUE_NAMESPACE.schema_version,
         written_at=written_at,

@@ -18,6 +18,7 @@ from sqlalchemy import delete
 from .....adapters.inbound.financial.ledger_import import build_ledger_import_ports
 from .....application.ledger.actions_import import import_ledger_transactions, stored_import_keys_of_batch
 from .....application.ledger.persistence_ports import LedgerPersistenceConflictError
+from .....domain.calculations.registry.tests.published_authority import published_supported_filing_years
 from .....domain.transactions.import_fingerprints import (
     derive_movement_day_key,
     existing_transaction_import_fingerprints,
@@ -37,11 +38,17 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_persistence_adapter, pytest.mark
 _ROWS = 12
 
 
+def _anchor_year() -> int:
+    support = published_supported_filing_years()
+    assert support is not None
+    return support.horizon
+
+
 def _rows() -> tuple[Transaction, ...]:
     return tuple(
         dated_transaction(
             provider_id=f"import-key-row-{index}",
-            filing_date=date(2024, 1 + index % 12, 1 + index % 27),
+            filing_date=date(_anchor_year() - 2, 1 + index % 12, 1 + index % 27),
             amount=Decimal("10.00") + index,
             description=f"synthetic imported row {index}",
         )
@@ -96,7 +103,7 @@ def test_an_import_planned_against_keys_stored_meanwhile_adds_nothing(secure_obj
     first = parsed_import_transaction()
     second = parsed_import_transaction(transaction_id="provider-row-2", amount=Decimal("48.40"), description="second")
     stale = stored_import_keys_of_batch(transactions, (first, second))
-    occurred = datetime(2026, 5, 4, 9, 30, tzinfo=UTC)
+    occurred = datetime(_anchor_year(), 5, 4, 9, 30, tzinfo=UTC)
     import_ledger_transactions(
         bucket_id=BUCKET_ID,
         parsed_rows=(first,),

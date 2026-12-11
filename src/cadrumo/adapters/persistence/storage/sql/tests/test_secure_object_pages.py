@@ -16,6 +16,7 @@ import pytest
 from sqlalchemy import Engine, event, text
 
 from ......core.classification.policies import SensitivityClass
+from ......domain.calculations.registry.tests.published_authority import published_supported_filing_years
 from ...errors import StorageValidationError
 from ...tests.engine_bootstrap import bootstrap_sqlite_engine
 from ...tests.ephemeral_bucket_session import EphemeralBucketSession
@@ -26,7 +27,16 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_persistence_adapter]
 
 _NAMESPACE = "cadrumo.paging.rows"
 _OTHER_NAMESPACE = "cadrumo.paging.other"
-_T0 = datetime(2026, 10, 1, 9, 0, 0, tzinfo=UTC)
+
+
+def _anchor_year() -> int:
+    support = published_supported_filing_years()
+    assert support is not None
+    return support.horizon
+
+
+def _t0() -> datetime:
+    return datetime(_anchor_year(), 10, 1, 9, 0, 0, tzinfo=UTC)
 
 
 @pytest.fixture
@@ -45,7 +55,7 @@ def _save(repository: SecureObjectRepository, key: str, *, namespace: str = _NAM
         object_key=key,
         classification=SensitivityClass.FINANCIAL,
         schema_version=1,
-        written_at=_T0 + timedelta(minutes=len(key)),
+        written_at=_t0() + timedelta(minutes=len(key)),
         payload=f"{key}|{body}".encode(),
     )
 

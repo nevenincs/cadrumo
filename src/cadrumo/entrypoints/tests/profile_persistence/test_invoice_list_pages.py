@@ -60,6 +60,7 @@ from ....application.tests.operation_host_fakes import (
 from ....core.operations import profile_operation_subject
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ....domain.calculations.registry.tests.authored_editions import filing_year_envelope
+from ....domain.calculations.registry.tests.published_authority import published_supported_filing_years
 from ....domain.invoices.catalogue import InvoiceCatalogue
 from ....domain.invoices.models import Invoice
 from ....domain.iva.schema import InvoiceKind
@@ -71,6 +72,12 @@ pytestmark = [pytest.mark.integration, pytest.mark.hex_entrypoint]
 _PROFILE = UUID("18018018-0180-4180-8180-180180180180")
 _BUCKET = str(_PROFILE)
 _FIRST_DAY = date(filing_year_envelope().horizon, 3, 1)
+
+
+def _anchor_year() -> int:
+    support = published_supported_filing_years()
+    assert support is not None
+    return support.horizon
 
 
 @pytest.fixture
@@ -528,7 +535,7 @@ def test_issue_dates_bound_the_pages_on_both_days_included(
 def test_a_narrowing_is_refused_with_a_cursor_a_second_narrowing_dates_or_a_repeated_key() -> None:
     one, other = "a" * 64, "b" * 64
     cursor = encode_page_cursor(
-        ("2030-01-01", one), operation=INVOICE_LIST_OPERATION_DEFINITION_ID, profile_id=_PROFILE
+        (f"{_anchor_year() + 4}-01-01", one), operation=INVOICE_LIST_OPERATION_DEFINITION_ID, profile_id=_PROFILE
     )
     with pytest.raises(ValidationError):
         InvoiceListRequest(profile_id=_PROFILE, invoice_ids=(one,), cursor=cursor)

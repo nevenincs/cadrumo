@@ -35,6 +35,7 @@ from cadrumo.application.user_profile.api_key_administration import (
 )
 from cadrumo.core.hashing import canonical_json_bytes
 from cadrumo.core.resources.bundled_data import packaged_data
+from cadrumo.domain.calculations.registry.tests.published_authority import published_supported_filing_years
 from cadrumo_client.contracts.operation_access import OperationProjected
 from cadrumo_client.contracts.service_access import DOOR_PORT_DEFAULT
 
@@ -49,7 +50,6 @@ _OPERATION = "a" * 64
 _REQUEST = UUID("11111111-1111-4111-8111-111111111111")
 _BOOT = UUID("55555555-5555-4555-8555-555555555555")
 _CONNECTION = UUID("33333333-3333-4333-8333-333333333333")
-_AT = datetime(2026, 12, 10, 9, 30, tzinfo=UTC)
 
 _ABOUT = (
     "Secret reply vectors for the key acts. Each entry names the act's public contract as the operation "
@@ -58,6 +58,16 @@ _ABOUT = (
     "secret frame that follows it, exactly secret_byte_count bytes. key_id is the key the reply names. The key "
     "is synthetic."
 )
+
+
+def _anchor_year() -> int:
+    support = published_supported_filing_years()
+    assert support is not None
+    return support.horizon
+
+
+def _at() -> datetime:
+    return datetime(_anchor_year(), 12, 10, 9, 30, tzinfo=UTC)
 
 
 def _contract(definition_id: str) -> dict[str, object]:
@@ -106,7 +116,7 @@ def vectors() -> dict[str, object]:
     summary = ApiKeySummary(
         key_id=_KEY_ID,
         label="laptop",
-        created_at=_AT,
+        created_at=_at(),
         expires_at=None,
         all_eligible=True,
         operations=frozenset(),
@@ -122,7 +132,7 @@ def vectors() -> dict[str, object]:
         "display": _vector(
             API_KEY_DISPLAY_DEFINITION_ID,
             OperationResultProjectionSuccessV1[ApiKeyDisplayProjection],
-            ApiKeyDisplayProjection(profile_id=_PROFILE, key_id=_KEY_ID, displayed_at=_AT),
+            ApiKeyDisplayProjection(profile_id=_PROFILE, key_id=_KEY_ID, displayed_at=_at()),
         ),
     }
 

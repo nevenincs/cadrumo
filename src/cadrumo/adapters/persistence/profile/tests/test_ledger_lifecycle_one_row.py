@@ -20,6 +20,7 @@ from .....application.ledger.actions_lifecycle import (
     stash_manual_transaction,
 )
 from .....application.ledger.models import ManualLedgerTransactionCommand
+from .....domain.calculations.registry.tests.published_authority import published_supported_filing_years
 from .....domain.transactions.enums import (
     BusinessClassification,
     TransactionDirection,
@@ -35,8 +36,17 @@ from .ledger_action_persistence_support import BUCKET_ID, repositories
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application, pytest.mark.usefixtures("authority_operation")]
 
-_OCCURRED = datetime(2026, 5, 1, 8, 0, tzinfo=UTC)
 _SEEDED = 40
+
+
+def _anchor_year() -> int:
+    support = published_supported_filing_years()
+    assert support is not None
+    return support.horizon
+
+
+def _occurred() -> datetime:
+    return datetime(_anchor_year(), 5, 1, 8, 0, tzinfo=UTC)
 
 
 def _seed(repository: TransactionCatalogueRepository) -> list[str]:
@@ -44,13 +54,13 @@ def _seed(repository: TransactionCatalogueRepository) -> list[str]:
         actions_manual.transaction_from_command(
             ManualLedgerTransactionCommand(
                 bucket_id=BUCKET_ID,
-                booked_date=date(2026, 1, 1) + timedelta(days=index),
+                booked_date=date(_anchor_year(), 1, 1) + timedelta(days=index),
                 amount=Decimal("10.00") + index,
                 direction=TransactionDirection.OUTGOING,
                 description=f"synthetic row {index}",
                 idempotency_key=f"seed-{index}",
             ),
-            occurred_at=_OCCURRED,
+            occurred_at=_occurred(),
         )
         for index in range(_SEEDED)
     )

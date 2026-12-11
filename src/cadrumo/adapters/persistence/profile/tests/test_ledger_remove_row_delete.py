@@ -19,6 +19,7 @@ from .....application.ledger.actions_lifecycle import remove_manual_transaction
 from .....application.ledger.id_resolution import resolve_stored_transaction_id
 from .....application.ledger.models import LedgerTransactionRemovalReport, ManualLedgerTransactionCommand
 from .....application.ledger.persistence_ports import LedgerPersistenceConflictError
+from .....domain.calculations.registry.tests.published_authority import published_supported_filing_years
 from .....domain.transactions.enums import TransactionDirection
 from .....domain.transactions.errors import TransactionIdPrefixError, TransactionNotFoundError
 from .....domain.transactions.models import Transaction
@@ -32,8 +33,17 @@ from .ledger_action_persistence_support import BUCKET_ID, repositories
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application, pytest.mark.usefixtures("authority_operation")]
 
-_OCCURRED = datetime(2026, 5, 1, 8, 0, tzinfo=UTC)
 _SEEDED = 60
+
+
+def _anchor_year() -> int:
+    support = published_supported_filing_years()
+    assert support is not None
+    return support.horizon
+
+
+def _occurred() -> datetime:
+    return datetime(_anchor_year(), 5, 1, 8, 0, tzinfo=UTC)
 
 
 def _seed(repository: TransactionCatalogueRepository) -> tuple[Transaction, ...]:
@@ -41,13 +51,13 @@ def _seed(repository: TransactionCatalogueRepository) -> tuple[Transaction, ...]
         actions_manual.transaction_from_command(
             ManualLedgerTransactionCommand(
                 bucket_id=BUCKET_ID,
-                booked_date=date(2026, 1, 1) + timedelta(days=index),
+                booked_date=date(_anchor_year(), 1, 1) + timedelta(days=index),
                 amount=Decimal("10.00") + index,
                 direction=TransactionDirection.OUTGOING,
                 description=f"synthetic row {index}",
                 idempotency_key=f"seed-{index}",
             ),
-            occurred_at=_OCCURRED,
+            occurred_at=_occurred(),
         )
         for index in range(_SEEDED)
     )
@@ -81,7 +91,7 @@ def _remove(
         bucket_event_repository=events,
         work_unit_repository=WorkUnitCatalogueRepository(bucket_id=BUCKET_ID, objects=objects),
         calculation_repository=CalculationRevisionCatalogueRepository(bucket_id=BUCKET_ID, objects=objects),
-        occurred_at=_OCCURRED,
+        occurred_at=_occurred(),
     )
 
 

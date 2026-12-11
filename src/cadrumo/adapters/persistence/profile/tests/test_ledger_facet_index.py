@@ -23,6 +23,7 @@ from .....application.ledger.read_ports import LedgerReadPorts
 from .....application.review.filter import LedgerReviewFilterSpec
 from .....core.ledger_sort import LedgerSortField, LedgerSortOrder
 from .....domain.calculations.registry.authority import PinnedAuthorityOperation
+from .....domain.calculations.registry.tests.published_authority import published_supported_filing_years
 from .....domain.transactions.enums import BusinessClassification, TransactionDirection
 from ...storage.sql.secure_objects import SecureObjectRepository
 from ..invoices import InvoiceCatalogueRepository
@@ -33,12 +34,24 @@ from .ledger_action_persistence_support import BUCKET_ID, repositories
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
 
-_OCCURRED = datetime(2026, 5, 1, 8, 0, tzinfo=UTC)
-_FIRST_DAY = date(_OCCURRED.year, 1, 1)
 _SEEDED = 40
 _GROUP = "viaje"
 _ACCOUNT = "acc-01"
 _PAGE = 7
+
+
+def _anchor_year() -> int:
+    support = published_supported_filing_years()
+    assert support is not None
+    return support.horizon
+
+
+def _occurred() -> datetime:
+    return datetime(_anchor_year(), 5, 1, 8, 0, tzinfo=UTC)
+
+
+def _first_day() -> date:
+    return date(_anchor_year(), 1, 1)
 
 
 def _incoming(index: int) -> bool:
@@ -60,7 +73,7 @@ def _own_account(index: int) -> bool:
 def _command(index: int, *, group: str | None = None) -> ManualLedgerTransactionCommand:
     return ManualLedgerTransactionCommand(
         bucket_id=BUCKET_ID,
-        booked_date=_FIRST_DAY + timedelta(days=index),
+        booked_date=_first_day() + timedelta(days=index),
         amount=Decimal("10.00") + index,
         direction=TransactionDirection.INCOMING if _incoming(index) else TransactionDirection.OUTGOING,
         description=f"synthetic row {index}",
@@ -75,7 +88,7 @@ def _command(index: int, *, group: str | None = None) -> ManualLedgerTransaction
 
 def _seed(repository: TransactionCatalogueRepository) -> list[str]:
     rows = tuple(
-        actions_manual.transaction_from_command(_command(index), occurred_at=_OCCURRED) for index in range(_SEEDED)
+        actions_manual.transaction_from_command(_command(index), occurred_at=_occurred()) for index in range(_SEEDED)
     )
     repository.insert_with_secure_object_writes(rows, ())
     return [row.transaction_id for row in rows]
@@ -153,7 +166,7 @@ def _expected(seeded: list[str], keep: Callable[[int], bool]) -> list[str]:
         ((), "", lambda index: not _grouped(index)),
         (("status=pending", "direction=incoming"), _GROUP, lambda i: not _personal(i) and _incoming(i) and _grouped(i)),
         (("status=skipped",), None, lambda index: False),
-        (("period=01", f"year={_OCCURRED.year}", "direction=incoming"), None, lambda i: _incoming(i) and i < 31),
+        (("period=01", "year={year}", "direction=incoming"), None, lambda i: _incoming(i) and i < 31),
     ],
 )
 def test_a_listing_kept_by_facets_is_paged_from_keyed_rows_without_reading_the_ledger(
@@ -169,6 +182,7 @@ def test_a_listing_kept_by_facets_is_paged_from_keyed_rows_without_reading_the_l
     ports = _read_ports(secure_objects, transactions, authority_operation)
     _refuse_whole_ledger_reads(transactions, monkeypatch)
 
+    filters = tuple(facet.format(year=_anchor_year()) for facet in filters)
     ascending, total = _listed(ports, *filters, group=group)
     descending, total_descending = _listed(ports, *filters, group=group, descending=True)
 
@@ -206,7 +220,7 @@ def test_a_row_edited_or_removed_changes_the_listings_in_its_own_write(
             transaction_id=seeded[1],
             command=_command(1, group=_GROUP),
             ports=action_ports,
-            occurred_at=_OCCURRED + timedelta(hours=1),
+            occurred_at=_occurred() + timedelta(hours=1),
         ).transaction.transaction_id
         removed = transactions.load_by_ids((seeded[8],)).transactions[seeded[8]]
         transactions.remove_if_current_with_secure_object_writes(removed, ())

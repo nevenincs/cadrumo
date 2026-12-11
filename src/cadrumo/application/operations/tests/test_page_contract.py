@@ -22,12 +22,19 @@ from cadrumo.application.operations.page_contract import (
     served_page,
 )
 from cadrumo.core.errors.error_codes import ErrorCategory, get_registered_error_code
+from cadrumo.domain.calculations.registry.tests.published_authority import published_supported_filing_years
 
 PROFILE = UUID("11111111-1111-4111-8111-111111111111")
 OTHER_PROFILE = UUID("22222222-2222-4222-8222-222222222222")
 OPERATION = "ledger.example.list"
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
+
+
+def _anchor_year() -> int:
+    support = published_supported_filing_years()
+    assert support is not None
+    return support.horizon
 
 
 class _Row(BaseModel):
@@ -53,9 +60,9 @@ def test_a_request_without_limit_serves_the_default_and_a_larger_limit_is_refuse
 
 
 def test_a_cursor_names_the_key_it_was_minted_for() -> None:
-    cursor = encode_page_cursor(("2026-01-02", 7, "row-9"), operation=OPERATION, profile_id=PROFILE)
+    cursor = encode_page_cursor((f"{_anchor_year()}-01-02", 7, "row-9"), operation=OPERATION, profile_id=PROFILE)
     position = _position(PageRequest(limit=10, cursor=cursor))
-    assert position.after == ("2026-01-02", 7, "row-9")
+    assert position.after == (f"{_anchor_year()}-01-02", 7, "row-9")
     assert position.limit == 10
 
 
@@ -115,11 +122,12 @@ def test_a_sort_key_that_cannot_be_a_cursor_is_refused_when_minted() -> None:
 
 
 def _rows(count: int) -> list[_Row]:
-    return [_Row(day=f"2026-01-{1 + index % 28:02d}", row_id=f"r{index:05d}") for index in range(count)]
+    return [_Row(day=f"{_anchor_year()}-01-{1 + index % 28:02d}", row_id=f"r{index:05d}") for index in range(count)]
 
 
 @pytest.mark.parametrize("descending", [False, True])
 def test_following_cursors_serves_every_row_once_while_rows_are_written_between_pages(descending: bool) -> None:
+    year = _anchor_year()
     store = sorted(_rows(173), key=_key, reverse=descending)
     served: list[str] = []
     written: list[_Row] = []
@@ -138,9 +146,9 @@ def test_following_cursors_serves_every_row_once_while_rows_are_written_between_
         # A write between pages: one row lands after the cursor, one before it.
         last = items[-1]
         # Each late row sorts past every row already in the store, so it lands after the cursor.
-        late_day = f"2026-03-{pages:02d}" if not descending else f"2025-11-{30 - pages:02d}"
+        late_day = f"{year}-03-{pages:02d}" if not descending else f"{year - 1}-11-{30 - pages:02d}"
         late = _Row(day=late_day, row_id=f"late{pages:03d}")
-        early = _Row(day="2025-12-01" if not descending else "2026-02-01", row_id=f"early{pages:03d}")
+        early = _Row(day=f"{year - 1}-12-01" if not descending else f"{year}-02-01", row_id=f"early{pages:03d}")
         written.extend((late, early))
         store = sorted([*store, late, early], key=_key, reverse=descending)
         assert _key(late) != _key(last)

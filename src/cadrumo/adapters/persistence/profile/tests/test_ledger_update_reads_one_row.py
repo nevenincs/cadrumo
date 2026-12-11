@@ -19,6 +19,7 @@ from .....application.ledger.action_ports import LedgerActionPorts
 from .....application.ledger.manual_update import update_manual_transaction, update_manual_transaction_fields
 from .....application.ledger.models import ManualLedgerTransactionCommand, ManualLedgerTransactionPatch
 from .....application.ledger.tests.manual_transaction_support import create_manual_transaction
+from .....domain.calculations.registry.tests.published_authority import published_supported_filing_years
 from .....domain.transactions.enums import BusinessClassification, TransactionDirection
 from .....domain.transactions.models import TransactionCatalogue
 from ...storage.tests.secure_sql import TestRuntimeProfile, isolated_runtime_profile
@@ -31,6 +32,12 @@ from .ledger_action_create_support import ledger_ports_for_test
 pytestmark = [pytest.mark.integration, pytest.mark.hex_persistence_adapter]
 
 _BUCKET = "41414141-4141-4141-8141-414141414141"
+
+
+def _anchor_year() -> int:
+    support = published_supported_filing_years()
+    assert support is not None
+    return support.horizon
 
 
 class _CountingTransactionRepository(TransactionCatalogueRepository):
@@ -56,7 +63,7 @@ def profile(tmp_path: Path) -> Iterator[TestRuntimeProfile]:
 def _seed_command() -> ManualLedgerTransactionCommand:
     return ManualLedgerTransactionCommand(
         bucket_id=_BUCKET,
-        booked_date=date(2026, 2, 11),
+        booked_date=date(_anchor_year(), 2, 11),
         amount=Decimal("121.00"),
         direction=TransactionDirection.OUTGOING,
         description="material oficina",
@@ -77,7 +84,7 @@ def _seed(profile: TestRuntimeProfile, repository: TransactionCatalogueRepositor
         created = create_manual_transaction(
             _seed_command(),
             ports=ports,
-            occurred_at=datetime(2026, 2, 11, 8, 0, tzinfo=UTC),
+            occurred_at=datetime(_anchor_year(), 2, 11, 8, 0, tzinfo=UTC),
         )
     return created.ref.transaction_id
 

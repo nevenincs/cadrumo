@@ -22,6 +22,7 @@ from cadrumo.application.operations.frontend_requests import (
 from cadrumo.application.operations.secret_submission import OperationSecretRequirement
 from cadrumo.application.user_profile.access_errors import ProfileAccessRefusedError
 from cadrumo.core.operations import OperationFrontendProjection, OperationLifecycle
+from cadrumo.domain.calculations.registry.tests.published_authority import published_supported_filing_years
 from cadrumo_client.contracts.access_refusals import AccessDenialCode
 from cadrumo_client.contracts.contracts import ByteChannel, Peer
 from cadrumo_client.contracts.login import LoginEvidence, LoginInventory
@@ -46,7 +47,16 @@ from ..profile_host import RuntimeProfileHost
 pytestmark = [pytest.mark.unit, pytest.mark.hex_entrypoint]
 
 _OPERATION = "a" * 64
-_EXPIRES = datetime(2026, 12, 11, tzinfo=UTC)
+
+
+def _anchor_year() -> int:
+    support = published_supported_filing_years()
+    assert support is not None
+    return support.horizon
+
+
+def _expires() -> datetime:
+    return datetime(_anchor_year(), 12, 11, tzinfo=UTC)
 
 
 class _Login:
@@ -97,7 +107,7 @@ class _Worker:
     ) -> datetime:
         self.steps.append(f"authorize:{release}:{fresh is not None}")
         guard.enter_context(self.fence())
-        return _EXPIRES
+        return _expires()
 
     def reply(
         self,
@@ -119,7 +129,7 @@ class _Worker:
                     self.settle_after, self.profiles._operations_advanced, (self.profile_id, settled, False, settled)
                 ).start()
             guards["release_guard"].enter_context(self.fence())
-            return OperationAcknowledged.model_construct(operation_id=_OPERATION), _EXPIRES
+            return OperationAcknowledged.model_construct(operation_id=_OPERATION), _expires()
         assert isinstance(request, OperationObserve)
         self.steps.append("observe")
         if self.refuse_observe:
@@ -132,7 +142,7 @@ class _Worker:
             event_page=OperationPublicEventPageV1.model_construct(operation_id=_OPERATION, anchor_cursor=1, events=()),
         )
         guards["release_guard"].enter_context(self.fence())
-        return OperationObserved.model_construct(observation=snapshot), _EXPIRES
+        return OperationObserved.model_construct(observation=snapshot), _expires()
 
 
 def _run_once(
@@ -186,7 +196,7 @@ def _run_once(
             release_guard=guard,
         )
         assert worker.held, "the reply is written under the fence of its last step"
-        assert expires_at == _EXPIRES
+        assert expires_at == _expires()
     assert not worker.held
     assert ran.request_id == run.request_id
     assert ran.receipt.operation_id == _OPERATION

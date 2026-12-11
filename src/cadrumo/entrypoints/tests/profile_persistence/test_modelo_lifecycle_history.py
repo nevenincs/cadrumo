@@ -28,6 +28,7 @@ from cadrumo.application.operations.page_contract import PAGE_LIMIT_MAX, PageCur
 from cadrumo.core.period import Period
 from cadrumo.domain.buckets.event import BucketEventType
 from cadrumo.domain.calculations.registry.authority import PinnedAuthorityOperation
+from cadrumo.domain.calculations.registry.tests.published_authority import published_supported_filing_years
 from cadrumo.domain.modelos.errors import ModeloValidationError
 from cadrumo.entrypoints.tests.profile_persistence.file_flow_test_support import FILE_FLOW_PROFILE_ID, FileFlowRepos
 
@@ -35,6 +36,12 @@ pytestmark = [pytest.mark.unit, pytest.mark.hex_entrypoint, pytest.mark.usefixtu
 
 _T0 = datetime(2026, 1, 15, 12, 0, tzinfo=UTC)
 _T1 = datetime(2026, 1, 15, 13, 0, tzinfo=UTC)
+
+
+def _anchor_year() -> int:
+    support = published_supported_filing_years()
+    assert support is not None
+    return support.horizon
 
 
 def _history_ports(repos: FileFlowRepos) -> ModeloHistoryPorts:
@@ -80,14 +87,17 @@ def _history(
     )
 
 
-def _create(repos: FileFlowRepos, *, period: str = "1T", filing_year: int = 2026, operation: PinnedAuthorityOperation):
+def _create(
+    repos: FileFlowRepos, *, period: str = "1T", filing_year: int | None = None, operation: PinnedAuthorityOperation
+):
     """Create one modelo 130 work unit through the real lifecycle service."""
     wu_repo, _, _, _, bv_repo = repos
+    year = filing_year if filing_year is not None else _anchor_year()
     return create_work_unit(
         bucket_id=FILE_FLOW_PROFILE_ID,
         modelo="130",
-        filing_year=filing_year,
-        period=Period.from_year_and_code(filing_year, period),
+        filing_year=year,
+        period=Period.from_year_and_code(year, period),
         revision_id="2019-y-siguientes",
         ports=WorkLifecyclePorts(work_unit_repository=wu_repo, bucket_event_repository=bv_repo),
         clock=_T0,
@@ -181,7 +191,7 @@ class TestAssembly:
         _create(repos, operation=operation)
 
         assert _history(repos, "130", filing_year=2025).events == ()
-        assert _history(repos, "130", filing_year=2026).events
+        assert _history(repos, "130", filing_year=_anchor_year()).events
 
     def test_period_narrows_the_history(self, repos: FileFlowRepos, *, operation: PinnedAuthorityOperation) -> None:
         """Two periods of the same modelo stay separable."""
@@ -232,7 +242,7 @@ class TestAssembly:
         continued = _history(repos, "130", limit=1).next_cursor
         assert continued is not None
         with pytest.raises(PageCursorRefusedError):
-            _history(repos, "130", filing_year=2026, limit=1, cursor=continued)
+            _history(repos, "130", filing_year=_anchor_year(), limit=1, cursor=continued)
 
     def test_a_malformed_modelo_is_refused_rather_than_answered_empty(self, repos: FileFlowRepos) -> None:
         """An unusable identifier must refuse, not return an empty timeline.
@@ -289,7 +299,7 @@ class TestPersistedPayloadFallback:
             "actor": "legacy-emitter",
             "object_type": BucketEventObjectType.CALCULATION_REVISION,
             "object_id": "d" * 64,
-            "payload": {"modelo": "130", "year": "2026", "period": "1T"},
+            "payload": {"modelo": "130", "year": str(_anchor_year()), "period": "1T"},
         }
         emit_bucket_events(
             repository=bv_repo,
@@ -302,6 +312,6 @@ class TestPersistedPayloadFallback:
             ),
         )
 
-        narrowed = _history(repos, "130", filing_year=2026)
+        narrowed = _history(repos, "130", filing_year=_anchor_year())
 
         assert [event.actor for event in narrowed.events] == ["legacy-emitter"]

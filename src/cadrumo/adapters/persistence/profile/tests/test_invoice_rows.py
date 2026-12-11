@@ -19,6 +19,7 @@ from sqlalchemy import event
 from sqlalchemy.engine import Engine
 
 from .....core.classification.policies import SensitivityClass
+from .....domain.calculations.registry.tests.published_authority import published_supported_filing_years
 from .....domain.invoices.catalogue import InvoiceCatalogue
 from .....domain.invoices.enums import IvaRate
 from .....domain.invoices.models import Invoice
@@ -35,6 +36,12 @@ _NAMESPACE = INVOICE_CATALOGUE_NAMESPACE.namespace
 _DOCUMENT_KEY = INVOICE_CATALOGUE_NAMESPACE.require_default_object_key()
 _MOVEMENT_A = "a" * 64
 _MOVEMENT_B = "b" * 64
+
+
+def _anchor_year() -> int:
+    support = published_supported_filing_years()
+    assert support is not None
+    return support.horizon
 
 
 def _invoice(number: int, *, cites: tuple[str, ...] = ()) -> Invoice:
@@ -60,7 +67,7 @@ def _store_as_one_document(profile: TestRuntimeProfile, catalogue: InvoiceCatalo
     """Write ``catalogue`` the way a store held it before invoices had rows of their own."""
     envelope = Envelope[InvoiceCatalogue](
         schema_version=INVOICE_CATALOGUE_NAMESPACE.schema_version,
-        written_at=datetime(2026, 1, 2, tzinfo=UTC),
+        written_at=datetime(_anchor_year(), 1, 2, tzinfo=UTC),
         classification=INVOICE_CATALOGUE_NAMESPACE.sensitivity,
         payload=catalogue,
     )

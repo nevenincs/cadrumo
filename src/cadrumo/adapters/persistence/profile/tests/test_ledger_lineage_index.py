@@ -19,6 +19,7 @@ from .....application.ledger.action_ports import LedgerActionPorts
 from .....application.ledger.id_resolution import resolve_lineage_transaction
 from .....application.ledger.manual_update import update_manual_transaction
 from .....application.ledger.models import ManualLedgerTransactionCommand
+from .....domain.calculations.registry.tests.published_authority import published_supported_filing_years
 from .....domain.transactions.enums import TransactionDirection
 from .....domain.transactions.errors import TransactionIdPrefixError
 from ...storage.sql.secure_objects import SecureObjectRepository
@@ -29,14 +30,23 @@ from .ledger_action_persistence_support import BUCKET_ID, repositories
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application, pytest.mark.usefixtures("authority_operation")]
 
-_OCCURRED = datetime(2026, 5, 1, 8, 0, tzinfo=UTC)
 _SEEDED = 30
+
+
+def _anchor_year() -> int:
+    support = published_supported_filing_years()
+    assert support is not None
+    return support.horizon
+
+
+def _occurred() -> datetime:
+    return datetime(_anchor_year(), 5, 1, 8, 0, tzinfo=UTC)
 
 
 def _command(index: int, *, amount: Decimal | None = None) -> ManualLedgerTransactionCommand:
     return ManualLedgerTransactionCommand(
         bucket_id=BUCKET_ID,
-        booked_date=date(2026, 1, 1) + timedelta(days=index),
+        booked_date=date(_anchor_year(), 1, 1) + timedelta(days=index),
         amount=amount if amount is not None else Decimal("10.00") + index,
         direction=TransactionDirection.OUTGOING,
         description=f"synthetic row {index}",
@@ -46,7 +56,7 @@ def _command(index: int, *, amount: Decimal | None = None) -> ManualLedgerTransa
 
 def _seed(repository: TransactionCatalogueRepository) -> list[str]:
     rows = tuple(
-        actions_manual.transaction_from_command(_command(index), occurred_at=_OCCURRED) for index in range(_SEEDED)
+        actions_manual.transaction_from_command(_command(index), occurred_at=_occurred()) for index in range(_SEEDED)
     )
     repository.insert_with_secure_object_writes(rows, ())
     return [row.transaction_id for row in rows]
@@ -58,7 +68,7 @@ def _edit_amount(ports: LedgerActionPorts, transaction_id: str, index: int) -> s
         transaction_id=transaction_id,
         command=_command(index, amount=Decimal("999.00") + index),
         ports=ports,
-        occurred_at=_OCCURRED + timedelta(hours=1),
+        occurred_at=_occurred() + timedelta(hours=1),
     )
     assert result.transaction.transaction_id != transaction_id
     return result.transaction.transaction_id

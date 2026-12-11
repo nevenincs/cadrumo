@@ -21,6 +21,7 @@ from .....application.ledger import actions_manual
 from .....application.ledger.actions_manual import PreparedManualTransaction
 from .....application.ledger.models import ManualLedgerTransactionCommand
 from .....application.ledger.persistence_ports import LedgerPersistenceConflictError
+from .....domain.calculations.registry.tests.published_authority import published_supported_filing_years
 from .....domain.transactions.enums import TransactionDirection
 from .....domain.transactions.errors import TransactionValidationError
 from ...storage.secure_object_namespaces import TRANSACTION_CATALOGUE_NAMESPACE
@@ -32,14 +33,23 @@ from .ledger_action_persistence_support import BUCKET_ID, repositories
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application, pytest.mark.usefixtures("authority_operation")]
 
-_OCCURRED = datetime(2026, 5, 1, 8, 0, tzinfo=UTC)
 _SEEDED = 60
+
+
+def _anchor_year() -> int:
+    support = published_supported_filing_years()
+    assert support is not None
+    return support.horizon
+
+
+def _occurred() -> datetime:
+    return datetime(_anchor_year(), 5, 1, 8, 0, tzinfo=UTC)
 
 
 def _command(index: int, *, key: str | None = None, amount: Decimal | None = None) -> ManualLedgerTransactionCommand:
     return ManualLedgerTransactionCommand(
         bucket_id=BUCKET_ID,
-        booked_date=date(2026, 1, 1) + timedelta(days=index % 300),
+        booked_date=date(_anchor_year(), 1, 1) + timedelta(days=index % 300),
         amount=amount if amount is not None else Decimal("10.00") + index,
         direction=TransactionDirection.OUTGOING,
         description=f"synthetic row {index}",
@@ -50,7 +60,7 @@ def _command(index: int, *, key: str | None = None, amount: Decimal | None = Non
 def _seed(repository: TransactionCatalogueRepository) -> None:
     repository.insert_with_secure_object_writes(
         tuple(
-            actions_manual.transaction_from_command(_command(index, key=f"seed-{index}"), occurred_at=_OCCURRED)
+            actions_manual.transaction_from_command(_command(index, key=f"seed-{index}"), occurred_at=_occurred())
             for index in range(_SEEDED)
         ),
         (),
@@ -102,7 +112,7 @@ def test_an_add_writes_its_row_index_and_event_without_reading_the_stored_ledger
         _ledger_row_reads(secure_objects) as asked,
     ):
         prepared = actions_manual.prepare_manual_transaction(
-            _command(1000, key="added"), ports=ports, occurred_at=_OCCURRED, require_revision_guard=True
+            _command(1000, key="added"), ports=ports, occurred_at=_occurred(), require_revision_guard=True
         )
         assert isinstance(prepared, PreparedManualTransaction)
         result = actions_manual.commit_manual_transaction(prepared, ports=ports)
@@ -129,7 +139,7 @@ def test_a_retry_of_a_stored_key_returns_the_stored_row_and_writes_nothing(
         bucket_event_repository=events,
     ) as ports:
         first = actions_manual.prepare_manual_transaction(
-            _command(1000, key="retried"), ports=ports, occurred_at=_OCCURRED, require_revision_guard=True
+            _command(1000, key="retried"), ports=ports, occurred_at=_occurred(), require_revision_guard=True
         )
         assert isinstance(first, PreparedManualTransaction)
         stored = actions_manual.commit_manual_transaction(first, ports=ports)
@@ -138,7 +148,7 @@ def test_a_retry_of_a_stored_key_returns_the_stored_row_and_writes_nothing(
         retried = actions_manual.prepare_manual_transaction(
             _command(1000, key="retried"),
             ports=ports,
-            occurred_at=_OCCURRED + timedelta(hours=3),
+            occurred_at=_occurred() + timedelta(hours=3),
             require_revision_guard=True,
         )
 
@@ -151,7 +161,7 @@ def test_a_retry_of_a_stored_key_returns_the_stored_row_and_writes_nothing(
             actions_manual.prepare_manual_transaction(
                 _command(1000, key="retried", amount=Decimal("77.00")),
                 ports=ports,
-                occurred_at=_OCCURRED,
+                occurred_at=_occurred(),
                 require_revision_guard=True,
             )
     assert refused.value.translated_message == "application.ledger.errors.idempotency_key_conflict"
@@ -168,12 +178,12 @@ def test_two_adds_of_one_key_prepared_together_store_one_row(secure_objects: Sec
         bucket_event_repository=events,
     ) as ports:
         winner = actions_manual.prepare_manual_transaction(
-            _command(1000, key="raced"), ports=ports, occurred_at=_OCCURRED, require_revision_guard=True
+            _command(1000, key="raced"), ports=ports, occurred_at=_occurred(), require_revision_guard=True
         )
         loser = actions_manual.prepare_manual_transaction(
             _command(1000, key="raced", amount=Decimal("55.00")),
             ports=ports,
-            occurred_at=_OCCURRED,
+            occurred_at=_occurred(),
             require_revision_guard=True,
         )
         assert isinstance(winner, PreparedManualTransaction) and isinstance(loser, PreparedManualTransaction)
@@ -187,7 +197,7 @@ def test_two_adds_of_one_key_prepared_together_store_one_row(secure_objects: Sec
             actions_manual.commit_manual_transaction(loser, ports=ports)
 
         retried = actions_manual.prepare_manual_transaction(
-            _command(1000, key="raced"), ports=ports, occurred_at=_OCCURRED, require_revision_guard=True
+            _command(1000, key="raced"), ports=ports, occurred_at=_occurred(), require_revision_guard=True
         )
 
     reader = TransactionCatalogueRepository(bucket_id=BUCKET_ID, objects=secure_objects)
@@ -203,8 +213,8 @@ def test_a_row_insert_refuses_a_stored_transaction_id_and_keeps_the_stored_row(
 ) -> None:
     transactions, _events = repositories(secure_objects)
     _seed(transactions)
-    stored = actions_manual.transaction_from_command(_command(3, key="seed-3"), occurred_at=_OCCURRED)
-    fresh = actions_manual.transaction_from_command(_command(2000, key="fresh"), occurred_at=_OCCURRED)
+    stored = actions_manual.transaction_from_command(_command(3, key="seed-3"), occurred_at=_occurred())
+    fresh = actions_manual.transaction_from_command(_command(2000, key="fresh"), occurred_at=_occurred())
     revision_before = transactions.load_revision()
 
     with pytest.raises(LedgerPersistenceConflictError):

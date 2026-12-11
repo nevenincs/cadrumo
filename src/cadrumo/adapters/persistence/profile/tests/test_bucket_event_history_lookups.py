@@ -24,6 +24,7 @@ from .....domain.buckets.event import (
 )
 from .....domain.buckets.event_repository import build_bucket_event
 from .....domain.buckets.protocols import BucketEventSelection
+from .....domain.calculations.registry.tests.published_authority import published_supported_filing_years
 from ...storage.runtime_repository import secure_object_repository_for_active_bucket
 from ...storage.secure_object_namespaces import BUCKET_EVENT_HISTORY_NAMESPACE
 from ...storage.sql.secure_objects import SecureObjectRepository
@@ -36,18 +37,27 @@ from ..store_upgrade import ProfileStoreNeedsUpgradeError
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_persistence_adapter]
 
-_AT = datetime(2026, 7, 1, 9, 0, tzinfo=UTC)
 _NAMESPACE = BUCKET_EVENT_HISTORY_NAMESPACE.namespace
 _ROW_A = "a" * 64
 _ROW_B = "b" * 64
 _DOCUMENT = "d" * 64
 
 
+def _anchor_year() -> int:
+    support = published_supported_filing_years()
+    assert support is not None
+    return support.horizon
+
+
+def _at() -> datetime:
+    return datetime(_anchor_year(), 7, 1, 9, 0, tzinfo=UTC)
+
+
 def _row_event(bucket_id: str, row: str, minutes: int) -> BucketEvent:
     return build_bucket_event(
         bucket_id=bucket_id,
         event_type=BucketEventType.LEDGER_TRANSACTION_ARCHIVED,
-        occurred_at=_AT + timedelta(minutes=minutes),
+        occurred_at=_at() + timedelta(minutes=minutes),
         actor="test",
         object_type=BucketEventObjectType.LEDGER_TRANSACTION,
         object_id=row,
@@ -60,7 +70,7 @@ def _document_event(bucket_id: str, row: str, minutes: int) -> BucketEvent:
     return build_bucket_event(
         bucket_id=bucket_id,
         event_type=BucketEventType.PURCHASE_INVOICE_EVIDENCE_ATTACHED,
-        occurred_at=_AT + timedelta(minutes=minutes),
+        occurred_at=_at() + timedelta(minutes=minutes),
         actor="test",
         object_type=BucketEventObjectType.PURCHASE_INVOICE_EVIDENCE,
         object_id=_DOCUMENT,
@@ -286,7 +296,7 @@ def _import_event(bucket_id: str, row: str, minutes: int, *, batch: str, kind: s
             if kind is None
             else BucketEventType.LEDGER_IMPORT_DIAGNOSTIC_RECORDED
         ),
-        occurred_at=_AT + timedelta(minutes=minutes),
+        occurred_at=_at() + timedelta(minutes=minutes),
         actor="test",
         object_type=BucketEventObjectType.LEDGER_TRANSACTION,
         object_id=row,
@@ -362,7 +372,7 @@ def test_every_event_and_a_modelo_s_events_are_found_by_key(tmp_path: Path) -> N
             return build_bucket_event(
                 bucket_id=bucket,
                 event_type=BucketEventType.LEDGER_TRANSACTION_ARCHIVED,
-                occurred_at=_AT + timedelta(minutes=minutes),
+                occurred_at=_at() + timedelta(minutes=minutes),
                 actor="test",
                 object_type=BucketEventObjectType.LEDGER_TRANSACTION,
                 object_id=f"{minutes:02d}" + "f" * 62,

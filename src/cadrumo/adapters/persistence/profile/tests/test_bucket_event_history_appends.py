@@ -32,6 +32,7 @@ from .....domain.buckets.event_repository import (
     emit_bucket_events,
 )
 from .....domain.calculations.registry.authority import PinnedAuthorityOperation
+from .....domain.calculations.registry.tests.published_authority import published_supported_filing_years
 from ...storage.crypto.encrypted_columns import secure_object_key_digest
 from ...storage.profile_custody_carry import collect_profile_custody_carry
 from ...storage.runtime_repository import secure_object_repository_for_active_bucket
@@ -45,17 +46,26 @@ from ..buckets import BucketEventHistoryRepository
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_persistence_adapter]
 
-_AT = datetime(2026, 7, 1, 9, 0, tzinfo=UTC)
 _NAMESPACE = BUCKET_EVENT_HISTORY_NAMESPACE.namespace
 _CATALOGUE_KEY = BUCKET_EVENT_HISTORY_NAMESPACE.require_default_object_key()
 _EARLIER = 40
+
+
+def _anchor_year() -> int:
+    support = published_supported_filing_years()
+    assert support is not None
+    return support.horizon
+
+
+def _at() -> datetime:
+    return datetime(_anchor_year(), 7, 1, 9, 0, tzinfo=UTC)
 
 
 def _event(bucket_id: str, marker: str, *, payload_version: int = 1, minutes: int = 0) -> BucketEvent:
     return build_bucket_event(
         bucket_id=bucket_id,
         event_type=BucketEventType.PROFILE_VALUES_UPDATED,
-        occurred_at=_AT + timedelta(minutes=minutes),
+        occurred_at=_at() + timedelta(minutes=minutes),
         actor="test",
         object_type=BucketEventObjectType.PROFILE,
         object_id=marker,
@@ -98,7 +108,7 @@ def test_an_append_stores_its_own_object_and_leaves_the_earlier_history_object_u
             repository=repository,
             bucket_id=profile.bucket_id,
             event_type=BucketEventType.PROFILE_VALUES_UPDATED,
-            occurred_at=_AT,
+            occurred_at=_at(),
             actor="test",
             object_type=BucketEventObjectType.PROFILE,
             object_id="appended-one",

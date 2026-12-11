@@ -83,6 +83,7 @@ def prepare_modelo_projection_history_conformance_case(
     """Seed canonical work/calculation doors; derive expected rows outside the executor."""
     bucket_id = str(profile_id)
     modelo_operation_test_support.seeded_modelo_calculation_revision(profile_id, operation=operation)
+    year = modelo_operation_test_support.MODELO_FILING_YEAR
     if definition_id in {"modelo.history", "modelo.history.timeline"}:
         adopt_event_history(bucket_id)
         # The expected page is read from the whole stored history, not through the keyed page under test:
@@ -95,7 +96,7 @@ def prepare_modelo_projection_history_conformance_case(
                     event
                     for event in stored.events.values()
                     if event.payload.get("modelo") == "130"
-                    and event.payload.get("filing_year") == "2025"
+                    and event.payload.get("filing_year") == str(year)
                     and event.payload.get("period") == "1T"
                 ),
                 key=bucket_event_order_key,
@@ -105,12 +106,12 @@ def prepare_modelo_projection_history_conformance_case(
         assert len(expected_events) >= 2
         if definition_id == "modelo.history.timeline":
             return ModeloProjectionHistoryConformanceCase(
-                request=ModeloHistoryTimelineRequest(profile_id=profile_id, modelo="130", year=2025, period="1T"),
+                request=ModeloHistoryTimelineRequest(profile_id=profile_id, modelo="130", year=year, period="1T"),
                 expected_projection=ModeloHistoryTimelineProjection(
                     authority_generation=operation.generation.logical_generation,
                     profile_id=profile_id,
                     modelo="130",
-                    year=2025,
+                    year=year,
                     period="1T",
                     items=tuple(ModeloTimelineEvent.from_event(event) for event in expected_events),
                 ),
@@ -118,11 +119,11 @@ def prepare_modelo_projection_history_conformance_case(
                 expected_phase_codes=("modelo.history.timeline",),
             )
         return ModeloProjectionHistoryConformanceCase(
-            request=ModeloHistoryOperationRequest(profile_id=profile_id, modelo="130", year=2025, period="1T"),
+            request=ModeloHistoryOperationRequest(profile_id=profile_id, modelo="130", year=year, period="1T"),
             expected_projection=ModeloHistoryOperationProjection(
                 profile_id=profile_id,
                 modelo="130",
-                year=2025,
+                year=year,
                 period="1T",
                 items=tuple(BucketEventProjection.from_event(event) for event in expected_events),
             ),
@@ -142,7 +143,7 @@ def prepare_modelo_projection_history_conformance_case(
     )
     if definition_id == "modelo.project":
         expected = project_modelo_100_from_m130(
-            year=2025,
+            year=year,
             ccaa="madrid",
             bucket_id=bucket_id,
             ports=build_calculation_action_ports(bucket_id=bucket_id, operation=operation),
@@ -151,7 +152,7 @@ def prepare_modelo_projection_history_conformance_case(
         assert expected.quarters_filed == 1 and expected.quarters_available == ("1T",)
         return ModeloProjectionHistoryConformanceCase(
             # The region is left to the profile, whose tax residence states the one expected above.
-            request=ModeloProjectOperationRequest(profile_id=profile_id, year=2025),
+            request=ModeloProjectOperationRequest(profile_id=profile_id, year=year),
             expected_projection=ModeloProjectOperationProjection.from_service(
                 profile_id, expected, authority_generation=operation.generation.logical_generation
             ),

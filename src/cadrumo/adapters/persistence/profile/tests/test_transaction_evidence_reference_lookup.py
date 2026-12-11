@@ -19,6 +19,7 @@ from pathlib import Path
 import pytest
 from sqlalchemy import delete, event
 
+from .....domain.calculations.registry.tests.published_authority import published_supported_filing_years
 from .....domain.transactions.models import Transaction, TransactionCatalogue
 from ...storage.sql.secure_objects import SecureObjectRepository
 from ...storage.sql.tables import secure_object_route_table
@@ -33,6 +34,12 @@ _BUCKET = "55555555-5555-4555-8555-555555555555"
 _ROWS = 40
 
 
+def _anchor_year() -> int:
+    support = published_supported_filing_years()
+    assert support is not None
+    return support.horizon
+
+
 def _attachment(index: int) -> str:
     return f"{index:064x}"
 
@@ -42,7 +49,7 @@ def _rows() -> tuple[Transaction, ...]:
     for index in range(_ROWS):
         row = dated_transaction(
             provider_id=f"evidence-row-{index}",
-            filing_date=date(2024, 1 + index % 12, 1 + index % 27),
+            filing_date=date(_anchor_year(), 1 + index % 12, 1 + index % 27),
             amount=Decimal("10.00") + index,
             description=f"synthetic row holding evidence {index}",
         )
