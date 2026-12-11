@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { useLedgerAllPages } from "../useLedgerPages";
+import { useLedgerPages } from "../useLedgerPages";
 import { MoneyEditor } from "@/components/editors/MoneyEditor";
 import { TaxIdEditor } from "@/components/editors/TaxIdEditor";
 import { TextEditor } from "@/components/editors/TextEditor";
@@ -122,8 +122,8 @@ export function WithholdingPane({
   );
 
   // The stored documents a certificate can rest on, read only while the
-  // record form is open: every page, since the choice searches them all.
-  const documents = useLedgerAllPages(
+  // record form is open, a page at a time, newest first.
+  const documents = useLedgerPages(
     port,
     "ledger.evidence.list",
     {},
@@ -162,7 +162,7 @@ export function WithholdingPane({
   const documentChoices = useMemo(() => {
     const seen = new Set<string>();
     const choices: { value: string; label: string }[] = [];
-    for (const found of documents?.kind === "ready" ? documents.items : []) {
+    for (const found of documents.items ?? []) {
       if (seen.has(found.source_sha256)) continue;
       seen.add(found.source_sha256);
       choices.push({
@@ -174,12 +174,12 @@ export function WithholdingPane({
       });
     }
     return choices;
-  }, [documents, locale, t]);
+  }, [documents.items, locale, t]);
   const documentsUnserved =
-    documents === null || documents.kind === "reading"
-      ? t("desktop.ledger.form.reading")
-      : documents.kind !== "ready"
+    documents.items === null
+      ? documents.failure !== null
         ? t("desktop.ledger.form.failed")
+        : t("desktop.ledger.form.reading")
         : documentChoices.length === 0
           ? t("desktop.ledger.withholding.document_none")
           : null;
@@ -780,6 +780,16 @@ export function WithholdingPane({
                   unserved={documentsUnserved}
                   options={documentChoices}
                 />
+                {documents.more !== null && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="self-end"
+                    onClick={documents.more}
+                  >
+                    {t("desktop.ledger.documents.more_records")}
+                  </Button>
+                )}
               </>
             )}
             {action === "attest" && (

@@ -658,6 +658,19 @@ export function evidenceOperations(ledger: FixtureLedger, tools: Tools) {
 
   function list(request: JsonObject): JsonObject {
     const newest = [...ledger.evidence].reverse().map(projected);
+    // A narrowing to attachments is read by key and served whole.
+    if (Array.isArray(request.attachment_ids)) {
+      const wanted = new Set(request.attachment_ids.map(text));
+      const items = newest.filter((record) =>
+        wanted.has(text(record.attachment_id)),
+      );
+      return {
+        profile_id: profileId,
+        total: newest.length,
+        items,
+        next_cursor: null,
+      };
+    }
     const page = fixturePage(newest, request);
     return { profile_id: profileId, total: newest.length, ...page };
   }

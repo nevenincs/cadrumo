@@ -20,7 +20,7 @@ import {
 import { readAllPages, type ServedPage } from "../../shell/pageBatches";
 
 /** The largest page a list serves, read in batches when every row is needed. */
-const PAGE_LIMIT_MAX = 500;
+export const PAGE_LIMIT_MAX = 500;
 
 /** The row a paged definition serves. */
 export type PageItem<D extends LedgerDefinitionId> =

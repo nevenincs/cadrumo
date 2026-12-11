@@ -19,7 +19,7 @@ from typing import cast
 from uuid import UUID
 
 import pytest
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 from sqlalchemy import Engine, event
 
 from cadrumo.adapters.persistence.profile.buckets import BucketEventHistoryRepository
@@ -248,6 +248,35 @@ async def test_a_page_costs_the_same_statements_whatever_the_store_holds(objects
     assert len(small.items) == len(large.items) == 2
     assert large.total == 20_000
     assert len(many) == len(few)
+
+
+@pytest.mark.asyncio
+async def test_a_narrowing_to_attachments_serves_their_records_by_key_newest_first(
+    objects: SecureObjectRepository,
+) -> None:
+    _store(objects, range(1, 4))
+    wanted = (_record(1).attachment_id, _record(3).attachment_id, f"{99_999:064x}")
+    with _statements(objects.engine) as few:
+        small = await _page(objects, LedgerEvidenceListRequest(profile_id=_PROFILE, attachment_ids=wanted))
+    _store(objects, range(4, 20_001))
+    with _statements(objects.engine) as many:
+        large = await _page(objects, LedgerEvidenceListRequest(profile_id=_PROFILE, attachment_ids=wanted))
+
+    assert [item.evidence_id for item in small.items] == [_record(3).evidence_id, _record(1).evidence_id]
+    assert large.items == small.items
+    assert small.next_cursor is None and large.next_cursor is None
+    assert large.total == 20_000
+    assert len(many) == len(few)
+
+
+def test_a_narrowing_to_attachments_takes_no_cursor_and_no_repeat() -> None:
+    digest = _record(1).attachment_id
+    with pytest.raises(ValidationError):
+        LedgerEvidenceListRequest(profile_id=_PROFILE, attachment_ids=(digest,), cursor="a.b")
+    with pytest.raises(ValidationError):
+        LedgerEvidenceListRequest(profile_id=_PROFILE, attachment_ids=(digest, digest))
+    with pytest.raises(ValidationError):
+        LedgerEvidenceListRequest(profile_id=_PROFILE, attachment_ids=())
 
 
 def test_a_store_written_as_one_document_is_refused_until_adopted_and_then_pages(

@@ -1,11 +1,12 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Combobox, type ComboboxOption } from "@/components/ui/combobox";
 import { Icon } from "@/components/ui/icon";
 import { facts, listed } from "@/shell/compose";
 import type { LedgerEvidenceRecordProjection } from "../../../shell/ledgerDocumentContract";
-import type { AllPagesRead } from "../useLedgerPages";
+import { PAGE_LIMIT_MAX, useLedgerPages } from "../useLedgerPages";
+import { useLedgerRead } from "../documents/useLedgerRead";
 import type { LedgerPort } from "../../../shell/ledger";
 import type { LedgerStagedRowAnswer } from "../../../shell/ledgerMovementCheckContract";
 import {
@@ -52,7 +53,7 @@ export function DocumentsSection({
   port,
   row,
   answer,
-  evidence,
+  generation,
   actions,
   onStage,
   locale,
@@ -63,7 +64,8 @@ export function DocumentsSection({
   row: LedgerTransactionReviewProjection;
   /** The ledger's answer about the movement; absent until it has answered. */
   answer: LedgerStagedRowAnswer | undefined;
-  evidence: AllPagesRead<LedgerEvidenceRecordProjection> | null;
+  /** Names the movement's read, so documents are read again after a write. */
+  generation: number | string;
   actions: readonly StagedAction[];
   onStage: (event: StageEvent) => void;
   locale: string;
@@ -78,7 +80,48 @@ export function DocumentsSection({
   const [pickFailed, setPickFailed] = useState(false);
   const [chosenRole, setChosenRole] = useState<DocumentRole | null>(null);
   const [pending, setPending] = useState<PendingFile | null>(null);
-  const records = evidence?.kind === "ready" ? evidence.items : [];
+  // The movement's own documents, each read by its key: the purchase
+  // invoice by its evidence id and the attachments by their ids.
+  const purchaseId = tx.purchase_invoice_evidence_id;
+  const purchaseRead = useLedgerRead(
+    port,
+    "inspector",
+    purchaseId !== null,
+    "ledger.evidence.view",
+    purchaseId !== null ? { evidence_id: purchaseId } : null,
+    `${generation}:${purchaseId ?? ""}`,
+  );
+  const ownIds = tx.attachment_ids;
+  const ownRead = useLedgerRead(
+    port,
+    "inspector",
+    ownIds.length > 0,
+    "ledger.evidence.list",
+    ownIds.length > 0
+      ? { attachment_ids: [...ownIds], limit: PAGE_LIMIT_MAX }
+      : null,
+    `${generation}:${ownIds.join(",")}`,
+  );
+  // The documents a movement can take, a page at a time, newest first.
+  const free = useLedgerPages(
+    port,
+    "ledger.evidence.list",
+    {},
+    `inspector-free:${generation}`,
+    true,
+  );
+  const purchaseOutcome = purchaseRead.read.value?.outcome;
+  const records = useMemo(() => {
+    const byId = new Map<string, LedgerEvidenceRecordProjection>();
+    if (purchaseOutcome?.kind === "success")
+      byId.set(purchaseOutcome.record.evidence_id, purchaseOutcome.record);
+    for (const record of ownRead.read.value?.items ?? [])
+      if (!byId.has(record.evidence_id)) byId.set(record.evidence_id, record);
+    return [...byId.values()];
+  }, [purchaseOutcome, ownRead.read.value]);
+  const ownReading =
+    purchaseRead.read.phase === "reading" || ownRead.read.phase === "reading";
+  const freeReading = free.items === null && free.failure === null;
   const documents = movementDocuments(tx, records);
   const purchase = documents.purchase;
   const linked = purchase?.record ?? null;
@@ -109,14 +152,15 @@ export function DocumentsSection({
     ),
   );
   const recordOf = (attachment: string) =>
-    records.find((found) => found.attachment_id === attachment);
+    records.find((found) => found.attachment_id === attachment) ??
+    free.items?.find((found) => found.attachment_id === attachment);
   const nameOf = (attachment: string) => {
     const record = recordOf(attachment);
     return record ? fileName(record.source_path) : attachment.slice(0, 12);
   };
   const needsEvidence = answer?.evidence_advised ?? false;
 
-  const attachable: ComboboxOption[] = records
+  const attachable: ComboboxOption[] = (free.items ?? [])
     .filter(
       (record) =>
         record.evidence_id !== tx.purchase_invoice_evidence_id &&
@@ -220,7 +264,7 @@ export function DocumentsSection({
                 ? t("desktop.ledger.inspector.documents.purchase_invoice", {
                     date: formatTime(locale, linked.created_at),
                   })
-                : evidence?.kind === "reading"
+                : ownReading
                   ? t("desktop.ledger.loading")
                   : t(
                       "desktop.ledger.inspector.documents.purchase_details_unavailable",
@@ -318,7 +362,7 @@ export function DocumentsSection({
                         {
                           file: action.evidenceId
                             ? fileName(
-                                records.find(
+                                [...records, ...(free.items ?? [])].find(
                                   (record) =>
                                     record.evidence_id === action.evidenceId,
                                 )?.source_path ?? action.evidenceId,
@@ -403,13 +447,25 @@ export function DocumentsSection({
           value={null}
           options={attachable}
           placeholder={t("desktop.ledger.inspector.documents.search")}
+          footer={
+            free.more !== null ? (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="w-full"
+                onClick={free.more}
+              >
+                {t("desktop.ledger.documents.more_records")}
+              </Button>
+            ) : undefined
+          }
           emptyLabel={
-            evidence?.kind === "reading"
+            freeReading
               ? t("desktop.ledger.loading")
               : t("desktop.ledger.inspector.documents.no_free")
           }
           onCommit={(chosen) => {
-            const record = records.find(
+            const record = free.items?.find(
               (record) => record.evidence_id === chosen,
             );
             if (!record || !role) return;

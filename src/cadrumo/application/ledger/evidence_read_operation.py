@@ -57,7 +57,7 @@ from ..operations.subject_reference import OperationSubjectReferenceV1
 from ..user_profile.access_errors import ProfileAccessRefusedError
 from .evidence import MediaKind, PurchaseInvoiceEvidence, PurchaseInvoiceEvidenceService
 from .evidence_errors import PurchaseInvoiceEvidenceNotFoundError
-from .evidence_ports import LedgerEvidencePortsFactory
+from .evidence_ports import LedgerEvidencePortsFactory, PurchaseInvoiceEvidenceRepositoryProtocol
 from .evidence_readability import EvidenceReadabilityState, EvidenceUnreadableCause
 from .read_access import resolve_ledger_request_read_access
 
@@ -78,11 +78,25 @@ _Notes = Annotated[str, Field(max_length=16_384)]
 
 
 class LedgerEvidenceListRequest(PageRequest):
-    """Private request for one page of a profile's purchase evidence, newest first."""
+    """Private request for one page of a profile's purchase evidence, newest first.
+
+    ``attachment_ids`` narrows the list to the records that keep those
+    attachments, read by key, newest first in one page with no cursor.
+    """
 
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 
     profile_id: UUID
+    attachment_ids: tuple[Hex64Str, ...] | None = Field(default=None, min_length=1, max_length=64)
+
+    @model_validator(mode="after")
+    def _keyed_narrowing_is_one_page(self) -> LedgerEvidenceListRequest:
+        if self.attachment_ids is not None:
+            if self.cursor is not None:
+                raise ValueError("a narrowing to attachments is served in one page, without a cursor")
+            if len(set(self.attachment_ids)) != len(self.attachment_ids):
+                raise ValueError("attachment_ids must not repeat an attachment")
+        return self
 
 
 class LedgerEvidenceViewRequest(BaseModel):
@@ -491,10 +505,15 @@ class LedgerEvidenceReadExecutor:
                 payload, operation=LEDGER_EVIDENCE_LIST_OPERATION_DEFINITION_ID, profile_id=payload.profile_id
             )
             repository = self._ports_factory(bucket_id=bucket_id).evidence_repository
-            records, next_cursor = row_id_page(
-                lambda before, limit: repository.page(bucket_id=bucket_id, before_row_id=before, limit=limit),
-                position=position,
-            )
+            if payload.attachment_ids is None:
+                records, next_cursor = row_id_page(
+                    lambda before, limit: repository.page(bucket_id=bucket_id, before_row_id=before, limit=limit),
+                    position=position,
+                )
+            else:
+                records, next_cursor = _records_keeping(repository, bucket_id, payload.attachment_ids), None
+                if len(records) > position.limit:
+                    raise CoreValidationError("more records keep these attachments than the page limit allows")
             if any(record.bucket_id != bucket_id for record in records):
                 raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_DENIED)
             result = LedgerEvidenceListProjection(
@@ -853,3 +872,20 @@ __all__ = [
     "build_ledger_evidence_view_definition",
     "build_ledger_evidence_view_registration",
 ]
+
+
+def _records_keeping(
+    repository: PurchaseInvoiceEvidenceRepositoryProtocol, bucket_id: str, attachment_ids: tuple[str, ...]
+) -> tuple[PurchaseInvoiceEvidence, ...]:
+    """Return the records keeping ``attachment_ids``, newest first, each read by its source key.
+
+    An attachment's id is its content digest, the source digest its records are keyed by.
+    """
+    wanted = frozenset(attachment_ids)
+    found = {
+        record.evidence_id: record
+        for attachment_id in attachment_ids
+        for record in repository.holding_source(bucket_id=bucket_id, source_sha256=attachment_id)
+        if record.attachment_id in wanted
+    }
+    return tuple(sorted(found.values(), key=lambda record: (record.created_at, record.evidence_id), reverse=True))

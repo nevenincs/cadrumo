@@ -96,7 +96,6 @@ export function MovementInspector({
   port,
   row,
   rows,
-  evidence,
   invoices,
   generation,
   stage,
@@ -121,7 +120,6 @@ export function MovementInspector({
   port: LedgerPort;
   row: LedgerTransactionReviewProjection;
   /** The profile's documents and invoices, as the panel read them. */
-  evidence: AllPagesRead<PageItem<"ledger.evidence.list">> | null;
   invoices: AllPagesRead<PageItem<"ledger.invoice.list">> | null;
   /** The window's movements. */
   rows: readonly LedgerTransactionReviewProjection[];
@@ -540,7 +538,7 @@ export function MovementInspector({
             port={port}
             row={row}
             answer={answer}
-            evidence={evidence}
+            generation={generation}
             actions={actions}
             onStage={onStage}
             locale={locale}

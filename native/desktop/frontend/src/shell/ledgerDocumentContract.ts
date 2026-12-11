@@ -333,11 +333,15 @@ export type LedgerEvidenceListProjection = {
 
 /**
  * Private request for one page of a profile's purchase evidence, newest first.
+ *
+ * `attachment_ids` narrows the list to the records that keep those
+ * attachments, read by key, newest first in one page with no cursor.
  */
 export type LedgerEvidenceListRequest = {
   limit?: PageLimit;
   cursor?: PageCursor | null;
   profile_id: string;
+  attachment_ids?: string[] | null;
 };
 
 /**
