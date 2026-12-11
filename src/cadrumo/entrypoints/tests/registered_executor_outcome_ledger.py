@@ -249,8 +249,8 @@ def assert_ledger_evidence_list_outcome(ctx: ExecutorOutcome) -> None:
     listed = ctx.resolve(LedgerEvidenceListProjection)
     assert isinstance(listed, LedgerEvidenceListProjection)
     assert listed.profile_id == ctx.profile_id
-    assert listed.count == len(listed.rows) == 1
-    assert listed.rows[0].bucket_id == str(ctx.profile_id)
+    assert listed.total == len(listed.items) == 1 and listed.next_cursor is None
+    assert listed.items[0].bucket_id == str(ctx.profile_id)
 
 
 def assert_ledger_evidence_view_outcome(ctx: ExecutorOutcome) -> None:

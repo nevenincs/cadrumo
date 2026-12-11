@@ -24,11 +24,17 @@ from cadrumo.adapters.persistence.profile.buckets import BucketEventHistoryRepos
 from cadrumo.adapters.persistence.profile.purchase_invoice_evidence import (
     LedgerEvidenceAttachmentIngestor,
     LedgerEvidenceRepositoryAdapter,
+    PurchaseInvoiceEvidenceRepository,
 )
 from cadrumo.adapters.persistence.storage.attachment import AttachmentStore
 from cadrumo.adapters.persistence.storage.sql.secure_objects import SecureObjectRepository
 from cadrumo.adapters.persistence.storage.tests.secure_sql import isolated_runtime_profile
-from cadrumo.application.ledger.evidence import MediaKind, PurchaseInvoiceEvidence, PurchaseInvoiceEvidenceService
+from cadrumo.application.ledger.evidence import (
+    MediaKind,
+    PurchaseInvoiceEvidence,
+    PurchaseInvoiceEvidenceDocument,
+    PurchaseInvoiceEvidenceService,
+)
 from cadrumo.application.ledger.evidence_ports import LedgerEvidencePorts, LedgerEvidenceVerifyPorts
 from cadrumo.application.ledger.evidence_read_operation import (
     LEDGER_EVIDENCE_LIST_OPERATION_DEFINITION_ID,
@@ -118,7 +124,16 @@ def _evidence_ports(objects: SecureObjectRepository) -> LedgerEvidencePorts:
 
 
 def _save_legacy(objects: SecureObjectRepository, *records: PurchaseInvoiceEvidence) -> None:
-    LedgerEvidenceRepositoryAdapter(objects=objects).save(bucket_id=_BUCKET, records=records)
+    """Store records as a store written before records had their own rows, then open it as a profile is opened."""
+    PurchaseInvoiceEvidenceRepository(objects=objects).save(
+        PurchaseInvoiceEvidenceDocument(bucket_id=_BUCKET, records=records)
+    )
+    LedgerEvidenceRepositoryAdapter(objects=objects).adopt_stored_layout(bucket_id=_BUCKET)
+
+
+def _stored_state(objects: SecureObjectRepository) -> tuple[tuple[PurchaseInvoiceEvidence, ...], str]:
+    adapter = LedgerEvidenceRepositoryAdapter(objects=objects)
+    return adapter.load(bucket_id=_BUCKET), adapter.mutation_revision(bucket_id=_BUCKET)
 
 
 def _stored(objects: SecureObjectRepository, evidence_id: str) -> PurchaseInvoiceEvidence:
@@ -284,7 +299,7 @@ async def test_check_of_an_unknown_record_is_a_typed_refusal_that_writes_nothing
 ) -> None:
     digest = _stored_bytes(objects, text_pdf_bytes(("Factura SINT-4",)))
     _save_legacy(objects, _legacy_record("4444444444444444", digest))
-    before = LedgerEvidenceRepositoryAdapter(objects=objects).load_revisioned(bucket_id=_BUCKET)
+    before = _stored_state(objects)
 
     outcome, recorder = await _verify(objects, "ffffffffffffffff")
 
@@ -294,7 +309,7 @@ async def test_check_of_an_unknown_record_is_a_typed_refusal_that_writes_nothing
     (operand,) = recorder.operands
     assert isinstance(operand, LedgerEvidenceVerifyExecutionResult)
     assert isinstance(operand.result.outcome, LedgerEvidenceVerifyRefusal)
-    assert LedgerEvidenceRepositoryAdapter(objects=objects).load_revisioned(bucket_id=_BUCKET) == before
+    assert _stored_state(objects) == before
 
 
 @pytest.mark.asyncio
@@ -330,7 +345,7 @@ async def test_list_serves_the_kept_fact_without_opening_any_bytes(objects: Secu
 
     (operand,) = recorder.operands
     assert isinstance(operand, LedgerEvidenceListExecutionResult)
-    by_id = {row.evidence_id: row for row in operand.result.rows}
+    by_id = {row.evidence_id: row for row in operand.result.items}
     assert by_id["5555555555555555"].readability == "readable"
     assert by_id["5555555555555555"].document_shape is DocumentShape.PDF_TEXT_LAYER
     assert by_id["6666666666666666"].readability == "unchecked"

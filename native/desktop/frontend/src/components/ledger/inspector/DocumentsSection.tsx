@@ -4,7 +4,8 @@ import { Button } from "@/components/ui/button";
 import { Combobox, type ComboboxOption } from "@/components/ui/combobox";
 import { Icon } from "@/components/ui/icon";
 import { facts, listed } from "@/shell/compose";
-import type { LedgerEvidenceListProjection } from "../../../shell/ledgerDocumentContract";
+import type { LedgerEvidenceRecordProjection } from "../../../shell/ledgerDocumentContract";
+import type { AllPagesRead } from "../useLedgerPages";
 import type { LedgerPort } from "../../../shell/ledger";
 import type { LedgerStagedRowAnswer } from "../../../shell/ledgerMovementCheckContract";
 import {
@@ -14,7 +15,6 @@ import {
 } from "../../../shell/ledgerStage";
 import { useStrings } from "../../../shell/strings";
 import { fileName } from "../documents/documentsModel";
-import type { InspectorRead } from "./useInspectorReads";
 import { formatTime } from "../../../shared/dateFormats";
 import {
   documentAttachmentReference,
@@ -63,7 +63,7 @@ export function DocumentsSection({
   row: LedgerTransactionReviewProjection;
   /** The ledger's answer about the movement; absent until it has answered. */
   answer: LedgerStagedRowAnswer | undefined;
-  evidence: InspectorRead<LedgerEvidenceListProjection> | null;
+  evidence: AllPagesRead<LedgerEvidenceRecordProjection> | null;
   actions: readonly StagedAction[];
   onStage: (event: StageEvent) => void;
   locale: string;
@@ -78,7 +78,7 @@ export function DocumentsSection({
   const [pickFailed, setPickFailed] = useState(false);
   const [chosenRole, setChosenRole] = useState<DocumentRole | null>(null);
   const [pending, setPending] = useState<PendingFile | null>(null);
-  const records = evidence?.kind === "ready" ? evidence.result.rows : [];
+  const records = evidence?.kind === "ready" ? evidence.items : [];
   const documents = movementDocuments(tx, records);
   const purchase = documents.purchase;
   const linked = purchase?.record ?? null;

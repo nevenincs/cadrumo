@@ -2992,6 +2992,7 @@ desktop:
       media:
         image: Kép
         pdf: PDF
+      more_records: További bizonylatok megjelenítése
       no_default: Nincs alapértelmezés
       no_movement: Egyik tétel sem egyenlíti ki
       no_movement_to_attach: Nincs tétele, amelyhez csatolni lehetne.
@@ -9149,14 +9150,14 @@ operation:
           description: Listázza a profilban tárolt igazoló dokumentumokat.
           name: Dokumentumok
           request:
-            field:
-              cursor:
-                description: Az előző oldal által visszaadott kurzor, amellyel az
-                  utána következő igazoló dokumentumokat olvashatod. Hagyd el, ha
-                  a legújabb igazoló dokumentumtól szeretnéd kezdeni.
-              limit:
-                description: Legfeljebb hány igazoló dokumentumot adjon vissza, 1
-                  és 500 között. Ha nem adod meg, 50 dokumentumot kapsz.
+            model:
+              PageCursor:
+                summary: Az előző oldal által visszaadott kurzor, amellyel az utána
+                  következő igazoló dokumentumokat olvashatod. Hagyd el, ha a legújabb
+                  igazoló dokumentumtól szeretnéd kezdeni.
+              PageLimit:
+                summary: Legfeljebb hány igazoló dokumentumot adjon vissza, 1 és 500
+                  között. Ha nem adod meg, 50 dokumentumot kapsz.
         page:
           description: Megmutatja egy tárolt dokumentum egy oldalát.
           name: Dokumentumoldal

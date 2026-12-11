@@ -428,11 +428,16 @@ class EvidenceVerifyResult(EvidenceRecordPayload):
 
 
 class EvidenceListResult(OutputSchema):
-    """JSON envelope for ``aeat app ledger evidence list``."""
+    """JSON envelope for ``aeat app ledger evidence list``: the records read, newest first.
+
+    ``total`` is how many records the profile holds; ``next_cursor`` continues
+    after the records read and is ``None`` after the last one.
+    """
 
     bucket_id: BucketId
-    count: int
-    rows: list[EvidenceRecordPayload]
+    total: int
+    items: list[EvidenceRecordPayload]
+    next_cursor: str | None
 
 
 class AttachmentReviewPayload(OutputSchema):

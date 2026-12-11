@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable, Iterator, Sequence
 from decimal import Decimal
 from pathlib import Path
-from typing import Never
+from typing import Never, override
 from uuid import UUID
 
 from ....core.config import Settings, load_settings
@@ -29,6 +29,7 @@ from ..extraction_draft_store import ExtractionDraftDocument
 from ..invoice_draft_extraction_ports import InvoiceDraftExtractionPorts, StructuredInvoiceReadError
 from ..structured_invoice_ports import StructuredInvoiceRecord
 from .bulk_classify_operation_support import PROFILE_ID
+from .evidence_repository_double import EvidenceRowReads
 from .export_link_operation_support import Events
 from .export_link_operation_support import Subject as ActionSubject
 
@@ -97,7 +98,7 @@ class Store:
         assert sha256_hex(self.read_bytes(attachment_id)) == attachment_id
 
 
-class Evidence:
+class Evidence(EvidenceRowReads):
     """Revisioned synthetic evidence/event co-commit, with shared custody identity."""
 
     def __init__(self, subject: Subject) -> None:
@@ -106,25 +107,31 @@ class Evidence:
         self.rows: tuple[PurchaseInvoiceEvidence, ...] = ()
         self.revision = "a" * 64
 
+    @override
     def load(self, *, bucket_id: str) -> tuple[PurchaseInvoiceEvidence, ...]:
         assert bucket_id == str(PROFILE_ID) and not self.subject.fence.active
         return self.rows
 
-    def load_revisioned(self, *, bucket_id: str) -> tuple[tuple[PurchaseInvoiceEvidence, ...], str]:
-        return self.load(bucket_id=bucket_id), self.revision
+    def mutation_revision(self, *, bucket_id: str) -> str:
+        assert bucket_id == str(PROFILE_ID)
+        return self.revision
 
-    def save(self, *, bucket_id: str, records: Sequence[PurchaseInvoiceEvidence]) -> None:
-        raise AssertionError("evidence mutation must use its event CAS")
-
-    def save_if_revision_with_secure_object_writes(
+    def commit_if_revision(
         self,
         *,
         bucket_id: str,
-        records: Sequence[PurchaseInvoiceEvidence],
+        inserted: Sequence[PurchaseInvoiceEvidence] = (),
+        replaced: Sequence[PurchaseInvoiceEvidence] = (),
+        removed: Sequence[str] = (),
         expected_revision_id: str,
         extra_writes: tuple[SecureObjectWrite, ...],
     ) -> None:
         assert bucket_id == str(PROFILE_ID) and expected_revision_id == self.revision and len(extra_writes) == 1
+        changed = {row.evidence_id: row for row in replaced}
+        records = (
+            *(changed.get(row.evidence_id, row) for row in self.rows if row.evidence_id not in removed),
+            *inserted,
+        )
 
         def write() -> None:
             assert self.subject.fence.active

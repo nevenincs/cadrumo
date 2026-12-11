@@ -48,6 +48,7 @@ from .app_ledger_command_spec_support import (
     required_text_argument,
     required_text_option,
 )
+from .page_options import PAGE_OPTIONS
 
 RELEASE_DISPOSITIONS: tuple[str, ...] = ("detach", "keep_as_document")
 """The release dispositions the ``ledger.purchase_evidence.release`` request names, as its wire tokens."""
@@ -390,7 +391,7 @@ LEDGER_EVIDENCE_COMMAND_SPECS: tuple[CommandSpec, ...] = (
         help_key=TranslationKey("cli.app.ledger.evidence.list_help"),
         short_help_key=None,
         invocation=InvocationSpec(invoke_without_command=False, no_args_is_help=False, context_parameter="ctx"),
-        parameters=(),
+        parameters=PAGE_OPTIONS,
         policy=POLICY_5,
         handler=LazyBinding.available(DeferredTarget(".ledger_evidence_commands", "evidence_list", __package__)),
         result_schema=ResultSchemaSpec(

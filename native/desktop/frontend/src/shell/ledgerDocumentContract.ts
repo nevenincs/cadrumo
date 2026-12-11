@@ -6,6 +6,8 @@ import type {
   ContentDigest,
   InvoiceKind,
   OutputLanguage,
+  PageCursor,
+  PageLimit,
   PublicDecimal,
   PublicNamedScalar,
   PublicPeriod,
@@ -207,7 +209,6 @@ export type LedgerEvidenceAddProjection = {
 export type LedgerEvidenceAddRequest = {
   profile_id: string;
   source_path: FileToken;
-  source_directory: string;
   supplier?: string | null;
   invoice_number?: string | null;
   invoice_date?: string | null;
@@ -216,6 +217,7 @@ export type LedgerEvidenceAddRequest = {
   iva_amount?: string | null;
   notes?: string;
   idempotency_key?: string | null;
+  source_directory: string;
 };
 
 /**
@@ -319,18 +321,22 @@ export type LedgerEvidenceInferencePauseSnapshot = {
 };
 
 /**
- * Complete bounded evidence list for one exact profile.
+ * One page of one exact profile's evidence, newest first, and how many records
+ * it holds.
  */
 export type LedgerEvidenceListProjection = {
+  items: LedgerEvidenceRecordProjection[];
+  next_cursor: PageCursor | null;
   profile_id: string;
-  count: number;
-  rows: LedgerEvidenceRecordProjection[];
+  total: number;
 };
 
 /**
- * Private request for one profile's complete purchase-evidence list.
+ * Private request for one page of a profile's purchase evidence, newest first.
  */
 export type LedgerEvidenceListRequest = {
+  limit?: PageLimit;
+  cursor?: PageCursor | null;
   profile_id: string;
 };
 

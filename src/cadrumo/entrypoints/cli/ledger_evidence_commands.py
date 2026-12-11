@@ -61,6 +61,7 @@ from .evidence_field_notices import field_degradation_notices, label_reading_fal
 from .ledger_business_payloads import (
     EvidenceAddResult,
     EvidenceConfirmResult,
+    EvidenceListResult,
     EvidencePageResult,
     EvidenceRemoveResult,
     EvidenceUpdateResult,
@@ -85,6 +86,7 @@ from .operation_ledger_invoice_evidence import (
     submit_invoice_evidence_extract,
 )
 from .operation_ledger_purchase_evidence_release import run_ledger_purchase_evidence_release
+from .page_options import page_more_line, read_cli_page
 
 
 def _attachment_review_lines(payload: dict[str, object]) -> list[str]:
@@ -297,11 +299,23 @@ def evidence_view(ctx: typer.Context, evidence_id: str) -> None:
     )
 
 
-def evidence_list(ctx: typer.Context) -> None:
-    """List every purchase invoice evidence record in the active bucket."""
-    result = run_ledger_evidence_list(ctx)
+def evidence_list(
+    ctx: typer.Context, limit: int | None = None, cursor: str | None = None, all_rows: bool = False
+) -> None:
+    """List the active bucket's purchase invoice evidence, newest first: one page, or every page with ``--all``."""
+    pages: list[EvidenceListResult] = []
+
+    def fetch(page_limit: int | None, page_cursor: str | None) -> EvidenceListResult:
+        page = run_ledger_evidence_list(ctx, limit=page_limit, cursor=page_cursor)
+        pages.append(page)
+        return page
+
+    items, next_cursor = read_cli_page(fetch, limit=limit, cursor=cursor, all_rows=all_rows)
+    result = EvidenceListResult(
+        bucket_id=pages[-1].bucket_id, total=pages[-1].total, items=list(items), next_cursor=next_cursor
+    )
     lines = ["evidence_id\tmedia_kind\tsupplier\tinvoice_number\tinvoice_date\ttaxable_base\tnotes"]
-    for record in result.rows:
+    for record in result.items:
         data = record.model_dump(mode="json")
         lines.append(
             f"{data['evidence_id']}\t{data['media_kind']}\t"
@@ -309,6 +323,9 @@ def evidence_list(ctx: typer.Context) -> None:
             f"{data.get('invoice_date') or '-'}\t{data.get('taxable_base') or '-'}\t"
             f"{data.get('notes') or '-'}"
         )
+    more = page_more_line(next_cursor)
+    if more is not None:
+        lines.append(more)
     emit_envelope(ctx, command="ledger.evidence.list", result=result, lines=lines)
 
 

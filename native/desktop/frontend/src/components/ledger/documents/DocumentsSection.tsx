@@ -35,6 +35,8 @@ import {
 import { reasonLabel, unreadFieldsText } from "./documentWords";
 import { EvidenceRecords } from "./EvidenceRecords";
 import { ServedStep } from "./ServedStep";
+import { useLedgerAllPages, useLedgerPages } from "../useLedgerPages";
+import { useWritePause } from "../WritePause";
 import { useLedgerRead } from "./useLedgerRead";
 import type { LedgerTransactionReviewProjection } from "../../../shell/ledgerReadContract";
 
@@ -135,16 +137,40 @@ export function DocumentsSection({
     [queue.read.value],
   );
   const reviewHasRows = (queue.read.value?.rows?.length ?? 0) > 0;
-  const records = useLedgerRead(
+  // The records tab shows the records a page at a time. The review and
+  // sent tabs look records up by reference, which a page alone cannot
+  // answer, so they read every page.
+  const { round } = useWritePause();
+  const [recordsRound, setRecordsRound] = useState(0);
+  const recordPages = useLedgerPages(
     port,
-    reader,
-    shown &&
-      ((tab === "review" && reviewHasRows) ||
-        tab === "records" ||
-        tab === "sent"),
     "ledger.evidence.list",
     {},
+    `${reader}:${round}`,
+    reader !== null && shown && tab === "records",
   );
+  const recordsAll = useLedgerAllPages(
+    port,
+    "ledger.evidence.list",
+    {},
+    `${reader}:${round}:${recordsRound}`,
+    reader !== null &&
+      shown &&
+      ((tab === "review" && reviewHasRows) || tab === "sent"),
+  );
+  const paged = tab === "records";
+  const recordsFailed = paged
+    ? recordPages.failure !== null && recordPages.items === null
+    : recordsAll?.kind === "failed";
+  const recordsRead = paged
+    ? recordPages.items !== null
+    : recordsAll?.kind === "ready";
+  const records = {
+    reread: () => {
+      recordPages.reread();
+      setRecordsRound((count) => count + 1);
+    },
+  };
   const invoices = useLedgerRead(
     port,
     reader,
@@ -198,8 +224,13 @@ export function DocumentsSection({
   // stands.
   const precondition = queue.read.value?.confirm_precondition ?? null;
   const recordList = useMemo(
-    () => records.read.value?.rows ?? [],
-    [records.read.value],
+    () =>
+      paged
+        ? (recordPages.items ?? [])
+        : recordsAll?.kind === "ready"
+          ? recordsAll.items
+          : [],
+    [paged, recordPages.items, recordsAll],
   );
   const inReview = useMemo(
     () =>
@@ -281,7 +312,7 @@ export function DocumentsSection({
   let review;
   if (
     queue.read.phase === "failed" ||
-    ((reviewHasRows || tab === "records") && records.read.phase === "failed")
+    ((reviewHasRows || tab === "records") && recordsFailed)
   ) {
     review = (
       <EmptyState
@@ -298,7 +329,7 @@ export function DocumentsSection({
     );
   } else if (
     !queue.read.value ||
-    ((reviewHasRows || tab === "records") && !records.read.value)
+    ((reviewHasRows || tab === "records") && !recordsRead)
   )
     review = (
       <EmptyState
@@ -528,8 +559,10 @@ export function DocumentsSection({
         {review}
       </TabsContent>
       <TabsContent value="records" className="flex min-h-0 flex-col">
-        {records.read.value ? (
+        {recordPages.items !== null ? (
           <EvidenceRecords
+            more={recordPages.more}
+            moreFailed={recordPages.failure !== null}
             port={port}
             locale={locale}
             records={recordList}

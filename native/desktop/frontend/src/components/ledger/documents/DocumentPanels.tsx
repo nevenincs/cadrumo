@@ -439,7 +439,7 @@ export function FolderIntake({
         // is what says the ledger can be read again.
         settle: landingSettle(t, what, async () => {
           const read = await port
-            .submit("ledger.evidence.list", {})
+            .submit("ledger.evidence.list", { limit: 1 })
             .catch(() => null);
           return read?.kind === "settled" ? "repeatable" : null;
         }),
@@ -621,7 +621,7 @@ export function ConsentHistory({
 }: {
   locale: string;
   read: Read<LedgerEvidenceConsentListProjection>;
-  records: LedgerEvidenceRecordProjection[];
+  records: readonly LedgerEvidenceRecordProjection[];
   onRetry(): void;
 }) {
   const t = useStrings();

@@ -404,7 +404,9 @@ def record_confirmed_summary_on_evidence(
     if evidence_id is None:
         return
     service = PurchaseInvoiceEvidenceService(ports=evidence_ports)
-    record = find_bytes_bearing_evidence_record(evidence_id, evidence_records=service.list_all(bucket_id=bucket_id))
+    record = find_bytes_bearing_evidence_record(
+        evidence_id, evidence_records=service.find(bucket_id=bucket_id, evidence_id=evidence_id)
+    )
     if record is None:
         return
     overridden_rate = preparation.operator_overrides.get("iva_rate")
@@ -450,7 +452,9 @@ def _evidence_content_address(
         return None
     record = find_bytes_bearing_evidence_record(
         evidence_id,
-        evidence_records=PurchaseInvoiceEvidenceService(ports=evidence_ports).list_all(bucket_id=bucket_id),
+        evidence_records=PurchaseInvoiceEvidenceService(ports=evidence_ports).find(
+            bucket_id=bucket_id, evidence_id=evidence_id
+        ),
     )
     return record.source_sha256 if record is not None else None
 
@@ -487,7 +491,9 @@ def _resolve_evidence_attachment_id(
         )
     record = find_bytes_bearing_evidence_record(
         evidence_id,
-        evidence_records=PurchaseInvoiceEvidenceService(ports=evidence_ports).list_all(bucket_id=bucket_id),
+        evidence_records=PurchaseInvoiceEvidenceService(ports=evidence_ports).find(
+            bucket_id=bucket_id, evidence_id=evidence_id
+        ),
     )
     if record is None:
         raise refuse_reference_without_document_bytes(evidence_id)

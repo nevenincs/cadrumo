@@ -49,6 +49,7 @@ from cadrumo.domain.categories.spending_category import SpendingCategory
 from cadrumo.domain.transactions.enums import BusinessClassification, TransactionDirection
 
 from .....application.ledger.tests.manual_transaction_support import create_manual_transaction
+from .evidence_test_support import store_evidence
 from .ledger_action_create_support import ledger_ports_for_test
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
@@ -101,7 +102,7 @@ def _store_invoice(profile: _Profile, *, evidence_id: str) -> str:
         created_at=_AT,
         updated_at=_AT,
     )
-    repository.save(bucket_id=_BUCKET, records=(*repository.load(bucket_id=_BUCKET), record))
+    store_evidence(repository, _BUCKET, record)
     return attachment.attachment_id
 
 

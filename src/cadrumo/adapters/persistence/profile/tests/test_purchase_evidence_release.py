@@ -67,6 +67,7 @@ from cadrumo.domain.transactions.models import Transaction
 
 from .....application.ledger.tests.manual_transaction_support import create_manual_transaction
 from .classification_origin_support import synthetic_invoice
+from .evidence_test_support import store_evidence
 from .ledger_action_create_support import ledger_ports_for_test
 from .ledger_action_persistence_support import persist_verified_revision_citing_transaction
 
@@ -142,7 +143,7 @@ def _store_evidence(profile: _Profile, *, evidence_id: str, marker: bytes) -> st
         created_at=_AT,
         updated_at=_AT,
     )
-    repository.save(bucket_id=_BUCKET, records=(*repository.load(bucket_id=_BUCKET), record))
+    store_evidence(repository, _BUCKET, record)
     return attachment.attachment_id
 
 

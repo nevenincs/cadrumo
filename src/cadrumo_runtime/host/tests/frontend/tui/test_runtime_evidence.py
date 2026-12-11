@@ -565,7 +565,9 @@ def test_runtime_evidence_maps_complete_list_to_unmeasured_safe_rows(monkeypatch
         created_at=datetime(2026, 3, 16, tzinfo=UTC),
         updated_at=datetime(2026, 3, 16, tzinfo=UTC),
     )
-    result = LedgerEvidenceListProjection.model_construct(profile_id=_PROFILE_ID, count=1, rows=(record,))
+    result = LedgerEvidenceListProjection.model_construct(
+        profile_id=_PROFILE_ID, total=1, items=(record,), next_cursor=None
+    )
     _install_runtime(
         monkeypatch,
         client=client,

@@ -44,6 +44,7 @@ import {
   statusWord,
 } from "../movements/movementWords";
 import type { ActionRequest } from "./ActionDialog";
+import type { AllPagesRead, PageItem } from "../useLedgerPages";
 import { ClassifySection } from "./ClassifySection";
 import { DetailsSection } from "./DetailsSection";
 import { DocumentsSection } from "./DocumentsSection";
@@ -120,7 +121,7 @@ export function MovementInspector({
   port: LedgerPort;
   row: LedgerTransactionReviewProjection;
   /** The profile's documents and invoices, as the panel read them. */
-  evidence: InspectorRead<LedgerResult<"ledger.evidence.list">> | null;
+  evidence: AllPagesRead<PageItem<"ledger.evidence.list">> | null;
   invoices: InspectorRead<LedgerResult<"ledger.invoice.list">> | null;
   /** The window's movements. */
   rows: readonly LedgerTransactionReviewProjection[];

@@ -58,9 +58,19 @@ def _record(evidence_id: str) -> PurchaseInvoiceEvidence:
     )
 
 
+def _insert(repository: LedgerEvidenceRepositoryAdapter, record: PurchaseInvoiceEvidence) -> None:
+    """Store one record as another writer's add does, guarded on the catalogue as it stands."""
+    repository.commit_if_revision(
+        bucket_id=_BUCKET_ID,
+        inserted=(record,),
+        expected_revision_id=repository.mutation_revision(bucket_id=_BUCKET_ID),
+        extra_writes=(),
+    )
+
+
 @pytest.mark.parametrize("action", ["update", "remove"])
 @pytest.mark.parametrize("race", ["evidence_catalogue", "event_catalogue"])
-def test_evidence_mutation_retries_whole_snapshot_and_co_commits_event(
+def test_evidence_mutation_retries_on_a_race_and_co_commits_event(
     action: Literal["update", "remove"],
     race: Literal["evidence_catalogue", "event_catalogue"],
     secure_objects: SecureObjectRepository,
@@ -70,7 +80,7 @@ def test_evidence_mutation_retries_whole_snapshot_and_co_commits_event(
     event_repository = BucketEventHistoryRepository(objects=secure_objects)
     target = _record(_TARGET_ID)
     concurrent = _record(_CONCURRENT_ID)
-    evidence_repository.save(bucket_id=_BUCKET_ID, records=(target,))
+    _insert(evidence_repository, target)
     ports = LedgerEvidencePorts(
         evidence_repository=evidence_repository,
         attachment_ingestor=_UnexpectedAttachmentIngestor(),
@@ -92,7 +102,7 @@ def test_evidence_mutation_retries_whole_snapshot_and_co_commits_event(
         if not raced:
             raced = True
             if race == "evidence_catalogue":
-                evidence_repository.save(bucket_id=_BUCKET_ID, records=(target, concurrent))
+                _insert(evidence_repository, concurrent)
             else:
                 emit_bucket_event(
                     repository=event_repository,

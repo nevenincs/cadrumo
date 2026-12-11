@@ -19,6 +19,7 @@ import {
 import { RightPanel, type RightPanelMode } from "./RightPanel";
 import { SelectionInspector } from "./SelectionInspector";
 import { SplitDialog } from "./SplitDialog";
+import { useLedgerAllPages } from "../useLedgerPages";
 import { useLedgerRead } from "./useInspectorReads";
 import type { LedgerTransactionReviewProjection } from "../../../shell/ledgerReadContract";
 
@@ -131,8 +132,9 @@ export function LedgerInspector({
   const one = ids.length === 1 ? byId.get(ids[0]!)! : null;
   // The profile's documents and invoices, which a movement's sections draw
   // from: read once for the window's read while a movement is inspected, not
-  // again for each movement shown.
-  const evidence = useLedgerRead(
+  // again for each movement shown. A movement's documents are looked up and
+  // chosen among all of them, so every page of the list is read.
+  const evidence = useLedgerAllPages(
     port,
     "ledger.evidence.list",
     {},

@@ -99,7 +99,7 @@ def _bind(
 
 
 def test_list_bridge_returns_the_existing_list_envelope_shape(monkeypatch: pytest.MonkeyPatch) -> None:
-    projection = LedgerEvidenceListProjection(profile_id=_PROFILE, count=1, rows=(_record(),))
+    projection = LedgerEvidenceListProjection(profile_id=_PROFILE, total=3, items=(_record(),), next_cursor="next")
     submitted: list[LedgerEvidenceListRequest | LedgerEvidenceViewRequest] = []
     _bind(
         monkeypatch,
@@ -112,13 +112,14 @@ def test_list_bridge_returns_the_existing_list_envelope_shape(monkeypatch: pytes
         submitted=submitted,
     )
 
-    result = bridge.run_ledger_evidence_list(cast(typer.Context, cast(object, None)))
+    result = bridge.run_ledger_evidence_list(cast(typer.Context, cast(object, None)), limit=1, cursor=None)
 
     assert len(submitted) == 1 and isinstance(submitted[0], LedgerEvidenceListRequest)
+    assert (submitted[0].limit, submitted[0].cursor) == (1, None)
     assert result.bucket_id == str(_PROFILE)
-    assert result.count == 1
-    assert result.rows[0].evidence_id == _EVIDENCE_ID
-    assert result.rows[0].bucket_event_ids == []
+    assert (result.total, result.next_cursor) == (3, "next")
+    assert result.items[0].evidence_id == _EVIDENCE_ID
+    assert result.items[0].bucket_event_ids == []
 
 
 def test_view_bridge_returns_the_existing_flat_view_envelope_shape(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -151,8 +152,9 @@ def test_view_bridge_returns_the_existing_flat_view_envelope_shape(monkeypatch: 
 def test_list_bridge_rejects_a_projection_from_another_profile(monkeypatch: pytest.MonkeyPatch) -> None:
     projection = LedgerEvidenceListProjection.model_construct(
         profile_id=_OTHER_PROFILE,
-        count=0,
-        rows=(),
+        total=0,
+        items=(),
+        next_cursor=None,
     )
     submitted: list[LedgerEvidenceListRequest | LedgerEvidenceViewRequest] = []
     _bind(
@@ -167,7 +169,7 @@ def test_list_bridge_rejects_a_projection_from_another_profile(monkeypatch: pyte
     )
 
     with pytest.raises(CliRefusedBoundaryError) as refused:
-        bridge.run_ledger_evidence_list(cast(typer.Context, cast(object, None)))
+        bridge.run_ledger_evidence_list(cast(typer.Context, cast(object, None)), limit=None, cursor=None)
 
     assert refused.value.context is not None
     assert refused.value.context["reason"] == RefusalCode.INVALID_FRAME.value

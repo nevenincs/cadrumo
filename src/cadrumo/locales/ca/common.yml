@@ -3009,6 +3009,7 @@ desktop:
       media:
         image: Imatge
         pdf: PDF
+      more_records: Mostra més registres de justificants
       no_default: No hi ha valor per defecte
       no_movement: Cap moviment no la salda
       no_movement_to_attach: No té cap moviment on adjuntar-lo.
@@ -9176,14 +9177,14 @@ operation:
           description: Llista els justificants desats en aquest perfil.
           name: Documents
           request:
-            field:
-              cursor:
-                description: El cursor que va retornar la pàgina anterior, per llegir
+            model:
+              PageCursor:
+                summary: El cursor que va retornar la pàgina anterior, per llegir
                   els justificants que hi van després. Omet-lo per començar pel justificant
                   més recent.
-              limit:
-                description: Quants justificants retornar com a màxim, d'1 a 500.
-                  Si no ho indiques, es retornen 50.
+              PageLimit:
+                summary: Quants justificants retornar com a màxim, d'1 a 500. Si no
+                  ho indiques, es retornen 50.
         page:
           description: Mostra una pàgina d'un document desat.
           name: Pàgina d'un document

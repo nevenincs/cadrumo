@@ -24,7 +24,6 @@ from ....application.ledger.confirmation_record import (
     ConfirmationRecordDocument,
     confirmation_record_object_key,
 )
-from ....application.ledger.evidence import PurchaseInvoiceEvidenceDocument
 from ....application.ledger.extraction_draft_store import ExtractionDraftDocument, extraction_draft_object_key
 from ....application.ledger.rule_repository import ledger_classification_rule_object_key
 from ....application.live.borrador_100 import Borrador100Snapshot, borrador_100_snapshot_object_key
@@ -74,6 +73,7 @@ from ..profile.m232_related_party_records import (
 from ..profile.modelo_reconciliation import ModeloReconciliationRecordRepository
 from ..profile.percepciones_observations import PercepcionObservationRepositoryAdapter
 from ..profile.prevision_social_contribution_records import PrevisionSocialContributionRecordRepositoryAdapter
+from ..profile.purchase_invoice_evidence import evidence_namespace_object_key
 from ..profile.retencion_observations import RetencionObservationRepositoryAdapter
 from ..profile.retencion_soportada_records import (
     RetencionSoportadaAbsenceRepositoryAdapter,
@@ -358,9 +358,9 @@ def _natural_key_resolvers(
 
     resolvers["cadrumo.application.evidence.bundles"] = _retained_evidence_bundle_key
 
-    def _purchase_invoice_evidence_key(record: SecureObjectRecord, _bucket_id: str) -> str:
-        document = _envelope_payload(record, PurchaseInvoiceEvidenceDocument)
-        return document.bucket_id
+    def _purchase_invoice_evidence_key(record: SecureObjectRecord, bucket_id: str) -> str:
+        # The namespace holds a row per record and the head, so the key is read from the object carried.
+        return evidence_namespace_object_key(record.payload, bucket_id)
 
     resolvers["cadrumo.application.ledger.purchase_invoice_evidence"] = _purchase_invoice_evidence_key
 

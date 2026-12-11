@@ -86,6 +86,12 @@ export type LedgerAddOperationResult = {
  * Bounded private CLI input; taxpayer-derived values are resolved in the
  * worker.
  *
+ * A withholding on a ledger row reaches no return by itself: for Modelo 130
+ * and 100 the retención is declared on the issued invoice linked to the
+ * incoming row, and for Modelo 111 and 115 on the received invoice linked to
+ * the payment. Record the invoice with `ledger.invoice.add` (kind `issued` or
+ * `received`, `retention_amount`) and link it to the row with `ledger.link`.
+ *
  * `output_language` is the language the result's transaction link fields are
  * named in.
  */
@@ -103,8 +109,17 @@ export type LedgerAddRequest = {
   business_classification?:
     "BUSINESS" | "PERSONAL" | "MIXED" | "NOT_YET_PROCESSED";
   business_pct?: string | null;
+  /**
+   * Spending category. An outgoing payment settled net of an IRPF withholding
+   * is accepted only under a net-paid category paired with its irpf_category,
+   * as the IRPF ledger category taxonomy declares.
+   */
   category_id?: string | null;
   taxable_base?: string | null;
+  /**
+   * IVA rate as a decimal fraction, for example 0.21 for 21%; a percentage
+   * such as 21 is refused.
+   */
   iva_rate?: string | null;
   iva_amount?: string | null;
   taxable_base_eur?: string | null;
@@ -123,6 +138,11 @@ export type LedgerAddRequest = {
   posicion_ref?: string | null;
   concepto_capital_mobiliario?: string | null;
   recargo_amount?: string | null;
+  /**
+   * IRPF withholding category, which accepts cash below the declared base and
+   * IVA. On an outgoing payment it must pair with a net-paid category_id, as
+   * the IRPF ledger category taxonomy declares.
+   */
   irpf_category?: string | null;
   usage_ratio_id?: string | null;
   prorrata_reference?: string | null;

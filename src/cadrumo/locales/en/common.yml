@@ -2939,6 +2939,7 @@ desktop:
       media:
         image: Image
         pdf: PDF
+      more_records: Show more evidence records
       no_default: There is no default
       no_movement: No movement settles it
       no_movement_to_attach: It has no movement to attach this to.
@@ -8909,13 +8910,13 @@ operation:
           description: List the supporting documents stored in this profile.
           name: Documents
           request:
-            field:
-              cursor:
-                description: The cursor the previous page returned, to read the documents
+            model:
+              PageCursor:
+                summary: The cursor the previous page returned, to read the documents
                   after it. Leave it out to start from the newest document.
-              limit:
-                description: How many documents to return at most, from 1 to 500.
-                  Without it, 50 are returned.
+              PageLimit:
+                summary: How many documents to return at most, from 1 to 500. Without
+                  it, 50 are returned.
         page:
           description: Show one page of a stored document.
           name: Document page

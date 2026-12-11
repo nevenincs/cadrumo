@@ -3008,6 +3008,7 @@ desktop:
       media:
         image: Imagen
         pdf: PDF
+      more_records: Mostrar más registros de justificantes
       no_default: No hay valor por defecto
       no_movement: Ningún movimiento la salda
       no_movement_to_attach: No tiene ningún movimiento al que adjuntarlo.
@@ -9210,14 +9211,14 @@ operation:
           description: Lista los justificantes guardados en este perfil.
           name: Documentos
           request:
-            field:
-              cursor:
-                description: El cursor que devolvió la página anterior, para leer
-                  los justificantes que vienen después. Omítelo para empezar por el
-                  justificante más reciente.
-              limit:
-                description: Cuántos justificantes devolver como máximo, de 1 a 500.
-                  Si no lo indicas, se devuelven 50.
+            model:
+              PageCursor:
+                summary: El cursor que devolvió la página anterior, para leer los
+                  justificantes que vienen después. Omítelo para empezar por el justificante
+                  más reciente.
+              PageLimit:
+                summary: Cuántos justificantes devolver como máximo, de 1 a 500. Si
+                  no lo indicas, se devuelven 50.
         page:
           description: Muestra una página de un documento guardado.
           name: Página de un documento

@@ -617,7 +617,11 @@ LEDGER_PURCHASE_INVOICE_EVIDENCE_NAMESPACE = SecureObjectNamespaceDefinition(
     owner="cadrumo.application.ledger",
     sensitivity=SensitivityClass.FINANCIAL,
     schema_version=SECURE_OBJECT_SCHEMA_VERSION_V1,
-    object_key_grammar="{bucket_id}",
+    # One row per record keyed evidence:{evidence_id}, and the head every
+    # mutation rewrites. A store written before records had their own rows
+    # holds them all in one document under the bucket id until the profile's
+    # opening turns it into rows.
+    object_key_grammar="evidence:{evidence_id}; evidence-head; {bucket_id}",
     scope=StorageNamespaceScope.BUCKET_LOCAL,
     custody_disposition=StorageCustodyDisposition.FULL_CUSTODY_ONLY,
 )

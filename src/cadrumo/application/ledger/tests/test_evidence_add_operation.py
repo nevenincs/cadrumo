@@ -2,13 +2,12 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
 from types import SimpleNamespace
-from typing import cast
+from typing import cast, override
 from uuid import UUID
 
 import pytest
@@ -35,6 +34,7 @@ from ....application.operations.models import OperationRequest
 from ....application.operations.owner import OperationExecutorContext
 from ....core.document_shape import DocumentShape
 from ....core.operations import OperationEffect, profile_operation_subject
+from .evidence_repository_double import EvidenceRowReads
 from .unused_repository_ports import UnusedBucketEventRepository, UnusedEvidenceAttachmentIngestor
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
@@ -132,21 +132,18 @@ async def test_add_effect_is_unknown_before_ingestion_and_updated_even_for_keyed
         else None
     )
 
-    class EvidenceRepository:
+    class EvidenceRepository(EvidenceRowReads):
         secure_object_repository = backend
 
+        @override
         def load(self, *, bucket_id: str) -> tuple[PurchaseInvoiceEvidence, ...]:
             assert bucket_id == str(_PROFILE)
             return () if prior is None else (prior,)
 
-        def save(self, *, bucket_id: str, records: Sequence[PurchaseInvoiceEvidence]) -> None:
-            raise AssertionError("the service stub owns the operation result")
+        def mutation_revision(self, *, bucket_id: str) -> str:
+            return "0" * 64
 
-        def load_revisioned(self, *, bucket_id: str) -> tuple[tuple[PurchaseInvoiceEvidence, ...], str]:
-            assert bucket_id == str(_PROFILE)
-            return (() if prior is None else (prior,)), "0" * 64
-
-        def save_if_revision_with_secure_object_writes(self, **_kwargs: object) -> None:
+        def commit_if_revision(self, **_kwargs: object) -> None:
             raise AssertionError("the service stub owns the operation result")
 
     ports = LedgerEvidencePorts(
@@ -310,19 +307,17 @@ async def test_unreadable_bytes_are_refused_before_any_effect_or_custody(
         async def effect(self, effect: OperationEffect) -> None:
             effects.append(effect)
 
-    class EvidenceRepository:
+    class EvidenceRepository(EvidenceRowReads):
         secure_object_repository = backend
 
+        @override
         def load(self, **_kwargs: object) -> tuple[PurchaseInvoiceEvidence, ...]:
             return ()
 
-        def save(self, **_kwargs: object) -> None:
-            raise AssertionError("a refused add must not save the catalogue")
-
-        def load_revisioned(self, **_kwargs: object) -> tuple[tuple[PurchaseInvoiceEvidence, ...], str]:
+        def mutation_revision(self, **_kwargs: object) -> str:
             raise AssertionError("a refused add must not read the catalogue for replay")
 
-        def save_if_revision_with_secure_object_writes(self, **_kwargs: object) -> None:
+        def commit_if_revision(self, **_kwargs: object) -> None:
             raise AssertionError("a refused add must not save the catalogue")
 
     def refusing_probe(data: bytes | bytearray) -> DocumentShape:

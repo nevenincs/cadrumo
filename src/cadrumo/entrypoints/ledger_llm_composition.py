@@ -186,8 +186,8 @@ def compose_ledger_llm(*, bucket_id: str, settings: Settings) -> LedgerLlmCompos
         record = (
             find_bytes_bearing_evidence_record(
                 evidence_id,
-                evidence_records=PurchaseInvoiceEvidenceService(ports=evidence_ports).list_all(
-                    bucket_id=resolved_bucket_id
+                evidence_records=PurchaseInvoiceEvidenceService(ports=evidence_ports).find(
+                    bucket_id=resolved_bucket_id, evidence_id=evidence_id
                 ),
             )
             if evidence_id is not None

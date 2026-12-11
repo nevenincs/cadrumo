@@ -44,6 +44,7 @@ from ..operations.models import (
 )
 from ..operations.operation_definition import OperationDefinition, build_single_phase_definition
 from ..operations.owner import OperationExecutorContext
+from ..operations.page_contract import PageRequest, PageResult, page_position
 from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.refusal_evidence import OperationRefusalEvidence
 from ..operations.registry import (
@@ -51,6 +52,7 @@ from ..operations.registry import (
     OperationSchemaBindingV1,
 )
 from ..operations.result_size import refuse_oversized_result
+from ..operations.row_id_pages import row_id_page
 from ..operations.subject_reference import OperationSubjectReferenceV1
 from ..user_profile.access_errors import ProfileAccessRefusedError
 from .evidence import MediaKind, PurchaseInvoiceEvidence, PurchaseInvoiceEvidenceService
@@ -75,8 +77,8 @@ _DecimalText = Annotated[str, Field(min_length=1, max_length=128)]
 _Notes = Annotated[str, Field(max_length=16_384)]
 
 
-class LedgerEvidenceListRequest(BaseModel):
-    """Private request for one profile's complete purchase-evidence list."""
+class LedgerEvidenceListRequest(PageRequest):
+    """Private request for one page of a profile's purchase evidence, newest first."""
 
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 
@@ -241,24 +243,23 @@ _EvidenceAutomationRows = Annotated[
 ]
 
 
-class LedgerEvidenceListProjection(BaseModel):
-    """Complete bounded evidence list for one exact profile."""
+class LedgerEvidenceListProjection(PageResult[LedgerEvidenceRecordProjection]):
+    """One page of one exact profile's evidence, newest first, and how many records it holds."""
 
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 
     profile_id: UUID
-    count: NonNegativeInt
-    rows: _EvidenceRows
+    total: NonNegativeInt
 
     @model_validator(mode="after")
     def _correlate_profile_and_rows(self) -> LedgerEvidenceListProjection:
-        if self.count != len(self.rows):
-            raise ValueError("evidence list count does not match its rows")
         profile_id = str(self.profile_id)
-        if any(row.bucket_id != profile_id for row in self.rows):
+        if any(row.bucket_id != profile_id for row in self.items):
             raise ValueError("evidence list contains a record from another profile")
-        if len({row.evidence_id for row in self.rows}) != len(self.rows):
+        if len({row.evidence_id for row in self.items}) != len(self.items):
             raise ValueError("evidence list repeats an identity")
+        if len(self.items) > self.total:
+            raise ValueError("an evidence page holds more records than the profile")
         return self
 
 
@@ -486,8 +487,22 @@ class LedgerEvidenceReadExecutor:
         await context.events.effect(OperationEffect.NONE)
 
         def read() -> LedgerEvidenceListProjection:
-            rows = self._bounded_rows(bucket_id)
-            result = LedgerEvidenceListProjection(profile_id=payload.profile_id, count=len(rows), rows=rows)
+            position = page_position(
+                payload, operation=LEDGER_EVIDENCE_LIST_OPERATION_DEFINITION_ID, profile_id=payload.profile_id
+            )
+            repository = self._ports_factory(bucket_id=bucket_id).evidence_repository
+            records, next_cursor = row_id_page(
+                lambda before, limit: repository.page(bucket_id=bucket_id, before_row_id=before, limit=limit),
+                position=position,
+            )
+            if any(record.bucket_id != bucket_id for record in records):
+                raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_DENIED)
+            result = LedgerEvidenceListProjection(
+                profile_id=payload.profile_id,
+                items=tuple(LedgerEvidenceRecordProjection.from_record(record) for record in records),
+                next_cursor=next_cursor,
+                total=repository.row_count(bucket_id=bucket_id),
+            )
             _check_result_size(result)
             return result
 
@@ -512,6 +527,17 @@ class LedgerEvidenceReadExecutor:
             raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_DENIED)
         return tuple(LedgerEvidenceRecordProjection.from_record(record) for record in records)
 
+    def _named_row(self, bucket_id: str, evidence_id: str) -> tuple[LedgerEvidenceRecordProjection, ...]:
+        """Read the one record ``evidence_id`` names by its key, or none."""
+        record = self._ports_factory(bucket_id=bucket_id).evidence_repository.get(
+            bucket_id=bucket_id, evidence_id=evidence_id
+        )
+        if record is None:
+            return ()
+        if record.bucket_id != bucket_id or record.evidence_id != evidence_id:
+            raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_DENIED)
+        return (LedgerEvidenceRecordProjection.from_record(record),)
+
     async def execute_query(
         self,
         request: OperationRequest[LedgerEvidenceQueryRequest],
@@ -535,8 +561,11 @@ class LedgerEvidenceReadExecutor:
             # memory; only the reduced rows enter the result operand.
             rows = tuple(
                 LedgerEvidenceAutomationRecordProjection.from_person_projection(row)
-                for row in self._bounded_rows(bucket_id)
-                if payload.evidence_id is None or row.evidence_id == payload.evidence_id
+                for row in (
+                    self._bounded_rows(bucket_id)
+                    if payload.evidence_id is None
+                    else self._named_row(bucket_id, payload.evidence_id)
+                )
             )
             result = LedgerEvidenceQueryProjection(
                 profile_id=payload.profile_id, evidence_id=payload.evidence_id, count=len(rows), rows=rows

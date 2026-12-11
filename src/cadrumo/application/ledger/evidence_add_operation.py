@@ -249,8 +249,7 @@ class LedgerEvidenceAddExecutor:
                     bucket_id=bucket_id,
                     idempotency_key=payload.idempotency_key,
                 )
-                rows, _revision = evidence_repository.load_revisioned(bucket_id=bucket_id)
-                prior = next((row for row in rows if row.evidence_id == prior_id), None)
+                prior = evidence_repository.get(bucket_id=bucket_id, evidence_id=prior_id)
                 if prior is not None:
                     _require_record_identity(prior, bucket_id=bucket_id, evidence_id=prior_id)
                     _check_result_size(_execution_result(payload.profile_id, prior, ()))

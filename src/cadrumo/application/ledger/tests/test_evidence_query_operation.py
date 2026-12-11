@@ -2,11 +2,10 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
 from datetime import UTC, datetime
 from decimal import Decimal
 from types import SimpleNamespace
-from typing import cast
+from typing import cast, override
 from uuid import UUID, uuid4
 
 import pytest
@@ -45,6 +44,7 @@ from ..evidence_read_operation import (
     build_ledger_evidence_query_definition,
     build_ledger_evidence_query_registration,
 )
+from .evidence_repository_double import EvidenceRowReads
 from .unused_repository_ports import unused_evidence_document_shape_probe
 
 pytestmark = [pytest.mark.unit, pytest.mark.hex_application]
@@ -86,14 +86,12 @@ _RECORDS = (
 )
 
 
-class _StoredEvidence:
+class _StoredEvidence(EvidenceRowReads):
     """An evidence catalogue held in memory, which the reads under test never write."""
 
+    @override
     def load(self, *, bucket_id: str) -> tuple[PurchaseInvoiceEvidence, ...]:
         return tuple(record for record in _RECORDS if record.bucket_id == bucket_id)
-
-    def save(self, *, bucket_id: str, records: Sequence[PurchaseInvoiceEvidence]) -> None:
-        raise AssertionError(f"an evidence read wrote the catalogue of {bucket_id}: {len(records)} record(s)")
 
 
 def _ports_factory(*, bucket_id: str) -> LedgerEvidencePorts:
@@ -304,7 +302,8 @@ async def test_the_person_list_still_releases_the_path_the_operator_typed(
 
     (private,) = operands.values
     assert isinstance(private, LedgerEvidenceListExecutionResult)
-    assert [row.source_path for row in private.result.rows] == [_WINDOWS_PATH, _POSIX_PATH]
+    assert [row.source_path for row in private.result.items] == [_POSIX_PATH, _WINDOWS_PATH]
+    assert private.result.total == 2 and private.result.next_cursor is None
 
 
 def test_the_query_result_declares_a_file_name_and_no_path_field() -> None:

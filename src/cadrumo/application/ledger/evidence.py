@@ -45,7 +45,7 @@ bytes (``sensitive-financial-data-secure-storage-only``).
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Container
 from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
@@ -74,6 +74,7 @@ from .evidence_errors import PurchaseInvoiceEvidenceInputError, PurchaseInvoiceE
 from .evidence_ports import (
     EvidenceAttachmentIngestRequest,
     LedgerEvidencePorts,
+    PurchaseInvoiceEvidenceRepositoryProtocol,
     RevisionGuardedPurchaseInvoiceEvidenceRepositoryProtocol,
 )
 from .evidence_readability import EvidenceReadability, readable_finding
@@ -261,7 +262,7 @@ def _derive_additive_evidence_id(
     iva_amount: Decimal | None,
     notes: str,
     now: datetime,
-    existing_ids: set[str],
+    existing_ids: Container[str],
 ) -> str:
     """Derive the keyless, deliberately-additive evidence id.
 
@@ -473,24 +474,33 @@ def _evidence_not_found_error() -> PurchaseInvoiceEvidenceNotFoundError:
 
 
 def _locate_expected_record(
-    records: list[PurchaseInvoiceEvidence],
+    repository: PurchaseInvoiceEvidenceRepositoryProtocol,
     *,
     bucket_id: str,
     evidence_id: str,
     expected_current: PurchaseInvoiceEvidence | None,
-) -> tuple[int, PurchaseInvoiceEvidence]:
-    """Find the bucket's evidence row, refusing a missing or preflight-stale target."""
-    record_index = next(
-        (index for index, record in enumerate(records) if record.evidence_id == evidence_id),
-        None,
-    )
-    if record_index is None:
+) -> PurchaseInvoiceEvidence:
+    """Read the bucket's evidence row by its key, refusing a missing or preflight-stale target."""
+    record = repository.get(bucket_id=bucket_id, evidence_id=evidence_id)
+    if record is None:
         raise _evidence_not_found_error()
-    record = records[record_index]
-    if record.bucket_id != bucket_id:
+    if record.bucket_id != bucket_id or record.evidence_id != evidence_id:
         raise InternalInvariantError("purchase invoice evidence row belongs to another bucket")
     _require_expected_record(record, evidence_id=evidence_id, expected_current=expected_current)
-    return record_index, record
+    return record
+
+
+class _StoredEvidenceIds:
+    """The evidence ids a bucket holds, asked one id at a time by its keyed read."""
+
+    def __init__(self, repository: PurchaseInvoiceEvidenceRepositoryProtocol, bucket_id: str) -> None:
+        self._repository = repository
+        self._bucket_id = bucket_id
+
+    def __contains__(self, evidence_id: object) -> bool:
+        return isinstance(evidence_id, str) and (
+            self._repository.get(bucket_id=self._bucket_id, evidence_id=evidence_id) is not None
+        )
 
 
 class PurchaseInvoiceEvidenceSnapshotConflictError(CadrumoError):
@@ -916,13 +926,16 @@ def _commit_evidence_add(
     """Atomically append the claim and audit event, retrying revision conflicts."""
     last_conflict: LedgerPersistenceConflictError | None = None
     for _attempt in range(_EVIDENCE_MUTATION_ATTEMPTS):
-        snapshot, evidence_revision_id = evidence_repository.load_revisioned(bucket_id=facts.bucket_id)
-        records = list(snapshot)
-        existing_ids = {existing.evidence_id for existing in records}
-        if replay := _keyed_add_replay(records, facts, keyed_id):
+        evidence_revision_id = evidence_repository.mutation_revision(bucket_id=facts.bucket_id)
+        keyed_prior = (
+            None if keyed_id is None else evidence_repository.get(bucket_id=facts.bucket_id, evidence_id=keyed_id)
+        )
+        if replay := _keyed_add_replay([] if keyed_prior is None else [keyed_prior], facts, keyed_id):
             return replay
-        if held := _held_document_replay(records, facts):
+        same_source = evidence_repository.holding_source(bucket_id=facts.bucket_id, source_sha256=facts.digest)
+        if held := _held_document_replay(list(same_source), facts):
             return held
+        existing_ids = _StoredEvidenceIds(evidence_repository, facts.bucket_id)
         evidence_id = keyed_id
         if evidence_id is None:
             evidence_id = _derive_additive_evidence_id(
@@ -955,9 +968,9 @@ def _commit_evidence_add(
             persist_attachment()
             persist_attachment = None
         try:
-            evidence_repository.save_if_revision_with_secure_object_writes(
+            evidence_repository.commit_if_revision(
                 bucket_id=facts.bucket_id,
-                records=(*records, record),
+                inserted=(record,),
                 expected_revision_id=evidence_revision_id,
                 extra_writes=(event_write,),
             )
@@ -1166,10 +1179,19 @@ class PurchaseInvoiceEvidenceService:
             ``PurchaseInvoiceEvidenceNotFoundError``: if no record with that id
                 exists in the bucket.
         """
-        for record in _load(self._ports, bucket_id):
-            if record.evidence_id == evidence_id:
-                return record
-        raise _evidence_not_found_error()
+        record = self._ports.evidence_repository.get(bucket_id=bucket_id, evidence_id=evidence_id)
+        if record is None:
+            raise _evidence_not_found_error()
+        return record
+
+    def find(self, *, bucket_id: str, evidence_id: str) -> tuple[PurchaseInvoiceEvidence, ...]:
+        """Return the record ``evidence_id`` names, read by its key, or nothing when the bucket holds none.
+
+        A tuple of at most one record, so it serves where a reader takes the
+        bucket's records and looks for one id among them.
+        """
+        record = self._ports.evidence_repository.get(bucket_id=bucket_id, evidence_id=evidence_id)
+        return () if record is None else (record,)
 
     def list_all(self, *, bucket_id: str) -> tuple[PurchaseInvoiceEvidence, ...]:
         """Return all evidence records for a bucket in append order.
@@ -1224,16 +1246,14 @@ class PurchaseInvoiceEvidenceService:
         occurred_at = occurred_at or clock_utc_now()
         last_conflict: LedgerPersistenceConflictError | None = None
         for _attempt in range(_EVIDENCE_MUTATION_ATTEMPTS):
-            snapshot, evidence_revision_id = evidence_repository.load_revisioned(bucket_id=bucket_id)
-            records = list(snapshot)
-            record_index, current = _locate_expected_record(
-                records,
+            evidence_revision_id = evidence_repository.mutation_revision(bucket_id=bucket_id)
+            current = _locate_expected_record(
+                evidence_repository,
                 bucket_id=bucket_id,
                 evidence_id=evidence_id,
                 expected_current=expected_current,
             )
             updated = prepare_purchase_invoice_evidence_update(current, patch, updated_at=occurred_at)
-            records[record_index] = updated
             event = build_bucket_event(
                 bucket_id=bucket_id,
                 event_type=BucketEventType.PURCHASE_INVOICE_EVIDENCE_REPLACED,
@@ -1247,9 +1267,9 @@ class PurchaseInvoiceEvidenceService:
             event_write = bucket_event_history_write(event_repository, (event,))
             result = PurchaseInvoiceEvidenceResult(record=updated, bucket_event_ids=(event.event_id,))
             try:
-                evidence_repository.save_if_revision_with_secure_object_writes(
+                evidence_repository.commit_if_revision(
                     bucket_id=bucket_id,
-                    records=tuple(records),
+                    replaced=(updated,),
                     expected_revision_id=evidence_revision_id,
                     extra_writes=(event_write,),
                 )
@@ -1286,10 +1306,9 @@ class PurchaseInvoiceEvidenceService:
         occurred_at = finding.checked_at
         last_conflict: LedgerPersistenceConflictError | None = None
         for _attempt in range(_EVIDENCE_MUTATION_ATTEMPTS):
-            snapshot, evidence_revision_id = evidence_repository.load_revisioned(bucket_id=bucket_id)
-            records = list(snapshot)
-            record_index, current = _locate_expected_record(
-                records,
+            evidence_revision_id = evidence_repository.mutation_revision(bucket_id=bucket_id)
+            current = _locate_expected_record(
+                evidence_repository,
                 bucket_id=bucket_id,
                 evidence_id=evidence_id,
                 expected_current=None,
@@ -1301,7 +1320,6 @@ class PurchaseInvoiceEvidenceService:
             updated = PurchaseInvoiceEvidence.model_validate(
                 {**current.model_dump(), "readability": finding, "updated_at": occurred_at}
             )
-            records[record_index] = updated
             payload = {
                 "media_kind": updated.media_kind.value,
                 "mutation_kind": "readability_checked",
@@ -1323,9 +1341,9 @@ class PurchaseInvoiceEvidenceService:
             )
             event_write = bucket_event_history_write(event_repository, (event,))
             try:
-                evidence_repository.save_if_revision_with_secure_object_writes(
+                evidence_repository.commit_if_revision(
                     bucket_id=bucket_id,
-                    records=tuple(records),
+                    replaced=(updated,),
                     expected_revision_id=evidence_revision_id,
                     extra_writes=(event_write,),
                 )
@@ -1371,15 +1389,13 @@ class PurchaseInvoiceEvidenceService:
         occurred_at = clock_utc_now()
         last_conflict: LedgerPersistenceConflictError | None = None
         for _attempt in range(_EVIDENCE_MUTATION_ATTEMPTS):
-            snapshot, evidence_revision_id = evidence_repository.load_revisioned(bucket_id=bucket_id)
-            records = list(snapshot)
-            record_index, removed = _locate_expected_record(
-                records,
+            evidence_revision_id = evidence_repository.mutation_revision(bucket_id=bucket_id)
+            removed = _locate_expected_record(
+                evidence_repository,
                 bucket_id=bucket_id,
                 evidence_id=evidence_id,
                 expected_current=expected_current,
             )
-            records.pop(record_index)
             event = build_bucket_event(
                 bucket_id=bucket_id,
                 event_type=BucketEventType.PURCHASE_INVOICE_EVIDENCE_DETACHED,
@@ -1393,9 +1409,9 @@ class PurchaseInvoiceEvidenceService:
             event_write = bucket_event_history_write(event_repository, (event,))
             result = PurchaseInvoiceEvidenceResult(record=removed, bucket_event_ids=(event.event_id,))
             try:
-                evidence_repository.save_if_revision_with_secure_object_writes(
+                evidence_repository.commit_if_revision(
                     bucket_id=bucket_id,
-                    records=tuple(records),
+                    removed=(evidence_id,),
                     expected_revision_id=evidence_revision_id,
                     extra_writes=(event_write,),
                 )

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useLedgerAllPages } from "../useLedgerPages";
 import { MoneyEditor } from "@/components/editors/MoneyEditor";
 import { TaxIdEditor } from "@/components/editors/TaxIdEditor";
 import { TextEditor } from "@/components/editors/TextEditor";
@@ -121,13 +122,13 @@ export function WithholdingPane({
   );
 
   // The stored documents a certificate can rest on, read only while the
-  // record form is open.
-  const { read: documents } = useSetupRead(
+  // record form is open: every page, since the choice searches them all.
+  const documents = useLedgerAllPages(
     port,
-    reader,
     "ledger.evidence.list",
-    action === "record" ? {} : null,
-    "withholding-documents",
+    {},
+    `withholding-documents:${reader}`,
+    reader !== null && action === "record",
   );
 
   const rows = useMemo(
@@ -161,9 +162,7 @@ export function WithholdingPane({
   const documentChoices = useMemo(() => {
     const seen = new Set<string>();
     const choices: { value: string; label: string }[] = [];
-    for (const found of documents?.kind === "done"
-      ? documents.result.rows
-      : []) {
+    for (const found of documents?.kind === "ready" ? documents.items : []) {
       if (seen.has(found.source_sha256)) continue;
       seen.add(found.source_sha256);
       choices.push({
@@ -177,9 +176,9 @@ export function WithholdingPane({
     return choices;
   }, [documents, locale, t]);
   const documentsUnserved =
-    documents === null
+    documents === null || documents.kind === "reading"
       ? t("desktop.ledger.form.reading")
-      : documents.kind !== "done"
+      : documents.kind !== "ready"
         ? t("desktop.ledger.form.failed")
         : documentChoices.length === 0
           ? t("desktop.ledger.withholding.document_none")

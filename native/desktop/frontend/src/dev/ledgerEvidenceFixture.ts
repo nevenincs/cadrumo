@@ -63,6 +63,7 @@ import { unreadBySide, unreadFields } from "./ledgerEvidenceUnread";
 import { knownPartyNames } from "./ledgerEvidenceKnownParties";
 import { attachDocument, heldReferences } from "./ledgerEvidenceHeld";
 import { fixtureDay, fixtureInstant } from "@/dev/fixtureDates";
+import { fixturePage } from "./fixturePages";
 
 declare global {
   interface Window {
@@ -655,13 +656,12 @@ export function evidenceOperations(ledger: FixtureLedger, tools: Tools) {
     return [...readings.entries()].filter(([, reading]) => !reading.confirmed);
   };
 
-  function list(): JsonObject {
-    return {
-      profile_id: profileId,
-      count: ledger.evidence.length,
-      rows: ledger.evidence.map(projected),
-    };
+  function list(request: JsonObject): JsonObject {
+    const newest = [...ledger.evidence].reverse().map(projected);
+    const page = fixturePage(newest, request);
+    return { profile_id: profileId, total: newest.length, ...page };
   }
+
   function view(request: JsonObject): JsonObject {
     const record = recordOf(request.evidence_id);
     return {
