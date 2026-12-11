@@ -18,6 +18,15 @@ webview2-remote-debugging = []
 name = "cadrumo"
 path = "src/main.rs"
 
+# The person tests' stand-in for the runtime's `session hold` command. Every
+# `cargo test` builds a test target, filtered or not, and a release build does
+# not, so no package carries it; run as a test without a script, it does nothing.
+# It lives under src/ because the host snapshot copies only the crate's sources.
+[[test]]
+name = "person_hold_stand_in"
+path = "src/agent/person/hold_stand_in.rs"
+harness = false
+
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 

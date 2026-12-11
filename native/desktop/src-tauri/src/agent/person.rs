@@ -11,7 +11,7 @@ use cadrumo_application::{
     view_stream::attach::ViewAttachGrant,
 };
 use serde_json::{Value, json};
-#[cfg(all(test, windows))]
+#[cfg(test)]
 use std::time::Duration;
 use std::{
     io::Write,
@@ -20,8 +20,8 @@ use std::{
 };
 
 mod native;
-// The scripted holder drives a PowerShell stand-in.
-#[cfg(all(test, windows))]
+// The tests' scripted holder.
+#[cfg(test)]
 mod scripted;
 
 /// The longest request: the longest document the relay carries, and one
@@ -159,11 +159,13 @@ trait Bridge: Send {
     ) -> std::result::Result<(Value, SecretReply), String> {
         Err("unavailable".into())
     }
+    // Read only by the scripted holder's process id, which only the Windows
+    // supervisor tests ask for.
     #[cfg(all(test, windows))]
     fn scripted(&self) -> Option<&scripted::ScriptedHold> {
         None
     }
-    #[cfg(all(test, windows))]
+    #[cfg(test)]
     fn scripted_mut(&mut self) -> Option<&mut scripted::ScriptedHold> {
         None
     }
@@ -214,7 +216,7 @@ impl Person {
     }
 
     /// A scripted holder's person, whose replies are awaited within `reply_limit`.
-    #[cfg(all(test, windows))]
+    #[cfg(test)]
     pub(crate) fn hold_answering_within(
         command: std::process::Command,
         profile: &str,
@@ -225,17 +227,18 @@ impl Person {
         Self::held(Box::new(hold), events, identity, profile, 5)
     }
 
-    #[cfg(all(test, windows))]
+    #[cfg(test)]
     pub(crate) fn scripted(command: std::process::Command, profile: &str) -> Result<Self> {
         Self::hold_answering_within(command, profile, Duration::from_secs(140))
     }
 
+    // Only the Windows supervisor tests, whose holder is a PowerShell script, ask.
     #[cfg(all(test, windows))]
     pub(crate) fn child_id(&self) -> u32 {
         self.bridge.scripted().map_or(0, |hold| hold.child.id())
     }
 
-    #[cfg(all(test, windows))]
+    #[cfg(test)]
     fn scripted_mut(&mut self) -> &mut scripted::ScriptedHold {
         self.bridge
             .scripted_mut()
@@ -652,31 +655,33 @@ mod language_tests {
     }
 }
 
-#[cfg(all(test, windows))]
+#[cfg(test)]
 mod event_tests {
+    use super::scripted::Script;
     use super::*;
-    use crate::supervised::tests::powershell;
 
     const PROFILE: &str = "12345678-1234-4234-8234-123456789abc";
 
-    #[test]
-    fn a_push_before_a_reply_reaches_the_events_and_the_reply_still_answers() {
-        let identity = json!({
+    fn held_identity() -> Value {
+        json!({
             "kind": "session_held",
             "profile_id": PROFILE,
             "session_id": request_id().unwrap(),
             "runtime_boot_id": request_id().unwrap(),
             "connection_id": request_id().unwrap(),
-        });
+        })
+    }
+
+    #[test]
+    fn a_push_before_a_reply_reaches_the_events_and_the_reply_still_answers() {
+        let identity = held_identity();
         let observed = json!({
             "kind": "events_observed",
-            "request_id": "",
             "runtime_boot_id": identity["runtime_boot_id"],
             "connection_id": identity["connection_id"],
         });
         let language = json!({
             "kind": "profile_language",
-            "request_id": "",
             "profile_id": PROFILE,
             "session_id": identity["session_id"],
             "runtime_boot_id": identity["runtime_boot_id"],
@@ -685,18 +690,12 @@ mod event_tests {
             "record_revision": 3,
         });
         let push = json!({"kind":"runtime_event","event":"profile_language_changed"});
-        let script = format!(
-            "& {{ [Console]::Out.WriteLine('{identity}'); [Console]::Out.Flush(); \
-             $request = [Console]::In.ReadLine() | ConvertFrom-Json; \
-             $reply = '{observed}' | ConvertFrom-Json; $reply.request_id = $request.request_id; \
-             [Console]::Out.WriteLine(($reply | ConvertTo-Json -Compress)); [Console]::Out.Flush(); \
-             $request = [Console]::In.ReadLine() | ConvertFrom-Json; \
-             [Console]::Out.WriteLine('{push}'); \
-             $reply = '{language}' | ConvertFrom-Json; $reply.request_id = $request.request_id; \
-             [Console]::Out.WriteLine(($reply | ConvertTo-Json -Compress)); [Console]::Out.Flush(); \
-             [Console]::In.ReadLine() | Out-Null }}"
-        );
-        let mut person = Person::scripted(powershell(&script), PROFILE).unwrap();
+        let script = Script::default()
+            .write(identity)
+            .reply(observed)
+            .reply_after_push(push, language)
+            .read();
+        let mut person = Person::scripted(script.command(), PROFILE).unwrap();
         let (events, mut heard) = tokio::sync::broadcast::channel(4);
         person.observe_events(events).unwrap();
         let reply = person.exchange(json!({"action": "language_read"})).unwrap();
@@ -704,50 +703,35 @@ mod event_tests {
         assert_eq!(heard.try_recv().unwrap(), PersonEvent::LanguageChanged);
     }
 
+    fn status_of(identity: &Value, session: &Value) -> Value {
+        json!({
+            "kind": "profile_status",
+            "runtime_boot_id": identity["runtime_boot_id"],
+            "connection_id": identity["connection_id"],
+            "status": {
+                "profile_id": PROFILE,
+                "session_id": session,
+                "connected": true,
+                "credential_authenticated": true,
+                "profile_bound": true,
+                "session_expires_at": "2026-10-17T06:00:00Z",
+                "denial": null,
+            },
+        })
+    }
+
     #[test]
     fn activity_is_noted_on_the_held_session_and_only_its_own_status_answers() {
-        let identity = json!({
-            "kind": "session_held",
-            "profile_id": PROFILE,
-            "session_id": request_id().unwrap(),
-            "runtime_boot_id": request_id().unwrap(),
-            "connection_id": request_id().unwrap(),
-        });
-        let status = |session: &Value| {
-            json!({
-                "kind": "profile_status",
-                "request_id": "",
-                "runtime_boot_id": identity["runtime_boot_id"],
-                "connection_id": identity["connection_id"],
-                "status": {
-                    "profile_id": PROFILE,
-                    "session_id": session,
-                    "connected": true,
-                    "credential_authenticated": true,
-                    "profile_bound": true,
-                    "session_expires_at": "2026-10-17T06:00:00Z",
-                    "denial": null,
-                },
-            })
-        };
-        let own = status(&identity["session_id"]);
-        let other = status(&json!(request_id().unwrap()));
+        let identity = held_identity();
+        let own = status_of(&identity, &identity["session_id"]);
+        let other = status_of(&identity, &json!(request_id().unwrap()));
         // The fake answers only an activity request, so a reply proves which one was sent.
-        let answer = |reply: &Value| {
-            format!(
-                "$request = [Console]::In.ReadLine() | ConvertFrom-Json; \
-                 if ($request.action -ne 'activity') {{ exit 9 }}; \
-                 $reply = '{reply}' | ConvertFrom-Json; $reply.request_id = $request.request_id; \
-                 [Console]::Out.WriteLine(($reply | ConvertTo-Json -Compress -Depth 5)); [Console]::Out.Flush(); "
-            )
-        };
-        let script = format!(
-            "& {{ [Console]::Out.WriteLine('{identity}'); [Console]::Out.Flush(); {}{}\
-             [Console]::In.ReadLine() | Out-Null }}",
-            answer(&own),
-            answer(&other)
-        );
-        let mut person = Person::scripted(powershell(&script), PROFILE).unwrap();
+        let script = Script::default()
+            .write(identity.clone())
+            .reply_to("activity", own)
+            .reply_to("activity", other)
+            .read();
+        let mut person = Person::scripted(script.command(), PROFILE).unwrap();
         let reply = person.exchange(json!({"action": "activity"})).unwrap();
         assert_eq!(reply["status"]["session_id"], identity["session_id"]);
         let error = person.exchange(json!({"action": "activity"})).unwrap_err();
@@ -757,43 +741,15 @@ mod event_tests {
 
     #[test]
     fn a_refusal_of_this_request_keeps_the_bridge_and_the_next_request_is_answered() {
-        let identity = json!({
-            "kind": "session_held",
-            "profile_id": PROFILE,
-            "session_id": request_id().unwrap(),
-            "runtime_boot_id": request_id().unwrap(),
-            "connection_id": request_id().unwrap(),
-        });
-        let refused = json!({"kind": "session_refused", "request_id": "", "code": "unavailable"});
-        let status = json!({
-            "kind": "profile_status",
-            "request_id": "",
-            "runtime_boot_id": identity["runtime_boot_id"],
-            "connection_id": identity["connection_id"],
-            "status": {
-                "profile_id": PROFILE,
-                "session_id": identity["session_id"],
-                "connected": true,
-                "credential_authenticated": true,
-                "profile_bound": true,
-                "session_expires_at": "2026-10-17T06:00:00Z",
-                "denial": null,
-            },
-        });
-        let answer = |reply: &Value| {
-            format!(
-                "$request = [Console]::In.ReadLine() | ConvertFrom-Json; \
-                 $reply = '{reply}' | ConvertFrom-Json; $reply.request_id = $request.request_id; \
-                 [Console]::Out.WriteLine(($reply | ConvertTo-Json -Compress -Depth 5)); [Console]::Out.Flush(); "
-            )
-        };
-        let script = format!(
-            "& {{ [Console]::Out.WriteLine('{identity}'); [Console]::Out.Flush(); {}{}\
-             [Console]::In.ReadLine() | Out-Null }}",
-            answer(&refused),
-            answer(&status)
-        );
-        let mut person = Person::scripted(powershell(&script), PROFILE).unwrap();
+        let identity = held_identity();
+        let refused = json!({"kind": "session_refused", "code": "unavailable"});
+        let status = status_of(&identity, &identity["session_id"]);
+        let script = Script::default()
+            .write(identity.clone())
+            .reply(refused)
+            .reply(status)
+            .read();
+        let mut person = Person::scripted(script.command(), PROFILE).unwrap();
         // As when the runtime cannot observe the login for a moment: the hold refuses and keeps holding.
         person.exchange(json!({"action": "activity"})).unwrap_err();
         assert!(person.is_open());
@@ -802,32 +758,35 @@ mod event_tests {
     }
 }
 
-#[cfg(all(test, windows))]
+#[cfg(test)]
 mod failure_tests {
+    use super::scripted::Script;
     use super::*;
-    use crate::supervised::tests::powershell;
     use cadrumo_application::error::application::Cause;
     use std::process::Command;
 
     const PROFILE: &str = "12345678-1234-4234-8234-123456789abc";
+    const SESSION: &str = "22345678-1234-4234-8234-123456789abc";
+
+    fn held_identity() -> Value {
+        json!({
+            "kind": "session_held",
+            "profile_id": PROFILE,
+            "session_id": SESSION,
+            "runtime_boot_id": SESSION,
+            "connection_id": SESSION,
+        })
+    }
 
     #[test]
     fn retirement_during_an_exchange_is_session_loss_and_never_a_reply_mismatch() {
-        let identity = json!({
-            "kind": "session_held",
-            "profile_id": PROFILE,
-            "session_id": request_id().unwrap(),
-            "runtime_boot_id": request_id().unwrap(),
-            "connection_id": request_id().unwrap(),
-        });
         let retired = json!({"kind": "session_retired", "profile_id": PROFILE});
-        let script = format!(
-            "& {{ [Console]::Out.WriteLine('{identity}'); [Console]::Out.Flush(); \
-             $null = [Console]::In.ReadLine(); \
-             [Console]::Out.WriteLine('{retired}'); [Console]::Out.Flush(); \
-             if ($null -ne [Console]::In.ReadLine()) {{ exit 9 }}; exit 0 }}"
-        );
-        let mut person = Person::scripted(powershell(&script), PROFILE).unwrap();
+        let script = Script::default()
+            .write(held_identity())
+            .read()
+            .write(retired)
+            .expect_end();
+        let mut person = Person::scripted(script.command(), PROFILE).unwrap();
         let (events, mut heard) = tokio::sync::broadcast::channel(4);
         *person.events.lock().unwrap() = Some(events);
         let failure = person.failures();
@@ -847,13 +806,18 @@ mod failure_tests {
 
     #[test]
     fn a_refused_hold_names_the_childs_refusal_reason_frame_and_trace() {
-        let report = r#"{"schema_version":"2","command":"session.hold","status":"error","active_profile":null,"notices":[],"error":{"code":"REFUSED_LOCAL_RUNTIME","category":"REFUSED","message":"PRIVATE MESSAGE","trace_id":"0123456789abcdef0123456789abcdef","context":{"reason":"runtime_peer_untrusted","exception_type":"cadrumo_client.contracts.contracts.RefusalError","raised_at":"cadrumo_runtime.host.session_hold:main:9"}}}"#;
+        let report: Value = serde_json::from_str(r#"{"schema_version":"2","command":"session.hold","status":"error","active_profile":null,"notices":[],"error":{"code":"REFUSED_LOCAL_RUNTIME","category":"REFUSED","message":"PRIVATE MESSAGE","trace_id":"0123456789abcdef0123456789abcdef","context":{"reason":"runtime_peer_untrusted","exception_type":"cadrumo_client.contracts.contracts.RefusalError","raised_at":"cadrumo_runtime.host.session_hold:main:9"}}}"#).unwrap();
         // The report rides on the refusal line; the child keeps standard error open, so nothing may wait on it.
-        let script = format!(
-            "& {{ [Console]::Out.WriteLine('{{\"kind\":\"session_refused\",\"request_id\":\"{PROFILE}\",\"code\":\"unavailable\",\"report\":{report}}}'); \
-             [Console]::Out.Flush(); [Console]::In.ReadLine() | Out-Null; exit 1 }}"
-        );
-        let error = Person::scripted(powershell(&script), PROFILE)
+        let script = Script::default()
+            .write(json!({
+                "kind": "session_refused",
+                "request_id": PROFILE,
+                "code": "unavailable",
+                "report": report,
+            }))
+            .read()
+            .exit(1);
+        let error = Person::scripted(script.command(), PROFILE)
             .err()
             .expect("the refused hold fails");
         assert_eq!(error.code, ErrorCode::ReadFailed);
@@ -878,25 +842,17 @@ mod failure_tests {
 
     #[test]
     fn a_refusal_the_hold_survives_is_answered_without_waiting_for_a_report() {
-        let session = "22345678-1234-4234-8234-123456789abc";
-        let identity = format!(
-            r#"{{"kind":"session_held","profile_id":"{PROFILE}","session_id":"{session}","runtime_boot_id":"{session}","connection_id":"{session}"}}"#
-        );
         // Created only after the refusal is answered: until then the hold
         // keeps standard error open, so an answer that waited for its report
         // could not arrive first.
         let release =
             std::env::temp_dir().join(format!("cadrumo-person-release-{}", request_id().unwrap()));
-        let release_path = release.display();
         // The hold refuses this request, writes no report and keeps holding until released.
-        let script = format!(
-            "& {{ [Console]::Out.WriteLine('{identity}'); [Console]::Out.Flush(); \
-             $request = [Console]::In.ReadLine() | ConvertFrom-Json; \
-             [Console]::Out.WriteLine((@{{kind='session_refused'; request_id=$request.request_id; code='unavailable'}} | ConvertTo-Json -Compress)); \
-             [Console]::Out.Flush(); \
-             while (-not (Test-Path -LiteralPath '{release_path}')) {{ Start-Sleep -Milliseconds 20 }}; exit 0 }}"
-        );
-        let mut person = Person::scripted(powershell(&script), PROFILE).unwrap();
+        let script = Script::default()
+            .write(held_identity())
+            .reply(json!({"kind": "session_refused", "code": "unavailable"}))
+            .await_file(&release);
+        let mut person = Person::scripted(script.command(), PROFILE).unwrap();
         let released = Arc::new(std::sync::atomic::AtomicBool::new(false));
         let (answered, heard) = std::sync::mpsc::channel::<()>();
         let releaser = std::thread::spawn({
@@ -917,6 +873,10 @@ mod failure_tests {
         // A releaser that already released the hold no longer listens.
         let _ = answered.send(());
         releaser.join().unwrap();
+        assert!(
+            person.scripted_mut().child.wait().unwrap().success(),
+            "the hold ended only once released"
+        );
         let _ = std::fs::remove_file(&release);
         assert!(
             answered_while_held,
@@ -934,29 +894,18 @@ mod failure_tests {
 
     #[test]
     fn a_runtime_reply_after_twelve_seconds_does_not_retire_the_person() {
-        let identity = json!({
-            "kind": "session_held",
-            "profile_id": PROFILE,
-            "session_id": request_id().unwrap(),
-            "runtime_boot_id": request_id().unwrap(),
-            "connection_id": request_id().unwrap(),
-        });
+        let identity = held_identity();
         let reply = json!({
             "kind": "events_observed",
             "runtime_boot_id": identity["runtime_boot_id"],
             "connection_id": identity["connection_id"],
         });
-        let script = format!(
-            "& {{ [Console]::Out.WriteLine('{identity}'); [Console]::Out.Flush(); \
-             foreach ($delay in @(13000, 0)) {{ \
-               $request = [Console]::In.ReadLine() | ConvertFrom-Json; \
-               Start-Sleep -Milliseconds $delay; \
-               $reply = '{reply}' | ConvertFrom-Json; \
-               $reply | Add-Member -NotePropertyName request_id -NotePropertyValue $request.request_id; \
-               [Console]::Out.WriteLine(($reply | ConvertTo-Json -Compress)); [Console]::Out.Flush(); \
-             }}; [Console]::In.ReadLine() | Out-Null }}"
-        );
-        let mut person = Person::scripted(powershell(&script), PROFILE).unwrap();
+        let script = Script::default()
+            .write(identity)
+            .reply_after(Duration::from_secs(13), reply.clone())
+            .reply(reply)
+            .read();
+        let mut person = Person::scripted(script.command(), PROFILE).unwrap();
         for _ in 0..2 {
             assert_eq!(
                 person
@@ -971,18 +920,10 @@ mod failure_tests {
 
     #[test]
     fn a_timed_out_exchange_notifies_shared_owners_and_keeps_its_original_cause() {
-        let session = "22345678-1234-4234-8234-123456789abc";
-        let identity = format!(
-            r#"{{"kind":"session_held","profile_id":"{PROFILE}","session_id":"{session}","runtime_boot_id":"{session}","connection_id":"{session}"}}"#
-        );
         // Withhold the reply until EOF. Any replay would instead reach this
         // child's second read and make it exit unsuccessfully.
-        let script = format!(
-            "& {{ [Console]::Out.WriteLine('{identity}'); [Console]::Out.Flush(); \
-             $null = [Console]::In.ReadLine(); \
-             if ($null -ne [Console]::In.ReadLine()) {{ exit 9 }}; exit 0 }}"
-        );
-        let mut person = Person::scripted(powershell(&script), PROFILE).unwrap();
+        let script = Script::default().write(held_identity()).read().expect_end();
+        let mut person = Person::scripted(script.command(), PROFILE).unwrap();
         person.scripted_mut().reply_limit = Duration::from_millis(50);
         let failure = person.failures();
         assert!(failure.borrow().is_none());
@@ -1009,14 +950,14 @@ mod failure_tests {
 
     #[test]
     fn distinct_bridge_failures_have_distinct_reasons() {
-        let ended = Person::scripted(powershell("& { exit 3 }"), PROFILE)
+        let ended = Person::scripted(Script::default().exit(3).command(), PROFILE)
             .err()
             .unwrap();
         assert_eq!(ended.reason.as_deref(), Some("person_reply_unreadable"));
         let shaped = Person::scripted(
-            powershell(
-                "& { [Console]::Out.WriteLine((@{kind='session_held'} | ConvertTo-Json -Compress)) }",
-            ),
+            Script::default()
+                .write(json!({"kind": "session_held"}))
+                .command(),
             PROFILE,
         )
         .err()
