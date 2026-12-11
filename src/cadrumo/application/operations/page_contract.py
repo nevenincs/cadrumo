@@ -32,13 +32,12 @@ from __future__ import annotations
 import base64
 import binascii
 import bisect
-import json
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Annotated, Final
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StrictInt, StrictStr, TypeAdapter
 
 from ...core.errors.hierarchy import CadrumoError
 from ...core.hashing import canonical_json_bytes, sha256_hex
@@ -74,6 +73,8 @@ _SEPARATOR: Final = "."
 
 type PageSortKeyMember = str | int
 type PageSortKey = tuple[PageSortKeyMember, ...]
+# A cursor's key as its body decodes: a JSON array of text and integers only.
+_CURSOR_KEY: Final = TypeAdapter(tuple[StrictStr | StrictInt, ...])
 """A row's position in a listing's order; its last member is the row's own identity."""
 
 type PageLimit = Annotated[int, Field(ge=1, le=PAGE_LIMIT_MAX, description="Rows to serve at most.")]
@@ -160,12 +161,9 @@ def _decode_cursor(cursor: str, *, operation: str, profile_id: UUID) -> PageSort
         raise PageCursorRefusedError
     try:
         raw = base64.urlsafe_b64decode(body + "=" * (-len(body) % 4))
-        decoded = json.loads(raw.decode("utf-8"))
+        key = _check_key(_CURSOR_KEY.validate_json(raw))
     except (binascii.Error, ValueError):
         raise PageCursorRefusedError from None
-    if not isinstance(decoded, list):
-        raise PageCursorRefusedError
-    key = _check_key(decoded)
     if encode_page_cursor(key, operation=operation, profile_id=profile_id) != cursor:
         raise PageCursorRefusedError
     return key
