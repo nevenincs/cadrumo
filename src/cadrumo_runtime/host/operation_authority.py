@@ -101,6 +101,7 @@ class ProfileWorkerOperationAuthority:
         self._bindings: dict[OperationId, WorkerOperationBinding] = {}
         self._held: dict[asyncio.Task[object], tuple[OperationIdentity, AccessAction]] = {}
         self._held_leases: dict[asyncio.Task[object], WorkerAuthorizationLease] = {}
+        self._held_requests: dict[asyncio.Task[object], WorkerAuthorityRequest] = {}
 
     def workbench_session(
         self, identity: OperationIdentity, payload: WorkbenchGenerationOperationRequest
@@ -275,27 +276,74 @@ class ProfileWorkerOperationAuthority:
             return await self.client.inventory(request)
 
     async def capture_provenance(self, identity: OperationIdentity) -> OperationAdmissionProvenance:
-        """Capture original intent only within this task's current SUBMIT fence."""
+        """Capture original intent only within this task's current, admitted SUBMIT."""
         task = asyncio.current_task()
         if task is None or self._held.get(task) != (identity, AccessAction.SUBMIT):
             raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_DENIED)
-        held = self._held_leases.get(task)
-        if held is None or not isinstance(held.request, WorkerAuthorizationRequest):
+        admitted = self._held_requests.get(task)
+        if not isinstance(admitted, WorkerAuthorizationRequest):
             raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_DENIED)
         binding = self._bindings[identity.operation_id]
         lease = await self.custody.require_off_loop(binding.session_id)
         if self._bindings.get(identity.operation_id) is not binding:
             raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_DENIED)
-        provenance = OperationAdmissionProvenance(
+        provenance = self._provenance(identity, binding, lease, admitted)
+        self._bindings[identity.operation_id] = replace(binding, provenance=provenance)
+        return provenance
+
+    def _provenance(
+        self,
+        identity: OperationIdentity,
+        binding: WorkerOperationBinding,
+        lease: AccessSession,
+        admitted: WorkerAuthorizationRequest,
+    ) -> OperationAdmissionProvenance:
+        """State the original intent of one submission: what was asked, under which scope and authority."""
+        return OperationAdmissionProvenance(
             identity=identity,
             profile_binding=self.custody.identity.binding,
             approved_scope=lease.scope,
-            admitted_request=held.request.request,
+            admitted_request=admitted.request,
             authority_generation=self._authority_operation.generation.logical_generation,
             request_fingerprint=content_hash_hex(binding.request.payload.model_dump(mode="json")),
         )
-        self._bindings[identity.operation_id] = replace(binding, provenance=provenance)
-        return provenance
+
+    def _start_ahead(
+        self, identity: OperationIdentity, binding: WorkerOperationBinding, submission: WorkerAuthorityRequest
+    ) -> WorkerAuthorizationRequest | None:
+        """Resolve the START this submission will ask for once admitted, or nothing when it cannot be known yet.
+
+        The provenance is the one :meth:`capture_provenance` will record, so
+        the START resolved here is the START asked for later. Nothing is
+        stored: a START the runtime did not admit ahead is simply asked for
+        when its time comes.
+        """
+        if not isinstance(submission, WorkerAuthorizationRequest):
+            return None
+        try:
+            lease = self.custody.require(binding.session_id)
+            provenance = self._provenance(identity, binding, lease, submission)
+            start = self._resolve_binding(identity, AccessAction.START, replace(binding, provenance=provenance))
+        except (CadrumoError, ValueError, LookupError):
+            return None
+        return start if isinstance(start, WorkerAuthorizationRequest) else None
+
+    async def _submission_checked(
+        self, identity: OperationIdentity, binding: WorkerOperationBinding, submission: WorkerAuthorityRequest
+    ) -> None:
+        """Have the runtime admit a submission now, and its START in the same look.
+
+        The runtime holds nothing over the admission record that follows. A
+        session ended meanwhile, or a runtime that cannot be heard, refuses
+        the START, so a record admitted here never runs without the runtime.
+        """
+        ahead = await await_cancellation_complete(
+            asyncio.to_thread(self._start_ahead, identity, binding, submission), task_name="worker-authority-scope-read"
+        )
+        try:
+            await self.client.check(submission, ahead=ahead)
+        except RefusalError as lost:
+            raise AutomationCustodyError(AutomationCustodyCode.UNAVAILABLE) from lost
 
     async def bind_reentry(self, operation_id: OperationId, binding: WorkerOperationBinding) -> None:
         """Bind owner-loaded idle intent after the host's fresh RESUME guard.
@@ -492,6 +540,9 @@ class ProfileWorkerOperationAuthority:
             return
         # Nothing runs under this answer, so the runtime only evaluates admission and holds nothing.
         try:
+            # A START the runtime admitted a moment ago, with no session ended since, is not asked for twice.
+            if action is AccessAction.START and await self.client.start_evaluated(authorization):
+                return
             await self.client.check(authorization)
         except RefusalError as lost:
             raise AutomationCustodyError(AutomationCustodyCode.UNAVAILABLE) from lost
@@ -543,8 +594,14 @@ class ProfileWorkerOperationAuthority:
         if task is None or task in self._held:
             raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_DENIED)
         request = await self._resolve_binding_off_loop(identity, action, binding)
+        # A fresh submission is admitted by one answer; its receipt, like every reply, by the runtime as it writes.
+        checked = action is AccessAction.SUBMIT and not authorized_on_output
+        if checked:
+            await self._submission_checked(identity, binding, request)
         async with AsyncExitStack() as permit:
-            lease = None if authorized_on_output else await permit.enter_async_context(self._acquired(request))
+            lease = (
+                None if authorized_on_output or checked else await permit.enter_async_context(self._acquired(request))
+            )
             custody_exit_started = False
             try:
                 if action is AccessAction.COMMIT:
@@ -557,6 +614,7 @@ class ProfileWorkerOperationAuthority:
                 async with self.custody.section_off_loop(request.session_id):
                     with validating_governed_facts(self._authority_operation):
                         self._held[task] = (identity, action)
+                        self._held_requests[task] = request
                         if lease is not None:
                             self._held_leases[task] = lease
                         try:
@@ -570,6 +628,7 @@ class ProfileWorkerOperationAuthority:
                             yield request
                         finally:
                             del self._held[task]
+                            self._held_requests.pop(task, None)
                             self._held_leases.pop(task, None)
                             custody_exit_started = action is AccessAction.COMMIT
                             if action is AccessAction.COMMIT:

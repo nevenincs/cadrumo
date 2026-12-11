@@ -706,6 +706,11 @@ class ProfileWorkerOperationHost:
         try:
             with self.governed():
                 return await self.composed().submission.start(operation_id)
+        except AutomationCustodyError as unheard:
+            # A runtime that cannot be heard admits no START. The admission would otherwise stay
+            # unstarted, holding its subject's lease against every later submission.
+            await self._settle_undelivered_admission(operation_id, session_id, unheard)
+            raise
         except (RepositoryError, ValueError):
             raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_UNAVAILABLE) from None
 

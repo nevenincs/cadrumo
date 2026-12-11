@@ -61,7 +61,7 @@ from cadrumo_client.contracts.access_vocabulary import AccessAction, AccessScope
 from cadrumo_client.contracts.automation_codes import AutomationCustodyCode, AutomationCustodyError
 from cadrumo_client.contracts.service_access import PeerClass
 from cadrumo_client.contracts.worker_identity import ProfileWorkerIdentity
-from cadrumo_runtime.contracts.worker_authorization import WorkerAuthorityRequest
+from cadrumo_runtime.contracts.worker_authorization import WorkerAuthorityRequest, WorkerAuthorizationRequest
 
 from ...adapters.worker_authorization_client import WorkerAuthorizationClient
 from ...adapters.worker_authorization_lease import WorkerAuthorizationLease
@@ -200,7 +200,7 @@ class _RuntimePolicyClient(WorkerAuthorizationClient):
         self._callers = {caller.session.session_id: caller for caller in callers}
 
     @override
-    async def check(self, request: WorkerAuthorityRequest) -> None:
+    async def check(self, request: WorkerAuthorityRequest, *, ahead: WorkerAuthorizationRequest | None = None) -> None:
         # This port's guard stands in for the runtime's admission; a check holds it for no body.
         async with self.guard(request):
             pass

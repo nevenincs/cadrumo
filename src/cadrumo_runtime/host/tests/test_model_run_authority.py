@@ -67,7 +67,7 @@ from cadrumo_client.contracts.model_runs import (
     decode_model_run_body,
 )
 from cadrumo_client.contracts.worker_identity import ProfileWorkerIdentity
-from cadrumo_runtime.contracts.worker_authorization import WorkerAuthorityRequest
+from cadrumo_runtime.contracts.worker_authorization import WorkerAuthorityRequest, WorkerAuthorizationRequest
 
 from ...adapters.worker_authorization_client import WorkerAuthorizationClient
 from ...adapters.worker_authorization_connections import WorkerAuthorizationConnections
@@ -153,7 +153,7 @@ class _ClientWitness(WorkerAuthorizationClient):
         self.outcome: tuple[ModelRunOutcome, bytes] = (ModelRunOutcome(lane=_LANE), b"")
 
     @override
-    async def check(self, request: WorkerAuthorityRequest) -> None:
+    async def check(self, request: WorkerAuthorityRequest, *, ahead: WorkerAuthorizationRequest | None = None) -> None:
         # This port's guard stands in for the runtime's admission; a check holds it for no body.
         async with self.guard(request):
             pass

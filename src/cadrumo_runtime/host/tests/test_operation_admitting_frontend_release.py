@@ -113,7 +113,7 @@ from cadrumo_client.contracts.projection_pages import (
     project_encoded_page,
 )
 from cadrumo_client.contracts.worker_identity import ProfileWorkerIdentity
-from cadrumo_runtime.contracts.worker_authorization import WorkerAuthorityRequest
+from cadrumo_runtime.contracts.worker_authorization import WorkerAuthorityRequest, WorkerAuthorizationRequest
 
 from ...adapters.worker_authorization_client import WorkerAuthorizationClient
 from ...adapters.worker_authorization_lease import WorkerAuthorizationLease
@@ -242,7 +242,7 @@ class _ScopeCeilingPermit(WorkerAuthorizationClient):
         self._custody = custody
 
     @override
-    async def check(self, request: WorkerAuthorityRequest) -> None:
+    async def check(self, request: WorkerAuthorityRequest, *, ahead: WorkerAuthorizationRequest | None = None) -> None:
         # This port's guard stands in for the runtime's admission; a check holds it for no body.
         async with self.guard(request):
             pass

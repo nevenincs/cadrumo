@@ -21,6 +21,9 @@ from cadrumo_client.contracts.contracts import RefusalError
 from cadrumo_client.contracts.worker_identity import ProfileWorkerIdentity
 from cadrumo_client.transport.frame_io import read_document, write_document
 from cadrumo_runtime.contracts.worker_authorization import (
+    WORKER_RETIREMENT_BEAT_SECONDS,
+    WORKER_RETIREMENT_STALL_SECONDS,
+    WORKER_START_EVALUATION_SECONDS,
     WorkerAuthorizationAcknowledgement,
     WorkerAuthorizationReply,
     WorkerAuthorizationRequest,
@@ -47,6 +50,9 @@ type Mode = Literal[
     "abandoned_handshake",
     "idle_close",
     "inventory_label",
+    "start_aged",
+    "start_retired",
+    "start_stalled",
 ]
 
 
@@ -98,6 +104,17 @@ async def _refused(root: Path, name: str, attempt: Awaitable[None]) -> None:
         _mark(root, name, f"refusal:{error.reason.value}")
         return
     _mark(root, name, "allowed")
+
+
+async def _start(root: Path, name: str, client: WorkerAuthorizationClient, seed: ReuseSeed) -> None:
+    """Begin a START as the worker does: on the runtime's standing evaluation, or else by asking again."""
+    start = _request(seed, AccessAction.START)
+
+    async def begin() -> None:
+        if not await client.start_evaluated(start):
+            await client.check(start)
+
+    await _refused(root, name, begin())
 
 
 async def _inventory(client: WorkerAuthorizationClient, seed: ReuseSeed) -> None:
@@ -166,6 +183,31 @@ async def exercise(root: Path, seed: ReuseSeed) -> int:
         await client.check(_request(seed, AccessAction.START))
         _mark(root, "checked")
         _wait(root, "check_probed")
+    elif mode == "start_aged":
+        await client.check(_request(seed, AccessAction.START))
+        # Within the evaluation's life the runtime is not asked again.
+        await _start(root, "young", client, seed)
+        _mark(root, "asked_young")
+        _wait(root, "counted_young")
+        time.sleep(WORKER_START_EVALUATION_SECONDS)
+        await _start(root, "aged", client, seed)
+    elif mode == "start_retired":
+        await client.check(_request(seed, AccessAction.START))
+        await _start(root, "standing", client, seed)
+        _wait(root, "retired")
+        # Asked again at once: only the runtime's statement of a retirement can stop the standing evaluation.
+        await client.check(_request(seed, AccessAction.START))
+        _mark(root, "evaluated")
+        _wait(root, "retired_again")
+        # A retirement is stated within a beat; the evaluation just taken is still young then.
+        time.sleep(WORKER_RETIREMENT_BEAT_SECONDS * 2)
+        await _start(root, "after_retirement", client, seed)
+    elif mode == "start_stalled":
+        _wait(root, "stalled")
+        # The runtime still answers an exchange; only its retirement statements have stopped.
+        time.sleep(WORKER_RETIREMENT_STALL_SECONDS * 2)
+        await client.check(_request(seed, AccessAction.START))
+        await _start(root, "stalled_start", client, seed)
     elif mode == "revoke":
         _mark(root, "first")
         _wait(root, "revoked")

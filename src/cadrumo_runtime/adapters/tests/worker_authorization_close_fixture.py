@@ -71,6 +71,8 @@ def exercise(root: Path, seed: CloseSeed) -> int:
     elif seed.stage == "slot_wait":
         # Every slot the runtime serves for this worker is held by a verified idle connection.
         held = [connections.checkout(time.monotonic() + 30) for _ in range(WORKER_AUTHORIZATION_CONNECTIONS)]
+        # And the one it serves beside them for the retirement watch.
+        held.append(connections.open_unpooled(time.monotonic() + 30))
         channel = _raw_channel(root, seed)
         _until_closed(channel)
         for connection in held:

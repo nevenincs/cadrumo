@@ -9,7 +9,7 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack, suppress
 from datetime import datetime
 from pathlib import Path
-from threading import BoundedSemaphore, Event, Thread
+from threading import BoundedSemaphore, Event, Lock, Thread
 from uuid import UUID, uuid4, uuid5
 
 from pydantic import SecretBytes
@@ -47,6 +47,7 @@ from cadrumo_runtime.application.operation_cue_timing import log_operation_cue_t
 from cadrumo_runtime.contracts.worker_authorization import (
     WORKER_AUTOMATION_INVENTORY_MAX_BYTES,
     WORKER_AUTOMATION_INVENTORY_PERMIT_MAX_BYTES,
+    WORKER_RETIREMENT_BEAT_SECONDS,
     WorkerAuthorityCheck,
     WorkerAuthorityChecked,
     WorkerAuthorityEnvelope,
@@ -67,6 +68,8 @@ from cadrumo_runtime.contracts.worker_authorization import (
     WorkerOperationsAdvanced,
     WorkerResponseScopePermit,
     WorkerResponseScopeRequest,
+    WorkerRetirementBeat,
+    WorkerRetirementWatch,
 )
 from cadrumo_runtime.contracts.worker_enrollment import (
     WorkerApprovalPhaseResult,
@@ -96,6 +99,9 @@ _LOGGER = get_logger(__name__)
 
 _FRAME_SECONDS = 5.0
 """How long one frame of the authority handshake may take to arrive once its first byte is ready."""
+
+_RETIREMENT_LOOK_SECONDS = 0.005
+"""How often a served retirement watch looks for a retirement to state."""
 
 _SETTLE_JOIN_SECONDS = 35.0
 """How long shutdown joins the callback thread; its worker is contained first, so the thread ends promptly."""
@@ -135,7 +141,9 @@ class WorkerAuthorizationServer:
         self._wall_clock = wall_clock
         # A stage's wait for the worker's next frame blocks on this stop too.
         self._stop, self._failed = NativeWake(), Event()
-        self._slots = BoundedSemaphore(WORKER_AUTHORIZATION_CONNECTIONS)
+        # One connection beyond the exchanges' own carries the retirement watch.
+        self._slots = BoundedSemaphore(WORKER_AUTHORIZATION_CONNECTIONS + 1)
+        self._watched = Lock()
         self._endpoint = worker_endpoint(
             storage_root=root, worker_namespace=worker_authorization_namespace(identity.worker_id)
         )
@@ -150,7 +158,7 @@ class WorkerAuthorizationServer:
     def _serve(self) -> None:
         try:
             with ThreadPoolExecutor(
-                max_workers=WORKER_AUTHORIZATION_CONNECTIONS, thread_name_prefix="profile-effect"
+                max_workers=WORKER_AUTHORIZATION_CONNECTIONS + 1, thread_name_prefix="profile-effect"
             ) as pool:
                 while not self._stop.is_set():
                     try:
@@ -229,6 +237,9 @@ class WorkerAuthorizationServer:
             return False
         if isinstance(envelope, WorkerOperationsAdvanced):
             return self._operations_advanced(channel, envelope)
+        if isinstance(envelope, WorkerRetirementWatch):
+            self._retirement_watch(channel, envelope)
+            return False
         request = envelope.authority if isinstance(envelope, WorkerAuthorityCheck) else envelope
         # Set before the first reply is attempted. A refusal after that may follow a partial
         # frame, a secret or a protected body, so the channel then closes instead of serving on.
@@ -236,7 +247,7 @@ class WorkerAuthorizationServer:
         try:
             owner = self._request_owner(request)
             if isinstance(envelope, WorkerAuthorityCheck):
-                self._check(channel, owner, envelope.authority, replied)
+                self._check(channel, owner, envelope, replied)
             elif isinstance(request, WorkerApprovalRequest):
                 try:
                     self._approval_phase(channel, request, replied)
@@ -337,25 +348,77 @@ class WorkerAuthorizationServer:
         self,
         channel: WorkerChannel,
         owner: WorkerAuthorizationOwner,
-        request: WorkerAuthorityRequest,
+        check: WorkerAuthorityCheck,
         replied: list[bool],
     ) -> None:
         """Answer whether one stage is admitted now, leaving the guard before the answer is sent.
 
         No permit is issued and no fence outlives the evaluation, so nothing is
-        outstanding if the channel is lost while the answer is in flight.
+        outstanding if the channel is lost while the answer is in flight. A
+        START sent ahead is evaluated in the same look; its refusal refuses
+        nothing here, and the worker then asks for that START itself.
         """
+        request, ahead = check.authority, check.ahead
+        ahead_admitted = False
         with owner.authorize(request) as allowed:
+            # Read before either evaluation: a retirement either of them causes carries a higher sequence.
+            sequence = owner.retirement_sequence()
             _require_allowed_request_family(request, allowed)
             expires = self._admitted_until(allowed)
+            if ahead is not None:
+                try:
+                    with self._request_owner(ahead).authorize(ahead) as ahead_allowed:
+                        _require_allowed_request_family(ahead, ahead_allowed)
+                        expires = min(expires, self._admitted_until(ahead_allowed))
+                        ahead_admitted = True
+                except (ProfileAccessRefusedError, AutomationCustodyError, RefusalError):
+                    ahead_admitted = False
         replied[0] = True
         write_document(
             channel,
             WorkerAuthorityChecked(
-                request_id=request.request_id, runtime_boot_id=self.identity.runtime_boot_id, expires_at=expires
+                request_id=request.request_id,
+                runtime_boot_id=self.identity.runtime_boot_id,
+                expires_at=expires,
+                retirement_sequence=sequence,
+                ahead_admitted=ahead_admitted,
             ),
             deadline=time.monotonic() + 5,
         )
+
+    def _retirement_watch(self, channel: WorkerChannel, watch: WorkerRetirementWatch) -> None:
+        """State the retirement sequence on this channel until it is lost or the runtime stops.
+
+        The worker treats silence as every session retired, so a beat that
+        cannot be written simply ends the watch. One watch is served at a
+        time; a second is closed unanswered.
+        """
+        owner = self._owner
+        if owner is None or not self._watched.acquire(blocking=False):
+            return
+        try:
+            stated: int | None = None
+            stated_at = 0.0
+            while not self._stop.is_set():
+                sequence = owner.retirement_sequence()
+                # A retirement is stated as soon as it is seen; otherwise the sequence is repeated each beat.
+                if sequence != stated or time.monotonic() - stated_at >= WORKER_RETIREMENT_BEAT_SECONDS:
+                    self._require_worker_incarnation(channel)
+                    write_document(
+                        channel,
+                        WorkerRetirementBeat(
+                            request_id=watch.request_id,
+                            runtime_boot_id=self.identity.runtime_boot_id,
+                            retirement_sequence=sequence,
+                        ),
+                        deadline=time.monotonic() + 1,
+                    )
+                    stated, stated_at = sequence, time.monotonic()
+                time.sleep(_RETIREMENT_LOOK_SECONDS)
+        except RefusalError:
+            return
+        finally:
+            self._watched.release()
 
     def _operations_advanced(self, channel: WorkerChannel, report: WorkerOperationsAdvanced) -> bool:
         """Cue observers of the reported operations; a report holds no authority, so nothing here contains.

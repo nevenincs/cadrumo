@@ -124,6 +124,8 @@ class SessionAuthorityCore:
         self._recovery_deadline: float | None = None
         self._last_worker_loss: float | None = None
         self._pending_retirements: set[UUID] = set()
+        # Rises each time a published lease ends, so a watcher can order an evaluation against a retirement.
+        self.retirement_sequence = 0
         self._last_observation: tuple[UtcInstant, float] | None = None
         self._closed = False
         self._human_admission_generation = 0
@@ -434,6 +436,8 @@ class SessionAuthorityCore:
             for identity in retired
             if (lease := self._sessions.pop(identity, None) or self._suspended.pop(identity, None)) is not None
         )
+        if published:
+            self.retirement_sequence += 1
         if not self._suspended:
             self._recovery_deadline = None
         self._pending_retirements.update(retired)

@@ -33,7 +33,7 @@ from cadrumo.entrypoints.adapter_composition import profile_adapter_composition
 from cadrumo.tests.audited_process import run_audited_process
 from cadrumo_client.contracts.access_vocabulary import AccessAction, AccessScope
 from cadrumo_client.contracts.worker_identity import ProfileWorkerIdentity
-from cadrumo_runtime.contracts.worker_authorization import WorkerAuthorityRequest
+from cadrumo_runtime.contracts.worker_authorization import WorkerAuthorityRequest, WorkerAuthorizationRequest
 from cadrumo_runtime.contracts.worker_enrollment import WorkerApprovalPublicationPhase
 
 from ...adapters.tests.profile_worker_support import changed, lease, worker_profiles
@@ -89,7 +89,7 @@ class HeldAuthorizationClient(WorkerAuthorizationClient):
         self.leases: list[HeldApprovalLease] = []
 
     @override
-    async def check(self, request: WorkerAuthorityRequest) -> None:
+    async def check(self, request: WorkerAuthorityRequest, *, ahead: WorkerAuthorizationRequest | None = None) -> None:
         # This port's guard stands in for the runtime's admission; a check holds it for no body.
         async with self.guard(request):
             pass

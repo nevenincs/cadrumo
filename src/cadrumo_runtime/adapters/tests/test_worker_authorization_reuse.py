@@ -43,6 +43,7 @@ from cadrumo_runtime.contracts.worker_authorization import (
     WorkerAutomationInventoryAllowed,
     WorkerAutomationInventoryRequest,
     WorkerModelRun,
+    WorkerRetirementWatch,
 )
 
 from ..worker_authorization import WorkerAuthorizationServer, worker_authorization_namespace
@@ -72,6 +73,11 @@ class Owner(UnavailableApprovalAuthority):
         self.advanced: list[tuple[str, ...]] = []
         self.model_runs = 0
         self.inventories = 0
+        self.retirements = 0
+
+    @override
+    def retirement_sequence(self) -> int:
+        return self.retirements
 
     @override
     @contextmanager
@@ -146,9 +152,17 @@ _ACCEPTED_GUARD = Lock()
 
 
 class CountingServer(WorkerAuthorizationServer):
-    """The production server, counting the connections it verified."""
+    """The production server, counting the connections it verified; it can be made to state no retirements."""
 
     accepted = 0
+    silent = False
+
+    @override
+    def _retirement_watch(self, channel: WorkerChannel, watch: WorkerRetirementWatch) -> None:
+        # A silent runtime keeps the watch open and says nothing on it.
+        while self.silent and not self._stop.is_set():
+            time.sleep(0.01)
+        super()._retirement_watch(channel, watch)
 
     @override
     def _verify_worker_channel(self, channel: WorkerChannel) -> None:
@@ -321,6 +335,42 @@ def test_a_check_refuses_on_failed_admission_and_an_allowed_check_holds_no_fence
         assert worker.owner.admitted == [AccessAction.START, AccessAction.COMMIT, AccessAction.START]
         # The refused check left the connection reusable: one connection served all four exchanges.
         assert worker.server.accepted == 1
+        assert worker.contained == 0
+
+
+def test_a_start_the_runtime_just_admitted_begins_unasked_and_an_older_one_is_asked_for_again(tmp_path: Path) -> None:
+    with _worker(tmp_path, "start_aged") as worker:
+        worker.wait("asked_young")
+        # The opening stage and the one check: the START begun since asked the runtime nothing.
+        assert worker.owner.admitted == [AccessAction.START, AccessAction.START]
+        assert worker.wait("young") == "allowed"
+        worker.signal("counted_young")
+        assert worker.wait("aged") == "allowed"
+        assert _exit_code(worker.handle) == 0
+        # Past the evaluation's life the same START was a fresh exchange.
+        assert worker.owner.admitted == [AccessAction.START, AccessAction.START, AccessAction.START]
+
+
+def test_a_retirement_stated_since_the_evaluation_sends_the_start_back_to_the_runtime(tmp_path: Path) -> None:
+    with _worker(tmp_path, "start_retired") as worker:
+        assert worker.wait("standing") == "allowed"
+        worker.signal("retired")
+        worker.wait("evaluated")
+        # The runtime ends the session after it evaluated: the evaluation the worker holds is younger than its life.
+        worker.owner.retirements += 1
+        worker.owner.signed_out = True
+        worker.signal("retired_again")
+        assert worker.wait("after_retirement") == "access:session_inactive"
+        assert _exit_code(worker.handle) == 0
+
+
+def test_a_start_is_refused_while_the_runtime_states_no_retirements(tmp_path: Path) -> None:
+    with _worker(tmp_path, "start_stalled") as worker:
+        worker.server.silent = True
+        worker.signal("stalled")
+        # The runtime admitted this START a moment before; unheard, the worker cannot know it still stands.
+        assert worker.wait("stalled_start") == "refusal:runtime_timeout"
+        assert _exit_code(worker.handle) == 0
         assert worker.contained == 0
 
 

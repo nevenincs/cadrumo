@@ -73,6 +73,10 @@ class PhaseAuthority:
         raise AssertionError("an approval phase cannot acquire a COMMIT permit")
         yield  # pragma: no cover
 
+    def retirement_sequence(self) -> int:
+        """No session of this owner is ever ended."""
+        return 0
+
     def automation_inventory(
         self, request: WorkerAutomationInventoryRequest
     ) -> AbstractContextManager[WorkerAutomationInventoryAllowed]:

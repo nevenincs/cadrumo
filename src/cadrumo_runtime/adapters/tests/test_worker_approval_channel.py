@@ -85,6 +85,10 @@ class ApprovalAuthority:
                 self.exits += 1
                 self.held_thread = None
 
+    def retirement_sequence(self) -> int:
+        """No session of this owner is ever ended."""
+        return 0
+
     def automation_inventory(
         self, request: WorkerAutomationInventoryRequest
     ) -> AbstractContextManager[WorkerAutomationInventoryAllowed]:

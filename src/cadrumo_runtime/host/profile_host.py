@@ -340,6 +340,10 @@ class RuntimeProfileHost:
         if self._operations_advanced is not None:
             self._operations_advanced(operation_ids, records_changed, settled)
 
+    def retirement_sequence(self) -> int:
+        """Return how many times this profile's sessions have been ended."""
+        return self.authority.retirement_sequence
+
     def approval_preflight(self, request: WorkerApprovalRequest) -> None:
         """Validate the exact worker and current human before any password frame."""
         self._require_approval_binding(request.binding)

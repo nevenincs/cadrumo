@@ -60,7 +60,7 @@ from cadrumo_client.contracts.access_vocabulary import AccessAction, AccessScope
 from cadrumo_client.contracts.automation_codes import AutomationCustodyCode, AutomationCustodyError
 from cadrumo_client.contracts.view_stream import SEDE_VIEW_DEFINITION_ID
 from cadrumo_client.contracts.worker_identity import ProfileWorkerIdentity
-from cadrumo_runtime.contracts.worker_authorization import WorkerAuthorityRequest
+from cadrumo_runtime.contracts.worker_authorization import WorkerAuthorityRequest, WorkerAuthorizationRequest
 
 from ...adapters.worker_authorization_client import WorkerAuthorizationClient
 from ...adapters.worker_authorization_lease import WorkerAuthorizationLease
@@ -132,7 +132,7 @@ class _PermitWitness(WorkerAuthorizationClient):
         self.released = 0
 
     @override
-    async def check(self, request: WorkerAuthorityRequest) -> None:
+    async def check(self, request: WorkerAuthorityRequest, *, ahead: WorkerAuthorizationRequest | None = None) -> None:
         # This port's guard stands in for the runtime's admission; a check holds it for no body.
         async with self.guard(request):
             pass
@@ -314,7 +314,9 @@ async def test_control_progresses_while_registered_scope_read_is_held(harness: _
         harness.reader.release.set()
         await asyncio.gather(pending, return_exceptions=True)
         _CARRIED_CONTEXT.reset(token)
-    assert harness.reader.contexts == ["caller-context"]
+    # The submission's scope is read, then the scope of the START sent ahead with it.
+    assert harness.reader.calls == [AccessAction.SUBMIT, AccessAction.START]
+    assert harness.reader.contexts == ["caller-context", "caller-context"]
     assert harness.client.tasks == [pending]
     assert harness.custody.section_tasks == [pending]
     assert harness.client.released == 1
@@ -388,7 +390,10 @@ async def test_every_action_and_held_require_resolves_freshly_without_lending_pe
             await harness.authority.require(identity=harness.identity, request=harness.request, action=action)
         assert refused.value.reason is AccessDenialCode.OPERATION_DENIED
         assert len(harness.client.requests) == 3
-    assert harness.reader.calls == [AccessAction.SUBMIT, action, action, action, action]
+    # Each submission reads its own scope and that of the START sent ahead with it.
+    submitted = [AccessAction.SUBMIT, AccessAction.START]
+    guarded = submitted if action is AccessAction.SUBMIT else [action]
+    assert harness.reader.calls == [*submitted, *guarded, action, action, action]
     assert harness.custody.section_tasks == [caller, caller]
     assert harness.client.released == 3
 

@@ -333,7 +333,7 @@ class _Authorization(WorkerAuthorizationClient):
         self.owner = owner
 
     @override
-    async def check(self, request: WorkerAuthorityRequest) -> None:
+    async def check(self, request: WorkerAuthorityRequest, *, ahead: WorkerAuthorizationRequest | None = None) -> None:
         # The actual runtime owner evaluates admission and holds nothing once it answers.
         with self.owner.authorize(request):
             pass

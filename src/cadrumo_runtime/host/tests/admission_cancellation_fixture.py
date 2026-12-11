@@ -32,6 +32,7 @@ from cadrumo_client.contracts.access_vocabulary import AccessAction
 from cadrumo_client.contracts.worker_identity import ProfileWorkerIdentity
 from cadrumo_runtime.contracts.worker_authorization import (
     WorkerAuthorityRequest,
+    WorkerAuthorizationRequest,
     WorkerAutomationInventoryRequest,
     WorkerResponseScopeRequest,
 )
@@ -69,7 +70,7 @@ class FaultAuthorizationClient(WorkerAuthorizationClient):
         self.held: set[AccessAction] = set()
 
     @override
-    async def check(self, request: WorkerAuthorityRequest) -> None:
+    async def check(self, request: WorkerAuthorityRequest, *, ahead: WorkerAuthorizationRequest | None = None) -> None:
         # This port's guard stands in for the runtime's admission; a check holds it for no body.
         async with self.guard(request):
             pass
