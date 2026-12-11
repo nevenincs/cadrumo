@@ -837,16 +837,20 @@ class ProfileWorkerOperationHost:
         try:
             invocation = retained if retained is not None else await self._pinned_invocation(operation_id)
             binding = WorkerOperationBinding(session_id, frontend, invocation.request, invocation.provenance)
+            # The full-owner workbench projection is released only to the
+            # session that generated it; observing its lifecycle discloses
+            # operation metadata alone and stays caller-independent.
+            owner_only = (
+                action in _PRIVATE_RESULT_RELEASE_ACTIONS
+                and invocation.identity.definition_id == WORKBENCH_GENERATION_OPERATION_DEFINITION_ID
+            )
+            # An owner-only release is authorized here and not where its reply
+            # is sent: a caller with no authority to read is refused as that,
+            # before the ownership check can say it is not the owner.
             async with execution.guard_binding(
-                invocation.identity, action, binding, authorized_on_output=authorized_on_output
+                invocation.identity, action, binding, authorized_on_output=authorized_on_output and not owner_only
             ) as authorization:
-                # The full-owner workbench projection is released only to the
-                # session that generated it; observing its lifecycle discloses
-                # operation metadata alone and stays caller-independent.
-                if (
-                    action in _PRIVATE_RESULT_RELEASE_ACTIONS
-                    and invocation.identity.definition_id == WORKBENCH_GENERATION_OPERATION_DEFINITION_ID
-                ):
+                if owner_only:
                     await execution.require_owner(operation_id, session_id)
                 yield authorization, invocation
         finally:
