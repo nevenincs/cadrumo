@@ -247,7 +247,6 @@ class LedgerEvidenceAutomationRecordProjection(_LedgerEvidenceRecordFacts):
         )
 
 
-_EvidenceRows = Annotated[tuple[LedgerEvidenceRecordProjection, ...], Field(max_length=_MAX_EVIDENCE_LIST_ROWS)]
 _EvidenceAutomationRows = Annotated[
     tuple[LedgerEvidenceAutomationRecordProjection, ...], Field(max_length=_MAX_EVIDENCE_LIST_ROWS)
 ]
