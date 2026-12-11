@@ -1769,6 +1769,9 @@ errors:
     profile_passphrase_rotation: No se ha podido cambiar la contraseña del perfil.
     profile_recovery: No se pudo completar la solicitud de recuperación.
     profile_registration: No se ha podido registrar el perfil.
+    profile_store_needs_upgrade: Los registros guardados de este perfil todavía no
+      se han llevado al formato actual, así que no se pueden leer. Cierra el perfil
+      y ábrelo de nuevo para ejecutar la actualización. No se ha cambiado nada.
     prorrata_preflight: El cambio de prorrata no superó la validación previa. Corrige
       los valores indicados antes de continuar.
     purchase_invoice_evidence_snapshot_changed: La evidencia de la factura de compra

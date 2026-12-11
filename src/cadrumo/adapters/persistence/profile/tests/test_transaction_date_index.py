@@ -33,6 +33,7 @@ from ...storage.secure_object_namespaces import TRANSACTION_CATALOGUE_NAMESPACE
 from ...storage.sql.session import session_scope
 from ...storage.sql.tables import ledger_transaction_index_table, metadata, secure_objects_table
 from ...storage.tests.secure_sql import isolated_runtime_profile
+from ..store_upgrade import ProfileStoreNeedsUpgradeError
 from ..transactions import TransactionCatalogueRepository
 from .date_index_inventory import all_date_index_rows, day_counted_rows, lose_ledger_index
 
@@ -347,6 +348,9 @@ def test_a_store_holding_rows_without_their_index_has_it_rebuilt_on_first_read(
         assert all_date_index_rows(repo) == {}, "fixture must actually drop the index for this proof to be meaningful"
 
         reopened = TransactionCatalogueRepository(bucket_id=profile.bucket_id)
+        with pytest.raises(ProfileStoreNeedsUpgradeError):
+            reopened.load_for_date_range(date(2024, 1, 1), date(2024, 3, 31))
+        reopened.adopt_stored_layout()
         via_rebuilt = reopened.load_for_date_range(date(2024, 1, 1), date(2024, 3, 31))
         indexed_after = all_date_index_rows(reopened)
         counted = day_counted_rows(profile.repository, profile.bucket_id)
@@ -737,7 +741,9 @@ def test_partition_keeps_a_cash_accounting_row_whose_devengo_precedes_its_filing
         indexed = TransactionCatalogueRepository(bucket_id=profile.bucket_id).partition_by_date_range(q1_start, q1_end)
 
         lose_ledger_index(profile.repository, profile.bucket_id)
-        rebuilt = TransactionCatalogueRepository(bucket_id=profile.bucket_id).partition_by_date_range(q1_start, q1_end)
+        reopened = TransactionCatalogueRepository(bucket_id=profile.bucket_id)
+        reopened.adopt_stored_layout()
+        rebuilt = reopened.partition_by_date_range(q1_start, q1_end)
 
     assert indexed.index_complete is True
     assert set(indexed.in_window.transactions) == {cash_sale.transaction_id}

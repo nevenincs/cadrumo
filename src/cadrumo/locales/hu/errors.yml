@@ -1672,6 +1672,9 @@ errors:
     profile_passphrase_rotation: A profil jelszavát nem sikerült megváltoztatni.
     profile_recovery: A helyreállítási kérést nem sikerült végrehajtani.
     profile_registration: A profil regisztrációja nem sikerült.
+    profile_store_needs_upgrade: A profil tárolt rekordjait még nem hoztuk a jelenlegi
+      felépítésre, ezért nem olvashatók. Zárd be a profilt, majd nyisd meg újra a
+      frissítés futtatásához. Semmi sem változott.
     prorrata_preflight: A prorrata módosítása nem ment át az előzetes ellenőrzésen.
       A folytatás előtt javítsd a jelzett értékeket.
     purchase_invoice_evidence_snapshot_changed: A beszerzési számla bizonyítéka az

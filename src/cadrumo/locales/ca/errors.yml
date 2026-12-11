@@ -1792,6 +1792,9 @@ errors:
     profile_passphrase_rotation: No s'ha pogut canviar la contrasenya del perfil.
     profile_recovery: No s'ha pogut completar la sol·licitud de recuperació.
     profile_registration: No s'ha pogut registrar el perfil.
+    profile_store_needs_upgrade: Els registres desats d'aquest perfil encara no s'han
+      portat al format actual, així que no es poden llegir. Tanca el perfil i obre'l
+      de nou per executar l'actualització. No s'ha canviat res.
     prorrata_preflight: El canvi de prorrata no ha superat la validació prèvia. Corregeix
       els valors indicats abans de continuar.
     purchase_invoice_evidence_snapshot_changed: L'evidència de la factura de compra

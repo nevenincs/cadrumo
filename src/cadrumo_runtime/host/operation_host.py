@@ -178,6 +178,7 @@ class ProfileWorkerOperationHost:
         self._imports_lock = RLock()
         # The background profile grounding walk a person's admission starts.
         self._grounding_warmup: asyncio.Task[None] | None = None
+        self._profile_store_adoption: asyncio.Task[None] | None = None
 
     def _report_progress(self, operation_ids: tuple[OperationId, ...], settled: tuple[OperationId, ...]) -> None:
         with self._record_effects_guard:
@@ -342,6 +343,33 @@ class ProfileWorkerOperationHost:
             },
             level=logging.INFO,
         )
+
+    async def _adopt_profile_store(self, services: OperationComposedServices) -> None:
+        """Run the profile store's upgrade once, with the key held, before the first operation is admitted."""
+        adoption = self._profile_store_adoption
+        if adoption is None:
+            adoption = self._profile_store_adoption = asyncio.create_task(
+                self._run_profile_store_adoption(services), name="profile-store-adoption"
+            )
+        # A cancelled submitter must not cut the upgrade short for the operations behind it.
+        await asyncio.shield(adoption)
+
+    async def _run_profile_store_adoption(self, services: OperationComposedServices) -> None:
+        """Upgrade the store off the loop; a failure is recorded and the worker keeps serving.
+
+        The reads of a store left without its upgrade refuse it by themselves,
+        and the next opening of the profile runs the upgrade again.
+        """
+        try:
+            await asyncio.to_thread(services.adopt_profile_store)
+        except Exception as error:
+            diagnostic_event(
+                _log,
+                "profile_store_adoption_failed",
+                fields={**diagnostic_error_fields(error), "outcome": "failed"},
+                level=logging.ERROR,
+                primary_error=error,
+            )
 
     def _compose_for_person(self) -> None:
         """Compose the registry ahead of the person's first act; a failure is left for that act to meet."""
@@ -610,6 +638,7 @@ class ProfileWorkerOperationHost:
         await self.custody.require_off_loop(session_id)
         await self.require_current_inventory()
         services = self.composed()
+        await self._adopt_profile_store(services)
         execution = self.execution
         if execution is None:
             raise ProfileAccessRefusedError(AccessDenialCode.OPERATION_UNAVAILABLE)

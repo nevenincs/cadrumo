@@ -18,6 +18,7 @@ from ....core.operations import OperationEffect, OperationFrontendProjection, pr
 from ....core.period import Period
 from ....domain.calculations.registry.authority import PinnedAuthorityOperation
 from ...operations.access_resolution import OperationAccessContext, resolve_operation_access
+from ...operations.capabilities import EPHEMERAL_SECURE_INPUT_READ_CAPABILITIES
 from ...operations.models import OperationRequest
 from ...operations.registry import OperationPublicDefinitionRegistrationV1, OperationRegistry
 from ...user_profile.access_errors import ProfileAccessRefusedError
@@ -97,7 +98,8 @@ def test_list_registration_binds_exact_strict_models_without_composing_ports() -
         LedgerListRequest,
         LedgerListProjection,
     }
-    assert definition.capabilities.permitted_effects == frozenset({OperationEffect.NONE, OperationEffect.UNKNOWN})
+    assert definition.capabilities == EPHEMERAL_SECURE_INPUT_READ_CAPABILITIES
+    assert definition.capabilities.permitted_effects == frozenset({OperationEffect.NONE})
 
 
 @pytest.mark.parametrize("raw_filter", ["private-filter-sentinel", "unknown=private-filter-sentinel"])

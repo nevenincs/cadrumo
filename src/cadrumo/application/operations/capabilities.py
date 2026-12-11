@@ -251,6 +251,23 @@ RECORDED_IDEMPOTENT_SECURE_STORED_UPDATE_CAPABILITIES = OperationCapabilities(
     permitted_effects=EFFECTS_WITHOUT_PARTIAL_COMMIT,
     close_policy=OperationClosePolicy.DETACH_ALLOWED,
 )
+EPHEMERAL_SECURE_INPUT_READ_CAPABILITIES = OperationCapabilities(
+    # A local read of stored records whose request names private values: the
+    # request and its result are held in the worker's memory only, and nothing
+    # is journaled to disk.
+    durability=OperationDurability.EPHEMERAL,
+    cancellation=OperationCancellation.UNSUPPORTED,
+    deadline=OperationDeadline.ABSENT,
+    replay=OperationReplayPolicy.NONE,
+    baseline=OperationBaselinePolicy.NONE,
+    request_storage=OperationRequestStoragePolicy.SECURE_REFERENCE,
+    sensitive_input=OperationSensitiveInputPolicy.SECURE_REFERENCE,
+    conflict_scope=OperationConflictScope.NONE,
+    owned_resources=frozenset(),
+    permitted_effects=frozenset({OperationEffect.NONE}),
+    close_policy=OperationClosePolicy.DETACH_ALLOWED,
+)
+
 RECORDED_IDEMPOTENT_SECURE_INPUT_READ_CAPABILITIES = OperationCapabilities(
     durability=OperationDurability.RECORDED,
     cancellation=OperationCancellation.UNSUPPORTED,
@@ -385,6 +402,7 @@ RECORDED_IDEMPOTENT_SECURE_INPUT_PROCESS_UPDATE_CAPABILITIES = OperationCapabili
 
 __all__ = [
     "EPHEMERAL_CREDENTIAL_FREE_READ_CAPABILITIES",
+    "EPHEMERAL_SECURE_INPUT_READ_CAPABILITIES",
     "RECORDED_COOPERATIVE_IDEMPOTENT_REQUEST_BOUND_SECURE_INPUT_UPDATE_CAPABILITIES",
     "RECORDED_IDEMPOTENT_JOURNALED_PROCESS_UPDATE_CAPABILITIES",
     "RECORDED_IDEMPOTENT_JOURNALED_READ_CAPABILITIES",

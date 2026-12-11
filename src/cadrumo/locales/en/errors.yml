@@ -1632,6 +1632,9 @@ errors:
     profile_passphrase_rotation: The profile password could not be changed.
     profile_recovery: The recovery request could not be completed.
     profile_registration: The profile could not be registered.
+    profile_store_needs_upgrade: The stored records of this profile have not yet been
+      brought to the current layout, so they cannot be read. Close the profile and
+      open it again to run the upgrade. Nothing has been changed.
     prorrata_preflight: The prorrata mutation failed its preflight validation. Correct
       the reported values before continuing.
     purchase_invoice_evidence_snapshot_changed: The purchase invoice evidence changed

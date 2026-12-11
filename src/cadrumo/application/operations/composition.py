@@ -160,6 +160,7 @@ class OperationComposedServices:
     _inventory: Callable[[], Awaitable[OperationRecoveryInventoryDelta]]
     _ephemeral: OperationEphemeralRouting | None
     _session_reads_end: Callable[[], None] | None = None
+    _profile_store_adoption: Callable[[], None] | None = None
 
     def discard_review_actor(self, operation_id: OperationId) -> None:
         """Discard process-local review authority after terminal settlement or retirement."""
@@ -176,6 +177,15 @@ class OperationComposedServices:
         self.result.forget_snapshot()
         if self._ephemeral is not None:
             self._ephemeral.forget_settled_ephemeral()
+
+    def adopt_profile_store(self) -> None:
+        """Bring the opened profile's stored records to the current layout; a store already there costs a probe.
+
+        Reads never upgrade a store themselves, so the host runs this once
+        the profile's key is held and before it admits the first operation.
+        """
+        if self._profile_store_adoption is not None:
+            self._profile_store_adoption()
 
     def end_session_reads(self) -> None:
         """Drop what reads kept for reuse once a session ends, so none outlives a lock, sign-out or lapse."""
@@ -257,6 +267,7 @@ def compose_operation_services(
     execution_authority: OperationExecutionAuthority | None = None,
     ephemeral: OperationEphemeralRouting | None = None,
     session_reads_end: Callable[[], None] | None = None,
+    profile_store_adoption: Callable[[], None] | None = None,
     fixed_clock_instant: datetime | None = None,
 ) -> OperationComposedServices:
     """Bind one immutable registry to real runtime adapters and safe services.
@@ -340,6 +351,7 @@ def compose_operation_services(
         _inventory=inventory,
         _ephemeral=ephemeral,
         _session_reads_end=session_reads_end,
+        _profile_store_adoption=profile_store_adoption,
     )
 
 

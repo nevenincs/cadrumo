@@ -51,6 +51,7 @@ from ..storage.secure_object_namespaces import (
 from ..storage.sql.secure_objects import SecureObjectMigrationTarget
 from ..storage.sql.tables import ledger_transaction_index_table, secure_objects_table
 from .bienes_inversion import BienesInversionIvaRegisterRepository
+from .store_upgrade import ProfileStoreNeedsUpgradeError
 from .transaction_authority_validation import validate_iva_authority_migration
 from .transaction_date_projection import (
     OUT_OF_WINDOW_ROW_PROJECTION_LIMIT,
@@ -86,6 +87,7 @@ from .transaction_row_writes import (
     FigureDrop,
     invoice_citation_lookup,
     invoice_citation_routes,
+    invoice_citations_built_lookup,
     stored_rows_holding_figures,
     transaction_row_deletion,
     transaction_row_write,
@@ -189,6 +191,7 @@ class TransactionCatalogueRepository:
         self._serialized_hash_cache: dict[int, str] = {}
         self._transaction_revision_cache: dict[str, tuple[str, Transaction]] = {}
         self._row_layout_ready = False
+        self._row_layout_required = False
         self._seen_unindexed = False
 
     @property
@@ -198,7 +201,7 @@ class TransactionCatalogueRepository:
 
     def exists(self) -> bool:
         """Return whether this bucket holds any persisted transactions."""
-        self._ensure_row_layout()
+        self._require_row_layout()
         with self._objects.guarded_session_scope() as session:
             return bucket_holds_transactions(session, self._bucket_id)
 
@@ -245,8 +248,7 @@ class TransactionCatalogueRepository:
         from ....application.ledger.persistence_ports import LedgerPersistenceConflictError
 
         for _attempt in range(3):
-            # Adopting a membership list is itself a write, so it runs before the bracket.
-            self._ensure_row_layout()
+            self._require_row_layout()
             before = self.load_revision()
             catalogue = self.load()
             if before == self.load_revision():
@@ -566,7 +568,7 @@ class TransactionCatalogueRepository:
         The probe reads the keyed provider-id digest and decrypts only the rows
         it names; the decrypted row's own provider id decides the match.
         """
-        self._ensure_row_layout()
+        self._require_row_layout()
         with self._objects.guarded_session_scope() as session:
             candidate_ids = transaction_ids_for_provider_id(session, self._bucket_id, provider_transaction_id)
         for transaction in self._load_transactions_by_ids(candidate_ids, read_context="provider id read"):
@@ -717,7 +719,7 @@ class TransactionCatalogueRepository:
 
     def transaction_ids_with_prefix(self, prefix: str) -> tuple[str, ...]:
         """Return, in order, the stored transaction ids that start with ``prefix``, read from the id index."""
-        self._ensure_row_layout()
+        self._require_row_layout()
         with self._objects.guarded_session_scope() as session:
             return indexed_ids_with_prefix(session, self._bucket_id, prefix)
 
@@ -727,41 +729,11 @@ class TransactionCatalogueRepository:
         Answered by keyed lookup. A bucket whose rows were written before rows
         carried the lookup has them read into it once, here.
         """
-        from ....core.secure_object_write import SecureObjectRoute
-        from ..storage.crypto.encrypted_columns import secure_object_key_digest
-        from ..storage.sql.secure_object_writes import replace_object_routes
-
-        self._ensure_row_layout()
-        # The lookup recording that the bucket's earlier rows have been read into their lookups.
-        built = f"movement-citations-built:{self._bucket_id}"
-        if not self._objects.routed_values(_NAMESPACE, built):
-            transactions = tuple(self._load_catalogue(authenticated=False).values())
-
-            def write_lookups(session: Connection) -> None:
-                # The rows were read before this transaction began: one removed since is
-                # left out, and one written since already carries its own lookup.
-                held = indexed_transaction_ids(session, self._bucket_id)
-                for transaction in transactions:
-                    if transaction.invoice_id is None or transaction.transaction_id not in held:
-                        continue
-                    replace_object_routes(
-                        session,
-                        namespace=_NAMESPACE,
-                        object_key_digest=secure_object_key_digest(
-                            transaction_object_key(self._bucket_id, transaction.transaction_id)
-                        ),
-                        routes=invoice_citation_routes(
-                            self._bucket_id, transaction.transaction_id, transaction.invoice_id
-                        ),
-                    )
-                replace_object_routes(
-                    session,
-                    namespace=_NAMESPACE,
-                    object_key_digest=secure_object_key_digest(built),
-                    routes=(SecureObjectRoute(lookup_key=built, value="built"),),
-                )
-
-            self._objects.rebuild_routing(_NAMESPACE, write_lookups)
+        self._require_row_layout()
+        if not self._objects.routed_values(_NAMESPACE, invoice_citations_built_lookup(self._bucket_id)):
+            with self._objects.guarded_session_scope() as session:
+                if bucket_holds_transactions(session, self._bucket_id):
+                    raise ProfileStoreNeedsUpgradeError(store="ledger")
         return self._objects.routed_values(_NAMESPACE, invoice_citation_lookup(self._bucket_id, invoice_id))
 
     def transaction_ids_superseding_prefix(self, prefix: str) -> tuple[str, ...]:
@@ -770,16 +742,11 @@ class TransactionCatalogueRepository:
         Answered from the lineage table. A bucket whose rows were written
         before that table existed has them read into it once, here.
         """
-        self._ensure_row_layout()
+        self._require_row_layout()
         with self._objects.guarded_session_scope() as session:
             built = lineage_index_built(session, self._bucket_id)
-        if not built:
-            transactions = tuple(self._load_catalogue(authenticated=False).values())
-            self._objects.rebuild_routing(
-                _NAMESPACE,
-                lambda session: build_lineage_index(session, self._bucket_id, transactions),
-            )
-        with self._objects.guarded_session_scope() as session:
+            if not built and bucket_holds_transactions(session, self._bucket_id):
+                raise ProfileStoreNeedsUpgradeError(store="ledger")
             return heirs_of_superseded_prefix(session, self._bucket_id, prefix)
 
     @translating_transaction_storage_failures
@@ -992,7 +959,7 @@ class TransactionCatalogueRepository:
             The :class:`TransactionCatalogue` containing only transactions
             whose filing date falls within ``[start, end]``.
         """
-        self._ensure_row_layout()
+        self._require_row_layout()
         with self._objects.guarded_session_scope() as session:
             candidate_ids = indexed_ids_in_filing_window(session, self._bucket_id, start, end)
         transactions = self._load_transactions_by_ids(candidate_ids, read_context="date-range read")
@@ -1010,7 +977,7 @@ class TransactionCatalogueRepository:
         self, start: date, end: date, *, descending: bool, offset: int, limit: int
     ) -> tuple[tuple[Transaction, ...], int] | None:
         """Read one filing-date page through the index, decrypting only the rows of that page."""
-        self._ensure_row_layout()
+        self._require_row_layout()
         with self._objects.guarded_session_scope() as session:
             selected, total = filing_date_page(
                 session, self._bucket_id, start, end, descending=descending, offset=offset, limit=limit
@@ -1149,7 +1116,7 @@ class TransactionCatalogueRepository:
         Returns:
             The :class:`~domain.transactions.date_partition.LedgerDatePartition` for ``[start, end]``.
         """
-        self._ensure_row_layout()
+        self._require_row_layout()
         return self._partition_from_complete_index(start, end)
 
     def _load_transactions_by_ids(self, transaction_ids: Iterable[str], *, read_context: str) -> list[Transaction]:
@@ -1409,7 +1376,7 @@ class TransactionCatalogueRepository:
 
     def _load_index_ids(self) -> set[str]:
         """Return the transaction ids this bucket holds."""
-        self._ensure_row_layout()
+        self._require_row_layout()
         with self._objects.guarded_session_scope() as session:
             return indexed_transaction_ids(session, self._bucket_id)
 
@@ -1442,20 +1409,94 @@ class TransactionCatalogueRepository:
         self._row_layout_ready = True
 
     def _mark_lineage_of_first_rows(self, session: Connection) -> None:
-        """Before the first rows of a bucket seen without any are indexed, record that its lineage is whole."""
+        """Before the first rows of a bucket seen without any are indexed, record that its lookups are whole."""
         if self._seen_unindexed:
+            if not bucket_holds_transactions(session, self._bucket_id):
+                self._mark_invoice_citations_built(session)
             mark_lineage_built_while_unindexed(session, self._bucket_id)
             self._seen_unindexed = False
 
-    def _index_unlisted_rows(self) -> None:
-        """Write the index of a bucket whose transaction rows are stored without one.
+    def _mark_invoice_citations_built(self, session: Connection) -> None:
+        """Record that every stored row of this bucket carries its invoice citation lookup."""
+        from ....core.secure_object_write import SecureObjectRoute
+        from ..storage.crypto.encrypted_columns import secure_object_key_digest
+        from ..storage.sql.secure_object_writes import replace_object_routes
 
-        Every row of the namespace is decrypted once; a row belongs to this
-        bucket when its storage key is the key of the transaction it holds. A
-        row that cannot be read stops the rebuild, so a ledger is never
-        presented with part of its rows missing. The index is written in one
-        transaction that first requires the bucket to be still unindexed.
+        built = invoice_citations_built_lookup(self._bucket_id)
+        replace_object_routes(
+            session,
+            namespace=_NAMESPACE,
+            object_key_digest=secure_object_key_digest(built),
+            routes=(SecureObjectRoute(lookup_key=built, value="built"),),
+        )
+
+    def adopt_stored_layout(self) -> None:
+        """Bring this bucket's stored rows to the current layout: their index, lineage and citation lookups.
+
+        Each part is one transaction that commits only when it reproduces the
+        stored rows, and each records that it is done, so a store already
+        adopted costs a probe per part and a run cut short is resumed by the
+        next one.
         """
+        self._ensure_row_layout()
+        with self._objects.guarded_session_scope() as session:
+            lineage_built = lineage_index_built(session, self._bucket_id)
+        citations_built = bool(self._objects.routed_values(_NAMESPACE, invoice_citations_built_lookup(self._bucket_id)))
+        if lineage_built and citations_built:
+            return
+        transactions = tuple(self._load_catalogue(authenticated=False).values())
+        if not lineage_built:
+            self._objects.rebuild_routing(
+                _NAMESPACE,
+                lambda session: build_lineage_index(session, self._bucket_id, transactions),
+            )
+        if not citations_built:
+            self._objects.rebuild_routing(
+                _NAMESPACE, lambda session: self._write_invoice_citation_lookups(session, transactions)
+            )
+
+    def _write_invoice_citation_lookups(self, session: Connection, transactions: tuple[Transaction, ...]) -> None:
+        """Write the citation lookup of every listed row still stored, then record the lookups as built."""
+        from ..storage.crypto.encrypted_columns import secure_object_key_digest
+        from ..storage.sql.secure_object_writes import replace_object_routes
+
+        # The rows were read before this transaction began: one removed since is
+        # left out, and one written since already carries its own lookup.
+        held = indexed_transaction_ids(session, self._bucket_id)
+        for transaction in transactions:
+            if transaction.invoice_id is None or transaction.transaction_id not in held:
+                continue
+            replace_object_routes(
+                session,
+                namespace=_NAMESPACE,
+                object_key_digest=secure_object_key_digest(
+                    transaction_object_key(self._bucket_id, transaction.transaction_id)
+                ),
+                routes=invoice_citation_routes(self._bucket_id, transaction.transaction_id, transaction.invoice_id),
+            )
+        self._mark_invoice_citations_built(session)
+
+    def _require_row_layout(self) -> None:
+        """Refuse a bucket whose stored rows await adoption; a read never adopts them itself."""
+        if self._row_layout_ready or self._row_layout_required:
+            return
+        with self._objects.guarded_session_scope() as session:
+            indexed = bucket_holds_transactions(session, self._bucket_id)
+            stored = (
+                not indexed
+                and session.execute(
+                    select(secure_objects_table.c.id).where(secure_objects_table.c.namespace == _NAMESPACE).limit(1)
+                ).first()
+                is not None
+            )
+        if stored and (
+            self._objects.exists(_NAMESPACE, transaction_index_object_key(self._bucket_id)) or self._unlisted_rows()
+        ):
+            raise ProfileStoreNeedsUpgradeError(store="ledger")
+        self._row_layout_required = True
+
+    def _unlisted_rows(self) -> list[Transaction]:
+        """Return this bucket's stored transaction rows, found by decrypting every row of the namespace."""
         from ..storage.crypto.encrypted_columns import secure_object_key_digest
         from ..storage.sql.secure_object_records import SecureObjectRecord
 
@@ -1478,6 +1519,18 @@ class TransactionCatalogueRepository:
             own_key = transaction_object_key(self._bucket_id, transaction.transaction_id)
             if bytes(item.object_key) == secure_object_key_digest(own_key):
                 transactions.append(transaction)
+        return transactions
+
+    def _index_unlisted_rows(self) -> None:
+        """Write the index of a bucket whose transaction rows are stored without one.
+
+        Every row of the namespace is decrypted once; a row belongs to this
+        bucket when its storage key is the key of the transaction it holds. A
+        row that cannot be read stops the rebuild, so a ledger is never
+        presented with part of its rows missing. The index is written in one
+        transaction that first requires the bucket to be still unindexed.
+        """
+        transactions = self._unlisted_rows()
         if not transactions:
             return
         expected_digest = membership_digest(transaction.transaction_id for transaction in transactions)

@@ -133,7 +133,9 @@ def test_partition_from_a_rebuilt_index_matches_the_partition_from_the_written_o
     lose_ledger_index(runtime_profile.repository, runtime_profile.bucket_id)
     assert all_date_index_rows(repo) == {}
 
-    rebuilt = TransactionCatalogueRepository(bucket_id=runtime_profile.bucket_id).partition_by_date_range(start, end)
+    reopened = TransactionCatalogueRepository(bucket_id=runtime_profile.bucket_id)
+    reopened.adopt_stored_layout()
+    rebuilt = reopened.partition_by_date_range(start, end)
 
     assert dict(rebuilt.in_window.transactions) == dict(written.in_window.transactions)
     assert {(row.transaction_id, row.filing_date) for row in rebuilt.out_of_window} == {

@@ -275,6 +275,7 @@ from .operation_composition_modelo import (
 from .operation_composition_prevision_social import compose_prevision_social_contribution_operations
 from .operation_composition_retencion_soportada import compose_retencion_soportada_certificado_operations
 from .operation_composition_retencion_soportada_absence import compose_retencion_soportada_absence_operations
+from .profile_store_adoption import adopt_active_profile_store
 
 type _GroupComposer = Callable[[OperationCompositionInputs], OperationGroupBuild]
 
@@ -805,5 +806,6 @@ def compose_operation_dependencies(
         ),
         execution_authority=execution_authority,
         session_reads_end=capture_memory.close,
+        profile_store_adoption=adopt_active_profile_store,
         fixed_clock_instant=fixed_clock_instant,
     )

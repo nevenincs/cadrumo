@@ -26,7 +26,7 @@ from ..aggregation.received_invoice_withholding import (
     received_invoice_movement_withholding,
 )
 from ..operations.access_resolution import OperationAccessContext, ResolvedOperationAccess
-from ..operations.capabilities import RECORDED_IDEMPOTENT_SECURE_INPUT_READ_CAPABILITIES
+from ..operations.capabilities import EPHEMERAL_SECURE_INPUT_READ_CAPABILITIES
 from ..operations.models import OperationRequest
 from ..operations.operation_definition import OperationDefinition, build_single_phase_definition
 from ..operations.owner import OperationExecutorContext
@@ -300,7 +300,7 @@ def build_ledger_list_definition(ports: LedgerReadPortsFactory) -> OperationDefi
         result_type=LedgerListProjection,
         executor_type=LedgerListExecutor,
         build=lambda: LedgerListExecutor(ports),
-        capabilities=RECORDED_IDEMPOTENT_SECURE_INPUT_READ_CAPABILITIES,
+        capabilities=EPHEMERAL_SECURE_INPUT_READ_CAPABILITIES,
     )
 
 

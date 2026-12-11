@@ -63,6 +63,7 @@ from .invoice_row_index import (
     store_holds_invoices,
 )
 from .secure_enveloped_document import decode_enveloped_payload
+from .store_upgrade import ProfileStoreNeedsUpgradeError
 
 if TYPE_CHECKING:
     from sqlalchemy import Connection
@@ -208,7 +209,7 @@ class InvoiceCatalogueRepository:
 
     def exists(self) -> bool:
         """Return whether the store holds any invoice."""
-        self._ensure_row_layout()
+        self._require_row_layout()
         with self._objects.guarded_session_scope() as session:
             return store_holds_invoices(session)
 
@@ -321,12 +322,12 @@ class InvoiceCatalogueRepository:
         over the rows it reads, which are only the ones named. An id the store
         does not hold is absent from the result.
         """
-        self._ensure_row_layout()
+        self._require_row_layout()
         return self._authenticated(tuple(dict.fromkeys(invoice_ids)))
 
     def invoice_page(self, *, limit: int, after: tuple[date, str] | None = None) -> tuple[tuple[date, str], ...]:
         """Return up to ``limit`` ``(issue date, invoice id)`` pairs, newest first, after ``after``, from the index."""
-        self._ensure_row_layout()
+        self._require_row_layout()
         with self._objects.guarded_session_scope() as session:
             return invoice_id_page(session, limit=limit, after=after)
 
@@ -354,7 +355,7 @@ class InvoiceCatalogueRepository:
         Each returned invoice is validated in full. An id the store does not
         hold is simply absent from the result.
         """
-        self._ensure_row_layout()
+        self._require_row_layout()
         named = sorted(set(invoice_ids))
         rows = self._stored_rows(named)
         catalogue = _catalogue_of({key: rows[key][0] for key in named if key in rows})
@@ -363,12 +364,12 @@ class InvoiceCatalogueRepository:
 
     def invoice_ids_citing(self, transaction_id: str) -> tuple[str, ...]:
         """Return, in order, the ids of the stored invoices that cite ``transaction_id``, by keyed lookup."""
-        self._ensure_row_layout()
+        self._require_row_layout()
         return self._objects.routed_values(_NAMESPACE, _citing_route(transaction_id))
 
     def invoice_ids_with_prefix(self, prefix: str) -> tuple[str, ...]:
         """Return, in order, the stored invoice ids starting with ``prefix``, by index."""
-        self._ensure_row_layout()
+        self._require_row_layout()
         with self._objects.guarded_session_scope() as session:
             return indexed_invoice_ids_with_prefix(session, prefix)
 
@@ -382,6 +383,7 @@ class InvoiceCatalogueRepository:
         Args:
             catalogue: The :class:`InvoiceCatalogue` to persist.
         """
+        self._ensure_row_layout()
         self._assert_catalogue_bucket(catalogue, direction="saved through")
         self._apply(self._diff(self.load(), catalogue, expected_revision_id=None), ())
         _log.debug("saved invoice catalogue (%d invoices)", len(catalogue.invoices))
@@ -445,7 +447,7 @@ class InvoiceCatalogueRepository:
         One indexed read of the namespace's write counter, whatever the number
         of invoices stored.
         """
-        self._ensure_row_layout()
+        self._require_row_layout()
         return self._objects.namespace_revision(_NAMESPACE)
 
     def revision_assertions(self, *, expected_revision_id: str) -> tuple[SecureObjectRevisionAssertion, ...]:
@@ -637,7 +639,7 @@ class InvoiceCatalogueRepository:
 
     def _stored_invoice_ids(self) -> tuple[str, ...]:
         """Return every stored invoice id, in the order the invoices were added."""
-        self._ensure_row_layout()
+        self._require_row_layout()
         with self._objects.guarded_session_scope() as session:
             return indexed_invoice_ids(session)
 
@@ -679,6 +681,22 @@ class InvoiceCatalogueRepository:
                 # Another writer gave the store its rows first; anything else is still unindexed.
                 if self._holds_unindexed_objects():
                     raise
+        self._row_layout_ready = True
+
+    def adopt_stored_layout(self) -> None:
+        """Bring the stored invoices to the current layout: one row and one index entry each.
+
+        One transaction that commits only when the index names exactly the
+        invoices that were stored. A store already adopted costs one probe.
+        """
+        self._ensure_row_layout()
+
+    def _require_row_layout(self) -> None:
+        """Refuse a store whose invoices await adoption; a read never adopts them itself."""
+        if self._row_layout_ready:
+            return
+        if self._holds_unindexed_objects():
+            raise ProfileStoreNeedsUpgradeError(store="invoices")
         self._row_layout_ready = True
 
     def _holds_unindexed_objects(self) -> bool:

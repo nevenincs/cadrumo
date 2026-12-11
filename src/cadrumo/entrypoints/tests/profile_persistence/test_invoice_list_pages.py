@@ -25,6 +25,7 @@ from sqlalchemy import delete, event
 from sqlalchemy.engine import Engine
 
 from ....adapters.persistence.profile.invoices import InvoiceCatalogueRepository
+from ....adapters.persistence.profile.store_upgrade import ProfileStoreNeedsUpgradeError
 from ....adapters.persistence.profile.tests.ledger_action_create_support import ledger_ports_for_test
 from ....adapters.persistence.profile.transactions import TransactionCatalogueRepository
 from ....adapters.persistence.storage.sql.secure_objects import SecureObjectRepository
@@ -222,7 +223,7 @@ def test_a_page_of_one_kind_passes_over_the_other_kind(
 def test_a_link_only_the_movement_records_still_counts_on_a_page(
     objects: SecureObjectRepository, operation: PinnedAuthorityOperation
 ) -> None:
-    """The movement citing the invoice is found by key, also when its row was stored before rows carried the lookup."""
+    """A row stored before rows carried the lookup is refused until adoption, then found by key."""
     invoices = _store(objects, range(1, 4))
     cited = invoices[0]
     transfer = _linked_transfer(objects, cited, "cobro-1")
@@ -238,6 +239,10 @@ def test_a_link_only_the_movement_records_still_counts_on_a_page(
     )
     with objects._engine.begin() as connection:
         connection.execute(delete(secure_object_route_table))
+    ledger = TransactionCatalogueRepository(bucket_id=_BUCKET, objects=objects)
+    with pytest.raises(ProfileStoreNeedsUpgradeError):
+        ledger.transaction_ids_citing_invoice(cited.invoice_id)
+    ledger.adopt_stored_layout()
 
     listed = {snapshot.invoice_id: snapshot for page in _pages(operation, limit=2) for snapshot in page}
 
@@ -245,9 +250,35 @@ def test_a_link_only_the_movement_records_still_counts_on_a_page(
     assert payment is not None
     assert [movement.transaction_id for movement in payment.movements] == [transfer]
     assert payment.coverage == "whole"
-    ledger = TransactionCatalogueRepository(bucket_id=_BUCKET, objects=objects)
     assert ledger.transaction_ids_citing_invoice(cited.invoice_id) == (transfer,)
     assert ledger.transaction_ids_citing_invoice(invoices[1].invoice_id) == ()
+
+
+def _database_bytes(objects: SecureObjectRepository) -> dict[str, bytes]:
+    """Every stored byte: the database and its write-ahead log, with what was written moved into the database first.
+
+    The shared-memory file beside them holds the readers' own lock and frame
+    bookkeeping, which every connection rewrites; it stores nothing.
+    """
+    with objects._engine.begin() as connection:
+        connection.exec_driver_sql("PRAGMA wal_checkpoint(TRUNCATE)")
+    database = Path(str(objects._engine.url.database))
+    return {path.name: path.read_bytes() for path in (database, database.with_name(f"{database.name}-wal"))}
+
+
+def test_reading_the_list_and_its_linked_movements_leaves_the_database_bytes_unchanged(
+    objects: SecureObjectRepository, operation: PinnedAuthorityOperation
+) -> None:
+    """A read writes nothing: no index, lookup or marker is created by listing."""
+    invoices = _store(objects, range(1, 6))
+    _linked_transfer(objects, invoices[0], "cobro-1")
+    before = _database_bytes(objects)
+    assert before
+
+    listed = [snapshot for page in _pages(operation, limit=2) for snapshot in page]
+
+    assert len(listed) == 5
+    assert _database_bytes(objects) == before
 
 
 def test_a_page_executes_the_same_statements_whatever_is_stored(

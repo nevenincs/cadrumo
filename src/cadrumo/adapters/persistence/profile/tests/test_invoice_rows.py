@@ -97,6 +97,7 @@ def test_a_store_held_as_one_document_becomes_rows_holding_the_same_invoices(tmp
         _store_as_one_document(profile, original)
 
         first = InvoiceCatalogueRepository()
+        first.adopt_stored_layout()
         loaded = first.load()
         revision = profile.repository.namespace_revision(_NAMESPACE)
 

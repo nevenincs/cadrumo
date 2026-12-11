@@ -96,6 +96,7 @@ def test_listed_rows_are_all_indexed_and_the_list_is_removed(tmp_path: Path) -> 
         _store_as_membership_list(objects, rows)
 
         repository = TransactionCatalogueRepository(bucket_id=_BUCKET, objects=objects)
+        repository.adopt_stored_layout()
         loaded = repository.load()
         indexed = all_date_index_rows(repository)
         counted = day_counted_rows(objects, _BUCKET)
@@ -117,6 +118,7 @@ def test_a_second_use_changes_nothing(tmp_path: Path) -> None:
         objects = profile.repository
         _store_as_membership_list(objects, rows)
         first = TransactionCatalogueRepository(bucket_id=_BUCKET, objects=objects)
+        first.adopt_stored_layout()
         first.load()
         indexed_once = all_date_index_rows(first)
         revision_once = first.load_revision()
@@ -129,6 +131,7 @@ def test_a_second_use_changes_nothing(tmp_path: Path) -> None:
         event.listen(objects.engine, "before_cursor_execute", record_write)
         try:
             second = TransactionCatalogueRepository(bucket_id=_BUCKET, objects=objects)
+            second.adopt_stored_layout()
             loaded_again = second.load()
         finally:
             event.remove(objects.engine, "before_cursor_execute", record_write)
@@ -153,7 +156,7 @@ def test_a_failed_move_leaves_the_list_and_a_later_use_completes_it(tmp_path: Pa
         try:
             interrupted = TransactionCatalogueRepository(bucket_id=_BUCKET, objects=objects)
             with pytest.raises(RuntimeError, match="injected index write failure"):
-                interrupted.load()
+                interrupted.adopt_stored_layout()
         finally:
             event.remove(objects.engine, "before_cursor_execute", fail_index_write)
 
@@ -162,6 +165,7 @@ def test_a_failed_move_leaves_the_list_and_a_later_use_completes_it(tmp_path: Pa
         assert day_counted_rows(objects, _BUCKET) == 0
 
         resumed = TransactionCatalogueRepository(bucket_id=_BUCKET, objects=objects)
+        resumed.adopt_stored_layout()
         loaded = resumed.load()
 
         assert {row.transaction_id for row in loaded.values()} == {row.transaction_id for row in rows}
@@ -178,6 +182,7 @@ def test_a_list_naming_a_row_that_is_not_stored_indexes_every_stored_row(tmp_pat
         _store_as_membership_list(objects, rows, listed=listed)
 
         repository = TransactionCatalogueRepository(bucket_id=_BUCKET, objects=objects)
+        repository.adopt_stored_layout()
         loaded = repository.load()
         indexed = all_date_index_rows(repository)
 

@@ -23,10 +23,6 @@ from ...core.async_cleanup import await_cancellation_complete
 from ...core.identity.hex_ids import InvoiceId
 from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 from ...core.operations import (
-    OperationCancellation,
-    OperationClosePolicy,
-    OperationDeadline,
-    OperationDurability,
     OperationEffect,
     OperationTerminalCondition,
     profile_operation_subject,
@@ -44,12 +40,8 @@ from ..ledger.read_access import resolve_ledger_read_access
 from ..ledger.transaction_repository import transaction_catalogue_repository
 from ..operations.access_resolution import OperationAccessContext, ResolvedOperationAccess
 from ..operations.capabilities import (
-    OperationBaselinePolicy,
-    OperationCapabilities,
-    OperationConflictScope,
-    OperationReplayPolicy,
-    OperationRequestStoragePolicy,
-    OperationSensitiveInputPolicy,
+    EPHEMERAL_CREDENTIAL_FREE_READ_CAPABILITIES,
+    EPHEMERAL_SECURE_INPUT_READ_CAPABILITIES,
 )
 from ..operations.models import CredentialFreeOperationRequest, OperationRequest, OperationTerminalReceipt
 from ..operations.operation_definition import OperationDefinition, build_single_phase_definition
@@ -467,21 +459,9 @@ def _definition(
         result_type=result_type,
         executor_type=InvoiceCatalogueReadExecutor,
         build=lambda: InvoiceCatalogueReadExecutor(factory, definition_id),
-        capabilities=OperationCapabilities(
-            durability=OperationDurability.RECORDED,
-            cancellation=OperationCancellation.UNSUPPORTED,
-            deadline=OperationDeadline.ABSENT,
-            replay=OperationReplayPolicy.IDEMPOTENT_SUBMIT,
-            baseline=OperationBaselinePolicy.NONE,
-            request_storage=OperationRequestStoragePolicy.for_private_request(private_request),
-            sensitive_input=OperationSensitiveInputPolicy.SECURE_REFERENCE
-            if private_request
-            else OperationSensitiveInputPolicy.NONE,
-            conflict_scope=OperationConflictScope.DEFINITION_SUBJECT,
-            owned_resources=frozenset(),
-            permitted_effects=frozenset({OperationEffect.NONE, OperationEffect.UNKNOWN}),
-            close_policy=OperationClosePolicy.DETACH_ALLOWED,
-        ),
+        capabilities=EPHEMERAL_SECURE_INPUT_READ_CAPABILITIES
+        if private_request
+        else EPHEMERAL_CREDENTIAL_FREE_READ_CAPABILITIES,
         refusal_detail_codes=frozenset({INVOICE_VIEW_REFUSAL_CODE}) if private_request else frozenset(),
     )
 

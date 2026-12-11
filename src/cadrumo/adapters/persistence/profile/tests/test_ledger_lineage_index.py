@@ -22,6 +22,7 @@ from .....application.ledger.models import ManualLedgerTransactionCommand
 from .....domain.transactions.enums import TransactionDirection
 from .....domain.transactions.errors import TransactionIdPrefixError
 from ...storage.sql.secure_objects import SecureObjectRepository
+from ..store_upgrade import ProfileStoreNeedsUpgradeError
 from ..transactions import TransactionCatalogueRepository
 from .ledger_action_create_support import ledger_ports_for_test
 from .ledger_action_persistence_support import BUCKET_ID, repositories
@@ -122,6 +123,9 @@ def test_a_bucket_without_lineage_rows_has_them_read_from_its_rows_once(
         with secure_objects.engine.begin() as connection:
             connection.execute(text("DELETE FROM ledger_transaction_lineage"))
 
+        with pytest.raises(ProfileStoreNeedsUpgradeError):
+            resolve_lineage_transaction(seeded[2], transactions)
+        transactions.adopt_stored_layout()
         first, _ = resolve_lineage_transaction(seeded[2], transactions)
         _refuse_whole_ledger_reads(transactions, monkeypatch)
         second, _ = resolve_lineage_transaction(seeded[2][:16], transactions)

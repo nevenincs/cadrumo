@@ -478,6 +478,16 @@ DECLARED_ERROR_CODES: tuple[tuple[str, ErrorCode], ...] = (
         ),
     ),
     (
+        "cadrumo.adapters.persistence.profile.store_upgrade.ProfileStoreNeedsUpgradeError",
+        ErrorCode(
+            code="REFUSED_PROFILE_STORE_NEEDS_UPGRADE",
+            category=ErrorCategory.REFUSED,
+            message_key="errors.refused.profile_store_needs_upgrade",
+            retryable=True,
+            runbook_id=None,
+        ),
+    ),
+    (
         "cadrumo.adapters.persistence.profile.m145_communication_records.M145AdapterInputError",
         ErrorCode(
             code="FAIL_ADAPTER_M145_INPUT",

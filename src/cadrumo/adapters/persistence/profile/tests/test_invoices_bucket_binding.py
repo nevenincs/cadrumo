@@ -122,7 +122,7 @@ def test_loading_a_foreign_bucket_invoice_is_refused() -> None:
     )
 
     with pytest.raises(InvoicePersistenceError):
-        InvoiceCatalogueRepository(bucket_id=_BUCKET_A).load()
+        InvoiceCatalogueRepository(bucket_id=_BUCKET_A).adopt_stored_layout()
 
 
 def test_an_unattributed_invoice_still_round_trips() -> None:

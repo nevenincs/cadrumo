@@ -6,6 +6,7 @@ from collections.abc import Buffer, Callable, Generator, Iterable, Iterator, Map
 from contextlib import contextmanager
 from datetime import datetime
 from typing import NamedTuple, cast, override
+from weakref import WeakSet
 
 from sqlalchemy import Connection, Engine, String, bindparam, delete, select, text, type_coerce
 from sqlalchemy.engine import Result
@@ -100,6 +101,24 @@ class SecureObjectMigrationTarget(NamedTuple):
     current_version: int
 
 
+_ENGINES_WITH_TABLES: WeakSet[Engine] = WeakSet()
+"""The engines whose store tables this process has already seen or created."""
+
+
+def _ensure_tables(engine: Engine) -> None:
+    """Create the store's tables on ``engine`` unless this process already did.
+
+    A repository is constructed for every operation, and asking the database
+    whether its tables exist costs more than most reads it then serves.
+    """
+    if engine in _ENGINES_WITH_TABLES:
+        return
+    secure_objects_table.create(engine, checkfirst=True)
+    # Every row write advances its namespace counter, so the two tables exist together.
+    secure_namespace_generation_table.create(engine, checkfirst=True)
+    _ENGINES_WITH_TABLES.add(engine)
+
+
 class SecureObjectRepository(SecureObjectWriteOperations):
     """Repository over encrypted byte objects stored in the primary database."""
 
@@ -118,9 +137,7 @@ class SecureObjectRepository(SecureObjectWriteOperations):
         self._active_session_bucket_id = active_session_bucket_id
         self._require_secure_active_session = require_secure_active_session
         self._mutation_writer = mutation_writer
-        secure_objects_table.create(self._engine, checkfirst=True)
-        # Every row write advances its namespace counter, so the two tables exist together.
-        secure_namespace_generation_table.create(self._engine, checkfirst=True)
+        _ensure_tables(self._engine)
 
     def with_mutation_writer(self, mutation_writer: Callable[[Callable[[], None]], None]) -> SecureObjectRepository:
         """Return this repository's twin whose every commit ``mutation_writer`` admits.

@@ -51,6 +51,11 @@ def invoice_citation_lookup(bucket_id: str, invoice_id: str) -> str:
     return f"movement-citing-invoice:{bucket_id}:{invoice_id}"
 
 
+def invoice_citations_built_lookup(bucket_id: str) -> str:
+    """Return the lookup recording that every stored row of the bucket carries its invoice citation lookup."""
+    return f"movement-citations-built:{bucket_id}"
+
+
 def invoice_citation_routes(
     bucket_id: str, transaction_id: str, invoice_id: str | None
 ) -> tuple[SecureObjectRoute, ...]:

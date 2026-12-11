@@ -146,6 +146,20 @@ def _capabilities_named_by(profile_name: str) -> OperationCapabilities:
             permitted_effects=frozenset({OperationEffect.NONE}),
             close_policy=OperationClosePolicy.DETACH_ALLOWED,
         )
+    if profile_name == "EPHEMERAL_SECURE_INPUT_READ_CAPABILITIES":
+        return OperationCapabilities(
+            durability=OperationDurability.EPHEMERAL,
+            cancellation=OperationCancellation.UNSUPPORTED,
+            deadline=OperationDeadline.ABSENT,
+            replay=OperationReplayPolicy.NONE,
+            baseline=OperationBaselinePolicy.NONE,
+            request_storage=OperationRequestStoragePolicy.SECURE_REFERENCE,
+            sensitive_input=OperationSensitiveInputPolicy.SECURE_REFERENCE,
+            conflict_scope=OperationConflictScope.NONE,
+            owned_resources=frozenset(),
+            permitted_effects=frozenset({OperationEffect.NONE}),
+            close_policy=OperationClosePolicy.DETACH_ALLOWED,
+        )
     parsed = _PROFILE_NAME_GRAMMAR.fullmatch(profile_name)
     if parsed is None:
         raise ValueError(f"profile name does not spell a capability policy: {profile_name}")
