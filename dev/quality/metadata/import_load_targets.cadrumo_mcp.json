@@ -38,7 +38,9 @@
         "cadrumo_mcp.mcp.runtime_adapter",
         "cadrumo_mcp.mcp.runtime_admission",
         "cadrumo_mcp.mcp.runtime_cleanup",
+        "cadrumo_mcp.mcp.served_words",
         "cadrumo_mcp.mcp.server",
+        "cadrumo_mcp.mcp.service_build",
         "cadrumo_mcp.mcp.surfaces",
         "cadrumo_mcp.mcp.view_register"
       ]
