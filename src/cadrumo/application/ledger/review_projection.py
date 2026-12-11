@@ -13,6 +13,7 @@ from collections.abc import Callable
 
 from ...core.period import Period
 from ...domain.buckets.event import BucketEventObjectType, BucketEventType
+from ...domain.buckets.protocols import BucketEventKeyedReaderProtocol
 from ...domain.transactions.facets import transaction_review_status
 from ...domain.transactions.models import Transaction, TransactionCatalogue
 from ..review.filter import LedgerReviewStatus
@@ -247,6 +248,16 @@ def _transaction_ids_for_review_event_filters(
     issue: str | None,
     bucket_event_repository: BucketEventHistoryCoCommitWriterProtocol,
 ) -> frozenset[str]:
+    """Return the transactions an import's events concern or an import diagnostic of the asked kind flags.
+
+    A keyed history answers from the routes of that one import or kind
+    without decrypting an event; otherwise the bucket's import events are read.
+    """
+    if isinstance(bucket_event_repository, BucketEventKeyedReaderProtocol):
+        if import_id is not None:
+            return bucket_event_repository.transactions_of_import(import_id, diagnostic_kind=issue)
+        if issue is not None:
+            return bucket_event_repository.transactions_flagged_by(issue)
     events = bucket_event_repository.load().for_bucket(
         bucket_id,
         event_types=(

@@ -14,7 +14,7 @@ services to emit :class:`BucketEvent` history without importing the concrete
 
 from __future__ import annotations
 
-from collections.abc import Callable, Collection
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Protocol, runtime_checkable
 
@@ -98,24 +98,46 @@ class BucketEventPage:
     next_before: int | None
 
 
+@dataclass(frozen=True, slots=True)
+class BucketEventSelection:
+    """Which events a keyed read finds: those of any named object, named transaction or modelo, or all.
+
+    An event is anchored on its object, may name a ledger transaction in its
+    payload while anchored elsewhere, and may name the modelo it concerns.
+    ``every`` finds every event and makes the other fields redundant.
+    """
+
+    object_ids: frozenset[str] = frozenset()
+    named_transaction_ids: frozenset[str] = frozenset()
+    modelos: frozenset[str] = frozenset()
+    every: bool = False
+
+
 @runtime_checkable
 class BucketEventKeyedReaderProtocol(Protocol):
-    """Capability of a history repository that pages the events of named objects without reading the rest."""
+    """Capability of a history repository that reads events by key without reading the rest."""
 
     def page_events(
         self,
         *,
-        object_ids: Collection[str],
-        named_transaction_ids: Collection[str],
+        selection: BucketEventSelection,
         keep: Callable[[BucketEvent], bool],
         before: int | None,
         limit: int,
     ) -> BucketEventPage:
-        """Return at most ``limit`` kept events anchored on ``object_ids`` or naming ``named_transaction_ids``.
+        """Return at most ``limit`` kept events ``selection`` finds.
 
         Events are served newest recorded first, each once, before position
         ``before`` or from the newest when it is ``None``.
         """
+        ...
+
+    def transactions_of_import(self, import_batch_id: str, *, diagnostic_kind: str | None) -> frozenset[str]:
+        """Return the transactions an import's events concern, or those its diagnostics of one kind flag."""
+        ...
+
+    def transactions_flagged_by(self, diagnostic_kind: str) -> frozenset[str]:
+        """Return the transactions an import diagnostic of ``diagnostic_kind`` flags."""
         ...
 
 
@@ -124,4 +146,5 @@ __all__ = [
     "BucketEventHistoryRepositoryProtocol",
     "BucketEventKeyedReaderProtocol",
     "BucketEventPage",
+    "BucketEventSelection",
 ]

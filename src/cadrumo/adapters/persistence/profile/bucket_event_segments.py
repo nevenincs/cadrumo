@@ -16,7 +16,7 @@ from ....core.hashing import sha256_hex
 from ....core.models import STRICT_FROZEN_CONFIG
 from ....core.secure_object_write import SecureObjectRoute
 from ....domain.buckets.errors import BucketEventValidationError
-from ....domain.buckets.event import BucketEvent, bucket_event_order_key
+from ....domain.buckets.event import BucketEvent, BucketEventObjectType, BucketEventType, bucket_event_order_key
 
 #: Object-key prefix of an appended segment; the rest of the key is the segment id.
 SEGMENT_KEY_PREFIX = "segment:"
@@ -34,10 +34,21 @@ def event_segment_object_key(segment_id: str) -> str:
 
 #: Lookup every segment carries, so the segments no lookup names yet can be counted. A store whose
 #: segments were written before each event carried its own routes does not have it, so it is adopted again.
-SEGMENT_LOOKUP = "bucket-event:segment-of-routed-events"
+SEGMENT_LOOKUP = "bucket-event:segment-of-keyed-events"
 
 #: Payload entry by which an event anchored on one object names a ledger transaction.
 _NAMED_TRANSACTION_ENTRY = "transaction_id"
+
+#: Payload entry naming the modelo an event concerns.
+_MODELO_ENTRY = "modelo"
+
+#: Lookup every event is routed under, for readers of the whole history in record order.
+_EVERY_EVENT_LOOKUP = "bucket-event:every"
+
+#: The events by which a ledger transaction came in through an import or was flagged by one.
+_IMPORT_EVENT_TYPES = frozenset(
+    {BucketEventType.LEDGER_TRANSACTION_IMPORTED, BucketEventType.LEDGER_IMPORT_DIAGNOSTIC_RECORDED}
+)
 
 
 def event_object_lookup(object_id: str) -> str:
@@ -48,6 +59,65 @@ def event_object_lookup(object_id: str) -> str:
 def event_named_transaction_lookup(transaction_id: str) -> str:
     """Return the lookup that finds the segments holding an event that names ``transaction_id`` in its payload."""
     return f"bucket-event:names-transaction:{transaction_id}"
+
+
+def event_every_lookup() -> str:
+    """Return the lookup that finds every event, in the order the events were recorded."""
+    return _EVERY_EVENT_LOOKUP
+
+
+def event_modelo_lookup(modelo: str) -> str:
+    """Return the lookup that finds the events whose payload names ``modelo``."""
+    return f"bucket-event:modelo:{modelo}"
+
+
+def event_import_lookup(import_batch_id: str) -> str:
+    """Return the lookup whose route values are the transactions an import's events concern."""
+    return f"bucket-event:import:{import_batch_id}"
+
+
+def event_issue_lookup(diagnostic_kind: str) -> str:
+    """Return the lookup whose route values are the transactions an import diagnostic of ``diagnostic_kind`` flags."""
+    return f"bucket-event:issue:{diagnostic_kind}"
+
+
+def event_import_issue_lookup(import_batch_id: str, diagnostic_kind: str) -> str:
+    """Return the lookup of the transactions one import's diagnostic of ``diagnostic_kind`` flags.
+
+    The batch id is length-prefixed, so no pair of values spells another's lookup.
+    """
+    return f"bucket-event:import-issue:{len(import_batch_id)}:{import_batch_id}:{diagnostic_kind}"
+
+
+def _payload_text(event: BucketEvent, entry: str) -> str | None:
+    value = event.payload.get(entry)
+    return value if isinstance(value, str) and value else None
+
+
+def event_lookups(event: BucketEvent) -> tuple[str, ...]:
+    """Return the lookups whose routes name ``event`` itself: by its object, named transaction, modelo and all."""
+    lookups = [event_object_lookup(event.object_id), _EVERY_EVENT_LOOKUP]
+    named = named_transaction_id(event)
+    if named is not None:
+        lookups.append(event_named_transaction_lookup(named))
+    modelo = _payload_text(event, _MODELO_ENTRY)
+    if modelo is not None:
+        lookups.append(event_modelo_lookup(modelo))
+    return tuple(lookups)
+
+
+def import_event_lookups(event: BucketEvent) -> tuple[str, ...]:
+    """Return the lookups under which an import or import-diagnostic event names its transaction."""
+    if event.event_type not in _IMPORT_EVENT_TYPES or event.object_type is not BucketEventObjectType.LEDGER_TRANSACTION:
+        return ()
+    batch = _payload_text(event, "import_batch_id")
+    kind = _payload_text(event, "diagnostic_kind")
+    lookups = [event_import_lookup(batch)] if batch is not None else []
+    if kind is not None:
+        lookups.append(event_issue_lookup(kind))
+        if batch is not None:
+            lookups.append(event_import_issue_lookup(batch, kind))
+    return tuple(lookups)
 
 
 def named_transaction_id(event: BucketEvent) -> str | None:
@@ -67,8 +137,11 @@ def routed_event(value: str) -> tuple[str, str]:
 
 
 def event_segment_routes(segment_id: str, events: Iterable[BucketEvent]) -> tuple[SecureObjectRoute, ...]:
-    """Return the lookups a segment is found by: its own, then one per event for its object and named transaction.
+    """Return the lookups a segment is found by: its own, then each event's.
 
+    An event is routed under every lookup of :func:`event_lookups` with a value
+    naming the event, and under those of :func:`import_event_lookups` with the
+    transaction it concerns as the value, so those reads need no decryption.
     The event routes follow the events' order, so the route ids a write is
     given keep the order the events occurred in, and a page of one object's
     events read by route id is in that order.
@@ -76,10 +149,10 @@ def event_segment_routes(segment_id: str, events: Iterable[BucketEvent]) -> tupl
     routes = [SecureObjectRoute(lookup_key=SEGMENT_LOOKUP, value=segment_id)]
     for event in sorted(events, key=bucket_event_order_key):
         value = event_route_value(segment_id, event.event_id)
-        routes.append(SecureObjectRoute(lookup_key=event_object_lookup(event.object_id), value=value))
-        named = named_transaction_id(event)
-        if named is not None:
-            routes.append(SecureObjectRoute(lookup_key=event_named_transaction_lookup(named), value=value))
+        routes.extend(SecureObjectRoute(lookup_key=lookup, value=value) for lookup in event_lookups(event))
+        routes.extend(
+            SecureObjectRoute(lookup_key=lookup, value=event.object_id) for lookup in import_event_lookups(event)
+        )
     return tuple(routes)
 
 

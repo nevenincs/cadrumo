@@ -68,17 +68,23 @@ from ....domain.buckets.event import (
     verify_bucket_event_id,
 )
 from ....domain.buckets.event_repository import BucketEventHistoryPersistenceError
-from ....domain.buckets.protocols import BucketEventPage
+from ....domain.buckets.protocols import BucketEventPage, BucketEventSelection
 from ..storage.secure_object_namespaces import BUCKET_EVENT_HISTORY_NAMESPACE
 from .bucket_event_segments import (
     SEGMENT_LOOKUP,
     BucketEventHistorySegment,
+    event_every_lookup,
+    event_import_issue_lookup,
+    event_import_lookup,
+    event_issue_lookup,
+    event_lookups,
+    event_modelo_lookup,
     event_named_transaction_lookup,
     event_object_lookup,
     event_segment_id,
     event_segment_object_key,
     event_segment_routes,
-    named_transaction_id,
+    import_event_lookups,
     routed_event,
 )
 from .secure_enveloped_document import ProfileEnvelopedModelSecurePersistence
@@ -390,31 +396,30 @@ class BucketEventHistoryRepository:
     def page_events(
         self,
         *,
-        object_ids: Collection[str],
-        named_transaction_ids: Collection[str],
+        selection: BucketEventSelection,
         keep: Callable[[BucketEvent], bool],
         before: int | None,
         limit: int,
     ) -> BucketEventPage:
-        """Return one page of the kept events anchored on ``object_ids`` or naming ``named_transaction_ids``.
+        """Return one page of the kept events ``selection`` finds, newest recorded first.
 
-        Every stored event has a route per object it is anchored on and per
-        transaction it names, so the page reads only those lookups' routes
-        from their index, newest first, and decrypts only the segments of the
-        events it serves: the cost is the page's, however many events the
-        history records. An event two of the lookups find is served once. The
-        events a writer stored whole since the profile was opened have no
-        route; they follow every routed event, newest first, at positions
-        below one.
+        Every stored event has a route under each lookup of
+        :func:`~.bucket_event_segments.event_lookups` (its object, the
+        transaction it names, its modelo, and the lookup of every event), so
+        the page reads only the asked lookups' routes from their index and
+        decrypts only the segments of the events it serves: the cost is the
+        page's, however many events the history records. An event two of the
+        lookups find is served once. The events a writer stored whole since the
+        profile was opened have no route; they follow every routed event,
+        newest first, at positions below one.
 
         Raises:
             ProfileStoreNeedsUpgradeError: A stored segment has no lookup yet.
             StorageValidationError: ``limit`` is less than 1.
         """
         base = self._require_segment_lookups()
-        anchors, named = frozenset(object_ids), frozenset(named_transaction_ids)
-        lookups = [event_object_lookup(object_id) for object_id in sorted(anchors)]
-        lookups += [event_named_transaction_lookup(transaction_id) for transaction_id in sorted(named)]
+        asked = _selected_lookups(selection)
+        lookups = sorted(asked)
         served: list[tuple[int, BucketEvent]] = []
         position = before
         routed_done = not lookups or (position is not None and position <= 0)
@@ -439,9 +444,7 @@ class BucketEventHistoryRepository:
                 (
                     event
                     for event in base.events.values()
-                    if (event.object_id in anchors or named_transaction_id(event) in named)
-                    and event.event_id not in routed
-                    and keep(event)
+                    if not asked.isdisjoint(event_lookups(event)) and event.event_id not in routed and keep(event)
                 ),
                 key=bucket_event_order_key,
                 reverse=True,
@@ -451,6 +454,42 @@ class BucketEventHistoryRepository:
         page = served[:limit]
         next_before = page[-1][0] if len(served) > limit else None
         return BucketEventPage(events=tuple(event for _position, event in page), next_before=next_before)
+
+    def transactions_of_import(self, import_batch_id: str, *, diagnostic_kind: str | None) -> frozenset[str]:
+        """Return the transactions an import's events concern, or those its diagnostics of one kind flag.
+
+        Raises:
+            ProfileStoreNeedsUpgradeError: A stored segment has no lookup yet.
+        """
+        if diagnostic_kind is None:
+            return self._transactions_routed_by(event_import_lookup(import_batch_id))
+        return self._transactions_routed_by(event_import_issue_lookup(import_batch_id, diagnostic_kind))
+
+    def transactions_flagged_by(self, diagnostic_kind: str) -> frozenset[str]:
+        """Return the transactions an import diagnostic of ``diagnostic_kind`` flags.
+
+        Raises:
+            ProfileStoreNeedsUpgradeError: A stored segment has no lookup yet.
+        """
+        return self._transactions_routed_by(event_issue_lookup(diagnostic_kind))
+
+    def _transactions_routed_by(self, lookup: str) -> frozenset[str]:
+        """Return the transactions one import lookup's routes name.
+
+        Each import or import-diagnostic event is routed with its transaction
+        as the value, so this reads that lookup's routes and decrypts nothing;
+        the events a writer stored whole since the profile was opened are
+        added from the history document.
+        """
+        base = self._require_segment_lookups()
+        found = {event.object_id for event in base.events.values() if lookup in import_event_lookups(event)}
+        before: int | None = None
+        while routes := self._objects.page_route_values(
+            _NAMESPACE, (lookup,), before_route_id=before, limit=_SEGMENT_PAGE
+        ):
+            found.update(value for _route_id, value in routes)
+            before = routes[-1][0]
+        return frozenset(found)
 
     def _routed_event_ids(self, lookups: Sequence[str]) -> frozenset[str]:
         """Return the ids of every event the lookups' routes name: the events of the objects asked about."""
@@ -706,6 +745,19 @@ class BucketEventHistoryRepository:
         if expected_revision_id is not None:
             return write.model_copy(update={"expected_revision_id": expected_revision_id})
         return write
+
+
+def _selected_lookups(selection: BucketEventSelection) -> frozenset[str]:
+    """Return the lookups whose routes name the events ``selection`` finds."""
+    if selection.every:
+        return frozenset({event_every_lookup()})
+    return frozenset(
+        {
+            *(event_object_lookup(object_id) for object_id in selection.object_ids),
+            *(event_named_transaction_lookup(transaction_id) for transaction_id in selection.named_transaction_ids),
+            *(event_modelo_lookup(modelo) for modelo in selection.modelos),
+        }
+    )
 
 
 def _refuse_older_segments(_object_keys: tuple[str, ...]) -> None:

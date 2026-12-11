@@ -22,7 +22,7 @@ from pydantic import BaseModel, PositiveInt
 
 from ...core.models import STRICT_FROZEN_CONFIG
 from ...domain.buckets.event import BucketEvent, BucketEventObjectType, BucketEventType, bucket_event_order_key
-from ...domain.buckets.protocols import BucketEventKeyedReaderProtocol, BucketEventPage
+from ...domain.buckets.protocols import BucketEventKeyedReaderProtocol, BucketEventPage, BucketEventSelection
 from .actions_common import resolve_bucket_event_repository, resolve_transaction_repository
 
 if TYPE_CHECKING:
@@ -185,7 +185,10 @@ def read_ledger_history(
 
     if isinstance(event_repo, BucketEventKeyedReaderProtocol):
         page = event_repo.page_events(
-            object_ids=anchored, named_transaction_ids=anchored, keep=keep, before=query.before, limit=query.limit
+            selection=BucketEventSelection(object_ids=frozenset(anchored), named_transaction_ids=frozenset(anchored)),
+            keep=keep,
+            before=query.before,
+            limit=query.limit,
         )
     else:
         page = _page_of_whole_history(tuple(event_repo.load().values()), keep, query.before, query.limit)
