@@ -31,13 +31,19 @@ from cadrumo.tests.process_support import fixture_arguments, fixture_environment
 from cadrumo_client.contracts.contracts import ClientHello, RefusalError
 from cadrumo_client.contracts.operation_access import OperationContract, OperationContractReply
 from cadrumo_client.contracts.profile_access import AccessRefusal, ProfileLogin, ProfileStatus
-from cadrumo_client.contracts.service_access import ApplicationAttach, ApplicationAttached, DoorSwitch, ServiceConnect
+from cadrumo_client.contracts.service_access import (
+    ApplicationAttach,
+    ApplicationAttached,
+    DoorSwitch,
+    DoorSwitchOff,
+    DoorSwitchState,
+    ServiceConnect,
+)
 from cadrumo_client.transport.door_admission import (
     connect_door,
     follow_door_switch,
     register_door,
     request_door_ticket,
-    switch_door_off,
 )
 from cadrumo_client.transport.framing import VerifiedConnection
 
@@ -88,6 +94,21 @@ def _attach(connection: VerifiedConnection) -> dict[str, object]:
         return {"refused": refused.reason.value}
     if isinstance(reply, ApplicationAttached):
         return {"attached": str(reply.connection_id)}
+    if isinstance(reply, AccessRefusal):
+        return {"refusal": reply.code.value}
+    return {"unexpected": type(reply).__name__}
+
+
+def _switch_off(connection: VerifiedConnection) -> dict[str, object]:
+    """Turn the door's switch off on the attached connection, as the desktop application does."""
+    request = DoorSwitchOff(request_id=uuid4())
+    try:
+        with connection.held_exchange(request, request.request_id, deadline=time.monotonic() + _SECONDS) as held:
+            reply = held.reply().root
+    except RefusalError as refused:
+        return {"refused": refused.reason.value}
+    if isinstance(reply, DoorSwitchState):
+        return {"switch": [reply.switch.on, reply.switch.revision]}
     if isinstance(reply, AccessRefusal):
         return {"refusal": reply.code.value}
     return {"unexpected": type(reply).__name__}
@@ -271,14 +292,7 @@ def _desktop(root: Path, namespace: str, version: str) -> None:
             door = _DoorChild([str(root), namespace, version])
             _answer({"door_pid": door.pid})
         elif command == "switch_off":
-            if attach is None:
-                _answer({"unexpected": "no attach"})
-            else:
-                try:
-                    switch = switch_door_off(attach, deadline=time.monotonic() + _SECONDS)
-                    _answer({"switch": [switch.on, switch.revision]})
-                except RefusalError as refused:
-                    _answer({"refused": refused.reason.value})
+            _answer(_switch_off(attach) if attach is not None else {"unexpected": "no attach"})
         elif command == "register":
             _answer(_register(attach, door, rest[0], rest[1]))
         elif command == "to_door":

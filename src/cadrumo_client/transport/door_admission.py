@@ -28,8 +28,6 @@ from ..contracts.service_access import (
     DoorRegistered,
     DoorRegistration,
     DoorSwitch,
-    DoorSwitchOff,
-    DoorSwitchState,
     DoorTicketIssued,
     DoorTicketRequest,
     KeyVerification,
@@ -128,13 +126,3 @@ def follow_door_switch(
             receive(event.switch)
 
     return connection.subscribe_session_events(heard, disconnected=disconnected)
-
-
-def switch_door_off(connection: VerifiedTransport, *, deadline: float) -> DoorSwitch:
-    """Turn the door's switch off on the desktop application's attached connection, signed in or not."""
-    request = DoorSwitchOff(request_id=uuid4())
-    with connection.held_exchange(request, request.request_id, deadline=deadline) as held:
-        reply = held.reply().root
-    if not isinstance(reply, DoorSwitchState):
-        raise _refused(reply)
-    return reply.switch
