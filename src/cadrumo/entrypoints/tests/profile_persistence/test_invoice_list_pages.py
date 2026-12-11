@@ -399,3 +399,97 @@ def test_a_limit_outside_the_page_bounds_is_refused() -> None:
         InvoiceListRequest(profile_id=_PROFILE, limit=0)
     with pytest.raises(ValidationError):
         InvoiceListRequest(profile_id=_PROFILE, limit=PAGE_LIMIT_MAX + 1)
+
+
+def test_a_narrowing_to_named_invoices_serves_exactly_those_newest_first(
+    objects: SecureObjectRepository, operation: PinnedAuthorityOperation
+) -> None:
+    invoices = _store(objects, range(1, 9))
+    whole = {
+        snapshot.invoice_id: snapshot for snapshot in _list(InvoiceListRequest(profile_id=_PROFILE), operation).items
+    }
+    named = (invoices[1].invoice_id, invoices[6].invoice_id, "f" * 64)
+
+    page = _list(InvoiceListRequest(profile_id=_PROFILE, invoice_ids=named), operation)
+
+    assert [snapshot.invoice_number for snapshot in page.items] == ["PAG-0007", "PAG-0002"]
+    assert all(snapshot == whole[snapshot.invoice_id] for snapshot in page.items)
+    assert page.next_cursor is None
+
+
+def test_a_narrowing_to_movements_serves_the_invoices_that_cite_them(
+    objects: SecureObjectRepository, operation: PinnedAuthorityOperation
+) -> None:
+    invoices = _store(objects, range(1, 7), received=frozenset({4}))
+    first = _linked_transfer(objects, invoices[1], "cobro-2")
+    second = _linked_transfer(objects, invoices[3], "pago-4")
+    unlinked = "e" * 64
+
+    both = _list(InvoiceListRequest(profile_id=_PROFILE, transaction_ids=(first, second, unlinked)), operation)
+    issued = _list(
+        InvoiceListRequest(profile_id=_PROFILE, transaction_ids=(first, second), kind=InvoiceKind.ISSUED), operation
+    )
+    none = _list(InvoiceListRequest(profile_id=_PROFILE, transaction_ids=(unlinked,)), operation)
+
+    assert [snapshot.invoice_number for snapshot in both.items] == ["PAG-0004", "PAG-0002"]
+    assert [snapshot.invoice_number for snapshot in issued.items] == ["PAG-0002"]
+    assert none.items == () and none.next_cursor is None
+
+
+def test_a_narrowing_reads_the_same_statements_whatever_else_is_stored(
+    objects: SecureObjectRepository, operation: PinnedAuthorityOperation
+) -> None:
+    invoices = _store(objects, range(1, 4))
+    named = (invoices[0].invoice_id, invoices[2].invoice_id)
+    with _statements(objects._engine) as few:
+        _list(InvoiceListRequest(profile_id=_PROFILE, invoice_ids=named), operation)
+
+    _store(objects, range(4, 124))
+    with _statements(objects._engine) as many:
+        served = _list(InvoiceListRequest(profile_id=_PROFILE, invoice_ids=named), operation)
+
+    assert len(served.items) == 2
+    assert many == few
+
+
+def test_issue_dates_bound_the_pages_on_both_days_included(
+    objects: SecureObjectRepository, operation: PinnedAuthorityOperation
+) -> None:
+    _store(objects, range(1, 10))
+    first, last = _FIRST_DAY + timedelta(days=3), _FIRST_DAY + timedelta(days=7)
+    pages: list[tuple[CatalogueInvoiceSnapshot, ...]] = []
+    cursor: str | None = None
+    while True:
+        page = _list(
+            InvoiceListRequest(profile_id=_PROFILE, issued_from=first, issued_to=last, limit=2, cursor=cursor),
+            operation,
+        )
+        pages.append(page.items)
+        if page.next_cursor is None:
+            break
+        cursor = page.next_cursor
+
+    listed = [snapshot.invoice_number for page in pages for snapshot in page]
+    assert listed == [f"PAG-{number:04d}" for number in (7, 6, 5, 4, 3)]
+    assert all(len(page) <= 2 for page in pages)
+    from_only = _list(InvoiceListRequest(profile_id=_PROFILE, issued_from=_FIRST_DAY + timedelta(days=8)), operation)
+    assert [snapshot.invoice_number for snapshot in from_only.items] == ["PAG-0009", "PAG-0008"]
+
+
+def test_a_narrowing_is_refused_with_a_cursor_a_second_narrowing_dates_or_a_repeated_key() -> None:
+    one, other = "a" * 64, "b" * 64
+    cursor = encode_page_cursor(
+        ("2030-01-01", one), operation=INVOICE_LIST_OPERATION_DEFINITION_ID, profile_id=_PROFILE
+    )
+    with pytest.raises(ValidationError):
+        InvoiceListRequest(profile_id=_PROFILE, invoice_ids=(one,), cursor=cursor)
+    with pytest.raises(ValidationError):
+        InvoiceListRequest(profile_id=_PROFILE, invoice_ids=(one,), transaction_ids=(other,))
+    with pytest.raises(ValidationError):
+        InvoiceListRequest(profile_id=_PROFILE, transaction_ids=(one,), issued_from=_FIRST_DAY)
+    with pytest.raises(ValidationError):
+        InvoiceListRequest(profile_id=_PROFILE, invoice_ids=(one, one))
+    with pytest.raises(ValidationError):
+        InvoiceListRequest(profile_id=_PROFILE, invoice_ids=tuple(f"{index:064x}" for index in range(65)))
+    with pytest.raises(ValidationError):
+        InvoiceListRequest(profile_id=_PROFILE, issued_from=_FIRST_DAY, issued_to=_FIRST_DAY - timedelta(days=1))

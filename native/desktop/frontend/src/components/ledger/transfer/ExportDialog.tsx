@@ -390,18 +390,18 @@ export function ExportDialog({
   const copyInvoices = async () => {
     setCopied(null);
     try {
-      // A copy holds every invoice, read in batches.
-      const read = await readLedgerAllPages(port, "ledger.invoice.list", {});
-      if (read.kind !== "answer") throw new Error("unread");
       const span = period ? periodBounds(period) : null;
       // A period whose days are not served cannot be told from every
       // period: nothing is copied for it.
       if (period && span === null) throw new Error("period not served");
-      const invoices = read.result.filter(
-        (invoice) =>
-          !span ||
-          (invoice.issued_at >= span.from && invoice.issued_at <= span.to),
+      // A copy holds every invoice issued in the period, read in batches.
+      const read = await readLedgerAllPages(
+        port,
+        "ledger.invoice.list",
+        span ? { issued_from: span.from, issued_to: span.to } : {},
       );
+      if (read.kind !== "answer") throw new Error("unread");
+      const invoices = read.result;
       await copy(invoicesTsv(t, locale, invoices));
       setCopied(
         t("desktop.ledger.export.copied_invoices", { count: invoices.length }),

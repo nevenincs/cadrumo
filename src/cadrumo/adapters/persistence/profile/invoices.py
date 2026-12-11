@@ -323,16 +323,30 @@ class InvoiceCatalogueRepository:
         does not hold is absent from the result.
         """
         self._require_row_layout()
-        return self._authenticated(tuple(dict.fromkeys(invoice_ids)))
+        return self._authenticated(tuple(dict.fromkeys(invoice_ids)), named_by_index=False)
 
-    def invoice_page(self, *, limit: int, after: tuple[date, str] | None = None) -> tuple[tuple[date, str], ...]:
-        """Return up to ``limit`` ``(issue date, invoice id)`` pairs, newest first, after ``after``, from the index."""
+    def invoice_page(
+        self,
+        *,
+        limit: int,
+        after: tuple[date, str] | None = None,
+        issued_from: date | None = None,
+        issued_to: date | None = None,
+    ) -> tuple[tuple[date, str], ...]:
+        """Return up to ``limit`` ``(issue date, invoice id)`` pairs, newest first, after ``after``, from the index.
+
+        ``issued_from`` and ``issued_to`` keep the invoices issued on those days and between them.
+        """
         self._require_row_layout()
         with self._objects.guarded_session_scope() as session:
-            return invoice_id_page(session, limit=limit, after=after)
+            return invoice_id_page(session, limit=limit, after=after, issued_from=issued_from, issued_to=issued_to)
 
-    def _authenticated(self, invoice_ids: Sequence[str]) -> StoredInvoiceCatalogue:
-        """Decode the rows of ``invoice_ids`` as authenticated records, in the order given."""
+    def _authenticated(self, invoice_ids: Sequence[str], *, named_by_index: bool = True) -> StoredInvoiceCatalogue:
+        """Decode the rows of ``invoice_ids`` as authenticated records, in the order given.
+
+        Ids the index named must each have a row. Ids a caller named are
+        answered with the rows held: one removed since it was named is absent.
+        """
         records: dict[str, Mapping[str, object]] = {}
         for record in self._stored_records(invoice_ids):
             document = decode_enveloped_payload(
@@ -345,7 +359,12 @@ class InvoiceCatalogueRepository:
             if not isinstance(invoice_id, str):
                 raise InvoicePersistenceError("a stored invoice row carries no invoice id")
             records[invoice_id] = document
-        catalogue = decode_authenticated_invoice_catalogue(_in_index_order(invoice_ids, records))
+        ordered = (
+            _in_index_order(invoice_ids, records)
+            if named_by_index
+            else {invoice_id: records[invoice_id] for invoice_id in invoice_ids if invoice_id in records}
+        )
+        catalogue = decode_authenticated_invoice_catalogue(ordered)
         self._refuse_foreign_buckets(catalogue.attributed_bucket_ids(), direction="read from")
         return catalogue
 

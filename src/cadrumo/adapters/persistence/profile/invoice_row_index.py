@@ -68,13 +68,20 @@ def invoice_id_page(
     *,
     limit: int,
     after: tuple[date, str] | None = None,
+    issued_from: date | None = None,
+    issued_to: date | None = None,
 ) -> tuple[tuple[date, str], ...]:
     """Return up to ``limit`` ``(issue date, invoice id)`` pairs, newest first, after the ``after`` pair.
 
     The order is the issue date descending and then the id descending, which
     is total, so the last pair of one page is the ``after`` of the next.
+    ``issued_from`` and ``issued_to`` bound the issue dates, both included.
     """
     statement = select(_INDEX.c.issued_at, _INDEX.c.invoice_id)
+    if issued_from is not None:
+        statement = statement.where(_INDEX.c.issued_at >= issued_from)
+    if issued_to is not None:
+        statement = statement.where(_INDEX.c.issued_at <= issued_to)
     if after is not None:
         issued_at, invoice_id = after
         statement = statement.where(

@@ -35,7 +35,7 @@ import {
   rowsById,
   type LedgerReadFailure,
 } from "../../../shell/ledgerWindow";
-import { readLedgerAllPages } from "../useLedgerPages";
+import { readLedgerKeyed } from "../useLedgerPages";
 import { useStrings, type Translate } from "../../../shell/strings";
 import type { SealedProgress, SealedRead } from "../useSealedMovements";
 import type { Finding, WritePause } from "../WritePause";
@@ -123,12 +123,24 @@ function stepName(
     : t("desktop.ledger.paused.what_movements", { count: ids.length });
 }
 
-/** Reads the catalogue for the invoices staged links name; null where it
- * could not be read. */
+/** Reads the invoices the staged links and unlinks name, each by its id;
+ * null where they could not be read. */
 async function readInvoices(
   port: LedgerPort,
+  staged: StagedContent,
 ): Promise<CatalogueInvoiceSnapshot[] | null> {
-  const listed = await readLedgerAllPages(port, "ledger.invoice.list", {});
+  const named = staged.actions.flatMap((action) =>
+    action.kind === "link" || action.kind === "unlink"
+      ? [action.invoiceId]
+      : [],
+  );
+  const listed = await readLedgerKeyed(
+    port,
+    "ledger.invoice.list",
+    {},
+    "invoice_ids",
+    named,
+  );
   return listed.kind === "answer" ? listed.result : null;
 }
 
@@ -319,11 +331,7 @@ export function useLedgerApply({
       changedSinceRead(staged, before, answer.rows),
       staged,
     );
-    const invoices = staged.actions.some(
-      (action) => action.kind === "link" || action.kind === "unlink",
-    )
-      ? await readInvoices(port)
-      : [];
+    const invoices = await readInvoices(port, staged);
     const { sealed, unread } = await sealedOf(
       [...stagedMovements(staged)],
       (done, total) => {
@@ -378,7 +386,7 @@ export function useLedgerApply({
   /** Reads the catalogue again where the review could not read it. */
   const rereadInvoices = useCallback(async () => {
     const mine = asked.current;
-    const invoices = await readInvoices(port);
+    const invoices = await readInvoices(port, latest.current);
     if (asked.current !== mine) return;
     setState((current) =>
       current.phase === "ready" ? { ...current, invoices } : current,

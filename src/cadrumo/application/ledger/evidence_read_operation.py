@@ -44,7 +44,7 @@ from ..operations.models import (
 )
 from ..operations.operation_definition import OperationDefinition, build_single_phase_definition
 from ..operations.owner import OperationExecutorContext
-from ..operations.page_contract import PageRequest, PageResult, page_position
+from ..operations.page_contract import KEYED_NARROWING_MAX, PageRequest, PageResult, keyed_narrowing, page_position
 from ..operations.person_act_declaration import OperationPersonAct
 from ..operations.refusal_evidence import OperationRefusalEvidence
 from ..operations.registry import (
@@ -87,15 +87,11 @@ class LedgerEvidenceListRequest(PageRequest):
     model_config = STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 
     profile_id: UUID
-    attachment_ids: tuple[Hex64Str, ...] | None = Field(default=None, min_length=1, max_length=64)
+    attachment_ids: tuple[Hex64Str, ...] | None = Field(default=None, min_length=1, max_length=KEYED_NARROWING_MAX)
 
     @model_validator(mode="after")
     def _keyed_narrowing_is_one_page(self) -> LedgerEvidenceListRequest:
-        if self.attachment_ids is not None:
-            if self.cursor is not None:
-                raise ValueError("a narrowing to attachments is served in one page, without a cursor")
-            if len(set(self.attachment_ids)) != len(self.attachment_ids):
-                raise ValueError("attachment_ids must not repeat an attachment")
+        keyed_narrowing({"attachment_ids": self.attachment_ids}, cursor=self.cursor)
         return self
 
 

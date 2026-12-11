@@ -32,7 +32,7 @@ from __future__ import annotations
 import base64
 import binascii
 import bisect
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Annotated, Final
 from uuid import UUID
@@ -43,6 +43,7 @@ from ...core.errors.hierarchy import CadrumoError
 from ...core.hashing import canonical_json_bytes, sha256_hex
 
 __all__ = [
+    "KEYED_NARROWING_MAX",
     "PAGE_CURSOR_MAX_LENGTH",
     "PAGE_LIMIT_DEFAULT",
     "PAGE_LIMIT_MAX",
@@ -54,6 +55,7 @@ __all__ = [
     "PageResult",
     "PageSortKey",
     "encode_page_cursor",
+    "keyed_narrowing",
     "page_position",
     "rows_after",
     "served_page",
@@ -67,6 +69,9 @@ PAGE_LIMIT_MAX: Final = 500
 
 PAGE_CURSOR_MAX_LENGTH: Final = 512
 """The longest cursor accepted, which bounds the sort key it may carry."""
+
+KEYED_NARROWING_MAX: Final = 64
+"""The most keys one narrowing names, so its rows always fit one page."""
 
 _DIGEST_LENGTH: Final = 32
 _SEPARATOR: Final = "."
@@ -180,6 +185,31 @@ def page_position(request: PageRequest, *, operation: str, profile_id: UUID) -> 
         None if request.cursor is None else _decode_cursor(request.cursor, operation=operation, profile_id=profile_id)
     )
     return PagePosition(operation=operation, profile_id=profile_id, limit=request.limit, after=after)
+
+
+def keyed_narrowing(narrowings: Mapping[str, Sequence[object] | None], *, cursor: str | None) -> str | None:
+    """Return the name of the one narrowing a list request gives, or ``None`` when it gives none.
+
+    A list narrowed to named keys reads their rows by key and serves them in
+    one page, so it takes no cursor, names no key twice, and is narrowed one
+    way at a time. Every list that takes such a narrowing checks it here.
+
+    Raises:
+        ValueError: More than one narrowing is given, one comes with a
+            cursor, or one repeats a key.
+    """
+    given = [name for name, keys in narrowings.items() if keys is not None]
+    if not given:
+        return None
+    if len(given) > 1:
+        raise ValueError(f"a list is narrowed one way at a time, not by {' and '.join(given)}")
+    (name,) = given
+    keys = narrowings[name]
+    if cursor is not None:
+        raise ValueError(f"a narrowing by {name} is served in one page, without a cursor")
+    if keys is not None and len(set(keys)) != len(keys):
+        raise ValueError(f"{name} must not repeat a key")
+    return name
 
 
 def served_page[RowT](

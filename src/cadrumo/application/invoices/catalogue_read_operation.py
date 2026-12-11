@@ -20,6 +20,8 @@ from pydantic import BaseModel, Field, model_validator
 from cadrumo_client.contracts.access_refusals import AccessDenialCode
 
 from ...core.async_cleanup import await_cancellation_complete
+from ...core.errors.hierarchy import CoreValidationError
+from ...core.hex import Hex64Str
 from ...core.identity.hex_ids import InvoiceId
 from ...core.models import STRICT_FROZEN_HIDDEN_INPUT_CONFIG
 from ...core.operations import (
@@ -47,6 +49,7 @@ from ..operations.models import CredentialFreeOperationRequest, OperationRequest
 from ..operations.operation_definition import OperationDefinition, build_single_phase_definition
 from ..operations.owner import OperationExecutorContext
 from ..operations.page_contract import (
+    KEYED_NARROWING_MAX,
     PAGE_LIMIT_DEFAULT,
     PageCursor,
     PageCursorRefusedError,
@@ -55,6 +58,7 @@ from ..operations.page_contract import (
     PageRequest,
     PageResult,
     encode_page_cursor,
+    keyed_narrowing,
     page_position,
 )
 from ..operations.person_act_declaration import OperationPersonAct
@@ -78,12 +82,33 @@ class InvoiceListRequest(CredentialFreeOperationRequest):
     The list returns at most ``limit`` invoices, newest issue date first, and
     the result names the ``cursor`` of the page after it; only that page is
     read. Every invoice is read by following that cursor to its end.
+    ``issued_from`` and ``issued_to`` keep the invoices issued on those days
+    and between them.
+
+    ``invoice_ids`` narrows the list to those invoices, and
+    ``transaction_ids`` to the invoices that cite those movements; either is
+    read by key and served newest first in one page with no cursor.
     """
 
     profile_id: UUID
     kind: InvoiceKind | None = None
+    issued_from: date | None = None
+    issued_to: date | None = None
+    invoice_ids: tuple[InvoiceId, ...] | None = Field(default=None, min_length=1, max_length=KEYED_NARROWING_MAX)
+    transaction_ids: tuple[Hex64Str, ...] | None = Field(default=None, min_length=1, max_length=KEYED_NARROWING_MAX)
     limit: PageLimit = PAGE_LIMIT_DEFAULT
     cursor: PageCursor | None = None
+
+    @model_validator(mode="after")
+    def _narrowed_one_way(self) -> Self:
+        narrowed = keyed_narrowing(
+            {"invoice_ids": self.invoice_ids, "transaction_ids": self.transaction_ids}, cursor=self.cursor
+        )
+        if narrowed is not None and (self.issued_from is not None or self.issued_to is not None):
+            raise ValueError(f"a narrowing by {narrowed} takes no issue dates")
+        if self.issued_from is not None and self.issued_to is not None and self.issued_to < self.issued_from:
+            raise ValueError("issued_to must not precede issued_from")
+        return self
 
 
 class InvoiceViewRequest(BaseModel):
@@ -344,6 +369,16 @@ def _linked_movements(
     }
 
 
+def _named_invoice_ids(payload: InvoiceListRequest, ports: InvoiceInspectionReadPorts) -> tuple[str, ...] | None:
+    """Return the ids a keyed narrowing names, each found by key, or ``None`` for a list that is not narrowed."""
+    if payload.invoice_ids is not None:
+        return payload.invoice_ids
+    if payload.transaction_ids is None:
+        return None
+    citing = ports.invoices.invoice_ids_citing_transactions(payload.transaction_ids)
+    return tuple(dict.fromkeys(invoice_id for ids in citing.values() for invoice_id in ids))
+
+
 def _capture_invoice_page(
     payload: InvoiceListRequest,
     ports: InvoiceInspectionReadPorts,
@@ -359,9 +394,26 @@ def _capture_invoice_page(
     limit = asked.limit
     position = _listed_after(asked)
     chosen: list[Invoice] = []
-    more = True
+    named = _named_invoice_ids(payload, ports)
+    more = named is None
+    if named is not None:
+        stored = _own_invoices(ports.invoices.load_authenticated_by_ids(named), profile)
+        found = (stored.get(invoice_id) for invoice_id in stored.invoice_ids())
+        chosen = sorted(
+            (
+                invoice
+                for invoice in found
+                if invoice is not None and (payload.kind is None or invoice.kind is payload.kind)
+            ),
+            key=lambda invoice: (invoice.issued_at, invoice.invoice_id),
+            reverse=True,
+        )
+        if len(chosen) > limit:
+            raise CoreValidationError("more invoices answer this narrowing than the page limit allows")
     while more and len(chosen) < limit:
-        pairs = ports.invoices.invoice_page(limit=limit, after=position)
+        pairs = ports.invoices.invoice_page(
+            limit=limit, after=position, issued_from=payload.issued_from, issued_to=payload.issued_to
+        )
         more = len(pairs) == limit
         stored = _own_invoices(ports.invoices.load_authenticated_by_ids(invoice_id for _, invoice_id in pairs), profile)
         for index, pair in enumerate(pairs):

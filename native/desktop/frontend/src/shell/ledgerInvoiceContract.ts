@@ -518,11 +518,20 @@ export type InvoiceListProjection = {
  *
  * The list returns at most `limit` invoices, newest issue date first, and the
  * result names the `cursor` of the page after it; only that page is read.
- * Every invoice is read by following that cursor to its end.
+ * Every invoice is read by following that cursor to its end. `issued_from` and
+ * `issued_to` keep the invoices issued on those days and between them.
+ *
+ * `invoice_ids` narrows the list to those invoices, and `transaction_ids` to
+ * the invoices that cite those movements; either is read by key and served
+ * newest first in one page with no cursor.
  */
 export type InvoiceListRequest = {
   profile_id: string;
   kind?: InvoiceKind | null;
+  issued_from?: string | null;
+  issued_to?: string | null;
+  invoice_ids?: InvoiceId[] | null;
+  transaction_ids?: string[] | null;
   limit?: PageLimit;
   cursor?: PageCursor | null;
 };

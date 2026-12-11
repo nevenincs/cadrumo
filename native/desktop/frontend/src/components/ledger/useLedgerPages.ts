@@ -77,10 +77,13 @@ export function useLedgerPages<D extends LedgerDefinitionId>(
       const payload = latest.current;
       if (payload === null) return;
       const mine = ++generation.current;
+      // A re-read of the same list keeps the rows read so far on screen
+      // until its first page answers, so a view open on one of them (and
+      // what it says) is not taken down by the read.
       setHeld((before) => ({
         key: readKey,
-        items: before?.key === readKey && cursor !== null ? before.items : null,
-        page: before?.key === readKey && cursor !== null ? before.page : null,
+        items: before?.key === readKey ? before.items : null,
+        page: before?.key === readKey ? before.page : null,
         next: before?.key === readKey ? before.next : null,
         reading: true,
         failure: null,
@@ -197,6 +200,50 @@ export async function readLedgerAllPages<D extends LedgerDefinitionId>(
     kind: "failed",
     failure: { kind: "failed", code: "invalid", reason: null },
   };
+}
+
+/** The most keys one keyed narrowing of a list names. */
+export const KEYED_NARROWING_MAX = 64;
+
+/** The request fields of `definition` that narrow its list to named keys. */
+type NarrowingField<D extends LedgerDefinitionId> = {
+  [Field in keyof LedgerRequest<D>]-?: NonNullable<
+    LedgerRequest<D>[Field]
+  > extends readonly string[]
+    ? Field
+    : never;
+}[keyof LedgerRequest<D>];
+
+/** The rows `definition` keeps under `keys`, read by key through its
+ * `field` narrowing, as many keys at a time as one narrowing names; no key
+ * reads nothing. Never throws, and the first slice that fails is the answer. */
+export async function readLedgerKeyed<D extends LedgerDefinitionId>(
+  port: LedgerPort,
+  definition: D,
+  request: LedgerRequest<D>,
+  field: NarrowingField<D>,
+  keys: readonly string[],
+): Promise<ReadAnswer<PageItem<D>[]>> {
+  type Item = PageItem<D>;
+  const named = [...new Set(keys)];
+  const rows: Item[] = [];
+  for (let at = 0; at < named.length; at += KEYED_NARROWING_MAX) {
+    try {
+      const answer = readAnswer(
+        await port.submit(definition, {
+          ...request,
+          [field]: named.slice(at, at + KEYED_NARROWING_MAX),
+          limit: PAGE_LIMIT_MAX,
+        } as LedgerRequest<D>),
+      );
+      if (answer.kind !== "answer")
+        return { kind: "failed", failure: answer.failure };
+      rows.push(...(answer.result as unknown as ServedPage<Item>).items);
+    } catch (error) {
+      return { kind: "failed", failure: readFailure(error) };
+    }
+  }
+  return { kind: "answer", result: rows };
 }
 
 export function useLedgerAllPages<D extends LedgerDefinitionId>(
